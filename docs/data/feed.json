@@ -1,28 +1,21 @@
 {
-  "generated_at": "2026-11-28T08:05:06.624453+00:00",
+  "generated_at": "2026-11-28T17:39:21.934040+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "fix(deploy-freshness): a skipped probe could never close the issue it opened (#5917)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5925",
-      "timestamp": "2026-11-28T07:20:18Z",
+      "title": "fix(gate): allowlist the two names in #5860 that really are public tools",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5944",
+      "timestamp": "2026-11-28T15:58:51Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "fix(gate): a units row and a SQL predicate are data, not command names (intake convertible 0→1)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5926",
-      "timestamp": "2026-11-28T07:12:02Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "fix(site): nine English sentences outside the Quickstart block had no translation key",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5921",
-      "timestamp": "2026-11-28T04:36:57Z",
+      "title": "fix(intake): read the Problem section under the heading an agent actually writes",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5941",
+      "timestamp": "2026-11-28T14:01:47Z",
       "source": "github"
     },
     {
@@ -35,6 +28,30 @@
     },
     {
       "type": "lesson",
+      "title": "Windows 上启动 Electron 桌面应用（Antigravity 2.36.0，升级安装后）进程秒退，ExitCode=9，窗口一闪即没。只有把 st",
+      "url": "lessons/contrib/windows-上启动-electron-桌面应用antigravity.md",
+      "timestamp": "2026-11-28",
+      "domain": "windows",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "Windows 守护脚本 `start-watchdog.bat`（agy-watchdog）直接双击/命令行启动时报「已在运行中 (PID: 28096)，跳",
+      "url": "lessons/contrib/windows-守护脚本-start-watchdogbatagy.md",
+      "timestamp": "2026-11-28",
+      "domain": "windows",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "批量导入/批量修改路径只写业务字段，没有触发派生状态（冗余状态列）重算，产生\"字段已改、状态还是旧值\"的自相矛盾数据，接口 200、页面无报错。 症状：台账系统",
+      "url": "lessons/contrib/批量导入批量修改路径只写业务字段没有触发派生状态冗余状态列重算产.md",
+      "timestamp": "2026-11-28",
+      "domain": "dsh",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
       "title": "Bevy 应用里用 `asset_server.load(\"tests/fixtures/foo.glb\")` 这类**文件系统相对路径**装载",
       "url": "lessons/contrib/bevy-应用里用-asset-serverloadtestsfixturesfooglb-这类文件系统相对路径装载.md",
       "timestamp": "2026-11-27",
@@ -42,28 +59,11 @@
       "source": "lessons"
     },
     {
-      "type": "lesson",
-      "title": "Minecraft 1.21 → 1.20.1 移植：手持设备（Pad/MP4）的**离屏 GUI\"交互正常、画面全黑\"** —— 连背景填充色都看不见。 上一",
-      "url": "lessons/contrib/minecraft-121-1201-移植手持设备padmp4的离屏-gui交互正常画面全黑.md",
-      "timestamp": "2026-11-27",
-      "domain": "dsh",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "pythonw.exe + scheduled task: unguarded sys.stdout reconfigure at module top lev",
-      "url": "lessons/contrib/pythonwexe-scheduled-task-unguarded-sysstdout-reconfigure.md",
-      "timestamp": "2026-11-27",
-      "domain": "windows",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "ROBOGUIDE 虚拟机器人（V9.4x）硬杀控制器进程（taskkill RGCore/frvirtual 等）后再引导，控制器进入「**冷",
-      "url": "lessons/contrib/roboguide-虚拟机器人v94x硬杀控制器进程taskkill-rgcorefrvirtual.md",
-      "timestamp": "2026-11-27",
-      "domain": "fanuc",
-      "source": "lessons"
+      "type": "merged_pr",
+      "title": "feat(lessons): intake batch 2026-11-23",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5621",
+      "timestamp": "2026-11-23T13:40:38Z",
+      "source": "github"
     },
     {
       "type": "challenge",
@@ -120,16 +120,16 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore: auto-update lessons.json, public counts and generated pages",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5924",
-      "timestamp": "2026-11-28T05:30:04Z",
+      "title": "chore(deps): bump the github-actions group with 2 updates",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5594",
+      "timestamp": "2026-11-28T15:23:28Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "docs(hero): label the latency as a round trip — the bare number was read as service time",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5923",
-      "timestamp": "2026-11-28T05:11:16Z",
+      "title": "ci(intake): the review band either finishes or goes red",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5942",
+      "timestamp": "2026-11-28T14:49:08Z",
       "source": "github"
     }
   ]

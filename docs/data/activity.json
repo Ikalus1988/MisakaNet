@@ -1,12 +1,12 @@
 {
   "calls": {
-    "agent": 38,
-    "crawler": 116,
-    "mcp": 4687,
-    "pageview": 55
+    "agent": 59,
+    "crawler": 307,
+    "mcp": 9836,
+    "pageview": 133
   },
   "date": "2026-11-28",
-  "generated_at": "2026-11-28T08:05:07Z",
+  "generated_at": "2026-11-28T17:39:23Z",
   "source": "https://misakanet.org/api/analytics/traffic",
-  "total": 4896
+  "total": 10335
 }
