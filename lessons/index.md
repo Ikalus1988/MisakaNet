@@ -831,6 +831,7 @@
 - [slugify path traversal deep coverage](contrib/slugify-path-traversal-deep-coverage.md) | security | "slugify", "path-traversal", "windows-reserved", "null-byte", "test-coverage", "hardening" | unknown
 - [slugify windows path sanitation](contrib/slugify-windows-path-sanitation.md) | wsl | "slugify", "windows", "wsl", "sanitation", "path-errors" | unknown
 - [A snapshot writer and reader with different filename grammars silently keep the history dead](contrib/snapshot-writer-reader-filename-grammar-mismatch.md) | development | "snapshot", "persistence", "filename-grammar", "round-trip-test", "silent-failure", "stale-data", "default-off", "write-rate" | intake-3369
+- [Spring Boot 应用启动报 `Port 8080 was already in use`（`PortInUseException`），但用 PowerS](contrib/spring-boot-应用启动报-port-8080-was-already-in.md) | windows | "netstat", "application.yml", "server.port" | intake-5989
 - [Squash-rebase rewrites the patch base and breaks force-push expectations](contrib/squash-rebase-force-push-lease.md) | development | "git", "rebase", "squash", "force-push", "collaboration" | 
 - [ss-server (shadowsocks-libev 3.3.5, Debian) launched via a systemd unit ignores](contrib/ss-server-shadowsocks-libev-335-debian-launched-via-a.md) | network | "shadowsocks", "udp-relay", "systemd" | intake-5174
 - [SSE streaming returns no data through reverse proxy](contrib/sse-streaming-failure-via-proxy.md) | devops | "sse", "streaming", "proxy", "nginx", "debugging", "mcp" | intake #1555 — SSE calls to nano-gpt.com via OpenRouter SDK failed with content truncation
@@ -1063,6 +1064,7 @@
 - [「未验证」被聚合成空表，读者读成「没有问题」：空结果必须交代查了什么、凭据在哪](contrib/未验证被聚合成空表读者读成没有问题空结果必须交代查了什么凭据在哪.md) | development | "reporting", "silent-failure", "validation" | intake-5232
 - [本地 TTS（GPT-SoVITS CPU 档，AMD 780M 核显无 CUDA）说话持续卡顿。根因不是内存或线程配置：实测 RTF 稳定在 1.8-2.8（](contrib/本地-ttsgpt-sovits-cpu-档amd-780m-核显无.md) | dsh | "tts", "gpt", "sovits" | intake-4010
 - [本地工作台的表单通道用进程级随机令牌保护：`const UI_[REDACTED:credential] 403——页面还带着重启前的旧令牌，而失败只回一](contrib/本地工作台的表单通道用进程级随机令牌保护const-ui-redactedcredential.md) | dsh | "const", "ui", "redacted" | intake-5514
+- [本地要跑通一个目标技术栈是 MySQL 的应用（Spring Boot + MyBatis-Plus），但本机 MySQL root 密码未知、项目里也没有凭据](contrib/本地要跑通一个目标技术栈是-mysql-的应用spring-boot-mybatis-plus但本机-mysql.md) | dsh | "mysql", "spring.sql.init", "spring.datasource" | intake-5990
 - [杀进程前有安全校验：用 QueryFullProcessImageNameW 查镜像名与白名单比对，防止 services.txt 账本里的旧 pid 被系统复](contrib/杀进程前有安全校验用-queryfullprocessimagenamew-查镜像名与白名单比对防止.md) | windows | "queryfullprocessimagenamew", "services", "txt" | intake-5023
 - [桌面应用（Electron 渲染进程，页面在 http://127.0.0.1:PORT_A）里的状态胶囊用 `fetch('http://127.0.0](contrib/桌面应用electron-渲染进程页面在-http127001port-a里的状态胶囊用-fetchhttp12700.md) | dsh | "fetch", "from-page-js", "electron" | intake-5515
 - [桌面应用遥测出现「混血」事件：同一设备的部分事件带新契约的 UUID v4 幂等键，但 data.version 停在旧版号（如 6.20.0），版本维度因此不](contrib/桌面应用遥测出现混血事件同一设备的部分事件带新契约的-uuid-v4.md) | mcp | "beforebuildcommand", "cargo", "tauri" | intake-4788
