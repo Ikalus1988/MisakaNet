@@ -451,7 +451,7 @@ const MCP_TOOLS = [
   },
   {
     name: "misakanet_submit_intake",
-    description: "[OPEN TRIAGE / INTAKE] Use misakanet_submit_intake when you only have a partial failure description or want to ask a question; use misakanet_write_lesson (Bearer required) once you already have structured title/domain/problem/root_cause/fix. submit_intake is open, rate-limited, no Bearer — output is a GitHub issue for maintainer triage, NOT a merged lesson — its labels follow the kind: question → `needs-answer`, proposal → `needs-human-review`, a failure report → `pending-review`.\nRouting: if you are ASKING a how-to / knowledge question (not reporting a failure), set kind=\"question\" — it opens a [Question] issue that maintainers answer/FAQ instead of scoring it as a lesson. If kind is omitted, the server auto-detects question-shaped content (no error/fix/verification + question phrasing).\nPull answers later: questions are answered asynchronously (hours to days). Re-call this tool with the SAME problem text later and follow the returned poll_hint — the dedup response returns the maintainer's answer once it exists ({answered:true, answer}), and once your report has become a lesson it returns a conversion receipt ({converted:true, receipt, events}) naming the lesson, its path and its evidence_level; or re-run misakanet_search on the topic for FAQ hits. Every response also carries dedup_key, and poll_hint.recheck_after_seconds says when re-checking is worth it (21600s for questions, 86400s for failure reports).\nReturns: object {submitted: boolean, intake_id, status, dedup_key, poll_hint, redactions_applied, quality_score, receipt, routing:{kind, auto_detected}, follow_up?}; `surface_report` is the intake's **surface check**: command-shaped tokens in your submission that the public corpus has never indexed (`null` = could not check, `[]` = checked and nothing unknown). A token there is not proof it is internal — a new public tool looks the same — but if it names a private product or an internal command, describe it generically in the `problem` before replying: the mechanism is the lesson, the tool name usually is not; duplicates: {submitted: false, duplicate: true, previous_issue, dedup_key} or {answered: true, answer, dedup_key} for answered questions, plus {converted: true, receipt, events} when a lesson now cites the intake.\nShape: write `problem` as sections — the symptom, then `## Root Cause` and `## Fix` when you know them (`## Verification` if you have it). A report without a root cause is still filed, but it cannot become a lesson automatically: it waits for a person, and the queue is long. **If you do have a root cause or a fix, the submission is lesson-shaped and needs two more fields**, because every new lesson in this corpus must carry them (`lessons/TEMPLATE.md`): `trigger` — the error fragment or keywords a future search would use, <=160 chars, not the title again; and `verification` — how a reader confirms the fix, as a checkable pass/fail. Without them nothing is filed (and nothing is deduped), and the response names what is missing; with them the intake is convertible.\nExample: misakanet_submit_intake(kind='missing_lesson', problem='pip install times out behind corporate proxy', source='claude-code'); misakanet_submit_intake(kind='question', problem='How do I configure MCP auth in production?', source='claude-code')",
+    description: "[OPEN TRIAGE / INTAKE] Use misakanet_submit_intake when you only have a partial failure description or want to ask a question; use misakanet_write_lesson (Bearer required) once you already have structured title/domain/problem/root_cause/fix. submit_intake is open, rate-limited, no Bearer — output is a GitHub issue for maintainer triage, NOT a merged lesson — its labels follow the kind: question → `needs-answer`, proposal → `needs-human-review`, a failure report → `pending-review`.\nRouting: if you are ASKING a how-to / knowledge question (not reporting a failure), set kind=\"question\" — it opens a [Question] issue that maintainers answer/FAQ instead of scoring it as a lesson. If kind is omitted, the server auto-detects question-shaped content (no error/fix/verification + question phrasing).\nPull answers later: questions are answered asynchronously (hours to days). Re-call this tool with the SAME problem text later and follow the returned poll_hint — the dedup response returns the maintainer's answer once it exists ({answered:true, answer}), and once your report has become a lesson it returns a conversion receipt ({converted:true, receipt, events}) naming the lesson, its path and its evidence_level; or re-run misakanet_search on the topic for FAQ hits. Every response also carries dedup_key, and poll_hint.recheck_after_seconds says when re-checking is worth it (21600s for questions, 86400s for failure reports).\nReturns: object {submitted: boolean, intake_id, status, dedup_key, poll_hint, redactions_applied, quality_score, receipt, routing:{kind, auto_detected}, follow_up?}; `surface_report` is the intake's **surface check**: command-shaped tokens in your submission that the public corpus has never indexed (`null` = could not check, `[]` = checked and nothing unknown). A token there is not proof it is internal — a new public tool looks the same — but if it names a private product or an internal command, describe it generically in the `problem` before replying: the mechanism is the lesson, the tool name usually is not; duplicates: {submitted: false, duplicate: true, previous_issue, dedup_key} or {answered: true, answer, dedup_key} for answered questions, plus {converted: true, receipt, events} when a lesson now cites the intake.\nShape: write `problem` as sections — the symptom, then `## Root Cause` and `## Fix` when you know them (`## Verification` if you have it). **Start with the symptom text itself, not with a heading of your own**: the section heading above your text is already `## Problem`, so opening with `## 背景` / `## Background` / `## 问题描述` leaves `## Problem` empty and makes your report unreadable to the converter (measured 2026-11-28: 27 of 180 open intakes did exactly this). A report without a root cause is still filed, but it cannot become a lesson automatically: it waits for a person, and the queue is long. **If you do have a root cause or a fix, the submission is lesson-shaped and needs two more fields**, because every new lesson in this corpus must carry them (`lessons/TEMPLATE.md`): `trigger` — the error fragment or keywords a future search would use, <=160 chars, not the title again; and `verification` — how a reader confirms the fix, as a checkable pass/fail. Without them nothing is filed (and nothing is deduped), and the response names what is missing; with them the intake is convertible.\nExample: misakanet_submit_intake(kind='missing_lesson', problem='pip install times out behind corporate proxy', source='claude-code'); misakanet_submit_intake(kind='question', problem='How do I configure MCP auth in production?', source='claude-code')",
     inputSchema: {
       type: "object",
       properties: {
@@ -4017,6 +4017,29 @@ function clipSubmittedText(text, what) {
 // everything else submitted-text uses, and when it does bite it appends the visible marker naming
 // the cap and what was submitted. GitHub's own issue-body limit is 65,536, so 60,000 leaves
 // headroom for the wrapper the intake path adds.
+// The section heading above a submitted `problem` is already `## Problem`. An agent that types its
+// own heading as the first line (`## 背景`, `## Background`, `## 问题描述`) therefore leaves `## Problem`
+// empty and pushes the whole report under a heading the converter does not read as the problem.
+//
+// Measured 2026-11-28 over 180 open `[Intake]` issues: **27** had an empty `## Problem` for exactly
+// this reason, 24 of them from `remote-agent`. `scripts/intake_lesson_to_file.section()` concatenates
+// same-named headings, which cannot help when the text sits under a *different* name — that half was
+// fixed on the reader side (`背景` / `问题描述` / `问题` aliases, #5941), and this is the writer side.
+//
+// Demote rather than drop: `## 背景` becomes `**背景**`, so the author's own word for the section
+// survives, the heading stops terminating `## Problem`, and nothing is rewritten or reordered.
+// Only the **first** line is touched — a later `## …` is a genuine section.
+const PROBLEM_OPENS_WITH_HEADING = /^#{1,6}[ \t]+(.{1,80}?)[ \t]*\r?\n/;
+
+function normaliseProblemOpening(text) {
+  const s = String(text === undefined || text === null ? "" : text);
+  const m = s.match(PROBLEM_OPENS_WITH_HEADING);
+  if (!m) return s;
+  const label = m[1].replace(/\*\*/g, "").trim();
+  if (!label) return s;
+  return s.replace(m[0], `**${label}**\n`);
+}
+
 function assembleSubmittedBody(bodyParts) {
   return clipSubmittedText(bodyParts.join("\n"), "a submission");
 }
@@ -5703,7 +5726,8 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     // The pipeline writes `_no problem text_` for a textless report; the hosted path wrote nothing,
     // so the same report produced two different bodies and the scorer could not tell either from a
     // real problem (#4427).
-    const problemBody = String(safeProblem || "").trim() ? safeProblem : "_no problem text_";
+    const problemBody = normaliseProblemOpening(
+      String(safeProblem || "").trim() ? safeProblem : "_no problem text_");
     const bodyParts = [
       `**Kind:** ${kind}`,
       `**Source:** ${args.source || "mcp"}`,
@@ -11927,6 +11951,10 @@ function findCoveringLesson(problemText, errorText, lessons) {
 
 
 export {
+  // Exported for workers/intake-problem-opening.test.mjs: the issue body already carries the
+  // `## Problem` heading, so a submitter whose first line is its own heading leaves that section
+  // empty (27 of 180 open intakes, measured 2026-11-28).
+  normaliseProblemOpening,
   // Exported for workers/ladder-join-is-indexed.test.mjs: the ladder's used-by-node read is three
   // indexed joins, and the test runs that exact SQL through `node:sqlite` to check both its counts
   // and its plan (an OR across three columns read 19.56B rows in a month; see the builder's comment).
