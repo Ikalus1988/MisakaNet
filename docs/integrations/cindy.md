@@ -121,6 +121,33 @@ node scripts/sign-plugin-package.mjs verify --package misakanet-<版本>.cindy
 私钥只在本机（`~/.cindy/publisher-keys/`），从未进仓库、`.cindy` 包或聊天记录；公钥是公开印章样本。
 官方随包通道那份不含本节的发布者签名——它的签名由平台发布流水线写入。
 
+#### 发版时那一件手工活（`githubRelease` 更新通道）
+
+`ghost.json` 声明了 `githubRelease: "Ikalus1988/MisakaNet"`：从 `.cindy` 文件装的副本**不会**跟随
+市场更新（插件自己量到「近 7 天 48% 的检索跑在三个版本以前」），它靠这个 release 源检查新版本。
+源里得有资产，所以每次发版要手工挂一次：
+
+```bash
+# 1. 构建并签名（私钥在本机，CI 里做不到 —— 见下）
+python3 scripts/release_cindy_plugin.py --variant community --version <社区版本号>
+
+# 2. 挂到对应 release 上
+gh release upload v<仓库版本号> .cindy-plugin-community/misakanet-<社区版本号>.cindy --clobber
+
+# 3. 确认资产真的在
+gh release view v<仓库版本号> --json assets --jq '.assets[].name'
+```
+
+**为什么是手工的**：这一步要 Ed25519 私钥，而私钥按本节的设计**只在本机**。把它搬进 CI 意味着
+任何能读该 secret 的 workflow（以及它们引用的第三方 action）都能签出「看起来来自同一个发布者」的包——
+对一个别人会安装的产物，这个代价换来的自动化不值得。本仓对同类问题的既有结论也一样：
+`npm-release` 是往 **OIDC trusted publishing** 走的（`docs/maintainer/credentials-and-environments.md` §4.1），
+方向是**不再存发布凭据**，不是再存一把。
+
+> 曾经有一个工作流想做这件事（#5951），但它既拿不到私钥、也把版本号从开发线取（`1.6.15` 对上社区包
+> `1.5.25`）、还对 tag 做了一次永远不成立的比对（release tag 是 `v3.x.y`），并且注释里写了字面量
+> `${{` 让整个文件无法加载。这些都要在**下一次真实 release**才暴露 —— 所以它被删掉，改成上面三步。
+
 ## 2. 工具面
 
 插件只做四件事，全部匿名、只读或经用户确认后上报：
