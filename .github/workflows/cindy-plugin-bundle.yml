@@ -60,9 +60,6 @@ jobs:
 
       - name: Build the community bundle (unsigned)
         id: bundle
-        env:
-          # Never inline an expression into a run body (tests/test_workflow_script_injection.py).
-          PYTHONIOENCODING: utf-8
         run: |
           set -euo pipefail
           python3 scripts/build_cindy_plugin_community_variant.py
