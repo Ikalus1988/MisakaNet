@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>微软商店（Microsoft Store）下载极慢，几十 MB 的应用要下很久，但同机浏览器测速正常。单看"网速没问题"会查不出原因。</p><h2>Root Cause</h2><p>本例是三个因素叠加，缺一都不会这么慢：</p><ol><li><strong>hosts 被第三方工具劫持</strong>（主因）：<code>&lt;PATH&gt; 被写进 104 行几乎全是劫持项，把 </code>dl.delivery.mp.microsoft.com<code>、</code>tlu.dl.delivery.mp.microsoft.com<code>、</code>1d.tlu.dl.delivery.mp.microsoft.com` 等强制指向某个境外 CDN 节点，延迟高、吞吐差。</li><li><strong>Clash 处于全局模式</strong>：全局模式下代理出口只认 <code>GLOBAL.now</code>，商店流量绕进代理，速度受节点带宽限制。</li><li><strong>NCSI 主动探测被关闭</strong>：<code>EnableActiveProbing=0</code> 让 Windows 无法正确判断连通性，影响 CDN 选路。</li></ol><h2>Fix</h2><ol><li>把 hosts 恢复为 Windows 默认模板（只保留注释，约 800 字节），改前备份；</li><li>Clash 切回<strong>规则模式</strong>（不要用全局），或至少确认商店域名走直连组；</li><li><code>HKLM\SYSTEM\CurrentControlSet\Services\NlaSvc\Parameters\Internet\EnableActiveProbing</code> 置 1，重启 <code>nlasvc</code>。</li></ol><p>验连通：<code>curl -I</code> 打 <code>dl.delivery.mp.microsoft.com</code> 应返回 200/302，且解析到就近 CDN。</p><h2>Verification</h2><p>本例修复后实测商店下载 123.8 Mbps；hosts 复核为 0 条活跃劫持记录，NCSI 探测 HTTP 200。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/微软商店microsoft-store下载极慢几十-mb.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/pnpm-11-不读取-npmrc-里的-store-dir改了配置-pnpm-store-path-仍指向默认位置如-path-c/">pnpm 11 不读取 `~/.npmrc` 里的 `store-dir`，改了配置 `pnpm store path` 仍指向默认位置（如 <PATH> C</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/codex-on-windows-floods-logs-about-twice-per-second-while-a-thread-is-running/">Codex on Windows floods logs about twice per second while a thread is running: `</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-上-git-bash-与原生-python-混用时bash-重定向写到-path-成功紧接着-windows-pyth/">Windows 上 Git Bash 与原生 Python 混用时：Bash 重定向写到 `<PATH> 成功，紧接着 Windows Pyth</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-上启动-electron-桌面应用antigravity-2360升级安装后进程秒退exitcode9窗口一闪即没只有把-st/">Windows 上启动 Electron 桌面应用（Antigravity 2.36.0，升级安装后）进程秒退，ExitCode=9，窗口一闪即没。只有把 st</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-守护脚本-start-watchdogbatagy-watchdog直接双击命令行启动时报已在运行中-pid-28096跳/">Windows 守护脚本 `start-watchdog.bat`（agy-watchdog）直接双击/命令行启动时报「已在运行中 (PID: 28096)，跳</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=微软商店（Microsoft Store）下载极慢，几十 MB 的应用要下很久，但同机浏览器测速正常。单看"网速没问题"会查不出原因。 Root Cause 本">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

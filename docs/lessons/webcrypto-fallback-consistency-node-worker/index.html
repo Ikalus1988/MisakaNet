@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>In mixed Node.js and Cloudflare Worker execution environments, fallback chains falling back to full <code>node:crypto</code> rather than <code>(await import("node:crypto")).webcrypto</code> cause runtime exceptions (e.g. <code>crypto.subtle is undefined</code>) because legacy Node crypto does not export the WebCrypto standard API surface.</p><h2>Root Cause</h2><p>Node.js <code>node:crypto</code> default export provides the OpenSSL-style legacy API (<code>randomBytes</code>, <code>createHash</code>) whereas Cloudflare Workers and standard browsers implement the W3C WebCrypto API on <code>globalThis.crypto</code> (<code>crypto.subtle</code>, <code>crypto.getRandomValues</code>). A naive <code>import crypto from "node:crypto"</code> fallback therefore surfaces an API-inconsistent object: it works for hashing but throws when the caller expects the standard WebCrypto surface.</p><h2>Fix</h2><p>Consistently resolve WebCrypto across environments:</p><pre><code class="language-js">const crypto = globalThis.crypto || (await import("node:crypto")).webcrypto;</code></pre><p>This ensures <code>crypto.subtle</code> and <code>crypto.getRandomValues</code> are always available regardless of whether the code runs in a browser, a Cloudflare Worker, or Node.js — and that both legs of the fallback expose the same API surface.</p><h2>Verification</h2><p>Ran <code>node --test workers/*.test.mjs</code> ensuring all <code>crypto.subtle</code> digests and <code>getRandomValues</code> operations pass in the Node test runner. The dual-runtime tests (<code>workers/register-proxy-sw.js</code> + <code>workers/register-proxy.js</code>) exercise both branches of the fallback chain.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/webcrypto-fallback-consistency-node-worker.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/cf-free-quota-is-per-account-not-per-service-a-second-worker-needs-its-own-gate/">CF free quota is per account, not per service — a second Worker needs its own gate, and the gate changes shape on Paid</a><span class="n">cloudflare-worker</span></li>
+  <li><a href="/lessons/mcp-worker-silent-body-truncation-at-2000-and-8000-chars/">MCP Worker Silent Body Truncation at 2000 and 8000 Chars</a><span class="n">cloudflare-worker</span></li>
+  <li><a href="/lessons/node-不信任-windows-系统-caunable-to-get-local-issuer-certificate-use-system-ca/">Node 不信任 Windows 系统 CA：unable to get local issuer certificate → --use-system-ca</a><span class="n">network</span></li>
+  <li><a href="/lessons/兜底判据写成结果为空不够vad-返回的碎片会绕过它让上游每格都空/">兜底判据写成“结果为空”不够：VAD 返回的碎片会绕过它，让上游每格都空</a><span class="n">llm</span></li>
+  <li><a href="/lessons/受限环境下-adb-无法生成-adbkey预置一把私钥让它只读不写/">受限环境下 adb 无法生成 adbkey：预置一把私钥让它只读不写</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=WebCrypto API Fallback Consistency in Dual Node and Cloudflare Worker Runtimes">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

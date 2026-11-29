@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -250,6 +254,12 @@ sock.close()
 "</code></pre><p><strong>Expected output:</strong></p><p>Socket inspection confirms active window scaling and expanded send window buffer:</p><pre><code>cubic wscale:7,7 rto:200 rtt:18.2/4.1 ato:40 snd_cwnd:128 ssthresh:96 snd_wnd:4194304</code></pre><p>Array transfer throughput benchmark outputs sustained transfer rate exceeding 400 Mbps:</p><pre><code>Transferred 50000128 bytes in 0.95s (421.05 Mbps)</code></pre>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/iap-tcp-forwarding-numpy-bandwidth.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/没人读的-published-也在每秒触发-objectwillchange整页白重算/">没人读的 @Published 也在每秒触发 objectWillChange，整页白重算</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/wsl-ntfs-sqlite-update-100x-slower/">WSL NTFS SQLite UPDATE 100x slower than ext4</a><span class="n">data</span></li>
+  <li><a href="/lessons/rag-cross-encoder-cpu-bottleneck/">Cross-encoder reranker kills RAG latency on CPU-only machines</a><span class="n">rag</span></li>
+  <li><a href="/lessons/an-unlikely-database-migration/">An Unlikely Database Migration: From JSON Files to etcd</a><span class="n">database</span></li>
+  <li><a href="/lessons/go-strings-contains-case-sensitivity-pitfalls/">Go strings.Contains Case Sensitivity Pitfalls and Zero-Allocation Matching</a><span class="n">go</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=IAP TCP Forwarding: Numpy Upload Bandwidth Optimization and Buffer Tuning">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

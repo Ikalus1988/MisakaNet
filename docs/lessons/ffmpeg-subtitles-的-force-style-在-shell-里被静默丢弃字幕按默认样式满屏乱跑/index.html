@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>想把 SRT 烧进竖屏视频并指定字幕样式：</p><p>&amp; ffmpeg -i in.mp4 -filter_complex "[0:v]subtitles=subs.srt:force_style='FontName=Microsoft YaHei,FontSize=52,MarginV=250,Alignment=2'[v]" -map "[v]" out.mp4</p><p>出片后发现字幕完全没按指定样式：字号巨大（约 150px）、位置跑到画面顶部、挡住主体内容。命令行没有任何报错。</p><h2>Root Cause</h2><p>force_style 的值里有逗号，而 ffmpeg 的 filter 参数用冒号分隔选项、逗号分隔多个 filter。先过一层 shell（PowerShell / bash）再交给 ffmpeg 解析时，引号层数不够或转义方式不对，这段值会被切断，force_style 变成一个无法解析的参数被静默丢弃。</p><p>关键点：丢弃是静默的。ffmpeg 不报错、不清不响地用 libass 默认样式渲染。默认样式字号大、位置贴顶，在竖屏上完全不可用，很容易被误判成"样式参数写错了"。</p><h2>Fix</h2><p>不要在命令行里传样式。改用 ASS 字幕，把样式写进文件：</p><ol><li>生成 subs.ass，头部写死样式： [V4+ Styles] Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding Style: Default,Microsoft YaHei,54,&amp;H00FFFFFF,&amp;H00141414,1,3.5,0,2,70,70,250,1</li><li>烧录时只引用文件，不传任何样式参数： -filter_complex "[0:v]subtitles=subs.ass[v]"</li><li>1080x1920 竖屏：PlayResX/PlayResY 写 1080/1920，MarginV 取 250 左右避开平台底部 UI 遮挡区</li><li>ASS 文件用 UTF-8 BOM 写，避免 libass 读中文乱码</li></ol><h2>Verification</h2><ol><li>抽帧检查：字幕在底部、字号与设计一致</li><li>命令行里不再出现 force_style</li><li>同一时间点静帧，修改前后对比</li></ol>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/ffmpeg-subtitles-的-force-style-在-shell-里被静默丢弃字幕按默认样式满屏乱跑.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/ffmpeg-filter-里写-windows-绝对路径盘符冒号导致-parse-error改用工作目录内相对文件名/">FFmpeg filter 里写 Windows 绝对路径（盘符冒号）导致 parse error，改用工作目录内相对文件名</a><span class="n">video</span></li>
+  <li><a href="/lessons/windows-powershell-内联命令的双层转义陷阱node-e-静默失败/">Windows PowerShell 内联命令的双层转义陷阱（node -e 静默失败）</a><span class="n">windows</span></li>
+  <li><a href="/lessons/关闭脚本的黑窗口会把-start-process-拉起的子进程一起杀掉/">关闭脚本的黑窗口会把 Start-Process 拉起的子进程一起杀掉</a><span class="n">devops</span></li>
+  <li><a href="/lessons/双击-ps1-不会执行交付双击运行的脚本给用户可能一条都没跑/">双击 .ps1 不会执行：交付"双击运行"的脚本给用户，可能一条都没跑</a><span class="n">devops</span></li>
+  <li><a href="/lessons/windows-上-powershell-侧所有-https-出站全部失败但-node-内置-fetch-完全正常-root-cause-该机器的-schan/">Windows 上 PowerShell 侧所有 HTTPS 出站全部失败，但 Node 内置 fetch 完全正常 Root Cause 该机器的 SChan</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=ffmpeg subtitles 的 force_style 在 shell 里被静默丢弃，字幕按默认样式满屏乱跑">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

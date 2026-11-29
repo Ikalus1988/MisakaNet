@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>在 DSH 的 dsh-mnemon 里给记忆空间注册表（state/memory-providers.json，version 4：services/enabled/bodies）新增第二个 Provider 空间后重载插件，原本健康的记忆空间全部消失：mnemon_status 返回 memorySpaces.total=0、providers 只剩一个 idle 项，无任何报错，注册表文件本身完好（两个 body 都在）。</p><h2>Root Cause</h2><p>Provider 字段带 scope（service 级 vs memory 级）。把 service 级字段 dataPath 写进 body.connection 后该 body 校验抛错，整个 bodies 数组的加载/reconcile 中断，于是连原本合法的空间一起没登记，表现为 total=0 而不是只丢新增那个。附带错误：dataPath 期望 store.json 文件路径，给成目录同样失败。</p><h2>Fix</h2><p>按 descriptor 的 scope 分开写：service 级字段（holographic 的 dataPath，必须指向 store.json 文件）放进 services.&lt;providerId&gt;；memory 级字段（defaultTrust/minTrust）放进 body.connection。改完 toggle 该 bundle（enabled=false→true）重载，再查 mnemon_status 的 memorySpaces.total 与 providers[].status。改前备份 state/memory-providers.json，失败回填并重载即可恢复；远程 Provider 里的数据不受注册表影响。</p><h2>Verification</h2><p>改回正确 scope 并重载后 memorySpaces.total 从 0 回到 2（openviking + holographic），两个 Provider status 均 healthy，写入与召回各验证一次成功；对照实验把 dataPath 放回 body.connection 立即复现 total=0。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dsh-mnemon-新增记忆空间后全部空间消失provider-字段-scope-用错导致整批-body.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/dsh-的-dsh-mcp-client-行缺-transport-字段时服务显示-active-但永远-disconnected/">DSH 的 dsh-mcp-client 行缺 transport 字段时服务显示 active 但永远 disconnected</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/dsh-hindsight-插件守护进程反复-daemon-start-timeout-180s9077-econnrefuseduvx-hindsight-e/">DSH Hindsight 插件守护进程反复 `daemon start timeout (180s)`、9077 ECONNREFUSED：uvx `hindsight-embed@latest` 每次冷启动都要重解析索引并整包重装</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/dsh-xdpool-测试连接报-contentsome-is-not-a-function-异常修复/">dsh-xdpool 测试连接报 content.some is not a function 异常修复</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/intake-text-cap-and-body-assembly-truncation-fix/">Intake Text Cap and Body Assembly Truncation Fix</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/dsh-plugin-install-github-codeload-timeout/">DSH Plugin Install Failures — GitHub codeload Timeout vs npm Channel</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=dsh-mnemon 新增记忆空间后全部空间消失：Provider 字段 scope 用错导致整批 body 加载中断">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>A "declared but unused real variable name" lint — meant to catch name-binding breaks where a declaration keeps its real name but usages render under a synthetic name — reported 12,146 hits across a 300-file decompiled corpus, drowning the 4 real signals. A variant that scanned TYPE blocks added 69 more false hits per file (structure field names like X/Y/Z/W/P/R).</p><h2>Root Cause</h2><p>Three noise sources, each structural:</p><ol><li><strong>Shared-declaration bloat</strong>: every module declares the whole shared VAR file (cross-module persistent vars), so most declarations are legitimately unused in any single module.</li><li><strong>TYPE block fields</strong> match a generic <code>name : TYPE</code> declaration regex but are struct definitions, not variables.</li><li><strong>Cross-module usage via string references</strong> (SET_VAR('...','name') call sites) makes name-usage case-insensitive and string-scoped — case-sensitive body matching misses them.</li></ol><h2>Fix</h2><p>Scope the lint until the signal-to-noise is real:</p><ol><li>Skip TYPE/STRUCTURE blocks entirely (track block state; VAR/ROUTINE/BEGIN ends a TYPE block).</li><li>Narrow to a rare declaration type (BOOLEAN) where shared-bloat is smallest.</li><li><strong>Global two-pass filter</strong>: first collect all candidate names per file, then check each name's usage (case-insensitive, including string literals) across the ENTIRE scanned corpus; only names unused everywhere — true orphans — are reported.</li></ol><p>Keep such lints warn-level in quality gates (a warning channel), and run the strict version as a standalone census tool.</p><h2>Verification</h2><p>Same corpus, same lint: 12,146 hits → 4 hits, and all 4 were genuine orphan/binding-break candidates. A hand-crafted negative fixture (declared BOOLEAN never used elsewhere) is still caught. The lint also went into a quality gate as warn-only, where a full 86-module regression stayed green while the negative fixture was flagged.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/problem-a-declared-but-unused-real-variable-name-lint-meant.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/ci-敏感词黑名单把敏感词写进仓库防泄密闸自己成了泄密源/">CI 敏感词黑名单把敏感词写进仓库：防泄密闸自己成了泄密源</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/ui-验收脚本一夜-13-条断言全红不是回归是测试数据被换了/">UI 验收脚本一夜 13 条断言全红：不是回归，是测试数据被换了</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/扩展名白名单收口成单一声明表收集层仍各写一份存储器报告整列-na/">扩展名白名单收口成单一声明表，收集层仍各写一份：存储器报告整列 N/A</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/共享可预测工作目录被并行流程改写产物中途消失内容寻址照单全收/">共享可预测工作目录被并行流程改写：产物中途消失，内容寻址照单全收</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/发布门禁每天红生成快照与生成器输出比比的是时间戳/">发布门禁每天红：生成快照与生成器输出比，比的是时间戳</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=「声明了却没用」的变量名 lint 报出上万条噪声：共享 VAR 声明与 TYPE 块淹没 4 条真信号">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

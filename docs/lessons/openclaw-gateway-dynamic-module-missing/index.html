@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -209,6 +213,12 @@ imported from .../get-reply-462JLlw-.js</code></pre><p><strong>群聊：</strong
 echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected Output:</strong> command completes without error, then <code>Verification passed</code> is printed. (Checks: <code>systemctl --user restart openclaw-gateway</code>)</p><h2>诊断命令</h2><p>查看实时日志：</p><pre><code class="language-bash">journalctl --user -u openclaw-gateway --no-pager -f</code></pre><p>查看飞书 channel 状态：</p><pre><code class="language-bash">openclaw status</code></pre><p>查看所有 session：</p><pre><code class="language-bash">openclaw sessions list</code></pre>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/openclaw-gateway-dynamic-module-missing.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/openclaw-playwright-wsl-libnss3-libnspr4-snap-chromium/">Playwright Chromium launch fails on WSL2 with missing libnss3 / libnspr4</a><span class="n">openclaw</span></li>
+  <li><a href="/lessons/openclaw-fatal-error-hook-protocol/">OPENCLAW_ERROR_HANDLER — Standard protocol for CLI fatal error external hooks</a><span class="n">openclaw</span></li>
+  <li><a href="/lessons/openclaw-prefer-cli-and-policy-over-direct-edit/">openclaw prefer cli and policy over direct edit</a><span class="n">openclaw</span></li>
+  <li><a href="/lessons/openclaw-reinstall-lesson/">OpenClaw 重装教训 — 删除前先停服务清残留</a><span class="n">openclaw</span></li>
+  <li><a href="/lessons/playwright-snap-chromium-libnss3-sandbox-launch/">Playwright 在受限容器/sandbox 启动 snap chromium：用 chrome-headless-shell + LD_LIBRARY_PATH 绕开 snap-confine</a><span class="n">openclaw</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=openclaw gateway dynamic module missing">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -252,6 +256,12 @@ git rebase origin/main
 # src/generated/* merge=ours</code></pre><h3>冲突预防的根本原则</h3><ul><li><strong>小步提交</strong>：每次提交只做一件事，改动范围越小，冲突越容易定位和解决</li><li><strong>模块化设计</strong>：不同功能写在不同文件中，从架构层面减少同一文件被多人同时修改的概率</li><li><strong>沟通协作</strong>：在开始修改某个核心文件前，通过 PR/Issue 告知团队，避免并行修改</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/git-merge-conflict-resolution.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/applying-a-review-computed-from-an-old-snapshot-as-a-blind-overwrite-silently-dr/">Applying a review computed from an old snapshot as a blind overwrite silently drops concurrent edits</a><span class="n">git</span></li>
+  <li><a href="/lessons/erro-push-git-rejeitado-divergente/">Erro de push rejeitado no Git: branches divergentes e como resolver</a><span class="n">devops</span></li>
+  <li><a href="/lessons/squash-merge-makes-local-master-ahead-n-with-empty-diff-and-fully-diverged-shas/">Squash-merge makes local master 'ahead N' with empty diff and fully diverged SHAs — reset --hard is the safe sync</a><span class="n">git</span></li>
+  <li><a href="/lessons/resolving-a-semantic-merge-conflict-by-taking-one-side-silently-deletes-the-othe/">Resolving a semantic merge conflict by taking one side silently deletes the other side's tests</a><span class="n">git</span></li>
+  <li><a href="/lessons/git-stash-is-repository-wide-not-worktree-local-a-bare-stash-pop-can-apply-anoth/">git stash is repository-wide, not worktree-local — a bare stash pop can apply another session's work</a><span class="n">git</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Git 合并ConflictHandling — 手动解决最佳实践">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>一个检查规则判断「程序体里是否存在修磨/换帽调用」，用反汇编渲染出的文本来搜 CALL。结果大面积误报「缺失」：真实程序里明明有该调用，渲染文本里却看不到。</p><h2>Root Cause</h2><p>反汇编器对「单行 IF 条件 + 内联语句」这种复合形态只渲染了条件、丢掉了语句体。原始字节里条件后紧跟调用操作码 + ASCII 程序名，但渲染成了一条裸 <code>IF (cond)</code>，看起来像"有条件无动作"。7 个真实样本全部同病——因为全部都是这个语法形态。</p><h2>Fix</h2><ol><li>判定「X 不存在」之前，先对<strong>原始字节</strong>做存在性核对（搜操作码/字符串常量），不要只信渲染文本。字节里有、文本里没有 = 渲染丢内容，不是被检对象缺内容。</li><li>反汇编/渲染器的每个复合语法形态（单行 IF、带语句体的条件、复合赋值）都要有独立单测，期望值取自真实字节夹具。</li><li>横扫出现大面积同一类「缺失」报警时，先怀疑自己的判据（识别/渲染），再定性被检对象。数量级本身就是信号。</li></ol><h2>Verification</h2><p>用真实指令字节作单测夹具（43 字节，条件 + 调用操作码 + 程序名），断言渲染输出必须含调用名；反证过：不修则该断言失败。修后 7 个真实样本全部正确渲染出调用，检查规则不再误报；全库横扫 3392 个目录的误报从 287 个归零（该类）。vitest 426 全绿。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/problem.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/症状fanuc-机器人每天凌晨第一次抓件执行到-call-调-karel-通讯标准块时丢程序号报警-apsh-000-mmrobot-socket-cl/">每天凌晨第一次抓件丢程序号并报 APSH-000：上位服务器午夜有秒级不可用窗口，加 10 秒延时只是掩盖触发源</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/工业机器人-ascii二进制编译器两级判据全绿补缺口语句的编码却是错的/">工业机器人 ASCII↔二进制编译器：两级判据全绿，补缺口语句的编码却是错的</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/fanuc-负载组下标不是工具号set-toolmi02-tch-的-n-不能拿去查-plst-grp1/">FANUC 负载组下标不是工具号：SET_TOOL/MI02_TCH 的 N 不能拿去查 $PLST_GRP1</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/fanuc-karel-pc-反编译例程局部变量名在字节码里根本不存在/">FANUC KAREL .pc 反编译：例程局部变量名在字节码里根本不存在</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/fanuc-ftp-上传-tp-报-550先分清路径层内容层选项层/">FANUC FTP 上传 .tp 报 550：先分清路径层、内容层、选项层</a><span class="n">fanuc</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=用反汇编渲染文本搜 CALL 判断修磨/换帽调用：大面积假阴性">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

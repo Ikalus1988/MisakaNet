@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -239,6 +243,12 @@ jobs:
       --subject "Auto-merge #$PR: $TITLE"</code></pre><h3>5. DCO Pre-flight Removal</h3><p>Standalone DCO check (<code>dco-check.yml</code>) is authoritative. The audit workflow's internal DCO pre-flight for fork PRs uses <code>git log origin/main..HEAD</code> which produces false positives on GitHub's merge commits. <strong>Remove it</strong> — let the standalone DCO check own that gate.</p><h2>Lesson</h2><h2>Verification</h2><ol><li>Submit a quality-scored PR (score ≥ threshold) that passes all CI — confirm auto-merge triggers</li><li>Submit a low-quality PR (score below threshold) — confirm it is rejected before test suite runs</li><li>Submit a fork PR with all CI green — confirm manual merge is required (auto-merge skipped)</li><li>Verify the shadow branch auto-syncs with base branch after merge</li><li>Check <code>deps.lock</code> is updated alongside the shadow branch diff</li></ol><ul><li>Manual merge doesn't scale with AI agent contributors — automate everything after the test suite</li><li>Fork PR secrets restriction means auto-merge only works for same-repo PRs; fork PRs fall back to manual merge</li><li>Quality scoring before tests saves CI minutes on low-effort submissions</li><li>Shadow branch is "nice to have" — the probe-and-skip pattern prevents fork PR failures</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/core/auto-merge-ci-pipeline.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/ci-fork-pr-no-comment-token/">GitHub Actions: a fork PR can never receive the comment that explains its red check</a><span class="n">devops</span></li>
+  <li><a href="/lessons/a-fork-prs-workflow-run-is-created-as-action-required-the-suite-exists-and-never/">A fork PR's workflow run is created as action_required: the suite exists and never executes</a><span class="n">ci</span></li>
+  <li><a href="/lessons/github-token-cannot-push-workflow-files/">GITHUB_TOKEN cannot push changes to .github/workflows/** — your bot job will fail at push time</a><span class="n">devops</span></li>
+  <li><a href="/lessons/ci-push-triggered-bot-races-generated-artifact/">Push-triggered bot workflow races itself: `|| true` hides rebase conflict and leaves detached HEAD</a><span class="n">devops</span></li>
+  <li><a href="/lessons/docker-multi-stage-build-oom-killed-with-exit-code-137-on-github-actions/">Docker multi-stage build OOM-killed with exit code 137 on GitHub Actions</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Auto-Merge CI Pipeline — DCO, Quality Score, Shadow Branch, Dynamic Deps, Auto-Merge">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

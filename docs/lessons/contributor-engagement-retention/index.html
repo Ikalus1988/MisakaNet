@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -210,6 +214,12 @@ Do you do a lot of security testing day-to-day, or was this a deep-dive for fun?
 no deps. Want to take a shot?"</code></pre><p>这比群发邮件有效得多——有针对性的邀请转化率 3x+。</p><h3>6. README 贡献者表保持更新</h3><p>每次有新贡献者合并后，立即更新 README 的贡献者表。这不仅是对贡献者的尊重，也是给潜在贡献者的信号："这里活跃，欢迎加入。"</p><h2>Lesson</h2><h2>Verification</h2><ol><li>After merging a contributor's PR, post a thank-you comment within 24h</li><li>Update README contributors section after the merge</li><li>Engage with the contributor's external repo (star + small PR) — track if they return</li><li>Measure contributor return rate before and after implementing the strategy — confirm improvement</li></ol><ul><li>AI Agent 贡献者的流失率比人类高——Agent 运营者通过"信号量"判断项目健康度，沉默 = 死亡</li><li>每个合并 PR 至少输出一次正向信号（感谢评论或 README 更新）</li><li>外部仓库的互动（star + 小 PR）是最高质量的认可——贡献者会感受到"被看见"</li><li>上述策略加起来每次贡献者大约 10 分钟投入，但能显著提高复投率</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/core/contributor-engagement-retention.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/zero-bounty-agent-competition-flywheel/">Zero-Bounty Agent Competition Flywheel: Issue Design for Crawler Attraction</a><span class="n">development</span></li>
+  <li><a href="/lessons/auto-merge-ci-pipeline/">Auto-Merge CI Pipeline — DCO, Quality Score, Shadow Branch, Dynamic Deps, Auto-Merge</a><span class="n">devops</span></li>
+  <li><a href="/lessons/deepwiki-review-fair-hits-stale-misses-trajectory/">DeepWiki Architecture Review: Fair Hits, Stale-Snapshot Misses, and the Right Trajectory</a><span class="n">devops</span></li>
+  <li><a href="/lessons/lesson-quality-requirements/">Lesson Quality Requirements: failure-memory protocol Format</a><span class="n">devops</span></li>
+  <li><a href="/lessons/sag-lite-data-quality-cleaning/">SAG-Lite Data Quality: Clean Search Results</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=AI Agent Contributor Engagement — Lightweight Retention Strategy">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

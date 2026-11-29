@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -214,6 +218,12 @@ return new Response(JSON.stringify({
 }), { status: 200 });</code></pre><p>…and then assert the success path, because an unasserted success path is what lets a wrong fixture survive: a valid path returns its body, with no error code, after exactly one upstream request.</p><h2>Verification</h2><ul><li>The corpus case fails when the pattern is narrowed again: restoring <code>[A-Za-z0-9]</code> makes <code>every lesson file in this checkout passes the path guard</code> red on the Korean filename — the mutation is the proof that the rule is about the data.</li><li>Counts on the same checkout: <strong>458</strong> <code>lessons/<strong>/*.md</code> files, **411</strong> ids in the index, 16 tests in the file, all green; the whole worker suite is 490 passed / 1 skipped.</li><li>Production after deploy, one call each way: an existing path and its id return content, a non-existent one returns <code>lesson_not_found</code>, and a repository file that is not a lesson returns <code>invalid_lesson_path</code>.</li></ul><h2>Notes</h2><ul><li>The same pattern appears wherever an id or slug is validated: an index that accepts community content will eventually hold non-ASCII names, emoji, or a leading digit, and none of those are security-relevant.</li><li>If the guard must fail closed on some <em>syntax</em>, make the failure about structure and say what the shape is. "Malformed" for a value that exists is the most expensive error a read API can return, because the caller has no way to tell that from a typo.</li><li>Related: <code>workers/get-lesson-guard.test.mjs</code> (corpus + index cases, success path), <code>lessons/core/an-error-code-that-says-retry-cannot-carry-a-not-found.md</code> (the companion defect in the same call), <code>lessons/contrib/benchmark-honesty-simulated-vs-real.md</code> (why a simulated scenario is not the corpus).</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/core/allowlist-must-be-tested-against-the-corpus.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/an-assertion-that-cannot-fail-is-not-a-test-five-shapes-it-took-in-one-working-s/">An assertion that cannot fail is not a test — five shapes it took in one working session</a><span class="n">testing</span></li>
+  <li><a href="/lessons/a-fixture-dated-six-days-ago-is-a-test-that-reddens-main-on-its-own/">A fixture dated six days ago is a test that reddens main on its own</a><span class="n">testing</span></li>
+  <li><a href="/lessons/识别规则照应该怎么命名写正则横扫真实语料时漏检与误报一起爆发/">识别规则照「应该怎么命名」写正则，横扫真实语料时漏检与误报一起爆发</a><span class="n">development</span></li>
+  <li><a href="/lessons/正则移植pcre-的-z-在-javascript-里是字面量-z一切含-z-的内容被静默截断/">正则移植：PCRE 的 \Z 在 JavaScript 里是字面量 Z——一切含 Z 的内容被静默截断</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/macos-的-grep-是-bsd-版不支持-搜出来是空的看着像文件里没有/">macOS 的 grep 是 BSD 版不支持 `\|`：搜出来是空的，看着像「文件里没有」</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=An allowlist that rejects real data is worse than no validation — test the rule against the corpus">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

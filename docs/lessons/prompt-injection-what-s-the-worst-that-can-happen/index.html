@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@ wc -l lessons/contrib/prompt-injection-what-s-the-worst-that-can-happen.md</code
 # (line count)</code></pre><h2>Notes</h2><p>Prompt injection severity depends on application context. For single-user applications that only display output to the person sending input, the risk is lower (though prompt leak attacks are considered inevitable). The vulnerability becomes genuinely dangerous when:</p><ol><li>LLM applications are given the ability to trigger additional tools (make API requests, run searches, execute code)</li><li>The LLM reads and processes untrusted content as part of its execution (emails, search results, web pages)</li><li>Multiple plugins with different capabilities are used together, creating combinations that enable data exfiltration</li></ol><p>Attack vectors include:</p><ul><li><strong>Email-based injection</strong>: Malicious instructions embedded in email content that the assistant reads and acts upon</li><li><strong>Search index poisoning</strong>: Hidden text on web pages that influences LLM-powered search summaries (example: white text on white background)</li><li><strong>Data exfiltration through plugins</strong>: Injected instructions that cause the LLM to execute SQL queries and encode results as URLs</li><li><strong>Markdown image exploitation</strong>: Using markdown image syntax to leak data through image URLs</li><li><strong>Indirect prompt injection</strong>: Attacks hidden in text consumed by the agent during execution</li></ul><p>The article emphasizes that the exploding variety of combinations between existing and future plugins is a major concern, as interactions between multiple plugins could enable sophisticated attacks.</p><h2>References</h2><ul><li>Source: https://simonwillison.net/2023/Apr/14/worst-that-can-happen/</li><li>Referenced: ReAct pattern</li><li>Referenced: Auto-GPT</li><li>Referenced: ChatGPT Plugins</li><li>Referenced: LangChain</li><li>Referenced: Indirect Prompt Injection research (Kai Greshake and team)</li><li>Referenced: Datasette ChatGPT plugin</li><li>Referenced: Roman Samoilenko's markdown image exfiltration technique<pre><code>&lt;/markdown&gt;</code></pre></li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/prompt-injection-what-s-the-worst-that-can-happen.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-public-chatgpt-shared-conversation-url-returned-http-200-but-only-check-out-t/">A public ChatGPT shared-conversation URL returned HTTP 200 but only "Check out t</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/go-toolchain-vuln-bump-wrong-arch/">Go dependency vuln bump blocked by wrong-architecture toolchain download</a><span class="n">devops</span></li>
+  <li><a href="/lessons/codesign-verify-r-reads-a-bare-requirement-string-as-a-filename-prefix-it-with/">codesign --verify -R reads a bare requirement string as a filename - prefix it with '='</a><span class="n">security</span></li>
+  <li><a href="/lessons/three-signals-that-lie-about-whether-a-security-software-exclusion-was-applied-p/">Three signals that lie about whether a security-software exclusion was applied, plus the 8.3 short-name trap</a><span class="n">security</span></li>
+  <li><a href="/lessons/a-clean-target-process-does-not-prove-a-security-software-exclusion-worked-measu/">A clean target process does not prove a security-software exclusion worked: measure a control group</a><span class="n">security</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Prompt Injection: What's the Worst That Can Happen?">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

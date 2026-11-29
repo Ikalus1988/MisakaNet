@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -198,6 +202,12 @@ released v2 row 862 has seq gap (expected 862, got 839)
 (raw log: ~/.dsh/sessions/&lt;workspace&gt;&lt;PATH&gt;)</code></pre><p>同一个文件用 zstd 解压完全正常（885 个帧、1647 行 JSON 全部可解析），<code>undo_scan</code> 也判 ok——所以"文件损坏"是假象，坏的是事件序号连续性。</p><h2>Root Cause</h2><p>DSH 把会话日志写成"多帧 zstd 拼接的 JSONL"，加载时要求第 i 条事件的 <code>seq === i</code>（严格单调、无缺号、无重号）。</p><p>本例实际时间线：turn 5 在 seq 838 结束 → 10:52 会话被重新打开，写入一段新开头并在 11 秒内结束 turn 6（seq 839–861）→ 12:05 又从 <strong>seq 839</strong> 重新起头，跑了真正的 turn 6（到 seq 1226），之后的 turn 7–10 一路写到 seq 1622。</p><p>也就是说 <strong>seq 839–861 这 23 条被写了两次、内容不同</strong>：第一次是 10:52 被取代的分支，第二次是 12:05 重跑后的版本。恢复/重开时没有先把上一段未提交的行截断，就沿用了同一个 seq 起点，于是日志里出现"同一个序号段出现两遍"，加载器在第 863 行读到 seq 839（期望 862）直接抛错。</p><h2>Fix</h2><p>手动修复步骤（已验证）：</p><ol><li>备份原文件（<code>session.v4.jsonl.zstd.bak-&lt;时间戳&gt;</code>）。</li><li>用 Node ≥22 的 <code>zlib.zstdDecompressSync</code> 逐帧解码：按 zstd 帧魔数 <code>28 B5 2F FD</code> 扫描偏移切分（DSH 写的是多帧拼接），每帧解码成文本，拼起来就是 JSONL。</li><li>定位重复的 seq 段：按行序统计 <code>seq</code>，找出回退点（本例 seq 从 861 掉回 839），把重复的 23 行所在的那 5 个连续帧找出来（帧内必须全是重复行，边界才干净）。</li><li>删掉"被后一次重跑取代"的那一份帧，其余帧<strong>按原始字节原样拼接</strong>（不要重新压缩，避免引入新差异），写回文件。</li><li>校验不变量：第一行是 <code>{"type":"session","version":4,...}</code> 头；其后第 i 条事件必须满足 <code>seq === i</code>（0 起），无重号无缺号，最后一行应是 <code>turn/end</code>。</li><li>收尾：<code>undo_scan</code> 应为 ok；重新打开该对话，DSH 会追加一条 <code>session/end-seed</code>（seq = 原最大 seq + 1），这说明加载器接受了修复后的日志。</li></ol><h2>Verification</h2><p>修复后：解码出的行数 = 1（头）+ 最大 seq + 1，逐行 <code>seq === i</code> 全部成立、无重号缺号；<code>undo_scan</code> 该会话报 ok；重新打开该对话时 DSH 能正常追加下一条事件（<code>session/end-seed</code>，seq = 原最大值+1），历史完整显示到最后一轮。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dshdeepseek-harness某个工作区的历史对话打不开界面报-同一个文件用-zstd.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/批量导入批量修改路径只写业务字段没有触发派生状态冗余状态列重算产生字段已改状态还是旧值的自相矛盾数据接口-200页面无报错-症状台账系统/">批量导入/批量修改路径只写业务字段，没有触发派生状态（冗余状态列）重算，产生"字段已改、状态还是旧值"的自相矛盾数据，接口 200、页面无报错。 症状：台账系统</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/minecraft-121-1201-移植手持设备padmp4的离屏-gui交互正常画面全黑-连背景填充色都看不见-上一/">Minecraft 1.21 → 1.20.1 移植：手持设备（Pad/MP4）的**离屏 GUI"交互正常、画面全黑"** —— 连背景填充色都看不见。 上一</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/一个-minecraft-移植工程有两个-gradle-工程外观层-ncpb-1201产物-127-kb与移植组装层-ncpb-asse/">一个 Minecraft 移植工程有两个 Gradle 工程：外观层 `ncpb-1.20.1`（产物 **127 KB**）与移植组装层 `ncpb-asse</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/给-jar-做-mixin-手术的构建脚本里有一套自建静态门禁校验-at-注入目标串injectredirect-处理器签名/">给 jar 做 Mixin 手术的构建脚本里有一套**自建静态门禁**（校验 `@At` 注入目标串、`@Inject`/`@Redirect` 处理器签名、`</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/一个调度插件用-post-run-dryruntrue-触发只看不发的手动预览结果邮件真的发出去了-root-cause-编排函数先算出-c/">一个调度插件用 POST /run {"dryRun":true} 触发"只看不发"的手动预览，结果邮件真的发出去了。 Root Cause 编排函数先算出 c</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=DSH（DeepSeek Harness）某个工作区的历史对话打不开，界面报： 同一个文件用 zstd 解压完全正常（885 个帧、1647 行 JSON 全部">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

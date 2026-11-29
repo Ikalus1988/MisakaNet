@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -223,6 +227,12 @@ for old_name in dirty_names:
 echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected Output:</strong> command completes without error, then <code>Verification passed</code> is printed. (Checks: <code>CASE WHEN</code>)</p><h2>Notes</h2><ul><li><strong>The normalization function MUST be shared</strong> between ETL, migration script, and any other code that touches identifiers. If you copy-paste the prefix list, it will diverge.</li><li><strong>Prefix matching must be ordered by length (longest first)</strong> to avoid short-prefix false matches (e.g., <code>FE</code> matching before <code>FE66</code>).</li><li><strong>SELECT queries are not affected</strong> by this issue — only <code>GROUP BY</code> and <code>JOIN</code> on the inconsistent column produce wrong results.</li><li><strong>This pattern applies to any ETL that derives identifiers from filenames</strong>, not just robot names. Common cases: station names, line names, product codes.</li><li>The <code>CASE WHEN</code> in Layer 3 can be removed once Layer 1 is proven stable across multiple ETL runs.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/data-quality-three-layer-fix-pattern.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-weak-signal-sample-can-raise-a-factors-relative-contribution-while-its-auc-fal/">A weak-signal sample can raise a factor's relative contribution while its AUC falls</a><span class="n">data</span></li>
+  <li><a href="/lessons/a-file-count-is-not-an-entity-count-three-layer-dedup-and-short-names-collide-ac/">A file count is not an entity count: three-layer dedup, and short names collide across lines</a><span class="n">data</span></li>
+  <li><a href="/lessons/data-capping-equals-forging-data/">数据封顶=伪造数据：超出阈值应剔除而非截断</a><span class="n">data</span></li>
+  <li><a href="/lessons/bi-平台-sql-按线体班次-group-by-汇总生产数据时欠料堵线时长一列写成-abdt-asdt-as/">BI 平台 SQL 按线体+班次 GROUP BY 汇总生产数据时，欠料/堵线时长一列写成 `(a.bdt + a.sdt) as '...'`</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/编译反编译的文本等价比对必须先剔除生成时刻字段raw-比对恒假实测-024/">编译→反编译的文本等价比对必须先剔除生成时刻字段：raw 比对恒假（实测 0/24）</a><span class="n">testing</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Data Quality Fix: Always Keep Three Layers (DB + ETL + Query)">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

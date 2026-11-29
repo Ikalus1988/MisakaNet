@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <p>Large question intakes submitted via the DSH MCP sidebar were being prematurely truncated to 2,000 characters, dropping vital stack traces and multi-turn debug context before issue creation.</p><h2>Problem</h2><p>When developers submit long diagnostic dumps or complex bug reports exceeding 2,000 characters through the remote MCP intake interface, incoming issue bodies were hard-clipped:</p><pre><code>Submitted 22,690 chars should arrive in full at GitHub, NOT clipped to 2000.</code></pre><p>The truncation discarded logs, configuration snippets, and multi-file context, leaving maintainers unable to reproduce the reported errors.</p><h2>Root Cause</h2><p>Early implementations of the intake handler and sidebar fragment assembler applied a conservative 2,000-character ceiling to guard against memory bloat. As the agent architecture evolved to support complete traceback logs and rich markdown payloads, this hardcoded slicing limit remained unadjusted, creating a silent truncation bottleneck during message serialization.</p><h2>Fix</h2><ol><li>Raised the intake text cap and body fragment assembly limit from 2,000 to 60,000 characters across the intake ingest pipeline (#2816, #2829).</li><li>Implemented chunked multi-fragment streaming assembly for incoming payload buffers to prevent buffer overflow.</li><li>Added automated intake payload length validation ensuring payloads up to 60,000 characters pass end-to-end to GitHub issue creation without data loss.</li></ol><h2>Verification</h2><p>Run the intake kinds audit script to confirm payload handling is healthy across all intake sources:</p><pre><code class="language-bash">python scripts/audit_intake_kinds.py</code></pre><p>Expected output:</p><pre><code>Auditing intake kinds and payload caps... OK: All intake types valid.</code></pre>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/core/intake-text-cap-body-assembly-truncation-fix.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-silent-truncation-in-the-mcp-intake-worker-fixed-four-times-each-time-at-the-n/">A silent truncation in the MCP intake worker, fixed four times, each time at the next cap</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/dsh-的-dsh-mcp-client-行缺-transport-字段时服务显示-active-但永远-disconnected/">DSH 的 dsh-mcp-client 行缺 transport 字段时服务显示 active 但永远 disconnected</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/dsh-hindsight-插件守护进程反复-daemon-start-timeout-180s9077-econnrefuseduvx-hindsight-e/">DSH Hindsight 插件守护进程反复 `daemon start timeout (180s)`、9077 ECONNREFUSED：uvx `hindsight-embed@latest` 每次冷启动都要重解析索引并整包重装</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/mcp-intake-no-account-submission/">MCP intake: agents submit failures without GitHub account</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/mcp-question-answer-pull-delivery/">Async question answers are pulled, not pushed (stateless MCP)</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Intake Text Cap and Body Assembly Truncation Fix">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

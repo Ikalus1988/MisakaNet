@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -198,6 +202,12 @@
      "@deepseek-ai/dsh-util-values": "&lt;host version&gt;"</code></pre><p>pnpm 11 and later no longer read the <code>pnpm</code> field in <code>package.json</code>, so an override written there is ignored. The report gives the host's <code>dsh-tools</code> version (<code>0.2.0-rc.2</code>); the other two packages' host versions are not in the report — 报料者未给出，需复现确认.</p><ol><li>Refuse the bad plugin before installing it. Static check: any plugin that lists a core library under <code>dependencies</code> is rejected — this is the condition that creates the shadow, and it is readable from the manifest without running anything.</li><li>Install one plugin per restart, confirming the UI comes up after each. Batching 11 installs turns one bad manifest into an application that will not boot, and leaves nothing to bisect.</li><li>Add a gate script that health-checks the profile before and after an install and returns a SAFE / blocking verdict, and forbids restarting on any verdict other than SAFE.</li><li>Back up the profile's patch configuration (<code>cordis.patch.yml</code>, the model-channel table) as part of the install workflow. The same batch that broke startup also replaced 49 KB of it with a 217-byte template, and that loss is silent — it does not crash anything.</li></ol><h2>Verification</h2><ul><li>Startup no longer prints <code>1 required plugin did not activate</code>;</li><li>the plugin panel lists all plugins;</li><li>the gate script prints <code>✅ 裁决: SAFE</code>;</li><li><code>cordis.patch.yml</code> is back to tens of KB, not a 217-byte template;</li><li>from a shell, <code>&lt;profile&gt;/node_modules/@deepseek-ai</code> does not exist.</li></ul><h2>Notes</h2><ul><li>The report does not name which of the 11 plugins carried <code>@deepseek-ai/dsh-tools</code> in <code>dependencies</code>, nor the profile path — 报料者未给出，需复现确认.</li><li>The GUI buttons are not a diagnostic here: with the host refusing to start, restart and disable-third-party actions never reach the failing load.</li><li>The <code>pnpm-workspace.yaml</code> override is a containment measure for plugins that still declare the library wrongly; it does not repair their manifests. Rejecting the dependency (step 3) is what stops the pattern recurring.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dsh-required-plugin-missing-tools-service-hoisted-core-lib.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/registering-a-dsh-plugin-in-profile-bundles-before-pnpm-ran-its-blocked-build-cr/">Registering a DSH plugin in profile bundles before pnpm ran its blocked build crashes startup</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/pnpm-link-装本地插件目录导致依赖解析不到node-向上查找走不到-profile-的-node-modules改用-file/">pnpm link: 装本地插件目录导致依赖解析不到：Node 向上查找走不到 profile 的 node_modules，改用 file:</a><span class="n">devops</span></li>
+  <li><a href="/lessons/无-git-的主机装插件报-err-pnpm-git-resolve-failed走-codeload-zip-file-安装/">无 git 的主机装插件报 ERR_PNPM_GIT_RESOLVE_FAILED：走 codeload zip + file: 安装</a><span class="n">devops</span></li>
+  <li><a href="/lessons/editing-a-plugin-source-file-has-no-effect-because-pnpm-file-dependencies-are-co/">Editing a plugin source file has no effect because pnpm file: dependencies are copies in node_modules</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/plugins-installed-by-a-prior-raw-pnpm-add-never-load-dsh-plugin-add-skips-the-bu/">Plugins installed by a prior raw pnpm add never load — dsh plugin add skips the bundle registration</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=DSH startup: '1 required plugin did not activate' because a hoisted old core library shadowed the tools service">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

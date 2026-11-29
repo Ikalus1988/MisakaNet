@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -213,6 +217,12 @@ adb shell "grep -e libnb -e houdini -e 'Invalid.state' /sdcard/l.txt"
 adb shell "dumpsys window | grep mCurrentFocus"   # the app's activity is really in the foreground</code></pre><p>The <code>EM_AARCH64</code> count is the pass/fail criterion: it is 0 only when the translator actually loaded, so it fails for exactly this defect and cannot be satisfied by the app merely starting and immediately crashing again. The <code>mCurrentFocus</code> check is what distinguishes "no ABI error" from "the app is actually usable".</p><h2>Notes</h2><ul><li>Domain note: filed under <code>android</code>. The failure is emulator- and framework-specific, but the diagnostic pattern generalizes: on any translated Android build, an <code>EM_AARCH64/EM_X86_64</code> mismatch is a loader verdict, and the <code>nativebridge</code> line above it says whether translation was ever available.</li><li>The name of the module is the actionable part. A "hide Zygisk" tool that rewrites <code>/apex/.../libnativebridge.so</code> is incompatible with translation layers by construction; the ordering to check is always: did the bridge open (libnb), did houdini load, only then did the app run.</li><li><code>UnsatisfiedLinkError</code> naming the <em>app's</em> library sends you to the app's ABI packaging. The two <code>nativebridge</code> lines are the evidence that the problem is one layer below the app.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/zygiskassistant-breaks-houdini-arm-translation-on-mumu.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/步道乐跑在-mumu-安卓15x86-64-上闪退加固壳被-houdini-翻译崩溃-可见-su-触发自毁/">步道乐跑在 MuMu 安卓15(x86_64) 上闪退：加固壳被 houdini 翻译崩溃 + 可见 su 触发自毁</a><span class="n">android</span></li>
+  <li><a href="/lessons/在-mumu-模拟器android-15-x86-64里给-keep-配置-locationspoofer-模拟定位含-app-界面确认不生效的坑/">在 MuMu 模拟器（Android 15 / x86_64）里给 Keep 配置 LocationSpoofer 模拟定位（含 App 界面「确认」不生效的坑）</a><span class="n">android</span></li>
+  <li><a href="/lessons/受限环境下-adb-无法生成-adbkey预置一把私钥让它只读不写/">受限环境下 adb 无法生成 adbkey：预置一把私钥让它只读不写</a><span class="n">devops</span></li>
+  <li><a href="/lessons/hma隐藏应用列表在-mumu-android-15-上模块已激活-系统服务未运行且界面冻结vector-从未把它注入-system-server/">HMA（隐藏应用列表）在 MuMu Android 15 上「模块已激活 / 系统服务未运行」且界面冻结：Vector 从未把它注入 system_server</a><span class="n">android</span></li>
+  <li><a href="/lessons/mumu-模拟器里没有-sukernelsu-的-ksud-被改名-systemxbindusk用-busybox-顶替-su-才能让-app-拿到-root/">MuMu 模拟器里没有 su（KernelSU 的 ksud 被改名 /system/xbin/dusk）——用 busybox 顶替 su 才能让 App 拿到 root</a><span class="n">android</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=ZygiskAssistant breaks MuMu's houdini ARM translation, so arm64-only apps crash with EM_AARCH64 instead of EM_X86_64">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

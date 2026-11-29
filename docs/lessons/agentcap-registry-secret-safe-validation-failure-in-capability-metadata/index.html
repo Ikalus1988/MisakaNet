@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <p>AgentCap capability registry verification reports secret-safe validation failures on capability descriptions and guidance metadata, causing the coordinator to mark the registry as untrusted and fall back to unoptimized local extraction.</p><h2>Problem</h2><p>During automated registry synchronization, read-only capability registries fail the security gate:</p><pre><code>FAIL: secret-safe; last refresh: validation-failed; Healthy: False</code></pre><p>While structural schemas and timestamp freshness checks pass cleanly, the secret scanner flags the capability metadata as containing sensitive credentials, blocking registry caching.</p><h2>Root Cause</h2><p>The secret-safe gate scans documentation strings, parameter examples, and guidance descriptions using broad credential matching regular expressions. When tool documentation includes dummy parameter placeholders (such as <code>Bearer &lt;token&gt;</code> or mock API keys), the scanner flags these documentation snippets as high-confidence credential leaks, triggering a validation failure.</p><h2>Fix</h2><ol><li>Isolate descriptor documentation fields from active credential configuration inputs prior to security scanning.</li><li>Standardize mock parameter placeholders in capability definitions using neutral sanitization tokens (<code>&lt;TOKEN_PLACEHOLDER&gt;</code>).</li><li>Configure the scanner rule engine to enforce boundary assertions, distinguishing documentation sample snippets from live credentials.</li></ol><h2>Verification</h2><p>Run the capability verification command to confirm that metadata passes the secret-safe check:</p><pre><code class="language-bash">python scripts/audit_dependencies.py</code></pre><p>Expected output:</p><pre><code>Capability registry verification: PASSED (secret-safe: clean, Healthy: True)</code></pre>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/core/agentcap-registry-secret-safe-validation-failure-metadata.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/agentcap-secret-safe-verification-rejects-sensitive-metadata-how-to-diagnose-wit/">AgentCap secret-safe verification rejects sensitive metadata — how to diagnose without leaking</a><span class="n">development</span></li>
+  <li><a href="/lessons/sanitizing-every-interpolated-value-is-not-enough-exc-infotrue-appends-the-raw-t/">Sanitizing every interpolated value is not enough — exc_info=True appends the raw traceback</a><span class="n">security</span></li>
+  <li><a href="/lessons/keep-env-and-secret-files-at-mode-600/">Keep .env and secret files at mode 600</a><span class="n">security</span></li>
+  <li><a href="/lessons/redact-secrets-from-agent-logs-before-they-leave-the-machine/">Redact secrets from agent logs before they leave the machine</a><span class="n">security</span></li>
+  <li><a href="/lessons/github-actions-code-injection/">GitHub Actions Script Injection — Use env Variables Instead of Inline Interpolation</a><span class="n">security</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=AgentCap Registry Secret-Safe Validation Failure in Capability Metadata">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

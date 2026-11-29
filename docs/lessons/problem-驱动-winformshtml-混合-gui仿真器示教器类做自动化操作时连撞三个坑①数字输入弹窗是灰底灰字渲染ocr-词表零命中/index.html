@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>驱动 WinForms/HTML 混合 GUI（仿真器示教器类）做自动化操作时连撞三个坑：①数字输入弹窗是灰底灰字渲染，OCR 词表<strong>零命中</strong>（连标题都读不出），基于词的定位器全废；②OCR 词表里还存在<strong>同名诱饵词</strong>（界面别处的图形小字恰好读成目标词），词法点击点中诱饵、后续操作全部空跑且无断言一路放行；③点击目标正确但<strong>偶发不响应</strong>（浮层渲染时机），单次点击+断言会随机失败。</p><h2>Root Cause</h2><p>该类界面的可点击元素大量是图形小字/灰阶渲染，超出 OCR 二值化识别能力；同时界面多处出现相同字样的图标（工具栏/磁贴/按钮），词级匹配天然多义。点击不响应源于浮层/异步渲染窗口期，单击时序不鲁棒。</p><h2>Fix</h2><p>三件套：①OCR 盲区元素改<strong>实测锚点</strong>（相对容器坐标，窗口移动自适应），弹窗内按键全部锚点化；②「动作生效」判据弃用 OCR，改<strong>区域像素哈希变化</strong>（点前/点后抓同一区域比对，辅以特征像素如白色输入框）；③所有导航点击<strong>幂等重试</strong>（点击→验证→不中重找目标再点，2-3 次），验证失败显式 raise 而非静默继续。</p><h2>Verification</h2><p>重放原失败流程：数字弹窗能被哈希判据确认打开、数字经锚点打输入框、诱饵词不再被点（词法仅作兜底且点击后同样验哈希）、单次点击抖动被重试吸收，整链断言零静默放行。</p><p>重放原流程：弹窗由哈希变化确认开启、数字经锚点落输入框、点击抖动被重试吸收、每步断言显式失败不静默</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/problem-驱动-winformshtml-混合.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/桌面自动化里并发执行gui-向导构建产物与目标应用启动进程清理双双失败且报错极具误导性向导中途无提示暴毙无产物无错误日/">桌面自动化里**并发**执行「GUI 向导构建产物」与「目标应用启动/进程清理」，双双失败且报错极具误导性：向导中途无提示暴毙（无产物、无错误日</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/自动化监控-gui-向导类长任务时用目标进程的窗口还在当构建进行中判据结果把已完成坐在完成对话框上待命误判成还在干活/">自动化监控 GUI 向导类长任务时，用「目标进程的窗口还在」当「构建进行中」判据——结果把**「已完成、坐在完成对话框上待命」误判成「还在干活」</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/problem-gui-自动化里点击毫无反应有三种截然不同的病因混治会越修越糟①死会话后端控制器断连后前端-dom-照常渲染截图-ocr/">「点击毫无反应」有三种互斥病因（死会话、开关语义、渲染时序）：按坐标反复重试会把三种都治得更糟</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/symptom-gui-自动化的-ocr-突然读不到目标面板词表全是无关内容3d-视口纹理别的窗口工具栏锚点点击也全部落空或点进无关区域但用/">OCR 读屏拍的是被遮挡的可见层：词表全是别的面板，PrintWindow 直取窗口句柄才读得到真面板</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/problem-roboguidesimpro-gui里用机器人菜单关闭控制器电源打开控制器电源做正规断电时点关闭控制器电源必然在几秒内弹出非/">ROBOGUIDE 正规断电必弹 Object is no longer valid 且断电不生效，模态框还会吞掉后续所有菜单点击</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=灰底灰字让 OCR 零命中，词表里还有同名诱饵词：词法点击点中诱饵，后续操作全空跑且无断言拦截">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

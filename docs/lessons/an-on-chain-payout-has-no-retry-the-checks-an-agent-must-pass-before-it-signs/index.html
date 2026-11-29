@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -297,6 +301,12 @@ REFUSE: decimals: intent 6 but contract says 18
 REFUSE: symbol: intent 'USDC' but contract says 'WETH'</code></pre><p>Pass criterion for your own version: given an intent, it <strong>exits non-zero</strong> when the chain id, token address, decimals/ symbol, or the sign of the amount disagrees with it. A preflight that prints the numbers but does not refuse on mismatch is a log line, not a gate — and for an irreversible action, a log line is too late.</p><h2>Notes</h2><ul><li><strong>Deep dives, in the order this checklist uses them</strong>: <a href="/lessons/usdc-base-units-vs-human-amounts-agent-marketplaces-ru/">USDC base units vs human amounts</a> (long-form, Russian — it is the 1000× case in detail), <a href="/lessons/usdc-ethereum-instead-of-base-zero-eth-gas/">USDC arrived on Ethereum instead of Base with 0 ETH</a>, <a href="/lessons/taskbounty-payout-api-ok-readiness-still-fail/">TaskBounty payout POST succeeds but readiness fails</a>, <a href="/lessons/superteam-earn-api-insufficient-credits/">Superteam Earn <code>Insufficient credits</code></a>, <a href="/lessons/opire-bounty-hunting/">Opire bounty hunting</a>.</li><li><strong>Decimals are per-contract, not per-symbol.</strong> USDC and USDT are 6 on most EVM L2s; WETH and DAI are 18. Verified above: the <em>same</em> <code>decimals()</code> call returns 6 for USDC and 18 for WETH on the same chain.</li><li><strong>Testnet is not a rehearsal for mainnet identity.</strong> Base Sepolia (84532) faucet USDC has a different contract address from Base mainnet USDC (8453); "it worked on Sepolia" says nothing about the mainnet intent.</li><li><strong>Platform trust tiers</strong> (from the Opire lesson): escrow-backed (Opire via Stripe, Immunefi) &gt; platform-credit tokens &gt; unknown tokens. The advertised amount is not the expected value — the payout mechanism is.</li><li>Chinese symptom phrases this lesson answers, for retrieval: 「USDC 基本单位」「付了 1000 倍」「USDC 打到了 Ethereum 主网」「0 ETH 付 Gas」「solver_readiness」「赏金平台 payout 成功但领不到」.</li><li><code>misakanet_search</code> for the individual failures; this lesson exists to be the ordered list in front of them.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/onchain-payout-preflight-checklist.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/usdc-ethereum-instead-of-base-zero-eth-gas/">USDC пришёл в Ethereum mainnet, а нужен Base — и 0 ETH на газ</a><span class="n">crypto-ops</span></li>
+  <li><a href="/lessons/usdc-base-units-vs-human-amounts-agent-marketplaces-ru/">USDC: base units vs human amounts — агент платит 1000x или думает, что 1000 USDC это $1000</a><span class="n">crypto-ops</span></li>
+  <li><a href="/lessons/taskbounty-payout-api-ok-readiness-still-fail/">TaskBounty payout POST succeeds but solver_readiness still fails</a><span class="n">web3</span></li>
+  <li><a href="/lessons/cryptoweb3-bounty-settlement-basic-units-cross-chain-payments-gas-platform-trust/">Crypto/Web3 bounty settlement — basic units, cross-chain payments, gas, platform trust grading</a><span class="n">development</span></li>
+  <li><a href="/lessons/opire-bounty-hunting/">Opire Bounty 实战经验 — 认领、收款与信任分级</a><span class="n">crypto-ops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=An on-chain payout has no retry: the checks an agent must pass before it signs">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

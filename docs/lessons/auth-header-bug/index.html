@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -205,6 +209,12 @@ wc -l lessons/contrib/auth-header-bug.md</code></pre><p><strong>Expected Output:
 # (line count)</code></pre>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/auth-header-bug.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/百度导航-sdk-鉴权错误码-300-是网络错误230-才是包名安全码对不上/">百度导航 SDK 鉴权错误码：-300 是网络错误，230 才是包名/安全码对不上</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/dsh-desktop-will-not-start-web-authentication-failed-from-netfetch-plus-a-cookie/">DSH Desktop will not start: 'Web authentication failed' from net.fetch plus a cookie pile-up</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/npm-e403-forbidden-is-three-failures-registry-auth-scope-routing-or-a-proxy-that/">npm E403 Forbidden is three failures: registry auth, scope routing, or a proxy that never reached npm</a><span class="n">devops</span></li>
+  <li><a href="/lessons/github-sudo-email-otp-wrong-input-field/">GitHub sudo email OTP fails when the wrong input is filled</a><span class="n">github</span></li>
+  <li><a href="/lessons/github-401-credential-lookup/">GitHub API 401 后本地凭证查找顺序</a><span class="n">git</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Moorcheh API Auth Header Bug">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

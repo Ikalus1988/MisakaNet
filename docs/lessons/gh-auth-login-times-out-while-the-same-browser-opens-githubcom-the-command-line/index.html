@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -203,6 +207,12 @@ gh auth token | head -c 8                                                  # non
 test -f ~/.config/gh/hosts.yml &amp;&amp; echo credential persisted</code></pre><p>Counter-evidence that it is still broken: the browser says "device connected" while <code>gh auth status</code> reports no account and <code>~/.config/gh/</code> was never created. That is the polling step not having run to completion — rerun and wait for the CLI's own <code>✓</code> line rather than closing the window.</p><h2>Notes</h2><ul><li>The same shape appears on Linux behind a corporate proxy, and with any CLI that speaks to <code>github.com</code> directly (<code>gh</code>, <code>npm publish</code>, <code>pip</code>): the browser proves the <em>human</em> path works, never the shell's.</li><li>Diagnose by comparing two endpoints on the same host, not by restarting the proxy. A timeout on one domain with 200 on another is a routing distinction; a timeout on all of them is the network.</li><li>Related, same shape on a different host: <code>lessons/contrib/lesson-08-pip-https-proxy-clash.md</code> (pip inside WSL, proxy reachable by host IP rather than <code>127.0.0.1</code>).</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/gh-auth-device-flow-times-out-command-line-does-not-inherit-system-proxy.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/lesson-template-network/">Network Domain Lesson Template</a><span class="n">network</span></li>
+  <li><a href="/lessons/dsh-web-fetch-reports-typeerror-fetch-failed-which-names-the-wrapper-and-hides-t/">DSH web_fetch reports 'TypeError: fetch failed', which names the wrapper and hides the real cause</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/github-connectivity-4-fallbacks-从最常踩的坑到最激进方案/">GitHub Connectivity — 4 Fallbacks (从最常踩的坑到最激进方案)</a><span class="n">devops</span></li>
+  <li><a href="/lessons/codex-cli-keyring-user-interaction-is-not-allowed-diagnosis/">Codex CLI: keyring 'User interaction is not allowed' diagnosis</a><span class="n">development</span></li>
+  <li><a href="/lessons/github-release-large-asset-download-cn/">GitHub Release 大文件下载在 CN 网络超时：分段并行下载方案</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=`gh auth login` times out while the same browser opens github.com — the command line does not inherit the system proxy">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

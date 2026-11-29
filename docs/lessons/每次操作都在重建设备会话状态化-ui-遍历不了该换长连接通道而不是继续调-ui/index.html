@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>用设备自带的「网页/远程客户端」自动化时，发现一个诡异现象：<strong>每做一次操作，设备端的状态就被清空</strong>。 现象链：点一下菜单 ⇒ 菜单能开；但一按方向键，展开的子菜单就消失、状态回到原处； 设备日志显示每次交互后设备任务重新初始化（<code>… ready at …</code>）。</p><p>实测（工业机器人示教器）：网页客户端每次发键都会 <code>连接 → 送键 → 握手事件顺序错 → 断开 → 设备任务重新 ready</code> ⇒ <strong>设备任务被反复重启</strong> ⇒ 任何「先进入某状态、再在里面翻页」的操作都不可能成立 ⇒ 只能读到「刚进入状态那一瞬间的快照」。</p><h2>Root Cause</h2><p><strong>交互通道是「一次一连」的短连接</strong>：每发一个键都新建连接 ⇒ 设备把这次交互当成 「新的客户端会话」⇒ 设备端任务/会话状态重新初始化 ⇒ 之前建立的状态（菜单展开、编辑上下文、 多步向导）全部归零。</p><p>⇒ 「状态化 UI 不可遍历」看起来像 UI 的问题，实际上是<strong>通道语义</strong>的问题： <strong>每次动作都在重置设备会话</strong>。</p><h2>Fix</h2><p>① <strong>先确认通道语义</strong>：看设备日志/抓包，确认「一次操作 = 一次新连接 + 设备任务重启」； 只要成立，「翻页/遍历/多步操作」就必然不稳定，<strong>不要再从 UI 逻辑上找原因</strong>； ② <strong>换一条不会重建会话的通道</strong>：设备通常还有别的入口 （本例：控制器自带的 <strong>TP 终端口</strong>，连上是一条<strong>长连接</strong>， 登录后屏以<strong>文本</strong>整屏下发 ⇒ 不抢焦点、不需要 OCR、状态能保持）； ③ <strong>把「读屏」与「发键」分开判断</strong>：读屏通道可用 ≠ 发键通道可用 —— 本例里读屏（文本）先通，发键编码还没解 ⇒ 结论要分开写，别混成「这条路走通了」； ④ <strong>先解「最小动作」</strong>：找到能让设备<strong>可见地</strong>变化的那一个键（而不是盲试一堆编码）， 用它当探针来反推其余编码； ⑤ <strong>穷举编码时要有判据</strong>：光等「屏幕文本变化」不够 —— 设备常常只下发<strong>变化区域</strong>， 文本不变但光标/位置变了 ⇒ 判据要包含原始字节流的变化。</p><h2>Verification</h2><p>对照日志：交互前后设备任务是否重新 ready；同一条长连接上连续发多个动作后， 设备状态是否保持（菜单展开项仍在）。只要「一次操作 = 一次 ready」，就判定为短连接通道， 应当改走长连接通道而不是继续调 UI 自动化。</p><p>看设备日志：一次操作是否伴随任务重启；长连接上连续多动作后设备状态是否保持（菜单展开项仍在）</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/每次操作都在重建设备会话状态化-ui.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/dsh-session-groups-装好却调不通apply-取-webservertools-服务失败桥接路由没注册/">dsh-session-groups 装好却调不通：apply() 取 webServer/tools 服务失败，桥接路由没注册</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/napcatqq-re-login-stuck-on-quot当前账号已登录无法重复登录quot-restart-the-qqnt-client-not-jus/">NapCat/QQ re-login stuck on &quot;当前账号已登录,无法重复登录&quot; — restart the QQNT client, not just the bot</a><span class="n">windows</span></li>
+  <li><a href="/lessons/copy-firefox-cookiessqlite-for-authenticated-api-calls/">Copy Firefox cookies.sqlite for authenticated API calls</a><span class="n">devops</span></li>
+  <li><a href="/lessons/tmux-session-management/">tmux 终端复用 — 断开不丢失会话</a><span class="n">devops</span></li>
+  <li><a href="/lessons/位图菜单的几何在像素里而不是-ocr-文本里边界按分隔线推序号按行带次序给/">位图菜单的几何在像素里而不是 OCR 文本里：边界按分隔线推、序号按行带次序给</a><span class="n">automation</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=每次操作都在重建设备会话：状态化 UI 遍历不了，该换长连接通道而不是继续调 UI">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

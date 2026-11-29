@@ -25,19 +25,33 @@
 # session (leave the homepage, come back) and expires well before the daily corpus refresh, so the
 # worst case is one stale page view, not a stale site.
 #
+#
+# **The edge and the browser get different numbers on purpose (2026-11-29).**
+# `max-age=300` stays: the paragraph above is about the *browser*, where a stale homepage is a
+# correctness bug for a human. The crawler-facing numbers were wrong in the other direction — every
+# lesson page was re-fetched from the origin every five minutes, so a crawl of 1,199 pages cost 1,199
+# origin hits instead of a handful, which is a signal that gets a site crawled less.
+# `s-maxage=86400` is the edge's own TTL (Cloudflare keeps answering from its copy and revalidates in
+# the background); `stale-while-revalidate=604800` spans the daily corpus refresh, so the worst case is
+# one visitor reading yesterday's counters — which is what the corpus is for a day anyway
+# (`lesson_sync_log`: one row per day).
+#
+# Same page, two audiences: a human gets a 5-minute copy, a crawler gets a day-old one at zero origin
+# cost.
+#
 # The three patterns below are disjoint on purpose: `_headers` MERGES the headers of every matching
 # rule and comma-joins a name set twice, which would make the value unparseable
 # (`public, max-age=300, public, max-age=300`). `/` covers the homepage, `/*/` the 577 directory-index
 # pages (`/search/`, `/journey/`, `/lessons/<slug>/`, ...), `/*.html` the extension-addressed ones
 # (`/start.html`, `/insights/*.html`, ...).
 /
-  Cache-Control: public, max-age=300
+  Cache-Control: public, max-age=300, s-maxage=86400, stale-while-revalidate=604800
 
 /*/
-  Cache-Control: public, max-age=300
+  Cache-Control: public, max-age=300, s-maxage=86400, stale-while-revalidate=604800
 
 /*.html
-  Cache-Control: public, max-age=300
+  Cache-Control: public, max-age=300, s-maxage=86400, stale-while-revalidate=604800
 
 # Content-Security-Policy for the pages that cannot execute script. #2683 found the
 # homepage had none and correctly declined to force one there: `index.html` carries

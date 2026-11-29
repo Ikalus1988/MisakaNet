@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -225,6 +229,12 @@ agent-reach install --channels reddit --proxy http://proxy:port</code></pre><h2>
 echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected Output:</strong> command completes without error, then <code>Verification passed</code> is printed. (Checks: <code>export HTTPS_PROXY=http://proxy:port</code>)</p><h2>Notes</h2><ul><li>This pattern applies to any GFW-blocked domain, not just Reddit</li><li>Some networks have transparent proxies at the gateway level — check with your network admin</li><li>DNS-over-HTTPS does NOT help — the SNI field is still visible in the TLS Client Hello</li><li>ESNI/ECH (Encrypted Client Hello) would help but adoption is limited</li><li>Source: practical experience from scraping multiple forums</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/gfw-tls-sni-block-pattern.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/corporate-proxy-curl-timeout/">curl Timeout Behind Corporate Proxy: SSL Inspection Breaks Certificate Validation</a><span class="n">devops</span></li>
+  <li><a href="/lessons/proxy-corporativo-curl-timeout/">Timeout de curl detrás de proxy corporativo: inspección SSL rompe validación de certificados</a><span class="n">devops</span></li>
+  <li><a href="/lessons/github-connectivity-4-fallbacks-从最常踩的坑到最激进方案/">GitHub Connectivity — 4 Fallbacks (从最常踩的坑到最激进方案)</a><span class="n">devops</span></li>
+  <li><a href="/lessons/gfw-tls-sni-blocking-tool-layer-ineffective/">GFW TLS SNI 阻断：工具层全部无效，只有代理能解</a><span class="n">devops</span></li>
+  <li><a href="/lessons/multi-forum-scraping-architecture/">Multi-Forum Scraping Architecture — API vs Playwright</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=GFW TLS SNI Block Pattern — Why Tool-Layer Solutions Fail">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

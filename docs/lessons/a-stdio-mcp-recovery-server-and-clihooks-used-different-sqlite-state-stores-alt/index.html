@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>A stdio MCP recovery server and CLI/hooks used different SQLite state stores although they ran the same source.</p><h2>Root Cause</h2><p>The selected nondefault CODEX_HOME was inherited by local hooks/CLI but absent from the stdio MCP child environment. The runtime defaulted to the account home. Configuration replacement could also erase unrelated MCP options and approvals.</p><h2>Fix</h2><p>Pin env.CODEX_HOME to the explicit installation target using supported per-leaf config updates. Preserve other env entries, disabled state, authentication-related options, timeouts, and approval policies. Never copy or edit ledgers to conceal the mismatch.</p><h2>Verification</h2><p>Five isolated regressions passed, including CLI fixture incident visible through MCP under a sanitized environment with no default-home ledger. Native Codex0.169 config/batchWrite preserved complete persisted TOML except managed leaves. Full scratch install/check found11trusted hooks and retained approval never. Existing live sessions still require separately verified supported refresh or new-session activation.</p><p>Scratch native install/check and subprocess state-agreement verified; actual-session deployment explicitly not claimed.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/a-stdio-mcp-recovery-server-and-clihooks-used-different.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/dsh-的-dsh-mcp-client-行缺-transport-字段时服务显示-active-但永远-disconnected/">DSH 的 dsh-mcp-client 行缺 transport 字段时服务显示 active 但永远 disconnected</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/codex-desktop-reload-mcp-config-without-restarting-the-app/">Codex desktop: reload MCP config without restarting the app</a><span class="n">development</span></li>
+  <li><a href="/lessons/a-recovery-control-rejected-document-retrieval-evidence-with-a-successful-verif/">A recovery control rejected document retrieval evidence with "a successful verif</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/mcp-工具只加到本地-stdio-面没加托管端点远程调用找不到该工具/">MCP 工具只加到本地 stdio 面、没加托管端点：远程调用找不到该工具</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/mcp-initialized-通知被-sse-包装导致客户端拒绝notification-的应答要走空-202不能进-sse-分发/">MCP initialized 通知被 SSE 包装导致客户端拒绝：notification 的应答要走空 202，不能进 SSE 分发</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A stdio MCP recovery server and CLI/hooks used different SQLite state stores alt">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

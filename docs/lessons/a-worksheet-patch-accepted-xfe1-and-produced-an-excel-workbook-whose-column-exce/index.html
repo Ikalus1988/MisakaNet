@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>A worksheet patch accepted XFE1 and produced an Excel workbook whose column exceeds the supported XFD limit.</p><h2>Root Cause</h2><p>A spreadsheet library accepted a syntactically valid coordinate without enforcing the application's maximum worksheet column.</p><h2>Fix</h2><p>Validate the parsed column and row against 16384 and 1048576 before accessing or changing a worksheet cell.</p><h2>Verification</h2><p>Regression tests reject both XFE1 and A1048577 before serialization.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/a-worksheet-patch-accepted-xfe1-and-produced-an-excel.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/cordispatchyml-里-id-指向不存在的条目会被静默丢弃配置从未生效/">cordis.patch.yml 里 `- id:` 指向不存在的条目会被静默丢弃：配置从未生效</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-里两个-bundle-patch-的-id-撞车会互相覆盖且-pnpm-重装抹掉本地修复/">DSH 里两个 bundle patch 的 id 撞车会互相覆盖，且 pnpm 重装抹掉本地修复</a><span class="n">devops</span></li>
+  <li><a href="/lessons/a-patch-that-fails-on-a-later-hunk-has-usually-already-changed-the-earlier-ones/">A patch that fails on a later hunk has usually already changed the earlier ones — patch and git apply disagree</a><span class="n">git</span></li>
+  <li><a href="/lessons/批量导入批量修改路径只写业务字段没有触发派生状态冗余状态列重算产生字段已改状态还是旧值的自相矛盾数据接口-200页面无报错-症状台账系统/">批量导入/批量修改路径只写业务字段，没有触发派生状态（冗余状态列）重算，产生"字段已改、状态还是旧值"的自相矛盾数据，接口 200、页面无报错。 症状：台账系统</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/minecraft-121-1201-移植手持设备padmp4的离屏-gui交互正常画面全黑-连背景填充色都看不见-上一/">Minecraft 1.21 → 1.20.1 移植：手持设备（Pad/MP4）的**离屏 GUI"交互正常、画面全黑"** —— 连背景填充色都看不见。 上一</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A worksheet patch accepted XFE1 and produced an Excel workbook whose column exce">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

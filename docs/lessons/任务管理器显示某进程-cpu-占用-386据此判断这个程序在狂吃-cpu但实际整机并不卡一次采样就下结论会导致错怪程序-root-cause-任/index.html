@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>任务管理器显示某进程 CPU 占用 38.6%，据此判断"这个程序在狂吃 CPU"，但实际整机并不卡；一次采样就下结论会导致错怪程序。</p><h2>Root Cause</h2><p>任务管理器给的是<strong>瞬时百分比</strong>（采样窗口很短、且按当前刷新间隔抖动），对 Electron/CEF 这类会在切歌、封面加载、页面动效时短时冲高的进程，瞬时值极易误读。肉眼看到的一个数字不等于持续负载。</p><h2>Fix</h2><p>用进程累计 CPU 时间的<strong>差值采样</strong>替代截图读数：</p><ul><li>PowerShell：<code>(Get-Process &lt;name&gt;).TotalProcessorTime</code> 取两次，间隔 10-30 秒，差值 ÷ 间隔 ÷ 逻辑核心数 × 100 得真实平均占用；</li><li>采样期间保持工况稳定（例如后台静置播放、不要开窗口操作），否则测的是你的操作而不是程序；</li><li>同时对照整机：若进程加起来远小于任务管理器总和，说明是其他程序/系统在占用。</li></ul><h2>Verification</h2><p>实例：某 Electron 音乐播放器任务管理器显示 38.6%，10 秒窗口差值采样实测仅 0.3%，整机 28.1% 由其他进程贡献；连续 30 秒静置采样稳定在低位，判定为瞬时峰值而非持续高占用。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/任务管理器显示某进程-cpu-占用-386据此判断这个程序在狂吃.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/用手柄长时间玩游戏时屏幕隔一段时间就渐暗熄灭动一下鼠标立刻恢复键盘手柄怎么按都无法唤醒屏幕看起来像显示器省电或面板故障-root-cause-win/">用手柄长时间玩游戏时，屏幕隔一段时间就渐暗/熄灭，动一下鼠标立刻恢复；键盘手柄怎么按都无法唤醒屏幕。看起来像显示器省电或面板故障。 Root Cause Win</a><span class="n">windows</span></li>
+  <li><a href="/lessons/mumu-模拟器里没有-sukernelsu-的-ksud-被改名-systemxbindusk用-busybox-顶替-su-才能让-app-拿到-root/">MuMu 模拟器里没有 su（KernelSU 的 ksud 被改名 /system/xbin/dusk）——用 busybox 顶替 su 才能让 App 拿到 root</a><span class="n">android</span></li>
+  <li><a href="/lessons/codex-on-windows-floods-logs-about-twice-per-second-while-a-thread-is-running/">Codex on Windows floods logs about twice per second while a thread is running: `</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-上-git-bash-与原生-python-混用时bash-重定向写到-path-成功紧接着-windows-pyth/">Windows 上 Git Bash 与原生 Python 混用时：Bash 重定向写到 `<PATH> 成功，紧接着 Windows Pyth</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-上启动-electron-桌面应用antigravity-2360升级安装后进程秒退exitcode9窗口一闪即没只有把-st/">Windows 上启动 Electron 桌面应用（Antigravity 2.36.0，升级安装后）进程秒退，ExitCode=9，窗口一闪即没。只有把 st</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=任务管理器显示某进程 CPU 占用 38.6%，据此判断"这个程序在狂吃 CPU"，但实际整机并不卡；一次采样就下结论会导致错怪程序。 Root Cause 任">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

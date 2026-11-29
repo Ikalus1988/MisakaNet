@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -212,6 +216,12 @@ git -c "http.extraHeader=Host: github.com" \
     push "https://&lt;token&gt;@20.205.243.166/&lt;org&gt;/&lt;repo&gt;.git" main</code></pre><p>原理：</p><ul><li>用 <code>20.205.243.166</code>（GitHub 的真实 IP之一）绕过 DNS 污染</li><li>用 <code>http.extraHeader=Host: github.com</code> 让服务端正确识别域名</li><li>关闭 SSL 验证（因 IP 证书与域名不匹配）</li></ul><p>此方式也适用于 <code>git fetch</code> / <code>git clone</code>。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/git-push-without-shell-agent.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/lesson-06-git-push-credential-helper-403/">Git Push to Fork Repo: 'Permission Denied to Other User' — Wrong PAT Selected by Helper</a><span class="n">devops</span></li>
+  <li><a href="/lessons/lesson-10-agent-reach-doctor-baseline/">Agent-Reach v1.5.0 doctor Baseline: 4/15 Channels Available Without Login</a><span class="n">development</span></li>
+  <li><a href="/lessons/erro-push-git-rejeitado-divergente/">Erro de push rejeitado no Git: branches divergentes e como resolver</a><span class="n">devops</span></li>
+  <li><a href="/lessons/squash-merge-makes-local-master-ahead-n-with-empty-diff-and-fully-diverged-shas/">Squash-merge makes local master 'ahead N' with empty diff and fully diverged SHAs — reset --hard is the safe sync</a><span class="n">git</span></li>
+  <li><a href="/lessons/resolving-a-semantic-merge-conflict-by-taking-one-side-silently-deletes-the-othe/">Resolving a semantic merge conflict by taking one side silently deletes the other side's tests</a><span class="n">git</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Git Push 的正确方式 — 在受限 Agent 环境中推送代码">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>一个桌面工具里有张「分析维度扩展名唯一声明表」（注释明确写着「改这张表前先想清楚谁要它」，且历史上已因漏扩展名出过两次事故），但收集链路的白名单——目录扫描参数、文件选择器 accept——都是各调用方手写的平行列表，与声明表没有派生关系。结果同类事故第三次复发：数据文件明明在备份里，收集白名单没含它的扩展名，被挡在分析器外面，界面恒显 N/A；用户对比「压缩包导入正常、文件夹导入缺失」才定位到两条链路白名单不一致。</p><h2>Root Cause</h2><p>唯一声明表只约束了「按扩展名判断单个文件」的辅助函数；真正决定「收集哪些文件」的列表散落在各页面/工具的调用参数里（每处手写 6-7 个扩展名），改声明表不传导到任何消费方。测试只锁声明表自身和个别消费方的现状快照，没有锁「消费方列表 ⊇ 声明表全集」，于是分叉长期存活。</p><h2>Fix</h2><p>全部下游列表从声明表<strong>同源派生</strong>（扫描白名单 = 声明表 + 压缩容器扩展名；文件选择器 accept = 派生 + 归档扩展名），消费方禁止再手写；补契约测试双向锁：派生表必须包含声明表每一项、选择器必须列得出每个分析维度扩展名。同族的「同名渲染点一处包了类型防御一处没包」也一并横扫补齐。</p><h2>Verification</h2><p>全量单测含新增契约测试（派生表覆盖声明表全集、accept 覆盖全部数据源扩展名）；真实备份实测文件夹入口数据源恢复显示、与压缩包入口数值一致；渲染契约测试锁结构化字段类型（行文本 vs 行号分字段承载，生产方一律存文本）。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/扩展名声明表与收集白名单各写各的同类事故第三次复发下游必须同源派.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/restoring-the-source-videos-does-not-make-them-playable-a-pre-converted-frame-ca/">Restoring the source videos does not make them playable: a pre-converted frame cache is the real gate</a><span class="n">windows</span></li>
+  <li><a href="/lessons/desktop-app-setting-toggles-look-applied-but-never-persist-until-the-settings-di/">Desktop app setting toggles look applied but never persist until the settings dialog is saved</a><span class="n">devops</span></li>
+  <li><a href="/lessons/scope-parallel-prs-by-who-owns-the-fact-not-by-file-path-or-two-green-prs-merge/">Scope parallel PRs by who owns the fact, not by file path, or two green PRs merge into a red main</a><span class="n">meta</span></li>
+  <li><a href="/lessons/tauri-v1-expects-js-camelcase-argument-keys-so-an-invoke-with-snake-case-fails-a/">Tauri v1 expects JS camelCase argument keys, so an invoke with snake_case fails as missing required key</a><span class="n">frontend</span></li>
+  <li><a href="/lessons/a-navigation-layout-change-leaves-other-ui-automation-scripts-on-the-old-selecto/">A navigation layout change leaves other UI automation scripts on the old selector</a><span class="n">testing</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=扩展名声明表与收集白名单各写各的，同类事故第三次复发：下游必须同源派生＋双向契约测试">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

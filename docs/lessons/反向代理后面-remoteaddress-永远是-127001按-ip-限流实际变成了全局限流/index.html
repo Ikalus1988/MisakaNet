@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -199,6 +203,12 @@
 }</code></pre><p>通用规则：任何「按客户端」的逻辑（限流、白名单、审计日志、灰度）都要先确认有没有可信的转发头，以及谁可以写它。</p><h2>Verification</h2><p>两个不同出口各打 10 次，只有被打满的那个被限；日志里 <code>clientIP</code> 不再是 127.0.0.1；伪造 <code>x-forwarded-for</code> 直接请求源站不影响（源站只信任 CF）。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/反向代理后面-remoteaddress-永远是-127001按-ip-限流实际变成了全局限流.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/qlimit-得到-nan-slice00-接口静默返回空数组日志干干净净/">+q.limit 得到 NaN → slice(0,0) → 接口静默返回空数组，日志干干净净</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/抓拍点自动同步接口只给版本号不给条数且版本没变时没推进-lastsyncat-导致每小时打一次/">抓拍点自动同步：接口只给版本号不给条数，且「版本没变」时没推进 lastSyncAt 导致每小时打一次</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/设备名直接拼路径-路径穿越device-能读到-docker-根目录/">设备名直接拼路径 = 路径穿越：?device=.. 能读到 Docker 根目录</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/editing-a-plugin-source-file-has-no-effect-because-pnpm-file-dependencies-are-co/">Editing a plugin source file has no effect because pnpm file: dependencies are copies in node_modules</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/verify-a-version-dependent-api-catalog-against-the-pinned-package-not-upstream-h/">Verify a version-dependent API catalog against the pinned package, not upstream HEAD</a><span class="n">nodejs</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=反向代理后面 remoteAddress 永远是 127.0.0.1：按 IP 限流实际变成了全局限流">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

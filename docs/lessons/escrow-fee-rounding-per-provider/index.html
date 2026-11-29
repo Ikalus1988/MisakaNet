@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@ wc -l lessons/contrib/escrow-fee-rounding-per-provider.md</code></pre><p><strong
 # (line count)</code></pre>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/escrow-fee-rounding-per-provider.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/webhook-duplicate-delivery-dedupe-scope/">Webhook duplicate delivery defeated by an over-broad dedupe key</a><span class="n">development</span></li>
+  <li><a href="/lessons/report-0-cash-honestly-while-pending-is-non-zero/">Report $0 cash honestly while pending is non-zero</a><span class="n">devops</span></li>
+  <li><a href="/lessons/append-only-jsonl-activity-ledger-for-agents/">Append-only JSONL activity ledger for agents</a><span class="n">devops</span></li>
+  <li><a href="/lessons/proof-folder-layout-for-paid-agent-jobs/">Proof folder layout for paid agent jobs</a><span class="n">devops</span></li>
+  <li><a href="/lessons/godot-无头自检永远不出结果行只能手动-kill-pid/">Godot 无头自检永远不出结果行，只能手动 kill PID</a><span class="n">development</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Banking-style escrow fee estimate has a per-provider rounding disparity">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

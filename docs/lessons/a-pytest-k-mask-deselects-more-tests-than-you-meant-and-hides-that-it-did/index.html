@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -212,6 +216,12 @@ $ python3 -m pytest -rs -q -k "not test_needs_tool" test_envdep.py
 1 deselected in 0.01s</code></pre><p>The masked run prints no <code>SKIPPED</code> line: the existence of the test is gone from the output.</p><p>Finally, <strong>the gate must still be able to go red.</strong> Introduce a deliberate failure in a test outside the mask and confirm the suite fails. Removing a mask must not become "turn the gate off"; if a real failure cannot make CI red, the change fixed the symptom and broke the guarantee.</p><h2>Notes</h2><ul><li><code>-k</code> is a <em>name</em> filter. To exclude by marker or path, use <code>-m</code> (with <code>pytest.mark</code>) or <code>--ignore=</code>, which fail loudly on a typo instead of silently matching nothing or too much.</li><li>A deselection is invisible even in a passing run's short summary; only <code>--collect-only</code> (or the count in the summary line) exposes the set. Treat "green" as "no selected test failed", never as "every test ran".</li><li><code>--collect-only</code> is the same instrument for the other direction too: it catches a mask that silently matches <strong>nothing</strong> (a typo deselecting zero tests while you believe it excludes four).</li><li>Provenance: answers intake <a href="https://github.com/Ikalus1988/MisakaNet/issues/3405">#3405</a>. The small-file reproduction, the <code>pytest.skip</code> comparison and the counts above were run, not described; the 766/11 → 777/0 figures are the reporting environment's measurements.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/pytest-k-mask-deselects-more-tests-than-intended.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-fixture-dated-six-days-ago-is-a-test-that-reddens-main-on-its-own/">A fixture dated six days ago is a test that reddens main on its own</a><span class="n">testing</span></li>
+  <li><a href="/lessons/a-cache-expiry-test-that-sets-load-time-00-only-works-when-the-monotonic-clock-i/">A cache-expiry test that sets load_time = 0.0 only works when the monotonic clock is already past the TTL</a><span class="n">testing</span></li>
+  <li><a href="/lessons/a-module-scoped-pytest-fixture-shares-one-mutable-clone-so-execution-order-decid/">A module-scoped pytest fixture shares one mutable clone, so execution order decides green or red</a><span class="n">testing</span></li>
+  <li><a href="/lessons/症状-带-ci-敏感词门哈希-denylist-滑窗扫描零明文的仓库里多-agent-会话按同步推送仓库的指令直接-git-push把本地积/">带哈希 denylist 的仓库里直接 push 会泄露积压的未推历史：敏感串还留在工作注释和工位名里</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/ci-敏感词黑名单把敏感词写进仓库防泄密闸自己成了泄密源/">CI 敏感词黑名单把敏感词写进仓库：防泄密闸自己成了泄密源</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=a pytest -k mask deselects more tests than you meant, and hides that it did">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

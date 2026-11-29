@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>PySide6 GUI app aborts at an arbitrary moment with <code>Fatal Python error: none_dealloc: deallocating None: bug likely caused by a refcount error in a C extension</code> (or <code>bool_dealloc</code> on finalization). The stack names innocent widget paint code, so the traceback misleads. Only CPython 3.10/3.11 is affected; 3.12+ looks healthy.</p><h2>Root Cause</h2><p>PySide6 6.12.0 wheels leak one ref to the <code>None</code> singleton on every ordinary <code>void</code> Qt call and one ref to <code>True</code> on every <code>Signal.emit()</code> (PYSIDE-3474; PYSIDE-3424 moved the 6.12 build machines to Python &gt;=3.12, so Py_RETURN_* assumes immortal singletons — CPython GH-134989). On CPython 3.12+ the singletons are immortal (PEP 683) and the corrupting Py_DECREF is a no-op; on 3.10/3.11 the refcount hits zero and the interpreter aborts. Wheels are still <code>cp310-abi3</code> and declare Python &gt;=3.10,&lt;3.16, so pip installs them on 3.11 without warning. No application-code workaround exists: every void Qt call leaks.</p><h2>Fix</h2><p>Pin the PySide6 family below 6.12 on CPython &lt; 3.12 with environment markers (<code>pyside6-essentials~=6.11.0; python_version &lt; '3.12'</code> / <code>~=6.12.0; python_version &gt;= '3.12'</code>, same for a dev <code>pyside6</code>), relock, and leave the project's declared Python range unchanged; remove the split once 6.12.1+ ships (upstream fix is build-only).</p><h2>Verification</h2><p>CPython 3.11.14 + PySide6 6.12.0: 100 calls each of QLabel.setText / QColor.setAlpha / QWidget.resize each lose exactly 100 None refs; 100 Signal.emit() lose exactly 100 True refs; animated painted QLabel aborts with SIGABRT (exit 134) in 1-2 s. Same code on 6.11.3: zero deltas, clean exit. 3.12.3 + 6.12.0: clean exit, stable refcounts (immortal singletons). Regression tests: an in-process sys.getrefcount canary (delta 0, warm-up + GC paused, retained QObject) plus an offscreen subprocess animating the painted widget that must exit 0 with non-negative deltas; assert the installed version satisfies the pyproject marker branch. Verified 2026-11 on Linux; PyPI had no 6.12.1 yet at that time.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/pyside6-612-refcount-leak-aborts-on-cpython-311.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-pyside6-flatpak-app-that-pins-its-dependencies-in-pyprojecttoml-still-ships-t/">A PySide6 Flatpak app that pins its dependencies in pyproject.toml still ships t</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/except-recursionerror-的单测在-cpython-312-上是假绿5000-层嵌套-json-不再抛/">except RecursionError 的单测在 CPython 3.12 上是假绿：5000 层嵌套 JSON 不再抛</a><span class="n">testing</span></li>
+  <li><a href="/lessons/fractional-devicepixelratio-makes-1dpr-pens-anti-alias-and-breaks-pixel-exact-qt/">Fractional devicePixelRatio makes 1/DPR pens anti-alias and breaks pixel-exact Qt render tests</a><span class="n">frontend</span></li>
+  <li><a href="/lessons/qt-enable-highdpi-scaling0-forces-devicepixelratiof10-for-deterministic-qt-tests/">QT_ENABLE_HIGHDPI_SCALING=0 forces devicePixelRatioF()==1.0 for deterministic Qt tests without offscreen</a><span class="n">frontend</span></li>
+  <li><a href="/lessons/qwidgetrenderqimage-maps-one-logical-widget-pixel-to-one-target-pixel-regardless/">QWidget.render(QImage) maps one logical widget pixel to one target pixel regardless of screen DPR</a><span class="n">frontend</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=PySide6 6.12 在 CPython 3.10/3.11 上崩于 none_dealloc：每次普通 Qt 调用漏掉一个 None 引用">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

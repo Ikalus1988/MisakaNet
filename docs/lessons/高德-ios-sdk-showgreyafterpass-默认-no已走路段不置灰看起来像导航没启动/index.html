@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -196,6 +200,12 @@
 v.autoZoomMapLevel  = true   // 顺带开，导航视角更自然</code></pre><p>不要指望「晚点再设」——导航视图一旦开始渲染就会按当前属性出图，早设省一次抖动。</p><h2>Verification</h2><p>真机导航骑出 200 米以上：已走段变灰、未走段保持原色。若整条线仍同色，先确认设置的对象是 AMapNaviRideView 实例（不是内嵌的 MAMapView），再确认属性没被后续重建覆盖。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/高德-ios-sdk-showgreyafterpass-默认-no已走路段不置灰看起来像导航没启动.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/amapnavirideviewcameradegree-在锁车态不生效导航图面一直是斜的-3d/">AMapNaviRideView.cameraDegree 在锁车态不生效：导航图面一直是斜的 3D</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/mamapviewdelegaterendererfor-在-add-时同步回调先-add-再登记会让所有折线同色/">MAMapViewDelegate.rendererFor 在 add() 时同步回调：先 add 再登记会让所有折线同色</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/偏航重算用-calcroute-会每次从新起点重新规划旧路线瞬间消失像重新开始导航/">偏航重算用 calcRoute 会「每次从新起点重新规划」：旧路线瞬间消失，像重新开始导航</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/偏航阈值是几何下限不能再靠调参变快离线仿真实测5030精度35-是上限/">偏航阈值是几何下限，不能再靠调参变快（离线仿真实测：50/30/精度35 是上限）</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/进导航后相机跳到北京天安门视图创建时还没有定位lastknown-只在导航中才赋值/">进导航后相机跳到北京天安门：视图创建时还没有定位，lastKnown 只在导航中才赋值</a><span class="n">mobile</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=高德 iOS SDK showGreyAfterPass 默认 NO：已走路段不置灰，看起来像「导航没启动」">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

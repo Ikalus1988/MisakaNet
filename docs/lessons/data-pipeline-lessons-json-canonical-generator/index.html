@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -214,6 +218,12 @@ python3 -m pytest tests/test_add_provenance.py tests/test_intake_classify.py tes
 curl -sS https://misakanet.org/api/lessons | python3 -c "import json,sys,collections; print(collections.Counter(l.get('evidence_level','') for l in json.load(sys.stdin)))"</code></pre><p><strong>Expected Output:</strong> <code>317 E0</code> (或类似数字，核心是有 E3/E4 项)，两份 JSON 行数一致。</p><h2>Related经验</h2><ul><li>任何改 <code>data/lessons.json</code> 的 PR 都会被 <code>update-lessons.yml</code> 在下次调度时回滚，除非同步改 <code>scripts/update_lessons_json.py</code>。</li><li><code>docs/data/lessons.json</code> 是 <code>data/lessons.json</code> 的镜像，只读副本，由 <code>build-feed.yml</code> 每 3 小时同步。</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/data-pipeline-lessons-json-canonical-generator.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/cross-sheet-name-merge-data-chaos/">跨 Sheet 同名合并导致数据混乱：机器人唯一标识必须带前缀</a><span class="n">data</span></li>
+  <li><a href="/lessons/从全盘备份树-多个压缩包提取数百台机器人的指标如存储器容量并对齐外部花名册时按原始文件夹名直接匹配只命中-205421同一台机器/">机器人指标按原始文件夹名匹配只命中 205/421：需要先对齐外部花名册再关联</a><span class="n">data</span></li>
+  <li><a href="/lessons/同一指标三种统计窗口工作台同时显示满分无扣分和该修待办/">同一指标三种统计窗口，工作台同时显示「满分」「无扣分」和「该修待办」</a><span class="n">data</span></li>
+  <li><a href="/lessons/拟合结果与机理先验冲突时先查测量误报与度量口径最后才有资格挑战常识/">拟合结果与机理先验冲突时，先查测量误报与度量口径，最后才有资格挑战常识</a><span class="n">data</span></li>
+  <li><a href="/lessons/盘后采集采到上一个交易日的数据交易日判定不能用本地日k的最新日期要问行情服务器/">盘后采集采到上一个交易日的数据：交易日判定不能用本地日k的最新日期，要问行情服务器</a><span class="n">data</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=数据管道 lessons.json 必须用规范生成器 update_lessons_json.py">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

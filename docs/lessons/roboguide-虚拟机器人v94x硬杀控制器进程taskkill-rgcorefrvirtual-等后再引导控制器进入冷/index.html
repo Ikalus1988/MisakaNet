@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>ROBOGUIDE 虚拟机器人（V9.4x）硬杀控制器进程（taskkill RGCore/frvirtual 等）后再引导，控制器进入「<strong>冷启动</strong>」流程并弹「VARS-204 Power off incomplete」：首次开机配置链（FSSB 配置/轴号/焊接 SPOT CONFIG 表 1/62）重跑，且<strong>虚拟机器人仿真器卡在「正在启动…」永不就绪</strong>（此前弹 frmVirtualStartup「Unknown exception」），frvirtual 进程不出现、services.txt 不再生成、所有运动/网络通道死绝。</p><h2>Root Cause</h2><p>两层叠加：</p><ol><li><strong>硬杀=非正常断电</strong> → 控制器持久「Power off incomplete」状态 → 每次引导走冷启动恢复链；</li><li><strong>冷启动的恢复集（workcell 下 RobotInit\Robot_1）是单次消耗品</strong>：每次冷启动都会把恢复集搬空，而楔死/中止的引导会「边楔边吞」——重试前恢复集已被吞成残集，恢复步骤崩溃（frmVirtualStartup 异常），虚拟仿真器起不来。</li></ol><p>另注：本故障极易误诊为「over-travel 卡死/死区」或「deadman 未合」——报警面（SRVO-003/SYST-042 等）确实会给出这类表象，但那是冷启动未完成的下游症状。更正此前一条同表象经验（MCTL-003/限位边缘）的诊断层：限位边缘只是触发器之一，恢复卡死的主体是冷启动恢复链。</p><h2>Fix</h2><ol><li><strong>预防</strong>：关控制器走 GUI 正常退出（提示「不会保存工作单元更改」照点是），别硬杀；硬杀留下的 Power off incomplete 是一切的源头。</li><li><strong>恢复（已实证）</strong>：把 workcell 的 <code>RobotInit</code> 目录<strong>改名挂起</strong>（可逆）后引导——跳过已残的恢复集，虚拟仿真器可重新启动（另一台机实证「改名后 FRVIRT 立刻首活」）。</li><li>恢复集要复用时须从备份（如 RobotInit_bak）<strong>重灌</strong>——它是消耗品。</li><li>诊断判据：看「虚拟机器人状态」窗（frmVirtualStartup）+ VARS-204 + 是否有 services.txt 生成；frvirtual 进程不在 + services.txt 不更新 = 恢复链没走完。</li></ol><h2>Verification</h2><p>硬杀→引导复现：VARS-204 + 首开配置链 + 仿真器「正在启动」卡死、frvirtual 不出现。改名挂起 RobotInit 后引导：仿真器可进入启动流程（状态窗从异常弹窗变为「正在启动虚拟机器人仿真器…」）；配合走完首开配置问答后控制器恢复正常服务（services.txt 重现、COM/RPC 可连）。</p><p>hard-kill + reboot reproduces VARS-204 + wedged sim startup with missing frvirtual; renaming RobotInit aside restores the simulator startup path (verified on one workcell, second workcell in progress)</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/roboguide-虚拟机器人v94x硬杀控制器进程taskkill-rgcorefrvirtual.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/fanuc-roboguide-v940folder-mode-恢复注入失效是假阴性恢复导入要跑几分钟引导后立刻查-md-会看到-404模板内容/">FANUC ROBOGUIDE V9.40「folder-mode 恢复/注入失效」是假阴性：恢复导入要跑几分钟，引导后立刻查 MD: 会看到 404/模板内容</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/in-roboguide-vrc-a-batch-of-single-pose-karel-positioning-programs-mo/">In ROBOGUIDE VRC, a batch of single-pose KAREL positioning programs (MO</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/roboguide-工位文件-frw-被外部编辑如改-xml-userframes-坐标后该工位每次引导必楔死rgcore-存活但冻在-frmspla/">ROBOGUIDE 工位文件 .frw 被外部编辑（如改 XML UserFrames 坐标）后，该工位每次引导必楔死：RGCore 存活但冻在 frmSpla</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/listing-a-directory-on-an-embedded-controller-can-be-the-one-operation-that-kill/">Listing a directory on an embedded controller can be the one operation that kills it</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/roboguide-虚拟控制器上注入并运行-karel-pc-的完整链路连环翻车v940-实测-1-ftp-stor-mdpc-不可用端/">ROBOGUIDE 虚拟控制器上注入并运行 KAREL .pc 的完整链路连环翻车（V9.40 实测）： 1) FTP `STOR MD:*.PC` 不可用：端</a><span class="n">fanuc</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=ROBOGUIDE 虚拟机器人（V9.4x）硬杀控制器进程（taskkill RGCore/frvirtual 等）后再引导，控制器进入「**冷">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

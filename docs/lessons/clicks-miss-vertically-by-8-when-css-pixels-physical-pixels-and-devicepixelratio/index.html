@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -196,6 +200,12 @@
 // → [1600, 1.6, 2560]</code></pre><p>点击后用 <code>Runtime.evaluate</code> 读目标容器的 <code>textContent</code>，断言状态已改变。</p><p>The reporter's stated criteria, verbatim:</p><pre><code>打印 [innerWidth, devicePixelRatio, innerWidth*devicePixelRatio]，实测 [1600, 1.6, 2560] 即确认缩放比，无需靠误差反推。点击后用 Runtime.evaluate 读目标容器的 textContent 断言状态已改变。</code></pre><p>如果点击仍然偏移，说明坐标源不是视口 CSS 像素（例如用了截图上的像素点），继续用这三元组去核 对，而不是再猜一个系数。</p><h2>Notes</h2><ul><li>报料者未给出具体的 CDP 客户端实现（语言、连接方式）和目标页面，也未给出 <code>--force-renderer-accessibility</code> 打开后的控件树样本——需复现确认。</li><li>报料者未给出 Windows 侧的 Chrome 版本与 CDP 端口取值。</li><li>同一台机器上"输入Unicode 字符不落地"是另一个独立故障，其修复（剪贴板）在改用 CDP 后被 <code>Input.insertText</code> 取代；两篇课可以互相对照，但根因不同。</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/click-coordinates-miss-dpi-scaling-cdp.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/用-cdp-驱动网页编辑器改完一篇文章并提交后读回同一篇文章页面拿到的是旧版正文关键小标题没变差点据此判定更新没生效并反复重试同一个提交动作/">用 CDP 驱动网页编辑器改完一篇文章并提交后，读回同一篇文章页面拿到的是**旧版正文**（关键小标题没变），差点据此判定「更新没生效」并反复重试同一个提交动作</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/用-p5brush-做逐帧无头渲染cdp-里调-windowrenderatt输出帧序列字幕等叠加层通过引擎的-letter-队列绘制短跑/">用 p5.brush 做逐帧无头渲染（CDP 里调 window.renderAt(t)，输出帧序列），字幕等叠加层通过引擎的 letter() 队列绘制。短跑</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/playwrightcdp-驱动-antd-ui-验收时点击嵌套-collapse-的内层面板把已展开的外层又合上了面板命中数1点击无报错但内容始终/">Playwright/CDP 驱动 antd UI 验收时，点击嵌套 Collapse 的内层面板把已展开的外层又合上了：面板命中数=1、点击无报错，但内容始终</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/headless-chrome-cdp-port-answers-but-the-page-target-is-hung-automation-fails-si/">Headless Chrome CDP port answers but the page target is hung — automation fails silently instead of erroring</a><span class="n">devops</span></li>
+  <li><a href="/lessons/fractional-devicepixelratio-makes-1dpr-pens-anti-alias-and-breaks-pixel-exact-qt/">Fractional devicePixelRatio makes 1/DPR pens anti-alias and breaks pixel-exact Qt render tests</a><span class="n">frontend</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Clicks miss vertically by 8% when CSS pixels, physical pixels and devicePixelRatio are mixed">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

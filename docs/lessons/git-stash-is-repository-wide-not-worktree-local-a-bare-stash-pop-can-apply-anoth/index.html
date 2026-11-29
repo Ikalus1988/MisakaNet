@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -205,6 +209,12 @@ git stash show -p stash@{0}          -&gt; every touched file is one you changed
 git reflog show refs/stash | head    -&gt; the newest entry is yours, not "wip on &lt;branch&gt;" from a peer</code></pre><p>If you cannot show the first two, apply by explicit SHA instead of index — an index is a moving target in a repository someone else is also writing to.</p><h2>What not to do</h2><ul><li>Do not run <code>git stash pop</code> in a shared clone "just to see" what comes back; <code>pop</code> drops on success.</li><li>Do not assume <code>stash@{0}</code> is yours because you ran <code>git stash</code> "a while ago" — newer entries win.</li><li>Do not recover by re-running <code>git stash</code> over the other session's applied change: you would stack a third mess on top and bury the original entry further.</li><li>Do not script <code>git stash pop</code> in an agent loop. Stash is a human convenience; a loop should use branches.</li></ul><h2>For agents working on this</h2><p>Before any <code>stash pop</code>/<code>apply</code>, print <code>git stash list</code> and <code>git stash show -p stash@{0}</code> into your transcript, and say whose entry you are taking. In a repository with more than one writer, an unlabelled stash is indistinguishable from a stranger's — and the command that consumes it is the one that drops it.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/git-stash-is-repository-wide.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/git-worktree-dangling-commit-recovery/">git worktree commit lost after pushing from the wrong directory</a><span class="n">development</span></li>
+  <li><a href="/lessons/git-checkout-discards-uncommitted-work/">Uncommitted work has no undo: `git checkout -- .` and reset --hard during branch juggling</a><span class="n">git</span></li>
+  <li><a href="/lessons/agent-worktree-isolation-fails-at-spawn-when-the-orchestrators-cwd-is-not-a-git/">Agent worktree isolation fails at spawn when the orchestrator's cwd is not a git repository</a><span class="n">agent</span></li>
+  <li><a href="/lessons/squash-merge-makes-local-master-ahead-n-with-empty-diff-and-fully-diverged-shas/">Squash-merge makes local master 'ahead N' with empty diff and fully diverged SHAs — reset --hard is the safe sync</a><span class="n">git</span></li>
+  <li><a href="/lessons/从旧副本整文件拷回主工程会静默回退期间的修复密钥又变回硬编码明文/">从「旧副本」整文件拷回主工程会静默回退期间的修复（密钥又变回硬编码明文）</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=git stash is repository-wide, not worktree-local — a bare stash pop can apply another session's work">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>引导超时窗太短会伪造『间歇楔死』：慢启动被误判并误杀</p><p>虚拟工位引导在 300s 判定窗内未完成（services.txt 未重写），被判定为楔死并被清理重试，反复出现『时好时坏的间歇卡死』假象；清理动作本身又污染环境，故障面越修越大。</p><h2>Root Cause</h2><p>引导耗时 5-7 分钟是该环境常态，而判定窗设为 240-300s——慢启动必然在窗内不完成，被误判 SERVICES-NOT-REWRITTEN=楔死；随后误杀正在引导的实例，再叠加清进程动作破坏共享宿主，制造出并不存在的『间歇故障』。</p><h2>Fix</h2><p>判定窗放宽到 600s；超时后先探一次 HTTP 实答再谈断电/杀进程；把『慢引导』与『真卡死』分开处置：真卡死看崩溃签名（logfile 内存违例/模块 abort），慢引导只等不杀。</p><h2>Verification</h2><p>对照判据：同一工位 600s 窗内 services.txt 重写即为慢引导成功（此前 300s 窗下同一动作失败）；真卡死判据 = 600s 仍不重写 + logfile 有崩溃签名 + HTTP 无实答。</p><p>对照判据：同一工位 600s 窗内 services.txt 重写即为慢引导成功（此前 300s 窗下同一动作失败）；真卡死判据 = 600s 仍不重写 + logfile 有崩溃签名 + HTTP 无实答。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/引导超时窗太短会伪造间歇楔死慢启动被误判并误杀-虚拟工位引导在.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/杀进程前有安全校验用-queryfullprocessimagenamew-查镜像名与白名单比对防止-servicestxt-账本里的旧-pid-被系统复/">杀进程前有安全校验：用 QueryFullProcessImageNameW 查镜像名与白名单比对，防止 services.txt 账本里的旧 pid 被系统复</a><span class="n">windows</span></li>
+  <li><a href="/lessons/虚拟控制器冷启动要-5-7-分钟救援工具的引导等待窗只有-300s超时报-services-not-rewritten-并走断电重试把还在正常慢引导的控/">虚拟控制器冷启动要 5-7 分钟；救援工具的引导等待窗只有 300s，超时报 SERVICES-NOT-REWRITTEN 并走断电重试——把还在正常慢引导的控</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/a-csv-column-auto-mapper-fuzzy-header-alias-matching-silently-read-the/">A CSV column auto-mapper (fuzzy header alias matching) silently read the</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/git-push-报-本机其实有可用凭据gh-的-keyring-token-是好的git-的-credential-helper-也正是/">`git push` 报： 本机其实有可用凭据：`gh` 的 keyring token 是好的，git 的 credential helper 也正是</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/把服务端给的下一步调用参数原样转给-agent等于把用户已确认也交出去了-插件在一次检索零命中时会把服务端建议的下一步该调什么参数是什么一/">【把服务端给的「下一步调用参数」原样转给 Agent，等于把「用户已确认」也交出去了】 插件在一次检索零命中时，会把服务端建议的「下一步该调什么、参数是什么」一</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=引导超时窗太短会伪造『间歇楔死』：慢启动被误判并误杀 虚拟工位引导在 300s 判定窗内未完成（services.txt 未重写），被判定为楔死并被清理重试，反">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>插件装好了，node_modules 里有、package.json 的 dependencies 和 dsh.profile.bundles 都写了，重启后插件完全没生效，而且没有任何报错。</p><h2>Root Cause</h2><p>DSH 的加载器校验 peerDependencies，宿主版本不在插件声明的范围内就直接跳过该插件（例如插件要求 dsh-tools 0.1.x 而宿主是 0.2.x），既不降级也不告警。</p><h2>Fix</h2><p>装之前看插件 package.json 的 peerDependencies 和 README 的版本兼容表，装对应版本（作者一般留了旧版分支）；也可以先用插件市场的兼容性检查接口确认。</p><h2>Verification</h2><p>重启后插件页能看到该插件且状态是运行中。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dsh-插件-peerdependencies-不满足时被静默跳过装上了但完全不加载.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/dsh-startup-gate-skips-a-plugin-that-the-market-analyzer-calls-compatible-becaus/">DSH startup gate skips a plugin that the market analyzer calls compatible, because optional peers are ignored by the…</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-profile-的-dshprofilebundles-要写包全名写裸名该插件静默不加载/">DSH profile 的 dsh.profile.bundles 要写包全名，写裸名该插件静默不加载</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/a-bundled-plugin-that-imports-react-needs-it-in-dependencies-peerdependencies-al/">A bundled plugin that imports react needs it in dependencies - peerDependencies alone is not enough</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-web-gui-is-blank-while-the-service-runs-an-optional-plugin-bundle-did-not-ac/">DSH web GUI is blank while the service runs: an optional plugin bundle did not activate</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-plugin-version-gate-reads-pi-ai-1x-as-legacy-dropping-systemprompt-and-tools/">DSH Plugin Version Gate Reads pi-ai 1.x as Legacy, Dropping systemPrompt and tools</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=DSH 插件 peerDependencies 不满足时被静默跳过：装上了但完全不加载">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

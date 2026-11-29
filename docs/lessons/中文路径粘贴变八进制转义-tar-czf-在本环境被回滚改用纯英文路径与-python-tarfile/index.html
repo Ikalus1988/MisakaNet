@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@ with tarfile.open(out, 'w:gz') as t:
     t.add(src, arcname='assets')</code></pre><h2>Verification</h2><p>远程 <code>cd /vol1/1000/bms/02_*/</code> 能进目录；Python 打的包 <code>tar tzf</code> 能列出内容且文件留在磁盘上。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/中文路径粘贴变八进制转义-tar-czf-在本环境被回滚改用纯英文路径与-python-tarfile.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/macos-自带-bash-32-两个雷set-u-下展开空数组变量后紧跟全角括号/">macOS 自带 bash 3.2 两个雷：set -u 下展开空数组、变量后紧跟全角括号</a><span class="n">devops</span></li>
+  <li><a href="/lessons/ssh-t-和-heredoc-一起用sudo-拿不到终端a-terminal-is-required-to-read-the-password/">ssh -t 和 heredoc 一起用，sudo 拿不到终端：a terminal is required to read the password</a><span class="n">devops</span></li>
+  <li><a href="/lessons/aria2-下载完进程不退判完成看-aria2-控制文件别看进程存活/">aria2 下载完进程不退：判完成看 .aria2 控制文件，别看进程存活</a><span class="n">devops</span></li>
+  <li><a href="/lessons/powershell-51-把无-bom-的-utf-8-ps1-按-ansi-读脚本静默退出零日志/">PowerShell 5.1 把无 BOM 的 UTF-8 .ps1 按 ANSI 读：脚本静默退出、零日志</a><span class="n">devops</span></li>
+  <li><a href="/lessons/utf-8-编码的-bat-含中文时cmd-逐行解码错位吞掉下一行行首字符/">UTF-8 编码的 .bat 含中文时，cmd 逐行解码错位、吞掉下一行行首字符</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=中文路径粘贴变八进制转义 + tar czf 在本环境被回滚：改用纯英文路径与 Python tarfile">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

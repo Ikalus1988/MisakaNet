@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -205,6 +209,12 @@ def state_for(record, state: State) -&gt; str:
 # FAIL: it reports "pending" (or any other legitimate-looking state) with no error</code></pre><p>Do this once for <strong>each</strong> shape: a missing whole source, and a missing field inside a source that exists. The second is the one that hides longest, because the file is there and only the key is not.</p><h2>What not to do</h2><ul><li>Do not reach for <code>.get(key, default)</code> as a reflex; reach for it only after deciding what absence means.</li><li>Do not catch the exception and return the default one layer above where it was raised — that discards the only place that knew the difference.</li><li>Do not conclude "it never happens in practice". A missing file is exactly what happens when a build step, a packaging rule, or a <code>.gitignore</code> forgets to ship it — and the default is what hides it until production.</li><li>Do not fix the symptom by making the default more informative ("pending (source missing)"). That is the same silence with a longer string; fail instead.</li></ul><h2>For agents working on this</h2><p>When a feature reports a value that never changes, check whether its input is actually present before debugging the logic — and say which of the three (present / absent / unreadable) you observed. If you are the one writing the fallback, write down why absence equals that value, or make it an error. "It made the test pass" is the reason the bug exists.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/missing-source-must-not-resolve-to-a-default.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/未验证被聚合成空表读者读成没有问题空结果必须交代查了什么凭据在哪/">「未验证」被聚合成空表，读者读成「没有问题」：空结果必须交代查了什么、凭据在哪</a><span class="n">development</span></li>
+  <li><a href="/lessons/a-snapshot-writer-and-reader-with-different-filename-grammars-silently-keep-the/">A snapshot writer and reader with different filename grammars silently keep the history dead</a><span class="n">development</span></li>
+  <li><a href="/lessons/instrumentation-that-never-reached-the-artifact-a-silent-probe-is-not-evidence/">Instrumentation that never reached the artifact: a silent probe is not evidence</a><span class="n">development</span></li>
+  <li><a href="/lessons/cordispatchyml-里-id-指向不存在的条目会被静默丢弃配置从未生效/">cordis.patch.yml 里 `- id:` 指向不存在的条目会被静默丢弃：配置从未生效</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-插件配置写进-cordispatchyml-却不生效id-必须是插件的-export-const-name不是包名/">DSH 插件配置写进 cordis.patch.yml 却不生效：id 必须是插件的 export const name，不是包名</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A source that does not exist must not resolve to a default — the bug that reports 'pending' forever">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

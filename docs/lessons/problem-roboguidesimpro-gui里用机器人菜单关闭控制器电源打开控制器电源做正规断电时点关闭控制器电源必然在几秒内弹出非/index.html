@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>ROBOGUIDE（SimPRO GUI）里用「机器人菜单→关闭控制器电源→打开控制器电源」做正规断电时，点「关闭控制器电源」必然在几秒内弹出非致命错误框：<code>RGCRobotController.PowerOffRobotController ... Object is no longer valid</code>（栈在 frmGenericMessage_Shown → RefreshControllerForUnload），断电不生效且弹窗带模态会吞掉后续所有菜单点击。三连复现，与控制器状态无关。</p><h2>Root Cause</h2><p>PowerOffRobotController 代码路径的控制器对象卸载与 UI 刷新竞态：对象被判定 invalid 后关电动作中止，GUI 留在「半死」状态（菜单使能态/状态栏 stale）。厂商 .NET 层确定性缺陷，非操作问题。</p><h2>Fix</h2><p>同语义替代路径：「机器人菜单 → 重新启动控制器(R) ▸ → 重新启动电源(C)」（一键电源重启）。不经 PowerOffRobotController。SYST-302 判据自动化：读 robot 目录 logfile.txt，按末个 <code>[tpmains] ready</code> 切段，段内正则 <code>SYST-302|PROG-057|OS  -145</code> 即需电源循环。</p><h2>Verification</h2><p>点「重新启动电源」无错误弹窗、虚拟机器人进程 PID 变化、新 boot 段 grep 不到 SYST-302/PROG-057、RPC 实答恢复（status=0x0）。</p><p>点「重新启动控制器▸重新启动电源」后：无错误弹窗+FRVIRT 换 PID+新日志段无 SYST-302+RPC 实答 status=0x0</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/problem-roboguidesimpro.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/windows-gui-自动化前台安全闸误报排查合成点击链的安全闸要求前台是目标窗口连跑两次都报前台不是-roboguide当前某某终端窗口标题/">Windows GUI 自动化「前台安全闸」误报排查：合成点击链的安全闸要求前台是目标窗口，连跑两次都报「前台不是 ROBOGUIDE（当前='某某终端窗口标题</a><span class="n">windows</span></li>
+  <li><a href="/lessons/roboguide-多工位克隆共存时所有克隆的窗口标题显示同一个-frw-文件名例如克隆自同一母壳的多个工位窗口标题逐字相同按标题驱动的自动化截图/">ROBOGUIDE 多工位克隆共存时，所有克隆的窗口标题显示同一个 .frw 文件名（例如克隆自同一母壳的多个工位窗口标题逐字相同），按标题驱动的自动化（截图/</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/roboguide-虚拟控制器的-httprpcftp-通道在崩溃循环后逐一挂死dg-请求全部挂起超时kcl-回包退化成-web-server-主页/">ROBOGUIDE 虚拟控制器的 HTTP/RPC/FTP 通道在崩溃循环后逐一挂死：.DG 请求全部挂起超时、KCL 回包退化成 WEB SERVER 主页</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/桌面自动化里并发执行gui-向导构建产物与目标应用启动进程清理双双失败且报错极具误导性向导中途无提示暴毙无产物无错误日/">桌面自动化里**并发**执行「GUI 向导构建产物」与「目标应用启动/进程清理」，双双失败且报错极具误导性：向导中途无提示暴毙（无产物、无错误日</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/自动化监控-gui-向导类长任务时用目标进程的窗口还在当构建进行中判据结果把已完成坐在完成对话框上待命误判成还在干活/">自动化监控 GUI 向导类长任务时，用「目标进程的窗口还在」当「构建进行中」判据——结果把**「已完成、坐在完成对话框上待命」误判成「还在干活」</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=ROBOGUIDE 正规断电必弹 Object is no longer valid 且断电不生效，模态框还会吞掉后续所有菜单点击">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

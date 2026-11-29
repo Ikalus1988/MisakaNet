@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -203,6 +207,12 @@ git describe --tags --abbrev=0
 gh run list --workflow=publish-npm.yml --limit 20</code></pre><h2>Verification</h2><ul><li><strong>修复前</strong>：把 <code>npm view</code> / PyPI JSON 报出的版本与 git tag 对比，发现其中一个渠道差五个版本；<code>gh run list --workflow=&lt;publish.yml&gt;</code> 显示有两个 workflow <strong>从未成功过一次</strong>。</li><li><strong>修复后</strong>：补上缺失的 tag 驱动的 publish workflow（OIDC，不存 token），下一个 tag 发布成功，registry 返回新版本并带 SLSA provenance attestation。判据是<strong>取回发布出来的 tarball 检查内容</strong>，而不是读 CI 的绿色结论。</li><li><strong>通过的判据</strong>：三个渠道的线上版本都等于 tag，且该 publish workflow 的历史里至少有一次真正发布了产物的成功运行。</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/registry-publish-gap-version-drift-never-green-workflow.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-signature-or-manifest-assembled-before-the-last-build-ships-stale-and-the-pipe/">A signature or manifest assembled before the last build ships stale, and the pipeline stays green</a><span class="n">ci</span></li>
+  <li><a href="/lessons/npm-native-build-arch-mismatch/">npm install failing on one host but not another (native build arch mismatch)</a><span class="n">development</span></li>
+  <li><a href="/lessons/editing-a-lessons-frontmatter-without-regenerating-datalessonsjson-trips-the-sta/">Editing a lesson's frontmatter without regenerating data/lessons.json trips the stale-index gate</a><span class="n">ci</span></li>
+  <li><a href="/lessons/time-based-staleness-gates-fail-on-a-schedule-add-an-acknowledged-debt-marker-ne/">Time-based staleness gates fail on a schedule: add an acknowledged-debt marker, never bump the date</a><span class="n">ci</span></li>
+  <li><a href="/lessons/a-verification-script-that-only-writes-a-report-cannot-be-a-gate-step-however-gr/">A verification script that only writes a report cannot be a gate step, however green the pipeline looks</a><span class="n">ci</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=One registry silently five versions stale: no publish workflow existed and the release gate had never been green">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

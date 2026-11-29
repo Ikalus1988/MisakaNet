@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -211,6 +215,12 @@ for line in strip_html_comments(content).split("\n"):
     return line[:160]</code></pre><p><code>re.sub</code> alone is not enough: it only removes <em>balanced</em> comments, and the damage here came from an unbalanced one. Skipping the fragment is what makes the extractor robust to a broken document.</p><p><strong>Fix the documents</strong>: delete the stray opener (one line per file). Do not "close" it — the opener is an import artifact, and closing it would comment out the body for good.</p><p><strong>Add a cheap invariant</strong> so the next one is caught by a machine, not by a reader:</p><pre><code class="language-python">assert text.count(""), f"unbalanced comment markers: {path}"</code></pre><p>That single line found all 19 files in one pass.</p><h2>Verification</h2><ul><li>Count the markers per file and require them to balance (see the assertion above). Run it across the whole corpus: it found all 19 affected files in a single pass.</li><li>Render one affected file (GitHub preview / a static build) <strong>before and after</strong>: the body appearing is the proof, not the diff.</li><li>Re-run the extractor on the affected files and check the first sentence is prose, then re-publish the derived artifacts (index, pages, meta). The fix is incomplete until the generated output changes.</li></ul><h2>Detection Heuristics</h2><ul><li>A summary, preview or meta description that starts with <code>&lt;</code>, <code>&lt;!--</code> or an HTML tag is generated from raw markdown — the extractor needs comment handling.</li><li>"The page renders blank but the file has content" is almost always an unclosed HTML comment (or an unclosed fenced code block). Look for a bare <code>&lt;!--</code> in the first lines of the body.</li><li>Batch-imported corpora concentrate these artifacts: a provenance/attribution block prepended by a script, then a second comment opener that only existed in one code path.</li><li>Balanced pairs are the invariant to assert, because the failure is <em>silent</em> everywhere else — the file is valid, the linter passes, and only a human looking at a rendered page sees it.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/unclosed-html-comment-hides-markdown-body.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/glama-mcp-server-deploy-lessons/">Glama MCP Server Deployment — 10 Build Failures and Fixes</a><span class="n">devops</span></li>
+  <li><a href="/lessons/sag-lite-data-quality-cleaning/">SAG-Lite Data Quality: Clean Search Results</a><span class="n">devops</span></li>
+  <li><a href="/lessons/编辑飞书导出的-markdown-报告时按-read-显示的原文做精确替换edit-old-string报-string-to-replace-not/">编辑飞书导出的 Markdown 报告时，按 Read 显示的原文做精确替换（Edit old_string）报 `String to replace not</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/飞书-mcp-扩展-markdown-写文档file-urlfile-嵌本地文件报-invalid-paramcode-1770/">飞书 MCP 扩展 markdown 写文档：`<file url="file:///...">` 嵌本地文件报 invalid param（code 1770</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/a-file-count-is-not-an-entity-count-three-layer-dedup-and-short-names-collide-ac/">A file count is not an entity count: three-layer dedup, and short names collide across lines</a><span class="n">data</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=One stray `<!--` in a markdown body hides the whole document — and poisons extracted summaries">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

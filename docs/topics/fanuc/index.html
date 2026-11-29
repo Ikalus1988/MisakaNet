@@ -250,6 +250,258 @@
   <a href="/lessons/fanuc-handling-robot-auto-drop-diagnosis/">FANUC Handling Robot Unexpected Auto Mode Dropout Diagnosis</a>
   <div class="summary">FANUC 搬运机器人负责搬运车顶零件。零件到位后，销式快换耦合器（pin-type quick-change coupler）断开；点焊完成后重新连接。在此过程中，机器人**偶尔掉出自动模式**，需要手动按下电气控制面板上的复位和启动按钮</div>
 </div>
+<div class="lesson">
+  <a href="/lessons/fanuc-intp-102-detect-joint-olp-whitespace/">FANUC INTP-102 DETECT JOINT — OLP Whitespace Bug</a>
+  <div class="summary">OLP tool (RoboDK) generates programs with `DETECT JOINT[3,22]` that throw INTP-102 ("Code format is not valid") on the c</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-io-marker-m-instruction/">FANUC IO Marker M[] Instruction — Background Logic Alternative</a>
+  <div class="summary">The M[] option appears in the I/O replace menu but is undocumented in standard TP programming guides. Users don't know w</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-karel-core-utility-modules/">KAREL Core Utility Modules: errors, system, Strings API Reference</a>
+  <div class="summary">KAREL 是 FANUC 控制器上的类 Pascal 编译语言，没有标准库。开发者在每个项目中都要重复实现错误处理、字符串操作、类型转换等基础功能，导致代码冗余且质量参差不齐。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-karel-geometry-kinematics-layer/">Geometry and Kinematics Layer — Shapes, Pose, Sensors for Robot Programming</a>
+  <div class="summary">FANUC KAREL标准库缺少面向机器人应用的3D几何计算能力：</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-karel-http-api-webcontrol/">FANUC KAREL HTTP API — WebControl Robot Motion and Monitoring</a>
+  <div class="summary">需要通过HTTP接口远程控制FANUC机器人：</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-karel-ik-fk-quaternion-guide/">IK/FK and Quaternion Math Guide for FANUC KAREL Robot Programming</a>
+  <div class="summary">FANUC KAREL机器人编程中，运动学和坐标变换操作容易出现以下问题：</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-karel-intp-316-call-error-motion-lock/">FANUC KAREL: INTP-316 调用TP程序触发动作锁定</a>
+  <div class="summary">从 KAREL 调用 TP 程序时触发 **INTP-316**（呼叫错误 / Call Error），同时动作锁定被激活。KAREL 程序本身可正常运行，仅在调用 TP 程序时出错。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-karel-ka-boost-architecture/">Ka-Boost: 8-Layer KAREL Module Architecture and Build System</a>
+  <div class="summary">KAREL 是 FANUC 机器人控制器上的类 Pascal 编译语言，缺乏泛型、关联数组、原生字符串操作、标准库等现代编程基础设施。开发大型项目（如 5 轴 DLP 3D 打印切片器）时，代码复用困难，模块化程度低，构建和部署流程复杂。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-karel-kl-pose-api-reference/">KAREL Pose Library API Reference — IK/FK, Quaternion, Matrix Transforms</a>
+  <div class="summary">FANUC KAREL标准库仅提供基础的PR读写和简单位姿操作，缺少以下关键能力：</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-karel-unit-testing-kunit/">Unit Testing FANUC KAREL Programs with KUnit Framework</a>
+  <div class="summary">FANUC KAREL 程序没有原生的单元测试支持。开发者通常需要将程序部署到控制器或 ROBOGUIDE 上运行才能验证逻辑，调试效率低且风险高。需要一种在部署前就能系统性验证 KAREL 程序逻辑的方法。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-karel-uv-to-xyzwpr-pipeline/">UV-to-XYZWPR Pipeline — From 2D Slice Geometry to Robot Motion</a>
+  <div class="summary">5轴DLP 3D打印切片器需要将2D切片几何(从SVG/DXF文件导入)转换为机器人可执行的XYZWPR运动指令。整个流程涉及多个阶段：2D几何处理、路径规划排序、坐标系转换、运动插值、多层迭代、硬件控制。每个阶段需要不同的算法和数据结构。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-kl-1086-is-line-number-not-error-code/">FANUC KL: 1086 是代码行号而非错误码</a>
+  <div class="summary">分析 FANUC 1086 报错时，误将 1086 当作某种错误码，一路追错方向。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-kl-bytes-ahead-is-builtin-procedure/">FANUC KL: BYTES_AHEAD 是 Karel 内置 Procedure</a>
+  <div class="summary">在调试 KL 编译错误时，开发者可能会误判 `BYTES_AHEAD` 为非法标识符或禁用保留字，进而将其从 `MM_RCV_NTFY.kl` 中删除。这种误操作会导致程序逻辑缺失，无法正确判断通信缓冲区中的待读字节数，引发运行时通信异常或</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-kl-err-abort-vs-err-pause/">FANUC KL: ERR_ABORT vs ERR_PAUSE 行为差异</a>
+  <div class="summary">在 FANUC KAREL 程序中处理 IPC（进程间通信）错误时，若未正确区分 `ERR_ABORT` 和 `ERR_PAUSE`，会导致所有运行中的任务被强制中止，进而造成程序号（Program Number）丢失、生产状态数据清空，以</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-kl-mm-module-h-no-routine/">FANUC KL: mm_module_h.kl 禁止 ROUTINE 声明</a>
+  <div class="summary">`mm_module_h.kl`（头文件）末尾存在如下声明：</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-ls-程序解析段标记必须行首锚定否则注释会截断程序体/">FANUC LS 程序解析：段标记必须行首锚定，否则注释会截断程序体</a>
+  <div class="summary">一个批量检查 FANUC LS 机器人程序文件的工具持续误报，两轮「调边界窗口」的修补都没用：</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-maketp-批量编译三坑落盘名必须跟-prog-行并发互撞-com-单连接robotini-三种字段形态/">FANUC maketp 批量编译三坑：落盘名必须跟 /PROG 行、并发互撞 COM 单连接、robot.ini 三种字段形态</a>
+  <div class="summary">FANUC maketp（WinOLPC LS→TP 编译器）批量编译踩了四个坑（三个硬错 + 一个静默错版）：</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-mi-standard-software-instructions/">FANUC MI Standard Software — Complete Instruction Reference (MI01-MI22)</a>
+  <div class="summary">MI Standard Software is a comprehensive instruction library for automotive FANUC robots, covering PLC communication, too</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-patch-import-changelog-version-to-file-mapping-derived-from-email-bodies-d/">FANUC patch import: CHANGELOG version-to-file mapping derived from email bodies drifts by one patch</a>
+  <div class="summary">批量把补丁数据导入到一个 Git 仓库时，CHANGELOG 里的「版本号 → 文件」映射整体偏了一位：例如 `v2.0.8-11` 名下的文件，实际是 `v2.0.8-12` 对应的那个。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-payload-checker-804-reimplementation-four-payload-data-source-traps-that-f/">FANUC Payload Checker 8.04 reimplementation: four payload data-source traps that flip OK/WARN verdicts</a>
+  <div class="summary">Rebuilding the wrist-payload check of FANUC's Payload Checker (ver 8.04) Excel macro, and running it in</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-payload-estimation/">FANUC Payload Estimation — Auto and Manual Load Configuration</a>
+  <div class="summary">FANUC robots require accurate payload (load) configuration for safe and precise motion. Incorrect payload settings cause</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-profinet-32bit-real-value-transfer/">FANUC Profinet 32-bit Real Value Transfer Without KAREL</a>
+  <div class="summary">SCARA 12iA + R-30iB Compact Plus needs to send/receive 32-bit real values via Profinet, but GI/GO are limited to 16-bit </div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-profinet-io-software-config/">FANUC Robot PROFINET IO Configuration with PFN-CT Software</a>
+  <div class="summary">FANUC 工业机器人在汽车焊装等场景中需要通过 PROFINET IO 协议与 PLC（如西门子 S7-1200/1500）进行 IO 通信。配置 PROFINET IO 从站需要专用的配置软件，但该软件不是 FANUC 控制器的标准附件</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-profinet-s7-1200-external-startup/">FANUC PROFINET Communication with Siemens S7-1200 and External Startup</a>
+  <div class="summary">在汽车焊装产线中，需要将 FANUC 机器人与 Siemens S7-1200 PLC 通过 **PROFINET** 协议建立通讯，并配置外部启动功能，使 PLC 能够远程触发机器人程序执行。这是工业自动化中常见的集成场景：S7-1200</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-program-inspection-methodology/">FANUC Robot Program Inspection Methodology — Systematic Check Guide</a>
+  <div class="summary">Robot programs need systematic inspection before production to catch signal mapping errors, safety violations, and logic</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-python-interface-fanucpy/">FANUC Robot Python Control via fanucpy Library</a>
+  <div class="summary">需要从 Python 端控制 FANUC 工业机器人，包括关节运动、笛卡尔运动、夹爪控制、IO 读写、状态查询等操作。FANUC 控制器原生只支持 KAREL 和 TP 语言，没有 Python 接口。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-r-2000ic-retrieval-fix/">FANUC R-2000iC 检索混淆Fix — 关键词强制召回</a>
+  <div class="summary">访问者问"fanuc r-2000ic 系列所有机器人的最大速度"，RAG 返回了 KUKA Series 2000 的数据。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-虚拟控制器诊断纪律对回环端口的-tcp-探测会亲手把控制器弄崩/">FANUC 虚拟控制器诊断纪律：对回环端口的 TCP 探测会亲手把控制器弄崩</a>
+  <div class="summary">排查 ROBOGUIDE / FRVRC 虚拟控制器故障时，**诊断动作本身把被诊断对象弄崩**。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-客户端假活排查装有-dlpedr-的工控站上分层定位注入与内核过滤/">FANUC 客户端假活排查：装有 DLP/EDR 的工控站上分层定位注入与内核过滤</a>
+  <div class="summary">ROBOGUIDE 离线仿真反复卡死。症状极具误导性：RGCore 进程在任务管理器里 `Responding=True`，但 CPU 采样增量为 0——界面「还活着」，实际什么都不做。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-roboguide-v940folder-mode-恢复注入失效是假阴性恢复导入要跑几分钟引导后立刻查-md-会看到-404模板内容/">FANUC ROBOGUIDE V9.40「folder-mode 恢复/注入失效」是假阴性：恢复导入要跑几分钟，引导后立刻查 MD: 会看到 404/模板内容</a>
+  <div class="summary">FANUC ROBOGUIDE V9.40「folder-mode 恢复/注入失效」是假阴性：恢复导入要跑几分钟，引导后立刻查 MD: 会看到 404/模板内容，误判为「没生效」。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-rsr-program-select-logic/">FANUC RSR Program with OFFSET and SELECT Logic Sharing</a>
+  <div class="summary">以 FANUC R-2000IB 机器人为例，分享一个使用 **RSR 启动模式** 的搬运程序示例。程序综合运用了运动指令、寄存器索引、OFFSET 偏移和 SELECT 分支逻辑，是 FANUC TP 编程的典型实践。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-running-time-is-system-timenrun-tot-inside-sysvarssv-in-minutes-not-in-dg/">FANUC running time is $SYSTEM_TIME[n].RUN_TOT inside SYSVARS.SV, in minutes — not in .DG files</a>
+  <div class="summary">Needed the running time (运行时长) of 300 FANUC robots for offline utilization / health analysis,</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-spot-wear-max-lookup/">FANUC Spot Weld Tip Max Wear Amount — sysspot.sv Variable Lookup via kconvars</a>
+  <div class="summary">Need to find the maximum electrode tip wear amount (最大磨损量) for a FANUC spot welding robot. The value is stored in the `s</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-tcp-tool-configuration-standards/">FANUC TCP and Tool Configuration — Standards for Automotive Applications</a>
+  <div class="summary">In automotive robot applications, TCP (Tool Center Point) and tool configuration must follow specific standards for each</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/a-confirmed-injection-exclusion-is-not-the-fix-three-security-layers-need-three/">A confirmed injection exclusion is not the fix: three security layers need three separate proofs</a>
+  <div class="summary">ROBOGUIDE 虚拟控制器崩溃，已定位为三层终端安全软件组合冲突（用户态 DLP Detours 注入 + EDR AMSI + 内核 WFP 过滤）。按申请对 FANUC 目录下发 DLP 进程钩子注入排除后，进程模块表确认 `CGE</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/reopening-the-workcell-is-itself-a-trigger-avoiding-tpconn-does-not-stop-the-pmo/">Reopening the workcell is itself a trigger: avoiding tpconn does not stop the PMON reconnect storm</a>
+  <div class="summary">既有经验 `fanuc-rgcore-hang-endpoint-security-injection` 的根因判定是对的（用户态 DLP Detours 注入 + WFP 内核过滤 + EDR 驱动三层组合导致 `frsock.dll` </div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-机器人减速机rv-超负荷数据分析数据源选错白干一场把诊断备份里的-summarydgpath-当减速机原始数据来解析结果/">FANUC 机器人减速机/RV 超负荷数据分析：**数据源选错白干一场**。把诊断备份里的 `SUMMARY.DG`<PATH>` 当减速机原始数据来解析，结果</a>
+  <div class="summary">FANUC 机器人减速机/RV 超负荷数据分析：**数据源选错白干一场**。把诊断备份里的 `SUMMARY.DG`<PATH>` 当减速机原始数据来解析，结果减速机/负载区块全是掩码 `********`，只剩报警频次能用（盘点口径里这类</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/in-roboguide-vrc-a-batch-of-single-pose-karel-positioning-programs-mo/">In ROBOGUIDE VRC, a batch of single-pose KAREL positioning programs (MO</a>
+  <div class="summary">Symptom: In ROBOGUIDE VRC, a batch of single-pose KAREL positioning programs (MOVE TO target, then DELAY for hold) runs </div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-负载组下标不是工具号set-toolmi02-tch-的-n-不能拿去查-plst-grp1/">FANUC 负载组下标不是工具号：SET_TOOL/MI02_TCH 的 N 不能拿去查 $PLST_GRP1</a>
+  <div class="summary">从 FANUC 汽车产线机器人备份里做「负载超限」批量校核时，需要判定每个 `$PLST_GRP1[n]` 负载组是否真的在生产中被启用（备份里存的是全部配置，含人配了但程序没用的闲置组）。直觉做法是从 PNS 主程序调用链里抓 `MI02</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-karel-pc-反编译例程局部变量名在字节码里根本不存在/">FANUC KAREL .pc 反编译：例程局部变量名在字节码里根本不存在</a>
+  <div class="summary">反编译 FANUC KAREL 的 .pc（p-code）字节码还原源码时，例程局部变量名全部还原不出来，产物只能用 r<段>_lc<槽> 这类合成名。排查了很久才确认：不是反编译器没解出来，是字节码里根本没有。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-ftp-上传-tp-报-550先分清路径层内容层选项层/">FANUC FTP 上传 .tp 报 550：先分清路径层、内容层、选项层</a>
+  <div class="summary">向 FANUC 虚拟/真机器人 FTP 上传程序文件（MD: 设备）时 550 错误码含义分层不明，易把「内容问题」误判为「路径问题」反复试错：裸文件名报 `550 No destination device or path`；`MD:na</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/封装-fanuc-lstp-编译器robotini-私有格式-gui-错误框静默挂死/">封装 FANUC LS→TP 编译器：robot.ini 私有格式 + GUI 错误框静默挂死</a>
+  <div class="summary">把 FANUC 官方 LS→TP 编译器（WinOLPC 工具链 maketp.exe）封装进 Windows 桌面应用时，按公开文档拼参数会连撞三堵墙：①编译器要求 robot.ini 配置文件但格式不公开（官方只说「运行 setrobo</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/pywinauto-uia-on-winforms-the-button-has-no-automationid-its-name-lives-in-windo/">pywinauto UIA on WinForms: the Button has no AutomationId, its name lives in window_text</a>
+  <div class="summary">Automating a WinForms desktop app (a FANUC ROBOGUIDE cell-controller UI) with pywinauto's UIA</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/rag-alarm-code-mandatory-recall/">RAG Alarm Code Retrieval Needs Mandatory Keyword Recall</a>
+  <div class="summary">When querying "SRVO-023 robot alarm", RAG returned unrelated results instead of the correct FANUC alarm documentation.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/rag-brand-filter-three-pitfalls/">RAG Brand Filter Three Pitfalls</a>
+  <div class="summary">During a quality inspection of a FANUC robot RAG knowledge base, the team found three design flaws in the brand-filterin</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/rag-chinese-encoding-pymupdf/">RAG Chinese Encoding with PyMuPDF</a>
+  <div class="summary">When building a FANUC knowledge-base RAG system, retrieved Chinese alarm codes appeared garbled.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/rag-chunk-params-800-100/">RAG Chunk Parameters 800 Characters and 100 Overlap</a>
+  <div class="summary">After importing FANUC PDF documents into RAG, retrieval quality was unstable and recall was low for long documents.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-rag-knowledge-base-build-sop-anti-bsod-anti-full-loss/">FANUC RAG Knowledge-Base Build SOP: Anti-BSOD / Anti-Full-Loss</a>
+  <div class="summary">2026-08-16: after receiving approval to rebuild the KB with the new FANUC Manual 13.0 CM (218 PDFs, 2.6GB), the build wa</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/rag-检索沉底多层机制同章节措辞差异-截断降权拦截短文本精确答案/">RAG 检索沉底多层机制：同章节措辞差异 + 截断/降权拦截短文本精确答案</a>
+  <div class="summary">2026-08-21/22 R-2000iC 换油周期案例：hermes 回答"数值对（碰巧）但来源错位"，④ 误判"KB 蒸馏覆盖缺口"——实际 **B-82334CM/05 §7.3 数据完整在库**（3年/11520h + 指定润滑脂</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/rag-retrieval-six-layer-silent-degradation/">RAG 检索六层静默退化：BM25 失败 + 截断 + 分数混合导致有效 chunk 被丢弃</a>
+  <div class="summary">RAG 知识库包含完整的 FANUC M-900iB/330L 规格表，但 agent 回答"M-900iB/330L 不存在"。六个独立层级各自丢弃了有效 chunk — 无单一修复足够。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/roboguide-工位冷启动楔死要分两层判别挂起-robotinit-区分文件态层-vs-换好工位对照区分环境层再各自修复/">ROBOGUIDE 工位冷启动楔死要分两层判别：挂起 RobotInit 区分文件态层 vs 换好工位对照区分环境层，再各自修复</a>
+  <div class="summary">ROBOGUIDE 工位冷启动楔死（V9.40 / ROBOGUIDE 9.40179 实测）。症状：工位引导卡死——`RGCore.exe`</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/roboguide-dutyestimation-fails-with-unknown-variable-name-the-controller-does-no/">ROBOGUIDE DutyEstimation fails with 'Unknown variable name': the controller does not provide $CP_PARAMGRP</a>
+  <div class="summary">Opening a ROBOGUIDE workcell with the DutyEstimation plugin (motor duty / load-rate estimation) raises an</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/roboguide-示教器激活弹出非致命托管异常厂商-com-竞态在-connect-事件前读取机器人对象/">ROBOGUIDE 示教器激活弹出非致命托管异常：厂商 COM 竞态在 Connect 事件前读取机器人对象</a>
+  <div class="summary">ROBOGUIDE / FANUC 离线仿真里，**激活示教器**或**切换示教器连接方式**时弹出一个标题为</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/roboguide-wont-open-a-workcell-after-reinstall-the-frvrc-version-its-backupversi/">ROBOGUIDE won't open a workcell after reinstall: the FRVRC version its BackupVersion names is missing</a>
+  <div class="summary">After uninstalling and reinstalling ROBOGUIDE, a workcell (`.frw`) that used to open no longer does: the</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/roboguide-虚拟控制器上注入并运行-karel-pc-的完整链路连环翻车v940-实测-1-ftp-stor-mdpc-不可用端/">ROBOGUIDE 虚拟控制器上注入并运行 KAREL .pc 的完整链路连环翻车（V9.40 实测）： 1) FTP `STOR MD:*.PC` 不可用：端</a>
+  <div class="summary">ROBOGUIDE 虚拟控制器上注入并运行 KAREL .pc 的完整链路连环翻车（V9.40 实测）：</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/roboguidefanuc-离线仿真gui-菜单示教创建tp程序生成并加载新程序时报错弹窗错误-加载-program-xxx-no-dest/">ROBOGUIDE 示教→创建TP程序 报「No destination」：程序生成后未加载到控制器</a>
+  <div class="summary">ROBOGUIDE（FANUC 离线仿真）GUI 菜单「示教→创建TP程序」生成并加载新程序时报错：弹窗「错误 加载 program XXX — No destination device or path」，状态栏 `OPTN-007 Un</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-dcs-dg-固定宽度解析校准脚本报状态列非-ok0真语料却有数千-chgd/">FANUC DCS .dg 固定宽度解析：校准脚本报状态列非 OK=0，真语料却有数千 CHGD</a>
+  <div class="summary">解析工业固定宽度文本（FANUC DCS .dg 安全链表）时，校准脚本报「状态列非 OK = 0」，但真语料里其实有数千行 CHGD。期望值与实测严重不符，且两边都「看起来合理」。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/vertical-kb-question-bank-strategy/">Vertical KB Question Bank Strategy — FANUC Robot KB Case Study</a>
+  <div class="summary">在飞书云文档中维护一个 FANUC 机器人垂直知识库的题库，经历了从第一批到第三批的迭代，发现了一些关键管理策略。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/向-fanuc-虚拟控制器frvrc-v940ftp-上传-cm-命令文件到-md-时报-550-no-destination-device-or/">向 FANUC 虚拟控制器（FRVRC V9.40）FTP 上传 .CM 命令文件到 MD: 时报 `550 No destination device or</a>
+  <div class="summary">向 FANUC 虚拟控制器（FRVRC V9.40）FTP 上传 .CM 命令文件到 MD: 时报 `550 No destination device or path`，但 `MD:` 设备前缀、路径形态、8.3 文件名全都写对了。既有课</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/症状fanuc-机器人每天凌晨第一次抓件执行到-call-调-karel-通讯标准块时丢程序号报警-apsh-000-mmrobot-socket-cl/">每天凌晨第一次抓件丢程序号并报 APSH-000：上位服务器午夜有秒级不可用窗口，加 10 秒延时只是掩盖触发源</a>
+  <div class="summary">症状：FANUC 机器人每天凌晨第一次抓件执行到 CALL 调 KAREL 通讯标准块时丢程序号，报警 APSH-000 "MM:Robot_Socket_Closed"，同刻可能伴随 SYST-034（HOLD signal from S</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/症状对比-fanuc-karel-反编译产物与-tp-版实现的逻辑等价性时反编译文本里两个-if-出现空-then-体一处-wait-丢失成-stra/">症状：对比 FANUC KAREL 反编译产物与 TP 版实现的逻辑等价性时，反编译文本里两个 IF 出现「空 THEN 体」，一处 WAIT 丢失成 stra</a>
+  <div class="summary">症状：对比 FANUC KAREL 反编译产物与 TP 版实现的逻辑等价性时，反编译文本里两个 IF 出现「空 THEN 体」，一处 WAIT 丢失成 stray 残影、一处循环条件渲染成 UNTIL((0<=5))。按文本直读会得出「跳过</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/给工业机器人fanuc-虚拟控制器的-karel-运动程序下发正好等于软限位的关节目标如-j4-19000限位恰为-190/">给工业机器人（FANUC 虚拟控制器）的 KAREL 运动程序下发「正好等于软限位」的关节目标（如 J4=-190.00，限位恰为 -190），</a>
+  <div class="summary">给工业机器人（FANUC 虚拟控制器）的 KAREL 运动程序下发「正好等于软限位」的关节目标（如 J4=-190.00，限位恰为 -190），机器人到点后控制器进入错误态：后续所有运动指令报 `INTP-313 Motion statem</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-backup-extract-guide/">FANUC 备份打不开？先别急，试这 3 步</a>
+  <div class="summary">- 备份文件双击打不开</div>
+</div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">
 <!-- site-links:start -->

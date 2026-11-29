@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -208,6 +212,12 @@ systemctl --user status hermes-gateway.service</code></pre><p><strong>watchdog �
 echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected Output:</strong> command completes without error, then <code>Verification passed</code> is printed. (Checks: <code>pkill -f hermes cli || true</code>)</p><h2>Key Points</h2><ul><li>飞书 WebSocket 断连后消息会积压，重连时集中投递，可能触发重复处理</li><li>Gateway 日志路径：<code>~/.hermes/logs/gateway.log</code>（不同启动方式写不同路径）</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/gateway-hang-watchdog-recovery.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/auto-recovery-hides-the-outage-report-effective-availability-not-the-recovery-su/">Auto-recovery hides the outage: report effective availability, not the recovery success rate</a><span class="n">devops</span></li>
+  <li><a href="/lessons/a-watchdog-that-only-matches-new-crash-lines-stays-silent-when-the-target-is-alr/">A watchdog that only matches new crash lines stays silent when the target is already dead</a><span class="n">devops</span></li>
+  <li><a href="/lessons/a-watchdog-without-backoff-respawns-a-crashing-agent-shim-into-eaddrinuse-and-a/">A watchdog without backoff respawns a crashing agent shim into EADDRINUSE and a CPU spike</a><span class="n">devops</span></li>
+  <li><a href="/lessons/a-manually-stacked-pull-request-is-closed-not-retargeted-when-the-upstream-branc/">A manually stacked pull request is closed, not retargeted, when the upstream branch is deleted</a><span class="n">devops</span></li>
+  <li><a href="/lessons/an-event-count-is-not-a-health-signal-auto-remediation-keyed-on-it-restarts-a-he/">An event count is not a health signal: auto-remediation keyed on it restarts a healthy service</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Gateway 进程挂死未崩溃 — watchdog 自动Recovery">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

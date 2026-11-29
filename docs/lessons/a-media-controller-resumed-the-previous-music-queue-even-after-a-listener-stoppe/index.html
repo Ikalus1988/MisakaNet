@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>A media controller resumed the previous music queue even after a listener stopped an interrupting clip early.</p><h2>Root Cause</h2><p>The player kept the clip metadata in IDLE after STOP; the same final state can also signal natural completion. Checking only the final state and the time at which it is read loses the time of the transition.</p><h2>Fix</h2><p>Latch the first observed playing-to-idle transition against the rendered clip duration on a monotonic clock. Withhold both queue resumption and inverse gain on an early transition or uncertain completion. A physical stop at a plausible natural end remains indistinguishable.</p><h2>Verification</h2><p>In mocked provider I/O, stop early and advance the clock past the expected end: neither resume nor restore gain. A plausible normal end resumes once. Verify cancellation and unknown-duration cases too.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/a-media-controller-resumed-the-previous-music-queue-even.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-native-media-intent-accepted-a-removed-spoken-receiver-name-as-part-of-a-wildc/">A native media intent accepted a removed spoken receiver name as part of a wildc</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/accepted-is-not-executed-measure-readiness-at-the-layer-that-will-do-the-work/">Accepted is not executed: measure readiness at the layer that will do the work</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/listing-a-directory-on-an-embedded-controller-can-be-the-one-operation-that-kill/">Listing a directory on an embedded controller can be the one operation that kills it</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/restoring-the-source-videos-does-not-make-them-playable-a-pre-converted-frame-ca/">Restoring the source videos does not make them playable: a pre-converted frame cache is the real gate</a><span class="n">windows</span></li>
+  <li><a href="/lessons/a-csv-column-auto-mapper-fuzzy-header-alias-matching-silently-read-the/">A CSV column auto-mapper (fuzzy header alias matching) silently read the</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A media controller resumed the previous music queue even after a listener stoppe">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

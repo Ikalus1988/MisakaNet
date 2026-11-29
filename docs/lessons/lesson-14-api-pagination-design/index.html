@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -233,6 +237,12 @@ LIMIT 20;
 echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected Output:</strong> command completes without error, then <code>Verification passed</code> is printed. (Checks: <code>LIMIT n OFFSET m</code>)</p><h2>Notes</h2><ul><li>GitHub API 使用 CURSOR 分页</li><li>Stripe API 使用 CURSOR 分页</li><li>Source: solovyov.net (2020-12-27, 353↑)</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/lesson-14-api-pagination-design.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/lesson-20-api-design-principles/">API 设计原则 — 无抽象、一致性、幂等性</a><span class="n">devops</span></li>
+  <li><a href="/lessons/github-api-pr-submission-pitfalls/">GitHub API PR Submission Pitfalls</a><span class="n">devops</span></li>
+  <li><a href="/lessons/copy-firefox-cookiessqlite-for-authenticated-api-calls/">Copy Firefox cookies.sqlite for authenticated API calls</a><span class="n">devops</span></li>
+  <li><a href="/lessons/api-rate-limit-handling/">API 请求限流 (Rate Limit) 处理方案</a><span class="n">devops</span></li>
+  <li><a href="/lessons/github-api-pr-issue-management/">GitHub API for PR and Issue Management</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=API 分页设计 — Cursor vs Offset vs Keyset">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>用 -vf 给视频烧中文文字时，把字体和文本写成 Windows 绝对路径：</p><p>-vf "drawtext=fontfile='&lt;PATH&gt;':textfile='&lt;PATH&gt;':fontsize=96"</p><p>ffmpeg 直接报错，哪怕用引号包住路径也没用：</p><p>[AVFilterGraph] No option name near '&lt;PATH&gt;:textfile=...' [AVFilterGraph] Error parsing filterchain 'drawtext=...' Error opening output file xxx.mp4</p><p>同样的命令换成不带路径的文件名就能跑。</p><h2>Root Cause</h2><p>filter 语法里 <code>:</code> 是选项分隔符。<code>&lt;PATH&gt; 里的盘符冒号被当成分隔符切开，于是 </code>C` 之后的一整段被当成一个"选项名"。</p><p>要注意的是：shell 层的引号（单引号、双引号）只影响 shell 怎么切参数，<strong>不影响 ffmpeg 内部的 filter 解析</strong>。所以 <code>-vf "...fontfile='&lt;PATH&gt;'..."</code> 里的单引号并不能救它。</p><p>同理，文本文件路径里的冒号（例如某些盘符或 URL 形式）也会触发同一个错。</p><h2>Fix</h2><p>不要在 filter 里写绝对路径。把需要引用的文件搬到 ffmpeg 的工作目录，命令行里只写裸文件名：</p><ol><li>把字体复制到工作目录：work/font.ttf</li><li>把每段文字写成 work/s01.txt（UTF-8）</li><li>启动 ffmpeg 进程时把 cwd 设成 work</li><li>filter 里用相对名，彻底不带冒号： -vf "drawtext=fontfile='font.ttf':textfile='s01.txt':fontsize=96:..."</li><li>输出文件也用相对名，拼完再拷到目标目录</li></ol><p>另一条等价路线是用 fontconfig 按字体族名引用（font='SimHei'），但依赖构建时的 fontconfig 支持，跨机器不稳；相对路径法最稳。</p><h2>Verification</h2><ol><li>命令不再出现 "No option name near" / "Error parsing filterchain"</li><li>抽一帧看输出视频，中文正常显示、无豆腐块</li><li>filterchain 里不再有任何 <code>:</code> 紧跟在路径片段里</li></ol>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/ffmpeg-filter-写-windows-绝对路径导致-parse-error-改用相对路径.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/ffmpeg-subtitles-的-force-style-在-shell-里被静默丢弃字幕按默认样式满屏乱跑/">ffmpeg subtitles 的 force_style 在 shell 里被静默丢弃，字幕按默认样式满屏乱跑</a><span class="n">video</span></li>
+  <li><a href="/lessons/ffmpeg-drawbox-的-x-表达式里-w-不生效导致图形贴左边水平居中要用-iw/">FFmpeg drawbox 的 x 表达式里 w 不生效导致图形贴左边，水平居中要用 iw</a><span class="n">video</span></li>
+  <li><a href="/lessons/windows-上在没有-ffmpeg且商店版-python-无法写盘tempfile-报-no-usable-temporary-directory/">Windows 上在没有 ffmpeg、且商店版 Python 无法写盘（tempfile 报 "No usable temporary directory"，</a><span class="n">windows</span></li>
+  <li><a href="/lessons/path-上明明有-npm工具仍报没有找到-npm它拼的是-npm-clijs-文件路径不认-npmcmd/">PATH 上明明有 npm，工具仍报「没有找到 npm」：它拼的是 npm-cli.js 文件路径，不认 npm.cmd</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/curl-k-batch-download-writes-nothing-backslash-escaping-in-the-config-file-plus/">curl -K batch download writes nothing: backslash escaping in the config file plus missing --create-dirs</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=FFmpeg filter 里写 Windows 绝对路径（盘符冒号）导致 parse error，改用工作目录内相对文件名">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

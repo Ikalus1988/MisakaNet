@@ -179,6 +179,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@
 # 同一批用例立刻红 —— 那就是 CWD 在撑着它们</code></pre><p>If the suite stays green from a neutral CWD, the lookup is already CWD-independent and this diagnosis does not apply.</p><h2>Note</h2><p>The general shape is <strong>"green because of where the test ran"</strong>, and it is worth naming because it survives every form of test quality discipline. The tests were not wrong, the assertions were not weak, and the code path was genuinely exercised — the <em>environment</em> was doing the work.</p><p>The signature to grep for: a test that passes from the repo root and fails from anywhere else is measuring the CWD. Same family as the "test environment ≠ production environment" class, but sharper, because here the fix is one line of test setup.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/cwd-relative-tool-lookup-passes-in-tests-fails-from-shortcut.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/relative-path-command-retry-loop-no-such-file-or-directory-means-the-shell-is-in/">Relative-path command retry loop — No such file or directory means the shell is in the wrong directory</a><span class="n">development</span></li>
+  <li><a href="/lessons/codex-desktop-reload-mcp-config-without-restarting-the-app/">Codex desktop: reload MCP config without restarting the app</a><span class="n">development</span></li>
+  <li><a href="/lessons/except-recursionerror-的单测在-cpython-312-上是假绿5000-层嵌套-json-不再抛/">except RecursionError 的单测在 CPython 3.12 上是假绿：5000 层嵌套 JSON 不再抛</a><span class="n">testing</span></li>
+  <li><a href="/lessons/dsh-桌面版插件只能应用内装或退出后装边跑边装会撞文件锁/">DSH 桌面版插件只能应用内装或退出后装，边跑边装会撞文件锁</a><span class="n">windows</span></li>
+  <li><a href="/lessons/dsh-desktop-will-not-start-web-authentication-failed-from-netfetch-plus-a-cookie/">DSH Desktop will not start: 'Web authentication failed' from net.fetch plus a cookie pile-up</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A CWD-relative tool lookup passes every test and fails for every user: the test harness starts the app from the repo">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

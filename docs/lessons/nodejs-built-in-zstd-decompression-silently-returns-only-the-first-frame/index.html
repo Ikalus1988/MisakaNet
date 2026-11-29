@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -201,6 +205,12 @@ require("stream").pipeline(fs.createReadStream(p), zlib.createZstdDecompress(), 
     out.push(zstdDecompressSync(buf.subarray(start, pos)))</code></pre><p>Note the two easy-to-miss cases: the RLE block payload is 1 byte, not <code>Block_Size</code>; and the checksum cannot be skipped based on a guess — it is only present when the descriptor says so.</p><h2>Verification</h2><ul><li>1461 frames scanned, <strong>0 bad frames</strong>; total plaintext ~60 MB / <strong>14438</strong> JSONL records.</li><li>Cross-check: the scanned frame count equals the number of <code>28 B5 2F FD</code> magic occurrences in the raw file (both 1461). If these two disagree, the walk is wrong.</li><li>Content sanity: record-type distribution is plausible — <code>tool/call</code> 2214, <code>assistant/message</code> 1709, <code>step/start</code> 1709.</li></ul><h2>Notes</h2><ul><li>The fix is a workaround for the <em>single-frame</em> behaviour observed with <code>zstdDecompressSync</code> and <code>createZstdDecompress</code>; the Node version is not stated in the report, so confirm on your own runtime before assuming the whole multi-frame case is unsupported there.</li><li>The same silent-truncation shape applies to any "one frame is a valid input" decoder: <code>.gz</code> concatenation, <code>.xz</code> streams, and single-shot archive readers. Whenever a decoder returns fewer rows than the file should contain, check whether the container holds more than one stream before blaming corruption.</li><li>The reporter did not state the exact Node version, the decode time, or memory use; those need reproduction if they matter for your case.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/nodejs-zstd-decompress-first-frame-only.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/dsh-aborts-every-turn-milliseconds-after-start-when-a-plugin-injects-an-unnamesp/">DSH aborts every turn milliseconds after start when a plugin injects an unnamespaced event kind</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/editing-a-plugin-source-file-has-no-effect-because-pnpm-file-dependencies-are-co/">Editing a plugin source file has no effect because pnpm file: dependencies are copies in node_modules</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/正则移植pcre-的-z-在-javascript-里是字面量-z一切含-z-的内容被静默截断/">正则移植：PCRE 的 \Z 在 JavaScript 里是字面量 Z——一切含 Z 的内容被静默截断</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/qlimit-得到-nan-slice00-接口静默返回空数组日志干干净净/">+q.limit 得到 NaN → slice(0,0) → 接口静默返回空数组，日志干干净净</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/反向代理后面-remoteaddress-永远是-127001按-ip-限流实际变成了全局限流/">反向代理后面 remoteAddress 永远是 127.0.0.1：按 IP 限流实际变成了全局限流</a><span class="n">nodejs</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Node.js built-in zstd decompression silently returns only the first frame">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -203,6 +207,12 @@ curl.exe -L -o file.bin "https://ghfast.top/https://raw.githubusercontent.com/&l
 git clone https://ghfast.top/https://github.com/&lt;owner&gt;/&lt;repo&gt;</code></pre><p><code>https://gh-proxy.com/&lt;原始 URL&gt;</code> is an interchangeable alternative prefix.</p><p>Three practical rules:</p><ul><li><strong>Trailing-dot repository name → skip the zip proxy.</strong> The zip route 404s; use the git channel instead (<code>git clone https://ghfast.top/https://github.com/&lt;owner&gt;/&lt;repo&gt;</code>), which worked for the reporter.</li><li><strong>Many small files → download concurrently.</strong> Multi-process / multi-connection <code>curl -o</code> raised aggregate throughput from 0.19 MB/s to above 0.33 MB/s.</li><li><strong>Verify after extraction, not after download.</strong> A size match is not integrity: <code>Expand-Archive</code> then a <code>Pillow verify()</code> sweep is what actually proves the dataset is usable.</li></ul><h2>Verification</h2><p>Same 74 MB zip, both routes measured by the reporter:</p><table><thead><tr><th>Route</th><th>Result</th></tr></thead><tbody><tr><td>direct</td><td>1078 s, then stream cut (failed)</td></tr><tr><td><code>https://ghfast.top/&lt;url&gt;</code></td><td><strong>123.4 s</strong>, 74.59 MB, ~0.60 MB/s</td></tr></tbody></table><p>After download, <code>Expand-Archive</code> extracted <strong>1800 images</strong>, and a <code>Pillow</code> <code>verify()</code> sweep decoded all of them — <strong>6281 images, 0 corrupt</strong>.</p><p>Pass criteria: the archive's byte size matches the expected 74.59 MB, and the <code>verify()</code> sweep reports zero undecodable images. The size check alone is not a pass — a truncated-but-plausible zip extracts partially, which is exactly the failure this dataset download is prone to.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/github-download-stall-ghfast-top-proxy-prefix.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/github-release-large-asset-download-cn/">GitHub Release 大文件下载在 CN 网络超时：分段并行下载方案</a><span class="n">devops</span></li>
+  <li><a href="/lessons/electron-builder-nsis-packaging-dies-on-a-tls-reset-while-downloading-its-binari/">electron-builder NSIS Packaging Dies on a TLS Reset While Downloading Its Binaries</a><span class="n">network</span></li>
+  <li><a href="/lessons/github-release-大文件下载在-windows-上卡死断开直连-httpsgithubcomownerreporeleas/">GitHub Release 大文件下载在 Windows 上卡死/断开：直连 https://github.com/<owner>/<repo>/releas</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-上-curl-通node-fetch-全失败node-不读系统证书库/">Windows 上 curl 通、Node fetch 全失败：Node 不读系统证书库</a><span class="n">windows</span></li>
+  <li><a href="/lessons/aria2-下载完进程不退判完成看-aria2-控制文件别看进程存活/">aria2 下载完进程不退：判完成看 .aria2 控制文件，别看进程存活</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Windows GitHub Dataset Download Stalls Until a Mirror Prefix Is Prepended">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

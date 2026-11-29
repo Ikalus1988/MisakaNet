@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>On a Linux desktop with fractional screen DPI (devicePixelRatioF() = 1.208) Qt render tests were non-deterministic; QT_SCALE_FACTOR=1 did not change the reported DPR, so the usual 'force scale 1' advice did not help.</p><h2>Root Cause</h2><p>Qt reads QT_ENABLE_HIGHDPI_SCALING at QApplication construction. Setting it to 0 makes the widget devicePixelRatioF() 1.0 even when the physical screen reports a fractional scale; QT_SCALE_FACTOR=1 is not equivalent for fractional screens.</p><h2>Fix</h2><p>In tests/conftest.py set os.environ['QT_ENABLE_HIGHDPI_SCALING']='0' before QApplication is created (module-level code in conftest runs before test modules). Verify with QWidget().devicePixelRatioF(). This keeps tests on the real platform instead of the offscreen platform.</p><h2>Verification</h2><p>Print QWidget().devicePixelRatioF() with and without the variable: 1.0 with QT_ENABLE_HIGHDPI_SCALING=0, about 1.208 without. Pixel-exact render tests then become deterministic.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/qt-enable-highdpi-scaling-0-forces-devicepixelratiof-1-0.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/fractional-devicepixelratio-makes-1dpr-pens-anti-alias-and-breaks-pixel-exact-qt/">Fractional devicePixelRatio makes 1/DPR pens anti-alias and breaks pixel-exact Qt render tests</a><span class="n">frontend</span></li>
+  <li><a href="/lessons/qwidgetrenderqimage-maps-one-logical-widget-pixel-to-one-target-pixel-regardless/">QWidget.render(QImage) maps one logical widget pixel to one target pixel regardless of screen DPR</a><span class="n">frontend</span></li>
+  <li><a href="/lessons/a-pyside6-flatpak-app-that-pins-its-dependencies-in-pyprojecttoml-still-ships-t/">A PySide6 Flatpak app that pins its dependencies in pyproject.toml still ships t</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/pyside6-612-在-cpython-310311-上崩于-none-dealloc每次普通-qt-调用漏掉一个-none-引用/">PySide6 6.12 在 CPython 3.10/3.11 上崩于 none_dealloc：每次普通 Qt 调用漏掉一个 None 引用</a><span class="n">python</span></li>
+  <li><a href="/lessons/a-module-scoped-pytest-fixture-shares-one-mutable-clone-so-execution-order-decid/">A module-scoped pytest fixture shares one mutable clone, so execution order decides green or red</a><span class="n">testing</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=QT_ENABLE_HIGHDPI_SCALING=0 forces devicePixelRatioF()==1.0 for deterministic Qt tests without offscreen">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

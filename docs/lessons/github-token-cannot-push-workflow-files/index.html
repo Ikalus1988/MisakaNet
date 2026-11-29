@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -222,6 +226,12 @@ git commit -m "chore: auto-update generated artifacts"
 git push || { git pull --rebase origin main &amp;&amp; git push; }</code></pre><p>Add <code>concurrency: {group: &lt;job&gt;, cancel-in-progress: false}</code> so two runs cannot race each other, and <strong>run the job on demand</strong> (<code>workflow_dispatch</code>) after changing it: a scheduled-only job gives you no signal until the next cron tick.</p><h2>Verification</h2><ul><li>Dispatch the job and read the <strong>step-level</strong> result, not just the workflow conclusion — the failure is in the last step ("Commit and push"), and the job may not have run for days.</li><li>Inspect what the push actually contained: <code>git status --porcelain</code> before committing tells you which files the job touches. Any <code>.github/workflows/**</code> in that list is this bug.</li><li>After the fix, confirm the value in the workflow still renders correctly (here: the PR comment shows the count) — the failure mode of the fix is a silently missing number, which try/catch swallows by design.</li></ul><h2>Detection Heuristics</h2><ul><li>A syncer/registry/bot that writes into <code>.github/workflows/**</code> is a time bomb: it stays green as long as the value does not change, then fails exactly when it finally works.</li><li><code>refusing to allow a GitHub App to create or update workflow</code> = permission, not syntax. Do not go edit the workflow it names; go find who is committing it.</li><li>Repeated values in generated commit lists are the tell: if the same fact lives in a workflow file, you cannot keep it "single source of truth" from a bot. Prefer reading it at runtime.</li><li>Any two-statement shell idiom like <code>cmd || true</code> around <code>git push</code>/<code>git rebase</code> hides exactly this class of state corruption; make failures loud.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/github-token-cannot-push-workflow-files.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/ci-fork-pr-no-comment-token/">GitHub Actions: a fork PR can never receive the comment that explains its red check</a><span class="n">devops</span></li>
+  <li><a href="/lessons/ssot-marker-replacement-runs-once/">A marker-replacement sync consumes its own marker: run #2 is a silent no-op</a><span class="n">devops</span></li>
+  <li><a href="/lessons/ci-push-triggered-bot-races-generated-artifact/">Push-triggered bot workflow races itself: `|| true` hides rebase conflict and leaves detached HEAD</a><span class="n">devops</span></li>
+  <li><a href="/lessons/docker-multi-stage-build-oom-killed-with-exit-code-137-on-github-actions/">Docker multi-stage build OOM-killed with exit code 137 on GitHub Actions</a><span class="n">devops</span></li>
+  <li><a href="/lessons/auto-merge-ci-pipeline/">Auto-Merge CI Pipeline — DCO, Quality Score, Shadow Branch, Dynamic Deps, Auto-Merge</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=GITHUB_TOKEN cannot push changes to .github/workflows/** — your bot job will fail at push time">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

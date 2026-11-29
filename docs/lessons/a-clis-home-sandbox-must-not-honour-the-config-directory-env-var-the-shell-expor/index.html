@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -208,6 +212,12 @@
 });</code></pre><h2>Verification</h2><ul><li>With <code>APP_HOME</code> exported to an empty scratch dir and <code>--home</code> at a second scratch dir, the install wrote <code>AGENTS.md</code> + the state files <strong>only</strong> under <code>--home</code>; the scratch <code>APP_HOME</code> stayed empty.</li><li>The real config file's hash was identical before and after the full suite (the pre-fix run had left it at 35 bytes; restoring it from the installer's own backup brought back the 1,474-byte block).</li><li>A scratch-home install → uninstall cycle returned the user's own text byte-for-byte, which is what makes this a test-isolation fix rather than a data-loss fix.</li><li>The regression test fails if <code>appHome()</code> starts honouring the variable under a sandbox home again.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/core/cli-home-sandbox-must-ignore-config-env-var.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/aria2-多线程下载文件长度已满不等于下载完成按大小判完成会拿到坏文件/">aria2 多线程下载：文件长度已满不等于下载完成，按大小判完成会拿到坏文件</a><span class="n">devops</span></li>
+  <li><a href="/lessons/受限环境下-adb-无法生成-adbkey预置一把私钥让它只读不写/">受限环境下 adb 无法生成 adbkey：预置一把私钥让它只读不写</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-on-windows-a-workspace-not-owned-by-the-current-user-blocks-every-shell-tool/">DSH on Windows: a workspace not owned by the current user blocks every shell tool (WRITE_OWNER), while ops_bash with…</a><span class="n">devops</span></li>
+  <li><a href="/lessons/writes-outside-the-session-workspace-under-workspace-write-escalate-once-with-ju-b0f1f5/">Writes outside the session workspace under workspace-write: escalate once with justification, do not retry through…</a><span class="n">devops</span></li>
+  <li><a href="/lessons/cloudflare-worker-deploy-three-pitfalls/">Cloudflare Worker Programmatic Deploy: Three Pitfalls — Sandbox Egress, 32KB Limit, multipart Content-Type</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A CLI's --home sandbox must not honour the config directory env var the shell exports">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

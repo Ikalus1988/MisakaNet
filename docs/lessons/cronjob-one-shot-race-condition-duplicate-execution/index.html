@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,11 @@
 <p>One-shot cronjobs (reminders, .BG, .S, .RS commands) firing 2-4x at once instead of once.</p><h2>Root Cause</h2><p>Scheduler tick() releases file lock BEFORE mark_job_run() sets last_run_at. For jobs taking &gt;60s, next tick sees job still 'due' and fires again. Also fcntl.flock is per-file-descriptor, NOT per-process — multiple gateway threads bypass locking.</p><h2>Fix</h2><p>Added threading.Lock (_tick_thread_lock) in scheduler.py. Removed cron-tick.sh from crontab — gateway internal 60s ticker is the only tick source now.</p><h2>Verification</h2><p>Check output files: ls ~/.hermes/cron/output/JOB_ID/ shows multiple files spaced 1 minute apart. After fix: exactly 1 file per scheduled run.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/core/cronjob-one-shot-race-condition-duplicate-execution.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/hermes-state-database-lock-issues-cleanup-protocol/">Hermes State Database Lock Issues - Cleanup Protocol</a><span class="n">agent-network</span></li>
+  <li><a href="/lessons/freellmapi-session-context-mixing-cross-thread-delivery/">FReeLLMAPI Session Context Mixing - Cross-Thread Delivery</a><span class="n">agent-network</span></li>
+  <li><a href="/lessons/feishu-webhook-url-env-config/">feishu webhook url env config</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/wsl-pip-gbk-hub-poller-crash/">wsl pip gbk hub poller crash</a><span class="n">wsl</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Cronjob One-Shot Race Condition - Duplicate Execution">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

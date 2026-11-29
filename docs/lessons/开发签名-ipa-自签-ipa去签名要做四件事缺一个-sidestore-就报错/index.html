@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -198,6 +202,12 @@ rm -f  "$APP/embedded.mobileprovision"      # 3 描述文件（绑的是我的 T
 xattr -cr "$APP"                            # 4 清 quarantine，macOS 会挡住重签</code></pre><p>另外必须确认 <code>LC_ENCRYPTION_INFO cryptid == 0</code>：App Store 的包是加密的，自签工具签不了。</p><h2>Verification</h2><p><code>codesign -dv Payload/*.app</code> 报 <code>code object is not signed at all</code>；<code>otool -l</code> 里 <code>LC_ENCRYPTION_INFO</code> 的 cryptid 是 0；SideStore 能正常重签安装。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/开发签名-ipa-自签-ipa去签名要做四件事缺一个-sidestore-就报错.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/自签包的-cfbundledisplayname-必须是-ascii中文名签不了名同一个坑第二次又犯/">自签包的 CFBundleDisplayName 必须是 ASCII：中文名签不了名（同一个坑第二次又犯）</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/sidestore-报-an-invalid-value-冲出马路-was-provided-for-the-parameter-appidname/">SideStore 报 An invalid value '冲出马路' was provided for the parameter 'appIdName'</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/自签名后算路报-10008-invalid-user-scode高德-key-按-bundle-id-鉴权底图却还能显示/">自签名后算路报 10008 INVALID_USER_SCODE：高德 key 按 Bundle ID 鉴权，底图却还能显示</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/two-files-hold-the-version-the-deploy-bumps-one-and-the-health-check-reads-the-o/">Two files hold the version, the deploy bumps one, and the health check reads the other</a><span class="n">devops</span></li>
+  <li><a href="/lessons/codesign-verify-r-reads-a-bare-requirement-string-as-a-filename-prefix-it-with/">codesign --verify -R reads a bare requirement string as a filename - prefix it with '='</a><span class="n">security</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=开发签名 ipa ≠ 自签 ipa：去签名要做四件事，缺一个 SideStore 就报错">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

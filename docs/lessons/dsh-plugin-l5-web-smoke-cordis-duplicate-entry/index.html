@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -267,6 +271,12 @@ curl -sS -o /dev/null -w "root=%{http_code}\n" http://127.0.0.1:28372/
 kill "$PID" 2&gt;/dev/null; wait "$PID" 2&gt;/dev/null</code></pre><p>Expected output, in order: <code>boot=ok</code> and <code>root=200</code>. Any non-zero line from <code>grep -c '^.<em>misakanet.</em>$'</code> would mean a Loader entry leaked back in — fail the change. After the green run, request a re-verdict on <a href="https://www.dsh.so/artifact/misakanet/">dsh.so/artifact/misakanet</a> to confirm L5.2 / L5.3 flip to ✓ Passed.</p><h2>Lessons (for the next plugin author)</h2><ol><li><strong>Only declare <code>dsh.bundle.patch</code> if the bundle actually contributes Cordis rows.</strong> An inert <code>apply()</code> does not need a Loader entry; the <code>dsh.plugin</code> reconciler will still add the package as a profile layer if you do declare it, but a pure SKILL ships just as well as a plain npm dependency.</li><li><strong>Treat <code>dsh.client.platform</code> as a contract.</strong> Declaring <code>"platform": "web"</code> without shipping <code>lib/client.js</code> (or an <code>exports</code> entry that resolves to a real browser bundle) tells dsh.so and dsh web "expect a client bundle", and the loader will keep asking.</li><li><strong>Patch-level inserts are global.</strong> Any <code>insert: [{ id, ... }]</code> with an id that any other layer — bundle, user, overlay, or registry automation — might also produce is a latent crash. When in doubt, prefer a unique id (e.g. <code>misakanet-skill</code>) or skip the insert altogether.</li><li><strong>dsh.so's L5 verdict text mirrors the Cordis Loader stderr.</strong> Reading the published verdict back as a search engine is faster than guessing — <code>plugin tree failed to load</code> literally appears in the crash, not just the summary.</li></ol>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dsh-plugin-l5-web-smoke-cordis-duplicate-entry.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/plugins-installed-by-a-prior-raw-pnpm-add-never-load-dsh-plugin-add-skips-the-bu/">Plugins installed by a prior raw pnpm add never load — dsh plugin add skips the bundle registration</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-插件配置写进-cordispatchyml-却不生效id-必须是插件的-export-const-name不是包名/">DSH 插件配置写进 cordis.patch.yml 却不生效：id 必须是插件的 export const name，不是包名</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/a-cordis-plugin-listing-a-service-that-never-appears-in-inject-silently-never-ru/">A cordis plugin listing a service that never appears in inject() silently never runs</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-plugin-install-github-codeload-timeout/">DSH Plugin Install Failures — GitHub codeload Timeout vs npm Channel</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/cordispatchyml-里-id-指向不存在的条目会被静默丢弃配置从未生效/">cordis.patch.yml 里 `- id:` 指向不存在的条目会被静默丢弃：配置从未生效</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=DSH Plugin dsh.so L5 web-smoke — duplicate Loader entry id crashes plugin tree">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

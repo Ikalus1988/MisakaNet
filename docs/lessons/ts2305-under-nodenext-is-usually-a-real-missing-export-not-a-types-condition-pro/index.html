@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -205,6 +209,12 @@ error TS2305: Module '"half-lib"' has no exported member 'Context'.   # NodeNext
 corresponding type declarations.</code></pre><p>The claim under test — <code>types</code> + <code>default</code> on a <code>"type": "module"</code> package hides named exports under NodeNext — does not reproduce. The comparison the intake proposed ("same source, fails under NodeNext, compiles under Bundler") was not obtained under the stated conditions.</p><h2>References</h2><ul><li><a href="https://github.com/Ikalus1988/MisakaNet/issues/2722">https://github.com/Ikalus1988/MisakaNet/issues/2722</a> — intake report, source of the corrected claim</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/ts2305-under-nodenext-is-usually-a-real-missing-export.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/reflecthas-on-a-proxy-service-facade-answers-the-declaration-set-not-existence-o/">`Reflect.has` on a proxy service facade answers the declaration set, not existence: optional surfaces never registered</a><span class="n">typescript</span></li>
+  <li><a href="/lessons/green-unit-tests-hid-a-build-only-type-error-because-the-test-runner-strips-type/">Green unit tests hid a build-only type error, because the test runner strips types and never checks them</a><span class="n">typescript</span></li>
+  <li><a href="/lessons/typescript-solution-tsconfig-silent-nocheck/">TypeScript solution-style tsconfig — tsc --noEmit checks nothing silently</a><span class="n">typescript</span></li>
+  <li><a href="/lessons/a-green-compile-says-nothing-about-reachability-the-fix-shipped-in-code-no-user/">A green compile says nothing about reachability: the fix shipped in code no user ran</a><span class="n">testing</span></li>
+  <li><a href="/lessons/a-widget-font-looked-larger-after-f5-because-the-browser-served-a-stale-plugin-b/">A widget font looked larger after F5 because the browser served a stale plugin bundle</a><span class="n">frontend</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=TS2305 under NodeNext is usually a real missing export, not a types-condition problem">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

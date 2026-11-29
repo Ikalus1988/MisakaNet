@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@
 手机上实际装的：  cn.yqx.bmsios.PGV6836FJR   ← SideStore 加的</code></pre><p>高德 iOS key 是<strong>按 Bundle ID 鉴权</strong>的（<code>INVALID_USER_SCODE</code> 就是「你这个 App 的身份对不上」），所以算路服务直接拒。底图瓦片不走这套校验，所以「地图能看」会误导人。</p><h2>Fix</h2><p>二选一：</p><ol><li><strong>改 bundle id 回原值</strong>（推荐，App 身份干净）：先卸载旧的（不卸载 SideStore 会认为 id 被占用又加后缀）→ 安装页点 <code>Bundle ID</code> 那一行 → 删掉末尾 <code>.XXXXXX</code> → Install；</li><li><strong>改高德控制台绑定</strong>：Bundle ID 改成实际值，有「安全码 / SHA1」字段就清空（自签名书指纹和开发证书不同）；代价是这个 key 锁死在这个 bundle id 上。</li></ol><p>凡是按 bundle id 鉴权的第三方 SDK（高德/百度/微信开放平台），自签场景第一件事就是确认 bundle id 没被改。</p><h2>Verification</h2><pre><code class="language-bash">xcrun devicectl device info apps --device &lt;UDID&gt; | grep cn.yqx.bmsios</code></pre><p>应显示无后缀的 <code>cn.yqx.bmsios</code>；随后算路能正常返回路线（10008 消失）。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/自签名后算路报-10008-invalid-user-scode高德-key-按-bundle-id-鉴权底图却还能显示.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/mamaptypenavinight-挂在普通-mamapview-上白屏只剩左下角-logo/">MAMapType.naviNight 挂在普通 MAMapView 上白屏，只剩左下角 logo</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/amapnavirideviewcameradegree-在锁车态不生效导航图面一直是斜的-3d/">AMapNaviRideView.cameraDegree 在锁车态不生效：导航图面一直是斜的 3D</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/amapnavirideviewshowmode-被拖图改掉后不会自动恢复镜头停在原处/">AMapNaviRideView.showMode 被拖图改掉后不会自动恢复，镜头停在原处</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/mamapviewdelegaterendererfor-在-add-时同步回调先-add-再登记会让所有折线同色/">MAMapViewDelegate.rendererFor 在 add() 时同步回调：先 add 再登记会让所有折线同色</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/sdk-持续回调-重建逻辑无条件清空-published用户点击每秒被抹掉一次/">SDK 持续回调 + 重建逻辑无条件清空 @Published：用户点击每秒被抹掉一次</a><span class="n">mobile</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=自签名后算路报 10008 INVALID_USER_SCODE：高德 key 按 Bundle ID 鉴权，底图却还能显示">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

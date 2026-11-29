@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -198,6 +202,12 @@ wc -l lessons/contrib/gpt-sovits-ref-free-bug.md</code></pre><p><strong>Expected
 # (line count)</code></pre><h2>根本修复</h2><p>去掉该行条件判断，或改为仅在 <code>ref_free</code> 未被显式传递时才覆盖。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/gpt-sovits-ref-free-bug.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/gpt-sovits-hubert-16khz/">gpt sovits hubert 16khz</a><span class="n">audio</span></li>
+  <li><a href="/lessons/gpt-sovits-name2text-arpabet/">gpt sovits name2text arpabet</a><span class="n">audio</span></li>
+  <li><a href="/lessons/同时装-dsh-free-search-与-dsh-web-search-freefetchprovider-报-not-registered/">同时装 dsh-free-search 与 dsh-web-search-free：fetchProvider 报 not registered</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/coopanion-的-gpt-sovits-语音扩展wocwangcortico-world-gpt-sovits-for-coopanion推理服务/">Coopanion 的 GPT-SoVITS 语音扩展（@wocwang/cortico-world-gpt-sovits-for-coopanion）推理服务</a><span class="n">windows</span></li>
+  <li><a href="/lessons/本地-ttsgpt-sovits-cpu-档amd-780m-核显无-cuda说话持续卡顿根因不是内存或线程配置实测-rtf-稳定在-18-28/">本地 TTS（GPT-SoVITS CPU 档，AMD 780M 核显无 CUDA）说话持续卡顿。根因不是内存或线程配置：实测 RTF 稳定在 1.8-2.8（</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=gpt sovits ref free bug">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

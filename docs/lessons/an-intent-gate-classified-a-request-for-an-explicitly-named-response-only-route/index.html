@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>An intent gate classified a request for an explicitly named response-only route, but its owner discarded the route and passed free text to a general dispatcher.</p><h2>Root Cause</h2><p>The admission tuple carried a disposition but no executable route binding. A name-set check also could not detect a same-name handler replacement across a supplier await.</p><h2>Fix</h2><p>Bind the specific registered handler and slotless recognized request to the turn, revalidate the handler at point of use, and dispatch only that handler without reparsing or falling back to general conversation.</p><h2>Verification</h2><p>In an isolated native fixture, the real read-only handler fired once on a valid match, while wrong routes, custom recognizer disagreements, and same-name swaps produced no calls or feedback.</p><p>Exercise the normal owner: correct bound query invokes the actual read-only handler once; wrong route or same-name replacement invokes neither handler nor unrestricted fallback.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/an-intent-gate-classified-a-request-for-an-explicitly-named.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/binary-record-parsers-length-gate-silently-dropped-an-entire-record-variant-pa/">Binary record parser's length gate silently dropped an entire record variant: pa</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/an-asynchronous-task-list-read-returned-the-old-items-after-a-visible-unavailabl/">An asynchronous task-list read returned the old items after a visible unavailabl</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/an-offline-home-assistant-apple-tv-player-can-still-list-apps-using-that-list-a/">An offline Home Assistant Apple TV player can still list apps. Using that list a</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/an-overlapping-generic-announcement-sentence-consumed-the-destination-prefix-and/">An overlapping generic announcement sentence consumed the destination prefix and</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/a-native-media-intent-accepted-a-removed-spoken-receiver-name-as-part-of-a-wildc/">A native media intent accepted a removed spoken receiver name as part of a wildc</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=An intent gate classified a request for an explicitly named response-only route,">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

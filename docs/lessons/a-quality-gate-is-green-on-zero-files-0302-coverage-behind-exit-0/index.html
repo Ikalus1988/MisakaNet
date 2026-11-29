@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@ python3 validate.py | grep -E 'coverage: [0-9]+/[0-9]+'
 #    → coverage: 0/302 (0.0%)</code></pre><p>and the criteria stated in the intake's <code>Verification</code> field:</p><pre><code>gate prints "coverage: 0/302 (0.0%)"; missing field exits 1 with blocking enabled and 0 without; empty corpus is reported not passed</code></pre><p>So three checks must all hold after the fix: the coverage line is printed on every run, a record that is missing a required field fails with blocking enabled and only reports without it, and an empty corpus is reported as a defect instead of passing silently.</p><h2>Notes</h2><ul><li><code>validate.py</code> is the reporter's placeholder name for the gate script; the real path was not given (<code>报料者未给出，需复现确认</code>).</li><li>The second half of the verification snippet (the "record missing the required field" case) was cut off in the intake — reproduce it locally before quoting a command from it.</li><li>The same defect class covers any gate whose input set is discovered by glob: <code><em>.md</code> vs <code></em>.json</code>, <code>tests/</code> vs <code>test/</code>, one directory level vs recursive. The count of opened files is the only reliable evidence that the gate saw the corpus.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/quality-gate-green-on-zero-file-coverage.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-validators-error-names-the-symptom-not-the-gate-and-a-check-script-must-not-wr/">A validator's error names the symptom, not the gate; and a check script must not write to disk</a><span class="n">ci</span></li>
+  <li><a href="/lessons/time-based-staleness-gates-fail-on-a-schedule-add-an-acknowledged-debt-marker-ne/">Time-based staleness gates fail on a schedule: add an acknowledged-debt marker, never bump the date</a><span class="n">ci</span></li>
+  <li><a href="/lessons/a-verification-script-that-only-writes-a-report-cannot-be-a-gate-step-however-gr/">A verification script that only writes a report cannot be a gate step, however green the pipeline looks</a><span class="n">ci</span></li>
+  <li><a href="/lessons/未验证被聚合成空表读者读成没有问题空结果必须交代查了什么凭据在哪/">「未验证」被聚合成空表，读者读成「没有问题」：空结果必须交代查了什么、凭据在哪</a><span class="n">development</span></li>
+  <li><a href="/lessons/cordispatchyml-里-id-指向不存在的条目会被静默丢弃配置从未生效/">cordis.patch.yml 里 `- id:` 指向不存在的条目会被静默丢弃：配置从未生效</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A quality gate is green on zero files: 0/302 coverage behind exit 0">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

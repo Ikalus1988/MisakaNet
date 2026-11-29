@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -199,6 +203,12 @@ git show &lt;upstream&gt;:&lt;被改文件&gt;    # 再在其中查目标符号/
 git grep &lt;被改函数名&gt; &lt;upstream&gt;</code></pre><p>收口动作：</p><ol><li>能落地的部分<strong>基于当前上游新开分支重做</strong>（不是在旧 PR 分支上反复 rebase）。</li><li>其余部分在原 PR 留下书面说明后关闭，说明写清「已被上游更全实现取代」或「落点已删除」。</li><li>顺带检查关联 issue 是否因 PR 未写 <code>Fixes</code> 而一直挂着未关，在 issue 上留言指出已由哪条 PR 解决。</li><li>用 fail-before / pass-after 测试锁住存活的那半，并对相邻既有套件跑一遍确认无回归。</li></ol><h2>Verification</h2><p>对每个「半」分别执行并留下可复跑判据：</p><ul><li><strong>(a)</strong> <code>git show &lt;upstream&gt;:&lt;被改文件&gt;</code> 后查目标符号/能力，确认上游是否已有等价或更全实现。本例实测：上游文件里已能看到更全的 selector 参数与那两个边界处理。</li><li><strong>(b)</strong> <code>git grep &lt;被改函数名&gt; &lt;upstream&gt;</code> 无命中即证明落点已消失。本例实测：全仓零命中，仅剩另一模块里同名概念的另一个实现。</li><li><strong>存活的那半</strong>：只有它被基于当前上游新开分支重做，并由 fail-before / pass-after 测试锁住（无修复时断言红、有修复时绿），相邻既有套件全绿无回归。</li><li><strong>收口</strong>：原 PR 有书面说明并已关闭；因漏写 <code>Fixes</code> 而未自动关闭的关联 issue 上，有一条指出已由哪条 PR 解决的留言。</li></ul><p>反例基准：如果动手前没有留下这两条核验的输出，那么「rebase 成功、CI 转绿」并不能说明该 PR 应该合——它只说明冲突被解决了。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/stale-pr-verify-each-half-before-rebasing.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-pull-request-body-goes-stale-the-moment-you-force-push-a-fix-and-nothing-signa/">A pull request body goes stale the moment you force-push a fix, and nothing signals it</a><span class="n">github</span></li>
+  <li><a href="/lessons/dco-signoff-force-push-pitfall/">DCO Signoff Lost During Force Push</a><span class="n">devops</span></li>
+  <li><a href="/lessons/squash-rebase-force-push-lease/">Squash-rebase rewrites the patch base and breaks force-push expectations</a><span class="n">development</span></li>
+  <li><a href="/lessons/git-force-with-lease-detached-head/">Git Push Force-With-Lease — Detached HEAD Recovery After Hash Change</a><span class="n">devops</span></li>
+  <li><a href="/lessons/scope-parallel-prs-by-who-owns-the-fact-not-by-file-path-or-two-green-prs-merge/">Scope parallel PRs by who owns the fact, not by file path, or two green PRs merge into a red main</a><span class="n">meta</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Before reviving a stale PR, check each half against current upstream">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

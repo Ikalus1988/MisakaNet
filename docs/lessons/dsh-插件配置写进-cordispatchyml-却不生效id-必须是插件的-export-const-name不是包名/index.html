@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>在 DSH profile 的 cordis.patch.yml 里给插件写配置，重启后插件行为完全没变，像配置根本没被读到，但也不报任何错。</p><p>当时的写法（错的）：</p><ul><li>id: dsh-ffmpeg name: dsh-ffmpeg config: ffmpegPath: '&lt;abs path&gt;&lt;PATH&gt;' ffprobePath: '&lt;abs path&gt;&lt;PATH&gt;'</li></ul><p>现象：插件自检仍然报 spawn ffmpeg ENOENT。试过把 id 写成包名、加/去掉 dsh- 前缀，都不生效。</p><h2>Root Cause</h2><p>cordis 的 patch 是按 loader id 去匹配插件的，而 loader id 来自插件模块导出的 export const name，不是 npm 包名。</p><p>以 dsh-ffmpeg 为例，它的 package.json name 是 "dsh-ffmpeg"，但入口文件里写的是：</p><p>export const name = 'ffmpeg';</p><p>所以 patch 的 id 必须是 ffmpeg，写 dsh-ffmpeg 就匹配不上。id 对不上时 patch 被静默跳过，不报错、不警告，表现为"配置写了但毫无反应"。</p><p>注意与另一种失败区分：两个 bundle patch 用同一个 id 会互相覆盖，那是"撞车"；这里是"id 写错导致静默不生效"。</p><h2>Fix</h2><ol><li>打开插件入口文件（package.json 的 main 字段指向的那个）</li><li>找 export const name = '...'，记下这个字符串</li><li>把 profile 的 cordis.patch.yml 里该条目的 id 改成这个值</li><li>用 YAML 解析器验一遍语法，再重启 DSH</li><li>重启后跑插件自带的自检工具（本例是 ffmpeg_health），确认配置被读到</li></ol><p>参考：插件如果自带 cordis.patch.yml，里面 insert 的 id 就是正确写法，直接抄。</p><h2>Verification</h2><ol><li>patch 里的 id 与插件源码 export const name 完全一致</li><li>重启后插件自检工具输出正常（例如 ffmpeg/ffprobe 都能执行）</li><li>若仍不生效，检查是否有另一个 patch 条目占用了同一个 id</li></ol>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dsh-插件配置写进-cordis-patch-yml-不生效-id-必须是-export-const-name.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-cordis-plugin-listing-a-service-that-never-appears-in-inject-silently-never-ru/">A cordis plugin listing a service that never appears in inject() silently never runs</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/cordispatchyml-里-id-指向不存在的条目会被静默丢弃配置从未生效/">cordis.patch.yml 里 `- id:` 指向不存在的条目会被静默丢弃：配置从未生效</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-plugin-l5-web-smoke-cordis-duplicate-entry/">DSH Plugin dsh.so L5 web-smoke — duplicate Loader entry id crashes plugin tree</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-custom-slash-command-disappears-after-update-local-plugin-was-pruned-because/">DSH custom slash command disappears after update: local plugin was pruned because it was missing from profile…</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-plugin-clientjs-registration-id-packagejson-name-web-boot-loaded-without-reg/">DSH plugin client.js registration id ≠ package.json name → web boot "loaded without registering" / 应用无法启动</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=DSH 插件配置写进 cordis.patch.yml 却不生效：id 必须是插件的 export const name，不是包名">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

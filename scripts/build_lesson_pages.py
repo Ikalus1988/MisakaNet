@@ -120,6 +120,13 @@ LESSONS_DIR = Path("docs") / "lessons"
 TOPICS_DIR = Path("docs") / "topics"
 TOPICS_INDEX = TOPICS_DIR / "index.html"
 SITEMAP = Path("docs") / "sitemap.xml"
+#: Hand-written page the generator injects a marked block into (see
+#: `inject_search_browse_topics`). Not a generated page: everything outside the markers is the
+#: author's.
+SEARCH_PAGE = Path("docs") / "search" / "index.html"
+#: Same marker mechanism on the home page, placed after the footer so the first screen stays an
+#: install path. Two hops: `/` -> `/topics/<domain>/` -> any of the 1,199 lessons.
+HOME_PAGE = Path("docs") / "index.html"
 MANIFEST = Path("docs") / ".generated-pages.json"
 REDIRECTS = Path("docs") / "_redirects"
 SITE_URL = "https://misakanet.org"
@@ -206,6 +213,10 @@ HTML_TEMPLATE = """\
   .tags {{ display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }}
   .tag {{ background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }}
   .related {{ margin-top: 32px; }}
+  .related-list {{ list-style: none; padding: 0; margin: 8px 0 0; }}
+  .related-list li {{ padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }}
+  .related-list li:last-child {{ border-bottom: 0; }}
+  .related-list .n {{ color: #888; font-size: .85em; margin-left: 8px; }}
   .related a {{ display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }}
   .back {{ margin-top: 32px; font-size: var(--fs-xs); }}
 </style>
@@ -529,9 +540,62 @@ def lesson_json_ld(*, title: str, description: str, canonical: str, domain: str,
             + payload.replace("</", "<\\/") + "</script>\n")
 
 
+#: How many related links a lesson page carries.
+RELATED_COUNT = 5
+
+
+def related_lessons(lesson: dict, lessons: list, limit: int = RELATED_COUNT) -> list[dict]:
+    """Other lessons to link from this one, best-first.
+
+    **Why this exists (2026-11-29).** Measured over the generated site before this change: every
+    lesson page linked to `0` other lesson pages, the home page linked to `0` lessons, and only 626
+    of 1,199 pages were reachable from any `/topics/<domain>/` listing — **~573 pages had no in-site
+    inbound link at all**. A crawler discovers pages through links, so a page reachable only from
+    `sitemap.xml` is the textbook shape of "Discovered — currently not indexed". The corpus was
+    1,199 islands.
+
+    Ranking, in order, because each tier is a different kind of evidence that two failures belong
+    together:
+
+    1. **shared tags** — the same failure surface (`adb`, `sqlite`, `cloudflare-worker` …). The
+       strongest signal available without a similarity model, and `tags` is already authored as part
+       of every lesson.
+    2. **same domain** — same tool or platform.
+    3. **recency** — a tie-break, so a page's related set does not freeze around whatever happened
+       to be published first.
+
+    Deliberately **not** ranking on body text: a BM25-style pass over 1,199 documents at build time
+    would be a second retrieval implementation that disagrees with `scripts/mcp_server.py` and the
+    worker, and the disagreement would be invisible. Tags are the same contract
+    `data/public-vocabulary.json` is built from.
+    """
+    me_tags = {str(t).lower() for t in (lesson.get("tags") or [])}
+    my_domain = lesson.get("domain") or ""
+    my_id = lesson.get("id") or ""
+
+    scored = []
+    for other in lessons:
+        if other.get("id") == my_id or not other.get("_slug"):
+            continue
+        # A draft carries `noindex`; recommending one spends a crawl on a page we are asking the
+        # crawler not to keep.
+        if not is_published_status(other.get("status")):
+            continue
+        tags = {str(t).lower() for t in (other.get("tags") or [])}
+        shared = len(me_tags & tags)
+        same_domain = 1 if other.get("domain") == my_domain else 0
+        if not shared and not same_domain:
+            continue
+        scored.append((shared, same_domain, str(other.get("updated") or ""), other))
+
+    scored.sort(key=lambda row: (row[0], row[1], row[2]), reverse=True)
+    return [row[3] for row in scored[:limit]]
+
+
 def build_lesson_page(lesson: dict, root: Path = REPO,
                       markup: dict[str, str] | None = None,
-                      resolve: "Callable[[str], str | None] | None" = None) -> str:
+                      resolve: "Callable[[str], str | None] | None" = None,
+                      lessons: list | None = None) -> str:
     """Generate HTML for a single lesson.
 
     `markup` is the shared token block and link row (see `shared_markup`). It is passed in so a
@@ -618,6 +682,18 @@ def build_lesson_page(lesson: dict, root: Path = REPO,
     if source_url:
         body += f'\n<div class="section"><h2>Source</h2><p><a href="{source_url}">View on GitHub →</a></p></div>'
 
+    related = related_lessons(lesson, lessons) if lessons else []
+    if related:
+        # Static, crawlable links — not `/search/?q=` (client-side JSON, an empty page to a crawler).
+        # This block is the fix for the ~573 pages that had no in-site inbound link at all; see
+        # `related_lessons` for the measurement and the ranking.
+        items = "".join(
+            f'\n  <li><a href="/lessons/{other["_slug"]}/">{other.get("title", "Untitled")}</a>'
+            f'<span class="n">{other.get("domain", "")}</span></li>'
+            for other in related)
+        body += (f'\n<div class="section related"><h2>Related lessons</h2>'
+                 f'<ul class="related-list">{items}</ul></div>')
+
     body += f'\n<div class="section"><h2>Search</h2><p><a href="/search/?q={title}">Find related lessons →</a></p></div>'
 
     # A draft is not a search result. The sitemap has never listed one (2026-10-04), but sitemap
@@ -648,7 +724,7 @@ def build_topic_page(domain: str, lessons: list, description: str = "", root: Pa
     canonical = f"{SITE_URL}/topics/{slug}/"
 
     lessons_html = ""
-    for l in lessons[:20]:
+    for l in lessons:
         lesson_slug = l.get("_slug", slugify(l.get("title", "")))
         lesson_title = l.get("title", "Untitled")
         summary = l.get("summary", "")[:120]
@@ -690,6 +766,50 @@ def build_topics_index(entries: list[tuple[str, str, int]], total: int, root: Pa
         **blocks,
     )
 
+
+SEARCH_BROWSE_START = "<!-- browse-by-topic:start -->"
+SEARCH_BROWSE_END = "<!-- browse-by-topic:end -->"
+
+
+def inject_search_browse_topics(html: str, entries: list[tuple[str, str, int]],
+                               top_lessons: list[tuple[str, str]], limit_domains: int = 12,
+                               limit_lessons: int = 12) -> str:
+    """Put a crawlable "browse by topic" block into the hand-written search page.
+
+    **Why (2026-11-29).** `/search/` is the site's second-most-linked page and it rendered **zero**
+    lesson links in its HTML: results come from client-side JS over `lessons-lite.json`, so to a
+    crawler the page is a search box and ~2,100 words of chrome. A dead end for discovery, and the
+    reason the home page's "search" path led nowhere for a crawler.
+
+    The block is **regenerated in place** between two markers, so the hand-written page keeps being
+    hand-written: only the marked region belongs to the generator. Running it twice is idempotent,
+    and deleting the markers removes the block.
+
+    Links, not keywords: a keyword is a thing the crawler already knows. These are the same two tiers
+    the rest of the site uses — the topics, then a handful of lessons that carry real evidence.
+    """
+    if SEARCH_BROWSE_START not in html or SEARCH_BROWSE_END not in html:
+        return html
+
+    topics = "".join(
+        f'\n    <li translate="no"><a href="/topics/{slug}/">{title}</a>'
+        f'<span class="n">{count} lessons</span></li>'
+        for slug, title, count in entries[:limit_domains])
+    lessons = "".join(
+        f'\n    <li translate="no"><a href="/lessons/{slug}/">{title}</a></li>'
+        for slug, title in top_lessons[:limit_lessons])
+
+    block = (f'{SEARCH_BROWSE_START}\n'
+             f'  <section class="section" aria-labelledby="browse-heading">\n'
+             f'    <h2 id="browse-heading" data-i18n="browseByTopic">Browse by topic</h2>\n'
+             f'    <ul class="browse-topics">{topics}\n    </ul>\n'
+             f'    <h2 data-i18n="browseStartWith">Start with these</h2>\n'
+             f'    <ul class="browse-lessons">{lessons}\n    </ul>\n'
+             f'  </section>\n'
+             f'{SEARCH_BROWSE_END}')
+    head, rest = html.split(SEARCH_BROWSE_START, 1)
+    _old, tail = rest.split(SEARCH_BROWSE_END, 1)
+    return head + block + tail
 
 def generate_sitemap(lesson_slugs: list, domains: list) -> str:
     """Generate sitemap.xml with all pages."""
@@ -887,12 +1007,21 @@ def plan_with_slugs(lessons: list, known_slugs: dict[str, str] | None = None,
     lesson_pages: dict[str, str] = {}
     lesson_slugs: list[str] = []
     resolve_link = lesson_link_resolver(assigned, lessons)
+
+    # Assign every `_slug` **before** rendering any page. `related_lessons` looks up *other*
+    # lessons by `_slug`, so a single pass would leave each page unable to see anything published
+    # after it — measured on the first attempt: 17 of 1,199 pages got an empty related list, and the
+    # ones that lost it looked random because they were simply the alphabetically last.
+    for lesson in lessons:
+        slug = assigned.get(lesson.get("id", ""))
+        if slug:
+            lesson["_slug"] = slug
+
     for lesson in lessons:
         lesson_id = lesson.get("id", "")
         slug = assigned.get(lesson_id)
         if not slug or not lesson.get("title"):
             continue
-        lesson["_slug"] = slug
         # The sitemap lists published lessons only. A draft still gets a page and still gets its
         # visible "Draft (not published)" notice (see `build_lesson_page`), but a sitemap entry is
         # a machine-readable claim: it says to a crawler "this is a page of this site", and it
@@ -910,7 +1039,7 @@ def plan_with_slugs(lessons: list, known_slugs: dict[str, str] | None = None,
         if is_published_status(lesson.get("status")):
             lesson_slugs.append(slug)
         lesson_pages[slug] = build_lesson_page(lesson, root=root, markup=blocks,
-                                               resolve=resolve_link)
+                                               resolve=resolve_link, lessons=lessons)
 
     topics = topic_plan(lessons, root=root, markup=blocks)
     index_entries = []
@@ -964,6 +1093,33 @@ def plan_with_slugs(lessons: list, known_slugs: dict[str, str] | None = None,
     # `docs\sitemap.xml` — which the committed manifest then reads back as a page this run
     # no longer generates, so `check()` demands a prune of the live sitemap.
     files[SITEMAP.as_posix()] = generate_sitemap(lesson_slugs, list(topics))
+
+    # `/search/` is hand-written, so this is an **in-place** injection between two markers rather
+    # than a generated page: the generator owns only the marked region and leaves the rest alone.
+    # Without it the page's HTML contains no lesson link at all (results are client-side JS), which
+    # made the second-most-linked page on the site a discovery dead end.
+    # Evidence first, then recency: "representative" means backed by a verification someone can
+    # check, not "popular". There is no popularity signal and inventing one from request counts would
+    # rank whatever a crawler hammered last week.
+    evidence_ranked = sorted(
+        (l for l in lessons
+         if l.get("_slug") and is_published_status(l.get("status"))),
+        key=lambda l: (str(l.get("evidence_level") or "E0"), str(l.get("updated") or "")),
+        reverse=True,
+    )
+    top = [(l["_slug"], l.get("title", "Untitled")) for l in evidence_ranked]
+
+    # `/search/` and `/` are hand-written pages; the generator owns only the region between the
+    # markers. Without the search one the page's HTML has no lesson link at all (results render
+    # client-side), and without the home one a crawler had no path from `/` to any lesson.
+    for page, limits in ((SEARCH_PAGE, (12, 12)), (HOME_PAGE, (99, 12))):
+        target = root / page
+        if not target.exists():
+            continue
+        files[page.as_posix()] = inject_search_browse_topics(
+            target.read_text(encoding="utf-8"), index_entries, top,
+            limit_domains=limits[0], limit_lessons=limits[1])
+
     return files, assigned
 
 

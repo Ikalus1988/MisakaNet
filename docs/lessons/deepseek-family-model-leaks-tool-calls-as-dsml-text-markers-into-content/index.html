@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@
   /&lt;\s*\/?\s*[|｜]{1,2}\s*(?:DSML\s*[|｜]{1,2}\s*)?(?:tool_calls|invoke)\b/i;</code></pre><p>Why each part is there:</p><ul><li><code>[|｜]{1,2}</code> accepts the ASCII pipe, the fullwidth U+FF5C, or a doubled pair — the observed output uses <code>｜｜</code>.</li><li>The pattern is anchored on <code>&lt;</code> followed by an optional <code>/</code> and then a bar. So <code>&lt;invoke&gt;</code> alone does not match: a lesson or a code block that merely mentions <code>&lt;invoke&gt;</code> stays safe.</li><li><code>(?:DSML\s*[|｜]{1,2}\s*)?</code> keeps the <code>DSML</code> segment optional, so a marker emitted without it is still caught.</li></ul><p>Two operating rules that go with the fix:</p><ul><li>Run the check <strong>before</strong> persistence, and cap the retry (one retry is enough in practice; an unbounded retry loop turns a degraded model into an expensive one).</li><li>Do not surface the raw markers to the user on the final attempt. A wall of <code>&lt;｜｜DSML｜｜...&gt;</code> reads as a client bug, which is what it is — report it as a failed turn.</li><li>Control context length and compress in time. Long context is the one variable the reporter's observations correlate with, and it is the only one you can act on cheaply.</li></ul><h2>Verification</h2><p>Reporter's criteria: build assistant prose that contains a fullwidth-bar DSML marker and assert it is classified as an error rather than a normal reply; then assert that ordinary text is <strong>not</strong> misclassified — prose that merely mentions a tool name, and a code block that contains <code>&lt;invoke&gt;</code>.</p><p>Run both directions, because the failure mode this guard introduces is a false positive on legitimate prose that discusses tool calls (documentation, diffs, lessons about this very bug).</p><p>Not given by the reporter — 报料者未给出，需复现确认: a captured real degraded turn (streaming and non-streaming each) replayed through the detector, and the measured token count at which degradation first appears.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dsml-tool-call-marker-leaked-into-content.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/llamacpp-returns-400-failed-to-parse-grammar-when-tools-and-response-format-are/">llama.cpp returns 400 failed to parse grammar when tools and response_format are sent together</a><span class="n">llm</span></li>
+  <li><a href="/lessons/llm-cost-telemetry-undercounting-wrong-model-label-discarded-retries-invisible/">LLM cost telemetry undercounting: wrong model label + discarded retries invisible</a><span class="n">llm</span></li>
+  <li><a href="/lessons/windows-上把-deepseek-harness-工作区pathudocumentsdeepseek-harness搬到-d-盘后用-mk/">Windows 上把 DeepSeek Harness 工作区（<PATH><u>\Documents\deepseek-harness）搬到 D 盘后用 mk</a><span class="n">windows</span></li>
+  <li><a href="/lessons/urllib-raises-ssl-unexpected-eof-while-reading-on-some-public-json-apis-while-ot/">urllib raises SSL: UNEXPECTED_EOF_WHILE_READING on some public JSON APIs while others work on the same host</a><span class="n">python</span></li>
+  <li><a href="/lessons/为什么-ai-编码代理的-api-key-用量是普通聊天的上百倍上下文重放-缓存统计口径附本地台账与官网余额对不上的原因/">为什么 AI 编码代理的 API Key 用量是普通聊天的上百倍：上下文重放 + 缓存统计口径（附本地台账与官网余额对不上的原因）</a><span class="n">agent</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=DeepSeek-Family Model Leaks Tool Calls as DSML Text Markers into content">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

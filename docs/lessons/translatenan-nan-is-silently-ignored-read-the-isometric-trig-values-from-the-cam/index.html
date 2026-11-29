@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -198,6 +202,12 @@ const sy = cam.k * (x * cam.sinA + y * cam.cosA);
 g.setAttribute('transform', `translate(${sx} ${sy})`);</code></pre><ol><li><strong>构建期序列化计算后的值</strong>，不要序列化「以为有字段」的对象——<code>JSON.stringify</code> 会把 <code>undefined</code> 静默丢掉，读回来就是 <code>NaN</code>。</li><li><strong>诊断用 <code>--dump-dom</code>，不要用截图对比</strong>：动画「读数变了画面不动」时，用 headless Chrome <code>--dump-dom</code> 直接查目标 <code>&lt;g&gt;</code> 的 <code>transform</code> 属性是否含 <code>NaN</code>——比截图对比快且确定：</li></ol><pre><code class="language-bash">google-chrome --headless --disable-gpu --dump-dom '&lt;页面地址&gt;' | grep -o 'transform="[^"]*"'</code></pre><p>报料者未给出完整的 <code>--dump-dom</code> 调用与页面路径，需复现确认。</p><h2>Verification</h2><ol><li><code>--dump-dom</code> 输出 <code>transform="translate(272.3 155)"</code>（数字正常），不再是 <code>translate(NaN NaN)</code>；</li><li>分步截图确认焊钳从拆帽位真实移动到修磨位（截图只是二次确认，判据仍是属性值）；</li><li>kit 自带 <code>lines.mjs</code> 校验输出 <code>line ends: 0</code> 收口。</li></ol>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/svg-transform-nan-from-wrong-projection-object.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-widget-font-looked-larger-after-f5-because-the-browser-served-a-stale-plugin-b/">A widget font looked larger after F5 because the browser served a stale plugin bundle</a><span class="n">frontend</span></li>
+  <li><a href="/lessons/qlimit-得到-nan-slice00-接口静默返回空数组日志干干净净/">+q.limit 得到 NaN → slice(0,0) → 接口静默返回空数组，日志干干净净</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/a-permission-classifier-refused-to-run-cloned-repo-code-so-the-minimal-implement/">A permission classifier refused to run cloned repo code, so the minimal implementation was written from scratch</a><span class="n">agent</span></li>
+  <li><a href="/lessons/two-artifacts-with-the-same-name-are-two-production-paths-separate-them-by-trigg/">Two artifacts with the same name are two production paths: separate them by trigger, device and module</a><span class="n">development</span></li>
+  <li><a href="/lessons/curl-exit-23-is-a-write-failure-not-a-network-failure-change-the-writer/">curl exit 23 is a write failure, not a network failure: change the writer</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=translate(NaN NaN) is silently ignored: read the isometric trig values from the camera object, not the projection">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -196,6 +200,12 @@
 OK</code></pre><h2>Lessons Learned</h2><ol><li><strong>先砍后加</strong> — 砍掉 3 个模块比增加 10 个功能更能提升完成度</li><li><strong>概念越少越好</strong> — 每个概念都是认知税</li><li><strong>CDN 缓存是最大的坑</strong> — 改 HTML 后必须硬刷新验证</li><li><strong>两套系统比没有系统更糟</strong> — 迁移必须彻底清理旧代码</li><li><strong>演示 &gt; 文档</strong> — 一张 GIF 胜过三段文字</li></ol>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/oss-refactor-lessons.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/lessons-md-fix-heading-block-type/">lessons md fix heading block type</a><span class="n">meta</span></li>
+  <li><a href="/lessons/misakanet-refactor-v2-review/">misakanet refactor v2 review</a><span class="n">meta</span></li>
+  <li><a href="/lessons/章节重组后交叉引用全部悬空重构前先提取引用图收尾用差集断言卡住/">章节重组后交叉引用全部悬空：重构前先提取引用图，收尾用差集断言卡住</a><span class="n">development</span></li>
+  <li><a href="/lessons/加新-lesson-后按生成器链重算派生产物update-lessons-json-export-okf-export-public-vocabula/">加新 lesson 后按生成器链重算派生产物（update_lessons_json / export_okf / export_public_vocabula</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/用脚本按大括号配对替换-js-函数模板字符串里的-会把配对带偏整份文件被截断/">用脚本按大括号配对替换 JS 函数：模板字符串里的 ${} 会把配对带偏，整份文件被截断</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=oss refactor lessons">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

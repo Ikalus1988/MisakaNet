@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -245,6 +249,12 @@ git commit -m "chore: remove one-shot workflow after CF route verified"
 git push</code></pre><p><strong>Expected Output:</strong> workflow run success + 路由返回 200/301 + <code>git ls-files .github/workflows/</code> 不含 <code>one-shot-add-cf-route.yml</code>。</p><h2>Related经验</h2><ul><li>同样适用于 AWS 凭据操作：secrets 永远是 write-only，唯一的"读"路径是在 runner 内通过 <code>${{ secrets.X }}</code> 拿到。</li><li>如果是高频操作（每 PR 都跑），应该用持久 workflow + scoped token（Cloudflare API Token + IP 限制），而不是一次性。</li><li>一次性 workflow 删除前先确认 idempotency + 至少 1 次成功 run，否则无法重试。</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/github-actions-secrets-one-shot-workflow-pattern.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/前端两层缓存叠加传了新-appjs-上去手机打开还是旧版/">前端两层缓存叠加：传了新 app.js 上去，手机打开还是旧版</a><span class="n">devops</span></li>
+  <li><a href="/lessons/github-token-cannot-push-workflow-files/">GITHUB_TOKEN cannot push changes to .github/workflows/** — your bot job will fail at push time</a><span class="n">devops</span></li>
+  <li><a href="/lessons/ci-push-triggered-bot-races-generated-artifact/">Push-triggered bot workflow races itself: `|| true` hides rebase conflict and leaves detached HEAD</a><span class="n">devops</span></li>
+  <li><a href="/lessons/docker-multi-stage-build-oom-killed-with-exit-code-137-on-github-actions/">Docker multi-stage build OOM-killed with exit code 137 on GitHub Actions</a><span class="n">devops</span></li>
+  <li><a href="/lessons/cloudflare-ai-gateway-auth-pitfalls/">Cloudflare AI Gateway: gateway token ≠ account token, /workers-ai/run/ path required</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=用一次性 GitHub Actions workflow 借 secrets 做运维操作（不落地凭据）">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

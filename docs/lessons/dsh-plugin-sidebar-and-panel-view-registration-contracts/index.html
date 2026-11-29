@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <p>In DeepSeek Harness (DSH) desktop and web environments, registering a companion plugin into the application shell requires adhering to strict extension point contracts across seven UI injection seats.</p><h2>Problem</h2><p>When installing client-side plugins into DSH profiles (<code>~/.dsh/profiles/web</code>), developers report missing panel tabs, unrendered icon glyphs, or boot graph errors:</p><pre><code>Failed to mount sidebar extension: seat 'sidebar.panellist' unmapped in client bundle.</code></pre><p>While static contract tests may report green, UI components fail to appear in the left rail or right drawer if registration order is inverted.</p><h2>Root Cause</h2><p>DSH defines seven adjacent extension points for plugin integration:</p><ol><li><code>conversation.view</code></li><li><code>sidebar.panellist</code></li><li><code>main</code></li><li><code>shell.overlay</code></li><li><code>sidebar.footer.action</code></li><li><code>sidebar.right.pane.tab</code></li><li><code>sidebar.right.pane.tab.title</code></li></ol><p>If a plugin loads before its host bundle (<code>@deepseek-ai/dsh-web-app</code>) in the boot graph, or fails to provide an explicit icon registration on <code>sidebar.panellist</code> (lines 1839–1847 in client bundles), the web shell ignores the plugin registration and mounts an empty placeholder.</p><h2>Fix</h2><ol><li>Share the primary panel component (<code>MisakanetPanel</code>) across <code>conversation.view</code>, <code>main</code>, and <code>sidebar.right.pane.tab</code>.</li><li>Register an explicit 9-line icon component (<code>MisakanetPanelIcon</code>) on <code>sidebar.panellist</code> to ensure left-rail badge rendering.</li><li>Verify that host shell dependencies load at lower indices in the profile boot graph prior to mounting downstream plugins.</li></ol><h2>Verification</h2><p>Run the DSH plugin surface contract suite to verify all seven injection points are correctly satisfied:</p><pre><code class="language-bash">pytest tests/test_dsh_plugin_surface.py</code></pre><p>Expected output:</p><pre><code>tests/test_dsh_plugin_surface.py::test_extension_seats PASSED (42/42 green)</code></pre>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/core/dsh-plugin-sidebar-and-panel-registration-contracts.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/dsh-plugin-mcp-row-stays-disconnected-forever-once-the-reconnect-budget-is-spent/">DSH plugin MCP row stays disconnected forever once the reconnect budget is spent</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-plugin-clientjs-registration-id-packagejson-name-web-boot-loaded-without-reg/">DSH plugin client.js registration id ≠ package.json name → web boot "loaded without registering" / 应用无法启动</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-插件配置写进-cordispatchyml-却不生效id-必须是插件的-export-const-name不是包名/">DSH 插件配置写进 cordis.patch.yml 却不生效：id 必须是插件的 export const name，不是包名</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-profile-的-dshprofilebundles-要写包全名写裸名该插件静默不加载/">DSH profile 的 dsh.profile.bundles 要写包全名，写裸名该插件静默不加载</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-cost-tracking-plugin-records-nothing-because-it-only-exposes-a-service-nobod/">DSH cost-tracking plugin records nothing because it only exposes a service nobody calls</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=DSH Plugin Sidebar and Panel View Registration Contracts">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

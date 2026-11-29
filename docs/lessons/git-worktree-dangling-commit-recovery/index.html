@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@ git log --oneline -3</code></pre><p><strong>Expected Output:</strong></p><pre><c
 # (recent)</code></pre>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/git-worktree-dangling-commit-recovery.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/git-stash-is-repository-wide-not-worktree-local-a-bare-stash-pop-can-apply-anoth/">git stash is repository-wide, not worktree-local — a bare stash pop can apply another session's work</a><span class="n">git</span></li>
+  <li><a href="/lessons/git-checkout-discards-uncommitted-work/">Uncommitted work has no undo: `git checkout -- .` and reset --hard during branch juggling</a><span class="n">git</span></li>
+  <li><a href="/lessons/squash-merge-makes-local-master-ahead-n-with-empty-diff-and-fully-diverged-shas/">Squash-merge makes local master 'ahead N' with empty diff and fully diverged SHAs — reset --hard is the safe sync</a><span class="n">git</span></li>
+  <li><a href="/lessons/agent-worktree-isolation-fails-at-spawn-when-the-orchestrators-cwd-is-not-a-git/">Agent worktree isolation fails at spawn when the orchestrator's cwd is not a git repository</a><span class="n">agent</span></li>
+  <li><a href="/lessons/a-manually-stacked-pull-request-is-closed-not-retargeted-when-the-upstream-branc/">A manually stacked pull request is closed, not retargeted, when the upstream branch is deleted</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=git worktree commit lost after pushing from the wrong directory">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

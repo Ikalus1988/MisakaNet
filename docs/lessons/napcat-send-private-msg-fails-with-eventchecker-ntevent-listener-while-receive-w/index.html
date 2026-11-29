@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>OneBot send_private_msg through NapCat returns {"status":"failed","retcode":200,"data":null,"message":"EventChecker Failed: NTEvent serviceAndMethod:NodeIKernelMsgService/sendMsg Listener"}. Incoming messages still arrive and message-history calls still work, so port and login checks all pass.</p><h2>Root Cause</h2><p>The QQNT client internal send-message listener is dead while the receive path stays alive. NapCat is a client-side injection: when that listener stops, the OneBot HTTP layer answers 200 with status=failed instead of a transport error, so a watchdog that only probes port reachability never notices.</p><h2>Fix</h2><p>Restart the QQ client behind NapCat: kill every QQ process under the NapCat install directory and the NapCatWinBootMain launcher, then relaunch. If the saved login session was invalidated, log in again (QR scan). Add a send-path probe to any watchdog: after a health check, call send_private_msg with a tiny message and treat status!=ok as unhealthy.</p><h2>Verification</h2><p>send_private_msg returns {"status":"ok"} with a numeric message_id and the target account receives it.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/napcat-send-private-msg-fails-with-eventchecker-ntevent.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/napcatqq-re-login-stuck-on-quot当前账号已登录无法重复登录quot-restart-the-qqnt-client-not-jus/">NapCat/QQ re-login stuck on &quot;当前账号已登录,无法重复登录&quot; — restart the QQNT client, not just the bot</a><span class="n">windows</span></li>
+  <li><a href="/lessons/dsh-onebot-收-qq-消息后静默不回的两个根因sessions-树内的-bak-目录-纯文本未走-onebot-reply/">dsh-onebot 收 QQ 消息后静默不回的两个根因：sessions 树内的 .bak 目录 / 纯文本未走 onebot_reply</a><span class="n">agent</span></li>
+  <li><a href="/lessons/local-proxy-to-napcat-returns-winerror-10061-because-onebot-http-port-is-not-lis/">Local proxy to NapCat returns WinError 10061 because OneBot HTTP port is not listening</a><span class="n">network</span></li>
+  <li><a href="/lessons/napcat-注入-qq-后秒退dshagent-工作区目录被打了低完整性标签/">NapCat 注入 QQ 后秒退：DSH/agent 工作区目录被打了低完整性标签</a><span class="n">windows</span></li>
+  <li><a href="/lessons/watchdog-restart-loops-leave-duplicate-napcatwinbootmain-processes-and-break-inj/">Watchdog restart loops leave duplicate NapCatWinBootMain processes and break injection</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=NapCat send_private_msg fails with EventChecker NTEvent Listener while receive works">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -201,6 +205,12 @@
 ④ run the pilot → ⑤ full run</code></pre><p><strong>Hard criterion:</strong> before the pilot starts, you must be able to list <strong>who was excluded and why</strong>. If you cannot answer "which objects are not part of this run", scope was never fixed and the pilot must not start.</p><p>Two companions the reporter added:</p><ol><li><strong>The pilot must cover the representative groups inside the scope.</strong> If the scope has N groups, take samples from each of the N; a sample drawn from a single sub-group cannot warn you about the others.</li><li><strong>Put the filter in the tool</strong> — <code>--exclude-prefix</code>, <code>--area</code>, or equivalent — <strong>not in a hand-picked list</strong>. The reporter's actual fix was exactly this: filter by area prefix first, then sample, and move <code>--exclude-prefix</code> into the tool. A hand-picked list is re-derived by hand every time and repeats the mistake.</li></ol><h2>Verification</h2><p>After the pilot finishes, check two things before the full run:</p><ul><li><strong>sample set ⊆ target scope</strong> — no pilot object may be outside the scope, and</li><li><strong>every group inside the scope has a representative</strong> in the pilot.</li></ul><p>Pass = both hold and you can name the excluded group(s). Fail = any sample falls outside the scope; in that case <strong>stop the batch and re-run the pilot</strong>. Do not continue with "the tool works anyway, just run the rest": once the sample is out of scope, both the duration estimate and the error-rate estimate are already invalid, so the full run would be executed against numbers that describe different objects.</p><h2>Notes</h2><p>The reporter gave the rework cost (5 pilot runs wasted, 58 correct ones re-run) but not the batch's runtime per object, so the wall-clock loss is <strong>报料者未给出，需复现确认</strong>.</p><p>The same ordering applies to any "sample to estimate, then run the rest" design, including machine/device fleets and repository-wide code transformations: an estimate measured outside the selection you will act on is not an estimate of that selection.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/batch-pilot-sample-must-be-filtered-to-scope.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/issue-comment-newbie-welcome/">Auto-Welcome Newcomers via issue_comment Event</a><span class="n">automation</span></li>
+  <li><a href="/lessons/browser-harness-cdp-browser-automation/">browser-harness — AI 直连 Chrome 的 CDP 浏览器Automation</a><span class="n">automation</span></li>
+  <li><a href="/lessons/chrome-relay-browser-automation/">Chrome Relay 浏览器Automation — CDP over WebSocket 控制无头浏览器</a><span class="n">automation</span></li>
+  <li><a href="/lessons/方案被逐条否决九轮出方案前把硬约束清单化给被否方向留一张比选表/">方案被逐条否决九轮：出方案前把硬约束清单化，给被否方向留一张比选表</a><span class="n">meta</span></li>
+  <li><a href="/lessons/accepted-is-not-executed-measure-readiness-at-the-layer-that-will-do-the-work/">Accepted is not executed: measure readiness at the layer that will do the work</a><span class="n">fanuc</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A batch job's pilot sample must be filtered to scope first, or the pilot lands outside it and re-runs">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

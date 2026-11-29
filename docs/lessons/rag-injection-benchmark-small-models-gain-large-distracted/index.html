@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -196,6 +200,12 @@
 python3 scripts/benchmark_workers_ai.py --compare --output docs/benchmarks/benchmark-2026-09-02-compare.json</code></pre><p>Result (2026-09-02): avg lesson_hit_rate <strong>46% → 58% (+12pp)</strong> with injection; 3B model <strong>+29pp</strong>, 8B model <strong>−4pp</strong>. Answers also got more focused (1125 → 1014 chars). Scenario detail: "GitHub Actions Script Injection" benefited most (+33 to +50pp); "Auto-Merge CI" hurt the 8B model (−50pp) when a prose "reference" was injected.</p><h2>Lesson</h2><ul><li><strong>RAG memory injection is a tiered lever</strong>: verify with an ablation per model size before defaulting to "always inject".</li><li>A benchmark returning <code>len=0 hit=0%</code> for every run usually means the model call is failing (OAuth/network), not that lessons are bad — check the model call first (see mcporter-cloudflare-oauth-endpoint-scope-wsl-callback).</li><li>Reference-answer extraction must not treat ASCII flow diagrams as commands; otherwise "with lesson" scores are meaningless.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/rag-injection-benchmark-small-models-gain-large-distracted.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/mcporter-cloudflare-oauth-endpoint-scope-wsl-callback/">mcporter Cloudflare OAuth: Correct Endpoint, No Scope, and WSL Callback Trap</a><span class="n">devops</span></li>
+  <li><a href="/lessons/cloudflare-ai-gateway-auth-pitfalls/">Cloudflare AI Gateway: gateway token ≠ account token, /workers-ai/run/ path required</a><span class="n">devops</span></li>
+  <li><a href="/lessons/vertex-ai-embedding-qwen-go-migration/">Vertex AI Embedding 迁移实战：Python 与 Go 双客户端接入、Qwen 适配与维度配额避坑指南</a><span class="n">rag</span></li>
+  <li><a href="/lessons/rag-cross-encoder-cpu-bottleneck/">Cross-encoder reranker kills RAG latency on CPU-only machines</a><span class="n">rag</span></li>
+  <li><a href="/lessons/vertical-kb-question-bank-strategy/">Vertical KB Question Bank Strategy — FANUC Robot KB Case Study</a><span class="n">rag</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=RAG Memory Injection Benchmark: Small Models Gain, Large Models Can Be Distracted">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>BI 报表给各线体分配"额定节拍"基准常数（CASE WHEN 按线体名映射到不同档位，如单线 44s / 双线 94s）后，图表出现两类异常：个别线体指标冲到 172%（虚高约 2 倍），另一批线体掉到 36~40%（约为其他线体的一半）。指标本身公式正确，数值异常全部来自常数档位分错。</p><h2>Root Cause</h2><p>基准常数（额定节拍）是按线体名称人工分档的，但分配时未与实测值交叉验证：把全量产线（实测节拍 ~55s）错分到 94s 档 → 指标 ≈ 94/55 ≈ 170%；把配对分产线（两条线分担产量，单线实测节拍 ~110s）错按单线档 44s 计算 → 指标 ≈ 44/110 ≈ 40%。指标里混用"名义常数"和"实际节拍"两个来源时，档位错配不会报错，只会静默产出 2 倍/0.5 倍量级的离谱值。</p><h2>Fix</h2><ol><li>分配基准常数后，立刻用<strong>实测值交叉验证</strong>：实测节拍 = 总工作时间 ÷ 实际产量，与所分配的额定节拍同表并列；</li><li>判据：|实测/额定 − 1| 明显超出常规波动（经验上 &gt;50%）即档位可疑；≈2 倍或 ≈0.5 倍优先怀疑"配对/分产线 vs 单线"混淆；</li><li>修正映射后复核：所有线体的指标应收敛到一条合理带上（如 75~90%），不再有 2 倍尖峰或腰斩谷底。</li></ol><h2>Verification</h2><p>给每行补上"实测节拍"列后重跑：翼子板类全量产线落入正常带（约 75~85%，此前 172%）；配对分产线（前地板/前舱/后地板/侧围等）落入同带（此前 36~40%）；全表指标最大值/最小值之比从约 5 倍收敛到约 1.2 倍以内。</p><p>补"实测节拍=工作时间÷产量"列对比所配常数：偏离 2 倍即档位错；改映射后全表指标收敛到一条带（max/min ≤ 1.2），无 2 倍尖峰。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/bi-报表给各线体分配额定节拍基准常数case-when.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/bi-平台-sql-按线体班次-group-by-汇总生产数据时欠料堵线时长一列写成-abdt-asdt-as/">BI 平台 SQL 按线体+班次 GROUP BY 汇总生产数据时，欠料/堵线时长一列写成 `(a.bdt + a.sdt) as '...'`</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/a-csv-column-auto-mapper-fuzzy-header-alias-matching-silently-read-the/">A CSV column auto-mapper (fuzzy header alias matching) silently read the</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/git-push-报-本机其实有可用凭据gh-的-keyring-token-是好的git-的-credential-helper-也正是/">`git push` 报： 本机其实有可用凭据：`gh` 的 keyring token 是好的，git 的 credential helper 也正是</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/把服务端给的下一步调用参数原样转给-agent等于把用户已确认也交出去了-插件在一次检索零命中时会把服务端建议的下一步该调什么参数是什么一/">【把服务端给的「下一步调用参数」原样转给 Agent，等于把「用户已确认」也交出去了】 插件在一次检索零命中时，会把服务端建议的「下一步该调什么、参数是什么」一</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/用-bash-heredocpython-eof跑-python-补丁脚本批量修代码时补丁里的-n本意是给-py/">用 Bash heredoc（`python - <<'EOF'`）跑 python 补丁脚本批量修代码时，补丁里的 `\\n`（本意是给 py</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=BI 报表给各线体分配"额定节拍"基准常数（CASE WHEN 按线体名映射到不同档位，如单线 44s / 双线 94s）后，图表出现两类异常：">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

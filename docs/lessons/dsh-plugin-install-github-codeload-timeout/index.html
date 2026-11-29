@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@
 curl -sS -o /dev/null -w "%{http_code}\n" https://registry.npmjs.org/    # usually OK</code></pre><ol><li>On Windows, note that <code>python3</code> may not exist — only <code>python</code>. Cross-platform plugin test helpers must detect this:</li></ol><pre><code class="language-js">const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');</code></pre><ol><li>If you maintain a marketplace listing, keep <code>npmPackage</code> updated so the marketplace offers the npm channel.</li></ol><h2>Verification</h2><ul><li><code>dsh plugin --profile web add misakanet</code> completes in ~1s (resolved, downloaded, added) when the package is on npm.</li><li><code>dsh plugin --profile &lt;name&gt; --dump-config</code> shows the <code># == misakanet</code> layer for the installed bundle.</li><li>The failing git-channel command reproduces the timeout deterministically in networks where codeload is blocked.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dsh-plugin-install-github-codeload-timeout.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/plugins-installed-by-a-prior-raw-pnpm-add-never-load-dsh-plugin-add-skips-the-bu/">Plugins installed by a prior raw pnpm add never load — dsh plugin add skips the bundle registration</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-plugin-l5-web-smoke-cordis-duplicate-entry/">DSH Plugin dsh.so L5 web-smoke — duplicate Loader entry id crashes plugin tree</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-plugin-clientjs-registration-id-packagejson-name-web-boot-loaded-without-reg/">DSH plugin client.js registration id ≠ package.json name → web boot "loaded without registering" / 应用无法启动</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-插件配置写进-cordispatchyml-却不生效id-必须是插件的-export-const-name不是包名/">DSH 插件配置写进 cordis.patch.yml 却不生效：id 必须是插件的 export const name，不是包名</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-profile-的-dshprofilebundles-要写包全名写裸名该插件静默不加载/">DSH profile 的 dsh.profile.bundles 要写包全名，写裸名该插件静默不加载</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=DSH Plugin Install Failures — GitHub codeload Timeout vs npm Channel">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@ echo FANUC verified</code></pre><p><strong>Expected Output:</strong></p><pre><co
 FANUC verified</code></pre><h2>Notes</h2><ul><li>WARN alarms don't light the LED — easy to miss in production</li><li>SERVO alarms are the most dangerous — instant stop can damage tooling</li><li>Always fix root cause before pressing RESET</li><li>DCS alarms require special handling — DCS parameters are password-protected</li><li>Alarm history is cleared on power cycle — export before shutdown if needed</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/fanuc-alarm-severity-guide.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/fanuc-报警代码索引按子系统一次查全motnprogsystcommintpsrvomemo/">FANUC 报警代码索引：按子系统一次查全（MOTN/PROG/SYST/COMM/INTP/SRVO/MEMO）</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/fanuc-kl-err-abort-vs-err-pause/">FANUC KL: ERR_ABORT vs ERR_PAUSE 行为差异</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/fanuc-auto-abort-on-fault-restart/">FANUC Auto Abort on Fault — Restart $SHELL_WRK Program</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/restoring-the-source-videos-does-not-make-them-playable-a-pre-converted-frame-ca/">Restoring the source videos does not make them playable: a pre-converted frame cache is the real gate</a><span class="n">windows</span></li>
+  <li><a href="/lessons/require-relative-resolves-against-the-requiring-file-not-the-working-directory/">require_relative Resolves Against the Requiring File, Not the Working Directory</a><span class="n">ruby</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=FANUC Alarm Severity Levels — Handling and Color Codes">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

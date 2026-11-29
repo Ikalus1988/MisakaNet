@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -204,6 +208,12 @@ $ curl -sS -I --max-time 10 https://registry.npmmirror.com
 HTTP/2 200</code></pre><p>故障侧：注册表不可达时安装直接死（--resolve 指向 127.0.0.1 模拟 DNS/网络不通）；修复侧：钉住 HTTPS 镜像后元数据端点返回 200——全程 <code>strict-ssl</code> 保持开启，本篇的红线是"换镜像，永不关 TLS"。</p><h2>Notes</h2><ul><li>The "pin a mirror" fix is host-local — keep the global <code>.npmrc</code> pointing at <code>registry.npmjs.org</code> so hosts on networks that can reach it use the canonical registry. Only the hosts behind the failing middlebox get the mirror pinned.</li><li>The middlebox-interception pattern is the same shape as "Wi-Fi captive portal that intercepts HTTPS with a self-signed cert until you sign in" — if you are on a new network and npm fails with <code>DEPTH_ZERO_SELF_SIGNED_CERT</code>, sign into the captive portal first; the cert chain will resolve itself once you are authenticated.</li><li>Related lessons: <code>[A stubbed success is not a sandbox]</code> (a TLS-disabled install "succeeds" but is not a successful install), <code>[An allowlist that rejects real data is worse than no validation]</code> (the inverse — too-strict TLS can also break legitimate installs).</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/npmjs-registry-unreachable-pin-a-mirror-never-disable-tls.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/electron-builder-nsis-packaging-dies-on-a-tls-reset-while-downloading-its-binari/">electron-builder NSIS Packaging Dies on a TLS Reset While Downloading Its Binaries</a><span class="n">network</span></li>
+  <li><a href="/lessons/npm-e403-forbidden-is-three-failures-registry-auth-scope-routing-or-a-proxy-that/">npm E403 Forbidden is three failures: registry auth, scope routing, or a proxy that never reached npm</a><span class="n">devops</span></li>
+  <li><a href="/lessons/node-不信任-windows-系统-caunable-to-get-local-issuer-certificate-use-system-ca/">Node 不信任 Windows 系统 CA：unable to get local issuer certificate → --use-system-ca</a><span class="n">network</span></li>
+  <li><a href="/lessons/pnpm-12-的插件-profile-里安装任何包都失败err-pnpm-no-agent-skills-dir正文却说你正在装的这个包需要-ag/">pnpm 12 的插件 profile 里，安装任何包都失败：`ERR_PNPM_NO_AGENT_SKILLS_DIR`，正文却说「你正在装的这个包需要 ag</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-桌面版用-pnpm-别名装插件host-半身起来了client-半身没注册/">DSH 桌面版用 pnpm 别名装插件：Host 半身起来了，client 半身没注册</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=npmjs registry unreachable from this host (self-signed/expired cert): pin a mirror, never disable TLS">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

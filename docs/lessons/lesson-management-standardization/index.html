@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -200,6 +204,12 @@ On branch main
 OK</code></pre><h2>Notes</h2><ul><li>All generalization scripts are removed from the repo after use (<code>generalize_lessons.py</code>, <code>rename_cn_files.py</code>, <code>update_index.py</code> were deleted to keep repo clean)</li><li>The <code>submit_lesson.py</code> and <code>check_lesson_quality.py</code> are kept as permanent workflow tools</li><li>WSL users may hit <code>GnuTLS recv error</code> with <code>git push</code>; workaround is <code>push_via_api.py</code> which uses GitHub API directly</li><li>Built-in <code>--dry-run</code> flag allows testing without making changes</li><li>Add new sensitive patterns to the <code>SENSITIVE_PATTERNS</code> list in <code>submit_lesson.py</code> as new internal project names emerge</li></ul><h2>Related</h2><ul><li>Issue #226: Translate remaining Chinese lesson content to English</li><li><code>lessons/TEMPLATE.md</code>: Standard lesson template</li><li><code>scripts/submit_lesson.py</code>: One-click submission</li><li><code>scripts/check_lesson_quality.py</code>: Quality check script</li><li><code>.github/workflows/lesson-quality.yml</code>: CI gate</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/lesson-management-standardization.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/cubic-ai-vs-pr-genius/">Cubic AI and PR Genius Comparison</a><span class="n">devops</span></li>
+  <li><a href="/lessons/issue-comment-newbie-welcome/">Auto-Welcome Newcomers via issue_comment Event</a><span class="n">automation</span></li>
+  <li><a href="/lessons/headless-chrome-cdp-port-answers-but-the-page-target-is-hung-automation-fails-si/">Headless Chrome CDP port answers but the page target is hung — automation fails silently instead of erroring</a><span class="n">devops</span></li>
+  <li><a href="/lessons/setupsh-第-6-步假失败自检脚本自己没被自检swiftc-少了-f-vendor/">setup.sh 第 6 步「假失败」：自检脚本自己没被自检（swiftc 少了 -F Vendor）</a><span class="n">devops</span></li>
+  <li><a href="/lessons/github-token-cannot-push-workflow-files/">GITHUB_TOKEN cannot push changes to .github/workflows/** — your bot job will fail at push time</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Lesson Management Standardization — Naming, Content Sanitization, and Automated Submission Pipeline">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -202,6 +206,12 @@
 }</code></pre><ul><li>模块表里<strong>仍有</strong>注入 DLL → 加白未生效，无论配置改没改；</li><li>模块表里<strong>没有</strong>注入 DLL → 才可认为生效（再用故障签名复测二次确认）。</li></ul><p>写申请材料时的纪律：</p><ol><li>不要写「未检出注入」这类会让人以为已解决的结论，除非是在目标进程已完整运行、且已用上式验证后写的；</li><li>结论必须写成<strong>可被对方独立复验的判据</strong>（给出命令和期望输出），而不是叙述；</li><li>进程清单用 <code>dir /x</code> 核实过短名归属后再写，或干脆按目录递归加白，不依赖短名；</li><li>若某次检查是在目标进程未启动时做的，明确标注「该结论无效，待进程起来后重测」，不要放进结论表。</li></ol><h2>Verification</h2><p>判定「已生效」：</p><ul><li>目标进程模块表中无注入 DLL（上式输出为空）；</li><li>故障签名复测不复现。</li></ul><p>判定「未生效」（本例）：</p><ul><li>目标进程模块表中仍列出注入 DLL，即使安全软件配置在申请提交后有批量 mtime 更新。</li></ul><p>判定短名归属：</p><ul><li><code>cmd /c "dir /x &lt;目录&gt;"</code> 的短名列与长名列对照，不靠命名规律猜测。</li></ul><p>报料者未给出故障签名采集命令与复测脚本，需复现确认。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/security-exclusion-applied-module-table-short-name-trap.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-clean-target-process-does-not-prove-a-security-software-exclusion-worked-measu/">A clean target process does not prove a security-software exclusion worked: measure a control group</a><span class="n">security</span></li>
+  <li><a href="/lessons/a-tray-icon-is-not-evidence-test-whether-security-software-still-injects-into-a/">A tray icon is not evidence: test whether security software still injects into a newly started process</a><span class="n">security</span></li>
+  <li><a href="/lessons/fanuc-客户端假活排查装有-dlpedr-的工控站上分层定位注入与内核过滤/">FANUC 客户端假活排查：装有 DLP/EDR 的工控站上分层定位注入与内核过滤</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/a-confirmed-injection-exclusion-is-not-the-fix-three-security-layers-need-three/">A confirmed injection exclusion is not the fix: three security layers need three separate proofs</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/wsl-status-fails-with-the-file-cannot-be-accessed-by-the-system-but-docker-itsel/">`wsl --status` fails with "The file cannot be accessed by the system" but Docker itself still works</a><span class="n">wsl</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Three signals that lie about whether a security-software exclusion was applied, plus the 8.3 short-name trap">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

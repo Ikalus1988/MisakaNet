@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>症状：对比 FANUC KAREL 反编译产物与 TP 版实现的逻辑等价性时，反编译文本里两个 IF 出现「空 THEN 体」，一处 WAIT 丢失成 stray 残影、一处循环条件渲染成 UNTIL((0&lt;=5))。按文本直读会得出「跳过语义不一致 / 死循环 / 等待条件丢失」三个假分歧，险些误判两版不可互换。</p><h2>Root Cause</h2><p>pc2kl3 类反编译器的四个渲染缺口叠加：</p><ol><li>IF 体尾的 RETURN(0) 语句丢失不渲染，只剩空 IF——真实语义是「条件成立则提前返回（跳过工艺）」，与对照方的跳转语义其实一致；</li><li>ABS 算子（0x50）未映射渲染成 UNK + 操作数兜底 0，|目标-实际|&lt;=5 的等待条件变成 UNTIL((0&lt;=5))；</li><li>PULSE 指令降级为赋值 + residue 注释，丢失脉宽；</li><li>WAIT 型语句整体丢失，只留被读变量的 stray 残影。</li></ol><p>根因共性：反编译文本是「索引」不是「证据」，渲染缺口会系统性伪装成语义分歧。</p><h2>Fix</h2><p>语义对比凡遇以下形态一律落字节码逐 token 复核后再下结论：① 空 IF 体（先查体内是否有丢失的 RET/RETURN）；② UNTIL/条件里出现常量比较（0&lt;=5 之类，查 UNK 算子位——0x50=ABS、0x67=REAL ABS）；③ 赋值后跟 residue 数字（可能是 PULSE 时长或丢失的 WAIT 超时）；④ stray 残影处（被读变量+NOP+跳转 = WAIT 条件）。 复核工具：反编译器自带 tokenizer（scan）逐 token dump（offset+kind+payload），RET/ABS/WAIT 的真身一目了然。</p><h2>Verification</h2><p>对争议语句取 token 流：空 IF 体内出现 RET token（本案偏移 1904/2222）即证实丢失 RETURN；UNTIL 条件出现 UNK 80 + INT 5 + LE 即证实 ABS(x)&lt;=5。复核后两版逻辑逐指令一致、仅剩调用契约与一处信号极性差异，判定可互换。</p><p>token 流复核：空 IF 体内见 RET token 即证实；UNK 80+INT+LE 即证实 ABS 比较；复核后假分歧全部消除、结论可复现。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/症状对比-fanuc-karel-反编译产物与-tp.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/症状fanuc-机器人每天凌晨第一次抓件执行到-call-调-karel-通讯标准块时丢程序号报警-apsh-000-mmrobot-socket-cl/">每天凌晨第一次抓件丢程序号并报 APSH-000：上位服务器午夜有秒级不可用窗口，加 10 秒延时只是掩盖触发源</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/fanuc-karel-pc-反编译例程局部变量名在字节码里根本不存在/">FANUC KAREL .pc 反编译：例程局部变量名在字节码里根本不存在</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/fanuc-kl-1086-is-line-number-not-error-code/">FANUC KL: 1086 是代码行号而非错误码</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/fanuc-kl-bytes-ahead-is-builtin-procedure/">FANUC KL: BYTES_AHEAD 是 Karel 内置 Procedure</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/给工业机器人fanuc-虚拟控制器的-karel-运动程序下发正好等于软限位的关节目标如-j4-19000限位恰为-190/">给工业机器人（FANUC 虚拟控制器）的 KAREL 运动程序下发「正好等于软限位」的关节目标（如 J4=-190.00，限位恰为 -190），</a><span class="n">fanuc</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=症状：对比 FANUC KAREL 反编译产物与 TP 版实现的逻辑等价性时，反编译文本里两个 IF 出现「空 THEN 体」，一处 WAIT 丢失成 stra">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

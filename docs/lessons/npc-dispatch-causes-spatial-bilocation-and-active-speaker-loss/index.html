@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -216,6 +220,12 @@ User: "Ele não vai gostar disso."  (He won't like this — absent third party)<
 Maria: "Encontrei o item."</code></pre><p><strong>Expected:</strong> Maria's line is at <code>market</code>, not <code>workshop</code>.</p><h2>See also</h2><ul><li>[Roleplay vocative entity disambiguation](roleplay-vocative-entity-disambiguation-portuguese.md) — related speaker/attribution disambiguation</li><li>[Dialogue loop context poisoning](roleplay-dialogue-loop-context-poisoning.md) — context state management in multi-turn dialogue</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/npc-dispatch-speaker-dislocation.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/injected-scene-state-is-a-cache-not-the-roster-filter-it-before-the-model-reads/">Injected scene state is a cache, not the roster: filter it before the model reads it</a><span class="n">roleplay-engine</span></li>
+  <li><a href="/lessons/llm-god-moding-model-speaks-or-acts-for-the-user-in-roleplay/">LLM god-moding: model speaks or acts for the user in roleplay</a><span class="n">roleplay-engine</span></li>
+  <li><a href="/lessons/a-retry-must-not-widen-the-axis-the-guardrail-measures-and-must-have-a-discard-t/">A retry must not widen the axis the guardrail measures, and must have a discard terminal state</a><span class="n">roleplay-engine</span></li>
+  <li><a href="/lessons/a-cloned-confirmation-line-poisons-the-context-loop-detection-must-compare-dialo/">A cloned confirmation line poisons the context: loop detection must compare dialogue, not whole messages</a><span class="n">roleplay-engine</span></li>
+  <li><a href="/lessons/pronoun-misidentified-as-npc-in-roleplay-extraction/">Pronoun misidentified as NPC in roleplay extraction</a><span class="n">roleplay-engine</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=NPC dispatch causes spatial bilocation and active speaker loss">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

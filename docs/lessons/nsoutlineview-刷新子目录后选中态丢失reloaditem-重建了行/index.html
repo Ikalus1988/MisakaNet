@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -198,6 +202,12 @@ isRestoringSelection = false
 restoreSelection()</code></pre><p>Do not re-derive the selection from the table afterwards: that drops selected items whose rows are still loading.</p><h2>Verification</h2><p>An app-level acceptance case selects a file inside an expanded subfolder, applies a change through the real menu item, waits for the subfolder refresh, and asserts that the selection still equals [file]. Then it applies a second command, which must land. Without the guard, the case fails with "selection after first command: []". With the guard, it passes.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/problem-appkit-nsoutlineview-view-based-list-of-files-with.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/appkit-验收测试假绿删掉守卫代码仍通过测试点的是后台窗口/">AppKit 验收测试假绿：删掉守卫代码仍通过，测试点的是后台窗口</a><span class="n">development</span></li>
+  <li><a href="/lessons/appkit-保存的窗口恢复后矮了-28ptstylemask-在-setframe-之后才插-fullsizecontentview/">AppKit 保存的窗口恢复后矮了 28pt：styleMask 在 setFrame 之后才插 fullSizeContentView</a><span class="n">development</span></li>
+  <li><a href="/lessons/窗口以-0-高度打开不可见设置-contentviewcontroller-时容器根视图还是-zero/">窗口以 0 高度打开（不可见）：设置 contentViewController 时容器根视图还是 .zero</a><span class="n">development</span></li>
+  <li><a href="/lessons/macos-一键-finder-颜色标签菜单键位映射到调色板索引全错一位/">macOS 一键 Finder 颜色标签：菜单键位映射到调色板索引，全错一位</a><span class="n">development</span></li>
+  <li><a href="/lessons/自研-zip-读取器校验了条目却漏了复制路径的第二次解压/">自研 ZIP 读取器校验了条目，却漏了复制路径的第二次解压</a><span class="n">development</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=NSOutlineView 刷新子目录后选中态丢失：reloadItem 重建了行">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

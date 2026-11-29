@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>用 WinRT OCR 读<strong>小位图字体</strong>的界面（工业 HMI / 示教器软键行这类 8~12 px 的点阵字）时，会出现很怪的「部分读得出、部分读不出」：同一排软键里 <code>HOLD</code> 读得到、<code>MENU</code> 读不到，<code>PREV</code>/<code>SHIFT</code>/<code>NEXT</code> 读得到、<code>SELECT</code>/<code>EDIT</code>/<code>DATA</code>/<code>FCTN</code> 读不到。放大倍数调小（2~3×）读不全，调到 6× 反而<strong>整条读空</strong>，调到 <strong>8× 才一次读全</strong>。反色（invert）不解决问题——明底和反底读出来一样。</p><h2>Root Cause</h2><p>WinRT OCR 对小点阵字形的召回率强烈依赖<strong>输入里的字高像素数</strong>：2~3× 时每个字只有几像素高，识别器在候选集里只保留下划线/直笔画明显的几个（于是 <code>HOLD</code> 这种有横有竖的活下来，<code>MENU</code> 这种圆弧多的丢掉）；6× 时二值化/缩放插值把笔画糊成块，反而全灭；8× 时字形特征足够完整，识别器才把整行都收进来。<strong>反色不是关键变量，放大倍数才是。</strong></p><h2>Fix</h2><ol><li>读这类区域时<strong>先裁剪出那一行/那一小块再放大</strong>，不要整图放大；</li><li>放大倍数<strong>直接上 8×</strong>（LANCZOS），并保持灰度图；</li><li>判据：同一块区域换几个 scale 各跑一次，<strong>取能读出最多词的那个</strong>；若某块永远读不出，先怀疑「字太小」而不是「引擎坏了」——用一张已知文字的图做引擎探针（探针过了就说明引擎没问题）；</li><li>如果这行字其实是<strong>真按钮</strong>（很多 HMI 的软键是独立控件），更稳的路是<strong>几何定位</strong>：枚举控件子窗拿到每个键的矩形，再逐个裁剪 8× OCR 读标签，避免依赖整行 OCR。</li></ol><h2>Verification</h2><p>同一块软键带裁剪图，scale=8 的 OCR 输出里 PREV/SHIFT/MENU/SELECT/EDIT/DATA/FCTN/SHIFT/NEXT 九个词全部命中；scale=2~3 时 MENU 缺失、scale=6 时全空；invert 与否结果一致。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/用-winrt-ocr-读小位图字体的界面工业-hmi-示教器软键行这类-812-px.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/自动化往网页化弹窗灰底小字图形渲染ocr-全盲里输数字时基于视觉的路线全线碰壁ocr-读不出按键标签模板锚点点击被弹窗多变体/">自动化往网页化弹窗（灰底小字/图形渲染、OCR 全盲）里输数字时，基于视觉的路线全线碰壁：OCR 读不出按键标签、模板/锚点点击被弹窗**多变体</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/读屏幕上的局部区域做-ocr-时出现明明有字却一个字都读不出来的现象而且换个大一点的裁剪框就正常实测裁剪框高-22-p/">读屏幕上的局部区域做 OCR 时，出现「明明有字，却一个字都读不出来」的现象，而且**换个大一点的裁剪框就正常**。实测：裁剪框高 **22 p</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/problem-gui-自动化里点击毫无反应有三种截然不同的病因混治会越修越糟①死会话后端控制器断连后前端-dom-照常渲染截图-ocr/">「点击毫无反应」有三种互斥病因（死会话、开关语义、渲染时序）：按坐标反复重试会把三种都治得更糟</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/problem-自动化读一个网页里嵌的设备界面机器人示教器plc-的-web-组态远程-hmi时-网页会用自己的-html-覆盖层画出一/">网页会用自己的 HTML 覆盖层画出像设备的界面：外层点得动，设备本身根本没进那个状态</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/symptom-gui-自动化的-ocr-突然读不到目标面板词表全是无关内容3d-视口纹理别的窗口工具栏锚点点击也全部落空或点进无关区域但用/">OCR 读屏拍的是被遮挡的可见层：词表全是别的面板，PrintWindow 直取窗口句柄才读得到真面板</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=用 WinRT OCR 读**小位图字体**的界面（工业 HMI / 示教器软键行这类 8~12 px 的点阵字）时，会出现很怪的「部分读得出、部分读不出」：同">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>飞书文档 MCP doc_update 整表重写后，旧表格容器残留成空表。</p><h2>Root Cause</h2><p>select 区间替换走 blocks 路径时，删除的是旧表格各单元格的文本块（行×列个）加标题块，但旧表格容器块（block_type 31）本身不删，只被掏空；新表是另一个新容器。也就是说「整表重写」实际是「删单元格文本 + 插新表」，旧容器必然残留。</p><h2>Fix</h2><p>每次 doc_update 后 doc_fetch 回读校验（本例就是回读发现的）。发现空表残留后：doc_get_block 确认目标块（row_size/column_size 与旧表一致、单元格全空、parent 是文档根），再 doc_delete_block 按精确 block_id 单块删除容器。不要用 doc_delete_blocks_by_range 清理（漏传 end 会删到文档末尾，另有课程）。</p><h2>Verification</h2><p>回读区间：新表最后一行之后直接是下一个章节标题，无第二个空表；outline 正常。经验信号：blocks_deleted == 旧表行×列+1（标题）且 blocks_added == 2（新标题+新表）时，旧容器必然残留，必须回读并按 ID 清理。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/飞书文档-mcp-doc-update-整表重写后旧表格容器残留成空表-症状-用-doc.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/problem-某飞书文档-mcp-的-doc-updateselect-匹配-replaceinsertdelete在改结构化文档时大面积no/">结构化文档按显示文本 select 必然落空：标题被拍平成正文、加粗段落匹配不上、图片题注够不到</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/飞书-doc-update-的选择器粒度太粗静默丢内容/">飞书 doc_update 的选择器粒度太粗：静默丢内容</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/symptom-feishu-mcp-pro-的-doc-insert-对文档靠后位置的顶层块作-after-block-id-锚点时报错-block/">doc_insert 用文档靠后的顶层块作锚点报 Block not found：块索引没覆盖到那么深，锚点要往前挪或改串行</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/对飞书云文档做内容验收时两类读取层证据会误导结论-1-关键词检索doc-fetch-scopekeyword对加粗引用块callout/">对飞书云文档做内容验收时，两类「读取层证据」会误导结论： 1. 关键词检索（doc_fetch scope=keyword）对**加粗、引用块、callout</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/飞书-mcp-扩展-markdown-写文档file-urlfile-嵌本地文件报-invalid-paramcode-1770/">飞书 MCP 扩展 markdown 写文档：`<file url="file:///...">` 嵌本地文件报 invalid param（code 1770</a><span class="n">feishu</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=飞书文档 MCP doc_update 整表重写后，旧表格容器残留成空表。 症状 用 doc_update（mode=replace, select="起始文本">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

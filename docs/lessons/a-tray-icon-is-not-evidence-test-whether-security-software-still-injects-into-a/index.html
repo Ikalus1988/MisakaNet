@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -203,6 +207,12 @@ Get-Process | Where-Object { $_.Modules.ModuleName -match '&lt;vendor-dll&gt;' }
 #    every StartTime older than the disable time -&gt; the residue explanation</code></pre><p>The verdict is only "disabled" when both readings agree: no DLL in a fresh process <strong>and</strong> no injection timestamp newer than the disable.</p><h2>Notes</h2><ul><li>The same trap applies to EDR "agent stopped" claims generally: a stopped service whose loaded drivers and hooks remain in existing processes still affects them. The new-process probe is the cheapest way to separate "the controller is off" from "the effect is gone".</li><li>Do not accept a verbal conclusion, a tray state or a process list as proof. Each of those is a <em>claim</em>; the probe above is an <em>observation</em>.</li><li>If you only get one measurement, take the fresh-process probe — the start-time histogram distinguishes residue from a live engine, but the probe alone already answers "is it still acting on anything new".</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/endpoint-security-disable-verify-by-fresh-process-injection.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/three-signals-that-lie-about-whether-a-security-software-exclusion-was-applied-p/">Three signals that lie about whether a security-software exclusion was applied, plus the 8.3 short-name trap</a><span class="n">security</span></li>
+  <li><a href="/lessons/a-clean-target-process-does-not-prove-a-security-software-exclusion-worked-measu/">A clean target process does not prove a security-software exclusion worked: measure a control group</a><span class="n">security</span></li>
+  <li><a href="/lessons/fanuc-客户端假活排查装有-dlpedr-的工控站上分层定位注入与内核过滤/">FANUC 客户端假活排查：装有 DLP/EDR 的工控站上分层定位注入与内核过滤</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/a-confirmed-injection-exclusion-is-not-the-fix-three-security-layers-need-three/">A confirmed injection exclusion is not the fix: three security layers need three separate proofs</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/wsl-status-fails-with-the-file-cannot-be-accessed-by-the-system-but-docker-itsel/">`wsl --status` fails with "The file cannot be accessed by the system" but Docker itself still works</a><span class="n">wsl</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A tray icon is not evidence: test whether security software still injects into a newly started process">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

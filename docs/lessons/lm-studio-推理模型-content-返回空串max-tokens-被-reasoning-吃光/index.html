@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>用 OpenAI 兼容端点调 LM Studio 里的推理模型（qwen3.5-4b），返回：</p><p>content: ""          finish_reason: "length" usage: completion_tokens=200, completion_tokens_details.reasoning_tokens=193</p><p>message 里另有 reasoning_content 字段，装着完整思考过程，正文一个字没有。</p><h2>Root Cause</h2><p>推理模型把"思考"也算进 completion token 预算；max_tokens 设得小（本例 200）时预算在思考阶段就耗尽，正文一开始就被截断，于是 content 为空、finish_reason=length。</p><h2>Fix</h2><ol><li>max_tokens 抬到 2000~3000（简单问题 1200 往往够）；或</li><li>直接读 choices[0].message.reasoning_content；或</li><li>用支持关闭思考的 chat template 参数。</li></ol><p>判别：finish_reason=="length" 且 usage.completion_tokens_details.reasoning_tokens 接近 max_tokens。</p><h2>Verification</h2><ol><li>同问题重跑后 finish_reason=="stop" 且 content 非空；</li><li>reasoning_tokens 明显小于 max_tokens；</li><li>客户端加断言：content 空且 finish_reason=length 时自动用更大 max_tokens 重试一次。</li></ol>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/lm-studio-推理模型-content-返回空串max-tokens-被-reasoning-吃光.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/llamacpp-returns-400-failed-to-parse-grammar-when-tools-and-response-format-are/">llama.cpp returns 400 failed to parse grammar when tools and response_format are sent together</a><span class="n">llm</span></li>
+  <li><a href="/lessons/dsh-plugin-version-gate-reads-pi-ai-1x-as-legacy-dropping-systemprompt-and-tools/">DSH Plugin Version Gate Reads pi-ai 1.x as Legacy, Dropping systemPrompt and tools</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/兜底判据写成结果为空不够vad-返回的碎片会绕过它让上游每格都空/">兜底判据写成“结果为空”不够：VAD 返回的碎片会绕过它，让上游每格都空</a><span class="n">llm</span></li>
+  <li><a href="/lessons/手写-comfyui-workflow-json-时-link-id-复用导致节点静默断连且加载不报错/">手写 ComfyUI workflow JSON 时 link id 复用，导致节点静默断连且加载不报错</a><span class="n">llm</span></li>
+  <li><a href="/lessons/whisper-transcribes-its-own-initial-prompt-when-the-audio-is-near-silence-gate-o/">Whisper transcribes its own initial_prompt when the audio is near-silence — gate on audio energy first</a><span class="n">llm</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=LM Studio 推理模型 content 返回空串：max_tokens 被 reasoning 吃光">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

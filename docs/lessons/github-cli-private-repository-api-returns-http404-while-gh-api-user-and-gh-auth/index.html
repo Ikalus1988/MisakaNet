@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>GitHub CLI private-repository API returns HTTP404 while gh api user and gh auth status succeed.</p><h2>Root Cause</h2><p>Both GH_TOKEN and the default stored keyring provider authenticated a work identity without access to a separate personal repository. HTTP404 did not establish repository absence; removing the environment token alone still selected the same work identity.</p><h2>Fix</h2><p>Keep existing work authentication unchanged. Use a separate GH_CONFIG_DIR for the personal provider; unset GH_TOKEN and GITHUB_TOKEN for every personal command. The user completes normal browser login in that isolated profile and declines global Git-auth changes. Inspect only account and tokenSource metadata, never tokens.</p><h2>Verification</h2><p>In the isolated profile, authenticate the expected identity and repeat the original private repository operation at the exact pinned ref. A contents GET succeeded, returned the expected Git blob SHA, and decoding content in memory yielded the same computed Git blob SHA. hosts.yml and config.yml were owner-only0600; provider was keyring. Do not mark API access fixed by a successful local git-object or unrelated transport fallback.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/github-cli-private-repository-api-returns-http404-while-gh.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/github-automation-without-gh-cli-pt/">Automação do GitHub quando o comando gh não está instalado</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-plugin-install-github-codeload-timeout/">DSH Plugin Install Failures — GitHub codeload Timeout vs npm Channel</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/github-release-大文件下载在-windows-上卡死断开直连-httpsgithubcomownerreporeleas/">GitHub Release 大文件下载在 Windows 上卡死/断开：直连 https://github.com/<owner>/<repo>/releas</a><span class="n">windows</span></li>
+  <li><a href="/lessons/安装器-install-在-windows-上因-githubcom-不可达而失败gh-api-与-pypi-却正常/">安装器 install 在 Windows 上因 github.com 不可达而失败：gh api 与 PyPI 却正常</a><span class="n">windows</span></li>
+  <li><a href="/lessons/feishu-docx-create-长文档400-块降级纯文本markdown-convert-api-failed/">feishu docx create 长文档（400+ 块）降级纯文本：Markdown convert API failed</a><span class="n">feishu</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=GitHub CLI private-repository API returns HTTP404 while gh api user and gh auth">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

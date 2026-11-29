@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -221,6 +225,12 @@ reply_footer = false</code></pre><h3>5. 启动 cc-connect</h3><pre><code class="
 cc-connect</code></pre><h4>6.3 飞书机器人无反应</h4><p><strong>问题</strong>：发送消息后机器人无反应</p><p><strong>检查项</strong>：</p><ol><li>飞书开放平台事件订阅是否配置正确</li><li>是否启用了 <code>im.message.receive_v1</code> 事件</li><li>是否选择了 WebSocket 长连接模式</li><li>应用是否已发布</li></ol><h3>7. 验证配置</h3><ol><li>检查 cc-connect 状态：<pre><code class="language-bash">cc-connect status --force</code></pre></li><li>查看日志：<pre><code class="language-bash">cc-connect logs --force</code></pre></li><li>在飞书中测试：<ul><li>搜索机器人名称</li><li>发送消息测试</li><li>确认不显示工具调用和上下文提示</li></ul></li></ol><h3>8. 相关文件</h3><ul><li>配置文件：<code>~/.cc-connect/config.toml</code></li><li>会话数据：<code>~/.cc-connect/sessions/</code></li><li>API socket：<code>~/.cc-connect/run/api.sock</code></li></ul><h3>9. 参考资料</h3><ul><li>cc-connect GitHub: https://github.com/chenhg5/cc-connect</li><li>飞书开放平台: https://open.feishu.cn</li></ul><blockquote><p>Related: generic stub/redirect at <a href="/lessons/feishu-bot-setup-complete/"><code>feishu-bot-setup-complete.md</code></a> (duplicate cleanup #552).</p></blockquote><h2>Notes</h2><ul><li>Prefer this file over archived generic Feishu stubs.</li><li>Duplicate cleanup decision: issue #552 / <code>feishu-bot-setup-complete.md</code> decision lesson.</li></ul><hr><blockquote><p><strong>See also:</strong> [feishu-display-optimization-cc-connect](feishu-display-optimization-cc-connect.md) — display optimization section.</p></blockquote>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/feishu-setup-complete-cc-connect.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/feishu-bot-setup-complete/">Near-duplicate Feishu bot lessons: keep cc-connect, archive generic stub</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/usdc-ethereum-instead-of-base-zero-eth-gas/">USDC пришёл в Ethereum mainnet, а нужен Base — и 0 ETH на газ</a><span class="n">crypto-ops</span></li>
+  <li><a href="/lessons/symptom-feishu-mcp-pro-的-doc-insert-对文档靠后位置的顶层块作-after-block-id-锚点时报错-block/">doc_insert 用文档靠后的顶层块作锚点报 Block not found：块索引没覆盖到那么深，锚点要往前挪或改串行</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/problem-feishu-文档-doc-update-的-select-title-按标题替换章节时返回-no-heading-found-match/">feishu doc_update 的 select_title 匹配的是标题的原始 markdown（含行内标记），不是 outline 里的显示文本</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/feishu-docx-create-长文档400-块降级纯文本markdown-convert-api-failed/">feishu docx create 长文档（400+ 块）降级纯文本：Markdown convert API failed</a><span class="n">feishu</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=cc-connect Feishu bot complete setup guide">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

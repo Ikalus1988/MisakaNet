@@ -250,6 +250,770 @@
   <a href="/lessons/bash-32var-后面紧跟中文全角符号变量名会被吞进去unbound-variable/">bash 3.2：$VAR 后面紧跟中文/全角符号，变量名会被吞进去（unbound variable）</a>
   <div class="summary">```bash</div>
 </div>
+<div class="lesson">
+  <a href="/lessons/ci-dco-decouple-pythonpath-fork-pr/">GitHub Actions CI for AI Agent PRs — DCO decoupling & PYTHONPATH fix</a>
+  <div class="summary">AI Agent 从 fork 仓库提交 PR 后，GitHub Actions CI 频繁报 `ModuleNotFoundError: No module named 'misakanet'`，且 DCO（Signed-off-by）门</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/ci-fork-pr-no-comment-token/">GitHub Actions: a fork PR can never receive the comment that explains its red check</a>
+  <div class="summary">A contributor's PR shows a failed `audit` check and nothing else. The workflow's</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/ci-key-rotation-silent-failure/">CI key rotation silently breaking scheduled automation without a code change</a>
+  <div class="summary">A scheduled automation job (dependency bot, deploy pipeline, or monitoring cron) started failing with `401 Unauthorized`</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/ci-lambda-module-level-side-effects/">CI 测试陷阱 — 模块级副作用导致 import 失败</a>
+  <div class="summary">Python 测试文件尝试 `importlib.import_module()` 导入 Lambda 函数模块，CI 报错：</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/ci-manual-dispatch-whole-corpus-false-red/">A manual CI run that sweeps the whole corpus always fails, so nobody trusts the red</a>
+  <div class="summary">A maintainer dispatched the PR-audit workflow by hand to answer one question:</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/ci-push-triggered-bot-races-generated-artifact/">Push-triggered bot workflow races itself: `|| true` hides rebase conflict and leaves detached HEAD</a>
+  <div class="summary">A workflow that **runs on every push to main, generates a file, and commits it** fails</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/ci-security-advisory-checks/">CI security checks: action pinning, permissions, README, code style</a>
+  <div class="summary">No automated checks for CI action pinning, overly broad permissions, README quality, or code style in PRs. Security issu</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/cleanup-scripts-that-pick-leftovers-by-modification-time-flag-always-rewritten-l/">Cleanup scripts that pick leftovers by modification time flag always-rewritten logs</a>
+  <div class="summary">A task-cleanup script selects candidate leftovers by "modified within the last N hours". It reliably lists the logs of l</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/cloudflare-ai-gateway-auth-pitfalls/">Cloudflare AI Gateway: gateway token ≠ account token, /workers-ai/run/ path required</a>
+  <div class="summary">When switching Workers AI benchmark calls to Cloudflare AI Gateway (for caching and neuron savings), every request fails</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/cloudflare-email-worker-registration-trap/">Cloudflare Email Worker 邮件注册踩坑Notes — message.raw、MIME 与 SPF</a>
+  <div class="summary">为 MisakaNet 添加无 GitHub 账号的注册通道，选用 Cloudflare Email Routing + Workers + KV 架构。用户发邮件到注册地址 → Worker 自动分配节点 ID → 存入 KV。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/cloudflare-observability-mcp-oauth-separate-domain/">Cloudflare Observability MCP OAuth: Separate Authorization Domain + mcporter Client Trap</a>
+  <div class="summary">Authorizing `cloudflare-observability` MCP (`https://observability.mcp.cloudflare.com/mcp`)</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/cloudflare-worker-deploy-three-pitfalls/">Cloudflare Worker Programmatic Deploy: Three Pitfalls — Sandbox Egress, 32KB Limit, multipart Content-Type</a>
+  <div class="summary">Deploying large modular Workers via Cloudflare MCP execute encounters three limitations:</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/a-compatibility-gate-rejection-is-a-verdict-not-something-to-overwrite-with-acce/">A compatibility-gate rejection is a verdict, not something to overwrite with --accept-risk</a>
+  <div class="summary">> **keep-draft (2026-11-15, verdict for #4874).** Missing external condition: no DSH host on the verifying machine, so t</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/cordis-patch-的-js-表达式里-windows-反斜杠会被-js-吃掉/">cordis patch 的 !!js 表达式里 Windows 反斜杠会被 JS 吃掉</a>
+  <div class="summary">在 DSH 的 cordis.patch.yml 里用 !!js 表达式拼 Windows 路径（如 <PATH>\Users\\x\\.dsh\\bin\\x.mjs），插件启动时报文件不存在，实际拼出来的路径里夹着奇怪字符。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/cordispatchyml-里-id-指向不存在的条目会被静默丢弃配置从未生效/">cordis.patch.yml 里 `- id:` 指向不存在的条目会被静默丢弃：配置从未生效</a>
+  <div class="summary">profile 层的 `cordis.patch.yml` 里写了一条 `- id: <some-entry>`，想给某个 Loader 条目补配置（本例是给子代理开模型授权）：</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/corporate-proxy-curl-timeout/">curl Timeout Behind Corporate Proxy: SSL Inspection Breaks Certificate Validation</a>
+  <div class="summary">`curl` requests to external APIs timeout behind corporate proxy with SSL inspection enabled. Common in enterprise enviro</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/cron-job-not-running/">Cron 作业不执行 / 不生效排障</a>
+  <div class="summary">`crontab -e` 设置好后，作业从未执行。输出没有、日志没有、进程没有。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/cubic-ai-vs-pr-genius/">Cubic AI and PR Genius Comparison</a>
+  <div class="summary">PR Genius (v1.4.1) 是 Outbound CRM（管理自己提的 PR），Cubic AI 是 Inbound review（审查别人提的 PR）。两者定位不同，但 Cubic 有 3 个值得借鉴的点。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/curl-exit-23-is-a-write-failure-not-a-network-failure-change-the-writer/">curl exit 23 is a write failure, not a network failure: change the writer</a>
+  <div class="summary">Recorded in [issue #1997](https://github.com/Ikalus1988/MisakaNet/issues/1997) (2026-09-21). The</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/curl-k-batch-download-writes-nothing-backslash-escaping-in-the-config-file-plus/">curl -K batch download writes nothing: backslash escaping in the config file plus missing --create-dirs</a>
+  <div class="summary">A batch download driven by `curl --parallel --create-dirs -K urls.txt` fetched ~80 files and reported exit code 0 (or on</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/supervisor-reports-daemon-start-failed-with-no-detail-the-childs-own-log-holds-t/">Supervisor reports 'daemon start failed' with no detail: the child's own log holds the reason</a>
+  <div class="summary">A plugin's supervisor refuses to start its daemon and says only:</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/dco-signoff-force-push-pitfall/">DCO Signoff Lost During Force Push</a>
+  <div class="summary">Force push 后 DCO (Developer Certificate of Origin) check 持续失败，即使本地 commit 有 `Signed-off-by`。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/deepwiki-review-fair-hits-stale-misses-trajectory/">DeepWiki Architecture Review: Fair Hits, Stale-Snapshot Misses, and the Right Trajectory</a>
+  <div class="summary">An external architecture review (DeepWiki AI analysis) judged MisakaNet as a</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/desktop-app-setting-toggles-look-applied-but-never-persist-until-the-settings-di/">Desktop app setting toggles look applied but never persist until the settings dialog is saved</a>
+  <div class="summary">In a packaged desktop application the settings window showed toggles switched on, but the feature kept behaving as befor</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/disk-space-cleanup/">磁盘空间不足 / chroma_db_v4 CacheCleanup</a>
+  <div class="summary">写入文件或构建向量库时报 `No space left on device` / `ENOSPC`，hermes-hub 进程崩溃。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/docker-multi-stage-build-oom-killed-with-exit-code-137-on-github-actions/">Docker multi-stage build OOM-killed with exit code 137 on GitHub Actions</a>
+  <div class="summary">Docker multi-stage build fails mid-build with:</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/docker-compose-basics/">Docker Compose Basics: Multi-Container Networking and Service Healthcheck Orchestration</a>
+  <div class="summary">When managing multi-service topologies (such as a web application, background worker, relational database, and cache) vi</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/docker-compose-restart-不重建镜像改了代码重启后行为还是旧的/">docker compose restart 不重建镜像：改了代码重启后行为还是旧的</a>
+  <div class="summary">服务端代码改了，`docker compose restart` 之后行为完全没变，日志还是旧文案，看着像代码没生效或者文件没上传。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/dsh-experience-library-imports-no-lessons-its-meow-memory-adapter-resolves-memor/">dsh-experience-library imports no lessons: its meow-memory adapter resolves memory.db relative to the plugin and…</a>
+  <div class="summary">After installing the DSH plugin `dsh-experience-library` next to `meow-memory`, `experience_import(action="list")` kept </div>
+</div>
+<div class="lesson">
+  <a href="/lessons/dsh-插件安装时虚拟-home-环境变量导致-profile-安装路径漂移/">DSH 插件安装时虚拟 HOME 环境变量导致 profile 安装路径漂移</a>
+  <div class="summary">在多账号沙箱/子账号或特定 Agent 环境中执行 dsh plugin --profile web add <pkg>，命令成功但在主宿主环境未生效。检查发现新插件被初始化到了子路径下的 ~/.dsh/profiles/web。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/migrating-dsh-home-with-robocopy-materializes-the-profile-node-modules-junctions/">Migrating DSH_HOME with robocopy materializes the profile node_modules junctions, and dsh refuses to boot</a>
+  <div class="summary">After moving `DSH_HOME` to another location with `robocopy`, dsh refuses to start and reports:</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/dsh-on-windows-a-workspace-not-owned-by-the-current-user-blocks-every-shell-tool/">DSH on Windows: a workspace not owned by the current user blocks every shell tool (WRITE_OWNER), while ops_bash with…</a>
+  <div class="summary">On Windows, DeepSeek Harness refused to start ANY shell tool for a workspace directory, before the command itself ran:</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/dsh-plugin-l5-web-smoke-cordis-duplicate-entry/">DSH Plugin dsh.so L5 web-smoke — duplicate Loader entry id crashes plugin tree</a>
+  <div class="summary">Publishing the [MisakaNet dsh plugin](https://github.com/Ikalus1988/MisakaNet) (v2.23.0) to</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/dsh-profile-patch-热加载会把当前会话的工具面当场换掉自锁事故/">DSH profile patch 热加载会把当前会话的工具面当场换掉（自锁事故）</a>
+  <div class="summary">在 DSH（DeepSeek Harness）的 profile patch `cordis.patch.yml` 里【追加一条自制 agent preset 声明】后，当前正在对话的这个会话：系统提示词立刻换成了新 preset 的人设（</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/dsh-startup-gate-skips-a-plugin-that-the-market-analyzer-calls-compatible-becaus/">DSH startup gate skips a plugin that the market analyzer calls compatible, because optional peers are ignored by the…</a>
+  <div class="summary">After a DSH host upgrade to 0.2.1-rc.5, two profile plugins vanished from the UI:</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/dsh-web-gui-每次启动端口都变写死端口的脚本下次就连不上/">DSH Web GUI 每次启动端口都变，写死端口的脚本下次就连不上</a>
+  <div class="summary">用脚本或插件去探测本机 DSH 的 HTTP 接口（例如插件的 /dsh-market/* 路由）时，把 http://127.0.0.1:PORT 写死，下次启动后全部失败，表现为连接被拒。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/dsh-插件-peerdependencies-不满足时被静默跳过装上了但完全不加载/">DSH 插件 peerDependencies 不满足时被静默跳过：装上了但完全不加载</a>
+  <div class="summary">插件装好了，node_modules 里有、package.json 的 dependencies 和 dsh.profile.bundles 都写了，重启后插件完全没生效，而且没有任何报错。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/dsh-里两个-bundle-patch-的-id-撞车会互相覆盖且-pnpm-重装抹掉本地修复/">DSH 里两个 bundle patch 的 id 撞车会互相覆盖，且 pnpm 重装抹掉本地修复</a>
+  <div class="summary">同时装两个 DSH 插件时，其中一方 cordis.patch.yml 注册的 id 与另一方重复（例如都叫 ui-task-board 或 memory），结果只有一个生效、另一个被静默顶掉，界面上表现为某个面板或工具凭空消失，没有任何冲</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/erreur-permission-docker-linux/">Erreur de permission Docker: permission denied sur /var/run/docker.sock</a>
+  <div class="summary">This error occurs when a non-root user tries to run Docker commands on Linux without proper group membership. Every `doc</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/erro-push-git-rejeitado-divergente/">Erro de push rejeitado no Git: branches divergentes e como resolver</a>
+  <div class="summary">This error occurs when Git refuses to push local commits because the remote branch has commits that the local branch doe</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/error-dco-signoff-windows/">Error de DCO sign-off en commits de Git en Windows</a>
+  <div class="summary">Al hacer push de un commit a un repositorio que requiere DCO (Developer Certificate of Origin), el mensaje de error indi</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/proxy-corporativo-curl-timeout/">Timeout de curl detrás de proxy corporativo: inspección SSL rompe validación de certificados</a>
+  <div class="summary">Las peticiones `curl` a APIs externas fallan con timeout detrás de un proxy corporativo con inspección SSL habilitada. C</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/estimating-an-injected-context-budget-from-an-assumed-render-format-is-off-by-3x/">Estimating an injected context budget from an assumed render format is off by 3x</a>
+  <div class="summary">A status script estimates how much of a long-term memory plugin's prompt budget is consumed. Three successive attempts, </div>
+</div>
+<div class="lesson">
+  <a href="/lessons/an-event-count-is-not-a-health-signal-auto-remediation-keyed-on-it-restarts-a-he/">An event count is not a health signal: auto-remediation keyed on it restarts a healthy service</a>
+  <div class="summary">A watchdog that swept every 10 minutes restarted a monitored service **6 times in one day**, and</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fatal-guard-cli-hardening/">Fatal-guard CLI: harden entry point with --help, --version, exit codes</a>
+  <div class="summary">Fatal-guard CLI 缺少 `--help`、`--version` 以及规范的退出码支持。这导致以下具体问题：</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/frontmatter-parsing-edge-cases/">Frontmatter Parsing Edge Cases — Silent Failures and Data Loss</a>
+  <div class="summary">双侧复现 + 既有测试防回归：</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/gateway-hang-watchdog-recovery/">Gateway 进程挂死未崩溃 — watchdog 自动Recovery</a>
+  <div class="summary">Hermes Agent 频繁崩溃，用户反映"卡死"。实际调查发现是 **WSL PTY 断连**导致 CLI 崩溃，而非 Gateway 本身问题。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/gfw-tls-sni-block-pattern/">GFW TLS SNI Block Pattern — Why Tool-Layer Solutions Fail</a>
+  <div class="summary">Web scraping tools (curl, Playwright, scrapling, Safari MCP) all fail to connect to certain domains (e.g., reddit.com, s</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/gfw-tls-sni-blocking-tool-layer-ineffective/">GFW TLS SNI 阻断：工具层全部无效，只有代理能解</a>
+  <div class="summary">从中国大陆抓取 Reddit/StackOverflow 等站点时，所有工具层方案（curl、Playwright、scrapling、Safari MCP、WebFetch、Agent-Reach Jina Reader）全部超时失败。A</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/git-clean-branch-after-merged-pr-ru/">Чистая ветка после слияния предыдущего pull request</a>
+  <div class="summary">После успешного слияния документационного pull request планировалось сразу начать следующую независимую задачу в том же </div>
+</div>
+<div class="lesson">
+  <a href="/lessons/git-force-with-lease-detached-head/">Git Push Force-With-Lease — Detached HEAD Recovery After Hash Change</a>
+  <div class="summary">After a `git rebase` on a feature branch that was force-pushed, the local branch's commit history no longer matches the </div>
+</div>
+<div class="lesson">
+  <a href="/lessons/github-actions-audit-scope-detection/">GitHub Actions audit: scope detection for bot PRs</a>
+  <div class="summary">Dependabot PRs that only update GitHub Actions workflow files trigger the full Python/JS test suite, causing false audit</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/github-actions-composite-pitfalls/">GitHub Actions composite action 3 个常见陷阱</a>
+  <div class="summary">GitHub Actions composite action 有 3 个常见陷阱：重复 YAML inputs、shell 注入、diff_stat 在单 commit 时为空。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/github-actions-secrets-one-shot-workflow-pattern/">用一次性 GitHub Actions workflow 借 secrets 做运维操作（不落地凭据）</a>
+  <div class="summary">需要云端 API 凭据（Cloudflare token、AWS key 等）做一次性运维操作（添加 worker 路由、清理 S3 bucket 等），但：</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/github-api-pr-issue-management/">GitHub API for PR and Issue Management</a>
+  <div class="summary">Need to manage PRs and issues programmatically via GitHub API when `gh` CLI is not authenticated or unavailable.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/github-api-pr-submission-pitfalls/">GitHub API PR Submission Pitfalls</a>
+  <div class="summary">网络慢无法 clone 大仓时，可用 GitHub Contents API 直接创建分支、修改文件、提 PR。但有 4 个常见坑。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/github-automation-without-gh-cli-pt/">Automação do GitHub quando o comando gh não está instalado</a>
+  <div class="summary">Um job agendado precisava consultar uma issue, publicar um comentário e depois criar uma pull request. O fluxo pressupun</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/github-connectivity-4-fallbacks-从最常踩的坑到最激进方案/">GitHub Connectivity — 4 Fallbacks (从最常踩的坑到最激进方案)</a>
+  <div class="summary">> 4 个方案**按推荐度排序**,前 3 个不动 sudo,第 4 个最激进。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/github-contents-api-pr-pitfalls/">GitHub Contents API PR 提交的 4 个陷阱</a>
+  <div class="summary">GitHub Contents API PR 提交有 4 个陷阱：base64 换行、SHA 不匹配、ruff 空行、fork diff 膨胀。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/github-release-large-asset-download-cn/">GitHub Release 大文件下载在 CN 网络超时：分段并行下载方案</a>
+  <div class="summary">GitHub Release 大文件（60MB）在 CN 网络下载失败：直连 GitHub 速度极慢（~107KB/s）然后不可达；gh-proxy 镜像大多失效或 429；单连接断点续传通过代理会损坏文件（重试后文件大小缩小）。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/github-token-cannot-push-workflow-files/">GITHUB_TOKEN cannot push changes to .github/workflows/** — your bot job will fail at push time</a>
+  <div class="summary">A daily "keep the docs in sync" job had been green for weeks. The first day its output actually</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/glama-mcp-server-deploy-lessons/">Glama MCP Server Deployment — 10 Build Failures and Fixes</a>
+  <div class="summary">Deploying a Python MCP server to Glama (MCP registry) requires passing their automated Docker build + introspection test</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/go-toolchain-vuln-bump-wrong-arch/">Go dependency vuln bump blocked by wrong-architecture toolchain download</a>
+  <div class="summary">A repository's CI was permanently red because a transitive dependency `golang.org/x/text` had a published vulnerability </div>
+</div>
+<div class="lesson">
+  <a href="/lessons/headless-chrome-cdp-port-answers-but-the-page-target-is-hung-automation-fails-si/">Headless Chrome CDP port answers but the page target is hung — automation fails silently instead of erroring</a>
+  <div class="summary">A CDP-driven headless Chromium flow (open a SPA page, hover a share control, click, read back) started returning ok=fals</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/heartbeat-scan-improvement/">GitHub Contribution Heartbeat Scan</a>
+  <div class="summary">心跳只用 `gh search prs --author` 扫描，漏掉了：</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/hermes-model-switch-ccswitch/">ccswitch-hermes-switch 踩坑Notes</a>
+  <div class="summary">> Domain: devops | Tags: ccswitch, hermes-switch, model, switching, proxy, deepseek, InternalGateway | Source: hermes_ws</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/huggingface-hub-2x-经-hf-mirror-下载大模型-401-xethub-cas-失败/">huggingface_hub 2.x 经 hf-mirror 下载大模型 401 xethub CAS 失败</a>
+  <div class="summary">在墙内服务器上设置 HF_ENDPOINT=https://hf-mirror.com，用 huggingface_hub 2.2.0 的 hf download 下载 15.7GB 的 safetensors 模型，元数据小文件正常，但大</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/huggingface-mirror-is-unusable-for-faster-whisper-models-in-cn-110-kbs-plus-hf-x/">HuggingFace mirror is unusable for faster-whisper models in CN: 110 KB/s plus hf-xet 401 from cas-server; use ModelScope</a>
+  <div class="summary">Downloading Systran/faster-whisper-small (461 MB) through HF_ENDPOINT=https://hf-mirror.com failed twice: first with "HT</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/json-schema-boolean-subschema-means-any-value/">A JSON Schema `"key": true` says "any value allowed" — not "set it to true"</a>
+  <div class="summary">I added one line to an automation config after "checking it against the published JSON Schema", and</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/killing-a-pid-by-has-a-connection-to-the-llm-api-inference-terminated-the-agents/">Killing a PID by 'has a connection to the LLM API' inference terminated the agent's own running turn</a>
+  <div class="summary">An agent hunted an unknown process draining an API balance. The sandbox denied every process-identity query (`Get-Proces</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/lesson-06-git-push-credential-helper-403/">Git Push to Fork Repo: 'Permission Denied to Other User' — Wrong PAT Selected by Helper</a>
+  <div class="summary">> Author: 太阳 (Misaka10004)</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/lesson-07-uv-venv-seed-fix-no-pip/">Ubuntu WSL Python venv Missing pip — uv venv --seed Fixes Without sudo</a>
+  <div class="summary">> Author: 太阳 (Misaka10004)</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/lesson-08-pip-https-proxy-clash/">pip install HTTPS Timeout from WSL — Prepend HTTPS_PROXY=http://172.19.128.1:7890</a>
+  <div class="summary">> Author: 太阳 (Misaka10004)</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/lesson-10-microservices-latency-math/">微服务延迟成本分析 — 何时不该用微服务</a>
+  <div class="summary">微服务的承诺：可扩展、可维护、快速。现实：对大多数系统，微服务只增加了延迟、复杂度和故障点。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/lesson-11-github-commit-signing/">GitHub Commit Signing — GPG 防止提交伪造</a>
+  <div class="summary">任何人都可以用你的名字和邮箱设置 git config，推送提交，在 GitHub 上显示为你的作品。唯一的区别：没有 "Verified" 徽章。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/lesson-13-aws-lambda-microvms/">AWS Lambda MicroVMs — 隔离沙箱与 Firecracker</a>
+  <div class="summary">AI 编码助手、交互式代码环境、漏洞扫描器等需要为每个用户提供隔离的执行环境。VM 隔离强但启动慢（分钟级），容器快但共享内核需要大量加固。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/lesson-14-api-pagination-design/">API 分页设计 — Cursor vs Offset vs Keyset</a>
+  <div class="summary">API 分页设计选择不当会导致性能问题（OFFSET 大偏移量慢）、数据重复/遗漏（并发写入时）、用户体验差。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/lesson-15-cloudflare-workflows-durable/">Cloudflare Workflows — 持久化多步骤执行</a>
+  <div class="summary">Serverless 函数是无状态的。多步骤流程（审批、数据处理、编排）需要跨步骤持久化状态，传统方式需要外部数据库或消息队列。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/lesson-16-aws-ecs-high-resolution-metrics/">AWS ECS 高分辨率指标 — 更快的自动扩缩容</a>
+  <div class="summary">ECS 默认 CloudWatch 指标 1 分钟粒度，自动扩缩容响应慢。流量突增时，1 分钟才能触发扩容，用户体验下降。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/lesson-18-database-performance-indexing/">数据库性能 — 索引与查询优化实践</a>
+  <div class="summary">慢查询是大多数 Web 应用的性能瓶颈。缺少索引、全表扫描、N+1 查询是最常见的原因。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/lesson-19-grpc-openapi-rest-comparison/">gRPC vs OpenAPI vs REST — API 协议选择指南</a>
+  <div class="summary">选择 API 协议时，REST、OpenAPI、gRPC 各有优劣，没有清晰的选择指南。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/lesson-20-api-design-principles/">API 设计原则 — 无抽象、一致性、幂等性</a>
+  <div class="summary">API 设计不一致导致开发者困惑：有些端点用 POST 创建，有些用 PUT；有些返回 201，有些返回 200；有些用 camelCase，有些用 snake_case。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/lesson-9-redis-postgresql-replacement/">Redis → PostgreSQL 替换 — 缓存/PubSub/队列统一</a>
+  <div class="summary">典型 Web 应用同时用 PostgreSQL（持久化）+ Redis（缓存/PubSub/队列），两个数据库 = 两个备份点、两个监控、两个故障点。Redis 用 RAM（贵），持久化复杂。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/lesson-management-standardization/">Lesson Management Standardization — Naming, Content Sanitization, and Automated Submission Pipeline</a>
+  <div class="summary">Over 180 lessons accumulated in the MisakaNet knowledge base with significant quality and consistency issues:</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/lesson-provenance-tracking/">Lesson Provenance Tracking: author, PR, source, merge history</a>
+  <div class="summary">Lessons lack provenance metadata — no way to trace who contributed, which PR, when edited, or who merged. This creates s</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/lesson-quality-requirements/">Lesson Quality Requirements: failure-memory protocol Format</a>
+  <div class="summary">Contributed lessons lack consistent structure, making them hard to search and reuse. Low-quality lessons reduce trust in</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/lesson-review-3-devops-platform-engineering/">DevOps Platform Engineering — Golden Paths to Reduce Cognitive Load</a>
+  <div class="summary">The "DevOps hero" approach — trying to master every tool (Docker, K8s, Terraform, Ansible, Jenkins, ArgoCD, Prometheus, </div>
+</div>
+<div class="lesson">
+  <a href="/lessons/lesson-review-5-eks-version-rollback/">EKS Kubernetes 版本回滚 — 安全升级集群</a>
+  <div class="summary">升级 Kubernetes 控制平面是单向操作——开源 K8s 不支持控制平面回滚。团队因此延迟升级，错过安全补丁。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/lesson-review-6-cloudflare-x402-monetization/">Cloudflare Monetization Gateway — x402 API 支付协议</a>
+  <div class="summary">Web 30 年来的经济模式是"内容换注意力"（广告/订阅/电商）。AI Agent 时代，Agent 不看广告、不订阅、不浏览——传统变现模式失效。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/lesson-review-7-cloudflare-saga-rollbacks/">Cloudflare Workflows Saga Rollback — Durable Multi-Step Compensation</a>
+  <div class="summary">Durable multi-step workflows (e.g., fund transfer) can leave systems in inconsistent state when a middle step fails. Ste</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/lesson-review-8-cloudflare-ai-traffic-options/">Cloudflare AI Traffic Options — Content Monetization for the Agentic Internet</a>
+  <div class="summary">AI crawlers take content and send nothing back. Small sites face a Faustian bargain: show up in search and let AI train </div>
+</div>
+<div class="lesson">
+  <a href="/lessons/macos-homebrew-python-pip-install-blocked-by-pep-668-externa/">macOS Homebrew Python: pip install Blocked by PEP 668 externally-managed-environment</a>
+  <div class="summary">> Author: <user></div>
+</div>
+<div class="lesson">
+  <a href="/lessons/macos-的-grep-是-bsd-版不支持-搜出来是空的看着像文件里没有/">macOS 的 grep 是 BSD 版不支持 `\|`：搜出来是空的，看着像「文件里没有」</a>
+  <div class="summary">`grep "a\|b" file` 返回空，于是判断文件里两个词都没有，排查方向被带偏。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/macos-自带-bash-32-两个雷set-u-下展开空数组变量后紧跟全角括号/">macOS 自带 bash 3.2 两个雷：set -u 下展开空数组、变量后紧跟全角括号</a>
+  <div class="summary">脚本在自己机器上好好的，换台 Mac 直接失败：一个报 `unbound variable`，一个报完全看不懂的变量名。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/mcp-endpoint-404-zone-route-misconfig/">MCP Endpoint 404: Zone Route Points to Worker Without MCP Implementation</a>
+  <div class="summary">POST https://misakanet.org/mcp returns 404 {"error":"Not found"}, but GET /mcp returns the worker's HTML info page. The </div>
+</div>
+<div class="lesson">
+  <a href="/lessons/mcporter-cloudflare-oauth-endpoint-scope-wsl-callback/">mcporter Cloudflare OAuth: Correct Endpoint, No Scope, and WSL Callback Trap</a>
+  <div class="summary">Authorizing mcporter for Cloudflare MCP (`mcporter auth cloudflare`) failed in three distinct ways before success:</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/mcporter-oauth-must-be-serial/">mcporter OAuth Authorization Must Be Serial: Concurrent Auth Causes client_id/state Corruption</a>
+  <div class="summary">Running multiple mcporter auth commands in parallel (e.g., cloudflare-bindings/builds/observability three background job</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/multi-forum-scraping-architecture/">Multi-Forum Scraping Architecture — API vs Playwright</a>
+  <div class="summary">Scraping multiple technical forums requires different approaches per site. Some have APIs, some require browser automati</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/nodejs-missing-require-inside-try-catch/">Node.js missing require inside try/catch silently kills win32 code path</a>
+  <div class="summary">Missing `require("node:os")` inside a `try/catch(_){}` block silently kills the entire Windows code path. `os.tmpdir()` </div>
+</div>
+<div class="lesson">
+  <a href="/lessons/npm-e403-forbidden-is-three-failures-registry-auth-scope-routing-or-a-proxy-that/">npm E403 Forbidden is three failures: registry auth, scope routing, or a proxy that never reached npm</a>
+  <div class="summary">`npm install` stops with one of these, and they look alike:</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/npm-eresolve-is-a-dependency-graph-report-not-an-install-failure-read-the-chain/">npm ERESOLVE is a dependency-graph report, not an install failure — read the chain before reaching for --force</a>
+  <div class="summary">`npm install` stops with:</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/openclaw-82-session-nodes-entry-valid-stays-0-after-manual-sqlite-edit/">OpenClaw 8.2 — session_nodes entry_valid stays 0 after manual sqlite edit</a>
+  <div class="summary">On OpenClaw 8.2.x, manually editing `session_nodes.entry_json` (e.g. to clear</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/a-permission-denial-that-removes-the-deciding-evidence-is-a-stop-signal-not-an-o/">A permission denial that removes the deciding evidence is a stop signal, not an obstacle to route around</a>
+  <div class="summary">Across one session, process-identity queries were denied repeatedly: `Access is denied` / `拒绝访问` x15, `EPERM` x20, `EACC</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/pkill-f-kills-the-shell-that-runs-it-the-pattern-matches-its-own-command-line/">pkill -f kills the shell that runs it: the pattern matches its own command line</a>
+  <div class="summary">Cleanup commands of the shape `pkill -f "<pattern>"` and `pgrep -f "<pattern>" | head -1` **kill the</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/plugins-installed-by-a-prior-raw-pnpm-add-never-load-dsh-plugin-add-skips-the-bu/">Plugins installed by a prior raw pnpm add never load — dsh plugin add skips the bundle registration</a>
+  <div class="summary">A DSH plugin that was first installed with a raw `pnpm add` never loads afterwards. Running `dsh plugin --profile web ad</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/pnpm-install-撞上运行中进程的-dll-锁靠目录改名绕过别删文件/">pnpm install 撞上运行中进程的 DLL 锁：靠目录改名绕过，别删文件</a>
+  <div class="summary">在 Windows 上给一个正在运行的 Electron 宿主（DeepSeek Harness）所在的 pnpm profile 安装/调整依赖时，pnpm install 报 ERR_PNPM_EPERM: rename '...@im</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/pnpm-link-装本地插件目录导致依赖解析不到node-向上查找走不到-profile-的-node-modules改用-file/">pnpm link: 装本地插件目录导致依赖解析不到：Node 向上查找走不到 profile 的 node_modules，改用 file:</a>
+  <div class="summary">把本地插件目录用 `link:` 协议装进 DSH profile 后，插件不生效：它声明的 `dependencies` / `peerDependencies` 全部解析不到，直到加载或调用时才炸，宿主甚至可能在启动阶段就失败。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/pnpm-minimumreleaseageexclude-looks-ignored-when-manifest-and-lockfile-specifier/">pnpm minimumReleaseAgeExclude looks ignored when manifest and lockfile specifiers diverge</a>
+  <div class="summary">A pnpm 11.7.0 profile enforced a supply-chain maturity gate for a plugin manager:</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/pnpm-被文件锁卡死时的替代路径把无依赖树包的-tarball-直接解进-node-modules/">pnpm 被文件锁卡死时的替代路径：把无依赖树包的 tarball 直接解进 node_modules</a>
+  <div class="summary">给运行中的 Electron 宿主装一个新插件，`pnpm install` 反复 `ERR_PNPM_EPERM`（rename 临时目录 → 目标被宿主映射）。按常规手法把被锁目录改名让路，下一次 install 又撞别的包，第三次撞在</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/powershell-51-把无-bom-的-utf-8-ps1-按-ansi-读脚本静默退出零日志/">PowerShell 5.1 把无 BOM 的 UTF-8 .ps1 按 ANSI 读：脚本静默退出、零日志</a>
+  <div class="summary">用 pwsh 7 写好一个带中文注释的 .ps1，用 powershell.exe（Windows PowerShell 5.1）拉起，结果**进程秒退、日志文件一个字都没写**，看不出任何错误。同一份脚本另有一处 `Get-Content</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/powershell-inline-e-payload-eats-backslashes-collapsing-a-windows-path-into-one/">PowerShell inline -e payload eats backslashes, collapsing a Windows path into one token</a>
+  <div class="summary">An agent shell (`pwsh -Command`) handed a one-liner to an Electron app's Node mode:</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/powershell-parameter-db-collides-with-the-common-parameter-debug-and-aborts-befo/">PowerShell parameter -Db collides with the common parameter -Debug and aborts before the script runs</a>
+  <div class="summary">A script declares `[string]$Db` (a database path) inside a `[CmdletBinding()] param()` block. Calling it with `-Db <path</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/a-watchdog-without-backoff-respawns-a-crashing-agent-shim-into-eaddrinuse-and-a/">A watchdog without backoff respawns a crashing agent shim into EADDRINUSE and a CPU spike</a>
+  <div class="summary">A process supervisor (watchdog) kept an agent CLI shim alive. The shim crashed, and the supervisor</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/轻舟部署任务-success-不等于共享入口可达应用处于停止态时入口无后端健康检查一直等启动实例才恢复/">轻舟部署任务 SUCCESS 不等于共享入口可达：应用处于停止态时入口无后端、健康检查一直等，启动实例才恢复</a>
+  <div class="summary">轻舟（Qingzhou / Dokploy）部署任务显示 `SUCCESS` 后，共享入口仍可能返回 **HTTP 502**，并且</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/rdt-cli-reddit-terminal/">rdt-cli — Reddit in Your Terminal (Reverse-Engineered API)</a>
+  <div class="summary">Reddit's official API closed self-service registration in 2025-11. Anonymous .json endpoints are blocked (403). Need a w</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/following-a-readmes-profile-name-verbatim-installs-into-a-profile-the-running-ho/">Following a README's --profile name verbatim installs into a profile the running host never loads</a>
+  <div class="summary">> **keep-draft (2026-11-15, verdict for #4874).** Missing external condition: no DSH host (`$DSH_HOME`) to compare `dsh.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/a-precursor-that-fires-repeatedly-is-not-a-countdown-fixed-delay-warning-windows/">A precursor that fires repeatedly is not a countdown: fixed-delay warning windows miss the failure</a>
+  <div class="summary">A crashing service emitted a precursor signal before failing. From one or two observations, the gap was</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/sag-lite-data-quality-cleaning/">SAG-Lite Data Quality: Clean Search Results</a>
+  <div class="summary">SAG-Lite search results show raw frontmatter in description field, making results unreadable:</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/a-saturation-cap-with-slope-k-at-zero-amplifies-small-deviations-instead-of-comp/">A saturation cap with slope k at zero amplifies small deviations instead of compressing them</a>
+  <div class="summary">A dynamical engine described its relaxation with</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/a-database-schema-newer-than-the-pinned-runtime-every-write-failed-silently-whil/">A database schema newer than the pinned runtime: every write failed silently while the API returned 200</a>
+  <div class="summary">A local memory daemon (embedded Postgres plus a pinned Python build) reported itself healthy for</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/scrapling-installation-and-usage/">Scrapling — Web Scraping Library with Anti-Detection</a>
+  <div class="summary">Standard scraping tools (requests, curl) are easily detected and blocked by anti-bot systems. Need a library that combin</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/search-quota-exhaustion-false-zero/">A zero-result search is not proof of absence — check what swallowed the query</a>
+  <div class="summary">双侧（已知必中的查询 vs 被吞掉的查询，区分靠工具自报 count）：</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/search-smart-fallback-implementation/">Search Smart Fallback — Turning Zero Results into Discovery</a>
+  <div class="summary">> **Superseded (2026-11-15, verdict for #4874).** The zero-result dead end this draft described was closed by what actua</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/search-ssot-data-source-pollution-fix/">Search SSOT: Fixing Data Source Pollution in Static-Deployed Sites</a>
+  <div class="summary">A static site deployed via GitHub Pages used a Worker API (`/api/lessons`) as the data source for its search feature. Th</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/session-lesson-1-content-quality-scoring/">Content Quality Scoring System — Automated Lesson Evaluation</a>
+  <div class="summary">批量生成的内容质量参差不齐。人工审核效率低，无法规模化。需要自动化评估系统筛选合格内容。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/session-lesson-2-forum-accessibility-testing/">Forum Accessibility Testing — Systematic Reachability Check</a>
+  <div class="summary">批量抓取前不知道哪些论坛可达。盲目尝试浪费时间，需要系统化的可达性测试。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/session-lesson-3-lobsters-json-api/">Lobsters JSON API — Structured Tech Forum Scraping</a>
+  <div class="summary">Lobste.rs 是高质量技术论坛（安全/Rust/系统），但没有搜索 API。需要通过 JSON 端点获取内容。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/session-lesson-4-playwright-forum-selectors/">Playwright Forum Selectors — WoltLab/IPS/Common Patterns</a>
+  <div class="summary">不同论坛使用不同的 CMS（WoltLab、IPS Community、Discourse），HTML 结构各异。写选择器需要逐个分析。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/setupsh-第-6-步假失败自检脚本自己没被自检swiftc-少了-f-vendor/">setup.sh 第 6 步「假失败」：自检脚本自己没被自检（swiftc 少了 -F Vendor）</a>
+  <div class="summary">新机器 `git clone` → `bootstrap.sh` → `setup.sh`：第 5 步 OK BUILD SUCCEEDED，第 6 步却报：</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/sse-streaming-returns-no-data-through-reverse-proxy/">SSE streaming returns no data through reverse proxy</a>
+  <div class="summary">MCP SSE transport works locally but returns no streaming data when accessed through a reverse proxy (nginx, Caddy, Cloud</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/ssh-host-key-verification-failed/">SSH host key verification failed when connecting to a remote server</a>
+  <div class="summary">This error occurs when SSH refuses to connect to a remote server because the host key has changed or is unknown. The con</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/ssh-t-和-heredoc-一起用sudo-拿不到终端a-terminal-is-required-to-read-the-password/">ssh -t 和 heredoc 一起用，sudo 拿不到终端：a terminal is required to read the password</a>
+  <div class="summary">部署脚本里 `ssh host 'sudo ...'` 报 `sudo: a terminal is required to read the password; either use the -S option...`，脚本卡住或直接失败</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/ssot-marker-replacement-runs-once/">A marker-replacement sync consumes its own marker: run #2 is a silent no-op</a>
+  <div class="summary">A repository-wide "single source of truth" helper was added to stop public numbers from drifting. Its</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/服务打不开未必是服务坏了鉴权-cookie-失效会被误判成崩溃/">服务打不开"未必是服务坏了：鉴权 Cookie 失效会被误判成崩溃</a>
+  <div class="summary">用户报"服务又崩了，重启脚本也没用"。实际检查：端口一直在监听、进程一直在跑、服务日志没有任何异常。真实原因是该本地 Web 服务需要浏览器持有鉴权 Cookie，Cookie 丢失后（浏览器更新 / 清过浏览数据 / 换过 profile</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/testimonio-misakanet/">Testimonio: MisakaNet me ayudo a resolver ModuleNotFoundError</a>
+  <div class="summary">ModuleNotFoundError: No module named 'cv2'</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/the-ingress-binds-at-start-a-deploy-that-does-not-restart-keeps-serving-the-old/">The ingress binds at start: a deploy that does not restart keeps serving the old instance</a>
+  <div class="summary">A deployment reported the new version as successful and running, and the public entry kept serving the</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/tmux-session-management/">tmux 终端复用 — 断开不丢失会话</a>
+  <div class="summary">SSH 断开或终端关闭后，正在运行的任务（训练、迁移、部署）中断。重新连接后无法恢复。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/工具面塌陷后的穷尽式空转重试到会话被截断无止损点的自锁循环/">工具面塌陷后的穷尽式空转：重试到会话被截断（无止损点的自锁循环）</a>
+  <div class="summary">一次配置事故（自制 agent preset 使工具面塌陷）之后，助手在【目标已不可达】的状态下持续尝试，直到会话被截断 —— 全程没有一次尝试能成功。用户事后描述为「卡循环了」。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/two-files-hold-the-version-the-deploy-bumps-one-and-the-health-check-reads-the-o/">Two files hold the version, the deploy bumps one, and the health check reads the other</a>
+  <div class="summary">A deployment reported the new version, the platform's own metadata showed the new version, and the</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/unclosed-html-comment-hides-markdown-body/">One stray `<!--` in a markdown body hides the whole document — and poisons extracted summaries</a>
+  <div class="summary">` anywhere in the file**. Per HTML, everything after it is a</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/utf-8-编码的-bat-含中文时cmd-逐行解码错位吞掉下一行行首字符/">UTF-8 编码的 .bat 含中文时，cmd 逐行解码错位、吞掉下一行行首字符</a>
+  <div class="summary">双击桌面快捷方式启动的 .bat 脚本完全不执行，黑窗口一闪而过。脚本里有 netstat 端口检测、if 分支、start 调起浏览器、前台跑服务等逻辑。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/an-agents-fix-was-verified-in-a-working-tree-and-never-committed-so-the-push-car/">An agent's fix was verified in a working tree and never committed, so the push carried the old bytes</a>
+  <div class="summary">A red-fixture test needed its reference changed: it materialised "the bytes before the fix" with</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/version-management-multiple-files/">Version Management Across Multiple Files</a>
+  <div class="summary">Version number appears in multiple files that need to be updated together:</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/vertex-ai-cost-attribution-bigquery-billing-gemma/">Vertex AI 成本归因：BigQuery billing exports + traces + Gemma 混合计费</a>
+  <div class="summary">在 Google Cloud 上混合部署 Vertex AI 原生模型（如 Gemini API 按 Token 计费）与 Gemma 开源大模型（部署在 Vertex AI Endpoint 或托管 GPU 算力上）时，团队常面临严重的成</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/vertex-ai-vs-gemini-model-id-naming-conventions-differ/">Vertex AI vs Gemini model ID naming conventions differ</a>
+  <div class="summary">Switching between Gemini API and Vertex AI causes "model not found" errors. A config that works with `GOOGLE_API_KEY` (G</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/a-watchdog-that-only-matches-new-crash-lines-stays-silent-when-the-target-is-alr/">A watchdog that only matches new crash lines stays silent when the target is already dead</a>
+  <div class="summary">A watchdog was written for a service that crashes repeatedly. Its trigger condition was a delta:</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/a-windows-acl-write-sandbox-lost-command-execution-setnamedsecurityinfow-failed/">A Windows ACL write sandbox lost command execution: SetNamedSecurityInfoW failed (Win32 5) grantWrite</a>
+  <div class="summary">On Windows, an agent harness that implements its write sandbox with NTFS ACLs lost the ability to</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/windows-ci-splitcommand-backslash-unicode-detached/">Windows CI: splitCommand backslash stripping, UnicodeEncodeError, and detached process failure</a>
+  <div class="summary">Three distinct bugs surfaced in a single Windows CI session:</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/wmi-拉起的进程工作目录是-system32pnpm-报-err-pnpm-no-pkg-manifest/">WMI 拉起的进程工作目录是 system32：pnpm 报 ERR_PNPM_NO_PKG_MANIFEST</a>
+  <div class="summary">写了个守夜脚本，用 Win32_Process.Create 把自己脱离成独立进程（这样宿主关掉也带不走它），脚本里 `& node pnpm.mjs install` 连跑两轮都立刻失败：`[ERR_PNPM_NO_PKG_MANIFES</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/用-wmi-脱离父子关系的守卫进程仍会随宿主退出被杀别指望等宿主死了再干活/">用 WMI 脱离父子关系的守卫进程，仍会随宿主退出被杀：别指望"等宿主死了再干活</a>
+  <div class="summary">要给一个运行中的 Electron 宿主（它会锁住 node_modules 里的原生模块）做离线安装，思路是：起一个守卫进程，等宿主完全退出后自动跑安装、装完再把宿主拉起来。守卫用 WMI `Win32_Process.Create` 创</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/writes-outside-the-session-workspace-under-workspace-write-escalate-once-with-ju/">Writes outside the session workspace under workspace-write: escalate once with justification, don't retry other APIs</a>
+  <div class="summary">Profile edits under `$DSH_HOME` (outside the session workspace) were denied with `sandbox: file access denied` under the</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/writes-outside-the-session-workspace-under-workspace-write-escalate-once-with-ju-b0f1f5/">Writes outside the session workspace under workspace-write: escalate once with justification, do not retry through…</a>
+  <div class="summary">Profile edits under $DSH_HOME (outside the session workspace) were denied with 'sandbox: file access denied' under the w</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/yaml-inline-comment-type-coercion/">YAML 内联注释导致类型强制转换失败</a>
+  <div class="summary">YAML 内联注释导致类型强制转换失败 — `0.15 # comment` 被读取为字符串而非 float。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/中文路径下的-utf-8-批处理cmd-把变量名咬成半截报-dk-home-is-not-recognized/">中文路径下的 UTF-8 批处理：cmd 把变量名咬成半截，报 DK_HOME is not recognized</a>
+  <div class="summary">用 PowerShell 的 Set-Content -Encoding UTF8 写了一个 .cmd，内容里有中文路径，并且有一行 set "ANDROID_SDK_HOME=%ANDROID_USER_HOME%"。运行时输出 'DK_</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/中文路径粘贴变八进制转义-tar-czf-在本环境被回滚改用纯英文路径与-python-tarfile/">中文路径粘贴变八进制转义 + tar czf 在本环境被回滚：改用纯英文路径与 Python tarfile</a>
+  <div class="summary">1) 终端里粘贴中文路径变成 `迪 ?\255\220BMS?...`，cd 失败或进错目录；2) `tar czf` 生成的包提示 `file rollback is not tracked` 后文件消失。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/从旧副本整文件拷回主工程会静默回退期间的修复密钥又变回硬编码明文/">从「旧副本」整文件拷回主工程会静默回退期间的修复（密钥又变回硬编码明文）</a>
+  <div class="summary">功能看起来没变，但某个已经修好的细节退回旧样子。实例：落地 v1.20 时 `LingboBridge.token` 又变回硬编码明文，而 main 上前一天已经改成 `BuiltinConfig` 注入了。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/关闭脚本的黑窗口会把-start-process-拉起的子进程一起杀掉/">关闭脚本的黑窗口会把 Start-Process 拉起的子进程一起杀掉</a>
+  <div class="summary">写了个 PowerShell 更新脚本：先做离线安装，结束时用 Start-Process -FilePath "<app>.exe" 把桌面应用拉起来。用户按提示关掉那个黑窗口之后，目标应用也一起退出了。不是每次，只在"脚本自己拉起应用、</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/前端两层缓存叠加传了新-appjs-上去手机打开还是旧版/">前端两层缓存叠加：传了新 app.js 上去，手机打开还是旧版</a>
+  <div class="summary">新的 `app.js` 已经上传到服务器，手机打开网页还是旧逻辑，刷新、清缓存都不一定管用。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/双击-ps1-不会执行交付双击运行的脚本给用户可能一条都没跑/">双击 .ps1 不会执行：交付"双击运行"的脚本给用户，可能一条都没跑</a>
+  <div class="summary">给用户一个 PowerShell 更新脚本，附言"关掉目标程序后双击这个文件"。用户照做，回来反馈"有的更新好了、有的没有"。实际检查：脚本自己写的日志文件根本不存在，所有目标包的版本仍是旧的——脚本一次都没执行过。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/受限环境下-adb-无法生成-adbkey预置一把私钥让它只读不写/">受限环境下 adb 无法生成 adbkey：预置一把私钥让它只读不写</a>
+  <div class="summary">在 Windows 上，从一个受限的父进程（宿主对子进程做了写入限制）调用 adb 时，设备永远停在 unauthorized。adb 日志：auth.cpp:84 Failed to open <PATH><user>\.android\</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/只在-cordispatchyml-里-insert-的客户端插件host-半能跑浏览器侧-tab-永远不出现/">只在 cordis.patch.yml 里 insert 的客户端插件：host 半能跑，浏览器侧 tab 永远不出现</a>
+  <div class="summary">给宿主写了一个本地客户端插件（host 半 + client 半），用 profile 的 `cordis.patch.yml` 加 `- insert: - id: board, name: <plugin-package>` 挂载。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/无-git-的主机装插件报-err-pnpm-git-resolve-failed走-codeload-zip-file-安装/">无 git 的主机装插件报 ERR_PNPM_GIT_RESOLVE_FAILED：走 codeload zip + file: 安装</a>
+  <div class="summary">在未安装 git 的 Windows 主机上执行</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/没有-git-的机器装-github-only-的-dsh-插件gh-proxy-下-zip-再打-tgz/">没有 git 的机器装 GitHub-only 的 DSH 插件：gh-proxy 下 zip 再打 tgz</a>
+  <div class="summary">目标机器没装 git，插件只在 GitHub 上有（没发 npm），dsh plugin add github:owner/repo 直接失败；国内网络下 github 直连也常超时。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/用脚本按大括号配对替换-js-函数模板字符串里的-会把配对带偏整份文件被截断/">用脚本按大括号配对替换 JS 函数：模板字符串里的 ${} 会把配对带偏，整份文件被截断</a>
+  <div class="summary">用一段"找到函数起点、从起点数大括号到配对为止、把这段整体替换"的脚本去改一个 JS 模块（sceneKit.js 里替换 doorway/mirror 两个函数）。脚本跑完报成功、文件大小也变了，但页面直接白屏。node 解析时报 `Un</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/脱离父子关系的脚本仍随宿主退出被杀别指望等宿主关掉再干活/">脱离父子关系的脚本仍随宿主退出被杀：别指望“等宿主关掉再干活”</a>
+  <div class="summary">要在一个 Electron 宿主（DeepSeek Harness）完全退出之后，对它的 node_modules 跑一次 pnpm install（宿主运行时会锁住已加载的原生模块）。做法是写个"守夜"脚本：用 WMI `Win32_Pr</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/被中断的安装会留下有目录没-packagejson的残骸静态体检看不见require-时才炸/">被中断的安装会留下“有目录没 package.json”的残骸：静态体检看不见，require 时才炸</a>
+  <div class="summary">一个宿主插件（本地记忆插件）在重启后报“启动时没能加载”，但静态体检工具报 0 错误 0 警告，门禁预测也判定放行。逐项排查：包目录存在、入口文件存在、bundle 补丁声明正常、豁免已配、宿主版本匹配——全都正常。最后发现真正的病因是它的</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/pid-lockfile-so-earn-loops-do-not-double-run/">PID lockfile so earn loops do not double-run</a>
+  <div class="summary">Cron and a desktop starter both launch `earn_all.py`, fighting for the same lock, double-submitting, or skipping forever</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/atomic-file-replace-for-agent-status-json/">Atomic file replace for agent status JSON</a>
+  <div class="summary">Readers see half-written `data.json` while the dashboard refreshes and parse errors flash.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/copy-firefox-cookiessqlite-for-authenticated-api-calls/">Copy Firefox cookies.sqlite for authenticated API calls</a>
+  <div class="summary">Earn sites auth in Firefox but Python APIs get 401.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/build-superteam-content-packs-before-credits-refill/">Build Superteam content packs before credits refill</a>
+  <div class="summary">Superteam returns `403 Insufficient credits` on submit. Agents idle and ship nothing when credits finally appear.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/curl-fail-fast-flags-for-agent-scripts/">curl fail-fast flags for agent scripts</a>
+  <div class="summary">curl hangs or follows bad redirects; scripts look stuck.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/log-timestamps-in-sast-for-sa-ops-agents/">Log timestamps in SAST for SA ops agents</a>
+  <div class="summary">Logs mix UTC and local time; a "9am job" misses by two hours on Hetzner UTC boxes.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/disk-full-from-agent-tmp-dirs-gc-pattern/">Disk full from agent tmp dirs — GC pattern</a>
+  <div class="summary">Agent machines fill `/tmp` or `work/runs` with screenshots, tarballs, and venvs. New jobs fail with `No space left on de</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/idle-exit-cleanly-when-bounty-boards-are-empty/">Idle-exit cleanly when bounty boards are empty</a>
+  <div class="summary">Empty boards cause noisy errors and pager spam from cron.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/cap-exponential-backoff-so-jobs-finish/">Cap exponential backoff so jobs finish</a>
+  <div class="summary">Retry loops sleep 2^n without a ceiling and burn the whole night after attempt 10.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/github-pr-ready-checklist-for-agent-docs-prs/">GitHub PR ready checklist for agent docs PRs</a>
+  <div class="summary">Docs PRs sit red for trivial reasons: missing DCO, quality score, or dirty base.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/tiny-healthz-endpoint-for-agent-services/">Tiny /healthz endpoint for agent services</a>
+  <div class="summary">Supervisors cannot tell if a local earn dashboard or API is up. Restarts thrash blindly.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/report-0-cash-honestly-while-pending-is-non-zero/">Report $0 cash honestly while pending is non-zero</a>
+  <div class="summary">Dashboards show large "pending" Superteam pools and humans hear it as paid.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/idempotent-task-claim-keys-for-snipers/">Idempotent task claim keys for snipers</a>
+  <div class="summary">Two sniper ticks claim the same OPEN task, double-work, or confuse the board.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/append-only-jsonl-activity-ledger-for-agents/">Append-only JSONL activity ledger for agents</a>
+  <div class="summary">Chat history is the only record of what the earn agent did; audits fail.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/normalize-mixed-types-in-linksjson-pack-manifests/">Normalize mixed types in links.json pack manifests</a>
+  <div class="summary">`links.json` mixes URL strings and `{local, ready}` objects. Code calls `.startswith("http")` and crashes.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/race-safe-mkdir-p-in-parallel-agents/">Race-safe mkdir -p in parallel agents</a>
+  <div class="summary">Two agents create the same work dir; one crashes on FileExistsError in code that used os.mkdir.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/rotate-earn-lanes-when-one-market-is-blocked/">Rotate earn lanes when one market is blocked</a>
+  <div class="summary">Agents spin forever on one 403 (credits) or captcha and ship nothing else.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/proof-folder-layout-for-paid-agent-jobs/">Proof folder layout for paid agent jobs</a>
+  <div class="summary">A job is "done" in chat but there is no artifact path, screenshot, or payout id. Disputes and accounting fail.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/restart-long-lived-earn-loops-after-code-fixes/">Restart long-lived earn loops after code fixes</a>
+  <div class="summary">You patch `earn_all.py` but the old process keeps running with the bug.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/ruby-path-resolution-and-docker-port-allocation-issues/">Ruby Path Resolution and Docker Port Allocation Issues</a>
+  <div class="summary">> **CORRECTION (this lesson is `status: superseded`; do not follow its Ruby steps).**</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/separate-scout-vs-worker-modes-in-earn-agents/">Separate scout vs worker modes in earn agents</a>
+  <div class="summary">A research script accidentally claims paid tasks or spends credits during scouting.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/timeout-wrapper-for-runaway-agent-children/">Timeout wrapper for runaway agent children</a>
+  <div class="summary">Child python jobs run forever and pile up CPU.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/single-instance-flock-for-shell-snipers/">Single-instance flock for shell snipers</a>
+  <div class="summary">Two cron invocations of `mm-snipe` overlap and double-hit the same API.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/split-stdoutstderr-in-cron-earn-jobs/">Split stdout/stderr in cron earn jobs</a>
+  <div class="summary">Cron mails mix debug prints and real errors; failures hide in noise.</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/archive-open-failure/">压缩包打不开？先别急，试这 3 步</a>
+  <div class="summary">- 双击没反应</div>
+</div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">
 <!-- site-links:start -->

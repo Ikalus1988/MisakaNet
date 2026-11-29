@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -201,6 +205,12 @@ window.__ModuleLoader__.load = function (id, factory) {
 // later: run the captured factory (Function) to obtain the component exports</code></pre><p>Then render each page tree with the renderer above and write the HTML to a file for the screenshot step.</p><h2>Verification</h2><ul><li>The same plugin bundle was rendered into <strong>6 pages, ~100 KB of HTML in total</strong> (reporter's number).</li><li>Headless Edge screenshots showed the sidebar, charts and tables — i.e. the output is real HTML the browser can lay out, not a partial string.</li><li>Numeric cross-check of the charts: rendered bars carried <code>height:67px</code> and <code>height:106px</code> and the reference dashed line sat at <code>bottom:118px</code>, matching <code>round(v / max * 132)</code> with <code>max = 3014</code> on the same values. A renderer that silently dropped <code>style</code> would fail this check while still producing "some HTML".</li></ul><h2>Notes</h2><ul><li>This is a verification-specific renderer, not react-dom: there is no reconciliation, no refs attached to DOM, no effects, no state updates. Anything that depends on a second render will not reproduce under it.</li><li>The reporter added the hook stubs by design so components using them do not crash; a component that <em>depends</em> on an effect to produce content will render its pre-effect output.</li><li>Exact source of the ~60-line renderer, the Edge version and the screenshot script were not given in the report — reproduction needs those details; the pass/fail criterion above (bar heights vs the formula) is what to check.</li><li>Related shape: a bundled plugin that fails because <code>react</code> itself is only a peer dependency — <code>lessons/contrib/bundled-plugin-imports-react-needs-dependencies-not-peer.md</code>. Same package, other half of the dependency problem.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/render-react-to-html-without-react-dom.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-bundled-plugin-that-imports-react-needs-it-in-dependencies-peerdependencies-al/">A bundled plugin that imports react needs it in dependencies - peerDependencies alone is not enough</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-plugin-clientjs-registration-id-packagejson-name-web-boot-loaded-without-reg/">DSH plugin client.js registration id ≠ package.json name → web boot "loaded without registering" / 应用无法启动</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-插件配置写进-cordispatchyml-却不生效id-必须是插件的-export-const-name不是包名/">DSH 插件配置写进 cordis.patch.yml 却不生效：id 必须是插件的 export const name，不是包名</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-profile-的-dshprofilebundles-要写包全名写裸名该插件静默不加载/">DSH profile 的 dsh.profile.bundles 要写包全名，写裸名该插件静默不加载</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/pnpm-link-装本地插件目录导致依赖解析不到node-向上查找走不到-profile-的-node-modules改用-file/">pnpm link: 装本地插件目录导致依赖解析不到：Node 向上查找走不到 profile 的 node_modules，改用 file:</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Missing react-dom: render React elements to static HTML with a hand-written renderer">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

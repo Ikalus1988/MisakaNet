@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -214,6 +218,12 @@ npm install -g openclaw --prefix ~/.npm-global
 systemctl --user start openclaw-gateway.service</code></pre><h2>Verification</h2><pre><code class="language-bash">python3 scripts/search_knowledge.py "test query"</code></pre><p><strong>Expected Output:</strong></p><pre><code>Found</code></pre><h2>Key Points</h2><ul><li>Windows 代理地址：<code>&lt;HOST_IP&gt;:7890</code></li><li>npm 全局安装在 <code>~/.npm-global/</code>，不是系统目录</li><li>node 版本：v22.22.2</li><li>CIAO bonjour crash 是已知 bug，每次 SIGTERM 导致 gateway 重启</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/openclaw-reinstall-lesson.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/openclaw-playwright-wsl-libnss3-libnspr4-snap-chromium/">Playwright Chromium launch fails on WSL2 with missing libnss3 / libnspr4</a><span class="n">openclaw</span></li>
+  <li><a href="/lessons/openclaw-fatal-error-hook-protocol/">OPENCLAW_ERROR_HANDLER — Standard protocol for CLI fatal error external hooks</a><span class="n">openclaw</span></li>
+  <li><a href="/lessons/openclaw-gateway-dynamic-module-missing/">openclaw gateway dynamic module missing</a><span class="n">openclaw</span></li>
+  <li><a href="/lessons/openclaw-prefer-cli-and-policy-over-direct-edit/">openclaw prefer cli and policy over direct edit</a><span class="n">openclaw</span></li>
+  <li><a href="/lessons/playwright-snap-chromium-libnss3-sandbox-launch/">Playwright 在受限容器/sandbox 启动 snap chromium：用 chrome-headless-shell + LD_LIBRARY_PATH 绕开 snap-confine</a><span class="n">openclaw</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=OpenClaw 重装教训 — 删除前先停服务清残留">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

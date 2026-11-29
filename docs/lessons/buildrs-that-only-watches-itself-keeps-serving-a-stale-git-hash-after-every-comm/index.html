@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -216,6 +220,12 @@ println!("cargo:rerun-if-changed=build.rs");</code></pre><p>This is correct but 
 cargo build --release</code></pre><h2>Verification</h2><p>The reporter's criterion, made checkable:</p><ol><li>Make a real commit, rebuild, redeploy.</li><li><code>curl -sS http://127.0.0.1:&lt;port&gt;/api/version</code> and compare <code>GIT_HASH</code> against <code>git rev-parse HEAD</code> for the deployed commit; compare <code>BUILD_TS</code> against the build's start time.</li><li>The front end's <code>hasNew</code> returns to normal: it is <code>true</code> only when the served version genuinely differs from the one the client is running.</li></ol><p>Cross-check that does not depend on the endpoint at all: read the hash out of the binary's symbol table / DWARF as the reporter did. If the binary's hash and <code>git rev-parse HEAD</code> agree, the build path is fixed; if they disagree, the endpoint is reporting the bin correctly and the build is still stale.</p><h2>Notes</h2><ul><li>Evidence level E1: one operator's report with the build-script line and the verification method; not reproduced in this repository. The exact crate layout and the injected <code>env!</code> names come from the intake.</li><li><strong>The failure mode is silent by construction.</strong> A stale <code>rerun-if-changed</code> never produces a warning: the build is up to date <em>as far as Cargo knows</em>. Treat "metadata correct in dev, wrong in production" as a fingerprint problem before treating it as a deployment problem.</li><li>If the repository is built from a git-less source tree (a release tarball, a Docker build context without <code>.git</code>), <code>.git/*</code> watch paths cannot exist. The build script's <code>unwrap_or_default</code> above yields <code>unknown</code>; decide explicitly whether that should be a build error rather than a served value.</li><li>Emitting <code>rerun-if-changed</code> on a path that does not exist is not a dependable permanent trigger: prefer computing the ref path from <code>.git/HEAD</code>, as in Step 1, or let a crate own the logic.</li><li>Directory watch semantics are recursive ("any file in that directory"), so pointing at <code>.git/</code> as a whole also works — at the cost of re-running on every object write, index update, and rebase step.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/rust-build-rs-rerun-if-changed-stale-git-hash.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/旧副本每次写回都抹掉新版本加的字段未知字段要原样带回关键数据要独立落盘/">旧副本每次写回都抹掉新版本加的字段：未知字段要原样带回，关键数据要独立落盘</a><span class="n">development</span></li>
+  <li><a href="/lessons/rust-fsread-to-string-rejects-non-utf-8-bytes-while-node-fsreadfilesync-utf8-rep/">Rust fs::read_to_string rejects non-UTF-8 bytes while Node fs.readFileSync utf8 replaces them</a><span class="n">development</span></li>
+  <li><a href="/lessons/pip-install-agentcap-gets-a-different-project-huggingfaceagentcap-is-a-rust-bina/">pip install agentcap gets a different project — huggingface/agentcap is a Rust binary</a><span class="n">development</span></li>
+  <li><a href="/lessons/rustup-toolchain-install-repeatedly-fails-on-windows-11-with-component-download/">rustup toolchain install repeatedly fails on Windows 11 with `component download</a><span class="n">windows</span></li>
+  <li><a href="/lessons/桌面应用遥测出现混血事件同一设备的部分事件带新契约的-uuid-v4-幂等键但-dataversion-停在旧版号如-6200版本维度因此不/">桌面应用遥测出现「混血」事件：同一设备的部分事件带新契约的 UUID v4 幂等键，但 data.version 停在旧版号（如 6.20.0），版本维度因此不</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=build.rs that only watches itself keeps serving a stale GIT_HASH after every commit">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

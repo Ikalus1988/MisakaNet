@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -225,6 +229,12 @@ echo MCP verified</code></pre><p><strong>Expected Output:</strong></p><pre><code
 MCP verified</code></pre><h2>Notes</h2><ul><li>MCP 最重要的点：通过标准化协议，将工具提供方与应用研发者解耦</li><li>这将带来 AI Agent 应用研发范式的转移（类似 Web 前后端分离）</li><li>Source: segmentfault.com (2026-03-13)</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/lesson-review-4-mcp-bedrock-integration.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/lesson-17-segmentfault-mcp-standardization/">MCP — AI Agent 工具调用标准化协议</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/agent-first-node-registration-via-mcp/">Agent-first node registration via MCP</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/mcp-intake-no-account-submission/">MCP intake: agents submit failures without GitHub account</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/mcp-question-answer-pull-delivery/">Async question answers are pulled, not pushed (stateless MCP)</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/mcp-server-testing-patterns-ru/">Паттерны тестирования MCP серверов — прямой вызов обработчика</a><span class="n">development</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=MCP 协议 + Bedrock 实战 — Agent 外部工具调用标准化">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

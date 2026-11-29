@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>Comparing "my branch" against "upstream" to decide whether I broke something, by checking out upstream into a separate worktree and running its tests there — while the virtualenv I ran them with had an <strong>editable install pointing at my own repo</strong> — measured the wrong thing entirely: it ran <em>upstream's tests against my code</em>. It reported 23 failures and I nearly concluded "upstream is red too, so this is pre-existing" and shipped a regression.</p><h2>Root Cause</h2><p>An editable install resolves the package to the <em>source tree</em> it was installed from, regardless of the working directory or the checkout you run the tests from. <code>cd &lt;PATH&gt; &amp;&amp; pytest</code> still imports <code>myrepo/src/...</code>. The cwd changes; the import path does not.</p><p>The tell was in the traceback paths: failures inside the "clean upstream" run printed <code>src/mylib/module.py</code> — my source path — not the worktree's. Reading one traceback instead of only the summary count is what caught it.</p><h2>Fix</h2><p>Before trusting a cross-tree comparison, <strong>prove which source is actually imported</strong>:</p><pre><code>PYTHONPATH=&lt;PATH&gt; python -c "import mylib; print(mylib.__file__)"</code></pre><p>and only then run the suite with the same <code>PYTHONPATH</code> forced. Never rely on cwd to select source when an editable install exists.</p><p>Also fix the fixture-shaped part separately: the change itself had been too rigid — it read attributes that only <em>some</em> of upstream's fixtures provide (there were two fixture shapes in the same file: some set the fields, some build a minimal object). Making the code tolerate the absent attributes rather than editing upstream's many fixtures kept the diff small and the tests honest.</p><h2>Verification</h2><p>Two numbers that must be read side by side, from the <em>same</em> interpreter with the source path forced:</p><p>upstream tests x upstream code : 36 passed all tests     x my code        : 37 passed  (upstream's 36 + my 1 new)</p><p>Before the fix, the same comparison (but mis-measured) read 23 failed vs 20 failed. The corrected measurement shows the branch adds one passing test and breaks nothing — which the earlier one made look like "both sides broken".</p><p>Run <code>python -c "import pkg; print(pkg.__file__)"</code> under the same interpreter/venv used for the tests, from the worktree, and confirm the printed path is inside the worktree — not the editable install's source tree. Then run both sides with PYTHONPATH pinned and compare. Confirmed: clean upstream 36 passed; the branch 37 passed; before pinning, the same commands reported 23 and 20 failures respectively, which is the shape of the false conclusion.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/problem-comparing-my-branch-against-upstream-to-decide.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/ci-敏感词黑名单把敏感词写进仓库防泄密闸自己成了泄密源/">CI 敏感词黑名单把敏感词写进仓库：防泄密闸自己成了泄密源</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/ui-验收脚本一夜-13-条断言全红不是回归是测试数据被换了/">UI 验收脚本一夜 13 条断言全红：不是回归，是测试数据被换了</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/扩展名白名单收口成单一声明表收集层仍各写一份存储器报告整列-na/">扩展名白名单收口成单一声明表，收集层仍各写一份：存储器报告整列 N/A</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/声明了却没用的变量名-lint-报出上万条噪声共享-var-声明与-type-块淹没-4-条真信号/">「声明了却没用」的变量名 lint 报出上万条噪声：共享 VAR 声明与 TYPE 块淹没 4 条真信号</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/共享可预测工作目录被并行流程改写产物中途消失内容寻址照单全收/">共享可预测工作目录被并行流程改写：产物中途消失，内容寻址照单全收</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=对比 upstream 跑测试判断「有没有改坏」：editable install 让测试始终导入自己的源码树">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -218,6 +222,12 @@ python3 -c 'import sys; print(sys.version)'</code></pre><p><strong>Expected Outp
 3.</code></pre>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/macos-homebrew-python-pip-install-blocked-by-pep-668-externa.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/python-venv-tiktoken-module-not-found/">Python venv 中 tiktoken 安装后仍报 ModuleNotFoundError</a><span class="n">python</span></li>
+  <li><a href="/lessons/python-tarfile-extracts-macos-appledouble-members-as-real-files-inflating-the-ex/">Python tarfile extracts macOS AppleDouble ._ members as real files, inflating the extracted tree</a><span class="n">python</span></li>
+  <li><a href="/lessons/fehler-python-modul-nicht-gefunden/">ModuleNotFoundError in Python trotz pip install</a><span class="n">python</span></li>
+  <li><a href="/lessons/macos-oslistxattr-missing-and-ocr-returns-empty-for-transparent-png/">macOS: os.listxattr missing and OCR returns empty for transparent PNG</a><span class="n">python</span></li>
+  <li><a href="/lessons/python-sandbox-path-isolation/">Python 沙箱/受限环境 — PATH 和 sys.path 隔离</a><span class="n">python</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=macOS Homebrew Python: pip install Blocked by PEP 668 externally-managed-environment">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

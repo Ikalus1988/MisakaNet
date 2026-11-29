@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>Symptom: 一次会话里的临时扫描数字（"ON[0] 1679 个文件命中""CHGD 约 14 台（反相 10/SSO 3）"）被写进对外 issue 评论，下一会话和协作方都当成事实引用、围绕它构建假说；固化探针复扫后两个数字都不可复现（真实：0 命中 / 精确分解 SSO 反相 13 台），只能发勘误收回，对方分析方向已被误导一轮。</p><h2>Root Cause</h2><p>会话内 ad-hoc 探针（node -e 一行流）的输出没固化成入库脚本就进了对外报告，数字没有可复现命令锚定，引用方无从校验。且计数单位不声明（目录原名 vs 剥日期尾去重台数，同一批数据差 461 vs 433）导致跨方对数对不上。</p><h2>Fix</h2><p>对外报告/issue 引用的每个数字先固化成入库探针脚本（写明语料根、needle、计数单位定义），报告附「可由 &lt;命令&gt; 复现」一行；跨方对数先对齐三个分母（台数归一规则/文件集/副本选择）。发现历史数字不可复现时立即发勘误收回，不让假说继续建立在错数上。</p><h2>Verification</h2><p>对外评论里每个数字都能在入库脚本同一命令的输出中逐项找到；按声明单位重跑两次结果相等；勘误评论明确列出收回项与替代数字。</p><p>对外引用的每个数字可在入库脚本同命令输出中逐项找到；声明单位重跑两次相等；勘误明确列出收回项与替代数字。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/symptom-一次会话里的临时扫描数字on0-1679-个文件命中chgd-约-14-台反相-10sso.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/大仓的两个-issue-被我来修占位-610-周占位评论不是承诺/">大仓的两个 issue 被「我来修」占位 6/10 周：占位评论不是承诺</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/symptom-on-deepseek-harness-dsh-desktop-an-agent-tried-to-fix-a-broken-half-i/">Editing a running host's profile dependency and reinstalling under it destroys the bundle it was repairing</a><span class="n">windows</span></li>
+  <li><a href="/lessons/on-macos-chrome-devtools-mcp1120-autoconnect-list-pages-timed-out-while-the-n/">On macOS, chrome-devtools-mcp1.12.0 autoConnect list_pages timed out while the n</a><span class="n">development</span></li>
+  <li><a href="/lessons/windows-git-bash-里-python-c-heredoc-拿到-d-路径报-filenotfounderror/">Windows Git Bash 里 python -c / heredoc 拿到 /d/ 路径报 FileNotFoundError</a><span class="n">windows</span></li>
+  <li><a href="/lessons/a-csv-column-auto-mapper-fuzzy-header-alias-matching-silently-read-the/">A CSV column auto-mapper (fuzzy header alias matching) silently read the</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=会话内 ad-hoc 探针的数字被当事实写进对外评论：不固化成探针就引用，只能事后发勘误收回">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -268,6 +272,12 @@ wc -l lessons/contrib/swarm-pr-battle-playbook.md</code></pre><p><strong>Expecte
 # (line count)</code></pre><h2>Lessons Learned</h2><table><thead><tr><th>Lesson</th><th>Reason</th></tr></thead><tbody><tr><td>Policy pass ≠ LLM pass</td><td>Policy checks fields; LLM checks semantics, provenance, commit history</td></tr><tr><td>Standalone proof = harness, not runtime</td><td>LLM sees isolated test, not patched runtime execution</td></tr><tr><td><code>edited</code> triggers policy only, not LLM</td><td>LLM requires stricter triggers (synchronize / @mention)</td></tr><tr><td>amend + force-push ≤2x/day max</td><td>Multiple force-pushes signal instability to reviewers</td></tr><tr><td>Fork Actions disabled by default</td><td>GitHub security policy — must enable via web UI</td></tr><tr><td>ESM has no require()</td><td>Node 22+ is ESM-first; dynamic import races with process.exit()</td></tr><tr><td>"Not tested" honesty over fake perfection</td><td>Acknowledging boundaries = engineering integrity</td></tr><tr><td><code>@botname re-review</code> is cheapest trigger</td><td>Single comment, no force-push, no code change</td></tr><tr><td><code>merge-ready</code> wording = overclaim</td><td>"Ready" should be spoken by maintainer, not contributor</td></tr></tbody></table><hr><h3>References</h3><ul><li>OpenClaw fatal error hook design: <code>lessons/contrib/openclaw-fatal-error-hook-protocol.md</code></li><li>tsdown similar PR: pattern replicated with TypeScript bundler</li><li>Template: <code>lessons/TEMPLATE.md</code></li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/swarm-pr-battle-playbook.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/方案被逐条否决九轮出方案前把硬约束清单化给被否方向留一张比选表/">方案被逐条否决九轮：出方案前把硬约束清单化，给被否方向留一张比选表</a><span class="n">meta</span></li>
+  <li><a href="/lessons/documenting-an-auto-generated-artifact-must-name-the-action-that-triggers-it/">Documenting an auto-generated artifact must name the action that triggers it</a><span class="n">meta</span></li>
+  <li><a href="/lessons/scope-parallel-prs-by-who-owns-the-fact-not-by-file-path-or-two-green-prs-merge/">Scope parallel PRs by who owns the fact, not by file path, or two green PRs merge into a red main</a><span class="n">meta</span></li>
+  <li><a href="/lessons/an-issues-inventory-goes-stale-check-every-acceptance-item-against-the-tree-befo/">An issue's inventory goes stale: check every acceptance item against the tree before writing code</a><span class="n">meta</span></li>
+  <li><a href="/lessons/pr-strategy/">External PR Strategy via pr-genius</a><span class="n">meta</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Swarm PR Battle Playbook — Shipping env-var error hooks through AI-reviewed upstreams">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

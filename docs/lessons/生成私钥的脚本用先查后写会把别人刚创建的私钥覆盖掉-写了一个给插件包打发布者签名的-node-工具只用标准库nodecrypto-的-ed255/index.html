@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -217,6 +221,12 @@
 }</code></pre><p>调用方不再「先查后写」：直接调 <code>generateKey</code>，撞上 <code>KEY_EXISTS</code> 就<strong>用那把已有的密钥</strong>，不覆盖；其余错误照旧抛出。读信任表同理：直接 <code>readFileSync</code>，<code>ENOENT</code> 当作「没有信任表」，其余错误抛出。</p><h2>Verification</h2><ol><li><code>node --check</code> 通过；</li><li>实测：第一次 keygen 成功创建；<strong>第二次报「私钥已存在，不覆盖」且原文件内容未被改动</strong>（这是这条修复的核心判据）；</li><li>用已有密钥走一遍完整签名流程：<code>keyCreated: false</code>、签名产物与 <code>verify</code> 均通过（说明「密钥已存在」不再被当成错误）；</li><li>仓库 CodeQL（security-extended）重跑后 <code>js/file-system-race</code> 告警消失。</li></ol><p>（注：工具与路径已脱敏；机制是这条教训的重点，具体工具名通常不是。）</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/生成私钥的脚本用先查后写会把别人刚创建的私钥覆盖掉.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/把服务端给的下一步调用参数原样转给-agent等于把用户已确认也交出去了-插件在一次检索零命中时会把服务端建议的下一步该调什么参数是什么一/">【把服务端给的「下一步调用参数」原样转给 Agent，等于把「用户已确认」也交出去了】 插件在一次检索零命中时，会把服务端建议的「下一步该调什么、参数是什么」一</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/症状-一个板间链路审查工具有两条互相冲突的要求-从-stm32cubemx-的-ioc-抽出-13-条板间链路同名外设-txrx-引脚交叉可信/">推断出来的 13 条链路全部标 inferred，而纪律又不许推断结果判 fail：出口是把推断降级成建议，不是放宽推断</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/症状-写了一堆断言全绿于是认为机制建好了实际把实现改回错的测试还是全绿断言永远为真什么也没保护-具体实例一个删除即失败的断言机制/">把实现改回错的，测试还是全绿：断言恒真，闸门退化无声</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/想让一个已经装好的-dsh-客户端插件在左栏插件组常驻但插件只注册了设置行pluginsrowconfig和会话标题按钮没有-sidebarp/">想让一个已经装好的 DSH 客户端插件在左栏「插件」组常驻，但插件只注册了设置行（plugins.row.config）和会话标题按钮，没有 sidebar.p</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/a-csv-column-auto-mapper-fuzzy-header-alias-matching-silently-read-the/">A CSV column auto-mapper (fuzzy header alias matching) silently read the</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=【生成私钥的脚本用「先查后写」，会把别人刚创建的私钥覆盖掉】 写了一个给插件包打发布者签名的 Node 工具（只用标准库，`node:crypto` 的 ed255">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

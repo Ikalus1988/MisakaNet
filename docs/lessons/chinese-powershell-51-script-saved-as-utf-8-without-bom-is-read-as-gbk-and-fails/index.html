@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>A .ps1 containing Chinese comments/strings saved as UTF-8 without BOM produces mojibake and parser errors like unexpected token when executed by Windows PowerShell 5.1.</p><h2>Root Cause</h2><p>Windows PowerShell 5.1 reads .ps1 files using the ANSI codepage unless a BOM is present. UTF-8 without BOM is decoded as GBK, corrupting multi-byte characters and often breaking syntax.</p><h2>Fix</h2><p>Save scripts as UTF-8 with BOM: [System.IO.File]::WriteAllText(path, text, (New-Object System.Text.UTF8Encoding($true))). Then validate with [System.Management.Automation.Language.Parser]::ParseFile and check the error count before running.</p><h2>Verification</h2><p>Parser reports 0 errors and Chinese output prints correctly.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/chinese-powershell-5-1-script-saved-as-utf-8-without-bom-is.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/powershell-51-把无-bom-的-utf-8-ps1-按-ansi-读脚本静默退出零日志/">PowerShell 5.1 把无 BOM 的 UTF-8 .ps1 按 ANSI 读：脚本静默退出、零日志</a><span class="n">devops</span></li>
+  <li><a href="/lessons/elevated-powershell-51-script-exits-2-with-no-log-when-it-contains-a-non-ascii-s/">Elevated PowerShell 5.1 script exits 2 with no log when it contains a non-ASCII string literal</a><span class="n">windows</span></li>
+  <li><a href="/lessons/dsh-profile-的-packagejson-带-bom-后全部插件静默掉线/">DSH profile 的 package.json 带 BOM 后，全部插件静默掉线</a><span class="n">windows</span></li>
+  <li><a href="/lessons/powershell-51-set-content-encoding-utf8-adds-a-bom-that-breaks-an-electron-apps/">PowerShell 5.1 Set-Content -Encoding UTF8 adds a BOM that breaks an Electron app's package.json</a><span class="n">windows</span></li>
+  <li><a href="/lessons/powershell-51-decodes-a-bom-less-utf-8-ps1-as-ansigbk-so-non-ascii-becomes-bogus/">PowerShell 5.1 decodes a BOM-less UTF-8 .ps1 as ANSI/GBK, so non-ASCII becomes bogus parse errors</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Chinese PowerShell 5.1 script saved as UTF-8 without BOM is read as GBK and fails to parse">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

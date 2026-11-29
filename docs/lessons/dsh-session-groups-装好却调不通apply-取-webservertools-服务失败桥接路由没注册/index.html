@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -198,6 +202,12 @@ const approval = ctx.get('approval');
 if (!webServer || !tools || !approval) return;   // 静默返回，不注册任何东西</code></pre><p>但该 bundle 的 inject 列表为空，这三个服务不在 fiber 解析链上，ctx.get() 返回 undefined → apply() 静默 return → 桥接路由和工具都没注册。没有错误日志，表现就是「插件装了但工具不存在」。</p><h2>Fix</h2><p>改用 ctx.inject() 回调，只有三个服务都就绪时才执行挂载：</p><pre><code class="language-js">ctx.inject(['webServer', 'tools', 'approval'], (webCtx) =&gt; mountBridge(webCtx));</code></pre><h2>Verification</h2><p>session_groups.read 返回工作区列表，/dsh-session-groups-bridge/config 正常响应。 注意：该补丁是对插件源码的修改，升级插件会被覆盖，需重新应用。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/problem-dsh-session-groups-插件安装后session-groups-工具调用失败http.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/dsh-marketplugin-升级后侧边栏市场按钮消失core-传递依赖停在旧版clientjs-不进-bundle/">@dsh-market/plugin 升级后侧边栏市场按钮消失：core 传递依赖停在旧版，client.js 不进 bundle</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-web-search-报-multiple-usable-web-providersseam-的-searchprovider-为空多-provider/">DSH web_search 报 multiple usable web providers：seam 的 searchProvider 为空，多 provider 并存</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/同时装-dsh-free-search-与-dsh-web-search-freefetchprovider-报-not-registered/">同时装 dsh-free-search 与 dsh-web-search-free：fetchProvider 报 not registered</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-web-uictxslotsregisteroptions-component-传了返回组件的工厂时标签页点开全白且没有任何报错/">DSH Web UI：`ctx.slots.register(options, component)` 传了「返回组件的工厂」时，标签页点开全白，且没有任何报错</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-插件测试没隔离-dsh-home测试假台词被当成真人输入写进真实状态文件表现为助手记住了用户没说过的话-症状-某情绪插件每轮读会话最后一条用户/">DSH 插件测试没隔离 DSH_HOME，测试假台词被当成真人输入写进真实状态文件，表现为「助手记住了用户没说过的话」。 症状 某情绪插件每轮读会话最后一条用户</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=dsh-session-groups 装好却调不通：apply() 取 webServer/tools 服务失败，桥接路由没注册">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

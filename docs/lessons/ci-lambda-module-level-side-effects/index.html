@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -212,6 +216,12 @@ python3 -c 'import sys; print(sys.version)'</code></pre><p><strong>Expected Outp
 3.</code></pre><h2>Why it matters</h2><p>Lambda 函数、数据库迁移脚本、CLI 工具等经常在模块级执行 I/O 操作（连接数据库、初始化客户端）。测试这类代码时，<strong>源码分析</strong>比<strong>运行时导入</strong>更安全、更可靠。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/ci-lambda-module-level-side-effects.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/windows-ci-splitcommand-backslash-unicode-detached/">Windows CI: splitCommand backslash stripping, UnicodeEncodeError, and detached process failure</a><span class="n">devops</span></li>
+  <li><a href="/lessons/editing-a-lessons-frontmatter-without-regenerating-datalessonsjson-trips-the-sta/">Editing a lesson's frontmatter without regenerating data/lessons.json trips the stale-index gate</a><span class="n">ci</span></li>
+  <li><a href="/lessons/a-cache-expiry-test-that-sets-load-time-00-only-works-when-the-monotonic-clock-i/">A cache-expiry test that sets load_time = 0.0 only works when the monotonic clock is already past the TTL</a><span class="n">testing</span></li>
+  <li><a href="/lessons/setupsh-第-6-步假失败自检脚本自己没被自检swiftc-少了-f-vendor/">setup.sh 第 6 步「假失败」：自检脚本自己没被自检（swiftc 少了 -F Vendor）</a><span class="n">devops</span></li>
+  <li><a href="/lessons/github-token-cannot-push-workflow-files/">GITHUB_TOKEN cannot push changes to .github/workflows/** — your bot job will fail at push time</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=CI 测试陷阱 — 模块级副作用导致 import 失败">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -204,6 +208,12 @@ const myMap = new Map&lt;string, number&gt;(); // TS2350: constructs React compo
 echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected Output:</strong> command completes without error, then <code>Verification passed</code> is printed. (Checks: <code>npx tsc --noEmit</code>)</p><h2>Notes</h2><p>An empty output from a type checker is byte-identical to a genuinely clean run and cannot be distinguished. Key lessons:</p><ul><li>Assert on the content of expected errors (e.g., expecting TS2352 at a specific line), not just "exit code 0 means pass"</li><li>Checks can become unreachable over time as project structure evolves</li><li>Solution-style tsconfig is designed for IDE support, not for CLI type checking — always target the specific project</li></ul><h2>References</h2><p>https://dev.to/henry_dan_81513dd35a2f540/it-passed-because-it-never-looked-552l</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/typescript-solution-tsconfig-silent-nocheck.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/green-unit-tests-hid-a-build-only-type-error-because-the-test-runner-strips-type/">Green unit tests hid a build-only type error, because the test runner strips types and never checks them</a><span class="n">typescript</span></li>
+  <li><a href="/lessons/reflecthas-on-a-proxy-service-facade-answers-the-declaration-set-not-existence-o/">`Reflect.has` on a proxy service facade answers the declaration set, not existence: optional surfaces never registered</a><span class="n">typescript</span></li>
+  <li><a href="/lessons/ts2305-under-nodenext-is-usually-a-real-missing-export-not-a-types-condition-pro/">TS2305 under NodeNext is usually a real missing export, not a types-condition problem</a><span class="n">typescript</span></li>
+  <li><a href="/lessons/症状-带-ci-敏感词门哈希-denylist-滑窗扫描零明文的仓库里多-agent-会话按同步推送仓库的指令直接-git-push把本地积/">带哈希 denylist 的仓库里直接 push 会泄露积压的未推历史：敏感串还留在工作注释和工位名里</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/a-fixture-dated-six-days-ago-is-a-test-that-reddens-main-on-its-own/">A fixture dated six days ago is a test that reddens main on its own</a><span class="n">testing</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=TypeScript solution-style tsconfig — tsc --noEmit checks nothing silently">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

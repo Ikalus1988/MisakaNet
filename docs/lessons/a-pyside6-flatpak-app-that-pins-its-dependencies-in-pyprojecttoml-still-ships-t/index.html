@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>A PySide6 Flatpak app that pins its dependencies in pyproject.toml still ships the base app's much older PySide6. The manifest used io.qt.PySide.BaseApp 6.11 (which provides PySide6 6.11.3 in /app) and installed the application with <code>pip3 install --no-deps</code>, so the security-relevant PySide6 upgrade (6.12, which refuses to deserialize pickled QSettings values) never reached the release artifact — and no build step noticed. There was no io.qt.PySide.BaseApp 6.12 branch on Flathub at the time.</p><h2>Root Cause</h2><p>Flatpak base apps provide /app content, including Python site-packages, and the module's pip install only adds what its own requirements list. A version pin in pyproject.toml has no effect on the Flatpak build, and nothing at build time compares the bundled binding with the required one, so the old binding silently wins.</p><h2>Fix</h2><p>Install exact pins over the base app in the app's module (<code>pip3 install --no-deps --prefix=${FLATPAK_DEST} "pyside6-essentials==X" "shiboken6==X"</code>), then run a build-time guard that fails the build if the importable PySide6 is older than X, if shiboken6 and Qt minors do not match it, or if a fresh process does not refuse a pickled QSettings value (payload marker absent). Run the guard inside the deployed bundle as well, and keep an offscreen smoke test (import app, QApplication, QtDBus). Expect leftover base-app metadata/addon files in /app (pip does not remove files absent from the new version; base-app files cannot be deleted), record the bundle-size trade, and remove the pin once a BaseApp branch with the newer binding lands.</p><h2>Verification</h2><p>Built and installed bundle reports PySide6 6.12.0 / shiboken6 6.12.0 / Qt 6.12.0 and the guard passes inside it; a fresh-process read of a hostile QSettings config raises RuntimeError and creates no marker; the same test on BaseApp//6.11 executes the payload (negative control), proving the version upgrade is the actual fix.</p><p>Built/installed bundle: PySide6 6.12.0 / Qt 6.12.0, guard passes inside the bundle, fresh-process hostile read raises RuntimeError without a marker; the same test on BaseApp//6.11 executes the payload (negative control). Offscreen smoke test imports the app and constructs QApplication/QtDBus.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/a-pyside6-flatpak-app-that-pins-its-dependencies-in.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/pyside6-612-在-cpython-310311-上崩于-none-dealloc每次普通-qt-调用漏掉一个-none-引用/">PySide6 6.12 在 CPython 3.10/3.11 上崩于 none_dealloc：每次普通 Qt 调用漏掉一个 None 引用</a><span class="n">python</span></li>
+  <li><a href="/lessons/fractional-devicepixelratio-makes-1dpr-pens-anti-alias-and-breaks-pixel-exact-qt/">Fractional devicePixelRatio makes 1/DPR pens anti-alias and breaks pixel-exact Qt render tests</a><span class="n">frontend</span></li>
+  <li><a href="/lessons/qt-enable-highdpi-scaling0-forces-devicepixelratiof10-for-deterministic-qt-tests/">QT_ENABLE_HIGHDPI_SCALING=0 forces devicePixelRatioF()==1.0 for deterministic Qt tests without offscreen</a><span class="n">frontend</span></li>
+  <li><a href="/lessons/qwidgetrenderqimage-maps-one-logical-widget-pixel-to-one-target-pixel-regardless/">QWidget.render(QImage) maps one logical widget pixel to one target pixel regardless of screen DPR</a><span class="n">frontend</span></li>
+  <li><a href="/lessons/批量导入批量修改路径只写业务字段没有触发派生状态冗余状态列重算产生字段已改状态还是旧值的自相矛盾数据接口-200页面无报错-症状台账系统/">批量导入/批量修改路径只写业务字段，没有触发派生状态（冗余状态列）重算，产生"字段已改、状态还是旧值"的自相矛盾数据，接口 200、页面无报错。 症状：台账系统</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A PySide6 Flatpak app that pins its dependencies in pyproject.toml still ships t">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

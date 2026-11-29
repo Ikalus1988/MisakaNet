@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>在 DSH(DeepSeek Harness) profile 的 package.json 里，把新装的 scoped 包写成裸名放进 dsh.profile.bundles（例如包名是 @scope/dsh-heartbeat，bundles 里写 dsh-heartbeat），重启后该插件不加载：没有报错、没有日志、插件页看不到，但 node_modules 里包是完整的、dependencies 也写对了。</p><h2>Root Cause</h2><p>bundles 里的每一项按 npm 包名原样解析，加载器不做去 scope 的模糊匹配。scoped 包的完整名是 @scope/pkg，写裸名解析不到任何包，加载器静默跳过且不告警——所以现象是「装好了但什么都没发生」。</p><h2>Fix</h2><p>在 dsh.profile.bundles 里写完整包名 @scope/pkg。参照同一列表里已存在的其它 scoped 条目确认格式（它们都是带 scope 的全名）。改完必须重启宿主，bundles 只在启动时读。</p><h2>Verification</h2><p>重启后插件页能看到该插件；它的 RPC 路由（如 /api/&lt;插件名&gt;/status）返回 401/200 而不是 404。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dsh-profile-的-dshprofilebundles-要写包全名写裸名该插件静默不加载.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/plugins-installed-by-a-prior-raw-pnpm-add-never-load-dsh-plugin-add-skips-the-bu/">Plugins installed by a prior raw pnpm add never load — dsh plugin add skips the bundle registration</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-plugin-clientjs-registration-id-packagejson-name-web-boot-loaded-without-reg/">DSH plugin client.js registration id ≠ package.json name → web boot "loaded without registering" / 应用无法启动</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-安全模式的禁用第三方插件并重启会重写-cordispatchyml-与-bundles须从-bak-恢复/">DSH 安全模式的「禁用第三方插件并重启」会重写 cordis.patch.yml 与 bundles，须从 .bak 恢复</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-插件配置写进-cordispatchyml-却不生效id-必须是插件的-export-const-name不是包名/">DSH 插件配置写进 cordis.patch.yml 却不生效：id 必须是插件的 export const name，不是包名</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-a-marketplace-gui-install-silently-drops-bundles-that-were-added-outside-the/">DSH: a marketplace (GUI) install silently drops bundles that were added outside the market from dsh.profile.bundles</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=DSH profile 的 dsh.profile.bundles 要写包全名，写裸名该插件静默不加载">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

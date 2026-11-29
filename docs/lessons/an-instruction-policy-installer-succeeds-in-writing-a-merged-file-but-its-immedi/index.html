@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>An instruction-policy installer succeeds in writing a merged file but its immediate validation rejects the canonical-policy check when existing host notes begin with blank lines or indentation.</p><h2>Root Cause</h2><p>The initial merge preserved leading host-note whitespace, while the validation/reinstall path removed the managed block and applied strip() to the entire remainder. The merge was not a fixed point: two leading newlines or Markdown indentation disappeared during comparison, even though the managed policy content matched.</p><h2>Fix</h2><p>Replace only the inclusive managed block in place, preserving unmanaged prefix and suffix exactly. Use explicit newline-preserving UTF-8 file IO rather than platform newline translation. Retain separate canonical-policy identity checks; do not discard host instructions just to make whole-file hashes equal.</p><h2>Verification</h2><p>Regression cases cover leading LF, CRLF, spaces, tabs, unmanaged prefix/suffix, and repeated installation/validation with byte-exact host notes. All45 unit tests and independent review pass; native install/check/reinstall/check reports11 trusted hooks and no drift.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/an-instruction-policy-installer-succeeds-in-writing-a.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/binary-record-parsers-length-gate-silently-dropped-an-entire-record-variant-pa/">Binary record parser's length gate silently dropped an entire record variant: pa</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/an-asynchronous-task-list-read-returned-the-old-items-after-a-visible-unavailabl/">An asynchronous task-list read returned the old items after a visible unavailabl</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/an-intent-gate-classified-a-request-for-an-explicitly-named-response-only-route/">An intent gate classified a request for an explicitly named response-only route,</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/an-offline-home-assistant-apple-tv-player-can-still-list-apps-using-that-list-a/">An offline Home Assistant Apple TV player can still list apps. Using that list a</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/an-overlapping-generic-announcement-sentence-consumed-the-destination-prefix-and/">An overlapping generic announcement sentence consumed the destination prefix and</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=An instruction-policy installer succeeds in writing a merged file but its immedi">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

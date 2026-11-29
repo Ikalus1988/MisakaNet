@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -201,6 +205,12 @@ let ladder: [TimeInterval] = [0.4, 1, 2, 4, 8, 16, 20]
 // 3) dataStale 4.5s → 7s</code></pre><p>区分「意外断线」和「用户主动断开」：只有前者保留读数，后者要清空。</p><h2>Verification</h2><p>走远到断链再走回来：读数不清空、不闪 <code>--</code>；真正关掉电池电源后，7 秒才显示为过期（<code>dataStale</code>）。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/ble-短暂断链被当成永久断线读数立刻清空成-其实-04-秒就重连回来了.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/蓝牙分页轮询两个死循环间隔太紧会把迟到的上一页当成下一页冷静期里还发请求就永久读不到/">蓝牙分页轮询两个死循环：间隔太紧会把迟到的上一页当成下一页，冷静期里还发请求就永久读不到</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/关掉控制器数据桥后车速冻在最后一个读数stop-只停轮询没清派生状态/">关掉控制器数据桥后车速冻在最后一个读数：stop() 只停轮询没清派生状态</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/dsh-plugin-mcp-row-stays-disconnected-forever-once-the-reconnect-budget-is-spent/">DSH plugin MCP row stays disconnected forever once the reconnect budget is spent</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/mamaptypenavinight-挂在普通-mamapview-上白屏只剩左下角-logo/">MAMapType.naviNight 挂在普通 MAMapView 上白屏，只剩左下角 logo</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/amapnavirideviewcameradegree-在锁车态不生效导航图面一直是斜的-3d/">AMapNaviRideView.cameraDegree 在锁车态不生效：导航图面一直是斜的 3D</a><span class="n">mobile</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=BLE 短暂断链被当成永久断线：读数立刻清空成 --，其实 0.4 秒就重连回来了">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

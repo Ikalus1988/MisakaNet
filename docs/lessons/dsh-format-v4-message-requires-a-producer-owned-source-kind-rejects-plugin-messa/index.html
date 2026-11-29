@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>On DSH (DeepSeek Harness) 0.2.0-rc.2, a third-party plugin that injects a message during a turn started failing every turn with://[REDACTED:url_credential]@host 0.1.1 recall - its agent pre-step hook splices a synthetic user message into decision.messages. The plugin stays installed and mounted; only the injection (and the visible turn) breaks. The same string is also raised while reading a session whose stored rows still carry the pre-v4 wrapper.</p><h2>Root Cause</h2><p>Session format v4 retired the bare plugin source wrapper {kind://[REDACTED:url_credential]@host or, for role system, system-prompt) and RELEASED_SAME_NAME_PRODUCERS (user-approval, tool-jobs, dsh-session-title-llm, goal, ...), but NEW writes are never rewritten. A plugin ported from the v3 era keeps createUserMessage({source:{kind:"plugin",plugin:"memos-cloud",form:"recall"}}) and therefore has every injection refused. The refusal leaves no row, so the session archive looks clean and the only symptom is the error text.</p><h2>Fix</h2><p>Stamp a producer-owned kind on every message a plugin creates: source {kind: "plugin:&lt;plugin-id&gt;"}. This is exactly the shape DSH's own v3-&gt;v4 migration derives for those old rows and the shape shipped plugins use (plugin:dsh-better-sidebar, plugin:hindsight). For memos-cloud-dsh-plugin 0.1.1 patch lib/index.js createRecallMessage(): replace 'kind: "plugin", plugin: "memos-cloud"' with 'kind: "plugin:memos-cloud", plugin: "memos-cloud"' (the legacy plugin field may stay; the validator only inspects kind). Never emit the pre-v4 wrapper on new writes.</p><h2>Verification</h2><ol><li>node --check on the patched file exits 0. 2) grep the plugin tree for kind:\s*["']plugin["'] - production code should have zero hits (runtime migration fixtures and doc comments excepted). 3) Restart DSH so the module is re-read. 4) Run a turn: no SessionFormatError. 5) Confirm the injected row now persists with source.kind = plugin:&lt;id&gt; by decompressing the session archive ~/.dsh/sessions/&lt;workspace-key&gt;/&lt;session-id&gt;/session.v4.jsonl.zstd (multi-frame zstd: split on the 28 B5 2F FD magic and zlib.zstdDecompressSync each frame).</li></ol>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dsh-format-v4-message-requires-a-producer-owned-source-kind.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/dsh-plugin-clientjs-registration-id-packagejson-name-web-boot-loaded-without-reg/">DSH plugin client.js registration id ≠ package.json name → web boot "loaded without registering" / 应用无法启动</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-插件配置写进-cordispatchyml-却不生效id-必须是插件的-export-const-name不是包名/">DSH 插件配置写进 cordis.patch.yml 却不生效：id 必须是插件的 export const name，不是包名</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-profile-的-dshprofilebundles-要写包全名写裸名该插件静默不加载/">DSH profile 的 dsh.profile.bundles 要写包全名，写裸名该插件静默不加载</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-cost-tracking-plugin-records-nothing-because-it-only-exposes-a-service-nobod/">DSH cost-tracking plugin records nothing because it only exposes a service nobody calls</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-subagent-delegation-always-fails-when-the-plugin-hardcodes-a-provider-that-d/">DSH subagent delegation always fails when the plugin hardcodes a provider that does not exist</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=DSH: 'format v4 message requires a producer-owned source kind' rejects plugin messages that keep the retired…">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

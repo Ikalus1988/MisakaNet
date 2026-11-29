@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -202,6 +206,12 @@ $env:ELECTRON_BUILDER_CACHE = "D:\eb-cache"
 # ③ 原样重跑打包命令</code></pre><p>Persist both variables in the shell profile of the build machine (or in the CI environment) rather than exporting them per run — the failure mode is intermittent, so it will only bite the build you were not watching.</p><p>The variable name that actually matters here is <code>ELECTRON_BUILDER_BINARIES_MIRROR</code>. Do not substitute <code>ELECTRON_CACHE</code>: that one covers only the Electron distribution itself, and an Electron download that works while NSIS still fails looks like the mirror "not working" when it was never applied to the failing download.</p><h2>Verification</h2><p>Re-run the identical packaging command with the mirror and cache variables exported. Pass criteria, as reported:</p><ul><li>the run passes the previously failing download step and exits <strong>0</strong>;</li><li>it produces the installer <strong>and</strong> its blockmap;</li><li>the packaging run record reports success.</li></ul><p>A useful negative check: if the <code>RequestError</code> comes back on the very next run with both variables set, the mirror did not take effect — confirm you exported <code>ELECTRON_BUILDER_BINARIES_MIRROR</code> (not <code>ELECTRON_CACHE</code>) in the same shell that runs the packaging command, because a stale cache directory will also keep serving a half-downloaded asset.</p><p>Not given by the reporter — 报料者未给出，需复现确认: whether clearing <code>ELECTRON_BUILDER_CACHE</code> alone before the run would also have passed (i.e. whether the mirror was necessary at all).</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/electron-builder-nsis-tls-reset-binary-mirror.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/nsis-installer-refuses-in-place-upgrade-when-appid-differs-from-the-released-bui/">NSIS Installer Refuses In-Place Upgrade When appId Differs from the Released Build</a><span class="n">windows</span></li>
+  <li><a href="/lessons/node-不信任-windows-系统-caunable-to-get-local-issuer-certificate-use-system-ca/">Node 不信任 Windows 系统 CA：unable to get local issuer certificate → --use-system-ca</a><span class="n">network</span></li>
+  <li><a href="/lessons/windows-github-dataset-download-stalls-until-a-mirror-prefix-is-prepended/">Windows GitHub Dataset Download Stalls Until a Mirror Prefix Is Prepended</a><span class="n">network</span></li>
+  <li><a href="/lessons/npmjs-registry-unreachable-from-this-host-self-signedexpired-cert-pin-a-mirror-n/">npmjs registry unreachable from this host (self-signed/expired cert): pin a mirror, never disable TLS</a><span class="n">network</span></li>
+  <li><a href="/lessons/windows-an-nsis-installer-silently-installs-into-path-files-even-though-c-is/">Windows: an NSIS installer silently installs into <PATH> Files even though C: is</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=electron-builder NSIS Packaging Dies on a TLS Reset While Downloading Its Binaries">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

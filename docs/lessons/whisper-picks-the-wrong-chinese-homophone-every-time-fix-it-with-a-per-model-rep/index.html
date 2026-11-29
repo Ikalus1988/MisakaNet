@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -201,6 +205,12 @@
 # No matches found</code></pre><p>同时正确形式（精讲|工程师|米老师|中级注册安全|本智助安|串讲）命中 16 行。</p><p>注意验证步骤本身会抓出映射表缺陷：首轮只按 turbo 错例建表时，这次 grep 验出 5 处漏改（裸「金奖」4 处，large 特有的「公认师」「本日助安」各 1 处）。所以要先跑一遍 grep 再宣告完成，而不是替换完就交付。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/whisper-chinese-homophone-replacement-table.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/whisper-transcribes-its-own-initial-prompt-when-the-audio-is-near-silence-gate-o/">Whisper transcribes its own initial_prompt when the audio is near-silence — gate on audio energy first</a><span class="n">llm</span></li>
+  <li><a href="/lessons/tts-chinese-encoding-powershell/">tts chinese encoding powershell</a><span class="n">audio</span></li>
+  <li><a href="/lessons/edge-tts-的-wordboundary-在中文上粒度很粗拿它切字幕会得到一行-40-多字/">edge-tts 的 WordBoundary 在中文上粒度很粗，拿它切字幕会得到一行 40 多字</a><span class="n">video</span></li>
+  <li><a href="/lessons/utf-8-编码的-bat-含中文时cmd-逐行解码错位吞掉下一行行首字符/">UTF-8 编码的 .bat 含中文时，cmd 逐行解码错位、吞掉下一行行首字符</a><span class="n">devops</span></li>
+  <li><a href="/lessons/兜底判据写成结果为空不够vad-返回的碎片会绕过它让上游每格都空/">兜底判据写成“结果为空”不够：VAD 返回的碎片会绕过它，让上游每格都空</a><span class="n">llm</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Whisper picks the wrong Chinese homophone every time: fix it with a per-model replacement table, not a bigger model">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

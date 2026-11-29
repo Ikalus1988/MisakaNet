@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>为「工业机器人 ASCII 源码 ↔ 二进制」自研编译/反编译对补缺口语句编码时，两级判据全绿——语句级 <code>disassemble(encode(s)) == s</code>（独立反汇编器回读）与语料级 <code>normSem(反编译(编译(ls))) == normSem(反编译(真值 tp))</code>（真实控制器编译产物对照）——但编码器产物与真值<strong>字节不一致</strong>。</p><h2>Root Cause</h2><p>语句参数块少了一个<strong>块终止字节</strong>（真值形态 <code>… args &lt;terminator&gt;</code>，实现只在字符串实参后带终止符、非字符串实参全漏）。反汇编器按「参数个数」读取、根本不消费终止符——于是语义等价、往返等价全成立，唯独字节错。<strong>语义级判据看不见语义等价的字节级缺陷</strong>（缺终止符/多填充/序差异都属此类）。</p><h2>Fix</h2><p>从真实编译产物摘「语句文本↔指令字节」真值对（成对语料 X.src+X.bin，X.bin 为独立真值），把<strong>期望字节</strong>逐条写进单元测试（独立来源，禁快照自证），编码器反着写；顺带发现同源的另一处渲染丢位（间接索引标志位 bit14 被解码侧丢弃）也按真值修。</p><h2>Verification</h2><p>10 条真值样本字节逐一相等 + 10 条语句互逆 + 2 条拒收不猜 + 语料验证器语句级 mismatch <strong>3→0</strong>（3 条误报同根清零）；全量单测回归绿。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/problem-为工业机器人-ascii-源码.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/fanuc-负载组下标不是工具号set-toolmi02-tch-的-n-不能拿去查-plst-grp1/">FANUC 负载组下标不是工具号：SET_TOOL/MI02_TCH 的 N 不能拿去查 $PLST_GRP1</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/fanuc-karel-pc-反编译例程局部变量名在字节码里根本不存在/">FANUC KAREL .pc 反编译：例程局部变量名在字节码里根本不存在</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/fanuc-ftp-上传-tp-报-550先分清路径层内容层选项层/">FANUC FTP 上传 .tp 报 550：先分清路径层、内容层、选项层</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/封装-fanuc-lstp-编译器robotini-私有格式-gui-错误框静默挂死/">封装 FANUC LS→TP 编译器：robot.ini 私有格式 + GUI 错误框静默挂死</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/用反汇编渲染文本搜-call-判断修磨换帽调用大面积假阴性/">用反汇编渲染文本搜 CALL 判断修磨/换帽调用：大面积假阴性</a><span class="n">fanuc</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=工业机器人 ASCII↔二进制编译器：两级判据全绿，补缺口语句的编码却是错的">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

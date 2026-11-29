@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>中文 Windows 环境 Python 脚本用 subprocess.run(..., capture_output=True, text=True) 捕获子进程输出时，子进程输出含非 GBK 字节（如 UTF-8 中文）→ _readerthread 线程抛 UnicodeDecodeError: 'gbk' codec can't decode byte，但异常不传播给 communicate()，run() 正常返回空 stdout。外层脚本拿空输出做关键字判定（如 'RELAUNCH-OK' in stdout），得出与子进程真实状态完全脱钩的假阴性结论（子进程其实跑完了且报告了成功）。</p><h2>Root Cause</h2><p>subprocess text=True 未指定 encoding 时按 locale 编码（中文 Windows = GBK/cp936）解码子进程字节流；子进程输出 UTF-8 时解码必崩。_readerthread 的异常只在线程里打印 traceback，communicate 照常返回（stdout=''),run() 不抛错——错误被静默吞掉，上层看到的是"干净的空输出"。</p><h2>Fix</h2><p>subprocess.run(..., encoding='utf-8', errors='replace')：显式编码 + replace 兜底永不解码崩。关键判定不要单靠 stdout 关键字，配退出码/外部状态（如文件 mtime）双判据。同类场景（Popen.communicate、check_output）同理。</p><h2>Verification</h2><p>中文 Windows 上 subprocess.run(text=True) 捕获输出含 UTF-8 中文的子进程：修复前 stdout 为空 + 线程 traceback；修复后 stdout 完整含子进程全部输出。</p><p><strong>Matched lesson (not helpful):</strong> <code>python-gbk-encoding-error</code></p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/中文-windows-环境-python-脚本用-subprocessrun-capture-outputtrue.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/windows-上只有一个商店版-python-313windowsapps-别名时所有需要落盘的脚本都失败tempfile-抛-no-usable/">Windows 上只有一个商店版 Python 3.13（WindowsApps 别名）时，所有需要落盘的脚本都失败：tempfile 抛 "No usable</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-上在没有-ffmpeg且商店版-python-无法写盘tempfile-报-no-usable-temporary-directory/">Windows 上在没有 ffmpeg、且商店版 Python 无法写盘（tempfile 报 "No usable temporary directory"，</a><span class="n">windows</span></li>
+  <li><a href="/lessons/urllib-raises-ssl-unexpected-eof-while-reading-on-some-public-json-apis-while-ot/">urllib raises SSL: UNEXPECTED_EOF_WHILE_READING on some public JSON APIs while others work on the same host</a><span class="n">python</span></li>
+  <li><a href="/lessons/windows-ci-splitcommand-backslash-unicode-detached/">Windows CI: splitCommand backslash stripping, UnicodeEncodeError, and detached process failure</a><span class="n">devops</span></li>
+  <li><a href="/lessons/windows-上-git-bash-与原生-python-混用时bash-重定向写到-path-成功紧接着-windows-pyth/">Windows 上 Git Bash 与原生 Python 混用时：Bash 重定向写到 `<PATH> 成功，紧接着 Windows Pyth</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=中文 Windows 环境 Python 脚本用 subprocess.run(..., capture_output=True, text=True) 捕获子">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

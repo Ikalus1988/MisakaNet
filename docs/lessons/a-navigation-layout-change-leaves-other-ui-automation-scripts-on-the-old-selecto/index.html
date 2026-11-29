@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -205,6 +209,12 @@ for spec in Path("tests/ui").glob("*.spec.ts"):
     assert not stale, f"{spec}: 旧选择器 {sorted(stale)}，但 App 现在渲染 {rendered}（期望 {expected}）"</code></pre><p>关键在于第 1 步是<strong>从 App 源码推断</strong>，不是从另一个常量读——两边都从同一个"事实源"长出来，才不会出现"两份各自维护的字符串"。</p><p>配套（同一次事故里的另一半教训）：把"显示成功但没产物"这类判据也写进脚本——<strong>断言产物真的落地</strong>（磁盘上有文件 / 数量对得上），不要只断言弹了成功提示。</p><h2>Verification</h2><ul><li><strong>契约测试本身可证伪</strong>：把 App 改回 <code>Menu</code>，或在<strong>任一</strong>脚本里故意留旧类名 → 单测立刻红，错误信息点名文件与期望值。两边任一改动都会红在单元测试里，而不是等发版门禁。</li><li><strong>真机发版门禁</strong>：13 层全绿（含 UI 冒烟 / 单台 QA / 批量分组 / 产物实测）——报料者给出的通过判据。</li><li><strong>产物判据</strong>：导出后<strong>磁盘文件数 == 声称的条数</strong>，不是只看成功 toast。</li></ul><h2>Notes</h2><ul><li>这类失败的共同形态是"<strong>同一契约被独立书写两次</strong>"：App 一份、测试一份，中间没有机器校验。凡是这种结构，修一次就会漏下一次，正确的修法是加一条交叉校验，而不是把 checklist 记得更牢。</li><li>失败为"超时"而非"找不到元素"时尤其要警惕：超时是"选择器一直等不到"，说明这个选择器在当前 DOM 里根本不存在，比 <code>strict mode violation</code> 之类的错更接近"契约变了"。</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/ui-automation-selector-contract-after-nav-change.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/session-lesson-4-playwright-forum-selectors/">Playwright Forum Selectors — WoltLab/IPS/Common Patterns</a><span class="n">devops</span></li>
+  <li><a href="/lessons/playwright-escape-does-not-close-an-ant-design-modal-and-the-leftover-ant-modal/">Playwright: Escape does not close an Ant Design Modal, and the leftover .ant-modal-wrap intercepts pointer events</a><span class="n">testing</span></li>
+  <li><a href="/lessons/扩展名声明表与收集白名单各写各的同类事故第三次复发下游必须同源派生双向契约测试/">扩展名声明表与收集白名单各写各的，同类事故第三次复发：下游必须同源派生＋双向契约测试</a><span class="n">development</span></li>
+  <li><a href="/lessons/playwrightcdp-驱动-antd-ui-验收时点击嵌套-collapse-的内层面板把已展开的外层又合上了面板命中数1点击无报错但内容始终/">Playwright/CDP 驱动 antd UI 验收时，点击嵌套 Collapse 的内层面板把已展开的外层又合上了：面板命中数=1、点击无报错，但内容始终</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/拖到垃圾桶删除后弹找不到对象delete-先落盘-过期存坐标-update-竞态stale-op/">拖到垃圾桶删除后弹「找不到对象」：delete 先落盘 + 过期存坐标 update 竞态（stale-op）</a><span class="n">frontend</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A navigation layout change leaves other UI automation scripts on the old selector">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@ wc -l lessons/contrib/ffmpeg-audio-libopus-not-ogg.md</code></pre><p><strong>Exp
 # (line count)</code></pre><h2>额外注意</h2><ul><li>交互式覆盖提示：先 <code>os.remove(out)</code> 删除旧文件再调用 FFmpeg</li><li><code>-y</code> flag 在 Windows MSYS2 构建下会失效</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/ffmpeg-audio-libopus-not-ogg.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/voice-pipelines-fail-without-failing-the-acceptance-is-the-artifact-not-the-exit/">Voice pipelines fail without failing: the acceptance is the artifact, not the exit code</a><span class="n">audio</span></li>
+  <li><a href="/lessons/windows-上在没有-ffmpeg且商店版-python-无法写盘tempfile-报-no-usable-temporary-directory/">Windows 上在没有 ffmpeg、且商店版 Python 无法写盘（tempfile 报 "No usable temporary directory"，</a><span class="n">windows</span></li>
+  <li><a href="/lessons/ffmpeg-drawbox-的-x-表达式里-w-不生效导致图形贴左边水平居中要用-iw/">FFmpeg drawbox 的 x 表达式里 w 不生效导致图形贴左边，水平居中要用 iw</a><span class="n">video</span></li>
+  <li><a href="/lessons/ffmpeg-filter-里写-windows-绝对路径盘符冒号导致-parse-error改用工作目录内相对文件名/">FFmpeg filter 里写 Windows 绝对路径（盘符冒号）导致 parse error，改用工作目录内相对文件名</a><span class="n">video</span></li>
+  <li><a href="/lessons/ffmpeg-subtitles-的-force-style-在-shell-里被静默丢弃字幕按默认样式满屏乱跑/">ffmpeg subtitles 的 force_style 在 shell 里被静默丢弃，字幕按默认样式满屏乱跑</a><span class="n">video</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=ffmpeg audio libopus not ogg">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

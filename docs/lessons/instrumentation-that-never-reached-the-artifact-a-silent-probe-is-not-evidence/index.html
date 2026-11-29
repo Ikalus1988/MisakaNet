@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -200,6 +204,12 @@ $ stat -c%s dist/plugin-batch.js
 10468804        # unchanged: the edit is not in this artifact, so the probe cannot run</code></pre><h2>Verification</h2><p>A probe-based conclusion is admissible only when <strong>both</strong> hold:</p><ul><li>the artifact the runtime loads changed after the probe edit — its byte size or hash differs from the pre-edit value; and</li><li>a control probe on a path that always executes produced output.</li></ul><p>Falsify it by reverting the probe edit alone: if the apparent signal survives the removal, or the control stays silent, the observation was never about the code under investigation. Applied to this case the check fails immediately — the merged artifact's size is identical before and after the edit, which is exactly why the original conclusion was wrong. The same check passing on the other side is the confirmation: after the fix, the per-row bundle URL served a new file (48,267 bytes, revision recomputed), so an edit to the artifact under test was directly observable there.</p><h2>Notes</h2><ul><li>The real defect behind this failure was a child slot registered before its parent declared it, fixed in #2575. It is named here only to keep the record straight: this lesson is about instrumentation that never reached the artifact, not about slot declaration order.</li><li>Both measurements — the 10,468,804-byte merged batch and the 48,267-byte per-row bundle with a recomputed revision — were taken on 2026-10-01 and corroborated by the host maintainer, who hit the same trap from the opposite direction while verifying the fix.</li><li>General shape for this corpus: whenever a build step sits between your edit and the runtime, every conclusion drawn from runtime silence has to include a check that the build carried the edit. A check that reads the source instead of the served bytes cannot distinguish "my code did not run" from "my code is not here".</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/instrumentation-that-never-reached-the-artifact.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-silent-truncation-in-the-mcp-intake-worker-fixed-four-times-each-time-at-the-n/">A silent truncation in the MCP intake worker, fixed four times, each time at the next cap</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/未验证被聚合成空表读者读成没有问题空结果必须交代查了什么凭据在哪/">「未验证」被聚合成空表，读者读成「没有问题」：空结果必须交代查了什么、凭据在哪</a><span class="n">development</span></li>
+  <li><a href="/lessons/a-config-edit-changes-only-the-runtime-layer-the-project-layer-keeps-the-old-opt/">A config edit changes only the runtime layer; the project layer keeps the old option</a><span class="n">development</span></li>
+  <li><a href="/lessons/an-external-issues-diagnosis-is-a-hypothesis-reproduce-the-failure-before-applyi/">An external issue's diagnosis is a hypothesis - reproduce the failure before applying its fix</a><span class="n">development</span></li>
+  <li><a href="/lessons/a-snapshot-writer-and-reader-with-different-filename-grammars-silently-keep-the/">A snapshot writer and reader with different filename grammars silently keep the history dead</a><span class="n">development</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Instrumentation that never reached the artifact: a silent probe is not evidence">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>用编辑工具改一份原本带 UTF-8 BOM 的 .ps1（中文注释 + 中文提示），改完一跑就报一串 <code>Unexpected token '}' in expression or statement</code> / <code>The Try statement is missing its Catch or Finally block</code>，报错处显示的源码是乱码（如「鏉?路 闂」）。脚本本身逻辑没动，只是多了一个检查块。</p><h2>Root Cause</h2><p>① 编辑写入时丢掉了文件头的 BOM（EF BB BF）；② Windows PowerShell 5.1 读「无 BOM 的 .ps1」按系统代码页（GBK/936）解码，UTF-8 的中文被解错，行尾的中文引号把后面的 <code>}</code> 一起吞掉，于是语法崩；③ 若脚本被「后台异步调用」（如 HTTP 处理里 execFile 后立刻返回），这次崩溃不会有任何回执，表现为功能静默失效。</p><h2>Fix</h2><p>① 编辑任何含中文的 .ps1 后，检查文件头是否仍是 EF BB BF：<code>[System.IO.File]::ReadAllBytes($p)[0..2]</code> 应为 239,187,191；② 丢了就写回：<code>[System.IO.File]::WriteAllBytes($p, ([byte[]](0xEF,0xBB,0xBF)) + [System.IO.File]::ReadAllBytes($p))</code>；③ 更稳：一律用 <code>[System.IO.File]::ReadAllText/WriteAllText + New-Object System.Text.UTF8Encoding($true)</code> 读写；④ 改完必须真跑一次并检查退出码，不能只看编辑成功。</p><h2>Verification</h2><p>① 文件头三字节为 239,187,191；② <code>powershell -NoProfile -ExecutionPolicy Bypass -File &lt;脚本&gt;</code> 退出码为 0，且输出里中文显示正常（不再出现「鏉」「闂」等乱码字符）。</p><p>① 文件头三字节为 239,187,191；② <code>powershell -NoProfile -ExecutionPolicy Bypass -File &lt;脚本&gt;</code> 退出码为 0，且输出里中文显示正常（不再出现「鏉」「闂」等乱码字符）。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/用编辑工具改一份原本带-utf-8-bom-的-ps1中文注释.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/后台日志文件用-utf-8-无-bom-写中文windows-默认-gbk-终端或编辑器读成宸插湪杩愯脚本-stdout-输出含中文路径的-jso/">后台日志文件用 UTF-8 无 BOM 写中文，Windows 默认 GBK 终端或编辑器读成「宸插湪杩愯」；脚本 stdout 输出含中文路径的 JSO</a><span class="n">windows</span></li>
+  <li><a href="/lessons/dsh-profile-的-packagejson-带-bom-后全部插件静默掉线/">DSH profile 的 package.json 带 BOM 后，全部插件静默掉线</a><span class="n">windows</span></li>
+  <li><a href="/lessons/chinese-powershell-51-script-saved-as-utf-8-without-bom-is-read-as-gbk-and-fails/">Chinese PowerShell 5.1 script saved as UTF-8 without BOM is read as GBK and fails to parse</a><span class="n">windows</span></li>
+  <li><a href="/lessons/writing-dsh-profile-packagejson-with-powershell-utf8-bom-resets-the-whole-plugin/">Writing DSH profile package.json with PowerShell UTF8 BOM resets the whole plugin profile</a><span class="n">windows</span></li>
+  <li><a href="/lessons/powershell-51-把无-bom-的-utf-8-ps1-按-ansi-读脚本静默退出零日志/">PowerShell 5.1 把无 BOM 的 UTF-8 .ps1 按 ANSI 读：脚本静默退出、零日志</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=用编辑工具改一份原本带 UTF-8 BOM 的 .ps1（中文注释 + 中文提示），改完一跑就报一串 `Unexpected token '}' in expr">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

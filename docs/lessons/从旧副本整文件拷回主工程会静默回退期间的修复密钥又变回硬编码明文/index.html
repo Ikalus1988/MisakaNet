@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>功能看起来没变，但某个已经修好的细节退回旧样子。实例：落地 v1.20 时 <code>LingboBridge.token</code> 又变回硬编码明文，而 main 上前一天已经改成 <code>BuiltinConfig</code> 注入了。</p><h2>Root Cause</h2><p>多 AI / 多目录并行时，另一份目录里的同名文件是几小时前的快照。<code>cp</code> 过去等于把中间所有修复覆盖掉。Git 不会报冲突——这是在<strong>工作区直接覆盖</strong>，提交时看起来只是「一处改动」，review 时极易漏掉。</p><h2>Fix</h2><ol><li>一律先 <code>git pull</code>，然后<strong>在当前仓库的文件上改</strong>，不要整文件覆盖；</li><li>必须借外部版本时，先 <code>git diff</code> 对比，只取需要的那几行；</li><li>提交前逐条看删掉的行：<code>git diff --cached -U0 | grep '^-'</code>，确认每一行都是自己有意删的；</li><li>密钥类改动尤其要查：<code>git grep --cached -nE 'lb_[a-z0-9]{16,}'</code>。</li></ol><p>根治办法是不要有多份副本目录——一个仓库只留一份代码。</p><h2>Verification</h2><p><code>git diff --cached -U0 | grep '^-'</code> 每一行都能解释来源；<code>git grep --cached -nE 'lb_[a-z0-9]{16,}'</code> 无命中；打出来的 ipa 里密钥仍来自注入配置。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/从旧副本整文件拷回主工程会静默回退期间的修复密钥又变回硬编码明文.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/agent-worktree-isolation-fails-at-spawn-when-the-orchestrators-cwd-is-not-a-git/">Agent worktree isolation fails at spawn when the orchestrator's cwd is not a git repository</a><span class="n">agent</span></li>
+  <li><a href="/lessons/git-stash-is-repository-wide-not-worktree-local-a-bare-stash-pop-can-apply-anoth/">git stash is repository-wide, not worktree-local — a bare stash pop can apply another session's work</a><span class="n">git</span></li>
+  <li><a href="/lessons/a-patch-that-fails-on-a-later-hunk-has-usually-already-changed-the-earlier-ones/">A patch that fails on a later hunk has usually already changed the earlier ones — patch and git apply disagree</a><span class="n">git</span></li>
+  <li><a href="/lessons/无-git-的主机装插件报-err-pnpm-git-resolve-failed走-codeload-zip-file-安装/">无 git 的主机装插件报 ERR_PNPM_GIT_RESOLVE_FAILED：走 codeload zip + file: 安装</a><span class="n">devops</span></li>
+  <li><a href="/lessons/ci-push-triggered-bot-races-generated-artifact/">Push-triggered bot workflow races itself: `|| true` hides rebase conflict and leaves detached HEAD</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=从「旧副本」整文件拷回主工程会静默回退期间的修复（密钥又变回硬编码明文）">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

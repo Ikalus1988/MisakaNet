@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>In one batch probe from Windows, <code>urllib.request.urlopen()</code> returned <code>&lt;urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1010)&gt;</code> for api.quotable.io, api.coincap.io/v2/assets and worldtimeapi.org/api, while api.coingecko.com, api.frankfurter.app and api.github.com answered 200 in the same process and second. Observed 2026-10-31, Python 3.12, traffic routed through a local HTTP proxy (127.0.0.1:7897).</p><h2>Root Cause</h2><p>The TLS handshake succeeds far enough to negotiate, then the peer closes the socket without a close_notify, which Python reports as UNEXPECTED_EOF. With an intercepting/proxying egress this is typical of a middlebox or edge that resets connections to hosts it does not proxy cleanly (SNI-based routing, Cloudflare/edge hiccups, or a host that blackholes non-browser Clients). It is not a certificate problem, so patching the SSL context or disabling verification does not help, and the same request usually works from a different network.</p><h2>Fix</h2><p>Treat it as a transient/host-level failure and route around it instead of retrying blindly:</p><ol><li>Wrap each probe in its own try/except and record the per-host result; never let one host abort the batch.</li><li>Send a browser-shaped User-Agent (and Accept header) — some edges terminate non-browser clients at the TLS layer.</li><li>Retry the single host once with <code>urllib.request.urlopen(req, timeout=15)</code> in a fresh connection; if it fails twice, use an alternate endpoint for the same data rather than a third retry.</li><li>On Windows, compare against <code>curl.exe</code> in the same shell: if curl succeeds and urllib fails, it is the proxy path, not the API.</li></ol><h2>Verification</h2><p>Re-run the batch and check that every host has an explicit status line; per-host success rate above zero for the previously failing host after the UA change, or a documented alternate endpoint recorded in the probe output.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/urllib-raises-ssl-unexpected-eof-while-reading-on-some.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/pip-install-proxy-timeout/">pip install ReadTimeoutError Behind Corporate Proxy: Certificate Validation and Timeout Configuration</a><span class="n">python</span></li>
+  <li><a href="/lessons/instalacao-pip-timeout-proxy/">pip install falha com ReadTimeoutError atrás de proxy corporativo</a><span class="n">python</span></li>
+  <li><a href="/lessons/中文-windows-环境-python-脚本用-subprocessrun-capture-outputtrue-texttrue-捕获子/">中文 Windows 环境 Python 脚本用 subprocess.run(..., capture_output=True, text=True) 捕获子</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-上只有一个商店版-python-313windowsapps-别名时所有需要落盘的脚本都失败tempfile-抛-no-usable/">Windows 上只有一个商店版 Python 3.13（WindowsApps 别名）时，所有需要落盘的脚本都失败：tempfile 抛 "No usable</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-上在没有-ffmpeg且商店版-python-无法写盘tempfile-报-no-usable-temporary-directory/">Windows 上在没有 ffmpeg、且商店版 Python 无法写盘（tempfile 报 "No usable temporary directory"，</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=urllib raises SSL: UNEXPECTED_EOF_WHILE_READING on some public JSON APIs while others work on the same host">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -179,6 +179,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -227,6 +231,12 @@ for i in {1..4}; do python3 search_knowledge.py "nonexistent query xyz"; done
 # Expected: "This query has returned 0 results 4 times" message</code></pre><h3>Related</h3><ul><li>PR #441: Smart fallback implementation</li><li>Issue #301: Smart fallback when search returns no results</li><li><code>search_knowledge.py</code>: Main search script</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/search-smart-fallback-implementation.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/双击-ps1-不会执行交付双击运行的脚本给用户可能一条都没跑/">双击 .ps1 不会执行：交付"双击运行"的脚本给用户，可能一条都没跑</a><span class="n">devops</span></li>
+  <li><a href="/lessons/search-quota-exhaustion-false-zero/">A zero-result search is not proof of absence — check what swallowed the query</a><span class="n">devops</span></li>
+  <li><a href="/lessons/github-connectivity-4-fallbacks-从最常踩的坑到最激进方案/">GitHub Connectivity — 4 Fallbacks (从最常踩的坑到最激进方案)</a><span class="n">devops</span></li>
+  <li><a href="/lessons/search-ssot-data-source-pollution-fix/">Search SSOT: Fixing Data Source Pollution in Static-Deployed Sites</a><span class="n">devops</span></li>
+  <li><a href="/lessons/sag-lite-data-quality-cleaning/">SAG-Lite Data Quality: Clean Search Results</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Search Smart Fallback — Turning Zero Results into Discovery">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

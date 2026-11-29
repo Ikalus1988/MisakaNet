@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>夜间模式下整块地图纯黑，只剩左下角高德 logo，看起来像没网或 key 失效。</p><h2>Root Cause</h2><p>MAMapType.naviNight 是「导航夜间视图」专用的枚举值，只给 AMapNavi 系列视图用；普通 MAMapView 拿它渲染不出瓦片，于是纯黑。Xcode 的 renamed/deprecated 提示只保证能编译，不保证语义正确。</p><h2>Fix</h2><p>普通地图夜间模式用 <code>.standardNight</code>；只有真正嵌在导航视图里的地图才考虑 naviNight。</p><h2>Verification</h2><p>夜间样式下瓦片正常显示；把枚举改回 .naviNight 能稳定复现纯黑，说明是枚举选错而不是网络/鉴权问题。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/mamaptypenavinight-挂在普通-mamapview-上白屏只剩左下角-logo.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/mamapviewdelegaterendererfor-在-add-时同步回调先-add-再登记会让所有折线同色/">MAMapViewDelegate.rendererFor 在 add() 时同步回调：先 add 再登记会让所有折线同色</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/amapnavirideviewcameradegree-在锁车态不生效导航图面一直是斜的-3d/">AMapNaviRideView.cameraDegree 在锁车态不生效：导航图面一直是斜的 3D</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/amapnavirideviewshowmode-被拖图改掉后不会自动恢复镜头停在原处/">AMapNaviRideView.showMode 被拖图改掉后不会自动恢复，镜头停在原处</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/sdk-持续回调-重建逻辑无条件清空-published用户点击每秒被抹掉一次/">SDK 持续回调 + 重建逻辑无条件清空 @Published：用户点击每秒被抹掉一次</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/偏航重算用-calcroute-会每次从新起点重新规划旧路线瞬间消失像重新开始导航/">偏航重算用 calcRoute 会「每次从新起点重新规划」：旧路线瞬间消失，像重新开始导航</a><span class="n">mobile</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=MAMapType.naviNight 挂在普通 MAMapView 上白屏，只剩左下角 logo">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>Windows 上 COM 本地服务器崩溃导致客户端永久等待时，症状极具误导性：客户端界面只剩「正在连接/Connecting…」，进程活着但零 socket、零日志推进；对 COM 宿主手动拉起也时灵时不灵——因为崩溃发生在「被 COM 激活」的上下文里，手动运行未必复现，且崩溃几次后连崩溃记录都不再产生（SCM 激活缓存认为服务器仍在），排查者容易误判成网络/端口问题而反复清场重启客户端。</p><h2>Root Cause</h2><p>真正故障点是 COM 宿主 EXE 在激活瞬间 0xC0000005 崩溃。两个可复用的定位技法：</p><ol><li><strong>Windows 事件日志 Application 通道查 Event 1000/1001（Application Error / WER）</strong>——崩溃的宿主会留 APPCRASH 签名；注意 P1 可能是 <strong>8.3 短名</strong>（如长名 XXXNeighborhood.EXE 登记为 XXROBO~1.EXE），按短名搜进程表/文件系统会扑空，要对照长名目录里的真身；</li><li>故障模块=unknown、版本 0.0.0.0、偏移为高位地址（如 0x6307672a）——<strong>崩溃点在任何已加载模块之外</strong>，典型为注入钩子（EDR/DLP Detours）或堆破坏族，不是产品自身代码缺陷；WER 存档目录（ProgramData\Microsoft\Windows\WER\ReportArchive）ACL 拒读时，事件消息里的 P1-P7 签名已够用。</li></ol><p>另注意：连续多次激活崩溃后，SCM/激活缓存会让后续启动<strong>连 WER 事件都不再记</strong>——「最近没崩溃记录」≠「没崩过」，要看历史 ReportArchive/事件时间线。</p><h2>Fix</h2><ul><li>定位顺序：客户端卡「connecting」→ 查其线程等待（UserRequest/LpcReply=在等 COM 回应）→ 查 Application 事件 1000/1001 找宿主 APPCRASH → 解 8.3 短名 → 看故障模块签名定钩子/堆破坏族；</li><li>处置按侵入度：预起宿主（-Embedding 形态）保活 → 重启相关厂商服务 → COM 重注册（/RegServer）→ 重启机器（清 COM/激活缓存）→ 安全层加白名单（根治）。</li></ul><h2>Verification</h2><p>事件日志 Event 1000 出现宿主 APPCRASH（P4=StackHash、故障模块 unknown）即确诊本模式；处置生效判据=客户端启动后宿主进程存活且客户端出现实际端口监听（netstat 有绑定）而非只留「connecting」。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/problem-windows-上-com.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/windows-上-git-bash-与原生-python-混用时bash-重定向写到-path-成功紧接着-windows-pyth/">Windows 上 Git Bash 与原生 Python 混用时：Bash 重定向写到 `<PATH> 成功，紧接着 Windows Pyth</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-上启动-electron-桌面应用antigravity-2360升级安装后进程秒退exitcode9窗口一闪即没只有把-st/">Windows 上启动 Electron 桌面应用（Antigravity 2.36.0，升级安装后）进程秒退，ExitCode=9，窗口一闪即没。只有把 st</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-大目录清理迁移时被两类问题阻断-1-移动或删除腾讯模拟器-imageversion-目录内含-systemvhd报对路/">Windows 大目录清理/迁移时被两类问题阻断： 1) 移动或删除腾讯模拟器 `Image\<version>\` 目录（内含 system.vhd）报"对路</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-机器锁屏状态下做-gui-自动化真实输入sendinputmouse-eventkeybd-eventuia-clic/">Windows 机器锁屏状态下做 GUI 自动化：真实输入（SendInput/mouse_event/keybd_event、UIA clic</a><span class="n">windows</span></li>
+  <li><a href="/lessons/a-windows-credential-manager-enrollment-using-pywin32-rejected-an-already-encode/">A Windows Credential Manager enrollment using pywin32 rejected an already encode</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=COM 本地服务器在激活瞬间崩溃，客户端永久停在「正在连接」：SCM 激活缓存还会让崩溃记录不再产生">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

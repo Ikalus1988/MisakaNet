@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -203,6 +207,12 @@ cd &lt;profile&gt;
 pnpm install                       # 重建 node_modules（硬链接需要同卷）</code></pre><h2>Verification</h2><ul><li><strong>迁移前后</strong>用 <code>dir /AL</code> 或 <code>Get-Item</code> 确认目标是否为 Junction——这是"我到底做没做跨盘"的判据。</li><li><strong>迁移后立即</strong>在受影响 profile 执行 <code>dsh plugin list</code> <strong>并实际启动宿主</strong>，确认插件仍能加载；若 <code>node_modules</code> 下出现缺失或异常包目录，即硬链接已断裂。</li><li><strong>恢复后的通过判据</strong>：不再出现 <code>cannot be hard linked</code> 警告，且 <code>pnpm-workspace.yaml</code> 中没有遗留 <code>storeDir</code> 覆盖（有覆盖时 pnpm 仍可能指向别处，看起来"又好了又坏了"）。</li><li>恢复后 <code>node_modules</code> 里每个直接依赖都应能用 <code>pnpm why &lt;pkg&gt;</code> 解析到；解析不到即为树未重建完成。</li></ul><h2>Notes</h2><ul><li>同样的坑对 <code>nodeLinker: hoisted</code> 的 <code>node_modules</code> 也成立：它虽然不再用"每包一个硬链接"的布局，但仍有需要同卷的部分，报料者明确把它列进了"不适合跨盘迁移"。</li><li>判断"能不能跨盘"的通用方法：<strong>看这个目录里的内容是不是靠硬链接/符号链接维持的</strong>。纯下载缓存（如 npm 的 <code>_cacache</code>）可以随便搬；靠链接装配出来的目录（store、<code>node_modules</code>、部分构建缓存）不能。</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/pnpm-store-cross-volume-junction-breaks-hardlinks.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/pnpm-被文件锁卡死时的替代路径把无依赖树包的-tarball-直接解进-node-modules/">pnpm 被文件锁卡死时的替代路径：把无依赖树包的 tarball 直接解进 node_modules</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-桌面版插件只能应用内装或退出后装边跑边装会撞文件锁/">DSH 桌面版插件只能应用内装或退出后装，边跑边装会撞文件锁</a><span class="n">windows</span></li>
+  <li><a href="/lessons/pnpm-store-位置不一致会让-dsh-插件一键安装静默失败err-pnpm-unexpected-store/">pnpm store 位置不一致会让 DSH 插件「一键安装」静默失败（ERR_PNPM_UNEXPECTED_STORE）</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/wmi-拉起的进程工作目录是-system32pnpm-报-err-pnpm-no-pkg-manifest/">WMI 拉起的进程工作目录是 system32：pnpm 报 ERR_PNPM_NO_PKG_MANIFEST</a><span class="n">devops</span></li>
+  <li><a href="/lessons/被中断的安装会留下有目录没-packagejson的残骸静态体检看不见require-时才炸/">被中断的安装会留下“有目录没 package.json”的残骸：静态体检看不见，require 时才炸</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A pnpm store moved across drives over a junction breaks hard links and empties the plugin list">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

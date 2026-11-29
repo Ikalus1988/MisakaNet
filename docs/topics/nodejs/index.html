@@ -250,6 +250,26 @@
   <a href="/lessons/a-pnpm-store-moved-across-drives-over-a-junction-breaks-hard-links-and-empties-t/">A pnpm store moved across drives over a junction breaks hard links and empties the plugin list</a>
   <div class="summary">为清理 C 盘空间，把 pnpm 缓存目录 `C:\Users\<user>\AppData\Local\pnpm` 迁移到 `D:\`，并在原位置建立**目录联接（Junction）**。之后宿主执行插件安装时，pnpm 报出：</div>
 </div>
+<div class="lesson">
+  <a href="/lessons/qlimit-得到-nan-slice00-接口静默返回空数组日志干干净净/">+q.limit 得到 NaN → slice(0,0) → 接口静默返回空数组，日志干干净净</a>
+  <div class="summary">客户端带一个非法参数（`?limit=abc`），接口不报错、不抛异常、日志干净，就是「没数据」。用户以为是数据丢了，实际是解析成了空数组。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/a-websocket-onerror-handler-receives-an-event-so-errmessage-logs-and-hides-the-c/">A WebSocket onerror handler receives an Event, so err.message logs {} and hides the cause</a>
+  <div class="summary">A WebSocket client logged every error through the `onerror` attribute:</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/反向代理后面-remoteaddress-永远是-127001按-ip-限流实际变成了全局限流/">反向代理后面 remoteAddress 永远是 127.0.0.1：按 IP 限流实际变成了全局限流</a>
+  <div class="summary">限流上线后，别人打满 10 次，**所有人（包括我自己）** 都开始 429，正常用户被别人的流量连坐。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/抓拍点自动同步接口只给版本号不给条数且版本没变时没推进-lastsyncat-导致每小时打一次/">抓拍点自动同步：接口只给版本号不给条数，且「版本没变」时没推进 lastSyncAt 导致每小时打一次</a>
+  <div class="summary">1) 想做「不下载就知道要不要同步」在协议层面做不到；2) 调度器每小时都在打接口，明明上次刚查过，日志里反复「距上次同步 73 小时」。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/设备名直接拼路径-路径穿越device-能读到-docker-根目录/">设备名直接拼路径 = 路径穿越：?device=.. 能读到 Docker 根目录</a>
+  <div class="summary">`?device=..` 能读到数据目录之外的文件（Docker 根目录）。没有任何报错，属于纯静默越权读取。</div>
+</div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">
 <!-- site-links:start -->

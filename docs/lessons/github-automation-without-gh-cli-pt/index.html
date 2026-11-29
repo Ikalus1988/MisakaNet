@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -248,6 +252,12 @@ git log --oneline -3</code></pre><p><strong>Expected Output:</strong></p><pre><c
 # (recent)</code></pre><h2>Notes</h2><ul><li>Uma resposta <code>401</code> indica token ausente, expirado ou inválido; não é sinal para repetir indefinidamente.</li><li>Uma resposta <code>403</code> pode indicar permissão insuficiente ou limite de requisições; examine os cabeçalhos e o corpo antes de tentar novamente.</li><li>Uma resposta <code>422</code> ao abrir a pull request geralmente significa branch inexistente, campos inválidos ou PR equivalente já aberto.</li><li>Em produção, use backoff apenas para falhas transitórias (<code>429</code> e alguns <code>5xx</code>), não para erros permanentes de validação.</li><li>Se <code>gh</code> estiver instalado, ele continua sendo conveniente. O aprendizado é evitar que sua ausência seja um ponto único de falha.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/github-automation-without-gh-cli-pt.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/git-clean-branch-after-merged-pr-ru/">Чистая ветка после слияния предыдущего pull request</a><span class="n">devops</span></li>
+  <li><a href="/lessons/github-cli-private-repository-api-returns-http404-while-gh-api-user-and-gh-auth/">GitHub CLI private-repository API returns HTTP404 while gh api user and gh auth</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/path-file-parentsn-is-a-depth-guess-installed-from-a-wheel-it-resolves-to-the-ve/">`Path(__file__).parents[N]` is a depth guess: installed from a wheel it resolves to the venv's lib/</a><span class="n">python</span></li>
+  <li><a href="/lessons/pip-install-agentcap-gets-a-different-project-huggingfaceagentcap-is-a-rust-bina/">pip install agentcap gets a different project — huggingface/agentcap is a Rust binary</a><span class="n">development</span></li>
+  <li><a href="/lessons/aria2-多线程下载文件长度已满不等于下载完成按大小判完成会拿到坏文件/">aria2 多线程下载：文件长度已满不等于下载完成，按大小判完成会拿到坏文件</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Automação do GitHub quando o comando gh não está instalado">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

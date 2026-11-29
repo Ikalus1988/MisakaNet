@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>Windows GUI 自动化「前台安全闸」误报排查：合成点击链的安全闸要求前台是目标窗口，连跑两次都报「前台不是 ROBOGUIDE（当前='某某终端窗口标题'）」，看似别的终端在抢前台，实际是<strong>同窗口多标签的 WindowsTerminal 标题跟着焦点标签走</strong>——误判方向会去协调/清场别的会话，白费功夫。</p><h2>Root Cause</h2><p>两层：① 从后台进程链调 SetForegroundWindow 被 Windows <strong>前台锁</strong>静默拒绝（只允许前台线程抢前台），目标窗口根本没被拉起来，前台留在共享终端窗上；② 共享 WindowsTerminal 多标签时窗口标题=焦点标签的标题（标签切换即「变脸」），GetForegroundWindow 的标题会指向无辜的另一个会话。</p><h2>Fix</h2><ul><li>激活必须带验证：AttachThreadInput(本线程, 前台窗口线程) 解锁 → BringWindowToTop + SetForegroundWindow，兜底 keybd_event(VK_MENU) 按抬解锁；循环 3 轮后 GetForegroundWindow 仍不对就抛错，绝不带非前台状态点击；</li><li>自己的控制台要最小化时：Windows Terminal 下 GetConsoleWindow() 是隐藏 conhost，SW_MINIMIZE 无效——沿父进程链找宿主终端的真窗口，兜底收常见终端宿主进程名；</li><li>安全闸拒绝时先查「前台窗口的 pid/标题语义」再怀疑别人抢前台。</li></ul><h2>Verification</h2><p>修复后同一条点击链 8 步全部过闸跑完（修前 0 步）；判定用 GetForegroundWindow()==目标hwnd 而非标题子串；「假活」对照：对挂死的对话框发 SendMessage(WM_CLOSE) 会永久阻塞（PostMessage 不会），可当 UI 线程挂死判据。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/windows-gui.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/windows-机器锁屏状态下做-gui-自动化真实输入sendinputmouse-eventkeybd-eventuia-clic/">Windows 机器锁屏状态下做 GUI 自动化：真实输入（SendInput/mouse_event/keybd_event、UIA clic</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-gui-自动化里点击按键发出去了但界面没反应的排障成本极高同一套脚本时灵时不灵连试数轮全哑最后发现问题与输入-ap/">Windows GUI 自动化里「点击/按键发出去了但界面没反应」的排障成本极高（同一套脚本时灵时不灵，连试数轮全哑），最后发现问题与输入 AP</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-显示缩放-150-的机器上做-gui-自动化合成鼠标点击截屏定位点击系统性偏移到错误位置约-15检查点截图截到完全无关的窗口/">Windows 显示缩放 150% 的机器上做 GUI 自动化（合成鼠标点击/截屏定位），点击系统性偏移到错误位置（约 ×1.5），检查点截图截到完全无关的窗口</a><span class="n">windows</span></li>
+  <li><a href="/lessons/高缩放多窗口下-gui-自动化连环踩坑坐标语义截图裁剪z-order锁屏句柄失效/">高缩放多窗口下 GUI 自动化连环踩坑：坐标语义、截图裁剪、z-order、锁屏句柄失效</a><span class="n">windows</span></li>
+  <li><a href="/lessons/gui-进程-spawn-控制台子进程每次调用闪一个黑窗诊断输出刷屏/">GUI 进程 spawn 控制台子进程：每次调用闪一个黑窗，诊断输出刷屏</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Windows GUI 自动化「前台安全闸」误报排查：合成点击链的安全闸要求前台是目标窗口，连跑两次都报「前台不是 ROBOGUIDE（当前='某某终端窗口标题">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

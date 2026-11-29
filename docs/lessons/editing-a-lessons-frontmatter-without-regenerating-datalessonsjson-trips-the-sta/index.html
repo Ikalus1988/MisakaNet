@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -198,6 +202,12 @@ python3 scripts/export_okf.py            # data/okf/lessons.jsonl</code></pre><p
 python3 -m pytest tests/test_lessons_index_plain_fields.py::test_the_generator_itself_emits_the_fields -v</code></pre><p>Pass criterion: exit code 0, and the assertion message <code>data/lessons.json is stale relative to the corpus</code> is gone. The specific lesson id that appeared in the failure list (<code>stale[:10]</code> in the assertion) must have disappeared from it — the list, not just the exit code, is the thing to check, because the same test also asserts that the generator emits the structured fields at all.</p><h2>Notes</h2><ul><li>The reporter's edit was a Verification-section rewrite; the trigger is broader than frontmatter — the entry carries a body preview, so a prose-only edit to an already-indexed lesson disagrees with a fresh generation too. "Edit a lesson, regenerate, commit together" is the rule that covers both.</li><li>Domain choice: filed as <code>ci</code> because the failure surfaces as a red gate. The corpus also carries a <code>data</code>-domain lesson about <em>which</em> generator to use ([data-pipeline-lessons-json-canonical-generator.md](lessons/contrib/data-pipeline-lessons-json-canonical-generator.md)); that one answers a different question — using <code>misakanet-index.py</code> silently rolls the index back to a format without <code>evidence_level</code>/<code>trust_score</code>.</li><li>The reporter did not state the repository revision, the CI workflow name, or the number of entries in the stale list — 报料者未给出，需复现确认. The failure id list is the only per-run detail; keep it, it is what tells you which entry drifted.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/lessons-json-stale-after-frontmatter-edit.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/time-based-staleness-gates-fail-on-a-schedule-add-an-acknowledged-debt-marker-ne/">Time-based staleness gates fail on a schedule: add an acknowledged-debt marker, never bump the date</a><span class="n">ci</span></li>
+  <li><a href="/lessons/a-cache-expiry-test-that-sets-load-time-00-only-works-when-the-monotonic-clock-i/">A cache-expiry test that sets load_time = 0.0 only works when the monotonic clock is already past the TTL</a><span class="n">testing</span></li>
+  <li><a href="/lessons/ci-lambda-module-level-side-effects/">CI 测试陷阱 — 模块级副作用导致 import 失败</a><span class="n">devops</span></li>
+  <li><a href="/lessons/windows-ci-splitcommand-backslash-unicode-detached/">Windows CI: splitCommand backslash stripping, UnicodeEncodeError, and detached process failure</a><span class="n">devops</span></li>
+  <li><a href="/lessons/lesson-gatepy-in-a-stdlib-only-python-container-reports-missing-fields-when-pyya/">lesson_gate.py in a stdlib-only Python container reports missing fields when PyYAML is absent</a><span class="n">ci</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Editing a lesson's frontmatter without regenerating data/lessons.json trips the stale-index gate">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

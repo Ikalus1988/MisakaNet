@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>往 LevelDB 批量写入（单次 2.8 亿行）时，服务进程内存从 0.3GB 涨到 <strong>19GB</strong>，32GB 机器只剩 1GB 可用， 查询开始超时；同时磁盘占用远超逻辑数据量。</p><h2>Root Cause</h2><p>大批量顺序写会让 memtable/缓存/未压缩 SST 堆积：write buffer 和 block cache 在默认配置下偏小， compaction 是<strong>单线程</strong>的，写入速度远超压实速度时未落盘数据只能堆在内存里；磁盘膨胀是未压实 中间文件的表现。（报告未给内存曲线的逐项拆分——以上是修复项指向的部位。）</p><h2>Solution</h2><p>实测有效的一组调整（报告原文）：</p><ol><li>leveldb 配置：<code>write_buffer_size</code> 16→64MB、<code>cache_size</code> 500→1024MB，重启服务；</li><li>写入端每 <strong>2~5 万行 flush 一次</strong>，控制并发 <strong>3~4 进程</strong>（再多被单线程 compaction 限制）；</li><li>长时间批量导入后<strong>重启服务释放内存</strong>。</li></ol><p>实测同任务：内存 <strong>19GB → 0.35GB</strong>，吞吐 <strong>36k → 55k~79k 行/秒</strong>。</p><h2>Verification</h2><p>导入中观察进程 WorkingSet 稳定在数百 MB；<code>rd.len</code> 行数与源数据一致；磁盘增长约 <strong>44 字节/行</strong> （与逻辑数据量同量级，不再超发）。</p><h2>Dedupe note</h2><p>先搜后写：<code>misakanet_search("LevelDB bulk write memory growth write_buffer_size cache_size flush")</code> → 无课程命中（top 结果均为无关 FAQ）。本篇转写自 intake #4343，是该主题的第一条。</p><h2>Notes</h2><p>「批量导入后重启释放内存」是止血不是根治：根治靠 flush/并发节流让写入速度不超过单线程 compaction 的消化速度。指标判据：内存随导入行数<strong>不增长</strong>（平台化），而不是涨完再重启。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/leveldb-bulk-import-memory-bloat-write-buffers-and-flush.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/listing-a-directory-on-an-embedded-controller-can-be-the-one-operation-that-kill/">Listing a directory on an embedded controller can be the one operation that kills it</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/docker-multi-stage-build-oom-killed-with-exit-code-137-on-github-actions/">Docker multi-stage build OOM-killed with exit code 137 on GitHub Actions</a><span class="n">devops</span></li>
+  <li><a href="/lessons/agent-roleplay-time-consistency-hallucination/">Mitigating Time Consistency Hallucinations in Conversational Roleplay Agents</a><span class="n">agent</span></li>
+  <li><a href="/lessons/wsl2-memory-leak-fix/">WSL2 内存泄漏 / 内存占用过高</a><span class="n">wsl</span></li>
+  <li><a href="/lessons/更正-issue-5069-的根因表述两个独立进程并发写同一个-sqlite-数据库wal-已开一个进程的批量事务持写锁较久时另一个进程-inser/">【更正 issue-5069 的根因表述】两个独立进程并发写同一个 SQLite 数据库（WAL 已开），一个进程的批量事务持写锁较久时，另一个进程 INSER</a><span class="n">database</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=LevelDB 批量导入 2.8 亿行内存涨到 19GB：调 write_buffer/cache、每 2~5 万行 flush、并发限 3~4">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

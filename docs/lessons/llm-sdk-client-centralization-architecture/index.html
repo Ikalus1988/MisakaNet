@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -359,6 +363,12 @@ test_registry()
 "</code></pre><h2>Notes</h2><ul><li>Reference upstream issue and connection pooling best practices: <a href="https://github.com/openai/openai-python/issues">OpenAI Python SDK HTTPX Client Lifecycle</a> and <a href="https://www.python-httpx.org/advanced/clients/">HTTPX Connection Pooling</a>.</li><li>When deploying within ASGI applications (such as FastAPI or Starlette), instantiate the <code>SDKClientRegistry</code> as an application state singleton (<code>app.state.client_registry</code>) and hook <code>close_all()</code> into lifespan shutdown events.</li><li>To prevent API keys from leaking into heap dumps or logs, the registry hashes credentials using SHA-256 before constructing internal cache keys.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/llm-sdk-client-centralization-architecture.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/gemini-safety-settings-multi-hop-passthrough/">Gemini Safety Settings: Multi-Hop Gateway Passthrough and Compliance Preservation</a><span class="n">llm</span></li>
+  <li><a href="/lessons/llm-streaming-thought-tags-stripping/">Streaming Thought Tags Stripping: State-Machine Buffer for Reasoning Models</a><span class="n">llm</span></li>
+  <li><a href="/lessons/openai-compatible-api-call/">OpenAI 兼容 API 的通用调用格式</a><span class="n">llm</span></li>
+  <li><a href="/lessons/vertex-ai-streaming-response-sse/">Vertex AI Streaming: Robust SSE Chunk Assembly and Buffer Handling</a><span class="n">llm</span></li>
+  <li><a href="/lessons/用-bash-heredocpython-eof跑-python-补丁脚本批量修代码时补丁里的-n本意是给-py/">用 Bash heredoc（`python - <<'EOF'`）跑 python 补丁脚本批量修代码时，补丁里的 `\\n`（本意是给 py</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Centralized SDK Client Architecture for High-Concurrency Multi-Agent Runtimes">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>自动化读一个「栅格化菜单」（每列是一个盒子、列顶有标题条、行之间有细分隔线）时，三件事把结果搞成不稳定/漏项： ①把列切分与行边界<strong>写死成像素坐标</strong> —— 换个窗口尺寸全错（同一应用实测出现过 977×990 与 668×500 两种版面）； ②菜单项<strong>序号用 OCR 读</strong> —— 高亮行的前导序号常被吞掉（<code>1 UTILITIES</code> 读成 <code>IJTILITIES</code>），别的行也会读错（<code>5 I/O</code> 读成 <code>1/C)</code>）； ③用「<strong>按 ↓ 走一步</strong>」遍历 —— 回读延迟/连按会<strong>跳行</strong>，末尾还会回卷；子菜单列只在首项渲染得出来时，后面全读不到。</p><h2>Root Cause</h2><p>栅格菜单的<strong>几何信息在像素里，不在文本里</strong>：列边界 = 标题条的暗像素段；行边界 = 贯穿的细分隔线；项的序号 = 行带次序。OCR 只给文本，而且对<strong>反白字</strong>（白字深底的标题条、蓝色高亮行）几乎读不出，对高亮行的前导数字尤其不可靠。导航状态（当前项）应以<strong>高亮像素位置</strong>为反馈，而不是以按键次数或读到的文字为准。</p><h2>Fix</h2><p>① 列边界：从图里找每列顶端的<strong>暗色标题条</strong>（顶部状态条也是深色横条，要用「不顶到最右 + 贴左边框」排除）； ② 行边界：找<strong>细横分隔线</strong>并按间距等距外推（⚠️ 不能用「暗像素占比」找标题条下沿 —— 高亮行整行发暗会把下沿撑长，把首行裁掉）； ③ 序号：按<strong>行带次序</strong>给（第一条带=1 … 最后一条带=0=NEXT），不信 OCR 数字； ④ 白字深底：<strong>反色后再 OCR</strong>； ⑤ 当前项：用<strong>高亮像素带的 y 区间</strong>去正文里定位那一行（比读文字稳）； ⑥ 遍历：逐行下移，每步用「高亮带是否移动」做反馈；子菜单读不到时<strong>显式标注不可读</strong>，绝不拿参考数据顶包。</p><h2>Verification</h2><p>同一应用连续两次爬取：主菜单项集合与顺序逐项一致；读不到的子菜单在输出里被标成 unavailable，而不是被悄悄填上。</p><p>同一工位连跑两次爬取，index_tree 逐项一致；读不到的子菜单标 unavailable 不静默</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/位图菜单的几何在像素里而不是-ocr.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-gui-window-is-named-by-its-documents-internal-name-not-by-the-folder-you-opene/">A GUI window is named by its document's internal name, not by the folder you opened</a><span class="n">windows</span></li>
+  <li><a href="/lessons/用-winrt-ocr-读小位图字体的界面工业-hmi-示教器软键行这类-812-px-的点阵字时会出现很怪的部分读得出部分读不出同/">用 WinRT OCR 读**小位图字体**的界面（工业 HMI / 示教器软键行这类 8~12 px 的点阵字）时，会出现很怪的「部分读得出、部分读不出」：同</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/自动化往网页化弹窗灰底小字图形渲染ocr-全盲里输数字时基于视觉的路线全线碰壁ocr-读不出按键标签模板锚点点击被弹窗多变体/">自动化往网页化弹窗（灰底小字/图形渲染、OCR 全盲）里输数字时，基于视觉的路线全线碰壁：OCR 读不出按键标签、模板/锚点点击被弹窗**多变体</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/读屏幕上的局部区域做-ocr-时出现明明有字却一个字都读不出来的现象而且换个大一点的裁剪框就正常实测裁剪框高-22-p/">读屏幕上的局部区域做 OCR 时，出现「明明有字，却一个字都读不出来」的现象，而且**换个大一点的裁剪框就正常**。实测：裁剪框高 **22 p</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/problem-gui-自动化里点击毫无反应有三种截然不同的病因混治会越修越糟①死会话后端控制器断连后前端-dom-照常渲染截图-ocr/">「点击毫无反应」有三种互斥病因（死会话、开关语义、渲染时序）：按坐标反复重试会把三种都治得更糟</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=位图菜单的几何在像素里而不是 OCR 文本里：边界按分隔线推、序号按行带次序给">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

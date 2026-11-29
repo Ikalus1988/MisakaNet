@@ -179,6 +179,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -199,6 +203,12 @@ shasum ~/Desktop/theapp.exe        # 更新前
 shasum ~/Desktop/theapp.exe        # 更新后 —— 哈希不变即复现</code></pre><h2>Note</h2><p>The general shape: <strong>a feature can be present, working, and pointed at the wrong object.</strong> Auto-update was not broken; it was updating something the user was not running. The category is "the mechanism and the subject are not the same thing", and it hides because every individual step reports success.</p><p>The diagnostic that separates it from a real update failure is the one above: compare the file the user actually runs, not the one the updater logs about.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/updater-semantics-vs-distribution-form-silent-stale-exe.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-signature-or-manifest-assembled-before-the-last-build-ships-stale-and-the-pipe/">A signature or manifest assembled before the last build ships stale, and the pipeline stays green</a><span class="n">ci</span></li>
+  <li><a href="/lessons/codex-desktop-reload-mcp-config-without-restarting-the-app/">Codex desktop: reload MCP config without restarting the app</a><span class="n">development</span></li>
+  <li><a href="/lessons/桌面应用遥测出现混血事件同一设备的部分事件带新契约的-uuid-v4-幂等键但-dataversion-停在旧版号如-6200版本维度因此不/">桌面应用遥测出现「混血」事件：同一设备的部分事件带新契约的 UUID v4 幂等键，但 data.version 停在旧版号（如 6.20.0），版本维度因此不</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/tauri-更新弹窗去下载页点了没反应按钮在打开外部浏览器失败/">Tauri 更新弹窗「去下载页」点了没反应：按钮在，打开外部浏览器失败</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/dsh-桌面版插件只能应用内装或退出后装边跑边装会撞文件锁/">DSH 桌面版插件只能应用内装或退出后装，边跑边装会撞文件锁</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=An auto-updater that speaks installer semantics silently never updates the portable exe users actually run">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

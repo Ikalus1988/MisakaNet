@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>FANUC 备份检查工具的 <strong>G-02「涂胶展示位检测」</strong> 检查项，对一台实际已接入涂胶检测系统的机床报：</p><pre><code class="language-text">缺展示位检测逻辑(INSPECT/SHOW/DI[443])</code></pre><p>报告被当成「真实缺失」，一开始按报告结论准备转工艺补检测；后按「先查产物再下结论」的纪律去读原始备份，才发现并不是没有检测逻辑：子程序里 有 <code>CALL MI09_DSD(...)</code> 调用，也有 <code>DI[481]</code> 屏蔽信号 —— 只是这套 MI 包 / 信号命名不在检查项 认识的范围内，于是「已配置」被判成「缺失」。</p><p>备份文件路径、机床号与检查脚本路径报料者未给出，需复现确认。</p><h2>Root Cause</h2><p>两件事叠在一起：</p><ol><li><strong>识别词表只覆盖了 X 的部分实现形态。</strong> G-02 的识别条件只认 <code>INSPECT</code> / <code>SHOW</code> / <code>DI[443]</code> 这一套写法；现场用的是另一套 MI 包（<code>MI09_DSD</code>）与信号命名（<code>DI[481]</code>），于是「已配置」被 判成「缺失」。同一个逻辑在 FANUC 上可以有多种合法实现形态，只认其中一种的检查，产出的是 假阴性以外的假阳性——而它看起来比人工更权威。</li><li><strong>结论先于产物。</strong> 报告读起来像结论，但没有人先去读原始备份。判据是：自动化报告里的每一条 「缺失」都必须先在产物里核一遍，再决定要不要转工艺返工。</li></ol><p>配套的第三个坑在横扫脚本上：<strong>无报缺时提前 <code>return</code>、不写报告文件</strong>，于是全绿之后磁盘上还留着 上一轮的报缺记录，汇总与报告自相矛盾。</p><h2>Solution</h2><ol><li><strong>先穷举 X 的全部合法实现形态</strong>，出「形态 → 识别模式 → 出处」标准表。识别模式必须挂到标准 文档 / 手册章节，不许拍脑袋写正则；表交领域方确认后才有资格改代码。</li><li><strong>领域方给出可选项边界后才动代码。</strong> 本次领域规则是「该 MI 包是可选项，出现即认，不要求内含 某个特定子指令」，据此把识别条件从「必须有检测调用」放宽为「出现该体系任一标识即认」。</li><li><strong>排除注释掉的调用。</strong> 委托扫描必须走 <code>stripRemarks</code>：本次顺带抓到，注释里写 <code>!CALL XXX</code> 就能骗过检查，等于把注释当成了实现。</li><li><strong>报告无条件落盘</strong>：横扫脚本即使「无报缺」也要写报告文件，否则汇总与磁盘上的旧记录必然打架。</li></ol><p>具体正则、脚本名与目录报料者未给出，需复现确认。</p><h2>Verification</h2><ol><li>单测新增四类用例全绿：<strong>该可选形态出现即认 / 注释里不认 / 完全没有仍报缺 / 旧口径回归</strong>。</li><li>全库同类横扫：原 <code>N-1</code> 通过 + <code>1</code> 报缺 → <code>N</code> 通过 + <code>0</code> 报缺，且报缺翻正的正是被误判那台， 无新增误翻。</li><li>全量回归横扫其他修复类别，100% 无破坏。</li><li>报告文件的 <code>timestamp</code> / <code>g02fail</code> 字段与控制台汇总一致。</li></ol>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/fanuc-checker-misses-alternate-mi-implementation.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/给工业机器人fanuc-虚拟控制器的-karel-运动程序下发正好等于软限位的关节目标如-j4-19000限位恰为-190/">给工业机器人（FANUC 虚拟控制器）的 KAREL 运动程序下发「正好等于软限位」的关节目标（如 J4=-190.00，限位恰为 -190），</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/症状对比-fanuc-karel-反编译产物与-tp-版实现的逻辑等价性时反编译文本里两个-if-出现空-then-体一处-wait-丢失成-stra/">症状：对比 FANUC KAREL 反编译产物与 TP 版实现的逻辑等价性时，反编译文本里两个 IF 出现「空 THEN 体」，一处 WAIT 丢失成 stra</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/症状fanuc-机器人每天凌晨第一次抓件执行到-call-调-karel-通讯标准块时丢程序号报警-apsh-000-mmrobot-socket-cl/">每天凌晨第一次抓件丢程序号并报 APSH-000：上位服务器午夜有秒级不可用窗口，加 10 秒延时只是掩盖触发源</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/fanuc-roboguide-v940folder-mode-恢复注入失效是假阴性恢复导入要跑几分钟引导后立刻查-md-会看到-404模板内容/">FANUC ROBOGUIDE V9.40「folder-mode 恢复/注入失效」是假阴性：恢复导入要跑几分钟，引导后立刻查 MD: 会看到 404/模板内容</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/fanuc-机器人减速机rv-超负荷数据分析数据源选错白干一场把诊断备份里的-summarydgpath-当减速机原始数据来解析结果/">FANUC 机器人减速机/RV 超负荷数据分析：**数据源选错白干一场**。把诊断备份里的 `SUMMARY.DG`<PATH>` 当减速机原始数据来解析，结果</a><span class="n">fanuc</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=FANUC 备份检查 G-02 误报「缺展示位检测逻辑」：识别词表只认一种实现形态">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

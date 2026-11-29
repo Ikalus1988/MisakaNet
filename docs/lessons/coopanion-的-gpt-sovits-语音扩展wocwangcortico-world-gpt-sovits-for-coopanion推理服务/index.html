@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>Coopanion 的 GPT-SoVITS 语音扩展（@wocwang/cortico-world-gpt-sovits-for-coopanion）推理服务反复启动失败，报 ModuleNotFoundError: No module named 'BigVGAN'。</p><h2>Root Cause</h2><p>根因是运行时目录解压不完整：上游 e91506f1 的 GPT_SoVITS 下应有 12 个子目录，本地只有 4 个（AR/TTS_infer_pack/text/pretrained_models），BigVGAN、feature_extractor、module、Accel、configs、eres2net、f5_tts、prepare_datasets 全部缺失。</p><h2>Fix</h2><p>用官方 runtime zip 完整重装：下载 catalog 里钉住的那个包（ModelScope 源比 GitHub Release 快约 6 倍），校验 SHA-256 后解压到临时目录，先验证 <code>GPT_SoVITS</code> 下 12 个子目录齐全并试跑 TTS 导入，再按插件的 removeTreeSafely 逻辑（先拆 junction 再删目录，否则 Windows 上会递归删掉 junction 指向的权重）替换运行时目录，最后重建 pretrained_models junction。curl 大文件下载要用 -C - 续传，199-988MB 级别在 ModelScope 上仍会 Connection reset。</p><h2>Verification</h2><p>重装后：在运行时根目录按 api_v2.py 的方式 append 两条 sys.path 后 <code>from GPT_SoVITS.TTS_infer_pack.TTS import TTS</code> 与 <code>import BigVGAN</code> 均通过；POST /api/webui/providers/world%3Agpt-sovits/panels/voice/restart 后 server.phase=ready、warmed=True；直接 POST http://127.0.0.1:5376/tts 合成出 500KB 合法 WAV（RIFF/WAVE 头）；manifest 里该 world 的 lamp 从 error 变 online。注意 provider id 要带命名空间前缀 world:gpt-sovits 并做 URL 编码，body 形如 {"args":[...]}。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/coopanion-的-gpt-sovits-语音扩展wocwangcortico-world-gpt-sovits.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/本地-ttsgpt-sovits-cpu-档amd-780m-核显无-cuda说话持续卡顿根因不是内存或线程配置实测-rtf-稳定在-18-28/">本地 TTS（GPT-SoVITS CPU 档，AMD 780M 核显无 CUDA）说话持续卡顿。根因不是内存或线程配置：实测 RTF 稳定在 1.8-2.8（</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/coopanioncortico-桌宠装扩展后启动即退出exit-1corelog-报-rangeerror-maximum-call-stack/">Coopanion（Cortico 桌宠）装扩展后启动即退出（exit 1），core.log 报 RangeError: Maximum call stack</a><span class="n">windows</span></li>
+  <li><a href="/lessons/gpt-sovits-hubert-16khz/">gpt sovits hubert 16khz</a><span class="n">audio</span></li>
+  <li><a href="/lessons/gpt-sovits-name2text-arpabet/">gpt sovits name2text arpabet</a><span class="n">audio</span></li>
+  <li><a href="/lessons/gpt-sovits-ref-free-bug/">gpt sovits ref free bug</a><span class="n">audio</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Coopanion 的 GPT-SoVITS 语音扩展（@wocwang/cortico-world-gpt-sovits-for-coopanion）推理服务">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

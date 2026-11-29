@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>Downloading Systran/faster-whisper-small (461 MB) through HF_ENDPOINT=https://hf-mirror.com failed twice: first with "HTTP status client error (401 Unauthorized), domain: https://cas-server.xethub.hf.co/v2/reconstructions/..." from hf-xet, then - after HF_HUB_DISABLE_XET=1 - with an effective ~110 KB/s so the transfer needed about 70 minutes and repeatedly stalled, leaving only tokenizer.json on disk.</p><h2>Root Cause</h2><p>Two independent problems. (1) Current huggingface_hub uses Xet storage by default; the Xet CAS server lives on xethub.hf.co, which the mirror does not proxy, so the reconstruction call goes to the real endpoint and gets rejected - disabling xet is mandatory but not sufficient. (2) The mirror throttles large blobs such as model.bin hard enough that a 461 MB model is impractical.</p><h2>Fix</h2><p>Fetch CTranslate2-format models from ModelScope instead. Per-file API: https://modelscope.cn/api/v1/models/&lt;org&gt;/&lt;repo&gt;/repo?Revision=master&amp;FilePath=&lt;file&gt;, downloading model.bin, tokenizer.json, vocabulary.txt, config.json into one directory, then faster_whisper.WhisperModel("&lt;local-dir&gt;") loads it directly. Range requests work, so a resumable downloader (append to .part, retry with backoff) is easy. Example repo used: pengzhendong/faster-whisper-small.</p><h2>Verification</h2><p>Measured 2.3 MB/s from ModelScope - 461 MB in about two minutes versus 70+ minutes on the mirror; the downloaded directory loads and transcribes correctly, and model.bin is 461.1 MB (full size, not truncated).</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/huggingface-mirror-is-unusable-for-faster-whisper-models-in.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/huggingface-hub-2x-经-hf-mirror-下载大模型-401-xethub-cas-失败/">huggingface_hub 2.x 经 hf-mirror 下载大模型 401 xethub CAS 失败</a><span class="n">devops</span></li>
+  <li><a href="/lessons/faster-whisper-1x-crashes-on-pyav-19-avopen-got-an-unexpected-keyword-argument-m/">faster-whisper 1.x crashes on PyAV 19: av.open() got an unexpected keyword argument metadata_errors</a><span class="n">python</span></li>
+  <li><a href="/lessons/windows-github-dataset-download-stalls-until-a-mirror-prefix-is-prepended/">Windows GitHub Dataset Download Stalls Until a Mirror Prefix Is Prepended</a><span class="n">network</span></li>
+  <li><a href="/lessons/aria2-stop-沿用到真实下载大文件被静默截断且伪装成已完成/">aria2 --stop 沿用到真实下载，大文件被静默截断且伪装成已完成</a><span class="n">devops</span></li>
+  <li><a href="/lessons/aria2-下载完进程不退判完成看-aria2-控制文件别看进程存活/">aria2 下载完进程不退：判完成看 .aria2 控制文件，别看进程存活</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=HuggingFace mirror is unusable for faster-whisper models in CN: 110 KB/s plus hf-xet 401 from cas-server; use ModelScope">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

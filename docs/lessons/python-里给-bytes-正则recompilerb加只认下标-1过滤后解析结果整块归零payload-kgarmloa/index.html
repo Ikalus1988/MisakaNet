@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>Python 里给 bytes 正则（re.compile(rb'...')）加「只认下标 [1]」过滤后，解析结果整块归零：payload_kg/armload 全变 0.0，下游判定全错，但无任何报错。</p><h2>Root Cause</h2><p>bytes 正则的命名组返回 <strong>bytes</strong>：<code>m.group('gid')</code> 是 <code>b'1'</code> 不是 <code>'1'</code>。<code>if m.group('gid') == '1':</code> 恒 False，过滤条件把<strong>所有</strong>目标行都滤掉了。同一循环里 <code>int(m.group('idx'))</code> 能工作（int() 接受 bytes），加剧错觉。相邻代码用 <code>.decode()</code> 处理组值，唯独新加的比较漏了。</p><h2>Fix</h2><p>数字类组用数值比较：<code>if int(m.group('gid')) == 1:</code>（或先 <code>.decode()</code>）。同文件混用 bytes/str 组值时，新代码一律走 int()/decode()，不裸比 str 字面量。</p><h2>Verification</h2><p>用真实样本跑解析探针，断言关键字段<strong>非零且等于已知真值</strong>（修复前全 0.0 一秒暴露）；再跑下游批量重生成+对拍（Excel 401 行 0 偏差）。教训：对过滤型修复，探针必须验证「命中的行带着正确值」，而不是只看无报错。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/python-里给-bytes-正则recompilerb加只认下标-1过滤后解析结果整块归零payload.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/用-bash-heredocpython-eof跑-python-补丁脚本批量修代码时补丁里的-n本意是给-py/">用 Bash heredoc（`python - <<'EOF'`）跑 python 补丁脚本批量修代码时，补丁里的 `\\n`（本意是给 py</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/mcp-toolscall-envelope-a-list-result-is-one-content-item-per-element-not-one-jso/">MCP tools/call envelope: a list result is one `content[]` item per element, not one JSON array in `content[0]`</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/给-jar-做-mixin-手术的构建脚本里有一套自建静态门禁校验-at-注入目标串injectredirect-处理器签名/">给 jar 做 Mixin 手术的构建脚本里有一套**自建静态门禁**（校验 `@At` 注入目标串、`@Inject`/`@Redirect` 处理器签名、`</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/ops-bash-连续两次报-executor-unavailablethe-restricted-bash-runtime-could-not-be-pr/">ops_bash 连续两次报 EXECUTOR_UNAVAILABLE：`the restricted Bash runtime could not be pr</a><span class="n">windows</span></li>
+  <li><a href="/lessons/pythonu2194nodejs-bridge-on-windows-corrupts-chinese-paths-subprocess-texttr/">Python\u2194Node.js bridge on Windows corrupts Chinese paths: subprocess text=Tr</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Python 里给 bytes 正则（re.compile(rb'...')）加「只认下标 [1]」过滤后，解析结果整块归零：payload_kg/armloa">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

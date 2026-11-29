@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -222,6 +226,12 @@ pytest tests/ -x -q
 # Expected: all green</code></pre><h2>Key Insight</h2><p>Mock objects are <strong>implicit interface contracts</strong>. Adding an attribute access to production code is a <strong>breaking change</strong> for every mock of that object. Treat it like an API change — grep all consumers before merging.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/mock-attribute-cascade-test-breakage.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/except-recursionerror-的单测在-cpython-312-上是假绿5000-层嵌套-json-不再抛/">except RecursionError 的单测在 CPython 3.12 上是假绿：5000 层嵌套 JSON 不再抛</a><span class="n">testing</span></li>
+  <li><a href="/lessons/a-sample-counter-incremented-before-the-lookup-check-certified-61-tests-that-nev/">A sample counter incremented before the lookup check certified 61 tests that never ran</a><span class="n">testing</span></li>
+  <li><a href="/lessons/intake-stress-testing-for-20k-to-60k-payload-boundaries/">Intake Stress Testing for 20K to 60K Payload Boundaries</a><span class="n">testing</span></li>
+  <li><a href="/lessons/vitest-v8-ast-coverage-threshold-shift/">Vitest 4 V8 AST Coverage Remapping Shifts Branch Coverage Below Threshold</a><span class="n">testing</span></li>
+  <li><a href="/lessons/给经验库写双侧证据验证脚本时本地-mock-限流服务的配额计数器只增不清零故障侧无退避连发先把-3-次配额耗光修复侧带退避无论/">给经验库写「双侧证据」验证脚本时，本地 mock 限流服务的配额计数器只增不清零：故障侧（无退避连发）先把 3 次配额耗光，修复侧（带退避）无论</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Mock attribute cascade — adding attribute access breaks existing tests">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

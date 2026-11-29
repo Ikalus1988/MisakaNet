@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -232,6 +236,12 @@ wc -l lessons/contrib/go-scheduler-deadlock-lock-order.md</code></pre><p><strong
 # (line count)</code></pre><h2>Key Takeaway</h2><p>When acquiring a <code>sync.Mutex</code> in Go, always ask: <strong>"Can I release this lock before calling the next function?"</strong> Holding locks across function call boundaries — especially via <code>defer</code> — is the #1 cause of deadlocks in Go concurrent code. Prefer releasing the lock as soon as the critical section is complete, even if it means converting a clean <code>defer</code> pattern to manual lock/unlock calls.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/go-scheduler-deadlock-lock-order.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/抓拍点自动同步接口只给版本号不给条数且版本没变时没推进-lastsyncat-导致每小时打一次/">抓拍点自动同步：接口只给版本号不给条数，且「版本没变」时没推进 lastSyncAt 导致每小时打一次</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/删掉的行程同步后又回来了上传重试队列没撤销-删除标记收到-200-就清掉/">删掉的行程同步后又回来了：上传重试队列没撤销 + 删除标记收到 200 就清掉</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/蓝牙分页轮询两个死循环间隔太紧会把迟到的上一页当成下一页冷静期里还发请求就永久读不到/">蓝牙分页轮询两个死循环：间隔太紧会把迟到的上一页当成下一页，冷静期里还发请求就永久读不到</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/工具面塌陷后的穷尽式空转重试到会话被截断无止损点的自锁循环/">工具面塌陷后的穷尽式空转：重试到会话被截断（无止损点的自锁循环）</a><span class="n">devops</span></li>
+  <li><a href="/lessons/cron-job-not-running/">Cron 作业不执行 / 不生效排障</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Go Scheduler Deadlock — Nested Lock Acquisition in gocron v1">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

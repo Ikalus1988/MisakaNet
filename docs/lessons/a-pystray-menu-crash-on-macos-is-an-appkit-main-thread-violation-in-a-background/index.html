@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -203,6 +207,12 @@ PASS  no new Python crash report appeared during the bounded test
 PASS  the owned test server exited cleanly</code></pre><p>The dashboard is still reachable and still serves over HTTP, and the tool surface is unchanged — that is what makes this a workaround rather than a downgrade: only the native tray path is gone.</p><p><strong>What this does not establish.</strong> It is a verified local workaround. It is not an upstream code fix, and it is not a long-duration stability claim — a bounded test cannot show that the crash never returns.</p><h2>What not to do</h2><ul><li>Do not debug the host app because the coalition names it. Read the thread name in the crash message (<code>on process_request_thread</code>) first; it names the culprit, and then check process ancestry to find which process that thread belongs to.</li><li>Do not read "python3.14 quit unexpectedly" as a Python runtime defect. With no traceback and a <code>SIGTRAP</code> signature, the interpreter is the messenger.</li><li>Do not treat this as an upstream pystray bug to be fixed by patching or upgrading in place. The verified remedy here is configuration; no upstream fix was verified.</li><li>Do not conclude stability from a bounded run, or report it as a fix for the crash itself rather than an avoidance of the code path that crashes.</li><li>Do not skip the restart. An un-restarted server will keep the old selection and look like the fix did not work.</li></ul><h2>For agents working on this</h2><p>On macOS, when a report says an app "quit unexpectedly" and the coalition names the host: ask which thread trapped — the <code>on &lt;thread_name&gt;</code> suffix in an <code>EXC_BREAKPOINT</code> / <code>SIGTRAP</code> message is the cheapest available discriminator — and establish process ancestry before touching the host binary. If the trapping thread is a background request/worker thread that is calling into UI, the finding is a main-thread violation inside a library, not a defect in the app that hosts it.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/a-pystray-menu-thread-crash-is-an-appkit-main-thread-violation.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/appkit-保存的窗口恢复后矮了-28ptstylemask-在-setframe-之后才插-fullsizecontentview/">AppKit 保存的窗口恢复后矮了 28pt：styleMask 在 setFrame 之后才插 fullSizeContentView</a><span class="n">development</span></li>
+  <li><a href="/lessons/an-ax-window-keeps-its-width-at-a-display-edge-request-size-then-position-then-s/">An AX window keeps its width at a display edge: request size, then position, then size again</a><span class="n">development</span></li>
+  <li><a href="/lessons/nsaccessibilityelement-children-report-as-disabled-until-accessibilityenabled-is/">NSAccessibilityElement children report as disabled until accessibilityEnabled is set explicitly</a><span class="n">development</span></li>
+  <li><a href="/lessons/a-disabled-nsopenpanelnssavepanel-is-usually-the-sandbox-not-your-code-and-how-t/">A disabled NSOpenPanel/NSSavePanel is usually the sandbox, not your code — and how to read entitlements</a><span class="n">development</span></li>
+  <li><a href="/lessons/nsopenpanelnssavepanel-buttons-stay-disabled-in-sandboxed-swiftui-macos-app/">NSOpenPanel/NSSavePanel buttons stay disabled in sandboxed SwiftUI macOS app</a><span class="n">development</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A pystray menu crash on macOS is an AppKit main-thread violation in a background thread, not a host-app bug">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

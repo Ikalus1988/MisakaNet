@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -205,6 +209,12 @@
 }</code></pre><p>四条规则：</p><ol><li><strong><code>content.length === 1</code> 返回单值，<code>&gt; 1</code> 返回数组。</strong> 不要假设"第一个就是全部"。</li><li><strong>用 <code>isError</code> 标志处理错误信封</strong>，而不是把错误项的 <code>text</code> 当数据 <code>JSON.parse</code> 掉。</li><li><strong>保留 <code>structuredContent</code> 分支</strong>：同一份客户端要能读懂不同宿主（以及我们自己的服务端）返回的结构化载荷。</li><li><strong>保留裸对象兼容分支</strong>：测试里的假服务端常常直接返回一个普通对象，而不是完整的 <code>content[]</code> 信封。</li></ol><h2>Verification</h2><ul><li><strong>条数一致</strong>：对同一个 list 工具，分别经 MCP 传输调用与在 Python 里直调，返回的记录条数相等（11 条对 11 条）。</li><li><strong>字段一致</strong>：对 dict 返回的工具，经 MCP 与直调得到的字段一致。</li><li><strong>单测判据</strong>：断言一个含多个 content 项的响应被还原为完整数组（11 项进、11 项出）；单个 content 项的响应仍然返回单值，而不是被包成一层数组。</li><li><strong>失败判据</strong>：把解包改回 <code>JSON.parse(result.content[0].text)</code>，上面第一条就会变成"11 条变 1 条，但没有任何异常"——这正是需要用断言而不是靠"看起来成功"来兜住的地方。</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/mcp-tools-call-content-array-list-truncation.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/mcp-server-direct-handler-testing/">MCP Server 测试 — 直接调用 handler 跳过 stdio 传输</a><span class="n">development</span></li>
+  <li><a href="/lessons/用-bash-heredocpython-eof跑-python-补丁脚本批量修代码时补丁里的-n本意是给-py/">用 Bash heredoc（`python - <<'EOF'`）跑 python 补丁脚本批量修代码时，补丁里的 `\\n`（本意是给 py</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/a-stdio-mcp-recovery-server-and-clihooks-used-different-sqlite-state-stores-alt/">A stdio MCP recovery server and CLI/hooks used different SQLite state stores alt</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/mcp-工具只加到本地-stdio-面没加托管端点远程调用找不到该工具/">MCP 工具只加到本地 stdio 面、没加托管端点：远程调用找不到该工具</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/python-里给-bytes-正则recompilerb加只认下标-1过滤后解析结果整块归零payload-kgarmloa/">Python 里给 bytes 正则（re.compile(rb'...')）加「只认下标 [1]」过滤后，解析结果整块归零：payload_kg/armloa</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=MCP tools/call envelope: a list result is one `content[]` item per element, not one JSON array in `content[0]`">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

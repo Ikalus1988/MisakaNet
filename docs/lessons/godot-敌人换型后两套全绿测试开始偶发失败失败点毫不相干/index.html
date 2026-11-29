@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -200,6 +204,12 @@
   [FAIL] 从上方落下能踩死怪且玩家不死  死亡记录=["被圆头猫哈气", ...]</code></pre><p>"玩家位移 = <strong>-1495</strong>"这种数字一眼就不对：玩家根本没往右走，而是被送回了出生点。</p><h2>Root Cause</h2><p>测试直接加载真实关卡：<code>load("res://Scenes/Levels/Level_01.tscn").instantiate()</code> 再 <code>add_child</code>，而新敌人是<strong>自主移动</strong>的。一次关卡测试的时间线约 <strong>560 帧 ≈ 9.4 秒</strong>，敌人 <code>50px/s</code> 巡逻，足够从 <code>x=360</code> 走到玩家所在的 <code>x≈56</code> → 撞上玩家 → 触发致死。</p><p>也就是说：测试考的是镜头跟随/地形跳跃，却被一个<strong>与考点无关的自主行为</strong>改变了世界状态。表现为"偶发"，是因为胜负取决于测试长度与敌人初始距离的比例 —— 改一帧时序、换一台机器就可能翻转。</p><h2>Fix</h2><ol><li>测试里<strong>冻结</strong>自主行为：加载关卡后遍历敌人组（<code>add_to_group("enemies")</code>），设 <code>process_mode = Node.PROCESS_MODE_DISABLED</code> 或把速度置 0，只测考点；</li><li>需要测敌人行为时，用<strong>独立测试 + 单独实例化一个敌人</strong>，不要和关卡/摄像机测试共享世界；</li><li>断言里带世界状态快照（玩家位置、敌人位置、帧号），下次挂了能立刻看出是谁动了。</li></ol><h2>Verification</h2><p>冻结敌人后连跑 10 次两套测试，10/10 通过（此前偶发红）；单独放开的敌人行为测试仍能抓到"接触致死"；再故意不冻结跑一次应能复现失败 —— 证明"冻结"是那段失败的唯一变量。</p><p>冻结敌人后连跑 10 次两套测试 10/10 通过；不冻结复跑可复现失败；独立敌人测试仍能抓到接触致死</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/godot-new-enemy-turns-green-tests-flaky.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/godot-无头自检永远不出结果行只能手动-kill-pid/">Godot 无头自检永远不出结果行，只能手动 kill PID</a><span class="n">development</span></li>
+  <li><a href="/lessons/godot-无头自检不出结果行进程活着90-秒也不退出/">Godot 无头自检不出结果行：进程活着、90 秒也不退出</a><span class="n">development</span></li>
+  <li><a href="/lessons/三个导入入口喂进的文件集合不同同一份备份判定不同空输入必须报错/">三个导入入口喂进的文件集合不同，同一份备份判定不同：空输入必须报错</a><span class="n">development</span></li>
+  <li><a href="/lessons/扩展名声明表与收集白名单各写各的同类事故第三次复发下游必须同源派生双向契约测试/">扩展名声明表与收集白名单各写各的，同类事故第三次复发：下游必须同源派生＋双向契约测试</a><span class="n">development</span></li>
+  <li><a href="/lessons/识别规则照应该怎么命名写正则横扫真实语料时漏检与误报一起爆发/">识别规则照「应该怎么命名」写正则，横扫真实语料时漏检与误报一起爆发</a><span class="n">development</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Godot 敌人换型后两套全绿测试开始偶发失败：失败点毫不相干">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

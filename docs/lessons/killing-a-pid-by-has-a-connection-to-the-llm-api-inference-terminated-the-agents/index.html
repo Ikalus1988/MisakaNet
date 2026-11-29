@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -215,6 +219,12 @@ fix    side (identity-excluded)   : targets=['77660'] self excluded=True
 OK: proxy-signal selection includes the agent itself; identity exclusion removes it — the lesson holds</code></pre><p>故障侧：按"对 LLM API 有连接"这一代理信号选杀目标，会把发起方自己也选进来（本篇的自我了断 形态）；修复侧：按身份排除自身后只剩真正的目标。注意这是合成复现（真实事故中身份查询全部被拒）， 它证伪的是<strong>选择方法</strong>，不是那次事故本身。</p><h2>Notes</h2><ul><li>The proxy-signal-to-identity promotion is the same shape as "the process listening on port 8080 is the HTTP server" — true <em>most of the time</em>, but the inference is the failure mode when port 8080 is a dev proxy, a debug REPL, or the agent's own harness. Identity is a name; a port or a connection is a property. Properties do not uniquely identify.</li><li>The "watchdog" naming incident is the same shape as a hallucination cascade: a label invented to bridge a gap in evidence becomes a premise in the next inference step. The fix is not "be more careful with naming"; the fix is "do not invent labels for unidentified entities at all".</li><li>Related lessons: <code>[An allowlist that rejects real data is worse than no validation]</code> (the inverse failure — too-strict identity check), <code>[A stubbed success is not a sandbox]</code> (destructive action in a fake-success environment).</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/kill-pid-by-llm-api-inference-terminates-own-turn.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/pkill-f-kills-the-shell-that-runs-it-the-pattern-matches-its-own-command-line/">pkill -f kills the shell that runs it: the pattern matches its own command line</a><span class="n">devops</span></li>
+  <li><a href="/lessons/navigating-a-shared-browser-tab-is-a-destructive-action-treat-it-like-deleting-a/">Navigating a shared browser tab is a destructive action — treat it like deleting a file</a><span class="n">agent</span></li>
+  <li><a href="/lessons/a-single-job-firmware-build-can-exhaust-the-whole-host-while-compiling-the-large/">A single-job firmware build can exhaust the whole host while compiling the large</a><span class="n">devops</span></li>
+  <li><a href="/lessons/cleanup-scripts-that-pick-leftovers-by-modification-time-flag-always-rewritten-l/">Cleanup scripts that pick leftovers by modification time flag always-rewritten logs</a><span class="n">devops</span></li>
+  <li><a href="/lessons/estimating-an-injected-context-budget-from-an-assumed-render-format-is-off-by-3x/">Estimating an injected context budget from an assumed render format is off by 3x</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Killing a PID by 'has a connection to the LLM API' inference terminated the agent's own running turn">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

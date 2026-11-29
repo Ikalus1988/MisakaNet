@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -240,6 +244,12 @@ print('Isolation OK')
 "</code></pre><h2>Prevention</h2><ul><li>Always pair model ID with provider name in config files</li><li>Log the resolved model ID + endpoint at startup to catch mismatches early</li><li>Don't assume model IDs are portable across providers — verify against each provider's model list</li><li>Use a config validator that checks model ID format matches the declared provider</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/vertex-gemini-model-id-naming.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/vertex-ai-streaming-response-sse/">Vertex AI Streaming: Robust SSE Chunk Assembly and Buffer Handling</a><span class="n">llm</span></li>
+  <li><a href="/lessons/json-schema-boolean-subschema-means-any-value/">A JSON Schema `"key": true` says "any value allowed" — not "set it to true"</a><span class="n">devops</span></li>
+  <li><a href="/lessons/aider-litellm-model-name-rejection/">Aider via LiteLLM rejects standard Anthropic model names</a><span class="n">devops</span></li>
+  <li><a href="/lessons/vertex-ai-cost-attribution-bigquery-billing-gemma/">Vertex AI 成本归因：BigQuery billing exports + traces + Gemma 混合计费</a><span class="n">devops</span></li>
+  <li><a href="/lessons/the-502-was-not-the-gateway-a-go-struct-expected-a-string-and-the-model-returned/">The 502 was not the gateway: a Go struct expected a string and the model returned an array</a><span class="n">go</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Vertex AI vs Gemini model ID naming conventions differ">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

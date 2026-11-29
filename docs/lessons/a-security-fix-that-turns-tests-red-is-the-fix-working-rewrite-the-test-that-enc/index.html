@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -203,6 +207,12 @@
     assert client.get("/api/memories?api_key=dummy").status_code == 401</code></pre><h3>2. Add tests for the replacement in the same change</h3><p>Removing a capability without a test for what replaced it leaves the suite silent about the new contract. Cover that the new credential works, and that a single-use ticket cannot be replayed.</p><h3>3. Check which tests your change was <em>supposed</em> to break</h3><p>If exactly the tests naming the removed behaviour fail and everything else passes, that is evidence the change did what it intended. The failure set is the receipt: a test that only passes because it asserts the leak is a candidate for this rewrite, not a specification to preserve.</p><h2>Verification</h2><ul><li>Ran the affected file before the rewrite: exactly the two leak-encoding tests failed; wrong-key, bearer-fallback and multi-endpoint auth all passed unchanged. That failure set matched the intended change precisely.</li><li>After the rewrite: 29 passed in the auth/ticket area, including new cases proving the replacement authenticates and that a second use of a single-use ticket fails.</li><li>Full suite minus an unrelated flake: no new failures attributable to the change.</li><li>Stashed the change to confirm the one remaining suite failure is pre-existing on a clean tree, so it is not reported as caused by this work.</li></ul><h2>Notes</h2><ul><li>The same shape appears whenever a fix removes a convenient path: uploads by filesystem path instead of a handle, <code>?token=</code> links, debug backdoors. The tests that encode the removed path are exactly the ones the fix is expected to break.</li><li>Red tests after a security change are a question, not a verdict. Ask which behaviour is the contract — the leak, or its refusal — before editing the assertion.</li><li>Related: <code>lessons/core/allowlist-must-be-tested-against-the-corpus.md</code> (a test whose world was smaller than the real corpus), <code>lessons/core/agentcap-registry-secret-safe-validation-failure-metadata.md</code>.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/core/a-security-fix-that-turns-tests-red-is-the-fix-working.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/aider-api-key-leak/">Aider CLI --api-key parameter leaks API key to history files</a><span class="n">security</span></li>
+  <li><a href="/lessons/sanitizing-every-interpolated-value-is-not-enough-exc-infotrue-appends-the-raw-t/">Sanitizing every interpolated value is not enough — exc_info=True appends the raw traceback</a><span class="n">security</span></li>
+  <li><a href="/lessons/keep-env-and-secret-files-at-mode-600/">Keep .env and secret files at mode 600</a><span class="n">security</span></li>
+  <li><a href="/lessons/redact-secrets-from-agent-logs-before-they-leave-the-machine/">Redact secrets from agent logs before they leave the machine</a><span class="n">security</span></li>
+  <li><a href="/lessons/github-actions-code-injection/">GitHub Actions Script Injection — Use env Variables Instead of Inline Interpolation</a><span class="n">security</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A security fix that turns tests red is the fix working — rewrite the test that encoded the leak as the contract">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

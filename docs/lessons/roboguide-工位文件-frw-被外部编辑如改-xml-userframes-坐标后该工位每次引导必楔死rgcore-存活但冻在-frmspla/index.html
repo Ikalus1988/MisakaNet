@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>ROBOGUIDE 工位文件 .frw 被外部编辑（如改 XML UserFrames 坐标）后，该工位每次引导必楔死：RGCore 存活但冻在 frmSplash、CPU≈0、Responding=True（假活）、Robot_1/services.txt 不重写、logfile.txt 无新写入；屏幕上弹「工作单元文件的校验与不正确。在ROBOGUIDE的外部编辑文件时发生。请尝试从工作单元目录内的备份重新加载。」模态框。误导性极强：若多个工位都被外改过，症状是「全机工位同死」，极易误判为环境层故障（服务链楔死/授权过期/终端安全软件劣化），实测服务重启、授权重放均无效。</p><h2>Root Cause</h2><p>.frw 内嵌文件校验和，外部字节修改（即使只是加 XML 属性）破坏校验和；RGCore 加载时校验失败弹模态框，该框卡住加载线程走不完引导链（弹窗本身非致命，关掉后加载只走半步仍僵死）。A/B 单变量实锤：同一工位同一环境，.frw 原件引导全绿（RELAUNCH-OK），外改版必楔；唯一变量 = 外改。</p><h2>Fix</h2><p>① 修复 = 把工位目录内的备份拷回（*.frw.pocbak / *.frw.save / 原始副本覆盖 .frw），引导立即恢复；② 外改 .frw 路线的前置是破解校验和算法（未破），或改走 ROBOGUIDE 内部通道（程序内设值 + RG 自保存，校验和由 RG 维护）。诊断要点：弹窗文本直接点名根因；对照实验「原件 vs 外改」单变量钉死；排查多实例同死时先确认对照工位没被同一种外改污染。</p><h2>Verification</h2><p>还原 .frw 备份后 restart_workcell --relaunch 600s 内 RELAUNCH-OK；重放同一处外改后同法楔死并弹同款校验和对话框（A/B 可重复）。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/roboguide-工位文件-frw-被外部编辑如改-xml-userframes.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/roboguide-多工位克隆共存时所有克隆的窗口标题显示同一个-frw-文件名例如克隆自同一母壳的多个工位窗口标题逐字相同按标题驱动的自动化截图/">ROBOGUIDE 多工位克隆共存时，所有克隆的窗口标题显示同一个 .frw 文件名（例如克隆自同一母壳的多个工位窗口标题逐字相同），按标题驱动的自动化（截图/</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/roboguide-虚拟机器人v94x硬杀控制器进程taskkill-rgcorefrvirtual-等后再引导控制器进入冷/">ROBOGUIDE 虚拟机器人（V9.4x）硬杀控制器进程（taskkill RGCore/frvirtual 等）后再引导，控制器进入「**冷</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/in-roboguide-vrc-a-batch-of-single-pose-karel-positioning-programs-mo/">In ROBOGUIDE VRC, a batch of single-pose KAREL positioning programs (MO</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/listing-a-directory-on-an-embedded-controller-can-be-the-one-operation-that-kill/">Listing a directory on an embedded controller can be the one operation that kills it</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/fanuc-roboguide-v940folder-mode-恢复注入失效是假阴性恢复导入要跑几分钟引导后立刻查-md-会看到-404模板内容/">FANUC ROBOGUIDE V9.40「folder-mode 恢复/注入失效」是假阴性：恢复导入要跑几分钟，引导后立刻查 MD: 会看到 404/模板内容</a><span class="n">fanuc</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=ROBOGUIDE 工位文件 .frw 被外部编辑（如改 XML UserFrames 坐标）后，该工位每次引导必楔死：RGCore 存活但冻在 frmSpla">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

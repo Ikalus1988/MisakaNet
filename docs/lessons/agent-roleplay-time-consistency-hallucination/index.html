@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -367,6 +371,12 @@ test_governor()
 "</code></pre><h2>Notes</h2><ul><li>Reference upstream issue and dialogue state discussion: <a href="https://github.com/langchain-ai/langchain/issues">LangChain Conversational Memory</a> and <a href="https://docs.langchain.com/docs/use_cases/chatbots">Temporal Grounding in Dialogue</a>.</li><li>When integrating with vector memory retrieval, use the normalized <code>in_universe_epoch</code> or <code>elapsed_real_seconds</code> to compute exponential recency decay scores rather than raw cosine distance alone.</li><li>For multi-user channels or Discord bots where users reside in distinct timezones, store user-specific offsets and inject local wall-clock representations alongside standard UTC anchors.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/agent-roleplay-time-consistency-hallucination.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/agent-prompt-preset-template-governance/">Prompt Preset Governance: Schema Validation and Immutable Versioning</a><span class="n">agent</span></li>
+  <li><a href="/lessons/prompt-cache-prefix-invalidation-causes-location-hallucination-in-roleplay/">Prompt cache prefix invalidation causes location hallucination in roleplay</a><span class="n">llm</span></li>
+  <li><a href="/lessons/normalize-mixed-types-in-linksjson-pack-manifests/">Normalize mixed types in links.json pack manifests</a><span class="n">devops</span></li>
+  <li><a href="/lessons/validate-json-agent-inputs-with-a-minimal-schema-check/">Validate JSON agent inputs with a minimal schema check</a><span class="n">python</span></li>
+  <li><a href="/lessons/把答案是给-ppt-用的读成把答案做成-ppt交付形态要在开工前确认/">把「答案是给 PPT 用的」读成「把答案做成 PPT」：交付形态要在开工前确认</a><span class="n">agent</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Mitigating Time Consistency Hallucinations in Conversational Roleplay Agents">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

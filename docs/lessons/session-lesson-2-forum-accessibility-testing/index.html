@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -219,6 +223,12 @@ const { chromium } = require('playwright');
 echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected Output:</strong> command completes without error, then <code>Verification passed</code> is printed. (Checks: <code>for site in news.ycombinator.com dev.to lobste.rs juejin.cn reddit.com; do</code>)</p><h2>Notes</h2><ul><li>先测试可达性，再写抓取逻辑</li><li>Reddit/SO/V2EX 在中国大陆被墙，不要浪费时间尝试</li><li>Source: practical-experience</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/session-lesson-2-forum-accessibility-testing.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/multi-forum-scraping-architecture/">Multi-Forum Scraping Architecture — API vs Playwright</a><span class="n">devops</span></li>
+  <li><a href="/lessons/session-lesson-4-playwright-forum-selectors/">Playwright Forum Selectors — WoltLab/IPS/Common Patterns</a><span class="n">devops</span></li>
+  <li><a href="/lessons/session-lesson-3-lobsters-json-api/">Lobsters JSON API — Structured Tech Forum Scraping</a><span class="n">devops</span></li>
+  <li><a href="/lessons/nsaccessibilityelement-children-report-as-disabled-until-accessibilityenabled-is/">NSAccessibilityElement children report as disabled until accessibilityEnabled is set explicitly</a><span class="n">development</span></li>
+  <li><a href="/lessons/agent-web-access-toolchain-selection/">Agent Web Access Toolchain — 7 Libraries for Reliable Forum Scraping</a><span class="n">agent</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Forum Accessibility Testing — Systematic Reachability Check">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -179,6 +179,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -200,6 +204,12 @@
 }</code></pre><h3>2. Use Honest Framing</h3><ul><li>❌ "Benchmark shows +31% improvement with lessons"</li><li>✅ "Search retrieval probe shows lessons can be found for 5/5 scenarios"</li></ul><h3>3. Separate Concerns</h3><table><thead><tr><th>Component</th><th>Real</th><th>Simulated</th></tr></thead><tbody><tr><td>Lesson search</td><td>✅</td><td>—</td></tr><tr><td>Task execution</td><td>❌</td><td>Hardcoded</td></tr><tr><td>Result verification</td><td>❌</td><td>Hardcoded</td></tr></tbody></table><h3>4. Provide Path Forward</h3><p>"This is a search validation tool, not a real benchmark. To make it a real benchmark, you need sandboxed environment + agent execution framework + result verification."</p><h2>Verification</h2><pre><code class="language-bash">python3 scripts/search_knowledge.py "test query"</code></pre><p><strong>Expected Output:</strong></p><pre><code>Found</code></pre><h2>Related</h2><ul><li>PR #479 review feedback</li><li><code>pr-strategy.md</code> — External PR strategy</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/benchmark-honesty-simulated-vs-real.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/mcp-server-testing-patterns-ru/">Паттерны тестирования MCP серверов — прямой вызов обработчика</a><span class="n">development</span></li>
+  <li><a href="/lessons/把答案是给-ppt-用的读成把答案做成-ppt交付形态要在开工前确认/">把「答案是给 PPT 用的」读成「把答案做成 PPT」：交付形态要在开工前确认</a><span class="n">agent</span></li>
+  <li><a href="/lessons/a-permission-classifier-refused-to-run-cloned-repo-code-so-the-minimal-implement/">A permission classifier refused to run cloned repo code, so the minimal implementation was written from scratch</a><span class="n">agent</span></li>
+  <li><a href="/lessons/navigating-a-shared-browser-tab-is-a-destructive-action-treat-it-like-deleting-a/">Navigating a shared browser tab is a destructive action — treat it like deleting a file</a><span class="n">agent</span></li>
+  <li><a href="/lessons/agent-error-handling-hi/">एजेंट त्रुटि हैंडलिंग — पुनर्प्रयास और फॉलबैक पैटर्न</a><span class="n">agent</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Benchmark Honesty — Distinguishing Simulated vs Real Results">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

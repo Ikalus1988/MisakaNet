@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -244,6 +248,12 @@ function normalizeRow(row) {
    if (-not $?) { Copy-Item 'C:\Users\&lt;user&gt;\.dsh\.memos-shim-test\shim-index.js' 'C:\Users\&lt;user&gt;\.dsh\profiles\desktop\node_modules\better-sqlite3\lib\index.js' -Force }</code></pre><p>Independently re-verified in this repository's CI machine (node 24.22.0, no Electron): the driver gaps reproduce exactly as documented — an undeclared key throws <code>ERR_INVALID_STATE</code> (it throws even when the statement declares no named parameters at all), <code>setAllowBareNamedParameters(true)</code> does <strong>not</strong> permit undeclared keys, a lock conflict is <code>code: ERR_SQLITE_ERROR, errcode: 5</code>, a UNIQUE violation is <code>errcode: 2067</code>, and a stored blob round-trips as <code>Uint8Array</code> with <code>Buffer.isBuffer() === false</code>.</p><h2>Notes</h2><ul><li><strong>Scope of the evidence.</strong> The failing code path (the plugin's <code>embedding_retry_queue.js</code>, <code>connection.js</code>) lives in the reporter's installed app, not in this repository; a repo-wide search for <code>memos-local-plugin</code> and <code>better-sqlite3</code> returns nothing. Line numbers and log filenames are as reported. The driver-level gaps themselves were re-verified here against plain <code>node:sqlite</code> (see Verification item 6), so the portable part of this lesson is the driver-semantics table, not the Windows-specific paths.</li><li><code>status</code> is as-reported from the original intake's verification flow (32/32 smoke suite and the E2E were re-run after the shim landed; the crash logs stopped). This repository does not run that suite.</li><li><code>setAllowUnknownNamedParameters(true)</code> is the driver's own opt-in to ignore extras, but it is not a fix: a shim's job is compatibility, and "filter in the bridge" keeps the two drivers' contract in one place instead of demanding the plugin call an API the real better-sqlite3 does not have.</li><li>The generic lesson: <strong>a compatibility layer must normalize semantics, not just signatures.</strong> Three one-line behaviors (param filtering, code mapping, blob class) were each invisible until an unrelated feature (retry queue, vector search) exercised them at scale.</li><li>Related: <code>lessons/contrib/wsl-ntfs-sqlite-update-100x-slower.md</code> (another SQLite-driver-side surprise), <code>lessons/contrib/openclaw-session-row-entry-updatedat-mismatch.md</code> (SQLite triggers fighting an outside edit).</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/core/node-sqlite-shim-undeclared-named-parameters.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/an-electron-apps-cookie-sqlite-cannot-be-read-while-it-runs-and-no-non-admin-tri/">An Electron app's cookie SQLite cannot be read while it runs, and no non-admin trick bypasses the lock</a><span class="n">windows</span></li>
+  <li><a href="/lessons/qlimit-得到-nan-slice00-接口静默返回空数组日志干干净净/">+q.limit 得到 NaN → slice(0,0) → 接口静默返回空数组，日志干干净净</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/反向代理后面-remoteaddress-永远是-127001按-ip-限流实际变成了全局限流/">反向代理后面 remoteAddress 永远是 127.0.0.1：按 IP 限流实际变成了全局限流</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/抓拍点自动同步接口只给版本号不给条数且版本没变时没推进-lastsyncat-导致每小时打一次/">抓拍点自动同步：接口只给版本号不给条数，且「版本没变」时没推进 lastSyncAt 导致每小时打一次</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/设备名直接拼路径-路径穿越device-能读到-docker-根目录/">设备名直接拼路径 = 路径穿越：?device=.. 能读到 Docker 根目录</a><span class="n">nodejs</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A node:sqlite shim for better-sqlite3 must filter undeclared named parameters">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

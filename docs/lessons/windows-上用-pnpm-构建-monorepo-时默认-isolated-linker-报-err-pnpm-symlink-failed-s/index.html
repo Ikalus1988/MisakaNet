@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>Windows 上用 pnpm 构建 monorepo 时，默认 isolated linker 报 <code>[ERR_PNPM_SYMLINK_FAILED] [symlinkAllModules] Maximum call stack size exceeded</code>；改用 <code>--config.node-linker=hoisted</code> 能装完，但顶层被提升成 entities@4.5.0，vite 8 构建报 <code>"./decode" is not exported under the conditions ["node","default","import"] from package entities</code>。</p><h2>Root Cause</h2><p>hoisted linker 不再保留每个包的隔离依赖版本，某个依赖需要 entities@6（导出 <code>./decode</code>）却被解析到顶层 4.5.0。之前那次 isolated 安装是在一个残留的旧 node_modules 上进行的，pnpm 认为状态一致（Already up to date），没有真正重建链接。</p><h2>Fix</h2><ol><li>把旧依赖目录整体挪走：<code>mv node_modules node_modules.hoisted</code>（在 Windows 深路径下直接 <code>rm -rf</code> 会 <code>fts_read failed</code>）；</li><li>再跑一次 <code>pnpm install --config.node-linker=isolated</code>，让 pnpm 从零建立隔离树（大仓约 500 个包，几秒完成）；</li><li><code>pnpm build:all</code> 前确保 <code>pnpm</code> 在 PATH 上（构建脚本里 <code>prepare: pnpm run build</code> 会调用它）；沙箱环境下 pnpm 跑 lifecycle 会 <code>spawn EPERM</code>，需在完全权限下构建。</li></ol><h2>Verification</h2><p><code>pnpm build:all</code> 输出各包 <code>✓ built</code>，产物 <code>dist/index.mjs</code> 可 <code>node dist/index.mjs</code> 启动，WebUI 端口 HTTP 200。</p><p>pnpm build:all 全部包构建成功，dist/index.mjs 启动后 WebUI 返回 200</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/windows-上用-pnpm-构建-monorepo-时默认-isolated-linker-报-err-pnpm.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/codex-on-windows-floods-logs-about-twice-per-second-while-a-thread-is-running/">Codex on Windows floods logs about twice per second while a thread is running: `</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-上-git-bash-与原生-python-混用时bash-重定向写到-path-成功紧接着-windows-pyth/">Windows 上 Git Bash 与原生 Python 混用时：Bash 重定向写到 `<PATH> 成功，紧接着 Windows Pyth</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-上启动-electron-桌面应用antigravity-2360升级安装后进程秒退exitcode9窗口一闪即没只有把-st/">Windows 上启动 Electron 桌面应用（Antigravity 2.36.0，升级安装后）进程秒退，ExitCode=9，窗口一闪即没。只有把 st</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-守护脚本-start-watchdogbatagy-watchdog直接双击命令行启动时报已在运行中-pid-28096跳/">Windows 守护脚本 `start-watchdog.bat`（agy-watchdog）直接双击/命令行启动时报「已在运行中 (PID: 28096)，跳</a><span class="n">windows</span></li>
+  <li><a href="/lessons/pythonwexe-scheduled-task-unguarded-sysstdout-reconfigure-at-module-top-lev/">pythonw.exe + scheduled task: unguarded sys.stdout reconfigure at module top lev</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Windows 上用 pnpm 构建 monorepo 时，默认 isolated linker 报 `[ERR_PNPM_SYMLINK_FAILED] [s">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

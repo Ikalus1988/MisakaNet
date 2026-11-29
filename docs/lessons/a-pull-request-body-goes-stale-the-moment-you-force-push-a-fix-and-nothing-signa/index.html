@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -198,6 +202,12 @@ grep -nE 'pass [0-9]+|fail [0-9]+|coverage|exits [0-9]' /tmp/body.md
 # then re-run each claim and compare it with the actual output</code></pre><p>The reporter's command block is cut off after this point (<code># t…</code>); the remaining procedure was not given and needs to be reproduced.</p><h2>Verification</h2><p>Reporter's criterion: grep the body for the symbols and counts it claims, re-run them, and confirm that every identifier named in the body appears in the current diff. A body that names a symbol the diff no longer contains, or quotes a count the suite no longer produces, is stale — and it is stale in the direction that wastes a reviewer's attention, because the reviewer will look for code that is not there.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/pr-body-stale-after-force-push.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/before-reviving-a-stale-pr-check-each-half-against-current-upstream/">Before reviving a stale PR, check each half against current upstream</a><span class="n">github</span></li>
+  <li><a href="/lessons/dco-signoff-force-push-pitfall/">DCO Signoff Lost During Force Push</a><span class="n">devops</span></li>
+  <li><a href="/lessons/cubic-ai-vs-pr-genius/">Cubic AI and PR Genius Comparison</a><span class="n">devops</span></li>
+  <li><a href="/lessons/批量替换脚本先用条件判断某个替换点没找到就-processexit1但此时前面的替换只改了内存里的字符串还没-writefilesync脚本退/">批量替换脚本先用条件判断「某个替换点没找到」就 process.exit(1)，但此时前面的替换只改了内存里的字符串、还没 writeFileSync——脚本退</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/章节重组后交叉引用全部悬空重构前先提取引用图收尾用差集断言卡住/">章节重组后交叉引用全部悬空：重构前先提取引用图，收尾用差集断言卡住</a><span class="n">development</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A pull request body goes stale the moment you force-push a fix, and nothing signals it">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

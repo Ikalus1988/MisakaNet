@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -199,6 +203,12 @@ wc -l lessons/contrib/static-page-width-consistency.md</code></pre><p><strong>Ex
 # (line count)</code></pre><h2>反思</h2><p>静态页面的视觉统一性首先来自<strong>宽度的一致性</strong>。如果每个组件都有自己的 max-width，用户会明显感到"拼凑感"：</p><ol><li><strong>内容区块应直接继承容器宽度</strong>——不要重复定义宽度约束</li><li><strong>特殊元素才使用独立 max-width</strong>——弹窗、代码块、侧边栏需要差异化</li><li><strong>响应式设计时统一在容器层做 breakpoint</strong>——而不是每个组件各自响应</li><li><strong>CSS 中 "显式宽度越少，维护成本越低"</strong>——继承比覆盖更稳定</li></ol>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/static-page-width-consistency.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/astro-dev-serves-the-updated-css-but-the-page-screenshot-still-renders-the-old-s/">Astro dev serves the updated CSS but the page screenshot still renders the old style</a><span class="n">frontend</span></li>
+  <li><a href="/lessons/a-widget-font-looked-larger-after-f5-because-the-browser-served-a-stale-plugin-b/">A widget font looked larger after F5 because the browser served a stale plugin bundle</a><span class="n">frontend</span></li>
+  <li><a href="/lessons/css-z-index-stacking-context-modal/">CSS z-index Not Working — Stacking Context Inversion in Modal Overlays</a><span class="n">frontend</span></li>
+  <li><a href="/lessons/knowledge-graph-ux-patterns-from-high-star-projects/">knowledge graph ux patterns from high star projects</a><span class="n">frontend</span></li>
+  <li><a href="/lessons/双击-ps1-不会执行交付双击运行的脚本给用户可能一条都没跑/">双击 .ps1 不会执行：交付"双击运行"的脚本给用户，可能一条都没跑</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=static page width consistency">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

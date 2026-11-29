@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -272,6 +276,12 @@ echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected
     }</code></pre><h2>Notes</h2><ul><li>V2EX is a popular forum in the Chinese-speaking developer community (similar to HN but China-focused).</li><li>V2EX's API has been historically "open" (no auth required for hot list), but per-topic details have always been flaky.</li><li>The agent-reach tool includes V2EX as a "no-config" channel, but its implementation uses r.jina.ai under the hood (per the agent-reach source code).</li><li>For high-volume scraping: cache r.jina.ai results, set User-Agent, throttle requests.</li></ul><h2>Related Sources</h2><ul><li>agent-reach source: https://github.com/Panniantong/Agent-Reach (V2EX implementation uses r.jina.ai)</li><li>V2EX API doc (community-maintained): https://www.v2ex.com/help/api</li><li>Jina Reader: https://jina.ai/reader/</li><li>Real incident: lesson fetching from V2EX 2026-07-03T00:42 GMT+8</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/lesson-09-v2ex-api-show-endpoint-unstable.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/lesson-06-git-push-credential-helper-403/">Git Push to Fork Repo: 'Permission Denied to Other User' — Wrong PAT Selected by Helper</a><span class="n">devops</span></li>
+  <li><a href="/lessons/lesson-07-uv-venv-seed-fix-no-pip/">Ubuntu WSL Python venv Missing pip — uv venv --seed Fixes Without sudo</a><span class="n">devops</span></li>
+  <li><a href="/lessons/lesson-08-pip-https-proxy-clash/">pip install HTTPS Timeout from WSL — Prepend HTTPS_PROXY=http://172.19.128.1:7890</a><span class="n">devops</span></li>
+  <li><a href="/lessons/lesson-10-agent-reach-doctor-baseline/">Agent-Reach v1.5.0 doctor Baseline: 4/15 Channels Available Without Login</a><span class="n">development</span></li>
+  <li><a href="/lessons/suggested-lesson-title-a-two-line-config-question-turned-into-asar-archaeology/">Suggested lesson title: "A two-line config question turned into asar archaeology</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=V2EX API /api/topics/show.json Unstable — Use r.jina.ai Instead">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

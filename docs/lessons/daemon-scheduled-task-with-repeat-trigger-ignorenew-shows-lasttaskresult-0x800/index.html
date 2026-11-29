@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>Daemon scheduled task with repeat trigger + IgnoreNew shows LastTaskResult 0x800710E0 forever — keepalive heartbeat, not failure. A resident-daemon Windows scheduled task configured with a repetition trigger (e.g. every 5 minutes) plus MultipleInstances=IgnoreNew shows LastTaskResult=0x800710E0 (ERROR_REQUEST_REFUSED) constantly, with LastRunTime refreshing at every trigger, while the daemon process is actually alive and serving.</p><h2>Root Cause</h2><p>while the instance is already running, every trigger fire is refused by design; the scheduler records the refusal as the "last result". It is the watchdog heartbeat working correctly — only when the process dies does the next trigger start a replacement instance.</p><h2>Fix</h2><p>Keep the design exactly as is and add the task to the patrol/whitelist list with a note. Do NOT remove the repetition trigger, do NOT switch MultipleInstances policy, do NOT "repair" the result code — any of those kills self-healing (a dead process would never be revived). Longer intervals only stretch revival time.</p><h2>Verification</h2><p>Proof triple: (1) Task History event #322 "task not started, an instance already running" at each trigger; (2) daemon process alive (port answers); (3) after killing the process the next trigger starts a new instance. Case: an email adapter task "refused" every 5 min for days while delivering mail normally.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/daemon-scheduled-task-with-repeat-trigger-ignorenew-shows.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/an-asynchronous-task-list-read-returned-the-old-items-after-a-visible-unavailabl/">An asynchronous task-list read returned the old items after a visible unavailabl</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/codex-daemon-restart-refused-while-a-standalone-app-server-was-answering-on-the/">Codex daemon restart refused while a standalone app-server was answering on the</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/a-task-can-be-marked-complete-after-a-rejected-mobile-push-even-though-the-auto/">A task can be marked complete after a rejected mobile push, even though the auto</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/dsh-hindsight-插件守护进程反复-daemon-start-timeout-180s9077-econnrefuseduvx-hindsight-e/">DSH Hindsight 插件守护进程反复 `daemon start timeout (180s)`、9077 ECONNREFUSED：uvx `hindsight-embed@latest` 每次冷启动都要重解析索引并整包重装</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/docker-desktop-unable-to-start-on-windows-when-wslexe-is-broken-use-docker-engin/">Docker Desktop "unable to start" on Windows when wsl.exe is broken: use Docker Engine inside a WSL2 distro</a><span class="n">docker</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Daemon scheduled task with repeat trigger + IgnoreNew shows LastTaskResult 0x800">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -198,6 +202,12 @@
 }</code></pre><p>这样新进程挂在 WmiPrvSE.exe 下，与调用方 shell 没有隶属关系；之后关掉黑窗口只关窗口。</p><p>注意两点：</p><ol><li>CommandLine 里路径含空格要自己加引号（WMI 不会替你加）；</li><li>必须显式给 CurrentDirectory，否则会用系统目录，应用可能读不到自己的相对路径资源。</li></ol><h2>Verification</h2><p>拉起后查 Get-CimInstance Win32_Process -Filter "ProcessId=&lt;pid&gt;" 的 ParentProcessId，应该不是当前 shell 的 PID；然后关掉启动它的那个控制台窗口，目标进程仍然在运行。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/关闭脚本的黑窗口会把-start-process-拉起的子进程一起杀掉.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/wmi-拉起的进程工作目录是-system32pnpm-报-err-pnpm-no-pkg-manifest/">WMI 拉起的进程工作目录是 system32：pnpm 报 ERR_PNPM_NO_PKG_MANIFEST</a><span class="n">devops</span></li>
+  <li><a href="/lessons/用-wmi-脱离父子关系的守卫进程仍会随宿主退出被杀别指望等宿主死了再干活/">用 WMI 脱离父子关系的守卫进程，仍会随宿主退出被杀：别指望"等宿主死了再干活</a><span class="n">devops</span></li>
+  <li><a href="/lessons/双击-ps1-不会执行交付双击运行的脚本给用户可能一条都没跑/">双击 .ps1 不会执行：交付"双击运行"的脚本给用户，可能一条都没跑</a><span class="n">devops</span></li>
+  <li><a href="/lessons/powershell-51-把无-bom-的-utf-8-ps1-按-ansi-读脚本静默退出零日志/">PowerShell 5.1 把无 BOM 的 UTF-8 .ps1 按 ANSI 读：脚本静默退出、零日志</a><span class="n">devops</span></li>
+  <li><a href="/lessons/脱离父子关系的脚本仍随宿主退出被杀别指望等宿主关掉再干活/">脱离父子关系的脚本仍随宿主退出被杀：别指望“等宿主关掉再干活”</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=关闭脚本的黑窗口会把 Start-Process 拉起的子进程一起杀掉">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

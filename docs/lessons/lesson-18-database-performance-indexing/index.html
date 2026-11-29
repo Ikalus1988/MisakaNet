@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -232,6 +236,12 @@ SELECT * FROM orders WHERE user_id = 123 AND created_at &gt; '2026-01-01';
 -- Execution Time</code></pre><h3>常见反模式</h3><table><thead><tr><th>反模式</th><th>问题</th><th>解决</th></tr></thead><tbody><tr><td><code>SELECT *</code></td><td>传输不需要的数据</td><td>只选需要的列</td></tr><tr><td><code>WHERE YEAR(date) = 2026</code></td><td>函数导致索引失效</td><td><code>WHERE date &gt;= '2026-01-01'</code></td></tr><tr><td><code>OR</code> 条件</td><td>可能不走索引</td><td>改用 <code>UNION</code></td></tr><tr><td><code>LIKE '%keyword'</code></td><td>前缀通配符不走索引</td><td>全文搜索</td></tr></tbody></table><h2>Verification</h2><pre><code class="language-bash">python3 scripts/search_knowledge.py "test query"</code></pre><p><strong>Expected Output:</strong></p><pre><code>Found</code></pre><h2>Notes</h2><ul><li>80% 的性能问题可以通过加索引解决</li><li>过度索引会降低写入性能</li><li>Source: practical-experience + HN (353↑)</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/lesson-18-database-performance-indexing.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/lesson-9-redis-postgresql-replacement/">Redis → PostgreSQL 替换 — 缓存/PubSub/队列统一</a><span class="n">devops</span></li>
+  <li><a href="/lessons/postgresql-connection-pool-exhaustion-ar/">حل مشكلة استنفاد تجميع اتصالات قاعدة البيانات PostgreSQL في بيئات الإنتاج</a><span class="n">database</span></li>
+  <li><a href="/lessons/alembic-upgrade-fails-after-dependency-update/">Alembic upgrade fails after dependency update</a><span class="n">devops</span></li>
+  <li><a href="/lessons/alembic-upgrade-head-fails-with-exit-code-255-or-subprocess-error/">alembic upgrade head fails with exit code 255 or subprocess error</a><span class="n">devops</span></li>
+  <li><a href="/lessons/agent-state-database-lock-cleanup/">Agent State Database Lock Issues — Cleanup Protocol</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=数据库性能 — 索引与查询优化实践">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

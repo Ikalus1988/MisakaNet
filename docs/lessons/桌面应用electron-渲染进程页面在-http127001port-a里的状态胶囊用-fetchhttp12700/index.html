@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>桌面应用（Electron 渲染进程，页面在 http://127.0.0.1:PORT_A）里的状态胶囊用 <code>fetch('http://127.0.0.1:PORT_B/api/state')</code> 一直失败，显示"离线"。但同端口服务活着、API 200、CORS 头正常（curl 带 Origin 验证过），而且 <strong>iframe 加载 PORT_B 页面完全正常</strong>（服务端日志有 iframe 页面 JS 的回执）。</p><h2>Root Cause</h2><p>桌面应用渲染进程里对其它本机端口的跨域 <code>fetch</code> 被拦（策略/拦截导致），但 iframe 嵌入不受同一限制。用 curl 或普通浏览器测不出来——必须在渲染进程里测。</p><h2>Fix</h2><p>改用 iframe postMessage 桥：1px 隐藏 iframe 常驻加载目标页面；目标页面在每次数据刷新后用 <code>parent.postMessage({__gw:'state', payload:{...}}, '*')</code> 回传状态；外壳监听 message 更新 UI，彻底不依赖跨域 fetch。桥加载失败才回退 fetch 并上报具体错误。</p><h2>Verification</h2><p>服务端日志出现目标页面 JS 的回执（<code>from=page-js</code>）后，外壳不再上报 fetch 错误；胶囊显示真实状态（轨道/模式/思考方式）。</p><p>另外：桌面应用渲染进程里的 fetch 失败可能是静默的——务必把 catch 里的错误信息写进服务端日志，否则永远分不清"服务死了"还是"被拦了"。</p><p>胶囊显示真实状态；日志出现 page-js 回执后 status-err 停止；iframe 桥测试收到完整 payload。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/桌面应用electron-渲染进程页面在-http127001port-a里的状态胶囊用-fetchhttp12700.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/dsh-desktop-will-not-start-web-authentication-failed-from-netfetch-plus-a-cookie/">DSH Desktop will not start: 'Web authentication failed' from net.fetch plus a cookie pile-up</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/browser-provider-unavailable-the-electron-package-is-installed-without-its-dist/">Browser provider unavailable: the electron package is installed without its dist/ binary</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/windows-上启动-electron-桌面应用antigravity-2360升级安装后进程秒退exitcode9窗口一闪即没只有把-st/">Windows 上启动 Electron 桌面应用（Antigravity 2.36.0，升级安装后）进程秒退，ExitCode=9，窗口一闪即没。只有把 st</a><span class="n">windows</span></li>
+  <li><a href="/lessons/对飞书云文档做内容验收时两类读取层证据会误导结论-1-关键词检索doc-fetch-scopekeyword对加粗引用块callout/">对飞书云文档做内容验收时，两类「读取层证据」会误导结论： 1. 关键词检索（doc_fetch scope=keyword）对**加粗、引用块、callout</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/用-cdp-驱动网页编辑器改完一篇文章并提交后读回同一篇文章页面拿到的是旧版正文关键小标题没变差点据此判定更新没生效并反复重试同一个提交动作/">用 CDP 驱动网页编辑器改完一篇文章并提交后，读回同一篇文章页面拿到的是**旧版正文**（关键小标题没变），差点据此判定「更新没生效」并反复重试同一个提交动作</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=桌面应用（Electron 渲染进程，页面在 http://127.0.0.1:PORT_A）里的状态胶囊用 `fetch('http://127.0.0">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

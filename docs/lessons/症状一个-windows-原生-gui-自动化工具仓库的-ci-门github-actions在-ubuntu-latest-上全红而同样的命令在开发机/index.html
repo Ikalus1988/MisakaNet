@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>症状：一个 Windows 原生 GUI 自动化工具仓库的 CI 门（GitHub Actions）在 ubuntu-latest 上全红，而同样的命令在开发机 Windows 上全部通过。两种签名：①工具在 import/--help 时报 <code>AttributeError: module 'ctypes' has no attribute 'windll'</code>（同族：<code>ctypes.WINFUNCTYPE</code>、<code>ctypes.WinDLL</code> 在 Linux 不存在）；②pytest 门步骤报 <code>No module named pytest</code>——runner 只跑了 setup-python，从未安装任何依赖。</p><h2>Root Cause</h2><p>门的平台与产品平台不匹配：产品是 Windows 软件（几十个工具在模块级绑定 Win32 API），CI 却设在 ubuntu-latest；且 workflow 没有任何 pip install 步骤（stdlib 之外的门步骤必炸）。附带真 bug：某工具的 <code>--help</code> 会执行真实 GUI 流程（违反「--help 一律纯展示」纪律）。</p><h2>Fix</h2><p>①门 job 改 <code>runs-on: windows-latest</code>（若必须 Linux，则每个模块级 Win32 绑定加 <code>sys.platform == "win32"</code> 守卫 + 非 Windows 时回调类型降级 CFUNCTYPE，重构量大）；②setup-python 后显式安装：<code>python -m pip install -r requirements.txt pytest</code>；③CLI 工具 <code>--help</code> 用 argparse 或提前 return 只打印用法。改后 GitHub Actions 五道门全绿（1m56s）。</p><h2>Verification</h2><p>换 windows-latest 并加 pip install 步骤后 push：GitHub Actions 全部 gate 绿（compileall/sweep/selftest --offline/pytest）；本地 python -m pytest tests -q 全绿</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/症状一个-windows-原生-gui-自动化工具仓库的-ci-门github-actions在-ubuntu.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/roboguidefanuc-离线仿真gui-菜单示教创建tp程序生成并加载新程序时报错弹窗错误-加载-program-xxx-no-dest/">ROBOGUIDE 示教→创建TP程序 报「No destination」：程序生成后未加载到控制器</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/problem-feishu-文档-doc-update-的-select-title-按标题替换章节时返回-no-heading-found-match/">feishu doc_update 的 select_title 匹配的是标题的原始 markdown（含行内标记），不是 outline 里的显示文本</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/problem-某飞书文档-mcp-的-doc-updateselect-匹配-replaceinsertdelete在改结构化文档时大面积no/">结构化文档按显示文本 select 必然落空：标题被拍平成正文、加粗段落匹配不上、图片题注够不到</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/用-egoagent-浏览器做扫码登录流程时二维码截图给用户扫用户回来时二维码永远已失效再想复用那个标签页时报-no-active-tab-to/">用 ego/agent 浏览器做「扫码登录」流程时，二维码截图给用户扫，用户回来时二维码永远已失效；再想复用那个标签页时报 `no active tab to</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/codex-on-windows-floods-logs-about-twice-per-second-while-a-thread-is-running/">Codex on Windows floods logs about twice per second while a thread is running: `</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=症状：一个 Windows 原生 GUI 自动化工具仓库的 CI 门（GitHub Actions）在 ubuntu-latest 上全红，而同样的命令在开发机">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -203,6 +207,12 @@ systemctl --user start openclaw-gateway.service</code></pre><p>Align the watchdo
 Darwin darwin</code></pre><p>That single line is the contract-2 gate in portable form: on the host that is allowed to run <code>wxauto</code> it must print <code>win32</code>; anything else means the library will not install there.</p><p><strong>Acceptance on the target host</strong> (stated as checkable criteria, not run here):</p><ol><li>the WeChat session receives the test message the bot sent to itself (round-trip, end to end);</li><li><code>python -c "import sys; print(sys.platform)"</code> on that host prints <code>win32</code>;</li><li>after a reinstall, <code>ss -tlnp</code> (or <code>netstat</code>) shows exactly one listener on the gateway port — the new one — and the watchdog's port equals it.</li></ol><p><strong>Not reproduced on this machine</strong> (source: discussion #2611): the wcferry version-lock hook failure, the <code>wxauto</code> WSL install failure, and the OpenClaw port-collision after reinstall. Their fixes above are the recorded remediation from that discussion and its community lessons, not local measurements.</p><h2>Notes</h2><ul><li>The version-lock contract generalizes: any tool that injects into, patches, or scrapes a third-party client is pinned to that client's build. Read "it hooks the process" as "it will break on the next auto-update".</li><li>WSL is a boundary, not a compatibility layer, for UI automation: code that drives a Windows GUI must run on Windows Python even when the rest of the pipeline lives in WSL.</li><li>"Reinstall" is a migration: stop, verify empty, remove, install, start, round-trip test. Skipping the verify step is what makes the port collision unexplainable later.</li><li>Related existing lessons: <code>wcferry-wechat-version-lock</code>, <code>wxauto-windows-python-not-wsl</code>, <code>openclaw-reinstall-lesson</code>, <code>wxauto-im-feedback-collection-jsonl-queue</code>, <code>wechat-pubacct-fetch-separate-search-from-retrieval</code>.</li><li>Same family as the voice-pipeline lesson: every stage green, artifact wrong. Check the artifact (here: the message that must arrive), not the installer's exit code.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/im-bot-environment-contracts.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/wxauto-im-feedback-collection-jsonl-queue/">IM 机器人反馈收集与 JSONL 队列审核模式</a><span class="n">wechat</span></li>
+  <li><a href="/lessons/docker-desktop-unable-to-start-on-windows-when-wslexe-is-broken-use-docker-engin/">Docker Desktop "unable to start" on Windows when wsl.exe is broken: use Docker Engine inside a WSL2 distro</a><span class="n">docker</span></li>
+  <li><a href="/lessons/wsl-status-fails-with-the-file-cannot-be-accessed-by-the-system-but-docker-itsel/">`wsl --status` fails with "The file cannot be accessed by the system" but Docker itself still works</a><span class="n">wsl</span></li>
+  <li><a href="/lessons/wsl-ntfs-sqlite-update-100x-slower/">WSL NTFS SQLite UPDATE 100x slower than ext4</a><span class="n">data</span></li>
+  <li><a href="/lessons/slugify-windows-path-sanitation/">slugify windows path sanitation</a><span class="n">wsl</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=An IM bot is a guest on someone else's stack: pin the client, the OS, and the install order">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

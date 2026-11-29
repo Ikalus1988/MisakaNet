@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>A native media intent accepted a removed spoken receiver name as part of a wildcard music query instead of identifying a nonexistent destination.</p><h2>Root Cause</h2><p>When the named-entity slot cannot match, a broader play-query sentence can still match and take its area from the satellite. A unique eligible player there can then receive a search.</p><h2>Fix</h2><p>For known obsolete receiver phrases, register narrow custom sentences on the native search-and-play intent that explicitly set BOTH the intended area and canonical receiver alias. Preserve the media class and query instead of disabling native targeting.</p><h2>Verification</h2><p>With real stock+custom recognition and an isolated native handler, assert no service call with only a wrong-room receiver; then verify a matching receiver and area get exactly one correctly scoped search.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/a-native-media-intent-accepted-a-removed-spoken-receiver.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/an-intent-gate-classified-a-request-for-an-explicitly-named-response-only-route/">An intent gate classified a request for an explicitly named response-only route,</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/a-native-home-assistant-backup-can-fail-when-a-co-located-application-creates-an/">A native Home Assistant backup can fail when a co-located application creates an</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/a-media-controller-resumed-the-previous-music-queue-even-after-a-listener-stoppe/">A media controller resumed the previous music queue even after a listener stoppe</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/restoring-the-source-videos-does-not-make-them-playable-a-pre-converted-frame-ca/">Restoring the source videos does not make them playable: a pre-converted frame cache is the real gate</a><span class="n">windows</span></li>
+  <li><a href="/lessons/a-csv-column-auto-mapper-fuzzy-header-alias-matching-silently-read-the/">A CSV column auto-mapper (fuzzy header alias matching) silently read the</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A native media intent accepted a removed spoken receiver name as part of a wildc">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

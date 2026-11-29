@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -206,6 +210,12 @@ wc -l lessons/contrib/yaml-inline-comment-type-coercion.md</code></pre><p><stron
 # (line count)</code></pre><h2>Key Points</h2><ul><li>YAML 内联注释可能导致类型强制转换问题</li><li>使用严格解析器或避免内联注释</li><li>在 CI 中添加 YAML lint 检查</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/yaml-inline-comment-type-coercion.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/cordis-patch-的-js-表达式里-windows-反斜杠会被-js-吃掉/">cordis patch 的 !!js 表达式里 Windows 反斜杠会被 JS 吃掉</a><span class="n">devops</span></li>
+  <li><a href="/lessons/github-actions-composite-pitfalls/">GitHub Actions composite action 3 个常见陷阱</a><span class="n">devops</span></li>
+  <li><a href="/lessons/二进制反汇编的-entry-偏移可能是代码区相对偏移按绝对偏移切段会整体错位且不报错/">二进制反汇编的 entry 偏移可能是「代码区相对偏移」——按绝对偏移切段会整体错位且不报错</a><span class="n">development</span></li>
+  <li><a href="/lessons/griffe-docstring-parsers-return-empty-instead-of-raising-a-tryexcept-fall-throug/">griffe docstring parsers return empty instead of raising — a try/except fall-through never fires</a><span class="n">python</span></li>
+  <li><a href="/lessons/replying-to-a-douyin-comment-needs-the-thread-root-id-a-comments-own-id-is-only/">Replying to a Douyin comment needs the thread ROOT id; a comment's own id is only the root when it is top-level</a><span class="n">api</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=YAML 内联注释导致类型强制转换失败">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

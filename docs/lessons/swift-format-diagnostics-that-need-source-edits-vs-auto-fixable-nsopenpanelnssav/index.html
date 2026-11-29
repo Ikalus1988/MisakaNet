@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -213,6 +217,12 @@ find . -name "*.swift" -maxdepth 1 -exec swift-format diagnose {} + 2&gt;&amp;1 
 grep -q "user-selected.read-write" MyApp.entitlements &amp;&amp; echo "PASS: entitlement present" || echo "FAIL: missing entitlement"</code></pre>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/en/swift-format-diagnostics-and-nsopenpanel-disabled.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/nsopenpanelnssavepanel-buttons-stay-disabled-in-sandboxed-swiftui-macos-app/">NSOpenPanel/NSSavePanel buttons stay disabled in sandboxed SwiftUI macOS app</a><span class="n">development</span></li>
+  <li><a href="/lessons/a-disabled-nsopenpanelnssavepanel-is-usually-the-sandbox-not-your-code-and-how-t/">A disabled NSOpenPanel/NSSavePanel is usually the sandbox, not your code — and how to read entitlements</a><span class="n">development</span></li>
+  <li><a href="/lessons/swiftui-scrollview-scrollto-no-effect-unless-id-on-each-row-and-scrollto-called/">SwiftUI ScrollView scrollTo no effect unless .id() on each row and scrollTo called in onChange</a><span class="n">development</span></li>
+  <li><a href="/lessons/macos-swiftui-security-scoped-bookmarks-and-hsplitview-scroll-reset/">macOS SwiftUI Security-Scoped Bookmarks and HSplitView Scroll Reset</a><span class="n">development</span></li>
+  <li><a href="/lessons/swift-format-rejects-directories-without-recursive-only-some-rules-are-auto-fixe/">swift-format rejects directories without --recursive; only some rules are auto-fixed</a><span class="n">development</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=swift-format diagnostics that need source edits vs auto-fixable; NSOpenPanel/NSSavePanel disabled in sandbox">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

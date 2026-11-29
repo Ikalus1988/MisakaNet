@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@ echo MCP verified</code></pre><p><strong>Expected Output:</strong></p><pre><code
 MCP verified</code></pre><h2>Notes</h2><p>Context Mode applies the same compression principle as Cloudflare's Code Mode but targets the output direction of tool interactions. Ten language runtimes are supported: JavaScript, TypeScript, Python, Shell, Ruby, Go, Rust, PHP, Perl, R. Authenticated CLIs (gh, aws, gcloud, kubectl, docker) work through credential passthrough where the subprocess inherits environment variables and config paths without exposing them to the conversation. Bun is auto-detected for 3-5x faster JS/TS execution. Users do not need to change their workflow — the PreToolUse hook automatically routes tool outputs through the sandbox, and subagents learn to use <code>batch_execute</code> as their primary tool. Bash subagents get upgraded to general-purpose access to MCP tools.</p><h2>References</h2><ul><li>Source: https://mksg.lu/blog/context-mode</li><li>Repository: github.com/mksglu/claude-context-mode (MIT License)</li><li>Author: Mert Köseoğlu</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/mcp-server-that-reduces-claude-code-context-consumption-by-9.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/长上下文污染-独立任务优先派给子代理主上下文只留决策与验收/">长上下文污染 — 独立任务优先派给子代理，主上下文只留决策与验收</a><span class="n">agent</span></li>
+  <li><a href="/lessons/agent-reach-multi-platform-scraper/">Agent-Reach — Multi-Platform Internet Access for AI Agents</a><span class="n">agent</span></li>
+  <li><a href="/lessons/long-context-pollution-delegate-independent-tasks-to-subagents-keep-only-decisio/">Long context pollution — delegate independent tasks to subagents, keep only decisions in the main context</a><span class="n">agent</span></li>
+  <li><a href="/lessons/宿主启动时-dsh-mcp-client-连不上远端-mcp这里是-misakanetorg内陆到-cloudflare-的链路会出现整段几十秒-0-字节/">宿主启动时 dsh-mcp-client 连不上远端 MCP(这里是 misakanet.org;内陆到 Cloudflare 的链路会出现整段几十秒 0 字节</a><span class="n">windows</span></li>
+  <li><a href="/lessons/symptom-feishu-mcp-pro-的-doc-insert-对文档靠后位置的顶层块作-after-block-id-锚点时报错-block/">doc_insert 用文档靠后的顶层块作锚点报 Block not found：块索引没覆盖到那么深，锚点要往前挪或改串行</a><span class="n">feishu</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Context Mode: Reducing Claude Code Context Consumption by 98%">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

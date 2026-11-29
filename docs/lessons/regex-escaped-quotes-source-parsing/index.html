@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -208,6 +212,12 @@ def extract_env_default(source: str, key: str) -&gt; str:
 echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected Output:</strong> command completes without error, then <code>Verification passed</code> is printed. (Checks: <code>[^\]|\.</code>)</p><h2>Why it matters</h2><p>从源码中提取字符串常量是自动化测试和代码分析的常见需求。当源码包含转义引号（<code>\"</code>、<code>\'</code>）时，标准非贪婪匹配会提前终止。这个问题在解析 JSON 字符串、SQL 查询、Shell 命令等嵌套引号场景中也会出现。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/regex-escaped-quotes-source-parsing.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/regex-greedy-matching/">正则表达式 debugging — 贪婪匹配造成的意外结果</a><span class="n">development</span></li>
+  <li><a href="/lessons/a-two-step-regex-rewrite-silently-cut-a-1648-line-changelog-to-81-lines-check-th/">A two-step regex rewrite silently cut a 1648-line changelog to 81 lines; check the delta and the tail</a><span class="n">python</span></li>
+  <li><a href="/lessons/识别规则照应该怎么命名写正则横扫真实语料时漏检与误报一起爆发/">识别规则照「应该怎么命名」写正则，横扫真实语料时漏检与误报一起爆发</a><span class="n">development</span></li>
+  <li><a href="/lessons/relative-path-command-retry-loop-no-such-file-or-directory-means-the-shell-is-in/">Relative-path command retry loop — No such file or directory means the shell is in the wrong directory</a><span class="n">development</span></li>
+  <li><a href="/lessons/pip-install-agentcap-gets-a-different-project-huggingfaceagentcap-is-a-rust-bina/">pip install agentcap gets a different project — huggingface/agentcap is a Rust binary</a><span class="n">development</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=正则陷阱 — 源码中转义引号导致非贪婪匹配提前终止">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

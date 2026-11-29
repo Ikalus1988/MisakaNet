@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>某些行程的「电量消耗%」「每 1% 电量跑多远」全是 <code>--</code>，但同一趟的 <code>energyWh</code>、<code>socEnd</code> 都是好的——说明数据是有的，只是起点缺了。</p><h2>Root Cause</h2><p><code>RideSession.start()</code> 里 <code>socStart = reading?.soc</code> 只取那一<strong>瞬间</strong>的值。如果那一刻电池还没连上（App 刚启动，或 <code>liveReading</code> 正处在 <code>dataStale</code>），<code>socStart</code> 就是 nil，而且<strong>之后再也不更新</strong>，这个字段就永久缺失。</p><h2>Fix</h2><ol><li>在 <code>consume(_:)</code> 里自愈：骑行开始 <strong>3 分钟内</strong>来的第一条读数，补当起始 SOC。能量积分也是从第一条读数开始累加的，两者口径一致；超过 3 分钟宁可不补，否则「每 1% 里程」会虚高。</li><li>老记录补录：用服务端的电池采样（<code>/api/samples</code>）按行程开始时间就近取一条，比估算准，也不编数据。</li></ol><p>通用规则：任何「一次性采样」的起始状态，都要有「迟到数据自愈 + 历史回填」两条路。</p><h2>Verification</h2><p>断网启动 App、等 1 分钟再连电池开始骑行：结束时 <code>socStart</code> 有值、电量消耗不是 <code>--</code>；跑一遍老记录补录后百分比落在合理区间。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/起始-soc-只在-start-采一次那一刻电池没连上就永远是-nil电量消耗永远显示.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/给骑行记录加字段要改三个地方少一个就一半有一半没有/">给骑行记录加字段要改三个地方，少一个就「一半有、一半没有」</a><span class="n">data</span></li>
+  <li><a href="/lessons/nas-trip-手工映射漏字段movingms从-nas-恢复的行程骑行均速永远是/">NAS → Trip 手工映射漏字段（movingMs）：从 NAS 恢复的行程「骑行均速」永远是 --</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/mamaptypenavinight-挂在普通-mamapview-上白屏只剩左下角-logo/">MAMapType.naviNight 挂在普通 MAMapView 上白屏，只剩左下角 logo</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/amapnavirideviewcameradegree-在锁车态不生效导航图面一直是斜的-3d/">AMapNaviRideView.cameraDegree 在锁车态不生效：导航图面一直是斜的 3D</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/amapnavirideviewshowmode-被拖图改掉后不会自动恢复镜头停在原处/">AMapNaviRideView.showMode 被拖图改掉后不会自动恢复，镜头停在原处</a><span class="n">mobile</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=起始 SOC 只在 start() 采一次：那一刻电池没连上就永远是 nil，电量消耗永远显示 --">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

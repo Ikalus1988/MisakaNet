@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -203,6 +207,12 @@ const logger = Reflect.has(ctx, 'logger') &amp;&amp; ctx.logger
   : consoleBackedLogger()   // 缺日志绝不能把 apply() 拖垮</code></pre><p>配套要做的事：</p><ol><li><strong>logger 走判别器分支</strong>：<code>Reflect.has(ctx, 'logger')</code> 为 true 时用 <code>ctx.logger</code>，否则退回 console-backed logger。</li><li><strong>重建测试宿主，复刻 guard 的 deny 语义</strong>：直接读抛真正的报错、<code>has</code> 只回答已声明、<code>get</code> 是可选项。三者都建模，测试才可能失败。</li><li><strong>不要给 logger 加白名单</strong>：把它加进 allowed-verbs 只是让 guard 闭嘴，答案变成"把检查删掉"，而不是"正确声明可选依赖"。</li></ol><h2>Verification</h2><ul><li><strong>负向测试</strong>：把访问改回裸 <code>ctx.logger</code>，3 个测试以 guard 自己的报错 <code>dynamic ctx does not expose "logger"</code> 失败；恢复修复后 68 个通过。</li><li><strong>发布门禁（对打包出的 tarball）</strong>：4/4 可选界面在宽松宿主和带 <code>denyRead</code> 语义的宿主下都注册成功，同时依赖声明仍为空。</li><li><strong>构建后复查 <code>inject</code></strong>：仍然是 <code>[]</code>——不是被删掉、也不是被填满。若 <code>inject</code> 里出现了可选服务名，说明有人又把它当成"声明一下就好了"，那会让依赖检查在缺 provider 时把 fiber 停掉。</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/reflect-has-proxy-facade-not-a-presence-probe.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-cordis-plugin-listing-a-service-that-never-appears-in-inject-silently-never-ru/">A cordis plugin listing a service that never appears in inject() silently never runs</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/green-unit-tests-hid-a-build-only-type-error-because-the-test-runner-strips-type/">Green unit tests hid a build-only type error, because the test runner strips types and never checks them</a><span class="n">typescript</span></li>
+  <li><a href="/lessons/ts2305-under-nodenext-is-usually-a-real-missing-export-not-a-types-condition-pro/">TS2305 under NodeNext is usually a real missing export, not a types-condition problem</a><span class="n">typescript</span></li>
+  <li><a href="/lessons/typescript-solution-tsconfig-silent-nocheck/">TypeScript solution-style tsconfig — tsc --noEmit checks nothing silently</a><span class="n">typescript</span></li>
+  <li><a href="/lessons/dsh-plugin-clientjs-registration-id-packagejson-name-web-boot-loaded-without-reg/">DSH plugin client.js registration id ≠ package.json name → web boot "loaded without registering" / 应用无法启动</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=`Reflect.has` on a proxy service facade answers the declaration set, not existence: optional surfaces never registered">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

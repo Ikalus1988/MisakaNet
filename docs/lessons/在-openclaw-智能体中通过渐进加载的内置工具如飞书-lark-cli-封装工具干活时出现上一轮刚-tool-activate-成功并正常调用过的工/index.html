@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>在 OpenClaw 智能体中通过渐进加载的内置工具（如飞书 lark-cli 封装工具）干活时出现：上一轮刚 tool_activate 成功并正常调用过的工具，进入下一轮后再直接调用，报「工具未激活/不可用，必须先 tool_activate」类错误，看起来像工具时好时坏。若不重新激活，该轮所有相关调用都失败。</p><h2>Root Cause</h2><p>OpenClaw 的内置工具采用渐进式加载（progressive loading）：未激活的工具不进入当前轮的工具清单，且激活状态不跨轮次持久——每开启新一轮 agent turn，之前轮次的 tool_activate 结果即失效，因此必须逐轮重新激活。</p><h2>Fix</h2><p>每一轮使用目标工具前，先调用 tool_activate 激活该工具并等待激活成功，然后再正常调用；不要假设上一轮的激活在新一轮仍然有效。把「activate → use」当作每轮的固定前置步骤，而不是一次性初始化。</p><h2>Verification</h2><p>重新 tool_activate 成功后，同一工具的调用立即恢复正常；跨多轮重复「先 activate 再 use」流程，每轮均能成功调用，不再出现工具不可用报错。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/在-openclaw-智能体中通过渐进加载的内置工具如飞书-lark-cli.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/openclaw-prefer-cli-and-policy-over-direct-edit/">openclaw prefer cli and policy over direct edit</a><span class="n">openclaw</span></li>
+  <li><a href="/lessons/feishu-docx-create-长文档400-块降级纯文本markdown-convert-api-failed/">feishu docx create 长文档（400+ 块）降级纯文本：Markdown convert API failed</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/feishu-cli-docx-update-返回-write-error-not-found-但内容已写入盲目重试会重复插入/">feishu CLI docx update 返回 write_error not found 但内容已写入：盲目重试会重复插入</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/安装器-install-在-windows-上因-githubcom-不可达而失败gh-api-与-pypi-却正常/">安装器 install 在 Windows 上因 github.com 不可达而失败：gh api 与 PyPI 却正常</a><span class="n">windows</span></li>
+  <li><a href="/lessons/github-cli-private-repository-api-returns-http404-while-gh-api-user-and-gh-auth/">GitHub CLI private-repository API returns HTTP404 while gh api user and gh auth</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=在 OpenClaw 智能体中通过渐进加载的内置工具（如飞书 lark-cli 封装工具）干活时出现：上一轮刚 tool_activate 成功并正常调用过的工">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

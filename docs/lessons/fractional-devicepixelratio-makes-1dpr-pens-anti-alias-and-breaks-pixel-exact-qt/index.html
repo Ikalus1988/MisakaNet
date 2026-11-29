@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>On a fractional devicePixelRatio the exact pixel assertions of a Qt/PySide render test fail, while the same suite passes on the offscreen platform (DPR=1). A crop-selector border drawn as a white Difference-mode 1-px pen rendered (165,132,106) over a (70,120,160) background instead of the expected inversion (185,135,95).</p><h2>Root Cause</h2><p>pen.setWidthF(1.0 / devicePixelRatioF()) yields ~0.83 logical px at DPR 1.208. Rasterization anti-aliases the edge pixel as a linear blend coverage*(255-c)+(1-coverage)*c with coverage = 1/DPR, so it is not a pure inversion. Exact == assertions therefore hold only at DPR=1 and fail on a real fractional-DPI display.</p><h2>Fix</h2><p>Use pen.setWidthF(1.0) in logical coordinates for a crisp 1-px line - Qt scales it to a whole number of device pixels on HiDPI. In render tests, prefer asserting the Difference/inversion property (each channel moves toward 255-c) or pin the test surface to DPR=1 instead of comparing the exact anti-aliased edge color.</p><h2>Verification</h2><p>Render a white Difference pen over a known background into a DPR=1 QImage: at DPR=1 the border pixel equals 255-channel; at a fractional DPR a 1/DPR pen produces a blend between the background and 255-channel. Running pytest on the real platform (DPR 1.208) then passes without the offscreen platform.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/fractional-devicepixelratio-makes-1-dpr-pens-anti-alias-and.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/qt-enable-highdpi-scaling0-forces-devicepixelratiof10-for-deterministic-qt-tests/">QT_ENABLE_HIGHDPI_SCALING=0 forces devicePixelRatioF()==1.0 for deterministic Qt tests without offscreen</a><span class="n">frontend</span></li>
+  <li><a href="/lessons/qwidgetrenderqimage-maps-one-logical-widget-pixel-to-one-target-pixel-regardless/">QWidget.render(QImage) maps one logical widget pixel to one target pixel regardless of screen DPR</a><span class="n">frontend</span></li>
+  <li><a href="/lessons/a-pyside6-flatpak-app-that-pins-its-dependencies-in-pyprojecttoml-still-ships-t/">A PySide6 Flatpak app that pins its dependencies in pyproject.toml still ships t</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/pyside6-612-在-cpython-310311-上崩于-none-dealloc每次普通-qt-调用漏掉一个-none-引用/">PySide6 6.12 在 CPython 3.10/3.11 上崩于 none_dealloc：每次普通 Qt 调用漏掉一个 None 引用</a><span class="n">python</span></li>
+  <li><a href="/lessons/clicks-miss-vertically-by-8-when-css-pixels-physical-pixels-and-devicepixelratio/">Clicks miss vertically by 8% when CSS pixels, physical pixels and devicePixelRatio are mixed</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Fractional devicePixelRatio makes 1/DPR pens anti-alias and breaks pixel-exact Qt render tests">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@
 MSG</code></pre><p>The quoted heredoc delimiter (<code>&lt;&lt;'MSG'</code>) is what matters — an unquoted delimiter still expands 反引号 and <code>$( )</code>.</p><p>Two supporting habits:</p><ul><li><strong>Verify the message after writing it</strong>: <code>git log -1 --format='%b' | grep -c '&lt;a phrase you expect&gt;'</code>. In the same incident the verification step itself was chained with <code>&amp;&amp;</code> off a <code>grep -c</code> on a phrase that happened to be split across a line break — grep exited 1, the <code>git push</code> after it never ran, and the fix sat locally. Run the check standalone.</li><li><code>-s</code> for signoff is separate from message content; <code>--amend -F -</code> without <code>-s</code> drops it and DCO checks fail on the push.</li></ul><h2>Verification</h2><p>Two states compared on the same commit:</p><ul><li><code>git commit -m "… </code>gh run rerun<code> …"</code> → <code>git log -1</code> shows <code>zsxh1990 cannot  (needs admin …)</code> — the span is empty</li><li><code>git commit --amend --allow-empty -F - &lt;&lt;'MSG'</code> → <code>git log -1</code> shows the full sentence including the command name</li></ul><p>Confirmed the quoted-heredoc form preserves 反引号 verbatim, and that <code>git log -1 --format='%b' | grep -c 'command substitution'</code> reports 0 when the phrase is line-wrapped and 1 when it is not — which is exactly why the chained verification hid the push that never happened.</p><p>Commit the same message twice: once with <code>git commit -m "… \</code>gh run rerun\<code> …"</code>, once with <code>git commit -F - &lt;&lt;'MSG'</code>. Compare <code>git log -1 --format='%b'</code>. The first has the 反引号包裹 span removed; the second keeps it. Then confirm <code>git log -1 --format='%b' | grep -c &lt;phrase&gt;</code> is run as its own command, not chained after a comparison whose failure would skip a later step.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/problem-writing-a-git-commit-message-that-quotes-a-command.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/git-push-报-本机其实有可用凭据gh-的-keyring-token-是好的git-的-credential-helper-也正是/">`git push` 报： 本机其实有可用凭据：`gh` 的 keyring token 是好的，git 的 credential helper 也正是</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/git-push-报-remote-invalid-username-or-token-password-authentication-is-not/">`git push` 报 `remote: Invalid username or token. Password authentication is not</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/迁移工具链工作目录如把两个-git-工作副本-语料目录合并进一个分类目录后跑批量引用修复py-里的硬编码绝对路径都改对了stale/">迁移工具链工作目录（如把两个 git 工作副本 + 语料目录合并进一个分类目录）后跑批量引用修复，.py 里的硬编码绝对路径都改对了，STALE</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/症状-带-ci-敏感词门哈希-denylist-滑窗扫描零明文的仓库里多-agent-会话按同步推送仓库的指令直接-git-push把本地积/">带哈希 denylist 的仓库里直接 push 会泄露积压的未推历史：敏感串还留在工作注释和工位名里</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/problem-cherry-pick-一个改了源文件如-lessonsmd的提交到新分支时仓库里提交过的派生物datalessonsjson/">cherry-pick 改了源文件的提交时派生物必然冲突：冲突的是生成结果而不是手写内容，要重跑生成链而不是逐块解</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=git commit -m 里用反引号引命令：提交信息里的内容被 shell 吃掉">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

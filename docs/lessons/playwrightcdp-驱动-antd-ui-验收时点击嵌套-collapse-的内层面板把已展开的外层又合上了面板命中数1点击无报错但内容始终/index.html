@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: #888; font-size: .85em; margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>Playwright/CDP 驱动 antd UI 验收时，点击嵌套 Collapse 的内层面板把已展开的外层又合上了：面板命中数=1、点击无报错，但内容始终不出现（截图看才是折叠箭头朝右）。</p><h2>Root Cause</h2><p>两层选择器陷阱叠加：</p><ol><li><code>locator('.ant-collapse-item', { hasText: '字段明细' })</code> 的 hasText 会把<strong>包含</strong>该文案的外层父面板也命中——嵌套 Collapse（外层变化点条目包内层字段表）时 <code>.first()</code> 命中的是外层；点它的头部=把刚展开的外层又合上。</li><li>同类问题：Modal 场景 <code>.ant-modal</code> 可能命中多个容器（页面挂着 FeedbackModal 等），<code>.last()</code> 抓到隐藏的那个，后续查找全部 count=0 静默跳过。</li></ol><h2>Fix</h2><ol><li>点折叠面板按<strong>头部文案</strong>定位 <code>.ant-collapse-header</code>（头部自身文案不含子面板内容，不会父子连坐）。</li><li>Modal 用内容特征筛选：<code>.ant-modal</code> + hasText 记录标题，取可见那个。</li><li>关键步骤落 count 日志（modal 命中=1 变化点头部=1 …），别让 count=0 静默跳过。</li></ol><h2>Verification</h2><p>点击后截图必须能看到箭头朝下+表体行；断言表体单元格值（如越界 Tag、值 300）出现且界内行不误标。改造前 3 红（点击"成功"但内容不出现）、改造后 21/21 全绿。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/playwrightcdp-驱动-antd-ui-验收时点击嵌套-collapse.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/browser-automation-csp-bypass/">CSP blocks JavaScript injection in browser automation of authenticated pages</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/用-cdp-驱动网页编辑器改完一篇文章并提交后读回同一篇文章页面拿到的是旧版正文关键小标题没变差点据此判定更新没生效并反复重试同一个提交动作/">用 CDP 驱动网页编辑器改完一篇文章并提交后，读回同一篇文章页面拿到的是**旧版正文**（关键小标题没变），差点据此判定「更新没生效」并反复重试同一个提交动作</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/用-p5brush-做逐帧无头渲染cdp-里调-windowrenderatt输出帧序列字幕等叠加层通过引擎的-letter-队列绘制短跑/">用 p5.brush 做逐帧无头渲染（CDP 里调 window.renderAt(t)，输出帧序列），字幕等叠加层通过引擎的 letter() 队列绘制。短跑</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/headless-chrome-cdp-port-answers-but-the-page-target-is-hung-automation-fails-si/">Headless Chrome CDP port answers but the page target is hung — automation fails silently instead of erroring</a><span class="n">devops</span></li>
+  <li><a href="/lessons/antd-upload-fires-onchange-once-per-file-per-batch-so-one-drop-becomes-n-busines/">antd Upload fires onChange once per file per batch, so one drop becomes N business units</a><span class="n">frontend</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Playwright/CDP 驱动 antd UI 验收时，点击嵌套 Collapse 的内层面板把已展开的外层又合上了：面板命中数=1、点击无报错，但内容始终">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">
