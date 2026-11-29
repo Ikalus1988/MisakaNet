@@ -53,6 +53,20 @@
 /*.html
   Cache-Control: public, max-age=300, s-maxage=86400, stale-while-revalidate=604800
 
+# `sitemap.xml` and `robots.txt` are read by every crawler, every crawl, and neither changes between
+# corpora — the sitemap lists URLs and ids that only move when a lesson is added. They had no rule at
+# all, so they fell through to the Workers-static default `max-age=0, must-revalidate` (measured
+# 2026-11-29 against production: `sitemap.xml` answered 225,003 bytes with `cache-control:
+# public, max-age=0, must-revalidate`). A 225 KB document re-fetched from the origin on every crawl,
+# including by Googlebot re-reading it daily, is exactly the origin load this file's other rules exist
+# to avoid. One hour of browser freshness is plenty — the sitemap's own `changefreq` is monthly for
+# lessons — and a day at the edge matches the corpus refresh.
+/sitemap.xml
+  Cache-Control: public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800
+
+/robots.txt
+  Cache-Control: public, max-age=3600, s-maxage=86400
+
 # Content-Security-Policy for the pages that cannot execute script. #2683 found the
 # homepage had none and correctly declined to force one there: `index.html` carries
 # 47 inline `on*` handlers and an 82.9 KB inline `<script>`, and a strict policy over
