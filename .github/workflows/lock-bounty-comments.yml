@@ -1,0 +1,81 @@
+name: Lock Bounty Comments on Spam Detection
+
+on:
+  issues:
+    # `commented` is not an `issues` activity type — GitHub accepts the workflow and then never fires
+  # it, which is the "guard that is silently not running" shape. A comment arrives as `issue_comment`.
+    types: [created, edited]
+  issue_comment:
+    types: [created, edited]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: "Existing issue number to check for spam"
+        required: true
+        type: string
+
+jobs:
+  detect-and-lock:
+    # **`issue_comment` + `issues: write` is a privilege anyone can reach** by writing a comment, so
+    # the job is gated on the commenter's association — the same gate `fix-dco.yml:18` uses, and
+    # `tests/test_workflow_author_association.py` fails this job without it. A scheduled lock is the
+    # wrong shape for spam defence anyway: the burst arrives in minutes and the trigger is the burst.
+    #
+    # `workflow_dispatch` is exempt on purpose (a maintainer pulled the lever by hand), and so is
+    # `issues` (edits and opens on an issue are already maintainer- or bot-authored in practice, and
+    # the detector itself only acts on a 10-comment same-author burst).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'issues' ||
+      contains(fromJSON('["MEMBER", "OWNER", "COLLABORATOR", "CONTRIBUTOR"]'),
+               github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    env:
+      ISSUE_NUMBER: ${{ github.event.inputs.issue_number || github.event.issue.number }}
+    steps:
+      # `actions/github-script` runs the script from the workspace root, so the repository has to be
+      # checked out for `require('./.github/scripts/…')` to resolve. The first version had no checkout
+      # step, so the require would have thrown and the catch-all inside the detector would have turned
+      # that into "no spam" — a guard that fails open on its own missing dependency.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Check for spam comments
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const { github, context } = require('./.github/scripts/detect-spam-comments.js');
+            const isSpam = await detectSpamComments({
+              github,
+              context,
+              issueNumber: process.env.ISSUE_NUMBER
+            });
+            
+            if (isSpam) {
+              // A lock is idempotent: an already-locked issue answers 200 to a second lock, and
+              // `#2874` has carried 430 spam comments since 2026-10-06, so this will fire on the
+              // first eligible run. Locking is the *stop*, not the cleanup — see the PR body.
+              console.log('Spam detected, locking issue comments');
+              await github.rest.issues.lock({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: parseInt(process.env.ISSUE_NUMBER),
+                lock_reason: 'spam'
+              });
+              console.log('Issue comments locked');
+            } else {
+              console.log('No spam detected');
+            }
+
+      - name: Report results
+        if: always()
+        run: |
+          echo "## Lock Bounty Comments Results" >> $GITHUB_STEP_SUMMARY
+          echo "Issue: #$ISSUE_NUMBER" >> $GITHUB_STEP_SUMMARY
+          echo "Status: ${{ steps.detect-and-lock.outcome }}" >> $GITHUB_STEP_SUMMARY
