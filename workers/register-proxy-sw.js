@@ -6371,8 +6371,37 @@ async function handleMcpRequest(request, env, useSse = false, ctx) {
     isPublicMethod = MCP_PUBLIC_METHODS.has(peekBody?.method)
       || (typeof peekBody?.method === "string" && peekBody.method.startsWith("notifications/"));
   } catch (peekErr) {
-    // Non-JSON body — treat as non-intake; log for diagnostics
-    console.warn("isIntakeCall parse failed:", peekErr?.message || peekErr);
+    // **A body this gate cannot parse is not the same thing as a caller with no token.** Until
+    // 2026-11-29 this fell through to the auth check with `isIntakeCall=false`, and the caller got
+    // `401 no_token_provided` with a `misakanet_register` recovery hint — advice that cannot work,
+    // because registering does not make an unparsable body parsable.
+    //
+    // Measured 2026-11-29: `printf 'not-json' | curl --data-binary @- …` against production returns
+    // exactly that 401, and the same call with a well-formed body returns 200 anonymously. That is
+    // how a real misdiagnosis happened in this repository's own session log: an anonymous search
+    // failed once, the 401 said "no_token_provided", and it was reported as "anonymous search now
+    // requires a token" — a wrong conclusion about a working feature, caused by this message.
+    //
+    // The body has already been read (and possibly consumed) by the failed `clone().json()`, so the
+    // honest answer is a 400 naming the real problem. A client that retries a 400 unchanged still
+    // gets a 400, which is at least a coherent story; a 401 sends it to register for nothing.
+    console.warn("mcp body parse failed — not treating as unauthenticated:", peekErr?.message || peekErr);
+    return respond(
+      { jsonrpc: "2.0", error: addDebugContext(env, {
+        code: -32700,
+        message: "Parse error: the request body is not valid JSON",
+        data: {
+          reason: "unparsable_body",
+          recovery_hint: "Send a JSON-RPC 2.0 body. This is not an authentication failure: no token "
+            + "is required for the read tools, and registering will not fix an unparsable body.",
+        },
+      }, {
+        step: "authentication",
+        reason: "unparsable_body",
+        parse_error: String(peekErr?.message || peekErr).slice(0, 120),
+      }) },
+      400,
+    );
   }
 
   // Two different questions, two different bits (#2939):
