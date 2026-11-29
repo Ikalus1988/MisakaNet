@@ -1,62 +1,69 @@
 {
-  "generated_at": "2026-11-28T23:46:14.662541+00:00",
+  "generated_at": "2026-11-29T02:28:28.031650+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "fix(gate): allowlist the two names in #5860 that really are public tools",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5944",
-      "timestamp": "2026-11-28T15:58:51Z",
+      "title": "feat(lessons): intake batch — 12 conversions, and a correction to last round classification",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5952",
+      "timestamp": "2026-11-29T02:28:16Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "fix(intake): read the Problem section under the heading an agent actually writes",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5941",
-      "timestamp": "2026-11-28T14:01:47Z",
+      "title": "fix(intake): stop writing a Problem section that opens with another heading",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5948",
+      "timestamp": "2026-11-29T00:32:45Z",
       "source": "github"
     },
     {
       "type": "lesson",
-      "title": "Windows 上 Git Bash 与原生 Python 混用时：Bash 重定向写到 `<PATH> 成功，紧接着 Windows Pyth",
-      "url": "lessons/contrib/windows-上-git-bash-与原生-python-混用时bash-重定向写到-path-成功紧接着.md",
-      "timestamp": "2026-11-28",
-      "domain": "windows",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "Windows 上启动 Electron 桌面应用（Antigravity 2.36.0，升级安装后）进程秒退，ExitCode=9，窗口一闪即没。只有把 st",
-      "url": "lessons/contrib/windows-上启动-electron-桌面应用antigravity.md",
-      "timestamp": "2026-11-28",
-      "domain": "windows",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "Windows 守护脚本 `start-watchdog.bat`（agy-watchdog）直接双击/命令行启动时报「已在运行中 (PID: 28096)，跳",
-      "url": "lessons/contrib/windows-守护脚本-start-watchdogbatagy.md",
-      "timestamp": "2026-11-28",
-      "domain": "windows",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "批量导入/批量修改路径只写业务字段，没有触发派生状态（冗余状态列）重算，产生\"字段已改、状态还是旧值\"的自相矛盾数据，接口 200、页面无报错。 症状：台账系统",
-      "url": "lessons/contrib/批量导入批量修改路径只写业务字段没有触发派生状态冗余状态列重算产.md",
-      "timestamp": "2026-11-28",
-      "domain": "dsh",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "Bevy 应用里用 `asset_server.load(\"tests/fixtures/foo.glb\")` 这类**文件系统相对路径**装载",
-      "url": "lessons/contrib/bevy-应用里用-asset-serverloadtestsfixturesfooglb-这类文件系统相对路径装载.md",
-      "timestamp": "2026-11-27",
+      "title": "A CSV column auto-mapper (fuzzy header alias matching) silently read the",
+      "url": "lessons/contrib/a-csv-column-auto-mapper-fuzzy-header-alias-matching.md",
+      "timestamp": "2026-11-29",
       "domain": "mcp",
       "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "Codex on Windows floods logs about twice per second while a thread is running: `",
+      "url": "lessons/contrib/codex-on-windows-floods-logs-about-twice-per-second-while-a.md",
+      "timestamp": "2026-11-29",
+      "domain": "windows",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "`git push` 报： 本机其实有可用凭据：`gh` 的 keyring token 是好的，git 的 credential helper 也正是",
+      "url": "lessons/contrib/git-push-报-本机其实有可用凭据gh-的-keyring-token-是好的git-的-credential.md",
+      "timestamp": "2026-11-29",
+      "domain": "mcp",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "Godot 无头自检永远不出结果行，只能手动 kill PID",
+      "url": "lessons/contrib/godot-headless-selftest-never-prints-a-result-line.md",
+      "timestamp": "2026-11-29",
+      "domain": "development",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "Godot 敌人换型后两套全绿测试开始偶发失败：失败点毫不相干",
+      "url": "lessons/contrib/godot-new-enemy-turns-green-tests-flaky.md",
+      "timestamp": "2026-11-29",
+      "domain": "development",
+      "source": "lessons"
+    },
+    {
+      "type": "merged_pr",
+      "title": "fix(gate): allowlist the two names in #5860 that really are public tools",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5944",
+      "timestamp": "2026-11-28T15:58:51Z",
+      "source": "github"
     },
     {
       "type": "challenge",
@@ -114,22 +121,15 @@
     {
       "type": "merged_pr",
       "title": "chore(data): sync lessons.json + refresh feed",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5946",
+      "timestamp": "2026-11-29T00:08:28Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "chore(data): sync lessons.json + refresh feed",
       "url": "https://github.com/Ikalus1988/MisakaNet/pull/5945",
       "timestamp": "2026-11-28T17:58:28Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(deps): bump the github-actions group with 2 updates",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5594",
-      "timestamp": "2026-11-28T15:23:28Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "ci(intake): the review band either finishes or goes red",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5942",
-      "timestamp": "2026-11-28T14:49:08Z",
       "source": "github"
     }
   ]
