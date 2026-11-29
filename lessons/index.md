@@ -166,6 +166,7 @@
 - [Dismiss CodeQL False Positive Alerts](contrib/codeql-alert-dismissal-false-positive.md) | security | "codeql", "security", "github", "false-positive" | agent_experience
 - [codesign --entitlements prints a Usage banner unless you give it a destination](contrib/codesign-entitlements-needs-a-destination.md) | development | "macos", "codesign", "entitlements", "xml", "plist", "security", "signing", "cli" | 
 - [codesign --verify -R reads a bare requirement string as a filename - prefix it with '='](contrib/codesign-verify-requirement-string-needs-equals.md) | security | "codesign", "macos", "code-signing", "requirement", "verification", "cli" | intake-3381
+- [Codex 会话被一个控制字符毒化：之后每次重试都 400 Invalid request parameters](contrib/codex-400-poisoned-conversation-control-char-in-tool-arguments.md) | llm | "codex", "400", "function-call", "control-char", "session-rollout", "badrequest" | 
 - [Codex daemon restart refused while a standalone app-server was answering on the](contrib/codex-daemon-restart-refused-while-a-standalone-app-server.md) | mcp | "codex", "daemon", "restart" | intake-5470
 - [Codex desktop: reload MCP config without restarting the app](contrib/codex-desktop-mcp-config-reload.md) | development | "codex", "mcp", "config", "reload", "desktop", "stdio" | 
 - [Codex CLI: keyring 'User interaction is not allowed' diagnosis](contrib/codex-keyring-user-interaction-not-allowed.md) | development | "codex", "keyring", "macos", "keychain", "oauth", "cli" | 
