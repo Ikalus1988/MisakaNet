@@ -2,7 +2,7 @@
 
 > 审计 2026-09-05（T2.3）：`.github/workflows/` 当时共 **53 个** workflow，本页为其完整
 > 索引，之后新增的门禁按同一格式补录（最近一次：`indexnow.yml`，2026-11-15；
-> 目录现为 93 个文件，`tests/test_workflow_inventory.py` 会使本页与目录逐条对齐）。
+> 目录现为 94 个文件，`tests/test_workflow_inventory.py` 会使本页与目录逐条对齐）。
 > 触发条件建议以各
 > workflow 文件内的 `on:` 为准；分类是维护性归类，非强制。
 >
@@ -113,10 +113,11 @@
 | `protect-pinned-issues.yml` | Protect long-running issues | issues |  |
 | `pr-audit-watch.yml` | PR Audit Watch（PR 审查巡检）| 定时, 手动 | `17 */2 * * *` |
 
-## 基础设施（11）
+## 基础设施（12）
 
 | workflow | 用途 | 触发 | 定时 |
 |---|---|---|---|
+| `cindy-plugin-bundle.yml` | Attach the Cindy plugin bundle to a plugin release（插件版本 `v1.5.x` 的 release 上挂 `<id>-<version>.cindy`，给本地安装副本的更新通道用；**未签名**——签名私钥只在本机，见 `docs/integrations/cindy.md`）| push(main, 插件源码), 手动 |  |
 | `ci-lesson-search.yml` | Search MisakaNet on CI Failure（CI 失败时检索匹配课程；`workflow_dispatch` 可手工验证）| workflow_run（仅 `Cross-Platform Tests` 失败）、手动 |  |
 | `intake-bot-demo.yml` | Intake Bot Demo（失败 CI 上跑 intake-bot 的 dogfood 入口）| workflow_run, 手动 |  |
 | `intake-benchmark.yml` | Intake Bot Benchmark | push, 手动 |  |

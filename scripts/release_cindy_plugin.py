@@ -177,6 +177,19 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  2. ghost_forge_install(dir={str(base)!r}, namespace='local')   # the market copy cannot be overwritten by a local package")
     print(f"  3. ghost_contribution_prepare(ghost_id='{manifest['id']}', namespace='local')")
     print("     → then ghost_contribution_submit(prepared_id=…)")
+    # 3. 本地安装副本的更新通道。宿主只认 **tag = v<插件版本>** 的 release，资产名必须是
+    #    <plugin-id>-<version>.cindy，而且只扫最近 30 条 release（实测 app.asar 里的
+    #    readCandidates/checkGithubPluginRelease）。仓库自己的 release 是 v3.x.y（仓库版本），
+    #    两者不是一条线——把插件包挂到 v3.x.y 上，宿主按 `-<tag去v>.cindy` 后缀匹配，永远找不到。
+    #    这里只打印命令、不代为执行：发 release 是对外动作。
+    tag = f"v{version}"
+    print("\nFor locally installed copies (the `githubRelease` update channel):")
+    print("  # the host scans tags of the form v<plugin version>, newest 30 releases only")
+    print(f"  gh release view {tag} --json assets --jq '.assets[].name' 2>/dev/null || \\")
+    print(f"    gh release create {tag} --title 'misakanet {version}' --notes 'plugin bundle {version}'")
+    print(f"  gh release upload {tag} {package} --clobber")
+    print(f"  # asset name must be {manifest['id']}-{version}.cindy (it already is)")
+
     print("\nAfter the review approves it, write the KV once (the marketplace's version, not the repo's):")
     print("  python scripts/publish_cindy_plugin_version.py")
     return 0
