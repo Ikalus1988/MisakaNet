@@ -1,0 +1,51 @@
+name: Lock Bounty Comments on Spam Detection
+
+on:
+  issues:
+    types: [created, edited, commented]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: "Existing issue number to check for spam"
+        required: true
+        type: string
+
+jobs:
+  detect-and-lock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    env:
+      ISSUE_NUMBER: ${{ github.event.inputs.issue_number || github.event.issue.number }}
+    steps:
+      - name: Check for spam comments
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const { github, context } = require('./.github/scripts/detect-spam-comments.js');
+            const isSpam = await detectSpamComments({
+              github,
+              context,
+              issueNumber: process.env.ISSUE_NUMBER
+            });
+            
+            if (isSpam) {
+              console.log('Spam detected, locking issue comments');
+              await github.rest.issues.lock({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: parseInt(process.env.ISSUE_NUMBER),
+                lock_reason: 'spam'
+              });
+              console.log('Issue comments locked');
+            } else {
+              console.log('No spam detected');
+            }
+
+      - name: Report results
+        if: always()
+        run: |
+          echo "## Lock Bounty Comments Results" >> $GITHUB_STEP_SUMMARY
+          echo "Issue: #$ISSUE_NUMBER" >> $GITHUB_STEP_SUMMARY
+          echo "Status: ${{ steps.detect-and-lock.outcome }}" >> $GITHUB_STEP_SUMMARY

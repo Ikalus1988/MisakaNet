@@ -53,6 +53,38 @@ concurrency:
   group: bounty-claim-guard-${{ github.event.pull_request.number || inputs.pr_number }}
   cancel-in-progress: true
 
+# Also check for spam comments on related issues
+- name: Check for spam comments on bounty issue
+  if: github.event_name == 'pull_request'
+  uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+  with:
+    script: |
+      const { detectSpamComments } = require('../scripts/detect-spam-comments.js');
+      
+      // Get the issue number from the PR
+      const pr = await github.rest.pulls.get({
+        owner: context.repo.owner,
+        repo: context.repo.repo,
+        pull_number: context.payload.pull_request.number
+      });
+      
+      const issueNumber = pr.data.number;
+      const isSpam = await detectSpamComments({
+        github,
+        context,
+        issueNumber: issueNumber
+      });
+      
+      if (isSpam) {
+        console.log(`Spam detected on issue #${issueNumber}, locking comments`);
+        await github.rest.issues.lock({
+          owner: context.repo.owner,
+          repo: context.repo.repo,
+          issue_number: issueNumber,
+          lock_reason: 'spam'
+        });
+      }
+
 jobs:
   guard:
     runs-on: ubuntu-latest
