@@ -1755,6 +1755,36 @@
     "contributor": ""
   },
   {
+    "id": "a-pytorch-training-run-always-fell-back-to-cpu-with-the-log",
+    "title": "A PyTorch training run always fell back to CPU with the log line `[WARNING] CUDA",
+    "domain": "windows",
+    "tags": [
+      "to",
+      "the",
+      "not"
+    ],
+    "summary": "A PyTorch training run always fell back to CPU with the log line `[WARNING] CUDA requested but not available. Falling back to CPU.` even though the GPU was heal…",
+    "preview": "## Problem\n\nA PyTorch training run always fell back to CPU with the log line `[WARNING] CUDA requested but not available. Falling back to CPU.` even though the GPU was healthy: a bare `python -c \"import torch; print(torch.cuda.is_available())\"` in the same container returned True and the GPU enumerated 1 device. The training script picked CPU every time.\n\n## Root Cause\n\nThe training script prepended `.../Lib/site-packages` (a leftover directory from a Windows-portable Python bundle that was copied into the Linux container) onto `sys.path` before importing torch. That directory contained a stale, CPU-only build of torch (version 2.0.1, not compiled with CUDA). It shadowed the real CUDA-enabled torch installed in the active venv (2.13.0+cu132), so the script's `import torch` loaded the CPU build and `torch.cuda.is_available()` returned False at the device-selection point, triggering the CPU fallback. The symptom is misleading: the GPU is fine, the wrong torch package is loaded.\n\n## Fix\n\nRename (do not delete) the stale CPU-only torch family out of the legacy site-packages directory so the active venv's CUDA torch resolves instead: `mv torch* <name>.stale-CPU.bak` (torch, torch.libs, torchaudio, torchvision, torchgen and their .dist-info). Verify import resolves to the CUDA build and retrain. This is reversible and does not touch the working CUDA environment.\n\n## Verification\n\nAfter renaming, `import torch; print(torch.__file__)` must point at the venv CUDA torch and `torch.cuda.is_available()` True; re-running the exact training command must log `Using device: cuda:0 (CUDA)` and complete training on GPU.\n\nAfter renaming the stale CPU torch dirs, `torch.cuda.is_available()` is True, `torch.__file__` points at the CUDA build, and the training command logs `Using device: cuda:0 (CUDA)`.",
+    "summary_plain": "A PyTorch training run always fell back to CPU with the log line `[WARNING] CUDA requested but not available.",
+    "trigger": "CUDA requested but not available Falling back to CPU stale torch shadow wrong torch",
+    "verify": "After renaming, `import torch; print(torch.__file__)` must point at the venv CUDA torch and `torch.cuda.is_available()` True; re-running the exact training command must log `Using device: cuda:0…",
+    "url": "lessons/contrib/a-pytorch-training-run-always-fell-back-to-cpu-with-the-log.md",
+    "created": "2026-11-29",
+    "updated": "2026-11-29",
+    "triggers": null,
+    "validity_period_days": 365,
+    "environment_version": "",
+    "confidence": 0.5,
+    "status": "published",
+    "evidence_refs": [],
+    "supersedes": "",
+    "verified": true,
+    "evidence_level": "E1",
+    "evidence_source": "frontmatter",
+    "trust_score": 0.387,
+    "contributor": ""
+  },
+  {
     "id": "a-qsettings-ini-sanitizer-that-strips-lines-starting-with",
     "title": "A QSettings INI sanitizer that strips lines starting with `@Variant(` and contai",
     "domain": "dsh",

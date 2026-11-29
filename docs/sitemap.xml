@@ -115,6 +115,7 @@
   <url><loc>https://misakanet.org/lessons/pr-门禁用-bend-解释器跑判定程序memory-fault机器栈溢出门禁永远等不到结果/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-pyside6-flatpak-app-that-pins-its-dependencies-in-pyprojecttoml-still-ships-t/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-pystray-menu-crash-on-macos-is-an-appkit-main-thread-violation-in-a-background/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/a-pytorch-training-run-always-fell-back-to-cpu-with-the-log-line-warning-cuda/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-qsettings-ini-sanitizer-that-strips-lines-starting-with-variant-and-contai/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-recovery-control-rejected-document-retrieval-evidence-with-a-successful-verif/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-repository-staleness-sweep-flagged-several-directories-and-pages-as-no-refere/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>

@@ -109,12 +109,12 @@ when the committed table stops matching the corpus, so it cannot rot the way a h
 | Level | Lessons | Share |
 |---|---|---|
 | **E0** | 67 | 5.6% |
-| **E1** (declared) | 710 | 59.2% |
+| **E1** (declared) | 711 | 59.2% |
 | **E2** (declared) | 93 | 7.8% |
 | **E3** (declared) | 16 | 1.3% |
 | **E4** (declared) | 0 | 0.0% |
 
-- Total lessons: **1199**
+- Total lessons: **1200**
 - At **E0** in total (declared + default): **380** (31.7%) — of which **313** declare no level at all
 - At **E4** (*observed reuse by two or more distinct clients*): **0**
 
