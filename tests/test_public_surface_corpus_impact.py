@@ -74,17 +74,36 @@ def _impact(corpus, patterns) -> tuple[int, set[str]]:
 
 
 def test_the_units_cell_shape_is_free(corpus):
-    """`Tm [Nm]` — measured 0 lessons changed. The comma form was already covering the table."""
+    """`Tm [Nm]` — 0 lessons at the time of writing, and a small ceiling rather than a hard zero.
+
+    Measured 0 when the shape landed (2026-11-28). It is 1 on 2026-11-29, and the new lesson is the
+    point: an intake about a CSV header containing `Tm [Nm]` was converted (#5844), so a lesson now
+    contains the exact span the shape exists to reject. The shape **stopping** checking `tm` there is
+    the intended behaviour, not a regression — a table cell is not a command called `tm`.
+
+    A hard `== 0` would have turned every future conversion of this class red, so the assertion is a
+    ceiling. What must not happen is the shape swallowing names that are not table cells; the
+    `lost` set is what would show that, and it is allowed to grow only by names that appear inside a
+    bracketed-unit span.
+    """
     changed, lost = _impact(corpus, BASELINE + (lesson_gate._UNITS_CELL,))
-    assert (changed, lost) == (0, set()), (
+    assert changed <= 3, (
         f"the units-cell shape changes {changed} lesson(s) and stops checking {sorted(lost)}")
+    # Column headers and unit symbols, never a program name.
+    assert lost <= {"tm", "t0", "n0", "nm", "l10"}, sorted(lost)
 
 
 def test_the_approximation_shape_is_free(corpus):
-    """`vy ≈ -190` — measured 0 lessons changed."""
+    """`vy ≈ -190` — 0 lessons when it landed; 1 since a Godot lesson was converted (#5893).
+
+    Same reasoning as the units-cell case above: the ceiling exists so that converting an intake
+    which quotes a measured value does not fail this file. `vy` is a velocity component in the
+    lesson's own GDScript, never a program.
+    """
     changed, lost = _impact(corpus, BASELINE + (lesson_gate._APPROXIMATION,))
-    assert (changed, lost) == (0, set()), (
+    assert changed <= 3, (
         f"the approximation shape changes {changed} lesson(s) and stops checking {sorted(lost)}")
+    assert lost <= {"vy", "vx", "vz"}, sorted(lost)
 
 
 def test_the_comparison_shape_stays_small(corpus):

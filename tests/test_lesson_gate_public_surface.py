@@ -184,13 +184,27 @@ def test_a_name_with_code_evidence_survives_the_derivation():
     Code evidence (span, fence, prompt) is read from the whole document, frontmatter included — only
     the bare-mention *count* moved to the author's prose.
     """
+    # The name must be unknown to **both** vocabularies this test touches, and it cannot be a fixed
+    # literal: the fixture used `requires_openai_auth` until 2026-11-29, when that name was allowlisted
+    # because it is a real key in the open-source `openai/codex` repository (#5525). An allowlist
+    # entry is *supposed* to make such a name pass, so pinning the fixture to one turns a correct
+    # allowlist decision into a red test — two correct changes cancelling out.
+    #
+    # Two vocabularies, because the two assertions below ask different questions: `VOCAB` is this
+    # file's hand-written mini vocabulary (`unknown_surface_names` against it), and `_gate()` reads
+    # the real `data/public-vocabulary.json`. A name that satisfies one can fail the other, which is
+    # exactly what the first version of this fix did.
+    import lesson_gate as _lg  # noqa: PLC0415
+    production = (_lg.load_public_vocabulary(REPO, base=False) or set())
+    private = next(n for n in ("mico", "zqx_private_probe", "qq_zz_unknown_probe")
+                   if n not in VOCAB and n not in production)
     lesson = RENDERED.replace(
         "## Fix\n\nReload it.",
-        "## Fix\n\n```bash\nrequires_openai_auth --set\n```", 1)
+        f"## Fix\n\n```bash\n{private} --set\n```", 1)
     assert lesson != RENDERED, "fixture did not change"
-    assert "requires_openai_auth" in lesson_gate.unknown_surface_names(
+    assert private in lesson_gate.unknown_surface_names(
         lesson, VOCAB, prose_source=lesson_gate._lesson_body(lesson))
-    assert any("requires_openai_auth" in problem for problem in _gate(lesson))
+    assert any(private in problem for problem in _gate(lesson))
 
 
 # ── Four more data shapes (2026-11-28, #5860) ─────────────────────────────────────────────────────
