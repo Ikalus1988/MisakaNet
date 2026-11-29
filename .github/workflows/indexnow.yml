@@ -64,7 +64,7 @@ jobs:
           python-version: "3.11"
 
       - name: Submit the changed pages
-        # The key file is `docs/fd318189c7e480a7fb85c9141f159fa8.txt`: 32 lowercase hex, and its
+        # The key file is `docs/f5989374150e45939e791b718f3f817d.txt`: 32 lowercase hex, and its
         # content equals its name because the protocol requires the file to contain the key. The
         # name is repeated here on purpose — `tests/test_indexnow.py` derives it from the file by
         # pattern and fails if this line and the file disagree, so a rename cannot go half-done.
@@ -78,8 +78,14 @@ jobs:
           AFTER_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
+          # No `--key-file`: `scripts/indexnow_submit.py` discovers the one
+          # `docs/<32 lowercase hex>.txt` itself (`discover_key_file`), and
+          # `tests/test_indexnow.py::test_exactly_one_key_file_sits_at_the_docs_root` keeps that
+          # discovery unambiguous. Passing the path here too made the name live in three places
+          # (file, workflow, test), so rotating the key meant editing code. The original comment
+          # called that duplication deliberate because the test catches a half-done rename — but a
+          # rotation that needs no code change is strictly better than one that does.
           python3 scripts/indexnow_submit.py \
             --before "${BEFORE_SHA:-}" \
             --after "${AFTER_SHA:-}" \
-            --wait-for-key 90 \
-            --key-file "docs/fd318189c7e480a7fb85c9141f159fa8.txt"
+            --wait-for-key 90
