@@ -1,12 +1,12 @@
 {
   "schemaVersion": 3,
-  "minCindyVersion": "0.1.64",
+  "minCindyVersion": "0.1.144",
   "id": "misakanet",
   "name": "MisakaNet 故障记忆",
   "description": "把 MisakaNet 公开故障教训库接进对话：报错、CI 失败、构建或工具崩溃前，先查别人踩过并写清修法。四个查询工具匿名只读，只访问 misakanet.org，无凭证；misakanet_submit_intake 在用户明确确认后，把故障或提问写成公开仓库 Ikalus1988/MisakaNet 的 GitHub issue（公开可见，提交前脱敏），me_inbox 可回头查答复。装上后首轮有轻提示，每 20 轮提醒沉淀；不发你的文件、对话与凭证。发给端点的只有查询词与自报标签（客户端名、版本、系统、随机客户端 id，用于统计独立客户端）；按会话的轮次计数只留本地不上传。",
   "whenToUse": "遇到报错、异常、CI 失败、构建失败、工具崩溃或环境诡异行为时找我，先查这个坑是否已有公开教训；也想查某个技术栈、工具或平台的既往故障与修法时找我；用户之前提过问题、想知道维护者答没答时找我；执行迁移、批量导入等高风险操作之前，也可以找我做一次只读风险预检。",
-  "version": "1.6.13",
-  "releaseNotes": "1.6.13：确认卡的说明文案缩短。原来逐项列出「哪些字段换成了什么占位符、哪些识别不了会原样保留」，那是实现细节；用户只需要知道两件事——**这段已经脱敏**、**它就是将要原样公开的文本**。卡片正文（problem / error / what_tried 等全部字段）没有变化，仍然完整披露、仍然全字段脱敏、仍然全字段绑定票据。",
+  "version": "1.6.14",
+  "releaseNotes": "1.6.14：按市场基准报告（2026-11-29）改的第一批，全部是硬伤而不是新功能。① **minCindyVersion 从 0.1.64 抬到 0.1.144**——我们用了 card-update v2(+state)、cindy.agent.run(continue, userActionToken)、will-compose-context 钩子、tool-execution 主题，写 0.1.64 意味着旧宿主会拿到一个「声称兼容、实际静默失效」的包。② **装配上下文的钩子改成零 await**：状态改为启动时预热进内存，钩子里不碰 fs、不碰网络，异常一律 allow 收口——宿主给 3 秒，连续 3 次超时会把钩子能力**熔断**（降级成只旁听），那等于 failure 模式被静默关掉。③ **注入片段加围栏并限长 800 字符**：失败原文来自工具输出（可能是网页/日志），以前是直接拼进上下文，是最典型的注入面。④ **新增设置页**（settingsHtml + /kv）：提醒频率、是否注入、默认领域、署名都能关/改；同页写明「只访问 misakanet.org、零凭证、订阅工具执行用于识别报错」。⑤ 五个工具的参数补 additionalProperties:false。",
   "author": "Ikalus1988",
   "entry": "main.js",
   "command": "misakanet",
@@ -83,7 +83,8 @@
         },
         "required": [
           "query"
-        ]
+        ],
+        "additionalProperties": false
       }
     },
     {
@@ -102,7 +103,8 @@
             "maxLength": 512,
             "description": "仓库相对路径，如 lessons/core/auto-merge-ci-pipeline.md。与 id 二选一，两者都给时以 path 为准。"
           }
-        }
+        },
+        "additionalProperties": false
       }
     },
     {
@@ -124,7 +126,8 @@
         },
         "required": [
           "intent"
-        ]
+        ],
+        "additionalProperties": false
       }
     },
     {
@@ -191,7 +194,8 @@
         "required": [
           "problem",
           "user_confirmed"
-        ]
+        ],
+        "additionalProperties": false
       }
     },
     {
@@ -210,10 +214,12 @@
             "maxLength": 32,
             "description": "上报时返回的 8 位 dedup_key。与 intake_id 二选一。"
           }
-        }
+        },
+        "additionalProperties": false
       }
     }
   ],
   "card": {},
-  "agent": {}
+  "agent": {},
+  "settingsHtml": "settings.html"
 }

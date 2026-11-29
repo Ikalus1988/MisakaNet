@@ -46,11 +46,11 @@ TARGET = REPO / ".cindy-plugin-community"
 #: The community channel's version line. Deliberately offset from the official one (1.6.x) so the
 #: two channels never take the same version slot on the same plugin id. Bump it when the community
 #: package is published; keep it below the official line.
-COMMUNITY_VERSION = "1.5.23"  # 1.5.15 被审核退回（版本号已烧掉）→ 这一版走 1.5.16
+COMMUNITY_VERSION = "1.5.24"  # 1.5.15 被审核退回（版本号已烧掉）→ 这一版走 1.5.16
 
 #: The community channel's own release story. The official package carries the official one.
 COMMUNITY_RELEASE_NOTES = (
-    '这一版只改确认卡上的一句话（相对上一上架的 1.5.22）。原来那段说明逐项列出「哪些字段换成了什么占位符、哪些识别不了会原样保留」，那是实现细节，读起来啰嗦。现在只说两件事：这段**已经脱敏**，而且它就是**将要原样公开**的文本——过一眼、确认没问题再点「确认提交」。卡片正文没变：problem / error / what_tried 等全部字段照样完整披露，照样全字段脱敏、全字段绑定票据。**从市场装的版本会自动更新；从 .cindy 文件装的不会**。版本号继续与官方通道错开。'
+    '这一版按市场基准报告改的第一批，全是硬伤、没有新功能（相对上一上架的 1.5.23）。① **最低宿主版本校准到 0.1.144**：之前写的是 0.1.64，而我们实际用着卡片 v2、「点击后继续」、上下文钩子、工具执行订阅——那个数字在撒谎，旧客户端会拿到一个看起来能装、实际功能静默失效的包。② **上下文钩子不再有任何磁盘往返**：状态启动时预热进内存，钩子内不碰磁盘不碰网络、异常一律放行。宿主给 3 秒，连续 3 次超时会把这个插件的钩子**熔断**（降级成只旁听），那等于「失败后提醒先查一次」这个功能被悄悄关掉。③ **注入给 agent 的那段文字加了围栏并限长**：它来自工具输出（可能是网页或日志），以前是直接拼进上下文的。④ **新增设置页**：提醒频率、是否注入上下文、默认领域、上报署名都能自己改，页面上同时写明插件会做什么（只访问 misakanet.org、零凭证、不发你的文件与对话）。⑤ 五个工具的参数补上「不接受多余字段」。**从市场装的版本会自动更新；从 .cindy 文件装的不会**。版本号继续与官方通道错开。'
 )
 
 #: The three substitutions, as (label, file, pattern, replacement).

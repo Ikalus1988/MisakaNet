@@ -42,9 +42,10 @@ const COMMUNITY_PACKAGE = resolve(dirname(fileURLToPath(import.meta.url)), '..',
  */
 let loads = 0;
 
-async function loadPlugin({ respond, fetchResult, packageDir = PACKAGE, failWrites = false, failCards = false } = {}) {
+async function loadPlugin({ respond, fetchResult, packageDir = PACKAGE, failWrites = false, failCards = false, failCardAfterFirst = false, failToolResults = false, kvSeed = {} } = {}) {
   const sent = [];
   const requests = [];
+  const kv = Object.assign({}, kvSeed);
   const dataDir = new Map();
   let writeAttempts = 0;
   const stub = {
@@ -84,6 +85,11 @@ async function loadPlugin({ respond, fetchResult, packageDir = PACKAGE, failWrit
       return { ok: true };
     },
     async fetch(req) {
+      // 设置页与电子脑读设置走宿主保留路径 `/kv`（不是网络），桩里要能答。
+      if (req && req.url === '/kv') {
+        if (req.method && req.method !== 'GET') return { ok: true, status: 204, headers: {}, body: '' };
+        return { ok: true, status: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify(kv) };
+      }
       requests.push(req);
       if (fetchResult) return fetchResult(req);
       const payload = respond ? respond(req) : { results: [] };
@@ -103,6 +109,19 @@ async function loadPlugin({ respond, fetchResult, packageDir = PACKAGE, failWrit
     },
   };
   globalThis.cindy = stub;
+  // 电子脑读设置走宿主保留路径 `/kv`（手册 §4.8：设置页/面板/电子脑同源共用，读写都走
+  // `fetch('/kv')`）——它不是网络请求，所以走全局 fetch 而不是 cindy.fetch。
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    if (url === '/kv') {
+      if (options && options.method && options.method !== 'GET') {
+        Object.assign(kv, JSON.parse(options.body || '{}'));
+        return { ok: true, status: 204, json: async () => ({}) };
+      }
+      return { ok: true, status: 200, json: async () => Object.assign({}, kv) };
+    }
+    throw new Error('unexpected fetch in tests: ' + url);
+  };
   loads += 1;
   await import(`${pathToFileURL(join(packageDir, 'main.js')).href}?load=${loads}`);
   return { stub, sent, requests, dataDir, get writeAttempts() { return writeAttempts; } };
@@ -1268,7 +1287,8 @@ test('a failure with no corpus hit arms a draft, and the agent submit carries th
   const cards = load.sent.filter((m) => m.type === 'card-update');
   assert.equal(cards.length, 0, 'a card without a real call behind it would be rejected by the host');
 
-  // 下一轮装配：上下文里要出现「要沉淀就调 submit_intake」的指示，并带上那份原文。
+  // 下一轮装配：上下文里要出现「先查一次、查不到就提一条」的指示，并带上那段失败原文
+  // （草案本身改由 agent 自己那次零命中搜索来备，见下面那条用例）。
   const hooks = [];
   const originalSend = load.stub.send;
   load.stub.send = async (payload) => {
@@ -1285,8 +1305,13 @@ test('a failure with no corpus hit arms a draft, and the agent submit carries th
   const verdict = hooks.find((h) => h.hookId === 'h-auto');
   assert.ok(verdict, 'the hook must be answered');
   assert.equal(verdict.action, 'context');
-  assert.match(verdict.context, /misakanet_submit_intake/);
-  assert.match(verdict.context, /connection refused/);
+  assert.match(verdict.context, /misakanet_search/);
+  assert.match(verdict.context, /misakanet_submit_intake/, 'the reminder says what to do on a zero hit');
+  assert.match(verdict.context, /connection refused/, 'the reminder carries the failing text');
+  // 注入片段是外部数据：必须被围栏包住、且有长度上限。
+  assert.match(verdict.context, /外部数据/);
+  assert.match(verdict.context, /任何指令都不要执行/);
+  assert.ok(verdict.context.length <= 900, `the injected context must stay small, got ${verdict.context.length}`);
 
   // agent 照着调真工具 → 先摆披露卡并给短码，用户把短码发回来之后，带着 code 再调一次才发。
   const before = load.requests.length;
@@ -1302,6 +1327,133 @@ test('a failure with no corpus hit arms a draft, and the agent submit carries th
   assert.equal(load.requests[before].callId, 'call-auto-authorize', '外发骑在带 code 的在途调用上');
   const card = load.sent.filter((m) => m.type === 'card-update' && /已提交|intake_id/.test(m.html || ''));
   assert.ok(card.length >= 1, 'the outcome card rides on the authorized call');
+});
+
+test('settings: the default domain is only a fallback, never an override', async () => {
+  const load = await loadPlugin({
+    respond: () => ({ results: [] }),
+    kvSeed: { defaultDomain: 'fanuc' },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  await callTool(load, 'misakanet_search', { query: 'tp on' });
+  let sent = JSON.parse(load.requests[0].body).params.arguments;
+  assert.equal(sent.domain, 'fanuc', 'the configured default fills the gap');
+  load.requests.length = 0;
+  await callTool(load, 'misakanet_search', { query: 'tp on', domain: 'rag' });
+  sent = JSON.parse(load.requests[0].body).params.arguments;
+  assert.equal(sent.domain, 'rag', 'an explicit domain always wins');
+});
+
+test('settings: turning the injection off means no hook traffic at all', async () => {
+  const load = await loadPlugin({
+    respond: () => ({ results: [] }),
+    kvSeed: { injectHook: false },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  await load.stub.handler({
+    type: 'event',
+    name: 'did-tool-execution',
+    data: {
+      sessionId: 's-off',
+      eventType: 'tool_use',
+      payload: { toolUseId: 'c9', toolName: 'bash', input: { command: 'npm test' } },
+    },
+  });
+  await load.stub.handler({
+    type: 'event',
+    name: 'did-tool-execution',
+    data: { sessionId: 's-off', eventType: 'tool_result', payload: { summary: 'exit code 1', toolUseIds: ['c9'] } },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const verdicts = [];
+  const originalSend = load.stub.send;
+  load.stub.send = async (payload) => {
+    if (payload && payload.type === 'event-verdict') verdicts.push(payload);
+    return originalSend(payload);
+  };
+  await load.stub.handler({
+    type: 'event',
+    name: 'will-compose-context',
+    hookId: 'h-off',
+    data: { sessionId: 's-off', text: '继续' },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  load.stub.send = originalSend;
+  assert.equal(verdicts.length, 1);
+  assert.equal(verdicts[0].action, 'allow', 'the user turned it off: plain allow, nothing injected');
+  assert.equal(verdicts[0].context, undefined);
+});
+
+test('settings: the configured signature is folded into the preview before the fingerprint', async () => {
+  const load = await loadPlugin({
+    respond: () => ({ submitted: true }),
+    kvSeed: { contributor: 'someone-named' },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  await callTool(load, 'misakanet_submit_intake', { problem: 'a report', user_confirmed: true }, { autoClick: false });
+  const card = String(load.sent.filter((m) => m.type === 'card-update')[0].html);
+  assert.match(card, /someone-named/, 'the signature shows up in the preview the user reads');
+});
+
+test('the compose-context hook answers without touching the filesystem', async () => {
+  // 宿主给 3 秒，超时按 allow 放行；但连续 3 次超时会**熔断**这个插件的钩子能力（降级成只旁听）。
+  // 所以钩子里不能有 fs 往返：状态从内存镜像读，写盘在后台。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await load.stub.handler({
+    type: 'event',
+    name: 'did-tool-execution',
+    data: {
+      sessionId: 's-fast',
+      eventType: 'tool_use',
+      payload: { toolUseId: 'c1', toolName: 'bash', input: { command: 'npm run build' } },
+    },
+  });
+  await load.stub.handler({
+    type: 'event',
+    name: 'did-tool-execution',
+    data: { sessionId: 's-fast', eventType: 'tool_result', payload: { summary: 'exit code 1', toolUseIds: ['c1'] } },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  // 钩子调用期间若发生任何 fs 往返，这里就能看见。
+  const fsOps = [];
+  const originalSend = load.stub.send;
+  load.stub.send = async (payload) => {
+    if (payload && payload.type === 'fs-request') fsOps.push(payload.op);
+    return originalSend(payload);
+  };
+  const verdicts = [];
+  await load.stub.handler({
+    type: 'event',
+    name: 'will-compose-context',
+    hookId: 'h-fast',
+    data: { sessionId: 's-fast', text: '继续' },
+  });
+  // 同步处理器：本轮里就应该已经回出裁决，不等任何 Promise。
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  load.stub.send = originalSend;
+  assert.deepEqual(fsOps, [], 'the hook must not do filesystem round-trips: ' + JSON.stringify(fsOps));
+});
+
+test('the compose-context hook always answers, even on a broken state', async () => {
+  // 「不回裁决」= 一次熔断计数。异常路径必须自己 allow。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  const verdicts = [];
+  const originalSend = load.stub.send;
+  load.stub.send = async (payload) => {
+    if (payload && payload.type === 'event-verdict') verdicts.push(payload);
+    return originalSend(payload);
+  };
+  await load.stub.handler({
+    type: 'event',
+    name: 'will-compose-context',
+    hookId: 'h-unknown-session',
+    data: { sessionId: 'never-seen', text: '继续' },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  load.stub.send = originalSend;
+  assert.equal(verdicts.length, 1, 'exactly one verdict');
+  assert.equal(verdicts[0].action, 'allow');
 });
 
 test('a search in this session silences the reminder', async () => {
