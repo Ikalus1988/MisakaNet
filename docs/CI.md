@@ -2,7 +2,7 @@
 
 > 审计 2026-09-05（T2.3）：`.github/workflows/` 当时共 **53 个** workflow，本页为其完整
 > 索引，之后新增的门禁按同一格式补录（最近一次：`indexnow.yml`，2026-11-15；
-> 目录现为 92 个文件，`tests/test_workflow_inventory.py` 会使本页与目录逐条对齐）。
+> 目录现为 93 个文件，`tests/test_workflow_inventory.py` 会使本页与目录逐条对齐）。
 > 触发条件建议以各
 > workflow 文件内的 `on:` 为准；分类是维护性归类，非强制。
 >

@@ -1329,6 +1329,68 @@ test('a failure with no corpus hit arms a draft, and the agent submit carries th
   assert.ok(card.length >= 1, 'the outcome card rides on the authorized call');
 });
 
+test('search: a hit draws a card, a miss does not', async () => {
+  // 手机上卡片比一段纯文本好读；零命中不画卡（那种情况该由 agent 去问用户）。
+  const hit = await loadPlugin({
+    respond: () => ({ results: [{ id: 'x', title: 'a lesson', domain: 'rag', evidence_level: 'E1', summary_plain: 'p' }], count: 1 }),
+  });
+  await callTool(hit, 'misakanet_search', { query: 'tp on' });
+  const cards = hit.sent.filter((m) => m.type === 'card-update');
+  assert.equal(cards.length, 1, 'a hit gets one card');
+  assert.match(String(cards[0].html), /a lesson/);
+  assert.match(String(cards[0].html), /rag/);
+  assert.match(String(cards[0].html), /E1/, 'the card shows the evidence level');
+  assert.doesNotMatch(String(cards[0].html), /<script/i, 'cards are plain HTML');
+
+  const miss = await loadPlugin({ respond: () => ({ results: [], count: 0 }) });
+  await callTool(miss, 'misakanet_search', { query: 'nothing here' });
+  assert.equal(miss.sent.filter((m) => m.type === 'card-update').length, 0, 'a miss stays text-only');
+});
+
+test('get_lesson: a failed fetch falls back to the cached copy, and says it is stale', async () => {
+  // 端点的读路径间歇性慢（插件自己的注释：5 次采样有 1 次 60 秒零字节）。
+  // 缓存命中比让 agent 干等 40 秒划算，但必须标明这是旧副本。
+  let failNext = false;
+  const load = await loadPlugin({
+    fetchResult: () => {
+      if (failNext) return { ok: false, message: 'request timed out' };
+      return {
+        ok: true,
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          result: { content: [{ type: 'text', text: JSON.stringify({ path: 'lessons/x.md', content: '# cached body' }) }] },
+        }),
+      };
+    },
+  });
+  const first = await callTool(load, 'misakanet_get_lesson', { id: 'x' });
+  assert.match(String(first.result.content), /cached body/);
+
+  failNext = true;
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const second = await callTool(load, 'misakanet_get_lesson', { id: 'x' });
+  assert.equal(second.ok, true, 'a stale copy beats a hard failure');
+  assert.equal(second.result.cached, true);
+  assert.match(String(second.result.content), /cached body/);
+  assert.match(String(second.result.note), /缓存/);
+});
+
+test('submit_intake: the receipt card carries the routing and dedup key', async () => {
+  const load = await loadPlugin({
+    respond: () => ({ submitted: true, intake_id: 'issue-9', status: 'pending_review', routing: { kind: 'missing_lesson' }, dedup_key: 'abcd1234' }),
+  });
+  await callTool(load, 'misakanet_submit_intake', { problem: 'a report', user_confirmed: true });
+  const done = load.sent.filter((m) => m.type === 'card-update' && m.state === 'done');
+  assert.ok(done.length >= 1, 'the receipt card must be drawn');
+  const html = String(done[done.length - 1].html);
+  assert.match(html, /issue-9/);
+  assert.match(html, /missing_lesson/, 'the routing kind is visible');
+  assert.match(html, /abcd1234/);
+});
+
 test('settings: the default domain is only a fallback, never an override', async () => {
   const load = await loadPlugin({
     respond: () => ({ results: [] }),

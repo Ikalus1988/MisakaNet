@@ -21,7 +21,7 @@ const FETCH_TIMEOUT_MS = 45000;
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.5.24';
+const PLUGIN_VERSION = '1.5.25';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -540,6 +540,137 @@ async function loadSettings() {
     /* 读不到就用默认值 */
   }
   return settingsCache;
+}
+
+/* ---------- lesson 本地缓存 ---------- */
+
+/*
+ * 端点的读路径会间歇性极慢（插件自己的注释里记着「5 次采样有 1 次 60 秒零字节」），
+ * 而现在的对策是最坏干等 40 秒（20s 超时 + 一次重试）。lesson 是**只读、低变化**的内容，
+ * 缓存它比干等划算：命中即回，取件失败沿用旧缓存（并标注这是旧副本）。
+ *
+ * 存在插件私有目录（root:'data'），TTL 7 天，超过 40 条按最旧淘汰，读的时候顺手清理。
+ */
+const LESSON_CACHE_FILE = 'lesson-cache.json';
+const LESSON_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const LESSON_CACHE_LIMIT = 40;
+let lessonCache = null;
+let lessonCacheDirty = false;
+
+function lessonCacheKey(id, path) {
+  return asString(path).trim() || asString(id).trim();
+}
+
+async function loadLessonCache() {
+  if (lessonCache) return lessonCache;
+  lessonCache = {};
+  try {
+    const read = await cindy.send({ type: 'fs-request', op: 'read', root: 'data', path: LESSON_CACHE_FILE });
+    if (read && read.ok === true && typeof read.content === 'string') {
+      const parsed = JSON.parse(read.content);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) lessonCache = parsed;
+    }
+  } catch (error) {
+    /* 读不到就从空缓存开始 */
+  }
+  return lessonCache;
+}
+
+function pruneLessonCache(now) {
+  const entries = Object.entries(lessonCache || {});
+  const live = entries.filter(([, item]) => item && now - Number(item.at || 0) < LESSON_CACHE_TTL_MS);
+  live.sort((a, b) => Number(b[1].at || 0) - Number(a[1].at || 0));
+  lessonCache = {};
+  for (const [key, item] of live.slice(0, LESSON_CACHE_LIMIT)) lessonCache[key] = item;
+}
+
+async function saveLessonCache() {
+  try {
+    await cindy.send({
+      type: 'fs-request',
+      op: 'write',
+      root: 'data',
+      path: LESSON_CACHE_FILE,
+      content: JSON.stringify(lessonCache || {}),
+    });
+  } catch (error) {
+    /* 写不进去就只在内存里缓存 */
+  }
+}
+
+/* ---------- 结果卡：检索命中 / 上报回执 ---------- */
+
+/*
+ * 卡片不只用来做确认。手机端尤其明显：一段纯文本结果要读要滚，而一张卡能一眼看出
+ * 「命中几条、哪条最相关、证据等级多少、下一步点哪里」。
+ *
+ * 两条硬规则（手册 §4.5）：纯 HTML+CSS、零脚本；图片只认自己名下的 cindy-media。所以
+ * 这里只排文字与按钮，数据来自**已经脱敏**的搜索结果与回执。
+ */
+function domainChips(items) {
+  const seen = [];
+  for (const item of items) {
+    const domain = asString(item && item.domain);
+    if (domain && seen.indexOf(domain) === -1) seen.push(domain);
+  }
+  return seen.slice(0, 6);
+}
+
+function renderSearchCard(results, query, note) {
+  const rows = results.slice(0, 5).map((item) => {
+    const title = escapeHtml(asString(item.title) || asString(item.id) || '（无标题）');
+    const meta = [];
+    if (asString(item.domain)) meta.push(escapeHtml(asString(item.domain)));
+    if (asString(item.evidence_level)) meta.push('证据 ' + escapeHtml(asString(item.evidence_level)));
+    if (asString(item.freshness)) meta.push(escapeHtml(asString(item.freshness)));
+    const summary = asString(item.summary_plain) || asString(item.problem);
+    return (
+      '<div style="padding:8px 0;border-bottom:1px solid var(--border-default, #e4e4e0)">' +
+      '<div style="font-size:13px;font-weight:600">' + title + '</div>' +
+      (meta.length
+        ? '<div style="font-size:11px;color:var(--text-secondary, #6b6b6b);margin-top:2px">' + meta.join(' · ') + '</div>'
+        : '') +
+      (summary
+        ? '<div style="font-size:12px;margin-top:4px;white-space:pre-wrap">' + escapeHtml(clip(summary, 160)) + '</div>'
+        : '') +
+      '</div>'
+    );
+  }).join('');
+  const chips = domainChips(results);
+  return (
+    '<div style="padding:12px;font-size:13px">' +
+    '<div style="font-weight:600;margin-bottom:2px">语料命中 ' + results.length + ' 条</div>' +
+    '<div style="color:var(--text-secondary, #6b6b6b);font-size:12px;margin-bottom:8px">' +
+    '查询：' + escapeHtml(clip(query, 120)) +
+    (chips.length ? ' · 领域：' + escapeHtml(chips.join(' / ')) : '') +
+    '</div>' +
+    rows +
+    (note ? '<div style="font-size:11px;color:var(--text-secondary, #6b6b6b);margin-top:8px">' + escapeHtml(note) + '</div>' : '') +
+    '</div>'
+  );
+}
+
+function renderReceiptCard(shaped) {
+  const lines = [
+    ['intake_id', shaped.intake_id],
+    ['状态', shaped.status],
+    ['路由', shaped.routing && shaped.routing.kind],
+    ['dedup_key', shaped.dedup_key],
+    ['质量分', shaped.quality_score],
+  ].filter(([, value]) => value !== undefined && value !== null && asString(value) !== '');
+  const rows = lines.map(([key, value]) =>
+    '<div style="display:flex;justify-content:space-between;gap:12px;padding:4px 0">' +
+    '<span style="color:var(--text-secondary, #6b6b6b);font-size:12px">' + escapeHtml(key) + '</span>' +
+    '<span style="font-size:13px">' + escapeHtml(asString(value)) + '</span></div>'
+  ).join('');
+  return (
+    '<div style="padding:12px;font-size:13px">' +
+    '<div style="font-weight:600;margin-bottom:6px">已提交</div>' +
+    rows +
+    '<div style="color:var(--text-secondary, #6b6b6b);font-size:12px;margin-top:8px">' +
+    '内容已公开发布、发出后不可撤回。答复用 misakanet_me_inbox 查。</div>' +
+    '</div>'
+  );
 }
 
 /** 把将要公开的内容排成一张卡：整段披露 + 两个按钮。 */
@@ -1513,6 +1644,16 @@ async function handleToolCall(msg) {
       }
       const payload = await callReadTool(TOOLS.misakanet_search, searchArgs, callId);
       const shaped = shapeSearch(payload, searchArgs);
+      // 命中就画一张卡（手机上比一段文字好读）。零命中不画：那种情况该由 agent 去问用户，
+      // 一张空卡只会让人以为出错了。
+      if (Number(shaped.count) > 0) {
+        void sendCardUpdate({
+          type: 'card-update',
+          callId,
+          html: renderSearchCard(asArray(shaped.results), asString(searchArgs.query), ''),
+          height: 300,
+        });
+      }
       // agent 自己查了、且零命中 → 这就是「值得沉淀」的判据（以前判据在插件那次明知查不通的
       // 轮末代查里）。把原文记成草稿，下一轮装配上下文时让 agent 去问用户要不要公开。
       try {
@@ -1538,8 +1679,35 @@ async function handleToolCall(msg) {
       if (!id && !path) {
         return await fail(callId, 'MISSING_ID_OR_PATH', 'misakanet_get_lesson 需要 id 或 path（恰好一个）：id 是文件名去后缀，path 是 lessons/ 下的相对路径。');
       }
-      const payload = await callReadTool(TOOLS.misakanet_get_lesson, { id, path }, callId);
-      return await sendResult(callId, true, shapeLesson(payload));
+      const cache = await loadLessonCache();
+      const key = lessonCacheKey(id, path);
+      const cached = cache[key];
+      const now = Date.now();
+      try {
+        const payload = await callReadTool(TOOLS.misakanet_get_lesson, { id, path }, callId);
+        const content = asString(payload && payload.content);
+        if (content) {
+          cache[key] = { at: now, content, full: payload };
+          pruneLessonCache(now);
+          void saveLessonCache();
+        }
+        return await sendResult(callId, true, shapeLesson(payload));
+      } catch (error) {
+        // 端点是间歇性慢/断的，而内容本身低变化：用过期的旧副本比让 agent 干等更划算。
+        // 但必须**标注**这是旧副本，不能假装是刚取回来的。
+        if (cached && cached.content) {
+          const hours = Math.max(0, Math.round((now - Number(cached.at || now)) / 3600000));
+          const shaped = shapeLesson(Object.assign({}, cached.full || {}, { content: cached.content }));
+          shaped.cached = true;
+          shaped.cache_age_hours = hours;
+          shaped.note =
+            '这次取件失败了（' + ((error && error.hint) || '端点没有回应') + '），下面是 ' +
+            hours + ' 小时前的本地缓存副本：内容仍可参考，但它可能已经更新，别把「刚取回来」当成事实。' +
+            (shaped.note ? ' ' + shaped.note : '');
+          return await sendResult(callId, true, shaped);
+        }
+        throw error;
+      }
     }
 
     if (tool === TOOLS.misakanet_preflight) {
@@ -1649,14 +1817,8 @@ async function handleToolCall(msg) {
         type: 'card-update',
         callId,
         state: 'done',
-        html:
-          '<div style="padding:12px;font-size:13px">' +
-          '<div style="font-weight:600;margin-bottom:4px">已提交</div>' +
-          '<div>intake_id：' + escapeHtml(asString(shaped.intake_id) || '（未返回）') + '</div>' +
-          '<div>dedup_key：' + escapeHtml(asString(shaped.dedup_key) || '（未返回）') + '</div>' +
-          '<div style="color:var(--text-secondary, #6b6b6b);font-size:12px;margin-top:6px">' +
-          '这条上报已公开发布，可在 GitHub 上查看；答复用 misakanet_me_inbox 查。</div></div>',
-        height: 200,
+        html: renderReceiptCard(shaped),
+        height: 240,
       });
       return await sendResult(callId, true, shaped);
     }

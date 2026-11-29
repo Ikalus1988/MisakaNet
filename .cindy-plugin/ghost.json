@@ -5,8 +5,8 @@
   "name": "MisakaNet 故障记忆",
   "description": "把 MisakaNet 公开故障教训库接进对话：报错、CI 失败、构建或工具崩溃前，先查别人踩过并写清修法。四个查询工具匿名只读，只访问 misakanet.org，无凭证；misakanet_submit_intake 在用户明确确认后，把故障或提问写成公开仓库 Ikalus1988/MisakaNet 的 GitHub issue（公开可见，提交前脱敏），me_inbox 可回头查答复。装上后首轮有轻提示，每 20 轮提醒沉淀；不发你的文件、对话与凭证。发给端点的只有查询词与自报标签（客户端名、版本、系统、随机客户端 id，用于统计独立客户端）；按会话的轮次计数只留本地不上传。",
   "whenToUse": "遇到报错、异常、CI 失败、构建失败、工具崩溃或环境诡异行为时找我，先查这个坑是否已有公开教训；也想查某个技术栈、工具或平台的既往故障与修法时找我；用户之前提过问题、想知道维护者答没答时找我；执行迁移、批量导入等高风险操作之前，也可以找我做一次只读风险预检。",
-  "version": "1.6.14",
-  "releaseNotes": "1.6.14：按市场基准报告（2026-11-29）改的第一批，全部是硬伤而不是新功能。① **minCindyVersion 从 0.1.64 抬到 0.1.144**——我们用了 card-update v2(+state)、cindy.agent.run(continue, userActionToken)、will-compose-context 钩子、tool-execution 主题，写 0.1.64 意味着旧宿主会拿到一个「声称兼容、实际静默失效」的包。② **装配上下文的钩子改成零 await**：状态改为启动时预热进内存，钩子里不碰 fs、不碰网络，异常一律 allow 收口——宿主给 3 秒，连续 3 次超时会把钩子能力**熔断**（降级成只旁听），那等于 failure 模式被静默关掉。③ **注入片段加围栏并限长 800 字符**：失败原文来自工具输出（可能是网页/日志），以前是直接拼进上下文，是最典型的注入面。④ **新增设置页**（settingsHtml + /kv）：提醒频率、是否注入、默认领域、署名都能关/改；同页写明「只访问 misakanet.org、零凭证、订阅工具执行用于识别报错」。⑤ 五个工具的参数补 additionalProperties:false。",
+  "version": "1.6.15",
+  "releaseNotes": "1.6.15：第二批——更新通道、结果卡、lesson 缓存（都是报告里剩下的三条）。① **声明 `githubRelease: Ikalus1988/MisakaNet`**：从 .cindy 文件装的副本不会跟随市场更新（插件自己量到「近 7 天 48% 的检索跑在三个版本以前」），靠首轮 toast 劝人重装是劝不动的。发版时把**已签名**的社区包挂到该 release 上（清单见 `docs/integrations/cindy.md` 的发版一节；签名私钥只在本机，所以这一步是手工的，不做成工作流）——本地安装能据此检查并提示更新。② **结果也画卡**：检索命中给一张「命中 N 条 + 领域/证据等级/新鲜度/摘要」，上报成功给一张「intake_id / 状态 / 路由 / dedup_key / 质量分」的回执卡——手机上比一段纯文本好读。③ **lesson 本地缓存**：端点读路径间歇性极慢（5 次采样有 1 次 60 秒零字节），以前是最坏干等 40 秒；现在按 id 缓存 7 天、命中即回，取件失败时沿用旧副本并明确标注「这是 N 小时前的缓存」。未做：把 5 个意图级工具改成 list_tools/call_tool（官方约定一打以内就直声明）；也**没有**加 network.hosts——出网本来都在在途调用里，加了等于凭空扩权并触发重新确认。",
   "author": "Ikalus1988",
   "entry": "main.js",
   "command": "misakanet",
@@ -221,5 +221,6 @@
   ],
   "card": {},
   "agent": {},
-  "settingsHtml": "settings.html"
+  "settingsHtml": "settings.html",
+  "githubRelease": "Ikalus1988/MisakaNet"
 }
