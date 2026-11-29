@@ -1,28 +1,21 @@
 {
-  "generated_at": "2026-11-29T07:42:26.914616+00:00",
+  "generated_at": "2026-11-29T17:58:49.066895+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "feat(lessons): the poisoned-conversation defect, from #4195 and #4113",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5961",
-      "timestamp": "2026-11-29T05:47:22Z",
+      "title": "feat(ci): a spam guard that fires without breaking the workflow it lives in (adopts #5976)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5983",
+      "timestamp": "2026-11-29T14:54:02Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "feat(ci): 自动把插件包挂到 v<插件版本> 的 release 上（未签名，有意的取舍）",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5960",
-      "timestamp": "2026-11-29T05:44:20Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "fix(mcp): an unresolved resources/read is -32002, not a success envelope (adopts #5345)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5959",
-      "timestamp": "2026-11-29T05:23:05Z",
+      "title": "fix(indexnow): keep the verified key served, and pick between keys by probing",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5981",
+      "timestamp": "2026-11-29T13:47:15Z",
       "source": "github"
     },
     {
@@ -31,6 +24,14 @@
       "url": "lessons/contrib/a-csv-column-auto-mapper-fuzzy-header-alias-matching.md",
       "timestamp": "2026-11-29",
       "domain": "mcp",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "A PyTorch training run always fell back to CPU with the log line `[WARNING] CUDA",
+      "url": "lessons/contrib/a-pytorch-training-run-always-fell-back-to-cpu-with-the-log.md",
+      "timestamp": "2026-11-29",
+      "domain": "windows",
       "source": "lessons"
     },
     {
@@ -55,14 +56,6 @@
       "url": "lessons/contrib/git-push-报-本机其实有可用凭据gh-的-keyring-token-是好的git-的-credential.md",
       "timestamp": "2026-11-29",
       "domain": "mcp",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "Godot 无头自检永远不出结果行，只能手动 kill PID",
-      "url": "lessons/contrib/godot-headless-selftest-never-prints-a-result-line.md",
-      "timestamp": "2026-11-29",
-      "domain": "development",
       "source": "lessons"
     },
     {
@@ -120,16 +113,23 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore: auto-update lessons.json, public counts and generated pages",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5963",
-      "timestamp": "2026-11-29T06:12:03Z",
+      "title": "chore(main): release 3.24.0",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5851",
+      "timestamp": "2026-11-29T15:37:41Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5962",
-      "timestamp": "2026-11-29T06:10:48Z",
+      "title": "chore(indexnow): rotate the key to f5989374…, and stop naming it in the workflow",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5980",
+      "timestamp": "2026-11-29T13:22:01Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "chore(data): 市场在售版本更新为社区 1.5.25（KV 已同步）",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5979",
+      "timestamp": "2026-11-29T13:13:42Z",
       "source": "github"
     }
   ]
