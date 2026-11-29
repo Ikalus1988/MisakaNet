@@ -125,28 +125,48 @@ node scripts/sign-plugin-package.mjs verify --package misakanet-<版本>.cindy
 
 `ghost.json` 声明了 `githubRelease: "Ikalus1988/MisakaNet"`：从 `.cindy` 文件装的副本**不会**跟随
 市场更新（插件自己量到「近 7 天 48% 的检索跑在三个版本以前」），它靠这个 release 源检查新版本。
-源里得有资产，所以每次发版要手工挂一次：
+
+**宿主到底怎么找**（读 `app.asar` 的实现，不是猜）：
+
+| 条件 | 值 |
+|---|---|
+| 接口 | `GET /repos/<owner>/<repo>/releases?per_page=30` — **只扫最近 30 条** |
+| release | `draft === false`，`tag_name` 严格等于 `v<semver>` |
+| 资产名 | `<plugin-id>-<tag 去掉 v>.cindy`，`state = "uploaded"`，`size > 0`，且 GitHub 必须给出 `sha256` digest |
+| 下载 | 未登录时走 `https://github.com/<repo>/releases/download/v<版本>/<id>-<版本>.cindy` |
+
+于是 **tag 必须是插件版本**（`v1.5.25`），不是仓库版本（`v3.23.0`）。仓库自己的 release 走
+release-please 的 `v3.x.y`，两条线不是一回事——把插件包挂到 `v3.x.y` 上，宿主按
+`-3.23.0.cindy` 后缀去匹配，**永远找不到**。（第一版文档就是这么写错的，详见下面的教训。）
+
+每次发版三步，`scripts/release_cindy_plugin.py` 会把它们打印出来：
 
 ```bash
 # 1. 构建并签名（私钥在本机，CI 里做不到 —— 见下）
-python3 scripts/release_cindy_plugin.py --variant community --version <社区版本号>
+python3 scripts/release_cindy_plugin.py --variant community --version <插件版本号>
 
-# 2. 挂到对应 release 上
-gh release upload v<仓库版本号> .cindy-plugin-community/misakanet-<社区版本号>.cindy --clobber
+# 2. 给插件版本开一个 release（已存在就跳过），再挂资产
+gh release view v<插件版本号> --json assets --jq '.assets[].name' 2>/dev/null || \
+  gh release create v<插件版本号> --title 'misakanet <插件版本号>' --notes 'plugin bundle <插件版本号>'
+gh release upload v<插件版本号> .cindy-plugin-community/misakanet-<插件版本号>.cindy --clobber
 
-# 3. 确认资产真的在
-gh release view v<仓库版本号> --json assets --jq '.assets[].name'
+# 3. 确认资产真的在，且名字对
+gh release view v<插件版本号> --json assets --jq '.assets[].name'
 ```
 
-**为什么是手工的**：这一步要 Ed25519 私钥，而私钥按本节的设计**只在本机**。把它搬进 CI 意味着
+**为什么这一步是手工的**：它要 Ed25519 私钥，而私钥按本节的设计**只在本机**。搬进 CI 意味着
 任何能读该 secret 的 workflow（以及它们引用的第三方 action）都能签出「看起来来自同一个发布者」的包——
 对一个别人会安装的产物，这个代价换来的自动化不值得。本仓对同类问题的既有结论也一样：
 `npm-release` 是往 **OIDC trusted publishing** 走的（`docs/maintainer/credentials-and-environments.md` §4.1），
 方向是**不再存发布凭据**，不是再存一把。
 
-> 曾经有一个工作流想做这件事（#5951），但它既拿不到私钥、也把版本号从开发线取（`1.6.15` 对上社区包
-> `1.5.25`）、还对 tag 做了一次永远不成立的比对（release tag 是 `v3.x.y`），并且注释里写了字面量
-> `${{` 让整个文件无法加载。这些都要在**下一次真实 release**才暴露 —— 所以它被删掉，改成上面三步。
+**减少运维压力的做法是「不猜」，不是「自动化这一步」**：脚本把三条命令打印出来、把 tag 与资产名
+算好，人只需要复制；出错的地方（tag 取错版本线、资产名不对、release 是 draft）在脚本里就被固定住了。
+
+> 教训（2026-11-29）：第一版这里写的是 `gh release upload v<仓库版本号> …misakanet-<插件版本号>.cindy`，
+> 两个版本号混用——宿主永远匹配不上。同一个错误在一度加过的自动工作流里也犯过（它从开发线的
+> `1.6.15` 取版本、对 `v3.x.y` 做比对），所以那个工作流被删掉而不是修好：**在没有签名密钥的 CI 里，
+> 它无论如何都产不出可用的包**。
 
 ## 2. 工具面
 
