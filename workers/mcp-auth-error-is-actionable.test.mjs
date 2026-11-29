@@ -151,3 +151,61 @@ test('a valid token is not sent down this path at all', async () => {
   const response = await call(env, SHARED_TOKEN);
   assert.notEqual(response.status, 401, 'a valid token must not produce a 401');
 });
+
+// ── The third answer, which used to be missing (2026-11-29) ──────────────────────────────────────
+//
+// The gate peeks at the body to decide whether a call needs a token (`misakanet_search` and the other
+// read tools are open). That peek had one `catch` that treated a parse failure as "not an open tool"
+// and fell through to auth, so the caller was told:
+//
+//     {"error":{"code":-32000,"message":"Unauthorized",
+//               "data":{"reason":"no_token_provided","recovery":"misakanet_register"}}}
+//
+// Reproduced against production on 2026-11-29 with `printf 'not-json' | curl --data-binary @- …`.
+// The advice is unfollowable: registering does not make an unparsable body parsable — and the wrong
+// message cost this repository a wrong conclusion, because an anonymous search that failed that way
+// was reported as "anonymous search now requires a token", which was never true.
+
+function callRaw(env, body) {
+  return worker.fetch(new Request('https://misakanet.org/mcp', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'MCP-Protocol-Version': '2025-06-18',
+      'CF-Connecting-IP': '203.0.113.43',
+    },
+    body,
+  }), env);
+}
+
+test('an unparsable body is a parse error, not an authentication failure', async () => {
+  const { status, body } = await bodyOf(await callRaw(createEnv(), 'not-json-at-all'));
+
+  assert.equal(status, 400, 'a 401 sends the caller to register for nothing');
+  assert.equal(body.error.code, -32700, 'JSON-RPC already has a code for this');
+  assert.equal(body.error.data.reason, 'unparsable_body');
+  assert.notEqual(body.error.data.reason, 'no_token_provided');
+  // The hint must say what is *not* the problem, because the wrong hint is what misled a reader.
+  assert.match(body.error.data.recovery_hint, /not an authentication failure/i);
+  assert.doesNotMatch(body.error.data.recovery_hint, /misakanet_register/,
+    'registering cannot fix an unparsable body, so the hint must not suggest it');
+});
+
+test('the same open tool still works anonymously with a well-formed body', async () => {
+  // The control for the test above: this is the call that was misreported as requiring a token.
+  const response = await worker.fetch(new Request('https://misakanet.org/mcp', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'MCP-Protocol-Version': '2025-06-18',
+      'CF-Connecting-IP': '203.0.113.44',
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0', id: 1, method: 'tools/call',
+      params: { name: 'misakanet_me_inbox', arguments: { dedup_key: 'deadbeef' } },
+    }),
+  }), createEnv());
+
+  assert.notEqual(response.status, 401,
+    'an open read tool must not be behind the token gate');
+});
