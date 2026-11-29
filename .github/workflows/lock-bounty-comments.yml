@@ -16,6 +16,19 @@ on:
 
 jobs:
   detect-and-lock:
+    # **`issue_comment` + `issues: write` is a privilege anyone can reach** by writing a comment, so
+    # the job is gated on the commenter's association — the same gate `fix-dco.yml:18` uses, and
+    # `tests/test_workflow_author_association.py` fails this job without it. A scheduled lock is the
+    # wrong shape for spam defence anyway: the burst arrives in minutes and the trigger is the burst.
+    #
+    # `workflow_dispatch` is exempt on purpose (a maintainer pulled the lever by hand), and so is
+    # `issues` (edits and opens on an issue are already maintainer- or bot-authored in practice, and
+    # the detector itself only acts on a 10-comment same-author burst).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'issues' ||
+      contains(fromJSON('["MEMBER", "OWNER", "COLLABORATOR", "CONTRIBUTOR"]'),
+               github.event.comment.author_association)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
