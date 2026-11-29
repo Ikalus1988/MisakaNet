@@ -1,21 +1,42 @@
 {
-  "generated_at": "2026-11-29T02:28:28.031650+00:00",
+  "generated_at": "2026-11-29T05:47:33.960718+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "feat(lessons): intake batch — 12 conversions, and a correction to last round classification",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5952",
-      "timestamp": "2026-11-29T02:28:16Z",
+      "title": "feat(lessons): the poisoned-conversation defect, from #4195 and #4113",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5961",
+      "timestamp": "2026-11-29T05:47:22Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "fix(intake): stop writing a Problem section that opens with another heading",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5948",
-      "timestamp": "2026-11-29T00:32:45Z",
+      "title": "feat(ci): 自动把插件包挂到 v<插件版本> 的 release 上（未签名，有意的取舍）",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5960",
+      "timestamp": "2026-11-29T05:44:20Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "fix(mcp): an unresolved resources/read is -32002, not a success envelope (adopts #5345)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5959",
+      "timestamp": "2026-11-29T05:23:05Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "feat(cindy-plugin): 1.5.25 —— 更新通道、结果卡、lesson 缓存（报告第二批）",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5951",
+      "timestamp": "2026-11-29T04:27:32Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "fix(mcp): an unparsable body is a parse error, not an authentication failure",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5956",
+      "timestamp": "2026-11-29T03:35:04Z",
       "source": "github"
     },
     {
@@ -24,6 +45,14 @@
       "url": "lessons/contrib/a-csv-column-auto-mapper-fuzzy-header-alias-matching.md",
       "timestamp": "2026-11-29",
       "domain": "mcp",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "Codex 会话被一个控制字符毒化：之后每次重试都 400 Invalid request parameters",
+      "url": "lessons/contrib/codex-400-poisoned-conversation-control-char-in-tool-arguments.md",
+      "timestamp": "2026-11-29",
+      "domain": "llm",
       "source": "lessons"
     },
     {
@@ -49,21 +78,6 @@
       "timestamp": "2026-11-29",
       "domain": "development",
       "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "Godot 敌人换型后两套全绿测试开始偶发失败：失败点毫不相干",
-      "url": "lessons/contrib/godot-new-enemy-turns-green-tests-flaky.md",
-      "timestamp": "2026-11-29",
-      "domain": "development",
-      "source": "lessons"
-    },
-    {
-      "type": "merged_pr",
-      "title": "fix(gate): allowlist the two names in #5860 that really are public tools",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5944",
-      "timestamp": "2026-11-28T15:58:51Z",
-      "source": "github"
     },
     {
       "type": "challenge",
@@ -116,20 +130,6 @@
         "onboarding"
       ],
       "timestamp": "2026-08-23T14:53:19Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5946",
-      "timestamp": "2026-11-29T00:08:28Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5945",
-      "timestamp": "2026-11-28T17:58:28Z",
       "source": "github"
     }
   ]
