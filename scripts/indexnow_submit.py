@@ -100,14 +100,32 @@ class ConfigError(RuntimeError):
 
 # ── the key ─────────────────────────────────────────────────────────────────────────────────────
 
-def discover_key_file(root: Path = REPO) -> Path:
-    """The one `docs/<32-hex>.txt`, found by pattern rather than named a second time."""
+def discover_key_files(root: Path = REPO) -> list[Path]:
+    """Every `docs/<32-hex>.txt`, found by pattern rather than named a second time.
+
+    **More than one is allowed, and that changed on 2026-11-29.** The rule used to be "exactly one",
+    on the grounds that two key files make `keyLocation` ambiguous. Measured against the live endpoint
+    that reasoning is too strong: IndexNow validates each key **independently**, and the engine keeps
+    trusting a key it has already verified even after its file is removed (`fd3181…` still answered
+    `200` while its file answered `404`). A new key answers **403** (`UserForbiddedToAccessSite`)
+    until the engine has fetched and verified it, which takes time and cannot be rushed by retrying.
+
+    So a rotation has a window where only the *old* key works, and the old file must stay served for
+    the engine to keep trusting it. Requiring exactly one file made that window impossible to express:
+    deleting the old file silently converted every later submission to a 403 the workflow does not
+    check.
+
+    `promote_verified_key` picks between them by measurement, not by guessing.
+    """
     candidates = sorted(p for p in (root / DOCS).glob("*.txt") if KEY_RE.fullmatch(p.stem))
-    if len(candidates) != 1:
-        names = ", ".join(p.name for p in candidates) or "none"
-        raise ConfigError(
-            f"expected exactly one IndexNow key file (docs/<32 lowercase hex>.txt), found {names}")
-    return candidates[0]
+    if not candidates:
+        raise ConfigError("no IndexNow key file (docs/<32 lowercase hex>.txt) at the docs root")
+    return candidates
+
+
+def discover_key_file(root: Path = REPO) -> Path:
+    """The key file to submit with: the verified one when there is a choice."""
+    return promote_verified_key(discover_key_files(root))
 
 
 def read_key(path: Path) -> str:
@@ -128,6 +146,46 @@ def read_key(path: Path) -> str:
             f"{path.name} and its content disagree — the protocol requires the file to contain the "
             f"key, so the file has to be named after it")
     return content
+
+
+def promote_verified_key(candidates: list[Path], *, probe: Callable[[str], int] | None = None,
+                        log: Log = print) -> Path:
+    """Pick the key the engine already trusts, newest first among equals.
+
+    **Why this is a live check and not a config flag** (2026-11-29): a rotated key answers
+    `403 UserForbiddedToAccessSite` until the engine has fetched and verified its file, and how long
+    that takes is the engine's business. Nothing in the repository can know it in advance, and a
+    flag saying "trust key X" would be wrong in exactly the window that matters — the one right after
+    a rotation. Measured that day: the removed key still answered `200` (already verified) while the
+    new one, whose file was correctly served, answered `403`.
+
+    Probing costs one POST per candidate with a single URL. That is acceptable because it runs once
+    per push, it uses the homepage (which is in this site's sitemap anyway), and the alternative is
+    submitting a whole batch with a key that gets rejected — which the workflow would report as a
+    warning and never notice.
+
+    Falls back to the first candidate when every probe fails: a submission with a possibly-unverified
+    key logs a warning, and that is strictly better than not submitting at all.
+    """
+    guess = probe or (lambda key: post_payload({
+        "host": HOST, "key": key, "keyLocation": key_location_for(key),
+        "urlList": [f"{SITE}/"]})[0])
+
+    for path in reversed(candidates):        # newest first: a fresh key is the wanted one
+        key = read_key(path)
+        try:
+            status = guess(key)
+        except Exception as exc:             # noqa: BLE001 — a probe that cannot run is not a verdict
+            log(f"IndexNow: could not probe {path.stem}: {type(exc).__name__}: {exc}")
+            continue
+        if status in (200, 202):
+            if len(candidates) > 1:
+                log(f"IndexNow: {path.stem} is verified by the engine — submitting with it")
+            return path
+        log(f"IndexNow: {path.stem} answered HTTP {status} (not verified yet) — trying the next key")
+
+    log("::warning::IndexNow: no candidate key is verified; submitting with the newest and hoping")
+    return candidates[-1]
 
 
 def key_location_for(key: str) -> str:

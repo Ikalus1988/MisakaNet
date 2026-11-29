@@ -52,9 +52,10 @@ def key_files() -> list[Path]:
 
 
 def the_key_file() -> Path:
+    """The key the site submits with. More than one file is allowed since 2026-11-29 — see
+    `test_a_rotation_may_keep_the_previous_key_file_served`."""
     files = key_files()
-    assert len(files) == 1, (
-        f"expected exactly one IndexNow key file at the docs root, found {[p.name for p in files]}")
+    assert files, "no IndexNow key file at the docs root"
     return files[0]
 
 
@@ -78,12 +79,25 @@ def submit_step() -> dict:
 
 # ── the key file ────────────────────────────────────────────────────────────────────────────────
 
-def test_exactly_one_key_file_sits_at_the_docs_root() -> None:
+def test_a_rotation_may_keep_the_previous_key_file_served() -> None:
+    """More than one key file is allowed; a *verified* key must not be taken offline by a rotation.
+
+    Measured against the live endpoint on 2026-11-29, which is when the old "exactly one" rule went:
+
+    ```
+    old key, file 404 (deleted)  -> IndexNow answered 200   (already verified, still trusted)
+    new key, file 200 (served)   -> IndexNow answered 403   (UserForbiddedToAccessSite, not yet)
+    ```
+
+    So a rotation has a window where only the old key works, and deleting its file converts every
+    submission in that window into a 403 the workflow logs as a warning and moves past. Keeping both
+    files served is what makes the window survivable; `promote_verified_key` then picks the one the
+    engine actually accepts.
+    """
     files = key_files()
-    assert len(files) == 1, (
-        "the IndexNow key file is `docs/<32 lowercase hex>.txt`; found "
-        f"{[p.name for p in files]} — a second one makes the keyLocation ambiguous")
-    assert files[0].parent == DOCS
+    assert files, "no IndexNow key file at the docs root"
+    for path in files:
+        assert path.parent == DOCS, f"{path} is not at the docs root"
 
 
 def test_the_key_file_is_named_after_its_content() -> None:
