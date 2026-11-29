@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -206,6 +210,12 @@ after=$(curl -s https://example.invalid/ | grep -o 'app\.[a-f0-9]\{8\}\.js' | he
 [ "$before" != "$after" ] &amp;&amp; echo "new build is being served"</code></pre><p>Before the fix <code>after</code> equals <code>before</code> after every successful deploy. After it, the hash changes, and a deploy that forgot the restart is caught by that comparison rather than by a user reporting an old page a day later.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/the-ingress-binds-at-start-so-a-deploy-without-a-restart-serves-the-old-instance.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/two-files-hold-the-version-the-deploy-bumps-one-and-the-health-check-reads-the-o/">Two files hold the version, the deploy bumps one, and the health check reads the other</a><span class="n">devops</span></li>
+  <li><a href="/lessons/restart-long-lived-earn-loops-after-code-fixes/">Restart long-lived earn loops after code fixes</a><span class="n">devops</span></li>
+  <li><a href="/lessons/a-container-that-starts-but-answers-502-the-image-never-contained-the-config-fil/">A container that starts but answers 502: the image never contained the config file the server reads at boot</a><span class="n">docker</span></li>
+  <li><a href="/lessons/轻舟部署任务-success-不等于共享入口可达应用处于停止态时入口无后端健康检查一直等启动实例才恢复/">轻舟部署任务 SUCCESS 不等于共享入口可达：应用处于停止态时入口无后端、健康检查一直等，启动实例才恢复</a><span class="n">devops</span></li>
+  <li><a href="/lessons/docker-compose-restart-不重建镜像改了代码重启后行为还是旧的/">docker compose restart 不重建镜像：改了代码重启后行为还是旧的</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=The ingress binds at start: a deploy that does not restart keeps serving the old instance">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

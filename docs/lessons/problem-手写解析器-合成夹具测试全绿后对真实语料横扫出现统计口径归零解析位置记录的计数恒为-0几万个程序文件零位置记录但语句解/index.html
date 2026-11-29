@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>手写解析器 + 合成夹具测试全绿后，对真实语料横扫出现<strong>统计口径归零</strong>：解析位置记录的计数恒为 0（几万个程序文件"零位置记录"），但语句解析数、round-trip 校验全过——没有任何报错，只有数字不合理。</p><h2>Root Cause</h2><p>真实文件与手写合成夹具的格式有系统性偏差（实测三种：数值带单位后缀 <code>X = 2414.108  mm</code>、TAB 缩进混用、GBK 编码的中文注释），解析器对不认识的记录<strong>静默跳过</strong>：每条记录解析失败返回 None 后直接 continue，seen（看到多少块）与 parsed（解析成功多少）之间没有对账，横扫也只报 parsed 数，所以"零丢失"假绿。</p><h2>Fix</h2><ol><li>解析器统计双计数：<code>blocks_seen</code> 与 <code>records_parsed</code> 分开记，横扫输出两个数；</li><li><code>seen != parsed</code> 即判 FAIL（对账门），把"静默跳过"升级成显式失败；</li><li>数值解析用 <code>parse_leading_f64</code>（取前导数值，容忍单位后缀）；原文存字节（Vec&lt;u8&gt;）+ lossy 解码做字段提取，编码差异不破坏逐字节 round-trip；</li><li>流程上：合成夹具测试全绿后<strong>立刻跑真实语料横扫</strong>（哪怕几百个文件），口径不合理（如位置记录=0）优先怀疑解析器而不是语料。</li></ol><h2>Verification</h2><p>对含单位后缀/TAB/GBK 的真实样本重放：pos_blocks_seen == records_parsed（如 235,524 == 235,524），横扫 exit 0；故意塞一个坏块则横扫 exit 1 并点名丢块文件。</p><p>横扫输出 seen 与 parsed 两数相等且 exit 0；坏块样本触发 exit 1 并列出文件名</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/problem-手写解析器.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-csv-column-auto-mapper-fuzzy-header-alias-matching-silently-read-the/">A CSV column auto-mapper (fuzzy header alias matching) silently read the</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/git-push-报-本机其实有可用凭据gh-的-keyring-token-是好的git-的-credential-helper-也正是/">`git push` 报： 本机其实有可用凭据：`gh` 的 keyring token 是好的，git 的 credential helper 也正是</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/把服务端给的下一步调用参数原样转给-agent等于把用户已确认也交出去了-插件在一次检索零命中时会把服务端建议的下一步该调什么参数是什么一/">【把服务端给的「下一步调用参数」原样转给 Agent，等于把「用户已确认」也交出去了】 插件在一次检索零命中时，会把服务端建议的「下一步该调什么、参数是什么」一</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/用-bash-heredocpython-eof跑-python-补丁脚本批量修代码时补丁里的-n本意是给-py/">用 Bash heredoc（`python - <<'EOF'`）跑 python 补丁脚本批量修代码时，补丁里的 `\\n`（本意是给 py</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/背景-一个-intake-队列匿名报料-转成知识条目有一类报料结构上永远转不了-早期表单没有根因这一栏报料本身完整但没有可泛化的失败/">门禁跑了一半就退出 0：标签贴了但没人被问过</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=手写解析器对真实语料的格式偏差静默跳过：语句数全对，位置计数却恒为 0，合成夹具全绿掩盖了统计口径归零">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

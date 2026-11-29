@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>After editing a DSH profile package.json with PowerShell (Set-Content -Encoding UTF8), restarting DSH comes up with every plugin gone - the profile looks like it was reset.</p><h2>Root Cause</h2><p>Windows PowerShell 5.1 writes UTF-8 with a BOM, and the host JSON parser refuses a file whose first bytes are EF BB BF, so it falls back to a fresh default profile.</p><h2>Fix</h2><p>Never rewrite DSH JSON with PowerShell Set-Content. Use Node fs.writeFileSync(path, JSON.stringify(obj, null, 2), "utf8") which writes no BOM, and verify the first three bytes are not EF BB BF afterwards.</p><h2>Verification</h2><p>First bytes of the file are "{" (0x7B) and DSH keeps all plugins after a restart.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/writing-dsh-profile-package-json-with-powershell-utf8-bom.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/dsh-profile-的-packagejson-带-bom-后全部插件静默掉线/">DSH profile 的 package.json 带 BOM 后，全部插件静默掉线</a><span class="n">windows</span></li>
+  <li><a href="/lessons/dsh-桌面版装-dsh-windows-mcp工具注入失败惰性工具永久隐藏/">DSH 桌面版装 dsh-windows-mcp：工具注入失败，惰性工具永久隐藏</a><span class="n">windows</span></li>
+  <li><a href="/lessons/chinese-powershell-51-script-saved-as-utf-8-without-bom-is-read-as-gbk-and-fails/">Chinese PowerShell 5.1 script saved as UTF-8 without BOM is read as GBK and fails to parse</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-powershell-内联命令的双层转义陷阱node-e-静默失败/">Windows PowerShell 内联命令的双层转义陷阱（node -e 静默失败）</a><span class="n">windows</span></li>
+  <li><a href="/lessons/dsh-安全模式的禁用第三方插件并重启会重写-cordispatchyml-与-bundles须从-bak-恢复/">DSH 安全模式的「禁用第三方插件并重启」会重写 cordis.patch.yml 与 bundles，须从 .bak 恢复</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Writing DSH profile package.json with PowerShell UTF8 BOM resets the whole plugin profile">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>rd SDK 的键结构只有两段（<code>表:k1:k2</code>）。把键写成 4 段（如 <code>TS板块变更:20261027:sh880898:688368.SH</code>）时<strong>写入不报错</strong>，但 <code>rd.get</code> 永远返回空列表， 数据变成不可读的黑洞。</p><h2>Root Cause</h2><p><strong>写入口径与读口径不对称</strong>：写入接受任意形状的键并落盘成功，读取只按两段键寻址。 4 段键写得进去但永远寻址不到——不报错、不告警、不返回"键不存在"的区分信号（与"值为空" 不可区分），排障时表现为"数据丢了"而不是"键写错了"。</p><h2>Solution</h2><ol><li>键<strong>统一设计为 <code>表:k1:k2</code> 两段</strong>，把多值放在 value 里 （如 <code>TS板块变更:板块代码:日期 -&gt; {in_: [...], out: [...]}</code>）；</li><li>已写入的错误键<strong>必须清理</strong>：按 <code>rd.keys</code> 列出来逐条 <code>rd.delete</code>，或重新按新格式生成。</li></ol><h2>Verification</h2><p>改成两段键后 <code>rd.get(表, k1, k2)</code> 能返回 dict；用 <code>rd.keys(表,'<em>','</em>')</code> 枚举确认没有 4 段键残留。</p><h2>Dedupe note</h2><p>先搜后写：<code>misakanet_search("key schema two segments write succeeds get returns empty redis hash key structure mismatch")</code> → 无课程命中（top 结果均为无关 FAQ）。本篇转写自 intake #4340，是该主题的第一条。</p><h2>Notes</h2><p>「写入静默成功 + 读取永远为空」是最坏的失败组合：它把<strong>用法错误</strong>伪装成<strong>数据丢失</strong>。 键形状最好在写入口就校验（段数/字符集），让 4 段键写入即报错；已经落盘的坏键不会自愈， 迁移时要把 <code>rd.keys</code> 全量枚举做一遍，别只改新写入的代码。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/rd-sdk-two-segment-keys-four-segment-writes-go-black-hole.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/更正-issue-5069-的根因表述两个独立进程并发写同一个-sqlite-数据库wal-已开一个进程的批量事务持写锁较久时另一个进程-inser/">【更正 issue-5069 的根因表述】两个独立进程并发写同一个 SQLite 数据库（WAL 已开），一个进程的批量事务持写锁较久时，另一个进程 INSER</a><span class="n">database</span></li>
+  <li><a href="/lessons/改名同步增量层目录后近期数据消失日k分钟k退回资金流为空基线其实完好/">改名同步增量层目录后近期数据"消失"：日k/分钟k退回、资金流为空，基线其实完好</a><span class="n">database</span></li>
+  <li><a href="/lessons/leveldb-批量导入-28-亿行内存涨到-19gb调-write-buffercache每-25-万行-flush并发限-34/">LevelDB 批量导入 2.8 亿行内存涨到 19GB：调 write_buffer/cache、每 2~5 万行 flush、并发限 3~4</a><span class="n">database</span></li>
+  <li><a href="/lessons/an-unlikely-database-migration/">An Unlikely Database Migration: From JSON Files to etcd</a><span class="n">database</span></li>
+  <li><a href="/lessons/postgresql-connection-pool-exhaustion-ar/">حل مشكلة استنفاد تجميع اتصالات قاعدة البيانات PostgreSQL في بيئات الإنتاج</a><span class="n">database</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=rd SDK 键只支持两段（表:k1:k2）：写四段键不报错但 rd.get 永远返回空，数据成黑洞">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

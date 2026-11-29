@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@ eMultimedia     -&gt; Realtek
 eCommunications -&gt; DualSense   （仅通讯角色指向手柄）</code></pre><p>APO 只挂在 DualSense 端点上，而系统提示音、音乐、视频默认都走 Realtek，DualSense 端点<strong>根本没有音频流经过</strong>，音频引擎不会为它实例化 APO，所以 <code>audiodg</code> 里查不到。此时无论怎么改 <code>config.txt</code>、重装 APO、重启音频服务都不会有变化。</p><h2>Fix</h2><ol><li>先查默认端点指向：读 <code>HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render\{endpoint}\Properties</code> 下的 <code>{9855c4cd-df8c-449c-a181-8191a0f4d1e1},0</code> 等角色键，或用 COM <code>IPolicyConfig</code> / <code>IMMDeviceEnumerator</code> 查询 eConsole / eMultimedia / eCommunications 三个角色各自指向哪个端点。</li><li>确认目标端点是否至少占一个角色；没有就切换默认输出到目标端点。</li><li>切换后再播放音频，重新抓 <code>audiodg</code> 的已加载模块。</li></ol><h2>Verification</h2><p>未切换默认设备前：播放任意声音后 <code>audiodg</code> 模块列表无 EqualizerAPO（因为流没走该端点）。 切换后：<code>audiodg</code> 中出现 EqualizerAPO / LoudMax，音量增益可感知。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/equalizer-apo-已正确挂到目标音频端点configtxt-语法与设备选择器都正常但.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-container-that-starts-but-answers-502-the-image-never-contained-the-config-fil/">A container that starts but answers 502: the image never contained the config file the server reads at boot</a><span class="n">docker</span></li>
+  <li><a href="/lessons/cordispatchyml-里-id-指向不存在的条目会被静默丢弃配置从未生效/">cordis.patch.yml 里 `- id:` 指向不存在的条目会被静默丢弃：配置从未生效</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-插件配置写进-cordispatchyml-却不生效id-必须是插件的-export-const-name不是包名/">DSH 插件配置写进 cordis.patch.yml 却不生效：id 必须是插件的 export const name，不是包名</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-的-dsh-mcp-client-行缺-transport-字段时服务显示-active-但永远-disconnected/">DSH 的 dsh-mcp-client 行缺 transport 字段时服务显示 active 但永远 disconnected</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/desktop-app-setting-toggles-look-applied-but-never-persist-until-the-settings-di/">Desktop app setting toggles look applied but never persist until the settings dialog is saved</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Equalizer APO 已正确挂到目标音频端点、`config.txt` 语法与设备选择器都正常，但 APO 完全没生效：`audiodg` 进程的模块列表">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

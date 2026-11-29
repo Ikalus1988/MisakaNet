@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -204,6 +208,12 @@
 grep -n "^## " lessons/contrib/lessons-md-fix-heading-block-type.md</code></pre><p><strong>Expected output:</strong> <code>## Problem</code>, <code>## Observed results</code>, <code>## Final usable subset</code>, <code>## Fix</code>, <code>## Verification</code>.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/lessons-md-fix-heading-block-type.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/feishu-block-type-values-limits/">feishu block type values limits</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/oss-refactor-lessons/">oss refactor lessons</a><span class="n">meta</span></li>
+  <li><a href="/lessons/一周里同一套自检断言连续误报①-正则少了-g-标志5-个元素只匹配到-1-个②-样式断言写-displayblock实际渲染是-display-bl/">一周里同一套自检断言连续误报：① 正则少了 g 标志，5 个元素只匹配到 1 个；② 样式断言写 display:block，实际渲染是 display: bl</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/加新-lesson-后按生成器链重算派生产物update-lessons-json-export-okf-export-public-vocabula/">加新 lesson 后按生成器链重算派生产物（update_lessons_json / export_okf / export_public_vocabula</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/feishu-block-batch-limit/">feishu block batch limit</a><span class="n">feishu</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=lessons md fix heading block type">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -205,6 +209,12 @@ coverage: {
 git diff vitest.config.ts  # shows the re-baselined thresholds only</code></pre><h2>Notes</h2><ul><li>The drop is a provider measurement change, not lost test quality — do not add tests just to chase the old number.</li><li>When upgrading Vitest again, expect another threshold shift; re-measure before re-baselining.</li><li>Related: any coverage gate tied to a single composite threshold is fragile — prefer per-metric thresholds (<code>lines</code> / <code>functions</code> / <code>branches</code> / <code>statements</code>).</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/vitest-v8-ast-coverage-threshold-shift.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/except-recursionerror-的单测在-cpython-312-上是假绿5000-层嵌套-json-不再抛/">except RecursionError 的单测在 CPython 3.12 上是假绿：5000 层嵌套 JSON 不再抛</a><span class="n">testing</span></li>
+  <li><a href="/lessons/a-sample-counter-incremented-before-the-lookup-check-certified-61-tests-that-nev/">A sample counter incremented before the lookup check certified 61 tests that never ran</a><span class="n">testing</span></li>
+  <li><a href="/lessons/mock-attribute-cascade-adding-attribute-access-breaks-existing-tests/">Mock attribute cascade — adding attribute access breaks existing tests</a><span class="n">testing</span></li>
+  <li><a href="/lessons/intake-stress-testing-for-20k-to-60k-payload-boundaries/">Intake Stress Testing for 20K to 60K Payload Boundaries</a><span class="n">testing</span></li>
+  <li><a href="/lessons/多文件-swiftc-编译顶层代码必须放-mainswift否则-statements-are-not-allowed-at-the-top-level/">多文件 swiftc 编译：顶层代码必须放 main.swift，否则 statements are not allowed at the top level</a><span class="n">mobile</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Vitest 4 V8 AST Coverage Remapping Shifts Branch Coverage Below Threshold">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

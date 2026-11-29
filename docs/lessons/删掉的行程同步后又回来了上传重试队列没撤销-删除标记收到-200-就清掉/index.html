@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>左滑删除一条历史，过一会儿点右上角同步，它又出现了。反复删反复回来。</p><h2>Root Cause</h2><p>两条路径叠加：</p><ol><li><code>RideUplink</code> 是<strong>持久化重试队列</strong>（每 60 秒试一次）。删除时没把它从队列里撤掉，重试成功就把同一条又传上 NAS。</li><li><code>deleteOnNAS</code> 收到 <strong>200 就把 <code>deletedIDs</code> 里的标记删掉</strong>，理由是「NAS 已经删了」。可一旦记录被重新传上去，标记已经没了，下次同步就把这条又拉回本地。</li></ol><h2>Fix</h2><ol><li><code>TripStore.delete</code> 里调 <code>onDelete?(id)</code> → <code>RideUplink.cancel(id)</code> 撤掉队列项；</li><li><strong>永远保留删除标记</strong>（只做 1000 条上限），删过的东西不再回来。</li></ol><p>通用规则：删除是「墓碑（tombstone）」，不能因为一次成功就丢弃墓碑——只要还有第二条写入路径，记录就会复活。</p><h2>Verification</h2><p>删除后立刻同步 3 次、等 2 分钟（重试周期）再同步：记录都不复活；NAS 的 <code>rides.jsonl</code> 里也没有这条。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/删掉的行程同步后又回来了上传重试队列没撤销-删除标记收到-200-就清掉.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/mamaptypenavinight-挂在普通-mamapview-上白屏只剩左下角-logo/">MAMapType.naviNight 挂在普通 MAMapView 上白屏，只剩左下角 logo</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/amapnavirideviewcameradegree-在锁车态不生效导航图面一直是斜的-3d/">AMapNaviRideView.cameraDegree 在锁车态不生效：导航图面一直是斜的 3D</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/amapnavirideviewshowmode-被拖图改掉后不会自动恢复镜头停在原处/">AMapNaviRideView.showMode 被拖图改掉后不会自动恢复，镜头停在原处</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/ble-短暂断链被当成永久断线读数立刻清空成-其实-04-秒就重连回来了/">BLE 短暂断链被当成永久断线：读数立刻清空成 --，其实 0.4 秒就重连回来了</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/mamapviewdelegaterendererfor-在-add-时同步回调先-add-再登记会让所有折线同色/">MAMapViewDelegate.rendererFor 在 add() 时同步回调：先 add 再登记会让所有折线同色</a><span class="n">mobile</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=删掉的行程同步后又回来了：上传重试队列没撤销 + 删除标记收到 200 就清掉">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

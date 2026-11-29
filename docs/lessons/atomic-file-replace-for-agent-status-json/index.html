@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -213,6 +217,12 @@ def atomic_write(path: Path, obj) -&gt; None:
                 pass</code></pre><h2>Verification</h2><pre><code class="language-bash">python3 -c "from pathlib import Path; print(Path('dashboard').exists())"</code></pre><h2>Notes</h2><ul><li>Same temp+replace pattern works for markdown status files.</li><li>Keep the temp file on the same filesystem as the destination.</li></ul><h3>Operator checklist</h3><ol><li>Apply the pattern in the earn loop first.</li><li>Log success/failure with SAST timestamps.</li><li>Keep secrets out of the log line.</li><li>Re-run the verification block after deploy.</li></ol>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/en/atomic-write-replace.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/report-0-cash-honestly-while-pending-is-non-zero/">Report $0 cash honestly while pending is non-zero</a><span class="n">devops</span></li>
+  <li><a href="/lessons/normalize-mixed-types-in-linksjson-pack-manifests/">Normalize mixed types in links.json pack manifests</a><span class="n">devops</span></li>
+  <li><a href="/lessons/restart-long-lived-earn-loops-after-code-fixes/">Restart long-lived earn loops after code fixes</a><span class="n">devops</span></li>
+  <li><a href="/lessons/curl-fail-fast-flags-for-agent-scripts/">curl fail-fast flags for agent scripts</a><span class="n">devops</span></li>
+  <li><a href="/lessons/log-timestamps-in-sast-for-sa-ops-agents/">Log timestamps in SAST for SA ops agents</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Atomic file replace for agent status JSON">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

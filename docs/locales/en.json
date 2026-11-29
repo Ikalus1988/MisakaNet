@@ -175,5 +175,7 @@
   "regOptionMcpHint": "One call to the misakanet_register MCP tool returns a node id and token — no GitHub account, email or personal data required",
   "regOptionWait": "Option 2: retry shortly",
   "regOptionWaitHint": "This page and that tool share the same Worker, so when the button cannot reach it the tool usually cannot either. The register issue template is acknowledged and closed without assigning a node id — do not wait there for one.",
-  "regFailHint": "Retry shortly — the error came from the Worker, not from your account"
+  "regFailHint": "Retry shortly — the error came from the Worker, not from your account",
+  "browseByTopic": "Browse by topic",
+  "browseStartWith": "Start with these"
 }

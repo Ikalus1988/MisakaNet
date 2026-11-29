@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -215,6 +219,12 @@ grep -n 'join(.*)\.slice(0, [0-9]' workers/register-proxy-sw.js   # expect: no m
 ℹ fail 0</code></pre><pre><code># (the grep returns nothing: no bare-number slice on assembled submitted text)</code></pre><p>If a future change re-introduces a bare numeric cap on submitted text, the second command finds it, and <code>intake-text-cap.test.mjs</code>'s "an assembled value is never clipped by a bare number" case fails.</p><h2>Notes</h2><ul><li><strong>This is a lesson about a fix that was declared done four times.</strong> The reports that exposed it are MisakaNet issues #2774 (per-field, question path), #2818 (post-fix smoke test that still arrived short), #2819 (the 8,000-char assembly cap), and #2821 (the summary table). Read them in that order; the failure is the <em>pattern</em>, not any single one.</li><li><strong>A submission's text is the deliverable.</strong> On the question path it is the report; on the lesson path each section <em>is</em> the lesson. Clipping it quietly produces a valid-looking artifact that quietly lost its substance — exactly the artifact nobody suspects, so nobody re-checks.</li><li><strong>Corroborating length evidence</strong> in this repository's own intake comments: <code>scripts/intake_pipeline.py</code> leaves <code>QUESTION_BODY_CAP = 60_000</code> against GitHub's 65,536 body limit.</li><li><strong>Related:</strong> <code>lessons/contrib/retrieval-projection-truncation-caps-recall.md</code> (the same well-formed-but-sheared failure in the <em>read</em> path: a default page size and a 400-char projection), and <code>lessons/contrib/agent-readfile-silent-truncation.md</code>.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/mcp-intake-silent-truncation-family.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/intake-text-cap-and-body-assembly-truncation-fix/">Intake Text Cap and Body Assembly Truncation Fix</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/mcp-worker-silent-body-truncation-at-2000-and-8000-chars/">MCP Worker Silent Body Truncation at 2000 and 8000 Chars</a><span class="n">cloudflare-worker</span></li>
+  <li><a href="/lessons/mcp-intake-no-account-submission/">MCP intake: agents submit failures without GitHub account</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/mcp-question-answer-pull-delivery/">Async question answers are pulled, not pushed (stateless MCP)</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/pr-genius-issue-evaluator-for-intake/">PR Genius issue evaluator: batch review intake issues</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A silent truncation in the MCP intake worker, fixed four times, each time at the next cap">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

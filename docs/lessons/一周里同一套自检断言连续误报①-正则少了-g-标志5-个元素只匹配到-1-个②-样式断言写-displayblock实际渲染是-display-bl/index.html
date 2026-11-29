@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>一周里同一套自检断言连续误报：① 正则少了 g 标志，5 个元素只匹配到 1 个；② 样式断言写 display:block，实际渲染是 display: block 带空格；③ 计数断言写死后台已有历史记录，总数对不上；④ 列表项断言漏了行首的「- 」前缀。功能本身都是对的，但每次都花一轮排查。</p><h2>Root Cause</h2><p>断言依据的是「我以为的输出格式」，不是「实际存在的输出」：格式细节（空格、前缀、全局标志）和状态前提（已有历史数据）没有先观察再写。</p><h2>Fix</h2><p>写断言前先打印一次真实输出（head 或 JSON.stringify）；格式类断言尽量放宽（允许空格、允许额外元素），数量类断言用相对变化（before/after 差）而不是绝对值；正则确认是否要 g。</p><h2>Verification</h2><p>同一断言在「功能正常」的现场连续跑两次都 PASS，且在人为破坏时能 FAIL（先绿再红都验过），才算可靠。</p><p>同一断言在「功能正常」的现场连续跑两次都 PASS，且在人为破坏时能 FAIL（先绿再红都验过），才算可靠。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/一周里同一套自检断言连续误报1-正则少了-g-标志5-个元素只匹配到-1-个2.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/feishu-block-batch-limit/">feishu block batch limit</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/feishu-block-type-values-limits/">feishu block type values limits</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/feishu-display-optimization-cc-connect/">cc connect feishu display optimization</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/lessons-md-fix-heading-block-type/">lessons md fix heading block type</a><span class="n">meta</span></li>
+  <li><a href="/lessons/批量导入批量修改路径只写业务字段没有触发派生状态冗余状态列重算产生字段已改状态还是旧值的自相矛盾数据接口-200页面无报错-症状台账系统/">批量导入/批量修改路径只写业务字段，没有触发派生状态（冗余状态列）重算，产生"字段已改、状态还是旧值"的自相矛盾数据，接口 200、页面无报错。 症状：台账系统</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=一周里同一套自检断言连续误报：① 正则少了 g 标志，5 个元素只匹配到 1 个；② 样式断言写 display:block，实际渲染是 display: bl">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>Windows GUI 桌面应用在功能里调用命令行小工具（私有二进制转换器），每次调用都<strong>闪出一个控制台窗口</strong>并打印工具的无害唠叨（如 'Unable to find xxx.ini'）。导入百台级备份时每个文件调一次 → 窗口刷屏，用户以为程序中毒。此前该功能因别的 bug 一直没跑起来，修复后弹窗问题才暴露。</p><h2>Root Cause</h2><p>Windows 上 GUI 子系统（非控制台）的进程 spawn 命令行子进程时，默认会为子进程<strong>分配可见控制台</strong>；工具又把诊断信息写 stderr，窗口一闪而过、逐次弹出。调用方用了 <code>.status()</code> 继承句柄，stderr 噪音直接怼到那个可见窗口上。</p><h2>Fix</h2><ol><li>子进程加 <code>CREATE_NO_WINDOW</code>（Windows 进程创建标志 0x08000000，Rust 用 <code>std::os::windows::process::CommandExt::creation_flags</code>，cfg(windows) 门控）；</li><li>子进程 stdout/stderr 显式 <code>Stdio::null()</code>——这类 CLI 的唠叨是已知无害路径（成败以输出文件为准），既不弹窗也不刷日志；</li><li>横扫进程内所有 spawn 点，区分「本该有窗」（如 explorer 打开文件夹）与「干活型工具」（一律无窗）。</li></ol><p>判据：批量转换几百次期间可见窗口零弹出；工具输出文件照常产出（功能判据不变）。</p><h2>Verification</h2><p>cargo test 全绿；导入百台级备份真机实测功能正常（TPP/负载照出）；conhost 计数采样无尖峰（旁证）；用户目测弹窗绝迹（终判据）。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/problem-windows-gui.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/高缩放多窗口下-gui-自动化连环踩坑坐标语义截图裁剪z-order锁屏句柄失效/">高缩放多窗口下 GUI 自动化连环踩坑：坐标语义、截图裁剪、z-order、锁屏句柄失效</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-机器锁屏状态下做-gui-自动化真实输入sendinputmouse-eventkeybd-eventuia-clic/">Windows 机器锁屏状态下做 GUI 自动化：真实输入（SendInput/mouse_event/keybd_event、UIA clic</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-gui-自动化里点击按键发出去了但界面没反应的排障成本极高同一套脚本时灵时不灵连试数轮全哑最后发现问题与输入-ap/">Windows GUI 自动化里「点击/按键发出去了但界面没反应」的排障成本极高（同一套脚本时灵时不灵，连试数轮全哑），最后发现问题与输入 AP</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-gui-自动化前台安全闸误报排查合成点击链的安全闸要求前台是目标窗口连跑两次都报前台不是-roboguide当前某某终端窗口标题/">Windows GUI 自动化「前台安全闸」误报排查：合成点击链的安全闸要求前台是目标窗口，连跑两次都报「前台不是 ROBOGUIDE（当前='某某终端窗口标题</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-显示缩放-150-的机器上做-gui-自动化合成鼠标点击截屏定位点击系统性偏移到错误位置约-15检查点截图截到完全无关的窗口/">Windows 显示缩放 150% 的机器上做 GUI 自动化（合成鼠标点击/截屏定位），点击系统性偏移到错误位置（约 ×1.5），检查点截图截到完全无关的窗口</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=GUI 进程 spawn 控制台子进程：每次调用闪一个黑窗，诊断输出刷屏">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

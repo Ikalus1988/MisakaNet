@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -214,6 +218,12 @@ func _arm_watchdog() -&gt; void:
 		quit(2))</code></pre><p>三条要点：看门狗要挂在被测逻辑之前（否则 <code>_init</code> 一断它也没机会建）；超时必须计入失败（打 <code>0 失败</code> 会让 CI 把挂起当成功）；打印一句可诊断的原因，否则下一个人只知道超时。</p><h2>Verification</h2><p>正常路径：有结果行且进程自己退出（exit 0）。故障路径：故意在 <code>_init</code> 里插一个不存在的方法 → 60 秒内看门狗打印超时、失败数 ≥1、退出码 2，CI 报明确失败而不是超时。</p><p>正常路径有结果行且 exit 0；在 _init 注入不存在的方法后 60s 内看门狗报超时、失败数≥1、exit 2</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/godot-headless-selftest-never-prints-a-result-line.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/godot-敌人换型后两套全绿测试开始偶发失败失败点毫不相干/">Godot 敌人换型后两套全绿测试开始偶发失败：失败点毫不相干</a><span class="n">development</span></li>
+  <li><a href="/lessons/godot-无头自检不出结果行进程活着90-秒也不退出/">Godot 无头自检不出结果行：进程活着、90 秒也不退出</a><span class="n">development</span></li>
+  <li><a href="/lessons/三个导入入口喂进的文件集合不同同一份备份判定不同空输入必须报错/">三个导入入口喂进的文件集合不同，同一份备份判定不同：空输入必须报错</a><span class="n">development</span></li>
+  <li><a href="/lessons/扩展名声明表与收集白名单各写各的同类事故第三次复发下游必须同源派生双向契约测试/">扩展名声明表与收集白名单各写各的，同类事故第三次复发：下游必须同源派生＋双向契约测试</a><span class="n">development</span></li>
+  <li><a href="/lessons/识别规则照应该怎么命名写正则横扫真实语料时漏检与误报一起爆发/">识别规则照「应该怎么命名」写正则，横扫真实语料时漏检与误报一起爆发</a><span class="n">development</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Godot 无头自检永远不出结果行，只能手动 kill PID">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

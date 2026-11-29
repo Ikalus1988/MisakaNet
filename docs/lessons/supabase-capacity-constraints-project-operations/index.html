@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@ wc -l lessons/contrib/supabase-capacity-constraints-project-operations.md</code>
 # (line count)</code></pre>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/supabase-capacity-constraints-project-operations.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/更正-issue-5069-的根因表述两个独立进程并发写同一个-sqlite-数据库wal-已开一个进程的批量事务持写锁较久时另一个进程-inser/">【更正 issue-5069 的根因表述】两个独立进程并发写同一个 SQLite 数据库（WAL 已开），一个进程的批量事务持写锁较久时，另一个进程 INSER</a><span class="n">database</span></li>
+  <li><a href="/lessons/两个独立进程并发写同一个-sqlite-数据库wal-模式已开一个进程写批量事务期间另一个进程-insert-报-database-is-locked/">两个独立进程并发写同一个 SQLite 数据库（WAL 模式已开），一个进程写批量事务期间另一个进程 INSERT 报 `database is locked`</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/alembic-upgrade-fails-after-dependency-update/">Alembic upgrade fails after dependency update</a><span class="n">devops</span></li>
+  <li><a href="/lessons/alembic-upgrade-head-fails-with-exit-code-255-or-subprocess-error/">alembic upgrade head fails with exit code 255 or subprocess error</a><span class="n">devops</span></li>
+  <li><a href="/lessons/agent-state-database-lock-cleanup/">Agent State Database Lock Issues — Cleanup Protocol</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Supabase capacity constraints caused project operation failures">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

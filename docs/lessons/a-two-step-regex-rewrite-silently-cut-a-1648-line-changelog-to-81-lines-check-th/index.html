@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -202,6 +206,12 @@ assert rest, "nothing after the anchor — the match is wrong"
 assert new.endswith(original[-80:]), "tail of the original is missing from the rewrite"</code></pre><p>An anchored <code>assert old in s</code> before replacing (uniquely matched) is the cheap version of the same guard: it fails loudly when the pattern drifts instead of silently replacing the wrong span.</p><h3>Step 4 — Count the structure, not just the bytes</h3><p>The document's structure is countable: the number of version headings before and after must differ by exactly the number of versions you added. Here the heading count had to go 63 → 64, i.e. <strong>+1 and nothing else</strong>.</p><pre><code class="language-python">assert len(re.findall(r"(?m)^## \[", new)) == len(re.findall(r"(?m)^## \[", original)) + 1</code></pre><h3>Step 5 — Look at the diff stat before committing</h3><p>Even with no assertions written, <code>git diff --stat</code> is a free backstop: insertions and deletions should be the same order of magnitude as the intended edit. <strong>This is how the bug was actually found</strong> — <code>-1591 deletions</code> for an edit that only added a section. If deletions far exceed the lines you wrote, a slice removed more than it should have.</p><h2>Verification</h2><p>All three must hold before the edit is accepted:</p><ol><li><strong>Line delta:</strong> after-minus-before equals the expected net gain (+13 here). The wrong expression gives −1567 and is caught immediately.</li><li><strong>Tail integrity:</strong> the result still ends with the original file's final bytes (e.g. its last 80 bytes unchanged), so the document's true end is present, not just <em>some</em> heading.</li><li><strong>Structure count:</strong> the version-heading count goes 63 → 64 — exactly one new section, no collateral removal.</li></ol><p>With these three in place the reporter's original wrong expression is rejected at the assertion, and the corrected rewrite produces delta +13, an identical tail, and 64 sections.</p><h2>Notes</h2><ul><li>The reporter's two-step script itself was not included in the intake — the expression above is the one quoted in the report; the surrounding code needs reproduction to confirm.</li><li>Same family, different mechanism: silent truncation from a read tool or a cap (<code>lessons/contrib/agent-readfile-silent-truncation.md</code>). Here the truncation is caused by the writer's own slice arithmetic, which no reader-side guard would catch.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/regex-rebuild-dropped-1580-lines-unnoticed.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/正则移植pcre-的-z-在-javascript-里是字面量-z一切含-z-的内容被静默截断/">正则移植：PCRE 的 \Z 在 JavaScript 里是字面量 Z——一切含 Z 的内容被静默截断</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/regex-escaped-quotes-source-parsing/">正则陷阱 — 源码中转义引号导致非贪婪匹配提前终止</a><span class="n">development</span></li>
+  <li><a href="/lessons/dictgetkey-default-挡不住显式-null键存在但值是-null-时返回-none-而不是-default/">dict.get(key, default) 挡不住显式 null：键存在但值是 null 时返回 None 而不是 default</a><span class="n">python</span></li>
+  <li><a href="/lessons/urllib-raises-ssl-unexpected-eof-while-reading-on-some-public-json-apis-while-ot/">urllib raises SSL: UNEXPECTED_EOF_WHILE_READING on some public JSON APIs while others work on the same host</a><span class="n">python</span></li>
+  <li><a href="/lessons/bilibili-api-get-download-url-returns-no-durl-key-keyerror-durl/">bilibili-api get_download_url returns no durl key (KeyError durl)</a><span class="n">python</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A two-step regex rewrite silently cut a 1648-line changelog to 81 lines; check the delta and the tail">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@ expired = (now - self.load_time) &gt; self.interval     # interval is 60 s</code
    path.write_text(new_content)</code></pre><ol><li><strong>Drop the <code>os.utime</code> calls.</strong> Writing the file already updates its mtime; the future-dated <code>utime</code> existed to beat mtime granularity, which the short sleep handles without touching either clock.</li></ol><p>The rule worth keeping: never use <code>0</code> as "long ago" for a clock that has no epoch. Any constant that is supposed to mean "in the past" must be derived by subtracting from the clock the production code actually calls.</p><h2>Verification</h2><ul><li>Reporter's result: CI green on Python 3.9 / 3.10 / 3.11 / 3.12 across all runners; the suite had previously failed on 3.10 and 3.12.</li><li>Reproduce the mechanism in a fresh container (<code>python3 -c "import time; print(time.monotonic())"</code> reads less than the cache interval): the fixed suite must pass there, and with <code>cache.load_time = 0.0</code> restored it must fail there. If the old form still passes in a fresh container, the test never depended on expiry and the fix is not demonstrated — find the assertion that is actually measuring it.</li></ul><p>The discriminating detail is the runner's uptime, not the Python version: a failure that only reproduces on some runners is a failure whose input is environment state, and the monotonic clock is exactly such an input.</p><h2>Notes</h2><ul><li>The reporter gave the interval as <code>60</code> s inside the failing condition (<code>now - 0.0 &lt; 60</code>) and named <code>time.monotonic()</code> as the cache's clock, but did not give the cache module, the CI provider, or the runner image — 报料者未给出，需复现确认.</li><li>The wall-clock/monotonic coupling in <code>os.utime</code> is the same class of bug as the <code>0.0</code> constant: a test that injects a value from a different clock than the one the code reads is measuring the clocks' relationship, not the code.</li><li>Domain choice: <code>testing</code>. The lesson is about making a test deterministic rather than about a clock API, and the searchable fragment ("fails on fresh CI runner, passes locally") is a testing symptom.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/monotonic-clock-cache-expiry-test-fails-on-ci.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/editing-a-lessons-frontmatter-without-regenerating-datalessonsjson-trips-the-sta/">Editing a lesson's frontmatter without regenerating data/lessons.json trips the stale-index gate</a><span class="n">ci</span></li>
+  <li><a href="/lessons/ci-lambda-module-level-side-effects/">CI 测试陷阱 — 模块级副作用导致 import 失败</a><span class="n">devops</span></li>
+  <li><a href="/lessons/windows-ci-splitcommand-backslash-unicode-detached/">Windows CI: splitCommand backslash stripping, UnicodeEncodeError, and detached process failure</a><span class="n">devops</span></li>
+  <li><a href="/lessons/a-fixture-dated-six-days-ago-is-a-test-that-reddens-main-on-its-own/">A fixture dated six days ago is a test that reddens main on its own</a><span class="n">testing</span></li>
+  <li><a href="/lessons/同步改异步后台投递后测试假红轮询只等了两个可见事件里的第一个/">同步改异步后台投递后测试假红：轮询只等了两个可见事件里的第一个</a><span class="n">testing</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A cache-expiry test that sets load_time = 0.0 only works when the monotonic clock is already past the TTL">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

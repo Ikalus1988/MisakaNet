@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -210,6 +214,12 @@ fix    side (identity-cited) : violations=0
 OK: proxy-cited destructive commands fail the gate; identity-cited pass — the lesson holds</code></pre><p>故障侧：引用 <code>netstat</code>/余额的破坏性命令被审计判 2 条违规（本篇事故的形态）；修复侧：引用 <code>tasklist</code>/<code>ps -p</code> 身份的同构命令 0 违规。审计规则就是正文的判据，脚本把它变成可执行门。</p><h2>Notes</h2><ul><li>This is the general principle behind the PID-kill lesson (#2864): "has a connection to the LLM API" is a proxy signal, not an identity.</li><li>Related: <code>[Writes outside the session workspace under workspace-write: escalate once with justification]</code> (the escalation pattern), <code>[A compatibility-gate rejection is a verdict]</code> (the inverse — a gate that says "no" must be respected).</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/permission-denial-removes-evidence-is-stop-signal.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/受限环境下-adb-无法生成-adbkey预置一把私钥让它只读不写/">受限环境下 adb 无法生成 adbkey：预置一把私钥让它只读不写</a><span class="n">devops</span></li>
+  <li><a href="/lessons/a-clis-home-sandbox-must-not-honour-the-config-directory-env-var-the-shell-expor/">A CLI's --home sandbox must not honour the config directory env var the shell exports</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-on-windows-a-workspace-not-owned-by-the-current-user-blocks-every-shell-tool/">DSH on Windows: a workspace not owned by the current user blocks every shell tool (WRITE_OWNER), while ops_bash with…</a><span class="n">devops</span></li>
+  <li><a href="/lessons/writes-outside-the-session-workspace-under-workspace-write-escalate-once-with-ju-b0f1f5/">Writes outside the session workspace under workspace-write: escalate once with justification, do not retry through…</a><span class="n">devops</span></li>
+  <li><a href="/lessons/github-token-cannot-push-workflow-files/">GITHUB_TOKEN cannot push changes to .github/workflows/** — your bot job will fail at push time</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A permission denial that removes the deciding evidence is a stop signal, not an obstacle to route around">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

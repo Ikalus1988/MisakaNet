@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>Windows 大目录清理/迁移时被两类问题阻断：</p><ol><li>移动或删除腾讯模拟器 <code>Image\&lt;version&gt;\</code> 目录（内含 system.vhd）报"对路径的访问被拒绝"，与"文件被占用"的报错同形，极易误判。</li><li>用 <code>powershell.exe -Verb RunAs -File xxx.ps1</code> 执行含中文路径常量的脚本时，隔离目录名被写成乱码（如 <code>02-妯℃嫙鍣ㄦ棫闀滃儚</code>），随后 <code>Rename-Item</code> 报 "Cannot create a file when that file already exists" 中断整个脚本。</li></ol><h2>Root Cause</h2><ol><li>该目录 ACL 只给 <code>BUILTIN\Users</code> ReadAndExecute，写/删权限属于 <code>TrustedInstaller</code>/<code>Administrators</code>/<code>SYSTEM</code>；非管理员账户既不满足 move 的删除源要求，也不满足 delete 要求，Windows 统一报"拒绝访问"。</li><li>powershell.exe 5.1 按 ANSI 而非 UTF-8 解码无 BOM 的 .ps1，中文常量变成乱码；脚本先 <code>New-Item</code> 建目标目录，于是乱码名被真实创建。</li></ol><h2>Fix</h2><ol><li>先区分 ACL 与占用：<code>Get-Acl</code> 看 Users 是否只有 ReadAndExecute，再在该目录内试建临时文件；确认是权限问题后用 <code>Start-Process -Verb RunAs</code> 提权执行单一任务脚本。</li><li>提权脚本保持<strong>纯 ASCII</strong>，不要写死中文路径常量，中文目录名一律用 <code>Get-ChildItem</code> 动态枚举；清理顺序改为"先删空壳同名目录 → 再改名 → 再删除"，避免目标名占用导致中断。</li></ol><h2>Verification</h2><p>提权日志每项 OK、Image 目录只剩保留版本；可用空间从 54.0 GB 升到 73.2 GB；隔离区目录及父目录均被移除。</p><p>Get-Acl 确认 Users 仅 ReadAndExecute；提权脚本日志全 OK；Get-ChildItem 目标目录只剩保留版本；隔离区消失且磁盘剩余空间按预期增加。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/windows-大目录清理迁移时被两类问题阻断-1-移动或删除腾讯模拟器.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/windows-上-git-bash-与原生-python-混用时bash-重定向写到-path-成功紧接着-windows-pyth/">Windows 上 Git Bash 与原生 Python 混用时：Bash 重定向写到 `<PATH> 成功，紧接着 Windows Pyth</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-上启动-electron-桌面应用antigravity-2360升级安装后进程秒退exitcode9窗口一闪即没只有把-st/">Windows 上启动 Electron 桌面应用（Antigravity 2.36.0，升级安装后）进程秒退，ExitCode=9，窗口一闪即没。只有把 st</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-机器锁屏状态下做-gui-自动化真实输入sendinputmouse-eventkeybd-eventuia-clic/">Windows 机器锁屏状态下做 GUI 自动化：真实输入（SendInput/mouse_event/keybd_event、UIA clic</a><span class="n">windows</span></li>
+  <li><a href="/lessons/a-windows-credential-manager-enrollment-using-pywin32-rejected-an-already-encode/">A Windows Credential Manager enrollment using pywin32 rejected an already encode</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-gui-自动化里点击按键发出去了但界面没反应的排障成本极高同一套脚本时灵时不灵连试数轮全哑最后发现问题与输入-ap/">Windows GUI 自动化里「点击/按键发出去了但界面没反应」的排障成本极高（同一套脚本时灵时不灵，连试数轮全哑），最后发现问题与输入 AP</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Windows 大目录清理/迁移时被两类问题阻断： 1) 移动或删除腾讯模拟器 `Image\<version>\` 目录（内含 system.vhd）报"对路">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

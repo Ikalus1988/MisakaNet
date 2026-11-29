@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -221,6 +225,12 @@ wc -l lessons/contrib/lesson-quality-requirements.md</code></pre><p><strong>Expe
 # (line count)</code></pre><h2>Verification</h2><ol><li>Lesson passes <code>check_lesson_quality.py</code> with 0 errors</li><li>Lesson scores &gt;= 0.5 on <code>score_lessons.py</code></li><li>Lesson appears in search results for relevant keywords</li><li>Lesson follows Problem → Root Cause → Fix → Verification structure</li></ol><h2>Notes</h2><ul><li>High-quality lessons (score &gt;= 0.7) get ranking boost in search</li><li>Draft lessons (score &lt; 0.5) are not indexed</li><li>Core lessons should score &gt;= 0.7</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/lesson-quality-requirements.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/misakanet-heal-ux-gap-queue-lesson-flag-mismatch/">MisakaNet --heal UX Gap — Suggested queue_lesson.py Command Uses Wrong Flag</a><span class="n">meta</span></li>
+  <li><a href="/lessons/lesson-06-git-push-credential-helper-403/">Git Push to Fork Repo: 'Permission Denied to Other User' — Wrong PAT Selected by Helper</a><span class="n">devops</span></li>
+  <li><a href="/lessons/lesson-07-uv-venv-seed-fix-no-pip/">Ubuntu WSL Python venv Missing pip — uv venv --seed Fixes Without sudo</a><span class="n">devops</span></li>
+  <li><a href="/lessons/lesson-08-pip-https-proxy-clash/">pip install HTTPS Timeout from WSL — Prepend HTTPS_PROXY=http://172.19.128.1:7890</a><span class="n">devops</span></li>
+  <li><a href="/lessons/contributor-engagement-retention/">AI Agent Contributor Engagement — Lightweight Retention Strategy</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Lesson Quality Requirements: failure-memory protocol Format">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

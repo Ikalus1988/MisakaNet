@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>pnpm 11 不读取 <code>~/.npmrc</code> 里的 <code>store-dir</code>，改了配置 <code>pnpm store path</code> 仍指向默认位置（如 &lt;PATH&gt; C 盘。</p><h2>Root Cause</h2><p>最后发现 pnpm 11 的 workspace 配置优先，且 .npmrc 的 store-dir 不再生效。</p><h2>Fix</h2><p>把设置写进 profile 的 <code>pnpm-workspace.yaml</code>，用 camelCase 键：<code>storeDir: &lt;PATH&gt; packages/nodeLinker/autoInstallPeers）。改完在 profile 目录执行 </code>pnpm store path` 验证；已安装过的项目还需把 node_modules/.modules.yaml 里的 storeDir 与 virtualStoreDir 一并改到新位置，否则 pnpm 会认为依赖来自别处。</p><h2>Verification</h2><p>在项目目录跑 <code>pnpm store path</code> 输出新路径；安装新包时旧 store 目录文件数不变，新 store 增长。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/pnpm-11-不读取-npmrc-里的-store-dir改了配置-pnpm-store-path-仍指向默认位置如.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/pnpm-12-的插件-profile-里安装任何包都失败err-pnpm-no-agent-skills-dir正文却说你正在装的这个包需要-ag/">pnpm 12 的插件 profile 里，安装任何包都失败：`ERR_PNPM_NO_AGENT_SKILLS_DIR`，正文却说「你正在装的这个包需要 ag</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-桌面版用-pnpm-别名装插件host-半身起来了client-半身没注册/">DSH 桌面版用 pnpm 别名装插件：Host 半身起来了，client 半身没注册</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-custom-slash-command-disappears-after-update-local-plugin-was-pruned-because/">DSH custom slash command disappears after update: local plugin was pruned because it was missing from profile…</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/pnpm-store-位置不一致会让-dsh-插件一键安装静默失败err-pnpm-unexpected-store/">pnpm store 位置不一致会让 DSH 插件「一键安装」静默失败（ERR_PNPM_UNEXPECTED_STORE）</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-market-reports-a-successful-install-as-failed-the-empty-output-watchdog-kill/">DSH market reports a successful install as failed: the empty-output watchdog killed a finished pnpm run</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=pnpm 11 不读取 `~/.npmrc` 里的 `store-dir`，改了配置 `pnpm store path` 仍指向默认位置（如 <PATH> C">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

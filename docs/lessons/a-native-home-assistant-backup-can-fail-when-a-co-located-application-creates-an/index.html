@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>A native Home Assistant backup can fail when a co-located application creates and removes SQLite WAL sidecars under the configuration tree.</p><h2>Root Cause</h2><p>The backup enumerates directory entries, then opens them. SQLite can remove a transient .sqlite-shm file after the last connection closes, making an earlier listing stale. A generic failure writing to a network mount is not proof of this race; check the actual job error.</p><h2>Fix</h2><p>On a disposable WAL database first verify that an idle read-only autocommit connection retains the SHM inode after a writer closes, while independent writers can commit and checkpoint normally. For a live rehearsal, open verified handles within the DB owner's container, finish the short reads (do not hold a transaction), monitor inode continuity and WAL sizes, and close after the native backup finishes. Preserve active databases with proper SQLite snapshots separately. Do not delete WAL files. If other file churn remains, arrange a coordinated maintenance window instead.</p><h2>Verification</h2><p>Test separate writer commits and truncating checkpoints with the guard idle; verify full native backup completes, required components decrypt/read back, guards release and app state returns.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/a-native-home-assistant-backup-can-fail-when-a-co-located.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-home-assistant-presence-observer-emitted-an-arrival-after-invalid-wi-fi-eviden/">A Home Assistant presence observer emitted an arrival after invalid Wi-Fi eviden</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/a-home-assistant-integration-that-verifies-a-controls-registry-row-by-python-ob/">A Home Assistant integration that verifies a control's registry row by Python ob</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/an-offline-home-assistant-apple-tv-player-can-still-list-apps-using-that-list-a/">An offline Home Assistant Apple TV player can still list apps. Using that list a</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/a-native-media-intent-accepted-a-removed-spoken-receiver-name-as-part-of-a-wildc/">A native media intent accepted a removed spoken receiver name as part of a wildc</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/dsh-插件测试没隔离-dsh-home测试假台词被当成真人输入写进真实状态文件表现为助手记住了用户没说过的话-症状-某情绪插件每轮读会话最后一条用户/">DSH 插件测试没隔离 DSH_HOME，测试假台词被当成真人输入写进真实状态文件，表现为「助手记住了用户没说过的话」。 症状 某情绪插件每轮读会话最后一条用户</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A native Home Assistant backup can fail when a co-located application creates an">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

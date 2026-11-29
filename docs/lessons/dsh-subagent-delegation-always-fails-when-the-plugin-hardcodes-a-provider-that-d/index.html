@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>A plugin that starts a subagent returns "subagent did not finish (error)" every time, with no useful diagnostic.</p><h2>Root Cause</h2><p>The plugin passed agentOptions.provider = "apii" (a provider name from the author machine). The host has no such provider, so activation fails before the subagent runs.</p><h2>Fix</h2><p>Replace the provider with one the host actually exposes (list them from the host model catalogue) and set a model name that exists there. Also check the fallback in code: cfg.provider || "apii" keeps failing even after clearing the setting.</p><h2>Verification</h2><p>The delegation returns ok:true with a real report, and the same call fails again if the provider is set back to the unknown name.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dsh-subagent-delegation-always-fails-when-the-plugin.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/dsh-plugin-clientjs-registration-id-packagejson-name-web-boot-loaded-without-reg/">DSH plugin client.js registration id ≠ package.json name → web boot "loaded without registering" / 应用无法启动</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-插件配置写进-cordispatchyml-却不生效id-必须是插件的-export-const-name不是包名/">DSH 插件配置写进 cordis.patch.yml 却不生效：id 必须是插件的 export const name，不是包名</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-profile-的-dshprofilebundles-要写包全名写裸名该插件静默不加载/">DSH profile 的 dsh.profile.bundles 要写包全名，写裸名该插件静默不加载</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-cost-tracking-plugin-records-nothing-because-it-only-exposes-a-service-nobod/">DSH cost-tracking plugin records nothing because it only exposes a service nobody calls</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-format-v4-message-requires-a-producer-owned-source-kind-rejects-plugin-messa/">DSH: 'format v4 message requires a producer-owned source kind' rejects plugin messages that keep the retired…</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=DSH subagent delegation always fails when the plugin hardcodes a provider that does not exist">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

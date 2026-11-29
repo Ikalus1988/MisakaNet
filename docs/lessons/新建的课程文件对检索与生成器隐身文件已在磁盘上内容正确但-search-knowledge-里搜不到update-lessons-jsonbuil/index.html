@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>新建的课程文件对检索与生成器「隐身」：文件已在磁盘上、内容正确，但 search_knowledge 里搜不到、update_lessons_json/build_lesson_pages 也报 0 变动。</p><h2>Root Cause</h2><p>根因是语料索引只认 git 跟踪文件（canonical_lessons 走 tracked_lesson_files，防本地垃圾入索引），未 git add 的新文件不在语料集里。</p><h2>Fix</h2><p>git add 课程文件（进入 tracked_lesson_files 视野）后重试检索与生成器</p><h2>Verification</h2><p>git add 前：search_knowledge.py "INTP-316 alarm" 无该课命中、update_lessons_json 报 already current；git add 后：同一查询该课 90% 置顶命中、生成器正常刷新 lessons.json</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/新建的课程文件对检索与生成器隐身文件已在磁盘上内容正确但-search.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-mobile-gps-update-delivered-late-looked-current-to-a-home-assistant-arrival-au/">A mobile GPS update delivered late looked current to a Home Assistant arrival au</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/a-container-paas-update-task-reports-success-and-app-metadata-shows-the-new-vers/">A container PaaS update task reports SUCCESS and app metadata shows the new vers</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/加新-lesson-后按生成器链重算派生产物update-lessons-json-export-okf-export-public-vocabula/">加新 lesson 后按生成器链重算派生产物（update_lessons_json / export_okf / export_public_vocabula</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/remote-search-rate-limiting/">Remote search rate limiting: 5 free/day, then registration</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/飞书文档-mcp-doc-update-整表重写后旧表格容器残留成空表-症状-用-doc-updatemodereplace-select起始文本/">飞书文档 MCP doc_update 整表重写后，旧表格容器残留成空表。 症状 用 doc_update（mode=replace, select="起始文本</a><span class="n">feishu</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=新建的课程文件对检索与生成器「隐身」：文件已在磁盘上、内容正确，但 search_knowledge 里搜不到、update_lessons_json/buil">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

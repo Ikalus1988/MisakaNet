@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -203,6 +207,12 @@
   --jq '.check_suites[] | "\(.created_at) \(.app.slug) \(.conclusion) runs=\(.latest_check_runs_count)"'</code></pre><p>Pass: no <code>action_required</code> among them, and the job log carries the workflow's own output — in the case that produced this lesson, the gate printed <code>Docs-only: false (3 files)</code>, which is proof it ran <em>and</em> that its decision was a real one. Fail: a suite whose <code>latest_check_runs_count</code> is 0, or a conclusion of <code>action_required</code>, means the automation never got to decide anything.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/ci-fork-pr-run-held-as-action-required.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/auto-merge-ci-pipeline/">Auto-Merge CI Pipeline — DCO, Quality Score, Shadow Branch, Dynamic Deps, Auto-Merge</a><span class="n">devops</span></li>
+  <li><a href="/lessons/ci-fork-pr-no-comment-token/">GitHub Actions: a fork PR can never receive the comment that explains its red check</a><span class="n">devops</span></li>
+  <li><a href="/lessons/a-github-token-push-cannot-trigger-workflows-so-a-branch-sync-freezes-ci/">A GITHUB_TOKEN push cannot trigger workflows, so a branch sync freezes CI</a><span class="n">ci</span></li>
+  <li><a href="/lessons/github-token-cannot-push-workflow-files/">GITHUB_TOKEN cannot push changes to .github/workflows/** — your bot job will fail at push time</a><span class="n">devops</span></li>
+  <li><a href="/lessons/ci-push-triggered-bot-races-generated-artifact/">Push-triggered bot workflow races itself: `|| true` hides rebase conflict and leaves detached HEAD</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A fork PR's workflow run is created as action_required: the suite exists and never executes">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

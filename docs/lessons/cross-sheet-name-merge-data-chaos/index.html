@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -205,6 +209,12 @@ result = pd.concat(all_data).groupby('robot_id').agg(...)</code></pre><h2>Verifi
 echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected Output:</strong> command completes without error, then <code>Verification passed</code> is printed. (Checks: <code>sheet_prefix + robotName</code>)</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/cross-sheet-name-merge-data-chaos.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-file-count-is-not-an-entity-count-three-layer-dedup-and-short-names-collide-ac/">A file count is not an entity count: three-layer dedup, and short names collide across lines</a><span class="n">data</span></li>
+  <li><a href="/lessons/data-pipeline-lessons-json-canonical-generator/">数据管道 lessons.json 必须用规范生成器 update_lessons_json.py</a><span class="n">data</span></li>
+  <li><a href="/lessons/对拍-405-行-0-偏差仍全错golden-与提取层同源只锁公式层不锁输入/">对拍 405 行 0 偏差仍全错：golden 与提取层同源，只锁公式层不锁输入</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/fanuc-backup-checks-count-every-metric-twice-when-the-ls-and-tp-copies-of-one-pr/">FANUC backup checks count every metric twice when the .ls and .tp copies of one program both stay in the input</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/从全盘备份树-多个压缩包提取数百台机器人的指标如存储器容量并对齐外部花名册时按原始文件夹名直接匹配只命中-205421同一台机器/">机器人指标按原始文件夹名匹配只命中 205/421：需要先对齐外部花名册再关联</a><span class="n">data</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=跨 Sheet 同名合并导致数据混乱：机器人唯一标识必须带前缀">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -203,6 +207,12 @@ import statistics
 # manual: print backoff values for attempt 3 a few times</code></pre><h2>Notes</h2><ul><li>Honor <code>Retry-After</code> header when present.</li><li>Cap total attempts so jobs die loudly instead of looping all night.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/en/rate-limit-jitter-sleep.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/cap-exponential-backoff-so-jobs-finish/">Cap exponential backoff so jobs finish</a><span class="n">devops</span></li>
+  <li><a href="/lessons/http-client-timeout-retry-pattern-for-agents/">HTTP client timeout + retry pattern for agents</a><span class="n">network</span></li>
+  <li><a href="/lessons/feishu-block-api-false-success/">Feishu Block API returns code=0 but creates zero blocks under rate limiting</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/api-rate-limit-handling/">API 请求限流 (Rate Limit) 处理方案</a><span class="n">devops</span></li>
+  <li><a href="/lessons/github-rate-limit-auth/">GitHub rate limiting hitting unauthenticated searches during automation</a><span class="n">network</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Add jitter to retry sleeps (avoid thundering herd)">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

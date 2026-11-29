@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -254,6 +258,12 @@ fault  side (no backoff): 5th call -&gt; HTTP 429, batch aborted
 fix    side (Retry-After backoff): 5/5 calls landed</code></pre><p>故障侧：不带退避的连发在第 5 次调用被 429 打断（脚本异常退出）；修复侧：读 <code>Retry-After</code> 退避后 5/5 全部落地。断言钉住修复侧必须 5/5；故障侧的 429 与中止是期望输出，不是脚本缺陷。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/api-rate-limit-handling.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/github-rate-limit-auth/">GitHub rate limiting hitting unauthenticated searches during automation</a><span class="n">network</span></li>
+  <li><a href="/lessons/add-jitter-to-retry-sleeps-avoid-thundering-herd/">Add jitter to retry sleeps (avoid thundering herd)</a><span class="n">network</span></li>
+  <li><a href="/lessons/fault-tolerance-for-static-pages-calling-external-apis/">Fault-tolerance for static pages calling external APIs</a><span class="n">frontend</span></li>
+  <li><a href="/lessons/feishu-block-api-false-success/">Feishu Block API returns code=0 but creates zero blocks under rate limiting</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/static-page-github-api-403-rate-limit/">static page github api 403 rate limit</a><span class="n">api</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=API 请求限流 (Rate Limit) 处理方案">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

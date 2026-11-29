@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -196,6 +200,12 @@
 let text = String::from_utf8_lossy(&amp;raw).into_owned();  // 非法字节 → U+FFFD</code></pre><p>不要用 <code>fs::read_to_string</code>——它把一个可容忍的编码问题升级成整份文件失败。</p><p>配套三件事：</p><ol><li><strong>per-file 隔离必须留痕</strong>：把失败原因（文件 + 错误文本）收集成列表并在 UI 暴露，不要只 <code>console.warn</code> / <code>eprintln!</code>。没有留痕的隔离等于静默丢数据。</li><li><strong>两边同输入必须同结果</strong>：以引擎侧脚本为基准，UI 入口逐项对齐。</li><li><strong>只验小样本会全绿</strong>：显式断言「最大那几个文件」也进了结果。</li></ol><h2>Verification</h2><p>判据（两边同输入必须同结果，缺一不可）：</p><ol><li>同一份二进制输入分别经 Node（<code>utf8</code>，有损）与 Rust（<code>from_utf8_lossy</code>）转换，输出长度一致（差异只在替换字符数量）。</li><li>UI 入口的文件分类计数（程序 / 日志 / 系统变量 / IO）与引擎侧脚本逐项相等；对不上就是有文件被静默丢。</li><li>此前丢失的高优先级字段族重新出现在结果列表前排，且两个最大的文件都在结果里。</li><li>故意喂一份含非法字节的文件，确认 UI 上能看到「该文件解码失败（已用替换字符继续）」这类留痕，而不是静默消失。</li></ol><p>报料者未给出具体的断言脚本与文件名，上述命令形态需复现确认。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/rust-read-to-string-strict-utf8-vs-node-lossy.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/utf-8-编码的-bat-含中文时cmd-逐行解码错位吞掉下一行行首字符/">UTF-8 编码的 .bat 含中文时，cmd 逐行解码错位、吞掉下一行行首字符</a><span class="n">devops</span></li>
+  <li><a href="/lessons/windows-cmd-批处理内含非-ascii-字符导致命令被截断路径失效/">Windows .cmd 批处理内含非 ASCII 字符导致命令被截断、路径失效</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-ci-splitcommand-backslash-unicode-detached/">Windows CI: splitCommand backslash stripping, UnicodeEncodeError, and detached process failure</a><span class="n">devops</span></li>
+  <li><a href="/lessons/旧副本每次写回都抹掉新版本加的字段未知字段要原样带回关键数据要独立落盘/">旧副本每次写回都抹掉新版本加的字段：未知字段要原样带回，关键数据要独立落盘</a><span class="n">development</span></li>
+  <li><a href="/lessons/buildrs-that-only-watches-itself-keeps-serving-a-stale-git-hash-after-every-comm/">build.rs that only watches itself keeps serving a stale GIT_HASH after every commit</a><span class="n">development</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Rust fs::read_to_string rejects non-UTF-8 bytes while Node fs.readFileSync utf8 replaces them">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

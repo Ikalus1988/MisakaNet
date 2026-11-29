@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -204,6 +208,12 @@ def stripRemarks(text: str) -&gt; str:
     return '\n'.join(l for l in text.split('\n') if not isRemarkLine(l))</code></pre><p>所有「这条指令存在吗」的判定都必须在 <code>stripRemarks()</code> 的结果上做；注释内容不参与任何存在性或调用关系推断。</p><h3>修改顺序</h3><p>三处必须一起改：只改段锚定，CRLF 文件仍会走回退分支；只改换行符，<code>//ENDIF</code> 仍会截断。</p><h2>Verification</h2><p>真实备份回归（百余台机器人的 LS 文件）：修复前 20+ 样本误报，修复后 INIT-08 检查全部通过；223 项原有单测全绿。</p><p>三个缺陷各有对应的合成用例，全部通过：</p><table><thead><tr><th>合成场景</th><th>构造方式</th><th>通过判据</th></tr></thead><tbody><tr><td><code>//ENDIF</code> 截断</td><td>注释行放在 <code>MOVE_HOME</code> 之前</td><td>程序体完整提取，检出 <code>MOVE_HOME</code></td></tr><tr><td>CRLF</td><td>整文件 <code>\r\n</code> 换行</td><td>段提取非空，不回退全文</td></tr><tr><td><code>!CALL</code> 幻影调用</td><td>文档注释含 <code>CALL</code> 子串</td><td>提取结果中不含该子程序名</td></tr></tbody></table><h2>Notes</h2><ul><li>段标记的修正在<strong>任何</strong>「用关键字划分段落但关键字可能出现在注释里」的 DSL 上通用，不限于 FANUC。</li><li><code>!</code> 与 <code>//</code> 两种注释必须都处理：只挡一种，另一种仍会产生幻影调用。</li><li>排查这类「明明存在却被报缺失」的误报时，先确认被检查的文本窗口真的是你以为的那一段——本例中窗口在进入判定逻辑之前就已经错了。</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/fanuc-ls-parser-comment-and-segment-boundary.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-vendors-binary-variable-dump-needs-its-type-table-not-a-fixed-field-width/">A vendor's binary variable dump needs its type table, not a fixed field width</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/fanuc-备份检查-g-02-误报缺展示位检测逻辑识别词表只认一种实现形态/">FANUC 备份检查 G-02 误报「缺展示位检测逻辑」：识别词表只认一种实现形态</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/识别规则照应该怎么命名写正则横扫真实语料时漏检与误报一起爆发/">识别规则照「应该怎么命名」写正则，横扫真实语料时漏检与误报一起爆发</a><span class="n">development</span></li>
+  <li><a href="/lessons/拟合结果与机理先验冲突时先查测量误报与度量口径最后才有资格挑战常识/">拟合结果与机理先验冲突时，先查测量误报与度量口径，最后才有资格挑战常识</a><span class="n">data</span></li>
+  <li><a href="/lessons/cleanup-scripts-that-pick-leftovers-by-modification-time-flag-always-rewritten-l/">Cleanup scripts that pick leftovers by modification time flag always-rewritten logs</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=FANUC LS 程序解析：段标记必须行首锚定，否则注释会截断程序体">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

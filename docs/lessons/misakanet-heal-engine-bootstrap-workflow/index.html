@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -221,6 +225,12 @@ On branch main
 Found</code></pre><h2>Notes</h2><ul><li><strong><code>broad_only=True</code> is non-negotiable</strong> — <code>heal()</code> filters to lessons with <code>scope: broad</code> frontmatter. Lessons with <code>scope: narrow</code> (project-specific) are intentionally excluded from the swarm search. See <code>misakanet/search/engine.py:286-288</code>.</li><li><strong>The 0.15 BM25 threshold is empirical</strong> — see <code>search_knowledge.py:149</code>. Below this, the match is too noisy to recommend. If you're getting false-positive matches, raise the score by tightening tags; if you're missing real matches, add the exact error token to the lesson's <code>tags</code>.</li><li><strong>Auto-fixtures are write-once, read-many</strong> — they live in <code>tests/fixtures/openclaw/</code> and should NOT be committed as lessons directly. They are staging input for <code>queue_lesson.py --file</code>.</li><li><strong>Coverage is per-error-signature, not per-log</strong> — a single log with 5 cascading errors counts as 5 signatures. A 100% coverage on a 1-signature log is <em>not</em> the same as 100% coverage on a 5-signature log.</li><li><strong>Related lessons</strong>:<ul><li><code>openclaw-fatal-error-hook-protocol</code> — the <em>producer</em> side (how errors get piped to <code>--heal</code>)</li><li><code>openclaw-gateway-dynamic-module-missing</code> — example consumer lesson</li><li><code>openclaw-playwright-wsl-libnss3-libnspr4-snap-chromium</code> — the first real consumer lesson that closed the loop</li><li><code>misakanet-heal-ux-gap-queue-lesson-flag-mismatch</code> — flag mismatch in the suggested command (companion lesson)</li></ul></li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/misakanet-heal-engine-bootstrap-workflow.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/misakanet-heal-ux-gap-queue-lesson-flag-mismatch/">MisakaNet --heal UX Gap — Suggested queue_lesson.py Command Uses Wrong Flag</a><span class="n">meta</span></li>
+  <li><a href="/lessons/misakanet-refactor-v2-review/">misakanet refactor v2 review</a><span class="n">meta</span></li>
+  <li><a href="/lessons/手写-comfyui-workflow-json-时-link-id-复用导致节点静默断连且加载不报错/">手写 ComfyUI workflow JSON 时 link id 复用，导致节点静默断连且加载不报错</a><span class="n">llm</span></li>
+  <li><a href="/lessons/从旧副本整文件拷回主工程会静默回退期间的修复密钥又变回硬编码明文/">从「旧副本」整文件拷回主工程会静默回退期间的修复（密钥又变回硬编码明文）</a><span class="n">devops</span></li>
+  <li><a href="/lessons/mergeable-state-blocked-not-red-ci/">mergeable_state blocked does not mean failing CI</a><span class="n">development</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=MisakaNet --heal Engine Bootstrap Workflow">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

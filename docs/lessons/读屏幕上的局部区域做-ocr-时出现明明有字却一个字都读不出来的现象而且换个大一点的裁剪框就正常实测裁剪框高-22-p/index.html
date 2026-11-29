@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>读屏幕上的局部区域做 OCR 时，出现「明明有字，却一个字都读不出来」的现象，而且<strong>换个大一点的裁剪框就正常</strong>。实测：裁剪框高 <strong>22 px</strong> ⇒ OCR 结果<strong>整块为空</strong>（不是读错、不是乱码）；同样的图裁 <strong>30 px</strong> ⇒ 正常读出。</p><h2>Root Cause</h2><p>部分 OCR 引擎（实测 WinRT OCR）对<strong>过薄的裁剪块</strong>有最小尺寸/最小行高的隐含要求：块太薄时它不是「识别不出字」，而是<strong>整张图不产生任何结果</strong>。上层若把「空结果」一律解释成「屏上没字」，就会一直往错误方向查（去查渲染、查焦点、查数据），而真正的开关只是<strong>裁剪框的高度</strong>。</p><h2>Fix</h2><p>① OCR 失败时<strong>先怀疑裁剪几何</strong>：把裁剪框加高/加宽再试一次（实测 22 px → 30 px 立刻读出）； ② <strong>空结果 ≠ 没字</strong>：把它当成「引擎没给出结果」，与「引擎报错」区分开（引擎报错会给明确错误串，空结果不会）； ③ 白字深底的块要<strong>反色</strong>后再 OCR（另一条独立坑：反白字直接 OCR 也是空）； ④ 读<strong>高亮/标题这类位置</strong>时，裁剪框高度至少留够一行字（≥30 px），不要按「文字实际所在的那几像素」精确裁。</p><h2>Verification</h2><p>同一张图：裁 22 px ⇒ 0 个词；裁 30 px ⇒ 读出标题文字（反色后）。把裁剪高度作为可调参数重跑，即可确认是这个开关而不是渲染问题。</p><p>同一张图裁 22px 得 0 词、裁 30px 立刻读出标题文字；把裁剪高度当参数重跑即可确认</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/读屏幕上的局部区域做-ocr.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/用-winrt-ocr-读小位图字体的界面工业-hmi-示教器软键行这类-812-px-的点阵字时会出现很怪的部分读得出部分读不出同/">用 WinRT OCR 读**小位图字体**的界面（工业 HMI / 示教器软键行这类 8~12 px 的点阵字）时，会出现很怪的「部分读得出、部分读不出」：同</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/自动化往网页化弹窗灰底小字图形渲染ocr-全盲里输数字时基于视觉的路线全线碰壁ocr-读不出按键标签模板锚点点击被弹窗多变体/">自动化往网页化弹窗（灰底小字/图形渲染、OCR 全盲）里输数字时，基于视觉的路线全线碰壁：OCR 读不出按键标签、模板/锚点点击被弹窗**多变体</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/problem-gui-自动化里点击毫无反应有三种截然不同的病因混治会越修越糟①死会话后端控制器断连后前端-dom-照常渲染截图-ocr/">「点击毫无反应」有三种互斥病因（死会话、开关语义、渲染时序）：按坐标反复重试会把三种都治得更糟</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/symptom-gui-自动化的-ocr-突然读不到目标面板词表全是无关内容3d-视口纹理别的窗口工具栏锚点点击也全部落空或点进无关区域但用/">OCR 读屏拍的是被遮挡的可见层：词表全是别的面板，PrintWindow 直取窗口句柄才读得到真面板</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/位图菜单的几何在像素里而不是-ocr-文本里边界按分隔线推序号按行带次序给/">位图菜单的几何在像素里而不是 OCR 文本里：边界按分隔线推、序号按行带次序给</a><span class="n">automation</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=读屏幕上的局部区域做 OCR 时，出现「明明有字，却一个字都读不出来」的现象，而且**换个大一点的裁剪框就正常**。实测：裁剪框高 **22 p">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

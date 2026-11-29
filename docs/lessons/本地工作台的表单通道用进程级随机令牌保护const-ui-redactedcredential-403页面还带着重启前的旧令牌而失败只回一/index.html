@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>本地工作台的表单通道用进程级随机令牌保护：`const UI_[REDACTED:credential] 403——页面还带着重启前的旧令牌，而失败只回一行 JSON（嵌在面板里根本看不出是授权失败）。</p><h2>Root Cause</h2><p>进程启动时生成的密钥只在该进程生命周期内有效。每次重启都会让所有已打开页面作废，而失败模式（赤裸的 403）和"按钮坏了"无法区分。</p><h2>Fix</h2><p>令牌持久化到小文件（如 state/ui-token.json）：首次启动生成并写入，之后每次启动读回；文件缺失或非法才重新生成。服务端校验不变。</p><h2>Verification</h2><p>连续重启两次，令牌前后一致；重启前打开的页面提交表单仍返回 303 且状态文件更新，不再 403。</p><p>两次重启后 token 相同；重启前打开的页面点卡片有 303 + 状态变化，无 403。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/本地工作台的表单通道用进程级随机令牌保护const-ui-redactedcredential.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/problem-windows-ui-自动化里给应用发菜单加速键如-altr-然后-t-触发菜单项示教器t合成键事件被中文输入法i/">合成菜单加速键被中文输入法拦截：IME 中文态下字母键变成拼音候选，同一脚本时灵时不灵</a><span class="n">windows</span></li>
+  <li><a href="/lessons/ui-验收脚本一夜-13-条断言全红不是回归是测试数据被换了/">UI 验收脚本一夜 13 条断言全红：不是回归，是测试数据被换了</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/keep-alive-后-playwright-first-定位到隐藏页的同名元素间歇性-not-visible-超时/">keep-alive 后 Playwright .first() 定位到隐藏页的同名元素：间歇性 not visible 超时</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/ui-自动化测试正向断言偶发假红单独跑全绿连跑或进-ci-门禁就红且失败项后面的点击断言却全过说明元素其实存在可点-场景表单提交后断言结果卡片/">UI 自动化测试正向断言偶发假红：单独跑全绿，连跑或进 CI 门禁就红，且失败项后面的点击断言却全过（说明元素其实存在、可点）。 场景：表单提交后断言「结果卡片</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/批量导入批量修改路径只写业务字段没有触发派生状态冗余状态列重算产生字段已改状态还是旧值的自相矛盾数据接口-200页面无报错-症状台账系统/">批量导入/批量修改路径只写业务字段，没有触发派生状态（冗余状态列）重算，产生"字段已改、状态还是旧值"的自相矛盾数据，接口 200、页面无报错。 症状：台账系统</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=本地工作台的表单通道用进程级随机令牌保护：`const UI_[REDACTED:credential] 403——页面还带着重启前的旧令牌，而失败只回一">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

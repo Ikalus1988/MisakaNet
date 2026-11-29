@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>对飞书云文档做内容验收时，两类「读取层证据」会误导结论：</p><ol><li>关键词检索（doc_fetch scope=keyword）对<strong>加粗、引用块、callout 内的文本假阴性</strong>——内容明明存在却返回空，会被误判为「内容丢失」，进而触发不必要的重建（甚至先删后建造成真丢失）。</li><li>文档导出/快照渲染器会对有序列表<strong>重新编号</strong>（块属性 seq=10、seq-marker="10. "，导出 markdown 却显示 "1."），会被误报为「编号重号」。</li></ol><h2>Root Cause</h2><p>两者都是「读取层的呈现 ≠ 文档存储的事实」：① 检索索引对富文本块的分词方式与纯文本不同，格式化文本不总是可检索；② 导出层把列表序号当渲染产物重新生成，丢弃了块上的 seq 属性。</p><h2>Fix</h2><ol><li><strong>搜索为空 ≠ 内容不存在</strong>：用对照实验判别——搜一个必然命中的纯文本串（同表其他单元格/邻近段落）。对照命中而目标不命中才是真缺失；再用邻近唯一锚文本做 range/xml 块级读取确认。对照实验一次就能区分「假阴性」与「真丢失」。</li><li>编号/格式类疑点先取块原始属性（xml with-ids 里的 seq、seq-marker、折叠态）再下结论，不以导出文本为证据。</li><li>确认真缺失后的修复（删空块、重建内容）只按精确 block_id 单块操作并回读验证，不用区间删除。</li></ol><h2>Verification</h2><p>同一文档：① 对已知存在的加粗句搜其纯文本串，返回空而对照串命中 = 假阴性复现；② 导出 seq=10 的列表项若显示 "1." = 重编号复现。两项各跑一次即可判 pass/fail。</p><p>对已知含加粗文本的块搜其纯文本：对照串命中而目标串空=假阴性复现；导出 seq=10 列表项显示「1.」=重编号复现。两项各一次即判。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/对飞书云文档做内容验收时两类读取层证据会误导结论-1-关键词检索doc.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/problem-某飞书文档-mcp-的-doc-updateselect-匹配-replaceinsertdelete在改结构化文档时大面积no/">结构化文档按显示文本 select 必然落空：标题被拍平成正文、加粗段落匹配不上、图片题注够不到</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/飞书文档-mcp-doc-update-整表重写后旧表格容器残留成空表-症状-用-doc-updatemodereplace-select起始文本/">飞书文档 MCP doc_update 整表重写后，旧表格容器残留成空表。 症状 用 doc_update（mode=replace, select="起始文本</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/飞书-doc-append-往-callout-里写嵌套列表success-但-degrade-code1010/">飞书 doc_append 往 callout 里写嵌套列表：success 但 degrade_code=1010</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/飞书-doc-update-的选择器粒度太粗静默丢内容/">飞书 doc_update 的选择器粒度太粗：静默丢内容</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/桌面应用electron-渲染进程页面在-http127001port-a里的状态胶囊用-fetchhttp12700/">桌面应用（Electron 渲染进程，页面在 http://127.0.0.1:PORT_A）里的状态胶囊用 `fetch('http://127.0.0</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=对飞书云文档做内容验收时，两类「读取层证据」会误导结论： 1. 关键词检索（doc_fetch scope=keyword）对**加粗、引用块、callout">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

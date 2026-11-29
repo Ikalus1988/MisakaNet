@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -206,6 +210,12 @@ if target is None:
     target = fallback</code></pre><h3>Step 1 — dump candidates before blaming the window</h3><p>When a locate fails, print each descendant's <code>automation_id</code> / <code>control_type</code> / <code>window_text</code> triple. One look tells you whether the property is empty or the name is attached to a different node. Skipping this step cost the reporter a full extra round, spent on the "window not ready" theory instead.</p><h3>Step 2 — gate readiness on the window title</h3><p>Poll until the target window's title matches and the splash window is gone. Do not treat "the process exists" as ready — the process is up before the splash screen has been torn down.</p><h3>Step 3 — prefer control_type=Button over the first name match</h3><p>The same label can also appear on <code>Static</code> / <code>Text</code> siblings, so taking the first name match can click a label instead of the button. Prefer a node whose <code>control_type</code> is <code>Button</code>, keep the first name match only as a fallback.</p><h2>Verification</h2><p>Reported criterion: with the same script and the same control, the log shows <code>matched Button by title</code> (or <code>by aid</code>), followed by a successful <code>click_input</code> — no manual click needed. If it still fails, the candidate triple-dump points at where the property actually lives.</p><p>Not re-run in this repository. The app path, the real window title and the control name are placeholders in the report (<code>WantedName</code>, <code>AppName</code>).</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/pywinauto-uia-winforms-automationid-empty-window-text.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/powershell-pinvoke-needs-charsetunicode-to-read-window-titles-and-mfc-afxwnd-fie/">PowerShell P/Invoke needs CharSet.Unicode to read window titles, and MFC AfxWnd fields ignore WM_SETTEXT</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-ui-automation-观察者在导航后越界不再整程序枚举按钮改为导航后重取唯一具名面板只读白名单属性/">Windows UI Automation 观察者在导航后越界：不再整程序枚举按钮，改为导航后重取唯一具名面板、只读白名单属性</a><span class="n">windows</span></li>
+  <li><a href="/lessons/accepted-is-not-executed-measure-readiness-at-the-layer-that-will-do-the-work/">Accepted is not executed: measure readiness at the layer that will do the work</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/problem-驱动-winformshtml-混合-gui仿真器示教器类做自动化操作时连撞三个坑①数字输入弹窗是灰底灰字渲染ocr-词表零命中/">灰底灰字让 OCR 零命中，词表里还有同名诱饵词：词法点击点中诱饵，后续操作全空跑且无断言拦截</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/页面改-keep-alive-后-ui-自动化批量假红测试的重挂载清空和文本可见就绪两个隐式契约失效/">页面改 keep-alive 后 UI 自动化批量假红：测试的「重挂载=清空」和「文本可见=就绪」两个隐式契约失效</a><span class="n">testing</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=pywinauto UIA on WinForms: the Button has no AutomationId, its name lives in window_text">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>带 CI 敏感词门（哈希 denylist 滑窗扫描，零明文）的仓库里，多 agent 会话按「同步/推送仓库」的指令直接 <code>git push</code>，把本地积压的未推提交泄到公网——其中含内部机型名/内部项目名（工作注释、工位名、截图说明里带出）。扫描器报 <code>窗口命中(len=N @ offset)</code> + <code>SENSITIVE-SWEEP-FAIL</code>，CI 必挂。</p><h2>Root Cause</h2><p>未推历史是<strong>有意扣留</strong>的：敏感串（内部机型名/项目名）随文档/注释进了提交，origin/main 一直是 CLEAN 的（对照可证）——没推是识门之举，不是遗漏。新会话看到「本地积压 N 个未推提交 + 仓库要同步」，极易把扣留误判成欠账。</p><h2>Fix</h2><p>推送/同步前先跑敏感词扫描（本例 <code>python tools/sweep.py</code>）；命中就<strong>反查子串</strong>：对命中偏移做滑窗、逐窗哈希比对 denylist，可还原命中词（denylist 零明文但文件里词就在磁盘上）；<code>git show origin/main:&lt;file&gt;</code> 对照确认引入区间。命中期间不推远端；要推先脱敏+历史改写（改写历史须人拍板）。对外内容（issue/评论）发出前同样过一遍扫描。</p><h2>Verification</h2><p>发 issue/推送前对文本跑 denylist 滑窗扫描输出 CLEAN；推送后 CI 敏感词门绿。</p><p>推送前 python tools/sweep.py --quiet 输出 CLEAN（或仅剩已豁免项）；推送后 CI 敏感词门通过；origin/main 对照无命中。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/症状-带-ci-敏感词门哈希-denylist-滑窗扫描零明文的仓库里多-agent.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/ci-push-triggered-bot-races-generated-artifact/">Push-triggered bot workflow races itself: `|| true` hides rebase conflict and leaves detached HEAD</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dco-signoff-force-push-pitfall/">DCO Signoff Lost During Force Push</a><span class="n">devops</span></li>
+  <li><a href="/lessons/git-push-报-本机其实有可用凭据gh-的-keyring-token-是好的git-的-credential-helper-也正是/">`git push` 报： 本机其实有可用凭据：`gh` 的 keyring token 是好的，git 的 credential helper 也正是</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/git-push-报-remote-invalid-username-or-token-password-authentication-is-not/">`git push` 报 `remote: Invalid username or token. Password authentication is not</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/迁移工具链工作目录如把两个-git-工作副本-语料目录合并进一个分类目录后跑批量引用修复py-里的硬编码绝对路径都改对了stale/">迁移工具链工作目录（如把两个 git 工作副本 + 语料目录合并进一个分类目录）后跑批量引用修复，.py 里的硬编码绝对路径都改对了，STALE</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=带哈希 denylist 的仓库里直接 push 会泄露积压的未推历史：敏感串还留在工作注释和工位名里">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

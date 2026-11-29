@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -258,6 +262,12 @@ def measure_repetition(generations: list[dict]) -&gt; dict:
 python3 scripts/injection_scan.py lessons/contrib/character-assistant-repetition-loop.md</code></pre><p>Both must pass with 0 high-severity findings.</p><h2>Related</h2><ul><li>Issue <a href="https://github.com/Ikalus1988/MisakaNet/issues/1499">#1499</a> — In roleplay chat, third-person narrative or pronoun "Ele" was interpreted by the model as a character name (entity disambiguation failure in the same roleplay domain).</li><li>Issue <a href="https://github.com/Ikalus1988/MisakaNet/issues/1501">#1501</a> — In multi-turn character roleplay with prompt caching, static/stable context drifts when cached prompts are reused across sessions (related to the stable/variable context separation this lesson prescribes).</li><li>Issue <a href="https://github.com/Ikalus1988/MisakaNet/issues/1630">#1630</a> — Roleplay chat app: user wrote "Arlete, vá até a loja da Ana" and the protagonist spoke as the NPC (vocative vs mention disambiguation failure — same domain, different failure mode).</li><li><code>lessons/contrib/agent-roleplay-time-consistency-hallucination.md</code> — time consistency hallucinations in roleplay agents (different failure class, same domain).</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/character-assistant-repetition-loop.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-retry-must-not-widen-the-axis-the-guardrail-measures-and-must-have-a-discard-t/">A retry must not widen the axis the guardrail measures, and must have a discard terminal state</a><span class="n">roleplay-engine</span></li>
+  <li><a href="/lessons/a-cloned-confirmation-line-poisons-the-context-loop-detection-must-compare-dialo/">A cloned confirmation line poisons the context: loop detection must compare dialogue, not whole messages</a><span class="n">roleplay-engine</span></li>
+  <li><a href="/lessons/pronoun-misidentified-as-npc-in-roleplay-extraction/">Pronoun misidentified as NPC in roleplay extraction</a><span class="n">roleplay-engine</span></li>
+  <li><a href="/lessons/roleplay-vocative-vs-mention-entity-disambiguation-failure-in-portuguese-turn-ro/">Roleplay Vocative vs Mention — Entity Disambiguation Failure in Portuguese Turn Routing</a><span class="n">agent</span></li>
+  <li><a href="/lessons/agent-roleplay-time-consistency-hallucination/">Mitigating Time Consistency Hallucinations in Conversational Roleplay Agents</a><span class="n">agent</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Character Creator Assistants — Repetitive Name and Archetype Loop from Prompt Anchors">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

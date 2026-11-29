@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -214,6 +218,12 @@ for f in sys.argv[1:]:
             print(f, s[:m.start()].count(chr(10)) + 1, m.group())</code></pre><h2>Verification</h2><p>扫全仓 <code>.sh</code> 文件无输出；<code>bash -u</code> 下跑带中文后缀的 echo 不报 unbound variable；<code>bash --version</code> 确认为 3.2.x。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/bash-32var-后面紧跟中文全角符号变量名会被吞进去unbound-variable.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/macos-自带-bash-32-两个雷set-u-下展开空数组变量后紧跟全角括号/">macOS 自带 bash 3.2 两个雷：set -u 下展开空数组、变量后紧跟全角括号</a><span class="n">devops</span></li>
+  <li><a href="/lessons/macos-的-grep-是-bsd-版不支持-搜出来是空的看着像文件里没有/">macOS 的 grep 是 BSD 版不支持 `\|`：搜出来是空的，看着像「文件里没有」</a><span class="n">devops</span></li>
+  <li><a href="/lessons/setupsh-第-6-步假失败自检脚本自己没被自检swiftc-少了-f-vendor/">setup.sh 第 6 步「假失败」：自检脚本自己没被自检（swiftc 少了 -F Vendor）</a><span class="n">devops</span></li>
+  <li><a href="/lessons/ssh-t-和-heredoc-一起用sudo-拿不到终端a-terminal-is-required-to-read-the-password/">ssh -t 和 heredoc 一起用，sudo 拿不到终端：a terminal is required to read the password</a><span class="n">devops</span></li>
+  <li><a href="/lessons/中文路径粘贴变八进制转义-tar-czf-在本环境被回滚改用纯英文路径与-python-tarfile/">中文路径粘贴变八进制转义 + tar czf 在本环境被回滚：改用纯英文路径与 Python tarfile</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=bash 3.2：$VAR 后面紧跟中文/全角符号，变量名会被吞进去（unbound variable）">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

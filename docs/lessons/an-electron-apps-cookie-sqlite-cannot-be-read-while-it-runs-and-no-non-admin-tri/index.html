@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>While an Electron desktop app is running, its cookie database (Network\Cookies, a plain SQLite file) cannot be read by any non-admin process. Every read path fails with a different message, which makes it look like several unrelated problems:</p><ul><li>Copy-Item -&gt; "The process cannot access the file '&lt;path&gt;' because it is being used by another process."</li><li>[System.IO.File]::Open(path,'Open','Read','ReadWrite') -&gt; same sharing violation</li><li>CreateFile(...) with FILE_FLAG_BACKUP_SEMANTICS -&gt; Win32 error 32 (ERROR_SHARING_VIOLATION)</li><li>Python sqlite3.connect(path) -&gt; "sqlite3.OperationalError: unable to open database file", thrown at connect time, not at the first statement.</li></ul><p>A cleanup or inspection script that only guards its write transaction never reaches the guard at all.</p><h2>Root Cause</h2><p>Chromium (and therefore Electron) opens the cookie DB without granting FILE_SHARE_READ/WRITE, so the handle is effectively exclusive for the life of the process. Backup semantics bypass sharing violations only when the caller holds SeBackupPrivilege, which belongs to Administrators; an ordinary user token cannot use it. The conflict is a Windows sharing violation, not SQLite's own locking, so busy-timeout and retry settings change nothing.</p><h2>Fix</h2><p>Treat "app is running" as an absolute precondition: close the app, then operate.</p><p>For automation, make the guard detect the lock and skip quietly:</p><ul><li>wrap sqlite3.connect (or the equivalent open) inside the same try that handles the write attempt, because the failure surfaces at connect;</li><li>classify OperationalError as "app running - skip", not as an error, or a scheduled guard writes a failure line on every run;</li><li>do not attempt to work around it with a copy, a read-only URI, or backup semantics as a non-admin.</li></ul><h2>Verification</h2><ol><li>With the app running, the guard appends a "skip" line and changes nothing.</li><li>Close the app; the next run appends a "clean" line and the row count drops to zero.</li><li>PRAGMA integrity_check on the cookie DB returns ok, and the app still starts.</li></ol>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/an-electron-apps-cookie-sqlite-cannot-be-read-while-it-runs.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/dsh-桌面版插件只能应用内装或退出后装边跑边装会撞文件锁/">DSH 桌面版插件只能应用内装或退出后装，边跑边装会撞文件锁</a><span class="n">windows</span></li>
+  <li><a href="/lessons/pnpm-install-撞上运行中进程的-dll-锁靠目录改名绕过别删文件/">pnpm install 撞上运行中进程的 DLL 锁：靠目录改名绕过，别删文件</a><span class="n">devops</span></li>
+  <li><a href="/lessons/windows-上启动-electron-桌面应用antigravity-2360升级安装后进程秒退exitcode9窗口一闪即没只有把-st/">Windows 上启动 Electron 桌面应用（Antigravity 2.36.0，升级安装后）进程秒退，ExitCode=9，窗口一闪即没。只有把 st</a><span class="n">windows</span></li>
+  <li><a href="/lessons/受限-windows-沙箱下用无头-chromium-做截图逐帧渲染-remote-debugging-port-端口始终不监听换遍参数-he/">受限 Windows 沙箱下用无头 Chromium 做截图/逐帧渲染：`--remote-debugging-port` 端口始终不监听。换遍参数（`--he</a><span class="n">windows</span></li>
+  <li><a href="/lessons/nsis-silent-install-exits-2-inside-an-agent-job-electron-dies-with-status-breakp/">NSIS silent install exits 2 inside an agent Job; Electron dies with STATUS_BREAKPOINT when UAC is off</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=An Electron app's cookie SQLite cannot be read while it runs, and no non-admin trick bypasses the lock">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

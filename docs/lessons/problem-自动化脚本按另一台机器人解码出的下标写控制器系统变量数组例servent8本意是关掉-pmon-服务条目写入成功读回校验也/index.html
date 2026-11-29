@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>自动化脚本按「另一台机器人解码出的下标」写控制器系统变量数组（例：$SERVENT[8]），本意是关掉 PMON 服务条目；写入成功、读回校验也通过——但实际打到的是另一台机器人的 TP_INPUT 服务条目（目标完全错了，还留下了副作用）。</p><h2>Root Cause</h2><p>控制器的系统变量数组位次<strong>随已装选项/配置漂移</strong>，索引不跨机器人稳定：同是 $SERVENT 表，A 机 [8]=PMON_PROXY(端口 60005)、B 机 [8]=TP_INPUT(60004)。「写入+读回」只证明写进了 [8]，不证明写的是 PMON——目标身份（$S_NAME）从未被校验。</p><h2>Fix</h2><p>跨机器人脚本三规矩：</p><ol><li><strong>按名字解析索引</strong>：写前扫数组的名字字段（$SERVENT[i].$S_NAME）匹配目标名，拿到本机索引再写；</li><li>写前打印 name→index 映射留痕（进日志/报告），写后读回的校验要连名字一起验；</li><li>误写要有还原值清单（实验记录里同步记「原值」）。</li></ol><h2>Verification</h2><p>两台机器人对比实测同一索引指向不同服务（60005 PMON_PROXY vs 60004 TP_INPUT）；按名扫描命中后再写，判据=目标条目的名字+字段双读回一致。附带教训：系统的「读回校验」挡不住「写错元素」——身份校验要在索引解析阶段做。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/problem-4725.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/reopening-the-workcell-is-itself-a-trigger-avoiding-tpconn-does-not-stop-the-pmo/">Reopening the workcell is itself a trigger: avoiding tpconn does not stop the PMON reconnect storm</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/a-csv-column-auto-mapper-fuzzy-header-alias-matching-silently-read-the/">A CSV column auto-mapper (fuzzy header alias matching) silently read the</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/git-push-报-本机其实有可用凭据gh-的-keyring-token-是好的git-的-credential-helper-也正是/">`git push` 报： 本机其实有可用凭据：`gh` 的 keyring token 是好的，git 的 credential helper 也正是</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/把服务端给的下一步调用参数原样转给-agent等于把用户已确认也交出去了-插件在一次检索零命中时会把服务端建议的下一步该调什么参数是什么一/">【把服务端给的「下一步调用参数」原样转给 Agent，等于把「用户已确认」也交出去了】 插件在一次检索零命中时，会把服务端建议的「下一步该调什么、参数是什么」一</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/用-bash-heredocpython-eof跑-python-补丁脚本批量修代码时补丁里的-n本意是给-py/">用 Bash heredoc（`python - <<'EOF'`）跑 python 补丁脚本批量修代码时，补丁里的 `\\n`（本意是给 py</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=控制器系统变量数组的下标不跨机器人稳定：按另一台解码出的 $SERVENT[8] 写入，读回校验全过，打中的却是 TP_INPUT">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

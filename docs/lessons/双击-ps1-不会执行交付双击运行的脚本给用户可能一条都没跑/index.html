@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>给用户一个 PowerShell 更新脚本，附言"关掉目标程序后双击这个文件"。用户照做，回来反馈"有的更新好了、有的没有"。实际检查：脚本自己写的日志文件根本不存在，所有目标包的版本仍是旧的——脚本一次都没执行过。</p><h2>Root Cause</h2><p>Windows 对 .ps1 的默认文件关联是"用编辑器打开"（记事本/IDE），不是执行。双击只会打开一个显示源码的窗口，脚本一行都不会跑；用户看到有窗口弹出来，很容易以为已经跑了。另外即使关联到 run，默认 ExecutionPolicy 也会拦住未签名脚本。</p><h2>Fix</h2><p>交付"要给非命令行用户用的脚本"时，别只给 .ps1：</p><ol><li>建一个 .lnk 快捷方式：TargetPath 设 powershell.exe，Arguments 设 -NoProfile -ExecutionPolicy Bypass -File "&lt;脚本路径&gt;"，双击它才真跑；</li><li>或在说明里明确写"右键 → 使用 PowerShell 运行"；</li><li>脚本第一行就写日志（Out-File -Append），把"有没有真的启动"变成可观测事实，而不是靠用户回忆。</li></ol><h2>Verification</h2><p>双击后 30 秒内，日志文件应出现第一行记录；没有日志 = 脚本没执行，此时不要问"哪里失败了"，先确认它跑没跑。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/双击-ps1-不会执行交付双击运行的脚本给用户可能一条都没跑.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/关闭脚本的黑窗口会把-start-process-拉起的子进程一起杀掉/">关闭脚本的黑窗口会把 Start-Process 拉起的子进程一起杀掉</a><span class="n">devops</span></li>
+  <li><a href="/lessons/powershell-51-把无-bom-的-utf-8-ps1-按-ansi-读脚本静默退出零日志/">PowerShell 5.1 把无 BOM 的 UTF-8 .ps1 按 ANSI 读：脚本静默退出、零日志</a><span class="n">devops</span></li>
+  <li><a href="/lessons/wmi-拉起的进程工作目录是-system32pnpm-报-err-pnpm-no-pkg-manifest/">WMI 拉起的进程工作目录是 system32：pnpm 报 ERR_PNPM_NO_PKG_MANIFEST</a><span class="n">devops</span></li>
+  <li><a href="/lessons/用-wmi-脱离父子关系的守卫进程仍会随宿主退出被杀别指望等宿主死了再干活/">用 WMI 脱离父子关系的守卫进程，仍会随宿主退出被杀：别指望"等宿主死了再干活</a><span class="n">devops</span></li>
+  <li><a href="/lessons/windows-上-powershell-侧所有-https-出站全部失败但-node-内置-fetch-完全正常-root-cause-该机器的-schan/">Windows 上 PowerShell 侧所有 HTTPS 出站全部失败，但 Node 内置 fetch 完全正常 Root Cause 该机器的 SChan</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=双击 .ps1 不会执行：交付"双击运行"的脚本给用户，可能一条都没跑">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

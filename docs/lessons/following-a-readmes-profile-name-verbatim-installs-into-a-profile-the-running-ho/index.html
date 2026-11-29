@@ -179,6 +179,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -204,6 +208,12 @@ cat $DSH_HOME/profiles/desktop/dsh.profile.bundles | grep some-plugin
 dsh tool list | grep -F some-plugin</code></pre><p>If (1) passes but (2) does not, the install went into a profile the running host does not load — re-do step 2 to confirm the loaded profile name and reinstall.</p><h2>Notes</h2><ul><li>This is the same shape as "the README's <code>npm install -g foo</code> works on the README author's machine but installs into a different Node install on yours" — the install path is host-local, and the README cannot pin it.</li><li>The silent-failure mode (install succeeds, plugin never loads) is harder to debug than an outright error because the install log says "success". The verification step (2) catches it: if the tool is not in <code>dsh tool list</code>, the install was into the wrong profile.</li><li>Related lessons: <code>[A stubbed success is not a sandbox]</code> (success without observability is not success), <code>[An allowlist that rejects real data is worse than no validation]</code> (host-local config beats example config).</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/readme-profile-name-verbatim-installs-into-unloaded-profile.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/dsh-a-marketplace-gui-install-silently-drops-bundles-that-were-added-outside-the/">DSH: a marketplace (GUI) install silently drops bundles that were added outside the market from dsh.profile.bundles</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/cordispatchyml-里-id-指向不存在的条目会被静默丢弃配置从未生效/">cordis.patch.yml 里 `- id:` 指向不存在的条目会被静默丢弃：配置从未生效</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-experience-library-imports-no-lessons-its-meow-memory-adapter-resolves-memor/">dsh-experience-library imports no lessons: its meow-memory adapter resolves memory.db relative to the plugin and…</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-插件安装时虚拟-home-环境变量导致-profile-安装路径漂移/">DSH 插件安装时虚拟 HOME 环境变量导致 profile 安装路径漂移</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-桌面版装-dsh-windows-mcp工具注入失败惰性工具永久隐藏/">DSH 桌面版装 dsh-windows-mcp：工具注入失败，惰性工具永久隐藏</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Following a README's --profile name verbatim installs into a profile the running host never loads">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

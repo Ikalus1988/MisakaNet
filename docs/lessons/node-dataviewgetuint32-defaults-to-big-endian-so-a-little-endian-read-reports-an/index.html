@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -201,6 +205,12 @@ if (p &gt;= buf.length)            throw new Error('流截断')
 if (p + 2 &gt; buf.length)         throw new Error('匹配对越界')</code></pre><h2>Verification</h2><ul><li>After the endianness fix: <strong>144/144</strong> real binary samples decompress (before: 67 succeeded, 75 failed). 报料者给出的这组数字里 67 + 75 = 142，与 144 对不上两个样本的去向 —— 需复现确认； 修复后的「全部成功」结论不受影响，但失败计数的口径值得再核一次.</li><li>Add the assertion that fails loudly instead of producing wrong data: the length field must be <code>&gt; 0</code> and <code>&lt; file size × 100</code>. With the wrong byte order this trips immediately.</li><li>Remove the guards, feed a truncated file → hangs. Restore the guards → the same file throws <code>流截断</code> and the batch task does not stall.</li><li>Independently reproducible: take any LZSS / custom container file, print <code>readUInt32LE</code> and <code>readUInt32BE</code> for the length field, and keep the byte order whose compression ratio lands in <code>[0.2, 1.0]</code>.</li></ul><h2>Notes</h2><ul><li>The <code>bad size</code> judgement was correct — it was the reader that was wrong. A batch failure count that splits cleanly in a suspicious ratio (here roughly 1:1 of pass to fail) is a hint to suspect the parser rather than the data.</li><li>The same default applies to <code>getUint16</code>, <code>getInt32</code>, <code>getFloat64</code>: omitting <code>littleEndian</code> means <strong>big</strong>-endian for all of them.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/node-dataview-getuint32-default-big-endian.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/qlimit-得到-nan-slice00-接口静默返回空数组日志干干净净/">+q.limit 得到 NaN → slice(0,0) → 接口静默返回空数组，日志干干净净</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/反向代理后面-remoteaddress-永远是-127001按-ip-限流实际变成了全局限流/">反向代理后面 remoteAddress 永远是 127.0.0.1：按 IP 限流实际变成了全局限流</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/抓拍点自动同步接口只给版本号不给条数且版本没变时没推进-lastsyncat-导致每小时打一次/">抓拍点自动同步：接口只给版本号不给条数，且「版本没变」时没推进 lastSyncAt 导致每小时打一次</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/设备名直接拼路径-路径穿越device-能读到-docker-根目录/">设备名直接拼路径 = 路径穿越：?device=.. 能读到 Docker 根目录</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/editing-a-plugin-source-file-has-no-effect-because-pnpm-file-dependencies-are-co/">Editing a plugin source file has no effect because pnpm file: dependencies are copies in node_modules</a><span class="n">nodejs</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Node DataView.getUint32 defaults to big-endian, so a little-endian read reports an absurd decompressed size">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

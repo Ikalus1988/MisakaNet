@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>为现场撰写改善/设计方案时，方案被逐条否决、反复返工 9+ 轮：滑道被"连续运行线体"否决、挂架被"无安装空间"否决、间隙搭载被"间隙不足且是人行道"否决、车上放置被"空间不足/已被占用"否决、长柄工具被"磕碰产品"否决、绳/钩/柄类工具被"不新增工具"否决——每一轮都因新披露的硬约束而整体推翻，交付物反复重写。</p><h2>Root Cause</h2><p>出方案前未穷举并显式确认硬约束（空间几何/载具占用/预算/工具政策/安全红线）；约束散落在对话中未被清单化收集；缺少备选方案的"比选表"（采纳/排除+理由留痕），导致重复提出已被否决的方向；对"无解边界"未做显式结论，方案被不断压低到低于已被否决选项的水平。</p><h2>Fix</h2><p>①约束先行：出方案前先列硬约束清单并向对方显式确认（空间/载具/预算/工具政策/安全红线），约束不全时先问不先做；②比选留痕：所有备选方案做成比选表（采纳/排除/暂缓+理由），被否方向入排除清单、后续不再重复提出；③双层结论：约束间冲突时给"条件推荐方案（满足某判据时的治本方案）+ 约束内兜底包"两层结构，避免结论被压死；④判据化条件：条件推荐写成可现场核实的量化判据（如"可借用 20 cm 级结构空间"），便于一线定案。</p><h2>Verification</h2><p>同一方案任务在 3 轮内定稿、无颠覆性返工；比选表覆盖全部已知约束且每条结论有留痕理由；条件推荐附带可现场核实的量化判据。</p><p>3 轮内定稿无颠覆性返工；比选表逐条列明采纳/排除理由；条件推荐带量化判据</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/方案被逐条否决九轮出方案前把硬约束清单化给被否方向留一张比选表.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-batch-jobs-pilot-sample-must-be-filtered-to-scope-first-or-the-pilot-lands-out/">A batch job's pilot sample must be filtered to scope first, or the pilot lands outside it and re-runs</a><span class="n">automation</span></li>
+  <li><a href="/lessons/documenting-an-auto-generated-artifact-must-name-the-action-that-triggers-it/">Documenting an auto-generated artifact must name the action that triggers it</a><span class="n">meta</span></li>
+  <li><a href="/lessons/scope-parallel-prs-by-who-owns-the-fact-not-by-file-path-or-two-green-prs-merge/">Scope parallel PRs by who owns the fact, not by file path, or two green PRs merge into a red main</a><span class="n">meta</span></li>
+  <li><a href="/lessons/an-issues-inventory-goes-stale-check-every-acceptance-item-against-the-tree-befo/">An issue's inventory goes stale: check every acceptance item against the tree before writing code</a><span class="n">meta</span></li>
+  <li><a href="/lessons/pr-strategy/">External PR Strategy via pr-genius</a><span class="n">meta</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=方案被逐条否决九轮：出方案前把硬约束清单化，给被否方向留一张比选表">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

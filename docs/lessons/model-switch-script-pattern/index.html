@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -206,6 +210,12 @@ switch-agent-a set-model model-y
 switch-agent-b set-model model-x</code></pre><h3>相关文件</h3><ul><li><code>~/switch-agent-a</code> — Agent A 切换脚本</li><li><code>~/switch-agent-b</code> — Agent B 切换脚本</li><li><code>~/.agent-a/config.yaml</code> — Agent A 配置</li><li><code>~/.agent-b/config.yaml</code> — Agent B 配置</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/model-switch-script-pattern.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/hermes-model-switch-ccswitch/">ccswitch-hermes-switch 踩坑Notes</a><span class="n">devops</span></li>
+  <li><a href="/lessons/model-output-fix/">模型输出截断 / JSON 解析失败Handling</a><span class="n">llm</span></li>
+  <li><a href="/lessons/在-powershell-51-里写-node-scriptmjs-add-titlex-或-here-string-传-json/">在 PowerShell 5.1 里写 `node script.mjs --add '{"title":"x"}'` 或 here-string 传 JSON</a><span class="n">windows</span></li>
+  <li><a href="/lessons/aider-litellm-model-name-rejection/">Aider via LiteLLM rejects standard Anthropic model names</a><span class="n">devops</span></li>
+  <li><a href="/lessons/powershell-51-decodes-a-bom-less-utf-8-ps1-as-ansigbk-so-non-ascii-becomes-bogus/">PowerShell 5.1 decodes a BOM-less UTF-8 .ps1 as ANSI/GBK, so non-ASCII becomes bogus parse errors</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=多模型Switch脚本模式 — 双 Agent 模型管理">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

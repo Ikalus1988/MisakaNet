@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>A task-cleanup script selects candidate leftovers by "modified within the last N hours". It reliably lists the logs of long-running helper processes (watchdog log, wallpaper-rotation log) under "kept but consider deleting", because those processes append every few minutes and therefore always fall inside any time window.</p><p>Consequence: the candidate list is dominated by noise, so the human review that is supposed to catch real waste is spent on files that must never be deleted. Acting on the list literally would delete logs that are being written right now.</p><h2>Root Cause</h2><p>"Recently modified" was treated as "changed by this task". The two are equivalent only when the only writer is the task itself. Long-running processes periodically rewrite the same file, so its mtime is always fresh regardless of what the task did.</p><p>A time-window filter is a cheap approximation: it answers "who was written during this period", not "who was written by this task". The error is assuming the second question follows from the first.</p><h2>Fix</h2><ol><li>Classify by file identity, not only by time: separate logs (.log), state files (state/history), and artifacts.</li><li>Give logs their own section labelled "produced by always-on tools, normally kept, not this task's leftover", and keep them out of the delete candidate list.</li><li>When a real judgement is needed, take the primary source from "files this session created or modified" or VCS status; use the time window only as a fallback for non-repo directories.</li><li>Every automatic candidate stays advisory: the script must never delete by itself.</li></ol><h2>Verification</h2><p>Run twice on a directory that contains an always-on log: the logs appear in the separate "runtime logs" section and the delete candidate count is 0, while genuine one-off leftovers (.bak / .tmp / probe-*) are still listed.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/cleanup-scripts-that-pick-leftovers-by-modification-time.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/disk-full-from-agent-tmp-dirs-gc-pattern/">Disk full from agent tmp dirs — GC pattern</a><span class="n">devops</span></li>
+  <li><a href="/lessons/pr-cleanup-sop/">PR Cleanup SOP — Stale/Duplicate/Resolved PR Disposition</a><span class="n">devops</span></li>
+  <li><a href="/lessons/agent-state-database-lock-cleanup/">Agent State Database Lock Issues — Cleanup Protocol</a><span class="n">devops</span></li>
+  <li><a href="/lessons/ci-manual-dispatch-whole-corpus-false-red/">A manual CI run that sweeps the whole corpus always fails, so nobody trusts the red</a><span class="n">devops</span></li>
+  <li><a href="/lessons/disk-space-cleanup/">磁盘空间不足 / chroma_db_v4 CacheCleanup</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Cleanup scripts that pick leftovers by modification time flag always-rewritten logs">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

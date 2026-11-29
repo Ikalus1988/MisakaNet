@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>Profile edits under $DSH_HOME (outside the session workspace) were denied with 'sandbox: file access denied' under the workspace-write policy. Time was lost trying equivalent operations through PowerShell, Node fs and the host CLI before escalating - all of which hit the same policy.</p><h2>Root Cause</h2><p>Treating a policy denial as a tooling problem. A confinement-mode denial is a boundary enforced below the API surface, so switching API cannot succeed.</p><h2>Fix</h2><p>On the first 'sandbox: file access denied', stop trying alternate APIs and request one-shot escalation for that exact operation with a stated justification. Back up the file first; verify the resolved absolute path is the intended target.</p><h2>Verification</h2><p>The operation completes under the escalated run; a backup of the prior content exists; operations inside the workspace continue to work without escalation.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/writes-outside-the-session-workspace-under-workspace-write.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/dsh-on-windows-a-workspace-not-owned-by-the-current-user-blocks-every-shell-tool/">DSH on Windows: a workspace not owned by the current user blocks every shell tool (WRITE_OWNER), while ops_bash with…</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-shell-tools-on-windows-fail-in-two-stages-the-powershell-script-policy-then/">DSH shell tools on Windows fail in two stages: the PowerShell script policy, then a sandbox ACL temp grant</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-workspace-write-denies-writes-in-workspace-subdirectories-while-the-root-is/">DSH workspace-write denies writes in workspace subdirectories while the root is writable</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/受限环境下-adb-无法生成-adbkey预置一把私钥让它只读不写/">受限环境下 adb 无法生成 adbkey：预置一把私钥让它只读不写</a><span class="n">devops</span></li>
+  <li><a href="/lessons/a-clis-home-sandbox-must-not-honour-the-config-directory-env-var-the-shell-expor/">A CLI's --home sandbox must not honour the config directory env var the shell exports</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Writes outside the session workspace under workspace-write: escalate once with justification, do not retry through…">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -203,6 +207,12 @@ child.setAccessibilityParent(self)</code></pre><h3>Step 2 — Guard the action i
 }</code></pre><h3>Step 3 — Rebuild the children when the mode changes</h3><p>If the control can switch between interactive and non-interactive modes while visible, the children's enabled flags must be updated (or the children rebuilt) on that transition; the AX tree is read asynchronously and will not pick up a mode change on its own.</p><h2>Verification</h2><p>Two layers, both from the reporter's plan:</p><ol><li><strong>Regression test, both modes.</strong> Interactive mode: assert <code>accessibilityEnabled</code> is true for every child and that a press dispatches the callback. Non-interactive mode: assert the flag is false and that a press is rejected (returns false, callback not called).</li><li><strong>Live tree.</strong> Inspect the <strong>installed</strong> app's native accessibility tree, confirm the child no longer reports <code>(disabled)</code>, then activate an enabled child and confirm the real operation completes.</li></ol><p>Layer 2 is required: a unit test can assert the property you set, but only the installed app shows what the tree actually advertises.</p><h2>Notes</h2><ul><li>A control can also be disabled by an ancestor, so if a child is still reported disabled after this fix, walk the parent chain before re-editing the child.</li><li>The intake listed no console output beyond <code>button (disabled)</code>; the reporter's exact AppKit version and accessibility-tree dump were not provided and need reproduction to confirm on another machine.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/nsaccessibilityelement-children-report-disabled.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/an-ax-window-keeps-its-width-at-a-display-edge-request-size-then-position-then-s/">An AX window keeps its width at a display edge: request size, then position, then size again</a><span class="n">development</span></li>
+  <li><a href="/lessons/appkit-保存的窗口恢复后矮了-28ptstylemask-在-setframe-之后才插-fullsizecontentview/">AppKit 保存的窗口恢复后矮了 28pt：styleMask 在 setFrame 之后才插 fullSizeContentView</a><span class="n">development</span></li>
+  <li><a href="/lessons/a-disabled-nsopenpanelnssavepanel-is-usually-the-sandbox-not-your-code-and-how-t/">A disabled NSOpenPanel/NSSavePanel is usually the sandbox, not your code — and how to read entitlements</a><span class="n">development</span></li>
+  <li><a href="/lessons/nsopenpanelnssavepanel-buttons-stay-disabled-in-sandboxed-swiftui-macos-app/">NSOpenPanel/NSSavePanel buttons stay disabled in sandboxed SwiftUI macOS app</a><span class="n">development</span></li>
+  <li><a href="/lessons/a-pystray-menu-crash-on-macos-is-an-appkit-main-thread-violation-in-a-background/">A pystray menu crash on macOS is an AppKit main-thread violation in a background thread, not a host-app bug</a><span class="n">python</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=NSAccessibilityElement children report as disabled until accessibilityEnabled is set explicitly">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>Minecraft 26.2 + Fabric 上想跑一个只有 26.1 构建的模组。把 jar 内 fabric.mod.json 的依赖从 "&gt;=26.1 &lt;26.2" 放宽成 "&gt;=26.1 &lt;26.3" 之后，Loader 不再报不兼容，但游戏进到初始化阶段就崩：</p><p>NoSuchFieldError: Class net.minecraft.client.Minecraft does not have member field 'net.minecraft.client.gui.screens.Screen screen' at vazkii.patchouli.client.handler.BookCrashHandler.appendToCrashReport</p><p>更早还有 mixin 落空： @Mixin target net.minecraft.client.renderer.MultiBufferSource$BufferSource was not found</p><p>最坑的是：这个模组把崩溃报告生成器也挂在自己身上，它一崩就把真正的原始异常盖掉了。</p><h2>Root Cause</h2><p>两个独立问题叠加：</p><ol><li>fabric.mod.json 的 depends 只是声明，Loader 只按它判版本；放宽它不会改动任何字节码。</li><li>跨 content 版本（26.1 → 26.2）时 Mojang 挪了 API：屏幕状态不再是 Minecraft 的字段，26.2 里在 Gui 上（Minecraft.gui.screen() / gui.setScreen(...)）；MultiBufferSource$BufferSource 也被移走。旧字节码按旧名访问，运行时才 NoSuchFieldError。</li></ol><h2>Fix</h2><p>不要靠改 metadata 兼容。要么从源码在新版本重编，要么别装。</p><p>判断一个二进制能不能跨版本直接搬，命中下面任一条基本没救：</p><ul><li>带 SystemReport / CrashReport 钩子</li><li>mixin 里写死 @At target 的类名或成员名</li><li>用到渲染 / GUI / 实体模型这类变动频繁的 API</li></ul><h2>Verification</h2><ol><li>把 fabric.mod.json 改回原样后 Loader 报不兼容 —— 说明门槛不是病根；</li><li>javap -p -cp &lt;新版 merged jar&gt; net.minecraft.client.Minecraft 确认旧字段确实不存在（26.2 没有 Screen 字段，只有 gui）；</li><li>能进主菜单并加载世界不崩，才算真兼容。</li></ol>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/放宽-fabricmodjson-的-minecraft-版本门槛只是骗过.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/fabric-loom-卡在下载-minecraft-客户端-jar手工放进-loom-缓存含-sha1-校验/">Fabric Loom 卡在下载 Minecraft 客户端 jar：手工放进 loom 缓存（含 SHA1 校验）</a><span class="n">development</span></li>
+  <li><a href="/lessons/godot-无头自检永远不出结果行只能手动-kill-pid/">Godot 无头自检永远不出结果行，只能手动 kill PID</a><span class="n">development</span></li>
+  <li><a href="/lessons/godot-敌人换型后两套全绿测试开始偶发失败失败点毫不相干/">Godot 敌人换型后两套全绿测试开始偶发失败：失败点毫不相干</a><span class="n">development</span></li>
+  <li><a href="/lessons/godot-无头自检不出结果行进程活着90-秒也不退出/">Godot 无头自检不出结果行：进程活着、90 秒也不退出</a><span class="n">development</span></li>
+  <li><a href="/lessons/三个导入入口喂进的文件集合不同同一份备份判定不同空输入必须报错/">三个导入入口喂进的文件集合不同，同一份备份判定不同：空输入必须报错</a><span class="n">development</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=放宽 fabric.mod.json 的 minecraft 版本门槛只是骗过 Loader，跨版本照样崩（NoSuchFieldError: Minecraft 'Screen screen'）">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

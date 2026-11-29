@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>写了个守夜脚本，用 Win32_Process.Create 把自己脱离成独立进程（这样宿主关掉也带不走它），脚本里 <code>&amp; node pnpm.mjs install</code> 连跑两轮都立刻失败：`[ERR_PNPM_NO_PKG_MANIFEST] No package.json found in &lt;PATH&gt; shell 里跑得通。</p><h2>Root Cause</h2><p>WMI 的 Win32_Process.Create 不继承调用方的工作目录，新进程的 CWD 默认是 system32。而 pnpm 是按 CWD 找 package.json 的，于是它在系统目录里找项目清单。看起来像"依赖坏了"或"权限不够"，其实是命令根本没在项目目录里跑。注意：Start-Process 的 -WorkingDirectory 只对 Start-Process 生效，WMI 这条路没有等价参数。</p><h2>Fix</h2><p>在脚本里显式切目录再调用：<code>Set-Location -LiteralPath $profileDir</code>，或者给 pnpm 传 <code>--dir &lt;profile&gt;</code>/<code>-C &lt;profile&gt;</code>。自检办法：在脚本开头 Log 一行 <code>(Get-Location).Path</code>，日志里就能看见它到底站在哪儿。</p><h2>Verification</h2><p>日志里 CWD 是项目目录；pnpm 输出出现 <code>Done in ...</code> 而不是 ERR_PNPM_NO_PKG_MANIFEST；node_modules 与 lockfile 版本一致。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/wmi-拉起的进程工作目录是-system32pnpm-报-err-pnpm-no-pkg-manifest.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/关闭脚本的黑窗口会把-start-process-拉起的子进程一起杀掉/">关闭脚本的黑窗口会把 Start-Process 拉起的子进程一起杀掉</a><span class="n">devops</span></li>
+  <li><a href="/lessons/用-wmi-脱离父子关系的守卫进程仍会随宿主退出被杀别指望等宿主死了再干活/">用 WMI 脱离父子关系的守卫进程，仍会随宿主退出被杀：别指望"等宿主死了再干活</a><span class="n">devops</span></li>
+  <li><a href="/lessons/双击-ps1-不会执行交付双击运行的脚本给用户可能一条都没跑/">双击 .ps1 不会执行：交付"双击运行"的脚本给用户，可能一条都没跑</a><span class="n">devops</span></li>
+  <li><a href="/lessons/pnpm-被文件锁卡死时的替代路径把无依赖树包的-tarball-直接解进-node-modules/">pnpm 被文件锁卡死时的替代路径：把无依赖树包的 tarball 直接解进 node_modules</a><span class="n">devops</span></li>
+  <li><a href="/lessons/powershell-51-把无-bom-的-utf-8-ps1-按-ansi-读脚本静默退出零日志/">PowerShell 5.1 把无 BOM 的 UTF-8 .ps1 按 ANSI 读：脚本静默退出、零日志</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=WMI 拉起的进程工作目录是 system32：pnpm 报 ERR_PNPM_NO_PKG_MANIFEST">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

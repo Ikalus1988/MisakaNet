@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>GUI 自动化里「点击毫无反应」有三种截然不同的病因，混治会越修越糟：①<strong>死会话</strong>——后端/控制器断连后前端 DOM 照常渲染、截图 OCR 一切正常，但所有点击惰性（在残影上反复调坐标/重试是无用功）；②<strong>开关语义</strong>——目标是 toggle（菜单项/磁贴），幂等重试的第二击把第一击刚打开的东西关掉，表现为「明明该响应却不响应」；③<strong>渲染时序</strong>——下拉/浮层未画完就点，落空。</p><h2>Root Cause</h2><p>「点击→验证→重试」范式默认动作是幂等的、目标是活的、渲染是即时的——三条在真实 GUI 里都可能不成立，且失败表象完全相同（无变化）。</p><h2>Fix</h2><p>重试前先<strong>判病因</strong>：a) 死会话判据=点一个「必响应」探针元素（关闭钮/确定钮）2-3 次无任何变化 ⇒ 先重建会话（重启前端/重连），不要在残影上考古；b) toggle 元素<strong>只点一次</strong>，开合用状态探针（截图特征/白块/哈希）确认后再决定是否补击，补击前先探「是否已开」；c) 渲染时序=点击间留足渲染时间（实测下拉 0.7s 不够、1.5s 稳），或先验证目标已渲染（OCR 找到目标词）再点。</p><h2>Verification</h2><p>三场景各复现一次：死会话下探针元素 2-3 击无变化→重建会话后一击即响应；toggle 场景连发两击不出现「开又关」（第二击被状态探针拦截）；慢渲染下拉在 1.5s 间奏下菜单项点击命中率 100%。</p><p>三场景复现：死会话探针 2-3 击无变化→重建后一击即中；toggle 双击不回弹；1.5s 间奏菜单命中 100%</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/problem-gui.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/symptom-gui-自动化的-ocr-突然读不到目标面板词表全是无关内容3d-视口纹理别的窗口工具栏锚点点击也全部落空或点进无关区域但用/">OCR 读屏拍的是被遮挡的可见层：词表全是别的面板，PrintWindow 直取窗口句柄才读得到真面板</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/桌面自动化里并发执行gui-向导构建产物与目标应用启动进程清理双双失败且报错极具误导性向导中途无提示暴毙无产物无错误日/">桌面自动化里**并发**执行「GUI 向导构建产物」与「目标应用启动/进程清理」，双双失败且报错极具误导性：向导中途无提示暴毙（无产物、无错误日</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/用-winrt-ocr-读小位图字体的界面工业-hmi-示教器软键行这类-812-px-的点阵字时会出现很怪的部分读得出部分读不出同/">用 WinRT OCR 读**小位图字体**的界面（工业 HMI / 示教器软键行这类 8~12 px 的点阵字）时，会出现很怪的「部分读得出、部分读不出」：同</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/自动化往网页化弹窗灰底小字图形渲染ocr-全盲里输数字时基于视觉的路线全线碰壁ocr-读不出按键标签模板锚点点击被弹窗多变体/">自动化往网页化弹窗（灰底小字/图形渲染、OCR 全盲）里输数字时，基于视觉的路线全线碰壁：OCR 读不出按键标签、模板/锚点点击被弹窗**多变体</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/自动化监控-gui-向导类长任务时用目标进程的窗口还在当构建进行中判据结果把已完成坐在完成对话框上待命误判成还在干活/">自动化监控 GUI 向导类长任务时，用「目标进程的窗口还在」当「构建进行中」判据——结果把**「已完成、坐在完成对话框上待命」误判成「还在干活」</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=「点击毫无反应」有三种互斥病因（死会话、开关语义、渲染时序）：按坐标反复重试会把三种都治得更糟">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

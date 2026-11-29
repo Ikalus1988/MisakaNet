@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>&lt;PATH&gt; Corporation\NVIDIA App 占 4+ GB，需清理。</p><h2>Root Cause</h2><p>UpdateFramework\ota-artifacts\grd\ 是 NVIDIA 驱动 OTA 更新包缓存，含 .exe 安装包（约 800 MB）+ post-processing 解压文件（约 3.2 GB），是已下载但未安装的驱动更新包。Logs\ 是 NVDisplay.Container 轮转日志。</p><h2>Fix</h2><p>可安全删除：</p><ul><li>UpdateFramework\ota-artifacts\grd\（驱动更新包，NVIDIA App 需要时重新下载）</li><li>Logs\ 中非运行中的日志文件</li></ul><p>不能删：plugins、profile-catalog、registry、status（配置文件）。 注意：NVDisplay.Container 运行时，其日志文件（.log + .log1~.log5）被锁定无法删除，会自动轮转覆盖，无需强删。</p><h2>Verification</h2><p>2026-11-07 实测：删除 ota-artifacts\grd + 部分 Logs，C 盘释放 3.95 GB；驱动日志残留约 109 MB 因服务运行被占用。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/path-corporationnvidia-app-占-4-gb需清理-root-cause.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/nvidia-skillevaluators-pinned-skillspector-does-not-install-on-an-alpine-instal/">NVIDIA SkillEvaluator's pinned SkillSpector does not install on an Alpine instal</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/the-nvidia-skillevaluator-101-tier-1-image-can-report-incomplete-security-chec/">The NVIDIA SkillEvaluator 1.0.1 Tier 1 image can report incomplete security chec</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/nvidia-app-显示颜色-reports-色彩准确度模式-color-accuracy-mode-stuck-at-增强-enhanced/">NVIDIA App (显示→颜色) reports 色彩准确度模式 (color accuracy mode) stuck at 增强 (Enhanced);</a><span class="n">windows</span></li>
+  <li><a href="/lessons/ffmpeg-filter-里写-windows-绝对路径盘符冒号导致-parse-error改用工作目录内相对文件名/">FFmpeg filter 里写 Windows 绝对路径（盘符冒号）导致 parse error，改用工作目录内相对文件名</a><span class="n">video</span></li>
+  <li><a href="/lessons/path-上明明有-npm工具仍报没有找到-npm它拼的是-npm-clijs-文件路径不认-npmcmd/">PATH 上明明有 npm，工具仍报「没有找到 npm」：它拼的是 npm-cli.js 文件路径，不认 npm.cmd</a><span class="n">nodejs</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=<PATH> Corporation\NVIDIA App 占 4+ GB，需清理。 Root Cause UpdateFramework\ota-artifa">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

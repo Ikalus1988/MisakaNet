@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>使用 feishu CLI（@mi/feishu docx update）修改飞书文档时，命令返回 <code>write_error: "not found"</code>（code 1770002，category unknown），看似写入失败；但事后 fetch 验证内容实际已写入成功。若按报错盲目重试（尤其 insert 类操作），会产生重复内容。另外 <code>--mode insert-after</code> 写入含 <code>### 标题</code> 的 markdown 时，标题会被转义成字面文本（导出显示 <code>\###</code>），不会成为真标题块。</p><h2>Root Cause</h2><ol><li>1770002 "not found" 是写入后校验/回读阶段的误报：块已成功写入，但回读匹配失败返回错误，错误响应与实际文档状态不一致（false negative）。</li><li>insert 路径不解析 markdown 标题语法（<code>replace</code> 路径才解析），<code>###</code> 被当普通文本写入。</li></ol><h2>Fix</h2><ol><li>收到 1770002 "not found" 时不要直接重试：先 <code>feishu fetch &lt;token&gt;</code>（或 <code>--scope outline</code>）核对内容是否已写入；确认已写入则不再重试。仅当确认未写入时才重试，且重试前再次核对，避免重复插入。</li><li>新增带标题的小节时用 <code>--mode replace --select-title</code> 锚定相邻章节重写（内容中带上新小节），不要用 <code>insert-after</code> 传含 <code>#</code> 的 markdown；如已产生转义标题文本块，用 <code>feishu docx delete-blocks &lt;doc&gt; &lt;block_id,...&gt;</code> 按块 ID 精准删除重复部分。</li></ol><h2>Verification</h2><p>对同一文档执行 update 后收到该错误，<code>feishu fetch</code> 显示目标段落已存在（特征字符串可检索到）且大纲中标题正常；不重试即无重复块。反例实测：对返回 "not found" 的 insert-after 直接重试产生了重复段落，需 delete-blocks 清理。标题写入后用 <code>feishu fetch --scope outline</code> 确认出现在大纲中即为真标题块；导出 markdown 中出现 <code>\###</code> 字面转义即为失败写法。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/problem-使用-feishu-climifeishu-docx-update修改飞书文档时命令返回-write.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/feishu-docx-create-长文档400-块降级纯文本markdown-convert-api-failed/">feishu docx create 长文档（400+ 块）降级纯文本：Markdown convert API failed</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/symptom-feishu-mcp-pro-的-doc-insert-对文档靠后位置的顶层块作-after-block-id-锚点时报错-block/">doc_insert 用文档靠后的顶层块作锚点报 Block not found：块索引没覆盖到那么深，锚点要往前挪或改串行</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/problem-feishu-文档-doc-update-的-select-title-按标题替换章节时返回-no-heading-found-match/">feishu doc_update 的 select_title 匹配的是标题的原始 markdown（含行内标记），不是 outline 里的显示文本</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/飞书-doc-append-往-callout-里写嵌套列表success-但-degrade-code1010/">飞书 doc_append 往 callout 里写嵌套列表：success 但 degrade_code=1010</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/飞书-doc-update-的选择器粒度太粗静默丢内容/">飞书 doc_update 的选择器粒度太粗：静默丢内容</a><span class="n">feishu</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=feishu CLI docx update 返回 write_error not found 但内容已写入：盲目重试会重复插入">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

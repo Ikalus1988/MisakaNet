@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -198,6 +202,12 @@
 checkout with --repo-root &lt;clone&gt; or set &lt;PKG&gt;_REPO_ROOT</code></pre><p>而不是：</p><pre><code class="language-text">knowledge base not readable at &lt;venv&gt;/lib</code></pre><h2>Verification</h2><ul><li><strong>复现条件</strong>：干净 venv + <code>pip install</code> 构建出的 wheel，然后跑自检命令。<ul><li>修复前：<code>repo_root: &lt;venv&gt;/lib</code> 加上 <code>knowledge base not readable at &lt;venv&gt;/lib</code>；</li><li>修复后：<code>repo_root: .../site-packages/pkg_mod</code> 加上 <code>knowledge base not found — the wheel ships code only … point at it with --repo-root</code>。</li></ul></li><li><strong>两条补救路径都实测</strong>：<code>--repo-root &lt;clone&gt;</code> 和环境变量分别执行，输出 <code>overall: OK</code> 且完整语料被加载。</li><li><strong>回归</strong>：全量测试 689 passed。</li><li><strong>失败判据</strong>：在空 venv 里，若 <code>repo_root</code> 仍解析到 <code>&lt;venv&gt;/lib</code>（一个不含内容标记的目录），说明位置猜测还在裸奔；若报错只说 "not readable at &lt;path&gt;" 而不给出 <code>--repo-root</code>／环境变量，同样不算修好——报错本身也是产品。</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/path-parents-depth-wheel-venv-installed-layout.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/pip-install-agentcap-gets-a-different-project-huggingfaceagentcap-is-a-rust-bina/">pip install agentcap gets a different project — huggingface/agentcap is a Rust binary</a><span class="n">development</span></li>
+  <li><a href="/lessons/github-automation-without-gh-cli-pt/">Automação do GitHub quando o comando gh não está instalado</a><span class="n">devops</span></li>
+  <li><a href="/lessons/pip-install-本地-wheel-报-is-invalid实为多线程下载的内部坏块而非文件名或元数据问题/">pip install 本地 wheel 报 is invalid，实为多线程下载的内部坏块而非文件名或元数据问题</a><span class="n">python</span></li>
+  <li><a href="/lessons/dictgetkey-default-挡不住显式-null键存在但值是-null-时返回-none-而不是-default/">dict.get(key, default) 挡不住显式 null：键存在但值是 null 时返回 None 而不是 default</a><span class="n">python</span></li>
+  <li><a href="/lessons/urllib-raises-ssl-unexpected-eof-while-reading-on-some-public-json-apis-while-ot/">urllib raises SSL: UNEXPECTED_EOF_WHILE_READING on some public JSON APIs while others work on the same host</a><span class="n">python</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=`Path(__file__).parents[N]` is a depth guess: installed from a wheel it resolves to the venv's lib/">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>An offline Home Assistant Apple TV player can still list apps. Using that list as a readiness check allowed an automation to start switching other AV equipment before discovering that the player could not launch an app.</p><h2>Root Cause</h2><p>The integration can retain its upstream application list on disconnect while dropping its source-selection capability. Neither an off state nor a nonempty cached list gives the full answer.</p><h2>Fix</h2><p>Before acting, require an available non-restored player, a valid nonnegative integer supported_features containing SELECT_SOURCE, and exactly one advertised name. Recheck just before dispatch. Return listed or requested, not proof of picture or playback.</p><h2>Verification</h2><p>An integration fixture with a cached app list but missing SELECT_SOURCE issues zero setup/launch calls. Restoring the feature and returning one exact name produces one simulated source-selection call.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/an-offline-home-assistant-apple-tv-player-can-still-list.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/binary-record-parsers-length-gate-silently-dropped-an-entire-record-variant-pa/">Binary record parser's length gate silently dropped an entire record variant: pa</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/a-home-assistant-presence-observer-emitted-an-arrival-after-invalid-wi-fi-eviden/">A Home Assistant presence observer emitted an arrival after invalid Wi-Fi eviden</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/an-asynchronous-task-list-read-returned-the-old-items-after-a-visible-unavailabl/">An asynchronous task-list read returned the old items after a visible unavailabl</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/an-intent-gate-classified-a-request-for-an-explicitly-named-response-only-route/">An intent gate classified a request for an explicitly named response-only route,</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/a-native-home-assistant-backup-can-fail-when-a-co-located-application-creates-an/">A native Home Assistant backup can fail when a co-located application creates an</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=An offline Home Assistant Apple TV player can still list apps. Using that list a">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

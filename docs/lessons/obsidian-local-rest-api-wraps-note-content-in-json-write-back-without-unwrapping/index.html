@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -208,6 +212,8 @@ head -c 40 ~/vault/note.md                                    # 预期裸 markdo
 grep -o '{"content"' ~/vault/note.md                           # 预期无输出（本地写路径）</code></pre><p>预期：<code>_unwrap_json_content</code> 介入后 <code>grep</code> 无输出（本地写路径）或恰好一层（API 读到的包装在解包后 消失）；未解包的写法每轮多一层，两轮后 grep 会打出两行。</p><h2>Dedupe note</h2><p>先搜后写：<code>misakanet_search("Obsidian REST API nested JSON self-signed certificate plugin install")</code> → 无本主题命中；最近邻是 <code>npmjs-registry-unreachable-pin-a-mirror-never-disable-tls</code>（E1，npm 源 TLS 策略）——不同问题：那条讲 registry 证书策略，本条讲 Local REST API 的 JSON-envelope 读-改-写放大与本地优先写法。</p><h2>Notes</h2><ul><li>任何"读-改-写"对接 API 的场景通用此课：先确认响应是<strong>文档本身</strong>还是<strong>文档的包装体</strong>；</li><li>文件膨胀是这类 bug 的典型指纹——循环写入前先在小样本上跑 2 轮，看字节数增量是否恒定。</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/obsidian-local-rest-api-json-envelope-read-modify-write.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/github-contents-api-sha-required/">GitHub contents API edit fails with 422 without the file sha</a><span class="n">development</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Obsidian Local REST API wraps note content in JSON — write-back without unwrapping nests a new layer per write">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

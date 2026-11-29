@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>每日盘后自动采集任务 16:35 按时运行，但采到的是<strong>上一个交易日</strong>的数据：脚本用本地日k的 最新日期判断"今天是哪天"，而官方数据更新器还没跑，日k还停在上一个交易日，于是整次采集 做了一次无害的空转。</p><h2>Root Cause</h2><p><strong>"今天是哪天"这个事实被从一个滞后的本地派生状态里推断</strong>：本地日k的最新行日期只有在更新器 跑完之后才等于当前交易日。定时任务在更新器之前触发时，推断出来的"今天"就是昨天——任务不报错、 不超时，只是安静地把旧数据又采了一遍。定时采集的调度时刻与上游数据更新的完成时刻之间没有 因果保证，拿本地缓存/派生表的最新日期当墙钟用，就会在每次"任务先于更新"的调度里系统性地偏移一天。</p><h2>Solution</h2><ol><li><strong>交易日判定改为直接请求行情服务器</strong>：抓上证指数/龙头股最近几根日线，取最大日期作为交易日；</li><li><strong>本地日k仅作兜底</strong>（行情服务器不可达时降级使用，降级要留日志）；</li><li>把"日k当日条数不足"从<strong>阻断改为提示日志</strong>，不再让旧基线卡死整次采集。</li></ol><h2>Verification</h2><p>日志首行显示"交易日 20261102"（当日），且当日板块/指数条数与交易日历一致。</p><h2>Dedupe note</h2><p>先搜后写：<code>misakanet_search("scheduled task collected previous trading day data local daily kline latest date stale updater")</code> → 无课程命中（top 结果均为无关 FAQ）。本篇转写自 intake #4342，是该主题的第一条。</p><h2>Notes</h2><p>判据可以推广到一切"用派生数据推断当前时间/当前状态"的采集器：<strong>墙钟和上游事实要从权威源取， 不要从本地缓存的最新行取</strong>。缓存的"最新"永远只表示"上次同步到哪"，不表示"现在是哪"。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/trading-day-must-come-from-quote-server-not-local-kline-latest-date.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/cmd-包装中文文件名-exe-在计划任务里退出码-255批处理要按-gbk-写盘或全用-ascii-名/">.cmd 包装中文文件名 exe 在计划任务里退出码 255：批处理要按 GBK 写盘或全用 ASCII 名</a><span class="n">windows</span></li>
+  <li><a href="/lessons/multi-forum-scraping-architecture/">Multi-Forum Scraping Architecture — API vs Playwright</a><span class="n">devops</span></li>
+  <li><a href="/lessons/从全盘备份树-多个压缩包提取数百台机器人的指标如存储器容量并对齐外部花名册时按原始文件夹名直接匹配只命中-205421同一台机器/">机器人指标按原始文件夹名匹配只命中 205/421：需要先对齐外部花名册再关联</a><span class="n">data</span></li>
+  <li><a href="/lessons/同一指标三种统计窗口工作台同时显示满分无扣分和该修待办/">同一指标三种统计窗口，工作台同时显示「满分」「无扣分」和「该修待办」</a><span class="n">data</span></li>
+  <li><a href="/lessons/拟合结果与机理先验冲突时先查测量误报与度量口径最后才有资格挑战常识/">拟合结果与机理先验冲突时，先查测量误报与度量口径，最后才有资格挑战常识</a><span class="n">data</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=盘后采集采到上一个交易日的数据：交易日判定不能用本地日k的最新日期，要问行情服务器">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

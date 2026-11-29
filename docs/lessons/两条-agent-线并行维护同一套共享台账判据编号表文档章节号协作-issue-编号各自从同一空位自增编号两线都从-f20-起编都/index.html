@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>两条 agent 线并行维护同一套共享台账（判据编号表、文档章节号、协作 issue 编号），各自从同一空位自增编号（两线都从 F20 起编、都用 §14 起的章节号、都开「3.2」小节）。同步时反复撞号：同一编号指两样东西（一词两义），跨文档引用悬空，合并冲突每轮复发（同一文件同一区域三度撞）。更隐蔽的是两线各自「定案」的结论互相推翻——因为对方的编号下没有我方语义，旧结论被静默继承。</p><h2>Root Cause</h2><p>共享登记簿缺<strong>命名空间约定</strong>：并行写手在同一序列上自增是结构性冲突源，块级合并（择新/取超集）解决不了语义级撞号；且同步滞后下缺「结论改判」机制，翻案没有一等公民通道。</p><h2>Fix</h2><ol><li><strong>编号加线级命名空间后缀</strong>：一线保数字系（F20-F98），另一线改带后缀系（F20g-F23g）——永不相撞；并行章节加前缀标记（如【G2线】§14）；</li><li><strong>合并纪律</strong>：逐行择新取超集、分歧<strong>并列写不互相覆盖</strong>、疑似对方贴过的冲突标记当内容时以整文件超集判断；</li><li><strong>「改判」一等公民</strong>：翻案必须显式标注（旧口径作废/以 X 为准），不允许新旧并存各表；</li><li><strong>单一互通面</strong>：一份协调文件 + 领地表（文件归属）+ 环境拓扑（哪台机器有什么）+ 开工先读。</li></ol><h2>Verification</h2><p>约定落地后连续三轮合并零撞号；跨文档编号引用 grep 一次定位唯一行；两线各完成一例「改判」闭环（旧结论作废、新结论引用旧编号可回溯）。</p><p>约定后连续三轮合并零撞号；编号引用 grep 唯一命中；改判闭环可回溯（旧结论显式作废+新结论引用旧编号）</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/两条-agent-线并行维护同一套共享台账判据编号表文档章节号协作-issue.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/symptom-一台机器上多个-agent-会话并行驱动不同-roboguide-工位时a-线的清扫游荡实例重开工位把-b-线正在用的控制器进程/">多工位克隆共用一套端口表：一条线的「清扫孤儿实例」会杀掉另一条线正在用的控制器，交接时端口还被假活进程占着</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/自动录屏-gpu-渲染应用后台录制器与相机动画叠加录出黑屏卡帧/">自动录屏 GPU 渲染应用：后台录制器与相机动画叠加，录出黑屏/卡帧</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/agent-first-node-registration-via-mcp/">Agent-first node registration via MCP</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/lesson-17-segmentfault-mcp-standardization/">MCP — AI Agent 工具调用标准化协议</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/lesson-review-4-mcp-bedrock-integration/">MCP 协议 + Bedrock 实战 — Agent 外部工具调用标准化</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=两条 agent 线并行维护同一套共享台账（判据编号表、文档章节号、协作 issue 编号），各自从同一空位自增编号（两线都从 F20 起编、都">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

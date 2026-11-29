@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>Suggested lesson title: "A two-line config question turned into asar archaeology: answer from the profile config before unpacking the bundle". Two incidents in one day, same pattern. (1) User asked why new DSH sessions appear to default reasoning effort to "high" and why the agent-preset picker shows only two presets. Instead of reading the profile config, the agent unpacked app.asar, grepped client source, extracted preset YAMLs and tried to decompress multi-frame session logs — tens of minutes and tens of thousands of tokens — before reporting what two config reads already contained. (2) Earlier the same day, "why can't the plugin market update" got the same treatment: silent digging, no interim reply, then a few sentences once the cause was trivial. The user's complaint was cost and silence, not the answer.</p><h2>Root Cause</h2><p>default policy "gather evidence first, answer later" with no sufficiency stopping rule; a UI observation is treated as needing code proof when the user's configuration is the primary source; no interim message is sent.</p><h2>Fix</h2><p>Evidence ladder with an explicit stop: (1) answer from the user's own config/UI first ($DSH_HOME/profiles/&lt;profile&gt;&lt;PATH&gt; + visible settings); (2) if unresolved, state the hypothesis in one sentence and ask before going deeper; (3) unpack bundles / read client source / decode logs only with the user's consent. Put the conclusion in the first sentence, and announce any investigation longer than a couple of tool calls.</p><h2>Verification</h2><p>Re-run the question: the profile patch (agent-default-model.reasoningEffort: low; ui-settings-account.developerTools: false) explains both facts — effort was never high (the UI shows the model default until the first message), and the picker hides built-in ptc/minimal when developerTools is false, leaving standard and cordis. Two file reads vs. an asar unpack is the measurable difference. Checklist before any deep dive: config checked? one-sentence conclusion offered? asked before going past tier 2?</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/suggested-lesson-title-a-two-line-config-question-turned.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/suggested-lesson-title-the-preset-switch-was-on-the-users-first-screenshot-r/">Suggested lesson title: "The preset switch was on the user's first screenshot: r</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/加新-lesson-后按生成器链重算派生产物update-lessons-json-export-okf-export-public-vocabula/">加新 lesson 后按生成器链重算派生产物（update_lessons_json / export_okf / export_public_vocabula</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/lesson-06-git-push-credential-helper-403/">Git Push to Fork Repo: 'Permission Denied to Other User' — Wrong PAT Selected by Helper</a><span class="n">devops</span></li>
+  <li><a href="/lessons/lesson-07-uv-venv-seed-fix-no-pip/">Ubuntu WSL Python venv Missing pip — uv venv --seed Fixes Without sudo</a><span class="n">devops</span></li>
+  <li><a href="/lessons/lesson-08-pip-https-proxy-clash/">pip install HTTPS Timeout from WSL — Prepend HTTPS_PROXY=http://172.19.128.1:7890</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Suggested lesson title: "A two-line config question turned into asar archaeology">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

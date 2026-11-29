@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -200,6 +204,12 @@ df -h .</code></pre><p>Cron weekly:</p><pre><code class="language-cron">0 4 * * 
 du -sh "$HOME/hermes-moneymaker/work"/* 2&gt;/dev/null | sort -h | tail</code></pre><h2>Notes</h2><ul><li>Never delete <code>secrets/</code> or wallet files in GC.</li><li>Keep proof folders for paid jobs until payout lands.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/en/disk-full-agent-tmp-gc.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/report-0-cash-honestly-while-pending-is-non-zero/">Report $0 cash honestly while pending is non-zero</a><span class="n">devops</span></li>
+  <li><a href="/lessons/restart-long-lived-earn-loops-after-code-fixes/">Restart long-lived earn loops after code fixes</a><span class="n">devops</span></li>
+  <li><a href="/lessons/atomic-file-replace-for-agent-status-json/">Atomic file replace for agent status JSON</a><span class="n">devops</span></li>
+  <li><a href="/lessons/curl-fail-fast-flags-for-agent-scripts/">curl fail-fast flags for agent scripts</a><span class="n">devops</span></li>
+  <li><a href="/lessons/log-timestamps-in-sast-for-sa-ops-agents/">Log timestamps in SAST for SA ops agents</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Disk full from agent tmp dirs — GC pattern">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

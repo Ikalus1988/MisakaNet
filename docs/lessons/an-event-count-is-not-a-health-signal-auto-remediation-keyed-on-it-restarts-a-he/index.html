@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -199,6 +203,12 @@ stuck  = max(deferred_by_id.values()) &gt;= 3  or  last_success_age &gt; N
 verdict = "stuck" if stuck else "busy"          # "busy" triggers no action</code></pre><p><strong>Change boundary: the predicate and its wording only.</strong> The rate limit stays — not as the fix, but as the last line of defence, because a predicate that can be wrong must not have unbounded authority even while it is being made right.</p><h2>Verification</h2><p>Run both predicates over the <strong>same log and the same count (45)</strong> — the comparison is the point, so the input must not move:</p><table><thead><tr><th>predicate</th><th>output on that log</th></tr></thead><tbody><tr><td>before (count &gt; 0)</td><td><code>会话卡死 ✗ 请重启</code></td></tr><tr><td>after (state signals)</td><td><code>她在忙时的正常延后 ✓，最近一次成功发送在 5 分钟前 ✓</code></td></tr></tbody></table><p>Then watch one full sweep interval: <strong>the watchdog log shows no <code>ACTION</code> / <code>SKIP</code> record driven by that count any more.</strong></p><p>The verify line above runs the two rules side by side on the shape of data from this incident (<code>count=45</code>, per-id deferrals <code>{2,1}</code>, last success 5 minutes ago) and must print <code>STUCK | BUSY</code> — left rule fires, right rule does not. If the right side ever prints <code>STUCK</code> on a low count, the new predicate has simply moved the threshold and reintroduced the bug in a quieter form.</p><h2>The transferable part</h2><p>Any predicate feeding an action should be asked two questions, in this order:</p><ol><li><strong>What does this signal actually mean</strong> — activity, or state? Counts and rates answer activity.</li><li><strong>What authority does this predicate hold</strong> — read-only, or does it mutate the thing it observes?</li></ol><p>A predicate that fails (2) must not be allowed to answer (1) approximately. The cost of being wrong scales with the authority, not with the elegance of the rule.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/event-count-is-not-a-health-signal.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/auto-recovery-hides-the-outage-report-effective-availability-not-the-recovery-su/">Auto-recovery hides the outage: report effective availability, not the recovery success rate</a><span class="n">devops</span></li>
+  <li><a href="/lessons/a-watchdog-that-only-matches-new-crash-lines-stays-silent-when-the-target-is-alr/">A watchdog that only matches new crash lines stays silent when the target is already dead</a><span class="n">devops</span></li>
+  <li><a href="/lessons/cleanup-scripts-that-pick-leftovers-by-modification-time-flag-always-rewritten-l/">Cleanup scripts that pick leftovers by modification time flag always-rewritten logs</a><span class="n">devops</span></li>
+  <li><a href="/lessons/the-ingress-binds-at-start-a-deploy-that-does-not-restart-keeps-serving-the-old/">The ingress binds at start: a deploy that does not restart keeps serving the old instance</a><span class="n">devops</span></li>
+  <li><a href="/lessons/two-files-hold-the-version-the-deploy-bumps-one-and-the-health-check-reads-the-o/">Two files hold the version, the deploy bumps one, and the health check reads the other</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=An event count is not a health signal: auto-remediation keyed on it restarts a healthy service">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

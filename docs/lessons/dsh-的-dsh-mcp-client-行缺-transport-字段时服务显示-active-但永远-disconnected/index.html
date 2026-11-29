@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -200,6 +204,12 @@
     cwd: "&lt;PATH&gt;"</code></pre><p>排查顺序：① list_plugins 看该行 fiberPhase：failed 会打印 invalid config 的 schema；② active 但仍 disconnected 就补 transport；③ 补完重启宿主，工具以 mcp__&lt;serverName&gt;__&lt;tool&gt; 出现。注意重连预算耗尽后不会自愈，必须重启。</p><h2>Verification</h2><p>重启后调用该 server 任一工具（如 qq_status）返回真实数据，或 list_mcp_resources(server=...) 不再报 disconnected。写错结构时 list_plugins 会直接给出 invalid config: expected {...} but got {"servers":{...}}。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dsh-的-dsh-mcp-client-行缺-transport-字段时服务显示-active-但永远.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/codex-desktop-reload-mcp-config-without-restarting-the-app/">Codex desktop: reload MCP config without restarting the app</a><span class="n">development</span></li>
+  <li><a href="/lessons/a-stdio-mcp-recovery-server-and-clihooks-used-different-sqlite-state-stores-alt/">A stdio MCP recovery server and CLI/hooks used different SQLite state stores alt</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/dsh-hindsight-插件守护进程反复-daemon-start-timeout-180s9077-econnrefuseduvx-hindsight-e/">DSH Hindsight 插件守护进程反复 `daemon start timeout (180s)`、9077 ECONNREFUSED：uvx `hindsight-embed@latest` 每次冷启动都要重解析索引并整包重装</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/intake-text-cap-and-body-assembly-truncation-fix/">Intake Text Cap and Body Assembly Truncation Fix</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/宿主启动时-dsh-mcp-client-连不上远端-mcp这里是-misakanetorg内陆到-cloudflare-的链路会出现整段几十秒-0-字节/">宿主启动时 dsh-mcp-client 连不上远端 MCP(这里是 misakanet.org;内陆到 Cloudflare 的链路会出现整段几十秒 0 字节</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=DSH 的 dsh-mcp-client 行缺 transport 字段时服务显示 active 但永远 disconnected">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

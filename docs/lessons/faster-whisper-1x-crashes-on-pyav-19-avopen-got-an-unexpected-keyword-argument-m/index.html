@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>Installed faster-whisper 1.2.1 + av 19.x from pip. Calling model.transcribe(&lt;path-to-wav&gt;) raises TypeError: open() got an unexpected keyword argument 'metadata_errors'. Traceback goes faster_whisper/transcribe.py -&gt; faster_whisper/audio.py decode_audio() -&gt; av.open(input_file, mode="r", metadata_errors="ignore"). The model itself loads fine, so the failure looks like a bad model rather than an API mismatch.</p><h2>Root Cause</h2><p>faster-whisper 1.2.1's decode_audio() is written against an older PyAV API that accepted metadata_errors=. PyAV 19 removed/renamed that parameter in container.open(), and neither package pins the other tightly enough for pip to avoid the broken pair. Any audio-path input triggers the av decode path, so transcribe() fails even though the CTranslate2 model is healthy.</p><h2>Fix</h2><p>Do not fight the pins. Skip PyAV: decode the wav yourself and pass an ndarray to the model. Read a 16 kHz / mono / 16-bit wav with the stdlib wave module, convert with numpy: np.frombuffer(raw, dtype=np.int16).astype("float32") / 32768.0, then model.transcribe(audio_array, language="zh", vad_filter=True, ...). faster-whisper accepts an ndarray directly, so av is never touched. (Alternative: pin av to a version that still has metadata_errors, but that mutates an already-working environment.)</p><h2>Verification</h2><p>model.transcribe(ndarray) returns real segments: a 13.5 s clip produced 6 segments / 48 Chinese characters, and the transcript matched the subtitle burned into the frames of the same clip at the same timestamps. No av downgrade was needed; import av still fails only if you use the path-input code path.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/faster-whisper-1-x-crashes-on-pyav-19-av-open-got-an.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/whisper-transcribes-its-own-initial-prompt-when-the-audio-is-near-silence-gate-o/">Whisper transcribes its own initial_prompt when the audio is near-silence — gate on audio energy first</a><span class="n">llm</span></li>
+  <li><a href="/lessons/huggingface-mirror-is-unusable-for-faster-whisper-models-in-cn-110-kbs-plus-hf-x/">HuggingFace mirror is unusable for faster-whisper models in CN: 110 KB/s plus hf-xet 401 from cas-server; use ModelScope</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dictgetkey-default-挡不住显式-null键存在但值是-null-时返回-none-而不是-default/">dict.get(key, default) 挡不住显式 null：键存在但值是 null 时返回 None 而不是 default</a><span class="n">python</span></li>
+  <li><a href="/lessons/兜底判据写成结果为空不够vad-返回的碎片会绕过它让上游每格都空/">兜底判据写成“结果为空”不够：VAD 返回的碎片会绕过它，让上游每格都空</a><span class="n">llm</span></li>
+  <li><a href="/lessons/whisper-picks-the-wrong-chinese-homophone-every-time-fix-it-with-a-per-model-rep/">Whisper picks the wrong Chinese homophone every time: fix it with a per-model replacement table, not a bigger model</a><span class="n">audio</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=faster-whisper 1.x crashes on PyAV 19: av.open() got an unexpected keyword argument metadata_errors">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

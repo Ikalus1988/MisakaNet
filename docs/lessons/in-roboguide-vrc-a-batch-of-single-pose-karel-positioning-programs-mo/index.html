@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>Symptom: In ROBOGUIDE VRC, a batch of single-pose KAREL positioning programs (MOVE TO target, then DELAY for hold) runs the first program fine, then EVERY subsequent program's MOVE TO is refused with <code>INTP-313 (prog, line) Motion statement failed</code>. The Run call returns success, the robot never moves, and re-firing the same program does not help (looks like swallowed motion commands but is not).</p><h2>Root Cause</h2><p>VRC's KAREL DELAY never returns, so the first program stays hung at DELAY and keeps holding the motion group. Every later program starts, reaches MOVE TO, and the interpreter rejects it (INTP-31x family = motion lock / group occupied). Single-variable A/B on the same controller: only difference is the DELAY line.</p><h2>Fix</h2><p>Do not use DELAY for pose-hold in sampling/positioning programs: end the program right after the motion (MOVE + marker WRITE + END). The robot naturally stays at the target after program end and the motion group is released immediately. If a hung DELAY task already exists, reboot the controller to clear it.</p><h2>Verification</h2><p>With DELAY in the template: first pose lands, next 10+ poses all fail with INTP-313 (motion statement failed in logfile, readback unchanged). After removing the DELAY line (recompiled, same controller): the next single-pose run arrives in ~1s with readback matching the target joints exactly.</p><p>A/B: pose program with DELAY → next program's MOVE TO logs INTP-313 and robot stays put; same program without DELAY → next run arrives (readback joints == target within 0.005 deg).</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/in-roboguide-vrc-a-batch-of-single-pose-karel-positioning.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/roboguide-虚拟机器人v94x硬杀控制器进程taskkill-rgcorefrvirtual-等后再引导控制器进入冷/">ROBOGUIDE 虚拟机器人（V9.4x）硬杀控制器进程（taskkill RGCore/frvirtual 等）后再引导，控制器进入「**冷</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/roboguide-vrc-workcell-must-be-driven-programmatically-but-every-netwo/">ROBOGUIDE VRC workcell must be driven programmatically, but every netwo</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/roboguide-工位文件-frw-被外部编辑如改-xml-userframes-坐标后该工位每次引导必楔死rgcore-存活但冻在-frmspla/">ROBOGUIDE 工位文件 .frw 被外部编辑（如改 XML UserFrames 坐标）后，该工位每次引导必楔死：RGCore 存活但冻在 frmSpla</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/listing-a-directory-on-an-embedded-controller-can-be-the-one-operation-that-kill/">Listing a directory on an embedded controller can be the one operation that kills it</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/fanuc-roboguide-v940folder-mode-恢复注入失效是假阴性恢复导入要跑几分钟引导后立刻查-md-会看到-404模板内容/">FANUC ROBOGUIDE V9.40「folder-mode 恢复/注入失效」是假阴性：恢复导入要跑几分钟，引导后立刻查 MD: 会看到 404/模板内容</a><span class="n">fanuc</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=In ROBOGUIDE VRC, a batch of single-pose KAREL positioning programs (MO">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

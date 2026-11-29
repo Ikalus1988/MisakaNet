@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@ echo FANUC verified</code></pre><p><strong>Expected Output:</strong></p><pre><co
 FANUC verified</code></pre><h2>Key Points</h2><ul><li>RAG 检索失败往往是多层复合问题，不是单一修复</li><li>生产路径验证比单元测试更重要</li><li>中文分词在 RAG 管道中需要特别注意</li><li>"验证于生产接口" 规则：在最终输出层验证，不只是中间层</li></ul><h2>Related Lessons</h2><ul><li>fanuc-r-2000ic-retrieval-fix: keyword forced recall</li><li>rag-alarm-code-mandatory-recall: alarm-code keyword recall</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/rag-retrieval-six-layer-silent-degradation.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/rag-检索沉底多层机制同章节措辞差异-截断降权拦截短文本精确答案/">RAG 检索沉底多层机制：同章节措辞差异 + 截断/降权拦截短文本精确答案</a><span class="n">rag</span></li>
+  <li><a href="/lessons/fanuc-r-2000ic-retrieval-fix/">FANUC R-2000iC 检索混淆Fix — 关键词强制召回</a><span class="n">rag</span></li>
+  <li><a href="/lessons/two-truncations-silently-became-the-soul-of-an-agent-facing-search-a-default-pag/">Two truncations silently became the soul of an agent-facing search: a default page size and a 400-char projection</a><span class="n">backend</span></li>
+  <li><a href="/lessons/bm25-chinese-sliding-window-tuning/">中文 BM25 搜索：滑动窗口子串加分与唯一候选加分</a><span class="n">search</span></li>
+  <li><a href="/lessons/vertex-ai-embedding-qwen-go-migration/">Vertex AI Embedding 迁移实战：Python 与 Go 双客户端接入、Qwen 适配与维度配额避坑指南</a><span class="n">rag</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=RAG 检索六层静默退化：BM25 失败 + 截断 + 分数混合导致有效 chunk 被丢弃">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

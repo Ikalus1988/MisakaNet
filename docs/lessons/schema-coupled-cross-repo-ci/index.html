@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@ wc -l lessons/contrib/schema-coupled-cross-repo-ci.md</code></pre><p><strong>Exp
 # (line count)</code></pre><h2>Notes</h2><p>A red check is not always your fault — verify whether the failing check is schema-coupled to another repo before rewriting data. Rebase your data PR after the tools PR merges rather than squashing it pre-emptively.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/schema-coupled-cross-repo-ci.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/github-pr-ready-checklist-for-agent-docs-prs/">GitHub PR ready checklist for agent docs PRs</a><span class="n">devops</span></li>
+  <li><a href="/lessons/validate-json-agent-inputs-with-a-minimal-schema-check/">Validate JSON agent inputs with a minimal schema check</a><span class="n">python</span></li>
+  <li><a href="/lessons/ci-dco-failures-on-fork-prs-sign-off-and-pythonpath-traps/">CI DCO failures on fork PRs — sign-off and PYTHONPATH traps</a><span class="n">github</span></li>
+  <li><a href="/lessons/未验证被聚合成空表读者读成没有问题空结果必须交代查了什么凭据在哪/">「未验证」被聚合成空表，读者读成「没有问题」：空结果必须交代查了什么、凭据在哪</a><span class="n">development</span></li>
+  <li><a href="/lessons/mergeable-state-blocked-not-red-ci/">mergeable_state blocked does not mean failing CI</a><span class="n">development</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Schemas coupled across repos break CI until the counterpart PR merges">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

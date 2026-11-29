@@ -2,6 +2,7 @@
   "generator": "scripts/build_lesson_pages.py",
   "pages": [
     "docs/_redirects",
+    "docs/index.html",
     "docs/lessons/a-baseline-captured-before-the-log-rewrite-turns-crash-deltas-negative-and-hides/index.html",
     "docs/lessons/a-batch-jobs-pilot-sample-must-be-filtered-to-scope-first-or-the-pilot-lands-out/index.html",
     "docs/lessons/a-bundled-plugin-that-imports-react-needs-it-in-dependencies-peerdependencies-al/index.html",
@@ -1201,6 +1202,7 @@
     "docs/lessons/高德导航两个-datarepresentable-协议导入-swift-后方法名不同ride-vs-ridemanager/index.html",
     "docs/lessons/高缩放多窗口下-gui-自动化连环踩坑坐标语义截图裁剪z-order锁屏句柄失效/index.html",
     "docs/lessons/자바-버전-불일치-빌드-오류/index.html",
+    "docs/search/index.html",
     "docs/sitemap.xml",
     "docs/topics/agent-network/index.html",
     "docs/topics/agent/index.html",

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -259,6 +263,12 @@ wc -l lessons/contrib/lesson-10-agent-reach-doctor-baseline.md</code></pre><p><s
     }</code></pre><h2>Notes</h2><ul><li>The 4/15 baseline reflects a <strong>WSL Ubuntu 2026-07-03</strong> machine. Different environments (macOS, native Linux) may vary slightly.</li><li>V2EX's hot-list API works reliably but per-topic detail is flaky (see lesson-09).</li><li>The MisakaNet lesson <code>agent-reach-multi-platform-scraper.md</code> covers the architecture but not the channel-by-channel baseline.</li><li>For each channel needing login, the user must provide their own cookies — agent-reach cannot bypass authentication.</li><li>Agent-reach is a Chinese-developed project (README in Chinese first), so V2EX / 小红书 / 雪球 / 小宇宙 channels are first-class citizens.</li></ul><h2>Related Sources</h2><ul><li>agent-reach repo: https://github.com/Panniantong/Agent-Reach (v1.5.0)</li><li>agent-reach install.md: https://raw.githubusercontent.com/Panniantong/agent-reach/main/docs/install.md</li><li>MisakaNet lesson (architecture-level): <code>lessons/contrib/agent-reach-multi-platform-scraper.md</code></li><li>Real output: agent-reach doctor on WSL 2026-07-03T00:32 GMT+8</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/lesson-10-agent-reach-doctor-baseline.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/lesson-06-git-push-credential-helper-403/">Git Push to Fork Repo: 'Permission Denied to Other User' — Wrong PAT Selected by Helper</a><span class="n">devops</span></li>
+  <li><a href="/lessons/lesson-07-uv-venv-seed-fix-no-pip/">Ubuntu WSL Python venv Missing pip — uv venv --seed Fixes Without sudo</a><span class="n">devops</span></li>
+  <li><a href="/lessons/lesson-08-pip-https-proxy-clash/">pip install HTTPS Timeout from WSL — Prepend HTTPS_PROXY=http://172.19.128.1:7890</a><span class="n">devops</span></li>
+  <li><a href="/lessons/lesson-09-v2ex-api-show-endpoint-unstable/">V2EX API /api/topics/show.json Unstable — Use r.jina.ai Instead</a><span class="n">scraping</span></li>
+  <li><a href="/lessons/git-push-without-shell-agent/">Git Push 的正确方式 — 在受限 Agent 环境中推送代码</a><span class="n">git</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Agent-Reach v1.5.0 doctor Baseline: 4/15 Channels Available Without Login">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

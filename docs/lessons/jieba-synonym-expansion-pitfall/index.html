@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -212,6 +216,12 @@ wc -l lessons/contrib/jieba-synonym-expansion-pitfall.md</code></pre><p><strong>
 # (line count)</code></pre><h2>Key Points</h2><ul><li>jieba.add_word() 改变全局分词行为，不可控</li><li>语义扩展必须用同义词映射文件</li><li>只有专有名词才用 add_word</li><li>映射文件可版本控制、可审计</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/jieba-synonym-expansion-pitfall.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/bm25-chinese-sliding-window-tuning/">中文 BM25 搜索：滑动窗口子串加分与唯一候选加分</a><span class="n">search</span></li>
+  <li><a href="/lessons/edge-tts-的-wordboundary-在中文上粒度很粗拿它切字幕会得到一行-40-多字/">edge-tts 的 WordBoundary 在中文上粒度很粗，拿它切字幕会得到一行 40 多字</a><span class="n">video</span></li>
+  <li><a href="/lessons/utf-8-编码的-bat-含中文时cmd-逐行解码错位吞掉下一行行首字符/">UTF-8 编码的 .bat 含中文时，cmd 逐行解码错位、吞掉下一行行首字符</a><span class="n">devops</span></li>
+  <li><a href="/lessons/chinese-powershell-51-script-saved-as-utf-8-without-bom-is-read-as-gbk-and-fails/">Chinese PowerShell 5.1 script saved as UTF-8 without BOM is read as GBK and fails to parse</a><span class="n">windows</span></li>
+  <li><a href="/lessons/whisper-picks-the-wrong-chinese-homophone-every-time-fix-it-with-a-per-model-rep/">Whisper picks the wrong Chinese homophone every time: fix it with a per-model replacement table, not a bigger model</a><span class="n">audio</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=同义词扩展陷阱：jieba.add_word() 改变全局分词行为导致回归">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

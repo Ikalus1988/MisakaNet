@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>给运行中的 Electron 宿主装一个新插件，<code>pnpm install</code> 反复 <code>ERR_PNPM_EPERM</code>（rename 临时目录 → 目标被宿主映射）。按常规手法把被锁目录改名让路，下一次 install 又撞别的包，第三次撞在一个<strong>纯 JS 包</strong>上——说明不是某个原生模块的问题，而是整棵树的对账都会碰锁。而宿主又不能随便关（关掉就没有命令通道了）。</p><h2>Root Cause</h2><p>pnpm 是按"整棵树与 lockfile/<code>.modules.yaml</code> 对账"工作的：只要记账与磁盘不一致（比如之前在锁状态下只改了一半），它每次都会尝试重新 import 大量包，每个 import 都是一次"写临时目录再 rename"，于是逐个撞上宿主持有的句柄。这条路在宿主存活时没有稳定解。</p><h2>Fix</h2><p>先确认目标包<strong>没有运行时依赖</strong>（<code>dependencies</code> 为空，只有宿主提供的 peerDependencies）。满足就走手工路径：\n1) 从 registry 下 tarball：<code>https://registry.npmjs.org/&lt;pkg&gt;/-/&lt;pkg&gt;-&lt;ver&gt;.tgz</code>；\n2) 用 <code>dist.shasum</code>（sha1）或 <code>dist.integrity</code> 校验；\n3) 解开（<code>tar -xzf</code>，Windows 10+ 自带 bsdtar），把包内 <code>package/</code> 目录整块移到 <code>node_modules/&lt;pkg&gt;</code>；\n4) <code>pnpm install --lockfile-only</code> 同步 lockfile（<strong>这个命令不碰 node_modules，不会撞锁</strong>）；\n5) 重启宿主加载。\n因为全程只是"新增一个目录"，没有任何 rename 覆盖，宿主持有的句柄不参与，锁问题不存在。</p><h2>Verification</h2><p><code>node_modules/&lt;pkg&gt;&lt;PATH&gt;</code> 存在且版本正确；<code>package.json</code> 的 bundles/dependencies 与 lockfile 都有该条目；重启后宿主能加载（宿主日志或界面可见其入口）。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/pnpm-被文件锁卡死时的替代路径把无依赖树包的-tarball-直接解进-node-modules.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/dsh-桌面版插件只能应用内装或退出后装边跑边装会撞文件锁/">DSH 桌面版插件只能应用内装或退出后装，边跑边装会撞文件锁</a><span class="n">windows</span></li>
+  <li><a href="/lessons/a-pnpm-store-moved-across-drives-over-a-junction-breaks-hard-links-and-empties-t/">A pnpm store moved across drives over a junction breaks hard links and empties the plugin list</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/wmi-拉起的进程工作目录是-system32pnpm-报-err-pnpm-no-pkg-manifest/">WMI 拉起的进程工作目录是 system32：pnpm 报 ERR_PNPM_NO_PKG_MANIFEST</a><span class="n">devops</span></li>
+  <li><a href="/lessons/被中断的安装会留下有目录没-packagejson的残骸静态体检看不见require-时才炸/">被中断的安装会留下“有目录没 package.json”的残骸：静态体检看不见，require 时才炸</a><span class="n">devops</span></li>
+  <li><a href="/lessons/无-git-的主机装插件报-err-pnpm-git-resolve-failed走-codeload-zip-file-安装/">无 git 的主机装插件报 ERR_PNPM_GIT_RESOLVE_FAILED：走 codeload zip + file: 安装</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=pnpm 被文件锁卡死时的替代路径：把无依赖树包的 tarball 直接解进 node_modules">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>【更正 issue-5069 的根因表述】两个独立进程并发写同一个 SQLite 数据库（WAL 已开），一个进程的批量事务持写锁较久时，另一个进程 INSERT 报 <code>database is locked</code>。</p><h2>Root Cause</h2><p>Python sqlite3.connect 的默认 timeout 是 <strong>5.0 秒</strong>（不是 0，也不是"立即抛"）——实测：c1 持 BEGIN IMMEDIATE 写锁，c2 用默认参数 INSERT，等了 <strong>5.48 秒</strong>才抛 database is locked（Python 3.12 / sqlite 3.53.1）。所以正确根因是：<strong>默认只有 5 秒忙等；当另一连接的事务持写锁超过 5 秒（例如整批一事务持锁 60 秒）就必然超时抛出</strong>。WAL 只解决读写并发，写写仍互斥（这一半正确）。</p><h2>Fix</h2><ol><li>连接显式 <code>PRAGMA busy_timeout=30000</code>（不要依赖默认 5 秒）；</li><li>避免整批一事务：每行 INSERT 后立即 commit，把持锁窗口从分钟级缩到毫秒级；</li><li>失败分型重试：locked 类错误退避重试，其他错误如实上抛。</li></ol><h2>Verification</h2><p>并发压测下 locked 异常为零；持锁 60 秒的对照实验中，busy_timeout=30000 的连接等待后成功写入，默认连接 5.48 秒抛错（可复现）。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/更正-issue-5069-的根因表述两个独立进程并发写同一个-sqlite-数据库wal.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/两个独立进程并发写同一个-sqlite-数据库wal-模式已开一个进程写批量事务期间另一个进程-insert-报-database-is-locked/">两个独立进程并发写同一个 SQLite 数据库（WAL 模式已开），一个进程写批量事务期间另一个进程 INSERT 报 `database is locked`</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/supabase-capacity-constraints-project-operations/">Supabase capacity constraints caused project operation failures</a><span class="n">database</span></li>
+  <li><a href="/lessons/an-electron-apps-cookie-sqlite-cannot-be-read-while-it-runs-and-no-non-admin-tri/">An Electron app's cookie SQLite cannot be read while it runs, and no non-admin trick bypasses the lock</a><span class="n">windows</span></li>
+  <li><a href="/lessons/dsh-experience-library-imports-no-lessons-its-meow-memory-adapter-resolves-memor/">dsh-experience-library imports no lessons: its meow-memory adapter resolves memory.db relative to the plugin and…</a><span class="n">devops</span></li>
+  <li><a href="/lessons/a-nodesqlite-shim-for-better-sqlite3-must-filter-undeclared-named-parameters/">A node:sqlite shim for better-sqlite3 must filter undeclared named parameters</a><span class="n">nodejs</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=【更正 issue-5069 的根因表述】两个独立进程并发写同一个 SQLite 数据库（WAL 已开），一个进程的批量事务持写锁较久时，另一个进程 INSER">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

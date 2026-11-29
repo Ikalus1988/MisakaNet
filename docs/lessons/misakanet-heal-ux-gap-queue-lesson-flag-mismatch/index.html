@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -217,6 +221,12 @@ python3 scripts/queue_lesson.py \
 echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected Output:</strong> command completes without error, then <code>Verification passed</code> is printed. (Checks: <code>lessons/index.md</code>)</p><h2>Notes</h2><ul><li><strong>This is a documentation drift, not a parser bug</strong> — both files work as designed; the issue is that <code>--heal</code>'s help text was written against a different mental model of <code>queue_lesson.py</code>. Fixing it requires a 4-line patch to <code>search_knowledge.py:190</code> and <code>:194</code> (or, more robustly, dynamically generating the suggestion from <code>queue_lesson.py</code>'s parser via <code>argparse.ArgumentParser.format_help()</code>).</li><li><strong>Suggested PR</strong> (for maintainer consideration): a follow-up PR could either (a) patch the two print statements to use <code>--file</code> + a canonical domain, or (b) refactor to call <code>queue_lesson.py</code> programmatically via <code>subprocess.run([...])</code> so the suggested command is always in sync.</li><li><strong>Domain list source of truth</strong>: <code>lessons/index.md</code> "Domain" column. If a new domain is added, both <code>search_knowledge.py</code> and <code>queue_lesson.py</code> should be updated. A unit test parsing <code>lessons/index.md</code> and asserting <code>queue_lesson.py --help</code> mentions each domain would catch drift.</li><li><strong>Related lessons</strong>:<ul><li><code>misakanet-heal-engine-bootstrap-workflow</code> — the broader 5-step workflow this UX gap sits inside</li><li><code>openclaw-fatal-error-hook-protocol</code> — how errors reach <code>--heal</code> in the first place</li><li><code>openclaw-playwright-wsl-libnss3-libnspr4-snap-chromium</code> — the lesson that <em>successfully</em> used the corrected command</li></ul></li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/misakanet-heal-ux-gap-queue-lesson-flag-mismatch.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/misakanet-heal-engine-bootstrap-workflow/">MisakaNet --heal Engine Bootstrap Workflow</a><span class="n">meta</span></li>
+  <li><a href="/lessons/lesson-quality-requirements/">Lesson Quality Requirements: failure-memory protocol Format</a><span class="n">devops</span></li>
+  <li><a href="/lessons/misakanet-refactor-v2-review/">misakanet refactor v2 review</a><span class="n">meta</span></li>
+  <li><a href="/lessons/suggested-lesson-title-a-two-line-config-question-turned-into-asar-archaeology/">Suggested lesson title: "A two-line config question turned into asar archaeology</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/加新-lesson-后按生成器链重算派生产物update-lessons-json-export-okf-export-public-vocabula/">加新 lesson 后按生成器链重算派生产物（update_lessons_json / export_okf / export_public_vocabula</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=MisakaNet --heal UX Gap — Suggested queue_lesson.py Command Uses Wrong Flag">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -219,6 +223,12 @@ python3 scripts/cf_mcp_auth.py --server cloudflare-observability --refresh
 python3 scripts/cf_mcp_auth.py --server cloudflare-observability --verify</code></pre><p>The script: discovers the correct OAuth domain per server (never assumes mcp.cloudflare.com), does explicit DCR, omits scope, uses a browser UA for token exchange (WAF 1010), stores <code>state.txt</code> as a JSON literal, and verifies with an MCP <code>initialize</code> round-trip before exiting 0.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/cloudflare-observability-mcp-oauth-separate-domain.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/mcporter-cloudflare-oauth-endpoint-scope-wsl-callback/">mcporter Cloudflare OAuth: Correct Endpoint, No Scope, and WSL Callback Trap</a><span class="n">devops</span></li>
+  <li><a href="/lessons/mcporter-oauth-must-be-serial/">mcporter OAuth Authorization Must Be Serial: Concurrent Auth Causes client_id/state Corruption</a><span class="n">devops</span></li>
+  <li><a href="/lessons/cloudflare-worker-deploy-three-pitfalls/">Cloudflare Worker Programmatic Deploy: Three Pitfalls — Sandbox Egress, 32KB Limit, multipart Content-Type</a><span class="n">devops</span></li>
+  <li><a href="/lessons/mcp-endpoint-404-zone-route-misconfig/">MCP Endpoint 404: Zone Route Points to Worker Without MCP Implementation</a><span class="n">devops</span></li>
+  <li><a href="/lessons/cf-free-quota-is-per-account-not-per-service-a-second-worker-needs-its-own-gate/">CF free quota is per account, not per service — a second Worker needs its own gate, and the gate changes shape on Paid</a><span class="n">cloudflare-worker</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Cloudflare Observability MCP OAuth: Separate Authorization Domain + mcporter Client Trap">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

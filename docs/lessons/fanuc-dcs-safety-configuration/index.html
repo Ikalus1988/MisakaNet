@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@ echo FANUC verified</code></pre><p><strong>Expected Output:</strong></p><pre><co
 FANUC verified</code></pre><h2>Notes</h2><ul><li>DCS is a safety-critical system — changes require proper authorization and documentation</li><li>Always backup DCS parameters before modification</li><li>Stop mode B (P-Stop on everything) is the safest but most aggressive</li><li>Stop mode C (C-Stop on everything) is the gentlest but slowest to stop</li><li>PROFINET safety signals have higher latency (4ms) than DCS I/O (2ms)</li><li>DCS parameters are NOT included in regular parameter backup — backup separately</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/fanuc-dcs-safety-configuration.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/fanuc-dcs-dg-固定宽度解析校准脚本报状态列非-ok0真语料却有数千-chgd/">FANUC DCS .dg 固定宽度解析：校准脚本报状态列非 OK=0，真语料却有数千 CHGD</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/separate-scout-vs-worker-modes-in-earn-agents/">Separate scout vs worker modes in earn agents</a><span class="n">devops</span></li>
+  <li><a href="/lessons/roboguidefanuc-离线仿真gui-菜单示教创建tp程序生成并加载新程序时报错弹窗错误-加载-program-xxx-no-dest/">ROBOGUIDE 示教→创建TP程序 报「No destination」：程序生成后未加载到控制器</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/roboguide-虚拟机器人v94x硬杀控制器进程taskkill-rgcorefrvirtual-等后再引导控制器进入冷/">ROBOGUIDE 虚拟机器人（V9.4x）硬杀控制器进程（taskkill RGCore/frvirtual 等）后再引导，控制器进入「**冷</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/排查一个物理化结构上视频不出画面的-bug-时我在反编译树里找到一个形状非常契合的函数两处摄像机-屏幕的距离比较正是世界坐标当-plot-坐/">排查一个"物理化结构上视频不出画面"的 bug 时，我在反编译树里找到一个形状非常契合的函数（两处"摄像机 ↔ 屏幕"的距离比较，正是"世界坐标当 plot 坐</a><span class="n">fanuc</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=FANUC DCS Safety System — Configuration and Stop Modes">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

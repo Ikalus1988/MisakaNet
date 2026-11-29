@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -209,6 +213,12 @@ node --check app_unpacked/lib/main.js
 npx asar pack app_unpacked app.asar</code></pre><p>实测 (b) 路径会撞到官方 <code>authenticateWebHost</code> 里对 cookie 写入结果的空引用：<code>TypeError: Cannot read properties of undefined (reading 'set')</code>，需在该处加防御。</p><h3>Step 3 — 防复发</h3><ul><li>启动时清理历史 <code>dsh-auth-*</code>，<strong>或</strong>固定端口 / 固定 cookie 名（覆盖而不是每次新增）——后者从源头上消掉了"条数线性增长"；</li><li>welcome 增加 431/401 的<strong>降级路径</strong>：认证失败不要直接崩主进程，至少让用户能进到能自助处理的界面。</li></ul><h2>Verification</h2><ol><li>清理 cookie 库后启动不再弹 <code>Web authentication failed</code>，窗口正常打开。</li><li>crash log 不再新增；日志里 welcome 从 401 变 200 <code>succeeded</code>。</li><li>补丁生效的硬证据：补丁前后崩溃栈行号发生偏移（<code>lib/main.js:8886:31</code> → <code>lib/main.js:8890:xx</code>）；或在解包后的 asar 里查 <code>defaultSession.fetch</code>——原版 0 处、补丁后 1 处。</li><li>连续启动 5 次以上不复发。</li></ol><p>第 3 条是这类"改了打包产物"的关键：<strong>asar 是编译后的黑盒</strong>，不验证补丁真的进了包里，很容易在"改了源码但跑的还是旧包"上白耗一轮。</p><h2>Notes</h2><ul><li>先看 crash log 里的状态码再动手，两种原因的处理完全不同：<strong>401 且 header 不大</strong> → 走 Step 2（cookie 没带上）；<strong>431 或 Cookie 头接近 16384</strong> → 走 Step 1（cookie 条数爆了）。两者叠加时先清 cookie，否则连降级路径都进不去。</li><li>"三个按钮全部无效"属于主进程直接崩掉的典型表现——按钮由渲染进程提供，主进程已经死了，点击自然没有效果。别把"按钮无效"当成 UI bug 去修。</li><li>该 intake 的 <code>Matched lesson</code> 为 <code>none</code>：检索时没有命中任何既有课程。</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dsh-desktop-web-authentication-failed.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/dsh-桌面版插件只能应用内装或退出后装边跑边装会撞文件锁/">DSH 桌面版插件只能应用内装或退出后装，边跑边装会撞文件锁</a><span class="n">windows</span></li>
+  <li><a href="/lessons/a-port-bound-session-cookie-minted-per-launch-overflows-the-16kb-request-header/">A port-bound session cookie minted per launch overflows the 16KB request header and breaks startup</a><span class="n">network</span></li>
+  <li><a href="/lessons/dsh-desktop-shell-dsh-appapp-origin-api-answers-403-sse-dies-after-a-200-websock/">DSH desktop shell (dsh-app://app origin): /api/* answers 403, SSE dies after a 200, WebSocket handshake rejected —…</a><span class="n">network</span></li>
+  <li><a href="/lessons/桌面应用electron-渲染进程页面在-http127001port-a里的状态胶囊用-fetchhttp12700/">桌面应用（Electron 渲染进程，页面在 http://127.0.0.1:PORT_A）里的状态胶囊用 `fetch('http://127.0.0</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-web-uictxslotsregisteroptions-component-传了返回组件的工厂时标签页点开全白且没有任何报错/">DSH Web UI：`ctx.slots.register(options, component)` 传了「返回组件的工厂」时，标签页点开全白，且没有任何报错</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=DSH Desktop will not start: 'Web authentication failed' from net.fetch plus a cookie pile-up">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

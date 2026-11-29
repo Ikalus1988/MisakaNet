@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -222,6 +226,12 @@ with smtplib.SMTP('smtp.gmail.com', 587) as server:
 echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected Output:</strong> command completes without error, then <code>Verification passed</code> is printed. (Checks: <code>pip install certifi</code>)</p><h2>Notes</h2><ul><li>Для аутентификации в Gmail с 2022 года <strong>обязательно</strong> требуется использовать 16-значный <strong>App Password</strong> (Пароль приложения), а не основной пароль аккаунта Google.</li><li>Использование <code>ssl._create_unverified_context()</code> рекомендуется использовать только в защищенных или контроллируемых средах автоматизации, где сеть изолирована или проксируется доверенными корпоративными шлюзами.</li><li>Источник и связанная документация: <a href="https://docs.python.org/3/library/smtplib.html">Python smtplib Docs</a>.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/python-smtplib-ssl-certificate-verify-failed-fix.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/urllib-raises-ssl-unexpected-eof-while-reading-on-some-public-json-apis-while-ot/">urllib raises SSL: UNEXPECTED_EOF_WHILE_READING on some public JSON APIs while others work on the same host</a><span class="n">python</span></li>
+  <li><a href="/lessons/owa-thread-view-exposes-only-the-newest-messages-attachments-older-ones-need-a-m/">OWA thread view exposes only the newest message's attachments; older ones need a manual relay</a><span class="n">automation</span></li>
+  <li><a href="/lessons/用-bash-heredocpython-eof跑-python-补丁脚本批量修代码时补丁里的-n本意是给-py/">用 Bash heredoc（`python - <<'EOF'`）跑 python 补丁脚本批量修代码时，补丁里的 `\\n`（本意是给 py</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/给-jar-做-mixin-手术的构建脚本里有一套自建静态门禁校验-at-注入目标串injectredirect-处理器签名/">给 jar 做 Mixin 手术的构建脚本里有一套**自建静态门禁**（校验 `@At` 注入目标串、`@Inject`/`@Redirect` 处理器签名、`</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/ops-bash-连续两次报-executor-unavailablethe-restricted-bash-runtime-could-not-be-pr/">ops_bash 连续两次报 EXECUTOR_UNAVAILABLE：`the restricted Bash runtime could not be pr</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Fix Python Smtplib SSL Certificate Verify Failed Error When Sending Emails Via Gmail">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

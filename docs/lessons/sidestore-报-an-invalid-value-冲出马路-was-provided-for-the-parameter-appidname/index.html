@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -199,6 +203,12 @@ mkdir -p "$APP/zh-Hans.lproj"
 printf '"CFBundleDisplayName" = "冲出马路";\n' &gt; "$APP/zh-Hans.lproj/InfoPlist.strings"</code></pre><p>WARNING: 只改主 plist 不改本地化，桌面图标名会变成英文。 WARNING: <code>.strings</code> 用 UTF-8 无 BOM 即可（iOS 同时支持 UTF-16）。</p><h2>Verification</h2><p><code>plutil -p Payload/*.app/Info.plist | grep CFBundleDisplayName</code> 为纯 ASCII；SideStore 能创建 App ID 并安装成功；装好后桌面图标名仍是「冲出马路」。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/sidestore-报-an-invalid-value-冲出马路-was-provided-for-the.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/自签包的-cfbundledisplayname-必须是-ascii中文名签不了名同一个坑第二次又犯/">自签包的 CFBundleDisplayName 必须是 ASCII：中文名签不了名（同一个坑第二次又犯）</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/开发签名-ipa-自签-ipa去签名要做四件事缺一个-sidestore-就报错/">开发签名 ipa ≠ 自签 ipa：去签名要做四件事，缺一个 SideStore 就报错</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/自签名后算路报-10008-invalid-user-scode高德-key-按-bundle-id-鉴权底图却还能显示/">自签名后算路报 10008 INVALID_USER_SCODE：高德 key 按 Bundle ID 鉴权，底图却还能显示</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/工业机器人-ascii二进制编译器两级判据全绿补缺口语句的编码却是错的/">工业机器人 ASCII↔二进制编译器：两级判据全绿，补缺口语句的编码却是错的</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/a-signature-or-manifest-assembled-before-the-last-build-ships-stale-and-the-pipe/">A signature or manifest assembled before the last build ships stale, and the pipeline stays green</a><span class="n">ci</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=SideStore 报 An invalid value '冲出马路' was provided for the parameter 'appIdName'">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

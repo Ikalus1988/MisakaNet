@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>cherry-pick 一个改了源文件（如 lessons/*.md）的提交到新分支时，仓库里提交过的派生物（data/lessons.json、index、snapshot 等）全部冲突（UU），手工逐块合并既慢又容易把上一批的派生内容带进新分支。</p><h2>Root Cause</h2><p>派生物由源文件生成且提交进仓库；两个并行分支各自重新生成过，cherry-pick 时生成物三方合并必冲突——冲突的是"生成结果"而不是"手写内容"，手工解是拿错了杠杆。</p><h2>Fix</h2><p>生成物冲突不手工合并：<code>git checkout --theirs</code>（或直接丢弃）冲突的派生文件 → 重跑仓库的生成器脚本 → <code>git add -A</code> 后 <code>git cherry-pick --continue</code>。生成器是唯一正确来源，重跑保证派生物与本分支源文件严格一致，不会混入另一分支的生成结果。</p><h2>Verification</h2><p>cherry-pick 后 <code>git diff &lt;base&gt; --stat</code> 只显示本批源文件 + 重新生成的派生物（行数与单批一致）；随后跑仓库 gate/测试（如 lesson_gate.py、断言"生成器对不变语料是 no-op"的测试）全绿。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/problem-cherry-pick-一个改了源文件如.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/git-push-报-本机其实有可用凭据gh-的-keyring-token-是好的git-的-credential-helper-也正是/">`git push` 报： 本机其实有可用凭据：`gh` 的 keyring token 是好的，git 的 credential helper 也正是</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/git-push-报-remote-invalid-username-or-token-password-authentication-is-not/">`git push` 报 `remote: Invalid username or token. Password authentication is not</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/迁移工具链工作目录如把两个-git-工作副本-语料目录合并进一个分类目录后跑批量引用修复py-里的硬编码绝对路径都改对了stale/">迁移工具链工作目录（如把两个 git 工作副本 + 语料目录合并进一个分类目录）后跑批量引用修复，.py 里的硬编码绝对路径都改对了，STALE</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/症状-带-ci-敏感词门哈希-denylist-滑窗扫描零明文的仓库里多-agent-会话按同步推送仓库的指令直接-git-push把本地积/">带哈希 denylist 的仓库里直接 push 会泄露积压的未推历史：敏感串还留在工作注释和工位名里</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/problem-gh-pr-create-base-fork-branch-想把-stacked-pr-挂到上游仓库里另一个-pr-的-head-分/">gh pr create 的 --base 只能是目标仓库自己的分支：stacked PR 指不到上游另一个 PR 的 head，报 baseRefName is invalid</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=cherry-pick 改了源文件的提交时派生物必然冲突：冲突的是生成结果而不是手写内容，要重跑生成链而不是逐块解">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

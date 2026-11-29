@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -204,6 +208,12 @@ echo Search verified</code></pre><p><strong>Expected Output:</strong></p><pre><c
 Search verified</code></pre><h2>Summary</h2><table><thead><tr><th>Pitfall</th><th>Symptom</th><th>Fix</th></tr></thead><tbody><tr><td>Conditional trigger</td><td>Filtering is skipped when the query has no brand name</td><td>Always-on filtering</td></tr><tr><td>Filename regex</td><td>Documents with non-standard names are missed</td><td>Tag metadata during ingestion</td></tr><tr><td>BM25 cache</td><td>Cache is not refreshed after metadata updates</td><td>Explicitly delete and rebuild the cache</td></tr></tbody></table><p>When all three issues exist at the same time, brand filtering is basically ineffective no matter how accurately ChromaDB is tagged.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/rag-brand-filter-three-pitfalls.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/kb-4sigma-quality-audit-pipeline/">Knowledge Base 4-Sigma Quality Audit Pipeline</a><span class="n">rag</span></li>
+  <li><a href="/lessons/rag-build-strategy-batch/">RAG Build Strategy Batch</a><span class="n">rag</span></li>
+  <li><a href="/lessons/rag-chinese-encoding-pymupdf/">RAG Chinese Encoding with PyMuPDF</a><span class="n">rag</span></li>
+  <li><a href="/lessons/rag-chunk-params-800-100/">RAG Chunk Parameters 800 Characters and 100 Overlap</a><span class="n">rag</span></li>
+  <li><a href="/lessons/rag-alarm-code-mandatory-recall/">RAG Alarm Code Retrieval Needs Mandatory Keyword Recall</a><span class="n">rag</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=RAG Brand Filter Three Pitfalls">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -209,6 +213,12 @@ fix    side (delegated): main-context lines = 5 (conclusions only)
 OK: delegation keeps main context flat while inline absorbs every subtask log — the lesson holds</code></pre><p>断言钉住：内联行数必须超过委托行数 5 倍（实测 7 倍）；委托侧只有结论行。这是机制对照——它证明 "主上下文随子任务数增长"与"只留结论"的差异，与本篇 2026-10-03 会话实测的判据一致。</p><h2>Notes</h2><ul><li>This is the same shape as "the working set of a long-running process exceeds RAM and starts swapping" — the fix is to page out independent work, not to buy more RAM (or in the agent case, not to buy more context window).</li><li>Related: <code>[A corpus cached in one row has a ceiling]</code> (the storage-side analog), <code>[Agent read_file Silent Truncation in Multi-Brain Meeting Recovery]</code> (the truncation-side failure).</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/long-context-pollution-delegate-to-subagents-keep-only-decisions.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/长上下文污染-独立任务优先派给子代理主上下文只留决策与验收/">长上下文污染 — 独立任务优先派给子代理，主上下文只留决策与验收</a><span class="n">agent</span></li>
+  <li><a href="/lessons/为什么-ai-编码代理的-api-key-用量是普通聊天的上百倍上下文重放-缓存统计口径附本地台账与官网余额对不上的原因/">为什么 AI 编码代理的 API Key 用量是普通聊天的上百倍：上下文重放 + 缓存统计口径（附本地台账与官网余额对不上的原因）</a><span class="n">agent</span></li>
+  <li><a href="/lessons/agent-worktree-isolation-fails-at-spawn-when-the-orchestrators-cwd-is-not-a-git/">Agent worktree isolation fails at spawn when the orchestrator's cwd is not a git repository</a><span class="n">agent</span></li>
+  <li><a href="/lessons/mcp-server-that-reduces-claude-code-context-consumption-by-9/">Context Mode: Reducing Claude Code Context Consumption by 98%</a><span class="n">agent</span></li>
+  <li><a href="/lessons/dsh-subagent-delegation-always-fails-when-the-plugin-hardcodes-a-provider-that-d/">DSH subagent delegation always fails when the plugin hardcodes a provider that does not exist</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Long context pollution — delegate independent tasks to subagents, keep only decisions in the main context">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

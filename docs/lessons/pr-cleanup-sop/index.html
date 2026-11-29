@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -205,6 +209,12 @@ gh pr close &lt;PR_NUM&gt; --comment "Changes already merged via direct push"
 gh pr close &lt;PR_NUM&gt; --comment "Superseded by #&lt;BEST_PR&gt;"</code></pre><h2>经验</h2><p>本次会话一次性处理了 9 个 OPEN PR：#133、#137、#142、#200、#202、#203、#195、#194、#206。其中 3 个已合入 main 但未关闭，3 个是竞品重复，2 个冲突过大，1 个已由维护者自行实现。</p><p>启示：定期 PR 清理应与发布周期绑定，建议每次发布前执行一次 PR 审计。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/core/pr-cleanup-sop.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/cleanup-scripts-that-pick-leftovers-by-modification-time-flag-always-rewritten-l/">Cleanup scripts that pick leftovers by modification time flag always-rewritten logs</a><span class="n">devops</span></li>
+  <li><a href="/lessons/github-token-cannot-push-workflow-files/">GITHUB_TOKEN cannot push changes to .github/workflows/** — your bot job will fail at push time</a><span class="n">devops</span></li>
+  <li><a href="/lessons/ci-push-triggered-bot-races-generated-artifact/">Push-triggered bot workflow races itself: `|| true` hides rebase conflict and leaves detached HEAD</a><span class="n">devops</span></li>
+  <li><a href="/lessons/docker-multi-stage-build-oom-killed-with-exit-code-137-on-github-actions/">Docker multi-stage build OOM-killed with exit code 137 on GitHub Actions</a><span class="n">devops</span></li>
+  <li><a href="/lessons/disk-full-from-agent-tmp-dirs-gc-pattern/">Disk full from agent tmp dirs — GC pattern</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=PR Cleanup SOP — Stale/Duplicate/Resolved PR Disposition">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

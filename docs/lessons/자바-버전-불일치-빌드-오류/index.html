@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -208,6 +212,12 @@ gradle clean build</code></pre><h2>Verification</h2><pre><code class="language-b
 echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected Output:</strong> command completes without error, then <code>Verification passed</code> is printed. (Checks: <code>echo $JAVA_HOME</code>)</p><h2>Notes</h2><ul><li>Class file version 61.0 = Java 17, 65.0 = Java 21, 52.0 = Java 8</li><li>Set <code>JAVA_HOME</code> in your shell profile (<code>~/.bashrc</code>, <code>~/.zshrc</code>) for persistence</li><li>In CI pipelines, ensure the JDK version in the runner matches your project requirements</li><li>Use Maven Toolchains or Gradle Toolchains for multi-version builds</li><li>Reference: <a href="https://docs.oracle.com/en/java/javase/21/migrate/unsupportedclassversionerror.html">Oracle migration guide</a></li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/자바-버전-불일치-빌드-오류.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/gradle-toolchain-自动下载-jdk-卡死gradlejdks-里-part-恒-0-字节/">Gradle toolchain 自动下载 JDK 卡死：~/.gradle/jdks 里 .part 恒 0 字节</a><span class="n">java</span></li>
+  <li><a href="/lessons/文本补丁改方法体的两个坑注释吞掉-catchelse-if-接在已闭合-ifelse-后面/">文本补丁改方法体的两个坑：注释吞掉 } catch、else if 接在已闭合 if/else 后面</a><span class="n">java</span></li>
+  <li><a href="/lessons/windows-大目录清理迁移时被两类问题阻断-1-移动或删除腾讯模拟器-imageversion-目录内含-systemvhd报对路/">Windows 大目录清理/迁移时被两类问题阻断： 1) 移动或删除腾讯模拟器 `Image\<version>\` 目录（内含 system.vhd）报"对路</a><span class="n">windows</span></li>
+  <li><a href="/lessons/two-files-hold-the-version-the-deploy-bumps-one-and-the-health-check-reads-the-o/">Two files hold the version, the deploy bumps one, and the health check reads the other</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-插件-peerdependencies-不满足时被静默跳过装上了但完全不加载/">DSH 插件 peerDependencies 不满足时被静默跳过：装上了但完全不加载</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Java version mismatch causing UnsupportedClassVersionError in builds">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -179,6 +179,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -200,6 +204,12 @@
 我会发报错截图，请帮我判断下一步怎么处理。</code></pre><hr><h2>给维护者/Agent 的结构化记录</h2><ul><li><strong>Root cause:</strong> 路径过长、中文路径编码、系统解压工具兼容性、下载不完整、文件本身损坏</li><li><strong>Fix:</strong> 移动到短路径 + 换 7-Zip + 重新下载</li><li><strong>Prevention:</strong> 小龙虾应自动识别格式、检查损坏、提示装 7-Zip、中文路径/超长路径给明确提示</li></ul><hr><h2>这张卡片来自哪里？</h2><p>来自 <a href="https://misakanet.org/">MisakaNet</a> 失败经验网络。</p><p>MisakaNet 收集真实开发、AI Agent、工具使用中的踩坑经验，把它们整理成可复用的 lesson / 急救卡：</p><blockquote><p>踩坑一次，全网受益。</p></blockquote><ul><li>GitHub 仓库：https://github.com/Ikalus1988/MisakaNet</li><li>搜索经验：https://misakanet.org/search/</li></ul><p>如果这张卡帮到了你，可以点个 Star，或者把你的报错截图发回来，我们会整理成下一张急救卡。</p><hr><p><em>MisakaNet 急救卡 #001</em> <em>压缩包打不开？先试 3 步。</em> <em>不会 GitHub 没关系，发截图也算贡献。</em> <em>https://github.com/Ikalus1988/MisakaNet</em></p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/user-rescue/archive-open-failure.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-single-job-firmware-build-can-exhaust-the-whole-host-while-compiling-the-large/">A single-job firmware build can exhaust the whole host while compiling the large</a><span class="n">devops</span></li>
+  <li><a href="/lessons/cleanup-scripts-that-pick-leftovers-by-modification-time-flag-always-rewritten-l/">Cleanup scripts that pick leftovers by modification time flag always-rewritten logs</a><span class="n">devops</span></li>
+  <li><a href="/lessons/estimating-an-injected-context-budget-from-an-assumed-render-format-is-off-by-3x/">Estimating an injected context budget from an assumed render format is off by 3x</a><span class="n">devops</span></li>
+  <li><a href="/lessons/powershell-parameter-db-collides-with-the-common-parameter-debug-and-aborts-befo/">PowerShell parameter -Db collides with the common parameter -Debug and aborts before the script runs</a><span class="n">devops</span></li>
+  <li><a href="/lessons/the-ingress-binds-at-start-a-deploy-that-does-not-restart-keeps-serving-the-old/">The ingress binds at start: a deploy that does not restart keeps serving the old instance</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=压缩包打不开？先别急，试这 3 步">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

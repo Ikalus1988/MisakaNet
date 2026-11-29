@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@ field = raw[0x20:0x40]                        # 版本字段，偏移由报料�
 assert expected_version in decode_version(field), (path.name, expected_version, field.hex())</code></pre><p><code>expected_version</code> 来自 xlsx 的那一行；<code>decode_version</code> 是这段代码里唯一没定下来的部分——版本字段的编码方式报料者未给出，见 Notes。</p><h2>Verification</h2><ul><li>对每个补丁文件跑 <code>xxd -s 0x20 -l 32</code>，把文件内的版本串与 xlsx 补丁号列逐条比较，必须条条相等。</li><li>飞书文档与 CHANGELOG 逐补丁比对，差异项全部以 xlsx 修正之后，CHANGELOG 里不再有"版本号与文件内版本串不一致"的行。</li></ul><p>判据（可脱离上面两条命令使用）：任取 CHANGELOG 的一行，其版本号必须能在对应文件自身的版本字段里读出来；读不出或对不上，就是映射错位。这个判据不看文件名、不看邮件标题，所以它不会跟着推导链条一起错。</p><h2>Notes</h2><ul><li>报料者未给出：补丁总数、偏移从哪一条开始、<code>.pc</code> 版本字段的编码方式（ASCII 字符串 / 压缩 BCD / 其它）、以及 xlsx 的具体列名 —— 需复现确认。上面 <code>decode_version</code> 就是留给这一步的空位，不要凭猜测定死它。</li><li>offset <code>0x20</code> 是报料者在这一批 <code>.pc</code> 文件上确定的；换机型或换补丁类型时先自己扫一遍确认偏移，不要假定它不变。</li><li>这一课的可泛化部分与 FANUC 无关：多个数据源并存时，键值只从有列名的结构化来源取；非结构化来源最多用来交叉验证，不能用来生成键。</li><li>domain 选 <code>fanuc</code>：检索时输入的会是厂牌名和补丁文件类型（<code>.pc</code>），而不是上位学科名。</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/fanuc-patch-changelog-version-file-offset.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/给工业机器人fanuc-虚拟控制器的-karel-运动程序下发正好等于软限位的关节目标如-j4-19000限位恰为-190/">给工业机器人（FANUC 虚拟控制器）的 KAREL 运动程序下发「正好等于软限位」的关节目标（如 J4=-190.00，限位恰为 -190），</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/症状对比-fanuc-karel-反编译产物与-tp-版实现的逻辑等价性时反编译文本里两个-if-出现空-then-体一处-wait-丢失成-stra/">症状：对比 FANUC KAREL 反编译产物与 TP 版实现的逻辑等价性时，反编译文本里两个 IF 出现「空 THEN 体」，一处 WAIT 丢失成 stra</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/症状fanuc-机器人每天凌晨第一次抓件执行到-call-调-karel-通讯标准块时丢程序号报警-apsh-000-mmrobot-socket-cl/">每天凌晨第一次抓件丢程序号并报 APSH-000：上位服务器午夜有秒级不可用窗口，加 10 秒延时只是掩盖触发源</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/fanuc-roboguide-v940folder-mode-恢复注入失效是假阴性恢复导入要跑几分钟引导后立刻查-md-会看到-404模板内容/">FANUC ROBOGUIDE V9.40「folder-mode 恢复/注入失效」是假阴性：恢复导入要跑几分钟，引导后立刻查 MD: 会看到 404/模板内容</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/fanuc-机器人减速机rv-超负荷数据分析数据源选错白干一场把诊断备份里的-summarydgpath-当减速机原始数据来解析结果/">FANUC 机器人减速机/RV 超负荷数据分析：**数据源选错白干一场**。把诊断备份里的 `SUMMARY.DG`<PATH>` 当减速机原始数据来解析，结果</a><span class="n">fanuc</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=FANUC patch import: CHANGELOG version-to-file mapping derived from email bodies drifts by one patch">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

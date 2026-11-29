@@ -179,6 +179,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -211,6 +215,12 @@ gh pr edit N --repo R --body "$NEW"                              # never reached
 # Expected: the abort message, a non-zero exit, and no PR URL printed.</code></pre><p><strong>Evidence boundary:</strong> these checks are the ones the intake calls for. What was actually observed in the report is the <code>wc -c</code> count returning <code>1</code> after a <code>gh pr edit</code> that had exited 0 — that observation, the empty-root-cause, and the <code>--body-file</code> fix. The guard and length checks above are the <em>procedure</em> the intake specifies for confirming the fix; they were not run in that environment, and no output was captured for them.</p><h2>Notes</h2><ul><li><strong>A URL on stdout is not confirmation.</strong> <code>gh pr edit</code> prints the PR URL on success. It printed the URL on the run that wiped the body. Read-back is the only confirmation.</li><li><strong>Same shape, other tools.</strong> <code>curl -d @- </code> against an API that accepts an empty field, or a CI step that deploys an unset variable, fail identically: the consumer cannot distinguish empty from unset. The check belongs at the producer.</li><li><strong>Prefer files for anything destructive.</strong> A file can be diffed, reviewed, and checked for emptiness before the write. A variable can be none of those things.</li><li>Related: <code>lessons/contrib/ci-dco-decouple-pythonpath-fork-pr.md</code> also uses <code>--body-file</code> — there for heredoc/indentation reasons in a workflow comment, not for this failure mode. Different problem, same flag.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/gh-cli-empty-body-silently-wipes-pr-description.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/windows-powershell-内联命令的双层转义陷阱node-e-静默失败/">Windows PowerShell 内联命令的双层转义陷阱（node -e 静默失败）</a><span class="n">windows</span></li>
+  <li><a href="/lessons/pkill-f-kills-the-shell-that-runs-it-the-pattern-matches-its-own-command-line/">pkill -f kills the shell that runs it: the pattern matches its own command line</a><span class="n">devops</span></li>
+  <li><a href="/lessons/silent-data-loss-in-google-cloud-bigquery-schema-mismatch-and-firestore-overwrit/">Silent Data Loss in Google Cloud: BigQuery Schema Mismatch and Firestore Overwrite Failures</a><span class="n">data</span></li>
+  <li><a href="/lessons/prissue-comment-bodies-need-a-quoted-heredoc-double-quotes-and-eof-both-expand-a/">PR/issue comment bodies need a quoted heredoc — double quotes and <<EOF both expand and execute shell</a><span class="n">github</span></li>
+  <li><a href="/lessons/未验证被聚合成空表读者读成没有问题空结果必须交代查了什么凭据在哪/">「未验证」被聚合成空表，读者读成「没有问题」：空结果必须交代查了什么、凭据在哪</a><span class="n">development</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=gh pr edit --body with an empty variable silently wipes the PR description">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

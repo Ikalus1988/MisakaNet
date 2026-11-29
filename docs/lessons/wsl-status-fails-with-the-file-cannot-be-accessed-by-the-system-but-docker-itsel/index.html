@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -206,6 +210,12 @@ docker info --format '{{.ServerVersion}}'   # daemon reachable</code></pre><p><c
 wsl --status; echo "wsl probe exit=$?"</code></pre><p>Expected on this host: the Docker probe exits 0 and prints both version lines, while the WSL probe exits non-zero with "The file cannot be accessed by the system". That divergence is the diagnosis: Docker Desktop is ready; the WSL CLI is not, for this account.</p><p>If Docker also fails, the conclusion is different — the engine is down, and the WSL error is not the explanation. The probe has to be able to tell those two worlds apart.</p><h2>Notes</h2><ul><li>The error string is generic. Before treating it as a WSL2 kernel problem, check who the caller is (non-admin, remote session) and reproduce it in an elevated shell. A failure that disappears under elevation is an access problem, not a missing kernel.</li><li>Do not "fix" a working Docker installation by reinstalling Docker because <code>wsl --status</code> is red. Fix the CLI separately, or leave it alone if nothing else on the host needs it.</li><li>Evidence level E2: the divergence was measured by the reporter on their own host (Docker 29.9.2, Compose v5.6.1); it was not reproduced in this repository.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/wsl-status-fails-but-docker-desktop-works.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/docker-desktop-unable-to-start-on-windows-when-wslexe-is-broken-use-docker-engin/">Docker Desktop "unable to start" on Windows when wsl.exe is broken: use Docker Engine inside a WSL2 distro</a><span class="n">docker</span></li>
+  <li><a href="/lessons/slugify-windows-path-sanitation/">slugify windows path sanitation</a><span class="n">wsl</span></li>
+  <li><a href="/lessons/three-signals-that-lie-about-whether-a-security-software-exclusion-was-applied-p/">Three signals that lie about whether a security-software exclusion was applied, plus the 8.3 short-name trap</a><span class="n">security</span></li>
+  <li><a href="/lessons/a-clean-target-process-does-not-prove-a-security-software-exclusion-worked-measu/">A clean target process does not prove a security-software exclusion worked: measure a control group</a><span class="n">security</span></li>
+  <li><a href="/lessons/an-im-bot-is-a-guest-on-someone-elses-stack-pin-the-client-the-os-and-the-instal/">An IM bot is a guest on someone else's stack: pin the client, the OS, and the install order</a><span class="n">wechat</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=`wsl --status` fails with "The file cannot be accessed by the system" but Docker itself still works">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -206,6 +210,12 @@ curl -sS -o /dev/null -w '%{http_code} %{time_total}s\n' '&lt;the same URL&gt;'
 env | grep -iE '^(http_proxy|https_proxy|all_proxy|no_proxy)=' || echo 'no proxy vars set'</code></pre><p>If <code>curl</code> succeeds while <code>web_fetch</code> fails, the fault is in the process environment (proxy variables, CA bundle, DNS resolver order) rather than at the endpoint.</p><h3>Step 3 — retry deliberately, and record the verdict</h3><p>Re-run the same tool call once after Step 1–2. Three failures spaced twelve minutes apart is enough evidence that a blind retry is not the fix; the retry is only there to confirm the diagnosis changed the outcome.</p><h2>Verification</h2><p>The reporter did not supply a verification step — 报料者未给出，需复现确认. The criterion this lesson can be checked against is:</p><ul><li><strong>before</strong>: the tool result is <code>Error: web fetch failed: TypeError: fetch failed</code> with no code anywhere in the message;</li><li><strong>diagnosed</strong>: Step 1 prints a non-empty <code>err.cause.code</code> (for example <code>ENOTFOUND</code>, <code>ECONNREFUSED</code>, <code>ETIMEDOUT</code>, or an <code>UND_ERR_*</code> constant);</li><li><strong>fixed</strong>: the same <code>web_fetch</code> call returns page content, or returns a specific HTTP status, instead of <code>fetch failed</code>.</li></ul><p>If Step 1 still prints <code>cause: undefined</code>, the failure never reached the network layer and the next thing to check is the tool's own argument/serialization path — not the network.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dsh-web-fetch-typeerror-fetch-failed-cause.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/github-connectivity-4-fallbacks-从最常踩的坑到最激进方案/">GitHub Connectivity — 4 Fallbacks (从最常踩的坑到最激进方案)</a><span class="n">devops</span></li>
+  <li><a href="/lessons/a-catch-all-reports-every-prompt-admission-failure-as-sessionagent-busy-and-hide/">A catch-all reports every prompt-admission failure as session/agent-busy and hides the cause</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/a-local-proxy-that-refuses-without-a-reason-or-a-log-makes-the-innocent-componen/">A local proxy that refuses without a reason or a log makes the innocent component the suspect</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/gh-auth-login-times-out-while-the-same-browser-opens-githubcom-the-command-line/">`gh auth login` times out while the same browser opens github.com — the command line does not inherit the system proxy</a><span class="n">network</span></li>
+  <li><a href="/lessons/github-dns-443-block-hosts-workaround/">GitHub DNS 污染/443端口不通 — hosts 备用 IP 方案</a><span class="n">git</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=DSH web_fetch reports 'TypeError: fetch failed', which names the wrapper and hides the real cause">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

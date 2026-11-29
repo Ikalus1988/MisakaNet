@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@
 chrome --headless --screenshot=out.png --window-size=1600,1000 file:///.../out.html</code></pre><p>Repeat for each animation step and for both the light and dark themes, then look at the images.</p><h2>Verification</h2><ul><li>The self-written Node script builds successfully with no installed dependencies.</li><li>Headless Chrome screenshots of the final HTML confirm rendering: the diagram, every animation step, and light/dark themes.</li><li>The screenshots <strong>earned their keep</strong>: a geometry bug — an isometric projection step was omitted, so a ring floated outside the frame — was visible in the screenshot and was located and fixed from the image. That is the difference between "the build exited 0" and "the artifact is correct", and it is the check the blocked skill's own capture tool would have provided.</li></ul><h2>Notes</h2><ul><li>Whether a given run of <code>node</code> against a clone is allowed depends on the host's policy and on what the user has named; this lesson is about the correct response to a deny, not a way to avoid one.</li><li>The reporter did not give the exact repository, the full classifier message beyond the quoted fragment, or the Chrome version. Those need reproduction if you must match the behaviour exactly.</li><li>The same pattern generalises to any "I need to execute the thing I was asked to inspect" request: inspect → reimplement the minimum → verify with an independent tool, and escalate to the user only when execution itself is the deliverable.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/agent-permission-classifier-blocks-cloned-repo-code.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/copying-a-platforms-issue-template-pastes-commands-the-target-repo-never-wired-u/">Copying a platform's issue template pastes commands the target repo never wired up</a><span class="n">meta</span></li>
+  <li><a href="/lessons/把答案是给-ppt-用的读成把答案做成-ppt交付形态要在开工前确认/">把「答案是给 PPT 用的」读成「把答案做成 PPT」：交付形态要在开工前确认</a><span class="n">agent</span></li>
+  <li><a href="/lessons/navigating-a-shared-browser-tab-is-a-destructive-action-treat-it-like-deleting-a/">Navigating a shared browser tab is a destructive action — treat it like deleting a file</a><span class="n">agent</span></li>
+  <li><a href="/lessons/agent-error-handling-hi/">एजेंट त्रुटि हैंडलिंग — पुनर्प्रयास और फॉलबैक पैटर्न</a><span class="n">agent</span></li>
+  <li><a href="/lessons/agent-prompt-preset-template-governance/">Prompt Preset Governance: Schema Validation and Immutable Versioning</a><span class="n">agent</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A permission classifier refused to run cloned repo code, so the minimal implementation was written from scratch">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

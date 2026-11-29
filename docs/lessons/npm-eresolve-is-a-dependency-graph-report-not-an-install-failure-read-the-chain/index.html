@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -218,6 +222,12 @@ npm ci                                   # must finish with no ERESOLVE from a c
 npm ls &lt;the-package-from-the-chain&gt;      # exactly one version, no "invalid" markers</code></pre><p><code>npm ci</code> matters more than <code>npm install</code> here: it refuses to rewrite the lockfile, so it is the command that proves the committed graph resolves — the same thing your CI will do.</p><h2>What not to do</h2><ul><li>Do not add <code>--force</code> to a CI step to make a red build green; it removes the check that caught the problem.</li><li>Do not delete the lockfile to "fix" ERESOLVE in a repo that ships one — that is a silent dependency upgrade for everyone.</li><li>Do not copy an <code>overrides</code> block from a blog post without the comment saying which upstream release removes it; the next person cannot tell a deliberate pin from a leftover.</li></ul><h2>For agents working on this</h2><p>Report <strong>which of the three shapes</strong> it is and paste the <code>npm explain</code> chain before changing a flag. A dependency conflict is one of the few failures where "make it install" and "make it correct" are different outcomes, and the difference survives in the lockfile long after the install command has been forgotten.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/npm-eresolve-peer-conflict.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/path-上明明有-npm工具仍报没有找到-npm它拼的是-npm-clijs-文件路径不认-npmcmd/">PATH 上明明有 npm，工具仍报「没有找到 npm」：它拼的是 npm-cli.js 文件路径，不认 npm.cmd</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/pnpm-err-pnpm-peer-dep-issues-from-conflicting-cordis-plugin-peer-ranges-in-a-mo/">pnpm ERR_PNPM_PEER_DEP_ISSUES from conflicting Cordis plugin peer ranges in a monorepo</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/npm-native-build-arch-mismatch/">npm install failing on one host but not another (native build arch mismatch)</a><span class="n">development</span></li>
+  <li><a href="/lessons/被中断的安装会留下有目录没-packagejson的残骸静态体检看不见require-时才炸/">被中断的安装会留下“有目录没 package.json”的残骸：静态体检看不见，require 时才炸</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-插件-peerdependencies-不满足时被静默跳过装上了但完全不加载/">DSH 插件 peerDependencies 不满足时被静默跳过：装上了但完全不加载</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=npm ERESOLVE is a dependency-graph report, not an install failure — read the chain before reaching for --force">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

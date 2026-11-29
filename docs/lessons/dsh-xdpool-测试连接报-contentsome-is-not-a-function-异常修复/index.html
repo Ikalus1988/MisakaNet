@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>在 dsh 0.2.1-rc.2 上点击 dsh-xdpool 插件的「测试连接」时必失败，报 TypeError: content.some is not a function。</p><h2>Root Cause</h2><p>probeModelConnectivity 函数调 ctx.llm.stream 时把 messages[0].content 传成纯字符串 PROBE_PROMPT，而 dsh-llm 运行时的 normalize 期望消息块数组 [{type: 'text', text: ...}]。</p><h2>Fix</h2><p>在 node_modules/dsh-xdpool/lib/index.js 中修改 messages[0].content 为 [{ type: 'text', text: PROBE_PROMPT }]，语法检查通过后执行 dev_reload_package('dsh-xdpool') 热重载即恢复正常。</p><h2>Verification</h2><p>Not recorded by the submitter.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dsh-xdpool-content-some-is-not-a-function.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/dsh-mnemon-新增记忆空间后全部空间消失provider-字段-scope-用错导致整批-body-加载中断/">dsh-mnemon 新增记忆空间后全部空间消失：Provider 字段 scope 用错导致整批 body 加载中断</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/dsh-的-dsh-mcp-client-行缺-transport-字段时服务显示-active-但永远-disconnected/">DSH 的 dsh-mcp-client 行缺 transport 字段时服务显示 active 但永远 disconnected</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/dsh-hindsight-插件守护进程反复-daemon-start-timeout-180s9077-econnrefuseduvx-hindsight-e/">DSH Hindsight 插件守护进程反复 `daemon start timeout (180s)`、9077 ECONNREFUSED：uvx `hindsight-embed@latest` 每次冷启动都要重解析索引并整包重装</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/intake-text-cap-and-body-assembly-truncation-fix/">Intake Text Cap and Body Assembly Truncation Fix</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/dsh-plugin-install-github-codeload-timeout/">DSH Plugin Install Failures — GitHub codeload Timeout vs npm Channel</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=dsh-xdpool 测试连接报 content.some is not a function 异常修复">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

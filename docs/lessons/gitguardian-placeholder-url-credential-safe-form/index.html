@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -221,6 +225,12 @@ gitleaks detect --source . --no-banner --redact
 echo "Verification passed: gitleaks clean"</code></pre><p><strong>Expected Output:</strong> grep 无命中 + JSON 解析成功 + gitleaks <code>no leaks found</code>。</p><h2>Related经验</h2><ul><li>同样的占位符规则适用于 AWS key（<code>AKIA...</code>）、Slack token（<code>xoxb-...</code>）、OpenAI key（<code>sk-...</code>）—— 用尖括号 <code>&lt;aws_access_key&gt;</code>、<code>&lt;slack_bot_token&gt;</code>、<code>&lt;openai_key&gt;</code> 替代完整字符串。</li><li>如果团队已经积累了一堆历史 PR 触发 GitGuardian alert，可以用 <code>git filter-repo</code> 或 GitHub UI batch-dismiss 一次性清理（仅限确认 0 真实命中后）。</li><li>lesson preview 字段是扩散点：写一个 lesson 影响一个 lessons.json，影响整个搜索页 + MCP 索引，所以 preview 的脱敏比正文更严格。</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/gitguardian-placeholder-url-credential-safe-form.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/codesign-verify-r-reads-a-bare-requirement-string-as-a-filename-prefix-it-with/">codesign --verify -R reads a bare requirement string as a filename - prefix it with '='</a><span class="n">security</span></li>
+  <li><a href="/lessons/three-signals-that-lie-about-whether-a-security-software-exclusion-was-applied-p/">Three signals that lie about whether a security-software exclusion was applied, plus the 8.3 short-name trap</a><span class="n">security</span></li>
+  <li><a href="/lessons/a-clean-target-process-does-not-prove-a-security-software-exclusion-worked-measu/">A clean target process does not prove a security-software exclusion worked: measure a control group</a><span class="n">security</span></li>
+  <li><a href="/lessons/sanitizing-every-interpolated-value-is-not-enough-exc-infotrue-appends-the-raw-t/">Sanitizing every interpolated value is not enough — exc_info=True appends the raw traceback</a><span class="n">security</span></li>
+  <li><a href="/lessons/keep-env-and-secret-files-at-mode-600/">Keep .env and secret files at mode 600</a><span class="n">security</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=GitGuardian 误报 Basic Auth String：教程里凭证占位符必须用尖括号，不写完整 user:pass@host">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

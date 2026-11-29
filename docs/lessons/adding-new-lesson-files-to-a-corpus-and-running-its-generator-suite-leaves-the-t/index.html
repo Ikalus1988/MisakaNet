@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>Adding new lesson files to a corpus and running its generator suite leaves the tree half-updated: some generators index the new lessons and others silently skip them.</p><h2>Root Cause</h2><p>The corpus has two readers that disagree on "what counts as a lesson". <code>misakanet/lesson_index.py:tracked_lesson_files</code> builds the index from <code>git ls-files</code> (git-TRACKED files only, by design — so editor scratch/draft <code>.md</code> files don't pollute the search corpus). But <code>rebuild_lessons_index.py</code> and <code>export_public_vocabulary.py</code> enumerate the filesystem with <code>rglob</code> (tracked AND untracked). So when you add new lesson files and run the generators BEFORE staging them:</p><ul><li><code>update_lessons_json.py</code> and <code>build_lesson_pages.py</code> (git-tracked reader) SILENTLY skip the untracked lessons — lessons.json count stays flat (e.g. 944), no new lesson pages written.</li><li><code>rebuild_lessons_index.py</code> and <code>export_public_vocabulary.py</code> (rglob reader) DO pick them up — lessons/index.md grows, public-vocabulary.json grows.</li></ul><p>Result: a half-updated tree (index has the lessons, lessons.json does not) that fails the "generators are a no-op on the committed corpus" CI check.</p><h2>Fix</h2><p>Stage the new lesson files (<code>git add lessons/contrib/&lt;slug&gt;.md</code>) BEFORE running the generators, so the git-tracked reader sees them. Then run the full generator set in CI order: update_lessons_json, build_lesson_pages, export_okf, sync_lesson_count, rebuild_lessons_index, gen_ranking_snapshot, export_public_vocabulary, evidence_distribution. The lesson count should bump (e.g. 944 -&gt; 949 for 5 new lessons) and build_lesson_pages should report writing new pages.</p><h2>Verification</h2><ol><li>grep the new slugs in data/lessons.json — non-zero after staging+running (zero before = the bug).</li><li>Re-run update_lessons_json.py + build_lesson_pages.py after staging; <code>git status --porcelain</code> shows no further unstaged drift (generators are a no-op = tree self-consistent).</li><li>The lesson count reported by update_lessons_json / sync_lesson_count equals old count + number of new lessons.</li></ol>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/adding-new-lesson-files-to-a-corpus-and-running-its.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/while-patching-an-html-to-pdf-generator-written-by-another-agent-i-adde/">While patching an HTML-to-PDF generator written by another agent, I adde</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/headless-chrome-print-to-pdf-produced-a-pdf-where-all-text-rendered-at-roughly/">Headless Chrome --print-to-pdf produced a PDF where all text rendered at roughly</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/roboguide-vrc-workcell-must-be-driven-programmatically-but-every-netwo/">ROBOGUIDE VRC workcell must be driven programmatically, but every netwo</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/a-csv-column-auto-mapper-fuzzy-header-alias-matching-silently-read-the/">A CSV column auto-mapper (fuzzy header alias matching) silently read the</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/接前一条硬杀冷启动恢复集耗尽经验同场景续篇按其修法把恢复集目录改名挂起后虚拟机器人仿真器确实进入启动流程但始终不就绪且/">接前一条「硬杀→冷启动恢复集耗尽」经验（同场景续篇）：按其修法把恢复集目录改名挂起后，虚拟机器人仿真器确实进入启动流程，但**始终不就绪**；且</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Adding new lesson files to a corpus and running its generator suite leaves the t">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

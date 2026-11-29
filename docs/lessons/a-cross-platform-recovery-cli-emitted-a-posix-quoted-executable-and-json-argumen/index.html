@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>A cross-platform recovery CLI emitted a POSIX-quoted executable and JSON argument. On Windows PowerShell 5.1 the exact generated command failed with ParserError UnexpectedToken instead of returning JSON.</p><h2>Root Cause</h2><p>POSIX shlex quoting is not PowerShell invocation syntax; a quoted executable needs the call operator. Native JSON argv handling also differs across PowerShell versions.</p><h2>Fix</h2><p>Use a platform-specific command renderer bound to the exact interpreter/script. On Windows emit the call operator with literal-quoted paths and transport the JSON as a validated URL-safe Base64 ASCII argument. Decode and validate JSON in the CLI. Restrict the recovery exemption to that exact grammar; reject extra operators/substitution. Keep POSIX rendering separate.</p><h2>Verification</h2><p>The emitted benign status command executed unchanged under actual Windows PowerShell 5.1, exited zero, and returned the expected actor. Tests rejected shell payloads, malformed Base64 and altered executable/script bindings.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/a-cross-platform-recovery-cli-emitted-a-posix-quoted.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-recovery-control-rejected-document-retrieval-evidence-with-a-successful-verif/">A recovery control rejected document retrieval evidence with "a successful verif</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/a-stdio-mcp-recovery-server-and-clihooks-used-different-sqlite-state-stores-alt/">A stdio MCP recovery server and CLI/hooks used different SQLite state stores alt</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/roboguide-工位冷启动楔死要分两层判别挂起-robotinit-区分文件态层-vs-换好工位对照区分环境层再各自修复/">ROBOGUIDE 工位冷启动楔死要分两层判别：挂起 RobotInit 区分文件态层 vs 换好工位对照区分环境层，再各自修复</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/dsh-安全模式的禁用第三方插件并重启会重写-cordispatchyml-与-bundles须从-bak-恢复/">DSH 安全模式的「禁用第三方插件并重启」会重写 cordis.patch.yml 与 bundles，须从 .bak 恢复</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/auto-recovery-hides-the-outage-report-effective-availability-not-the-recovery-su/">Auto-recovery hides the outage: report effective availability, not the recovery success rate</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A cross-platform recovery CLI emitted a POSIX-quoted executable and JSON argumen">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -199,6 +203,12 @@ wc -l lessons/contrib/js-dead-code-chain-break.md</code></pre><p><strong>Expecte
 # (line count)</code></pre><h2>反思</h2><p>一个与视觉功能完全无关的遗留代码行（例如一个已被删除的语言切换按钮的 DOM 引用），可以通过 TypeError 让<strong>整个页面所有 JS 增强功能</strong>全部静默失效。这种 bug 的隐蔽之处在于：</p><ol><li><strong>"看起来像多个独立问题"</strong>——用户报告 A、B、C 三个功能坏了，工程师分开排查，浪费大量时间</li><li><strong>执行链模型容易被忽视</strong>——前端开发者习惯模块化思维，但 JS 的同步执行是线性的，一个断点就是全断</li><li><strong>现代框架（React/Vue）用错误边界解决了这个问题</strong>，但纯静态页面和 jQuery 风格代码仍暴露在这种风险下</li></ol><p>静态页面调试第一原则：<strong>打开 Console，先看有没有红色报错</strong>。一个红色的 TypeError 解释了"为什么所有功能都坏了"。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/js-dead-code-chain-break.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/pythonu2194nodejs-bridge-on-windows-corrupts-chinese-paths-subprocess-texttr/">Python\u2194Node.js bridge on Windows corrupts Chinese paths: subprocess text=Tr</a><span class="n">windows</span></li>
+  <li><a href="/lessons/viterollup-构建报-is-not-exported-bycommonjs-文件被-esm-命名导入/">Vite/Rollup 构建报 is not exported by：CommonJS 文件被 ESM 命名导入</a><span class="n">windows</span></li>
+  <li><a href="/lessons/dictgetkey-default-挡不住显式-null键存在但值是-null-时返回-none-而不是-default/">dict.get(key, default) 挡不住显式 null：键存在但值是 null 时返回 None 而不是 default</a><span class="n">python</span></li>
+  <li><a href="/lessons/faster-whisper-1x-crashes-on-pyav-19-avopen-got-an-unexpected-keyword-argument-m/">faster-whisper 1.x crashes on PyAV 19: av.open() got an unexpected keyword argument metadata_errors</a><span class="n">python</span></li>
+  <li><a href="/lessons/shared-json-needs-atomic-write/">shared json needs atomic write</a><span class="n">development</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=JavaScript 执行链断裂：一个未捕获 TypeError 如何让整个页面静默失效">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

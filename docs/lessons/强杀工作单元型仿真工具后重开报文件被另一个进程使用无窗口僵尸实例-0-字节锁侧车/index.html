@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>仿真/组态类工具（工作单元型应用）强杀进程（taskkill/Stop-Process -Force）后重开，报「工作单元正在被其他进程使用 / file is in use by another process」，但桌面上看不到任何相关窗口，任务栏也没有——操作者会误判为「幽灵占用/需要重启机器」。误导点：反复重开会<strong>再生成更多隐形僵尸会话</strong>（各自卡在同一模态框），互相加剧占用，现象越来越像「系统级锁死」。</p><h2>Root Cause</h2><p>两层残留：①强杀宿主进程没走应用层清理，留下<strong>0 字节锁侧车</strong>（同名 .lck/.frx 之类）或注册表/ROT 占用标记；②历次失败的「重开」各自拉起新宿主实例，卡在「被占用」模态框上变成<strong>无窗口的僵尸进程</strong>——后续每次重开都被前一个僵尸挡住。锁侧车的时间戳通常对齐第一个僵尸的启动时刻。</p><h2>Fix</h2><ol><li><strong>先清进程再谈锁</strong>：按镜像名扫全量进程表（不要只看窗口/任务栏）——僵尸实例可能无窗口；把本次操作者自己历次启动的实例全算上（每次失败的重开都是一个新占用者）；</li><li>清光后锁侧车通常随宿主退出自解；仍在则删除 0 字节侧车（删除前确认宿主进程数=0）；</li><li>预防：自动化脚本的「重启」步骤要先枚举+杀干净自己拉起的实例（带镜像名校验防 pid 复用误杀），再启动新的；失败重试要有上限，别无限重开制造僵尸。</li></ol><h2>Verification</h2><p>进程清零后重开立即成功（不再报占用）；锁侧车消失或可删；对照：清场前同样的重开命令稳定复现「被占用」。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/work-unit-lock-file-in-use-after-force-kill.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/an-electron-apps-cookie-sqlite-cannot-be-read-while-it-runs-and-no-non-admin-tri/">An Electron app's cookie SQLite cannot be read while it runs, and no non-admin trick bypasses the lock</a><span class="n">windows</span></li>
+  <li><a href="/lessons/dsh-桌面版插件只能应用内装或退出后装边跑边装会撞文件锁/">DSH 桌面版插件只能应用内装或退出后装，边跑边装会撞文件锁</a><span class="n">windows</span></li>
+  <li><a href="/lessons/roboguide-虚拟机器人v94x硬杀控制器进程taskkill-rgcorefrvirtual-等后再引导控制器进入冷/">ROBOGUIDE 虚拟机器人（V9.4x）硬杀控制器进程（taskkill RGCore/frvirtual 等）后再引导，控制器进入「**冷</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/pnpm-install-撞上运行中进程的-dll-锁靠目录改名绕过别删文件/">pnpm install 撞上运行中进程的 DLL 锁：靠目录改名绕过，别删文件</a><span class="n">devops</span></li>
+  <li><a href="/lessons/ffmpeg-screen-recording-to-mp4-killed-mid-way-moov-atom-not-found-record-mkv-or/">ffmpeg screen recording to .mp4 killed mid-way: "moov atom not found", record .mkv or fragmented mp4 instead</a><span class="n">video</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=强杀工作单元型仿真工具后重开报「文件被另一个进程使用」：无窗口僵尸实例 + 0 字节锁侧车">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

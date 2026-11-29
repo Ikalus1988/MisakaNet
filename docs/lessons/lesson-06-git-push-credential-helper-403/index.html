@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -227,6 +231,12 @@ echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected
     return "OK: PAT order matches expected account"</code></pre><h2>Notes</h2><ul><li>This is a common pattern when developers maintain <strong>multiple GitHub accounts</strong> (work + personal, or shared + bot accounts).</li><li>MisakaNet MEMORY.md records this exact incident on 2026-07-02 23:36 GMT+8 as a recurring footgun.</li><li>Related footguns:<ul><li>"PAT prefix truncation trap" — when displaying PATs (e.g., <code>ghp_&lt;prefix&gt;…</code>), don't copy/paste the truncated version into git remote URL. Use <code>sed</code> to extract the full PAT from <code>~/.git-credentials</code>.</li><li>"Force-push ban on MisakaNet main repo" — never <code>--force</code> to MisakaNet, even when fixing credential issues.</li></ul></li><li>A more robust long-term fix is to use SSH keys instead of PATs (per-account SSH key + <code>~/.ssh/config</code> Host aliases), but PATs are simpler for cron jobs.</li><li>The "denied to OTHER-USER" wording is your strongest signal: it tells you immediately which credential got selected.</li></ul><h2>Related Sources</h2><ul><li>MisakaNet MEMORY.md: ikalus1988 PAT (2026-07-02 23:36 GMT+8) and &lt;user&gt; PAT (2026-07-02 23:36 GMT+8) coexistence</li><li>pr-genius commit history: https://github.com/&lt;user&gt;/pr-genius/commits/main (early commits show multiple "denied to Ikalus1988" → recovery)</li><li>GitHub credential helper docs: https://git-scm.com/docs/gitcredentials</li><li>MisakaNet lesson (similar): <code>lessons/contrib/deepseek-tui-write-file-sandbox-worktree-git-path.md</code> (mentions <code>git push</code> PAT URL pattern)</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/lesson-06-git-push-credential-helper-403.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/lesson-07-uv-venv-seed-fix-no-pip/">Ubuntu WSL Python venv Missing pip — uv venv --seed Fixes Without sudo</a><span class="n">devops</span></li>
+  <li><a href="/lessons/lesson-08-pip-https-proxy-clash/">pip install HTTPS Timeout from WSL — Prepend HTTPS_PROXY=http://172.19.128.1:7890</a><span class="n">devops</span></li>
+  <li><a href="/lessons/lesson-09-v2ex-api-show-endpoint-unstable/">V2EX API /api/topics/show.json Unstable — Use r.jina.ai Instead</a><span class="n">scraping</span></li>
+  <li><a href="/lessons/lesson-10-agent-reach-doctor-baseline/">Agent-Reach v1.5.0 doctor Baseline: 4/15 Channels Available Without Login</a><span class="n">development</span></li>
+  <li><a href="/lessons/git-credential-helper-gh-path-mismatch/">gh credential helper 路径Error导致 git push 静默失败</a><span class="n">git</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Git Push to Fork Repo: 'Permission Denied to Other User' — Wrong PAT Selected by Helper">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

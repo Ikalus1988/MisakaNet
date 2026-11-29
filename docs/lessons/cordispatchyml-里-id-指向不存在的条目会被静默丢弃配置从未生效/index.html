@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -200,6 +204,12 @@
         model: &lt;model-id&gt;</code></pre><p>改完没有报错、没有警告，但行为完全没变：依赖这份配置的调用仍然报 not allowed，像是这条 patch 从未存在。</p><h2>Root Cause</h2><p>cordis loader 的 patch 有<strong>两种语义</strong>：</p><ul><li><code>- id:</code> 只<strong>覆盖已存在</strong>的 Loader 条目；</li><li><code>- insert:</code> 才<strong>插入新条目</strong>。</li></ul><p>当目标 id 在 bundle 层（例如 <code>@deepseek-ai/dsh-base</code> 自带的 <code>cordis.patch.yml</code>）里根本没有时，<code>- id:</code> 形式匹配不到任何行，patch 被<strong>静默丢弃</strong>——没有报错、没有警告，配置因此从未加载。本例中 dsh-base 的 patch 并未注册该 id，profile 里那条授权配置一直是空转的。</p><h2>Fix</h2><ol><li>先确认目标 id 在 bundle 层到底有没有：有就继续用 <code>- id:</code> 覆盖，没有就改用 <code>- insert:</code>。</li><li>改成 <code>- insert:</code> 块，把 <code>id</code> / <code>name</code> / <code>config</code> 整体缩进进去。</li><li>只在 profile 根目录留一份 patch；bundle 层不重复声明同一个 id（重复 <code>insert</code> 同 id 会冲突）。</li></ol><h2>Verification</h2><ol><li>让插件对外暴露一个自证点（临时 debug 路由或日志），确认它的服务真的注册了——只看配置文件内容不算验证。</li><li>触发一次依赖该配置的调用（本例：新建会话后调子代理），不再报 not allowed。</li><li>注意依赖 <code>agent/created</code> 写入的策略只对<strong>新建会话</strong>生效；恢复的旧会话仍然拿不到，验证必须开新会话。</li></ol>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/cordis-patch-里-id-指向不存在的行会被静默丢弃配置从未生效.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/dsh-插件配置写进-cordispatchyml-却不生效id-必须是插件的-export-const-name不是包名/">DSH 插件配置写进 cordis.patch.yml 却不生效：id 必须是插件的 export const name，不是包名</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-里两个-bundle-patch-的-id-撞车会互相覆盖且-pnpm-重装抹掉本地修复/">DSH 里两个 bundle patch 的 id 撞车会互相覆盖，且 pnpm 重装抹掉本地修复</a><span class="n">devops</span></li>
+  <li><a href="/lessons/a-cordis-plugin-listing-a-service-that-never-appears-in-inject-silently-never-ru/">A cordis plugin listing a service that never appears in inject() silently never runs</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/只在-cordispatchyml-里-insert-的客户端插件host-半能跑浏览器侧-tab-永远不出现/">只在 cordis.patch.yml 里 insert 的客户端插件：host 半能跑，浏览器侧 tab 永远不出现</a><span class="n">devops</span></li>
+  <li><a href="/lessons/cordis-patch-的-js-表达式里-windows-反斜杠会被-js-吃掉/">cordis patch 的 !!js 表达式里 Windows 反斜杠会被 JS 吃掉</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=cordis.patch.yml 里 `- id:` 指向不存在的条目会被静默丢弃：配置从未生效">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -201,6 +205,12 @@ STOR ... -&gt; 226 Binary Transfer complete
 log      -&gt; no cptable_expand, no OS -145</code></pre><p><code>550</code> or a timeout on the probe means "refused", which is a safe answer. A listing is never a valid way to test writability: on this device it is the test that causes the failure.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/an-embedded-controller-ftp-listing-can-be-the-operation-that-kills-it.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/roboguide-虚拟机器人v94x硬杀控制器进程taskkill-rgcorefrvirtual-等后再引导控制器进入冷/">ROBOGUIDE 虚拟机器人（V9.4x）硬杀控制器进程（taskkill RGCore/frvirtual 等）后再引导，控制器进入「**冷</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/in-roboguide-vrc-a-batch-of-single-pose-karel-positioning-programs-mo/">In ROBOGUIDE VRC, a batch of single-pose KAREL positioning programs (MO</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/roboguide-工位文件-frw-被外部编辑如改-xml-userframes-坐标后该工位每次引导必楔死rgcore-存活但冻在-frmspla/">ROBOGUIDE 工位文件 .frw 被外部编辑（如改 XML UserFrames 坐标）后，该工位每次引导必楔死：RGCore 存活但冻在 frmSpla</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/accepted-is-not-executed-measure-readiness-at-the-layer-that-will-do-the-work/">Accepted is not executed: measure readiness at the layer that will do the work</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/sizes-on-an-embedded-file-device-are-metadata-not-bytes-verify-transfers-by-what/">Sizes on an embedded file device are metadata, not bytes — verify transfers by what landed</a><span class="n">fanuc</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Listing a directory on an embedded controller can be the one operation that kills it">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@ mkdir -p "$APP/zh-Hans.lproj"
 printf '"CFBundleDisplayName" = "百度探针";\n' &gt; "$APP/zh-Hans.lproj/InfoPlist.strings"</code></pre><p>同理 <code>CFBundleName</code> / <code>CFBundleExecutable</code> / <code>CFBundleIdentifier</code> 也必须是 ASCII；但 <code>NSLocationWhenInUseUsageDescription</code> 这类描述文案写中文没关系——只有「标识符性质」的字段受限。</p><p>教训：<strong>「已经有脚本做过的事」，新脚本必须照抄，不能凭记忆手敲</strong>。判据很简单——手敲的打包命令里没有 <code>plutil -replace CFBundleDisplayName</code> 这一行，就一定会踩。</p><h2>Verification</h2><p>打包脚本结尾校验显示名是纯 ASCII，不是就 <code>exit 1</code>（探针的 pack-ipa.sh 已加）；装好后桌面仍显示中文名。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/自签包的-cfbundledisplayname-必须是-ascii中文名签不了名同一个坑第二次又犯.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/sidestore-报-an-invalid-value-冲出马路-was-provided-for-the-parameter-appidname/">SideStore 报 An invalid value '冲出马路' was provided for the parameter 'appIdName'</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/开发签名-ipa-自签-ipa去签名要做四件事缺一个-sidestore-就报错/">开发签名 ipa ≠ 自签 ipa：去签名要做四件事，缺一个 SideStore 就报错</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/自签名后算路报-10008-invalid-user-scode高德-key-按-bundle-id-鉴权底图却还能显示/">自签名后算路报 10008 INVALID_USER_SCODE：高德 key 按 Bundle ID 鉴权，底图却还能显示</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/two-files-hold-the-version-the-deploy-bumps-one-and-the-health-check-reads-the-o/">Two files hold the version, the deploy bumps one, and the health check reads the other</a><span class="n">devops</span></li>
+  <li><a href="/lessons/工业机器人-ascii二进制编译器两级判据全绿补缺口语句的编码却是错的/">工业机器人 ASCII↔二进制编译器：两级判据全绿，补缺口语句的编码却是错的</a><span class="n">fanuc</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=自签包的 CFBundleDisplayName 必须是 ASCII：中文名签不了名（同一个坑第二次又犯）">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

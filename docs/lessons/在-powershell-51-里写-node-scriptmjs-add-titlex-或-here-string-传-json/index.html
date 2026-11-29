@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>在 PowerShell 5.1 里写 <code>node script.mjs --add '{"title":"x"}'</code> 或 here-string 传 JSON，node 收到的 argv 变成 <code>{title:x}</code> —— 双引号被剥掉，JSON.parse 抛 SyntaxError: Expected property name or '}' in JSON at position 1。看起来像脚本 bug，实际是 PowerShell 的参数传递层把引号吃掉了。</p><h2>Root Cause</h2><p>PowerShell 会把命令行参数重新拼接解释，双引号在传给原生 exe 时被剥掉；单引号、here-string 也救不了——引号不进入 argv。</p><h2>Fix</h2><p>不要用命令行传 JSON：把 JSON 写进临时文件，传文件路径（`--add @&lt;PATH&gt; readFileSync 再 JSON.parse。同理适用于任何『把结构化数据喂给命令行程序』的场景。</p><h2>Verification</h2><p>同一份 JSON 用 @file 方式传入，脚本解析成功并返回 added: &lt;id&gt;；不再出现 SyntaxError。</p><p>同一份 JSON 用 @file 方式传入，脚本解析成功并返回 added: &lt;id&gt;；不再出现 SyntaxError。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/在-powershell-51-里写-node-scriptmjs-add-titlex-或-here-string.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/用-powershell-对源码做批量字符串替换后中文注释全部变乱码且部分代码行凭空消失下一行被并进了注释里例如-const-k-整行/">用 PowerShell 对源码做批量字符串替换后：中文注释全部变乱码，且部分代码行凭空消失——下一行被并进了注释里（例如 `const k = ...` 整行</a><span class="n">windows</span></li>
+  <li><a href="/lessons/症状-在-powershell-里用-yt-dlp-bilisearch5关键词-print-titles-抓搜索结果标题里的中/">Windows 版 yt-dlp 走 GBK 控制台：PowerShell 里抓到的中文标题全部变成 U+FFFD</a><span class="n">windows</span></li>
+  <li><a href="/lessons/powershell-51-decodes-a-bom-less-utf-8-ps1-as-ansigbk-so-non-ascii-becomes-bogus/">PowerShell 5.1 decodes a BOM-less UTF-8 .ps1 as ANSI/GBK, so non-ASCII becomes bogus parse errors</a><span class="n">windows</span></li>
+  <li><a href="/lessons/powershell-inline-e-payload-eats-backslashes-collapsing-a-windows-path-into-one/">PowerShell inline -e payload eats backslashes, collapsing a Windows path into one token</a><span class="n">devops</span></li>
+  <li><a href="/lessons/gui-截图验收批量出图中途机器自动锁屏copyfromscreenpowershell-全程无报错10-张验收截图全部拍成锁屏壁纸脚本报成功假/">GUI 截图验收批量出图中途机器自动锁屏：CopyFromScreen/PowerShell 全程无报错，10 张「验收截图」全部拍成锁屏壁纸，脚本报成功——假</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=在 PowerShell 5.1 里写 `node script.mjs --add '{"title":"x"}'` 或 here-string 传 JSON">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -206,6 +210,12 @@ PXPMON PMON Connected to TP 127.0.0.1:50005  +15</code></pre><p>随后连环 abo
    Select-String -Path '.\Robot_1\logfile.txt' -Pattern 'Memory access violation','OS  -145'</code></pre><ol><li>需要<strong>登录</strong>控制器时（SMON 等），只在已知不会触发崩溃的环境操作；本环境 SMON 需口令，口令不写入任何记录。</li><li>真正的根治仍是给 FANUC 目录加注入排除白名单（原 lesson 第五步）。</li></ol><p><strong>诊断伦理（额外教训）</strong>：在"观测会改变系统状态"的故障上，先做只读观测，再决定是否交互；一旦发现交互会致崩，立即停止并记录，不要继续试其他端口。把"排除端口 22 没崩"当成"环境正常"会掩盖真正的结论——本例所有回环端口共享同一条崩溃路径。</p><h2>Verification</h2><p><strong>判定是诊断动作触发而非自然崩溃：</strong></p><ul><li>崩溃时间戳紧随某次本地 TCP 连接（秒级）</li><li>崩溃前 logfile 无新增签名、进程 CPU/内存正常增长</li><li>崩溃后立即出现 <code>PMON Connected to TP 127.0.0.1:50005</code> ×≥15 与 <code>OS  -145</code></li></ul><p><strong>判定已停止触发：</strong></p><ul><li>仅做只读观测（读文件、查监听表）时，logfile 签名计数长时间零增量</li></ul><p><strong>实测对照</strong>：15:06 启动后仅只读观测，11 分钟零签名；15:17:4x 发起 FTP 探测，15:17:51 崩溃（间隔 &lt;15 秒）。</p><p>Source: FRVRC V9.40 / ROBOGUIDE V9.40179.0.4，服务清单 <code>&lt;工作单元&gt;/Robot_1/services.txt</code>。</p><h2>Notes</h2><ul><li><strong>适用前提</strong>：本条根因归属于"用户态注入 + WFP 内核过滤 + EDR 内核驱动"三层组合。没有这三层防护的工控站不会复现；但"排查时先只读观测、别拿 TCP 探测去确认服务"这条纪律在任何环境都成立。</li><li>触发面比原 lesson 描述更宽：原 lesson 把触发写成"示教器/iPendant 断开重连""<code>tpconn 0</code>""UI 切换本地↔远程示教器"，实测诊断端口探测同样触发。</li><li>崩溃前 CPU 正常爬升、内存正常，正是"控制器还活着"的证据——也正因如此，诊断者容易放心地去连接它。</li><li>相关：<code>fanuc-rgcore-hang-endpoint-security-injection</code>（根因与分层定位、干净断电复位、白名单）。</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/fanuc-rgcore-diagnostic-probe-triggers-controller-crash.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/fanuc-客户端假活排查装有-dlpedr-的工控站上分层定位注入与内核过滤/">FANUC 客户端假活排查：装有 DLP/EDR 的工控站上分层定位注入与内核过滤</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/a-confirmed-injection-exclusion-is-not-the-fix-three-security-layers-need-three/">A confirmed injection exclusion is not the fix: three security layers need three separate proofs</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/reopening-the-workcell-is-itself-a-trigger-avoiding-tpconn-does-not-stop-the-pmo/">Reopening the workcell is itself a trigger: avoiding tpconn does not stop the PMON reconnect storm</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/roboguide-wont-open-a-workcell-after-reinstall-the-frvrc-version-its-backupversi/">ROBOGUIDE won't open a workcell after reinstall: the FRVRC version its BackupVersion names is missing</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/fanuc-roboguide-frvrc-auto-backup-fails-on-every-restart-file-077-file-079-file/">FANUC ROBOGUIDE FRVRC auto backup fails on every restart — FILE-077 / FILE-079 / FILE-031</a><span class="n">fanuc</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=FANUC 虚拟控制器诊断纪律：对回环端口的 TCP 探测会亲手把控制器弄崩">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

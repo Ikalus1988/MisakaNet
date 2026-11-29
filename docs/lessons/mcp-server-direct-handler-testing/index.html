@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -234,6 +238,12 @@ python3 -c 'import sys; print(sys.version)'</code></pre><p><strong>Expected Outp
 3.</code></pre><h2>Why it matters</h2><p>MCP（Model Context Protocol）是 AI 工具集成的标准协议。直接测试 handler 比端到端测试快 10 倍，且不需要完整运行环境。这个模式适用于任何 JSON-RPC 服务：直接调用 dispatcher 函数，跳过传输层。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/mcp-server-direct-handler-testing.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/mcp-server-testing-patterns-ru/">Паттерны тестирования MCP серверов — прямой вызов обработчика</a><span class="n">development</span></li>
+  <li><a href="/lessons/a-doc-link-to-the-runs-own-output-is-not-a-broken-link-validate-against-declared/">A doc link to the run's own output is not a broken link: validate against declared outputs, then re-check after writing</a><span class="n">development</span></li>
+  <li><a href="/lessons/mcp-toolscall-envelope-a-list-result-is-one-content-item-per-element-not-one-jso/">MCP tools/call envelope: a list result is one `content[]` item per element, not one JSON array in `content[0]`</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/verify-import-paths-after-refactoring-python-modules/">Verify Import Paths After Refactoring Python Modules</a><span class="n">python</span></li>
+  <li><a href="/lessons/relative-path-command-retry-loop-no-such-file-or-directory-means-the-shell-is-in/">Relative-path command retry loop — No such file or directory means the shell is in the wrong directory</a><span class="n">development</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=MCP Server 测试 — 直接调用 handler 跳过 stdio 传输">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>ROBOGUIDE（FANUC 离线仿真）GUI 菜单「示教→创建TP程序」生成并加载新程序时报错：弹窗「错误 加载 program XXX — No destination device or path」，状态栏 <code>OPTN-007 Unauthorized: 'R507 Ascii Upload'</code>，程序不入册。控制器上该选项在订单文件里「有行」但未授权（软选项装了没功能密钥）。</p><h2>Root Cause</h2><p>GUI 的程序生成走内部 SimPRO 管线（fblnGenerateAndLoadNewProgram）：PC 侧生成 .TP 后经 <strong>ASCII Upload（R507 选项）</strong> 传入控制器——R507 未授权即整链断（OPTN-007）。注意与 FTP 上传的 550 No destination device or path（路径层问题）区分：同文案不同通道不同根因。失败后 GUI 还会留「鬼影选择」（msubSelectTPProgram 对幽灵程序反复报 Program does not exist），任何程序菜单动作都触发循环报错。</p><h2>Fix</h2><p>改走 <strong>TP 屏（示教器）本侧创建</strong>：SELECT 屏 → CREATE 软键 → 输名 → ENTER → EDIT——这是控制器内部创建，<strong>不经过 ASCII Upload，不吃 R507</strong>。鬼影选择清法=重启 GUI（或选一个真实程序顶掉）。</p><h2>Verification</h2><p>TP 路线全链实测：新建（SHOW PROGS +1）→ 编辑插入指令（Lines 0→1）→ 复制行（EDCMD Copy/Cut/Paste，Lines 1→2）→ 运行（SHIFT+FWD，副作用寄存器回读 0→1）。四步判据全部成立。</p><p>SHOW PROGS +1 / Lines 0→1→2 / 寄存器副作用 0→1 四步判据</p><p><strong>Matched lesson (not helpful):</strong> <code>problem-向-fanuc-虚拟真机器人-ftp-上传程序文件md-设备时-550</code></p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/roboguidefanuc-离线仿真gui.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/症状一个-windows-原生-gui-自动化工具仓库的-ci-门github-actions在-ubuntu-latest-上全红而同样的命令在开发机/">症状：一个 Windows 原生 GUI 自动化工具仓库的 CI 门（GitHub Actions）在 ubuntu-latest 上全红，而同样的命令在开发机</a><span class="n">windows</span></li>
+  <li><a href="/lessons/problem-feishu-文档-doc-update-的-select-title-按标题替换章节时返回-no-heading-found-match/">feishu doc_update 的 select_title 匹配的是标题的原始 markdown（含行内标记），不是 outline 里的显示文本</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/problem-某飞书文档-mcp-的-doc-updateselect-匹配-replaceinsertdelete在改结构化文档时大面积no/">结构化文档按显示文本 select 必然落空：标题被拍平成正文、加粗段落匹配不上、图片题注够不到</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/用-egoagent-浏览器做扫码登录流程时二维码截图给用户扫用户回来时二维码永远已失效再想复用那个标签页时报-no-active-tab-to/">用 ego/agent 浏览器做「扫码登录」流程时，二维码截图给用户扫，用户回来时二维码永远已失效；再想复用那个标签页时报 `no active tab to</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/roboguide-虚拟机器人v94x硬杀控制器进程taskkill-rgcorefrvirtual-等后再引导控制器进入冷/">ROBOGUIDE 虚拟机器人（V9.4x）硬杀控制器进程（taskkill RGCore/frvirtual 等）后再引导，控制器进入「**冷</a><span class="n">fanuc</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=ROBOGUIDE 示教→创建TP程序 报「No destination」：程序生成后未加载到控制器">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -202,6 +206,12 @@ for i in range(N):
     sleep(interval)</code></pre><h3>Step 1 — wait for the truncation, not a fixed sleep</h3><p>A fixed sleep is a guess about how long the rewrite takes; the length drop is the event itself, so polling for it is what makes the baseline correct rather than lucky.</p><h3>Step 2 — record both the first trigger signature and the first crash signature</h3><p>The gap between the two is evidence in its own right: here the trigger signature appeared about 30 s before the crash, and that ordering points back at the trigger mechanism, which is more useful than a single crash timestamp.</p><h3>Step 3 — keep the raw per-sample table</h3><p>Both rounds, the truth was in the table and the summary fields were the wrong part. Treat the raw samples as the single source of truth and the summary as a view over them.</p><h2>Verification</h2><p>Re-run the same scene after the fix:</p><ul><li>the baseline row reads all zeros (<code>crash: 0, os145: 0, ...</code>), not the old session's cumulative values;</li><li>event counts over the window are monotone non-decreasing;</li><li>a crash-free window reports <code>delta: 0</code>, never a negative number;</li><li>the first-crash time is either a concrete second or an explicit "none", and it agrees with the raw table.</li></ul><p>Reported criteria; not re-run in this repository. The real log path and the meaning of the other counters (<code>os145</code> among them) were not given — 报料者未给出，需复现确认.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/log-baseline-before-rewrite-negative-crash-delta.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/classify-a-crash-by-its-signature-first-and-only-then-by-its-rate-two-rounds-can/">Classify a crash by its signature first, and only then by its rate: two rounds cannot call it flaky</a><span class="n">testing</span></li>
+  <li><a href="/lessons/a-hand-written-allowed-set-verification-that-feeds-its-own-assumption-back-to-it/">A hand-written allowed set: verification that feeds its own assumption back to itself</a><span class="n">testing</span></li>
+  <li><a href="/lessons/a-sample-counter-incremented-before-the-lookup-check-certified-61-tests-that-nev/">A sample counter incremented before the lookup check certified 61 tests that never ran</a><span class="n">testing</span></li>
+  <li><a href="/lessons/roboguide-虚拟机器人v94x硬杀控制器进程taskkill-rgcorefrvirtual-等后再引导控制器进入冷/">ROBOGUIDE 虚拟机器人（V9.4x）硬杀控制器进程（taskkill RGCore/frvirtual 等）后再引导，控制器进入「**冷</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/in-roboguide-vrc-a-batch-of-single-pose-karel-positioning-programs-mo/">In ROBOGUIDE VRC, a batch of single-pose KAREL positioning programs (MO</a><span class="n">fanuc</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A baseline captured before the log rewrite turns crash deltas negative and hides the first crash">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

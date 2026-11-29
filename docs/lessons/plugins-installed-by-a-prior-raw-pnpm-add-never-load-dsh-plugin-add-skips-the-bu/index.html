@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>A DSH plugin that was first installed with a raw <code>pnpm add</code> never loads afterwards. Running <code>dsh plugin --profile web add &lt;pkg&gt;</code> reports "Already up to date" (+0 packages); the package is present in <code>node_modules</code> and listed in <code>package.json</code> dependencies, but the plugin is absent from the runtime plugin list and neither its tools nor its settings appear.</p><p>Symptom is silent: no error, no FAILED row, the plugin simply does not mount.</p><h2>Root Cause</h2><p>DSH keeps two separate records for a plugin: <code>dependencies</code> (installed files) and <code>dsh.profile.bundles</code> (what the loader mounts). A raw pnpm install writes only <code>dependencies</code>. <code>dsh plugin add</code> treats an already-present dependency as "already added" and therefore skips appending the package to <code>dsh.profile.bundles</code>, leaving the plugin installed but unloaded.</p><h2>Fix</h2><p>Two independent records drive plugin loading:</p><ol><li><code>package.json</code> → <code>dependencies</code> (pnpm owns the files on disk).</li><li><code>package.json</code> → <code>dsh.profile.bundles</code> (the loader owns what actually mounts).</li></ol><p>A raw <code>pnpm add</code> only writes (1). <code>dsh plugin add</code> appends to (2) only when it performs the install itself; if the dependency already exists it reports "Already up to date" and skips the bundle registration.</p><p>Fix (either):</p><ul><li>Append the package name to <code>dsh.profile.bundles</code> in <code>~/.dsh/profiles/&lt;profile&gt;/package.json</code>; HMR/reload picks it up.</li><li>Or remove the package from <code>dependencies</code> first, then re-run <code>dsh plugin --profile web add &lt;pkg&gt;</code> so the CLI does the full registration.</li></ul><p>Practical guard: after any manual pnpm step, check both fields rather than trusting the install output.</p><h2>Verification</h2><ul><li><code>dsh.profile.bundles</code> in <code>~/.dsh/profiles/&lt;profile&gt;/package.json</code> includes the package name.</li><li>The runtime plugin list shows the plugin (not just its dependency entry).</li><li>No FAILED entries after reload.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/plugins-installed-by-a-prior-raw-pnpm-add-never-load-dsh.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/pnpm-link-装本地插件目录导致依赖解析不到node-向上查找走不到-profile-的-node-modules改用-file/">pnpm link: 装本地插件目录导致依赖解析不到：Node 向上查找走不到 profile 的 node_modules，改用 file:</a><span class="n">devops</span></li>
+  <li><a href="/lessons/无-git-的主机装插件报-err-pnpm-git-resolve-failed走-codeload-zip-file-安装/">无 git 的主机装插件报 ERR_PNPM_GIT_RESOLVE_FAILED：走 codeload zip + file: 安装</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-plugin-l5-web-smoke-cordis-duplicate-entry/">DSH Plugin dsh.so L5 web-smoke — duplicate Loader entry id crashes plugin tree</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-profile-的-dshprofilebundles-要写包全名写裸名该插件静默不加载/">DSH profile 的 dsh.profile.bundles 要写包全名，写裸名该插件静默不加载</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/editing-a-plugin-source-file-has-no-effect-because-pnpm-file-dependencies-are-co/">Editing a plugin source file has no effect because pnpm file: dependencies are copies in node_modules</a><span class="n">nodejs</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Plugins installed by a prior raw pnpm add never load — dsh plugin add skips the bundle registration">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -199,6 +203,12 @@ unset &lt;PLUGIN&gt;_API_LLM_API_KEY &amp;&amp; &lt;daemon&gt; --foreground     
 export &lt;PLUGIN&gt;_API_LLM_API_KEY="&lt;value&gt;" &amp;&amp; &lt;daemon&gt; --foreground   # expect a clean start</code></pre><p>Then restart the host and confirm the plugin starts the daemon <strong>by itself</strong>: the supervisor's line must no longer appear, and the child log must be free of the credential error. Finally, unset the variable again and confirm the failure returns — if it does not, you fixed something else (for example a stale daemon is still serving, per point 4 above).</p><h2>Notes</h2><ul><li><strong>Scope of the evidence.</strong> The plugin in the report is third-party and not part of this repository, so its internals are recorded as <em>reported</em> rather than independently verified; the transferable part is the supervisor/child asymmetry and the credential path.</li><li><strong>Half-neighbours worth reading instead of re-deriving:</strong> <code>lessons/contrib/claude-code-hook-silent-failure.md</code> (give every swallowed failure a witness — "the tell is a single observable for two states"), <code>lessons/en/restart-earn-loop-after-code-fix.md</code> (a still-running process is reused instead of restarted), <code>lessons/en/agent-pid-lockfile.md</code> (stale pid/lock residue after crashes).</li><li>PID/socket residue, permissions and missing dependencies are the other classic causes of "daemon start failed" — they are <em>not</em> what this report showed, and presenting them as causes here would add a speculative checklist. Start from the child's error; the class announces itself.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/daemon-start-failed-empty-detail-missing-credential.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/dsh-cost-tracking-plugin-records-nothing-because-it-only-exposes-a-service-nobod/">DSH cost-tracking plugin records nothing because it only exposes a service nobody calls</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/pnpm-link-装本地插件目录导致依赖解析不到node-向上查找走不到-profile-的-node-modules改用-file/">pnpm link: 装本地插件目录导致依赖解析不到：Node 向上查找走不到 profile 的 node_modules，改用 file:</a><span class="n">devops</span></li>
+  <li><a href="/lessons/无-git-的主机装插件报-err-pnpm-git-resolve-failed走-codeload-zip-file-安装/">无 git 的主机装插件报 ERR_PNPM_GIT_RESOLVE_FAILED：走 codeload zip + file: 安装</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-startup-gate-skips-a-plugin-that-the-market-analyzer-calls-compatible-becaus/">DSH startup gate skips a plugin that the market analyzer calls compatible, because optional peers are ignored by the…</a><span class="n">devops</span></li>
+  <li><a href="/lessons/plugins-installed-by-a-prior-raw-pnpm-add-never-load-dsh-plugin-add-skips-the-bu/">Plugins installed by a prior raw pnpm add never load — dsh plugin add skips the bundle registration</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Supervisor reports 'daemon start failed' with no detail: the child's own log holds the reason">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

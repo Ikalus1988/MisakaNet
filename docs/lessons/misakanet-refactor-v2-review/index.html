@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@ wc -l lessons/contrib/misakanet-refactor-v2-review.md</code></pre><p><strong>Exp
 # (line count)</code></pre><h2>Completed（搜索结果质量评分）</h2><p>分数条（██████░░ 78%）、关键词高亮（ANSI 黄色）、内容预览——在 v2 重构第三轮已全部实现。当前 search_knowledge.py 的输出包含这三项。</p><h2>Results</h2><ul><li>hub/misaka_hub.py：363→172 行</li><li>新增 10 个脚本（contribute / setup / score_lessons / referral / profile 等）</li><li>归档 3 个死模块</li><li>README 新增演示 GIF + SVG banner</li><li>lessons 从 9→185 篇</li></ul><h2>Lessons Learned</h2><ol><li><strong>先砍后加</strong> —— 减法比加法更能提升项目档次。砍掉 A2A/飞书 WS 后，MisakaNet 的定位反而更清晰了</li><li><strong>搜索体验是图书馆的生命线</strong> —— 从纯文本列表到预览+高亮+进度条，用户感知的变化最大，改动量却最小</li><li><strong>像素画不要手写 SVG</strong> —— 用现成素材或专业工具</li><li><strong>VHS 录屏比 GIF 工具好用</strong> —— 精确、可复现、Git 可跟踪，适合开源项目演示</li></ol>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/misakanet-refactor-v2-review.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/misakanet-heal-engine-bootstrap-workflow/">MisakaNet --heal Engine Bootstrap Workflow</a><span class="n">meta</span></li>
+  <li><a href="/lessons/misakanet-heal-ux-gap-queue-lesson-flag-mismatch/">MisakaNet --heal UX Gap — Suggested queue_lesson.py Command Uses Wrong Flag</a><span class="n">meta</span></li>
+  <li><a href="/lessons/oss-refactor-lessons/">oss refactor lessons</a><span class="n">meta</span></li>
+  <li><a href="/lessons/章节重组后交叉引用全部悬空重构前先提取引用图收尾用差集断言卡住/">章节重组后交叉引用全部悬空：重构前先提取引用图，收尾用差集断言卡住</a><span class="n">development</span></li>
+  <li><a href="/lessons/用脚本按大括号配对替换-js-函数模板字符串里的-会把配对带偏整份文件被截断/">用脚本按大括号配对替换 JS 函数：模板字符串里的 ${} 会把配对带偏，整份文件被截断</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=misakanet refactor v2 review">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

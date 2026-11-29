@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>桌面应用（多副本共存、共享同一配置目录）新增跨版本判定字段（如「本机见过的最高版本」）后： 新版本写入的字段，只要任何一个旧版本副本运行一次就从状态文件消失——判定依据被旧副本自己 擦掉，依附它的功能（旧副本事件标记）永远不生效。复现实验三步：新版本跑一次字段在 → 旧版本 跑一次字段消失 → 新版本再跑又写回。</p><h2>Root Cause</h2><p>旧版本的反序列化结构只认识当年那几个字段；它每次运行都「读整个状态 → 改自己的字段 → 整文件 写回」，serde 对未知字段默认丢弃 → 新版本新增的任何字段都会被旧副本的写回抹掉。前向兼容坑： 加字段时没人会想到已发出、改不了的旧二进制会当橡皮擦。同坑会命中以后新增的任何状态字段。</p><h2>Fix</h2><p>双层：</p><ol><li>未知字段保底（结构性，root cause）：状态结构加 <code>#[serde(flatten)] extra: Map&lt;String, Value&gt;</code></li></ol><p>（serde）或等价机制——读入时收集不认识的字段、写回时原样带回；新版本之间互不伤害（救不了 已发出的旧二进制，但影响面随旧副本退场收敛）。</p><ol><li>关键数据独立文件（免疫层）：跨版本判定必须依赖的数据（如最高版本记录）双写到旧版本根本</li></ol><p>不认识的独立文件（如 telemetry-maxver.json）——旧副本不会碰它。判定读 max(独立文件, state 字段) 并把值救回 state 字段（给只认 state 的中间版本读），写回双写。</p><h2>Verification</h2><ul><li>回归一：state JSON 带未知字段（含嵌套）→ 本版本 load/save 往返后未知字段原样还在；</li><li>回归二：模拟旧副本写回（只含它认识的字段的 JSON 覆盖 state 文件）→ 判定仍从独立文件取到</li></ul><p>最高版本、判出旧副本、并把 state 字段救回；</p><ul><li>回归三：只有 state 字段、无独立文件（存量数据迁移）→ 判定正确、独立文件被补齐。</li></ul><p>判据：单测全绿（新增 3 条回归用例，含「旧副本抹除后仍判出 stale」——照多副本复现步骤写）。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/旧副本每次写回都抹掉新版本加的字段未知字段要原样带回关键数据要独.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/buildrs-that-only-watches-itself-keeps-serving-a-stale-git-hash-after-every-comm/">build.rs that only watches itself keeps serving a stale GIT_HASH after every commit</a><span class="n">development</span></li>
+  <li><a href="/lessons/rust-fsread-to-string-rejects-non-utf-8-bytes-while-node-fsreadfilesync-utf8-rep/">Rust fs::read_to_string rejects non-UTF-8 bytes while Node fs.readFileSync utf8 replaces them</a><span class="n">development</span></li>
+  <li><a href="/lessons/pip-install-agentcap-gets-a-different-project-huggingfaceagentcap-is-a-rust-bina/">pip install agentcap gets a different project — huggingface/agentcap is a Rust binary</a><span class="n">development</span></li>
+  <li><a href="/lessons/tauri-v1-expects-js-camelcase-argument-keys-so-an-invoke-with-snake-case-fails-a/">Tauri v1 expects JS camelCase argument keys, so an invoke with snake_case fails as missing required key</a><span class="n">frontend</span></li>
+  <li><a href="/lessons/godot-无头自检永远不出结果行只能手动-kill-pid/">Godot 无头自检永远不出结果行，只能手动 kill PID</a><span class="n">development</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=旧副本每次写回都抹掉新版本加的字段：未知字段要原样带回，关键数据要独立落盘">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

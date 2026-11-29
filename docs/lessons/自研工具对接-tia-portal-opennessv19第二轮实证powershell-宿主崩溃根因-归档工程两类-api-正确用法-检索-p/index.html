@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>自研工具对接 TIA Portal Openness（V19）第二轮实证：PowerShell 宿主崩溃根因 + 归档/工程两类 API 正确用法 + 检索 PlcSoftware 的官方路径。</p><h2>Root Cause</h2><ol><li><strong>PowerShell 承载 TiaPortal 必栈溢出</strong>：pwsh7 与 powershell 5.1 在 <code>new TiaPortal(...)</code> 返回时均 <code>Process is terminated due to StackOverflowException</code>（进程直接死亡、异常不可捕获、报告无法落盘）。根因是 PS 的 PSObject 适配器对 TiaPortal 的 .NET Remoting 代理递归包装。换成 .NET FW 4.8 控制台 exe（csc 直编）后同一调用抛出的是正常可捕获的 <code>EngineeringSecurityException</code>。结论：<strong>Openness 桥接进程必须是 net48 可执行文件，PowerShell 只能做外围</strong>（与主流开源 TIA MCP 的双进程/独立 exe 设计一致）。</li><li><strong><code>.zap</code> 归档不能用 Open 打开</strong>：<code>ProjectComposition.Open(FileInfo)</code> 只接受 <code>.ap</code> 工程；传 <code>.zap19</code> 报 "Unable to open the project…指定的路径无效"。API 里另有 <strong><code>Retrieve(FileInfo archive, DirectoryInfo targetDir)</code></strong>（及 RetrieveWithUpgrade/ProjectOpenMode 重载）专用于归档：解包到目标目录并打开工程。归档本体是标准 ZIP（PK 头）。</li><li><strong>PlcSoftware 检索路径</strong>：<code>DeviceItem.GetService&lt;PlcSoftware&gt;()</code> 编译失败（PlcSoftware 不实现 IEngineeringService）。正确链路：<code>GetService&lt;Siemens.Engineering.HW.Features.SoftwareContainer&gt;()</code> → <code>.Software as PlcSoftware</code>。块枚举在 <strong><code>sw.BlockGroup.Blocks</code></strong>（+ <code>Groups</code> 递归），不是 <code>sw.Blocks</code>（不存在）；标签表 <code>sw.TagTableGroup.TagTables</code>。<code>Projects.Open</code> 的参数是 <code>FileInfo</code> 不是 string。</li></ol><h2>Fix</h2><ol><li>用 csc 编译 net48 exe 承载 Openness（源码存 UTF-8 BOM，否则 csc 按 GBK 误读非 ASCII 字面量；或 \u 转义）。2) 归档用 <code>Projects.Retrieve(new FileInfo(zap), new DirectoryInfo(目标空目录))</code>；工程文件才用 <code>Open(new FileInfo(ap))</code>。3) 按 SoftwareContainer→Software→PlcSoftware→BlockGroup.Blocks 链路枚举。4) 提权/组令牌场景用 <code>runas /user:...</code> 铸新登录会话（组权限进令牌），无需注销。</li></ol><h2>Verification</h2><p>MICAR 模板全链路跑通（2026-11-12）：runas 令牌带 Siemens TIA Openness 组 → TiaPortal(WithoutUserInterface) session OK → Retrieve 解开 677MB .zap19 → 工程名 MICAR2.0_PLC_Template → 枚举 7 设备（PLC_Templates_V1.6：830 块/3 标签表/76 标签；++010HMI01；SINAMICS G_1；Measuring device×3）。同一调用序列在 PS 宿主下必 SO，在 exe 宿主下稳定。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/自研工具对接-tia-portal-opennessv19第二轮实证powershell-宿主崩溃根因.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/自研工具对接-tia-portal-openness-apisiemensengineeringdll时连踩三个宿主依赖坑症状与修复如下tia-p/">自研工具对接 TIA Portal Openness API（Siemens.Engineering.dll）时连踩三个宿主/依赖坑，症状与修复如下（TIA P</a><span class="n">windows</span></li>
+  <li><a href="/lessons/用-tia-portal-mcp-110-连本机-tia-portal-v16装在-path-v16不在-c-盘时依次卡三处-1-connec/">用 tia-portal-mcp 1.1.0 连本机 TIA Portal V16（装在 <PATH> V16，不在 C 盘）时依次卡三处： 1. connec</a><span class="n">windows</span></li>
+  <li><a href="/lessons/tia-portal-openness-apiprojectsretrieveopen打开引用了未安装选件包的工程时抛-missingproductse/">TIA Portal Openness API（Projects.Retrieve/Open）打开引用了未安装选件包的工程时抛 MissingProductsE</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/simaticml-lad-块-xml-导入-tia-v16uid-必须全块唯一并联分支不支持scoilrcoil-名称/">SimaticML LAD 块 XML 导入 TIA V16：UId 必须全块唯一、并联分支不支持、SCoil/RCoil 名称</a><span class="n">automation</span></li>
+  <li><a href="/lessons/tia-portal-v16-openness-连接报-no-matching-tia-portal-version-与-getplcs-报-not-suppo/">TIA Portal V16 Openness 连接报 No matching TIA Portal version 与 GetPlcs 报 not supported in this API version</a><span class="n">automation</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=自研工具对接 TIA Portal Openness（V19）第二轮实证：PowerShell 宿主崩溃根因 + 归档/工程两类 API 正确用法 + 检索 P">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

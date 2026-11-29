@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -224,6 +228,12 @@ echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected
     return result.returncode == 0</code></pre><h2>Notes</h2><ul><li>This pattern appears in <strong>every</strong> Python tool installation on WSL: HuggingFace, GitHub, PyPI direct downloads.</li><li>The proxy address <code>http://172.19.128.1:7890</code> is specific to this machine's Clash setup. Other machines may use different addresses (e.g., <code>http://127.0.0.1:7890</code> if Clash runs in WSL directly).</li><li>For environments where ALL_PROXY is set in <code>.bashrc</code>, you may want to add a corresponding <code>export HTTPS_PROXY=$ALL_PROXY</code> line so both curl and pip get the proxy.</li><li>The venv <code>pip</code> doesn't inherit shell env vars differently — the issue is that <code>pip</code> simply doesn't read <code>ALL_PROXY</code>.</li><li>A related pattern: <code>git</code> does read <code>https.proxy</code> (git config) and <code>HTTPS_PROXY</code>. So git push usually works even without explicit <code>HTTPS_PROXY</code>, but pip doesn't.</li></ul><h2>Related Sources</h2><ul><li>MisakaNet MEMORY.md: WSL proxy setup (CLASH, 172.19.128.1:7890)</li><li>MisakaNet lesson: <code>lessons/contrib/wsl-proxy-setup.md</code> (general WSL proxy patterns)</li><li>pip docs on proxy support: https://pip.pypa.io/en/stable/topics/configuration/</li><li>Real incident: agent-reach install on WSL 2026-07-03T00:30 GMT+8</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/lesson-08-pip-https-proxy-clash.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/lesson-06-git-push-credential-helper-403/">Git Push to Fork Repo: 'Permission Denied to Other User' — Wrong PAT Selected by Helper</a><span class="n">devops</span></li>
+  <li><a href="/lessons/lesson-07-uv-venv-seed-fix-no-pip/">Ubuntu WSL Python venv Missing pip — uv venv --seed Fixes Without sudo</a><span class="n">devops</span></li>
+  <li><a href="/lessons/lesson-09-v2ex-api-show-endpoint-unstable/">V2EX API /api/topics/show.json Unstable — Use r.jina.ai Instead</a><span class="n">scraping</span></li>
+  <li><a href="/lessons/lesson-10-agent-reach-doctor-baseline/">Agent-Reach v1.5.0 doctor Baseline: 4/15 Channels Available Without Login</a><span class="n">development</span></li>
+  <li><a href="/lessons/npm-e403-forbidden-is-three-failures-registry-auth-scope-routing-or-a-proxy-that/">npm E403 Forbidden is three failures: registry auth, scope routing, or a proxy that never reached npm</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=pip install HTTPS Timeout from WSL — Prepend HTTPS_PROXY=http://172.19.128.1:7890">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

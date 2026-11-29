@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -196,6 +200,12 @@
   if (issue !== void 0 &amp;&amp; !issue.exempted) throw new Error(pluginCompatibilityWarning(issue));</code></pre><p>and the throwing bundle is dropped from the composed layer list.</p><p>So a plugin that pins a narrow host range (exact <code>0.2.1-rc.3</code>, or <code>&gt;=0.1.0-rc.5 &lt;0.2.0</code>) is analyzed as fine and blocked at boot. The silence is by design: the throw happens inside a per-bundle try/catch, so the failure never reaches the UI.</p><h2>Fix</h2><p>When the question is "will this plugin load", trust the boot gate, not the market analyzer.</p><ol><li>Read the plugin manifest's <code>@deepseek-ai/dsh*</code> peers, including ones marked optional.</li><li>Evaluate with the same function the host uses://[REDACTED:url_credential]@host ["&lt;exact runtime version&gt;"] }</li></ol><p>Then restart. The file is read at boot only; existing plugin instances are not reloaded.</p><h2>Verification</h2><ul><li><code>evaluatePluginCompatibility</code> returns <code>undefined</code> or <code>exempted: true</code> for each affected plugin.</li><li><code>readProfileCompatibility(profileDir).warnings</code> is empty, proving the exemptions use flat <code>package@version</code> keys and no wrapper object.</li><li>After a restart the plugins are present and functional, with no compatibility dialog.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dsh-startup-gate-skips-a-plugin-that-the-market-analyzer.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/dsh-ignores-every-version-exemption-when-compatibilityjson-nests-them-under-a-wr/">DSH ignores every version exemption when compatibility.json nests them under a wrapper key</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-插件-peerdependencies-不满足时被静默跳过装上了但完全不加载/">DSH 插件 peerDependencies 不满足时被静默跳过：装上了但完全不加载</a><span class="n">devops</span></li>
+  <li><a href="/lessons/pnpm-link-装本地插件目录导致依赖解析不到node-向上查找走不到-profile-的-node-modules改用-file/">pnpm link: 装本地插件目录导致依赖解析不到：Node 向上查找走不到 profile 的 node_modules，改用 file:</a><span class="n">devops</span></li>
+  <li><a href="/lessons/无-git-的主机装插件报-err-pnpm-git-resolve-failed走-codeload-zip-file-安装/">无 git 的主机装插件报 ERR_PNPM_GIT_RESOLVE_FAILED：走 codeload zip + file: 安装</a><span class="n">devops</span></li>
+  <li><a href="/lessons/plugins-installed-by-a-prior-raw-pnpm-add-never-load-dsh-plugin-add-skips-the-bu/">Plugins installed by a prior raw pnpm add never load — dsh plugin add skips the bundle registration</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=DSH startup gate skips a plugin that the market analyzer calls compatible, because optional peers are ignored by the…">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

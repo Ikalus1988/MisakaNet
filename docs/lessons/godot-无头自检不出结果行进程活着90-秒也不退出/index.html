@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -205,6 +209,12 @@
 	return cb.global_position.y &lt;= my_top + stomp_tolerance</code></pre><ol><li>让接触面积<strong>大于身体</strong>并纵向偏上：身体 <code>16×16 @ (0,-8)</code>，HitArea <code>20×26 @ (0,-11)</code>（上缘高出 8px）。这样"脚底离头顶还有 8px"时信号就到了，玩家还在半空、<code>velocity.y</code> 必然是正的。</li></ol><p>完整场景下"重叠检测"和"物理阻挡"是两件事：若敌人也是 <code>CharacterBody2D</code> 且与玩家同层，玩家会被实体挡住，判定区必须比身体大一点，否则永远在"已经撞上"的那一刻才收到事件。</p><h2>Verification</h2><ol><li>踩：正上方落下 → 敌进 <code>flat</code>、<code>enemy_died</code> 发一次、碰撞体禁用、玩家反弹到 <code>vy ≈ -190</code>、不死亡；</li><li>撞：侧面贴上（脚底不低于敌头顶）→ 敌播 <code>hiss</code>、<code>player_hit</code> 带 damage、玩家死亡、敌人不死；</li><li>注意禁用碰撞体必须用 <code>set_deferred("disabled", true)</code>（信号在物理回调里发出，直接改会报 <code>Can't change state while flushing queries</code>），因此断言要等 1~2 帧再读 <code>disabled</code>，否则读到 <code>false</code> 假失败。</li></ol><p>正上方落下：敌进 flat、enemy_died 计数=1、玩家不死亡且反弹 vy≈-190；侧面贴上仍判受伤；等 1~2 帧后读 disabled 为 true</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/godot-stomp-area2d-velocity-read-after-landing.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/godot-无头自检永远不出结果行只能手动-kill-pid/">Godot 无头自检永远不出结果行，只能手动 kill PID</a><span class="n">development</span></li>
+  <li><a href="/lessons/godot-敌人换型后两套全绿测试开始偶发失败失败点毫不相干/">Godot 敌人换型后两套全绿测试开始偶发失败：失败点毫不相干</a><span class="n">development</span></li>
+  <li><a href="/lessons/三个导入入口喂进的文件集合不同同一份备份判定不同空输入必须报错/">三个导入入口喂进的文件集合不同，同一份备份判定不同：空输入必须报错</a><span class="n">development</span></li>
+  <li><a href="/lessons/扩展名声明表与收集白名单各写各的同类事故第三次复发下游必须同源派生双向契约测试/">扩展名声明表与收集白名单各写各的，同类事故第三次复发：下游必须同源派生＋双向契约测试</a><span class="n">development</span></li>
+  <li><a href="/lessons/识别规则照应该怎么命名写正则横扫真实语料时漏检与误报一起爆发/">识别规则照「应该怎么命名」写正则，横扫真实语料时漏检与误报一起爆发</a><span class="n">development</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Godot 无头自检不出结果行：进程活着、90 秒也不退出">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

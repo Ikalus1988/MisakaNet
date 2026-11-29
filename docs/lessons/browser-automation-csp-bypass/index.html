@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -233,6 +237,12 @@ if nonce:
 echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected Output:</strong> command completes without error, then <code>Verification passed</code> is printed. (Checks: <code>chrome --disable-web-security --user-data-dir=/tmp/chrome-automation</code>)</p><h2>Notes</h2><ul><li><code>addScriptToEvaluateOnNewDocument</code> is the most reliable bypass because it runs before CSP parsing. It works in headless Chrome, Chromium, and all Playwright/Puppeteer versions.</li><li>CDP's <code>Runtime.evaluate</code> respects CSP. <code>Page.addScriptToEvaluateOnNewDocument</code> does not. This is by design — the latter is a browser-level injection, not a page-level eval.</li><li>Some sites use CSP <code>report-uri</code> or <code>report-to</code> to log violations. Your automation may trigger violation reports even if the script executes successfully.</li><li>For scraping authenticated pages, prefer reading cookies/session from the automation tool's context rather than injecting scripts to extract auth tokens.</li><li>Related: <code>browser-harness-cdp-browser-automation.md</code> (CDP basics), <code>feishu-block-api-false-success.md</code> (API false success patterns).</li></ul><h2>Environment</h2><ul><li>Browsers: Chromium 120+, Chrome 120+, Firefox 120+ (partial CSP bypass support)</li><li>Tools: Puppeteer 21+, Playwright 1.40+, raw CDP via WebSocket</li><li>Platform: Linux, macOS, Windows</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/browser-automation-csp-bypass.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/playwrightcdp-驱动-antd-ui-验收时点击嵌套-collapse-的内层面板把已展开的外层又合上了面板命中数1点击无报错但内容始终/">Playwright/CDP 驱动 antd UI 验收时，点击嵌套 Collapse 的内层面板把已展开的外层又合上了：面板命中数=1、点击无报错，但内容始终</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/用-cdp-驱动网页编辑器改完一篇文章并提交后读回同一篇文章页面拿到的是旧版正文关键小标题没变差点据此判定更新没生效并反复重试同一个提交动作/">用 CDP 驱动网页编辑器改完一篇文章并提交后，读回同一篇文章页面拿到的是**旧版正文**（关键小标题没变），差点据此判定「更新没生效」并反复重试同一个提交动作</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/a-key-press-that-reaches-the-controller-but-moves-nothing-the-page-never-registe/">A key press that reaches the controller but moves nothing: the page never registered its channel</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/用-p5brush-做逐帧无头渲染cdp-里调-windowrenderatt输出帧序列字幕等叠加层通过引擎的-letter-队列绘制短跑/">用 p5.brush 做逐帧无头渲染（CDP 里调 window.renderAt(t)，输出帧序列），字幕等叠加层通过引擎的 letter() 队列绘制。短跑</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/headless-chrome-cdp-port-answers-but-the-page-target-is-hung-automation-fails-si/">Headless Chrome CDP port answers but the page target is hung — automation fails silently instead of erroring</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=CSP blocks JavaScript injection in browser automation of authenticated pages">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -179,6 +179,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -211,6 +215,12 @@ cat /tmp/cmd-out-*.txt
 # check the tool's response body for the captured stdout</code></pre><p>If the output file exists and contains the expected text, the redirect worked. If the harness's command tool returned the captured stdout, the tool-based capture worked. Either way, no <code>EPERM</code> was raised.</p><h2>Notes</h2><ul><li>This is the Windows-specific instance of the general "sandboxed environments restrict IPC primitives" pattern. On Linux, the equivalent might be <code>socket(AF_UNIX)</code> denied by a seccomp filter; on macOS, <code>kqueue</code>/<code>kevent</code> denied by a sandbox profile. The fix shape is the same: use a filesystem-backed channel instead of an IPC primitive.</li><li>The "redirect to file" pattern is also useful outside sandboxes: it avoids the child-process deadlocking that happens when the parent doesn't read from the pipe fast enough and the pipe buffer fills up.</li><li>Related lessons: <code>[Writes outside the session workspace under workspace-write: escalate once with justification]</code> (the policy-denial recovery pattern), <code>[An allowlist that rejects real data is worse than no validation]</code> (the inverse — too-strict sandbox that blocks legitimate work).</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/node-child-process-eperm-windows-sandbox-redirect-to-file.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/pnpm-被文件锁卡死时的替代路径把无依赖树包的-tarball-直接解进-node-modules/">pnpm 被文件锁卡死时的替代路径：把无依赖树包的 tarball 直接解进 node_modules</a><span class="n">devops</span></li>
+  <li><a href="/lessons/受限环境下-adb-无法生成-adbkey预置一把私钥让它只读不写/">受限环境下 adb 无法生成 adbkey：预置一把私钥让它只读不写</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-on-windows-a-workspace-not-owned-by-the-current-user-blocks-every-shell-tool/">DSH on Windows: a workspace not owned by the current user blocks every shell tool (WRITE_OWNER), while ops_bash with…</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-shell-tools-on-windows-fail-in-two-stages-the-powershell-script-policy-then/">DSH shell tools on Windows fail in two stages: the PowerShell script policy, then a sandbox ACL temp grant</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-workspace-write-denies-writes-in-workspace-subdirectories-while-the-root-is/">DSH workspace-write denies writes in workspace subdirectories while the root is writable</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Node child_process with piped stdio fails with EPERM under the Windows sandbox">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

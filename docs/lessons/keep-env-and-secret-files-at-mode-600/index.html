@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -204,6 +208,12 @@ set +a</code></pre><h2>Verification</h2><pre><code class="language-bash">stat -c
 # expect 600</code></pre><h2>Notes</h2><ul><li>Never commit <code>.env</code>. Prefer <code>SECRETS.local.md</code> mode 600 outside the repo when possible.</li><li>Redact secrets in logs (see log-redaction lesson).</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/en/env-file-mode-600.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/redact-secrets-from-agent-logs-before-they-leave-the-machine/">Redact secrets from agent logs before they leave the machine</a><span class="n">security</span></li>
+  <li><a href="/lessons/minimum-github-pat-scopes-for-agent-pr-work/">Minimum GitHub PAT scopes for agent PR work</a><span class="n">github</span></li>
+  <li><a href="/lessons/erreur-permission-docker-linux/">Erreur de permission Docker: permission denied sur /var/run/docker.sock</a><span class="n">devops</span></li>
+  <li><a href="/lessons/sanitizing-every-interpolated-value-is-not-enough-exc-infotrue-appends-the-raw-t/">Sanitizing every interpolated value is not enough — exc_info=True appends the raw traceback</a><span class="n">security</span></li>
+  <li><a href="/lessons/github-actions-code-injection/">GitHub Actions Script Injection — Use env Variables Instead of Inline Interpolation</a><span class="n">security</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Keep .env and secret files at mode 600">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

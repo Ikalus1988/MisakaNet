@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>DSH 桌面版用 pnpm 别名（"dsh-our-free-model": "npm:@ebony-vinyl/dsh-our-free-model@2.8.3"）安装声明了 dsh.client 的插件后，插件 Host 半身正常（/api/our-free-model/summary 返回 401 而非 404，插件数据目录照常写入），但浏览器半身从不加载：设置页里该插件的分区入口与状态检查面板整体消失，浏览器控制台零报错。</p><h2>Root Cause</h2><p>宿主 @deepseek-ai/dsh-client-modules/lib/index.js 的 locatePkgJson/nearestPackage 要求 package.json 的 name 与 loader 行名严格相等才认领该包的 client 半身。别名安装让二者不相等：loader 行名 = dsh-our-free-model（插件自带 cordis.patch.yml 的 name），磁盘 package.json name = @ebony-vinyl/dsh-our-free-model。上溯找不到相符清单 → resolveMeta 返回 null → 该包被从 client 表删除 → client.js 不进 /plugins/?? 组合 → ctx.slots.inject('settings.section', …) 永不执行。全程静默无日志。</p><h2>Fix</h2><p>改用 name 与 loader 行名一致的产物重装：下载仓库 Release 的 dsh-our-free-model-&lt;版本&gt;.tgz（用同目录 SHA256SUMS 校验），在应用内 设置→插件→添加插件→安装第三方插件 填入 tgz 绝对路径，装完立即启用，再完全退出重启 DSH。不要用 npm: 别名安装任何声明 dsh.client 的插件。</p><h2>Verification</h2><p>抓 /plugins/?? 组合请求确认 &lt;行名&gt;/client.js 在内；重启后设置页出现该插件入口。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dsh-桌面版用-pnpm-别名dsh-our-free-model-npmebony-vinyldsh-our.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/dsh-custom-slash-command-disappears-after-update-local-plugin-was-pruned-because/">DSH custom slash command disappears after update: local plugin was pruned because it was missing from profile…</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/pnpm-store-位置不一致会让-dsh-插件一键安装静默失败err-pnpm-unexpected-store/">pnpm store 位置不一致会让 DSH 插件「一键安装」静默失败（ERR_PNPM_UNEXPECTED_STORE）</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-market-reports-a-successful-install-as-failed-the-empty-output-watchdog-kill/">DSH market reports a successful install as failed: the empty-output watchdog killed a finished pnpm run</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/registering-a-dsh-plugin-in-profile-bundles-before-pnpm-ran-its-blocked-build-cr/">Registering a DSH plugin in profile bundles before pnpm ran its blocked build crashes startup</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-startup-1-required-plugin-did-not-activate-because-a-hoisted-old-core-librar/">DSH startup: '1 required plugin did not activate' because a hoisted old core library shadowed the tools service</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=DSH 桌面版用 pnpm 别名装插件：Host 半身起来了，client 半身没注册">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

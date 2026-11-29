@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -196,6 +200,12 @@
 # 26.05 -&gt; t26_05.png</code></pre><p>调用端却按"26.05 秒"的书写习惯拼成 <code>t26.05.png</code>。两边命名契约不一致，路径永远对不上。放大因素：生成逻辑藏在渲染脚本一行里、无文档说明；错误信息不列候选文件名，无法自证是命名问题而非缺帧。</p><h2>Fix</h2><p>见 fix 字段（先列目录、用通配、复用同一格式化函数、改输出为点号或写 frames.json 清单、优先传目录、错误信息带候选文件名）。</p><h2>Verification</h2><ul><li>目录列出 <code>t26_05.png</code>，按 <code>t26.05.png</code> 做存在性检查返回 False（复现确认）。</li><li>用真实文件名重跑同一读图调用，返回画面描述与清晰度评分，而不再是 "Input image not found"。</li><li>批量核对时通配 <code>t*_*.png</code> 的命中数与渲染日志帧数一致。</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/症状-下游视觉核对工具看图模型截图分析按-t2605png.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/codex-on-windows-floods-logs-about-twice-per-second-while-a-thread-is-running/">Codex on Windows floods logs about twice per second while a thread is running: `</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-上-git-bash-与原生-python-混用时bash-重定向写到-path-成功紧接着-windows-pyth/">Windows 上 Git Bash 与原生 Python 混用时：Bash 重定向写到 `<PATH> 成功，紧接着 Windows Pyth</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-上启动-electron-桌面应用antigravity-2360升级安装后进程秒退exitcode9窗口一闪即没只有把-st/">Windows 上启动 Electron 桌面应用（Antigravity 2.36.0，升级安装后）进程秒退，ExitCode=9，窗口一闪即没。只有把 st</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-守护脚本-start-watchdogbatagy-watchdog直接双击命令行启动时报已在运行中-pid-28096跳/">Windows 守护脚本 `start-watchdog.bat`（agy-watchdog）直接双击/命令行启动时报「已在运行中 (PID: 28096)，跳</a><span class="n">windows</span></li>
+  <li><a href="/lessons/pythonwexe-scheduled-task-unguarded-sysstdout-reconfigure-at-module-top-lev/">pythonw.exe + scheduled task: unguarded sys.stdout reconfigure at module top lev</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=按「秒数.帧号」拼抽帧图路径：真实文件名是下划线，not found 被误判成渲染没出图而重跑">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

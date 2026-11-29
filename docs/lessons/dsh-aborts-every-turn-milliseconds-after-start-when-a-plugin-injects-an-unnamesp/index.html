@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -202,6 +206,12 @@ step/start            data: {turn: N, step: 1}
 assistant/message</code></pre><p>and must <strong>not</strong> contain a <code>turn/end</code> with <code>reason: {"kind":"interrupted"}</code> immediately after <code>turn/start</code>. The injected message's source should read <code>{"kind":"plugin:memos-cloud","plugin":"memos-cloud","form":"recall"}</code>.</p><p>The pass/fail criterion is the 2 ms gap: before the fix, <code>turn/start</code> → <code>turn/end{interrupted}</code> with no <code>step/start</code> in between; after it, a <code>step/start</code> line exists.</p><h2>Notes</h2><ul><li>Evidence level E1: one operator's report, with the log records quoted above; not reproduced in this repository. The mechanism (a bare <code>kind</code> preventing attribution) is what the reporter's fix implies, not something this repository verified in DSH source.</li><li><strong>The patch lives in <code>node_modules</code>.</strong> Any plugin reinstall, upgrade, or profile rebuild overwrites it. Re-apply and re-check after each upgrade, or push the fix upstream; a patched dist file is a temporary hold, not a durable fix.</li><li>The same symptom shape (<code>turn/start</code> immediately followed by <code>turn/end{interrupted}</code>) is the first thing to grep for in a session log — it separates "the turn was aborted at the start" from "the model produced nothing", which look identical in the client.</li><li>Decompress tool: whatever you use must handle multiple zstd frames in one file. A single-shot decode that returns a few hundred bytes is a framing problem, not a corrupt session.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dsh-turn-aborts-on-plugin-injected-event-kind.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/nodejs-built-in-zstd-decompression-silently-returns-only-the-first-frame/">Node.js built-in zstd decompression silently returns only the first frame</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/dsh-plugin-clientjs-registration-id-packagejson-name-web-boot-loaded-without-reg/">DSH plugin client.js registration id ≠ package.json name → web boot "loaded without registering" / 应用无法启动</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-插件配置写进-cordispatchyml-却不生效id-必须是插件的-export-const-name不是包名/">DSH 插件配置写进 cordis.patch.yml 却不生效：id 必须是插件的 export const name，不是包名</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-profile-的-dshprofilebundles-要写包全名写裸名该插件静默不加载/">DSH profile 的 dsh.profile.bundles 要写包全名，写裸名该插件静默不加载</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-cost-tracking-plugin-records-nothing-because-it-only-exposes-a-service-nobod/">DSH cost-tracking plugin records nothing because it only exposes a service nobody calls</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=DSH aborts every turn milliseconds after start when a plugin injects an unnamespaced event kind">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

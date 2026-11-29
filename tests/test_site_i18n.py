@@ -226,12 +226,22 @@ class _ProseOutsideSurfaces(HTMLParser):
             return
         ad = dict(attrs)
         classes = (ad.get("class") or "").split()
+        # `translate="no"` marks **data**, not untranslated UI copy: a lesson title, a domain name,
+        # a repository name. Those are the same string in every language — the site's own
+        # `<html lang>` switch does not and should not change them — so counting them as "English
+        # prose that escaped the translation surface" makes the rule demand a key for text that has
+        # no translation. The distinction is the attribute, which is HTML's own way to say this.
+        #
+        # Measured 2026-11-29, when the crawlable browse block (57 topic names + 12 lesson titles)
+        # was added to `/` and `/search/`: 16 of these were reported as untranslated UI, and every
+        # one of them was a lesson title.
         opaque = (
             tag in self.NEVER_COPY
             or tag in self.COPYLESS
             or "qs-cmd" in classes
             or "data-i18n" in ad
             or "data-i18n-placeholder" in ad
+            or ad.get("translate") == "no"
         )
         self._stack.append((tag, opaque))
 

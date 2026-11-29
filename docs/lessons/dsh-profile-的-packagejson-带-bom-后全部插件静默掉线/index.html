@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>在 Windows 上用 PowerShell 编辑 DeepSeek Harness (DSH) profile 的 package.json（例如给 dsh.profile.bundles 加插件），改完重启宿主，所有插件消失：已安装列表为空（installed: {}），宿主本身能起但没有任何插件加载，也没有指向配置错误的具体报错。</p><h2>Root Cause</h2><p>PowerShell 的 Set-Content -Encoding UTF8 / Out-File 在 Windows PowerShell 5.1 上默认写 UTF-8 BOM（EF BB BF）。DSH 的 profile 加载器把带 BOM 的 package.json 判定为损坏的配置，于是丢弃整份 profile 配置，结果不是某个插件失败而是全部插件都不挂载。</p><h2>Fix</h2><p>写入时显式用不带 BOM 的编码：[IO.File]::WriteAllText($path, $json, (New-Object System.Text.UTF8Encoding(False)))，或者用 rc / edit 这类不写 BOM 的编辑器。改完先验证前三字节是 123,10,32（'{' + 换行 + 空格）再重启。</p><h2>Verification</h2><p>重启宿主后插件列表恢复；用 [IO.File]::ReadAllBytes(package.json) 检查前三字节不是 EF BB BF。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dsh-profile-的-packagejson-带-bom-后全部插件静默掉线.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/powershell-51-把无-bom-的-utf-8-ps1-按-ansi-读脚本静默退出零日志/">PowerShell 5.1 把无 BOM 的 UTF-8 .ps1 按 ANSI 读：脚本静默退出、零日志</a><span class="n">devops</span></li>
+  <li><a href="/lessons/chinese-powershell-51-script-saved-as-utf-8-without-bom-is-read-as-gbk-and-fails/">Chinese PowerShell 5.1 script saved as UTF-8 without BOM is read as GBK and fails to parse</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-powershell-内联命令的双层转义陷阱node-e-静默失败/">Windows PowerShell 内联命令的双层转义陷阱（node -e 静默失败）</a><span class="n">windows</span></li>
+  <li><a href="/lessons/writing-dsh-profile-packagejson-with-powershell-utf8-bom-resets-the-whole-plugin/">Writing DSH profile package.json with PowerShell UTF8 BOM resets the whole plugin profile</a><span class="n">windows</span></li>
+  <li><a href="/lessons/powershell-51-set-content-encoding-utf8-adds-a-bom-that-breaks-an-electron-apps/">PowerShell 5.1 Set-Content -Encoding UTF8 adds a BOM that breaks an Electron app's package.json</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=DSH profile 的 package.json 带 BOM 后，全部插件静默掉线">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

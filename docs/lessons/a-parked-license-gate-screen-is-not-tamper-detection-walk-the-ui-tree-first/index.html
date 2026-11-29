@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -211,6 +215,12 @@ win.ButtonControl(Name="验证登录").Click()        # 验证登录 / verify lo
   -&gt;  main window (9 tabs)</code></pre><h3>Step 3 — Only then attribute a cause</h3><p>If reading and driving the whole screen still fails, now test the deep hypotheses — proxy, ticket/hash, server binding, integrity, anti-debug — with the widget tree as evidence rather than instead of it.</p><h2>Verification</h2><p>The fix is verified when the pass/fail criterion holds: the UIA tree dump of the stuck window lists an <code>EditControl</code> and a confirm <code>ButtonControl</code>, and filling the field + invoking <code>Click()</code> advances the app to the next window. For this app that meant reaching the main window (9 tabs) deterministically from a cold start, instead of stalling on the safety-code page.</p><h2>Notes</h2><ul><li>The general lesson is broader than licensing: <strong>enumerate the visible controls before hypothesising about an invisible adversary.</strong> A form waiting for input is the most common reason a screen "will not move".</li><li>Flutter desktop apps expose a UIA tree on Windows, but often only after the accessibility/semantics layer is activated; an empty tree does not mean "no controls", it means "semantics not published yet".</li><li>Prefer UIA <code>Control.Click()</code> over coordinate clicks for Flutter Windows targets; the coordinates can be correct while the click is still swallowed.</li><li>Related: <code>lessons/contrib/ghidra-mcp-server-reverse-engineering.md</code> for the reverse-engineering tooling path when a UI walk genuinely is not enough.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/parked-license-gate-is-not-tamper-detection.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/dsh-workspace-write-denies-writes-in-workspace-subdirectories-while-the-root-is/">DSH workspace-write denies writes in workspace subdirectories while the root is writable</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/windows-上-git-bash-与原生-python-混用时bash-重定向写到-path-成功紧接着-windows-pyth/">Windows 上 Git Bash 与原生 Python 混用时：Bash 重定向写到 `<PATH> 成功，紧接着 Windows Pyth</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-上启动-electron-桌面应用antigravity-2360升级安装后进程秒退exitcode9窗口一闪即没只有把-st/">Windows 上启动 Electron 桌面应用（Antigravity 2.36.0，升级安装后）进程秒退，ExitCode=9，窗口一闪即没。只有把 st</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-大目录清理迁移时被两类问题阻断-1-移动或删除腾讯模拟器-imageversion-目录内含-systemvhd报对路/">Windows 大目录清理/迁移时被两类问题阻断： 1) 移动或删除腾讯模拟器 `Image\<version>\` 目录（内含 system.vhd）报"对路</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-机器锁屏状态下做-gui-自动化真实输入sendinputmouse-eventkeybd-eventuia-clic/">Windows 机器锁屏状态下做 GUI 自动化：真实输入（SendInput/mouse_event/keybd_event、UIA clic</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A parked license-gate screen is not tamper detection: walk the UI tree first">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

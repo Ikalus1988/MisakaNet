@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -212,6 +216,12 @@ wsl -d Ubuntu-24.04 -u root docker ps -a
 wsl -d Ubuntu-24.04 -u root docker compose version</code></pre><p>Expected from the reporter's run: the Windows-side command still failed with "Docker Desktop is unable to start", while the WSL-side <code>docker ps -a</code> returned a normal (empty) container table and <code>docker compose version</code> printed <code>Docker Compose version v5.6.1</code>.</p><p>That divergence <strong>is</strong> the pass criterion. This fix is a bypass, not a repair, so the Windows-side failure is expected to remain; the containers are managed by the distro's own daemon from now on.</p><h2>Notes</h2><ul><li>Evidence E1: the reporter measured the divergence on their own machine; it was not reproduced in this repository.</li><li>Opposite case of <code>wsl-status-fails-but-docker-desktop-works</code> (intake #3767): there the same <code>wsl.exe</code> error appeared while Docker's CLI still answered, and the conclusion was "do not fix a working Docker". Probe the Docker side first — if <code>docker ps</code> from Windows works, you do not need this migration.</li><li>Do not reinstall Docker Desktop again on the strength of this lesson. The reporter already did a full clean reinstall, and it changed neither <code>wsl.exe</code> nor the daemon error.</li><li>The report does not record a successful repair of <code>wsl.exe</code> itself, and it does not name the corrupted Windows component. The lesson covers the bypass, not the OS repair.</li><li>Containers started through <code>wsl -d &lt;DistroName&gt;</code> are managed by the distro's own daemon; Docker Desktop's WSL integration and named pipe are not part of that path.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/docker-desktop-error-response-from-daemon-no-engine.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/wsl-status-fails-with-the-file-cannot-be-accessed-by-the-system-but-docker-itsel/">`wsl --status` fails with "The file cannot be accessed by the system" but Docker itself still works</a><span class="n">wsl</span></li>
+  <li><a href="/lessons/windows-wsl2-环境下-node-的-fetchundici-访问-github-release-资源会-connect-timeout10/">Windows + WSL2 环境下 Node 的 fetch/undici 访问 GitHub release 资源会 connect timeout（10</a><span class="n">windows</span></li>
+  <li><a href="/lessons/an-im-bot-is-a-guest-on-someone-elses-stack-pin-the-client-the-os-and-the-instal/">An IM bot is a guest on someone else's stack: pin the client, the OS, and the install order</a><span class="n">wechat</span></li>
+  <li><a href="/lessons/wsl-ntfs-sqlite-update-100x-slower/">WSL NTFS SQLite UPDATE 100x slower than ext4</a><span class="n">data</span></li>
+  <li><a href="/lessons/slugify-windows-path-sanitation/">slugify windows path sanitation</a><span class="n">wsl</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Docker Desktop "unable to start" on Windows when wsl.exe is broken: use Docker Engine inside a WSL2 distro">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

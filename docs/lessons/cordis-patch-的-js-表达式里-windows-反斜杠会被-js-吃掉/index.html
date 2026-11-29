@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>在 DSH 的 cordis.patch.yml 里用 !!js 表达式拼 Windows 路径（如 &lt;PATH&gt;\Users\\x\\.dsh\\bin\\x.mjs），插件启动时报文件不存在，实际拼出来的路径里夹着奇怪字符。</p><h2>Root Cause</h2><p>YAML 单引号标量里反斜杠是字面量，但该标量随后被当 JavaScript 源码求值——JS 字符串里的 \\p、\\r、\\b 被解释成控制字符（\\r 回车、\\b 退格），路径被破坏。</p><h2>Fix</h2><p>在 !!js 表达式内部只用正斜杠（Windows 同样接受），或者把反斜杠写成双反斜杠；路径拼装优先用环境变量 + 正斜杠。</p><h2>Verification</h2><p>打印实际拼出来的路径，与真实文件路径一致，插件能加载。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/cordis-patch-的-js-表达式里-windows-反斜杠会被-js-吃掉-4248.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/cordispatchyml-里-id-指向不存在的条目会被静默丢弃配置从未生效/">cordis.patch.yml 里 `- id:` 指向不存在的条目会被静默丢弃：配置从未生效</a><span class="n">devops</span></li>
+  <li><a href="/lessons/只在-cordispatchyml-里-insert-的客户端插件host-半能跑浏览器侧-tab-永远不出现/">只在 cordis.patch.yml 里 insert 的客户端插件：host 半能跑，浏览器侧 tab 永远不出现</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-里两个-bundle-patch-的-id-撞车会互相覆盖且-pnpm-重装抹掉本地修复/">DSH 里两个 bundle patch 的 id 撞车会互相覆盖，且 pnpm 重装抹掉本地修复</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-plugin-l5-web-smoke-cordis-duplicate-entry/">DSH Plugin dsh.so L5 web-smoke — duplicate Loader entry id crashes plugin tree</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-custom-slash-command-disappears-after-update-local-plugin-was-pruned-because/">DSH custom slash command disappears after update: local plugin was pruned because it was missing from profile…</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=cordis patch 的 !!js 表达式里 Windows 反斜杠会被 JS 吃掉">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

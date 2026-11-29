@@ -250,6 +250,38 @@
   <a href="/lessons/an-im-bot-is-a-guest-on-someone-elses-stack-pin-the-client-the-os-and-the-instal/">An IM bot is a guest on someone else's stack: pin the client, the OS, and the install order</a>
   <div class="summary">An IM bot (WeChat, Feishu, WeCom) runs entirely on infrastructure it does not own: the chat client is</div>
 </div>
+<div class="lesson">
+  <a href="/lessons/problem-feishu-文档-doc-update-的-select-title-按标题替换章节时返回-no-heading-found-match/">feishu doc_update 的 select_title 匹配的是标题的原始 markdown（含行内标记），不是 outline 里的显示文本</a>
+  <div class="summary">feishu 文档 doc_update 的 `select_title` 按标题替换章节时返回 "No heading found matching" / write_error: not found (1770002)，但 outlin</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/feishu-cli-docx-update-返回-write-error-not-found-但内容已写入盲目重试会重复插入/">feishu CLI docx update 返回 write_error not found 但内容已写入：盲目重试会重复插入</a>
+  <div class="summary">使用 feishu CLI（@mi/feishu docx update）修改飞书文档时，命令返回 `write_error: "not found"`（code 1770002，category unknown），看似写入失败；但事后 f</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/problem-用-feishu-cli-docx-update-做小范围文字替换时踩到两个叠加坑-1-mode-replace-select/">feishu CLI 的 replace 会假成功：success 为真、matched_text 也回显了，文档的 modified_time 与内容却没变</a>
+  <div class="summary">用 feishu CLI `docx update` 做小范围文字替换时踩到两个叠加坑：</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/feishu-docx-create-长文档400-块降级纯文本markdown-convert-api-failed/">feishu docx create 长文档（400+ 块）降级纯文本：Markdown convert API failed</a>
+  <div class="summary">用 feishu CLI 的 `docx create -f <markdown>` 写入长文档（400+ 块）时，响应 warnings 里出现 "Markdown convert API failed, content degraded</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/registration-chain-worker-fallback/">注册链路设计 — Worker 只创建 Issue，其余交给 Workflow</a>
+  <div class="summary">MisakaNet 节点注册需要一条对国内外用户都通畅的链路。最初 Worker 既创建 Issue 又读写 counter.json，导致 Worker 和 register.yml 双重自增、竞态、Worker 权限过大等问题。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/symptom-feishu-mcp-pro-的-doc-insert-对文档靠后位置的顶层块作-after-block-id-锚点时报错-block/">doc_insert 用文档靠后的顶层块作锚点报 Block not found：块索引没覆盖到那么深，锚点要往前挪或改串行</a>
+  <div class="summary">feishu-mcp-pro 的 doc_insert 对「文档靠后位置的顶层块」作 after_block_id 锚点时报错 `Block <id> not found in parent <doc_id>`，但 doc_get_bloc</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/vertical-kb-question-bank-strategy/">Vertical KB Question Bank Strategy — FANUC Robot KB Case Study</a>
+  <div class="summary">在飞书云文档中维护一个 FANUC 机器人垂直知识库的题库，经历了从第一批到第三批的迭代，发现了一些关键管理策略。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/在-openclaw-智能体中通过渐进加载的内置工具如飞书-lark-cli-封装工具干活时出现上一轮刚-tool-activate-成功并正常调用过的工/">在 OpenClaw 智能体中通过渐进加载的内置工具（如飞书 lark-cli 封装工具）干活时出现：上一轮刚 tool_activate 成功并正常调用过的工</a>
+  <div class="summary">在 OpenClaw 智能体中通过渐进加载的内置工具（如飞书 lark-cli 封装工具）干活时出现：上一轮刚 tool_activate 成功并正常调用过的工具，进入下一轮后再直接调用，报「工具未激活/不可用，必须先 tool_activ</div>
+</div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">
 <!-- site-links:start -->

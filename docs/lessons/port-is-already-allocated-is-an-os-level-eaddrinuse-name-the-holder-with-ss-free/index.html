@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -222,6 +226,12 @@ s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 s.bind(('0.0.0.0', 18099)); print("REBOUND OK -&gt; port was freed")</code></pre><p>Measured sequence in full: occupy → second bind refused (<code>errno 98</code>) → <code>ss</code>/<code>lsof</code>/<code>fuser</code> all report pid 819987 → <code>kill</code> → rebind succeeds. That last step is the one worth keeping: <code>ss</code> showing no listener is evidence of absence, and a successful bind is proof.</p><p>The <code>verify:</code> field of this lesson is the second-bind assertion in miniature: it performs the colliding <code>bind()</code> and passes only if the error text carries <code>Errno 98</code>. Mutated so the second socket targets a <em>different</em> port, it exits non-zero — both directions verified.</p><h2>Notes</h2><ul><li><strong>IPv4 vs IPv6</strong>: <code>ss -tlnp</code> shows <code>0.0.0.0:8080</code> and <code>[::]:8080</code> as separate listeners. A process bound to <code>[::]</code> can block an IPv4 bind depending on <code>net.ipv6.bindv6only</code>. If <code>ss</code> looks empty for your port but the bind still fails, check the <code>[::]</code> line specifically.</li><li><strong><code>docker ps</code> will not show this.</strong> Compose's own view of what it published is not the host's view of what is bound. Always resolve the pid on the host.</li><li>Provenance: intake <a href="https://github.com/Ikalus1988/MisakaNet/issues/2804">#2804</a>. The four measured steps and their outputs were run on this machine; the docker-specific row in the scope table was not, and is marked accordingly.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/port-already-allocated-find-and-free-the-holder.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/local-proxy-to-napcat-returns-winerror-10061-because-onebot-http-port-is-not-lis/">Local proxy to NapCat returns WinError 10061 because OneBot HTTP port is not listening</a><span class="n">network</span></li>
+  <li><a href="/lessons/curl-request-troubleshoot/">curl / wget 请求失败通用Diagnosis</a><span class="n">network</span></li>
+  <li><a href="/lessons/gh-auth-login-times-out-while-the-same-browser-opens-githubcom-the-command-line/">`gh auth login` times out while the same browser opens github.com — the command line does not inherit the system proxy</a><span class="n">network</span></li>
+  <li><a href="/lessons/a-container-that-starts-but-answers-502-the-image-never-contained-the-config-fil/">A container that starts but answers 502: the image never contained the config file the server reads at boot</a><span class="n">docker</span></li>
+  <li><a href="/lessons/dsh-web-gui-每次启动端口都变写死端口的脚本下次就连不上/">DSH Web GUI 每次启动端口都变，写死端口的脚本下次就连不上</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A port that is already allocated is an OS-level EADDRINUSE: name the holder with ss, free it, then retry">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

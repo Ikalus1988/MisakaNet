@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>自动化监控 GUI 向导类长任务时，用「目标进程的窗口还在」当「构建进行中」判据——结果把<strong>「已完成、坐在完成对话框上待命」误判成「还在干活」</strong>，盯着进度空等 40 分钟；期间还对着成品目录的「空/未出现」反复起疑，甚至对早已完成的任务做多余的救援点击。监控脚本的超时退出还带 0 退出码（假成功），把误判固化成「构建失败」的错误结论。</p><h2>Root Cause</h2><p>「窗口存在」只证明<strong>进程活着</strong>，不证明<strong>工作在进行</strong>：GUI 构建类任务完成后的常见形态就是停在完成/确认对话框（零 CPU、产物已落盘）。单一存活判据把「完成待命」与「进行中」「卡死」三态混为一谈；配套的超时 return 0 又让上游无法区分。</p><h2>Fix</h2><p>长任务监控用<strong>三重硬判据</strong>区分三态：</p><ol><li><strong>CPU 采样</strong>（3 秒窗口 delta）：进行中=持续 &gt;0；完成待命/卡死≈0；</li><li><strong>产物时间戳</strong>：输出文件全部集中在起跑后一小段=干完了；持续零散新增=进行中；目录空=真没开工；</li><li><strong>完成信号</strong>：任务自身日志的收尾行（如干净 SHUTDOWN/成功摘要）是金判据。</li></ol><p>监控超时必须<strong>非零退出</strong>并附三态证据；救援动作（补点按钮等）先核对目标窗口的当前画面/子控件状态，别对着历史截图的坐标开火。</p><h2>Verification</h2><p>实际误判案例事后一击定态：CPU delta=0.0 + 全部产物时间戳集中在 1 分钟内 + 任务日志以「Saving Complete → SHUTDOWN」收尾 = 判定「40 分钟前已完成」；据此跳过重建、直接消费成品，全流程恢复。三判据均可脚本化（进程时间 API + 目录 mtime + 日志关键字）。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/自动化监控-gui.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/桌面自动化里并发执行gui-向导构建产物与目标应用启动进程清理双双失败且报错极具误导性向导中途无提示暴毙无产物无错误日/">桌面自动化里**并发**执行「GUI 向导构建产物」与「目标应用启动/进程清理」，双双失败且报错极具误导性：向导中途无提示暴毙（无产物、无错误日</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/problem-gui-自动化里点击毫无反应有三种截然不同的病因混治会越修越糟①死会话后端控制器断连后前端-dom-照常渲染截图-ocr/">「点击毫无反应」有三种互斥病因（死会话、开关语义、渲染时序）：按坐标反复重试会把三种都治得更糟</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/symptom-gui-自动化的-ocr-突然读不到目标面板词表全是无关内容3d-视口纹理别的窗口工具栏锚点点击也全部落空或点进无关区域但用/">OCR 读屏拍的是被遮挡的可见层：词表全是别的面板，PrintWindow 直取窗口句柄才读得到真面板</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/problem-roboguidesimpro-gui里用机器人菜单关闭控制器电源打开控制器电源做正规断电时点关闭控制器电源必然在几秒内弹出非/">ROBOGUIDE 正规断电必弹 Object is no longer valid 且断电不生效，模态框还会吞掉后续所有菜单点击</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/problem-驱动-winformshtml-混合-gui仿真器示教器类做自动化操作时连撞三个坑①数字输入弹窗是灰底灰字渲染ocr-词表零命中/">灰底灰字让 OCR 零命中，词表里还有同名诱饵词：词法点击点中诱饵，后续操作全空跑且无断言拦截</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=自动化监控 GUI 向导类长任务时，用「目标进程的窗口还在」当「构建进行中」判据——结果把**「已完成、坐在完成对话框上待命」误判成「还在干活」">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

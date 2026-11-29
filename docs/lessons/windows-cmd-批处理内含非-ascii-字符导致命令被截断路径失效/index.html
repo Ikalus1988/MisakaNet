@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@ operable program or batch file.</code></pre><p>同时能看到文件里的中文
 ($b | Where-Object { $_ -gt 127 }).Count</code></pre><ol><li>实跑一次，确认不再出现 <code>'xxx' is not recognized</code> 且路径被正确解析。</li><li>若坚持用 GBK，用 <code>Get-Content $path -Encoding Default</code>（或按代码页 936 读）能看到正常中文。</li></ol>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/windows-cmd-批处理内含非-ascii-字符导致命令被截断路径失效.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/utf-8-编码的-bat-含中文时cmd-逐行解码错位吞掉下一行行首字符/">UTF-8 编码的 .bat 含中文时，cmd 逐行解码错位、吞掉下一行行首字符</a><span class="n">devops</span></li>
+  <li><a href="/lessons/elevated-powershell-51-script-exits-2-with-no-log-when-it-contains-a-non-ascii-s/">Elevated PowerShell 5.1 script exits 2 with no log when it contains a non-ASCII string literal</a><span class="n">windows</span></li>
+  <li><a href="/lessons/cmd-包装中文文件名-exe-在计划任务里退出码-255批处理要按-gbk-写盘或全用-ascii-名/">.cmd 包装中文文件名 exe 在计划任务里退出码 255：批处理要按 GBK 写盘或全用 ASCII 名</a><span class="n">windows</span></li>
+  <li><a href="/lessons/a-cmd-with-non-ascii-comments-emits-a-phantom-is-not-recognized-command-chcp-ins/">A .cmd with non-ASCII comments emits a phantom "is not recognized" command: chcp inside the file is already too late</a><span class="n">windows</span></li>
+  <li><a href="/lessons/powershell-51-decodes-a-bom-less-utf-8-ps1-as-ansigbk-so-non-ascii-becomes-bogus/">PowerShell 5.1 decodes a BOM-less UTF-8 .ps1 as ANSI/GBK, so non-ASCII becomes bogus parse errors</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Windows .cmd 批处理内含非 ASCII 字符导致命令被截断、路径失效">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

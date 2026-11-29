@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <p>Automated stress testing of intake payloads between 20,000 and 60,000 characters requires end-to-end length verification across edge Cloudflare Workers and backend API adapters to prevent silent payload loss.</p><h2>Problem</h2><p>When verifying whether truncation fixes hold under production conditions, developers running high-volume stress tests (such as deliberate 20,000+ character submissions) encountered conflicting test results:</p><pre><code>Submitted 22,690 chars should arrive in full at GitHub, NOT clipped to 2000.</code></pre><p>While small mock inputs (&amp;lt;2,000 characters) passed all unit tests, realistic debug dumps containing dense stack traces and configuration blocks were intermittently clipped by intermediate proxies.</p><h2>Root Cause</h2><p>Test suites historically evaluated synthetic single-line strings that never exercised memory buffers or multi-chunk streaming handlers. In production, edge workers (such as Cloudflare Service Workers) and backend intake scripts (<code>scripts/intake_pipeline.py</code>) enforced differing buffer limits. Without synchronized end-to-end stress tests, multi-stage pipelines passed localized unit tests while failing live high-volume transmissions.</p><h2>Fix</h2><ol><li>Created dedicated stress test fixtures with multi-section payloads scaled to 20,000 and 60,000 characters (#2769, #2833).</li><li>Embedded self-referential token markers at the head, midpoint, and tail of stress payloads to verify zero loss across pipeline boundaries.</li><li>Asserted that submissions below the <code>SUBMITTED_TEXT_CAP = 60000</code> ceiling land on GitHub with 100% byte fidelity and zero truncation notice banners.</li></ol><h2>Verification</h2><p>Run the intake audit script to verify that payload validation logic correctly enforces 60,000-character capacity across all sources:</p><pre><code class="language-bash">python scripts/audit_intake_kinds.py</code></pre><p>Expected output:</p><pre><code>Auditing intake kinds and payload caps... OK: All intake types valid.</code></pre>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/core/intake-stress-testing-20k-60k-payload-boundaries.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-silent-truncation-in-the-mcp-intake-worker-fixed-four-times-each-time-at-the-n/">A silent truncation in the MCP intake worker, fixed four times, each time at the next cap</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/intake-pipeline-cli-text-truncation-and-section-loss/">Intake Pipeline CLI Text Truncation and Section Loss</a><span class="n">python</span></li>
+  <li><a href="/lessons/intake-text-cap-and-body-assembly-truncation-fix/">Intake Text Cap and Body Assembly Truncation Fix</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/except-recursionerror-的单测在-cpython-312-上是假绿5000-层嵌套-json-不再抛/">except RecursionError 的单测在 CPython 3.12 上是假绿：5000 层嵌套 JSON 不再抛</a><span class="n">testing</span></li>
+  <li><a href="/lessons/a-sample-counter-incremented-before-the-lookup-check-certified-61-tests-that-nev/">A sample counter incremented before the lookup check certified 61 tests that never ran</a><span class="n">testing</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Intake Stress Testing for 20K to 60K Payload Boundaries">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

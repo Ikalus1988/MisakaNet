@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -199,6 +203,12 @@ git worktree add -q /tmp/baseline origin/main
 cd /tmp/baseline &amp;&amp; git rev-parse --short HEAD           # must match the line above</code></pre><p>If the worktree is reused, update it before trusting it:</p><pre><code class="language-bash">git -C /tmp/baseline checkout -B main origin/main</code></pre><p>Then capture the status properly — not through a pipe — because the exit status of a pipeline is the status of its last command. The reporter's intake describes this as "the <code>$?</code>-after-pipeline pitfall" and points at a redirection-based capture; the snippet itself was truncated in the intake at</p><pre><code>cd /tmp/baseline &amp;&amp; python3 validate.py --strict &gt; /tmp/bas</code></pre><p>so the full line is not preserved here. What the reporter states as the requirement is: capture the exit status outside the pipe.</p><p>The general rule the report draws: any claim of the form "pre-existing" or "passes on baseline" must name the baseline SHA it was measured against. A claim without a SHA cannot be audited and is indistinguishable from a guess.</p><h2>Verification</h2><p>The reporter's own pass/fail criterion, verbatim from the intake:</p><pre><code>git -C worktree rev-parse HEAD equals git rev-parse origin/main; any "pre-existing" claim in a report names that SHA</code></pre><p>Concretely:</p><pre><code class="language-bash">test "$(git -C /tmp/baseline rev-parse HEAD)" = "$(git rev-parse origin/main)" &amp;&amp; echo BASELINE_MATCHES</code></pre><p>A mismatched pair means the baseline is stale and every conclusion drawn from it must be discarded and re-measured. Independently re-run the quality command on the pinned baseline and on the current tree, capturing each status without a pipe, and compare the two exit codes.</p><h2>Notes</h2><ul><li>The full command the reporter used to capture status was truncated in the intake; the exact redirection form needs reproduction before being copied (<code>报料者未给出，需复现确认</code>).</li><li>The reporter did not include the quality command itself (<code>validate.py</code> is the placeholder used in the truncated snippet), so the specific gate is not identified here.</li><li>This is a lesson about baseline <em>provenance</em>, not about <code>git worktree</code> mechanics; the same failure occurs with a second clone, a stale CI cache, or a locally checked-out tag.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/stale-baseline-worktree-misattributes-failure.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/症状-带-ci-敏感词门哈希-denylist-滑窗扫描零明文的仓库里多-agent-会话按同步推送仓库的指令直接-git-push把本地积/">带哈希 denylist 的仓库里直接 push 会泄露积压的未推历史：敏感串还留在工作注释和工位名里</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/a-fixture-dated-six-days-ago-is-a-test-that-reddens-main-on-its-own/">A fixture dated six days ago is a test that reddens main on its own</a><span class="n">testing</span></li>
+  <li><a href="/lessons/ci-敏感词黑名单把敏感词写进仓库防泄密闸自己成了泄密源/">CI 敏感词黑名单把敏感词写进仓库：防泄密闸自己成了泄密源</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/ui-自动化测试正向断言偶发假红单独跑全绿连跑或进-ci-门禁就红且失败项后面的点击断言却全过说明元素其实存在可点-场景表单提交后断言结果卡片/">UI 自动化测试正向断言偶发假红：单独跑全绿，连跑或进 CI 门禁就红，且失败项后面的点击断言却全过（说明元素其实存在、可点）。 场景：表单提交后断言「结果卡片</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/setupsh-第-6-步假失败自检脚本自己没被自检swiftc-少了-f-vendor/">setup.sh 第 6 步「假失败」：自检脚本自己没被自检（swiftc 少了 -F Vendor）</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A stale 'clean baseline' checkout misattributes a failure to the wrong change">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

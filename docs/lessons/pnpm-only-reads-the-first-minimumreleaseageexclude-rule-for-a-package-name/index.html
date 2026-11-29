@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -198,6 +202,12 @@ minimumReleaseAge cutoff</code></pre><p>The policy config lived in the profile's
   - billion-context@0.1.188 || 0.1.189 || 0.1.191 || 0.1.192</code></pre><p>Delete the entry pnpm appended at the end of the file — it is the unreachable duplicate that keeps the version out. Keeping it in place (leaving both rules) re-creates the failure on the next verification.</p><h3>Step 3 — Re-verify the lockfile</h3><pre><code class="language-bash">pnpm install --lockfile-only --frozen-lockfile</code></pre><h2>Verification</h2><p>Same profile directory, after the merge:</p><pre><code class="language-text">✓ Lockfile passes supply-chain policies (270 entries)</code></pre><p>exit code <code>0</code>. The failing case reproduces by putting the appended same-name rule back next to the merged one and re-running the same command; it exits non-zero with <code>ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION</code> for the excluded version.</p><h2>Notes</h2><ul><li>This is <strong>not</strong> the same root cause as <code>lessons/contrib/pnpm-minimumreleaseageexclude-manifest-lockfile-divergence.md</code> (intake #3286), where the exclusion "looked ignored" because a hand-edited specifier made pnpm re-resolve and therefore age-check a different version. There, the exclusion list was fine and the manifest/lockfile pair was not; here the manifest and lockfile agree and the exclusion list itself is unreachable. Check both when a version that is listed keeps failing: (a) manifest vs. lockfile specifier agreement, (b) one rule per package name.</li><li>Portable rule: <code>minimumReleaseAgeExclude</code> is keyed by package <strong>name</strong>, and only the first matching rule is evaluated. Never hand-append a second rule for a package that is already listed; extend the existing rule instead.</li><li>Whether a later pnpm release changes the first-match behavior was not given by the reporter — 报料者未给出，需复现确认. Behavior above was read from pnpm 11.7.0's packaged source.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/pnpm-ignores-second-minimumreleaseageexclude-rule.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/pnpm-minimumreleaseageexclude-looks-ignored-when-manifest-and-lockfile-specifier/">pnpm minimumReleaseAgeExclude looks ignored when manifest and lockfile specifiers diverge</a><span class="n">devops</span></li>
+  <li><a href="/lessons/pnpm-err-pnpm-peer-dep-issues-from-conflicting-cordis-plugin-peer-ranges-in-a-mo/">pnpm ERR_PNPM_PEER_DEP_ISSUES from conflicting Cordis plugin peer ranges in a monorepo</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/editing-a-plugin-source-file-has-no-effect-because-pnpm-file-dependencies-are-co/">Editing a plugin source file has no effect because pnpm file: dependencies are copies in node_modules</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/dsh-桌面版用-pnpm-别名装插件host-半身起来了client-半身没注册/">DSH 桌面版用 pnpm 别名装插件：Host 半身起来了，client 半身没注册</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-custom-slash-command-disappears-after-update-local-plugin-was-pruned-because/">DSH custom slash command disappears after update: local plugin was pruned because it was missing from profile…</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=pnpm only reads the first minimumReleaseAgeExclude rule for a package name">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

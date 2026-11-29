@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -209,6 +213,12 @@ else
 fi</code></pre><p>Rules that follow from this incident:</p><ul><li>A gate's scope should come from the audited object (this PR, this commit), never from "whatever is in the working tree" as a fallback.</li><li>If the scope cannot be determined, <strong>skip and say so</strong>; do not silently widen it.</li><li>Give the manual trigger a way to name its target (here a <code>pr_number</code> input), otherwise the maintainer's only option is a run that cannot pass.</li><li>Distinguish "the code is bad" from "the run is red". A red check must be actionable within the run itself.</li></ul><h2>Verification</h2><ol><li>Dispatch the workflow with no inputs; confirm the schema step prints "schema gate skipped" and the overall verdict is green when the other gates pass. MisakaNet evidence: the manual dispatch of <code>7fcb00aef</code> (2026-09-13), which was previously red for exactly this reason in run 34758013963.</li><li>Dispatch it with the <code>pr_number</code> input set to an open PR that touches a lesson and confirm the schema step validates only that PR's files (the <code>gh pr diff</code> listing appears in the log).</li><li>Open a normal PR and confirm the changed-file scope is unchanged — this fix must not weaken the gate on real pull requests.</li></ol>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/ci-manual-dispatch-whole-corpus-false-red.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/github-token-cannot-push-workflow-files/">GITHUB_TOKEN cannot push changes to .github/workflows/** — your bot job will fail at push time</a><span class="n">devops</span></li>
+  <li><a href="/lessons/ci-push-triggered-bot-races-generated-artifact/">Push-triggered bot workflow races itself: `|| true` hides rebase conflict and leaves detached HEAD</a><span class="n">devops</span></li>
+  <li><a href="/lessons/docker-multi-stage-build-oom-killed-with-exit-code-137-on-github-actions/">Docker multi-stage build OOM-killed with exit code 137 on GitHub Actions</a><span class="n">devops</span></li>
+  <li><a href="/lessons/auto-merge-ci-pipeline/">Auto-Merge CI Pipeline — DCO, Quality Score, Shadow Branch, Dynamic Deps, Auto-Merge</a><span class="n">devops</span></li>
+  <li><a href="/lessons/ci-fork-pr-no-comment-token/">GitHub Actions: a fork PR can never receive the comment that explains its red check</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A manual CI run that sweeps the whole corpus always fails, so nobody trusts the red">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -206,6 +210,12 @@ master:
 echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected Output:</strong> command completes without error, then <code>Verification passed</code> is printed. (Checks: <code>feishu:</code>)</p><h2>Key Points</h2><ul><li>Hub 需要 <code>.venv</code> Python（<code>~/.hermes/hermes-agent/.venv/bin/python3</code>），系统 Python 缺 <code>networkx</code></li><li>Hub 启动脚本：<code>~/Agent-Medici/start_hub.sh</code></li><li>Hub <strong>不</strong>用 watchdog 监控，需手动重启</li><li>Hub 和 Gateway 共享同一个 Feishu App</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/hub-credential-gateway-vs-hub.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-windows-credential-manager-enrollment-using-pywin32-rejected-an-already-encode/">A Windows Credential Manager enrollment using pywin32 rejected an already encode</a><span class="n">windows</span></li>
+  <li><a href="/lessons/the-502-was-not-the-gateway-a-go-struct-expected-a-string-and-the-model-returned/">The 502 was not the gateway: a Go struct expected a string and the model returned an array</a><span class="n">go</span></li>
+  <li><a href="/lessons/llamacpp-returns-400-failed-to-parse-grammar-when-tools-and-response-format-are/">llama.cpp returns 400 failed to parse grammar when tools and response_format are sent together</a><span class="n">llm</span></li>
+  <li><a href="/lessons/supervisor-reports-daemon-start-failed-with-no-detail-the-childs-own-log-holds-t/">Supervisor reports 'daemon start failed' with no detail: the child's own log holds the reason</a><span class="n">devops</span></li>
+  <li><a href="/lessons/lesson-06-git-push-credential-helper-403/">Git Push to Fork Repo: 'Permission Denied to Other User' — Wrong PAT Selected by Helper</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Hub Hermes 凭证体系 — Gateway vs Hub 各自读哪里">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

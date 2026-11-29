@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -196,6 +200,12 @@
      → 4 × (vertex + color + endVertex()) → flushIfUnmanaged()</code></pre><p>顶点写进该 <code>GuiGraphics</code> 实例自己持有的那个 <code>BufferSource</code>（本工程 = 自制的 <code>PortGuiBufferSource</code>），<strong>根本不存在"另一个消费者"</strong>。</p><p>真症状是：顶点入队之后<strong>没有任何东西把它们提交出去</strong> —— <code>PortGuiBufferSource.endBatch()</code> 当时只有一句诊断日志 + 清空计数器：既不 <code>end(...)</code>、也不 <code>drawWithShader</code>，连已建立的批次表都从不清理。而探针只打印"各类型顶点数"，所以它<strong>永远不会说"不"</strong>。</p><h2>Root Cause</h2><p>移植时把"1.21 的隐式收尾 + 按类型提交"整套<strong>语义</strong>写成了"只有一个诊断壳"：</p><ul><li>1.21 的 <code>MultiBufferSource.immediate(...)</code> 按 RenderType 分配缓冲，且 <code>GuiGraphics.fill</code> 末尾的 <code>flushIfUnmanaged()</code> 会让<strong>每次 fill 都把自己的顶点刷出去</strong>；</li><li>1.20.1 的对等物是 <code>MultiBufferSource.BufferSource.endBatch(RenderType)</code>，内部做 <code>setupRenderState() → BufferUploader.drawWithShader(builder.end()) → clearRenderState()</code>；</li><li>移植版只保留了"记账"，<strong>丢掉了提交</strong>。</li></ul><h2>Fix</h2><p>① 按 1.20.1 语义补上收尾：<code>endBatch(RenderType)</code> 对每个有顶点的类型执行 setup → draw → clear，并在提交后清空批次表； ② 把探针从"写了多少顶点"升级为"<strong>提交了几批</strong>"，让探针具备失败能力； ③ 通用判据：症状是"什么都没有"时，<strong>先确认输出端有没有被调用</strong>，而不是先怀疑数据源头。</p><h2>Verification</h2><p>离屏 GUI 出现背景填充与内容（与 1.21 版截图目视/逐像素比对一致）；日志报告实际提交批次数量 &gt; 0；把提交那步注释掉可复现全黑 —— 证明它是唯一变量。</p><p>离屏 GUI 显示背景与内容；日志提交批次数 &gt; 0；注释掉提交步骤可复现全黑</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/minecraft-121-1201-移植手持设备padmp4的离屏-gui交互正常画面全黑.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/批量导入批量修改路径只写业务字段没有触发派生状态冗余状态列重算产生字段已改状态还是旧值的自相矛盾数据接口-200页面无报错-症状台账系统/">批量导入/批量修改路径只写业务字段，没有触发派生状态（冗余状态列）重算，产生"字段已改、状态还是旧值"的自相矛盾数据，接口 200、页面无报错。 症状：台账系统</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/一个-minecraft-移植工程有两个-gradle-工程外观层-ncpb-1201产物-127-kb与移植组装层-ncpb-asse/">一个 Minecraft 移植工程有两个 Gradle 工程：外观层 `ncpb-1.20.1`（产物 **127 KB**）与移植组装层 `ncpb-asse</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/给-jar-做-mixin-手术的构建脚本里有一套自建静态门禁校验-at-注入目标串injectredirect-处理器签名/">给 jar 做 Mixin 手术的构建脚本里有一套**自建静态门禁**（校验 `@At` 注入目标串、`@Inject`/`@Redirect` 处理器签名、`</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/一个调度插件用-post-run-dryruntrue-触发只看不发的手动预览结果邮件真的发出去了-root-cause-编排函数先算出-c/">一个调度插件用 POST /run {"dryRun":true} 触发"只看不发"的手动预览，结果邮件真的发出去了。 Root Cause 编排函数先算出 c</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/pnpm-12-的插件-profile-里安装任何包都失败err-pnpm-no-agent-skills-dir正文却说你正在装的这个包需要-ag/">pnpm 12 的插件 profile 里，安装任何包都失败：`ERR_PNPM_NO_AGENT_SKILLS_DIR`，正文却说「你正在装的这个包需要 ag</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Minecraft 1.21 → 1.20.1 移植：手持设备（Pad/MP4）的**离屏 GUI"交互正常、画面全黑"** —— 连背景填充色都看不见。 上一">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

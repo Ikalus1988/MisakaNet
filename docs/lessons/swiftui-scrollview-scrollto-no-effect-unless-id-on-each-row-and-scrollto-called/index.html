@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -243,6 +247,12 @@ enum FieldAnchor: Hashable { case section(UUID) }
 }</code></pre><h2>Verification</h2><ol><li>Each <code>ForEach</code> child has <code>.id(section.id)</code> — the id is stable across renames and not derived from <code>\.self</code> or array index.</li><li><code>scrollTo</code> is called inside <code>.onChange(of: selectedSectionID)</code> — NOT in the ForEach body, NOT in <code>.task</code>, NOT during view init.</li><li>Uses <code>VStack</code> (not <code>LazyVStack</code>) for reliable scroll offset — or verify LazyVStack scroll accuracy on your platform if you need lazy rendering.</li><li><code>lastScrolledID</code> guard prevents re-scrolling to the same section on unrelated state changes.</li><li>On macOS <code>HSplitView</code>: click a row in the sidebar → detail pane scrolls to that section's header within 0.5s.</li></ol>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/swiftui-scrollview-scrollto-doesnt-scroll.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/macos-swiftui-security-scoped-bookmarks-and-hsplitview-scroll-reset/">macOS SwiftUI Security-Scoped Bookmarks and HSplitView Scroll Reset</a><span class="n">development</span></li>
+  <li><a href="/lessons/nsopenpanelnssavepanel-buttons-stay-disabled-in-sandboxed-swiftui-macos-app/">NSOpenPanel/NSSavePanel buttons stay disabled in sandboxed SwiftUI macOS app</a><span class="n">development</span></li>
+  <li><a href="/lessons/swift-format-diagnostics-that-need-source-edits-vs-auto-fixable-nsopenpanelnssav/">swift-format diagnostics that need source edits vs auto-fixable; NSOpenPanel/NSSavePanel disabled in sandbox</a><span class="n">development</span></li>
+  <li><a href="/lessons/a-disabled-nsopenpanelnssavepanel-is-usually-the-sandbox-not-your-code-and-how-t/">A disabled NSOpenPanel/NSSavePanel is usually the sandbox, not your code — and how to read entitlements</a><span class="n">development</span></li>
+  <li><a href="/lessons/swiftui-动态字体三个雷linelimit1-挡不住压缩contentsizecategory-没有-isaccessibilitysize大字号必须分级/">SwiftUI 动态字体三个雷：lineLimit(1) 挡不住压缩、ContentSizeCategory 没有 isAccessibilitySize、大字号必须分级封顶</a><span class="n">mobile</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=SwiftUI ScrollView scrollTo no effect unless .id() on each row and scrollTo called in onChange">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

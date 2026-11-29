@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -200,6 +204,12 @@ Get-ChildItem "$env:ProgramFiles\FANUC\ROBOGUIDE\bin" -Filter 'HandlingPRO.*' |
 Start-Process 'HandlingPRO.exe' -ArgumentList '/W', '"&lt;workcell&gt;.frw"'</code></pre><h2>Notes</h2><ul><li><code>.frw</code> is the document type; its association (<code>.frw=frwFile</code> -&gt; <code>HandlingPRO.exe /W "%1"</code>) is what actually selects and loads the product plugin. Launching the host alone does not.</li><li>A failed <code>regsvr32</code> on <code>HandlingPRO.dll</code> is <em>expected</em> on a .NET assembly and is not evidence of a broken install.</li><li><code>setup.exe</code> exit code <code>0</code> only proves the installer ran; feature selection is what determines whether the plugin payload was copied.</li><li>Related: <code>fanuc-rgcore-hang-endpoint-security-injection</code> covers a different RGCore-at-splash failure (endpoint-security DLL injection), which is a separate root cause from this missing-feature one.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/core/fanuc-roboguide-handlingpro-plugin-unavailable.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/fanuc-roboguide-v940folder-mode-恢复注入失效是假阴性恢复导入要跑几分钟引导后立刻查-md-会看到-404模板内容/">FANUC ROBOGUIDE V9.40「folder-mode 恢复/注入失效」是假阴性：恢复导入要跑几分钟，引导后立刻查 MD: 会看到 404/模板内容</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/roboguide-工位冷启动楔死要分两层判别挂起-robotinit-区分文件态层-vs-换好工位对照区分环境层再各自修复/">ROBOGUIDE 工位冷启动楔死要分两层判别：挂起 RobotInit 区分文件态层 vs 换好工位对照区分环境层，再各自修复</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/roboguide-dutyestimation-fails-with-unknown-variable-name-the-controller-does-no/">ROBOGUIDE DutyEstimation fails with 'Unknown variable name': the controller does not provide $CP_PARAMGRP</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/roboguide-wont-open-a-workcell-after-reinstall-the-frvrc-version-its-backupversi/">ROBOGUIDE won't open a workcell after reinstall: the FRVRC version its BackupVersion names is missing</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/fanuc-roboguide-frvrc-auto-backup-fails-on-every-restart-file-077-file-079-file/">FANUC ROBOGUIDE FRVRC auto backup fails on every restart — FILE-077 / FILE-079 / FILE-031</a><span class="n">fanuc</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=ROBOGUIDE HandlingPRO 'plugin unavailable': a missing install feature, not COM registration">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

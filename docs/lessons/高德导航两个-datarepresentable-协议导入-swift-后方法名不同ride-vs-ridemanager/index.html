@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -196,6 +200,12 @@
 case .ride:    v.rideManager(m, update: r)</code></pre><p>同类：AMapNaviRideViewDelegate 的「显示模式变化」回调 Swift 名是 <code>rideView(_:didChange:)</code>，不是 didChangeShowMode。拿不准时用 <code>swiftc -typecheck</code> 单独编译一个最小片段验证签名，比反复全量编译快得多。</p><h2>Verification</h2><p>两种导航模式都能编译通过且路线正常渲染；最小片段 <code>swiftc -typecheck -sdk $(xcrun --sdk iphoneos --show-sdk-path) -F Vendor</code> 无报错。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/高德导航两个-datarepresentable-协议导入-swift-后方法名不同ride-vs.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/mamaptypenavinight-挂在普通-mamapview-上白屏只剩左下角-logo/">MAMapType.naviNight 挂在普通 MAMapView 上白屏，只剩左下角 logo</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/amapnavirideviewcameradegree-在锁车态不生效导航图面一直是斜的-3d/">AMapNaviRideView.cameraDegree 在锁车态不生效：导航图面一直是斜的 3D</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/amapnavirideviewshowmode-被拖图改掉后不会自动恢复镜头停在原处/">AMapNaviRideView.showMode 被拖图改掉后不会自动恢复，镜头停在原处</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/mamapviewdelegaterendererfor-在-add-时同步回调先-add-再登记会让所有折线同色/">MAMapViewDelegate.rendererFor 在 add() 时同步回调：先 add 再登记会让所有折线同色</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/sdk-持续回调-重建逻辑无条件清空-published用户点击每秒被抹掉一次/">SDK 持续回调 + 重建逻辑无条件清空 @Published：用户点击每秒被抹掉一次</a><span class="n">mobile</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=高德导航两个 DataRepresentable 协议导入 Swift 后方法名不同（ride vs rideManager）">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>A task can be marked complete after a rejected mobile push, even though the automation waited for the Home Assistant mobile_app service.</p><h2>Root Cause</h2><p>In Core 2026.11.2 the legacy per-device service logs a direct-cloud gateway error and returns normally. The notify entity propagates an immediate cloud rejection, but its service schema has no vendor tag. A successful local channel submission may still fail asynchronously; neither API proves handset receipt.</p><h2>Fix</h2><p>For a single recipient, use a blocking notify.send_message on the intended registered notify entity; leave the task pending on rejection. Do not promote a multi-target retry to untagged fanout without solving replay to the already-successful target. Keep completion semantics explicit.</p><h2>Verification</h2><p>On isolated Core with a fake gateway, return 429/503. Legacy can complete the pending task; the new single-target route must leave it pending, while 202 completes. No real phones needed.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/a-task-can-be-marked-complete-after-a-rejected-mobile-push.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/an-asynchronous-task-list-read-returned-the-old-items-after-a-visible-unavailabl/">An asynchronous task-list read returned the old items after a visible unavailabl</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/daemon-scheduled-task-with-repeat-trigger-ignorenew-shows-lasttaskresult-0x800/">Daemon scheduled task with repeat trigger + IgnoreNew shows LastTaskResult 0x800</a><span class="n">windows</span></li>
+  <li><a href="/lessons/a-csv-column-auto-mapper-fuzzy-header-alias-matching-silently-read-the/">A CSV column auto-mapper (fuzzy header alias matching) silently read the</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/git-push-报-本机其实有可用凭据gh-的-keyring-token-是好的git-的-credential-helper-也正是/">`git push` 报： 本机其实有可用凭据：`gh` 的 keyring token 是好的，git 的 credential helper 也正是</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/把服务端给的下一步调用参数原样转给-agent等于把用户已确认也交出去了-插件在一次检索零命中时会把服务端建议的下一步该调什么参数是什么一/">【把服务端给的「下一步调用参数」原样转给 Agent，等于把「用户已确认」也交出去了】 插件在一次检索零命中时，会把服务端建议的「下一步该调什么、参数是什么」一</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A task can be marked complete after a rejected mobile push, even though the auto">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

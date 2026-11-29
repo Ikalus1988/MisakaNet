@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -223,6 +227,12 @@ fault  side: symlink=True target_resolves=False
 fix   side: symlink=True target_resolves=True</code></pre><p>故障侧：<code>files</code> 省略 <code>packages/</code> 时安装后 <code>node_modules</code> 链接悬空（<code>target_resolves=False</code>）； 修复侧：把目录写进 <code>files</code> 后同一链接解析正常。注意本检查复现的是<strong>悬空链接</strong>，#3299 报告的 Arborist 崩溃在 npm 11.12.1/11.20.0 上均未复现（见正文 Evidence status）。</p><h2>Notes</h2><ul><li><code>file:</code> dependencies are resolved relative to the <strong>installed</strong> package root, not to the repository that was packed. Anything they point at must therefore be inside the tarball.</li><li>Version note: the intake names npm 11.20.0. The repro above was run on both 11.12.1 and 11.20.0 via <code>npx -y npm@11.20.0</code>; the dangling-link behaviour is identical on both.</li><li>If you are chasing the <code>#addToBuildSet</code> crash specifically, the decisive question is what puts a link node with <code>target === null</code> into the build set — this repro shows the omitted- directory layout alone does not do it on 11.x. Do not claim the crash is fixed by the <code>files</code> change without a repro of the crash itself.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/npm-file-dep-omitted-dir-dangling-symlink.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/path-上明明有-npm工具仍报没有找到-npm它拼的是-npm-clijs-文件路径不认-npmcmd/">PATH 上明明有 npm，工具仍报「没有找到 npm」：它拼的是 npm-cli.js 文件路径，不认 npm.cmd</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/verify-a-version-dependent-api-catalog-against-the-pinned-package-not-upstream-h/">Verify a version-dependent API catalog against the pinned package, not upstream HEAD</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/npm-eacces-permission-error-linux/">npm install EACCES permission error on Linux and macOS</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/two-files-hold-the-version-the-deploy-bumps-one-and-the-health-check-reads-the-o/">Two files hold the version, the deploy bumps one, and the health check reads the other</a><span class="n">devops</span></li>
+  <li><a href="/lessons/pnpm-被文件锁卡死时的替代路径把无依赖树包的-tarball-直接解进-node-modules/">pnpm 被文件锁卡死时的替代路径：把无依赖树包的 tarball 直接解进 node_modules</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A file: dependency on a directory omitted from the tarball installs a dangling node_modules symlink">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

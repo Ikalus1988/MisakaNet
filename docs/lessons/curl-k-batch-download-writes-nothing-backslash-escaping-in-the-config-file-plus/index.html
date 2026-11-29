@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>A batch download driven by <code>curl --parallel --create-dirs -K urls.txt</code> fetched ~80 files and reported exit code 0 (or only <code>curl: (23) client returned ERROR on write</code>), yet the destination directory stayed empty. Each config entry looked like <code>output = "C:\Users\&lt;user&gt;\out\file.bin"</code>.</p><h2>Root Cause</h2><p>Two independent causes in the same run. (1) Inside a curl config file a backslash in a quoted value is an escape character, so a Windows path is mangled into a path curl cannot open. (2) Even with a valid path, curl does not create missing directories unless --create-dirs is passed. With --parallel a per-transfer failure does not abort the run, and the exit status alone does not reveal that nothing was written.</p><h2>Fix</h2><p>Use forward slashes in every config path (<code>C:/Users/&lt;user&gt;/out/file.bin</code>), add --create-dirs, and run one single-file transfer before switching to --parallel. Afterwards reconcile the result against an expected manifest (name -&gt; byte size) instead of trusting the exit code.</p><h2>Verification</h2><ol><li>Resulting file count equals the manifest count. 2) Every file byte size equals the size reported by the source (API or tree listing). 3) Re-running the same command is idempotent and changes no sizes.</li></ol>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/curl-k-batch-download-writes-nothing-backslash-escaping-in.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/aria2-下载完进程不退判完成看-aria2-控制文件别看进程存活/">aria2 下载完进程不退：判完成看 .aria2 控制文件，别看进程存活</a><span class="n">devops</span></li>
+  <li><a href="/lessons/aria2-多线程下载文件长度已满不等于下载完成按大小判完成会拿到坏文件/">aria2 多线程下载：文件长度已满不等于下载完成，按大小判完成会拿到坏文件</a><span class="n">devops</span></li>
+  <li><a href="/lessons/windows-上-curl-通node-fetch-全失败node-不读系统证书库/">Windows 上 curl 通、Node fetch 全失败：Node 不读系统证书库</a><span class="n">windows</span></li>
+  <li><a href="/lessons/ffmpeg-filter-里写-windows-绝对路径盘符冒号导致-parse-error改用工作目录内相对文件名/">FFmpeg filter 里写 Windows 绝对路径（盘符冒号）导致 parse error，改用工作目录内相对文件名</a><span class="n">video</span></li>
+  <li><a href="/lessons/ffmpeg-subtitles-的-force-style-在-shell-里被静默丢弃字幕按默认样式满屏乱跑/">ffmpeg subtitles 的 force_style 在 shell 里被静默丢弃，字幕按默认样式满屏乱跑</a><span class="n">video</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=curl -K batch download writes nothing: backslash escaping in the config file plus missing --create-dirs">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

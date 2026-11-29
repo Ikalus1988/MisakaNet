@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -211,6 +215,12 @@ wc -l lessons/contrib/agent-readfile-silent-truncation.md</code></pre><p><strong
 # (line count)</code></pre><h2>Scenario</h2><p>Any autonomous agent workflow where:</p><ul><li>Agenda, specification, or configuration files exceed ~15K characters</li><li>File content is read once and used for decision-making</li><li>The agent does not verify completeness before processing</li></ul><p>This is especially dangerous in multi-agent pipelines where agent A writes data that agent B reads, because neither agent knows about the truncation.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/agent-readfile-silent-truncation.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/hermes-state-database-lock-issues-cleanup-protocol/">Hermes State Database Lock Issues - Cleanup Protocol</a><span class="n">agent-network</span></li>
+  <li><a href="/lessons/freellmapi-session-context-mixing-cross-thread-delivery/">FReeLLMAPI Session Context Mixing - Cross-Thread Delivery</a><span class="n">agent-network</span></li>
+  <li><a href="/lessons/bge-embedding-fallback-crash/">BGE Embedding Fallback Crash</a><span class="n">rag</span></li>
+  <li><a href="/lessons/rag-alarm-code-mandatory-recall/">RAG Alarm Code Retrieval Needs Mandatory Keyword Recall</a><span class="n">rag</span></li>
+  <li><a href="/lessons/把答案是给-ppt-用的读成把答案做成-ppt交付形态要在开工前确认/">把「答案是给 PPT 用的」读成「把答案做成 PPT」：交付形态要在开工前确认</a><span class="n">agent</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Agent read_file Silent Truncation in Multi-Brain Meeting Recovery">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

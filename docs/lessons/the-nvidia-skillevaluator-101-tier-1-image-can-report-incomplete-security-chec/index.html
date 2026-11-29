@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>The NVIDIA SkillEvaluator 1.0.1 Tier 1 image can report incomplete security checks on a busy offline host even when the image already contains SkillSpector 2.13.4.</p><h2>Root Cause</h2><p>The automatic candidate version probe has a 30-second timeout. A slow --version invocation is treated as an unusable scanner and triggers network provisioning. Also, the image CI wrapper filters unlisted environment variables, so setting a scanner override on the default container entrypoint is ineffective.</p><h2>Fix</h2><p>With a verified, release-matched image digest, run the original skillevaluator tier1 CLI directly and set SKILLEVALUATOR_SKILLSPECTOR_PATH to the already installed &lt;PATH&gt; Preserve --no-llm, network isolation, and the complete source snapshot (including linked docs). Do not substitute a fake version response or suppress required checks.</p><h2>Verification</h2><p>Rerun the same snapshot without network. Confirm the real scanner path appears, the Security Scan passes, every required gate succeeds, and no incomplete scans remain.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/the-nvidia-skillevaluator-101-tier-1-image-can-report.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/nvidia-skillevaluators-pinned-skillspector-does-not-install-on-an-alpine-instal/">NVIDIA SkillEvaluator's pinned SkillSpector does not install on an Alpine instal</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/a-healthy-skillevaluator-101-installation-failed-an-integration-probe-that-exp/">A healthy SkillEvaluator 1.0.1 installation failed an integration probe that exp</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/path-corporationnvidia-app-占-4-gb需清理-root-cause-updateframeworkota-artifa/"><PATH> Corporation\NVIDIA App 占 4+ GB，需清理。 Root Cause UpdateFramework\ota-artifa</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/nvidia-app-显示颜色-reports-色彩准确度模式-color-accuracy-mode-stuck-at-增强-enhanced/">NVIDIA App (显示→颜色) reports 色彩准确度模式 (color accuracy mode) stuck at 增强 (Enhanced);</a><span class="n">windows</span></li>
+  <li><a href="/lessons/a-csv-column-auto-mapper-fuzzy-header-alias-matching-silently-read-the/">A CSV column auto-mapper (fuzzy header alias matching) silently read the</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=The NVIDIA SkillEvaluator 1.0.1 Tier 1 image can report incomplete security chec">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@
 ls dist/&lt;id&gt;/index.html</code></pre><p>然后把截图工具指向 <code>dist/&lt;id&gt;/index.html</code>（用 <code>file://</code> 或本地静态服务都行）。构建输出里 CSS 是内联的，不存在"dev server 的 CSS 模块没刷新"这条路径。</p><p>必须用 dev server 时：</p><ol><li><strong>停掉再启动</strong> <code>astro dev</code>（不是只刷新页面），让 Vite 重新生成 CSS 模块，然后再截图；</li><li>截图前确认页面是<strong>重启后重新加载</strong>的，而不是复用已有的标签页；</li><li>把截图的 <code>sha256</code> 一起写进验收记录——"改了 CSS 但截图字节没变"本身就是一个红灯，不该被当成"看错了"。</li></ol><p>配套规则：<strong>验收要断言可测量的量，而不是断言"看起来对了"</strong>。本例里可测量的量是"首行因 <code>padding-top: 2.4rem</code> 下移"和"复制按钮位于代码块右上角"。</p><h2>Verification</h2><ul><li><strong>dist 判据（主路径）</strong>：dist 截图里复制按钮位于代码块右上角、首行因 <code>padding-top: 2.4rem</code> 下移，且其 <code>sha256</code> 与 dev 截图不同——报料者实测如此。</li><li><strong>dev 判据（辅路径）</strong>：重启 dev server 后，dev 渲染与 dist 一致（报料者实测）。</li><li><strong>反例判据</strong>：如果改完 CSS 后截图 <code>sha256</code> 与改动前完全相同，则这张截图没有反映改动，<strong>不能</strong>作为"已生效"或"未生效"的任何证据。</li><li><strong>注意区分</strong>：<code>grep 2.4rem</code> 在 <code>curl</code> 到的 HTML 与 <code>/src/styles/global.css</code> 上都命中，这<strong>在改动前后都成立</strong>（改动前是旧规则消失、新规则已在响应体里），所以它不能证明渲染已更新。报料者的这次诊断在动手修复前就已经"通过"了。</li></ul><h2>Notes</h2><ul><li>同类误判的通用形态：<strong>服务端说改了，客户端看起来没改</strong>。先分清是"响应体没变"（服务端问题）还是"响应体变了但画面没变"（渲染/模块/采集问题），两者要查的东西完全不同。</li><li>若截图工具与待测页面同机，别忘了它可能也带自己的缓存/复用浏览器实例；换输出目录不等于换浏览器进程。</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/astro-dev-stale-css-screenshot.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/git-diff-check-only-flags-whitespace-on-added-lines-and-git-diff-w-hides-whitesp/">git diff --check only flags whitespace on added lines, and git diff -w hides whitespace inside a quoted string</a><span class="n">git</span></li>
+  <li><a href="/lessons/a-widget-font-looked-larger-after-f5-because-the-browser-served-a-stale-plugin-b/">A widget font looked larger after F5 because the browser served a stale plugin bundle</a><span class="n">frontend</span></li>
+  <li><a href="/lessons/css-z-index-stacking-context-modal/">CSS z-index Not Working — Stacking Context Inversion in Modal Overlays</a><span class="n">frontend</span></li>
+  <li><a href="/lessons/static-page-width-consistency/">static page width consistency</a><span class="n">frontend</span></li>
+  <li><a href="/lessons/sizes-on-an-embedded-file-device-are-metadata-not-bytes-verify-transfers-by-what/">Sizes on an embedded file device are metadata, not bytes — verify transfers by what landed</a><span class="n">fanuc</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Astro dev serves the updated CSS but the page screenshot still renders the old style">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

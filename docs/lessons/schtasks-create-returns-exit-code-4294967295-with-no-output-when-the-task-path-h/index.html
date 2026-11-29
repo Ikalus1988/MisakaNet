@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -201,6 +205,12 @@ Register-ScheduledTask -TaskName '&lt;task-name&gt;' -Action $action `
 $t.State      # Ready / Running / Disabled — not the exit code</code></pre><h2>Verification</h2><p>The reporter's stated criterion, plus the discriminator that tells you whether the path was really the cause:</p><ol><li><code>Get-ScheduledTask -TaskName &lt;name&gt;</code> finds the task and its <code>State</code> is what the schedule implies.</li><li>After the trigger time passes, the script actually runs and leaves its log entry — a task that exists but never fires passes check 1 and fails the job.</li><li><strong>Discriminator:</strong> build the identical task from a pure-ASCII path. If that also fails, the non-ASCII path was not the cause and the quoting, the principal/credentials or the trigger definition needs looking at instead.</li></ol><h2>Notes</h2><ul><li>Evidence E1: one reporter, one Windows host; not reproduced in this repository. No Windows build, task name, trigger or full command line is recorded in the intake.</li><li><code>4294967295</code> in a <code>schtasks</code> log will also appear as <code>-1</code> in some wrappers: it is the same value under a signed type, not a second failure mode.</li><li>The failure was silent on both streams. Any automation around <code>schtasks</code> should assert the task exists afterwards rather than trusting the exit code — this is the same "absence of error output is not success" trap that shows up across Windows command-line tooling.</li><li>Siblings on the non-ASCII-path axis: <code>lessons/contrib/windows-non-ascii-username-pg0-initdb-utf8.md</code> (non-ASCII user path breaking <code>initdb</code>) and <code>lessons/contrib/tts-chinese-encoding-powershell.md</code> (Chinese text destroyed by a PowerShell pipeline).</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/schtasks-create-non-ascii-path-exit-code-4294967295.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/windows-计划任务schtasks直接调-pythonexe-跑脚本每次触发会闪出一个黑色控制台窗口干扰正在使用桌面的用户-root-caus/">Windows 计划任务（schtasks）直接调 python.exe 跑脚本，每次触发会闪出一个黑色控制台窗口，干扰正在使用桌面的用户。 Root Caus</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-上-powershell-侧所有-https-出站全部失败但-node-内置-fetch-完全正常-root-cause-该机器的-schan/">Windows 上 PowerShell 侧所有 HTTPS 出站全部失败，但 Node 内置 fetch 完全正常 Root Cause 该机器的 SChan</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-计划任务定时拉起-powershellexe-时屏幕上会周期性闪出黑窗又立刻消失本例每-10-分钟一次用户误以为有程序在后台偷偷运行/">Windows 计划任务定时拉起 powershell.exe 时，屏幕上会周期性闪出黑窗又立刻消失（本例每 10 分钟一次），用户误以为有程序在后台偷偷运行。</a><span class="n">windows</span></li>
+  <li><a href="/lessons/elevated-powershell-51-script-exits-2-with-no-log-when-it-contains-a-non-ascii-s/">Elevated PowerShell 5.1 script exits 2 with no log when it contains a non-ASCII string literal</a><span class="n">windows</span></li>
+  <li><a href="/lessons/dsh-profile-的-packagejson-带-bom-后全部插件静默掉线/">DSH profile 的 package.json 带 BOM 后，全部插件静默掉线</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=schtasks /Create returns exit code 4294967295 with no output when the task path has non-ASCII characters">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -206,6 +210,12 @@ for companion in ('&lt;artifact&gt;.sig', 'latest.json'):
 PY</code></pre><p><strong>The general statement, which is what makes this reusable:</strong> for any "main artifact + companion proof" combination — signature, hash, manifest — the companion proof must be generated strictly later than the <strong>last</strong> generation of the main artifact. Otherwise the two silently fork, and nothing outside the release can tell.</p><h2>Verification</h2><p>The reporter's criterion: cross-check both items above, and then <strong>force the failure on purpose</strong> — let the gate run one more packaging build after signature assembly and confirm that both checks report. A check that has never failed is not known to work.</p><p>What does <strong>not</strong> count as verification: the pipeline being green, all files existing, sizes looking normal, or the installer opening on the build machine. All four passed in the reported case while signature verification was guaranteed to fail.</p><h2>Notes</h2><ul><li>Evidence E1: reporter-reported from a real release, not reproduced in this repository. The release script, the packager version and the project name are not recorded in the intake — 报料者未给出， 需复现确认 those if the same fork must be traced.</li><li>The timestamps (17:43 for the signed build, 18:48 for the gate's <code>tauri build</code>) are the reporter's and are kept because they are the evidence that the two steps ran an hour apart.</li><li>This is an ordering bug, not a signing bug. Changing the signing tool or the key changes nothing; moving the assembly step changes everything.</li><li>The same shape reappears with hash manifests, SBOMs and provenance attestations attached to artifacts: any file that <em>describes</em> another file is invalid the moment the described file is regenerated.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/release-signature-assembled-before-last-build.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/one-registry-silently-five-versions-stale-no-publish-workflow-existed-and-the-re/">One registry silently five versions stale: no publish workflow existed and the release gate had never been green</a><span class="n">ci</span></li>
+  <li><a href="/lessons/time-based-staleness-gates-fail-on-a-schedule-add-an-acknowledged-debt-marker-ne/">Time-based staleness gates fail on a schedule: add an acknowledged-debt marker, never bump the date</a><span class="n">ci</span></li>
+  <li><a href="/lessons/editing-a-lessons-frontmatter-without-regenerating-datalessonsjson-trips-the-sta/">Editing a lesson's frontmatter without regenerating data/lessons.json trips the stale-index gate</a><span class="n">ci</span></li>
+  <li><a href="/lessons/a-verification-script-that-only-writes-a-report-cannot-be-a-gate-step-however-gr/">A verification script that only writes a report cannot be a gate step, however green the pipeline looks</a><span class="n">ci</span></li>
+  <li><a href="/lessons/a-fork-prs-workflow-run-is-created-as-action-required-the-suite-exists-and-never/">A fork PR's workflow run is created as action_required: the suite exists and never executes</a><span class="n">ci</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A signature or manifest assembled before the last build ships stale, and the pipeline stays green">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

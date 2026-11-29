@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>ROBOGUIDE 虚拟控制器的 HTTP/RPC/FTP 通道在崩溃循环后逐一挂死：.DG 请求全部挂起超时、KCL 回包退化成 WEB SERVER 主页 HTML、FTP 登录/DELE 报 [WinError 10053] 断连；控制器 logfile 反复刷 <code>Fail to create PIP:--MDSPC1.SPC, kerrno = 0x20002</code>、<code>MDS1:\CURPOS.DG file generation error 0x2000E</code>、<code>cannot do anything with MDS1:\CURPOS.DG</code>。</p><h2>Root Cause</h2><p>控制器 MD: 设备被文件占满（实测 202 个文件，KCL COPY 报 <code>No more available memory(TEMP)</code>）→ .DG 假脱机的 PIP(--MDSPC1.SPC) 建不出来 → .DG 生成线程永久挂起 → 共享请求池的整个 httpd/KCL 通道堵死；触发放大器是自动备份残渣：PNIO.SV 缺失使备份必失败（FILE-077/079），反复重试持续占用 MD 与 socket，崩溃循环再把损坏状态写回控制器镜像。</p><h2>Fix</h2><p>① 在 UD1 设备放置合法内容的 PNIO.SV（真实 .sv 内容即可），备份一把过、不再重试风暴；② 干净断电复位：结束 RGCore/frrobot/虚拟控制器进程后重开工作单元；③ 复位后有约 30-60 秒健康窗口，关键命令（DELETE MD:-BCKED*.* 腾文件格子→COPY 程序→SET VAR $RMT_MASTER=1→RUN）走纯 KCL 在窗口内一气呵成；④ 不要用 FTP 参与清理——实测 FTP 活动会加速崩坏、把窗口直接烧光。</p><h2>Verification</h2><p>复位后 GET /MD/CURPOS.DG 在 1s 内实答（UD1 放 PNIO.SV 后窗口明显更稳）；COPY 报 No more available memory(TEMP) 即坐实 MD 满；窗口内 KCL DELETE/COPY/RUN 回纯文本回包（"1 &amp;lt;cmd&amp;gt;" 前缀）并可执行成功；logfile 的 PIP 报错停止增长</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/roboguide-虚拟控制器的-httprpcftp-通道在崩溃循环后逐一挂死dg.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/problem-自动化脚本在虚拟控制器引导完成后立刻发起-httprpc-读写全部连接被拒winerror-10061实验整段报废引导判据用的是/">services.txt 被重写不等于服务就绪：端口在其后才装载，抢跑 0~55 秒窗口内连接全部被拒</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/roboguide-多工位克隆共存时所有克隆的窗口标题显示同一个-frw-文件名例如克隆自同一母壳的多个工位窗口标题逐字相同按标题驱动的自动化截图/">ROBOGUIDE 多工位克隆共存时，所有克隆的窗口标题显示同一个 .frw 文件名（例如克隆自同一母壳的多个工位窗口标题逐字相同），按标题驱动的自动化（截图/</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/problem-一台工业仿真机roboguide-虚拟控制器出现连接反复重建-协议栈刷屏-客户端永远登录不上的网络协议症状-排查了半/">看门狗把常驻空闲的辅助宿主判成假活并断电重启，制造出「连接反复重建、协议栈刷屏」这类像网络故障的假象</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/problem-roboguidesimpro-gui里用机器人菜单关闭控制器电源打开控制器电源做正规断电时点关闭控制器电源必然在几秒内弹出非/">ROBOGUIDE 正规断电必弹 Object is no longer valid 且断电不生效，模态框还会吞掉后续所有菜单点击</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/roboguide-版本代差备份与媒体版本不一致时变量恢复违例ftp-550虚拟机器人起不来/">ROBOGUIDE 版本代差：备份与媒体版本不一致时变量恢复违例、FTP 550、虚拟机器人起不来</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=ROBOGUIDE 虚拟控制器的 HTTP/RPC/FTP 通道在崩溃循环后逐一挂死：.DG 请求全部挂起超时、KCL 回包退化成 WEB SERVER 主页">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

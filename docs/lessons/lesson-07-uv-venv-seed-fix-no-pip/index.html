@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -231,6 +235,12 @@ def install_python_package_no_sudo(venv_path, package_url):
     return result.returncode == 0</code></pre><h2>Notes</h2><ul><li><code>uv</code> is the official Astral tool (astral-sh/uv on GitHub). It's a fast Python package + version manager.</li><li>This fix is <strong>agent-install-friendly</strong>: it runs without sudo, no system Python modification, no <code>break-system-packages</code>.</li><li>For projects that prefer pipx: <code>pipx install &lt;package&gt;</code> works similarly but requires <code>pipx</code> to be installed first (often needs sudo on Ubuntu).</li><li>For Docker / CI: same approach works — install <code>uv</code> in Dockerfile, then <code>uv venv --seed</code> for any package needing pip.</li><li>Related: the existing MisakaNet lesson <code>python-venv-troubleshoot.md</code> covers activation and path issues but <strong>not</strong> the missing-pip case this lesson addresses.</li></ul><h2>Related Sources</h2><ul><li>uv docs: https://docs.astral.sh/uv/</li><li>Ubuntu python3 package split: https://packages.ubuntu.com/jammy/python3</li><li>MisakaNet lesson (related but different): <code>lessons/contrib/python-venv-troubleshoot.md</code> (covers activation issues, not missing pip)</li><li>Real incident: agent-reach install on WSL Ubuntu 2026-07-03T00:25 GMT+8</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/lesson-07-uv-venv-seed-fix-no-pip.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/lesson-06-git-push-credential-helper-403/">Git Push to Fork Repo: 'Permission Denied to Other User' — Wrong PAT Selected by Helper</a><span class="n">devops</span></li>
+  <li><a href="/lessons/lesson-08-pip-https-proxy-clash/">pip install HTTPS Timeout from WSL — Prepend HTTPS_PROXY=http://172.19.128.1:7890</a><span class="n">devops</span></li>
+  <li><a href="/lessons/lesson-09-v2ex-api-show-endpoint-unstable/">V2EX API /api/topics/show.json Unstable — Use r.jina.ai Instead</a><span class="n">scraping</span></li>
+  <li><a href="/lessons/lesson-10-agent-reach-doctor-baseline/">Agent-Reach v1.5.0 doctor Baseline: 4/15 Channels Available Without Login</a><span class="n">development</span></li>
+  <li><a href="/lessons/macos-homebrew-python-pip-install-blocked-by-pep-668-externa/">macOS Homebrew Python: pip install Blocked by PEP 668 externally-managed-environment</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Ubuntu WSL Python venv Missing pip — uv venv --seed Fixes Without sudo">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -198,6 +202,12 @@ pytest tests/test_site_i18n.py -k quickstart_prose
 # FAILS, printing the two leftover strings — this reproduces the collision</code></pre><ul><li>The conflict is confirmed when the test fails against the other PR's artifact while both PRs are individually green.</li><li>It is resolved when issue B moves the copy to a <code>data-i18n</code> key plus bilingual entries and the same test reports <code>11 passed</code>.</li><li>For a managed number, the check is that the SSOT function and every face agree, e.g. <code>grep -nE '7 tools|7 个工具' docs/locales/*.json</code> returning nothing while <code>canonical_mcp_tools()</code> returns <code>8</code>. In the reported case that grep returned two hardcoded spots — the language pack was the unmanaged second face.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/parallel-pr-scope-belongs-to-the-fact-not-the-path.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/dco-signoff-force-push-pitfall/">DCO Signoff Lost During Force Push</a><span class="n">devops</span></li>
+  <li><a href="/lessons/mergeable-state-blocked-not-red-ci/">mergeable_state blocked does not mean failing CI</a><span class="n">development</span></li>
+  <li><a href="/lessons/cubic-ai-vs-pr-genius/">Cubic AI and PR Genius Comparison</a><span class="n">devops</span></li>
+  <li><a href="/lessons/github-actions-audit-scope-detection/">GitHub Actions audit: scope detection for bot PRs</a><span class="n">devops</span></li>
+  <li><a href="/lessons/an-issues-inventory-goes-stale-check-every-acceptance-item-against-the-tree-befo/">An issue's inventory goes stale: check every acceptance item against the tree before writing code</a><span class="n">meta</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Scope parallel PRs by who owns the fact, not by file path, or two green PRs merge into a red main">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

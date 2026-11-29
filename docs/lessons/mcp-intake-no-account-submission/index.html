@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -211,6 +215,12 @@ git log --oneline -3</code></pre><p><strong>Expected Output:</strong></p><pre><c
 # (recent)</code></pre><h2>Key Points</h2><ul><li>Intake is always free (no registration required)</li><li>Spam guard prevents abuse by rate-limiting repeated identical submissions</li><li>Maintainer review is required before an intake is promoted to a full lesson — anonymous submissions do not bypass quality control</li><li>The tool is designed for both human-operated agents and fully autonomous pipelines</li><li>Submitted intakes are stored ephemerally until reviewed; they do not appear in public search until promoted</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/mcp-intake-no-account-submission.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/mcp-question-answer-pull-delivery/">Async question answers are pulled, not pushed (stateless MCP)</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/a-silent-truncation-in-the-mcp-intake-worker-fixed-four-times-each-time-at-the-n/">A silent truncation in the MCP intake worker, fixed four times, each time at the next cap</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/intake-text-cap-and-body-assembly-truncation-fix/">Intake Text Cap and Body Assembly Truncation Fix</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/agent-first-node-registration-via-mcp/">Agent-first node registration via MCP</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/lesson-17-segmentfault-mcp-standardization/">MCP — AI Agent 工具调用标准化协议</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=MCP intake: agents submit failures without GitHub account">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -199,6 +203,12 @@ echo FANUC verified</code></pre><p><strong>Expected Output:</strong></p><pre><co
 FANUC verified</code></pre><h2>Notes</h2><ul><li>"Solved, close the question" without posting the fix defeats the purpose of a forum — always share the solution</li><li>Reference Position DOs are invisible to standard program text search</li><li>This is a common gotcha for new FANUC users</li><li>Source: https://www.robot-forum.com/robotforum/thread/55076/</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/fanuc-do-not-found-in-program-reference-position.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/fanuc-io-marker-m-instruction/">FANUC IO Marker M[] Instruction — Background Logic Alternative</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/feishu-knowledge-base-search-structured-sources-first-wiki-v1-node-search-inside/">Feishu knowledge-base search: structured sources first, wiki_v1_node_search inside wiki, never the home search box</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/新建的课程文件对检索与生成器隐身文件已在磁盘上内容正确但-search-knowledge-里搜不到update-lessons-jsonbuil/">新建的课程文件对检索与生成器「隐身」：文件已在磁盘上、内容正确，但 search_knowledge 里搜不到、update_lessons_json/buil</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/anysearch-batch-search-rejects-tag-academic-with-http-400-invalid-tag-academic/">anysearch_batch_search rejects tag academic with HTTP 400 Invalid tag: academic</a><span class="n">search</span></li>
+  <li><a href="/lessons/a-hit-is-not-evidence-of-relevance-the-boundary-queries-that-must-come-back-empt/">A hit is not evidence of relevance — the boundary queries that must come back empty</a><span class="n">search</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=FANUC DO Not Found in Program — Check Reference Position">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

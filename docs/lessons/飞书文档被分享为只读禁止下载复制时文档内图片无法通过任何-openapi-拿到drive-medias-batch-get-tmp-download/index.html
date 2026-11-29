@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>飞书文档被分享为「只读、禁止下载/复制」时，文档内图片无法通过任何 OpenAPI 拿到：drive medias batch_get_tmp_download_url 返回空数组、medias/files download 返回 403、export_tasks 返回 no permission(1069902)，drive copy 也 forbidden。连引用的 pdf/pptx 附件同样 403。</p><h2>Root Cause</h2><p>图片/附件存在文档作者个人云盘（box file），API 层面的文件级 ACL 要求下载权限；文档的「禁止下载」分享设置会同时封锁 medias 下载、export、copy 三条路。自建应用 OAuth scope 即使加上 docs:document:export/drive:export:readonly 也无济于事，因为卡的是文件级权限不是 scope。</p><h2>Fix</h2><p>借用户浏览器登录态在页面上下文里取图：复制 Chrome 的 Cookies+Local State 到独立 user-data-dir（新版 Chrome 禁止对默认 profile 开 --remote-debugging-port），启动 chrome --user-data-dir=副本 --remote-debugging-port=9222，让用户在该窗口完成一次 SSO；然后用 CDP 打开文档页，Network.enable 监听 Image 响应 URL + 滚动懒加载容器（feishu 文档滚动容器是 .bear-web-x-container），把 internal-api-drive-stream 的图片 URL 在页面内 fetch 成 base64 保存。30 张图可回收 20+ 张。</p><h2>Verification</h2><p>同一 token：curl medias download=403、export=no permission；CDP 页面内 fetch 同一图片 URL 返回 image/* 且 &gt;5KB 即算成功。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/飞书文档被分享为只读禁止下载复制时文档内图片无法通过任何-openapi.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/lesson-19-grpc-openapi-rest-comparison/">gRPC vs OpenAPI vs REST — API 协议选择指南</a><span class="n">devops</span></li>
+  <li><a href="/lessons/symptom-feishu-mcp-pro-的-doc-insert-对文档靠后位置的顶层块作-after-block-id-锚点时报错-block/">doc_insert 用文档靠后的顶层块作锚点报 Block not found：块索引没覆盖到那么深，锚点要往前挪或改串行</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/失败claude-code-会话中-toolsearch-对任意查询报-hit-token-limit新子代理内报-tool-search-not-e/">失败：Claude Code 会话中 ToolSearch 对任意查询报 "hit-token-limit"（新子代理内报 "Tool search not e</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/对飞书云文档做内容验收时两类读取层证据会误导结论-1-关键词检索doc-fetch-scopekeyword对加粗引用块callout/">对飞书云文档做内容验收时，两类「读取层证据」会误导结论： 1. 关键词检索（doc_fetch scope=keyword）对**加粗、引用块、callout</a><span class="n">feishu</span></li>
+  <li><a href="/lessons/编辑飞书导出的-markdown-报告时按-read-显示的原文做精确替换edit-old-string报-string-to-replace-not/">编辑飞书导出的 Markdown 报告时，按 Read 显示的原文做精确替换（Edit old_string）报 `String to replace not</a><span class="n">feishu</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=飞书文档被分享为「只读、禁止下载/复制」时，文档内图片无法通过任何 OpenAPI 拿到：drive medias batch_get_tmp_download">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

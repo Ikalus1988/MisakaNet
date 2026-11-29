@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -201,6 +205,12 @@ $obj.version = '&lt;new-version&gt;'
 '{0:X2} {1:X2} {2:X2}' -f $b[0], $b[1], $b[2]</code></pre><h2>Verification</h2><p>The reporter's criterion: the first three bytes of the file are <code>7B 0D 0A</code> — that is <code>{</code> followed by CRLF, the document starting immediately — and the application starts normally. The failing signature is <code>EF BB BF</code>, the UTF-8 BOM, which must not appear whatever the line endings are.</p><p>A consumer-side check that does not depend on the app: decoding with plain <code>utf-8</code> and parsing makes the BOM an error in its own right, which is exactly what the Electron app did —</p><pre><code class="language-bash">python3 -c "import json,pathlib; json.loads(pathlib.Path('package.json').read_text('utf-8'))"</code></pre><p>fails with <code>Unexpected UTF-8 BOM</code> while the content is still BOM-carrying, and passes after the rewrite. (Reading with <code>utf-8-sig</code> hides the problem — do not use it in the check.)</p><h2>Notes</h2><ul><li>Evidence E1: single contributor report on Windows PowerShell 5.1; the application name, its Electron version and the exact edit are not recorded in the intake — 报料者未给出，需复现确认 those details if the crash must be matched exactly.</li><li>The intake body was flagged by the L4 injection scan for invisible characters. That is the BOM itself travelling inside the error text; it has been replaced with <code>&lt;U+FEFF&gt;</code> here so the lesson stays free of invisible code points.</li><li><strong>Opposite direction, and the advice does not transfer:</strong> <code>lessons/contrib/powershell-51-decodes-bom-less-utf8-ps1-as-ansi.md</code> is about 5.1 reading a BOM-less <code>.ps1</code> as ANSI, where adding a BOM is the <em>fix</em>. A <code>.ps1</code> the engine must decode wants a BOM; a <code>.json</code> another program must parse does not. Same three bytes, opposite verdicts — decide by <strong>who reads the file</strong>, not by "UTF-8 is UTF-8".</li><li><code>ConvertFrom-Json</code> reporting the error at character 1 is the cheapest tell for this whole family: when the parser hates the first character of a file whose first character is visibly fine, suspect a preamble, not the body.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/powershell-set-content-utf8-bom-breaks-package-json.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/powershell-51-decodes-a-bom-less-utf-8-ps1-as-ansigbk-so-non-ascii-becomes-bogus/">PowerShell 5.1 decodes a BOM-less UTF-8 .ps1 as ANSI/GBK, so non-ASCII becomes bogus parse errors</a><span class="n">windows</span></li>
+  <li><a href="/lessons/elevated-powershell-51-script-exits-2-with-no-log-when-it-contains-a-non-ascii-s/">Elevated PowerShell 5.1 script exits 2 with no log when it contains a non-ASCII string literal</a><span class="n">windows</span></li>
+  <li><a href="/lessons/dsh-profile-的-packagejson-带-bom-后全部插件静默掉线/">DSH profile 的 package.json 带 BOM 后，全部插件静默掉线</a><span class="n">windows</span></li>
+  <li><a href="/lessons/chinese-powershell-51-script-saved-as-utf-8-without-bom-is-read-as-gbk-and-fails/">Chinese PowerShell 5.1 script saved as UTF-8 without BOM is read as GBK and fails to parse</a><span class="n">windows</span></li>
+  <li><a href="/lessons/powershell-51-把无-bom-的-utf-8-ps1-按-ansi-读脚本静默退出零日志/">PowerShell 5.1 把无 BOM 的 UTF-8 .ps1 按 ANSI 读：脚本静默退出、零日志</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=PowerShell 5.1 Set-Content -Encoding UTF8 adds a BOM that breaks an Electron app's package.json">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -211,6 +215,12 @@ const onChange = ({ fileList }) =&gt; {
 };</code></pre><p>Result with that mapping: one gesture selecting N files → <strong>1</strong> unit; two gestures (with a wait between them) → <strong>2</strong> units.</p><h2>Verification</h2><ul><li>Select a batch of N files: <strong>business-unit count == 1</strong> and <strong>files in that unit == N</strong>. Assertion shape: <code>units.length === 1 &amp;&amp; units[0].files.length === N</code>.</li><li>Then select a second batch of M files: <strong>unit count == 2</strong>, and the two units' file sets are <strong>disjoint</strong> (neither contains the other's files).</li><li>The earlier "N files → N homogeneous units" phenomenon is gone: no unit contains an earlier batch's files, and no two units from the same gesture exist.</li><li>The reporter reports the 2-file and 147-file counts as the failing baseline; the post-fix run output and the assertion harness were <strong>not reported (报料者未给出，需复现确认)</strong>.</li></ul><h2>Notes</h2><ul><li>The two assertions matter together: unit-count-only would pass if you simply debounced everything into one ever-growing unit; disjointness is what proves the batch boundary is real.</li><li><code>setTimeout(0)</code> is a heuristic for "same gesture". It is fine for interactive uploads (all callbacks of one drop land in the same task queue flush) but it is not a contract — if the batch boundary must be exact, read <code>onBatchStart</code> from <code>rc-upload</code> directly or keep a server-assigned batch id.</li><li><code>file.uid</code> is the only stable per-gesture key antd gives you. Names, sizes and <code>lastModified</code> are all user data and can repeat across batches, so deduplicating on them will silently merge two genuinely different submissions.</li><li>Related shape: any library that calls a "changed" handler per item while you treat it as "the collection changed" — table row selection, multi-file pickers, bulk paste handlers. The question to ask of every such API is "what is the smallest event that corresponds to one user gesture, and is it exposed?"</li><li>Evidence level is E1: reporter-measured counts and the antd source comment, not reproduced in this repository.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/antd-upload-onchange-per-file-not-per-batch.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/拖到垃圾桶删除后弹找不到对象delete-先落盘-过期存坐标-update-竞态stale-op/">拖到垃圾桶删除后弹「找不到对象」：delete 先落盘 + 过期存坐标 update 竞态（stale-op）</a><span class="n">frontend</span></li>
+  <li><a href="/lessons/missing-react-dom-render-react-elements-to-static-html-with-a-hand-written-rende/">Missing react-dom: render React elements to static HTML with a hand-written renderer</a><span class="n">frontend</span></li>
+  <li><a href="/lessons/playwrightcdp-驱动-antd-ui-验收时点击嵌套-collapse-的内层面板把已展开的外层又合上了面板命中数1点击无报错但内容始终/">Playwright/CDP 驱动 antd UI 验收时，点击嵌套 Collapse 的内层面板把已展开的外层又合上了：面板命中数=1、点击无报错，但内容始终</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/react-组件渲染回归测试react-domserver-rendertostaticmarkup打不到-antd-collapse-折叠面板里的内容/">React 组件渲染回归测试（react-dom/server renderToStaticMarkup）打不到 antd Collapse 折叠面板里的内容：</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/a-bundled-plugin-that-imports-react-needs-it-in-dependencies-peerdependencies-al/">A bundled plugin that imports react needs it in dependencies - peerDependencies alone is not enough</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=antd Upload fires onChange once per file per batch, so one drop becomes N business units">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>在 agent 指定的工作目录（如 &lt;PATH&gt; NapCat.Shell 并运行 launcher.bat，注入后 QQ 立刻退出：控制台只有 '[NapCat Backend] Main Process ID … Creating pipe … Process resumed' 紧接着 'Process exited.'，QQ 不显示窗口，NapCat 不监听 6099，也不生成 logs/cache。QQ 版本与 NapCat 完全匹配（QQ 9.9.33-52230 + NapCat 4.18.41），换 QQ 版本、关掉已登录的 QQ、用管理员运行都无效。</p><h2>Root Cause</h2><p>DeepSeek Harness 这类 agent 会把指定工作目录及其子目录/文件标成低完整性（Low IL）。icacls 可验证：&lt;PATH&gt; 下文件带 S-1-[REDACTED:card_number]:(W,D,DC)，且 &lt;PATH&gt; 根有 Everyone:(CI)(DENY)(DC)。QQ 被注入后从该低完整性路径加载，QQNT 初始化直接失败退出（NapCat issue #2116 下有相同症状的评论，指向沙箱/低完整性标签）。用 standalone 方式（napcat.mjs fork worker）反而正常，说明失败点在 QQ 进程侧而不是 NapCat JS 侧。</p><h2>Fix</h2><p>把整个 NapCat 目录拷到普通路径（不要放在 agent 工作区内），然后逐个文件把完整性提到 Medium：</p><p>$dst = '&lt;PATH&gt;' Copy-Item '&lt;PATH&gt;' $dst -Recurse -Force Get-ChildItem $dst -Recurse -File | ForEach-Object { icacls $_.FullName /setintegritylevel M | Out-Null }</p><p>之后用 &lt;PATH&gt; 启动（需要管理员；它会从注册表 HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\QQ 的 UninstallString 推导 QQ 路径）。</p><h2>Verification</h2><ol><li>icacls 任取一个文件应显示 'Mandatory Label\Medium Mandatory Level'，而不是 S-1-4-… 低完整性 SID。2) 启动后 qq 进程存活，launcher 控制台打印 'WebUi [REDACTED:credential] 与 'WebUi User Panel Url: http://127.0.0.1:6099/webui?[REDACTED:credential] &lt;PATH&gt; 生成、扫码后可登录。</li></ol>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/napcat-qq-dsh-agent.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/napcatqq-re-login-stuck-on-quot当前账号已登录无法重复登录quot-restart-the-qqnt-client-not-jus/">NapCat/QQ re-login stuck on &quot;当前账号已登录,无法重复登录&quot; — restart the QQNT client, not just the bot</a><span class="n">windows</span></li>
+  <li><a href="/lessons/dsh-onebot-收-qq-消息后静默不回的两个根因sessions-树内的-bak-目录-纯文本未走-onebot-reply/">dsh-onebot 收 QQ 消息后静默不回的两个根因：sessions 树内的 .bak 目录 / 纯文本未走 onebot_reply</a><span class="n">agent</span></li>
+  <li><a href="/lessons/在-dsh-沙箱内启动-renodenet-程序报-但同一目录用-python-能删能建icacls-显示当前用户有完全控制权-f无/">在 DSH 沙箱内启动 Renode（.NET 程序），报： 但同一目录用 Python 能删能建，`icacls` 显示当前用户有完全控制权 (F)、无</a><span class="n">windows</span></li>
+  <li><a href="/lessons/dsh-on-windows-a-workspace-not-owned-by-the-current-user-blocks-every-shell-tool/">DSH on Windows: a workspace not owned by the current user blocks every shell tool (WRITE_OWNER), while ops_bash with…</a><span class="n">devops</span></li>
+  <li><a href="/lessons/napcat-send-private-msg-fails-with-eventchecker-ntevent-listener-while-receive-w/">NapCat send_private_msg fails with EventChecker NTEvent Listener while receive works</a><span class="n">network</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=NapCat 注入 QQ 后秒退：DSH/agent 工作区目录被打了低完整性标签">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -198,6 +202,12 @@ go version   # verify it prints the expected arch</code></pre><h3>Step 4</h3><p>
 echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected Output:</strong> command completes without error, then <code>Verification passed</code> is printed. (Checks: <code>uname -m</code>)</p><h2>Notes</h2><p>"Bad CPU type" from a freshly downloaded Go is almost always arch mismatch, not a corrupted file. Always check <code>uname -m</code> before selecting a <code>darwin-*</code> build. Bumping only in CI without a local toolchain leaves you unable to validate, so keep a pinned local toolchain matching your host.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/go-toolchain-vuln-bump-wrong-arch.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/npm-eresolve-is-a-dependency-graph-report-not-an-install-failure-read-the-chain/">npm ERESOLVE is a dependency-graph report, not an install failure — read the chain before reaching for --force</a><span class="n">devops</span></li>
+  <li><a href="/lessons/rustup-toolchain-install-repeatedly-fails-on-windows-11-with-component-download/">rustup toolchain install repeatedly fails on Windows 11 with `component download</a><span class="n">windows</span></li>
+  <li><a href="/lessons/gradle-toolchain-自动下载-jdk-卡死gradlejdks-里-part-恒-0-字节/">Gradle toolchain 自动下载 JDK 卡死：~/.gradle/jdks 里 .part 恒 0 字节</a><span class="n">java</span></li>
+  <li><a href="/lessons/vertex-ai-embedding-qwen-go-migration/">Vertex AI Embedding 迁移实战：Python 与 Go 双客户端接入、Qwen 适配与维度配额避坑指南</a><span class="n">rag</span></li>
+  <li><a href="/lessons/an-unlikely-database-migration/">An Unlikely Database Migration: From JSON Files to etcd</a><span class="n">database</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Go dependency vuln bump blocked by wrong-architecture toolchain download">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

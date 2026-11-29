@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -204,6 +208,12 @@ git fsck --unreachable | awk '/blob/{print $3}' | while read b; do git cat-file 
 # → v4 STAGED-THEN-RESET</code></pre><h2>Solution</h2><ul><li><strong>Commit before any operation that rewrites the working tree.</strong> A two-line WIP commit is the whole insurance policy: <code>git add -A &amp;&amp; git commit -m "wip: &lt;what&gt; --signoff"</code>. Amend or squash it later; nobody sees the intermediate state.</li><li>When inspecting a foreign PR, do it in a <strong>separate worktree</strong> rather than by moving files through the main working tree: <code>git worktree add /tmp/pr1656 pr1656</code> — the main checkout is then untouched and needs no cleanup at all.</li><li>If a cleanup is unavoidable, be specific about paths (<code>git restore path/to/file</code>) and never use a bare <code>git checkout -- .</code>, <code>git restore .</code>, or <code>git reset --hard</code> in a tree with uncommitted work.</li><li>Prefer <code>git stash push -m "..."</code> (or a WIP commit) to a naked reset: the stash is recoverable via <code>git stash list</code>, a discarded working-tree file is not.</li><li>Push work as soon as it is green. "It is only local for a moment" is how a verified change becomes a retyped one.</li></ul><h2>Verification</h2><ul><li>Reproduce the two behaviours in a scratch repository with the four-command sequence above: after <code>git checkout -- .</code> the staged version is present and the unstaged one is gone; after <code>git reset --hard</code> the staged blob is listed by <code>git fsck --unreachable</code> and its content can be printed with <code>git cat-file -p</code>.</li><li>In a repository with uncommitted work, run <code>git status --porcelain</code> before any branch switch or restore, and confirm it is either empty or intentionally stashed.</li><li>Recovery only works for content that entered the object store (staged or committed) and before <code>git gc</code> prunes unreachable objects: run <code>git fsck --lost-found</code> and check <code>.git/lost-found/</code> immediately, not later.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/git-checkout-discards-uncommitted-work.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/git-stash-is-repository-wide-not-worktree-local-a-bare-stash-pop-can-apply-anoth/">git stash is repository-wide, not worktree-local — a bare stash pop can apply another session's work</a><span class="n">git</span></li>
+  <li><a href="/lessons/git-worktree-dangling-commit-recovery/">git worktree commit lost after pushing from the wrong directory</a><span class="n">development</span></li>
+  <li><a href="/lessons/agent-worktree-isolation-fails-at-spawn-when-the-orchestrators-cwd-is-not-a-git/">Agent worktree isolation fails at spawn when the orchestrator's cwd is not a git repository</a><span class="n">agent</span></li>
+  <li><a href="/lessons/worktree-git-path-deepseek-tui/">deepseek tui write file sandbox worktree git path</a><span class="n">wsl</span></li>
+  <li><a href="/lessons/git-force-with-lease-detached-head/">Git Push Force-With-Lease — Detached HEAD Recovery After Hash Change</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Uncommitted work has no undo: `git checkout -- .` and reset --hard during branch juggling">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

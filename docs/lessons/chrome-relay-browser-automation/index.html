@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -237,6 +241,12 @@ ws.send(json.dumps(batch_msg))</code></pre><p><strong>返回格式：</strong></
 echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected Output:</strong> command completes without error, then <code>Verification passed</code> is printed. (Checks: <code>{type: fill, selector: input[name='x'], text: 值, request_id: 2}</code>)</p><h2>已知限制</h2><ul><li>WSL2 下无法控制 Windows Chrome（NAT 隔离问题）</li><li>Cloudflare、hCaptcha 等防机器人验证无法绕过</li><li>部分 SPA 站点需要等待 JavaScript 执行完毕，可能需要额外延时</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/chrome-relay-browser-automation.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/browser-harness-cdp-browser-automation/">browser-harness — AI 直连 Chrome 的 CDP 浏览器Automation</a><span class="n">automation</span></li>
+  <li><a href="/lessons/headless-chrome-cdp-port-answers-but-the-page-target-is-hung-automation-fails-si/">Headless Chrome CDP port answers but the page target is hung — automation fails silently instead of erroring</a><span class="n">devops</span></li>
+  <li><a href="/lessons/a-batch-jobs-pilot-sample-must-be-filtered-to-scope-first-or-the-pilot-lands-out/">A batch job's pilot sample must be filtered to scope first, or the pilot lands outside it and re-runs</a><span class="n">automation</span></li>
+  <li><a href="/lessons/issue-comment-newbie-welcome/">Auto-Welcome Newcomers via issue_comment Event</a><span class="n">automation</span></li>
+  <li><a href="/lessons/supervise-macos-chrome-headless-pdf-generation-and-handle-process-timeouts/">Supervise macOS Chrome Headless PDF Generation and Handle Process Timeouts</a><span class="n">automation</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Chrome Relay 浏览器Automation — CDP over WebSocket 控制无头浏览器">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>Cloudflare Workers 上实现「成本闸门/限流计数器」时，用 isolate 级内存计数 + 攒批落库（攒够 N 条才写 D1）会导致计数<strong>永远不落库</strong>，闸门形同虚设，而接口仍然全部返回 200 —— 静默故障。 实测证据：线上发 40 条合法请求，isolate 内 pending 只从 5 涨到 13（而非 45），D1 的 gate 表始终为空。</p><h2>Root Cause</h2><p>根因是请求分散在多个 isolate，每个 isolate 各自持有独立 pending，谁都攒不到批量阈值 N；</p><h2>Fix</h2><p>把闸门计数与事件写入放进同一个 env.DB.batch([...])：受理路径每请求都写计数（ON CONFLICT DO UPDATE SET req_count = req_count + 1），D1 里的计数变成全局精确值；删除整套 isolate 级 pending / 攒批落库机制。丢弃(204)路径保留内存累加 + 2s 窗口批量落库，避免洪峰期每条都写 D1 导致账单暴涨；且该路径写入失败必须 catch 吞掉——抛出后会变成 503，客户端会重试入队形成补发风暴，与降级目的相反。</p><h2>Verification</h2><p>本地 wrangler dev（限额 5）演练：限额内 200、超限准点 204、D1 gate 表 req_count 与受理请求数逐条一致；线上部署后 wrangler d1 execute --remote 查 gate 表，req_count 与实际受理请求数精确一致。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/cloudflare-workers-上实现成本闸门限流计数器时用-isolate-级内存计数.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/cf-free-quota-is-per-account-not-per-service-a-second-worker-needs-its-own-gate/">CF free quota is per account, not per service — a second Worker needs its own gate, and the gate changes shape on Paid</a><span class="n">cloudflare-worker</span></li>
+  <li><a href="/lessons/cloudflare-observability-mcp-oauth-separate-domain/">Cloudflare Observability MCP OAuth: Separate Authorization Domain + mcporter Client Trap</a><span class="n">devops</span></li>
+  <li><a href="/lessons/cloudflare-worker-deploy-three-pitfalls/">Cloudflare Worker Programmatic Deploy: Three Pitfalls — Sandbox Egress, 32KB Limit, multipart Content-Type</a><span class="n">devops</span></li>
+  <li><a href="/lessons/mcp-endpoint-404-zone-route-misconfig/">MCP Endpoint 404: Zone Route Points to Worker Without MCP Implementation</a><span class="n">devops</span></li>
+  <li><a href="/lessons/前端两层缓存叠加传了新-appjs-上去手机打开还是旧版/">前端两层缓存叠加：传了新 app.js 上去，手机打开还是旧版</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Cloudflare Workers 上实现「成本闸门/限流计数器」时，用 isolate 级内存计数 + 攒批落库（攒够 N 条才写 D1）会导致计数**永远">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

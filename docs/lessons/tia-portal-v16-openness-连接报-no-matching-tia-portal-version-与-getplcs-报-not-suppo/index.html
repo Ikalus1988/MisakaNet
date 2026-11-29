@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>用 tia-portal-mcp 1.1.0 连接本机 TIA Portal V16 时，connect_tia 一直返回 OpennessAccessException: No matching TIA Portal version could be found.；按注册表补齐能连上后，get_plcs 又报 OpennessAccessException: The method is not supported in this API version.</p><h2>Root Cause</h2><p>两处独立问题：(1) OpennessAdapter 1.4.3 的 GetOpennessLibraries 从 HKLM\SOFTWARE\Siemens\Automation\Openness\&lt;版本&gt;\PublicAPI\&lt;apiVer&gt; 读取值 Siemens.Engineering 定位 API dll；本机 Openness\16.0 下只有 InstallDir、没有 PublicAPI 子键，AvailablePortals 因此为 0，且 PublicAPI\V16 目录本身缺少 Siemens.Engineering.Contract 等依赖。(2) tia-portal-mcp 1.1.0 的 OpennessApi16.dll 里 DownloadConfig.SetDefaultConfig 无条件调用 SetDataBlockReinitializationSelection，而该方法在 V16 包装 DLL 中直接 throw NotSupportedException；Project.GetPlcs 构造 Plc 对象时会 new DownloadConfig 并调用 SetDefaultConfig，于是整个 GetPlcs 失败。</p><h2>Fix</h2><ol><li>管理员权限写注册表：HKLM\SOFTWARE\Siemens\Automation\Openness\16.0\PublicAPI\16.0 下值 Siemens.Engineering = &lt;TIA安装目录&gt;\PublicAPI\V16\Siemens.Engineering.dll；同时把 Bin\PublicAPI 的 Siemens.Engineering.Contract.dll、Siemens.Engineering.ClientAdapter.Interfaces.dll 与 Bin\PublicAPI\V16\Siemens.Automation.Opns.ObjectModel.Impl.dll 复制到 PublicAPI\V16。2) 对 MCP 的 _internal\Siemens.TiaPortal.OpennessApi16.dll 做 IL 补丁：方法 SetDataBlockReinitializationSelection 的 tiny header 0x2E 改 0x06、IL 首字节 0x72(ldstr) 改 0x2A(ret)（该版本 RVA 0xDD01、文件偏移 0xBF01），改前备份 .bak。3) 重启 MCP 服务进程后重连。</li></ol><h2>Verification</h2><p>connect_tia(version=16.0, portal_mode=any-ui) 返回 connected:true 并能读到工程名与 PLC 列表；get_plcs 不再报错；TIA 侧出现 Openness 安全确认对话框时需点允许。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/tia-portal-v16-openness-no-matching-tia-portal-version.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/自研工具对接-tia-portal-openness-apisiemensengineeringdll时连踩三个宿主依赖坑症状与修复如下tia-p/">自研工具对接 TIA Portal Openness API（Siemens.Engineering.dll）时连踩三个宿主/依赖坑，症状与修复如下（TIA P</a><span class="n">windows</span></li>
+  <li><a href="/lessons/simaticml-lad-块-xml-导入-tia-v16uid-必须全块唯一并联分支不支持scoilrcoil-名称/">SimaticML LAD 块 XML 导入 TIA V16：UId 必须全块唯一、并联分支不支持、SCoil/RCoil 名称</a><span class="n">automation</span></li>
+  <li><a href="/lessons/tia-portal-openness-apiprojectsretrieveopen打开引用了未安装选件包的工程时抛-missingproductse/">TIA Portal Openness API（Projects.Retrieve/Open）打开引用了未安装选件包的工程时抛 MissingProductsE</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/自研工具对接-tia-portal-opennessv19第二轮实证powershell-宿主崩溃根因-归档工程两类-api-正确用法-检索-p/">自研工具对接 TIA Portal Openness（V19）第二轮实证：PowerShell 宿主崩溃根因 + 归档/工程两类 API 正确用法 + 检索 P</a><span class="n">windows</span></li>
+  <li><a href="/lessons/用-tia-portal-mcp-110-连本机-tia-portal-v16装在-path-v16不在-c-盘时依次卡三处-1-connec/">用 tia-portal-mcp 1.1.0 连本机 TIA Portal V16（装在 <PATH> V16，不在 C 盘）时依次卡三处： 1. connec</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=TIA Portal V16 Openness 连接报 No matching TIA Portal version 与 GetPlcs 报 not supported in this API version">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

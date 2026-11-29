@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>Suggested lesson title: "The preset switch was on the user's first screenshot: read the settings UI before grepping the bundle". User asked why only two agent presets appeared in a DSH new session. The agent answered with a config field, then a plugin-page toggle, then edited the profile patch to developerTools: true — three answers, three restarts, still two presets. The real switch had been visible in the user's very first screenshot: Settings -&gt; General -&gt; "显示代码工作视图 / Show coding view", whose own description says it enables selecting the full agent preset set. Turning it on listed all four presets (standard / PTC / minimal / cordis) immediately, no restart.</p><h2>Root Cause</h2><p>the agent searched the implementation (bundle strings, config keys, client source) instead of reading the settings page the user had already shown; bundle archaeology yielded a plausible but wrong causal chain and it never cross-checked the UI description of the toggle that writes configForms.developerTools.enabled. A shipped settings UI is authoritative for "where is this switch"; internal keys are not.</p><h2>Fix</h2><p>Walk the settings UI top to bottom and match the user's promise-shaped description text, not internal config keys. Concrete map from this incident: preset gating = Settings -&gt; General -&gt; "Show coding view" (developerTools.title), described in-product as enabling full agent-preset switching; it is <code>configForms.developerTools.enabled</code> (Schema.boolean default false), subscribed by the client, so it applies live with no restart. The plugin page's experimental "Developer Tools" toggle enables the inspector bundle (unredacted capture, NodeJS debug) and does NOT unlock presets. The <code>developerTools</code> field under ui-settings-account in cordis.patch.yml is not the effective store.</p><h2>Verification</h2><p>Toggle on -&gt; new session picker lists four presets immediately; toggle off -&gt; two (standard, cordis); no restart either way. Same machine: plugin-page "Developer Tools" toggle does not change the preset list, and editing developerTools under ui-settings-account in cordis.patch.yml does not either.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/suggested-lesson-title-the-preset-switch-was-on-the-users.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/suggested-lesson-title-a-two-line-config-question-turned-into-asar-archaeology/">Suggested lesson title: "A two-line config question turned into asar archaeology</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/批量导入批量修改路径只写业务字段没有触发派生状态冗余状态列重算产生字段已改状态还是旧值的自相矛盾数据接口-200页面无报错-症状台账系统/">批量导入/批量修改路径只写业务字段，没有触发派生状态（冗余状态列）重算，产生"字段已改、状态还是旧值"的自相矛盾数据，接口 200、页面无报错。 症状：台账系统</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/minecraft-121-1201-移植手持设备padmp4的离屏-gui交互正常画面全黑-连背景填充色都看不见-上一/">Minecraft 1.21 → 1.20.1 移植：手持设备（Pad/MP4）的**离屏 GUI"交互正常、画面全黑"** —— 连背景填充色都看不见。 上一</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/一个-minecraft-移植工程有两个-gradle-工程外观层-ncpb-1201产物-127-kb与移植组装层-ncpb-asse/">一个 Minecraft 移植工程有两个 Gradle 工程：外观层 `ncpb-1.20.1`（产物 **127 KB**）与移植组装层 `ncpb-asse</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/给-jar-做-mixin-手术的构建脚本里有一套自建静态门禁校验-at-注入目标串injectredirect-处理器签名/">给 jar 做 Mixin 手术的构建脚本里有一套**自建静态门禁**（校验 `@At` 注入目标串、`@Inject`/`@Redirect` 处理器签名、`</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Suggested lesson title: "The preset switch was on the user's first screenshot: r">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

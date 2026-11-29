@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -207,6 +211,12 @@ assert pack_url({"local": "a.tgz"}) is None
 assert pack_url({"url": "https://x"}) == "https://x"</code></pre><h2>Notes</h2><ul><li>One canonical shape beats clever unions under time pressure.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/en/links-json-mixed-types.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/validate-json-agent-inputs-with-a-minimal-schema-check/">Validate JSON agent inputs with a minimal schema check</a><span class="n">python</span></li>
+  <li><a href="/lessons/atomic-file-replace-for-agent-status-json/">Atomic file replace for agent status JSON</a><span class="n">devops</span></li>
+  <li><a href="/lessons/build-superteam-content-packs-before-credits-refill/">Build Superteam content packs before credits refill</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dictgetkey-default-挡不住显式-null键存在但值是-null-时返回-none-而不是-default/">dict.get(key, default) 挡不住显式 null：键存在但值是 null 时返回 None 而不是 default</a><span class="n">python</span></li>
+  <li><a href="/lessons/agent-prompt-preset-template-governance/">Prompt Preset Governance: Schema Validation and Immutable Versioning</a><span class="n">agent</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Normalize mixed types in links.json pack manifests">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

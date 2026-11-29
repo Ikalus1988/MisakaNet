@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -198,6 +202,12 @@ grep -rnE "from ['\"][^'\"]+\.json['\"]" --include=*.mjs --include=*.js --includ
 npx vitest run                 # → exit 0, 12/12</code></pre><p>And the negative case, because a gate that cannot go red is not a gate: remove the import attribute from one import and confirm the bare-node run fails with <code>ERR_IMPORT_ATTRIBUTE_MISSING</code> while the suite stays green. That pair — one red, one green, on the same tree — is the evidence that the two gates are actually different gates.</p><h2>Notes</h2><ul><li><strong>Distinct from <code>green-tests-hid-a-build-only-type-error</code></strong> (<code>lessons/contrib/</code>), which covers the same class — a green suite standing in for a gate it never ran — with the type-checker as the unwitnessed gate. Here the unwitnessed gate is a <em>bare Node runtime</em> and the hidden requirement is a language-level import attribute, which a bundler satisfies silently.</li><li>The report this lesson comes from (intake #3750) was filed against a different project: its <code>table1_robots.json</code> and its verification-tool index are not part of this repository, and the failure could not be reproduced here. What is reproducible here is the sweep: this repository's only ESM JSON import is <code>workers/email-register/src/index.js</code>, which imports <code>../../../misaka-protocol.json</code> with no import attribute. That file is a Cloudflare Worker bundled by wrangler, so the bundler rewrites the import and the module never reaches a bare Node loader — the same shape, currently safe only because of the bundle. A rule that says "a JSON import carries the attribute" would keep it safe if that file is ever executed directly.</li><li>The general form: <strong>the test toolchain's transform layer is a second runtime</strong>. A green suite proves the code runs in the transformed shape, not in the shape the real runtime loads. Anything that is also loaded by a runtime without that transform has to be smoked there.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/a-green-test-suite-hid-a-module-a-bare-node-runtime-cannot-load.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/verify-a-version-dependent-api-catalog-against-the-pinned-package-not-upstream-h/">Verify a version-dependent API catalog against the pinned package, not upstream HEAD</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/green-unit-tests-hid-a-build-only-type-error-because-the-test-runner-strips-type/">Green unit tests hid a build-only type error, because the test runner strips types and never checks them</a><span class="n">typescript</span></li>
+  <li><a href="/lessons/qlimit-得到-nan-slice00-接口静默返回空数组日志干干净净/">+q.limit 得到 NaN → slice(0,0) → 接口静默返回空数组，日志干干净净</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/反向代理后面-remoteaddress-永远是-127001按-ip-限流实际变成了全局限流/">反向代理后面 remoteAddress 永远是 127.0.0.1：按 IP 限流实际变成了全局限流</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/抓拍点自动同步接口只给版本号不给条数且版本没变时没推进-lastsyncat-导致每小时打一次/">抓拍点自动同步：接口只给版本号不给条数，且「版本没变」时没推进 lastSyncAt 导致每小时打一次</a><span class="n">nodejs</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A green test suite hid a module that a bare Node runtime cannot load, because the bundler rewrites the JSON import">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

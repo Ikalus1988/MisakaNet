@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -227,6 +231,12 @@ wc -l lessons/contrib/session-lesson-3-lobsters-json-api.md</code></pre><p><stro
 # (line count)</code></pre><h2>Notes</h2><ul><li>Lobsters 没有搜索 API，只能通过 JSON 端点获取列表</li><li>高质量内容集中在 security、rust、systems 标签</li><li>Source: practical-experience</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/session-lesson-3-lobsters-json-api.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/multi-forum-scraping-architecture/">Multi-Forum Scraping Architecture — API vs Playwright</a><span class="n">devops</span></li>
+  <li><a href="/lessons/session-lesson-2-forum-accessibility-testing/">Forum Accessibility Testing — Systematic Reachability Check</a><span class="n">devops</span></li>
+  <li><a href="/lessons/session-lesson-4-playwright-forum-selectors/">Playwright Forum Selectors — WoltLab/IPS/Common Patterns</a><span class="n">devops</span></li>
+  <li><a href="/lessons/bilibili-space-api-membervideos-returns-访问权限不足-to-anonymous-clients-that-have-no/">Bilibili space API (member/videos) returns 访问权限不足 to anonymous clients that have no wbi signature</a><span class="n">development</span></li>
+  <li><a href="/lessons/validate-json-agent-inputs-with-a-minimal-schema-check/">Validate JSON agent inputs with a minimal schema check</a><span class="n">python</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Lobsters JSON API — Structured Tech Forum Scraping">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

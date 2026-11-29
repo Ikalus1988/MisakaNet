@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>同一台机器上先后装了两套 Filee（旧 2.2.0 在 &lt;PATH&gt; 为 per-user 安装，新 2.5.0 在 &lt;PATH&gt; Files\Filee 为 all-users 安装）。为清理旧版运行 <code>&lt;PATH&gt; /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=...</code>，退出码 0、日志写 <code>delete settings: False</code>，但实际连带破坏了三处属于新版的东西：</p><ol><li><code>%LOCALAPPDATA%\Filee\engines</code> 整个被删（pandoc 引擎，5 文件 224.5 MB）——新版转换 PDF 会失效；</li><li><code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code> 的 <code>Filee</code> 值被删除，而该值此时指向的是新版的 <code>&lt;PATH&gt; Files\Filee\Filee.exe --background</code>，等于关掉新版开机自启；</li><li>桌面和用户开始菜单的 Filee.lnk 被删（这两个快捷方式还指向旧路径）。</li></ol><h2>Root Cause</h2><p>旧版卸载器按"自己的数据目录/同名快捷方式/同名自启项"做清理，而不是只删 uninstall.json 清单里属于旧安装目录的条目：AppData\Local\&lt;App&gt; 是两版共享的固定路径（与版本无关），HKCU Run 只按值名 <code>Filee</code> 判断，快捷方式只按文件名判断——所以旧版卸载会顺手清掉新版正在用的资源。日志里的 <code>delete settings: False</code> 只覆盖 settings.json，不覆盖 engines 目录和注册表自启项，容易误以为无副作用。</p><h2>Fix</h2><p>卸载前备份共享数据目录和 Run 值 → 卸载 → 用备份还原目录、按原值重建 Run 键 → 修正快捷方式指向新路径。 实测还原后 <code>engines</code> 5 文件 224.5 MB、pandoc.exe 在位，<code>Filee</code> Run 值恢复为 <code>"&lt;PATH&gt; Files\Filee\Filee.exe" --background</code>，新版重新启动日志 <code>App: Filee 2.5.0 started</code>。</p><h2>Verification</h2><p>卸载后检查三处：<code>Test-Path "$env:LOCALAPPDATA\&lt;App&gt;\engines"</code> 与关键 exe 是否存在、<code>(Get-ItemProperty HKCU:\...\Run).&lt;App&gt;</code> 是否仍指向新版路径、桌面/开始菜单快捷方式 TargetPath 是否为新版 exe；再启动新版并确认日志出现新版本号的 started 行且功能（如 PDF 转换）正常。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/同一台机器上先后装了两套-filee旧-220-在-path-为-per-user-安装新-250-在-path.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/网页化示教器的程序列表做选中删除自动化时点程序名字文本不会选中行而是直接进入该程序详情页编辑器随后按-delete-软/">网页化示教器的程序列表做「选中→删除」自动化时，点程序**名字文本**不会选中行，而是直接进入该程序（详情页/编辑器）；随后按 DELETE 软</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/删掉的行程同步后又回来了上传重试队列没撤销-删除标记收到-200-就清掉/">删掉的行程同步后又回来了：上传重试队列没撤销 + 删除标记收到 200 就清掉</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/codex-on-windows-floods-logs-about-twice-per-second-while-a-thread-is-running/">Codex on Windows floods logs about twice per second while a thread is running: `</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-上-git-bash-与原生-python-混用时bash-重定向写到-path-成功紧接着-windows-pyth/">Windows 上 Git Bash 与原生 Python 混用时：Bash 重定向写到 `<PATH> 成功，紧接着 Windows Pyth</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-上启动-electron-桌面应用antigravity-2360升级安装后进程秒退exitcode9窗口一闪即没只有把-st/">Windows 上启动 Electron 桌面应用（Antigravity 2.36.0，升级安装后）进程秒退，ExitCode=9，窗口一闪即没。只有把 st</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=同一台机器上先后装了两套 Filee（旧 2.2.0 在 <PATH> 为 per-user 安装，新 2.5.0 在 <PATH> Files\Filee 为">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

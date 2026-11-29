@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -225,6 +229,12 @@ aws cloudwatch get-metric-statistics \
 echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected Output:</strong> command completes without error, then <code>Verification passed</code> is printed. (Checks: <code>aws ecs update-service \</code>)</p><h2>Notes</h2><ul><li>高分辨率指标会增加 CloudWatch 成本</li><li>适合：电商大促、API 突发流量、实时应用</li><li>Source: aws.amazon.com/blogs (2026-07-01)</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/lesson-16-aws-ecs-high-resolution-metrics.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/auto-recovery-hides-the-outage-report-effective-availability-not-the-recovery-su/">Auto-recovery hides the outage: report effective availability, not the recovery success rate</a><span class="n">devops</span></li>
+  <li><a href="/lessons/a-precursor-that-fires-repeatedly-is-not-a-countdown-fixed-delay-warning-windows/">A precursor that fires repeatedly is not a countdown: fixed-delay warning windows miss the failure</a><span class="n">devops</span></li>
+  <li><a href="/lessons/a-watchdog-that-only-matches-new-crash-lines-stays-silent-when-the-target-is-alr/">A watchdog that only matches new crash lines stays silent when the target is already dead</a><span class="n">devops</span></li>
+  <li><a href="/lessons/heartbeat-scan-improvement/">GitHub Contribution Heartbeat Scan</a><span class="n">devops</span></li>
+  <li><a href="/lessons/tiny-healthz-endpoint-for-agent-services/">Tiny /healthz endpoint for agent services</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=AWS ECS 高分辨率指标 — 更快的自动扩缩容">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

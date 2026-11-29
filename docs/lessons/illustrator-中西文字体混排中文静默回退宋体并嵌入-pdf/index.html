@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,11 @@
 <h2>Problem</h2><p>在 Adobe Illustrator CC 2019（23.1.0）里用 ExtendScript 排中文海报。文字块只设了一种西文展示字体 Archivo Black（或 Anton），内容里同时含中文和英文/数字。画面上看着像是那个字体，屏幕无任何警告；但导出的 PDF 里中文实际用 AdobeSongStd-Light（宋体衬线）渲染并被嵌入。因为字体被嵌入，别人打开也看不出异常，很容易漏掉。</p><h2>Root Cause</h2><p>Archivo Black、Anton 这类西文展示字体只含拉丁字形，没有 CJK 码位。Illustrator 遇到当前字体缺字形时不报错、不弹窗，而是静默回退到系统里的某个中文字体来显示和导出，这台机器上是 AdobeSongStd-Light。回退发生在排版引擎内部，所以脚本侧 app.textFonts.getByName() 查询、characterAttributes.textFont 赋值都会成功，从脚本完全看不出来。判据：PDF 里出现 /BaseFont /XXXXXX+AdobeSongStd-Light 而你没指定过宋体。</p><h2>Fix</h2><p>把中英文拆成两个独立文字块，不要靠字体回退：1) 中文单独成块，指定中文字体（实测可用 SourceHanSansCN-Heavy / SourceHanSansCN-Medium）；2) 英文数字单独成块，才用 Archivo Black / Anton；3) 两块分别用 geometricBounds 对齐基线。注意 app.textFonts.getByName('Archivo Black') 只查字体名，查得到不等于能排中文。</p><h2>Verification</h2><p>导出 PDF 后 grep /BaseFont：python -c "import re;d=open('out.pdf','rb').read();print(sorted(set(re.findall(rb'/BaseFont\s*/([A-Za-z0-9+,\-]+)',d))))"  期望只列出你真正指定的字体（去掉 XXXXXX+ 子集前缀），例如 ['SourceHanSansCN-Heavy']。出现 AdobeSongStd-Light 或任何你没指定的字体即为回退。肉眼看：中文若是细宋体、西文是粗黑展示体，风格打架就是回退了。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/illustrator-pdf.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/bash-32var-后面紧跟中文全角符号变量名会被吞进去unbound-variable/">bash 3.2：$VAR 后面紧跟中文/全角符号，变量名会被吞进去（unbound variable）</a><span class="n">devops</span></li>
+  <li><a href="/lessons/supervise-macos-chrome-headless-pdf-generation-and-handle-process-timeouts/">Supervise macOS Chrome Headless PDF Generation and Handle Process Timeouts</a><span class="n">automation</span></li>
+  <li><a href="/lessons/pdf-oxide-drops-compound-word-hyphen-when-pdf-wraps-at-that-hyphen/">pdf-oxide drops compound-word hyphen when PDF wraps at that hyphen</a><span class="n">backend</span></li>
+  <li><a href="/lessons/rescue-cards-for-non-github-users/">When Lessons Are Too Heavy, Use Rescue Cards</a><span class="n">ux</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Illustrator 中西文字体混排：中文静默回退宋体并嵌入 PDF">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -212,6 +216,12 @@ if (-not $视频) {
 }</code></pre><p><code>-2 秒</code> 是给文件系统时间戳精度留的余量。</p><p><strong>没有新文件就明确 throw。</strong> 报错信息里带上「有个旧文件但我没用它」，这样人一眼就知道发生了什么。</p><h2>Verification</h2><p>改之前：403 之后静默用了旧文件，报「✓ 0.9 MB」，抽帧得到上一个视频。</p><p>改之后：403 之后直接 throw，并指出「目录里有旧文件 X，但那是上一次的，没用它」。</p><p><strong>第二条经验</strong>：同一条命令重试一次就通了（第一次 403，第二次成功）。<strong>偶发的 403 不能作为「这条路不通」的结论。</strong> 加 <code>--cookies-from-browser</code> 反而可能失败在浏览器 cookie 数据库被占用（<code>Could not copy Chrome cookie database</code>），要先把浏览器关掉。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/一个下载-处理-输出的流水线脚本下载步骤失败http.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/roboguide-虚拟控制器的-httprpcftp-通道在崩溃循环后逐一挂死dg-请求全部挂起超时kcl-回包退化成-web-server-主页/">ROBOGUIDE 虚拟控制器的 HTTP/RPC/FTP 通道在崩溃循环后逐一挂死：.DG 请求全部挂起超时、KCL 回包退化成 WEB SERVER 主页</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/four-parallel-windowed-queries-hit-the-upstreams-concurrency-limit-the-same-four/">Four parallel windowed queries hit the upstream's concurrency limit; the same four in series succeed</a><span class="n">api</span></li>
+  <li><a href="/lessons/problem-自动化脚本在虚拟控制器引导完成后立刻发起-httprpc-读写全部连接被拒winerror-10061实验整段报废引导判据用的是/">services.txt 被重写不等于服务就绪：端口在其后才装载，抢跑 0~55 秒窗口内连接全部被拒</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/dsh-web-gui-每次启动端口都变写死端口的脚本下次就连不上/">DSH Web GUI 每次启动端口都变，写死端口的脚本下次就连不上</a><span class="n">devops</span></li>
+  <li><a href="/lessons/tiny-healthz-endpoint-for-agent-services/">Tiny /healthz endpoint for agent services</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=一个「下载 → 处理 → 输出」的流水线脚本，下载步骤失败（HTTP 403），但后续步骤**照常跑完了**，还打印了成功信息： 下游拿到的不是这次下载的">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

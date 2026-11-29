@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -233,6 +237,12 @@ python3 scripts/validate_lessons.py /tmp/test2.md
 # Expected: Empty frontmatter accepted</code></pre><h3>Related</h3><ul><li>PR #440: Add unit tests for frontmatter parsing edge cases</li><li>Issue #296: Test frontmatter parsing edge cases</li><li><code>scripts/validate_lessons.py</code>: Main validation script</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/frontmatter-parsing-edge-cases.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/未验证被聚合成空表读者读成没有问题空结果必须交代查了什么凭据在哪/">「未验证」被聚合成空表，读者读成「没有问题」：空结果必须交代查了什么、凭据在哪</a><span class="n">development</span></li>
+  <li><a href="/lessons/a-vendors-binary-variable-dump-needs-its-type-table-not-a-fixed-field-width/">A vendor's binary variable dump needs its type table, not a fixed field width</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/lesson-gatepy-in-a-stdlib-only-python-container-reports-missing-fields-when-pyya/">lesson_gate.py in a stdlib-only Python container reports missing fields when PyYAML is absent</a><span class="n">ci</span></li>
+  <li><a href="/lessons/editing-a-lessons-frontmatter-without-regenerating-datalessonsjson-trips-the-sta/">Editing a lesson's frontmatter without regenerating data/lessons.json trips the stale-index gate</a><span class="n">ci</span></li>
+  <li><a href="/lessons/a-two-step-regex-rewrite-silently-cut-a-1648-line-changelog-to-81-lines-check-th/">A two-step regex rewrite silently cut a 1648-line changelog to 81 lines; check the delta and the tail</a><span class="n">python</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Frontmatter Parsing Edge Cases — Silent Failures and Data Loss">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

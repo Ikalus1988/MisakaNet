@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -198,6 +202,12 @@ wc -l lessons/contrib/api-gateway-anthropic-incompatibility.md</code></pre><p><s
 # (line count)</code></pre><h2>Notes</h2><p>使用公司内网大模型网关（InternalGateway/InternalModel API）作为 Hermes Agent 的 LLM 后端。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/api-gateway-anthropic-incompatibility.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/firewall-port-open-not-public/">firewall port open not public</a><span class="n">network</span></li>
+  <li><a href="/lessons/wcferry-wechat-version-lock/">wcferry wechat version lock</a><span class="n">wechat</span></li>
+  <li><a href="/lessons/wecom-robot-long-connect-no-ngrok/">wecom robot long connect no ngrok</a><span class="n">wechat</span></li>
+  <li><a href="/lessons/wxauto-windows-python-not-wsl/">wxauto 必须在 Windows Python 下安装，不能走 WSL pip</a><span class="n">wechat</span></li>
+  <li><a href="/lessons/feishu-webhook-url-env-config/">feishu webhook url env config</a><span class="n">feishu</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=api gateway anthropic incompatibility">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

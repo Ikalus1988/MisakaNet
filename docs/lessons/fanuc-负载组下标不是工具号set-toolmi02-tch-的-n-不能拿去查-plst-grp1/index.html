@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -198,6 +202,12 @@ PAYLOAD[7] ;                      ← 实际启用负载组 7
 PAYLOAD[8] ;                      ← 实际启用负载组 8</code></pre><p>同一台机器的 PNS0010（MS11 车型）里则是 <code>MI02_TCH(7,1)</code> → <code>PAYLOAD[1]</code>、<code>PAYLOAD[4]</code>，同样不是 1:1。</p><p>用 ToolNo. 当下标会把<strong>闲置配置误判成在用</strong>，进而把「没启用的负载」算进超限判定，产生假警报。</p><h2>Fix</h2><p>只认 PAYLOAD[n] 语句的 n；PNS 程序号&lt;100 才算生产主程序；剔除零 CG/零惯量的占位组；多工装取最不利</p><h2>Verification</h2><p>某工厂 184 台机器人实测：</p><ul><li>用 ToolNo. 过滤（含/不含混合口径）→ 超限 23 台</li><li>只用 <code>PAYLOAD[n]</code> 过滤 → 超限 18 台，其中 <strong>5 台是纯假警报</strong>（配置了但 PNS 链内未启用）</li><li>最典型一台：额定 360kg 的机器被报「450kg = 120% 超载」，实际该 450kg 组不在任何 PNS 调用链内，程序只用 Tool 1</li><li>两种口径（含/不含 ToolNo.）最终判定档位相同，说明该错是「偏松」型（多算闲置组），不会漏判真超限，但会出假警报</li></ul><p>顺带：<code>PAYLOAD[n:NAME]</code> 形式（带注释名）与 <code>PAYLOAD[n]</code> 同义，n 才是下标。</p><p>184 台实测：超限 23→18 台，5 台假警报被消掉（含一台报 120% 超载实为未启用配置）；ToolNo. 与 PAYLOAD[n] 在同程序段不一致的最小复现已定位</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/problem-从-fanuc.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/fanuc-karel-pc-反编译例程局部变量名在字节码里根本不存在/">FANUC KAREL .pc 反编译：例程局部变量名在字节码里根本不存在</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/fanuc-ftp-上传-tp-报-550先分清路径层内容层选项层/">FANUC FTP 上传 .tp 报 550：先分清路径层、内容层、选项层</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/封装-fanuc-lstp-编译器robotini-私有格式-gui-错误框静默挂死/">封装 FANUC LS→TP 编译器：robot.ini 私有格式 + GUI 错误框静默挂死</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/给工业机器人fanuc-虚拟控制器的-karel-运动程序下发正好等于软限位的关节目标如-j4-19000限位恰为-190/">给工业机器人（FANUC 虚拟控制器）的 KAREL 运动程序下发「正好等于软限位」的关节目标（如 J4=-190.00，限位恰为 -190），</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/症状对比-fanuc-karel-反编译产物与-tp-版实现的逻辑等价性时反编译文本里两个-if-出现空-then-体一处-wait-丢失成-stra/">症状：对比 FANUC KAREL 反编译产物与 TP 版实现的逻辑等价性时，反编译文本里两个 IF 出现「空 THEN 体」，一处 WAIT 丢失成 stra</a><span class="n">fanuc</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=FANUC 负载组下标不是工具号：SET_TOOL/MI02_TCH 的 N 不能拿去查 $PLST_GRP1">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

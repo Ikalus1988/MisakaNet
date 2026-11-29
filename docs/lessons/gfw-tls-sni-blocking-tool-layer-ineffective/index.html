@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -210,6 +214,12 @@ curl: (28) Connection timed out after 12000 milliseconds
 proxied: 200</code></pre><p>Reading it: DNS answers with <code>157.240.7.20</code> (a Facebook range) <strong>and</strong> <code>2001::1</code> — both are poisoning, not Reddit — and the direct attempt never reaches <code>Server hello</code>. The control succeeding is what proves the failure is in the network path rather than in the tool.</p><p><strong>If your machine shows <code>Server hello</code> on the direct run</strong>, this lesson does not apply to you: the network is not blocking it, and another cause is in play.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/gfw-tls-sni-blocking-tool-layer-ineffective.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/github-connectivity-4-fallbacks-从最常踩的坑到最激进方案/">GitHub Connectivity — 4 Fallbacks (从最常踩的坑到最激进方案)</a><span class="n">devops</span></li>
+  <li><a href="/lessons/gfw-tls-sni-block-pattern/">GFW TLS SNI Block Pattern — Why Tool-Layer Solutions Fail</a><span class="n">devops</span></li>
+  <li><a href="/lessons/没有-git-的机器装-github-only-的-dsh-插件gh-proxy-下-zip-再打-tgz/">没有 git 的机器装 GitHub-only 的 DSH 插件：gh-proxy 下 zip 再打 tgz</a><span class="n">devops</span></li>
+  <li><a href="/lessons/npm-e403-forbidden-is-three-failures-registry-auth-scope-routing-or-a-proxy-that/">npm E403 Forbidden is three failures: registry auth, scope routing, or a proxy that never reached npm</a><span class="n">devops</span></li>
+  <li><a href="/lessons/sse-streaming-returns-no-data-through-reverse-proxy/">SSE streaming returns no data through reverse proxy</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=GFW TLS SNI 阻断：工具层全部无效，只有代理能解">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

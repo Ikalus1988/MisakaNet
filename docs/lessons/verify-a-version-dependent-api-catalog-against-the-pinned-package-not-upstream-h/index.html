@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -203,6 +207,12 @@ for (const key of CANDIDATE_KEYS) {
 }</code></pre><h2>Verification</h2><ul><li><strong>漂移的判据</strong>：锁定的包有 key <code>B</code>、没有 key <code>A</code>；上游 <code>master</code> 有 <code>A</code>、没有 <code>B</code>。同一个探测产生相反结果，这就是漂移——报告它，不要取平均，也不要合并成"超集"。</li><li><strong>修复后</strong>：改为运行时探测而不是硬编码 key，发布门禁落在 <code>B</code> 上并通过，<code>FAIL=0</code>。</li><li><strong>通过判据</strong>：代码注册的每一个 key 都在锁定安装里存在；两个清单不一致时，结论必须点名两个版本，而不是只说"清单里有/没有"。</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/api-catalog-version-drift-pinned-vs-upstream-head.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-green-test-suite-hid-a-module-that-a-bare-node-runtime-cannot-load-because-the/">A green test suite hid a module that a bare Node runtime cannot load, because the bundler rewrites the JSON import</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/npm-eacces-permission-error-linux/">npm install EACCES permission error on Linux and macOS</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/path-上明明有-npm工具仍报没有找到-npm它拼的是-npm-clijs-文件路径不认-npmcmd/">PATH 上明明有 npm，工具仍报「没有找到 npm」：它拼的是 npm-cli.js 文件路径，不认 npm.cmd</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/qlimit-得到-nan-slice00-接口静默返回空数组日志干干净净/">+q.limit 得到 NaN → slice(0,0) → 接口静默返回空数组，日志干干净净</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/反向代理后面-remoteaddress-永远是-127001按-ip-限流实际变成了全局限流/">反向代理后面 remoteAddress 永远是 127.0.0.1：按 IP 限流实际变成了全局限流</a><span class="n">nodejs</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Verify a version-dependent API catalog against the pinned package, not upstream HEAD">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

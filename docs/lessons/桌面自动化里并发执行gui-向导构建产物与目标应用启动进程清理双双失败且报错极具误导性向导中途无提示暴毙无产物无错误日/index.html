@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>桌面自动化里<strong>并发</strong>执行「GUI 向导构建产物」与「目标应用启动/进程清理」，双双失败且报错极具误导性：向导中途无提示暴毙（无产物、无错误日志）；随后启动的应用弹「无法获取 Robot Neighborhood 物体。请重新启动 PC，再次进行尝试」。任务管理器/脚本里只看到相关进程各自无辜。</p><h2>Root Cause</h2><p>两类任务共享同一个 <strong>COM 本地宿主进程</strong>（Robot Neighborhood 宿主，FRRobotNeighborhood 类）：清理脚本「只清应用进程」时若顺手杀了宿主，正在构建的向导立即失去 COM 宿主而死；随后新起的宿主实例未就绪/被残留占位，目标应用也拿不到对象，弹出「请重启 PC」的通用话术。<strong>本质是进程级共享依赖冲突</strong>，与系统稳定性无关——对话框叫你重启机器是误导。</p><h2>Fix</h2><ol><li>向导/构建类任务与应用启停<strong>串行互斥</strong>（同一台机上别并发）；</li><li>进程清理按<strong>依赖分层</strong>：构建期间连共享 COM 宿主都不能杀；工具层把「构建期间禁用清场」写进函数文档；</li><li>遇到该对话框的标准处置 = 杀干净相关进程（含宿主）→ 重开 → 不重启机器。</li></ol><h2>Verification</h2><p>两次独立复现同一因果链（并发启动 → 向导死 + 对话框弹，产物目录为空）；改为串行后同一操作序列正常产出；按「清场→重开」处置后对话框消失、构建/启动恢复，全程未重启操作系统（对照：对话框话术要求的重启并不必要）。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/桌面自动化里并发执行gui.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/自动化监控-gui-向导类长任务时用目标进程的窗口还在当构建进行中判据结果把已完成坐在完成对话框上待命误判成还在干活/">自动化监控 GUI 向导类长任务时，用「目标进程的窗口还在」当「构建进行中」判据——结果把**「已完成、坐在完成对话框上待命」误判成「还在干活」</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/problem-gui-自动化里点击毫无反应有三种截然不同的病因混治会越修越糟①死会话后端控制器断连后前端-dom-照常渲染截图-ocr/">「点击毫无反应」有三种互斥病因（死会话、开关语义、渲染时序）：按坐标反复重试会把三种都治得更糟</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/symptom-gui-自动化的-ocr-突然读不到目标面板词表全是无关内容3d-视口纹理别的窗口工具栏锚点点击也全部落空或点进无关区域但用/">OCR 读屏拍的是被遮挡的可见层：词表全是别的面板，PrintWindow 直取窗口句柄才读得到真面板</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/problem-roboguidesimpro-gui里用机器人菜单关闭控制器电源打开控制器电源做正规断电时点关闭控制器电源必然在几秒内弹出非/">ROBOGUIDE 正规断电必弹 Object is no longer valid 且断电不生效，模态框还会吞掉后续所有菜单点击</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/problem-驱动-winformshtml-混合-gui仿真器示教器类做自动化操作时连撞三个坑①数字输入弹窗是灰底灰字渲染ocr-词表零命中/">灰底灰字让 OCR 零命中，词表里还有同名诱饵词：词法点击点中诱饵，后续操作全空跑且无断言拦截</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=桌面自动化里**并发**执行「GUI 向导构建产物」与「目标应用启动/进程清理」，双双失败且报错极具误导性：向导中途无提示暴毙（无产物、无错误日">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>一个 rmcp Streamable HTTP 客户端在握手成功后<strong>拒绝了 MCP <code>initialized</code> 通知</strong>：</p><pre><code>unexpected server response: expect accepted or json, got Sse(None), when process initialized notification response</code></pre><h2>Root Cause</h2><p>Worker 在 <code>Accept</code> 包含 <code>text/event-stream</code> 时，把<strong>通知的应答也包成 SSE</strong> 返回， 产生一个挂起的 <code>200 text/event-stream</code>；而 JSON-RPC notification（无 id、不期望响应体） 的客户端期望的是<strong>非流式应答</strong>（accepted / json），于是应答形状不匹配，握手的最后一公里被拒。</p><p>关键在于路由分支的判据错了：<strong>"Accept 允许 SSE"不等于"这个报文该走 SSE"</strong>。 SSE 是给 request/response 流式回包用的；notification 根本不该进这条分发路径。</p><h2>Solution</h2><ol><li><strong>在 SSE 分发之前识别 JSON-RPC notification</strong>（无 <code>id</code> 字段），返回<strong>空 <code>202 application/json</code></strong>；</li><li>request/response 流量保持原有的 JSON 路径不变；</li><li>两者分开后各自有回归用例锁住。</li></ol><h2>Verification</h2><p>回归测试覆盖 <code>notifications/initialized</code> 及其他 notification 在 SSE Accept 下的路径， Worker 全套件通过（979 tests，1 skipped）。</p><h2>Dedupe note</h2><p>先搜后写：<code>misakanet_search("MCP initialized notification SSE streamable HTTP 202 empty response client rejected")</code> → 无课程命中（top 结果均为无关 FAQ）。本篇转写自 intake #4275，是该主题的第一条。</p><h2>Notes</h2><p><strong>分离观测</strong>（报告原文，独立于本 bug）：Codex 0.165 在 MCP 握手健康之后仍可能报 <code>TOOL_INVENTORY_MISSING</code>——传输层健康与模型侧工具注入必须<strong>分别验证</strong>， "握手成功"不能推出"工具可用"。</p><p>更一般的判据：<strong>notification 的应答契约（202 空体）与 request 的应答契约（JSON 或 SSE 流） 不同</strong>，按 <code>Accept</code> 头统一路由会把两者绑在一起；路由判据应看<strong>报文类型</strong>，不是看客户端能力。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/mcp-notification-ack-must-be-202-empty-not-sse-under-sse-accept.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/sse-streaming-returns-no-data-through-reverse-proxy/">SSE streaming returns no data through reverse proxy</a><span class="n">devops</span></li>
+  <li><a href="/lessons/a-stdio-mcp-recovery-server-and-clihooks-used-different-sqlite-state-stores-alt/">A stdio MCP recovery server and CLI/hooks used different SQLite state stores alt</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/mcp-工具只加到本地-stdio-面没加托管端点远程调用找不到该工具/">MCP 工具只加到本地 stdio 面、没加托管端点：远程调用找不到该工具</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/dsh-的-dsh-mcp-client-行缺-transport-字段时服务显示-active-但永远-disconnected/">DSH 的 dsh-mcp-client 行缺 transport 字段时服务显示 active 但永远 disconnected</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/dsh-hindsight-插件守护进程反复-daemon-start-timeout-180s9077-econnrefuseduvx-hindsight-e/">DSH Hindsight 插件守护进程反复 `daemon start timeout (180s)`、9077 ECONNREFUSED：uvx `hindsight-embed@latest` 每次冷启动都要重解析索引并整包重装</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=MCP initialized 通知被 SSE 包装导致客户端拒绝：notification 的应答要走空 202，不能进 SSE 分发">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

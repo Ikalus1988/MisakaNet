@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -210,6 +214,12 @@ except ValueError:
 # FAIL: two lines, the second one looking like a genuine log record</code></pre><p>Repeat it for <code>logger.exception(...)</code>, for <code>stack_info=True</code>, and for <code>logger.info("v=%s", value)</code> where <code>value</code> contains a newline — the four paths are formatted by the same machinery, and a fix that only handles one of them is a fix that will be undone by the next refactor.</p><h2>What not to do</h2><ul><li>Do not rely on sanitizing at call sites. It is correct for the values you interpolate and blind to everything the formatter adds.</li><li>Do not "fix" it by never logging tracebacks. You lose the debugging value that made the log useful, and the <code>%s</code>-args path is still open.</li><li>Do not sanitize only the exception's message. Frames, chained causes and the source line are in the same string.</li><li>Do not assume terminal output is the only risk. A forged line in a log aggregator is an alert-hijack; a forged line in a compliance log is worse.</li></ul><h2>For agents working on this</h2><p>When asked to "make the logs safe", read the <strong>formatter</strong> (and the handler chain) before editing call sites, and prove the fix with an exception whose message contains a newline plus a fake record prefix. A call-site sweep that passes review while <code>exc_info=True</code> is in use has moved the problem, not fixed it.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/log-sanitizer-must-live-in-the-formatter.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/redact-secrets-from-agent-logs-before-they-leave-the-machine/">Redact secrets from agent logs before they leave the machine</a><span class="n">security</span></li>
+  <li><a href="/lessons/keep-env-and-secret-files-at-mode-600/">Keep .env and secret files at mode 600</a><span class="n">security</span></li>
+  <li><a href="/lessons/github-actions-code-injection/">GitHub Actions Script Injection — Use env Variables Instead of Inline Interpolation</a><span class="n">security</span></li>
+  <li><a href="/lessons/a-security-fix-that-turns-tests-red-is-the-fix-working-rewrite-the-test-that-enc/">A security fix that turns tests red is the fix working — rewrite the test that encoded the leak as the contract</a><span class="n">security</span></li>
+  <li><a href="/lessons/agentcap-registry-secret-safe-validation-failure-in-capability-metadata/">AgentCap Registry Secret-Safe Validation Failure in Capability Metadata</a><span class="n">security</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Sanitizing every interpolated value is not enough — exc_info=True appends the raw traceback">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>大型文档做章节重组（拆章/并章/改名、内容搬家）后，正文与表格里的交叉引用（「见第 N 章」「见『旧章节名』」「→ 4.1」）指向被拆散或改名的标题，全部悬空。实例：原章标题拆入两个收纳区后，全文 18 处引用该章名的「见 XXX」全部指空；另一交付对象残留 9 处旧编号引用（第 N 章/第 N 节&lt;PATH&gt;），编号体系已删。验收时核了结构、数值、零丢失，唯独漏了引用图，终扫才发现。</p><h2>Root Cause</h2><p>重组清单按「内容搬家」编制，没把「引用也是内容」算进去：交叉引用的目标是标题文本/编号，内容搬走或标题一改，引用即失效；验收断言清单里也没有「引号内章节名必须命中最终大纲」这一条。双对象（文档+本地 md）各自演化时，引用风格还会分叉（编号式 vs 章节名式）。</p><h2>Fix</h2><ol><li>重构前提取引用图：grep 所有「见&lt;PATH&gt;）」类引用，列清单与新大纲对照，纳入搬家清单。</li><li>收尾固定断言：抽取全文「」内章节名与 N.N 编号形成引用词表，与最终 outline 标题词表求差集，<strong>差集必须为空</strong>（可脚本化）。</li><li>修复二选一：批量改引用为新标题名；或引用量大时，在新位置放一条「旧名 → 新位置」别名注（1 次插入解决 N 处悬空，读者可检索到）。</li><li>多对象交付（云文档 + 本地文件）对同一引用词表各跑一次断言，防止两对象引用风格分叉。</li></ol><h2>Verification</h2><p>对重组后文档跑「引用词表 − 标题词表」差集断言：差集为空 = pass；非空即悬空引用清单。回归判据：改名前 grep 引用计数 N，重组后逐条确认 N 处要么指向命中目标、要么被别名注覆盖。</p><p>抽取「」内章节名+N.N 编号成引用词表，与最终标题词表求差集：空=pass；非空列出即悬空清单。改名前后引用计数逐条对账亦可判。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/章节重组后交叉引用全部悬空重构前先提取引用图收尾用差集断言卡住.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/用脚本按大括号配对替换-js-函数模板字符串里的-会把配对带偏整份文件被截断/">用脚本按大括号配对替换 JS 函数：模板字符串里的 ${} 会把配对带偏，整份文件被截断</a><span class="n">devops</span></li>
+  <li><a href="/lessons/同步改异步后台投递后测试假红轮询只等了两个可见事件里的第一个/">同步改异步后台投递后测试假红：轮询只等了两个可见事件里的第一个</a><span class="n">testing</span></li>
+  <li><a href="/lessons/the-brochures-adaptive-weaving-claim-is-absent-from-the-operator-manual-and-the/">The brochure's adaptive weaving claim is absent from the operator manual, and the sensor has no weave function</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/documenting-an-auto-generated-artifact-must-name-the-action-that-triggers-it/">Documenting an auto-generated artifact must name the action that triggers it</a><span class="n">meta</span></li>
+  <li><a href="/lessons/a-pull-request-body-goes-stale-the-moment-you-force-push-a-fix-and-nothing-signa/">A pull request body goes stale the moment you force-push a fix, and nothing signals it</a><span class="n">github</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=章节重组后交叉引用全部悬空：重构前先提取引用图，收尾用差集断言卡住">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

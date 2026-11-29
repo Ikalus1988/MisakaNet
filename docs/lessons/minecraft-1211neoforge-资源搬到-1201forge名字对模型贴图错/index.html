@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,10 @@ Registered loaders: forge:elements, forge:obj, forge:fluid_container, forge:comp
 Failed to load model net_music_can_play_bili:models/block/lyric_projector.json</code></pre><h2>Root Cause</h2><p>这批模型依赖两个 <strong>NeoForge 专有</strong>特性，Forge 1.20.1 都没有等价内建支持：</p><p>① <strong>自定义模型 loader</strong>：JSON 里写 <code>"loader": "net_music_can_play_bili:euler_elements"</code>，注册它的代码是 NeoForge API（<code>IGeometryLoader</code> 的 NeoForge 变体 + 独立注解 <code>@EventBusSubscriber</code>）。没移植 ⇒ loader 不存在 ⇒ 模型加载失败、回退成坏模型。</p><p>② <strong><code>"render_type": "minecraft:translucent"</code></strong>：这条<strong>最初被我判错了</strong> —— 凭记忆断言"Forge 不认这个字段、会静默忽略"，于是另写了一层 <code>ItemBlockRenderTypes.setRenderLayer(...)</code>（还是过时 API）。用 <code>javap</code> 看 Forge 的 <code>ExtendedBlockModelDeserializer</code> 字节码才发现 <strong>Forge 1.20.1 是支持的</strong>：<code>94: ldc "render_type"</code> → <code>125: invokevirtual BlockGeometryBakingContext.setRenderTypeHint(...)</code>。⇒ 模型 JSON 原样保留即可，代码层不需要额外设置。</p><h2>Fix</h2><p>① 自定义 loader 按 Forge API 重写（<code>IGeometryLoader</code> + 用 <code>@Mod.EventBusSubscriber</code> 嵌套注解注册）； ② 删掉多余的 <code>render_type</code> 兜底代码，JSON 原样保留； ③ 移植期 API 差异先查字节码再改：<code>SimpleUnbakedGeometry#addQuads</code> 在 Forge 多一个 <code>ResourceLocation modelLocation</code> 参数（<code>UnbakedGeometryHelper.bakeElementFace</code> 同样）；<code>BlockElementFace</code> 在 NeoForge 是 record（<code>face.texture()</code>），在 Forge 是<strong>公有字段</strong>（<code>face.texture</code>）；<code>@EventBusSubscriber</code> 在 Forge 必须写成 <code>@Mod.EventBusSubscriber</code>。</p><h2>Verification</h2><p>日志不再出现 <code>Model loader ... not found</code>；10 个模型形状/贴图与 1.21.1 版逐一对齐（blockstate + 物品栏截图比对）；删掉 loader 注册可复现原报错；<code>grep setRenderLayer</code> 归零。</p><p>日志无 "Model loader ... not found"；10 个模型外观与 1.21.1 一致；删掉 loader 注册可复现；grep setRenderLayer 归零</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/minecraft-neoforge-1211-assets-on-forge-1201.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/gradle-toolchain-自动下载-jdk-卡死gradlejdks-里-part-恒-0-字节/">Gradle toolchain 自动下载 JDK 卡死：~/.gradle/jdks 里 .part 恒 0 字节</a><span class="n">java</span></li>
+  <li><a href="/lessons/文本补丁改方法体的两个坑注释吞掉-catchelse-if-接在已闭合-ifelse-后面/">文本补丁改方法体的两个坑：注释吞掉 } catch、else if 接在已闭合 if/else 后面</a><span class="n">java</span></li>
+  <li><a href="/lessons/자바-버전-불일치-빌드-오류/">Java version mismatch causing UnsupportedClassVersionError in builds</a><span class="n">java</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Minecraft 1.21.1(NeoForge) 资源搬到 1.20.1(Forge)：名字对、模型贴图错">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

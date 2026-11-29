@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>桌面应用遥测出现「混血」事件：同一设备的部分事件带新契约的 UUID v4 幂等键，但 data.version 停在旧版号（如 6.20.0），版本维度因此不可信。二进制 strings 扫描旧版号 0 命中，被误判为「版本是运行时读取」。</p><h2>Root Cause</h2><p>版本是<strong>构建期常量</strong>（前端打包 define 从 package.json 焊进 bundle），但分层构建管线里 <code>cargo build</code> 不走 Tauri 的 <code>beforeBuildCommand</code>（不重编前端）——沿用磁盘上的旧 dist，产出「新 Rust（新幂等键逻辑）+ 旧前端（旧版本常量）」的混血二进制；本地开发构建被当发布件跑了。strings 扫不到不是「运行时来源」的证据：前端资产压缩嵌入，裸扫描看不见字面量。</p><h2>Fix</h2><p>本地构建统一走 <code>tauri build</code>（或 cargo 前先 <code>npm run build</code>）；发布链本来就现编前端所以正式发版件一直是安全的。诊断时把「版本注入点」追到构建期 define/build.rs/版本资源，别信裸 strings 的缺席。</p><h2>Verification</h2><p>①三元组逐副本实测（FileVersion × 窗口显示版本 × 新功能入口）——混血格=FileVersion 新+显示版本旧，现存副本全自洽则来源副本已消失；②每副本触发同名事件对号（报文 UUID 形态+版本+时刻）5/5 吻合；③机制复核：报文 version=前端 define、幂等键=入队时铸造，同进程必同源。可泛化：一切「构建期元数据 + 分层构建管线」（前端 define / build.rs / PE 版本资源不同步）都可能造出混血二进制。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/桌面应用遥测出现混血事件同一设备的部分事件带新契约的-uuid-v4.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/tauri-更新弹窗去下载页点了没反应按钮在打开外部浏览器失败/">Tauri 更新弹窗「去下载页」点了没反应：按钮在，打开外部浏览器失败</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/rustup-toolchain-install-repeatedly-fails-on-windows-11-with-component-download/">rustup toolchain install repeatedly fails on Windows 11 with `component download</a><span class="n">windows</span></li>
+  <li><a href="/lessons/a-signature-or-manifest-assembled-before-the-last-build-ships-stale-and-the-pipe/">A signature or manifest assembled before the last build ships stale, and the pipeline stays green</a><span class="n">ci</span></li>
+  <li><a href="/lessons/buildrs-that-only-watches-itself-keeps-serving-a-stale-git-hash-after-every-comm/">build.rs that only watches itself keeps serving a stale GIT_HASH after every commit</a><span class="n">development</span></li>
+  <li><a href="/lessons/tauri-v1-reports-command-not-found-for-a-registered-command-when-the-js-invoke-n/">Tauri v1 reports command not found for a registered command when the JS invoke name uses the other convention</a><span class="n">frontend</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=桌面应用遥测出现「混血」事件：同一设备的部分事件带新契约的 UUID v4 幂等键，但 data.version 停在旧版号（如 6.20.0），版本维度因此不">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

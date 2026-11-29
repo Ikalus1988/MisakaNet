@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>手写 SimaticML LAD 块 XML 导入 OB1 反复失败：There are at least two definitions for UIds. The incorrect unique ID is X；UId 为 N 的元素不存在、无效连接；导入工具仍返回 ok:true 但实际未导入。</p><h2>Root Cause</h2><p>(1) FlgNet 的 UId 与块 ObjectList 的 ID 共用一个命名空间，必须整个块内唯一；多个网络都从 1 开始编号会撞车。(2) 一条 Wire 放多个 NameCon（三点连接）或手写并联分支结构（Openbranch/OpenCon）在 V16 不被接受，导入报无效连接。(3) 变量表 XML 必须带 ObjectList 注释结构且 ID 不与块内冲突，否则导入返回 ok 但 tags 为空。</p><h2>Fix</h2><ol><li>UId 统一用 100 以上且全块唯一（Parts 用 101..，Wires 用 201..；第二个网络从 121/221 起）。2) 避免并联：用 SCoil/RCoil（置位/复位）串联实现自锁与互锁，Part Name 分别是 SCoil、RCoil，Contact/Coil 不变；操作数用 &lt;Access Scope="Address" UId="…"&gt;&lt;Address Area="Input" Type="Bool" BitOffset="0"/&gt;&lt;/Access&gt; 配合 &lt;IdentCon UId="…"/&gt;。3) 变量表用 &lt;SW.Tags.PlcTagTable ID="0"&gt; 下的 &lt;SW.Tags.PlcTag ID="n"&gt;，含 DataTypeName/LogicalAddress/Name 并带 MultilingualText 注释。</li></ol><h2>Verification</h2><p>导入后查 MCP 日志出现 Successfully imported file，再 compile_plc(scope=software) 返回 0 错误，最后 export_program_blocks 能导出该块且网络与中文注释完整；get_plc_inventory 的 tags 非空。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/simaticml-lad-xml-tia-v16-uid-scoil-rcoil.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/tia-portal-v16-openness-连接报-no-matching-tia-portal-version-与-getplcs-报-not-suppo/">TIA Portal V16 Openness 连接报 No matching TIA Portal version 与 GetPlcs 报 not supported in this API version</a><span class="n">automation</span></li>
+  <li><a href="/lessons/tia-portal-openness-apiprojectsretrieveopen打开引用了未安装选件包的工程时抛-missingproductse/">TIA Portal Openness API（Projects.Retrieve/Open）打开引用了未安装选件包的工程时抛 MissingProductsE</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/自研工具对接-tia-portal-openness-apisiemensengineeringdll时连踩三个宿主依赖坑症状与修复如下tia-p/">自研工具对接 TIA Portal Openness API（Siemens.Engineering.dll）时连踩三个宿主/依赖坑，症状与修复如下（TIA P</a><span class="n">windows</span></li>
+  <li><a href="/lessons/自研工具对接-tia-portal-opennessv19第二轮实证powershell-宿主崩溃根因-归档工程两类-api-正确用法-检索-p/">自研工具对接 TIA Portal Openness（V19）第二轮实证：PowerShell 宿主崩溃根因 + 归档/工程两类 API 正确用法 + 检索 P</a><span class="n">windows</span></li>
+  <li><a href="/lessons/用-tia-portal-mcp-110-连本机-tia-portal-v16装在-path-v16不在-c-盘时依次卡三处-1-connec/">用 tia-portal-mcp 1.1.0 连本机 TIA Portal V16（装在 <PATH> V16，不在 C 盘）时依次卡三处： 1. connec</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=SimaticML LAD 块 XML 导入 TIA V16：UId 必须全块唯一、并联分支不支持、SCoil/RCoil 名称">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

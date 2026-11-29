@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -205,6 +209,12 @@ git ls-remote https://github.com/your-org/your-repo.git
 echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected Output:</strong> command completes without error, then <code>Verification passed</code> is printed. (Checks: <code>git config --global credential.helper store</code>)</p><h2>Pitfalls</h2><ul><li><code>~/.git-credentials</code> 是明文——确保 <code>.gitignore</code> 忽略它或用环境变量</li><li>Token 需要 <code>repo</code> 和 <code>workflow</code> 权限</li><li>GitHub personal access token 不要用密码——密码在 2021 年被废弃</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/git-credentials-automation.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/git-credentials-and-node-id-setup/">Git Credentials 和 Node ID Setup</a><span class="n">git</span></li>
+  <li><a href="/lessons/ci-key-rotation-silent-failure/">CI key rotation silently breaking scheduled automation without a code change</a><span class="n">devops</span></li>
+  <li><a href="/lessons/squash-merge-makes-local-master-ahead-n-with-empty-diff-and-fully-diverged-shas/">Squash-merge makes local master 'ahead N' with empty diff and fully diverged SHAs — reset --hard is the safe sync</a><span class="n">git</span></li>
+  <li><a href="/lessons/resolving-a-semantic-merge-conflict-by-taking-one-side-silently-deletes-the-othe/">Resolving a semantic merge conflict by taking one side silently deletes the other side's tests</a><span class="n">git</span></li>
+  <li><a href="/lessons/applying-a-review-computed-from-an-old-snapshot-as-a-blind-overwrite-silently-dr/">Applying a review computed from an old snapshot as a blind overwrite silently drops concurrent edits</a><span class="n">git</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Git 凭证Setup — Automation push 免密码">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

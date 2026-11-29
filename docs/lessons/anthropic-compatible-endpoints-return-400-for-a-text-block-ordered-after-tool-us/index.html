@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -206,6 +210,12 @@ if (message.role === 'assistant') {
 }</code></pre><p>Two rules for the fix itself:</p><ul><li><strong>Do not delete the trailing <code>text</code> block.</strong> It carries real model narration; dropping it corrupts history and changes what the model sees. Reorder only.</li><li><strong>Keep it a no-op for already-valid bodies.</strong> The stable sort by original index guarantees that, and makes the change safe to enable unconditionally.</li></ul><p>Skipping the reorder when no <code>tool_use</code> is present keeps the hot path cheap, but is not required for correctness.</p><h2>Verification</h2><p>Two independent checks, both against the real endpoint:</p><ol><li><strong>Body-level.</strong> Take a captured 400 request body, reorder only the offending assistant messages to <code>[thinking, text, tool_use...]</code>, resend otherwise unchanged → HTTP 200 (<code>stop_reason: max_tokens</code>).</li><li><strong>Proxy-level, after patching.</strong> A synthetic request built as <code>[thinking, tool_use, text]</code> forwards upstream as <code>[thinking, text, tool_use]</code> and returns 200; a full replay of the original failing body returns 200 with <strong>zero</strong> remaining text-after-<code>tool_use</code> occurrences (was 10).</li></ol><p>Regression check: for bodies that were already valid, the normalization is a no-op — block order is unchanged and the response is still 200. Assert that explicitly, because a sort that is not stable would silently rewrite valid histories.</p><h2>Notes</h2><ul><li>Domain note: the submitter labelled this <code>claude</code>; it is filed under <code>api</code> because the contract belongs to any Anthropic-compatible endpoint, and the lesson is about message serialization rather than about one vendor's product.</li><li>The error message is not a reliable index. When a 400 names a <code>tool_use</code> id, check block order before re-auditing <code>tool_result</code> coverage — here the coverage audit was already complete and consumed the first debugging round.</li><li>Compaction that "moves the reported index" is a strong hint that the defect is an ordering invariant over re-serialized history, not corrupted stored state.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/text-block-after-tool-use-400-anthropic-compatible-endpoints.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/anysearch-batch-search-rejects-tag-academic-with-http-400-invalid-tag-academic/">anysearch_batch_search rejects tag academic with HTTP 400 Invalid tag: academic</a><span class="n">search</span></li>
+  <li><a href="/lessons/anthropic-proxy-internal-gateway/">Internal Gateway — Incompatible with Anthropic Format, Requires OpenAI Proxy</a><span class="n">llm</span></li>
+  <li><a href="/lessons/aider-litellm-model-name-rejection/">Aider via LiteLLM rejects standard Anthropic model names</a><span class="n">devops</span></li>
+  <li><a href="/lessons/bruno-cli-430-on-macos-returned-502-bad-gateway-for-an-anonymous-request-to-a/">Bruno CLI 4.3.0 on macOS returned 502 Bad Gateway for an anonymous request to a</a><span class="n">api</span></li>
+  <li><a href="/lessons/four-parallel-windowed-queries-hit-the-upstreams-concurrency-limit-the-same-four/">Four parallel windowed queries hit the upstream's concurrency limit; the same four in series succeed</a><span class="n">api</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Anthropic-compatible endpoints return 400 for a text block ordered after tool_use, blaming tool_result coverage">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

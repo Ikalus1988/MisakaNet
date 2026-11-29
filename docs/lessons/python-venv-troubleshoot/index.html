@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -216,6 +220,12 @@ pip install --upgrade pip setuptools wheel</code></pre><h2>Verification</h2><pre
 echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected Output:</strong> command completes without error, then <code>Verification passed</code> is printed. (Checks: <code>echo $SHELL</code>)</p><h2>Pitfalls</h2><ul><li>永远不要在 venv 已激活时运行 <code>python3 -m venv venv</code> — 这会创建嵌套 venv</li><li>把 <code>source ~/venv/bin/activate</code> 写在 .bashrc 里会导致脚本 curl 等工具找不到 venv 包</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/python-venv-troubleshoot.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/fehler-python-modul-nicht-gefunden/">ModuleNotFoundError in Python trotz pip install</a><span class="n">python</span></li>
+  <li><a href="/lessons/python-sandbox-path-isolation/">Python 沙箱/受限环境 — PATH 和 sys.path 隔离</a><span class="n">python</span></li>
+  <li><a href="/lessons/zsh-command-not-found-python-the-interpreter-exists-just-not-under-that-name/">zsh: command not found: python — the interpreter exists, just not under that name</a><span class="n">python</span></li>
+  <li><a href="/lessons/python-venv-tiktoken-module-not-found/">Python venv 中 tiktoken 安装后仍报 ModuleNotFoundError</a><span class="n">python</span></li>
+  <li><a href="/lessons/macos-homebrew-python-pip-install-blocked-by-pep-668-externa/">macOS Homebrew Python: pip install Blocked by PEP 668 externally-managed-environment</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Python venv 激活失败或路径不匹配">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

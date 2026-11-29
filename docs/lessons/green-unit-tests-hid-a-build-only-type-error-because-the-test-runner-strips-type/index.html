@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -200,6 +204,12 @@ npx tsc --noEmit          # → exit 0
 npm run build             # → exit 0</code></pre><p>The separate execution is the point, not a formality: the project's chained check script stopped at the test stage and never reached the build, so the build gate had no result at all until it was invoked directly. A gate you have not run yourself has no status — an absent result is not a passing result.</p><h2>Notes</h2><ul><li>Distinct from <code>typescript-solution-tsconfig-silent-nocheck</code>, which covers the case where the <em>checker's configuration</em> points at nothing (solution-style <code>tsconfig</code> with <code>"files": []</code>, so <code>tsc</code> typechecks an empty set). Here the checker was correctly pointed and correctly reported a real error — it simply was never run, and the error was real rather than an artifact of empty input. Adjacent in theme, different in mechanism and fix.</li><li>The intake records the observed end state (all three gates green) but not the specific code change that reconciled the SDK's two-sided disagreement. This lesson carries the procedure and the gate discipline, not the patch — do not expect a drop-in diff from it.</li><li>The generalisation that holds beyond this stack: any test runner that transpiles without checking (vitest, jest, and most esbuild/swc-based pipelines) leaves a class of errors that only a separate typecheck or build stage can catch.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/green-tests-hid-a-build-only-type-error.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/typescript-solution-tsconfig-silent-nocheck/">TypeScript solution-style tsconfig — tsc --noEmit checks nothing silently</a><span class="n">typescript</span></li>
+  <li><a href="/lessons/a-green-test-suite-hid-a-module-that-a-bare-node-runtime-cannot-load-because-the/">A green test suite hid a module that a bare Node runtime cannot load, because the bundler rewrites the JSON import</a><span class="n">nodejs</span></li>
+  <li><a href="/lessons/reflecthas-on-a-proxy-service-facade-answers-the-declaration-set-not-existence-o/">`Reflect.has` on a proxy service facade answers the declaration set, not existence: optional surfaces never registered</a><span class="n">typescript</span></li>
+  <li><a href="/lessons/ts2305-under-nodenext-is-usually-a-real-missing-export-not-a-types-condition-pro/">TS2305 under NodeNext is usually a real missing export, not a types-condition problem</a><span class="n">typescript</span></li>
+  <li><a href="/lessons/a-green-compile-says-nothing-about-reachability-the-fix-shipped-in-code-no-user/">A green compile says nothing about reachability: the fix shipped in code no user ran</a><span class="n">testing</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Green unit tests hid a build-only type error, because the test runner strips types and never checks them">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

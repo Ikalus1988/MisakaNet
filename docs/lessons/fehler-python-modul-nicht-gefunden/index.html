@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -209,6 +213,12 @@ export PYTHONPATH=$HOME/.local/lib/python3.11/site-packages:$PYTHONPATH</code></
 echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected Output:</strong> command completes without error, then <code>Verification passed</code> is printed. (Checks: <code>which python</code>)</p><h2>Notes</h2><ul><li>Always create a dedicated virtual environment per project with <code>python -m venv</code></li><li>Do not commit <code>.venv/</code> to your repository (add it to <code>.gitignore</code>)</li><li>On Windows, use <code>py -3.11</code> instead of <code>python3.11</code></li><li>Re-run <code>pip install -r requirements.txt</code> whenever <code>requirements.txt</code> changes</li><li>Reference: <a href="https://docs.python.org/3/tutorial/venv.html">Python venv documentation</a></li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/fehler-python-modul-nicht-gefunden.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/python-venv-troubleshoot/">Python venv 激活失败或路径不匹配</a><span class="n">python</span></li>
+  <li><a href="/lessons/zsh-command-not-found-python-the-interpreter-exists-just-not-under-that-name/">zsh: command not found: python — the interpreter exists, just not under that name</a><span class="n">python</span></li>
+  <li><a href="/lessons/python-sandbox-path-isolation/">Python 沙箱/受限环境 — PATH 和 sys.path 隔离</a><span class="n">python</span></li>
+  <li><a href="/lessons/python-venv-tiktoken-module-not-found/">Python venv 中 tiktoken 安装后仍报 ModuleNotFoundError</a><span class="n">python</span></li>
+  <li><a href="/lessons/macos-homebrew-python-pip-install-blocked-by-pep-668-externa/">macOS Homebrew Python: pip install Blocked by PEP 668 externally-managed-environment</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=ModuleNotFoundError in Python trotz pip install">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

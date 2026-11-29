@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>症状：DSH 桌面版（0.2.2-rc.1，profile desktop）装 dsh-windows-mcp 0.2.4 后，电脑操作开关已打开、<code>windows-mcp.exe serve</code> 子进程在跑、profile 里 <code>windows-mcp-bridge</code> 行是 <code>disabled: false</code> 且 command 指向已装 exe、状态文件 <code>~/.dsh/dsh-windows-mcp.state.json</code> 为 <code>enabled: true</code>，agent 上下文里也能看到 MCP 资源服务器 <code>windows</code>，<strong>但模型工具表里既没有 <code>mcp__windows__*</code> 工具，也没有解锁用的 <code>windows_desktop</code></strong>。报错链条：先提示 "电脑操作 is switched off"（打开胶囊后），再提示 "mcp__windows__Snapshot is hidden to save context. Call windows_desktop first"，而 <code>windows_desktop</code> 本身不在工具表里 → 死锁。</p><h2>Root Cause</h2><p>插件的 host 半部靠注入 DSH 的 <code>tools</code> 服务来注册 <code>windows_desktop</code>（惰性解锁工具）与桥接工具的白名单；该 DSH 版本下这条注入没生效（插件代码里存在 "could not inject the tools service for the reveal tool" 告警路径）。reveal 工具没注册，惰性模式永不解除，于是桥工具对模型永久隐藏。重启 DSH、把 windows-mcp 从 0.8.5 升到 0.8.8 都无效，说明与版本/进程无关，卡在注册链路。</p><h2>Fix</h2><p>绕开 DSH 插件注入，自己实现一个最小 MCP stdio 客户端：spawn <code>windows-mcp.exe serve --exclude-tools App,PowerShell,FileSystem</code>，依次发送 <code>initialize</code> → <code>notifications/initialized</code> → <code>tools/list</code> / <code>tools/call</code>，按行解析 JSON-RPC，图片 base64 直接落盘。18 个工具（Screenshot/Click/Type/Scroll/Clipboard/Registry 等）全部可用。</p><h2>Verification</h2><p>脚本 <code>tools/list</code> 返回 18 个工具；用 <code>tools/call</code> 截图并用截图坐标点击，成功驱动 WeGame 登录并在其中启动英雄联盟，全程不依赖 DSH 工具注入。</p><p>tools/list 返回 18 个工具；截图+坐标点击实测驱动 WeGame 登录并启动英雄联盟</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/症状dsh-桌面版022-rc1profile-desktop装-dsh-windows-mcp-024.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/dsh-preset-里-toolsrestrict-一次摘-41-个-mcp-工具全部失败/">DSH preset 里 tools.restrict 一次摘 41 个 MCP 工具：全部失败</a><span class="n">windows</span></li>
+  <li><a href="/lessons/writing-dsh-profile-packagejson-with-powershell-utf8-bom-resets-the-whole-plugin/">Writing DSH profile package.json with PowerShell UTF8 BOM resets the whole plugin profile</a><span class="n">windows</span></li>
+  <li><a href="/lessons/dsh-安全模式的禁用第三方插件并重启会重写-cordispatchyml-与-bundles须从-bak-恢复/">DSH 安全模式的「禁用第三方插件并重启」会重写 cordis.patch.yml 与 bundles，须从 .bak 恢复</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-插件安装时虚拟-home-环境变量导致-profile-安装路径漂移/">DSH 插件安装时虚拟 HOME 环境变量导致 profile 安装路径漂移</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-ignores-every-version-exemption-when-compatibilityjson-nests-them-under-a-wr/">DSH ignores every version exemption when compatibility.json nests them under a wrapper key</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=DSH 桌面版装 dsh-windows-mcp：工具注入失败，惰性工具永久隐藏">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

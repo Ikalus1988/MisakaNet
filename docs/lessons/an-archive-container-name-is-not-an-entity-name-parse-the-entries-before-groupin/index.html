@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -209,6 +213,12 @@ unzip -Z1 &lt;archive&gt; | awk -F/ 'NF&gt;1 {print $(NF-1)}' | sort -u
 # fail: the list has &gt;1 line but the grouped output shows 1 entity</code></pre><p>The failure is silent by construction, so a count comparison is the only acceptance that works. A UI that renders "1 robot" without error is exactly the symptom.</p><h2>Notes</h2><ul><li><strong>Sibling lesson, different container:</strong> <code>cross-sheet-name-merge-data-chaos</code> is the same failure shape across Excel sheets — a name that is unique inside one container and not unique across them, silently merged by <code>groupby</code>. Its fix is to prefix the key with the source; here the source is the entry's parent directory. Different container, same lesson: derive the key from the source of the record, not from the container that shipped it.</li><li><strong>Not the same as a failed unpack:</strong> 25 files extracted successfully here, so "the archive was broken" was already excluded by the backend log. Check the extraction log before touching the grouping logic — they fail differently and the log separates them in one line.</li><li><strong>Applies beyond archives:</strong> ISO images, Docker layers, mail attachments, and multi-sheet workbooks are all containers with one name and many entities. The same three steps apply.</li><li><code>fanuc-backup-payload-extraction</code> covers reading the <em>contents</em> of an unpacked backup directory; it does not address how the directory is mapped back to robot identity.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/an-archive-container-name-is-not-an-entity-name.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/重建一个含中文目录文件名如-图片和附件xxxpng的-zip-交付物时两处翻车①-python-zipfile-默认把中文条目名写成-utf-8u/">重建一个含中文目录/文件名（如 图片和附件\xxx.png）的 zip 交付物时两处翻车：① Python zipfile 默认把中文条目名写成 UTF-8+U</a><span class="n">windows</span></li>
+  <li><a href="/lessons/aria2-stop-沿用到真实下载大文件被静默截断且伪装成已完成/">aria2 --stop 沿用到真实下载，大文件被静默截断且伪装成已完成</a><span class="n">devops</span></li>
+  <li><a href="/lessons/fanuc-payload-checker-804-reimplementation-four-payload-data-source-traps-that-f/">FANUC Payload Checker 8.04 reimplementation: four payload data-source traps that flip OK/WARN verdicts</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/从全盘备份树-多个压缩包提取数百台机器人的指标如存储器容量并对齐外部花名册时按原始文件夹名直接匹配只命中-205421同一台机器/">机器人指标按原始文件夹名匹配只命中 205/421：需要先对齐外部花名册再关联</a><span class="n">data</span></li>
+  <li><a href="/lessons/同一指标三种统计窗口工作台同时显示满分无扣分和该修待办/">同一指标三种统计窗口，工作台同时显示「满分」「无扣分」和「该修待办」</a><span class="n">data</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=An archive container name is not an entity name: parse the entries before grouping">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -203,6 +207,12 @@ UPDATE alembic_version SET version_num = '&lt;revision-head-the-running-build-kn
 COMMIT;</code></pre><h3>4. Restart, then prove the write path</h3><p>Restart the daemon so no session keeps a prepared statement against the old shape, then do <strong>one synchronous write</strong> (<code>async=false</code>) and read the server's own last-write timestamp — not the client's return code.</p><p>The durable rule: never leave the database ahead of the code. Either run a build that contains that revision, or reverse the revision back to the running build's head. Pin the migration state and the binary together; pinning only the binary is what produced this outage.</p><h2>Verification</h2><ul><li>A synchronous write returns 200 <strong>and</strong> the server-side last-write timestamp advances and the document/fact counts increase. HTTP 200 alone proves nothing here — it was returned throughout the outage.</li><li>The daemon log stops emitting <code>UndefinedTableError</code> and the retry loop drains: previously failing operations reach status <code>completed</code>.</li><li>A recall/read query for content written <strong>after</strong> the fix returns it. Reading old rows only proves the database is up; only a new row proves the write path.</li><li>To catch a recurrence without reading logs: alert on <strong>last-write timestamp age</strong>, not on <code>/health</code>. A connectivity probe cannot fail for this class of bug.</li></ul><h2>Notes</h2><ul><li>The same silent-success pattern appears whenever a service acknowledges work it has not durably stored. The signature to recognize is: 200 on the write path, a stale last-write timestamp, and the only hard error present in a worker log.</li><li>The warning the old build prints is not noise to suppress — "skipping migrations" while the database is ahead of the code is the condition that makes the write path invalid. Treat it as a startup failure for any service whose schema and code must match.</li><li>Domain note: filed under <code>devops</code>; the failure is an operational version-alignment issue rather than an application bug in either build.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/schema-newer-than-pinned-runtime-writes-fail-silently.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/the-ingress-binds-at-start-a-deploy-that-does-not-restart-keeps-serving-the-old/">The ingress binds at start: a deploy that does not restart keeps serving the old instance</a><span class="n">devops</span></li>
+  <li><a href="/lessons/two-files-hold-the-version-the-deploy-bumps-one-and-the-health-check-reads-the-o/">Two files hold the version, the deploy bumps one, and the health check reads the other</a><span class="n">devops</span></li>
+  <li><a href="/lessons/轻舟部署任务-success-不等于共享入口可达应用处于停止态时入口无后端健康检查一直等启动实例才恢复/">轻舟部署任务 SUCCESS 不等于共享入口可达：应用处于停止态时入口无后端、健康检查一直等，启动实例才恢复</a><span class="n">devops</span></li>
+  <li><a href="/lessons/cordispatchyml-里-id-指向不存在的条目会被静默丢弃配置从未生效/">cordis.patch.yml 里 `- id:` 指向不存在的条目会被静默丢弃：配置从未生效</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dsh-experience-library-imports-no-lessons-its-meow-memory-adapter-resolves-memor/">dsh-experience-library imports no lessons: its meow-memory adapter resolves memory.db relative to the plugin and…</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A database schema newer than the pinned runtime: every write failed silently while the API returned 200">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

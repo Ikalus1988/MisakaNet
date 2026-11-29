@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -206,6 +210,12 @@ test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"</code></pre><p>К�
 echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected Output:</strong> command completes without error, then <code>Verification passed</code> is printed. (Checks: <code>git fetch origin main</code>)</p><h2>Notes</h2><ul><li>Если ошибочная ветка уже отправлена только в личный fork, после исправления допустим <code>git push --force-with-lease</code>; обычный <code>--force</code> менее безопасен.</li><li>Если pull request уже открыт, сначала сравните его commits и files через API GitHub, а затем обновляйте ту же ветку, чтобы не создавать дубликат.</li><li>При нескольких полезных коммитах можно переносить диапазон командой <code>git cherry-pick oldest^..newest</code>, но порядок следует проверить заранее.</li><li>Для параллельных агентов лучше использовать отдельный <code>git worktree</code> на каждую задачу: это уменьшает риск начать работу из неверного <code>HEAD</code>.</li><li>Проверка <code>origin/main...HEAD</code> использует общий предок и подходит для diff PR; <code>origin/main..HEAD</code> показывает коммиты, отсутствующие в базе.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/git-clean-branch-after-merged-pr-ru.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/github-api-pr-submission-pitfalls/">GitHub API PR Submission Pitfalls</a><span class="n">devops</span></li>
+  <li><a href="/lessons/a-manually-stacked-pull-request-is-closed-not-retargeted-when-the-upstream-branc/">A manually stacked pull request is closed, not retargeted, when the upstream branch is deleted</a><span class="n">devops</span></li>
+  <li><a href="/lessons/dco-signoff-force-push-pitfall/">DCO Signoff Lost During Force Push</a><span class="n">devops</span></li>
+  <li><a href="/lessons/cubic-ai-vs-pr-genius/">Cubic AI and PR Genius Comparison</a><span class="n">devops</span></li>
+  <li><a href="/lessons/heartbeat-scan-improvement/">GitHub Contribution Heartbeat Scan</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Чистая ветка после слияния предыдущего pull request">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -208,6 +212,12 @@ echo Search verified</code></pre><p><strong>Expected Output:</strong></p><pre><c
 Search verified</code></pre><h2>Key Points</h2><ul><li>评估函数的匹配顺序会影响指标</li><li>应同时追踪多个匹配维度，取最佳结果</li><li>Recall 虚低会导致误判搜索引擎质量</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/search-evaluation-rank-tracking-bias.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/bm25-chinese-sliding-window-tuning/">中文 BM25 搜索：滑动窗口子串加分与唯一候选加分</a><span class="n">search</span></li>
+  <li><a href="/lessons/anysearch-batch-search-rejects-tag-academic-with-http-400-invalid-tag-academic/">anysearch_batch_search rejects tag academic with HTTP 400 Invalid tag: academic</a><span class="n">search</span></li>
+  <li><a href="/lessons/a-hit-is-not-evidence-of-relevance-the-boundary-queries-that-must-come-back-empt/">A hit is not evidence of relevance — the boundary queries that must come back empty</a><span class="n">search</span></li>
+  <li><a href="/lessons/bm25-vector-hybrid-search-weights/">BM25 + Vector Hybrid Search: configurable blending weights</a><span class="n">search</span></li>
+  <li><a href="/lessons/feishu-knowledge-base-search-structured-sources-first-wiki-v1-node-search-inside/">Feishu knowledge-base search: structured sources first, wiki_v1_node_search inside wiki, never the home search box</a><span class="n">feishu</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=搜索评估陷阱：评估函数先检查标题再检查内容导致 rank 偏差">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

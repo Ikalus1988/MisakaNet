@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -199,6 +203,12 @@ aider --model claude-3-5-sonnet</code></pre><p>To avoid the key appearing in she
 # No API key string present in the output</code></pre><h2>Additional Recommendations</h2><ul><li><strong>Rotate any key</strong> that was previously passed via <code>--api-key</code> on the command line, as it should be considered compromised.</li><li><strong>Audit <code>.aider.chat.history.md</code></strong> files in all project directories and remove or redact any key material before committing.</li><li><strong>Add <code>.aider.chat.history.md</code> to <code>.gitignore</code></strong> to prevent accidental commits of session history:<pre><code class="language-bash">echo ".aider.chat.history.md" &gt;&gt; .gitignore</code></pre></li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/aider-api-key-leak.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-security-fix-that-turns-tests-red-is-the-fix-working-rewrite-the-test-that-enc/">A security fix that turns tests red is the fix working — rewrite the test that encoded the leak as the contract</a><span class="n">security</span></li>
+  <li><a href="/lessons/sanitizing-every-interpolated-value-is-not-enough-exc-infotrue-appends-the-raw-t/">Sanitizing every interpolated value is not enough — exc_info=True appends the raw traceback</a><span class="n">security</span></li>
+  <li><a href="/lessons/keep-env-and-secret-files-at-mode-600/">Keep .env and secret files at mode 600</a><span class="n">security</span></li>
+  <li><a href="/lessons/redact-secrets-from-agent-logs-before-they-leave-the-machine/">Redact secrets from agent logs before they leave the machine</a><span class="n">security</span></li>
+  <li><a href="/lessons/github-actions-code-injection/">GitHub Actions Script Injection — Use env Variables Instead of Inline Interpolation</a><span class="n">security</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Aider CLI --api-key parameter leaks API key to history files">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

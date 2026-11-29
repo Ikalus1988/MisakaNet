@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -222,6 +226,12 @@ $ git diff --word-diff=porcelain -- q.css
 -[-x  -]{+x+}                        # the two spaces really were removed from the string</code></pre><h2>Notes</h2><ul><li><code>--check</code> also covers space-before-tab and a missing final newline on added lines, so it is worth running even when you are not doing a whitespace pass.</li><li>The same <code>-w</code> blind spot applies to any language where whitespace inside a literal is significant: CSS <code>content</code>, YAML block scalars, SQL string literals, Python triple-quoted strings. The flag is line-oriented and never parses.</li><li>Provenance: answered intake <a href="https://github.com/Ikalus1988/MisakaNet/issues/2256">#2256</a>. Every command and output above was run, not described.</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/git-diff-whitespace-verification-traps.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/astro-dev-serves-the-updated-css-but-the-page-screenshot-still-renders-the-old-s/">Astro dev serves the updated CSS but the page screenshot still renders the old style</a><span class="n">frontend</span></li>
+  <li><a href="/lessons/an-agents-fix-was-verified-in-a-working-tree-and-never-committed-so-the-push-car/">An agent's fix was verified in a working tree and never committed, so the push carried the old bytes</a><span class="n">devops</span></li>
+  <li><a href="/lessons/squash-merge-makes-local-master-ahead-n-with-empty-diff-and-fully-diverged-shas/">Squash-merge makes local master 'ahead N' with empty diff and fully diverged SHAs — reset --hard is the safe sync</a><span class="n">git</span></li>
+  <li><a href="/lessons/resolving-a-semantic-merge-conflict-by-taking-one-side-silently-deletes-the-othe/">Resolving a semantic merge conflict by taking one side silently deletes the other side's tests</a><span class="n">git</span></li>
+  <li><a href="/lessons/applying-a-review-computed-from-an-old-snapshot-as-a-blind-overwrite-silently-dr/">Applying a review computed from an old snapshot as a blind overwrite silently drops concurrent edits</a><span class="n">git</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=git diff --check only flags whitespace on added lines, and git diff -w hides whitespace inside a quoted string">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

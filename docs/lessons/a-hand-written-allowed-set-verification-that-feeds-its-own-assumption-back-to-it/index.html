@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -196,6 +200,12 @@
    gh api "repos/&lt;owner&gt;/&lt;repo&gt;/contents/&lt;path/to/catalog&gt;" &gt; fixtures/slot-catalog.json</code></pre><ol><li><strong>Put the authoritative source in a single source-of-truth module</strong>, recording repo, path, blob sha, commit and the date it was read. Registration consults that table; a key that is not in it is <strong>not registered</strong>, only warned about. When the upstream source cannot be fetched, report it as unavailable and degrade conservatively — never substitute a convenience stand-in.</li><li><strong>The harness's <code>allowed</code> set may only be parsed from those bytes.</strong> No hand-written list, and no self-attestation through the plugin's own constants — those constants are the thing under test.</li><li><strong>Check <code>kind</code>, <code>scope</code> and the register-option shape at the same time</strong>, because a correct key name with the wrong cardinality still fails to register.</li><li><strong>Treat every "authoritative list" in an issue or a task as pending data.</strong> When it disagrees with the catalog, the catalog wins and the disagreement is written into the report.</li></ol><p>The exact module layout is project-specific; the reporter did not include it, so it needs to be reproduced.</p><h2>Verification</h2><p>The reporter's check is <code>node scripts/verify-slot-keys.mjs</code> (script name as given; it does not exist in this repository, so it has to be rebuilt in the target project). It must:</p><ul><li>pull the catalog live through <code>gh api</code>, print all keys, and print the snapshot's freshness (sha / commit / date);</li><li>print every key the tests actually inject, together with its options, and mark each one's existence in the catalog;</li><li><strong>refuse to register a deliberately fabricated key.</strong> This is the only falsification point in the whole setup: if an invented key registers, the allowed set still is not coming from the bytes, and the green run means nothing.</li></ul><p>Pass criterion: that script exits 0, then <code>tsc --noEmit</code> and the full <code>vitest</code> run both exit 0.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/verification-oracle-from-own-assumption.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-verification-script-that-only-writes-a-report-cannot-be-a-gate-step-however-gr/">A verification script that only writes a report cannot be a gate step, however green the pipeline looks</a><span class="n">ci</span></li>
+  <li><a href="/lessons/an-agents-fix-was-verified-in-a-working-tree-and-never-committed-so-the-push-car/">An agent's fix was verified in a working tree and never committed, so the push carried the old bytes</a><span class="n">devops</span></li>
+  <li><a href="/lessons/except-recursionerror-的单测在-cpython-312-上是假绿5000-层嵌套-json-不再抛/">except RecursionError 的单测在 CPython 3.12 上是假绿：5000 层嵌套 JSON 不再抛</a><span class="n">testing</span></li>
+  <li><a href="/lessons/classify-a-crash-by-its-signature-first-and-only-then-by-its-rate-two-rounds-can/">Classify a crash by its signature first, and only then by its rate: two rounds cannot call it flaky</a><span class="n">testing</span></li>
+  <li><a href="/lessons/a-green-compile-says-nothing-about-reachability-the-fix-shipped-in-code-no-user/">A green compile says nothing about reachability: the fix shipped in code no user ran</a><span class="n">testing</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A hand-written allowed set: verification that feeds its own assumption back to itself">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

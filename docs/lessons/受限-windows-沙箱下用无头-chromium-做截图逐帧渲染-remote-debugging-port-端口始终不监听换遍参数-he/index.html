@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>受限 Windows 沙箱下用无头 Chromium 做截图/逐帧渲染：<code>--remote-debugging-port</code> 端口始终不监听。换遍参数（<code>--headless=new</code> / 旧 <code>--headless</code> / 带窗口 / <code>--disable-gpu</code>）结果都一样；改用 CDP 主动连接则 WebSocket 一连即被重置（<code>ConnectionResetError: [WinError 10054]</code>）。工具层只报「devtools 端口没起来，可能已被占用或被安全软件拦截」，把排查带偏到端口冲突与杀软，实际耗时约 40 分钟。</p><h2>Root Cause</h2><p>沙箱不允许子进程创建命名管道，而 Chromium 的 Mojo IPC 必须使用命名管道，浏览器进程启动即 FATAL 退出，所以端口从未被监听——「端口没起来」是下游症状，不是端口冲突。取证：<code>msedge --headless=new --dump-dom file:///...</code> 直接读浏览器 stderr，会看到 <code>mojo\public\cpp\platform\platform_channel.cc:108 Check failed: 拒绝访问 (0x5)</code>。独立诱因：profile 落在用户目录会被拒写（<code>crashpad ... OpenProcess: 拒绝访问 (0x5)</code>），同样导致启动失败。</p><h2>Fix</h2><ol><li>换二进制：用 Playwright 的 chrome-headless-shell.exe（<code>%LOCALAPPDATA%\ms-playwright\chromium_headless_shell-*\chrome-headless-shell-win64\</code>），比桌面版 Edge 的 headless 稳。2) 渲染命令单独提权（danger-full-access）。3) 探测顺序：MV_EDGE &gt; playwright headless shell &gt; Edge &gt; Chrome，失败时打印 stderr 末尾 30 行并写明「最常见是 Mojo 起不来」。4) 加 doctor 模式：起浏览器 → 开页 → 等 ready → 渲一帧 → 打印 GPU 与毫秒数。</li></ol><h2>Verification</h2><p><code>--doctor</code> 依次输出 browser / GPU / first frame ms / DUR 并打印 OK；再跑 <code>--stills=0,1.5,3</code> 能落三张图。失败时 stderr 里直接出现 mojo/ 路径的报错，一眼可判。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/受限-windows-沙箱下用无头-chromium-做截图逐帧渲染-remote-debugging-port.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/an-electron-apps-cookie-sqlite-cannot-be-read-while-it-runs-and-no-non-admin-tri/">An Electron app's cookie SQLite cannot be read while it runs, and no non-admin trick bypasses the lock</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-上-git-bash-与原生-python-混用时bash-重定向写到-path-成功紧接着-windows-pyth/">Windows 上 Git Bash 与原生 Python 混用时：Bash 重定向写到 `<PATH> 成功，紧接着 Windows Pyth</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-上启动-electron-桌面应用antigravity-2360升级安装后进程秒退exitcode9窗口一闪即没只有把-st/">Windows 上启动 Electron 桌面应用（Antigravity 2.36.0，升级安装后）进程秒退，ExitCode=9，窗口一闪即没。只有把 st</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-大目录清理迁移时被两类问题阻断-1-移动或删除腾讯模拟器-imageversion-目录内含-systemvhd报对路/">Windows 大目录清理/迁移时被两类问题阻断： 1) 移动或删除腾讯模拟器 `Image\<version>\` 目录（内含 system.vhd）报"对路</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-机器锁屏状态下做-gui-自动化真实输入sendinputmouse-eventkeybd-eventuia-clic/">Windows 机器锁屏状态下做 GUI 自动化：真实输入（SendInput/mouse_event/keybd_event、UIA clic</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=受限 Windows 沙箱下用无头 Chromium 做截图/逐帧渲染：`--remote-debugging-port` 端口始终不监听。换遍参数（`--he">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

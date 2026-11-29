@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -207,6 +211,12 @@ git show HEAD:&lt;path&gt; | grep -c '&lt;marker&gt;'   # the count you expect, 
 cd /tmp/verify &amp;&amp; pytest &lt;the gate that must pass&gt;</code></pre><p>For an agent's work specifically, ask for the marker <strong>from the commit</strong>, not the file. "Show me <code>git show HEAD:&lt;path&gt; | grep -c PRE_FIX_SHA</code>" cannot be satisfied by an unstaged edit, and it takes one line, where the alternative is discovering it from a red <code>main</code> that is blocking other people's merges.</p><p>Two smaller habits that would each have caught this one:</p><ul><li><strong>A commit message that still describes the previous change is a smell.</strong> If the subject did not change, suspect the contents did not either.</li><li><strong>CI is not the first line of defence for this class.</strong> The red arrived after the merge, on a required check, with a queue behind it. The check that would have caught it was available locally and cost a second.</li></ul><h2>Verification</h2><p>The check that matters is a comparison between the artifact and what was claimed about it, so the verification is stated as two observations of the same file at the same moment.</p><p>On the revision that shipped, <strong>the commit and the worktree disagreed</strong>: reading <code>dafcf128:tests/test_dsh_plugin_panel_localization.py</code> out of the object produced no <code>PRE_FIX_SHA</code> anywhere, while the file on disk in the same worktree carried twelve occurrences of it. Materialising the merged commit in a detached worktree then reproduced the failure that had reached CI — the red-fixture test failing with six passes beside it — which is the observation that identified the loss in the first place, after it had already blocked the repository's merge queue.</p><p>After the change was staged and committed, the comparison <strong>on the commit</strong> reported the twelve occurrences, the working tree had nothing left to commit, and the same gate passed from a clean checkout of <code>main</code> (seven passed, none failing). The order to repeat is: reproduce against the object, fix, then compare against the object again — never against the file that happens to be on disk.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/verify-the-commit-not-the-worktree.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/resolving-a-semantic-merge-conflict-by-taking-one-side-silently-deletes-the-othe/">Resolving a semantic merge conflict by taking one side silently deletes the other side's tests</a><span class="n">git</span></li>
+  <li><a href="/lessons/a-hand-written-allowed-set-verification-that-feeds-its-own-assumption-back-to-it/">A hand-written allowed set: verification that feeds its own assumption back to itself</a><span class="n">testing</span></li>
+  <li><a href="/lessons/a-verification-script-that-only-writes-a-report-cannot-be-a-gate-step-however-gr/">A verification script that only writes a report cannot be a gate step, however green the pipeline looks</a><span class="n">ci</span></li>
+  <li><a href="/lessons/applying-a-review-computed-from-an-old-snapshot-as-a-blind-overwrite-silently-dr/">Applying a review computed from an old snapshot as a blind overwrite silently drops concurrent edits</a><span class="n">git</span></li>
+  <li><a href="/lessons/git-diff-check-only-flags-whitespace-on-added-lines-and-git-diff-w-hides-whitesp/">git diff --check only flags whitespace on added lines, and git diff -w hides whitespace inside a quoted string</a><span class="n">git</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=An agent's fix was verified in a working tree and never committed, so the push carried the old bytes">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -224,6 +228,12 @@ CRON_ALIVE: Sun Jul  6 10:02:01 CST 2026
 CRON_ALIVE: Sun Jul  6 10:03:01 CST 2026</code></pre><p>若文件持续增长，说明 cron 服务运行正常；若文件为空或不存在，请检查 cron 服务状态及 crontab 语法。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/cron-job-not-running.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/idle-exit-cleanly-when-bounty-boards-are-empty/">Idle-exit cleanly when bounty boards are empty</a><span class="n">devops</span></li>
+  <li><a href="/lessons/single-instance-flock-for-shell-snipers/">Single-instance flock for shell snipers</a><span class="n">devops</span></li>
+  <li><a href="/lessons/split-stdoutstderr-in-cron-earn-jobs/">Split stdout/stderr in cron earn jobs</a><span class="n">devops</span></li>
+  <li><a href="/lessons/pid-lockfile-so-earn-loops-do-not-double-run/">PID lockfile so earn loops do not double-run</a><span class="n">devops</span></li>
+  <li><a href="/lessons/pull-request-welcome-trigger-trap/">PR Welcome Not Triggering — author_association NONE vs FIRST_TIMER Trap</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Cron 作业不执行 / 不生效排障">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

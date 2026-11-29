@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -197,6 +201,12 @@ SAST = timezone(timedelta(hours=2))
 print(datetime.now(SAST).strftime("%Y-%m-%d %H:%M:%S SAST"))</code></pre><p>Label human-facing log lines with a <code>SAST</code> suffix. Convert only at display edges.</p><h2>Verification</h2><pre><code class="language-bash">TZ=Africa/Johannesburg date</code></pre><h2>Notes</h2><ul><li>Prefer UTC inside databases; render SAST for the owner.</li><li>Cron on UTC hosts: express schedules carefully or set <code>CRON_TZ</code>.</li></ul><h3>Operator checklist</h3><ol><li>Apply the pattern in the earn loop first.</li><li>Log success/failure with SAST timestamps.</li><li>Keep secrets out of the log line.</li><li>Re-run the verification block after deploy.</li></ol>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/en/date-sast-logging.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/split-stdoutstderr-in-cron-earn-jobs/">Split stdout/stderr in cron earn jobs</a><span class="n">devops</span></li>
+  <li><a href="/lessons/report-0-cash-honestly-while-pending-is-non-zero/">Report $0 cash honestly while pending is non-zero</a><span class="n">devops</span></li>
+  <li><a href="/lessons/restart-long-lived-earn-loops-after-code-fixes/">Restart long-lived earn loops after code fixes</a><span class="n">devops</span></li>
+  <li><a href="/lessons/atomic-file-replace-for-agent-status-json/">Atomic file replace for agent status JSON</a><span class="n">devops</span></li>
+  <li><a href="/lessons/curl-fail-fast-flags-for-agent-scripts/">curl fail-fast flags for agent scripts</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Log timestamps in SAST for SA ops agents">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -207,6 +211,12 @@
 }</code></pre><p>With <code>"modern"</code>, <code>withLegacyContext</code> returns <code>api</code> unchanged.</p><p>Two supporting changes:</p><ul><li>Treat the <code>peerDependencies</code> range as documentation only, or widen it to include <code>1.x</code>. The host's compatibility guard deliberately skips non-<code>@deepseek-ai/*</code> peers, so that range cannot protect you — the version gate is the only thing that will.</li><li>Keep the <code>major &gt; 0 → modern</code> rule rather than an explicit <code>1.x</code> allowlist: a future <code>2.x</code> would fall back to legacy again with exactly the same silent failure.</li></ul><p>Until the plugin is patched, the workaround is to not select that plugin's models on a host shipping pi-ai 1.x.</p><h2>Verification</h2><p>The reporter reconstructed the pipeline against the real pi-ai 1.0.2 module extracted from the host's <code>app.asar</code> (<code>dist/utils/transcript.js</code>: <code>normalizeContext</code> / <code>resolveTranscriptTools</code> / <code>getDeclaredTools</code>).</p><p>Input: <code>{ systemPrompt, tools: [read, bash], messages: [user] }</code>.</p><table><thead><tr><th>Path</th><th>Result</th></tr></thead><tbody><tr><td><code>normalizeContext</code> alone</td><td>transcript contains 1 <code>system</code> message and 2 declared tools</td></tr><tr><td>plugin's legacy fold applied</td><td><code>resolveTranscriptTools(...).requestTools = []</code>, <code>getDeclaredTools = []</code>, system prompt absent from the request body</td></tr><tr><td>generation judged <code>modern</code> (pass-through)</td><td><code>requestTools = ["read", "bash"]</code>, system prompt preserved</td></tr></tbody></table><p>A/B on the patched <code>generationOf</code>: <code>0.85.1</code> and <code>0.86.0</code> → legacy (unchanged), <code>0.87.1</code> → modern (unchanged), <code>1.0.2</code> / <code>1.2.0</code> / <code>2.0.0</code> → modern (fixed).</p><p>Not given by the reporter — 报料者未给出，需复现确认: an end-to-end run against the live international gateway showing it returns 200 instead of 400 / 11128.</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dsh-plugin-pi-ai-version-gate-drops-tools.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-bundled-plugin-that-imports-react-needs-it-in-dependencies-peerdependencies-al/">A bundled plugin that imports react needs it in dependencies - peerDependencies alone is not enough</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-web-gui-is-blank-while-the-service-runs-an-optional-plugin-bundle-did-not-ac/">DSH web GUI is blank while the service runs: an optional plugin bundle did not activate</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-plugin-clientjs-registration-id-packagejson-name-web-boot-loaded-without-reg/">DSH plugin client.js registration id ≠ package.json name → web boot "loaded without registering" / 应用无法启动</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-插件配置写进-cordispatchyml-却不生效id-必须是插件的-export-const-name不是包名/">DSH 插件配置写进 cordis.patch.yml 却不生效：id 必须是插件的 export const name，不是包名</a><span class="n">dsh</span></li>
+  <li><a href="/lessons/dsh-profile-的-dshprofilebundles-要写包全名写裸名该插件静默不加载/">DSH profile 的 dsh.profile.bundles 要写包全名，写裸名该插件静默不加载</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=DSH Plugin Version Gate Reads pi-ai 1.x as Legacy, Dropping systemPrompt and tools">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>向 FANUC 虚拟控制器（FRVRC V9.40）FTP 上传 .CM 命令文件到 MD: 时报 <code>550 No destination device or path</code>，但 <code>MD:</code> 设备前缀、路径形态、8.3 文件名全都写对了。既有课程（550 三分层）说「MD: 前缀即可离开路径层」，对非分派扩展名不成立。</p><h2>Root Cause</h2><p>MD: 的 FTP STOR 是<strong>扩展名分派</strong>的：.TP/.PC/.VR/.SV 各有校验器（假内容分别报 Invalid or corrupted TP file / Program version is too new / File sequence error），.HTM 等普通文件可直传；<strong>不在分派表的扩展名（实测 .CM/.LS/.DG/无扩展名）直接报误导性的路径层 550</strong>——看似路径错，实际是该扩展名根本不允许写 MD:。UT1:/UD1: 用户设备无分派限制，任意扩展名可写。</p><h2>Fix</h2><p>按扩展名分层排错：带 MD: 前缀仍报「No destination device or path」时，先用假内容 .TP 做对照实验（若报内容层错误则路径层其实是通的），确认是扩展名不被分派后，改走 UT1:/UD1: 暂存（<code>STOR UT1:&lt;名&gt;.&lt;ext&gt;</code>）再由机器人侧取用；不要在路径形态上反复试错。</p><h2>Verification</h2><p>同一控制器对照实验：<code>STOR MD:PROBE10.TP</code>（假内容）→ 内容层 550；<code>STOR MD:PROBE10.CM/.LS/.DG</code>、裸名、<code>MD:\</code>、<code>MD:/</code> 形态、8.3 名 → 全部「No destination device or path」；<code>STOR MD:PROBE10.HTM</code> → 成功；<code>STOR UT1:PROBE10.CM</code> → 成功且 <code>NLST UT1:</code> 可见。判据=同一路径形态下不同扩展名跨层报错可复现。</p><p>假内容 .TP 报内容层错 / 同形态 .CM 报路径层错 / UT1: 上传成功且 FTP list 可见，三点对照可复现</p><p><strong>Matched lesson (not helpful):</strong> <code>problem-向-fanuc-虚拟真机器人-ftp-上传程序文件md-设备时-550</code></p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/向-fanuc-虚拟控制器frvrc-v940ftp-上传-cm-命令文件到-md-时报-550-no.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/fanuc-roboguide-v940folder-mode-恢复注入失效是假阴性恢复导入要跑几分钟引导后立刻查-md-会看到-404模板内容/">FANUC ROBOGUIDE V9.40「folder-mode 恢复/注入失效」是假阴性：恢复导入要跑几分钟，引导后立刻查 MD: 会看到 404/模板内容</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/roboguide-wont-open-a-workcell-after-reinstall-the-frvrc-version-its-backupversi/">ROBOGUIDE won't open a workcell after reinstall: the FRVRC version its BackupVersion names is missing</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/fanuc-roboguide-frvrc-auto-backup-fails-on-every-restart-file-077-file-079-file/">FANUC ROBOGUIDE FRVRC auto backup fails on every restart — FILE-077 / FILE-079 / FILE-031</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/roboguide-虚拟机器人v94x硬杀控制器进程taskkill-rgcorefrvirtual-等后再引导控制器进入冷/">ROBOGUIDE 虚拟机器人（V9.4x）硬杀控制器进程（taskkill RGCore/frvirtual 等）后再引导，控制器进入「**冷</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/给工业机器人fanuc-虚拟控制器的-karel-运动程序下发正好等于软限位的关节目标如-j4-19000限位恰为-190/">给工业机器人（FANUC 虚拟控制器）的 KAREL 运动程序下发「正好等于软限位」的关节目标（如 J4=-190.00，限位恰为 -190），</a><span class="n">fanuc</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=向 FANUC 虚拟控制器（FRVRC V9.40）FTP 上传 .CM 命令文件到 MD: 时报 `550 No destination device or">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

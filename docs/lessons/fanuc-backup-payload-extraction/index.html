@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -278,6 +282,12 @@ echo FANUC verified</code></pre><p><strong>Expected Output:</strong></p><pre><co
 FANUC verified</code></pre><h2>Notes</h2><ul><li><strong>$PLST_GRP1[1..10] structure</strong>: Each index stores mass (REAL, kg), COG X/Y/Z (REAL, mm), and inertia IX/IY/IZ (REAL, kg·mm²). Indices with all zeros are unused slots.</li><li><strong>$PLID_GRP vs $PLST_GRP</strong>: <code>$PLID_GRP</code> stores the payload identification data (calculated from tool definition), while <code>$PLST_GRP1</code> stores the payload set configuration. Both may coexist.</li><li><strong>FANUC VR format</strong>: Magic header <code>FE EF</code>, followed by version (2 bytes), uncompressed size (4 bytes), then <code>FF 41</code> marks the data section. Variable names are preceded by <code>FF</code> markers.</li><li><strong>kconvars versions</strong>: The tool supports V6.40 through V9.40. Use <code>/ver</code> to match the backup firmware version. Mismatched versions may produce incorrect output or crash.</li><li><strong>kconvars bash segfault (exit 139)</strong>: <code>kconvars.exe</code> crashes when invoked from Git Bash / MSYS2 shell due to DLL loading conflicts. The workaround is to use PowerShell's <code>System.Diagnostics.Process</code> object, which handles Windows process creation correctly. This has been verified on Windows 11 with WinOLPC V9.40-1.</li><li><strong>No open-source parser exists</strong>: As of 2026, no mature open-source tool can fully decode FANUC <code>.vr</code> binary format. The proprietary encoding includes variable-length integers, type markers, and non-IEEE-754 floats.</li><li><strong>Related files by priority</strong>: <code>ERRCURR.LS</code> (text, instant) &gt; <code>SYSVARS.SV</code> (binary, needs kconvars) &gt; <code>CBPARAM.VR</code> (binary, gripper-specific) &gt; <code>ERRHIST.LS</code> (text, historical).</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/fanuc-backup-payload-extraction.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/fanuc-running-time-is-system-timenrun-tot-inside-sysvarssv-in-minutes-not-in-dg/">FANUC running time is $SYSTEM_TIME[n].RUN_TOT inside SYSVARS.SV, in minutes — not in .DG files</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/fanuc-blank-tp-files-that-read-as-0xff-are-placeholders-not-parse-failures/">FANUC blank .tp files that read as 0xFF are placeholders, not parse failures</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/fanuc-payload-checker-804-reimplementation-four-payload-data-source-traps-that-f/">FANUC Payload Checker 8.04 reimplementation: four payload data-source traps that flip OK/WARN verdicts</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/fanuc-backup-restore-guide/">FANUC Robot Backup and Restore — Full, Mirror, Auto, and File Restore</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/fanuc-payload-estimation/">FANUC Payload Estimation — Auto and Manual Load Configuration</a><span class="n">fanuc</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=FANUC Backup Payload Extraction — .VR/.SV Binary Parsing and .LS Text Fallback">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -455,6 +459,12 @@ curl -X POST \
   | grep -o '"values":' | head -n 1</code></pre><p>所有客户端与服务端接口握手正常，各维度与配额指标稳定达标，问题已成功验证修复（Verified and Resolved）。</p><h2>Notes</h2><ul><li><strong>检索非对称任务类型匹配</strong>：Vertex AI 原生模型明确区分 <code>RETRIEVAL_DOCUMENT</code> 与 <code>RETRIEVAL_QUERY</code>。入库建立索引时必须传 <code>RETRIEVAL_DOCUMENT</code>，搜索请求时必须传 <code>RETRIEVAL_QUERY</code>，若两者混淆会导致余弦相似度分数下降 15%-25%。</li><li><strong>查询级缓存策略</strong>：对于高频重复的用户 Query，应当在应用层添加 Redis / SQLite 本地哈希缓存，避免频繁触发 Vertex 预测配额。</li><li><strong>参考资料</strong>：<ul><li><a href="https://cloud.google.com/vertex-ai/docs/generative-ai/embeddings/get-text-embeddings">Google Cloud: Get text embeddings</a></li><li><a href="https://github.com/QwenLM/Qwen2">GitHub: QwenLM/Qwen2</a></li><li><a href="https://pkg.go.dev/cloud.google.com/go/aiplatform/apiv1/aiplatformpb">Google Go API: aiplatformpb</a></li></ul></li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/vertex-ai-embedding-qwen-go-migration.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/vertex-ai-streaming-response-sse/">Vertex AI Streaming: Robust SSE Chunk Assembly and Buffer Handling</a><span class="n">llm</span></li>
+  <li><a href="/lessons/rag-cross-encoder-cpu-bottleneck/">Cross-encoder reranker kills RAG latency on CPU-only machines</a><span class="n">rag</span></li>
+  <li><a href="/lessons/vertical-kb-question-bank-strategy/">Vertical KB Question Bank Strategy — FANUC Robot KB Case Study</a><span class="n">rag</span></li>
+  <li><a href="/lessons/audit-sampling-stratified-sampling-for-kb-inspection/">巡检题库分层抽样策略</a><span class="n">rag</span></li>
+  <li><a href="/lessons/rag-brand-contamination-detection-and-fix/">RAG 知识库品牌污染Detection与治理</a><span class="n">rag</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Vertex AI Embedding 迁移实战：Python 与 Go 双客户端接入、Qwen 适配与维度配额避坑指南">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

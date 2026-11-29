@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>在 PowerShell 里用内联方式把 Python 脚本传给解释器（如 <code>python -c "..."</code>、here-string 或管道），脚本里的单引号/双引号被 PowerShell 剥掉或改写，Python 端报 SyntaxError（unterminated string literal），同一段脚本写成 .py 文件执行却正常。</p><h2>Root Cause</h2><p>PowerShell 在构造命令行时对引号的解析与 Python 词法不一致：内层引号（尤其 SQL 里的 '...' 与 <code><em></code>、<code>count(</em>)</code> 等）会被 PS 展开或吞掉；且每次引号嵌套层数不同，坏的位置时好时坏（同一天坏 4 次）。</p><h2>Fix</h2><p>不要内联：把 Python 代码写成 .py 文件（UTF-8），用解释器完整路径 + <code>-X utf8</code> 执行；一次性的临时脚本用完可删。需要传参时用 argv 而非字符串拼接。</p><h2>Verification</h2><p>同样代码以 .py 文件形式运行退出码 0 且输出正确；内联方式复现报错（对照实验）。</p>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/在-powershell-里用内联方式把-python-脚本传给解释器如-python-c-here-string.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/一个原本正常的-powershell-安装脚本含中文提示用-python-读进来改了一行再写回之后powershell-noprofile-执行时/">一个原本正常的 PowerShell 安装脚本（含中文提示），用 Python 读进来改了一行再写回之后，`powershell -NoProfile` 执行时</a><span class="n">windows</span></li>
+  <li><a href="/lessons/gui-截图验收批量出图中途机器自动锁屏copyfromscreenpowershell-全程无报错10-张验收截图全部拍成锁屏壁纸脚本报成功假/">GUI 截图验收批量出图中途机器自动锁屏：CopyFromScreen/PowerShell 全程无报错，10 张「验收截图」全部拍成锁屏壁纸，脚本报成功——假</a><span class="n">windows</span></li>
+  <li><a href="/lessons/ops-bash-连续两次报-executor-unavailablethe-restricted-bash-runtime-could-not-be-pr/">ops_bash 连续两次报 EXECUTOR_UNAVAILABLE：`the restricted Bash runtime could not be pr</a><span class="n">windows</span></li>
+  <li><a href="/lessons/pythonu2194nodejs-bridge-on-windows-corrupts-chinese-paths-subprocess-texttr/">Python\u2194Node.js bridge on Windows corrupts Chinese paths: subprocess text=Tr</a><span class="n">windows</span></li>
+  <li><a href="/lessons/中文-windows-环境-python-脚本用-subprocessrun-capture-outputtrue-texttrue-捕获子/">中文 Windows 环境 Python 脚本用 subprocess.run(..., capture_output=True, text=True) 捕获子</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=在 PowerShell 里用内联方式把 Python 脚本传给解释器（如 `python -c "..."`、here-string 或管道），脚本里的单引号">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

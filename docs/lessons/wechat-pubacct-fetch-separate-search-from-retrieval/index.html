@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -217,6 +221,12 @@ echo Search verified</code></pre><p><strong>Expected Output:</strong></p><pre><c
 Search verified</code></pre>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/wechat-pubacct-fetch-separate-search-from-retrieval.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/a-hit-is-not-evidence-of-relevance-the-boundary-queries-that-must-come-back-empt/">A hit is not evidence of relevance — the boundary queries that must come back empty</a><span class="n">search</span></li>
+  <li><a href="/lessons/two-truncations-silently-became-the-soul-of-an-agent-facing-search-a-default-pag/">Two truncations silently became the soul of an agent-facing search: a default page size and a 400-char projection</a><span class="n">backend</span></li>
+  <li><a href="/lessons/an-im-bot-is-a-guest-on-someone-elses-stack-pin-the-client-the-os-and-the-instal/">An IM bot is a guest on someone else's stack: pin the client, the OS, and the install order</a><span class="n">wechat</span></li>
+  <li><a href="/lessons/wxauto-im-feedback-collection-jsonl-queue/">IM 机器人反馈收集与 JSONL 队列审核模式</a><span class="n">wechat</span></li>
+  <li><a href="/lessons/桌面应用electron-渲染进程页面在-http127001port-a里的状态胶囊用-fetchhttp12700/">桌面应用（Electron 渲染进程，页面在 http://127.0.0.1:PORT_A）里的状态胶囊用 `fetch('http://127.0.0</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=wechat pubacct fetch separate search from retrieval">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

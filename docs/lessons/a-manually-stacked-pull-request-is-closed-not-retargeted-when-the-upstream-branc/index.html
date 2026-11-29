@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -206,6 +210,12 @@ git status --short        # must list only the files this PR meant to change</co
 # → state=OPEN, mergeable=MERGEABLE, and files[] is the same set the closed PR had</code></pre><h2>Notes</h2><ul><li>GitHub's <strong>native stacked pull requests</strong> (public preview, 2026) do retarget automatically, and their merge API is asynchronous. They also state: "If you merge via the API and want to use stacked pull requests, you'll need to use the asynchronous merge API for stacks." A hand-made stack — where the base is simply another PR's head branch — is not the same thing, and none of the retargeting guarantees apply to it.</li><li>The lesson is not "don't use <code>--delete-branch</code>". It is: <strong>the flag is safe only when no other open PR references the branch</strong>, and that fact lives in one field (<code>baseRefName</code>) that is one command away.</li></ul><h2>References</h2><ul><li><a href="https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-branches-in-your-repository/deleting-and-restoring-branches-in-a-pull-request">Deleting and restoring branches in a pull request</a> — "You cannot delete branches that are associated with open pull requests… you can delete a branch that is associated with a pull request if the pull request has been merged or closed and there are no other open pull requests referencing the branch."</li><li><a href="https://docs.github.com/en/pull-requests/get-started/about-stacked-prs">About stacked pull requests</a> — the retargeting behaviour described above belongs to GitHub's own stacks; and "If you merge via the API and want to use stacked pull requests, you'll need to use the asynchronous merge API for stacks."</li></ul><h2>Meta lesson</h2><blockquote><p><strong>A destructive flag whose UI equivalent has a safety check is the dangerous kind.</strong> GitHub hides the button; the API that backs it does not check. The CLI calls the API.</p></blockquote><blockquote><p><strong>"Merged successfully" is a statement about the PR you named</strong> — not about the PRs that depended on it. In a stack, the damage lands somewhere else, seconds later.</p></blockquote><blockquote><p><strong>Before an operation that deletes something, ask which other objects point at it.</strong> The answer was already written down, in the downstream PR's <code>baseRefName</code>.</p></blockquote>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/a-stacked-pr-downstream-is-closed-when-the-upstream-branch-is-deleted.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/cubic-ai-vs-pr-genius/">Cubic AI and PR Genius Comparison</a><span class="n">devops</span></li>
+  <li><a href="/lessons/github-api-pr-submission-pitfalls/">GitHub API PR Submission Pitfalls</a><span class="n">devops</span></li>
+  <li><a href="/lessons/heartbeat-scan-improvement/">GitHub Contribution Heartbeat Scan</a><span class="n">devops</span></li>
+  <li><a href="/lessons/git-clean-branch-after-merged-pr-ru/">Чистая ветка после слияния предыдущего pull request</a><span class="n">devops</span></li>
+  <li><a href="/lessons/git-worktree-dangling-commit-recovery/">git worktree commit lost after pushing from the wrong directory</a><span class="n">development</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=A manually stacked pull request is closed, not retargeted, when the upstream branch is deleted">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

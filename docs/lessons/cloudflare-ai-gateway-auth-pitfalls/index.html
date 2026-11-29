@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -195,6 +199,12 @@
 <h2>Problem</h2><p>When switching Workers AI benchmark calls to Cloudflare AI Gateway (for caching and neuron savings), every request fails with authentication or routing errors:</p><ol><li>Using the account-level API token (My Profile → API Tokens, even with "AI Gateway: Run" permission) → <code>401</code> / error code <code>10000</code> Authentication error</li><li>Using the gateway token but calling <code>/workers-ai/{model}</code> → routing error <code>7003</code> or auth error <code>10000</code></li><li>Hours wasted debugging authentication when the real issue was token type AND path mismatch</li></ol><h2>Root Cause</h2><ol><li><strong>AI Gateway's Authenticated mode only accepts a "gateway token"</strong> — created in the specific gateway's Settings page. The token is shown only once at creation; navigating away to "manage API tokens" loses the full value. Account-level API tokens are NOT accepted even with the correct permission scope.</li><li><strong>The correct gateway path is <code>/workers-ai/run/{model}</code></strong>, not <code>/workers-ai/{model}</code>. The gateway proxies to Workers AI's <code>/ai/run/{model}</code> endpoint, so the <code>run</code> segment is mandatory.</li><li><strong>Error codes distinguish the failure direction</strong>: account token → <code>401/2009</code>; invalid gateway token → <code>10000</code>; wrong path → <code>7003</code>.</li></ol><h2>Fix</h2><ol><li>In the AI Gateway Settings page, create an authentication token with "Run" permission. <strong>Copy it immediately</strong> — it cannot be retrieved later.</li><li>Use the full gateway URL: <code>https://gateway.ai.cloudflare.com/v1/{account_id}/{gateway_id}/workers-ai/run/@cf/{model}</code></li><li>Set header: <code>Authorization: Bearer {gateway_token}</code></li><li>Enable "Cache Responses" in gateway settings — identical prompts hit the cache, making weekly benchmark reruns cost near-zero neurons.</li><li>Free plan: 10,000 neurons/day. Exhaustion returns <code>429</code>; resets daily.</li></ol><h2>Verification</h2><ul><li>Gateway token + <code>/workers-ai/run/</code> path → model response (not auth/routing error)</li><li>Second identical prompt → cache hit (response time &lt;50ms, no neuron cost)</li><li>Benchmark script switches via <code>AI_GATEWAY_ID</code> / <code>AI_GATEWAY_TOKEN</code> env vars successfully</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/cloudflare-ai-gateway-auth-pitfalls.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/mcporter-cloudflare-oauth-endpoint-scope-wsl-callback/">mcporter Cloudflare OAuth: Correct Endpoint, No Scope, and WSL Callback Trap</a><span class="n">devops</span></li>
+  <li><a href="/lessons/rag-injection-benchmark-small-models-gain-large-distracted/">RAG Memory Injection Benchmark: Small Models Gain, Large Models Can Be Distracted</a><span class="n">rag</span></li>
+  <li><a href="/lessons/前端两层缓存叠加传了新-appjs-上去手机打开还是旧版/">前端两层缓存叠加：传了新 app.js 上去，手机打开还是旧版</a><span class="n">devops</span></li>
+  <li><a href="/lessons/cloudflare-email-worker-registration-trap/">Cloudflare Email Worker 邮件注册踩坑Notes — message.raw、MIME 与 SPF</a><span class="n">devops</span></li>
+  <li><a href="/lessons/cloudflare-observability-mcp-oauth-separate-domain/">Cloudflare Observability MCP OAuth: Separate Authorization Domain + mcporter Client Trap</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Cloudflare AI Gateway: gateway token ≠ account token, /workers-ai/run/ path required">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

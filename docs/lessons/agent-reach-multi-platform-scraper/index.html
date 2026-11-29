@@ -178,6 +178,10 @@
   .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
   .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
   .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
@@ -215,6 +219,12 @@ echo MCP verified</code></pre><p><strong>Expected Output:</strong></p><pre><code
 MCP verified</code></pre><h2>Notes</h2><ul><li>Agent-Reach is a Chinese project (README in Chinese)</li><li>Reddit has NO zero-config path — anonymous .json is blocked, official API closed self-registration</li><li>For China-based users: Reddit/Twitter/Instagram need proxy</li><li>Source: github.com/Panniantong/Agent-Reach (v1.5.0)</li></ul>
 </div>
 <div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/agent-reach-multi-platform-scraper.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/bilibili-space-api-membervideos-returns-访问权限不足-to-anonymous-clients-that-have-no/">Bilibili space API (member/videos) returns 访问权限不足 to anonymous clients that have no wbi signature</a><span class="n">development</span></li>
+  <li><a href="/lessons/rdt-cli-reddit-terminal/">rdt-cli — Reddit in Your Terminal (Reverse-Engineered API)</a><span class="n">devops</span></li>
+  <li><a href="/lessons/agent-web-access-toolchain-selection/">Agent Web Access Toolchain — 7 Libraries for Reliable Forum Scraping</a><span class="n">agent</span></li>
+  <li><a href="/lessons/mcp-server-that-reduces-claude-code-context-consumption-by-9/">Context Mode: Reducing Claude Code Context Consumption by 98%</a><span class="n">agent</span></li>
+  <li><a href="/lessons/宿主启动时-dsh-mcp-client-连不上远端-mcp这里是-misakanetorg内陆到-cloudflare-的链路会出现整段几十秒-0-字节/">宿主启动时 dsh-mcp-client 连不上远端 MCP(这里是 misakanet.org;内陆到 Cloudflare 的链路会出现整段几十秒 0 字节</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Agent-Reach — Multi-Platform Internet Access for AI Agents">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">
