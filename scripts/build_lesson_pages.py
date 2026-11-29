@@ -216,7 +216,7 @@ HTML_TEMPLATE = """\
   .related-list {{ list-style: none; padding: 0; margin: 8px 0 0; }}
   .related-list li {{ padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }}
   .related-list li:last-child {{ border-bottom: 0; }}
-  .related-list .n {{ color: #888; font-size: .85em; margin-left: 8px; }}
+  .related-list .n {{ color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }}
   .related a {{ display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }}
   .back {{ margin-top: 32px; font-size: var(--fs-xs); }}
 </style>
@@ -793,7 +793,7 @@ def inject_search_browse_topics(html: str, entries: list[tuple[str, str, int]],
 
     topics = "".join(
         f'\n    <li translate="no"><a href="/topics/{slug}/">{title}</a>'
-        f'<span class="n">{count} lessons</span></li>'
+        f'<span class="n">{count} entries</span></li>'
         for slug, title, count in entries[:limit_domains])
     lessons = "".join(
         f'\n    <li translate="no"><a href="/lessons/{slug}/">{title}</a></li>'
