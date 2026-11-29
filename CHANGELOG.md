@@ -7,6 +7,60 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.24.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.23.0...v3.24.0) (2026-11-29)
+
+
+### Features
+
+* **ci:** a spam guard that fires without breaking the workflow it lives in (adopts [#5976](https://github.com/Ikalus1988/MisakaNet/issues/5976)) ([#5983](https://github.com/Ikalus1988/MisakaNet/issues/5983)) ([17e4a08](https://github.com/Ikalus1988/MisakaNet/commit/17e4a08796a7b71ffe0225b7413d94864657bf8a))
+* **cindy-plugin:** 1.5.23 —— 确认卡说明只说两句：已脱敏、就是将要公开的原文 ([#5915](https://github.com/Ikalus1988/MisakaNet/issues/5915)) ([7fb6f45](https://github.com/Ikalus1988/MisakaNet/commit/7fb6f45aee1a6a88946b12e39b145acb55a7f49e))
+* **cindy-plugin:** 1.5.25 —— 更新通道、结果卡、lesson 缓存（报告第二批） ([#5951](https://github.com/Ikalus1988/MisakaNet/issues/5951)) ([7478eb8](https://github.com/Ikalus1988/MisakaNet/commit/7478eb8fa08014c878f9b67f384f66657863b17a))
+* **ci:** 自动把插件包挂到 v&lt;插件版本&gt; 的 release 上（未签名） ([#5960](https://github.com/Ikalus1988/MisakaNet/issues/5960)) ([a4bd271](https://github.com/Ikalus1988/MisakaNet/commit/a4bd27132cdb8afc18244965f1fb3449db969fae))
+* **lessons:** intake batch — 12 conversions, and a correction to last round classification ([#5952](https://github.com/Ikalus1988/MisakaNet/issues/5952)) ([b0ee212](https://github.com/Ikalus1988/MisakaNet/commit/b0ee2120c1f14ec08d36092af23617210431c386))
+* **lessons:** intake batch 2026-11-27 ([#5867](https://github.com/Ikalus1988/MisakaNet/issues/5867)) ([47f6293](https://github.com/Ikalus1988/MisakaNet/commit/47f6293b00bf7698ea7aaeb29c4b5d6a44e1247b))
+* **lessons:** intake batch 2026-11-28 ([#5920](https://github.com/Ikalus1988/MisakaNet/issues/5920)) ([0b601da](https://github.com/Ikalus1988/MisakaNet/commit/0b601da624b45b850d836555fdea5cd17845a63a))
+* **lessons:** intake batch 2026-11-29 ([#5978](https://github.com/Ikalus1988/MisakaNet/issues/5978)) ([4ac4265](https://github.com/Ikalus1988/MisakaNet/commit/4ac426553c48213f7d77dc4566999b20b7d0902c))
+* **lessons:** the poisoned-conversation defect, from [#4195](https://github.com/Ikalus1988/MisakaNet/issues/4195) and [#4113](https://github.com/Ikalus1988/MisakaNet/issues/4113) ([#5961](https://github.com/Ikalus1988/MisakaNet/issues/5961)) ([08f21f1](https://github.com/Ikalus1988/MisakaNet/commit/08f21f1bb9ebf352de7f00ac840eb321af329296))
+* **seo:** a probe that answers "is this site indexable" in one command, and the sitemap's cache head ([#5977](https://github.com/Ikalus1988/MisakaNet/issues/5977)) ([2feb148](https://github.com/Ikalus1988/MisakaNet/commit/2feb148003d0092d56025c757e55566b5c384e23))
+* **site:** connect the corpus — 0 orphan pages, two hops from the home page ([#5971](https://github.com/Ikalus1988/MisakaNet/issues/5971)) ([f71de63](https://github.com/Ikalus1988/MisakaNet/commit/f71de6384bfa3f7b5ea9c70b01dbb07356b3a961))
+
+
+### Bug Fixes
+
+* **auto-merge:** say "held awaiting approval", not "absent" ([#5618](https://github.com/Ikalus1988/MisakaNet/issues/5618)) ([#5858](https://github.com/Ikalus1988/MisakaNet/issues/5858)) ([6add695](https://github.com/Ikalus1988/MisakaNet/commit/6add695602e8b676dec0745c6ffb1b01c74fa9c5))
+* **ci,gate:** the already-mergeable guard never fired, and four data shapes read as CLIs ([#5933](https://github.com/Ikalus1988/MisakaNet/issues/5933)) ([2de240e](https://github.com/Ikalus1988/MisakaNet/commit/2de240eb6b8b242cea4828411c14b1329d9a3489))
+* **ci:** D1 cost watch 用 github.token 发 issue —— PAT 发不了，连续红了两天 ([#5850](https://github.com/Ikalus1988/MisakaNet/issues/5850)) ([e1d5de3](https://github.com/Ikalus1988/MisakaNet/commit/e1d5de30063d48646a71e484ff6354f8b4081648))
+* **cindy-plugin:** 1.5.24 —— 按市场基准报告改的第一批硬伤 ([#5950](https://github.com/Ikalus1988/MisakaNet/issues/5950)) ([a507e74](https://github.com/Ikalus1988/MisakaNet/commit/a507e74048143f52ff77bea6b98237f62ad1553e))
+* **ci:** pr-checks 加上 concurrency —— 被顶掉的 21 分钟审计还在烧 runner ([#5855](https://github.com/Ikalus1988/MisakaNet/issues/5855)) ([c2d1921](https://github.com/Ikalus1988/MisakaNet/commit/c2d19218dc7995830ee421e004b602a97eef0326))
+* **deploy-freshness:** a skipped probe could never close the issue it opened ([#5925](https://github.com/Ikalus1988/MisakaNet/issues/5925)) ([39ccb83](https://github.com/Ikalus1988/MisakaNet/commit/39ccb8373d3b616cd765d6b188c5ed52cf0bfdc5))
+* **deploy-freshness:** a stale production opens an issue, not just a red run ([#5857](https://github.com/Ikalus1988/MisakaNet/issues/5857)) ([c0b7a5f](https://github.com/Ikalus1988/MisakaNet/commit/c0b7a5f3eb2cd7891a5160a20d2b878975a89659))
+* **deps:** the wheel and uv.lock were both missing jsonschema and mcp ([#5864](https://github.com/Ikalus1988/MisakaNet/issues/5864)) ([449be47](https://github.com/Ikalus1988/MisakaNet/commit/449be47bb2a3becfc4c905eec61c47a45c7cd9b3))
+* **gate:** a units row and a SQL predicate are data, not command names ([#5926](https://github.com/Ikalus1988/MisakaNet/issues/5926)) ([f532ed7](https://github.com/Ikalus1988/MisakaNet/commit/f532ed711d25181f9f1b2c8501405a2a6344454e))
+* **gate:** allowlist the two names in [#5860](https://github.com/Ikalus1988/MisakaNet/issues/5860)'s list that really are public tools ([#5944](https://github.com/Ikalus1988/MisakaNet/issues/5944)) ([3ccdff8](https://github.com/Ikalus1988/MisakaNet/commit/3ccdff8d2ed1ac1a3a02530bea8eab4ce5d9f842))
+* **gates:** wire the hero check to CI, stop gating on a count that moves hourly, drop the fake 'no lockfile' claim ([#5873](https://github.com/Ikalus1988/MisakaNet/issues/5873)) ([e98fe5f](https://github.com/Ikalus1988/MisakaNet/commit/e98fe5f8006f66e88645ccfe6e62782136260475))
+* **health:** publish the counter memo count, so the fix is checkable from outside ([#5914](https://github.com/Ikalus1988/MisakaNet/issues/5914)) ([4508df2](https://github.com/Ikalus1988/MisakaNet/commit/4508df2ad0d05e7360e42e4102a3680db6585f59))
+* **indexnow:** keep the verified key served, and pick between keys by probing ([#5981](https://github.com/Ikalus1988/MisakaNet/issues/5981)) ([cf4aa47](https://github.com/Ikalus1988/MisakaNet/commit/cf4aa47d10941e8dd9ca7665c78370f88639ad2c))
+* **intake:** read the Problem section under the heading an agent actually writes ([#5941](https://github.com/Ikalus1988/MisakaNet/issues/5941)) ([2ac7da8](https://github.com/Ikalus1988/MisakaNet/commit/2ac7da86cdd5948ee32637ed8013718bfedaeb6f))
+* **intake:** stop writing a Problem section that opens with another heading ([#5948](https://github.com/Ikalus1988/MisakaNet/issues/5948)) ([b0d32d3](https://github.com/Ikalus1988/MisakaNet/commit/b0d32d3c55a0eb01bee68fc83caa1c39aae9f4dc))
+* **mcp:** an unparsable body is a parse error, not an authentication failure ([#5956](https://github.com/Ikalus1988/MisakaNet/issues/5956)) ([37e47e8](https://github.com/Ikalus1988/MisakaNet/commit/37e47e8fc4e81dca58cf80c12a62c0d9ffc93050))
+* **mcp:** an unresolved resources/read is -32002, not a success envelope ([#5959](https://github.com/Ikalus1988/MisakaNet/issues/5959)) ([4b8a522](https://github.com/Ikalus1988/MisakaNet/commit/4b8a522c7d104d0f82f4d0e0863222ec39738bb9))
+* **site:** nine English sentences outside the Quickstart block had no translation key ([#5921](https://github.com/Ikalus1988/MisakaNet/issues/5921)) ([27bd09b](https://github.com/Ikalus1988/MisakaNet/commit/27bd09bdb11874a60325051941520a84cc6bae8f))
+
+
+### Documentation
+
+* **hero:** label the latency as a round trip, because the bare number was read as service time ([#5923](https://github.com/Ikalus1988/MisakaNet/issues/5923)) ([5760069](https://github.com/Ikalus1988/MisakaNet/commit/57600693470a4e9da09b761711f8e19f177341a9)), closes [#5877](https://github.com/Ikalus1988/MisakaNet/issues/5877)
+* **readme:** one story on the first screen, and the CJK title fits its panel ([#5876](https://github.com/Ikalus1988/MisakaNet/issues/5876)) ([ccd2db0](https://github.com/Ikalus1988/MisakaNet/commit/ccd2db05c14d66ffbc38a2fb72f1d124f83c72e6))
+* **readme:** say which of the 668 open issues are actually work ([#5868](https://github.com/Ikalus1988/MisakaNet/issues/5868)) ([43afd7d](https://github.com/Ikalus1988/MisakaNet/commit/43afd7dc4f6e444f7d30a0888fd14c90cc2cd8c2))
+* **readme:** the hero is a recording, not a savings claim ([#5871](https://github.com/Ikalus1988/MisakaNet/issues/5871)) ([33c648d](https://github.com/Ikalus1988/MisakaNet/commit/33c648d4c141fe698988168f45d35074d614609c)), closes [#5883](https://github.com/Ikalus1988/MisakaNet/issues/5883)
+* **readme:** what it is before how to install it, and two audits out of the first page ([#5863](https://github.com/Ikalus1988/MisakaNet/issues/5863)) ([c62b0a9](https://github.com/Ikalus1988/MisakaNet/commit/c62b0a963885cb73b5f6ba26e9ba3dddf1fbf86c))
+* **scripts:** 没有 wrangler 登录态时怎么读遥测（导出 .cache/cf_api_token） ([#5854](https://github.com/Ikalus1988/MisakaNet/issues/5854)) ([49d6ffd](https://github.com/Ikalus1988/MisakaNet/commit/49d6ffd8215b42bde38a15c73323164f404ae5f2))
+
+
+### CI/CD
+
+* **intake:** the review band either finishes or goes red ([#5942](https://github.com/Ikalus1988/MisakaNet/issues/5942)) ([bcdfd32](https://github.com/Ikalus1988/MisakaNet/commit/bcdfd32b61fe9d12f1d74d68b659b9bcdc204bfb))
+
 ## [3.23.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.22.0...v3.23.0) (2026-11-26)
 
 
