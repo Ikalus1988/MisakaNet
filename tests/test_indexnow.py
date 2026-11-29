@@ -327,7 +327,7 @@ def test_changed_paths_answers_none_without_a_usable_range() -> None:
 
 
 def test_without_a_range_the_sitemap_is_the_fallback() -> None:
-    urls, source = ix.urls_for_run("", "", root=REPO, log=lambda _message: None)
+    urls, source, _expected_empty = ix.urls_for_run("", "", root=REPO, log=lambda _message: None)
     assert source == "sitemap"
     assert len(urls) > 900, "the fallback is the site's own advertised set, not a handful of pages"
     # Parse rather than `startswith`: a prefix check on a URL is the shape CodeQL reports as
@@ -352,6 +352,35 @@ def test_an_empty_url_list_is_a_hard_failure(monkeypatch) -> None:
          "--dry-run"],
         log=lambda _message: None)
     assert code == 2, "a run that never attempted a submission must not exit 0"
+
+
+def test_a_docs_change_with_no_page_in_it_is_not_a_failure(monkeypatch) -> None:
+    """A push that only touches `_headers` changed `docs/` and has nothing to announce.
+
+    Measured 2026-11-29: `docs/_headers` alone made this workflow exit 2 with "no URLs to submit".
+    The exit-2 design is right about its own case — a pipeline that looks alive and has sent nothing
+    for months — but it was firing on a legitimate change, and a workflow that goes red for a
+    legitimate change is one people learn to skip.
+    """
+    monkeypatch.setattr(ix, "changed_paths", lambda *_a, **_k: ["docs/_headers"])
+    code = ix.run(
+        ["--before", "a" * 40, "--after", "b" * 40, "--dry-run"],
+        log=lambda _message: None)
+    assert code == 0, "a non-page docs change has nothing to submit, and that is expected"
+
+
+def test_the_expected_empty_case_is_not_a_blanket_amnesty(monkeypatch) -> None:
+    """The guard must still fire when nothing under `docs/` moved at all.
+
+    That is the shape of "the pipeline stopped working weeks ago": the range resolves, there is
+    nothing to read, and a green run would hide it forever. Same empty list, different cause —
+    which is why the distinction is *which* paths changed, not *whether any* did.
+    """
+    monkeypatch.setattr(ix, "changed_paths", lambda *_a, **_k: [])
+    code = ix.run(
+        ["--before", "a" * 40, "--after", "b" * 40, "--dry-run"],
+        log=lambda _message: None)
+    assert code == 2, "no docs change at all is still the case this exit code exists for"
 
 
 def test_a_changed_page_is_submitted_with_the_real_key(monkeypatch) -> None:

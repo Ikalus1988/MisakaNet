@@ -243,14 +243,29 @@ def sitemap_urls(root: Path = REPO) -> list[str]:
 
 
 def urls_for_run(before: str | None, after: str | None, *, root: Path = REPO,
-                 log: Log = print) -> tuple[list[str], str]:
-    """The URLs to submit and which source answered: `"diff"` or `"sitemap"`."""
+                 log: Log = print) -> tuple[list[str], str, bool]:
+    """The URLs to submit, which source answered, and whether an empty list is *expected*.
+
+    The third element exists because "no URLs" is two different facts (2026-11-29):
+
+    * **`changed` — nothing under `docs/` moved.** Either the push touched only non-`docs/` files, or
+      the range is unusable. An empty submission here may mean the pipeline is broken, and the
+      caller's job is to be loud about it — that is the case the exit-2 design was written for.
+    * **`expected` — `docs/` moved, but nothing in it is a page.** `_headers`, `robots.txt`,
+      `sitemap.xml`, `llms.txt` and the other agent entry points are real changes with no URL to
+      announce. Measured 2026-11-29: a push that changed only `docs/_headers` made this workflow fail
+      with "no URLs to submit", which is the gate doing its job on the wrong input — and a workflow
+      that goes red for a legitimate change is one people learn to ignore.
+
+    The distinction is *which* paths changed, not *whether any* did.
+    """
     paths = changed_paths(before, after, root=root)
     if paths is None:
         log("IndexNow: the push range cannot answer — falling back to docs/sitemap.xml")
-        return sitemap_urls(root), "sitemap"
+        return sitemap_urls(root), "sitemap", False
+    urls = canonical_urls_for_paths(root, paths)
     log(f"IndexNow: {len(paths)} changed path(s) under docs/ in {before[:12]}..{after[:12]}")
-    return canonical_urls_for_paths(root, paths), "diff"
+    return urls, "diff", bool(paths) and not urls
 
 
 # ── the request ────────────────────────────────────────────────────────────────────────────────
@@ -357,8 +372,14 @@ def run(argv: list[str] | None = None, *, root: Path = REPO,
                 f"the key file must live at the docs root ({DOCS}/) — keyLocation is built "
                 f"from its name, and {key_path} would be unfetchable there")
         key = read_key(key_path)
-        urls, source = urls_for_run(args.before, args.after, root=root, log=log)
+        urls, source, empty_is_expected = urls_for_run(args.before, args.after, root=root, log=log)
         if not urls:
+            if empty_is_expected:
+                # `docs/` moved, but only in files that are not pages. Nothing to announce is the
+                # correct outcome here, and a red run would be a false alarm on a legitimate change.
+                log("IndexNow: docs/ changed but no page did (headers/robots/sitemap/agent entry "
+                    "points) — nothing to submit, and that is the expected result")
+                return 0
             log("::error::IndexNow: no URLs to submit — this run did not attempt a submission, so "
                 "it must not report success")
             return 2
