@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-29T05:47:33.960718+00:00",
+  "generated_at": "2026-11-29T07:42:26.914616+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
@@ -23,20 +23,6 @@
       "title": "fix(mcp): an unresolved resources/read is -32002, not a success envelope (adopts #5345)",
       "url": "https://github.com/Ikalus1988/MisakaNet/pull/5959",
       "timestamp": "2026-11-29T05:23:05Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "feat(cindy-plugin): 1.5.25 —— 更新通道、结果卡、lesson 缓存（报告第二批）",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5951",
-      "timestamp": "2026-11-29T04:27:32Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "fix(mcp): an unparsable body is a parse error, not an authentication failure",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5956",
-      "timestamp": "2026-11-29T03:35:04Z",
       "source": "github"
     },
     {
@@ -130,6 +116,20 @@
         "onboarding"
       ],
       "timestamp": "2026-08-23T14:53:19Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "chore: auto-update lessons.json, public counts and generated pages",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5963",
+      "timestamp": "2026-11-29T06:12:03Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "chore(data): sync lessons.json + refresh feed",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5962",
+      "timestamp": "2026-11-29T06:10:48Z",
       "source": "github"
     }
   ]
