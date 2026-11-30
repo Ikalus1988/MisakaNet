@@ -77,7 +77,7 @@ def _render(locale: str, client_file: Path = CLIENT) -> dict:
     env = dict(os.environ)
     env["DSH_PANEL_LOCALE"] = locale
     done = subprocess.run([node, str(HARNESS), str(client_file)],
-                          capture_output=True, text=True, timeout=120, env=env)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, env=env)
     assert done.returncode == 0, done.stderr[-800:]
     # The harness writes one JSON line; take the last line that parses, so a warning printed to stdout (a
     # different node version, a platform quirk) cannot turn a passing render into a decode error.
@@ -251,19 +251,19 @@ def _pre_fix_source(repo: Path = REPO) -> str:
       function) own the "the bytes are no longer the pre-fix ones" failure.
     """
     showed = subprocess.run(["git", "show", f"{PRE_FIX_SHA}:lib/client.js"],
-                            cwd=repo, capture_output=True, text=True, timeout=60)
+                            cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     if showed.returncode == 0:
         return showed.stdout
 
     tried = []
     for remote in PRE_FIX_REMOTES:
         fetched = subprocess.run(["git", "fetch", "--quiet", "--depth=1", remote, PRE_FIX_SHA],
-                                 cwd=repo, capture_output=True, text=True, timeout=120)
+                                 cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
         tried.append(f"{remote} {'ok' if fetched.returncode == 0 else fetched.stderr.strip()[-80:]}")
         if fetched.returncode != 0:
             continue
         showed = subprocess.run(["git", "show", f"{PRE_FIX_SHA}:lib/client.js"],
-                                cwd=repo, capture_output=True, text=True, timeout=60)
+                                cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
         if showed.returncode == 0:
             return showed.stdout
     pytest.skip(

@@ -84,7 +84,7 @@ def stub_url():
 def run(base: str, out: pathlib.Path, *extra: str) -> subprocess.CompletedProcess:
     return subprocess.run(
         [sys.executable, str(SCRIPT), "--base", base, "--out", str(out), *extra],
-        capture_output=True, text=True,
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
     )
 
 
@@ -259,7 +259,7 @@ def test_a_moved_total_is_written(stub_url, tmp_path):
 # ── --check: what CI runs ────────────────────────────────────────────────────────────────────────
 
 def test_check_accepts_the_committed_file():
-    proc = subprocess.run([sys.executable, str(SCRIPT), "--check"], capture_output=True, text=True)
+    proc = subprocess.run([sys.executable, str(SCRIPT), "--check"], capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "is a valid snapshot" in proc.stdout, proc.stdout
 
@@ -271,14 +271,14 @@ def test_check_rejects_a_zeroed_file(tmp_path):
                                "date": "2026-09-24", "generated_at": "2026-09-24T00:00:00Z",
                                "source": "x", "total": 0}), encoding="utf-8")
     proc = subprocess.run([sys.executable, str(SCRIPT), "--check", "--out", str(out)],
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert proc.returncode == 1, proc.stdout + proc.stderr
     assert "total is 0" in proc.stdout, proc.stdout
 
 
 def test_check_rejects_a_missing_file(tmp_path):
     proc = subprocess.run([sys.executable, str(SCRIPT), "--check", "--out",
-                           str(tmp_path / "nope.json")], capture_output=True, text=True)
+                           str(tmp_path / "nope.json")], capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert proc.returncode == 1, proc.stdout + proc.stderr
     assert "does not exist" in proc.stdout, proc.stdout
 
@@ -289,6 +289,6 @@ def test_check_rejects_an_unknown_class(tmp_path):
                "date": "2026-09-24", "generated_at": "2026-09-24T00:00:00Z", "source": "x", "total": 5}
     out.write_text(json.dumps(payload), encoding="utf-8")
     proc = subprocess.run([sys.executable, str(SCRIPT), "--check", "--out", str(out)],
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert proc.returncode == 1, proc.stdout + proc.stderr
     assert "smtp" in proc.stdout, proc.stdout

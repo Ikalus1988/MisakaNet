@@ -451,7 +451,7 @@ def _run_node(harness: str) -> dict:
     if node is None:  # pragma: no cover - node is on every CI runner this repo uses
         pytest.skip("node is not on PATH; the behavioural half needs it")
     proc = subprocess.run(
-        [node, "-e", harness], capture_output=True, text=True, timeout=60, check=False
+        [node, "-e", harness], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, check=False
     )
     assert proc.returncode == 0, f"node harness failed:\n{proc.stderr}"
     return json.loads(proc.stdout)

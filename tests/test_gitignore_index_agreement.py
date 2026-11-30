@@ -35,7 +35,7 @@ LESSONS = REPO / "data" / "lessons.json"
 def tracked_but_ignored(repo: Path) -> list[str]:
     """Paths in the index that an ignore pattern also matches — the contradiction, per git itself."""
     out = subprocess.run(["git", "ls-files", "-i", "-c", "--exclude-standard"],
-                         cwd=repo, capture_output=True, text=True)
+                         cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert out.returncode == 0, out.stderr
     return sorted(line for line in out.stdout.splitlines() if line.strip())
 
@@ -49,7 +49,7 @@ def tracked_content(repo: Path) -> dict[str, str]:
     first version of this test could only fail from a pristine clone — which is not the state of the
     machine that reported #1991.
     """
-    out = subprocess.run(["git", "ls-files", "-z"], cwd=repo, capture_output=True, text=True)
+    out = subprocess.run(["git", "ls-files", "-z"], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert out.returncode == 0, out.stderr
     digests = {}
     for name in out.stdout.split("\0"):
@@ -71,7 +71,7 @@ def test_nothing_in_this_repository_is_ignored_and_tracked_at_once():
 
 def test_the_node_state_file_is_no_longer_tracked():
     out = subprocess.run(["git", "ls-files", "misakanet/profile.json"],
-                         cwd=REPO, capture_output=True, text=True)
+                         cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert not out.stdout.strip(), (
         "misakanet/profile.json is per-machine state (stage, referral code, counters) rewritten on "
         "every search; it must not be in the index")
@@ -104,7 +104,7 @@ def test_a_search_leaves_no_tracked_file_modified():
     """End-to-end: the documented command must not dirty the tree it runs in."""
     before = tracked_content(REPO)
     result = subprocess.run([sys.executable, str(SEARCH_CLI), "context window exceeded", "--json"],
-                            cwd=REPO, capture_output=True, text=True, timeout=180)
+                            cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
     assert result.returncode == 0, f"{result.stdout}\n{result.stderr}"
     after = tracked_content(REPO)
     changed = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
@@ -128,7 +128,7 @@ def case_insensitive_shadows(repo: Path = REPO) -> list[tuple[str, str]]:
     """
     import fnmatch
 
-    tracked = subprocess.run(["git", "ls-files", "-z"], cwd=repo, capture_output=True, text=True)
+    tracked = subprocess.run(["git", "ls-files", "-z"], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert tracked.returncode == 0, tracked.stderr
     names = [n for n in tracked.stdout.split("\0") if n]
 

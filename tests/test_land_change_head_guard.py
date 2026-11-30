@@ -47,6 +47,7 @@ def _git(cwd: Path, *args: str) -> str:
                 "GIT_COMMITTER_NAME": "T", "GIT_COMMITTER_EMAIL": "t@example.com",
                 "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"})
     return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, env=env,
+                          encoding="utf-8", errors="replace",
                           check=True).stdout.strip()
 
 

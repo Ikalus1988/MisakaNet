@@ -243,11 +243,11 @@ def test_a_change_lands_as_a_signed_commit_on_a_bot_branch_and_an_auto_merging_p
 
     # The commit: the work is in it, and DCO can read the trailer it requires.
     message = subprocess.run(["git", "-C", str(repo), "log", "-1", "--format=%B"],
-                             capture_output=True, text=True, check=True).stdout
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", check=True).stdout
     assert message.splitlines()[0] == "chore(data): mirror the live node counter"
     assert "Signed-off-by: misakanet-bot <bot@misakanet.dev>" in message
     changed = subprocess.run(["git", "-C", str(repo), "show", "--name-only", "--format=", "HEAD"],
-                             capture_output=True, text=True, check=True).stdout.split()
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", check=True).stdout.split()
     assert changed == ["data/counter.json"]
 
     # The pull request: opened once, with the required checks named in its body.
@@ -322,7 +322,7 @@ def test_dry_run_writes_nothing(landed, monkeypatch, capsys):
                              "--dry-run"]) == 0
     assert api.calls == [] and pushes == []
     head = subprocess.run(["git", "-C", str(repo), "log", "-1", "--format=%s"],
-                          capture_output=True, text=True, check=True).stdout.strip()
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", check=True).stdout.strip()
     assert head == "init", "dry-run must not commit"
 
 
@@ -335,5 +335,5 @@ def test_explicit_paths_keep_the_run_from_committing_anything_else(landed, monke
     assert land_change.main(["--branch", "bot/sync-node-counter", "--title", "chore(data): mirror",
                              "--paths", "data/counter.json"]) == 0
     changed = subprocess.run(["git", "-C", str(repo), "show", "--name-only", "--format=", "HEAD"],
-                             capture_output=True, text=True, check=True).stdout.split()
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", check=True).stdout.split()
     assert changed == ["data/counter.json"]

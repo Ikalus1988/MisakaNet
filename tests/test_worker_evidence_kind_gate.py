@@ -51,7 +51,7 @@ def _call(cases: list[dict]) -> list[bool]:
         "console.log(JSON.stringify(cases.map(isEvidenceResult)));"
     )
     out = subprocess.run(["node", "-e", script, json.dumps(cases)],
-                         capture_output=True, text=True, timeout=60)
+                         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     assert out.returncode == 0, f"node failed: {out.stderr.strip()}"
     return json.loads(out.stdout)
 
@@ -121,7 +121,7 @@ def test_mutating_the_floor_makes_the_boundary_lesson_fail():
         "console.log(JSON.stringify([isEvidenceResult({evidence_level:'E2'}),"
         "isEvidenceResult({evidence_level:'E4'})]));"
     )
-    out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=60)
+    out = subprocess.run(["node", "-e", script], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     assert out.returncode == 0, f"node failed: {out.stderr.strip()}"
     assert json.loads(out.stdout) == [False, True], (
         "moving the floor to 4 should reject E2 and keep E4 — if this changed, E2 stopped being the "

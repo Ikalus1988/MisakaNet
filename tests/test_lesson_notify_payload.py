@@ -139,6 +139,7 @@ def post(title: str, body: str = "a body line") -> tuple[int, list[bytes]]:
         step.write_text(notify_script(), encoding="utf-8")
         proc = subprocess.run(
             [shell, str(step)], capture_output=True, text=True, timeout=120, cwd=tmp,
+            encoding="utf-8", errors="replace",
             env={
                 **os.environ,
                 "GITHUB_WORKSPACE": tmp,
@@ -263,6 +264,7 @@ def test_a_rejected_payload_would_be_visible(tmp_path):
         target = tmp_path / "only-curl.sh"
         target.write_text(script, encoding="utf-8")
         proc = subprocess.run([shell, str(target)], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace",
                               env={**os.environ,
                                    "WEBHOOK": f"http://127.0.0.1:{server.server_address[1]}/hook"},
                               timeout=60)

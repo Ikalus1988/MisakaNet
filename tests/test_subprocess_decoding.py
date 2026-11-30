@@ -20,9 +20,10 @@ say which text.** `encoding="utf-8", errors="replace"` is what the 52 swept file
 matters as much as the encoding, because the alternative to replacement is that reader-thread
 exception.
 
-Scope: `scripts/` and `misakanet/` — the code that ships. `tests/` is the next sweep (204 call
-sites, measured 2026-11-30) and is deliberately left out of the gate until it is swept: a gate that
-is red on the tree it covers teaches people to ignore it.
+Scope: `scripts/`, `misakanet/` and `tests/` — everything that spawns a child. `tests/` joined on
+2026-11-30, in the same round it was swept (204 call sites): once the scripts started writing UTF-8 on
+purpose (#6003 and this sweep), a test that decoded their output with the locale codec was reading a
+codec *it* chose, not one the script chose.
 
 The check is `ast`-based, not a grep, so `text=True` inside a docstring or a fenced example in these
 files does not count, and a wrapper function that takes `**kw` is not mistaken for a covered call.
@@ -37,7 +38,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 
 #: The trees the gate covers. Adding a tree means sweeping it first.
-SCOPED = ("scripts", "misakanet")
+SCOPED = ("scripts", "misakanet", "tests")
 
 #: Calls that accept `text=`/`universal_newlines=`. `subprocess.run` is the common one; the rest are
 #: listed so a `check_output(text=True)` cannot slip past the gate.

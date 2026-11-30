@@ -14,6 +14,11 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO = Path(__file__).resolve().parent.parent
 LESSONS_DIR = REPO / "lessons"
 
@@ -197,6 +202,7 @@ def batch(title: str, domain: str, content: str, tags: list[str] = None):
 
 
 if __name__ == "__main__":
+    force_utf8_streams()
     parser = argparse.ArgumentParser(description="贡献模板 — 创建标准 Lesson")
     parser.add_argument("--batch", nargs=4, metavar=("title", "domain", "content", "tags"),
                         help="批量模式: 标题 领域 内容 标签(逗号分隔)")

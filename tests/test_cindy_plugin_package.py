@@ -133,7 +133,7 @@ def test_a_stale_version_in_a_doc_is_reported():
 def test_the_entry_point_parses():
     node = shutil.which("node")
     done = subprocess.run([node, "--check", str(PLUGIN / "main.js")],
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert done.returncode == 0, done.stderr
 
 

@@ -30,6 +30,11 @@ import re
 import sys
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO = Path(__file__).resolve().parent.parent
 VOCAB_PATH = REPO / "data" / "domains.json"
 LESSONS = REPO / "lessons"
@@ -121,6 +126,7 @@ def rewrite_domain(text: str, target: str) -> str:
 
 
 def main() -> int:
+    force_utf8_streams()
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true", help="report drift and exit 1 (gate mode)")
     ap.add_argument("--write", action="store_true", help="apply the vocabulary in place")

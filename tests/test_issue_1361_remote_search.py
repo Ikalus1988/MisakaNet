@@ -33,6 +33,7 @@ def run_cli(*args: str) -> subprocess.CompletedProcess[str]:
         cwd=Path("/tmp"),
         capture_output=True,
         text=True,
+        encoding="utf-8", errors="replace",
         timeout=45,
         check=False,
     )

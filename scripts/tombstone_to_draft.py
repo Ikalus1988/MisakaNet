@@ -27,6 +27,11 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO = Path(__file__).resolve().parent.parent
 
 
@@ -456,6 +461,7 @@ Solution: (unfilled)
 
 
 def main():
+    force_utf8_streams()
     parser = argparse.ArgumentParser(
         description="Tombstone → Draft Lesson 转换器"
     )

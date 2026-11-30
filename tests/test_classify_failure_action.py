@@ -72,7 +72,7 @@ def test_each_sample_log_gets_the_right_class_and_retry_decision(tmp_path):
         subprocess.run(
             ["bash", str(script)],
             env={**os.environ, "LOG_FILE": str(log), "EXIT_CODE": "1", "GITHUB_OUTPUT": str(output)},
-            capture_output=True, text=True, check=True,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", check=True,
         )
         written = dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines() if "=" in line)
         if written.get("failure_class") != expected_class or written.get("should_retry") != expected_retry:

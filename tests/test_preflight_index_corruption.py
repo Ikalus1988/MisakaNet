@@ -122,6 +122,8 @@ def _run_cli(tmp_path: pathlib.Path, payload: str | None):
     """
     (tmp_path / "scripts").mkdir(parents=True, exist_ok=True)
     shutil.copy2(REPO / "scripts" / "mcp_preflight.py", tmp_path / "scripts" / "mcp_preflight.py")
+    # Its console guard lives in a sibling module (scripts/console_utf8.py); a copied script needs it.
+    shutil.copy2(REPO / "scripts" / "console_utf8.py", tmp_path / "scripts" / "console_utf8.py")
     if payload is not None:
         (tmp_path / "data").mkdir(exist_ok=True)
         (tmp_path / "data" / "lessons.json").write_text(payload, encoding="utf-8")
@@ -129,6 +131,7 @@ def _run_cli(tmp_path: pathlib.Path, payload: str | None):
         [sys.executable, str(tmp_path / "scripts" / "mcp_preflight.py"), INTENT, "--json"],
         capture_output=True,
         text=True,
+        encoding="utf-8", errors="replace",
     )
 
 

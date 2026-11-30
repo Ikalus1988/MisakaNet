@@ -53,7 +53,7 @@ def _render(client_file: Path = CLIENT, analytics: str = "full", locale: str = "
     # `standard` records a miss and a hit; `degraded` records one degraded search (issue #3511).
     env["DSH_PANEL_SEARCH_MODE"] = search_mode
     done = subprocess.run([node, str(HARNESS), str(client_file)],
-                          capture_output=True, text=True, timeout=120, env=env)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, env=env)
     assert done.returncode == 0, done.stderr[-800:]
     # The harness writes one JSON line; take the last line that parses, so a warning printed to stdout (a
     # different node version, a platform quirk) cannot turn a passing render into a decode error.
@@ -116,7 +116,7 @@ def test_the_render_harness_can_go_red(tmp_path):
     assert stripped != source, "the vote affordance is no longer where this fixture expects it"
     path = tmp_path / "client.js"
     path.write_text(stripped, encoding="utf-8")
-    done = subprocess.run([node, str(HARNESS), str(path)], capture_output=True, text=True, timeout=120)
+    done = subprocess.run([node, str(HARNESS), str(path)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
     assert done.returncode != 0, "the harness must fail when the affordance is gone"
     assert "one-click vote" in done.stderr, done.stderr[-400:]
 
@@ -157,7 +157,7 @@ def _pre_fix_source(repo: Path = REPO) -> str:
     reported by the caller's sanity assertion as an expired red proof.
     """
     showed = subprocess.run(["git", "show", f"{PRE_FIX_SHA}:lib/client.js"],
-                            cwd=repo, capture_output=True, text=True, timeout=60)
+                            cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     if showed.returncode != 0:
         pytest.skip(
             "the pre-fix fixture did not run: this clone does not carry " + PRE_FIX_SHA[:12]
@@ -447,7 +447,7 @@ CONTRAST_PHRASES = {
 def _coverage_pre_fix_source(repo: Path = REPO) -> str:
     """The coverage section's pre-fix `lib/client.js`, by commit SHA (main's fixture, own commit)."""
     showed = subprocess.run(["git", "show", f"{COVERAGE_PRE_FIX_SHA}:lib/client.js"],
-                            cwd=repo, capture_output=True, text=True, timeout=60)
+                            cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     if showed.returncode != 0:
         pytest.skip(
             "the pre-fix fixture did not run: this clone does not carry " + COVERAGE_PRE_FIX_SHA[:12]
@@ -768,7 +768,7 @@ def test_a_degraded_search_is_labelled_reason_and_explanation(locale, tmp_path):
     # Red proof 1: the pinned pre-fix bytes render "no lesson matched" / "found nothing" and fold the
     # search into the miss count — the unlabelled rendering this rule exists to fail.
     showed = subprocess.run(["git", "show", f"{DEGRADED_PRE_FIX_SHA}:lib/client.js"],
-                            cwd=REPO, capture_output=True, text=True, timeout=60)
+                            cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     if showed.returncode != 0:
         pytest.skip("the degraded pre-fix fixture did not run: this clone does not carry "
                     + DEGRADED_PRE_FIX_SHA[:12] + ". Run `git fetch origin " + DEGRADED_PRE_FIX_SHA

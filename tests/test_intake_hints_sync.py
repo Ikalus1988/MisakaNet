@@ -13,7 +13,7 @@ def test_utils_js_in_sync():
     """utils.js QUESTION_HINTS/FAILURE_HINTS must match intake-kind-hints.json."""
     result = subprocess.run(
         [sys.executable, "scripts/sync_intake_hints.py", "--check"],
-        cwd=ROOT, capture_output=True, text=True,
+        cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
     )
     assert result.returncode == 0, (
         f"utils.js is out of sync with intake-kind-hints.json.\n"

@@ -21,6 +21,11 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 ARCH_QUESTIONS = [
@@ -147,6 +152,7 @@ def analyze_structure() -> dict:
 
 
 def main():
+    force_utf8_streams()
     parser = argparse.ArgumentParser(description="Architecture review")
     parser.add_argument("--focus", help="Focus on specific module")
     parser.add_argument("--json", action="store_true", help="JSON output")

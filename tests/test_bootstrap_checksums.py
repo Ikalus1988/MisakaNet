@@ -53,7 +53,7 @@ def test_the_digests_match_the_committed_files():
 def test_the_generator_agrees():
     """The test does not own the format; the script that rewrites it does."""
     result = subprocess.run([sys.executable, str(REPO / "scripts" / "update_install_checksums.py"),
-                             "--check"], capture_output=True, text=True)
+                             "--check"], capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert result.returncode == 0, result.stderr
 
 

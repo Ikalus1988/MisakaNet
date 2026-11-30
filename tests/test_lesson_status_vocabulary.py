@@ -71,6 +71,7 @@ def _writer_accepts(status: str) -> bool:
         [sys.executable, str(QUEUE_LESSON), "--status", status],
         capture_output=True,
         text=True,
+        encoding="utf-8", errors="replace",
         stdin=subprocess.DEVNULL,
         cwd=REPO,
     )

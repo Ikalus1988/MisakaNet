@@ -922,7 +922,7 @@ def test_the_detector_survives_a_quote_opened_on_one_line_and_spliced_on_the_nex
         with tempfile.TemporaryDirectory() as tmp:
             script = Path(tmp) / "m.mjs"
             script.write_text(rendered, encoding="utf-8")
-            result = subprocess.run([node, "--check", str(script)], capture_output=True, text=True)
+            result = subprocess.run([node, "--check", str(script)], capture_output=True, text=True, encoding="utf-8", errors="replace")
         assert result.returncode != 0, "the premise is a script node rejects"
 
 
@@ -958,7 +958,7 @@ def test_the_reporting_step_still_parses_with_a_real_multi_line_diff() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         script = Path(tmp) / "report.mjs"
         script.write_text(rendered, encoding="utf-8")
-        result = subprocess.run([node, "--check", str(script)], capture_output=True, text=True)
+        result = subprocess.run([node, "--check", str(script)], capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert result.returncode == 0, f"the reporting step does not parse:\n{result.stderr}"
 
 

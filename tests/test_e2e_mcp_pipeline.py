@@ -177,6 +177,7 @@ def test_remote_search_cli():
         [sys.executable, str(search_script), "pip install timeout", "--remote", "--json"],
         capture_output=True,
         text=True,
+        encoding="utf-8", errors="replace",
         timeout=60,
         check=False,
     )

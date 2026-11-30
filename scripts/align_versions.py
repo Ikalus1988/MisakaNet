@@ -66,6 +66,11 @@ import re
 import sys
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO = Path(__file__).resolve().parent.parent
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 
@@ -421,6 +426,7 @@ def bump_registry(version: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    force_utf8_streams()
     args = sys.argv[1:] if argv is None else argv
     if "--check" in args:
         return check()

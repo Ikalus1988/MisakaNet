@@ -146,6 +146,8 @@ def test_the_draft_is_the_converter_s_own_output(tmp_path, monkeypatch):
     (tree / "scripts").mkdir(parents=True)
     (tree / "data").mkdir()
     shutil.copy(REPO / "scripts" / "tombstone_to_draft.py", tree / "scripts")
+    # Its console guard lives in a sibling module (scripts/console_utf8.py); a copied script needs it.
+    shutil.copy(REPO / "scripts" / "console_utf8.py", tree / "scripts")
     shutil.copy(REPO / "data" / "domains.json", tree / "data" / "domains.json")
 
     payload_file = tree / "payload.json"
@@ -155,7 +157,7 @@ def test_the_draft_is_the_converter_s_own_output(tmp_path, monkeypatch):
     result = subprocess.run(
         [sys.executable, str(tree / "scripts" / "tombstone_to_draft.py"),
          "--from-file", str(payload_file), "--ai-hint"],
-        capture_output=True, text=True, env=env, cwd=str(tree), timeout=60)
+        capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, cwd=str(tree), timeout=60)
     assert result.returncode == 0, result.stderr
 
     converter_draft = next((tree / "lessons" / "drafts").glob("*.md"))

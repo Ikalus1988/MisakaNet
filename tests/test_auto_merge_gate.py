@@ -225,7 +225,7 @@ def _run_gate(tmp_path, *, fork: bool, read_only: bool, mutate=None, changed_fil
         "PR_NUM": "1952",
         "PR_TITLE": "docs: fix 23 broken relative links",
     })
-    proc = subprocess.run([require_posix_shell(), "-e", str(body)], capture_output=True, text=True, env=env)
+    proc = subprocess.run([require_posix_shell(), "-e", str(body)], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
     return proc, log.read_text(encoding="utf-8"), (tmp_path / "summary.md")
 
 

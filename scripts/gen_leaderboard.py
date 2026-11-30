@@ -22,6 +22,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from collections import defaultdict
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO = Path(__file__).resolve().parent.parent
 RESULTS_DIR = REPO / "bench_results"
 OUTPUT = REPO / "data" / "bench_leaderboard.json"
@@ -190,6 +195,7 @@ def save_meta(meta: dict):
 
 
 def main():
+    force_utf8_streams()
     dry_run = "--dry-run" in sys.argv
     top_n = None
     for i, arg in enumerate(sys.argv):

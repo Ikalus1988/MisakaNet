@@ -141,7 +141,7 @@ def run_step(endpoint: str, env_extra: dict | None = None) -> subprocess.Complet
     py = python_block(step_script())
     proc = subprocess.run(
         [sys.executable, "-c", py],
-        capture_output=True, text=True,
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
         env=child_env({
             "CLOUDFLARE_ACCOUNT_ID": "6b92325b505f2b76aec49e9fe4195d31",
             "CLOUDFLARE_API_TOKEN": "stub-token",

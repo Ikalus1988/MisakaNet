@@ -66,7 +66,7 @@ def _run_hook(interpreter: list[str], hook: Path, mode: str, payload: str, state
         **(env_extra or {}),
     }
     return subprocess.run([*interpreter, str(hook), mode], input=payload, capture_output=True,
-                          text=True, env=env, timeout=60)
+                          text=True, encoding="utf-8", errors="replace", env=env, timeout=60)
 
 
 def _both(mode: str, payload: str, tmp_path: Path) -> tuple[str, str]:

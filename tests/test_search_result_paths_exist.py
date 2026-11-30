@@ -36,7 +36,7 @@ QUERIES = (
 @functools.lru_cache(maxsize=None)
 def _search(query: str) -> str:
     proc = subprocess.run([sys.executable, str(CLI), query],
-                          cwd=REPO, capture_output=True, text=True, timeout=900)
+                          cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
     assert proc.returncode == 0, f"search failed:\n{proc.stdout}\n{proc.stderr}"
     return proc.stdout
 

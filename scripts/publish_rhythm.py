@@ -15,6 +15,11 @@ import json
 from datetime import datetime, timedelta
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 DATA_FILE = Path(__file__).parent.parent / "data" / "publish_rhythm.jsonl"
 
 # Optimal publish windows (based on traffic analysis)
@@ -123,6 +128,7 @@ def show_calendar(args):
     print("  [ ] Review weekly rhythm report")
 
 def main():
+    force_utf8_streams()
     parser = argparse.ArgumentParser(description="Publish rhythm tracker")
     sub = parser.add_subparsers(dest="command")
 

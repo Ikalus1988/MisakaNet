@@ -69,6 +69,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO = pathlib.Path(__file__).resolve().parent.parent
 DEFAULT_REPO = os.environ.get("GITHUB_REPOSITORY", "Ikalus1988/MisakaNet")
 API = "https://api.github.com"
@@ -427,6 +432,7 @@ def report_all(args, token: str, ref: str) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    force_utf8_streams()
     parser = argparse.ArgumentParser(
         description="Show what a content push would change, and what it would silently revert.")
     parser.add_argument("paths", nargs="*", help="files you intend to push (repo-relative)")

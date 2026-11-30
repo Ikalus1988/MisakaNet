@@ -30,6 +30,11 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from scripts.intake_redact import redact_text
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 
 def search_lessons(query: str, top: int = 3) -> list[dict]:
     """Search MisakaNet for matching lessons."""
@@ -77,6 +82,7 @@ def extract_keywords(stderr: str, max_keywords: int = 5) -> str:
 
 
 def main():
+    force_utf8_streams()
     parser = argparse.ArgumentParser(
         description="Run a command and search MisakaNet on failure"
     )

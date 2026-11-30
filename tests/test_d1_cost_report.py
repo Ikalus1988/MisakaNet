@@ -84,6 +84,7 @@ def test_no_token_is_exit_2_not_exit_0():
     """A report that cannot read must not look like a quiet day."""
     result = subprocess.run([sys.executable, str(REPO / "scripts" / "d1_cost_report.py")],
                             capture_output=True, text=True, cwd=REPO,
+                            encoding="utf-8", errors="replace",
                             env={"PATH": "/usr/bin:/bin", "PYTHONIOENCODING": "utf-8"})
     assert result.returncode == 2, result.stdout + result.stderr
     assert "CF_ANALYTICS_TOKEN" in (result.stdout + result.stderr)

@@ -49,7 +49,7 @@ def test_the_source_parses(path: Path) -> None:
     if not path.exists():
         pytest.skip(f"{path.name} is listed but absent; the glob and this list disagree")
     proc = subprocess.run(
-        [node, "--check", str(path)], capture_output=True, text=True, timeout=60
+        [node, "--check", str(path)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60
     )
     assert proc.returncode == 0, (
         f"{path.name} does not parse:\n{proc.stderr.strip()}\n\n"
@@ -91,7 +91,7 @@ const env = new Proxy({}, { get: () => undefined });
 const resp = await worker.fetch(new Request('https://misakanet.org/start'), env);
 console.log(JSON.stringify({ status: resp.status, body: (await resp.text()).length }));
 """],
-        cwd=REPO, capture_output=True, text=True, timeout=60,
+        cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
         env={**__import__("os").environ},
     )
     assert proc.returncode == 0, (

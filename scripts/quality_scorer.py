@@ -22,6 +22,11 @@ import re
 import sys
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO = Path(__file__).resolve().parent.parent
 LESSONS_DIR = REPO / "lessons"
 sys.path.insert(0, str(REPO))
@@ -483,6 +488,7 @@ def load_corpus() -> list[tuple[str, set[str]]]:
 # ---------------------------------------------------------------------------
 
 def main():
+    force_utf8_streams()
     args = sys.argv[1:]
     json_mode = "--json" in args
     ci_mode = "--ci" in args

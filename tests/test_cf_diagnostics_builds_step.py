@@ -240,7 +240,7 @@ def run_step(base: str | None, env_extra: dict | None = None) -> subprocess.Comp
     if base:
         env["CF_API_BASE"] = base
     return subprocess.run([sys.executable, "-c", python_block(step_script())],
-                          capture_output=True, text=True, env=env)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
 
 
 def test_the_failing_builds_log_is_the_output(stub):

@@ -67,7 +67,7 @@ def _tracked_blobs() -> list[tuple[str, bytes]]:
     """
     listed = subprocess.run(
         ["git", "ls-files", "-s", "--", *TEXT_PATTERNS],
-        cwd=REPO, capture_output=True, text=True, check=True,
+        cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", check=True,
     ).stdout.splitlines()
 
     wanted = []

@@ -118,7 +118,7 @@ INFO_RULES = {"FR8-no-run-claim"}
 
 
 def _run(*args: str) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True)
+    return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
 def _corpus(tmp_path: Path, **files: str) -> Path:
