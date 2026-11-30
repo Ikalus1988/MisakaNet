@@ -26,6 +26,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+try:  # `python3 scripts/check_doc_freshness.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `from scripts import check_doc_freshness` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 MANAGED_FILES = [
@@ -70,9 +75,15 @@ _DOMAIN_PATTERN = re.compile(
 
 
 def get_ssot_values() -> dict:
+    # `encoding=` is not optional here. `sync_lesson_count.py` writes UTF-8 (it fixes its own
+    # streams, so its ✅/❌ survive a cp936 console), while `text=True` alone would decode this
+    # pipe with the *locale* codec — cp936 on a Windows host. Measured 2026-11-30: the child's
+    # UTF-8 bytes died in the reader thread, and the exception never reached this function, so
+    # `result.stdout` came back empty and the counts below silently read as "not found". A verdict
+    # that survives its own output being lost is the shape of failure this repository keeps finding.
     result = subprocess.run(
         [sys.executable, "scripts/sync_lesson_count.py", "--check"],
-        capture_output=True, text=True, cwd=REPO_ROOT,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO_ROOT,
     )
     values = {}
     for line in result.stdout.splitlines():
@@ -162,6 +173,11 @@ def scan_file(path: Path, managed_lessons: int, managed_domains: int) -> list[di
 
 
 def main():
+    # Every verdict this script prints starts with ✅/❌/⚠️, and a Windows console reports cp936,
+    # where `print` raises UnicodeEncodeError on the first of them — measured 2026-11-30: the script
+    # died on its own summary line, so a clean repo looked like a failing one. CI never saw it,
+    # because the runner is UTF-8: a property of the runner, not of the script.
+    force_utf8_streams()
     parser = argparse.ArgumentParser(description="Check managed docs for stale numbers")
     parser.add_argument("--check", action="store_true", help="Non-zero exit if errors")
     parser.add_argument("--json", action="store_true", help="JSON output")

@@ -116,6 +116,13 @@ Usage
     python3 scripts/sync_lesson_count.py            # rewrite every managed site
     python3 scripts/sync_lesson_count.py --check     # CI gate: exit 1 on drift
     python3 scripts/sync_lesson_count.py --quiet
+
+A note on the console codec (2026-11-30): the summary lines start with ✅/❌, and a Windows console
+reports cp936 (GBK), where printing either raises ``UnicodeEncodeError``. Measured here, the script
+died on the line that says everything is consistent — exit 1, which is exactly what a *drift* also
+returns, so a healthy run read as a failing one. CI never saw it because the runner is UTF-8: a
+property of the runner, not of the script. The script therefore fixes its own streams
+(``scripts/console_utf8.py``) instead of relying on the environment it happens to run in.
 """
 from __future__ import annotations
 
@@ -125,6 +132,11 @@ import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+
+try:  # `python3 scripts/sync_lesson_count.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `from scripts import sync_lesson_count` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
 
 REPO = Path(__file__).resolve().parent.parent
 LESSONS_JSON = Path("data") / "lessons.json"
@@ -528,6 +540,9 @@ def _run_metric(label: str, count: int, sites: tuple[Site, ...], *, root: Path,
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Before anything is printed: on a cp936 console the first ✅ would raise UnicodeEncodeError
+    # and turn a healthy run into exit 1 — the same code a real drift returns.
+    force_utf8_streams()
     parser = argparse.ArgumentParser(
         description="Sync public lesson and domain counts with their sources of truth "
                     "(idempotent).")
