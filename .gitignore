@@ -155,5 +155,9 @@ packages/misakanet-setup/voice/
 
 # Local scratch: measurement dumps, probe reports, one-off issue prose. Never part of a change.
 /.local/
+# `gas` (the code-review bridge) writes its packed context here. It is the tool's scratch, not
+# part of any change: on 2026-11-30 a `git add -A` swept `.neon_inbox/pack.xml` into a PR and the
+# shape guard was right to refuse it.
+/.neon_inbox/
 # Harness bookkeeping written by the Cindy client.
 /.cm_id.txt
