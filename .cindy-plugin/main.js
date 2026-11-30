@@ -21,7 +21,7 @@ const FETCH_TIMEOUT_MS = 45000;
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.6.20';
+const PLUGIN_VERSION = '1.6.21';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -1534,6 +1534,8 @@ const MEMORY_INJECT_PROJECT = 4;  // 本项目最多注入几条
 const MEMORY_INJECT_MAX = 2000;   // 整段注入上限（字符）
 
 const memoryState = { loaded: false, scopes: {}, clearedAt: 0 };
+//: 读到一个写了一半的经验文件：先不写（别用空状态去覆盖一个可能是好的文件）。
+let memoryDegraded = false;
 
 /** 稳定的短哈希：项目路径 → 分片名。沙箱里没有 crypto，用 FNV-1a（只做分桶，不做安全）。 */
 function hashScope(text) {
@@ -1831,6 +1833,10 @@ function pruneMemory() {
 
 async function saveMemoryState() {
   pruneMemory();
+  if (memoryDegraded) {
+    // 文件可能是好的，只是我们读到了一半：**先别写**。
+    return;
+  }
   try {
     await cindy.send({
       type: 'fs-request',
@@ -1847,11 +1853,28 @@ async function saveMemoryState() {
 async function loadMemoryState() {
   if (memoryState.loaded) return memoryState;
   memoryState.loaded = true;
+  let broken = false;
   try {
     const read = await cindy.send({ type: 'fs-request', op: 'read', root: 'data', path: MEMORY_FILE });
     if (read && read.ok === true && typeof read.content === 'string') {
-      const parsed = JSON.parse(read.content);
+      let parsed = null;
+      try {
+        parsed = JSON.parse(read.content);
+      } catch (error) {
+        broken = true;
+      }
       const clearAt = Number(settingsCache.clearLocalMemoryAt) || 0;
+      if (broken) {
+        /*
+         * 读到了一个**写了一半**的经验文件。
+         *
+         * 典型场景：插件更新或重启时，上一个实例正写到一半。经验文件不是状态文件——
+         * 它是用户自己的排障经验，丢了就没了。所以：**不要**用空状态去覆盖它，
+         * 先不写盘（degraded），把原样留着。
+         */
+        memoryDegraded = true;
+        return memoryState;
+      }
       if (clearAt && clearAt > (Number(parsed.updatedAt) || 0)) {
         // 这份已经被要求清空了：不读回来。
         memoryState.clearedAt = clearAt;
