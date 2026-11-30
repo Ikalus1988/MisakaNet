@@ -514,7 +514,10 @@ test('the manifest declares the turn subscription, the resident launch and the n
   assert.equal(MANIFEST.notify, true);
 });
 
-test('the first turn announces once, then the reminder comes every 10 turns from the 20th', async () => {
+test('the first turn announces once, and the timer toast is gone', async () => {
+  // 2026-11-30：删掉了「每 N 轮提醒沉淀」的定时 toast。理由是受众错了——toast 是给人看的 UI，
+  // 而那句话原本是写给 AI 的指令（misakanet_submit_intake / new_lesson_candidate / proposal）。
+  // 真正的沉淀时机由事件驱动：失败后提醒 AI 查库（路径 A）与零命中时 AI 顺口问一句（路径 B）。
   const load = await loadPlugin();
   const notices = () => load.sent.filter((m) => m.type === 'notify');
   const endTurn = async (sessionId) => {
@@ -523,20 +526,12 @@ test('the first turn announces once, then the reminder comes every 10 turns from
   };
 
   await endTurn('s1');
-  assert.equal(notices().length, 1, 'the first turn announces that the library is connected');
+  assert.equal(notices().length, 1, '首轮公告一次');
 
-  for (let i = 2; i <= 19; i += 1) await endTurn('s1');
-  assert.equal(notices().length, 1, 'nothing is said before the 20th turn');
-
-  await endTurn('s1');
-  assert.equal(notices().length, 2, 'the 20th turn reminds about writing lessons up');
-
-  for (let i = 21; i <= 29; i += 1) await endTurn('s1');
-  assert.equal(notices().length, 2, 'the reminder is every 10 turns, not every turn');
-
-  await endTurn('s1');
-  assert.equal(notices().length, 3, 'the 30th turn reminds again');
+  for (let i = 2; i <= 40; i += 1) await endTurn('s1');
+  assert.equal(notices().length, 1, '40 轮之内不应再有任何定时提示');
 });
+
 
 test('the first-turn notice names the plugin version and how to actually get the next one', async () => {
   // Measured on production 2026-11-17: 48% of the plugin's last-7-day searches ran on builds
@@ -1328,6 +1323,68 @@ test('a failure with no corpus hit arms a draft, and the agent submit carries th
   const card = load.sent.filter((m) => m.type === 'card-update' && /已提交|intake_id/.test(m.html || ''));
   assert.ok(card.length >= 1, 'the outcome card rides on the authorized call');
 });
+
+test('the cards carry a "report a problem" entry that never pretends to have sent anything', async () => {
+  // 插件自身的问题（卡片没画出来 / 脱敏误伤 / 解析报错）不进公开语料，走卡片底部的反馈入口：
+  // 点击 → 一次性票据 → 一轮对话。没有后台队列，也不存在「点了却没发」的窗口。
+  const load = await loadPlugin({
+    respond: () => ({ results: [{ id: 'x', title: 'a lesson', domain: 'rag' }], count: 1 }),
+  });
+  await callTool(load, 'misakanet_search', { query: 'tp on' });
+  const card = String(load.sent.filter((m) => m.type === 'card-update')[0].html);
+  assert.match(card, /data-ghost-action="intake-plugin-bug"/, 'the search card carries the entry');
+  assert.doesNotMatch(card, /misakanet_submit_intake/, 'the UI must not talk to the user in tool names');
+
+  // 点了之后：发起一轮对话（票据透传），而且明确不要走 intake。
+  const before = load.stub.agentRuns.length;
+  await load.stub.handler({
+    type: 'event',
+    name: 'card-action',
+    callId: 'test-call',
+    actionId: 'intake-plugin-bug',
+    spawnCallId: 'spawn-bug',
+    sessionId: 's1',
+    userActionToken: 'once',
+    prompt: '卡片没显示',
+  });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.equal(load.stub.agentRuns.length, before + 1, 'one turn per click');
+  const run = load.stub.agentRuns[before];
+  assert.equal(run.userActionToken, 'once', 'the host click ticket rides along');
+  assert.match(run.promptTemplate, /不要.*misakanet_submit_intake|不要\*\*调用/,
+    'the turn must be told this is not the intake channel');
+  assert.match(JSON.stringify(run.event), /卡片没显示/, 'the symptom travels with the event');
+  assert.equal(load.requests.length, 1, 'the search itself already went out; the click adds no request');
+});
+
+test('a click on the feedback entry without the agent capability points at the issue template', async () => {
+  // 宿主不支持「点击后继续」时，不能假装提交成功——直接给出 plugin-bug 模板这条路，并说明没有发送。
+  // 用检索卡来搭场景：它不需要 agent 能力就能画出来。
+  const load = await loadPlugin({
+    respond: () => ({ results: [{ id: 'x', title: 'a lesson' }], count: 1 }),
+  });
+  delete load.stub.agent;
+  await callTool(load, 'misakanet_search', { query: 'tp on' });
+  load.sent.length = 0;
+  await load.stub.handler({
+    type: 'event',
+    name: 'card-action',
+    callId: 'test-call',
+    actionId: 'intake-plugin-bug',
+    spawnCallId: 'spawn-bug2',
+    sessionId: 's1',
+    prompt: '脱敏吃掉了关键报错',
+  });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(load.stub.agentRuns.length, 0, 'no agent capability → no turn');
+  const visible = load.sent
+    .filter((m) => m.type === 'notify' || (m.type === 'card-update' && m.state === 'done'))
+    .map((m) => String(m.text || m.html || ''))
+    .join(' ');
+  assert.match(visible, /plugin-bug/, 'the fallback names the issue template');
+  assert.match(visible, /没有提交任何内容/, 'it must say nothing was sent');
+});
+
 
 test('search: a hit draws a card, a miss does not', async () => {
   // 手机上卡片比一段纯文本好读；零命中不画卡（那种情况该由 agent 去问用户）。
