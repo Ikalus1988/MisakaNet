@@ -46,7 +46,7 @@ TARGET = REPO / ".cindy-plugin-community"
 #: The community channel's version line. Deliberately offset from the official one (1.6.x) so the
 #: two channels never take the same version slot on the same plugin id. Bump it when the community
 #: package is published; keep it below the official line.
-COMMUNITY_VERSION = "1.5.26"  # 1.5.15 被审核退回（版本号已烧掉）→ 这一版走 1.5.16
+COMMUNITY_VERSION = "1.5.27"  # 1.5.15 被审核退回（版本号已烧掉）→ 这一版走 1.5.16
 
 #: The community channel's own release story. The official package carries the official one.
 #: TODO（2026-11-29，用户决定「以后版本顺手带上」）：1.5.25 是带着旧文案提审的
@@ -54,7 +54,7 @@ COMMUNITY_VERSION = "1.5.26"  # 1.5.15 被审核退回（版本号已烧掉）�
 #:  但那个工作流已经被删掉——发布者私钥只在本机，不能进 CI）。下一次提审时顺手改掉这一句，
 #: 不要为它单独提一个版本。源码里的文案已经是对的，这份文案是给已提审的 1.5.25 留的账。
 COMMUNITY_RELEASE_NOTES = (
-    '这一版改反馈闭环，做减法（相对上一上架的 1.5.25）。① **删掉那条「每 N 轮提醒沉淀」的定时提示**：它是弹给你看的，但内容是写给 AI 的指令（内部工具名、枚举值），而且跟当前上下文无关。真正值得沉淀的时刻本来就有两条事件驱动的路径：工具失败后提醒 AI 抢先查一次、查不到时 AI 顺口问你要不要公开。② **新增「插件自身的问题」通道**：确认卡和检索卡底部各有一个很小的入口「卡片有问题？点这里反馈」，点一下会发起一轮对话，AI 帮你把现象整理清楚，并引导你到 GitHub 的 plugin-bug 模板提交。这类问题（卡片没画出来、脱敏误伤、解析报错）不进公开语料，走独立模板，跟「你环境里的故障」分开。宿主不支持从卡片发起后续动作时，会直接给你模板链接并明说「没有提交任何内容」。**从市场装的版本会自动更新；从 .cindy 文件装的会在插件里收到更新提示**。版本号继续与官方通道错开。'
+    '这一版只修文案，功能没有任何变化（相对刚上架的 1.5.26）。1.5.26 删掉了那条「每 20 轮提醒沉淀」的定时提示，但市场详情页的简介、界面语言文件与随包手册里三处仍然写着它——用户读到的说明与插件实际行为不一致。这三处已经改掉。另外顺手说一句这次是怎么发现的：不是代码测试抓到的，而是按「先在本地跑通再发版」做完验证、回头核对文案时才发现的。**从市场装的版本会自动更新；从 .cindy 文件装的会在插件里收到更新提示**。版本号继续与官方通道错开。'
 )
 
 #: The three substitutions, as (label, file, pattern, replacement).
