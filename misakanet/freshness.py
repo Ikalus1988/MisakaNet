@@ -16,6 +16,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
 
+from misakanet.console import force_utf8_streams
+
 # ── Configurable decay parameters ──
 
 DECAY_CONFIG = {
@@ -322,6 +324,7 @@ def _extract_frontmatter(content: str) -> Optional[dict]:
 
 def main():
     """CLI entry point for freshness scoring."""
+    force_utf8_streams()
     import sys
 
     args = sys.argv[1:]

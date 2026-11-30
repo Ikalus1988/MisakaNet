@@ -9,7 +9,9 @@ surgery: `misakanet.server` is a package member.
 """
 from __future__ import annotations
 
+from misakanet.console import force_utf8_streams
 from misakanet.server import main
 
 if __name__ == "__main__":
+    force_utf8_streams()
     raise SystemExit(main())

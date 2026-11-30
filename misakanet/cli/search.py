@@ -20,6 +20,7 @@ import json
 import os
 import sys
 
+from misakanet.console import force_utf8_streams
 from misakanet.remote import RemoteError, search
 
 EXIT_OK = 0
@@ -60,6 +61,7 @@ def _results(payload: dict) -> list:
 def main(argv: list[str] | None = None) -> int:
     # `misakanet tombstone …` is the crash-pipeline half of this binary; everything else is a
     # search. Dispatch before argparse sees the positional so `misakanet "error text"` keeps working.
+    force_utf8_streams()
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] == "tombstone":
         from misakanet.cli.tombstone import main as tombstone_main
