@@ -21,7 +21,7 @@ const FETCH_TIMEOUT_MS = 45000;
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.5.29';
+const PLUGIN_VERSION = '1.5.30';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -622,8 +622,17 @@ async function callReadTool(toolName, args, callId) {
  * 墓碑或一次性票据。
  */
 
-/** 这一轮里 agent 真的调用过 misakanet_submit_intake（用来收掉「要不要沉淀」那个备选）。 */
-let agentSubmitted = false;
+/** 这一轮里 agent 真的调用过 misakanet_submit_intake（用来收掉「要不要沉淀」那个备选）。
+ *  **按会话记**，不按全局记：并发会话时，一个会话的上报不该把另一个会话的备选收掉。 */
+function markSessionSubmitted(sessionId) {
+  if (!sessionId) return;
+  void readCheckpointState().then(async (state) => {
+    const session = state.sessions[sessionId];
+    if (!session) return;
+    session.agentSubmitted = true;
+    await writeCheckpointState(state);
+  }).catch(() => {});
+}
 function escapeHtml(value) {
   return String(value == null ? '' : value)
     .replace(/&/g, '&amp;')
@@ -1383,6 +1392,8 @@ const CHECKPOINT_EVERY = 10;
 
 // 轮次计数的权威副本在内存里，私有目录文件只用于跨重启延续。
 let checkpointStateCache = null;
+//: 读到一个写了一半的状态文件：先别写（别用内存里的东西去覆盖那个可能是好的文件）。
+let checkpointDegraded = false;
 //: 预热：钩子只有 3 秒预算、超时三次会被宿主熔断（降级成只旁听），所以钩子里不能有 fs 往返。
 //: 电子脑启动时就把状态读进内存，钩子只读内存。读取失败不影响任何事（钩子会拿到空状态）。
 let checkpointWarmup = null;
@@ -1414,6 +1425,7 @@ async function readCheckpointState() {
   // 读写都失败就会每轮重新公告一次首轮提示；读得到旧文件而写不进去则计数永远不前进。
   if (checkpointStateCache) return checkpointStateCache;
   let parsed = null;
+  let broken = false;
   try {
     const read = await cindy.send({
       type: 'fs-request',
@@ -1422,20 +1434,52 @@ async function readCheckpointState() {
       path: CHECKPOINT_STATE_FILE,
     });
     if (read && read.ok === true && typeof read.content === 'string') {
-      const value = JSON.parse(read.content);
-      if (value && typeof value === 'object' && value.sessions && typeof value.sessions === 'object') {
-        parsed = value;
+      try {
+        const value = JSON.parse(read.content);
+        if (value && typeof value === 'object' && value.sessions && typeof value.sessions === 'object') {
+          parsed = value;
+        }
+      } catch (error) {
+        broken = true;
       }
     }
   } catch (error) {
     /* 读不到就当没有 */
   }
+  if (broken) {
+    /*
+     * 读到了一个**写了一半**的文件。
+     *
+     * 这在并发下不是小事：两个会话各自写全量快照，另一个会话可能正好读到写了一半的内容。
+     * 如果这时候用空状态去覆盖它，所有会话的状态（轮次计数、失败记录、草稿）就一次性没了——
+     * **一次半写变成永久丢失**。所以：先不写（degraded），稍后再读一次（写盘可能刚好结束）。
+     */
+    checkpointDegraded = true;
+    checkpointStateCache = parsed || { sessions: {} };
+    scheduleCheckpointRetry();
+    return checkpointStateCache;
+  }
   checkpointStateCache = parsed || { sessions: {} };
   return checkpointStateCache;
 }
 
+/** 坏文件的后台重读：写盘可能刚好结束，再读一次就好。 */
+function scheduleCheckpointRetry() {
+  const timer = typeof globalThis !== 'undefined' && globalThis ? globalThis.setTimeout : null;
+  if (typeof timer !== 'function') return;
+  const handle = timer(() => {
+    checkpointStateCache = null;
+    void readCheckpointState().catch(() => {});
+  }, 1000);
+  if (handle && typeof handle.unref === 'function') handle.unref();
+}
+
 async function writeCheckpointState(state) {
   checkpointStateCache = state;
+  if (checkpointDegraded) {
+    // 文件可能是好的，只是我们读到了一半：**先别写**，别用内存里的东西去覆盖它。
+    return;
+  }
   try {
     await cindy.send({
       type: 'fs-request',
@@ -1449,7 +1493,7 @@ async function writeCheckpointState(state) {
   }
 }
 
-const MAX_TRACKED_SESSIONS = 20;
+const MAX_TRACKED_SESSIONS = 50;
 
 function pruneSessions(state) {
   const entries = Object.entries(state.sessions || {});
@@ -1484,6 +1528,7 @@ const MEMORY_FILE = 'memory/local.json';
 const MEMORY_MAX_ENTRIES = 120;   // 全部条目上限（超了从最旧的分片开始淘汰）
 const MEMORY_MAX_SCOPES = 20;     // 项目分片上限
 const MEMORY_WINDOW = 12;         // 闭环检测的滑动窗口（工具事件条数）
+const MEMORY_MAX_VARIANTS = 3;    // 同一个坑最多留几种修法（并发会话各修过一次时不会互相覆盖）
 const MEMORY_ENTRY_MAX = 400;     // 单条注入上限（字符）
 const MEMORY_INJECT_PROJECT = 4;  // 本项目最多注入几条
 const MEMORY_INJECT_MAX = 2000;   // 整段注入上限（字符）
@@ -1855,7 +1900,7 @@ function noteSessionScope(session, workdir, paths) {
 }
 
 /** 闭环成立 → 落一条 A 层经验（同一个报错签名就更新，不重复堆条目）。 */
-async function recordMemoryEntry(session, loop) {
+async function recordMemoryEntry(session, loop, sessionId) {
   /*
    * 三条硬约束（市场审核 2026-12-01 的退回意见）：
    * ① **认不出项目就不记**——「无法确定项目时还可能跨项目复用」。这一版的形状是：
@@ -1887,6 +1932,14 @@ async function recordMemoryEntry(session, loop) {
     || entry.target_scope.some((file) => looksLikeSecret(file))) {
     return;
   }
+  const variant = {
+    working_approach: entry.working_approach,
+    anti_pattern: entry.anti_pattern,
+    verify_cmd: entry.verify_cmd,
+    target_scope: entry.target_scope,
+    at: entry.updatedAt,
+    session: asString(sessionId || ''),
+  };
   if (!memoryState.scopes[scopeKey]) {
     memoryState.scopes[scopeKey] = { dir: scope.dir || '', updatedAt: Date.now(), entries: [] };
   }
@@ -1894,19 +1947,38 @@ async function recordMemoryEntry(session, loop) {
   bucket.updatedAt = Date.now();
   const existing = bucket.entries.find((item) => item.error_sig === errorSig);
   if (existing) {
+    /*
+     * 同一个坑的**另一种修法**要留着。
+     *
+     * 同一台电脑上两个会话各修过一次同一个错：谁也不该把谁的改法覆盖掉——A 层的全部意义
+     * 就是「下次做同一件事时，复用**我上次**怎么修的」，覆盖等于把一段经验抢走。
+     * 所以这里存**变体**（最多 3 条），顶层字段指向最新的一条（老读者也照样能用）。
+     */
+    existing.variants = Array.isArray(existing.variants) ? existing.variants : [];
+    const last = existing.variants[existing.variants.length - 1];
+    const sameAsLast = last && last.working_approach === variant.working_approach
+      && last.session === variant.session;
+    if (!sameAsLast) {
+      existing.variants.push(variant);
+      while (existing.variants.length > MEMORY_MAX_VARIANTS) existing.variants.shift();
+    }
     existing.working_approach = entry.working_approach || existing.working_approach;
+    existing.anti_pattern = entry.anti_pattern || existing.anti_pattern;
     existing.verify_cmd = entry.verify_cmd || existing.verify_cmd;
     existing.target_scope = entry.target_scope.length ? entry.target_scope : existing.target_scope;
     existing.updatedAt = Date.now();
     existing.hits = (Number(existing.hits) || 0) + 1;
   } else {
+    // 新条目：**第一次的修法本身就是一条变体**——否则下一次别的会话再修一次，
+    // 第一条就会在“更新顶层字段”时被覆盖掉。
+    entry.variants = [variant];
     bucket.entries.unshift(entry);
   }
   await saveMemoryState();
 }
 
 /** 闭环检测 + 落盘。每次工具事件后跑一次；只有真的闭环了才写盘。 */
-async function maybeRecordClosedLoop(session) {
+async function maybeRecordClosedLoop(session, sessionId) {
   if (settingsCache.localMemory === false) return;
   const loop = detectClosedLoop(session);
   if (!loop) return;
@@ -1914,7 +1986,7 @@ async function maybeRecordClosedLoop(session) {
   const window = memoryWindow(session);
   const index = window.indexOf(loop.verify);
   if (index !== -1) window.splice(0, index + 1);
-  await recordMemoryEntry(session, loop);
+  await recordMemoryEntry(session, loop, sessionId);
 }
 
 /** 注入用的经验条目：只给「对得上的」——同一个坑、同一批文件、或者这次消息里提到了它。 */
@@ -2025,6 +2097,14 @@ async function handleToolExecution(msg) {
     // A 层：把这次调用记进滑窗（写操作 / 校验 / 只读，后面用来判「修好了没有」）。
     feedMemoryUse(session, payload);
     noteSessionScope(session, '', absolutePaths(commandTextFrom(payload)));
+    // **按 callId 记住这次调用属于哪个会话**：宿主的工具调用消息里没有 sessionId，
+    // 归属只能从这条事件流反查（多会话并发时，靠「最近一次调用」会串到别人头上）。
+    const useId = asString((payload && (payload.toolUseId || payload.tool_use_id || payload.id)) || '');
+    rememberCallSession(useId, sessionId);
+    // 归属刚确定：把等着落盘的沉淀草稿写进去。
+    if (useId && pendingDrafts.has(useId)) {
+      void flushPendingDraft(useId, sessionId).catch(() => {});
+    }
     // 这里**不写盘**：一轮里几十次工具调用就是几十次写状态文件（而且读者可能读到写了一半的）。
     // 状态在轮末统一落盘（handleTurnEnd 里那一次），期间内存里的对象就是最新的。
     return;
@@ -2048,7 +2128,7 @@ async function handleToolExecution(msg) {
     feedMemoryResult(session, payload, false);
   }
   // 闭环检测：FAIL → 写 → 校验通过 成立就落一条本地经验（只有这时才写盘）。
-  await maybeRecordClosedLoop(session);
+  await maybeRecordClosedLoop(session, sessionId);
 }
 
 /** 记住一次工具调用（工具名 + 输入片段），按调用 id 索引。 */
@@ -2283,9 +2363,9 @@ async function handleTurnEnd(msg) {
   pruneSessions(state);
   await writeCheckpointState(state);
 
-  // agent 已经提交了 → 「要不要沉淀」那个备选办完，别再问。
-  if (agentSubmitted) {
-    agentSubmitted = false;
+  // agent 已经提交了 → 「要不要沉淀」那个备选办完，别再问（**只收这个会话的**）。
+  if (session.agentSubmitted === true) {
+    session.agentSubmitted = false;
     if (session.offer) {
       session.offer = null;
       await writeCheckpointState(state);
@@ -2363,18 +2443,81 @@ async function handleFailuresAfterTurn(sessionId, session) {
   );
 }
 
-//: 最近一次工具调用属于哪个会话（搜索零命中时要把草稿记到那个会话上）。
-let currentToolCallSessionId = '';
+/*
+ * ---------- 会话归属：一次工具调用属于哪个会话 ----------
+ *
+ * 宿主发来的工具调用消息是 `{type:"tool-call", callId, tool, args}`——**没有 sessionId**
+ * （宿主源码里就是这么拼的：`type:"tool-call",callId:xr,tool:Kt,args:Br`）。
+ * 而「工具执行」那条事件流是带 sessionId 的（`did-tool-execution` → data.sessionId），
+ * 并且它的 toolUseId 就是**同一次调用**的 id（宿主把 agent 的 callId 原样传给了插件）。
+ * 所以归属只能这样建立：**按 callId 记**，不按「最近一次调用」记。
+ *
+ * 之前这里是模块级的一个 `currentToolCallSessionId`：多会话并发时它指向「最后一个调用者」，
+ * A 会话的草稿会落到 B 会话头上；而且因为宿主根本不发 sessionId，它平时干脆是空的——
+ * 那条「零命中 → 备一份沉淀草稿 → 下一轮问用户要不要公开」的链路**从来没触发过**。
+ */
+const callSession = new Map();     // callId -> sessionId
+const pendingDrafts = new Map();   // callId -> {text, at}（等归属确定后再落盘）
+
+const CALL_SESSION_LIMIT = 200;
+const PENDING_DRAFT_TTL_MS = 10 * 60 * 1000;
+
+function rememberCallSession(callId, sessionId) {
+  if (!callId || !sessionId) return;
+  callSession.set(callId, sessionId);
+  while (callSession.size > CALL_SESSION_LIMIT) {
+    const oldest = callSession.keys().next().value;
+    callSession.delete(oldest);
+  }
+}
+
+/** 这次调用属于哪个会话：宿主给的就用它，否则按 callId 查事件流记下来的。 */
+function sessionOfCall(callId, directSessionId) {
+  const direct = asString(directSessionId);
+  if (direct) return direct;
+  return asString(callSession.get(asString(callId)));
+}
+
+/** 把「零命中 → 这段原文值得沉淀」的草稿记到**这个会话**头上。 */
+async function writeSessionOffer(sessionId, text) {
+  const id = asString(sessionId);
+  const body = asString(text).trim();
+  if (!id || !body) return;
+  const state = await readCheckpointState();
+  const session = state.sessions[id] || (state.sessions[id] = {});
+  session.offer = { text: clipFragment(redact(body), 240), at: Date.now() };
+  await writeCheckpointState(state);
+}
+
+function rememberPendingDraft(callId, text) {
+  const id = asString(callId);
+  const body = asString(text).trim();
+  if (!id || !body) return;
+  pendingDrafts.set(id, { text: body, at: Date.now() });
+  for (const [key, value] of pendingDrafts) {
+    if (Date.now() - value.at > PENDING_DRAFT_TTL_MS) pendingDrafts.delete(key);
+  }
+}
+
+/** 归属刚刚确定：把等着的那份草稿落盘。 */
+async function flushPendingDraft(callId, sessionId) {
+  const id = asString(callId);
+  const draft = pendingDrafts.get(id);
+  if (!draft) return;
+  pendingDrafts.delete(id);
+  await writeSessionOffer(sessionId, draft.text);
+}
 
 async function handleToolCall(msg) {
   const callId = msg.callId;
-  currentToolCallSessionId = asString(msg && msg.sessionId) || currentToolCallSessionId;
   const tool = msg.tool;
+  // 这次调用属于哪个会话（宿主不发 sessionId，靠事件流按 callId 记）。
+  const sessionId = sessionOfCall(callId, msg && msg.sessionId);
   // 宿主铸的会话上下文（声明 sessionContext 才有）：工作目录是 A 层分片的权威依据。
   const sessionContext = msg && msg.args ? msg.args.session_context : null;
-  if (sessionContext && typeof sessionContext === 'object' && sessionContext.workdir_is_local === true) {
+  if (sessionContext && typeof sessionContext === 'object' && sessionContext.workdir_is_local === true && sessionId) {
     const state = await readCheckpointState();
-    const session = state.sessions[currentToolCallSessionId];
+    const session = state.sessions[sessionId];
     if (session) noteSessionScope(session, sessionContext.workdir, []);
   }
   const args = msg.args || {};
@@ -2410,12 +2553,12 @@ async function handleToolCall(msg) {
       try {
         const count = Number(shaped && shaped.count) || 0;
         if (count === 0) {
-          const sessionId = asString(currentToolCallSessionId);
+          const query = asString(args.query);
           if (sessionId) {
-            const state = await readCheckpointState();
-            const session = state.sessions[sessionId] || (state.sessions[sessionId] = {});
-            session.offer = { text: clipFragment(redact(asString(args.query)), 240), at: Date.now() };
-            await writeCheckpointState(state);
+            await writeSessionOffer(sessionId, query);
+          } else {
+            // 归属还没确定（事件流还没到）：先记着，等 callId → session 的映射出现再落盘。
+            rememberPendingDraft(callId, query);
           }
         }
       } catch (error) {
@@ -2471,7 +2614,7 @@ async function handleToolCall(msg) {
 
     if (tool === TOOLS.misakanet_submit_intake) {
       // agent 真的动手提交了 → 那个「要不要沉淀」的备选就算办完（下一轮不用再问）。
-      agentSubmitted = true;
+      // **按会话记**：并发会话时，A 的上报不该把 B 的备选收掉。
       if (args.user_confirmed !== true) {
         return await fail(
           callId,
@@ -2560,6 +2703,8 @@ async function handleToolCall(msg) {
       const payload = await callHostedTool(TOOLS.misakanet_submit_intake, intakeArgs, callId, {
         irreversible: true,
       });
+      // 真的发出去了 → 收掉**这个会话**的「要不要沉淀」备选（别去动别的会话的）。
+      markSessionSubmitted(sessionId);
       const shaped = shapeIntake(payload);
       shaped.note =
         '用户已在确认卡上点了「确认提交」（宿主独占派发，票据一次性），内容已公开发布，发出后不可撤回。' +

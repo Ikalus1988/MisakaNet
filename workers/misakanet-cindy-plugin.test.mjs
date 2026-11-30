@@ -42,11 +42,11 @@ const COMMUNITY_PACKAGE = resolve(dirname(fileURLToPath(import.meta.url)), '..',
  */
 let loads = 0;
 
-async function loadPlugin({ respond, fetchResult, packageDir = PACKAGE, failWrites = false, failCards = false, failCardAfterFirst = false, failToolResults = false, kvSeed = {} } = {}) {
+async function loadPlugin({ respond, fetchResult, packageDir = PACKAGE, failWrites = false, failCards = false, failCardAfterFirst = false, failToolResults = false, kvSeed = {}, dataSeed = {} } = {}) {
   const sent = [];
   const requests = [];
   const kv = Object.assign({}, kvSeed);
-  const dataDir = new Map();
+  const dataDir = new Map(Object.entries(dataSeed || {}));
   let writeAttempts = 0;
   const stub = {
     handler: null,
@@ -1208,6 +1208,10 @@ test('the endpoint does not choose which local tool the agent calls', async () =
 test('the tracked session list stays bounded', async () => {
   // Every new session used to be kept forever, and every turn rewrote the whole state file —
   // unbounded growth of both the file and the per-turn I/O.
+  //
+  // The bound is 50 sessions (was 20): a busy machine runs several tasks at once, and a 20-session
+  // bound threw away the state of the sessions that were *still running* — the bound has to be
+  // above the number of concurrent sessions, not below it.
   const load = await loadPlugin({ respond: () => ({ results: [] }) });
   for (let i = 0; i < 30; i += 1) {
     await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: `s${i}` } });
@@ -1219,7 +1223,22 @@ test('the tracked session list stays bounded', async () => {
   const state = JSON.parse(written[written.length - 1]);
   const count = Object.keys(state.sessions || {}).length;
   assert.ok(count > 0, 'the current session must survive');
-  assert.ok(count <= 20, `the tracked session list must stay bounded, got ${count}`);
+  assert.ok(count <= 50, `the tracked session list must stay bounded, got ${count}`);
+});
+
+test('the session list is pruned above the bound, keeping the newest ones', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  for (let i = 0; i < 60; i += 1) {
+    await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: `p${i}` } });
+    await new Promise((resolve) => setTimeout(resolve, 2));
+  }
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  const written = [...load.dataDir.values()].filter((v) => typeof v === 'string' && v.includes('sessions'));
+  const state = JSON.parse(written[written.length - 1]);
+  const ids = Object.keys(state.sessions || {});
+  assert.ok(ids.length <= 50, `the list must stay bounded, got ${ids.length}`);
+  assert.ok(ids.includes('p59'), 'the newest session must survive the pruning');
+  assert.ok(!ids.includes('p0'), 'the oldest session is the one that goes');
 });
 
 test('the client id is left out when the private directory cannot be written', async () => {
@@ -2076,4 +2095,111 @@ test('the local lesson is only handed to the model of the session it belongs to'
   assert.ok(verdict, 'the hook must be answered');
   assert.doesNotMatch(verdictText(verdict), /你自己上次的排障经验/,
     'a lesson must not cross project boundaries');
+});
+
+/* ── 并发：多个会话同时用这个插件时，会话之间不能互相抢东西 ─────────────────── */
+
+test('a zero-hit draft is filed under the session that made the call', async () => {
+  // 宿主的工具调用消息**没有** sessionId（源码里就是 `{type:"tool-call",callId,tool,args}`），
+  // 归属只能从工具执行事件流按 callId 反查。以前这里靠一个模块级「最近一次调用」，
+  // 并发时会串到别的会话头上；而且因为它平时是空的，这条草稿链路**从来没触发过**。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await toolEvent(load, 's-owner', 'tool_use', {
+    toolUseId: 'call-owner', toolName: 'misakanet_search', input: { query: 'connection refused while dialing the upstream service' },
+  });
+  await callTool(load, 'misakanet_search', { query: 'connection refused while dialing the upstream service' }, { callId: 'call-owner' });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+
+  const written = [...load.dataDir.values()].filter((v) => typeof v === 'string' && v.includes('sessions'));
+  const state = JSON.parse(written[written.length - 1]);
+  assert.ok(state.sessions['s-owner'] && state.sessions['s-owner'].offer,
+    'the draft must land in the session that made the call');
+  assert.match(state.sessions['s-owner'].offer.text, /connection refused/);
+});
+
+test('two concurrent sessions keep their own drafts', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await toolEvent(load, 's-a', 'tool_use', { toolUseId: 'call-a', toolName: 'misakanet_search', input: { query: 'alpha failure of a different shape' } });
+  await toolEvent(load, 's-b', 'tool_use', { toolUseId: 'call-b', toolName: 'misakanet_search', input: { query: 'beta failure of another shape' } });
+  await callTool(load, 'misakanet_search', { query: 'alpha failure of a different shape' }, { callId: 'call-a' });
+  await callTool(load, 'misakanet_search', { query: 'beta failure of another shape' }, { callId: 'call-b' });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+
+  const written = [...load.dataDir.values()].filter((v) => typeof v === 'string' && v.includes('sessions'));
+  const state = JSON.parse(written[written.length - 1]);
+  const a = (state.sessions['s-a'] || {}).offer;
+  const b = (state.sessions['s-b'] || {}).offer;
+  assert.ok(a && b, 'both sessions must have their own draft');
+  assert.match(a.text, /alpha/);
+  assert.match(b.text, /beta/);
+  assert.doesNotMatch(a.text, /beta/, 'one session must not receive the other one\'s draft');
+  assert.doesNotMatch(b.text, /alpha/, 'one session must not receive the other one\'s draft');
+});
+
+test('one session reporting does not clear another session\'s pending draft', async () => {
+  const load = await loadPlugin({ respond: () => ({ submitted: true }) });
+  // 会话 B 先有一份草稿。
+  await toolEvent(load, 's-b', 'tool_use', { toolUseId: 'call-b', toolName: 'misakanet_search', input: { query: 'beta failure of another shape' } });
+  await callTool(load, 'misakanet_search', { query: 'beta failure of another shape' }, { callId: 'call-b' });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  // 会话 A 上报了一次（成功发出）。
+  await toolEvent(load, 's-a', 'tool_use', { toolUseId: 'call-a', toolName: 'misakanet_submit_intake', input: { problem: 'x' } });
+  await callTool(load, 'misakanet_submit_intake', { problem: 'a report from session a', user_confirmed: true }, { callId: 'call-a' });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 's-b' } });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+
+  const written = [...load.dataDir.values()].filter((v) => typeof v === 'string' && v.includes('sessions'));
+  const state = JSON.parse(written[written.length - 1]);
+  assert.ok((state.sessions['s-b'] || {}).offer, 'session B must keep its draft: session A reported');
+});
+
+test('two sessions fixing the same error keep both fixes', async () => {
+  // A 层的意义是「下次复用**我上次**怎么修的」——同一台电脑上两个会话各修过一次，
+  // 后写的不能把先写的那次改法覆盖掉。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await feedClosedLoop(load, 's-fix-1', 'f');
+  await feedClosedLoop(load, 's-fix-2', 'g');
+  await new Promise((resolve) => setTimeout(resolve, 60));
+
+  const raw = load.dataDir.get('memory/local.json');
+  assert.ok(raw, 'the local memory file must exist');
+  const parsed = JSON.parse(raw);
+  const scopeKeys = Object.keys(parsed.scopes);
+  assert.equal(scopeKeys.length, 1, 'both sessions are in the same project');
+  const entries = parsed.scopes[scopeKeys[0]].entries;
+  assert.equal(entries.length, 1, 'one entry per error signature');
+  assert.ok(Array.isArray(entries[0].variants) && entries[0].variants.length >= 1,
+    'the entry keeps the fixes as variants');
+  assert.ok(entries[0].variants.length >= 2,
+    `both sessions' fixes must survive, got ${entries[0].variants.length}`);
+  const sessions = entries[0].variants.map((v) => v.session);
+  assert.ok(sessions.includes('s-fix-1') && sessions.includes('s-fix-2'),
+    'each fix remembers which session it came from: ' + JSON.stringify(sessions));
+});
+
+test('a half-written state file is not overwritten with an empty state', async () => {
+  // 并发下两个会话各自写全量快照，另一个可能正好读到写了一半的内容。
+  // 那时如果用空状态去覆盖，所有会话的状态就一次性没了——一次半写变成永久丢失。
+  const load = await loadPlugin({
+    respond: () => ({ results: [] }),
+    // 上一次运行崩在写盘中途：文件只剩半截。
+    dataSeed: { 'checkpoint.json': '{"sessions":{"s-keep":{"turns":7' },
+  });
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 's-new' } });
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  const raw = load.dataDir.get('checkpoint.json');
+  assert.ok(typeof raw === 'string' && raw.includes('s-keep'),
+    'the damaged file must not be replaced by an empty state');
+});
+
+test('the call-to-session map is bounded', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  for (let i = 0; i < 260; i += 1) {
+    await toolEvent(load, `s-${i}`, 'tool_use', { toolUseId: `c-${i}`, toolName: 'bash', input: { command: `echo ${i}` } });
+  }
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  // The map is internal; what matters is that the plugin keeps answering and stays healthy.
+  const verdict = await composeVerdict(load, 'h-bounded', 's-0', '继续');
+  assert.ok(verdict, 'the hook must still answer');
 });
