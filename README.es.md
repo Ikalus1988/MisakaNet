@@ -373,7 +373,7 @@ honrado alguna vez es un PR mergeado.
 2. Busca antes de escribir: `python3 search_knowledge.py "your error here"`
 3. ¿No encontraste nada? [Comparte tu lección de fallo](https://github.com/Ikalus1988/MisakaNet/issues/new?template=lesson-feedback.yml) — cinco líneas bastan
 
-**El good first issue de este mes (26 oct – 26 nov):** [Trae un fallo real](https://github.com/Ikalus1988/MisakaNet/issues/3901) — sin código; el intake por MCP no necesita cuenta; te ayudamos con el formato.
+**Un good first issue:** [la lista abierta ahora mismo](https://github.com/Ikalus1988/MisakaNet/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) — cambia cada semana, así que coge el que esté abierto cuando llegues; sin código, el intake por MCP no necesita cuenta y te ayudamos con el formato.
 
 → [CONTRIBUTING.md](CONTRIBUTING.md) · [good first issues](https://github.com/Ikalus1988/MisakaNet/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) · [código de conducta](CODE_OF_CONDUCT.md)
 
