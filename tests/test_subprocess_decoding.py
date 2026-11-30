@@ -38,7 +38,10 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 
 #: The trees the gate covers. Adding a tree means sweeping it first.
-SCOPED = ("scripts", "misakanet", "tests")
+#: Every maintained tree that spawns a child. `archive/` is excluded — it is the dead-code
+#: graveyard (`pyproject.toml` excludes it from ruff for the same reason). `bench/` and
+#: `integrations/` joined on 2026-11-30, when the same four sites were found there.
+SCOPED = ("scripts", "misakanet", "tests", "bench", "integrations")
 
 #: Calls that accept `text=`/`universal_newlines=`. `subprocess.run` is the common one; the rest are
 #: listed so a `check_output(text=True)` cannot slip past the gate.

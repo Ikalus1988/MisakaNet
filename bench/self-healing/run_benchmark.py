@@ -77,7 +77,7 @@ def run_command(cmd, timeout=60):
     """Run a shell command and return success + output."""
     try:
         result = subprocess.run(
-            cmd, shell=True, capture_output=True, text=True, timeout=timeout
+            cmd, shell=True, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout
         )
         return result.returncode == 0, result.stdout + result.stderr
     except subprocess.TimeoutExpired:
@@ -91,7 +91,7 @@ def query_misakanet(query):
     try:
         result = subprocess.run(
             [sys.executable, "search_knowledge.py", query],
-            capture_output=True, text=True, timeout=10
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10
         )
         return result.stdout[:500] if result.returncode == 0 else ""
     except Exception:

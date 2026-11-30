@@ -1381,7 +1381,7 @@ def _run_cli(cmd: list[str], timeout: float = 60.0) -> tuple[int, str]:
     import subprocess
 
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
         return proc.returncode, (proc.stdout or "") + (proc.stderr or "")
     except FileNotFoundError:
         return 127, f"{cmd[0]}: not found"
