@@ -16,7 +16,9 @@
   python3 scripts/check_lesson_quality.py            # 检查所有 lessons
 """
 
-import json, re, sys, os
+import json
+import re
+import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -82,26 +84,34 @@ def check_frontmatter(filepath: Path) -> list[str]:
     raw = m.group(1).strip()
     fm = None
 
-    # 尝试 JSON 解析
+    # JSON+YAML 混排不是这个函数的判决 —— `check_frontmatter_mix` 专门管它；两边都报会把同一个
+    # 问题算成两个错误，再用 YAML 去解析一段本来就不合法的混排，还会多出第三句话（本轮修的缺陷）。
+    mixed = False
     if raw.startswith('{'):
         try:
             fm = json.loads(raw)
         except json.JSONDecodeError as e:
-            # 检查是否是 JSON+YAML 混排
             if 'Extra data' in str(e):
-                errors.append(f"FRONTMATTER_MIX: JSON+YAML mix detected in '{filepath.name}'")
+                mixed = True
             else:
                 errors.append(f"FRONTMATTER_JSON: Invalid JSON: {e}")
 
     # 尝试 YAML 解析（如果 JSON 失败或不是 JSON 格式）
-    if fm is None:
+    if fm is None and not mixed:
         try:
             import yaml
+        except ImportError:
+            # 装不上依赖和写得不对是两件事。报成 "Cannot parse" 会让作者去改一段其实没问题的
+            # frontmatter —— 这个仓库在 CI 里已经为同一种误判立过门禁（PyYAML 缺失）。
+            errors.append("FRONTMATTER_YAML_UNAVAILABLE: PyYAML is not installed, so a non-JSON "
+                          "frontmatter cannot be judged — `pip install pyyaml` (or write JSON)")
+            return errors
+        try:
             fm = yaml.safe_load(raw)
         except Exception:
             # 如果 YAML 解析也失败，返回错误
             if not any(e.startswith("FRONTMATTER_JSON") or e.startswith("FRONTMATTER_MIX") for e in errors):
-                errors.append(f"FRONTMATTER_PARSE: Cannot parse frontmatter as JSON or YAML")
+                errors.append("FRONTMATTER_PARSE: Cannot parse frontmatter as JSON or YAML")
 
     # 检查必填字段
     if fm and isinstance(fm, dict):
@@ -238,7 +248,8 @@ def check_duplicates(filepath: Path) -> list[str]:
 
 def main():
     if len(sys.argv) > 1:
-        targets = [Path(sys.argv[1])]
+        # 每个参数都要检查：以前只看 argv[1]，多给几个路径会被静默丢掉。
+        targets = [Path(arg) for arg in sys.argv[1:]]
     else:
         targets = sorted(CONTRIB.glob("*.md")) + sorted(LESSONS.glob("*.md"))
         # 排除 index
@@ -250,6 +261,15 @@ def main():
     for fp in targets:
         file_errors = []
         file_warnings = []
+
+        if not fp.is_file():
+            # 路径打错时给一句话，不要抛 FileNotFoundError 的调用栈。
+            print(f"\n{'='*60}")
+            print(f"  {fp}")
+            print(f"{'='*60}")
+            print(f"  [ERROR] FILE_NOT_FOUND: '{fp}' does not exist — nothing was judged")
+            total_errors += 1
+            continue
 
         # 文件名检查
         for e in check_filename(fp):
