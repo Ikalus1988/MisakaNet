@@ -49,6 +49,13 @@
     "description": "Generic key=value credential assignments"
   },
   {
+    "id": "credential_arg",
+    "pattern": "(?<![A-Za-z0-9_])--?(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key)(?:[=\\s]+)[\"']?[^\\s\"'`]+",
+    "flags": "gi",
+    "replacement": "[REDACTED:credential]",
+    "description": "Credentials passed as a separate argument: `--password hunter2`, `--token abc`. The key=value form above cannot see these."
+  },
+  {
     "id": "url_credential",
     "pattern": "://[^:]+:[^@]+@[^\\s]+",
     "flags": "g",

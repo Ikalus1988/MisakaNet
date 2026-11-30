@@ -1988,3 +1988,92 @@ test('the settings page can clear the local memory', async () => {
     assert.equal(total, 0, 'a clear request wipes what is on the machine');
   }
 });
+
+/* ── 市场审核退回的三条意见（2026-12-01，1.5.28 被退回） ─────────────────────── */
+
+test('a command with a space-separated password is never stored verbatim', async () => {
+  // 审核原话：「宿主现有脱敏不能覆盖所有凭据形式（例如空格分隔的密码参数），插件会将命令原文保存」。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await toolEvent(load, 's-secret', 'tool_use', {
+    toolUseId: 'p1', toolName: 'bash', input: { command: 'cd "C:/proj" && deploy --password hunter2secret --token abc123456789' },
+  });
+  await toolEvent(load, 's-secret', 'tool_result', { summary: 'exit code 1', toolUseIds: ['p1'] });
+  await toolEvent(load, 's-secret', 'tool_use', {
+    toolUseId: 'p2', toolName: 'edit', input: { file_path: 'C:/proj/app.py' },
+  });
+  await toolEvent(load, 's-secret', 'tool_use', {
+    toolUseId: 'p3', toolName: 'bash', input: { command: 'cd "C:/proj" && pytest -q tests/test_x.py' },
+  });
+  await toolEvent(load, 's-secret', 'tool_result', { summary: 'done', toolUseIds: ['p3'] });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+
+  const raw = load.dataDir.get('memory/local.json');
+  if (raw) {
+    assert.doesNotMatch(raw, /hunter2secret/, 'the password must never reach the local file');
+    assert.doesNotMatch(raw, /abc123456789/, 'the token must never reach the local file');
+  }
+});
+
+test('an entry whose text still looks like a credential is dropped entirely', async () => {
+  // 脱敏之后仍然像凭据的，整条丢掉——宁可没有这条经验。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await toolEvent(load, 's-residue', 'tool_use', {
+    toolUseId: 'r1', toolName: 'bash', input: { command: 'cd "C:/proj" && export KEY=9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c' },
+  });
+  await toolEvent(load, 's-residue', 'tool_result', { summary: 'exit code 1', toolUseIds: ['r1'] });
+  await toolEvent(load, 's-residue', 'tool_use', {
+    toolUseId: 'r2', toolName: 'edit', input: { file_path: 'C:/proj/app.py' },
+  });
+  await toolEvent(load, 's-residue', 'tool_use', {
+    toolUseId: 'r3', toolName: 'bash', input: { command: 'cd "C:/proj" && pytest -q tests/test_x.py' },
+  });
+  await toolEvent(load, 's-residue', 'tool_result', { summary: 'done', toolUseIds: ['r3'] });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+
+  const raw = load.dataDir.get('memory/local.json');
+  if (raw) {
+    const parsed = JSON.parse(raw);
+    const total = Object.values(parsed.scopes).reduce((all, scope) => all + scope.entries.length, 0);
+    assert.equal(total, 0, 'a credential-looking entry must be dropped, not stored');
+    assert.doesNotMatch(raw, /9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c/);
+  }
+});
+
+test('a failure without a known project is not recorded at all', async () => {
+  // 审核原话：「无法确定项目时还可能跨项目复用」。认不出项目 = 没有归属 = 不落盘。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await toolEvent(load, 's-noproject', 'tool_use', {
+    toolUseId: 'n1', toolName: 'bash', input: { command: 'pytest -q tests/test_x.py' },
+  });
+  await toolEvent(load, 's-noproject', 'tool_result', { summary: 'exit code 1', toolUseIds: ['n1'] });
+  await toolEvent(load, 's-noproject', 'tool_use', {
+    toolUseId: 'n2', toolName: 'edit', input: { file_path: 'app.py' },
+  });
+  await toolEvent(load, 's-noproject', 'tool_use', {
+    toolUseId: 'n3', toolName: 'bash', input: { command: 'pytest -q tests/test_x.py' },
+  });
+  await toolEvent(load, 's-noproject', 'tool_result', { summary: 'done', toolUseIds: ['n3'] });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+
+  const raw = load.dataDir.get('memory/local.json');
+  if (raw) {
+    const parsed = JSON.parse(raw);
+    const total = Object.values(parsed.scopes).reduce((all, scope) => all + scope.entries.length, 0);
+    assert.equal(total, 0, 'without a project there is nothing to file the lesson under');
+  }
+});
+
+test('the local lesson is only handed to the model of the session it belongs to', async () => {
+  // 审核的第三条：这些内容会交给本次会话选定的模型——所以它必须先过滤，再交给模型。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await feedClosedLoop(load, 's-owner', 'c');
+  // 另一个项目（没有同一个绝对路径）拿不到这一条。
+  await toolEvent(load, 's-other', 'tool_use', {
+    toolUseId: 'o1', toolName: 'bash', input: { command: 'cd "D:/elsewhere" && pytest -q tests/test_x.py' },
+  });
+  await toolEvent(load, 's-other', 'tool_result', { summary: 'exit code 1', toolUseIds: ['o1'] });
+  const verdict = await composeVerdict(load, 'h-other', 's-other', '这个测试又挂了');
+  assert.ok(verdict, 'the hook must be answered');
+  assert.doesNotMatch(verdictText(verdict), /你自己上次的排障经验/,
+    'a lesson must not cross project boundaries');
+});

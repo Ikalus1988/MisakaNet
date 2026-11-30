@@ -21,7 +21,7 @@ const FETCH_TIMEOUT_MS = 45000;
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.5.28';
+const PLUGIN_VERSION = '1.5.29';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -208,6 +208,130 @@ const REDACT_RULES = [
     replacement: '<REDACTED:private_ip>',
   },
 ];
+
+/*
+ * A 层（本地私有经验）专用的**凭据**规则表。
+ *
+ * 为什么另起一张表，而不是直接用 REDACT_RULES：那张表会把**路径**也换成 <PATH>——
+ * 对「发给网络的上报原文」是对的（路径不该出去），对「只留在本机的经验」却是净损失：
+ * 一条经验的灵魂就是「动了哪个文件、跑��哪条命令」。所以这里只换掉**凭据**，
+ * 路径留着（它只在这台机器上，而且 agent 本来就在工具调用里看见它）。
+ *
+ * `credential_arg` 是这张表的关键一条：市场审核的原话是「宿主现有脱敏不能覆盖所有凭据形式
+ * （例如空格分隔的密码参数）」。`--password hunter2` 这种写法在 key=value 那一族规则里
+ * 是看不见的，所以单独加一条。
+ */
+const SECRET_RULES = [
+  {
+    id: 'private_key',
+    pattern: '-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\s\S]*?-----END(?: RSA | EC | OPENSSH )?PRIVATE KEY-----',
+    flags: 'gi',
+    replacement: '[REDACTED:private_key]',
+  },
+  {
+    id: 'slack_token',
+    pattern: 'xox[bpras]-[a-zA-Z0-9\-]{10,}',
+    flags: 'g',
+    replacement: '[REDACTED:slack_token]',
+  },
+  {
+    id: 'aws_key',
+    pattern: '(?:AKIA|ABIA|ACCA|ASIA)[A-Z0-9]{16}',
+    flags: 'g',
+    replacement: '[REDACTED:aws_key]',
+  },
+  {
+    id: 'github_token',
+    pattern: '(?<![A-Za-z0-9])(?:ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9]{10,}',
+    flags: 'g',
+    replacement: '[REDACTED:github_token]',
+  },
+  {
+    id: 'api_key',
+    pattern: '(?<![A-Za-z0-9])(?:sk|pk|rk|ak)[_-][A-Za-z0-9]{10,}',
+    flags: 'g',
+    replacement: '[REDACTED:api_key]',
+  },
+  {
+    id: 'bearer_token',
+    pattern: '(?<![A-Za-z0-9])(?:Bearer|Authorization)\s+[A-Za-z0-9\-._~+/]{6,}=*',
+    flags: 'gi',
+    replacement: '[REDACTED:bearer_token]',
+  },
+  {
+    id: 'credential',
+    pattern: '(?:password|passwd|secret|token|api[_-]?key|apikey|database[_-]?url)\s*[:=]\s*\S+',
+    flags: 'gi',
+    replacement: '[REDACTED:credential]',
+  },
+  {
+    id: 'credential_arg',
+    pattern: '(?<![A-Za-z0-9_])--?(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|access[-_]?key|private[-_]?key)(?:[=\s]+)["\']?[^\s"\'`]+',
+    flags: 'gi',
+    replacement: '[REDACTED:credential]',
+  },
+  {
+    id: 'url_credential',
+    pattern: '://[^:]+:[^@]+@[^\s]+',
+    flags: 'g',
+    replacement: '://[REDACTED:url_credential]@host',
+  },
+  {
+    id: 'card_number',
+    pattern: '\b(?:\d{13,19}|\d{4}(?:[ -]\d{4}){3}[ -]\d{1,3}|\d{4}(?:[ -]\d{4}){3}|\d{4}(?:[ -]\d{4}){2}[ -]\d{1,4}|\d{4}[ -]\d{6}[ -]\d{4,5})\b',
+    flags: 'g',
+    replacement: '[REDACTED:card_number]',
+  },
+  {
+    id: 'email',
+    pattern: '[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]*)*\.[A-Za-z]{2,}',
+    flags: 'g',
+    replacement: '<REDACTED:email>',
+  },
+];
+
+const COMPILED_SECRET_RULES = SECRET_RULES.map((rule) => ({
+  ...rule,
+  regex: new RegExp(rule.pattern, rule.flags),
+}));
+
+/** 只换掉凭据，路径留着。永不抛错。 */
+function redactSecrets(text) {
+  let out = String(text == null ? '' : text);
+  for (const rule of COMPILED_SECRET_RULES) {
+    try {
+      out = out.replace(rule.regex, rule.replacement);
+    } catch (error) {
+      /* 一条规则坏了就跳过它 */
+    }
+  }
+  return out;
+}
+
+/*
+ * 脱敏之后**仍然**看着像秘密的东西：宁可整条丢掉，也不能把它存到本机再交给模型。
+ * 规则表能换掉它认识的每一种形式；这一组是给「表没覆盖到的」兜底的。
+ */
+const SECRET_RESIDUE_RULES = [
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----/i,
+  /(?<![A-Za-z0-9_])(?:password|passwd|secret|token|api[-_]?key|apikey|access[-_]?key|private[-_]?key)\s*[:=]\s*\S{4,}/i,
+  /(?<![A-Za-z0-9_])--?(?:password|passwd|pwd|secret|token|api[-_]?key)\s+\S{4,}/i,
+  /\b[A-Za-z0-9+/]{32,}={0,2}\b/,
+  /\b[0-9a-f]{32,}\b/i,
+];
+
+/** 这段文字里还有没有像凭据的东西？有就别存、也别注入。 */
+function looksLikeSecret(text) {
+  const value = String(text == null ? '' : text);
+  for (const rule of SECRET_RESIDUE_RULES) {
+    try {
+      if (rule.test(value)) return true;
+    } catch (error) {
+      /* 一条规则坏了就当它没命中 */
+    }
+  }
+  return false;
+}
 
 const COMPILED_REDACT_RULES = REDACT_RULES.map((rule) => ({
   ...rule,
@@ -1362,9 +1486,7 @@ const MEMORY_MAX_SCOPES = 20;     // 项目分片上限
 const MEMORY_WINDOW = 12;         // 闭环检测的滑动窗口（工具事件条数）
 const MEMORY_ENTRY_MAX = 400;     // 单条注入上限（字符）
 const MEMORY_INJECT_PROJECT = 4;  // 本项目最多注入几条
-const MEMORY_INJECT_GLOBAL = 1;   // 跨项目通用坑最多注入几条
 const MEMORY_INJECT_MAX = 2000;   // 整段注入上限（字符）
-const MEMORY_SCOPE_GLOBAL = '_global';
 
 const memoryState = { loaded: false, scopes: {}, clearedAt: 0 };
 
@@ -1631,12 +1753,11 @@ function pruneMemory() {
     }
     total += memoryEntries(key).length;
   }
-  // 条目太多时，从最旧的项目分片开始整片淘汰（全局那份最后动）。
+  // 条目太多时，从最旧的项目分片开始整片淘汰。
   while (total > MEMORY_MAX_ENTRIES && Object.keys(memoryState.scopes).length > 1) {
     let oldest = '';
     let oldestAt = Infinity;
     for (const key of Object.keys(memoryState.scopes)) {
-      if (key === MEMORY_SCOPE_GLOBAL) continue;
       const entries = memoryEntries(key);
       const newest = entries.length ? Number(entries[0].updatedAt) || 0 : 0;
       if (newest < oldestAt) {
@@ -1652,7 +1773,6 @@ function pruneMemory() {
     let oldest = '';
     let oldestAt = Infinity;
     for (const key of Object.keys(memoryState.scopes)) {
-      if (key === MEMORY_SCOPE_GLOBAL) continue;
       const newest = Number(memoryState.scopes[key].updatedAt) || 0;
       if (newest < oldestAt) {
         oldestAt = newest;
@@ -1736,22 +1856,37 @@ function noteSessionScope(session, workdir, paths) {
 
 /** 闭环成立 → 落一条 A 层经验（同一个报错签名就更新，不重复堆条目）。 */
 async function recordMemoryEntry(session, loop) {
-  const paths = (loop.write.files || []).slice();
-  const scope = session.scope || { key: MEMORY_SCOPE_GLOBAL, dir: '' };
-  const scopeKey = scope.key || MEMORY_SCOPE_GLOBAL;
-  const errorSig = normalizeErrorSig(loop.fail.text || '');
+  /*
+   * 三条硬约束（市场审核 2026-12-01 的退回意见）：
+   * ① **认不出项目就不记**——「无法确定项目时还可能跨项目复用」。这一版的形状是：
+   *    一条经验只属于一个项目；认不出项目 = 没有归属 = 不落盘、不注入。
+   * ② **保存前先过滤凭据**——「请在保存和注入前过滤凭据」。命令原文里可能有
+   *    `--password 这样的空格分隔参数，宿主的脱敏不覆盖这一类，所以插件自己来。
+   * ③ **它会进模型上下文**——所以过滤必须在「交给模型」之前完成，而不是事后再说。
+   */
+  const scope = session.scope;
+  if (!scope || !scope.key) return;
+  const scopeKey = scope.key;
+  const errorSig = normalizeErrorSig(redactSecrets(loop.fail.text || ''));
   if (!errorSig) return;
   const entry = {
     id: 'a' + hashScope(scopeKey + '|' + errorSig),
     error_sig: errorSig,
-    target_scope: paths.slice(0, 5),
-    working_approach: clipFragment(loop.write.cmd || '', MEMORY_ENTRY_MAX),
-    anti_pattern: clipFragment(loop.fail.cmd || loop.fail.text || '', MEMORY_ENTRY_MAX),
-    verify_cmd: clipFragment(loop.verify.cmd || '', 200),
+    // 路径保留（它就是「动了哪个文件」这条信息）；路径里若藏着凭据，下面那关会拦下整条。
+    target_scope: (loop.write.files || []).slice(0, 5),
+    working_approach: clipFragment(redactSecrets(loop.write.cmd || ''), MEMORY_ENTRY_MAX),
+    anti_pattern: clipFragment(redactSecrets(loop.fail.cmd || loop.fail.text || ''), MEMORY_ENTRY_MAX),
+    verify_cmd: clipFragment(redactSecrets(loop.verify.cmd || ''), 200),
     createdAt: Date.now(),
     updatedAt: Date.now(),
     hits: 0,
   };
+  // 脱敏之后仍然看着像凭据 → 整条丢掉。宁可没有这条经验，也不能把凭据存到本机再交给模型。
+  if (looksLikeSecret(entry.error_sig) || looksLikeSecret(entry.working_approach)
+    || looksLikeSecret(entry.anti_pattern) || looksLikeSecret(entry.verify_cmd)
+    || entry.target_scope.some((file) => looksLikeSecret(file))) {
+    return;
+  }
   if (!memoryState.scopes[scopeKey]) {
     memoryState.scopes[scopeKey] = { dir: scope.dir || '', updatedAt: Date.now(), entries: [] };
   }
@@ -1784,9 +1919,10 @@ async function maybeRecordClosedLoop(session) {
 
 /** 注入用的经验条目：只给「对得上的」——同一个坑、同一批文件、或者这次消息里提到了它。 */
 function pickMemoryEntries(session, userText) {
-  const scopeKey = (session.scope && session.scope.key) || MEMORY_SCOPE_GLOBAL;
-  const project = memoryEntries(scopeKey);
-  const global = memoryEntries(MEMORY_SCOPE_GLOBAL);
+  // 只给**当前项目**的经验：认不出项目就没有归属，也就没有可给的东西（不跨项目复用）。
+  const scope = session.scope;
+  if (!scope || !scope.key) return [];
+  const project = memoryEntries(scope.key);
   const failureText = (session.failures || []).map((item) => item.text).join(' ');
   const windowFiles = memoryWindow(session).reduce((all, item) => all.concat(item.files || []), []);
   const score = (entry) => {
@@ -1799,20 +1935,22 @@ function pickMemoryEntries(session, userText) {
     }
     return value;
   };
-  const rank = (list) => list
+  return project
     .map((entry) => ({ entry, score: score(entry) }))
     .filter((item) => item.score > 0)
     .sort((a, b) => (b.score - a.score) || ((Number(b.entry.updatedAt) || 0) - (Number(a.entry.updatedAt) || 0)))
-    .map((item) => item.entry);
-  return rank(project).slice(0, MEMORY_INJECT_PROJECT).concat(rank(global).slice(0, MEMORY_INJECT_GLOBAL));
+    .map((item) => item.entry)
+    .slice(0, MEMORY_INJECT_PROJECT);
 }
 
 function formatMemoryEntry(entry) {
   const parts = [];
-  const sig = clipFragment(entry.error_sig || '', 100);
-  const approach = clipFragment(entry.working_approach || '', 120);
-  const anti = clipFragment(entry.anti_pattern || '', 80);
-  const verify = clipFragment(entry.verify_cmd || '', 60);
+  // 交给模型之前再过一遍：存的时候过滤过，但库里可能有旧版本写的条目。
+  const sig = clipFragment(redactSecrets(entry.error_sig || ''), 100);
+  const approach = clipFragment(redactSecrets(entry.working_approach || ''), 120);
+  const anti = clipFragment(redactSecrets(entry.anti_pattern || ''), 80);
+  const verify = clipFragment(redactSecrets(entry.verify_cmd || ''), 60);
+  if (looksLikeSecret(sig) || looksLikeSecret(approach) || looksLikeSecret(anti) || looksLikeSecret(verify)) return '';
   if (sig) parts.push('上次遇到「' + sig + '」');
   if (approach) parts.push('当时的改法：' + approach);
   if (anti) parts.push('没用的改法：' + anti);
