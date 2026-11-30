@@ -169,7 +169,7 @@ def test_cli_checks_more_than_the_lesson_metric(tmp_path):
 
     stale = subprocess.run([sys.executable, str(SCRIPT), "--check", "--metric", "domains",
                             "--root", str(tmp_path)],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert stale.returncode == 1, stale.stdout + stale.stderr
     assert "domain-count SSOT drift" in stale.stderr, stale.stderr
 
@@ -227,9 +227,13 @@ def test_cli_check_passes_on_this_repo():
     # PYTHONIOENCODING: the CLI prints ✅/❌, and on Windows a pipe defaults to the
     # locale codec (cp1252) — the child would die with UnicodeEncodeError and this
     # gate would look red for a reason that has nothing to do with counts.
+    # `encoding=` on this side too: the child writes UTF-8 (it fixes its own streams), and a
+    # locale decoder turns that into mojibake — or, on a strict codec, into a reader-thread
+    # `UnicodeDecodeError` that never reaches the caller, so `stdout`/`stderr` come back empty.
     env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     proc = subprocess.run([sys.executable, str(SCRIPT), "--check"],
-                          cwd=REPO, capture_output=True, text=True, env=env)
+                          cwd=REPO, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", env=env)
     assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
