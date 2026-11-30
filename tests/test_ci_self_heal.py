@@ -149,7 +149,7 @@ class TestFailureClassification(unittest.TestCase):
                 "        break\n"
                 "print(result)\n"
             )
-            result = subprocess.run([sys.executable, "-c", py_code], capture_output=True, text=True)
+            result = subprocess.run([sys.executable, "-c", py_code], capture_output=True, text=True, encoding="utf-8", errors="replace")
             return result.stdout.strip()
         finally:
             os.unlink(log_file)

@@ -313,7 +313,7 @@ def _run_guard(tmp_path: Path, package_version: str, **env: str) -> subprocess.C
     # (2026-09-30 — the first version of these tests reported exactly that on three Windows legs).
     shell = require_posix_shell()
     return subprocess.run([shell, str(script)], cwd=tree, env=environment,
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
 def test_a_release_whose_version_the_tree_does_not_carry_fails_the_job(tmp_path):
@@ -400,7 +400,7 @@ def _run_skip_step(tmp_path: Path, stdout: str, exit_code: int = 0) -> tuple[int
     }
     shell = require_posix_shell()
     proc = subprocess.run([shell, str(script)], cwd=tmp_path, env=environment,
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
     return proc.returncode, proc.stdout, output.read_text(encoding="utf-8")
 
 
@@ -542,7 +542,7 @@ def _run_identity_step(tmp_path: Path, **env: str):
     environment = {"PATH": f"{bin_dir}:{os.environ['PATH']}", "HOME": os.environ.get("HOME", "")}
     environment.update(env)
     shell = require_posix_shell()
-    return subprocess.run([shell, str(script)], cwd=tmp_path, env=environment, capture_output=True, text=True)
+    return subprocess.run([shell, str(script)], cwd=tmp_path, env=environment, capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
 def test_the_identity_step_accepts_oidc_when_no_token_is_present(tmp_path):
@@ -769,7 +769,7 @@ def _run_publish_step(tmp_path: Path, view_output: str, version: str = "3.7.0",
         environment["FAKE_NPM_VIEW_LATE_AFTER"] = str(view_late_after)
         environment["FAKE_NPM_VIEW_COUNTER"] = str(tmp_path / "view-counter")
     return subprocess.run([require_posix_shell(), str(script)], cwd=tree, env=environment,
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
 def test_a_staged_publish_is_not_reported_as_success(tmp_path):

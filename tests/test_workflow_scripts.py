@@ -18,7 +18,7 @@ def run_checker(content: str) -> tuple[int, str]:
         wf.write_text(content, encoding="utf-8")
         result = subprocess.run(
             [sys.executable, str(SCRIPT), str(wf)],
-            capture_output=True, text=True, timeout=10
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10
         )
         return result.returncode, result.stdout + result.stderr
 
@@ -194,7 +194,7 @@ def test_missing_pyyaml_is_reported_instead_of_misread_as_w1():
                       "    steps:\n      - run: echo hi\n", encoding="utf-8")
         env = dict(os.environ, PYTHONPATH=tmp)
         result = subprocess.run([sys.executable, str(SCRIPT), str(wf)],
-                                capture_output=True, text=True, timeout=10, env=env)
+                                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10, env=env)
     assert result.returncode == 2, result.stdout + result.stderr
     assert "PyYAML is required" in result.stderr
     assert "W1-yaml" not in result.stdout, "a missing dependency must not be reported as a finding"
@@ -212,7 +212,7 @@ def test_a_path_that_resolves_to_nothing_is_not_reported_as_a_clean_check():
     """
     result = subprocess.run(
         [sys.executable, str(SCRIPT), ".github/workflows/does-not-exist.yml"],
-        capture_output=True, text=True, timeout=10,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
     )
     assert result.returncode == 2, result.stdout + result.stderr
     assert "no such file or directory" in result.stderr, result.stderr
@@ -223,7 +223,7 @@ def test_an_empty_directory_is_also_refused():
     """A directory that resolves but holds no workflow is the same absence, one step later."""
     with tempfile.TemporaryDirectory() as tmp:
         result = subprocess.run(
-            [sys.executable, str(SCRIPT), tmp], capture_output=True, text=True, timeout=10,
+            [sys.executable, str(SCRIPT), tmp], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
         )
     assert result.returncode == 2, result.stdout + result.stderr
     assert "no workflow" in result.stderr, result.stderr
@@ -237,7 +237,7 @@ def test_one_unresolvable_path_does_not_hide_the_ones_that_resolved():
                       "    steps:\n      - run: echo hi\n", encoding="utf-8")
         result = subprocess.run(
             [sys.executable, str(SCRIPT), str(wf), ".github/workflows/nope.yml"],
-            capture_output=True, text=True, timeout=10,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
         )
     assert result.returncode == 2, result.stdout + result.stderr
     assert "nope.yml" in result.stderr

@@ -105,6 +105,7 @@ def git(repo: Path, *args: str) -> str:
         ["git", "-C", str(repo), *args],
         capture_output=True,
         text=True,
+        encoding="utf-8", errors="replace",
         check=True,
     ).stdout
 

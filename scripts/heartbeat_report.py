@@ -1117,7 +1117,7 @@ def fetch_pull_requests() -> tuple[list[dict] | None, str]:
     result = subprocess.run(
         ["gh", "pr", "list", "--repo", "Ikalus1988/MisakaNet", "--state", "all", "--limit", "300",
          "--json", "number,author,state,createdAt,mergedAt,closedAt,labels"],
-        capture_output=True, text=True, check=False,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
     )
     if result.returncode != 0:
         return None, (result.stderr or "gh pr list failed").strip().splitlines()[0][:200]
@@ -1165,7 +1165,7 @@ def fetch_counter_rows(day: str) -> list[dict]:
            f"AND scope IN ('{TRAFFIC_SCOPE}', '{GAP_SCOPE}', '{HELPFUL_SOURCE_SCOPE}');")
     result = subprocess.run(
         ["wrangler", "d1", "execute", OPS_DB, "--remote", "--json", "--command", sql],
-        cwd=REPO_ROOT / "workers", capture_output=True, text=True, check=False,
+        cwd=REPO_ROOT / "workers", capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
     )
     if result.returncode != 0:
         raise RuntimeError(wrangler_failure(result.stdout, result.stderr))
@@ -1198,7 +1198,7 @@ def fetch_counters_freshness() -> dict | None:
     """Ask `OPS_DB` how old the counters table is; raises so `collect` can record the reason."""
     result = subprocess.run(
         ["wrangler", "d1", "execute", OPS_DB, "--remote", "--json", "--command", COUNTERS_META_SQL],
-        cwd=REPO_ROOT / "workers", capture_output=True, text=True, check=False,
+        cwd=REPO_ROOT / "workers", capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
     )
     if result.returncode != 0:
         raise RuntimeError(wrangler_failure(result.stdout, result.stderr))
@@ -1222,7 +1222,7 @@ def fetch_retrieval_counts(day: str) -> dict[str, int]:
            f"GROUP BY day ORDER BY day;")
     result = subprocess.run(
         ["wrangler", "d1", "execute", MAIN_DB, "--remote", "--json", "--command", sql],
-        cwd=REPO_ROOT / "workers", capture_output=True, text=True, check=False,
+        cwd=REPO_ROOT / "workers", capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
     )
     if result.returncode != 0:
         raise RuntimeError(wrangler_failure(result.stdout, result.stderr))
@@ -1283,7 +1283,7 @@ def fetch_intake_bot_counts(day: str) -> dict[str, int] | None:
            "GROUP BY ua ORDER BY count DESC;")
     result = subprocess.run(
         ["wrangler", "d1", "execute", MAIN_DB, "--remote", "--json", "--command", sql],
-        cwd=REPO_ROOT / "workers", capture_output=True, text=True, check=False,
+        cwd=REPO_ROOT / "workers", capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
     )
     if result.returncode != 0:
         return None
@@ -1308,7 +1308,7 @@ def fetch_e4_density() -> dict | None:
     # database and must not be changed with this one.
     result = subprocess.run(
         ["wrangler", "d1", "execute", OPS_DB, "--remote", "--json", "--command", E4_SQL],
-        cwd=REPO_ROOT / "workers", capture_output=True, text=True, check=False,
+        cwd=REPO_ROOT / "workers", capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
     )
     if result.returncode != 0:
         raise RuntimeError(wrangler_failure(result.stdout, result.stderr))

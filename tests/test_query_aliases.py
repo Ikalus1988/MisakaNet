@@ -115,7 +115,7 @@ def test_aliases_are_grounded_in_the_repository(table):
             # assertion below is a subprocess and not a `Path.exists()`.
             tracked = subprocess.run(
                 ["git", "ls-files", "--error-unmatch", "--", ev["file"]],
-                cwd=REPO, capture_output=True, text=True)
+                cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace")
             assert tracked.returncode == 0, (
                 f"{e['alias']!r}: {label} cites {ev['file']!r}, which git does not track — "
                 "evidence has to be reproducible from a clean checkout")
@@ -256,7 +256,7 @@ def test_longest_alias_wins(table):
 
 def _run(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, str(REPO / "scripts" / "expand_query.py"), *args],
-                          capture_output=True, text=True, cwd=str(REPO))
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=str(REPO))
 
 
 def test_cli_check_passes_on_the_real_table():

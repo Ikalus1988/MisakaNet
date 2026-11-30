@@ -7,9 +7,11 @@ behaviour to drift.
 """
 from __future__ import annotations
 
+from misakanet.console import force_utf8_streams
 from misakanet.server import main
 
 __all__ = ["main"]
 
 if __name__ == "__main__":
+    force_utf8_streams()
     raise SystemExit(main())

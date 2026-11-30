@@ -101,7 +101,7 @@ def conflicts_from_merge_tree(base: str, head: str) -> tuple[list[str], str]:
     """Paths git reports as conflicting between `base` and `head`, or a reason it could not tell."""
     result = subprocess.run(
         ["git", "merge-tree", "--write-tree", "--name-only", "--no-messages", base, head],
-        cwd=REPO, capture_output=True, text=True, check=False)
+        cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
     if result.returncode not in (0, 1):
         return [], (result.stderr or "git merge-tree failed").strip().splitlines()[0][:200]
     # With --write-tree, output line 1 is the tree id (or a conflict marker), then the conflicted names.
@@ -120,7 +120,7 @@ def _fetch_pull_request_ref(number: int) -> str:
     """Make `origin/pr-<n>` exist, so a fork PR's head can be compared with the base."""
     ref = f"refs/remotes/origin/pr-{number}"
     subprocess.run(["git", "fetch", "--quiet", "origin", f"pull/{number}/head:{ref}"],
-                   cwd=REPO, capture_output=True, text=True, check=False, env=_ENV)
+                   cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, env=_ENV)
     return f"origin/pr-{number}"
 
 
@@ -129,7 +129,7 @@ def pr_facts(number: int) -> tuple[dict | None, str]:
     result = subprocess.run(
         ["gh", "pr", "view", str(number), "--json",
          "files,headRefName,baseRefName,maintainerCanModify,mergeable"],
-        cwd=REPO, capture_output=True, text=True, check=False, env=_ENV)
+        cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, env=_ENV)
     if result.returncode != 0:
         return None, (result.stderr or "gh pr view failed").strip().splitlines()[0][:200]
     try:

@@ -88,7 +88,7 @@ def _resolve_in_subprocess(import_stmt: str, env_overrides: dict[str, str]) -> s
         "import sys; sys.path.insert(0, %r)\n%s\nprint(path)\n" % (str(REPO), import_stmt)
     )
     result = subprocess.run([sys.executable, "-c", code], cwd=REPO, env=env,
-                            capture_output=True, text=True, timeout=120)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
     assert result.returncode == 0, f"resolving the path failed:\n{result.stderr[-500:]}"
     return result.stdout.strip().splitlines()[-1]
 
@@ -208,7 +208,7 @@ def test_a_redirected_run_leaves_the_count_surfaces_alone(tmp_path):
     env = {k: v for k, v in os.environ.items() if k not in ENV_VARS}
     env["MISAKANET_LESSONS_INDEX"] = str(target)
     result = subprocess.run([sys.executable, "-c", code], cwd=REPO, env=env,
-                            capture_output=True, text=True, timeout=300)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, f"the redirected run failed:\n{result.stderr[-600:]}"
     assert target.exists(), "the redirected run wrote no index at all"
     assert "count markers not refreshed" in result.stdout, (
@@ -285,7 +285,7 @@ def test_the_redirected_files_are_actually_written_to(tmp_path):
         "_log_search_gap('sentinel-query-for-the-isolation-test', 'unit-test')\n" % (str(target), str(REPO))
     )
     result = subprocess.run([sys.executable, "-c", code], cwd=REPO, capture_output=True,
-                            text=True, timeout=120)
+                            text=True, encoding="utf-8", errors="replace", timeout=120)
     assert result.returncode == 0, result.stderr[-400:]
     assert target.exists(), "the gap log wrote nothing at all under an override"
     rows = [json.loads(line) for line in target.read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -301,7 +301,7 @@ def test_the_directly_runnable_smoke_script_isolates_itself():
     env = {k: v for k, v in os.environ.items() if k not in ENV_VARS}
     before = (digest(GAP_LOG), digest(QUEUE))
     result = subprocess.run([sys.executable, str(REPO / "tests" / "test_mcp_server.py")],
-                            cwd=REPO, env=env, capture_output=True, text=True, timeout=300)
+                            cwd=REPO, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode in (0, 1), f"the smoke script crashed: {result.stderr[-400:]}"
     assert (digest(GAP_LOG), digest(QUEUE)) == before, (
         "running tests/test_mcp_server.py directly wrote into the repository's data files; that script "

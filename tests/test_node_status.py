@@ -82,7 +82,7 @@ def test_the_counter_file_is_not_read_or_written_any_more():
 
 
 def test_the_cli_has_no_mirror_mode():
-    proc = subprocess.run([sys.executable, str(SCRIPT), "--help"], capture_output=True, text=True)
+    proc = subprocess.run([sys.executable, str(SCRIPT), "--help"], capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert proc.returncode == 0, proc.stderr
     assert "--mirror" not in proc.stdout, (
         "`--mirror` is an accepted flag again, but the file it wrote is gone — the mode would either "
@@ -105,7 +105,7 @@ def test_cli_reports_unavailable_instead_of_a_number(tmp_path):
     """The endpoint unreachable: exit 1, and no counter in the output."""
     result = subprocess.run(
         [sys.executable, str(SCRIPT), "--json", "--url", "http://127.0.0.1:9/counter"],
-        capture_output=True, text=True, cwd=tmp_path)
+        capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=tmp_path)
     assert result.returncode == 1, result.stdout + result.stderr
     assert "no local fallback" in result.stderr, result.stderr
     assert "Node Counter" not in result.stdout

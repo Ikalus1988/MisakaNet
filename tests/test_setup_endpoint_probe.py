@@ -59,7 +59,7 @@ def _env(proxy: str = "", **extra: str) -> dict:
 def run(home: Path, *flags: str, env: dict) -> subprocess.CompletedProcess:
     return subprocess.run(
         ["node", str(CLI), "--home", str(home), *flags],
-        capture_output=True, text=True, env=env, timeout=120,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=120,
     )
 
 

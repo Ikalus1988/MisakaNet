@@ -61,6 +61,9 @@ _SECRET_PATTERNS = [
     r"eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]+",
 ]
 import re
+
+from misakanet.console import force_utf8_streams
+
 _REDACT_RE = re.compile("|".join(_SECRET_PATTERNS), re.IGNORECASE)
 
 
@@ -132,6 +135,7 @@ def _write_draft(tombstone: dict, drafts_dir: Path) -> Path:
 
 
 def main(argv: list[str] | None = None, *, search=None):
+    force_utf8_streams()
     parser = argparse.ArgumentParser(
         description="misakanet.guard — 跨语言进程崩溃 Sidecar（纯标准库）",
         epilog="示例: python3 -m misakanet.guard --to-draft -- node app.js",
@@ -166,6 +170,7 @@ def main(argv: list[str] | None = None, *, search=None):
             stdout=sys.stdout,
             stderr=subprocess.PIPE,
             text=True,
+            encoding="utf-8",
             errors="replace",
         )
     except FileNotFoundError:

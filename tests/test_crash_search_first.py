@@ -549,7 +549,7 @@ def test_the_handler_runs_as_a_process(tmp_path):
     result = subprocess.run(
         [sys.executable, str(REPO / "scripts" / "fatal_guard_handler.py"),
          "--offline", "--drafts-dir", str(tmp_path), json.dumps(NODE_PAYLOAD)],
-        capture_output=True, text=True, env=env, cwd=str(REPO), timeout=60)
+        capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, cwd=str(REPO), timeout=60)
 
     assert result.returncode == 0, result.stderr
     assert "检索未完成" in result.stdout

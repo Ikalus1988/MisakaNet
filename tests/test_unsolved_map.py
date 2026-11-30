@@ -104,7 +104,7 @@ class TestUnsolvedMapBehaviour(unittest.TestCase):
     def test_node_unit_tests_pass(self):
         result = subprocess.run(
             ["node", "--test", str(NODE_TESTS)],
-            cwd=REPO_ROOT, capture_output=True, text=True, timeout=300,
+            cwd=REPO_ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300,
         )
         self.assertEqual(result.returncode, 0, result.stdout[-4000:] + result.stderr[-2000:])
 

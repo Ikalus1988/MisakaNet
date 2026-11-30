@@ -18,6 +18,11 @@ import sqlite3
 import sys
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OKF = REPO_ROOT / "data" / "okf"
 DEFAULT_DB = REPO_ROOT / "data" / "sag.db"
@@ -238,6 +243,7 @@ def search(db_path: Path, query: str, domain: str | None = None, top: int = 5) -
 
 
 def main():
+    force_utf8_streams()
     parser = argparse.ArgumentParser(description="SAG-Lite: SQLite FTS5 search for MisakaNet")
     parser.add_argument("--okf", type=str, default=str(DEFAULT_OKF), help="OKF bundle directory")
     parser.add_argument("--output", type=str, default=str(DEFAULT_DB), help="SQLite database path")

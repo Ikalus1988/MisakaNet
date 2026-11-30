@@ -24,7 +24,7 @@ SCRIPT = REPO / "scripts" / "bounty_tasks.py"
 
 
 def _run(*args: str) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True)
+    return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
 def test_every_scorer_moves_in_both_directions():

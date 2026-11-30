@@ -284,7 +284,7 @@ def test_an_existing_corpus_lesson_is_advisory_not_failing():
 
     proc = subprocess.run(
         [sys.executable, str(REPO / "scripts" / "lesson_gate.py"), str(EXISTING_LESSON)],
-        cwd=REPO, capture_output=True, text=True, timeout=180,
+        cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180,
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "WARN" in proc.stdout, proc.stdout

@@ -17,6 +17,11 @@
 import json, re, sys, os, subprocess, hashlib
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO = Path(__file__).resolve().parent.parent
 LESSONS = REPO / "lessons"
 CONTRIB = LESSONS / "contrib"
@@ -240,7 +245,7 @@ def commit_and_push(files: list[Path], message: str | None):
 
     result = subprocess.run(
         ["git", "commit", "-s", "-m", msg],
-        cwd=REPO, capture_output=True, text=True
+        cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace"
     )
     if result.returncode != 0:
         print(yellow(f"  ⚠️ commit 可能无变更: {result.stderr.strip()}"))
@@ -257,7 +262,7 @@ def commit_and_push(files: list[Path], message: str | None):
                        env={**os.environ, "GIT_ASKPASS": "echo"})
         result = subprocess.run(
             ["git", "push", "origin", "main"],
-            cwd=REPO, capture_output=True, text=True,
+            cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace",
             env={**os.environ, "GIT_ASKPASS": "echo"}
         )
         if result.returncode == 0:
@@ -269,6 +274,7 @@ def commit_and_push(files: list[Path], message: str | None):
 
 
 def main():
+    force_utf8_streams()
     if len(sys.argv) < 2:
         print(__doc__)
         sys.exit(1)

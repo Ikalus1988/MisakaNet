@@ -412,7 +412,7 @@ def load_token(environ=None, gcloud: str | None = None, credentials: str | None 
     binary = gcloud or env.get("GCLOUD") or "gcloud"
     try:
         out = subprocess.run([binary, "auth", "print-access-token"],
-                             capture_output=True, text=True, check=True)
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", check=True)
     except FileNotFoundError:
         raise SystemExit("error: no GSC_ACCESS_TOKEN, and `gcloud` is not on PATH "
                          "(install it or set GSC_ACCESS_TOKEN)")

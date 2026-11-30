@@ -101,7 +101,7 @@ def stub_url():
 def run(base: str, out: pathlib.Path, *extra: str) -> subprocess.CompletedProcess:
     return subprocess.run(
         [sys.executable, str(SCRIPT), "--base", base, "--out", str(out), *extra],
-        capture_output=True, text=True,
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
     )
 
 
@@ -346,7 +346,7 @@ def run_bootstrap(repo: pathlib.Path, out: pathlib.Path, *extra: str) -> subproc
     return subprocess.run(
         [sys.executable, str(SCRIPT), "--from-committed-snapshots", "--repo", str(repo),
          "--out", str(out), *extra],
-        capture_output=True, text=True,
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
     )
 
 

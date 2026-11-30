@@ -992,7 +992,7 @@ def test_the_coverage_target_rule_can_go_red():
     assert problem and "not on CLIENT_TARGETS" in problem, problem
     # (c) The pinned bytes, which carry neither half.
     showed = subprocess.run(["git", "show", f"{COVERAGE_PRE_FIX_SHA}:lib/client.js"],
-                            cwd=REPO, capture_output=True, text=True, timeout=60)
+                            cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     if showed.returncode != 0:
         pytest.skip("this clone does not carry " + COVERAGE_PRE_FIX_SHA[:12]
                     + "; use a full clone to replay the red proof")
@@ -1364,6 +1364,7 @@ def _run_client_apply(client_file: Path) -> dict:
     done = subprocess.run([NODE, "--input-type=module", "-e", ""] if False else
                           [NODE, "-e", CLIENT_APPLY_HARNESS],
                           capture_output=True, text=True, timeout=120,
+                          encoding="utf-8", errors="replace",
                           env={**os.environ, "CLIENT_FILE": str(client_file)})
     assert done.returncode == 0, done.stderr[-500:]
     return json.loads(done.stdout.strip().splitlines()[-1])

@@ -58,6 +58,11 @@ from infer_evidence_level import infer_evidence_level  # noqa: E402
 # choices from the gate makes that impossible to reintroduce by editing one list.
 from lesson_gate import VALID_STATUS  # noqa: E402
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 LESSONS_DIR = Path(os.environ.get("LESSONS_DIR", str(REPO_ROOT / "lessons")))
 
 # There used to be a local `_get_token()` here (git credential helper, then
@@ -202,6 +207,7 @@ def write_lesson(title, domain, tags, content, source=NODE_ID, status="published
 
     push = subprocess.run(["git", "push", "origin", "main"],
                           capture_output=True, text=True, timeout=20,
+                          encoding="utf-8", errors="replace",
                           cwd=str(repo_root))
 
     if push.returncode == 0:
@@ -313,6 +319,7 @@ def write_lesson_from_file(filepath: str) -> bool:
 
     push = subprocess.run(["git", "push", "origin", "main"],
                           capture_output=True, text=True, timeout=20,
+                          encoding="utf-8", errors="replace",
                           cwd=str(repo_root))
 
     if push.returncode == 0:
@@ -340,6 +347,7 @@ def _parse_frontmatter_yaml(raw: str) -> dict:
 
 
 def main():
+    force_utf8_streams()
     parser = argparse.ArgumentParser(description="写一条跨节点共享的 Lesson")
     parser.add_argument("-t", "--title", help="Lesson 标题")
     parser.add_argument("-d", "--domain", default="general", help="Domain 分类")

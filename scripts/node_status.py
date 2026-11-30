@@ -28,6 +28,11 @@ import json
 import sys
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 COUNTER_URL = "https://misakanet.org/api/counter"
 # Cloudflare in front of the endpoint answers 403 to urllib's default User-Agent, so the
 # request identifies itself (found 2026-09-15: curl worked, urllib did not).
@@ -71,6 +76,7 @@ def count_lessons(repo_root: Path) -> int:
 
 
 def main():
+    force_utf8_streams()
     parser = argparse.ArgumentParser(description="MisakaNet node status dashboard")
     parser.add_argument("--json", action="store_true", help="JSON output")
     parser.add_argument("--url", default=COUNTER_URL, help=argparse.SUPPRESS)

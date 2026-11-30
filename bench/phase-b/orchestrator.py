@@ -81,7 +81,7 @@ def _run(command: str, workdir: Path, timeout: float) -> subprocess.CompletedPro
     with their own bound so that even an unkillable child cannot turn a timeout into a hang.
     """
     process = subprocess.Popen(
-        command, shell=True, cwd=workdir, text=True,
+        command, shell=True, cwd=workdir, text=True, encoding="utf-8", errors="replace",
         stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         start_new_session=(os.name != "nt"),   # so killpg can reach the whole tree on POSIX
     )

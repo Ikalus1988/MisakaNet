@@ -57,7 +57,7 @@ def tag_for(block: dict, version: str) -> str:
 
 def existing_tags(repo: Path = REPO) -> set[str] | None:
     """Every local tag, or None when this checkout has none (a shallow clone cannot tell)."""
-    result = subprocess.run(["git", "tag", "--list"], cwd=repo, capture_output=True, text=True)
+    result = subprocess.run(["git", "tag", "--list"], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if result.returncode != 0:
         return None
     tags = {line.strip() for line in result.stdout.splitlines() if line.strip()}

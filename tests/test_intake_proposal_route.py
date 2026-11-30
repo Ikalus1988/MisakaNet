@@ -277,7 +277,7 @@ def test_the_classifier_routes_what_it_says_it_routes(tmp_path: Path) -> None:
     )
     program_path = tmp_path / "harness.cjs"
     program_path.write_text(program, encoding="utf-8")
-    result = subprocess.run(["node", str(program_path), str(MODULE)], capture_output=True, text=True)
+    result = subprocess.run(["node", str(program_path), str(MODULE)], capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert result.returncode == 0, f"the classifier harness failed:\n{result.stderr}{result.stdout}"
     marker = "@@RESULTS@@"
     assert marker in result.stdout, f"the harness printed no result line:\n{result.stdout}"

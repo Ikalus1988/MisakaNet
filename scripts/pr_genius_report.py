@@ -28,6 +28,11 @@ except ImportError:
         get_enabled_rules,
     )
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 CODE_SUFFIXES = {
     ".c", ".cc", ".cpp", ".cs", ".go", ".java", ".js", ".jsx", ".kt",
     ".php", ".py", ".rb", ".rs", ".sh", ".swift", ".ts", ".tsx",
@@ -583,6 +588,7 @@ def report_delivery_failure(exc, summary_path: str | None = None) -> str:
 
 
 def main() -> int:
+    force_utf8_streams()
     parser = argparse.ArgumentParser()
     parser.add_argument("--event", required=True, help="GitHub pull_request event JSON")
     parser.add_argument("--risk", default="unknown")

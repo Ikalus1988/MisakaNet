@@ -43,7 +43,7 @@ def tracked_data_files() -> tuple[set[str], set[str]]:
     The two sets differ by `NOT_ARTIFACTS`: a row is not *required* for `.gitkeep`/`README.md`, but a row
     for one of them is not a ghost either (the table documents the placeholder on purpose).
     """
-    out = subprocess.run(["git", "ls-files", "data/"], cwd=REPO, capture_output=True, text=True)
+    out = subprocess.run(["git", "ls-files", "data/"], cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert out.returncode == 0, out.stderr
     every = {line[len("data/"):] for line in out.stdout.split() if line.startswith("data/")}
     generated = {p for p in every if Path(p).name not in NOT_ARTIFACTS}

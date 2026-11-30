@@ -30,6 +30,11 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from scripts.intake_redact import redact_text
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 
 def search_lessons(query: str, top: int = 3) -> list[dict]:
     """Search MisakaNet for matching lessons."""
@@ -77,6 +82,7 @@ def extract_keywords(stderr: str, max_keywords: int = 5) -> str:
 
 
 def main():
+    force_utf8_streams()
     parser = argparse.ArgumentParser(
         description="Run a command and search MisakaNet on failure"
     )
@@ -114,7 +120,7 @@ def main():
     stderr_tail: "deque[str]" = deque(maxlen=STDERR_TAIL_LINES)
     stderr_text = ""
     try:
-        proc = subprocess.Popen(cmd, stderr=subprocess.PIPE, text=True, bufsize=1)
+        proc = subprocess.Popen(cmd, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", bufsize=1)
         assert proc.stderr is not None
         for line in proc.stderr:
             sys.stderr.write(line)
@@ -178,7 +184,7 @@ def main():
                 [sys.executable, str(REPO_ROOT / "scripts" / "misaka_capture.py"),
                  "--summary", f"Command failed: {cmd_str[:100]}",
                  "--source", "misaka-run"],
-                capture_output=True, text=True, cwd=str(REPO_ROOT),
+                capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=str(REPO_ROOT),
             )
             if result.returncode == 0:
                 print(result.stdout)

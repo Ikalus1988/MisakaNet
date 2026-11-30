@@ -48,7 +48,7 @@ def get_last_tag(repo):
             # which `v1` does not have; note that `v[0-9]*` is NOT enough, it matches `v1` too.
             ["git", "describe", "--tags", "--abbrev=0",
              "--match", "v[0-9]*.[0-9]*.[0-9]*"],
-            capture_output=True, text=True, cwd=repo, timeout=10,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=repo, timeout=10,
         )
         return r.stdout.strip() if r.returncode == 0 else None
     except Exception:

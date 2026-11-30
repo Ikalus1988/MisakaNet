@@ -91,6 +91,7 @@ class TestHookScript:
         for voice in ["connect-success", "pair-success", "lesson-found", "failure-warning"]:
             result = subprocess.run(
                 [shell, hook], input=json.dumps({"voice": voice}), text=True,
+                encoding="utf-8", errors="replace",
                 capture_output=True, env=env, timeout=VOICE_HOOK_TIMEOUT,
             )
             assert result.returncode == 0, result.stderr
@@ -99,6 +100,7 @@ class TestHookScript:
         for payload in [{"voice": "unknown-voice-type"}, {"other": "field"}]:
             result = subprocess.run(
                 [shell, hook], input=json.dumps(payload), text=True,
+                encoding="utf-8", errors="replace",
                 capture_output=True, env=env, timeout=VOICE_HOOK_TIMEOUT,
             )
             assert result.returncode == 0, result.stderr
@@ -149,6 +151,7 @@ class TestWindowsVoiceHookExecution:
                     ["powershell", "-File", str(HOOK_SCRIPT_PS1)],
                     input=json.dumps({"voice": voice}),
                     text=True,
+                    encoding="utf-8", errors="replace",
                     capture_output=True,
                     timeout=VOICE_HOOK_TIMEOUT,
                     env={**os.environ, "MISAKANET_VOICE_DRY_RUN": "1"},
@@ -162,6 +165,7 @@ class TestWindowsVoiceHookExecution:
                 ["powershell", "-File", str(HOOK_SCRIPT_PS1)],
                 input=json.dumps({"voice": "unknown-voice-type"}),
                 text=True,
+                encoding="utf-8", errors="replace",
                 capture_output=True,
                 timeout=VOICE_HOOK_TIMEOUT,
             )
@@ -173,6 +177,7 @@ class TestWindowsVoiceHookExecution:
                 ["powershell", "-File", str(HOOK_SCRIPT_PS1)],
                 input=json.dumps({"other": "field"}),
                 text=True,
+                encoding="utf-8", errors="replace",
                 capture_output=True,
                 timeout=VOICE_HOOK_TIMEOUT,
             )
@@ -185,6 +190,7 @@ class TestWindowsVoiceHookExecution:
                     [str(HOOK_SCRIPT_BAT)],
                     input=json.dumps({"voice": voice}),
                     text=True,
+                    encoding="utf-8", errors="replace",
                     capture_output=True,
                     shell=True,
                     timeout=VOICE_HOOK_TIMEOUT,
@@ -199,6 +205,7 @@ class TestWindowsVoiceHookExecution:
                 [str(HOOK_SCRIPT_BAT)],
                 input=json.dumps({"voice": "unknown-voice-type"}),
                 text=True,
+                encoding="utf-8", errors="replace",
                 capture_output=True,
                 shell=True,
                 timeout=VOICE_HOOK_TIMEOUT,
@@ -211,6 +218,7 @@ class TestWindowsVoiceHookExecution:
                 [str(HOOK_SCRIPT_BAT)],
                 input=json.dumps({"other": "field"}),
                 text=True,
+                encoding="utf-8", errors="replace",
                 capture_output=True,
                 shell=True,
                 timeout=VOICE_HOOK_TIMEOUT,

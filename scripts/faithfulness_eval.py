@@ -22,6 +22,11 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 USAGE_LOG = REPO_ROOT / "data" / "usage_log.jsonl"
 
@@ -132,6 +137,7 @@ def get_usage_stats() -> dict:
 
 
 def main():
+    force_utf8_streams()
     parser = argparse.ArgumentParser(description="Faithfulness evaluator")
     parser.add_argument("--query", help="Search query")
     parser.add_argument("--response", help="Agent response to evaluate")

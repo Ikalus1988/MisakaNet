@@ -37,6 +37,11 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 from lesson_gate import validate_location  # noqa: E402
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 API_BASE = "https://api.github.com"
 HEADERS = {
     "Accept": "application/vnd.github.v3+json",
@@ -53,7 +58,7 @@ def _get_token() -> str | None:
         result = subprocess.run(
             ["git", "credential", "fill"],
             input="protocol=https\nhost=github.com\n",
-            capture_output=True, text=True, timeout=5,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5,
         )
         for line in result.stdout.split("\n"):
             if line.startswith("password="):
@@ -420,6 +425,7 @@ def _wizard():
 
 
 def main():
+    force_utf8_streams()
     parser = argparse.ArgumentParser(description="GitHub API 一键贡献 lesson")
     parser.add_argument("file", nargs="?", help="lesson 文件路径")
     parser.add_argument("-t", "--title", help="标题（配合 --content）")

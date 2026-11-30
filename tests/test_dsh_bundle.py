@@ -95,7 +95,7 @@ def test_patch_row_matches_the_entry_defaults():
 
     out = subprocess.run(
         ["node", "-e", "import('./index.js').then(m => process.stdout.write(JSON.stringify(m.DEFAULT_MCP_CONFIG)))"],
-        cwd=REPO, capture_output=True, text=True, timeout=60,
+        cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
     )
     assert out.returncode == 0, f"node could not import index.js: {out.stderr[-400:]}"
     default = json.loads(out.stdout)
@@ -119,6 +119,7 @@ def _tracked_files(root: Path, pattern: str) -> list[Path]:
         ["git", "-C", str(root), "ls-files", "-z", "--", pattern],
         capture_output=True,
         text=True,
+        encoding="utf-8", errors="replace",
         check=True,
     ).stdout
     return [root / name for name in out.split("\0") if name]
@@ -243,7 +244,7 @@ def _run_apply(ctx_source: str, config_source: str) -> tuple[int, str]:
     """
     script = _apply_script(ctx_source, config_source)
     done = subprocess.run([NODE, "--input-type=module", "-e", script],
-                          capture_output=True, text=True, timeout=120)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
     return done.returncode, (done.stdout + done.stderr).strip()
 
 
@@ -280,7 +281,7 @@ def _run_apply_counting_warns() -> tuple[int, str, int]:
     )
     script += "console.log('WARNCOUNT:' + (globalThis.__warns || 0));\n"
     done = subprocess.run([NODE, "--input-type=module", "-e", script],
-                          capture_output=True, text=True, timeout=120)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
     out = (done.stdout + done.stderr).strip()
     count = 0
     for line in out.splitlines():
@@ -315,7 +316,7 @@ def test_an_unresolvable_client_is_reported_not_silently_swallowed():
     probe = subprocess.run(
         [NODE, "--input-type=module", "-e",
          "try { await import('@deepseek-ai/dsh-mcp-client'); console.log('RESOLVED'); } catch { console.log('ABSENT'); }"],
-        capture_output=True, text=True, timeout=120)
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
     if "ABSENT" not in probe.stdout:
         pytest.skip("this environment resolves @deepseek-ai/dsh-mcp-client, so the path is not taken")
 

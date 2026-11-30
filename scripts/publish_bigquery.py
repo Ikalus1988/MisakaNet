@@ -59,7 +59,7 @@ QUERIES_SCHEMA = {"fields": [
 
 
 def access_token(gcloud: str) -> str:
-    out = subprocess.run([gcloud, "auth", "print-access-token"], capture_output=True, text=True)
+    out = subprocess.run([gcloud, "auth", "print-access-token"], capture_output=True, text=True, encoding="utf-8", errors="replace")
     token = (out.stdout or "").strip().splitlines()[-1] if out.stdout.strip() else ""
     if not token:
         raise SystemExit(f"error: no access token from {gcloud}: {out.stderr[:200]}")

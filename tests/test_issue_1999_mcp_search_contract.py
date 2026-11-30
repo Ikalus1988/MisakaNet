@@ -151,7 +151,7 @@ def test_real_error_strings_do_not_kill_the_server_process(query):
     proc = subprocess.run(
         [sys.executable, str(REPO_ROOT / "scripts" / "mcp_server.py")],
         input="\n".join(json.dumps(r) for r in requests) + "\n",
-        capture_output=True, text=True, timeout=120,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
     )
     assert "Traceback" not in proc.stderr, (
         f"server crashed on {query!r}:\n{proc.stderr[-800:]}"
@@ -182,7 +182,7 @@ def test_a_raising_handler_does_not_end_the_session():
     proc = subprocess.run(
         [sys.executable, str(REPO_ROOT / "scripts" / "mcp_server.py")],
         input="\n".join(json.dumps(r) for r in requests) + "\n",
-        capture_output=True, text=True, timeout=120,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
     )
     ids = {}
     for line in proc.stdout.splitlines():

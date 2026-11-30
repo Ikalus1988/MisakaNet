@@ -36,6 +36,7 @@ on:
 
 permissions:
   contents: read
+  issues: write      # a body-integrity report is one issue
 
 jobs:
   measure:
@@ -62,6 +63,11 @@ jobs:
 
       - name: Measure body integrity
         id: body
+        # The two measurements are **independent verdicts**, and in sequence the first one masks the
+        # second: a day the endpoint was slow also skipped the body check entirely, so the log said
+        # "timing failed" and never said whether a body was truncated. `always()` is the fix, and it
+        # is why the reporting below can key on `steps.body.outcome` rather than on the job's colour.
+        if: always()
         env:
           SAMPLES: ${{ github.event.inputs.samples || '10' }}
         run: |
@@ -84,6 +90,17 @@ jobs:
             if [ -f body-report.md ]; then cat body-report.md; else echo "(no report was produced)"; fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Verdict — fail the job when either measurement did
+        if: always()
+        run: |
+          MEASURE="${{ steps.measure.outcome }}"
+          BODY="${{ steps.body.outcome }}"
+          echo "timing: $MEASURE · body integrity: $BODY"
+          if [ "$MEASURE" = "failure" ] || [ "$BODY" = "failure" ]; then
+            echo "::error::a measurement failed — read its table above (timing first, then body integrity)"
+            exit 1
+          fi
+
       - name: Upload the report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
@@ -95,6 +112,41 @@ jobs:
             body-report.md
             body-report.json
           if-no-files-found: warn
+
+      # Why only the body half gets an issue. The two verdicts fail for different reasons, and the
+      # workflow's own calibration note says which: a slow timing row is usually the runner's link
+      # ("re-run before changing anything"), while `short != 0` means a body stopped before its
+      # announced end — a defect (#5245). Reporting both through issues would teach people to ignore
+      # the one that matters; the timing half still fails the job, visible in the run's colour.
+      - name: Open or close the one issue for a truncated body
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BODY_OUTCOME: ${{ steps.body.outcome }}
+        run: |
+          set -euo pipefail
+          TITLE="[ttfb] an MCP body stopped before its announced end"
+          EXISTING=$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 50 \
+                     --search '"[ttfb]" in:title' --json number,state \
+                     --jq '[.[] | select(.state == "OPEN")] | .[0].number // empty')
+
+          if [ "$BODY_OUTCOME" != "success" ]; then
+            BODY="$(cat body-report.md 2>/dev/null || echo '(no body report was produced)')
+
+            ---
+            `short` counts requests whose body ended before the length it announced — the client sees
+            a truncated answer and no error. The table above names which ones. The issue closes itself
+            on the next day every body completes."
+            if [ -n "$EXISTING" ]; then
+              gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" --body "$BODY"
+            else
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY"
+            fi
+          elif [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" \
+              --body "Clear — every body completed to its announced end. Closing; the next truncated body opens a new one."
+            gh issue close "$EXISTING" --repo "$GITHUB_REPOSITORY" --reason completed
+          fi
 
       - name: Calibration note on failures
         if: failure()

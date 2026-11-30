@@ -17,6 +17,11 @@ import re
 import sys
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO = Path(__file__).resolve().parent.parent
 
 # What the gate reads, and why each directory is in or out.
@@ -235,6 +240,7 @@ def secret_scan_files(base=None):
 
 
 def main():
+    force_utf8_streams()
     print("=" * 60)
     print("🔍 Worker Secret & Env Handling Audit")
     print("=" * 60)

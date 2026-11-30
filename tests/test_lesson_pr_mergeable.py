@@ -54,6 +54,7 @@ def run_cli(payload_obj, *extra) -> subprocess.CompletedProcess:
         [sys.executable, str(SCRIPT), "--json", json.dumps(payload_obj), *extra],
         capture_output=True,
         text=True,
+        encoding="utf-8", errors="replace",
         check=False,
     )
 
@@ -393,6 +394,7 @@ def test_cli_reads_the_payload_from_stdin_when_json_is_a_dash():
         input=json.dumps(payload()),
         capture_output=True,
         text=True,
+        encoding="utf-8", errors="replace",
         check=False,
     )
     assert proc.returncode == 0

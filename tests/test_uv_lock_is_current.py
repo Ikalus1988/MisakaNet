@@ -91,7 +91,7 @@ def _stage(tmp_path: Path) -> Path:
 
 def _lock_check(staged: Path, timeout: float = 300.0) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [UV, "lock", "--check"], cwd=staged, capture_output=True, text=True, timeout=timeout,
+        [UV, "lock", "--check"], cwd=staged, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
     )
 
 

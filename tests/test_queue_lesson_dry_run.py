@@ -17,6 +17,7 @@ def run_queue_lesson(*args, lessons_dir):
         cwd=PROJECT_ROOT,
         env=env,
         text=True,
+        encoding="utf-8", errors="replace",
         capture_output=True,
         timeout=10,
     )

@@ -20,6 +20,14 @@ that talks to the deployed service — had no reader anywhere. `tests/test_docto
 the runs from the workflows and fails when a check has none.
 
 Exit code: 0 = every selected check passed, 1 = at least one failed.
+
+A note on the console codec (2026-11-30): every line of this report starts with ✅ or ❌, and a
+Windows console reports cp936 (GBK), where printing either raises ``UnicodeEncodeError``. Measured
+here, the script died on the first line of its own output — which reads as "the deploy is broken",
+because the exit code is 1, the same code a *failed check* returns. CI never saw it because the
+runner is UTF-8: a property of the runner, not of the script. So the script fixes its own streams
+(``scripts/console_utf8.py``) and decodes what it reads back as UTF-8, rather than relying on the
+environment it happens to run in.
 """
 from __future__ import annotations
 
@@ -29,6 +37,11 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+try:  # `python3 scripts/doctor.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import doctor` from tests puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -62,7 +75,13 @@ def check_wrangler_placeholders(configs: list[Path] | None = None) -> tuple[bool
             continue
         for line_no, line in enumerate(text.splitlines(), 1):
             if "YOUR_" in line:
-                found.append(f"{cfg.relative_to(REPO)}:{line_no}")
+                # `relative_to` raises for a path outside the repository, and a caller is allowed to
+                # pass one (`--kv-only <path>`): the report must name the file, not traceback.
+                try:
+                    where = cfg.relative_to(REPO)
+                except ValueError:
+                    where = cfg
+                found.append(f"{where}:{line_no}")
     if found:
         detail = "; ".join(found)
         return False, (
@@ -112,7 +131,7 @@ def mcp_handshake(url: str = REMOTE_MCP_ENDPOINT) -> tuple[bool, str, str]:
             ["curl", "-sS", "-w", "\n%{http_code}", "--max-time", "8", url,
              "-H", "Content-Type: application/json", "-H", "Accept: application/json",
              "-H", "MCP-Protocol-Version: 2025-06-18", "-d", payload],
-            capture_output=True, text=True, timeout=15,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15,
         )
     except (subprocess.TimeoutExpired, OSError) as e:
         return False, f"{url} unreachable ({e})", ""
@@ -141,7 +160,7 @@ def health_body(url: str = HEALTH_ENDPOINT) -> tuple[bool, str, dict]:
     try:
         result = subprocess.run(
             ["curl", "-sS", "--max-time", "8", url],
-            capture_output=True, text=True, timeout=15,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15,
         )
     except (subprocess.TimeoutExpired, OSError) as e:
         return False, f"{url} unreachable ({e})", {}
@@ -157,7 +176,8 @@ def local_head_sha() -> str:
     """This checkout's HEAD, or "" when it cannot be read."""
     try:
         out = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO,
-                             capture_output=True, text=True, timeout=10)
+                             capture_output=True, text=True, encoding="utf-8",
+                             errors="replace", timeout=10)
     except (subprocess.TimeoutExpired, OSError):
         return ""
     return out.stdout.strip() if out.returncode == 0 else ""
@@ -174,7 +194,7 @@ def commits_behind(live: str, head: str) -> int | None:
     try:
         out = subprocess.run(
             ["git", "rev-list", "--count", f"{live}..{head}"], cwd=REPO,
-            capture_output=True, text=True, timeout=10,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
         )
     except (subprocess.TimeoutExpired, OSError):
         return None
@@ -209,7 +229,8 @@ def worker_commits_since(live: str, head: str, cwd: str | None = None) -> list[s
     try:
         out = subprocess.run(
             ["git", "log", "--format=%H", f"{live}..{head}", "--", *WORKER_DEPLOY_PATHS],
-            cwd=cwd or REPO, capture_output=True, text=True, timeout=10,
+            cwd=cwd or REPO, capture_output=True, text=True, encoding="utf-8",
+            errors="replace", timeout=10,
         )
     except (subprocess.TimeoutExpired, OSError):
         return None
@@ -363,6 +384,9 @@ def selection(args: list[str]) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Before anything is printed: on a cp936 console the first ✅ would raise UnicodeEncodeError
+    # and turn a passing run into exit 1.
+    force_utf8_streams()
     args = sys.argv[1:] if argv is None else argv
     names = selection(args)
     scoped = [Path(p) for p in args if not p.startswith("--")] or None

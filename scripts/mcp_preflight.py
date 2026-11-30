@@ -10,6 +10,11 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DATA_LESSONS = REPO_ROOT / "data" / "lessons.json"
 
@@ -212,6 +217,7 @@ def preflight_check(
 
 
 if __name__ == "__main__":
+    force_utf8_streams()
     import argparse
     parser = argparse.ArgumentParser(description="Preflight risk check")
     parser.add_argument("intent", help="Task intent description")

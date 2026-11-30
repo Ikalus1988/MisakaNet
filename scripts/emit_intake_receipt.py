@@ -33,6 +33,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO = Path(__file__).resolve().parent.parent
 LESSONS_DIR = REPO / "lessons"
 # Both are module globals on purpose (not just locals in `main`): the helpers below read them, and a
@@ -188,7 +193,7 @@ def _post_issue_comment(issue_url: str, body: str) -> tuple[bool, str]:
     try:
         result = subprocess.run(
             ["gh", "issue", "comment", issue_url, "--body", body],
-            capture_output=True, text=True, timeout=30,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
         )
         if result.returncode == 0:
             return True, ""
@@ -223,6 +228,7 @@ def _format_receipt_message(lesson: dict) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    force_utf8_streams()
     parser = argparse.ArgumentParser(description="Emit intake conversion receipts.")
     parser.add_argument("--dry-run", action="store_true", help="Preview without posting")
     parser.add_argument("--check", action="store_true", help="Exit 1 if pending receipts exist")
@@ -364,7 +370,7 @@ def _close_issue(issue_url: str) -> bool:
     """Close an intake whose lesson has been published. Failure is not fatal: the receipt is the
     obligation, the close is bookkeeping."""
     out = subprocess.run(["gh", "issue", "close", issue_url, "--reason", "completed"],
-                         capture_output=True, text=True)
+                         capture_output=True, text=True, encoding="utf-8", errors="replace")
     return out.returncode == 0
 
 

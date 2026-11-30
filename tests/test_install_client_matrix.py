@@ -129,6 +129,7 @@ def test_the_generator_is_runnable_from_the_command_line():
         cwd=REPO,
         capture_output=True,
         text=True,
+        encoding="utf-8", errors="replace",
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
 

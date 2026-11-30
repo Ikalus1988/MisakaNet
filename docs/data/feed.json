@@ -1,21 +1,28 @@
 {
-  "generated_at": "2026-11-30T00:29:20.149275+00:00",
+  "generated_at": "2026-11-30T13:59:56.327447+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "feat(ci): a spam guard that fires without breaking the workflow it lives in (adopts #5976)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5983",
-      "timestamp": "2026-11-29T14:54:02Z",
+      "title": "fix(encoding): guard every misakanet entry point, and gate it",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6015",
+      "timestamp": "2026-11-30T13:03:03Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "fix(indexnow): keep the verified key served, and pick between keys by probing",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5981",
-      "timestamp": "2026-11-29T13:47:15Z",
+      "title": "feat(cindy-plugin): 1.5.26 —— 反馈闭环做减法（删定时 toast，加「插件自身问题」通道）",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6010",
+      "timestamp": "2026-11-30T12:31:25Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "fix(encoding): guard the write side in 41 scripts, and sweep the read side in tests/",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6009",
+      "timestamp": "2026-11-30T11:48:20Z",
       "source": "github"
     },
     {
@@ -113,23 +120,16 @@
     },
     {
       "type": "merged_pr",
+      "title": "docs(handoff): redact the WSL home path that is failing the field-reports gate on main",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6016",
+      "timestamp": "2026-11-30T13:18:53Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
       "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5988",
-      "timestamp": "2026-11-29T18:21:38Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(main): release 3.24.0",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5851",
-      "timestamp": "2026-11-29T15:37:41Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(indexnow): rotate the key to f5989374…, and stop naming it in the workflow",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5980",
-      "timestamp": "2026-11-29T13:22:01Z",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6006",
+      "timestamp": "2026-11-30T10:26:32Z",
       "source": "github"
     }
   ]

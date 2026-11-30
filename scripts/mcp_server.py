@@ -107,4 +107,12 @@ __all__ = [
 ]
 
 if __name__ == "__main__":
+    # A long-running server whose stderr is read by clients, logs and tests: state the codec here
+    # rather than inherit the console's. The L2 notice is printed by an *imported* handler
+    # (`misakanet/server/handlers/search.py`), so a file-local check cannot see it — and on a cp936
+    # host it arrived as replacement characters, which is what broke
+    # `tests/test_stdio_stdout_is_only_json.py` on 2026-11-30.
+    from console_utf8 import force_utf8_streams
+
+    force_utf8_streams()
     main()

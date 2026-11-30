@@ -39,7 +39,7 @@ MUST_BE_MARKED = ("data/lessons.json", "docs/sitemap.xml", "docs/.generated-page
 
 
 def tracked_paths() -> list[str]:
-    out = subprocess.run(["git", "ls-files"], cwd=REPO, capture_output=True, text=True)
+    out = subprocess.run(["git", "ls-files"], cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert out.returncode == 0, out.stderr
     return out.stdout.split()
 

@@ -186,7 +186,7 @@ def test_both_entry_points_parse():
     node = shutil.which("node")
     for base in (OFFICIAL, COMMUNITY):
         done = subprocess.run(
-            [node, "--check", str(base / "main.js")], capture_output=True, text=True
+            [node, "--check", str(base / "main.js")], capture_output=True, text=True, encoding="utf-8", errors="replace"
         )
         assert done.returncode == 0, done.stderr
 

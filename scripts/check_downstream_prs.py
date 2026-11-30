@@ -41,7 +41,7 @@ def downstream_prs(branch: str, repo: str | None = None, gh: str = "gh") -> list
     if repo:
         argv += ["--repo", repo]
     try:
-        proc = subprocess.run(argv, capture_output=True, text=True)
+        proc = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace")
     except OSError as exc:
         raise RuntimeError(f"could not run {gh!r}: {exc}") from exc
     if proc.returncode != 0:

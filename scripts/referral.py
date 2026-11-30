@@ -19,6 +19,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from misakanet.profile import _load, _save, apply_referral, get_referral_code
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 # Every client on this machine can read this file — the npm installer, the bootstrap
 # installer and the CLI all look in `~/.misakanet-agent` for `client_id` and `token` — so it
 # is where an invited node records the code that invited it. `apply_referral` keeps writing the
@@ -101,7 +106,7 @@ def show_stats():
     try:
         r = subprocess.run(
             ["git", "log", "--all", "--oneline", "--grep=" + code, "--", "misakanet/profile.json"],
-            capture_output=True, text=True, timeout=10,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
             cwd=str(Path(__file__).resolve().parent.parent),
         )
         history = len(r.stdout.strip().split("\n")) if r.stdout.strip() else 0
@@ -124,6 +129,7 @@ def show_stats():
 
 
 def main():
+    force_utf8_streams()
     parser = argparse.ArgumentParser(description="MisakaNet 推荐链")
     parser.add_argument("--apply", help="填写邀请码")
     parser.add_argument("--stats", action="store_true", help="查看推荐统计")
