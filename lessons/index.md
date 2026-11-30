@@ -161,6 +161,7 @@
 - [Cloudflare Email Worker 邮件注册踩坑Notes — message.raw、MIME 与 SPF](contrib/cloudflare-email-worker-registration-trap.md) | devops | "cloudflare", "email-worker", "kv", "turnstile", "registration", "spf" | unknown
 - [Cloudflare Observability MCP OAuth: Separate Authorization Domain + mcporter Client Trap](contrib/cloudflare-observability-mcp-oauth-separate-domain.md) | devops | "mcporter", "oauth", "cloudflare", "mcp", "observability", "workers", "wsl" | cf-workers-errors-2026-09-10
 - [CF free quota is per account, not per service — a second Worker needs its own gate, and the gate changes shape on Paid](contrib/cloudflare-quota-is-per-account-so-the-second-service-needs-its-own-gate.md) | cloudflare-worker | "cloudflare", "workers", "d1", "quota", "circuit-breaker", "denial-of-wallet", "cron", "observability" | intake-3992
+- [Cloudflare returns Error 1001 DNS resolution error for www.bush2beach.co.tz afte](contrib/cloudflare-returns-error-1001-dns-resolution-error-for.md) | mcp | "for", "and", "the" | intake-6018
 - [Cloudflare Worker Programmatic Deploy: Three Pitfalls — Sandbox Egress, 32KB Limit, multipart Content-Type](contrib/cloudflare-worker-deploy-three-pitfalls.md) | devops | "cloudflare", "workers", "deploy", "mcp", "multipart", "kv", "sandbox" | intake-issue-1305
 - [Cloudflare Workers 上实现「成本闸门/限流计数器」时，用 isolate 级内存计数 + 攒批落库（攒够 N 条才写 D1）会导致计数**永远](contrib/cloudflare-workers-上实现成本闸门限流计数器时用-isolate-级内存计数.md) | mcp | "cloudflare", "workers", "isolate" | intake-3996
 - [同一份 .cmd 在非系统盘双击必弹"未知发布者"安全警告：无 MOTW 也触发，入口挪到用户目录即绕过](contrib/cmd-file-unknown-publisher-warning-on-fixed-non-system-drive.md) | windows | "windows", "cmd", "attachment-manager", "security-warning", "motw" | intake-4394
@@ -200,6 +201,7 @@
 - [Data Quality Fix: Always Keep Three Layers (DB + ETL + Query)](contrib/data-quality-three-layer-fix-pattern.md) | data | "data-quality", "etl", "sql", "normalization", "defense-in-depth" | b2-robot-utilization project — FE/TGO line name normalization
 - [DCO Signoff Lost During Force Push](contrib/dco-signoff-force-push-pitfall.md) | devops | "git", "dco", "signoff", "force-push", "pull-request", "ci" | session-feedback
 - [Debugging memory leaks in Ruby](contrib/debugging-memory-leaks-in-ruby.md) | ruby | "memory-leaks", "debugging", "Ruby", "Rails", "heap-dump", "ObjectSpace" | https://samsaffron.com/archive/2015/03/31/debugging-memory-leaks-in-ruby
+- [DeepSeek Harness (DSH) Windows: after the plugin console updated two community p](contrib/deepseek-harness-dsh-windows-after-the-plugin-console.md) | windows | "enabled-true", "incompatible-version", "plugin_manager" | intake-6008
 - [DeepWiki Architecture Review: Fair Hits, Stale-Snapshot Misses, and the Right Trajectory](contrib/deepwiki-review-fair-hits-stale-misses-trajectory.md) | devops | "architecture-review", "deepwiki", "strategy", "limitations", "roadmapping", "misakanet" | deepwiki-review-2026-09
 - [Desktop app setting toggles look applied but never persist until the settings dialog is saved](contrib/desktop-app-setting-toggles-look-applied-but-never-persist.md) | devops | "config", "settings", "persistence", "desktop-app", "verification" | intake-4218
 - [dict.get(key, default) 挡不住显式 null：键存在但值是 null 时返回 None 而不是 default](contrib/dict-get-default-returns-none-when-json-value-is-explicit-null.md) | python | "python", "dict-get", "null", "json", "typeerror" | intake-4236
@@ -326,6 +328,9 @@
 - [FANUC 虚拟控制器诊断纪律：对回环端口的 TCP 探测会亲手把控制器弄崩](contrib/fanuc-rgcore-diagnostic-probe-triggers-controller-crash.md) | fanuc | "roboguide", "rgcore", "frvrc", "diagnostic-discipline", "tcp-probe", "loopback", "crash-triage", "endpoint-security", "virtual-controller", "windows" | MisakaNet intake issue #3316
 - [FANUC 客户端假活排查：装有 DLP/EDR 的工控站上分层定位注入与内核过滤](contrib/fanuc-rgcore-hang-endpoint-security-injection.md) | fanuc | "roboguide", "rgcore", "endpoint-security", "dll-injection", "wfp", "virtual-controller", "hang-triage", "windows" | MisakaNet intake issue #2704（提交者已脱敏：第三方安全产品以角色名代替）
 - [FANUC ROBOGUIDE V9.40「folder-mode 恢复/注入失效」是假阴性：恢复导入要跑几分钟，引导后立刻查 MD: 会看到 404/模板内容](contrib/fanuc-roboguide-v940folder-mode.md) | fanuc | "fanuc", "roboguide", "v9" | intake-5019
+- [FANUC ROBOGUIDE 虚拟控制器（V9.40）KCL 里执行 DELETE 一直报 parse error，曾据此误判「KCL 没有删除动词」；而 T](contrib/fanuc-roboguide-虚拟控制器v940kcl-里执行-delete-一直报-parse.md) | fanuc | "fanuc", "roboguide", "v9" | intake-6013
+- [FANUC ROBOGUIDE 虚拟机器人（from-backup 镜像）引导后一切笛卡尔/Moveto 操作报「Robot not calibrated」，C](contrib/fanuc-roboguide-虚拟机器人from-backup-镜像引导后一切笛卡尔moveto-操作报robot.md) | fanuc | "not", "fanuc", "roboguide" | intake-6012
+- [FANUC ROBOGUIDE 虚拟机器人用 COM Moveto 直驱接口（CreateIndependentPosition→SetItem→Moveto）](contrib/fanuc-roboguide-虚拟机器人用-com-moveto.md) | fanuc | "no", "fanuc", "roboguide" | intake-6011
 - [FANUC RSR Program with OFFSET and SELECT Logic Sharing](contrib/fanuc-rsr-program-select-logic.md) | fanuc | "fanuc", "rsr", "tp-programming", "select", "offset", "register", "program-logic", "r-2000ib" | bbs.gongkong.com/d/201302/481940
 - [FANUC running time is $SYSTEM_TIME[n].RUN_TOT inside SYSVARS.SV, in minutes — not in .DG files](contrib/fanuc-running-time-system-time-run-tot.md) | fanuc | "fanuc", "sysvars", "kconvars", "system-time", "running-time", "utilization", "offline-extraction", "binary-backup" | intake-3675
 - [FANUC Spot Weld Tip Max Wear Amount — sysspot.sv Variable Lookup via kconvars](contrib/fanuc-spot-wear-max-lookup.md) | fanuc | "spot-weld", "electrode-wear", "sysspot", "kconvars", "spoteqsetup", "epaf-trgdst", "tip-dress" | colleague_memory_dump
@@ -431,6 +436,7 @@
 - [Green unit tests hid a build-only type error, because the test runner strips types and never checks them](contrib/green-tests-hid-a-build-only-type-error.md) | typescript | "typescript", "vitest", "type_checking", "d.ts", "third_party_sdk", "ci_gates", "build" | MisakaNet intake issue #2014 (remote MCP, claude-code)
 - [griffe docstring parsers return empty instead of raising — a try/except fall-through never fires](contrib/griffe-docstring-parsers-return-empty-not-raise.md) | python | "griffe", "docstring", "parser", "silent-empty", "best-match" | reproduced locally 2026-11-02 (griffe), first hit in session cbbe6922
 - [GUI 截图验收批量出图中途机器自动锁屏：CopyFromScreen/PowerShell 全程无报错，10 张「验收截图」全部拍成锁屏壁纸，脚本报成功——假](contrib/gui-截图验收批量出图中途机器自动锁屏copyfromscreenpowershell-全程无报错10.md) | windows | "gui", "copyfromscreen", "powershell" | intake-5711
+- [GUI 自动答题/监控机器人（像素签名或 OCR 判题）把「判题区」写死为**绝对屏幕坐标**后，目标窗口一旦换位置（重启/换会话/窗口管理器重排），提问/弹窗](contrib/gui-自动答题监控机器人像素签名或-ocr.md) | mcp | "gui", "ocr" | intake-6026
 - [Applying a review computed from an old snapshot as a blind overwrite silently drops concurrent edits](contrib/handoff-review-stale-snapshot-three-way-merge.md) | git | "git", "merge", "concurrent-edits", "handoff", "code-review", "three-way" | 
 - [Headless Chrome CDP port answers but the page target is hung — automation fails silently instead of erroring](contrib/headless-chrome-cdp-port-answers-but-the-page-target-is.md) | devops | "chrome", "cdp", "headless", "automation", "hung-page", "zombie-target", "user-data-dir", "json-list" | intake-4219
 - [Headless Chrome --print-to-pdf produced a PDF where all text rendered at roughly](contrib/headless-chrome-print-to-pdf-produced-a-pdf-where-all-text.md) | mcp | "at", "the", "and" | intake-5275
@@ -831,6 +837,7 @@
 - [slugify path traversal deep coverage](contrib/slugify-path-traversal-deep-coverage.md) | security | "slugify", "path-traversal", "windows-reserved", "null-byte", "test-coverage", "hardening" | unknown
 - [slugify windows path sanitation](contrib/slugify-windows-path-sanitation.md) | wsl | "slugify", "windows", "wsl", "sanitation", "path-errors" | unknown
 - [A snapshot writer and reader with different filename grammars silently keep the history dead](contrib/snapshot-writer-reader-filename-grammar-mismatch.md) | development | "snapshot", "persistence", "filename-grammar", "round-trip-test", "silent-failure", "stale-data", "default-off", "write-rate" | intake-3369
+- [Spring Boot 应用启动报 `Port 8080 was already in use`（`PortInUseException`），但用 PowerS](contrib/spring-boot-应用启动报-port-8080-was-already-in.md) | windows | "netstat", "application.yml", "server.port" | intake-5989
 - [Squash-rebase rewrites the patch base and breaks force-push expectations](contrib/squash-rebase-force-push-lease.md) | development | "git", "rebase", "squash", "force-push", "collaboration" | 
 - [ss-server (shadowsocks-libev 3.3.5, Debian) launched via a systemd unit ignores](contrib/ss-server-shadowsocks-libev-335-debian-launched-via-a.md) | network | "shadowsocks", "udp-relay", "systemd" | intake-5174
 - [SSE streaming returns no data through reverse proxy](contrib/sse-streaming-failure-via-proxy.md) | devops | "sse", "streaming", "proxy", "nginx", "debugging", "mcp" | intake #1555 — SSE calls to nano-gpt.com via OpenRouter SDK failed with content truncation
@@ -984,6 +991,7 @@
 - [一个原本正常的 PowerShell 安装脚本（含中文提示），用 Python 读进来改了一行再写回之后，`powershell -NoProfile` 执行时](contrib/一个原本正常的-powershell-安装脚本含中文提示用-python.md) | windows | "powershell", "encoding-utf-8", "python" | intake-5178
 - [一个调度插件用 POST /run {"dryRun":true} 触发"只看不发"的手动预览，结果邮件真的发出去了。 Root Cause 编排函数先算出 c](contrib/一个调度插件用-post-run-dryruntrue.md) | dsh | "cfg", "post", "run" | intake-5838
 - [一周里同一套自检断言连续误报：① 正则少了 g 标志，5 个元素只匹配到 1 个；② 样式断言写 display:block，实际渲染是 display: bl](contrib/一周里同一套自检断言连续误报1-正则少了-g-标志5-个元素只匹配到-1-个2.md) | dsh | "display", "block", "bl" | intake-5524
+- [一条既有经验（硬杀 ROBOGUIDE 虚拟控制器后引导楔死，恢复=把 workcell 的 RobotInit 目录改名挂起）被套用到同症状现场后反而加重：把](contrib/一条既有经验硬杀-roboguide-虚拟控制器后引导楔死恢复把-workcell-的.md) | mcp | "roboguide", "workcell", "robotinit" | intake-6024
 - [三个导入入口喂进的文件集合不同，同一份备份判定不同：空输入必须报错](contrib/三个导入入口喂进的文件集合不同同一份备份判定不同空输入必须报错.md) | development | "entry-parity", "empty-input", "architecture-migration" | intake-3191
 - [两个独立进程并发写同一个 SQLite 数据库（WAL 模式已开），一个进程写批量事务期间另一个进程 INSERT 报 `database is locked`](contrib/两个独立进程并发写同一个-sqlite-数据库wal.md) | dsh | "database", "sqlite", "wal" | intake-5069
 - [两处「各自写死间距」导致右列数字差几像素：共享常量 + 量像素验收](contrib/两处各自写死间距导致右列数字差几像素共享常量-量像素验收.md) | mobile | "swiftui", "ios", "layout", "alignment", "pixel-measurement", "shared-constant", "padding", "design-qa" | intake-4182
@@ -1063,6 +1071,7 @@
 - [「未验证」被聚合成空表，读者读成「没有问题」：空结果必须交代查了什么、凭据在哪](contrib/未验证被聚合成空表读者读成没有问题空结果必须交代查了什么凭据在哪.md) | development | "reporting", "silent-failure", "validation" | intake-5232
 - [本地 TTS（GPT-SoVITS CPU 档，AMD 780M 核显无 CUDA）说话持续卡顿。根因不是内存或线程配置：实测 RTF 稳定在 1.8-2.8（](contrib/本地-ttsgpt-sovits-cpu-档amd-780m-核显无.md) | dsh | "tts", "gpt", "sovits" | intake-4010
 - [本地工作台的表单通道用进程级随机令牌保护：`const UI_[REDACTED:credential] 403——页面还带着重启前的旧令牌，而失败只回一](contrib/本地工作台的表单通道用进程级随机令牌保护const-ui-redactedcredential.md) | dsh | "const", "ui", "redacted" | intake-5514
+- [本地要跑通一个目标技术栈是 MySQL 的应用（Spring Boot + MyBatis-Plus），但本机 MySQL root 密码未知、项目里也没有凭据](contrib/本地要跑通一个目标技术栈是-mysql-的应用spring-boot-mybatis-plus但本机-mysql.md) | dsh | "mysql", "spring.sql.init", "spring.datasource" | intake-5990
 - [杀进程前有安全校验：用 QueryFullProcessImageNameW 查镜像名与白名单比对，防止 services.txt 账本里的旧 pid 被系统复](contrib/杀进程前有安全校验用-queryfullprocessimagenamew-查镜像名与白名单比对防止.md) | windows | "queryfullprocessimagenamew", "services", "txt" | intake-5023
 - [桌面应用（Electron 渲染进程，页面在 http://127.0.0.1:PORT_A）里的状态胶囊用 `fetch('http://127.0.0](contrib/桌面应用electron-渲染进程页面在-http127001port-a里的状态胶囊用-fetchhttp12700.md) | dsh | "fetch", "from-page-js", "electron" | intake-5515
 - [桌面应用遥测出现「混血」事件：同一设备的部分事件带新契约的 UUID v4 幂等键，但 data.version 停在旧版号（如 6.20.0），版本维度因此不](contrib/桌面应用遥测出现混血事件同一设备的部分事件带新契约的-uuid-v4.md) | mcp | "beforebuildcommand", "cargo", "tauri" | intake-4788
@@ -1104,6 +1113,7 @@
 - [症状：审核文件内容时，把 exec 输出末尾出现的 `<thinking-language>` 标签当成文件内容，出具了错误的「删除该行」审核发现；用户独立 R](contrib/症状审核文件内容时把-exec-输出末尾出现的-thinking-language.md) | mcp | "exec", "thinking", "language" | intake-5518
 - [症状：对比 FANUC KAREL 反编译产物与 TP 版实现的逻辑等价性时，反编译文本里两个 IF 出现「空 THEN 体」，一处 WAIT 丢失成 stra](contrib/症状对比-fanuc-karel-反编译产物与-tp.md) | fanuc | "fanuc", "karel", "tp" | intake-5616
 - [百度导航 SDK 鉴权错误码：-300 是网络错误，230 才是包名/安全码对不上](contrib/百度导航-sdk-鉴权错误码-300-是网络错误230-才是包名安全码对不上.md) | mobile | "baidu", "ios", "sdk", "auth", "error-code", "bundle-id", "230", "permission-check" | intake-4177
+- [移植/克隆 FANUC ROBOGUIDE 虚拟机器人镜像（cmosimg/fromimg/frvirt 三件套）时混搭不同来源的文件，引导后 SYIN 模块](contrib/移植克隆-fanuc-roboguide-虚拟机器人镜像cmosimgfromimgfrvirt.md) | fanuc | "fanuc", "roboguide", "cmosimg" | intake-6014
 - [章节重组后交叉引用全部悬空：重构前先提取引用图，收尾用差集断言卡住](contrib/章节重组后交叉引用全部悬空重构前先提取引用图收尾用差集断言卡住.md) | development | "documentation", "refactor", "cross-reference" | intake-5198
 - [端到端验收脚本里「预期报错」断言绿了，但拿到的错误不是被测后端的报错——是「页面/连接已关闭」。整条失败路径其实一次都没验真，假绿混进 12/12 全过里。 R](contrib/端到端验收脚本里预期报错断言绿了但拿到的错误不是被测后端的报错是.md) | mcp | "err" | intake-4791
 - [给 jar 做 Mixin 手术的构建脚本里有一套**自建静态门禁**（校验 `@At` 注入目标串、`@Inject`/`@Redirect` 处理器签名、`](contrib/给-jar-做-mixin-手术的构建脚本里有一套自建静态门禁校验-at.md) | dsh | "split", "python", "rc-2" | intake-5897
