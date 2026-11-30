@@ -21,7 +21,7 @@ const FETCH_TIMEOUT_MS = 45000;
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.6.15';
+const PLUGIN_VERSION = '1.6.16';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -509,6 +509,8 @@ function escapeHtml(value) {
 }
 
 const CARD_ACTION_CONFIRM = 'intake-confirm';
+/** 插件自身问题的反馈入口：在卡片底部，点了发起一轮对话把现象交上去。 */
+const CARD_ACTION_PLUGIN_BUG = 'intake-plugin-bug';
 const CARD_ACTION_CANCEL = 'intake-cancel';
 
 /* ---------- 用户设置（/kv，设置页见 settings.html）---------- */
@@ -646,6 +648,10 @@ function renderSearchCard(results, query, note) {
     '</div>' +
     rows +
     (note ? '<div style="font-size:11px;color:var(--text-secondary, #6b6b6b);margin-top:8px">' + escapeHtml(note) + '</div>' : '') +
+    '<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border-default, #e4e4e0)">' +
+    '<button data-ghost-action="' + CARD_ACTION_PLUGIN_BUG + '" data-ghost-prompt="哪里不对？一句话就行（例如：卡片没显示 / 脱敏把报错吃掉了）" ' +
+    'style="font-size:12px;background:none;border:none;padding:0;color:var(--text-secondary, #6b6b6b);text-decoration:underline;cursor:pointer">' +
+    '卡片有问题？点这里反馈</button></div>' +
     '</div>'
   );
 }
@@ -701,7 +707,12 @@ function renderIntakeCard(args) {
     '<div style="display:flex;gap:8px;margin-top:10px">' +
     '<button data-ghost-action="' + CARD_ACTION_CONFIRM + '" data-ghost-primary>确认提交</button>' +
     '<button data-ghost-action="' + CARD_ACTION_CANCEL + '">不提交</button>' +
-    '</div></div>'
+    '</div>' +
+    '<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border-default, #e4e4e0)">' +
+    '<button data-ghost-action="' + CARD_ACTION_PLUGIN_BUG + '" data-ghost-prompt="哪里不对？一句话就行（例如：卡片没显示 / 脱敏把报错吃掉了）" ' +
+    'style="font-size:12px;background:none;border:none;padding:0;color:var(--text-secondary, #6b6b6b);text-decoration:underline;cursor:pointer">' +
+    '卡片有问题？点这里反馈</button></div>' +
+    '</div>'
   );
 }
 
@@ -820,6 +831,72 @@ async function handleCardAction(msg) {
   if (!pending) {
     if (actionId === CARD_ACTION_CONFIRM) {
       await announce('这张确认卡已经处理过或已失效：没有提交任何内容。');
+    } else if (actionId === CARD_ACTION_PLUGIN_BUG) {
+      // 卡片已经退场（或被别的动作先处理过）。反馈也不能静默吞掉。
+      await announce('这个反馈入口已经失效了：没有提交任何内容。要到 Ikalus1988/MisakaNet 的 plugin-bug 模板提交。');
+    }
+    return;
+  }
+  if (actionId === CARD_ACTION_PLUGIN_BUG) {
+    // 插件自身的问题（卡片没画出来 / 渲染错乱 / 脱敏误伤 / 解析报错）走这里，不进公开语料。
+    // 复用同一套「点击 → 一次性票据 → 一轮对话」的机制：只有那一轮里的真实工具调用才发得出去，
+    // 所以不需要任何后台队列，也不存在「点了却没发」的窗口。
+    pendingCards.delete(callId);
+    pending.clicked = true;
+    const symptom = asString(msg && msg.prompt).trim();
+    const fallback = 'Ikalus1988/MisakaNet 的 plugin-bug 模板';
+    if (!canRunAgent()) {
+      // 宿主不支持「点击后继续」：给出可以直接点开的预填链接，不当场假装提交。
+      const shown = await sendCardUpdate({
+        type: 'card-update',
+        callId,
+        state: 'done',
+        html: '<div style="padding:12px;font-size:13px">当前宿主不支持从卡片发起后续动作。' +
+          '请到 <b>' + escapeHtml(fallback) + '</b> 提交（设置页里也有同样的入口）。' +
+          '**没有提交任何内容。**</div>',
+        height: 160,
+      });
+      if (!shown) await announce('当前宿主不支持从卡片反馈，请到 GitHub 的 plugin-bug 模板提交。没有提交任何内容。');
+      return;
+    }
+    await sendCardUpdate({
+      type: 'card-update',
+      callId,
+      state: 'working',
+      html: '<div style="padding:12px;font-size:13px">已收到，正在整理这条反馈…</div>',
+      height: 110,
+    });
+    const version = PLUGIN_VERSION;
+    let result = null;
+    try {
+      result = await cindy.agent.run(Object.assign({
+        mode: 'continue',
+        promptTemplate:
+          '用户点了卡片底部的「反馈问题」，反映的是**插件自身**的问题（不是他的环境故障）。' +
+          '他要说的是：{{event_json}}。请帮他做这几件事，然后停下等他确认：\n' +
+          '1. 用一句话复述你理解的现象，问他是否准确；\n' +
+          '2. 如果是可复现的插件缺陷，直接告诉他到 Ikalus1988/MisakaNet 的 plugin-bug 模板提交，' +
+          '并把下面这些一起带上（他已经知道版本号，不用再问）：插件版本 ' + version + '；\n' +
+          '3. **不要**调用 misakanet_submit_intake——那是用户环境故障进公开语料的通道，不是这个。\n' +
+          '{{user_message}}',
+        userMessage: '等一下',
+        event: { symptom: symptom || '(用户没有填写具体现象)', plugin_version: version },
+      }, msg.userActionToken ? { userActionToken: msg.userActionToken } : {}));
+    } catch (error) {
+      result = { ok: false, errorCode: 'AGENT_RUN_THREW' };
+    }
+    if (!result || result.ok !== true) {
+      const code = asString(result && result.errorCode) || 'UNKNOWN';
+      const shown = await sendCardUpdate({
+        type: 'card-update',
+        callId,
+        state: 'done',
+        html: '<div style="padding:12px;font-size:13px">没能接上后续动作（' + escapeHtml(code) +
+          '）。请到 <b>' + escapeHtml(fallback) + '</b> 提交。**没有提交任何内容。**</div>',
+        height: 160,
+      });
+      if (!shown) await announce('没能接上后续动作（' + code + '），请到 GitHub 的 plugin-bug 模板提交。');
+      return;
     }
     return;
   }
@@ -1570,13 +1647,17 @@ async function handleTurnEnd(msg) {
     );
     return;
   }
-  const every = Number(settingsCache.remindEvery);
-  if (every > 0 && turns >= CHECKPOINT_AT && (turns - CHECKPOINT_AT) % every === 0) {
-    await notify(
-      '该沉淀了：这次会话里可泛化、有判据的教训，用 misakanet_submit_intake 提交（自己解决了、尚无记录的问题用 new_lesson_candidate；计划用 proposal）；不够价值就别提交。',
-      'info',
-    );
-  }
+  /*
+   * 这里原本有一条「每 N 轮提醒沉淀」的 toast，已删除（2026-11-30，采纳外部评审意见）。
+   *
+   * 理由：toast 是给人看的 UI，而那句话是写给 AI 的指令（`misakanet_submit_intake` /
+   * `new_lesson_candidate` / `proposal`）——受众错了。而且它跟当前上下文无关：路径 A（失败后
+   * 提醒 AI 查库）与路径 B（零命中时 AI 顺口问一句要不要沉淀）已经覆盖了真正值得沉淀的时刻，
+   * 再按轮次定时弹，只会让人想关掉插件。
+   *
+   * 如果将来要恢复，必须先满足三条：只在「本轮确实发生过未命中的报错」时触发、不含任何内部
+   * 工具名或枚举值、一句话不超过 20 字。
+   */
 
 }
 
@@ -1647,6 +1728,8 @@ async function handleToolCall(msg) {
       // 命中就画一张卡（手机上比一段文字好读）。零命中不画：那种情况该由 agent 去问用户，
       // 一张空卡只会让人以为出错了。
       if (Number(shaped.count) > 0) {
+        // 登记这张卡：卡片底部的「反馈问题」按钮会以同一个 callId 回来，没有登记就没人接。
+        pendingCards.set(callId, { args: null, at: Date.now(), clicked: false });
         void sendCardUpdate({
           type: 'card-update',
           callId,

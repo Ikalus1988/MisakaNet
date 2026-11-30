@@ -1,0 +1,51 @@
+name: Plugin bug (Cindy misakanet)
+description: 插件自身的问题——卡片画不出来、脱敏误伤、解析报错。不是「用户环境里的故障」（那个走 misakanet_submit_intake 进语料）。
+title: "plugin-bug: "
+labels: ["bug", "cindy-plugin"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这是**插件自身**的问题通道。如果你要报的是「我这边某个命令失败了、语料里查不到」，
+        请在对话里让 AI 走 `misakanet_submit_intake`——那条通道会做脱敏和确认卡，内容进公开语料。
+
+        这个模板收的是：卡片没画出来 / 渲染错乱 / 脱敏把关键信息吃掉了 / 工具报了解析错误 /
+        更新通道没生效。**请先看一眼下面自动带上的版本信息，再描述现象。**
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 发生了什么
+      description: 一句话说清现象；能给出「我点了什么、看到什么、期望看到什么」最好。
+    validations:
+      required: true
+  - type: input
+    id: plugin-version
+    attributes:
+      label: 插件版本
+      description: 插件详情页里显示的版本号（例如 1.5.25）。
+  - type: input
+    id: cindy-version
+    attributes:
+      label: Cindy 客户端版本
+      description: 设置 → 关于 里显示的版本（例如 0.1.144）。
+  - type: dropdown
+    id: surface
+    attributes:
+      label: 在哪个端上遇到的
+      options:
+        - Windows 桌面端
+        - macOS 桌面端
+        - 手机端（远程操作电脑）
+        - 不确定
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 如果稳定复现，写清「做哪一步 → 出现什么」；不稳定就写「偶发，大约几次一次」。
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关日志或截图
+      description: 会话里那条工具结果的原文、或卡片截图。**提交前请删掉令牌、内网地址、本机路径与邮箱**。
+      render: shell
