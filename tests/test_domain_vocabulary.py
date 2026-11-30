@@ -92,7 +92,7 @@ def test_notes_only_describe_known_values():
 def test_every_lesson_domain_is_canonical():
     """The gate CI runs, run here so a bad domain fails in the test suite too."""
     proc = subprocess.run([sys.executable, str(REPO / "scripts" / "normalize_domains.py"), "--check"],
-                          cwd=REPO, capture_output=True, text=True, timeout=300)
+                          cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
@@ -121,7 +121,7 @@ def test_gate_rejects_a_domain_outside_the_vocabulary(tmp_path):
     errors = lesson_gate.validate_lesson(lesson) if hasattr(lesson_gate, "validate_lesson") else None
     if errors is None:  # the gate exposes only the CLI; exercise that
         proc = subprocess.run([sys.executable, str(REPO / "scripts" / "lesson_gate.py"), str(lesson)],
-                              cwd=REPO, capture_output=True, text=True, timeout=120)
+                              cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
         assert proc.returncode != 0, proc.stdout
         assert "totally-made-up" in proc.stdout + proc.stderr
         return

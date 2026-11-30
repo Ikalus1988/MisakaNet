@@ -152,7 +152,7 @@ def _run_step(tmp_path: pathlib.Path, root: pathlib.Path, body: str):
     env["GITHUB_STEP_SUMMARY"] = str(summary)
 
     done = subprocess.run(
-        [shell, "-e", str(script)], cwd=root, env=env, capture_output=True, text=True
+        [shell, "-e", str(script)], cwd=root, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace"
     )
     return done, outputs.read_text(encoding="utf-8"), summary.read_text(encoding="utf-8")
 

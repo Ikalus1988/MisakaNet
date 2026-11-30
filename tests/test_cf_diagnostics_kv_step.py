@@ -133,7 +133,7 @@ def probe():
     def run(base: str) -> subprocess.CompletedProcess:
         return subprocess.run(
             [sys.executable, "-c", python_block(step_script())],
-            capture_output=True, text=True,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
             env=child_env({
                 "CLOUDFLARE_ACCOUNT_ID": ACCOUNT,
                 "CLOUDFLARE_API_TOKEN": "stub-token",

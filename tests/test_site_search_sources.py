@@ -142,7 +142,7 @@ def test_a_degraded_backend_is_labelled_incomplete_not_zero():
 def test_the_degraded_label_gate_can_go_red(tmp_path):
     """A gate nobody has seen fail. The pinned pre-fix bytes and one mutation both must trip it."""
     showed = subprocess.run(["git", "show", f"{DEGRADED_PRE_FIX_SHA}:docs/search/index.html"],
-                            cwd=REPO, capture_output=True, text=True, timeout=60)
+                            cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     if showed.returncode != 0:
         pytest.skip("the pre-fix fixture did not run: this clone does not carry " + DEGRADED_PRE_FIX_SHA[:12]
                     + ". Run `git fetch origin " + DEGRADED_PRE_FIX_SHA + "` to replay the red proof.")

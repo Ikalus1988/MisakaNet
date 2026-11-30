@@ -80,7 +80,7 @@ def test_worker_commits_since_reads_the_deploy_paths(tmp_path):
     def git(*args):
         return subprocess.run(
             ["git", "-c", "user.email=t@example.com", "-c", "user.name=t", *args],
-            cwd=repo, check=True, capture_output=True, text=True,
+            cwd=repo, check=True, capture_output=True, text=True, encoding="utf-8", errors="replace",
         ).stdout.strip()
     git("init", "-q")
     (repo / "README.md").write_text("hello\n", encoding="utf-8")

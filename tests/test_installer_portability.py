@@ -43,7 +43,7 @@ _SKIP_PARTS = {".git", "node_modules", ".pnpm-store", ".venv", "__pycache__"}
 
 def _shell_scripts() -> list[Path]:
     tracked = subprocess.run(["git", "ls-files", "-z", "*.sh"], cwd=REPO,
-                             capture_output=True, text=True)
+                             capture_output=True, text=True, encoding="utf-8", errors="replace")
     if tracked.returncode == 0 and tracked.stdout:
         names = [n for n in tracked.stdout.split("\0") if n]
     else:  # not a git checkout (unpacked tarball): fall back to a walk

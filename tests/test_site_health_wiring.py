@@ -95,7 +95,7 @@ def run_probe(tmp_path: Path, verdicts: list[int], base_url: str = "") -> dict:
     })
     proc = subprocess.run(
         [require_posix_shell(), "-c", step["run"]],
-        cwd=tmp_path, capture_output=True, text=True, env=env,
+        cwd=tmp_path, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env,
     )
     return {
         "returncode": proc.returncode,

@@ -229,7 +229,7 @@ class TestCli:
         p = make_lesson(tmp_path, valid_fm(), long_content())
         r = subprocess.run(
             [sys.executable, str(REPO / "scripts" / "lesson_gate.py"), str(p)],
-            capture_output=True, text=True,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
         )
         assert r.returncode == 0, r.stdout + r.stderr
 
@@ -238,7 +238,7 @@ class TestCli:
         p.write_text("---\n{title: 'x'}\n---\nshort", encoding="utf-8")
         r = subprocess.run(
             [sys.executable, str(REPO / "scripts" / "lesson_gate.py"), str(p)],
-            capture_output=True, text=True,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
         )
         assert r.returncode == 1
 
@@ -361,7 +361,7 @@ class TestExistingMode:
         p = make_lesson(tmp_path, fm, long_content())
         r = subprocess.run(
             [sys.executable, str(REPO / "scripts" / "lesson_gate.py"), "--existing", str(p)],
-            capture_output=True, text=True,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
         )
         assert r.returncode == 0, r.stdout + r.stderr
         assert "legacy" in r.stdout or "WARN" in r.stdout
@@ -372,7 +372,7 @@ class TestExistingMode:
         p = make_lesson(tmp_path, fm, long_content())
         r = subprocess.run(
             [sys.executable, str(REPO / "scripts" / "lesson_gate.py"), str(p)],
-            capture_output=True, text=True,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
         )
         assert r.returncode == 1, r.stdout + r.stderr
 
@@ -562,19 +562,19 @@ def _pre_fix_lesson(rel_path: str) -> str:
     version nobody notices (`tests/test_dsh_plugin_panel_localization.py` established the pattern).
     """
     showed = subprocess.run(["git", "show", f"{PRE_FIX_SHA}:{rel_path}"],
-                            cwd=REPO, capture_output=True, text=True, timeout=60)
+                            cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     if showed.returncode == 0:
         return showed.stdout
 
     tried = []
     for remote in PRE_FIX_REMOTES:
         fetched = subprocess.run(["git", "fetch", "--quiet", "--depth=1", remote, PRE_FIX_SHA],
-                                 cwd=REPO, capture_output=True, text=True, timeout=120)
+                                 cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
         tried.append(f"{remote} {'ok' if fetched.returncode == 0 else fetched.stderr.strip()[-80:]}")
         if fetched.returncode != 0:
             continue
         showed = subprocess.run(["git", "show", f"{PRE_FIX_SHA}:{rel_path}"],
-                                cwd=REPO, capture_output=True, text=True, timeout=60)
+                                cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
         if showed.returncode == 0:
             return showed.stdout
     pytest.skip(

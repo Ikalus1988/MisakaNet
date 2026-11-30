@@ -24,6 +24,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from misakanet.evidence import evidence_of, trust_score  # noqa: E402
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 
 def parse_frontmatter(text: str) -> dict | None:
     """解析 --- 包裹的 JSON frontmatter（支持空行）"""
@@ -128,6 +133,7 @@ def build_index(lessons_dir: str | Path) -> list[dict]:
 
 
 def main():
+    force_utf8_streams()
     import argparse
 
     print(

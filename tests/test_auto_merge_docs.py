@@ -169,7 +169,7 @@ def test_the_rule_returns_what_the_gate_needs_for_each_path(tmp_path):
     )
     program_path = tmp_path / "docs-only-rule.mjs"
     program_path.write_text(program, encoding="utf-8")
-    result = subprocess.run(["node", str(program_path)], capture_output=True, text=True)
+    result = subprocess.run(["node", str(program_path)], capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert result.returncode == 0, (
         "the docs-only rule misclassifies paths:\n" + (result.stderr or result.stdout)
     )

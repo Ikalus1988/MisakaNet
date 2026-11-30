@@ -61,7 +61,7 @@ def load_module():
 def run_watch(base: str, *extra: str) -> subprocess.CompletedProcess:
     return subprocess.run(
         [sys.executable, str(SCRIPT), *extra],
-        capture_output=True, text=True,
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
         # `child_env`, not a hardcoded POSIX PATH: on Windows a PATH without System32 cannot load
         # Winsock, so every stub call failed with WinError 10106 and these tests were red on that leg
         # for a harness reason (tests/subprocess_env.py).

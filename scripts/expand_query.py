@@ -29,6 +29,11 @@ import sys
 from itertools import groupby, zip_longest
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO = Path(__file__).resolve().parent.parent
 DEFAULT_TABLE = REPO / "data" / "query-aliases.json"
 LESSONS = REPO / "lessons"
@@ -390,6 +395,7 @@ def check(table_path=DEFAULT_TABLE) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    force_utf8_streams()
     ap = argparse.ArgumentParser(description="MisakaNet query alias expansion")
     ap.add_argument("--query", "-q", help="query to expand")
     ap.add_argument("--check", action="store_true", help="validate the alias table")

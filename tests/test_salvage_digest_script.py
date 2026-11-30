@@ -176,7 +176,7 @@ def digest_run(tmp_path):
            "GH_CALLS": _shell_path(shell, calls)}
     _ensure_python3(shell, bindir, env)
     result = subprocess.run([shell, "-e", _shell_path(shell, script)], capture_output=True,
-                            text=True, env=env, cwd=tmp_path)
+                            text=True, encoding="utf-8", errors="replace", env=env, cwd=tmp_path)
     result.calls = calls.read_text(encoding="utf-8") if calls.exists() else ""
     result.digest = (tmp_path / "salvage_digest.md")
     return result

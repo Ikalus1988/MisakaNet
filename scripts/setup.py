@@ -13,6 +13,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO = Path(__file__).resolve().parent.parent
 REQUIRED_PYTHON = (3, 10)
 
@@ -151,6 +156,7 @@ def setup_wizard():
 
 
 def main():
+    force_utf8_streams()
     parser = argparse.ArgumentParser(description="MisakaNet 安装向导")
     parser.add_argument("--check", action="store_true", help="只检查环境，不配置")
     args = parser.parse_args()

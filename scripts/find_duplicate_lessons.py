@@ -18,6 +18,11 @@ sys.path.insert(0, str(REPO))
 
 from misakanet.search.engine import LESSONS, _load_docs_cached, _tokenize
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 
 def _content_similarity(tokens1: set, tokens2: set) -> float:
     """Jaccard similarity between two token sets."""
@@ -70,6 +75,7 @@ def find_duplicates(threshold: float = 0.5):
 
 
 def main():
+    force_utf8_streams()
     json_mode = "--json" in sys.argv
     threshold = 0.5
     for i, arg in enumerate(sys.argv):

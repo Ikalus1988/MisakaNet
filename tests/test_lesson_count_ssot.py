@@ -94,7 +94,7 @@ def test_the_node_metric_is_gone_from_the_registry():
     assert not hasattr(slc, "NODE_SITES"), "sync_lesson_count still registers node surfaces"
     assert not hasattr(slc, "canonical_nodes"), "sync_lesson_count still reads the counter"
     proc = subprocess.run([sys.executable, str(SCRIPT), "--check", "--metric", "nodes"],
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert proc.returncode == 2, (
         f"`--metric nodes` is still an accepted value (exit {proc.returncode}); a choice nothing "
         f"implements invites the metric back:\n{proc.stderr[-300:]}"

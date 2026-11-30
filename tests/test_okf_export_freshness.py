@@ -114,7 +114,7 @@ def test_the_export_does_not_infer_a_domain_from_a_path_separator():
 
 
 def test_check_mode_passes_on_the_current_export():
-    proc = subprocess.run([sys.executable, str(SCRIPT), "--check"], capture_output=True, text=True, timeout=300)
+    proc = subprocess.run([sys.executable, str(SCRIPT), "--check"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "up to date" in proc.stdout, proc.stdout
 
@@ -126,7 +126,7 @@ def test_check_mode_fails_on_a_stale_copy(tmp_path):
     (stale / "lessons.jsonl").write_text(
         "\n".join(EXPORT.read_text(encoding="utf-8").splitlines()[:194]) + "\n", encoding="utf-8")
     proc = subprocess.run([sys.executable, str(SCRIPT), "--check", "--output", str(stale)],
-                          capture_output=True, text=True, timeout=300)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert proc.returncode == 1, proc.stdout + proc.stderr
     assert "STALE" in proc.stderr, proc.stderr
     assert "export_okf.py" in proc.stderr, "the message must say how to fix it"
@@ -134,7 +134,7 @@ def test_check_mode_fails_on_a_stale_copy(tmp_path):
 
 def test_check_mode_reports_a_missing_export_as_missing(tmp_path):
     proc = subprocess.run([sys.executable, str(SCRIPT), "--check", "--output", str(tmp_path)],
-                          capture_output=True, text=True, timeout=300)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert proc.returncode == 2, proc.stdout + proc.stderr
     assert "does not exist" in proc.stderr, proc.stderr
 
@@ -220,7 +220,7 @@ def test_the_writers_denominator_is_the_corpus_this_file_counts():
 def test_the_writer_still_writes_the_real_export(tmp_path):
     """The other direction: the guard must not block the healthy path the daily job takes."""
     proc = subprocess.run([sys.executable, str(SCRIPT), "--output", str(tmp_path)],
-                          capture_output=True, text=True, timeout=600)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
     assert proc.returncode == 0, proc.stdout + proc.stderr
     written = (tmp_path / "lessons.jsonl").read_text(encoding="utf-8")
     assert len(written.splitlines()) == len(tracked_records()), (
@@ -232,7 +232,7 @@ def test_a_domain_filter_is_exempt_from_the_floor(tmp_path):
     """`--domain` is partial by construction, so the floor cannot apply to it — and the exemption has to
     be *wired*, not assumed: reading a filtered export as a short one would make the option unusable."""
     proc = subprocess.run([sys.executable, str(SCRIPT), "--domain", "python", "--output", str(tmp_path)],
-                          capture_output=True, text=True, timeout=600)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
     assert proc.returncode == 0, proc.stdout + proc.stderr
     filtered = [line for line in (tmp_path / "lessons.jsonl").read_text(encoding="utf-8").splitlines()
                 if line.strip()]

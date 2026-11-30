@@ -64,17 +64,17 @@ def test_the_merge_conflict_fixture_works_whatever_the_default_branch_is(default
     """
     workdir = tmp_path / "work"
     proc = subprocess.run([shell, str(FIXTURE), str(workdir)],
-                          capture_output=True, text=True, env=_isolated_git_env(tmp_path, default_branch))
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", env=_isolated_git_env(tmp_path, default_branch))
     assert proc.returncode == 0, f"{proc.stdout}\n{proc.stderr}"
 
     base = subprocess.run(["git", "-C", str(workdir / "repo"), "symbolic-ref", "--short", "HEAD"],
-                          capture_output=True, text=True, env=_isolated_git_env(tmp_path, default_branch))
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", env=_isolated_git_env(tmp_path, default_branch))
     assert base.stdout.strip() == default_branch, (
         f"the fixture left the repo on {base.stdout.strip()!r}, not the initialised branch "
         f"{default_branch!r} — it is creating its state on a branch it made up"
     )
     status = subprocess.run(["git", "-C", str(workdir / "repo"), "status", "--porcelain"],
-                            capture_output=True, text=True, env=_isolated_git_env(tmp_path, default_branch))
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", env=_isolated_git_env(tmp_path, default_branch))
     assert "UU config.txt" in status.stdout, (
         f"no conflict was produced, which is the only thing this fixture exists for: {status.stdout!r}"
     )
@@ -179,7 +179,7 @@ def test_a_wget_only_machine_can_download(tmp_path):
     # A "wget-only POSIX machine" is a POSIX scenario; on Windows `bash` is the WSL launcher, whose
     # absence of a distribution is a skip rather than a failure.
     bash = require_posix_shell()
-    proc = subprocess.run([bash, str(BOOTSTRAP), "--dry-run"], capture_output=True, text=True, env=env)
+    proc = subprocess.run([bash, str(BOOTSTRAP), "--dry-run"], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
     assert proc.returncode == 0, f"{proc.stdout}\n{proc.stderr}"
     missing = [name for name in files if not (setup_dir / name).is_file()]
     assert missing == [], (

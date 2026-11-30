@@ -79,7 +79,7 @@ def test_the_fallback_is_what_actually_gets_installed():
 
     filtered = subprocess.run(
         ["grep", "-v", r"^[[:space:]]*-e[[:space:]]*\.", str(REQUIREMENTS)],
-        capture_output=True, text=True, check=True).stdout
+        capture_output=True, text=True, encoding="utf-8", errors="replace", check=True).stdout
     kept = [line.strip() for line in filtered.splitlines()
             if line.strip() and not line.strip().startswith("#")]
     dropped = [line for line in _pip_requirements() if line not in kept]

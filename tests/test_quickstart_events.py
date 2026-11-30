@@ -157,7 +157,7 @@ def test_quickstart_events_node_suite():
     if node is None:  # pragma: no cover
         pytest.skip("node is not on PATH; the worker half needs it")
     proc = subprocess.run(
-        [node, "--test", str(NODE_TEST)], cwd=str(REPO), capture_output=True, text=True, timeout=120
+        [node, "--test", str(NODE_TEST)], cwd=str(REPO), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120
     )
     assert proc.returncode == 0, f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}"
 

@@ -56,7 +56,7 @@ MIN_FILES = 400
 def ruff(*args: str, cwd: Path = REPO) -> subprocess.CompletedProcess[str]:
     """Run `python -m ruff …` — the module entry point, so `sys.executable` decides which ruff."""
     return subprocess.run([sys.executable, "-m", "ruff", *args], cwd=str(cwd),
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
 @pytest.fixture(scope="module")

@@ -195,7 +195,7 @@ def _clean_env() -> dict[str, str]:
 
 def _run(*argv: str, cwd: Path) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, *argv], cwd=cwd, capture_output=True,
-                          text=True, timeout=600, env=_clean_env())
+                          text=True, encoding="utf-8", errors="replace", timeout=600, env=_clean_env())
 
 
 @pytest.fixture
@@ -251,7 +251,7 @@ def test_the_generators_are_a_no_op_on_an_unchanged_corpus(sandbox: Path) -> Non
     assert _run("scripts/update_lessons_json.py", cwd=sandbox).returncode == 0
     assert _run("scripts/build_lesson_pages.py", cwd=sandbox).returncode == 0
     dirty = subprocess.run(["git", "status", "--porcelain"], cwd=sandbox,
-                           capture_output=True, text=True).stdout.strip()
+                           capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.strip()
     assert dirty == "", f"the committed corpus does not match its own generators:\n{dirty}"
 
 
@@ -272,14 +272,14 @@ def test_a_lesson_without_regenerated_output_is_caught(sandbox: Path) -> None:
     _run("scripts/update_lessons_json.py", cwd=sandbox)
     _run("scripts/build_lesson_pages.py", cwd=sandbox)
     changed = subprocess.run(["git", "status", "--porcelain"], cwd=sandbox,
-                             capture_output=True, text=True).stdout
+                             capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
     assert changed.strip(), "the generators produced nothing for a new lesson — this check is blind"
     for expected in ("data/lessons.json", "docs/data/lessons.json"):
         assert expected in changed, f"{expected} is not among the stale files:\n{changed}"
     # The lesson gate is happy with the same file, which is the point: nothing else caught this.
     gate_result = subprocess.run(
         [sys.executable, "scripts/lesson_gate.py", "lessons/contrib/zz-probe-drift.md"],
-        cwd=sandbox, capture_output=True, text=True, timeout=300,
+        cwd=sandbox, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300,
     )
     assert gate_result.returncode == 0, (
         f"the content gate accepts it, so the generator check is the only thing standing between "
@@ -309,7 +309,7 @@ def test_regenerating_first_makes_the_tree_clean(sandbox: Path) -> None:
                     "commit", "--quiet", "-m", "regenerate"], cwd=sandbox, check=True,
                    capture_output=True)
     changed = subprocess.run(["git", "status", "--porcelain"], cwd=sandbox,
-                             capture_output=True, text=True).stdout.strip()
+                             capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.strip()
     assert changed == "", f"the commands the gate prints did not make the tree clean:\n{changed}"
 
 
@@ -335,7 +335,7 @@ def test_the_sandbox_is_not_shared_across_tests() -> None:
          f"{rel}::test_a_lesson_without_regenerated_output_is_caught",
          f"{rel}::test_the_generators_are_a_no_op_on_an_unchanged_corpus",
          f"{rel}::test_regenerating_first_makes_the_tree_clean"],
-        cwd=REPO, capture_output=True, text=True, timeout=600,
+        cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600,
         env={k: v for k, v in os.environ.items() if k != "PYTEST_ADDOPTS"},
     )
     assert result.returncode == 0, (

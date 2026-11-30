@@ -70,6 +70,11 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 GLAMA_API = "https://glama.ai/api/mcp/v1/servers/Ikalus1988/MisakaNet"
 GLAMA_PAGE = "https://glama.ai/mcp/servers/Ikalus1988/MisakaNet"
 WORKER = Path(__file__).resolve().parent.parent / "workers" / "register-proxy-sw.js"
@@ -425,6 +430,7 @@ def main(argv: list[str] | None = None, listing: dict | None = None) -> int:
     thing a test may hand over instead of fetching. Everything else — the worker's tool list,
     the stdio server's tool list, the declared version — is read from the checkout.
     """
+    force_utf8_streams()
     argv = sys.argv if argv is None else argv
     as_json = "--json" in argv
 

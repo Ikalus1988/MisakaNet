@@ -77,7 +77,7 @@ def _run(*args: str, readme: Path | None = None,
         argv += ["--readme", str(readme)]
     if benchmarks is not None:
         argv += ["--benchmarks", str(benchmarks)]
-    return subprocess.run(argv, capture_output=True, text=True, timeout=120, cwd=REPO_ROOT)
+    return subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, cwd=REPO_ROOT)
 
 
 def _fixture(tmp_path: Path, runs: list[dict], readme_body: str | None = None) -> tuple[Path, Path]:

@@ -71,7 +71,7 @@ def _resolve_bare(name: str) -> list[str]:
         try:
             out = subprocess.run(
                 ["git", "-C", str(REPO_ROOT), "ls-files", "-z", "--", f"*/{name}", name],
-                capture_output=True, text=True, timeout=60, check=False,
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, check=False,
             )
         except (OSError, subprocess.SubprocessError):
             _BARE_NAME_CACHE[name] = []
@@ -85,7 +85,7 @@ def _tracked_markdown() -> list[Path]:
     try:
         out = subprocess.run(
             ["git", "-C", str(REPO_ROOT), "ls-files", "-z", "--", "*.md"],
-            capture_output=True, text=True, timeout=60, check=False,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, check=False,
         )
     except (OSError, subprocess.SubprocessError):
         pytest.skip("git unavailable")
@@ -118,7 +118,7 @@ def _top_level_entries() -> set[str]:
         try:
             out = subprocess.run(
                 ["git", "-C", str(REPO_ROOT), "ls-tree", "-z", "--name-only", "HEAD"],
-                capture_output=True, text=True, timeout=60, check=False,
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, check=False,
             )
             _TOP_LEVEL = {p for p in out.stdout.split("\0") if p.strip()} if out.returncode == 0 else set()
         except (OSError, subprocess.SubprocessError):

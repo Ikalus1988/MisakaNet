@@ -115,6 +115,11 @@ from sync_site_partials import site_block  # noqa: E402
 # own package list).
 import lesson_markdown  # noqa: E402
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 LESSONS_JSON = Path("data") / "lessons.json"
 LESSONS_DIR = Path("docs") / "lessons"
 TOPICS_DIR = Path("docs") / "topics"
@@ -1336,6 +1341,7 @@ def corpus_page_problems(lessons: list, *, root: Path = REPO) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    force_utf8_streams()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true",
                         help="report drift without writing; exit 1 if stale")

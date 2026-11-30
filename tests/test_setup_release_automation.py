@@ -689,6 +689,7 @@ def _ledger_ref() -> str:
             ["git", "-C", str(REPO), "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"],
             capture_output=True,
             text=True,
+            encoding="utf-8", errors="replace",
         )
         if probe.returncode == 0:
             return ref
@@ -839,6 +840,7 @@ def test_the_bootstrap_sha_is_a_commit_that_exists():
         ["git", "-C", str(REPO), "cat-file", "-t", sha],
         capture_output=True,
         text=True,
+        encoding="utf-8", errors="replace",
     ).stdout.strip()
     if kind == "commit":
         return
@@ -946,6 +948,7 @@ def _git(repo: Path, *args: str, env: dict | None = None) -> str:
         ["git", "-C", str(repo), *args],
         capture_output=True,
         text=True,
+        encoding="utf-8", errors="replace",
         check=True,
         env={**os.environ, **(env or {})},
     ).stdout

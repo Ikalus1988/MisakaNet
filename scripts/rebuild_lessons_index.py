@@ -34,6 +34,11 @@ _SUBDIRS = ("core", "contrib", "en")
 import json
 import re
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 _FM_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 
 
@@ -191,6 +196,7 @@ def _diff_entries(old: list[dict], new: list[dict]) -> list[str]:
 # -- CLI -----------------------------------------------------------------------
 
 def main(argv: list[str] | None = None) -> int:
+    force_utf8_streams()
     parser = argparse.ArgumentParser(description="Rebuild lessons/index.md from corpus frontmatter.")
     parser.add_argument("--check", action="store_true",
                         help="verify only; exit 1 on drift")

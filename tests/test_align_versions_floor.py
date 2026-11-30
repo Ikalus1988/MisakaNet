@@ -25,7 +25,7 @@ from scripts import align_versions as av  # noqa: E402
 
 
 def _git(repo: Path, *args: str) -> None:
-    subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True)
+    subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
 def _scratch(tmp_path: Path, versions: list[str]) -> Path:

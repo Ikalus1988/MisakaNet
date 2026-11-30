@@ -286,7 +286,7 @@ def test_the_cli_prints_json_for_the_workflow(tmp_path):
                            "--changed-files", str(changed), "--pr-body", str(body),
                            "--base-pyproject", str(base), "--head-pyproject", str(head),
                            "--issue-bodies", str(issues)],
-                          capture_output=True, text=True, cwd=REPO)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO)
     assert proc.returncode == 0, (
         f"the guard must never fail the step on its own — the workflow decides what to do with the "
         f"findings; exit {proc.returncode}: {proc.stderr[-300:]}"

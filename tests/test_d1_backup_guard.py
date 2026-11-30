@@ -103,7 +103,7 @@ def run_export(tmp_path: Path, dump: str) -> subprocess.CompletedProcess:
     return subprocess.run(
         [require_posix_shell(), "-c", export_script()],
         cwd=REPO,
-        capture_output=True, text=True,
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
         env={
             "PATH": f"{bindir}:/usr/bin:/bin",
             "HOME": str(tmp_path),
