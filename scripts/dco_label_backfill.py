@@ -43,7 +43,7 @@ def api(path, method="GET", **kw):
     if kw.get("data") is not None:
         cmd += ["-d", json.dumps(kw["data"])]
     for _ in range(3):
-        r = subprocess.run(cmd + [url], capture_output=True, text=True)
+        r = subprocess.run(cmd + [url], capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode == 0:
             try:
                 return json.loads(r.stdout)

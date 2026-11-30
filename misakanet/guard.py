@@ -166,6 +166,7 @@ def main(argv: list[str] | None = None, *, search=None):
             stdout=sys.stdout,
             stderr=subprocess.PIPE,
             text=True,
+            encoding="utf-8",
             errors="replace",
         )
     except FileNotFoundError:

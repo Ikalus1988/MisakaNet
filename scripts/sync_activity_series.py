@@ -268,7 +268,7 @@ def snapshot_from_committed(days: int = DEFAULT_DAYS, repo: pathlib.Path = REPO,
         raise Refused(f"--days must be positive, got {days}")
     listing = subprocess.run(
         ["git", "log", "--since=60.days.ago", "--format=%H", "--", "docs/data/activity.json"],
-        cwd=repo, capture_output=True, text=True,
+        cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace",
     )
     if listing.returncode != 0:
         raise Refused(f"git log failed: {listing.stderr.strip()[:200]}")
@@ -276,7 +276,7 @@ def snapshot_from_committed(days: int = DEFAULT_DAYS, repo: pathlib.Path = REPO,
     for sha in listing.stdout.split():
         shown = subprocess.run(
             ["git", "show", f"{sha}:docs/data/activity.json"],
-            cwd=repo, capture_output=True, text=True,
+            cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace",
         )
         if shown.returncode != 0:
             continue  # the path did not exist at that commit; not a failure

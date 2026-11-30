@@ -43,7 +43,7 @@ HANDSHAKE = json.dumps({
 
 def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
     print(f"$ {' '.join(cmd)}", flush=True)
-    return subprocess.run(cmd, text=True, capture_output=True, **kw)
+    return subprocess.run(cmd, text=True, encoding="utf-8", errors="replace", capture_output=True, **kw)
 
 
 def main() -> int:

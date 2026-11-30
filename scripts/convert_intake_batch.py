@@ -86,7 +86,7 @@ def open_intakes(limit: int = PAGE_LIMIT) -> list[dict]:
         ["gh", "issue", "list", "--repo", "Ikalus1988/MisakaNet", "--state", "open",
          "--label", "mcp-intake", "--limit", str(limit),
          "--json", "number,title,body,labels"],
-        capture_output=True, text=True)
+        capture_output=True, text=True, encoding="utf-8", errors="replace")
     if out.returncode != 0:
         raise SystemExit(f"gh issue list failed: {out.stderr[:300]}")
     rows = json.loads(out.stdout or "[]")
@@ -168,7 +168,7 @@ def main(argv: list[str] | None = None) -> int:
         result = subprocess.run(
             [sys.executable, str(REPO / "scripts" / "intake_lesson_to_file.py"),
              "--issues-json", str(queue), "--overrides", str(ov), "--write"],
-            cwd=REPO, capture_output=True, text=True)
+            cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace")
         print(result.stdout[-2000:], file=sys.stderr)
         written = result.stdout.count("   ")
 

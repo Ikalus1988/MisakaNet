@@ -114,7 +114,7 @@ def main():
     stderr_tail: "deque[str]" = deque(maxlen=STDERR_TAIL_LINES)
     stderr_text = ""
     try:
-        proc = subprocess.Popen(cmd, stderr=subprocess.PIPE, text=True, bufsize=1)
+        proc = subprocess.Popen(cmd, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", bufsize=1)
         assert proc.stderr is not None
         for line in proc.stderr:
             sys.stderr.write(line)
@@ -178,7 +178,7 @@ def main():
                 [sys.executable, str(REPO_ROOT / "scripts" / "misaka_capture.py"),
                  "--summary", f"Command failed: {cmd_str[:100]}",
                  "--source", "misaka-run"],
-                capture_output=True, text=True, cwd=str(REPO_ROOT),
+                capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=str(REPO_ROOT),
             )
             if result.returncode == 0:
                 print(result.stdout)

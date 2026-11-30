@@ -141,7 +141,7 @@ def call_ai(model: str, prompt: str, timeout: int = 90) -> dict:
     )
     r = subprocess.run(
         [MC, "call", "cloudflare.execute", "code=" + code, "--config", CFG],
-        capture_output=True, text=True, timeout=timeout,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
     )
     try:
         return json.loads(r.stdout.strip())

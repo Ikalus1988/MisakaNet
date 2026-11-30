@@ -101,7 +101,7 @@ def show_stats():
     try:
         r = subprocess.run(
             ["git", "log", "--all", "--oneline", "--grep=" + code, "--", "misakanet/profile.json"],
-            capture_output=True, text=True, timeout=10,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
             cwd=str(Path(__file__).resolve().parent.parent),
         )
         history = len(r.stdout.strip().split("\n")) if r.stdout.strip() else 0

@@ -240,7 +240,7 @@ def commit_and_push(files: list[Path], message: str | None):
 
     result = subprocess.run(
         ["git", "commit", "-s", "-m", msg],
-        cwd=REPO, capture_output=True, text=True
+        cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace"
     )
     if result.returncode != 0:
         print(yellow(f"  ⚠️ commit 可能无变更: {result.stderr.strip()}"))
@@ -257,7 +257,7 @@ def commit_and_push(files: list[Path], message: str | None):
                        env={**os.environ, "GIT_ASKPASS": "echo"})
         result = subprocess.run(
             ["git", "push", "origin", "main"],
-            cwd=REPO, capture_output=True, text=True,
+            cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace",
             env={**os.environ, "GIT_ASKPASS": "echo"}
         )
         if result.returncode == 0:

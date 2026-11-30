@@ -56,7 +56,7 @@ def _get_json(url: str):
 
 
 def _gh_json(path: str):
-    out = subprocess.run(["gh", "api", path], capture_output=True, text=True, timeout=TIMEOUT)
+    out = subprocess.run(["gh", "api", path], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=TIMEOUT)
     if out.returncode:
         return None
     try:
