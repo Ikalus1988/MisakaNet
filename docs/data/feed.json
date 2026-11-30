@@ -1,28 +1,28 @@
 {
-  "generated_at": "2026-11-30T10:03:03.921750+00:00",
+  "generated_at": "2026-11-30T13:59:56.327447+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "fix(encoding): name the codec on all 88 subprocess reads, and gate it",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6005",
-      "timestamp": "2026-11-30T10:02:52Z",
+      "title": "fix(encoding): guard every misakanet entry point, and gate it",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6015",
+      "timestamp": "2026-11-30T13:03:03Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "fix(encoding): three scripts could not print their own verdict on a Windows console",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6003",
-      "timestamp": "2026-11-30T08:04:17Z",
+      "title": "feat(cindy-plugin): 1.5.26 —— 反馈闭环做减法（删定时 toast，加「插件自身问题」通道）",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6010",
+      "timestamp": "2026-11-30T12:31:25Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "feat(seo): a watcher that can tell a stale reading from a healthy one",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5999",
-      "timestamp": "2026-11-30T05:08:42Z",
+      "title": "fix(encoding): guard the write side in 41 scripts, and sweep the read side in tests/",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6009",
+      "timestamp": "2026-11-30T11:48:20Z",
       "source": "github"
     },
     {
@@ -120,16 +120,16 @@
     },
     {
       "type": "merged_pr",
-      "title": "docs(readme): stop pointing newcomers at a good first issue that was closed a month ago",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6004",
-      "timestamp": "2026-11-30T08:12:45Z",
+      "title": "docs(handoff): redact the WSL home path that is failing the field-reports gate on main",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6016",
+      "timestamp": "2026-11-30T13:18:53Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore: auto-update lessons.json, public counts and generated pages",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6000",
-      "timestamp": "2026-11-30T04:59:20Z",
+      "title": "chore(data): sync lessons.json + refresh feed",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6006",
+      "timestamp": "2026-11-30T10:26:32Z",
       "source": "github"
     }
   ]
