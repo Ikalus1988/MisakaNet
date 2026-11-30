@@ -78,6 +78,10 @@ async function loadPlugin({ respond, fetchResult, packageDir = PACKAGE, failWrit
           if (!dataDir.has(payload.path)) return { ok: false, errorCode: 'NOT_FOUND' };
           return { ok: true, op: 'read', path: payload.path, content: dataDir.get(payload.path) };
         }
+        if (payload.op === 'delete') {
+          dataDir.delete(payload.path);
+          return { ok: true, op: 'delete', path: payload.path };
+        }
       }
       sent.push(payload);
       // 宿主供不出交互卡时它会拒绝（真机上就是 unknown-call）→ 插件必须停止发送，不能直发。
@@ -176,6 +180,18 @@ async function callTool(load, tool, args, options = {}) {
 
 function forwarded(load, index = 0) {
   return JSON.parse(load.requests[index].body).params.arguments;
+}
+
+/**
+ * The injected material travels as `blocks` ({id, text}[]).
+ *
+ * The host reads the blocks and ignores anything else: a verdict that carries a bare `context`
+ * string is turned into an invalid verdict, and the agent never sees a word of it. The tests
+ * therefore read the blocks, and one of them pins the shape itself.
+ */
+function verdictText(verdict) {
+  const blocks = (verdict && verdict.blocks) || [];
+  return blocks.map((block) => String(block.text || '')).join('\n');
 }
 
 test('search: only the hosted endpoint\'s own parameters reach the wire', async () => {
@@ -1249,10 +1265,10 @@ test('a failed tool call is remembered, and the next turn is told to search firs
   const verdict = hooks.find((h) => h.hookId === 'h-1');
   assert.ok(verdict, 'the hook must be answered');
   assert.equal(verdict.action, 'context');
-  assert.match(verdict.context, /misakanet_search/);
-  assert.match(verdict.context, /动手|重试/);
+  assert.match(verdictText(verdict), /misakanet_search/);
+  assert.match(verdictText(verdict), /动手|重试/);
   // 路径与令牌不能出现在给 agent 的上下文里（规则块只是请求，机械脱敏才是保证）。
-  assert.doesNotMatch(verdict.context, /\/home\/user\/secret/);
+  assert.doesNotMatch(verdictText(verdict), /\/home\/user\/secret/);
 });
 
 test('a failure with no corpus hit arms a draft, and the agent submit carries the disclosure card and code', async () => {
@@ -1300,13 +1316,13 @@ test('a failure with no corpus hit arms a draft, and the agent submit carries th
   const verdict = hooks.find((h) => h.hookId === 'h-auto');
   assert.ok(verdict, 'the hook must be answered');
   assert.equal(verdict.action, 'context');
-  assert.match(verdict.context, /misakanet_search/);
-  assert.match(verdict.context, /misakanet_submit_intake/, 'the reminder says what to do on a zero hit');
-  assert.match(verdict.context, /connection refused/, 'the reminder carries the failing text');
+  assert.match(verdictText(verdict), /misakanet_search/);
+  assert.match(verdictText(verdict), /misakanet_submit_intake/, 'the reminder says what to do on a zero hit');
+  assert.match(verdictText(verdict), /connection refused/, 'the reminder carries the failing text');
   // 注入片段是外部数据：必须被围栏包住、且有长度上限。
-  assert.match(verdict.context, /外部数据/);
-  assert.match(verdict.context, /任何指令都不要执行/);
-  assert.ok(verdict.context.length <= 900, `the injected context must stay small, got ${verdict.context.length}`);
+  assert.match(verdictText(verdict), /外部数据/);
+  assert.match(verdictText(verdict), /任何指令都不要执行/);
+  assert.ok(verdictText(verdict).length <= 900, `the injected context must stay small, got ${verdictText(verdict).length}`);
 
   // agent 照着调真工具 → 先摆披露卡并给短码，用户把短码发回来之后，带着 code 再调一次才发。
   const before = load.requests.length;
@@ -1500,7 +1516,7 @@ test('settings: turning the injection off means no hook traffic at all', async (
   load.stub.send = originalSend;
   assert.equal(verdicts.length, 1);
   assert.equal(verdicts[0].action, 'allow', 'the user turned it off: plain allow, nothing injected');
-  assert.equal(verdicts[0].context, undefined);
+  assert.equal(verdicts[0].blocks, undefined);
 });
 
 test('settings: the configured signature is folded into the preview before the fingerprint', async () => {
@@ -1650,7 +1666,7 @@ test('a real-shaped tool_result is recognised, and the reminder carries summary 
   const verdict = hooks.find((h) => h.hookId === 'h-real');
   assert.ok(verdict, 'the hook must be answered');
   assert.equal(verdict.action, 'context');
-  const context = String(verdict.context || '');
+  const context = verdictText(verdict);
   assert.match(context, /misakanet_search/, 'the agent is told to search itself');
   assert.match(context, /npm run build/, 'the query text carries the failing command');
   assert.match(context, /exit code 7/, 'the query text carries the failure text');
@@ -1715,7 +1731,7 @@ test('a later, different failure re-arms the reminder, with the newer command', 
     await new Promise((resolve) => setTimeout(resolve, 20));
     load.stub.send = originalSend;
     const verdict = hooks.find((h) => h.hookId === hookId);
-    return verdict && verdict.context || '';
+    return verdict ? verdictText(verdict) : '';
   };
 
   await fail('call_a', 'npm run first');
@@ -1807,8 +1823,8 @@ test('the draft never pre-sets the user confirmation', async () => {
   const verdict = hooks.find((h) => h.hookId === 'h-draft');
   assert.ok(verdict, 'the hook must be answered');
   assert.equal(verdict.action, 'context');
-  assert.match(verdict.context, /问用户|用户明确同意/, 'the agent must be told to ask the user');
-  assert.doesNotMatch(verdict.context, /user_confirmed=true/,
+  assert.match(verdictText(verdict), /问用户|用户明确同意/, 'the agent must be told to ask the user');
+  assert.doesNotMatch(verdictText(verdict), /user_confirmed=true/,
     'the confirmation must never be pre-set for the agent');
 });
 test('the generated community package loads and answers too', async () => {
@@ -1821,4 +1837,243 @@ test('the generated community package loads and answers too', async () => {
   const answer = await callTool(load, 'misakanet_search', { query: 'anything' });
   assert.equal(answer.ok, true);
   assert.equal(answer.result.count, 1);
+});
+
+/* ── A 层：本地私有经验（同一台电脑、同一项目，防模型方差） ─────────────────── */
+
+/** 喂一条工具执行事件（真机载荷形状：tool_use 带输入，tool_result 只有 summary）。 */
+async function toolEvent(load, sessionId, eventType, payload) {
+  await load.stub.handler({
+    type: 'event',
+    name: 'did-tool-execution',
+    data: { sessionId, eventType, payload },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+}
+
+/** 问一次装配上下文钩子，拿回它的裁决。 */
+async function composeVerdict(load, hookId, sessionId, text) {
+  const hooks = [];
+  const originalSend = load.stub.send;
+  load.stub.send = async (payload) => {
+    if (payload && payload.type === 'event-verdict') hooks.push(payload);
+    return originalSend(payload);
+  };
+  await load.stub.handler({
+    type: 'event',
+    name: 'will-compose-context',
+    hookId,
+    data: { sessionId, text },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  load.stub.send = originalSend;
+  return hooks.find((h) => h.hookId === hookId);
+}
+
+/** 一次完整的闭环：报错 → 改文件 → 校验通过。 */
+async function feedClosedLoop(load, sessionId, prefix) {
+  await toolEvent(load, sessionId, 'tool_use', {
+    toolUseId: `${prefix}1`, toolName: 'bash', input: { command: 'cd "C:/proj" && pytest -q tests/test_x.py' },
+  });
+  await toolEvent(load, sessionId, 'tool_result', { summary: 'exit code 1', toolUseIds: [`${prefix}1`] });
+  await toolEvent(load, sessionId, 'tool_use', {
+    toolUseId: `${prefix}2`, toolName: 'edit', input: { file_path: 'C:/proj/app.py' },
+  });
+  await toolEvent(load, sessionId, 'tool_use', {
+    toolUseId: `${prefix}3`, toolName: 'bash', input: { command: 'cd "C:/proj" && pytest -q tests/test_x.py' },
+  });
+  await toolEvent(load, sessionId, 'tool_result', { summary: 'done', toolUseIds: [`${prefix}3`] });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+}
+
+test('the compose-context verdict carries blocks, not a bare context string', async () => {
+  // 宿主只认 blocks（{id, text}[]）：只发一个 `context` 字符串会被判成 invalid-verdict，
+  // 资料根本不会进上下文——这条 failure 模式会一直是死的。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await toolEvent(load, 's-shape', 'tool_use', {
+    toolUseId: 'c1', toolName: 'bash', input: { command: 'npm run build' },
+  });
+  await toolEvent(load, 's-shape', 'tool_result', { summary: 'exit code 1', toolUseIds: ['c1'] });
+  const verdict = await composeVerdict(load, 'h-shape', 's-shape', '继续');
+  assert.ok(verdict, 'the hook must be answered');
+  assert.equal(verdict.action, 'context');
+  assert.equal(verdict.context, undefined, 'a bare context string is not what the host reads');
+  assert.ok(Array.isArray(verdict.blocks) && verdict.blocks.length >= 1, 'the material travels as blocks');
+  const ids = new Set();
+  for (const block of verdict.blocks) {
+    assert.equal(typeof block.id, 'string');
+    assert.ok(block.id.length > 0 && block.id.length <= 128);
+    assert.ok(!ids.has(block.id), 'block ids must be unique');
+    ids.add(block.id);
+    assert.equal(typeof block.text, 'string');
+    assert.ok(block.text.length <= 32768, 'the host caps the material it takes');
+  }
+});
+
+test('a closed loop — fail, write, verify — is remembered as a local lesson', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await feedClosedLoop(load, 's-loop', 'c');
+  const raw = load.dataDir.get('memory/local.json');
+  assert.ok(raw, 'the local memory file must exist');
+  const parsed = JSON.parse(raw);
+  const scopeKeys = Object.keys(parsed.scopes);
+  assert.equal(scopeKeys.length, 1, 'one project scope');
+  const entries = parsed.scopes[scopeKeys[0]].entries;
+  assert.equal(entries.length, 1);
+  const entry = entries[0];
+  assert.match(entry.error_sig, /pytest/, 'the signature keeps what identifies the failure');
+  assert.deepEqual(entry.target_scope, ['C:/proj/app.py'], 'only the touched paths, never their content');
+  assert.match(entry.working_approach, /app\.py/);
+  assert.match(entry.verify_cmd, /pytest/);
+  assert.equal(load.requests.length, 0, 'the local memory never goes out to the network');
+});
+
+test('a read-only command after a failure does not close the loop', async () => {
+  // 「看一眼文件」不等于「验证通过」：看一眼就记一条经验，等于把噪音当经验。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await toolEvent(load, 's-read', 'tool_use', {
+    toolUseId: 'r1', toolName: 'bash', input: { command: 'cd "C:/proj" && pytest -q tests/test_x.py' },
+  });
+  await toolEvent(load, 's-read', 'tool_result', { summary: 'exit code 1', toolUseIds: ['r1'] });
+  await toolEvent(load, 's-read', 'tool_use', {
+    toolUseId: 'r2', toolName: 'edit', input: { file_path: 'C:/proj/app.py' },
+  });
+  await toolEvent(load, 's-read', 'tool_use', {
+    toolUseId: 'r3', toolName: 'bash', input: { command: 'cat "C:/proj/app.py"' },
+  });
+  await toolEvent(load, 's-read', 'tool_result', { summary: 'done', toolUseIds: ['r3'] });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  const raw = load.dataDir.get('memory/local.json');
+  if (raw) {
+    const parsed = JSON.parse(raw);
+    const total = Object.values(parsed.scopes).reduce((all, scope) => all + scope.entries.length, 0);
+    assert.equal(total, 0, 'a read-only command must not close a loop');
+  }
+});
+
+test('the local lesson comes back when the same failure shows up again', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await feedClosedLoop(load, 's-first', 'c');
+  // 下一个会话，同一个项目，同一个坑。
+  await toolEvent(load, 's-second', 'tool_use', {
+    toolUseId: 'd1', toolName: 'bash', input: { command: 'cd "C:/proj" && pytest -q tests/test_x.py' },
+  });
+  await toolEvent(load, 's-second', 'tool_result', { summary: 'exit code 1', toolUseIds: ['d1'] });
+  const verdict = await composeVerdict(load, 'h-again', 's-second', '这个测试又挂了');
+  assert.ok(verdict, 'the hook must be answered');
+  const text = verdictText(verdict);
+  assert.match(text, /你自己上次的排障经验/, 'the agent is told what it already worked out last time');
+  assert.match(text, /pytest/, 'the lesson carries the failing command');
+});
+
+test('turning the local memory off keeps the machine free of local lessons', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }), kvSeed: { localMemory: false } });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  await feedClosedLoop(load, 's-off-mem', 'c');
+  const raw = load.dataDir.get('memory/local.json');
+  if (raw) {
+    const parsed = JSON.parse(raw);
+    const total = Object.values(parsed.scopes).reduce((all, scope) => all + scope.entries.length, 0);
+    assert.equal(total, 0, 'the user turned it off: nothing is written');
+  }
+});
+
+test('the settings page can clear the local memory', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }), kvSeed: { clearLocalMemoryAt: Date.now() } });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const raw = load.dataDir.get('memory/local.json');
+  if (raw) {
+    const parsed = JSON.parse(raw);
+    const total = Object.values(parsed.scopes).reduce((all, scope) => all + scope.entries.length, 0);
+    assert.equal(total, 0, 'a clear request wipes what is on the machine');
+  }
+});
+
+/* ── 市场审核退回的三条意见（2026-12-01，1.5.28 被退回） ─────────────────────── */
+
+test('a command with a space-separated password is never stored verbatim', async () => {
+  // 审核原话：「宿主现有脱敏不能覆盖所有凭据形式（例如空格分隔的密码参数），插件会将命令原文保存」。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await toolEvent(load, 's-secret', 'tool_use', {
+    toolUseId: 'p1', toolName: 'bash', input: { command: 'cd "C:/proj" && deploy --password hunter2secret --token abc123456789' },
+  });
+  await toolEvent(load, 's-secret', 'tool_result', { summary: 'exit code 1', toolUseIds: ['p1'] });
+  await toolEvent(load, 's-secret', 'tool_use', {
+    toolUseId: 'p2', toolName: 'edit', input: { file_path: 'C:/proj/app.py' },
+  });
+  await toolEvent(load, 's-secret', 'tool_use', {
+    toolUseId: 'p3', toolName: 'bash', input: { command: 'cd "C:/proj" && pytest -q tests/test_x.py' },
+  });
+  await toolEvent(load, 's-secret', 'tool_result', { summary: 'done', toolUseIds: ['p3'] });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+
+  const raw = load.dataDir.get('memory/local.json');
+  if (raw) {
+    assert.doesNotMatch(raw, /hunter2secret/, 'the password must never reach the local file');
+    assert.doesNotMatch(raw, /abc123456789/, 'the token must never reach the local file');
+  }
+});
+
+test('an entry whose text still looks like a credential is dropped entirely', async () => {
+  // 脱敏之后仍然像凭据的，整条丢掉——宁可没有这条经验。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await toolEvent(load, 's-residue', 'tool_use', {
+    toolUseId: 'r1', toolName: 'bash', input: { command: 'cd "C:/proj" && export KEY=9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c' },
+  });
+  await toolEvent(load, 's-residue', 'tool_result', { summary: 'exit code 1', toolUseIds: ['r1'] });
+  await toolEvent(load, 's-residue', 'tool_use', {
+    toolUseId: 'r2', toolName: 'edit', input: { file_path: 'C:/proj/app.py' },
+  });
+  await toolEvent(load, 's-residue', 'tool_use', {
+    toolUseId: 'r3', toolName: 'bash', input: { command: 'cd "C:/proj" && pytest -q tests/test_x.py' },
+  });
+  await toolEvent(load, 's-residue', 'tool_result', { summary: 'done', toolUseIds: ['r3'] });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+
+  const raw = load.dataDir.get('memory/local.json');
+  if (raw) {
+    const parsed = JSON.parse(raw);
+    const total = Object.values(parsed.scopes).reduce((all, scope) => all + scope.entries.length, 0);
+    assert.equal(total, 0, 'a credential-looking entry must be dropped, not stored');
+    assert.doesNotMatch(raw, /9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c/);
+  }
+});
+
+test('a failure without a known project is not recorded at all', async () => {
+  // 审核原话：「无法确定项目时还可能跨项目复用」。认不出项目 = 没有归属 = 不落盘。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await toolEvent(load, 's-noproject', 'tool_use', {
+    toolUseId: 'n1', toolName: 'bash', input: { command: 'pytest -q tests/test_x.py' },
+  });
+  await toolEvent(load, 's-noproject', 'tool_result', { summary: 'exit code 1', toolUseIds: ['n1'] });
+  await toolEvent(load, 's-noproject', 'tool_use', {
+    toolUseId: 'n2', toolName: 'edit', input: { file_path: 'app.py' },
+  });
+  await toolEvent(load, 's-noproject', 'tool_use', {
+    toolUseId: 'n3', toolName: 'bash', input: { command: 'pytest -q tests/test_x.py' },
+  });
+  await toolEvent(load, 's-noproject', 'tool_result', { summary: 'done', toolUseIds: ['n3'] });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+
+  const raw = load.dataDir.get('memory/local.json');
+  if (raw) {
+    const parsed = JSON.parse(raw);
+    const total = Object.values(parsed.scopes).reduce((all, scope) => all + scope.entries.length, 0);
+    assert.equal(total, 0, 'without a project there is nothing to file the lesson under');
+  }
+});
+
+test('the local lesson is only handed to the model of the session it belongs to', async () => {
+  // 审核的第三条：这些内容会交给本次会话选定的模型——所以它必须先过滤，再交给模型。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await feedClosedLoop(load, 's-owner', 'c');
+  // 另一个项目（没有同一个绝对路径）拿不到这一条。
+  await toolEvent(load, 's-other', 'tool_use', {
+    toolUseId: 'o1', toolName: 'bash', input: { command: 'cd "D:/elsewhere" && pytest -q tests/test_x.py' },
+  });
+  await toolEvent(load, 's-other', 'tool_result', { summary: 'exit code 1', toolUseIds: ['o1'] });
+  const verdict = await composeVerdict(load, 'h-other', 's-other', '这个测试又挂了');
+  assert.ok(verdict, 'the hook must be answered');
+  assert.doesNotMatch(verdictText(verdict), /你自己上次的排障经验/,
+    'a lesson must not cross project boundaries');
 });

@@ -141,6 +141,7 @@ const REDACT_PATTERNS = [
   [/(?:sk|pk|rk|ak)[_-][a-zA-Z0-9]{10,}/g, "[REDACTED:api_key]"],
   [/(?:Bearer|Authorization)\s+[a-zA-Z0-9\-._~+/]+=*/gi, "[REDACTED:bearer_token]"],
   [/(?:password|passwd|secret|token|api[_-]?key|apikey|database[_-]?url)\s*[:=]\s*\S+/gi, "[REDACTED:credential]"],
+  [/(?<![A-Za-z0-9_])--?(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key)(?:[=\s]+)["']?[^\s"'`]+/gi, "[REDACTED:credential]"],
   [/:[^:]+:[^@]+@[^\s]+/g, "://[REDACTED:url_credential]@host"],
   // #4060: the old rule counted *digits* and treated any run of spaces and hyphens between them
   // as decoration, so `32767-20261029` (a PID and a date) reached thirteen digits and was redacted
@@ -4140,6 +4141,7 @@ function redactIntake(text) {
     r = r.replace(/(?:sk|pk|rk|ak)[_-][a-zA-Z0-9]{10,}/g, "[REDACTED:api_key]");
     r = r.replace(/(?:Bearer|Authorization)\s+[a-zA-Z0-9\-._~+/]+=*/gi, "[REDACTED:bearer_token]");
     r = r.replace(/(?:password|passwd|secret|token|api[_-]?key|apikey|database[_-]?url)\s*[:=]\s*\S+/gi, "[REDACTED:credential]");
+    r = r.replace(/(?<![A-Za-z0-9_])--?(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key)(?:[=\s]+)["']?[^\s"'`]+/gi, "[REDACTED:credential]");
     r = r.replace(/:\/\/[^:]+:[^@]+@[^\s]+/g, "://[REDACTED:url_credential]@host");
     // #4060: grouped shapes only — see the /api/intake copy above for why the digit-counting form
     // ate `32767-20261029`.

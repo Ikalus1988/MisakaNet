@@ -3,16 +3,6 @@
 <body style="margin:0;padding:12px;font-size:13px;line-height:1.6">
   <!-- 底色/字色/字体由主机注入的基线提供，这里不再自己铺整页底色。 -->
 
-  <div style="font-weight:600;margin-bottom:2px">提醒频率</div>
-  <div style="color:var(--text-secondary,#6b6b6b);font-size:12px;margin-bottom:6px">
-    同一个会话里，工具失败后隔多少轮再提醒一次「该沉淀了」。
-  </div>
-  <label style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
-    每 <input id="remindEvery" type="number" min="0" max="200" step="1"
-      style="width:64px;padding:4px 6px;background:var(--surface,#fff);color:inherit;border:1px solid var(--border-default,#e4e4e0);border-radius:6px">
-    轮提醒一次 <span style="color:var(--text-secondary,#6b6b6b);font-size:12px">（0 = 不提醒）</span>
-  </label>
-
   <div style="font-weight:600;margin-bottom:2px">失败后注入上下文</div>
   <div style="color:var(--text-secondary,#6b6b6b);font-size:12px;margin-bottom:6px">
     下一轮动手前，把「先查一次语料」的提示注入给 agent。关掉后插件只剩纯工具，不再主动提醒。
@@ -21,6 +11,24 @@
     <input id="injectHook" type="checkbox" style="width:16px;height:16px">
     启用（关掉后不订阅任何钩子）
   </label>
+
+  <div style="font-weight:600;margin-bottom:2px">本地经验记忆</div>
+  <div style="color:var(--text-secondary,#6b6b6b);font-size:12px;margin-bottom:6px">
+    当一轮里出现「报错 → 改文件 → 校验通过」时，插件把这次的修法记在这台电脑的插件私有目录里，
+    以后你在这个项目里再遇到同一个坑，下一轮会把它交回给 agent。
+    <b>只留在本机，不联网、不进公开语料</b>；保存前会先过滤凭据，过滤后仍然像凭据的整条丢弃；
+    认不出项目就不记，也不会跨项目复用。注入的内容会作为参考资料进入<b>本次会话选定的模型</b>的上下文。
+  </div>
+  <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+    <input id="localMemory" type="checkbox" style="width:16px;height:16px">
+    启用本地经验记忆
+  </label>
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+    <button id="clearMemory" style="padding:5px 12px;border-radius:6px;border:1px solid var(--border-default,#e4e4e0);background:var(--surface,#fff);color:inherit;cursor:pointer">
+      清空本地经验
+    </button>
+    <span id="clearStatus" style="font-size:12px;color:var(--text-secondary,#6b6b6b)"></span>
+  </div>
 
   <div style="font-weight:600;margin-bottom:2px">默认领域</div>
   <div style="color:var(--text-secondary,#6b6b6b);font-size:12px;margin-bottom:6px">
@@ -47,6 +55,7 @@
       <li>只访问 <b>misakanet.org</b> 一个域名，<b>不保存任何凭证</b>；</li>
       <li>发给端点的只有查询词与自报标签（客户端名、版本、系统、随机客户端 id，用于统计独立客户端）；</li>
       <li>订阅宿主的<b>工具执行</b>事件，用来识别「刚才哪个工具失败了」；按会话的轮次计数只留在本机，不上传；</li>
+      <li><b>本机私有目录</b>里会留两份东西：会话计数状态，和（开启时）你自己的修法经验——都不联网，都可在上面清空；</li>
       <li>只有你在确认卡上点「确认提交」之后，才会把那段文本公开发布到 GitHub（发出后不可撤回）。</li>
     </ul>
   </div>
