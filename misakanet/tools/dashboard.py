@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+from misakanet.console import force_utf8_streams
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_TELEMETRY_PATH = REPO_ROOT / ".cache" / "langchain_telemetry.db"
@@ -267,6 +268,7 @@ def create_server(
 
 
 def main() -> None:
+    force_utf8_streams()
     parser = argparse.ArgumentParser(description="Serve the MisakaNet telemetry dashboard.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", default=8080, type=int)

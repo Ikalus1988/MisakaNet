@@ -173,3 +173,110 @@ def test_the_rule_reads_the_literal_half_of_an_f_string(tmp_path):
     """The f-string's fragments are what reach the stream; the variable is not."""
     path = _sample(tmp_path, 'def main():\n    print(f"  \\u2705 {n} files")\n')
     assert offenders_in(path)
+
+
+# ── the package: an entry point states its codec, whatever it prints ──────────────────────────────
+# The rule above cannot cover `misakanet/`, and the reason is a measured one rather than a policy
+# choice: `scripts/mcp_server.py` carried no emoji of its own, yet its stderr was garbled, because the
+# L2 notice is printed by an **imported** handler (`misakanet/server/handlers/search.py`). A scan that
+# only looks at the file cannot see that. So for the package the rule is the blunt one that would have
+# caught it: **every entry point carries the guard**, because nobody can tell what an entry point's
+# imports will print.
+#
+# The library modules (`misakanet/cli/typo.py`, `misakanet/watcher.py`, …) are exempt by construction
+# — they have no entry point, and they only ever print through one. `search_knowledge.py` and the
+# package entry points guarded here are those entry points.
+
+PKG = REPO / "misakanet"
+
+
+def _has_entry(tree: ast.AST) -> bool:
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name == "main":
+            return True
+        if isinstance(node, ast.If) and "__name__" in ast.dump(node.test):
+            return True
+    return False
+
+
+def package_offenders() -> list[str]:
+    offenders: list[str] = []
+    for path in sorted(PKG.rglob("*.py")):
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        except SyntaxError as exc:                 # pragma: no cover
+            offenders.append(f"{path.relative_to(REPO)}: does not parse ({exc.msg})")
+            continue
+        if _has_entry(tree) and not has_console_guard(tree):
+            offenders.append(f"{path.relative_to(REPO)}: an entry point with no console guard")
+    return offenders
+
+
+def test_every_package_entry_point_guards_its_console():
+    offenders = package_offenders()
+    assert not offenders, (
+        "these `misakanet/` entry points print (their own text or an imported handler's) without "
+        "naming a codec, so on a cp936 console they die on their first ✅ and exit 1:\n  "
+        + "\n  ".join(offenders)
+        + "\nCall `force_utf8_streams()` from misakanet/console.py at the top of main() or the "
+        "__main__ block."
+    )
+
+
+def test_the_package_rule_notices_an_unguarded_entry_point(tmp_path):
+    """The package rule keys on the entry point, not on whether this file happens to print."""
+    tree = ast.parse("def main():\n    print('plain ascii')\n\n\nif __name__ == '__main__':\n    main()\n")
+    assert _has_entry(tree) and not has_console_guard(tree)
+
+
+# ── the two console helpers must not drift ────────────────────────────────────────────────────────
+# They are two files on purpose (`misakanet/console.py` ships in the wheel and cannot see `scripts/`;
+# `scripts/console_utf8.py` must survive being copied into a sandbox with no package installed — three
+# harnesses in this repository do that, and one of them is a gate that would otherwise credit a
+# scanner that died on import). Two implementations are a maintenance liability the moment they
+# diverge, so this pins that they behave the same rather than trusting the copies to stay in step.
+
+def _console_helpers():
+    import importlib.util
+
+    def load(name: str, path: Path):
+        spec = importlib.util.spec_from_file_location(name, path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    return (load("scripts_console_utf8", REPO / "scripts" / "console_utf8.py"),
+            load("pkg_console", REPO / "misakanet" / "console.py"))
+
+
+def test_both_console_helpers_reconfigure_both_streams_the_same_way():
+    script_side, package_side = _console_helpers()
+
+    def calls(module):
+        recorded: list[dict] = []
+
+        class _Stream:
+            def reconfigure(self, **kwargs):
+                recorded.append(kwargs)
+
+        module.force_utf8_streams(streams=[_Stream(), _Stream()])
+        return recorded
+
+    assert calls(script_side) == calls(package_side) == [{"encoding": "utf-8", "errors": "replace"}] * 2
+
+
+def test_both_console_helpers_pin_the_child_codec_the_same_way():
+    script_side, package_side = _console_helpers()
+    base = {"PATH": "/usr/bin"}
+    assert script_side.utf8_env(base) == package_side.utf8_env(base)
+    assert script_side.utf8_env(base)["PYTHONIOENCODING"] == "utf-8"
+
+
+def test_both_console_helpers_tolerate_a_stream_that_cannot_reconfigure():
+    script_side, package_side = _console_helpers()
+
+    class _Plain:
+        pass
+
+    for module in (script_side, package_side):
+        module.force_utf8_streams(streams=[_Plain()])   # neither may raise

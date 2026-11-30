@@ -322,6 +322,12 @@ def cmd_status():
 
 
 def main():
+    # Self-contained by necessity: this file is documented as `python3 misakanet/scripts/x.py`,
+    # where neither the package nor `scripts/console_utf8.py` is importable. Same effect as
+    # misakanet/console.py — see there for why a report has to name its codec.
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8", errors="replace")
     if len(sys.argv) < 2:
         print(__doc__, file=sys.stderr)
         sys.exit(1)

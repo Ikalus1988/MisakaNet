@@ -12,6 +12,8 @@ Commands:
 """
 import sys
 
+from misakanet.console import force_utf8_streams
+
 USAGE = """MisakaNet — Lesson / Node / Search
 
 Commands:
@@ -27,6 +29,7 @@ Docs: https://github.com/Ikalus1988/MisakaNet
 """
 
 def main():
+    force_utf8_streams()
     if len(sys.argv) > 1 and sys.argv[1] == "extract":
         from misakanet.watcher import run_extract
         run_extract(sys.argv[2:])
