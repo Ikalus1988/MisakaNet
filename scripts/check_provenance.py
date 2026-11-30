@@ -58,6 +58,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO = pathlib.Path(__file__).resolve().parent.parent
 LESSONS = REPO / "lessons"
 BASELINE = REPO / "data" / "provenance-baseline.json"
@@ -489,6 +494,7 @@ def lesson_files(explicit: list[str]) -> list[pathlib.Path]:
 
 
 def main(argv=None) -> int:
+    force_utf8_streams()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("files", nargs="*", help="lesson files (default: every lesson)")
     parser.add_argument("--check", action="store_true", help="exit 1 on violations")

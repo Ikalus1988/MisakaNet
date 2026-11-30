@@ -121,7 +121,7 @@ def test_the_documented_local_command_works_with_an_exhausted_quota_file():
     try:
         result = subprocess.run(
             [sys.executable, str(CLI), "context window exceeded", "--json"],
-            cwd=REPO, capture_output=True, text=True, timeout=180)
+            cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
         assert result.returncode == 0, (
             f"the local search must not be gated by a quota file:\n{result.stdout}\n{result.stderr}")
         hits = json.loads(result.stdout)

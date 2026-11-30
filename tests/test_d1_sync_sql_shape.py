@@ -73,7 +73,7 @@ def test_the_prune_shape_ci_runs_also_ends_with_a_statement():
     subprocess of the real CLI cannot drift from what CI hands wrangler.
     """
     proc = subprocess.run([sys.executable, "scripts/sync_lessons_to_d1.py", "--sql", "--prune"],
-                          cwd=REPO, capture_output=True, text=True, timeout=300)
+                          cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert proc.returncode == 0, proc.stderr[-400:]
     lines = [line for line in proc.stdout.splitlines() if line.strip()]
     assert lines[-1].rstrip().endswith(";"), f"the prune shape ends with {lines[-1][:80]!r}"

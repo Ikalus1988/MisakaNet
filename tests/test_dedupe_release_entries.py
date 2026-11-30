@@ -135,7 +135,7 @@ def test_check_mode_reports_and_writes_nothing(tmp_path):
     path = tmp_path / "CHANGELOG.md"
     path.write_text(TWO_COPIES, encoding="utf-8")
     proc = subprocess.run([sys.executable, str(SCRIPT), "--check", str(path)],
-                          capture_output=True, text=True, timeout=60)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     assert proc.returncode == 1, proc.stdout + proc.stderr
     assert "2 duplicate entries" in proc.stdout, proc.stdout
     assert path.read_text(encoding="utf-8") == TWO_COPIES, "--check rewrote the file"
@@ -144,11 +144,11 @@ def test_check_mode_reports_and_writes_nothing(tmp_path):
 def test_running_it_rewrites_and_then_reports_clean(tmp_path):
     path = tmp_path / "CHANGELOG.md"
     path.write_text(TWO_COPIES, encoding="utf-8")
-    first = subprocess.run([sys.executable, str(SCRIPT), str(path)], capture_output=True, text=True, timeout=60)
+    first = subprocess.run([sys.executable, str(SCRIPT), str(path)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     assert first.returncode == 0, first.stdout + first.stderr
     assert gate.duplicate_entries(section_of(path.read_text(encoding="utf-8"))) == []
     second = subprocess.run([sys.executable, str(SCRIPT), "--check", str(path)],
-                            capture_output=True, text=True, timeout=60)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     assert second.returncode == 0, second.stdout + second.stderr
     assert "no duplicate entries" in second.stdout
 

@@ -27,7 +27,7 @@ DOC = REPO / "docs" / "trust-semantics.md"
 def _run(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
-        capture_output=True, text=True, cwd=REPO, timeout=120,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO, timeout=120,
     )
 
 
@@ -87,7 +87,7 @@ def test_write_replaces_the_block_and_leaves_the_prose_alone(tmp_path):
     after_prose = target.read_text(encoding="utf-8").split(ed.BLOCK_END, 1)[1]
 
     result = subprocess.run([sys.executable, str(SCRIPT), "--write", str(target)],
-                            capture_output=True, text=True, cwd=REPO)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO)
     assert result.returncode == 0, result.stderr
     assert _run("--check", str(target)).returncode == 0, "the written file must pass --check"
 
@@ -102,7 +102,7 @@ def test_write_refuses_a_file_with_no_marker(tmp_path):
     target = tmp_path / "no-marker.md"
     target.write_text("just prose\n", encoding="utf-8")
     result = subprocess.run([sys.executable, str(SCRIPT), "--write", str(target)],
-                            capture_output=True, text=True, cwd=REPO)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO)
     assert result.returncode != 0
     assert "marker" in (result.stderr + result.stdout)
     assert target.read_text(encoding="utf-8") == "just prose\n", "a refused write must not touch it"

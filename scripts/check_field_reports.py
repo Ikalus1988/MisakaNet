@@ -428,7 +428,7 @@ def _changed_via_git(directory: Path, base: str) -> set[Path]:
     """
     def git(*args: str) -> str:
         proc = subprocess.run(["git", "-C", str(REPO_ROOT), *args],
-                              capture_output=True, text=True)
+                              capture_output=True, text=True, encoding="utf-8", errors="replace")
         if proc.returncode != 0:
             raise RuntimeError(f"git {' '.join(args)} failed: {proc.stderr.strip()}")
         return proc.stdout

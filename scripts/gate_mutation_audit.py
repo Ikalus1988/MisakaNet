@@ -477,6 +477,10 @@ def _prepare_audit_secret_scan(run_dir: Path) -> Path:
         if not source.is_file():
             raise AuditError(f"the secret scanner {_rel(source)} is missing")
         shutil.copyfile(source, scripts / name)
+    # The scanners print their verdict through `scripts/console_utf8.py`, which keeps ✅/❌ printable
+    # on a cp936 console (#6003). A copied script needs its helper, or the copy dies on import and
+    # this gate would credit a scanner that never ran.
+    shutil.copyfile(REPO / "scripts" / "console_utf8.py", scripts / "console_utf8.py")
     _write_text(scenario / "workers" / "clean.mjs", "export const answer = 42;\n")
     _write_text(scenario / "docs" / "field-report.md",
                 "# A field report\n\nNothing credential-shaped in here.\n")

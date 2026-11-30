@@ -42,7 +42,7 @@ PYTHON = sys.executable
 
 def run(*args: str) -> tuple:
     done = subprocess.run(
-        [PYTHON, str(CLI), *args], cwd=REPO, capture_output=True, text=True
+        [PYTHON, str(CLI), *args], cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace"
     )
     return done.returncode, json.loads(done.stdout) if done.stdout.strip() else {}
 

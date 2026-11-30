@@ -63,6 +63,11 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 ACCOUNT = "6b92325b505f2b76aec49e9fe4195d31"
 MC = str(Path(__file__).resolve().parents[1] / ".tools" / "bin" / "mcporter")
 CFG = str(Path(__file__).resolve().parents[1] / ".tools" / "mcporter.json")
@@ -141,7 +146,7 @@ def call_ai(model: str, prompt: str, timeout: int = 90) -> dict:
     )
     r = subprocess.run(
         [MC, "call", "cloudflare.execute", "code=" + code, "--config", CFG],
-        capture_output=True, text=True, timeout=timeout,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
     )
     try:
         return json.loads(r.stdout.strip())
@@ -391,6 +396,7 @@ def run_one(args, model, scene, condition, prompt, ref_cmds, out_path):
 
 
 def main() -> int:
+    force_utf8_streams()
     ap = argparse.ArgumentParser(description="Workers AI tiered lesson benchmark")
     ap.add_argument("--all", action="store_true", help="full lesson scan (default: sample)")
     ap.add_argument("--scenarios", type=int, default=4, help="sample size when not --all")

@@ -29,10 +29,14 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
-import os
 import pathlib
 import subprocess
 import sys
+
+try:  # `python3 scripts/seo_watch.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams, utf8_env
+except ImportError:  # … `from scripts import seo_watch` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams, utf8_env
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BASELINE = ROOT / "data" / "seo-baseline.json"
@@ -163,31 +167,19 @@ def run_probe(argv: list[str] | None = None) -> tuple[int, str]:
                               # started with a piped stdout inherits the locale codec (cp936 here),
                               # not the parent's. Measured 2026-11-30: without this the probe died
                               # printing its first ✅ and the watcher reported it as a real failure.
-                              env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+                              env=utf8_env())
     except (subprocess.TimeoutExpired, OSError) as exc:
         return 2, f"probe could not run: {type(exc).__name__}: {exc}"
     return proc.returncode, (proc.stdout or "") + (proc.stderr or "")
 
 
-def _force_utf8_stdout() -> None:
-    """Write UTF-8 no matter what codec the host console advertises.
-
-    The report contains ✅/❌/—, and a Windows console reports cp936, where `print` raises
-    `UnicodeEncodeError` on the first of them. Reconfiguring costs nothing on Linux (already UTF-8)
-    and turns a dead report into a readable one here. It is also why the CI step sets
-    `PYTHONIOENCODING` — belt and braces, because a monitor that dies on its own output is worse than
-    no monitor: the job goes red for a reason that has nothing to do with the site.
-    """
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            try:
-                stream.reconfigure(encoding="utf-8", errors="replace")
-            except (ValueError, OSError):     # pragma: no cover - exotic stdout wrappers
-                pass
-
-
 def main(argv: list[str] | None = None) -> int:
-    _force_utf8_stdout()
+    # The report contains ✅/❌/—, and a Windows console reports cp936, where `print` raises
+    # `UnicodeEncodeError` on the first of them. Reconfiguring costs nothing on Linux (already
+    # UTF-8) and turns a dead report into a readable one here. It is also why the CI step sets
+    # `PYTHONIOENCODING` — belt and braces, because a monitor that dies on its own output is worse
+    # than no monitor: the job goes red for a reason that has nothing to do with the site.
+    force_utf8_streams()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--baseline", type=pathlib.Path, default=BASELINE)
     ap.add_argument("--today", default=None, help="ISO date; defaults to today (tests pin it)")

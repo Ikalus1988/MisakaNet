@@ -28,7 +28,7 @@ def run(*args, log=None):
     extra = ["--log", str(log)] if log is not None else []
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args, *extra],
-        cwd=REPO, capture_output=True, text=True,
+        cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace",
     )
 
 
@@ -92,7 +92,7 @@ def test_check_detects_pending_receipt(tmp_path):
     r = subprocess.run(
         [sys.executable, str(SCRIPT), "--check",
          "--lessons-dir", str(lessons), "--log", str(tmp_path / "log.jsonl")],
-        cwd=REPO, capture_output=True, text=True,
+        cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace",
     )
     assert r.returncode == 1, f"expected 1, got {r.returncode}"
     assert "pending receipt" in r.stderr
@@ -104,7 +104,7 @@ def test_dry_run_shows_pending(tmp_path):
     r = subprocess.run(
         [sys.executable, str(SCRIPT), "--dry-run",
          "--lessons-dir", str(lessons), "--log", str(tmp_path / "log.jsonl")],
-        cwd=REPO, capture_output=True, text=True,
+        cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace",
     )
     assert r.returncode == 0
     assert "DRY RUN" in r.stdout

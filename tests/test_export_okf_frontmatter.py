@@ -152,5 +152,5 @@ def test_every_lesson_that_declares_an_issue_exports_it(exported):
 def test_the_export_is_reproducible_from_the_tracked_sources(exported):
     """A one-line parser change that alters the corpus must be visible as a diff, not a surprise."""
     r = subprocess.run([sys.executable, str(REPO / "scripts" / "export_okf.py"), "--check"],
-                       capture_output=True, text=True, cwd=str(REPO))
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=str(REPO))
     assert r.returncode == 0, f"export --check failed: {r.stdout[-400:]}{r.stderr[-400:]}"

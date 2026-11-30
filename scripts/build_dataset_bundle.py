@@ -105,7 +105,7 @@ def source_commit() -> str:
     """
     try:
         out = subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"],
-                             capture_output=True, text=True, timeout=10)
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10)
     except (OSError, subprocess.SubprocessError):
         return "unknown"
     value = (out.stdout or "").strip()

@@ -126,13 +126,23 @@ def _scoring_query(query: str) -> str:
 
 
 def _ensure_utf8_stdout():
-    reconfigure = getattr(sys.stdout, "reconfigure", None)
-    if reconfigure is None:
-        return
-    try:
-        reconfigure(encoding="utf-8", errors="replace")
-    except (OSError, ValueError):
-        pass
+    """Write UTF-8 on **both** streams, whatever codec the host console advertises.
+
+    stdout alone is not enough, and that was measured the hard way on 2026-11-30: the stage-upgrade
+    notice goes to stderr, so on a cp936 host those bytes were GBK while every caller that read the
+    process's output (scripts, tests, the MCP client wrappers) decodes UTF-8 — the notice arrived as
+    replacement characters and `tests/test_stdio_stdout_is_only_json.py` failed looking for a word
+    that had been mangled on the way out. The two streams are one decision; splitting them leaves a
+    stream that still dies (or mangles) on its own output.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is None:
+            continue
+        try:
+            reconfigure(encoding="utf-8", errors="replace")
+        except (OSError, ValueError):
+            pass
 
 
 def _feedback_log_path() -> Path:

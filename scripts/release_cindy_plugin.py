@@ -68,7 +68,7 @@ def packed_files(base: Path) -> list[Path]:
 
 def run_builder() -> None:
     """Rebuild the community package from the official source and check the three-place contract."""
-    done = subprocess.run([sys.executable, str(BUILDER)], capture_output=True, text=True, cwd=REPO)
+    done = subprocess.run([sys.executable, str(BUILDER)], capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO)
     if done.returncode != 0:
         print(done.stdout, file=sys.stderr)
         print(done.stderr, file=sys.stderr)

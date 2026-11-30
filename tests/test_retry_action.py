@@ -125,6 +125,7 @@ def run_action(script: str, *, env_extra: dict | None = None, cwd: Path | None =
         target = Path(tmp) / "step.sh"
         target.write_text(resolved_body, encoding="utf-8")
         proc = subprocess.run([shell, str(target)], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace",
                               env=env, cwd=str(workspace), timeout=120)
     return proc
 

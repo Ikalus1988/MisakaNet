@@ -17,6 +17,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TASKS_DIR = REPO_ROOT / "tasks"
 
@@ -69,6 +74,7 @@ def run_verification(task: dict) -> tuple[str, str]:
                 cwd=REPO_ROOT,
                 capture_output=True,
                 text=True,
+                encoding="utf-8", errors="replace",
                 timeout=120,  # 2 min max per task
             )
             if result.returncode == 0:
@@ -99,6 +105,7 @@ def run_verification(task: dict) -> tuple[str, str]:
 
 
 def main():
+    force_utf8_streams()
     args = sys.argv[1:]
 
     if "--list" in args:

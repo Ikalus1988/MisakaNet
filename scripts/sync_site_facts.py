@@ -88,6 +88,11 @@ from scripts.sync_lesson_count import (  # noqa: E402
     sync_all,
 )
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO = Path(__file__).resolve().parent.parent
 
 # The tool count is *retyped* in static bytes a crawler or a no-JS reader sees, and in the i18n
@@ -357,6 +362,7 @@ def stale_entries_all(*, root: Path = REPO) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    force_utf8_streams()
     parser = argparse.ArgumentParser(
         description="Sync homepage Quickstart command strings and the tool count with their "
                     "sources of truth (idempotent).")

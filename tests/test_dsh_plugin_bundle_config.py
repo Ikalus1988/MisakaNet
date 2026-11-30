@@ -48,7 +48,7 @@ if (mod.Config === undefined) {{ console.log('NO_SCHEMA'); process.exit(0); }}
 console.log(JSON.stringify({{ schema: mod.Config({{}}), entry: mod.DEFAULT_MCP_CONFIG }}));
 """
     done = subprocess.run([NODE, "--input-type=module", "-e", script],
-                          capture_output=True, text=True, timeout=120, cwd=str(REPO))
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, cwd=str(REPO))
     assert done.returncode == 0, done.stderr[-400:]
     out = done.stdout.strip().splitlines()[-1]
     if out == "NO_SCHEMA":

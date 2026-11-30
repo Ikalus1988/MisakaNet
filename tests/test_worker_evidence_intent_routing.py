@@ -63,7 +63,7 @@ def routes_to_evidence() -> dict[str, bool]:
     )
     out = subprocess.run(
         ["node", "-e", script, json.dumps(SHOULD_BE_EVIDENCE + SHOULD_NOT_BE_EVIDENCE)],
-        capture_output=True, text=True, timeout=60,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
     )
     assert out.returncode == 0, f"node failed: {out.stderr.strip()}"
     flags = json.loads(out.stdout)

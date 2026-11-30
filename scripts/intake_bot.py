@@ -44,6 +44,11 @@ sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]
 from misakanet.mcp_reply import McpReplyUnreadable, parse_mcp_reply  # noqa: E402
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REMOTE_LESSONS = "https://misakanet.org/api/lessons"          # ?search=<q>&limit=N 服务端检索
 INTAKE_URL = "https://misakanet.org/mcp"
 # The version is how a run is attributable: `lesson_usage.user_agent` stores this string, so a
@@ -454,6 +459,7 @@ def demo() -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    force_utf8_streams()
     ap = argparse.ArgumentParser(description="MisakaNet intake bot MVP (suggest/collect, noise-safe)")
     ap.add_argument("--error", help="错误文本（优先）")
     ap.add_argument("--log", help="从日志文件尾部提取错误")

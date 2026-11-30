@@ -21,6 +21,11 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 ARCH_QUESTIONS = [
@@ -38,7 +43,7 @@ def check_aider_available() -> bool:
     try:
         result = subprocess.run(
             ["aider", "--version"],
-            capture_output=True, text=True, timeout=10,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
         )
         return result.returncode == 0
     except (subprocess.TimeoutExpired, FileNotFoundError):
@@ -53,7 +58,7 @@ def generate_repo_map() -> dict:
             result = subprocess.run(
                 ["aider", "--repo-map", "--no-git", "--yes", "--message",
                  "List all Python files and their main classes/functions"],
-                capture_output=True, text=True, timeout=120,
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
                 cwd=str(REPO_ROOT),
             )
             if result.returncode == 0:
@@ -147,6 +152,7 @@ def analyze_structure() -> dict:
 
 
 def main():
+    force_utf8_streams()
     parser = argparse.ArgumentParser(description="Architecture review")
     parser.add_argument("--focus", help="Focus on specific module")
     parser.add_argument("--json", action="store_true", help="JSON output")

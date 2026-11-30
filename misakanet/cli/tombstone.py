@@ -20,6 +20,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from misakanet.console import force_utf8_streams
 from misakanet.tombstone import validate_payload
 
 EXIT_OK = 0
@@ -71,6 +72,7 @@ def _repo_root() -> Path | None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    force_utf8_streams()
     args = build_parser().parse_args(argv)
     try:
         data = _read(args.source)
@@ -115,6 +117,6 @@ def main(argv: list[str] | None = None) -> int:
     if args.source == "-":
         command.append("--stdin")
         payload = json.dumps(data, ensure_ascii=False)
-        return subprocess.call(command, input=payload, text=True)
+        return subprocess.call(command, input=payload, text=True, encoding="utf-8", errors="replace")
     command += ["--from-file", args.source]
     return subprocess.call(command)

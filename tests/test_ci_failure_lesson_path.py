@@ -196,6 +196,7 @@ def test_the_decision_step_can_reach_a_decision_on_a_failing_log(tmp_path):
     result = subprocess.run(
         [sys.executable, "scripts/intake_bot.py", "--log", str(log), "--offline", "--json"],
         cwd=str(REPO), capture_output=True, text=True, timeout=120,
+        encoding="utf-8", errors="replace",
         env={**os.environ, "MISAKA_CACHE_DIR": str(tmp_path / "cache")},
     )
     assert result.returncode == 0, result.stderr

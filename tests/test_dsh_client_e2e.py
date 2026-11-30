@@ -180,7 +180,7 @@ def test_the_scope_step_runs_the_suite_when_it_cannot_decide(tmp_path):
     # the test passed on ubuntu/macos and failed on all three windows legs for exactly this reason.
     script = script.replace('"$GITHUB_OUTPUT"', f'"{outputs.as_posix()}"')
 
-    proc = subprocess.run([bash, "-c", script], cwd=REPO, capture_output=True, text=True)
+    proc = subprocess.run([bash, "-c", script], cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert proc.returncode == 0, (
         "the scope step failed the job instead of falling back to running the suite\n"
         f"stdout: {proc.stdout}\nstderr: {proc.stderr}")

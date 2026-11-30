@@ -89,7 +89,7 @@ def fetch(repo: str, limit: int = 300) -> list[dict]:
     out = subprocess.run(
         ["gh", "issue", "list", "--repo", repo, "--state", "open", "--limit", str(limit),
          "--json", "number,title,labels,comments,createdAt,assignees,url"],
-        capture_output=True, text=True)
+        capture_output=True, text=True, encoding="utf-8", errors="replace")
     if out.returncode != 0:
         raise SystemExit(f"error: gh failed: {out.stderr[:300]}")
     return json.loads(out.stdout or "[]")

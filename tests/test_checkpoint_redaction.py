@@ -108,6 +108,7 @@ def run_hook(hook: str, payload, *, mode: str = "failure", tmp_path: Path,
     env.update(env_extra or {})
     raw = payload if isinstance(payload, str) else json.dumps(payload)
     return subprocess.run([*HOOKS[hook], mode], input=raw, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace",
                           env=env, timeout=60)
 
 
@@ -341,7 +342,7 @@ def test_the_node_inner_gate_redacts_raw_text():
     with endpoint_recorder() as (url, bodies):
         env = {**os.environ, "MISAKANET_ENDPOINT": url, "THE_RAW_TEXT": THE_ISSUE_SAMPLE}
         proc = subprocess.run(["node", "--input-type=module", "-e", script],
-                              capture_output=True, text=True, env=env, timeout=60)
+                              capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=60)
     assert proc.returncode == 0, proc.stderr[-400:]
     assert bodies, "the inner gate did not send a request"
     sent = bodies[-1]

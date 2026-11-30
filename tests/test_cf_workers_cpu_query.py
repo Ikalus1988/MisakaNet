@@ -128,7 +128,7 @@ def stub():
 def run_step(endpoint: str) -> subprocess.CompletedProcess:
     return subprocess.run(
         [sys.executable, "-c", python_block(step_script())],
-        capture_output=True, text=True, timeout=120,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
         env=child_env({
             "CLOUDFLARE_ACCOUNT_ID": "6b92325b505f2b76aec49e9fe4195d31",
             "CLOUDFLARE_API_TOKEN": "stub-token",

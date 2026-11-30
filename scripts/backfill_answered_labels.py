@@ -37,7 +37,7 @@ LABEL = "answered"
 
 
 def gh_json(args: list[str]) -> list:
-    out = subprocess.run(["gh", *args], capture_output=True, text=True)
+    out = subprocess.run(["gh", *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
     if out.returncode != 0:
         raise SystemExit(f"error: gh {' '.join(args)} failed: {out.stderr[:300]}")
     return json.loads(out.stdout or "[]")
@@ -74,7 +74,7 @@ def candidates() -> list[dict]:
 
 def label(issue_number: int) -> bool:
     out = subprocess.run(["gh", "issue", "edit", str(issue_number), "--add-label", LABEL],
-                         capture_output=True, text=True)
+                         capture_output=True, text=True, encoding="utf-8", errors="replace")
     return out.returncode == 0
 
 

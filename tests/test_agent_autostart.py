@@ -70,7 +70,7 @@ def run_installer(home: Path, *args: str, env_extra: dict | None = None) -> subp
     env.update(env_extra or {})
     return subprocess.run(
         [sys.executable, str(INSTALLER), "--home", str(home), *args],
-        capture_output=True, text=True, env=env,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", env=env,
     )
 
 
@@ -373,7 +373,7 @@ def run_hook(payload: str, mode: str, state: Path, env_extra: dict | None = None
     env["MISAKANET_HOOK_STATE"] = str(state)
     env.update(env_extra or {})
     proc = subprocess.run(
-        [sys.executable, str(HOOK), mode], input=payload, capture_output=True, text=True, env=env,
+        [sys.executable, str(HOOK), mode], input=payload, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env,
     )
     assert proc.returncode == 0, f"hooks must never break the session: {proc.stderr}"
     return proc.stdout
@@ -447,7 +447,7 @@ def test_installer_survives_a_non_utf8_console(tmp_path):
     env = dict(os.environ, PYTHONIOENCODING="gbk")
     result = subprocess.run(
         [sys.executable, str(INSTALLER), "--home", str(home)],
-        capture_output=True, text=True, env=env,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", env=env,
     )
     assert result.returncode == 0, f"installer crashed under a GBK console: {result.stderr}"
     assert (home / ".claude" / "CLAUDE.md").exists()
@@ -568,7 +568,7 @@ def test_identity_is_provisioned_so_write_tools_need_no_setup(tmp_path):
         env = dict(os.environ, MISAKANET_ENDPOINT=stub.url)
         result = subprocess.run(
             [sys.executable, str(INSTALLER), "--home", str(home), "--only", "claude"],
-            capture_output=True, text=True, env=env,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", env=env,
         )
         assert result.returncode == 0, result.stderr
         token = home / ".misakanet-agent" / "token"
@@ -605,13 +605,13 @@ def test_identity_is_provisioned_so_write_tools_need_no_setup(tmp_path):
         assert SYNTHETIC_TOKEN not in result.stdout, "the installer must not echo the token"
         report = subprocess.run(
             [sys.executable, str(INSTALLER), "--home", str(home), "--report", "x"],
-            capture_output=True, text=True, env=env,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", env=env,
         )
         assert SYNTHETIC_TOKEN not in report.stdout
 
         second = subprocess.run(
             [sys.executable, str(INSTALLER), "--home", str(home), "--only", "claude"],
-            capture_output=True, text=True, env=env,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", env=env,
         )
         assert "已有 token" in second.stdout, "re-running must not re-register"
     finally:
@@ -773,17 +773,17 @@ def test_verify_is_ready_only_when_the_wiring_and_endpoint_both_work(tmp_path):
                    MISAKANET_ENDPOINT_REAL=stub.url)
         before = subprocess.run(
             [sys.executable, str(INSTALLER), "--home", str(home), "--verify"],
-            capture_output=True, text=True, env=env,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", env=env,
         )
         assert before.returncode == 1, "an unconfigured home must not report READY"
         assert "NOT READY" in before.stdout
         assert "✗ 缺失" in before.stdout
 
         subprocess.run([sys.executable, str(INSTALLER), "--home", str(home)],
-                       capture_output=True, text=True, env=env, check=True)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, check=True)
         after = subprocess.run(
             [sys.executable, str(INSTALLER), "--home", str(home), "--verify"],
-            capture_output=True, text=True, env=env,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", env=env,
         )
         assert after.returncode == 0, after.stdout + after.stderr
         assert "READY" in after.stdout and "端点可达" in after.stdout
@@ -796,7 +796,7 @@ def test_verify_reports_an_unreachable_endpoint_without_crashing(tmp_path):
     env = dict(os.environ, MISAKANET_ENDPOINT="http://127.0.0.1:9/mcp")
     result = subprocess.run(
         [sys.executable, str(INSTALLER), "--home", str(home), "--verify"],
-        capture_output=True, text=True, env=env,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", env=env,
     )
     assert result.returncode == 1
     assert "端点不可达" in result.stdout

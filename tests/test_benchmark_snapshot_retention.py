@@ -174,7 +174,7 @@ def test_nothing_tracked_cites_a_prunable_snapshot():
             ["git", "-C", str(REPO_ROOT), "grep", "-l", "-E",
              r"docs/benchmarks/benchmark-[0-9]{4}-[0-9]{2}-[0-9]{2}\.json", "--",
              ":!docs/benchmarks", ":!tests/"],
-            capture_output=True, text=True, timeout=60, check=False,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, check=False,
         )
     except (OSError, subprocess.SubprocessError):
         pytest.skip("git unavailable")
@@ -220,7 +220,7 @@ def test_no_untracked_snapshot_on_disk():
         out = subprocess.run(
             ["git", "-C", str(REPO_ROOT), "ls-files", "--others", "--exclude-standard",
              "--", "docs/benchmarks"],
-            capture_output=True, text=True, timeout=30, check=False,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, check=False,
         )
     except (OSError, subprocess.SubprocessError):
         pytest.skip("git unavailable")

@@ -55,6 +55,11 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO = Path(__file__).resolve().parent.parent
 
 # Prose surfaces that get published. `.md`/`.txt` under docs/ and lessons/ plus the root documentation.
@@ -132,6 +137,7 @@ def scan_file(path: Path) -> list[tuple[int, str]]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    force_utf8_streams()
     parser = argparse.ArgumentParser(description="published-prose credential scan (#1982)")
     parser.add_argument("--verbose", action="store_true", help="print every file scanned")
     args = parser.parse_args(argv)

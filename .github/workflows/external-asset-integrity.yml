@@ -10,6 +10,13 @@ name: External Asset Integrity
 # Subresource Integrity turns that into a *blocked* script, so the user-visible failure is a page
 # that has quietly stopped sanitising rather than a hole that opens. The right direction, and still
 # an outage worth discovering on Monday morning rather than on Monday afternoon. #2683.
+#
+# **Why it opens an issue.** Until 2026-11-30 a failure turned the weekly run red in the
+# Actions tab and nothing else — the "monitor nobody watches" shape. The newer probes
+# (`d1-cost`, `seo-watch`, `deploy-freshness`, `workers-builds-watch`) all report through one
+# issue that the next clean run closes, and a weekly supply-chain check is exactly the kind of
+# thing that must not depend on somebody opening a tab. The job still goes red: the issue is
+# the reader, not a replacement for the verdict.
 on:
   schedule:
     # Weekly, Wednesday 07:23 UTC — off the hour, and away from the Monday 06:00–07:11 cluster so
@@ -19,6 +26,7 @@ on:
 
 permissions:
   contents: read
+  issues: write      # the report is one issue
 
 jobs:
   verify:
@@ -34,4 +42,48 @@ jobs:
           python-version: '3.12'
 
       - name: Compare the CDN's bytes with the pinned hashes
-        run: python3 scripts/check_external_asset_integrity.py
+        id: verify
+        run: |
+          set +e
+          # The script's own exit code is the verdict; record it *before* the step fails, or the
+          # reporting step below has nothing to branch on.
+          PYTHONIOENCODING=utf-8 python3 scripts/check_external_asset_integrity.py > integrity-report.txt 2>&1
+          RC=$?
+          echo "exit=$RC" >> "$GITHUB_OUTPUT"
+          cat integrity-report.txt
+          exit "$RC"
+
+      - name: Open or close the one issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXIT: ${{ steps.verify.outputs.exit }}
+        run: |
+          set -euo pipefail
+          TITLE="[asset-integrity] a pinned CDN asset no longer serves the bytes we hash"
+          EXISTING=$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 50                      --search '"[asset-integrity]" in:title' --json number,state                      --jq '[.[] | select(.state == "OPEN")] | .[0].number // empty')
+
+          if [ "${EXIT:-2}" != "0" ]; then
+            # `${EXIT:-2}` is deliberate: a missing output means the step did not run far enough to
+            # record one, and "unknown" must not read as "fine".
+            BODY="$(cat integrity-report.txt 2>/dev/null || echo '(no report was produced)')
+
+            ---
+            A page whose SRI hash no longer matches serves a *blocked* script, so the visible symptom is
+            a page that quietly stopped doing its job. Re-pin deliberately (\`data/external_assets.json\`
+            + the markup, via the generator) or drop the asset; the next weekly run closes this issue."
+            if [ -n "$EXISTING" ]; then
+              gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" --body "$BODY"
+            else
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY"
+            fi
+          elif [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" --body "Clear — every pinned asset still serves the bytes we hash. Closing; the next weekly run opens a new one if that stops being true."
+            gh issue close "$EXISTING" --repo "$GITHUB_REPOSITORY" --reason completed
+          fi
+
+      - name: When the check could not run at all
+        if: always() && steps.verify.outputs.exit == ''
+        run: |
+          echo "::error::check_external_asset_integrity.py did not produce an exit code — it never ran."
+          echo "That is not 'the CDN is fine': this week nobody checked."

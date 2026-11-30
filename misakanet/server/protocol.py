@@ -5,6 +5,8 @@ import json
 import os
 import sys
 
+from misakanet.console import force_utf8_streams
+
 from ._config import get_server_version
 from .handlers import (
     handle_get_lesson,
@@ -220,6 +222,7 @@ def _try_enable_docs_cache() -> bool:
 
 def main():
     """MCP stdio server loop."""
+    force_utf8_streams()
     from ._config import _init_search
 
     HAS_SAG, _, HAS_BM25, _ = _init_search()  # noqa: N806

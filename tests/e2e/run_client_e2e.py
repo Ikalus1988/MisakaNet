@@ -75,7 +75,7 @@ def kill_port(port: int) -> None:
     because the pattern matched the invoking command line itself. The gate for this file asserts the same
     thing, so the wording here stays free of the token it forbids.
     """
-    out = subprocess.run(["lsof", "-ti", f"tcp:{port}"], capture_output=True, text=True)
+    out = subprocess.run(["lsof", "-ti", f"tcp:{port}"], capture_output=True, text=True, encoding="utf-8", errors="replace")
     for pid in out.stdout.split():
         subprocess.run(["kill", pid], capture_output=True)
 
@@ -488,7 +488,7 @@ def main() -> int:
     kill_port(args.port)
     env = clean_env(home)
     install = subprocess.run([args.dsh, "plugin", "--profile", "web", "add", str(REPO)],
-                             env=env, capture_output=True, text=True, timeout=600)
+                             env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
     if install.returncode != 0:
         log(install.stdout[-1500:])
         log(install.stderr[-1500:])

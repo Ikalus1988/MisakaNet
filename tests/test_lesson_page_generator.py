@@ -331,7 +331,7 @@ def _run_cli(root: Path, *args: str) -> subprocess.CompletedProcess:
     """The real CLI against a scratch root — `main()` is the gate, not the helper."""
     return subprocess.run(
         [sys.executable, str(REPO / "scripts" / "build_lesson_pages.py"), *args, "--root", str(root)],
-        cwd=REPO, capture_output=True, text=True, timeout=300)
+        cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
 
 
 def _write_corpus(root: Path, lessons: list) -> None:

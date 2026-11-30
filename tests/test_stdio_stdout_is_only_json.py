@@ -96,7 +96,7 @@ def test_the_mcp_stdio_stream_stays_pure_json_on_a_cold_cache(tmp_path):
     result = subprocess.run(
         [sys.executable, str(MCP)],
         input="\n".join(json.dumps(r) for r in requests) + "\n",
-        capture_output=True, text=True, timeout=240, cwd=str(REPO), env=env,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=240, cwd=str(REPO), env=env,
     )
 
     assert result.returncode == 0, f"the server exited {result.returncode}:\n{result.stderr[-2000:]}"
@@ -214,7 +214,7 @@ def test_the_documented_json_command_stays_parseable_when_the_profile_upgrades()
     try:
         result = subprocess.run(
             [sys.executable, str(CLI), "context window exceeded", "--json"],
-            capture_output=True, text=True, timeout=240, cwd=str(REPO),
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=240, cwd=str(REPO),
         )
     finally:
         if original is None:

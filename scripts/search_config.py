@@ -15,6 +15,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_FILE = REPO_ROOT / "config.yaml"
 
@@ -161,6 +166,7 @@ def get_cached_config() -> SearchConfig:
 
 
 if __name__ == "__main__":
+    force_utf8_streams()
     config = get_search_config()
     errors = config.validate()
     print(f"Search Config:")

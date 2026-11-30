@@ -116,6 +116,7 @@ def wrangler_command() -> list[str] | None:
         try:
             done = subprocess.run(
                 candidate + ["--version"], capture_output=True, text=True, timeout=90,
+                encoding="utf-8", errors="replace",
                 env={**os.environ, "HTTPS_PROXY": os.environ.get("HTTPS_PROXY", "http://127.0.0.1:7890")},
             )
             if done.returncode == 0:
@@ -139,7 +140,7 @@ def print_telemetry(days: int) -> None:
             "d1", "execute", OPS_D1, "--remote", "--config", str(CONFIG),
             "--command", TELEMETRY_SQL.format(days=days),
         ],
-        capture_output=True, text=True, env=env, timeout=300,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=300,
     )
     out = done.stdout or ""
     if '"error"' in out or done.returncode != 0:

@@ -69,6 +69,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO = pathlib.Path(__file__).resolve().parent.parent
 DEFAULT_REPO = os.environ.get("GITHUB_REPOSITORY", "Ikalus1988/MisakaNet")
 API = "https://api.github.com"
@@ -190,7 +195,7 @@ def local_blob_hashes(paths: list[str]) -> dict[str, str | None]:
     if not existing:
         return result
     proc = subprocess.run(["git", "hash-object", "--stdin-paths"], input="\n".join(existing),
-                          capture_output=True, text=True, cwd=REPO)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO)
     if proc.returncode != 0:
         raise SystemExit(f"git hash-object failed: {proc.stderr.strip()}")
     for path, sha in zip(existing, proc.stdout.split()):
@@ -200,7 +205,7 @@ def local_blob_hashes(paths: list[str]) -> dict[str, str | None]:
 
 def tracked_paths() -> list[str]:
     proc = subprocess.run(["git", "-c", "core.quotepath=false", "ls-files"],
-                          capture_output=True, text=True, cwd=REPO)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO)
     if proc.returncode != 0:
         raise SystemExit(f"git ls-files failed: {proc.stderr.strip()}")
     return [p for p in proc.stdout.split("\n") if p]
@@ -427,6 +432,7 @@ def report_all(args, token: str, ref: str) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    force_utf8_streams()
     parser = argparse.ArgumentParser(
         description="Show what a content push would change, and what it would silently revert.")
     parser.add_argument("paths", nargs="*", help="files you intend to push (repo-relative)")

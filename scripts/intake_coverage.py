@@ -187,7 +187,7 @@ def fetch_issue(number: int) -> tuple[str, str]:
     result = subprocess.run(
         ["gh", "issue", "view", str(number), "--repo", "Ikalus1988/MisakaNet",
          "--json", "title,body", "--jq", "{title: .title, body: .body}"],
-        capture_output=True, text=True
+        capture_output=True, text=True, encoding="utf-8", errors="replace"
     )
     if result.returncode != 0:
         print(f"ERROR: Failed to fetch issue #{number}: {result.stderr}", file=sys.stderr)

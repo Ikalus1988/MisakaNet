@@ -133,5 +133,5 @@ def test_the_rebuild_note_goes_before_the_trailers():
                                         "GIT_AUTHOR_EMAIL": "t@e", "GIT_COMMITTER_NAME": "t",
                                         "GIT_COMMITTER_EMAIL": "t@e"})
         out = subprocess.run(["git", "log", "-1", "--format=%(trailers:key=Co-authored-by)"],
-                             cwd=tmp, capture_output=True, text=True, check=True).stdout
+                             cwd=tmp, capture_output=True, text=True, encoding="utf-8", errors="replace", check=True).stdout
         assert "them" in out, f"the trailers block lost the credit: {out!r}"

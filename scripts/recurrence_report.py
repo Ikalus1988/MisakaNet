@@ -156,7 +156,7 @@ def render(result: dict, days: int) -> list[str]:
 def wrangler_json(database: str, sql: str) -> list[dict]:
     result = subprocess.run(
         ["wrangler", "d1", "execute", database, "--remote", "--json", "--command", sql],
-        cwd=REPO_ROOT / "workers", capture_output=True, text=True, check=False,
+        cwd=REPO_ROOT / "workers", capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
     )
     if result.returncode != 0:
         raise SystemExit(f"wrangler failed for {database}: {(result.stderr or result.stdout)[:400]}")

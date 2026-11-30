@@ -23,6 +23,11 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 LESSONS_DIR = REPO_ROOT / "lessons"
 
@@ -136,6 +141,7 @@ def write_frontmatter(path: Path, meta: dict, body_start: int, body_end: int, or
 
 
 def main():
+    force_utf8_streams()
     stats = {"scanned": 0, "would_fix": 0, "fixed": 0, "skipped": 0, "errors": 0}
 
     for f in sorted(LESSONS_DIR.rglob("*.md")):

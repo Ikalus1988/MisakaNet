@@ -254,7 +254,7 @@ class Land:
     def git(self, *args: str) -> str:
         """Run git in the checkout and fail loudly with its own output if it refuses."""
         proc = subprocess.run(
-            ["git", *args], cwd=self.cwd, capture_output=True, text=True
+            ["git", *args], cwd=self.cwd, capture_output=True, text=True, encoding="utf-8", errors="replace"
         )
         if proc.returncode != 0:
             raise LandError(

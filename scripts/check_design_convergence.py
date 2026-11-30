@@ -52,6 +52,11 @@ from site_icons import ICONS as SITE_ICONS  # noqa: E402
 # the partition is a second rule to keep in sync (handoff §122.3).
 import site_page_scope  # noqa: E402
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 # ── the vocabulary this script checks against ──────────────────────────────────────────────────────
 RADIUS_TOKENS = {"--r-sm", "--r-md", "--r-lg", "--r-pill"}
 MOTION_TOKENS = {"--t-fast", "--t-base"}
@@ -1011,6 +1016,7 @@ def report(root: Path = REPO) -> list[tuple[str, str, str, bool]]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    force_utf8_streams()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="exit 1 when an enforced criterion fails")
     parser.add_argument("--root", type=Path, default=REPO, help=argparse.SUPPRESS)

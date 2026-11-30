@@ -74,6 +74,7 @@ def _step(name_start: str) -> dict:
 
 def _git(repo: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, timeout=120,
+                          encoding="utf-8", errors="replace",
                           env=child_env({"GIT_CONFIG_GLOBAL": os.devnull,
                                          "GIT_CONFIG_NOSYSTEM": "1",
                                          "GIT_AUTHOR_NAME": "T", "GIT_AUTHOR_EMAIL": "t@example.com",
@@ -113,6 +114,7 @@ def _scan_outputs(repo: Path, base: str, head: str, tmp_path: Path) -> dict[str,
         "inputs.base-sha": base, "inputs.head-sha": head,
     })
     proc = subprocess.run([_bash(), "-c", script], cwd=repo, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace",
                           timeout=120,
                           env=child_env({"GITHUB_OUTPUT": str(out), "HOME": str(tmp_path)}))
     assert proc.returncode == 0, proc.stdout + proc.stderr
@@ -153,6 +155,7 @@ def _run_comment_step(repo: Path, outputs: dict[str, str], tmp_path: Path) -> di
     (runner_temp / "gh").chmod(0o755)
     script = _substitute(_step("Post DCO Failure Comment")["run"], values)
     proc = subprocess.run([_bash(), "-c", script], cwd=repo, capture_output=True, text=True, timeout=120,
+                          encoding="utf-8", errors="replace",
                           env=child_env({"RUNNER_TEMP": str(runner_temp), "HOME": str(tmp_path),
                                          "FAKE_GH_LOG": str(gh_log),
                                          "GH_TOKEN": "stub", "PATH": f"{runner_temp}:{POSIX_PATH}"}))
@@ -254,6 +257,7 @@ def test_the_push_skips_instead_of_pushing_with_a_token_that_would_strand_the_pr
     # The timeout is load-bearing: with the guard removed this step tries to reach github.com, and a
     # test that *hangs* on the mutation is a test nobody can trust to fail.
     proc = subprocess.run([_bash(), "-c", script], cwd=workdir, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace",
                           timeout=30,
                           env=child_env({**env, "HOME": str(tmp_path),
                                          "GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "true"}))

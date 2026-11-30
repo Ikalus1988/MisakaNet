@@ -83,7 +83,7 @@ process.stdout.write(hashString(JSON.parse(process.argv[2])));
 """
     done = subprocess.run(
         [node, "-e", program, str(WORKER), json.dumps(text)],
-        capture_output=True, text=True,
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
     )
     assert done.returncode == 0, f"could not run the worker's hashString: {done.stderr}"
     return done.stdout.strip()

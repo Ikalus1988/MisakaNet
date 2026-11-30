@@ -46,6 +46,11 @@ import urllib.request
 import urllib.error
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 REPO = Path(__file__).resolve().parent.parent
 CF_ACCOUNT = "6b92325b505f2b76aec49e9fe4195d31"
 D1_NAME = "misakanet-db"
@@ -298,7 +303,7 @@ def _d1_query(sql: str, params: list | None = None) -> dict:
             f"path: '/accounts/{CF_ACCOUNT}/d1/database/{D1_ID}/query', "
             f"body: {json.dumps(body)} }}); return r.result; }}")
     r = subprocess.run([MC, "call", "cloudflare.execute", "code=" + code, "--config", CFG],
-                       capture_output=True, text=True, timeout=90)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
     return json.loads(r.stdout.strip()) if r.stdout.strip() else {}
 
 
@@ -533,6 +538,7 @@ def run(intake_raw: dict, dry_run: bool = False) -> dict:
 
 
 def main() -> int:
+    force_utf8_streams()
     ap = argparse.ArgumentParser(description="Intake pipeline (PRD ③)")
     ap.add_argument("--input", help="JSON intake payload as string")
     ap.add_argument("--stdin", action="store_true", help="read JSON from stdin")

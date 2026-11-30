@@ -67,7 +67,7 @@ def test_the_pages_and_the_token_source_agree_today():
 
 def test_the_cli_passes_on_this_repository():
     proc = subprocess.run([sys.executable, str(REPO / "scripts" / "sync_design_tokens.py"), "--check"],
-                          capture_output=True, text=True, cwd=REPO)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO)
     assert proc.returncode == 0, proc.stdout + proc.stderr
 
 

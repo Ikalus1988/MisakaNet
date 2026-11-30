@@ -163,7 +163,7 @@ def test_cli_exits_zero_with_a_warning_when_the_api_is_unreachable(monkeypatch, 
 def test_cli_requires_a_token(capsys):
     exit_code = subprocess.run(
         [sys.executable, str(SCRIPT), "--token", ""],
-        capture_output=True, text=True, env=child_env(),
+        capture_output=True, text=True, encoding="utf-8", errors="replace", env=child_env(),
     )
     assert exit_code.returncode == 2
     assert "GITHUB_TOKEN" in exit_code.stderr

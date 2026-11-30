@@ -31,6 +31,11 @@ if str(Path(__file__).resolve().parent) not in sys.path:
 # §122.3: "两个作者各写一份" is the bug class this file's third copy was).
 import site_page_scope  # noqa: E402
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams
+
 INDEX = Path("docs") / "index.html"
 PARTIALS = {"nav": Path("docs") / "_partials" / "nav.html"}
 # The in-site link row (#2026-10-19): only the homepage carried the drawer, so every other hand-written
@@ -157,6 +162,7 @@ def write(root: Path = REPO) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    force_utf8_streams()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="verify only; exit 1 on drift")
     parser.add_argument("--root", type=Path, default=REPO, help=argparse.SUPPRESS)

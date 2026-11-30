@@ -1,11 +1,23 @@
 name: Nightly Mirror Consistency
 
+# Is the corpus mirror still the corpus?
+#
+# `data/docs` is mirrored into the `lessons/` tree the site serves, and the two drift whenever a sync
+# half-runs. `check_mirror_consistency.py` compares them and exits non-zero on a mismatch.
+#
+# **Why it opens an issue.** Until 2026-11-30 this job had no reader: a failure turned the run red in
+# the Actions tab and nothing else, which is the shape `docs/maintainer/heartbeat.md` calls a monitor
+# nobody watches. Every newer probe in this repository (`d1-cost`, `seo-watch`, `deploy-freshness`,
+# `workers-builds-watch`, `registry-drift-watch`) reports through one issue that the next successful
+# run closes, so the daily question has a place to be answered. This one now does the same, and the
+# job still goes red: the issue is the reader, not a replacement for the verdict.
 on:
   schedule:
     - cron: "17 3 * * *"
 
 permissions:
   contents: read
+  issues: write      # the report is one issue
 
 concurrency:
   group: nightly-mirror-consistency
@@ -15,7 +27,7 @@ jobs:
   check:
     name: Compare lessons mirror
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
@@ -26,4 +38,50 @@ jobs:
           python-version: "3.12"
 
       - name: Check data/docs mirror
-        run: python3 .github/scripts/check_mirror_consistency.py
+        id: check
+        run: |
+          set +e
+          # The script's own exit code is the verdict; record it *before* the step fails, or the
+          # reporting step below has nothing to branch on.
+          PYTHONIOENCODING=utf-8 python3 .github/scripts/check_mirror_consistency.py > mirror-report.txt 2>&1
+          RC=$?
+          echo "exit=$RC" >> "$GITHUB_OUTPUT"
+          cat mirror-report.txt
+          exit "$RC"
+
+      - name: Open or close the one issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXIT: ${{ steps.check.outputs.exit }}
+        run: |
+          set -euo pipefail
+          TITLE="[nightly-mirror] the lessons mirror and data/docs disagree"
+          EXISTING=$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 50 \
+                     --search '"[nightly-mirror]" in:title' --json number,state \
+                     --jq '[.[] | select(.state == "OPEN")] | .[0].number // empty')
+
+          if [ "${EXIT:-2}" != "0" ]; then
+            # `${EXIT:-2}` is deliberate: a missing output means the step did not run far enough to
+            # record one, and "unknown" must not read as "fine".
+            BODY="$(cat mirror-report.txt 2>/dev/null || echo '(no report was produced)')
+
+            ---
+            Re-run the mirror writer (the same path the daily sync uses), then this issue closes
+            itself on the next nightly run — no need to close it by hand."
+            if [ -n "$EXISTING" ]; then
+              gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" --body "$BODY"
+            else
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY"
+            fi
+          elif [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" \
+              --body "Clear — the mirror matches `data/docs` again. Closing; the next nightly run opens a new one if it stops matching."
+            gh issue close "$EXISTING" --repo "$GITHUB_REPOSITORY" --reason completed
+          fi
+
+      - name: When the check could not run at all
+        if: always() && steps.check.outputs.exit == ''
+        run: |
+          echo "::error::check_mirror_consistency.py did not produce an exit code — it never ran."
+          echo "That is not 'the mirror is fine': today nobody checked."

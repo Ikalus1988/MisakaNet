@@ -83,7 +83,7 @@ def _replay(tmp_path: Path, rows: list[dict], name="rows.jsonl") -> Path:
 
 def _audit(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=str(REPO),
-                          capture_output=True, text=True, timeout=120)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
 
 
 def test_a_flipped_explicit_kind_fails_the_digest(tmp_path):
@@ -219,7 +219,7 @@ def _run_block(block: str, env: dict) -> subprocess.CompletedProcess[str]:
     # System32\bash.exe (the WSL launcher) and fails with an environment error, and the portability
     # test rightly bans it. The helper skips with a reason when no POSIX shell is available.
     return subprocess.run([require_posix_shell(), "-eo", "pipefail", "-c", block], cwd=str(REPO), env=env,
-                          capture_output=True, text=True, timeout=120)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
 
 
 def _stub_python3(tmp_path: Path, digest_text: str, status: int) -> tuple[Path, Path]:

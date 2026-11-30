@@ -11,7 +11,7 @@ SCRIPT = REPO / "scripts" / "rebuild_lessons_index.py"
 def run(*args):
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
-        cwd=REPO, capture_output=True, text=True,
+        cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace",
     )
 
 

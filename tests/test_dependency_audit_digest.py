@@ -194,7 +194,7 @@ def test_npm_audit_json_that_is_not_json_yields_nothing_rather_than_raising():
 def test_offline_mode_reports_both_as_unavailable():
     proc = subprocess.run(
         [sys.executable, str(REPO / "scripts" / "audit_dependencies.py"), "--digest", "--offline"],
-        capture_output=True, text=True, cwd=REPO,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO,
     )
     assert proc.returncode == 0, proc.stderr
     assert audit.CLEAN_LINE not in proc.stdout

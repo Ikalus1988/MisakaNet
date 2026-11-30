@@ -32,8 +32,8 @@ import os
 import re
 import sys
 from datetime import datetime
-from pathlib import Path
 from difflib import SequenceMatcher
+from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).parent.parent.parent
 STAGING_DIR = PROJECT_ROOT / ".nodes" / "staging"
@@ -339,7 +339,7 @@ def step_output(lessons: list[dict]):
             # 通过 queue_lesson.py --file 推流 (含 index 更新 + git push)
             result = subprocess.run(
                 ["python3", str(script), "--file", str(tmpfile)],
-                capture_output=True, text=True, timeout=60,
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
             )
 
             if result.returncode == 0:
@@ -390,6 +390,12 @@ def _slug(fm: dict) -> str:
 
 
 def main():
+    # Self-contained by necessity: this file is documented as `python3 misakanet/scripts/x.py`,
+    # where neither the package nor `scripts/console_utf8.py` is importable. Same effect as
+    # misakanet/console.py — see there for why a report has to name its codec.
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description="Lessons 清洗流水线")
     parser.add_argument("--src", default=str(STAGING_DIR), help="源目录 (默认 staging/)")
     parser.add_argument("--pattern", default="*.md", help="文件匹配模式")

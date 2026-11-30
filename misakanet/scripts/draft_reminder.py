@@ -158,6 +158,12 @@ def _push_feishu(draft_items: list[dict], repo_items: list[dict]):
 
 
 def main():
+    # Self-contained by necessity: this file is documented as `python3 misakanet/scripts/x.py`,
+    # where neither the package nor `scripts/console_utf8.py` is importable. Same effect as
+    # misakanet/console.py — see there for why a report has to name its codec.
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8", errors="replace")
     print(f"=== MisakaNet Draft Reminder ===")
     print(f"  草稿目录: {DRAFTS_DIR}")
     print(f"  lessons 目录: {LESSONS_DIR}")
