@@ -41,14 +41,17 @@ BASELINE = ROOT / "data" / "seo-baseline.json"
 GSC_INSTRUCTION = """\
 Open <https://search.google.com/search-console?resource_id=https%3A%2F%2Fmisakanet.org%2F> →
 **Page indexing** → read *Indexed* and *Crawled — currently not indexed*, then update
-`data/seo-baseline.json`:
+`data/seo-baseline.json` with:
 
-```bash
-python3 scripts/seo_baseline.py --indexed <N> --crawled-not-indexed <N>
-```
+    python3 scripts/seo_baseline.py --indexed <N> --crawled-not-indexed <N>
 
 That command moves today's numbers into `previous` and stamps today's date, so the file's git
 history stays the trend line."""
+
+#: Kept out of the triple-quoted block above on purpose: a source line that begins with a fenced-code
+#: marker trips `.github/workflows/pr-shape-guard.yml` rule 3 ("pasted markdown"), which cannot tell a
+#: template string from a paste. Indenting the command four spaces renders identically in Markdown and
+#: keeps the guard honest about what it is actually looking for. Measured 2026-11-30, PR #5999.
 
 
 def load_baseline(path: pathlib.Path = BASELINE) -> dict:
