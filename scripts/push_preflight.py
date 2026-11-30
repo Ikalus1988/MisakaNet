@@ -190,7 +190,7 @@ def local_blob_hashes(paths: list[str]) -> dict[str, str | None]:
     if not existing:
         return result
     proc = subprocess.run(["git", "hash-object", "--stdin-paths"], input="\n".join(existing),
-                          capture_output=True, text=True, cwd=REPO)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO)
     if proc.returncode != 0:
         raise SystemExit(f"git hash-object failed: {proc.stderr.strip()}")
     for path, sha in zip(existing, proc.stdout.split()):
@@ -200,7 +200,7 @@ def local_blob_hashes(paths: list[str]) -> dict[str, str | None]:
 
 def tracked_paths() -> list[str]:
     proc = subprocess.run(["git", "-c", "core.quotepath=false", "ls-files"],
-                          capture_output=True, text=True, cwd=REPO)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO)
     if proc.returncode != 0:
         raise SystemExit(f"git ls-files failed: {proc.stderr.strip()}")
     return [p for p in proc.stdout.split("\n") if p]

@@ -202,6 +202,7 @@ def write_lesson(title, domain, tags, content, source=NODE_ID, status="published
 
     push = subprocess.run(["git", "push", "origin", "main"],
                           capture_output=True, text=True, timeout=20,
+                          encoding="utf-8", errors="replace",
                           cwd=str(repo_root))
 
     if push.returncode == 0:
@@ -313,6 +314,7 @@ def write_lesson_from_file(filepath: str) -> bool:
 
     push = subprocess.run(["git", "push", "origin", "main"],
                           capture_output=True, text=True, timeout=20,
+                          encoding="utf-8", errors="replace",
                           cwd=str(repo_root))
 
     if push.returncode == 0:

@@ -241,7 +241,7 @@ def stdio_jsonrpc(repo: Path, requests: list[dict], *, timeout: int) -> tuple[di
     try:
         completed = subprocess.run(
             ["python3", "scripts/mcp_server.py"], cwd=str(repo), input=payload,
-            capture_output=True, text=True, timeout=timeout,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
         )
     except subprocess.TimeoutExpired as error:
         raise HostedCallError(
@@ -338,7 +338,7 @@ def probe_setup_installer(repo: Path, *, timeout: int, dry_run: bool) -> dict:
     (home / ".claude.json").write_text("{}\n", encoding="utf-8")
 
     def run(args: list[str]) -> subprocess.CompletedProcess:
-        return subprocess.run(args, env=env, capture_output=True, text=True, timeout=timeout)
+        return subprocess.run(args, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
 
     pkg = "@misaka-net/misakanet-setup@latest"
     if dry_run:
@@ -423,7 +423,7 @@ def probe_npm_form(repo: Path, *, timeout: int, dry_run: bool) -> dict:
 
     packed = subprocess.run(
         ["npm", "pack", "--pack-destination", str(workdir), "--loglevel=error"],
-        cwd=str(repo), env=env, capture_output=True, text=True, timeout=timeout,
+        cwd=str(repo), env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
     )
     if packed.returncode != 0:
         fails.append(f"`npm pack` exited {packed.returncode}: {(packed.stderr or '').strip()[-400:]}")
@@ -503,7 +503,7 @@ def probe_git_stdio(repo: Path, *, timeout: int, dry_run: bool) -> dict:
     checks: list[str] = []
     detail: dict = {}
 
-    version = subprocess.run(["python3", "--version"], capture_output=True, text=True)
+    version = subprocess.run(["python3", "--version"], capture_output=True, text=True, encoding="utf-8", errors="replace")
     version_text = (version.stdout or version.stderr).strip()
     detail["python"] = version_text
     match = PY_VERSION_RE.search(version_text)
@@ -695,7 +695,7 @@ def probe_dsh_client(repo: Path, *, timeout: int, dry_run: bool = False,
         env = dict(os.environ, DSH_HOME=str(home), DSH_PROFILE="web",
                    npm_config_cache=str(home / "npm-cache"))
         add = subprocess.run([binary, "plugin", "--profile", "web", "add", str(repo)],
-                             capture_output=True, text=True, env=env, timeout=timeout)
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=timeout)
         profile = json.loads((home / "profiles" / "web" / "package.json").read_text(encoding="utf-8"))
         bundles = profile.get("dsh", {}).get("profile", {}).get("bundles", [])
         if package["name"] in bundles:
@@ -712,6 +712,7 @@ def probe_dsh_client(repo: Path, *, timeout: int, dry_run: bool = False,
         # with the shell that ran the probe, which is the opposite of "left running for a human look".
         process = subprocess.Popen([binary, "--profile", "web", "--no-open", "--port", str(port)],
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env,
+                                   encoding="utf-8", errors="replace",
                                    start_new_session=serve)
         detail["host_pid"] = process.pid
         url = _wait_for_url(process, timeout=timeout)
@@ -760,7 +761,7 @@ def probe_dsh_client(repo: Path, *, timeout: int, dry_run: bool = False,
         if check_uninstall:
             process.kill()
             subprocess.run([binary, "plugin", "--profile", "web", "remove", package["name"]],
-                           capture_output=True, text=True, env=env, timeout=timeout)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=timeout)
             after = json.loads((home / "profiles" / "web" / "package.json").read_text(encoding="utf-8"))
             if package["name"] in after.get("dsh", {}).get("profile", {}).get("bundles", []):
                 fails.append("remove left the bundle in the profile")

@@ -298,7 +298,7 @@ def _d1_query(sql: str, params: list | None = None) -> dict:
             f"path: '/accounts/{CF_ACCOUNT}/d1/database/{D1_ID}/query', "
             f"body: {json.dumps(body)} }}); return r.result; }}")
     r = subprocess.run([MC, "call", "cloudflare.execute", "code=" + code, "--config", CFG],
-                       capture_output=True, text=True, timeout=90)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
     return json.loads(r.stdout.strip()) if r.stdout.strip() else {}
 
 

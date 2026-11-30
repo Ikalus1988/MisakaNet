@@ -447,7 +447,7 @@ def load_public_vocabulary(repo: Path = REPO, base: bool = False) -> set[str] | 
                 import subprocess
                 blob = subprocess.run(
                     ["git", "show", f"{ref}:data/public-vocabulary.json"],
-                    cwd=repo, capture_output=True, text=True, timeout=20,
+                    cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20,
                 )
                 if blob.returncode == 0:
                     data = json.loads(blob.stdout)
@@ -735,7 +735,7 @@ def _base_ref(repo: Path = REPO) -> str | None:
             try:
                 proc = subprocess.run(
                     ["git", "-C", str(key), "rev-parse", "--verify", "--quiet", ref],
-                    capture_output=True, text=True, timeout=15,
+                    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15,
                 )
             except (OSError, subprocess.SubprocessError):
                 break  # no git binary / unusable repo: "cannot tell", cached as such
@@ -761,7 +761,7 @@ def exists_on_base_branch(path: Path, repo: Path = REPO) -> bool | None:
     try:
         proc = subprocess.run(
             ["git", "-C", str(Path(repo).resolve()), "cat-file", "-e", f"{ref}:{rel}"],
-            capture_output=True, text=True, timeout=15,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15,
         )
     except (OSError, subprocess.SubprocessError):
         return None

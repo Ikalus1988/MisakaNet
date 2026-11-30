@@ -292,7 +292,7 @@ def upsert_sql(lessons: list[dict]) -> str:
 def git_head() -> str:
     try:
         r = subprocess.run(["git", "rev-parse", "--short", "HEAD"],
-                           capture_output=True, text=True, cwd=REPO, timeout=10)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO, timeout=10)
         return r.stdout.strip() or "unknown"
     except Exception:
         return "unknown"
@@ -321,7 +321,7 @@ def _fetch_d1_checksums(db_name: str) -> dict | None:
                         f"path: '/accounts/{account}/d1/database' }}); return r.result || []; }}")
                 r = subprocess.run(
                     [MC, "call", "cloudflare.execute", "code=" + code, "--config", CFG],
-                    capture_output=True, text=True, timeout=60,
+                    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
                 )
                 d = {"result": json.loads(r.stdout.strip()) if r.stdout.strip() else []}
             for entry in (d.get("result") or []):
@@ -359,7 +359,7 @@ def _fetch_d1_checksums(db_name: str) -> dict | None:
             )
             r = subprocess.run(
                 [MC, "call", "cloudflare.execute", "code=" + code, "--config", CFG],
-                capture_output=True, text=True, timeout=90,
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90,
             )
             return json.loads(r.stdout.strip()) if r.stdout.strip() else {}
         return {row["id"]: row["checksum"] for row in rows if row.get("id")}
@@ -456,6 +456,7 @@ def main() -> int:
                 # headroom, and three attempts of it fit inside the job's timeout instead of filling it.
                 try:
                     r = subprocess.run(cmd, capture_output=True, text=True, cwd=REPO,
+                                       encoding="utf-8", errors="replace",
                                        timeout=IMPORT_TIMEOUT_SECONDS)
                     out, err, rc = r.stdout or "", r.stderr or "", r.returncode
                 except subprocess.TimeoutExpired as exc:

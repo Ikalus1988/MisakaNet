@@ -99,7 +99,7 @@ def run_node(only: str | None) -> dict:
     env = {**os.environ, "SCORE_SEPARATION_FD": str(write_fd)}
     cmd = ["node", str(RUNNER)] + (["--only", only] if only else [])
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            text=True, cwd=REPO, env=env, pass_fds=(write_fd,))
+                            text=True, encoding="utf-8", errors="replace", cwd=REPO, env=env, pass_fds=(write_fd,))
     os.close(write_fd)
     payload = proc.stdout.read()          # the worker's own request log
     raw = os.read(read_fd, 10_000_000).decode() if os.fstat(read_fd).st_size == 0 else ""

@@ -72,6 +72,7 @@ def check_execution(task: dict) -> dict:
             shell=False,
             capture_output=True,
             text=True,
+            encoding="utf-8", errors="replace",
             cwd=str(REPO),
             timeout=60,
         )
@@ -128,6 +129,7 @@ def run_pytest_on_agent_output(task: dict, agent_code: str = "") -> dict:
             proc = subprocess.run(
                 ["python3", "-m", "pytest", str(test_file), "-v", "--tb=short"],
                 capture_output=True, text=True, cwd=str(REPO), timeout=120,
+                encoding="utf-8", errors="replace",
                 env={**os.environ, "MISAKANET_FIX_PATH": str(fix_path)},
             )
             result["checks"]["pytest_stdout"] = proc.stdout.strip()[-1000:]

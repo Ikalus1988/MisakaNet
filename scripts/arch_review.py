@@ -38,7 +38,7 @@ def check_aider_available() -> bool:
     try:
         result = subprocess.run(
             ["aider", "--version"],
-            capture_output=True, text=True, timeout=10,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
         )
         return result.returncode == 0
     except (subprocess.TimeoutExpired, FileNotFoundError):
@@ -53,7 +53,7 @@ def generate_repo_map() -> dict:
             result = subprocess.run(
                 ["aider", "--repo-map", "--no-git", "--yes", "--message",
                  "List all Python files and their main classes/functions"],
-                capture_output=True, text=True, timeout=120,
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
                 cwd=str(REPO_ROOT),
             )
             if result.returncode == 0:

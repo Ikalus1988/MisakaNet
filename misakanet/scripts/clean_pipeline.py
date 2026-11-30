@@ -339,7 +339,7 @@ def step_output(lessons: list[dict]):
             # 通过 queue_lesson.py --file 推流 (含 index 更新 + git push)
             result = subprocess.run(
                 ["python3", str(script), "--file", str(tmpfile)],
-                capture_output=True, text=True, timeout=60,
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
             )
 
             if result.returncode == 0:

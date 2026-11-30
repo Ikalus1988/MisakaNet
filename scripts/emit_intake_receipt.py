@@ -188,7 +188,7 @@ def _post_issue_comment(issue_url: str, body: str) -> tuple[bool, str]:
     try:
         result = subprocess.run(
             ["gh", "issue", "comment", issue_url, "--body", body],
-            capture_output=True, text=True, timeout=30,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
         )
         if result.returncode == 0:
             return True, ""
@@ -364,7 +364,7 @@ def _close_issue(issue_url: str) -> bool:
     """Close an intake whose lesson has been published. Failure is not fatal: the receipt is the
     obligation, the close is bookkeeping."""
     out = subprocess.run(["gh", "issue", "close", issue_url, "--reason", "completed"],
-                         capture_output=True, text=True)
+                         capture_output=True, text=True, encoding="utf-8", errors="replace")
     return out.returncode == 0
 
 

@@ -104,7 +104,7 @@ def parse_lesson(filepath: Path) -> dict:
             import subprocess
             result = subprocess.run(
                 ["git", "log", "--diff-filter=A", "--format=%an", "--", str(filepath)],
-                capture_output=True, text=True, cwd=REPO, timeout=5,
+                capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO, timeout=5,
             )
             if result.returncode == 0 and result.stdout.strip():
                 contributor = result.stdout.strip().splitlines()[0]

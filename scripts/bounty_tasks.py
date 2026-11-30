@@ -54,6 +54,7 @@ def setup_dco(root: Path) -> str:
     root.mkdir(parents=True, exist_ok=True)
     (root / "src.txt").write_text("hello\n", encoding="utf-8")
     run = lambda *a: subprocess.run(["git", *a], cwd=root, capture_output=True, text=True,
+                                    encoding="utf-8", errors="replace",
                                     check=True, env=_git_env())
     run("init", "-q", "-b", "main")
     run("add", "-A")
@@ -64,7 +65,7 @@ def setup_dco(root: Path) -> str:
 def score_dco(root: Path) -> tuple[bool, list[str]]:
     log: list[str] = []
     proc = subprocess.run(["git", "log", "--format=%H%x00%B%x00", "main"], cwd=root,
-                          capture_output=True, text=True, env=_git_env())
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", env=_git_env())
     log.append(f"$ git log --format=%H%x00%B%x00 main  (exit {proc.returncode})")
     if proc.returncode != 0:
         log.append(proc.stderr.strip())
@@ -101,7 +102,7 @@ def setup_encoding(root: Path) -> str:
 
 def score_encoding(root: Path) -> tuple[bool, list[str]]:
     log = ["$ python3 report.py"]
-    proc = subprocess.run([sys.executable, "report.py"], cwd=root, capture_output=True, text=True)
+    proc = subprocess.run([sys.executable, "report.py"], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
     log.append(f"exit={proc.returncode}")
     log.append(f"stdout={proc.stdout.strip()!r}")
     if proc.stderr.strip():
@@ -134,7 +135,7 @@ def score_crypto(root: Path) -> tuple[bool, list[str]]:
         return False, ["node18-preload.mjs is missing — it is part of the fixture, not the task"]
     log = [f"$ node --import ./node18-preload.mjs id.mjs   (deletes globalThis.crypto first)"]
     proc = subprocess.run([_node_bin(), "--import", preload.resolve().as_uri(), "id.mjs"],
-                          cwd=root, capture_output=True, text=True)
+                          cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
     log.append(f"exit={proc.returncode}")
     log.append(f"stdout={proc.stdout.strip()!r}")
     if proc.stderr.strip():

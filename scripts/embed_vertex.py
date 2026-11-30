@@ -179,6 +179,7 @@ def access_token(
             [binary, "auth", "print-access-token"],
             capture_output=True,
             text=True,
+            encoding="utf-8", errors="replace",
             check=False,
         )
     except FileNotFoundError:

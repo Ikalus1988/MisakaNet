@@ -408,7 +408,7 @@ def misakanet_submit_intake(
              "--title", title,
              "--body", body,
              "--label", labels],
-            capture_output=True, text=True, timeout=30,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
         )
 
         if result.returncode == 0 and result.stdout.strip().startswith("https://github.com/"):

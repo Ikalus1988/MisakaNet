@@ -225,7 +225,7 @@ def npm_bundle_floor(root: Path | None = None) -> tuple[str, str]:
     try:
         listing = subprocess.run(["git", "-C", str(directory), "log", "--format=%H", "-n", "50",
                                   "--", "package.json"],
-                                 capture_output=True, text=True, check=True).stdout.split()
+                                 capture_output=True, text=True, encoding="utf-8", errors="replace", check=True).stdout.split()
     except (subprocess.CalledProcessError, FileNotFoundError) as error:
         return "unverified", f"git history unavailable ({type(error).__name__})"
     if not listing:
@@ -233,7 +233,7 @@ def npm_bundle_floor(root: Path | None = None) -> tuple[str, str]:
     for sha in listing:
         try:
             blob = subprocess.run(["git", "-C", str(directory), "show", f"{sha}:package.json"],
-                                  capture_output=True, text=True, check=True).stdout
+                                  capture_output=True, text=True, encoding="utf-8", errors="replace", check=True).stdout
         except subprocess.CalledProcessError:
             continue
         try:

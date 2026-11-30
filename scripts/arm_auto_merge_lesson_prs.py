@@ -105,7 +105,7 @@ def gh_api(path: str, paginate: bool = False, jq: str | None = None):
         argv.append("--paginate")
     if jq:
         argv += ["--jq", jq]
-    done = subprocess.run(argv, capture_output=True, text=True, timeout=180)
+    done = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
     if done.returncode != 0:
         raise RuntimeError(_redact(f"gh api {path}: {done.stderr.strip()[:300]}"))
     return done.stdout
@@ -237,7 +237,7 @@ def apply_label(repo: str, number: int) -> None:
     """Add the opt-in label. Raises RuntimeError so a failed write is never reported as a plan."""
     done = subprocess.run(
         ["gh", "pr", "edit", str(number), "--repo", repo, "--add-label", LABEL],
-        capture_output=True, text=True, timeout=120,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
     )
     if done.returncode != 0:
         raise RuntimeError(f"gh pr edit #{number} --add-label {LABEL}: {done.stderr.strip()[:300]}")

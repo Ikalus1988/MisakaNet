@@ -215,7 +215,7 @@ def run_verify(task_id: str) -> tuple[str, str]:
 
     result = subprocess.run(
         ["python3", "scripts/verify_task.py", task_id],
-        capture_output=True, text=True, cwd=REPO_ROOT, timeout=30
+        capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO_ROOT, timeout=30
     )
     if result.returncode == 0:
         return "PASS", result.stdout.strip().split("\n")[-1]
@@ -227,7 +227,7 @@ def _git_sha() -> str:
     """Return the current revision, or an explicit unknown marker."""
     try:
         return subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True, timeout=5
+            ["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True, encoding="utf-8", errors="replace", timeout=5
         ).strip()
     except (OSError, subprocess.SubprocessError):
         return "unknown"
@@ -239,7 +239,7 @@ def _node_version() -> str:
     if not node:
         return "unavailable"
     try:
-        return subprocess.check_output([node, "--version"], text=True, timeout=5).strip()
+        return subprocess.check_output([node, "--version"], text=True, encoding="utf-8", errors="replace", timeout=5).strip()
     except (OSError, subprocess.SubprocessError):
         return "unavailable"
 
