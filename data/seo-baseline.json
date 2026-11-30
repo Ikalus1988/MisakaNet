@@ -1,0 +1,29 @@
+{
+  "_comment": [
+    "Search Console readings for the lesson corpus. Update this file by hand after each GSC check;",
+    "the file's own git history is the trend line (`git log -p data/seo-baseline.json`), which is why",
+    "nothing here is auto-collected. GSC has no unauthenticated read path, so a cron job cannot fill",
+    "this in — and a number that a robot guessed is worse than a number nobody read.",
+    "`scripts/seo_watch.py` opens one issue when `measured_on` is older than `check_interval_days`."
+  ],
+  "property": "https://misakanet.org/",
+  "measured_on": "2026-11-23",
+  "check_interval_days": 7,
+  "indexed": 555,
+  "not_indexed": 371,
+  "not_indexed_breakdown": {
+    "crawled_not_indexed": 154,
+    "page_with_redirect": 185,
+    "not_found_404": 16,
+    "excluded_by_robots_txt": 10,
+    "soft_404": 3,
+    "other": 3
+  },
+  "previous": null,
+  "_crawled_not_indexed_context": [
+    "154 is the number #5971 was built to move: 1199 pages existed with no links between them, so a",
+    "crawler that reached one page could not reach the corpus. #5971 merged 2026-11-29 (related",
+    "lessons, topic pages, static blocks on / and /search/) and took orphan pages to 0.",
+    "This reading predates it, so the next reading is the first one that means anything."
+  ]
+}

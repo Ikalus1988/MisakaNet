@@ -1,0 +1,125 @@
+name: SEO watch
+# Two questions a day, judged by `scripts/seo_watch.py`:
+#
+#   1. Did anything about this site's indexability regress? (scripts/seo_probe.py — sitemap,
+#      per-crawler status, <title>/description/JSON-LD, internal links, robots.txt)
+#   2. Has anyone read Search Console lately? The crawled-but-not-indexed count is the number that
+#      says whether #5971 worked, and GSC has no unauthenticated read path — so the reading lives in
+#      `data/seo-baseline.json` and this job's other half is noticing when that file went stale.
+#
+# Reporting shape is `d1-cost.yml`'s, on purpose: **one issue**, opened when the script exits 1 and
+# closed when it exits 0. A daily "all fine" comment is a comment people mute, and a muted monitor is
+# the same as no monitor — this repository has paid for that lesson more than once.
+#
+# Why daily for a number that moves weekly: the technical half can break on any push (a broken
+# robots.txt costs weeks before a human notices), and the staleness half has to be able to speak on
+# the day the interval elapses, not on the next Monday.
+
+on:
+  schedule:
+    # 07:13 UTC — after the nightly index rebuild (06:00) and clear of ttfb.yml (06:20) and
+    # d1-cost.yml (06:40), so a runner-side network hiccup in one job cannot explain another's failure.
+    - cron: '13 7 * * *'
+  workflow_dispatch:
+    inputs:
+      skip_probe:
+        description: 'Only check the Search Console reading age (no requests to production)'
+        required: false
+        default: 'false'
+  pull_request:
+    paths:
+      - 'scripts/seo_watch.py'
+      - 'scripts/seo_baseline.py'
+      - 'scripts/seo_probe.py'
+      - 'data/seo-baseline.json'
+      - '.github/workflows/seo-watch.yml'
+
+permissions:
+  contents: read
+  issues: write      # the report is one issue
+
+concurrency:
+  group: seo-watch
+  cancel-in-progress: false   # a cancelled report is a day nobody looked
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
+        with:
+          python-version: '3.11'
+
+      - name: Run the watcher
+        id: watch
+        env:
+          SKIP_PROBE: ${{ github.event.inputs.skip_probe || 'false' }}
+        run: |
+          set +e
+          # The script's own exit code is the verdict: 1 = something to report, 0 = nothing to say.
+          # On a pull_request the probe's production requests are skipped — the point there is that
+          # the scripts still run, not that the live site is healthy.
+          EXTRA=""
+          if [ "$SKIP_PROBE" = "true" ] || [ "${{ github.event_name }}" = "pull_request" ]; then
+            EXTRA="--skip-probe"
+          fi
+          PYTHONIOENCODING=utf-8 python3 scripts/seo_watch.py $EXTRA > seo-report.md 2>&1
+          echo "exit=$?" >> "$GITHUB_OUTPUT"
+          cat seo-report.md
+
+      - name: Verdict in the job summary
+        if: always()
+        run: |
+          {
+            echo "### SEO watch"
+            echo ""
+            if [ -s seo-report.md ]; then cat seo-report.md; else echo "(no report was produced)"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: seo-report
+          path: seo-report.md
+          if-no-files-found: warn
+
+      - name: Open, update or close the one issue
+        if: always() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXIT: ${{ steps.watch.outputs.exit }}
+        run: |
+          set -euo pipefail
+          TITLE="[seo-watch] indexability, or a reading nobody refreshed"
+          EXISTING=$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 50 \
+                     --search '"[seo-watch]" in:title' --json number,state \
+                     --jq '[.[] | select(.state == "OPEN")] | .[0].number // empty')
+
+          if [ "${EXIT:-2}" = "1" ]; then
+            BODY="$(cat seo-report.md)
+
+            ---
+            Two ways to clear this: refresh the reading with \`scripts/seo_baseline.py\` (if the badge
+            above says *Overdue*), or fix what the probe named. Either way the issue closes itself on
+            the next run — no need to close it by hand."
+            if [ -n "$EXISTING" ]; then
+              gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" --body "$BODY"
+            else
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY"
+            fi
+          elif [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" \
+              --body "Clear — the technical probes pass and the Search Console reading is current. Closing; the next run opens a new one if either stops being true."
+            gh issue close "$EXISTING" --repo "$GITHUB_REPOSITORY" --reason completed
+          fi
+
+      - name: When the watcher itself could not run
+        if: always() && steps.watch.outputs.exit == '2'
+        run: |
+          echo "::error::scripts/seo_watch.py exited 2 — it could not produce a report at all."
+          echo "That is not 'all fine': today nobody is watching. Check the log above."

@@ -30,6 +30,23 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+
+def _force_utf8_stdout() -> None:
+    """Write UTF-8 regardless of the host console's codec.
+
+    Every line of this report starts with ✅ or ❌. A Windows console reports cp936, where printing
+    either raises `UnicodeEncodeError` — measured 2026-11-30: the script died on the first line of its
+    own output, which reads as "the sitemap is broken" to anyone running it locally. It never showed
+    up in CI because the runner is UTF-8; that is a property of the runner, not of the script.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except (ValueError, OSError):     # pragma: no cover - exotic stdout wrappers
+                pass
+
+
 BASE = "https://misakanet.org"
 
 #: The crawlers this repository explicitly welcomes in `docs/robots.txt`. They are also the three that
@@ -74,6 +91,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--sample", type=int, default=8, help="lesson URLs to check (sampled at random)")
     ap.add_argument("--seed", type=int, default=0, help="sample seed; 0 = random each run")
     args = ap.parse_args(argv)
+    _force_utf8_stdout()
 
     base = args.base.rstrip("/")
     failures: list[str] = []
