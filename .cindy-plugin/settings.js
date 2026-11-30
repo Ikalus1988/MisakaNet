@@ -3,26 +3,47 @@
 //
 // Why every field falls back to a default here: `/kv` starts as `{}`, and a half-filled object must
 // mean "use the built-in behaviour", not "turn everything off".
-const DEFAULTS = { remindEvery: 10, injectHook: true, defaultDomain: '', contributor: '' };
+const DEFAULTS = {
+  injectHook: true,
+  localMemory: true,
+  defaultDomain: '',
+  contributor: '',
+  clearLocalMemoryAt: 0,
+};
 
 const $ = (id) => document.getElementById(id);
 
+// The "clear the local memory" stamp lives in /kv too, so it survives restarts; without it the
+// plugin would clear the same file again on every launch.
+let clearStamp = 0;
+
 function applyConfig(cfg) {
   const merged = Object.assign({}, DEFAULTS, cfg || {});
-  $('remindEvery').value = String(merged.remindEvery);
+  clearStamp = Number(merged.clearLocalMemoryAt) || 0;
   $('injectHook').checked = merged.injectHook !== false;
+  $('localMemory').checked = merged.localMemory !== false;
   $('defaultDomain').value = String(merged.defaultDomain || '');
   $('contributor').value = String(merged.contributor || '');
 }
 
 function readForm() {
-  const every = Number($('remindEvery').value);
   return {
-    remindEvery: Number.isFinite(every) ? Math.max(0, Math.min(200, Math.round(every))) : DEFAULTS.remindEvery,
     injectHook: $('injectHook').checked,
+    localMemory: $('localMemory').checked,
     defaultDomain: $('defaultDomain').value.trim().slice(0, 64),
     contributor: $('contributor').value.trim().slice(0, 200),
+    clearLocalMemoryAt: clearStamp,
   };
+}
+
+async function put(payload) {
+  const res = await fetch('/kv', { method: 'PUT', body: JSON.stringify(payload) });
+  if (res.status !== 204) throw new Error('HTTP ' + res.status);
+  try {
+    new BroadcastChannel('misakanet').postMessage({ type: 'settings-changed', config: payload });
+  } catch (error) {
+    /* 老宿主没有 BroadcastChannel：下次唤醒时自然生效 */
+  }
 }
 
 async function load() {
@@ -37,19 +58,23 @@ async function load() {
 
 $('save').onclick = async () => {
   const status = $('status');
-  const payload = readForm();
   try {
-    const res = await fetch('/kv', { method: 'PUT', body: JSON.stringify(payload) });
-    if (res.status !== 204) throw new Error('HTTP ' + res.status);
+    await put(readForm());
     status.textContent = '已保存';
-    // 让电子脑/面板热生效（同一插件的页面共用一个频道）。
-    try {
-      new BroadcastChannel('misakanet').postMessage({ type: 'settings-changed', config: payload });
-    } catch (error) {
-      /* 老宿主没有 BroadcastChannel：下次唤醒时自然生效 */
-    }
   } catch (error) {
     status.textContent = '保存失败：' + (error && error.message ? error.message : '未知原因');
+  }
+};
+
+// 清空本地经验：写一个时间戳，插件看到比上次新的时间戳就把本机那份删掉。
+$('clearMemory').onclick = async () => {
+  const status = $('clearStatus');
+  try {
+    clearStamp = Date.now();
+    await put(readForm());
+    status.textContent = '已清空';
+  } catch (error) {
+    status.textContent = '清空失败：' + (error && error.message ? error.message : '未知原因');
   }
 };
 

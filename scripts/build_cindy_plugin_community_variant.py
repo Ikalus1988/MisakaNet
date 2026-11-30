@@ -46,7 +46,7 @@ TARGET = REPO / ".cindy-plugin-community"
 #: The community channel's version line. Deliberately offset from the official one (1.6.x) so the
 #: two channels never take the same version slot on the same plugin id. Bump it when the community
 #: package is published; keep it below the official line.
-COMMUNITY_VERSION = "1.5.27"  # 1.5.15 被审核退回（版本号已烧掉）→ 这一版走 1.5.16
+COMMUNITY_VERSION = "1.5.28"  # 1.5.15 被审核退回（版本号已烧掉）→ 这一版走 1.5.16
 
 #: The community channel's own release story. The official package carries the official one.
 #: TODO（2026-11-29，用户决定「以后版本顺手带上」）：1.5.25 是带着旧文案提审的
@@ -54,7 +54,16 @@ COMMUNITY_VERSION = "1.5.27"  # 1.5.15 被审核退回（版本号已烧掉）�
 #:  但那个工作流已经被删掉——发布者私钥只在本机，不能进 CI）。下一次提审时顺手改掉这一句，
 #: 不要为它单独提一个版本。源码里的文案已经是对的，这份文案是给已提审的 1.5.25 留的账。
 COMMUNITY_RELEASE_NOTES = (
-    '这一版只修文案，功能没有任何变化（相对刚上架的 1.5.26）。1.5.26 删掉了那条「每 20 轮提醒沉淀」的定时提示，但市场详情页的简介、界面语言文件与随包手册里三处仍然写着它——用户读到的说明与插件实际行为不一致。这三处已经改掉。另外顺手说一句这次是怎么发现的：不是代码测试抓到的，而是按「先在本地跑通再发版」做完验证、回头核对文案时才发现的。**从市场装的版本会自动更新；从 .cindy 文件装的会在插件里收到更新提示**。版本号继续与官方通道错开。'
+    '这一版修好了一条一直没生效的提醒，并加上本机私有经验。'
+    '上一版把「失败后先查一次」的材料发成了 context 字符串，而宿主只认 blocks（{id, text} 数组）——'
+    '形状不对会被判成 invalid-verdict，材料根本不会进上下文，所以那条提醒一直没有真正送到 agent 面前'
+    '（本地用例当时只断言了字符串内容，没断言形状，所以一直是绿的）。这一版改成 blocks，'
+    '并补了一条钉住形状的用例。另外新增本机私有经验：一轮里出现「报错 → 改文件 → 校验通过」时，'
+    '把这次的修法记在这台电脑的插件私有目录里（只留本地、不上传、不进公开语料），'
+    '以后你在这个项目里再遇到同一个坑，下一轮会把它交回给 agent；设置页可以关掉或清空。'
+    '设置页里那个已经没有对应功能的「提醒频率」开关也删掉了（三份非中文语言文案里残留的'
+    '「每 20 轮提醒沉淀」也一并改掉，上一版只改了中文）。'
+    '**从市场装的版本会自动更新；从 .cindy 文件装的会在插件里收到更新提示**。版本号继续与官方通道错开。'
 )
 
 #: The three substitutions, as (label, file, pattern, replacement).
