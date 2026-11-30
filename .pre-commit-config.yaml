@@ -33,7 +33,13 @@ repos:
         entry: python3 scripts/check_lesson_quality.py
         language: system
         files: ^lessons/.*\.md$
-        pass_filenames: false
+        # Judge the files this commit stages, not the whole corpus. With `false` the script had no
+        # arguments and swept all 1,241 lessons, of which 902 already carry a verdict it reports as
+        # an error (325 of them Chinese-named lessons in `contrib/`, which the CI gate accepts — it
+        # has no naming rule at all). A hook that is red before anyone touches it is a hook people
+        # learn to pass `--no-verify`, i.e. no gate. Per-file checking only became possible when the
+        # script stopped dropping every argument after the first.
+        pass_filenames: true
       # gitleaks: 阻止密钥/Token 提交（本地二进制，无需网络）
       - id: gitleaks
         name: gitleaks secret scan
