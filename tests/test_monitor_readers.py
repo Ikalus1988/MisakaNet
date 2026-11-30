@@ -18,6 +18,7 @@ degrade back:
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -31,6 +32,17 @@ WORKFLOWS = REPO / ".github" / "workflows"
 MONITORS = {
     "external-asset-integrity.yml": "[asset-integrity]",
     "nightly-mirror-consistency.yml": "[nightly-mirror]",
+    # The two daily probes of the live surface. Both had a job summary and an artifact — which is a
+    # reader only for someone who already suspects something, i.e. not a reader.
+    "site-health.yml": "[site-health]",
+    "ttfb.yml": "[ttfb]",
+}
+
+#: Monitors whose two verdicts fail for different reasons, so only one of them may open an issue.
+#: `ttfb.yml` states the split itself: a slow timing row is usually the runner's link ("re-run before
+#: changing anything"), while a body that stops before its announced end is a defect (#5245).
+PARTIAL_READERS = {
+    "ttfb.yml": ("steps.body.outcome", "timing"),
 }
 
 
@@ -42,8 +54,13 @@ def _workflow(name: str) -> tuple[str, dict]:
 
 
 def _steps(data: dict) -> list[dict]:
-    job = list(data["jobs"].values())[0]
-    return job["steps"]
+    """Every step of every job.
+
+    A monitor may split its measuring job from its reporting job — `site-health.yml` does, because
+    `test_site_health_wiring.py` pins that the probe asks for no write permissions. So this walks all
+    jobs rather than the first one.
+    """
+    return [step for job in data["jobs"].values() for step in job.get("steps", [])]
 
 
 def _reporter_steps(data: dict) -> list[dict]:
@@ -51,11 +68,20 @@ def _reporter_steps(data: dict) -> list[dict]:
             if "gh issue create" in step.get("run", "") or "gh issue close" in step.get("run", "")]
 
 
+def _checker_steps(data: dict) -> list[dict]:
+    markers = ("check_mirror_consistency", "check_external_asset_integrity",
+               "site_health_check", "bench_ttfb", "probe_mcp_body")
+    return [step for step in _steps(data)
+            if step.get("id") and any(m in step.get("run", "") for m in markers)]
+
+
 @pytest.mark.parametrize("name", sorted(MONITORS))
 def test_the_monitor_can_actually_open_and_close_an_issue(name):
     text, data = _workflow(name)
-    assert data["permissions"].get("issues") == "write", (
-        f"{name}: reporting through an issue needs `issues: write`")
+    perms = [(data.get("permissions") or {})] + [(j.get("permissions") or {}) for j in data["jobs"].values()]
+    assert any(p.get("issues") == "write" for p in perms), (
+        f"{name}: reporting through an issue needs `issues: write` — on the workflow or on the job "
+        "that reports")
     assert "gh issue create" in text and "gh issue close" in text, (
         f"{name}: the one-issue shape needs both halves — open on a bad result, close on a clean one")
     assert MONITORS[name] in text, (
@@ -69,38 +95,91 @@ def test_the_reporter_runs_even_when_the_check_failed(name):
     _text, data = _workflow(name)
     reporters = _reporter_steps(data)
     assert reporters, f"{name}: no step opens or closes an issue"
+    # Either the step itself always runs, or the job containing it does (`needs:` + `if: always()`).
+    always = any("always()" in str(step.get("if", "")) or
+                 any("always()" in str(job.get("if", "")) and step in job.get("steps", [])
+                     for job in data["jobs"].values())
+                 for step in reporters)
+    assert always, f"{name}: no reporting path runs on a failed run"
     for step in reporters:
         condition = str(step.get("if", ""))
-        assert "always()" in condition, (
-            f"{name}: the reporting step is guarded by {condition!r}; on a failure it must still run")
-        assert "success()" not in condition, (
+        assert "success()" not in condition and "success()" not in str(data), (
             f"{name}: a `success()` guard would report only on the runs that need no report")
 
 
-@pytest.mark.parametrize("name", sorted(MONITORS))
+#: Workflows whose verdict travels as an integer exit code. `ttfb.yml` instead reads
+#: `steps.<id>.outcome`, because its two measurements must not mask each other.
+EXIT_CODE_MONITORS = tuple(sorted(set(MONITORS) - {"ttfb.yml"}))
+
+
+@pytest.mark.parametrize("name", EXIT_CODE_MONITORS)
 def test_the_verdict_is_recorded_before_the_step_fails(name):
     """A failing `run:` ends the step; a reporter that reads its output then has nothing to read."""
     _text, data = _workflow(name)
-    checker_markers = ("check_mirror_consistency", "check_external_asset_integrity")
-    checkers = [step for step in _steps(data)
-                if step.get("id") and any(m in step.get("run", "") for m in checker_markers)]
+    checkers = _checker_steps(data)
     assert checkers, f"{name}: no step id marks the checker, so nothing can read its verdict"
     for step in checkers:
         body = step["run"]
-        assert "GITHUB_OUTPUT" in body and "exit=$RC" in body, (
+        recorded = re.search(r"exit=\$(\w+)", body)
+        assert "GITHUB_OUTPUT" in body and recorded, (
             f"{name}: the checker must write `exit=<code>` to $GITHUB_OUTPUT")
-        assert body.index("exit=$RC") < body.index('exit "$RC"'), (
+        var = recorded.group(1)
+        assert f'exit "${var}"' in body, (
+            f"{name}: the step must still fail with the code it recorded — a reader is not a "
+            f"replacement for the verdict")
+        assert body.index(f"exit=${var}") < body.index(f'exit "${var}"'), (
             f"{name}: the code has to be recorded *before* the step exits non-zero")
-        assert 'exit "$RC"' in body, (
-            f"{name}: the step must still fail — a reader is not a replacement for the verdict")
+
+
+def test_the_two_measurements_in_ttfb_are_independent():
+    """In sequence, the first verdict masks the second: a slow day also skipped the body check."""
+    _text, data = _workflow("ttfb.yml")
+    by_id = {step.get("id"): step for step in _steps(data) if step.get("id")}
+    assert "always()" in str(by_id["body"].get("if", "")), (
+        "the body-integrity step must run even when the timing step failed, or a timing regression "
+        "silently skips the check that finds truncated bodies")
+    assert any("steps.body.outcome" in step.get("run", "") for step in _steps(data)), (
+        "nothing reads `steps.body.outcome` — the body verdict has to be visible to the reader")
+    assert any(step.get("name", "").startswith("Verdict") and "failure" in step.get("run", "")
+               for step in _steps(data)), (
+        "a verdict step has to fail the job for *either* half, since neither step aborts the other now")
+
+
+@pytest.mark.parametrize("name", sorted(PARTIAL_READERS))
+def test_a_partial_reader_keys_on_the_half_that_means_a_defect(name):
+    """Reporting the noisy half through issues teaches people to ignore the one that matters."""
+    key, noisy = PARTIAL_READERS[name]
+    text, data = _workflow(name)
+    reporters = _reporter_steps(data)
+    assert reporters, f"{name}: no reporter"
+    assert any(key in step.get("run", "") or key in str(step.get("env", {}))
+               for step in reporters), (
+        f"{name}: the reporter must key on `{key}`, not on the job's colour")
+    # The noisy half still has to reach the job colour.
+    assert "Verdict" in text, f"{name}: the {noisy} half must still fail the job"
 
 
 @pytest.mark.parametrize("name", sorted(MONITORS))
-def test_a_missing_exit_code_is_not_read_as_success(name):
-    """`${EXIT:-2}`: no verdict is 'unknown', not 'fine'. Same rule as the exit-2 branch elsewhere."""
+def test_the_reporter_has_a_verdict_to_branch_on(name):
+    """The reporter must read a *recorded verdict*, not the job's colour at that moment."""
+    _text, data = _workflow(name)
+    reporters = _reporter_steps(data)
+    blob = "".join(step.get("run", "") + str(step.get("env", {})) for step in reporters)
+    reads_a_verdict = (".outputs." in blob and ("steps." in blob or "needs." in blob))         or ".outcome" in blob
+    assert reads_a_verdict, (
+        f"{name}: the reporter branches on nothing it can read — it should read "
+        "`steps.<id>.outputs.exit` / `needs.<job>.outputs.exit` (exit-code shape) or "
+        "`steps.<id>.outcome` (Actions' own record)")
+
+
+@pytest.mark.parametrize("name", sorted(MONITORS))
+def test_an_unknown_verdict_is_not_read_as_fine(name):
+    """A run that never produced a verdict must not take the "all clean, close the issue" branch."""
     text, _data = _workflow(name)
-    assert "${EXIT:-2}" in text, (
-        f"{name}: the reporter must default a missing exit code to a *bad* value; `\"$EXIT\" = \"0\"` "
-        "with an empty EXIT would take the close-issue branch for a run that never checked anything")
-    assert 'steps.' in text and 'outputs.exit' in text, (
-        f"{name}: the reporter should read the checker's recorded verdict from steps.<id>.outputs.exit")
+    defaults_to_bad = "${EXIT:-2}" in text or "${EXIT:-1}" in text
+    # `!= "success"` is the same property for the outcome shape: `skipped`, `cancelled` and an empty
+    # value are all "not success", so none of them can reach the close-issue branch.
+    treats_non_success_as_bad = '!= "success"' in text
+    assert defaults_to_bad or treats_non_success_as_bad, (
+        f"{name}: nothing guards the 'never ran' case — either default the exit code to a non-zero "
+        "value (`${EXIT:-2}`) or compare the outcome against `\"success\"`")

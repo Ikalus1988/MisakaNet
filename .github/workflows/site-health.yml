@@ -33,6 +33,11 @@ concurrency:
 jobs:
   probe:
     runs-on: ubuntu-latest
+    # Read-only on purpose (`test_site_health_wiring.py` pins it): a GET probe needs no authority.
+    # The reporting token lives on the `report` job below instead of being handed to the steps that
+    # only measure — `install-smoke.yml` makes the same split for the same reason.
+    outputs:
+      exit: ${{ steps.probe.outputs.exit }}
     # A job without a bound holds its runner until the platform default (six hours).
     timeout-minutes: 20
     steps:
@@ -50,6 +55,7 @@ jobs:
       # connection that one dropped handshake is weather, not an outage — and a probe that
       # reddens on weather is a probe people mute.
       - name: Probe the public surface
+        id: probe
         env:
           # Through the environment, not interpolated into the script: a `workflow_dispatch` input is free
           # text, and an Actions expression inside `run:` is how a dispatch input becomes shell code.
@@ -91,6 +97,7 @@ jobs:
           done
 
           cp "attempt-$attempt.md" site-health-report.md
+          echo "exit=$status" >> "${GITHUB_OUTPUT:-/dev/null}"
 
           if [ "$status" -ne 0 ]; then
             echo "::error::the public surface has been unhealthy on $ATTEMPTS consecutive probes — see the report in the job summary"
@@ -108,3 +115,50 @@ jobs:
             attempt-2.md
             attempt-3.md
           if-no-files-found: warn
+
+  report:
+    needs: probe
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write      # the report is one issue
+    steps:
+      - name: Collect the probe's report
+        # The probe uploads `site-health-report.md` even when it fails; a missing artifact is itself
+        # a finding (the step says so in the issue body), so this step does not fail the job.
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8
+        with:
+          name: site-health-report
+
+      - name: Open or close the one issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXIT: ${{ needs.probe.outputs.exit }}
+        run: |
+          set -euo pipefail
+          TITLE="[site-health] the public surface has been unhealthy for a whole day"
+          EXISTING=$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 50 \
+                     --search '"[site-health]" in:title' --json number,state \
+                     --jq '[.[] | select(.state == "OPEN")] | .[0].number // empty')
+
+          if [ "${EXIT:-2}" != "0" ]; then
+            # `${EXIT:-2}` is deliberate: a missing output means the probe never recorded a verdict
+            # (it did not run, or it died before the loop), and "unknown" must not read as "fine".
+            BODY="$(cat site-health-report.md 2>/dev/null || echo '(the probe uploaded no report)')
+
+            ---
+            Three consecutive attempts on the same run failed — one bad probe is weather, three are a
+            verdict. The report above names the endpoint and how it failed; `attempt-1..3.md` are in
+            the probe job's artifact. This issue closes itself on the next day the surface answers."
+            if [ -n "$EXISTING" ]; then
+              gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" --body "$BODY"
+            else
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY"
+            fi
+          elif [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY"               --body "Clear — every probed endpoint answered within the retry budget. Closing; the next unhealthy day opens a new one."
+            gh issue close "$EXISTING" --repo "$GITHUB_REPOSITORY" --reason completed
+          fi
