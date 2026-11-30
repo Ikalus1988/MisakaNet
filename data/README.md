@@ -34,6 +34,7 @@
 | `lesson_reuse_benchmark.json` | 手动运行的基准产物（数据停在 2026-07）| 无 | 手动 |
 | `lesson_reuse_leaderboard.json` | 手动运行的基准产物（数据停在 2026-07）| 无 | 手动 |
 | `benchmark_tasks.json` | **手写输入**（不是生成物）| `tests/test_benchmark_tasks.py` | 手动 |
+| `seo-baseline.json` | **手写输入**（`scripts/seo_baseline.py` 写入，但数值只能由人从 Search Console 读出——GSC 没有免鉴权读路径）| `scripts/seo_watch.py`（判断读数是否过期）、`.github/workflows/seo-watch.yml`（过期即开 issue）| 每次人工复查 GSC 后（基线 2026-11-23；间隔 7 天）|
 | `regression_queries.json` | **手写输入**；`archive/dead/scripts/verify_regression_queries.py` 是旧写入者 | `workers/query-alias-expansion.test.mjs` | 手动 |
 | `bench_leaderboard.json` | `scripts/gen_leaderboard.py`（**手动运行**，唯一的生成者）| `workers/register-proxy-sw.js`（每日 cron `fetchFromGitHub(..., "data/bench_leaderboard.json", "main")`，只取榜首做变化检测）| 手动 —— 随 bench 重跑；原 `leaderboard-watch.yml` 已于 2026-10-15 删除（#1919），不再是 push 到 main 的产物 |
 | `leaderboard_meta.json` | `scripts/gen_leaderboard.py`（**手动运行**，唯一的生成者）| `scripts/gen_leaderboard.py`（下一次运行时 `load_meta()` 读它取上次榜首）| 手动 —— 随 `bench_leaderboard.json` 一起重算 |
