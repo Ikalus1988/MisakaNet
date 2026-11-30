@@ -2203,3 +2203,18 @@ test('the call-to-session map is bounded', async () => {
   const verdict = await composeVerdict(load, 'h-bounded', 's-0', '继续');
   assert.ok(verdict, 'the hook must still answer');
 });
+
+test('a half-written experience file is not wiped by an empty state', async () => {
+  // 经验文件不是状态文件：它是**用户自己的排障经验**，丢了就没了。
+  // 插件更新/重启时正好读到上一个实例写了一半的内容，那份空状态就会把它盖掉。
+  const load = await loadPlugin({
+    respond: () => ({ results: [] }),
+    dataSeed: { 'memory/local.json': '{"scopes":{"s1":{"entries":[{"error_sig":"x' },
+  });
+  // 触发一次闭环 → 本该写盘。
+  await feedClosedLoop(load, 's-half', 'h');
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const raw = load.dataDir.get('memory/local.json');
+  assert.ok(typeof raw === 'string' && raw.includes('s1'),
+    'the damaged experience file must not be replaced by an empty state');
+});
