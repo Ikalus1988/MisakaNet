@@ -214,3 +214,32 @@ def test_the_pre_commit_hook_still_points_at_this_script():
     config = (REPO / ".pre-commit-config.yaml").read_text(encoding="utf-8")
     assert "scripts/check_lesson_quality.py" in config
     assert "check-lesson-quality" in config
+
+
+def _hook(hook_id: str) -> dict:
+    import yaml
+
+    config = yaml.safe_load((REPO / ".pre-commit-config.yaml").read_text(encoding="utf-8"))
+    for repo in config["repos"]:
+        for hook in repo.get("hooks", []):
+            if hook["id"] == hook_id:
+                return hook
+    raise AssertionError(f"{hook_id} is no longer configured")
+
+
+def test_the_hook_judges_the_files_the_commit_stages():
+    """A hook that sweeps the whole corpus is red before anyone touches it.
+
+    Measured on `main`: of 1,241 tracked lessons, **902 carry a verdict this gate calls an error** —
+    325 of them Chinese-named lessons under `contrib/`, which the CI gate accepts because
+    `lesson_gate.py` has no naming rule at all. With `pass_filenames: false` the script got no
+    arguments and swept all of them on every lesson commit, so the hook was red for reasons the
+    contributor had not caused and could not fix, which is how a hook becomes `--no-verify`.
+    """
+    assert _hook("check-lesson-quality")["pass_filenames"] is True
+
+
+def test_the_hook_still_has_a_filename_to_judge():
+    """Per-file checking is only safe because the hook still only fires on lessons."""
+    hook = _hook("check-lesson-quality")
+    assert hook["files"] == r"^lessons/.*\.md$", hook["files"]
