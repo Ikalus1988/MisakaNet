@@ -1,28 +1,21 @@
 {
-  "generated_at": "2026-11-30T13:59:56.327447+00:00",
+  "generated_at": "2026-12-01T02:40:03.163073+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "fix(encoding): guard every misakanet entry point, and gate it",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6015",
-      "timestamp": "2026-11-30T13:03:03Z",
+      "title": "feat(cindy-plugin): 1.5.32 —— 会话归属改用宿主铸的 session_context",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6039",
+      "timestamp": "2026-12-01T01:54:32Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "feat(cindy-plugin): 1.5.26 —— 反馈闭环做减法（删定时 toast，加「插件自身问题」通道）",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6010",
-      "timestamp": "2026-11-30T12:31:25Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "fix(encoding): guard the write side in 41 scripts, and sweep the read side in tests/",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6009",
-      "timestamp": "2026-11-30T11:48:20Z",
+      "title": "fix(pages): a lesson keeps its URL when the file is renamed, not only when the title changes",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6038",
+      "timestamp": "2026-12-01T01:45:26Z",
       "source": "github"
     },
     {
@@ -43,6 +36,14 @@
     },
     {
       "type": "lesson",
+      "title": "用 Bash heredoc（`python - <<'EOF'`）跑 python 补丁脚本批量修代码时，补丁里的 `\\\\n`（本意是给 py",
+      "url": "lessons/contrib/bash-heredoc-python-patch-script-double-escaped-newline.md",
+      "timestamp": "2026-11-29",
+      "domain": "mcp",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
       "title": "Codex 会话被一个控制字符毒化：之后每次重试都 400 Invalid request parameters",
       "url": "lessons/contrib/codex-400-poisoned-conversation-control-char-in-tool-arguments.md",
       "timestamp": "2026-11-29",
@@ -55,14 +56,6 @@
       "url": "lessons/contrib/codex-on-windows-floods-logs-about-twice-per-second-while-a.md",
       "timestamp": "2026-11-29",
       "domain": "windows",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "`git push` 报： 本机其实有可用凭据：`gh` 的 keyring token 是好的，git 的 credential helper 也正是",
-      "url": "lessons/contrib/git-push-报-本机其实有可用凭据gh-的-keyring-token-是好的git-的-credential.md",
-      "timestamp": "2026-11-29",
-      "domain": "mcp",
       "source": "lessons"
     },
     {
@@ -120,16 +113,23 @@
     },
     {
       "type": "merged_pr",
-      "title": "docs(handoff): redact the WSL home path that is failing the field-reports gate on main",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6016",
-      "timestamp": "2026-11-30T13:18:53Z",
+      "title": "chore(lessons): B1 — 325 Chinese-named lessons get ASCII filenames, with no URL moving",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6041",
+      "timestamp": "2026-12-01T02:39:50Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6006",
-      "timestamp": "2026-11-30T10:26:32Z",
+      "title": "chore(data): 市场在售版本更新为社区 1.5.32（KV 已同步）",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6042",
+      "timestamp": "2026-12-01T02:31:55Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "chore(data): 市场在售版本更新为社区 1.5.31（KV 已同步）",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6037",
+      "timestamp": "2026-12-01T01:08:56Z",
       "source": "github"
     }
   ]
