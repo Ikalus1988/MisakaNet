@@ -29,10 +29,16 @@ repos:
         files: ^lessons/.*\.md$
         pass_filenames: false
       - id: check-lesson-quality
-        name: check lesson quality (naming, content, forbidden patterns)
+        name: check a lesson for leaked paths and names (style verdicts are warnings)
         entry: python3 scripts/check_lesson_quality.py
         language: system
         files: ^lessons/.*\.md$
+        # Only **foreign objects** block a commit since 2026-11-30 (#6028): a real home path, someone
+        # else's username, a retired project prefix, or a missing required field. Naming style, a
+        # Chinese title, and the Verification shape are printed as warnings and do not block — CI's
+        # `lesson_gate.py` owns structure, and it never had a filename rule at all, so blocking on
+        # those here only taught people to pass `--no-verify`.
+        #
         # Judge the files this commit stages, not the whole corpus. With `false` the script had no
         # arguments and swept all 1,241 lessons, of which 902 already carry a verdict it reports as
         # an error (325 of them Chinese-named lessons in `contrib/`, which the CI gate accepts — it

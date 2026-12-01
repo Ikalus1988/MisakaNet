@@ -1,19 +1,27 @@
 #!/usr/bin/env python3
-"""增强版 lesson 质量检查 — 命名/内容/异物检测.
+"""本仓提交前的 lesson 检查 — **只管异物，不管风格**（2026-11-30 重新划定）.
 
 验证项:
-  1. frontmatter JSON schema 校验 (复用 validate_lessons.py)
-  2. 文件名: 无中文, 无项目特定前缀 (cc-connect/ccswitch/codewhale/hermes 等)
-  3. 内容: 无硬编码路径, 无项目特定用户/org (白名单除外)
-  4. 内容: 含中文正文 → warning (建议英文)
-  5. frontmatter JSON+YAML 混排检测
-  6. Verification 章节检查
-  7. 内容长度检查
-  8. 去重检查
+  1. frontmatter 能解析 + 必填字段 (title/domain/status) 在位
+  2. 文件名: 无废弃的项目前缀 (cc-connect/ccswitch/codewhale/hermes 等)
+  3. 内容: 无硬编码家目录路径, 无项目特定用户名/agent 名
+  4. 文件名/标题/正文的中文, kebab 命名 —— **只报 warning**
+  5. Verification 章节是否有围栏命令/预期输出 —— **只报 warning**
+  6. 内容长度、跨目录重复 —— **只报 warning**
+
+为什么要重新划定（#6028）。这个脚本挂在 `.pre-commit-config.yaml` 上，每个动 lesson 的提交都会跑；
+它原来对 1,241 篇**已发布** lesson 里的 902 篇判 error——其中 325 篇中文文件名、417 篇中文标题，
+而 CI 的 `lesson_gate.py` **根本没有文件名规则**、对中文标题也不管。于是钩子在任何提交上都是红的，
+红的是提交者没造成也修不了的东西，唯一出路是 `--no-verify`：一个被所有人绕过的钩子不是门禁，
+是噪音，而且会让人以为有人在查。
+
+现在的分工：**CI 的 `lesson_gate.py` 管结构与形态**（必需章节、占位符、公开面），**这个钩子管异物**
+——那种一旦进仓库就收不回来的东西（真家目录路径、别人的用户名、废弃的项目前缀）。风格类判决降级成
+warning 仍然打印，只是不再挡提交。
 
 用法:
-  python3 scripts/check_lesson_quality.py <file>    # 检查单个文件
-  python3 scripts/check_lesson_quality.py            # 检查所有 lessons
+  python3 scripts/check_lesson_quality.py <file> [<file> ...]   # 检查指定文件
+  python3 scripts/check_lesson_quality.py                       # 检查所有 lessons
 """
 
 import json
@@ -44,6 +52,29 @@ BANNED_CONTENT_PATTERNS = [
     (r'\bcc_haha\b', 'specific agent name cc_haha (use <agent>)'),
 ]
 
+# ─── 判决分级 ────────────────────────────────────────────────────
+# ERROR 只留「异物」与「数据不完整」：这两类进了仓库就收不回来（或索引直接坏掉），且在提交前就
+# 能判。风格类一律 WARNING —— 它们不是 CI 的规矩，见本文件开头的 #6028 说明。
+ERROR_CODES = frozenset({
+    "CONTENT_BANNED",           # 硬编码家目录 / 特定用户名
+    "FILENAME_PREFIX",          # 废弃的项目特定前缀
+    "FRONTMATTER_MISSING",      # 没有 frontmatter
+    "FRONTMATTER_JSON",         # JSON 写坏了（不是混排）
+    "FRONTMATTER_PARSE",        # JSON/YAML 都解析不了
+    "FRONTMATTER_YAML_UNAVAILABLE",   # 判不了（缺 PyYAML），不能当成通过
+    "FRONTMATTER_REQUIRED",     # 缺 title/domain/status —— 索引与页面都建不起来
+    "FILE_NOT_FOUND",           # 路径打错，什么都没判
+})
+
+#: 这些是「文档类」文件，不是 lesson：大写命名是它们的约定，kebab 规则不该管。
+META_STEMS = frozenset({"README", "TEMPLATE", "LESSON_QUALITY_SCORING"})
+
+
+def is_error(verdict: str) -> bool:
+    """一行判决是 error 还是 warning —— 按前缀分类，判据就是 ERROR_CODES。"""
+    return verdict.split(":", 1)[0] in ERROR_CODES
+
+
 # ─── 中文内容检测阈值 ──────────────────────────────────────────
 CHINESE_RE = re.compile(r'[\u4e00-\u9fff]')
 CHINESE_LINE_THRESHOLD = 0.3  # 一行中超过30%中文字符即视为"中文行"
@@ -53,6 +84,9 @@ def check_filename(filepath: Path) -> list[str]:
     """检查文件名规范."""
     errors = []
     name = filepath.name
+
+    if filepath.stem in META_STEMS:
+        return errors   # README / TEMPLATE / 打分说明 — 大写是约定，不是违规
 
     # 是否有中文
     if CHINESE_RE.search(name):
@@ -271,42 +305,17 @@ def main():
             total_errors += 1
             continue
 
-        # 文件名检查
-        for e in check_filename(fp):
-            file_errors.append(e)
-
-        # frontmatter 检查
-        for e in check_frontmatter(fp):
-            file_errors.append(e)
-
-        # frontmatter 混排检查
-        for e in check_frontmatter_mix(fp):
-            file_errors.append(e)
-
-        # Verification 检查
-        for e in check_verification(fp):
-            if e.startswith("VERIFICATION_MISSING"):
-                file_warnings.append(e)
-            else:
-                file_errors.append(e)
-
-        # 内容长度检查
-        for e in check_content_length(fp):
-            if e.startswith("CONTENT_WARN"):
-                file_warnings.append(e)
-            else:
-                file_errors.append(e)
-
-        # 重复检查
-        for e in check_duplicates(fp):
-            file_warnings.append(e)
-
-        # 内容检查
-        for e in check_content(fp):
-            if e.startswith("CONTENT_CN_WARN"):
-                file_warnings.append(e)
-            else:
-                file_errors.append(e)
+        # 每条判决的轻重只由 `ERROR_CODES` 决定。以前是每个检查各自 `startswith(...)` 分一遍，
+        # 于是「什么算 error」散落在 5 处、改一处漏四处 —— 分级必须只有一个地方。
+        verdicts = (check_filename(fp)
+                    + check_frontmatter(fp)
+                    + check_frontmatter_mix(fp)
+                    + check_verification(fp)
+                    + check_content_length(fp)
+                    + check_duplicates(fp)
+                    + check_content(fp))
+        for verdict in verdicts:
+            (file_errors if is_error(verdict) else file_warnings).append(verdict)
 
         if file_errors or file_warnings:
             print(f"\n{'='*60}")
@@ -323,7 +332,7 @@ def main():
                 total_warnings += 1
 
     print(f"\n{'='*60}")
-    print(f"  总计: {total_errors} 错误, {total_warnings} 警告")
+    print(f"  总计: {total_errors} 错误（挡提交）, {total_warnings} 警告（只打印）")
     print(f"{'='*60}")
 
     return 1 if total_errors > 0 else 0
