@@ -21,7 +21,7 @@ const FETCH_TIMEOUT_MS = 45000;
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.5.32';
+const PLUGIN_VERSION = '1.5.33';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -315,9 +315,18 @@ function redactSecrets(text) {
 const SECRET_RESIDUE_RULES = [
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/i,
   /(?<![A-Za-z0-9_])(?:password|passwd|secret|token|api[-_]?key|apikey|access[-_]?key|private[-_]?key)\s*[:=]\s*\S{4,}/i,
-  /(?<![A-Za-z0-9_])--?(?:password|passwd|pwd|secret|token|api[-_]?key)\s+\S{4,}/i,
-  /\b[A-Za-z0-9+/]{32,}={0,2}\b/,
-  /\b[0-9a-f]{32,}\b/i,
+  /(?<![A-Za-z0-9_])--?(?:password|passwd|pwd|secret|token|api[_-]?key)\s+\S{4,}/i,
+  /*
+   * 一段**不含路径分隔符**的长随机串（base64 风格的密钥）。
+   *
+   * 这里原来把 '/' 也算进去了 —— 于是**一条普通的绝对路径**（如
+   * AppData/Roaming/Cindy/owners/<id>/ghost-fs/…）会被当成密钥，
+   * 整条经验被丢掉（2026-12-01 真机实测：一条本该记下的经验没进库）。
+   * 路径不是凭据，所以 '/' 必须排除。
+   */
+  /\b[A-Za-z0-9+]{32,}={0,2}\b/,
+  // 足够长的十六进制串（sha256 级）。40 位的 git SHA 不是密钥，不该被拦。
+  /\b[0-9a-f]{48,}\b/i,
 ];
 
 /** 这段文字里还有没有像凭据的东西？有就别存、也别注入。 */
@@ -1533,7 +1542,7 @@ const MEMORY_ENTRY_MAX = 400;     // 单条注入上限（字符）
 const MEMORY_INJECT_PROJECT = 4;  // 本项目最多注入几条
 const MEMORY_INJECT_MAX = 2000;   // 整段注入上限（字符）
 
-const memoryState = { loaded: false, scopes: {}, clearedAt: 0 };
+const memoryState = { loaded: false, scopes: {}, clearedAt: 0, dropped: 0 };
 //: 读到一个写了一半的经验文件：先不写（别用空状态去覆盖一个可能是好的文件）。
 let memoryDegraded = false;
 
@@ -1843,7 +1852,13 @@ async function saveMemoryState() {
       op: 'write',
       root: 'data',
       path: MEMORY_FILE,
-      content: JSON.stringify({ version: 1, updatedAt: Date.now(), scopes: memoryState.scopes }),
+      content: JSON.stringify({
+        version: 1,
+        updatedAt: Date.now(),
+        scopes: memoryState.scopes,
+        // 因为「看起来像凭据」而被丢掉的条数：这一类丢失是静默的，得有个数能看见。
+        dropped: Number(memoryState.dropped) || 0,
+      }),
     });
   } catch (error) {
     /* 写不了就只在内存里留着 */
@@ -1882,6 +1897,7 @@ async function loadMemoryState() {
       }
       if (parsed && typeof parsed === 'object' && parsed.scopes && typeof parsed.scopes === 'object') {
         memoryState.scopes = parsed.scopes;
+        memoryState.dropped = Number(parsed.dropped) || 0;
       }
     }
   } catch (error) {
@@ -1953,6 +1969,9 @@ async function recordMemoryEntry(session, loop, sessionId) {
   if (looksLikeSecret(entry.error_sig) || looksLikeSecret(entry.working_approach)
     || looksLikeSecret(entry.anti_pattern) || looksLikeSecret(entry.verify_cmd)
     || entry.target_scope.some((file) => looksLikeSecret(file))) {
+    // 这一条像是带着凭据 → 不存。但**丢掉要留下数**，否则这类损失是看不见的。
+    memoryState.dropped = (Number(memoryState.dropped) || 0) + 1;
+    await saveMemoryState();
     return;
   }
   const variant = {
