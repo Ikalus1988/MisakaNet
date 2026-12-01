@@ -46,7 +46,7 @@ TARGET = REPO / ".cindy-plugin-community"
 #: The community channel's version line. Deliberately offset from the official one (1.6.x) so the
 #: two channels never take the same version slot on the same plugin id. Bump it when the community
 #: package is published; keep it below the official line.
-COMMUNITY_VERSION = "1.5.32"  # 1.5.15 / 1.5.28 被审核退回（版本号已烧掉）→ 这一版走 1.5.32
+COMMUNITY_VERSION = "1.5.33"  # 1.5.15 / 1.5.28 被审核退回（版本号已烧掉）→ 这一版走 1.5.33
 
 #: The community channel's own release story. The official package carries the official one.
 #: TODO（2026-11-29，用户决定「以后版本顺手带上」）：1.5.25 是带着旧文案提审的
@@ -54,16 +54,14 @@ COMMUNITY_VERSION = "1.5.32"  # 1.5.15 / 1.5.28 被审核退回（版本号已�
 #:  但那个工作流已经被删掉——发布者私钥只在本机，不能进 CI）。下一次提审时顺手改掉这一句，
 #: 不要为它单独提一个版本。源码里的文案已经是对的，这份文案是给已提审的 1.5.25 留的账。
 COMMUNITY_RELEASE_NOTES = (
-    '会话归属改用**宿主铸的 session_context**，并把它要什么说清楚。'
-    '上一版靠「工具执行事件流里按 callId 反查」来认会话——但真机实测（22 个会话）发现：'
-    '**插件自己的工具调用根本不会出现在那条事件流里**（agentSearched = 0），所以那条路对插件自己是死的。'
-    '宿主其实有一个权威来源：声明 sessionContext 之后，宿主会把本次会话的标识与工作目录'
-    '（args.session_context）注入**每一次**工具调用——原生调用和经 MCP 桥的调用都算。'
-    '这一版声明该能力并改用它：归属不再猜，A 层的项目分片也改用宿主给的工作目录（不再从命令里推）。'
-    '同时「agent 自己查过」这个标记也移到了工具调用处理里（等事件流是等不到的）。'
-    '说明里写清楚了宿主会交给插件什么：本次会话的标识与工作目录，只在本机，用来把经验归到正确的会话与项目。'
-    '真机实测：零命中的那次检索，草稿准确地落在发起它的那个会话里（22 个会话里只有那一个带草稿），'
-    '工作目录是 D:/MD（宿主给的，不是猜的）。'
+    '修一条真机测试逮到的丢经验 bug——「像凭据」的兜底规则把**普通路径**当成了密钥。'
+    '兜底规则里那条「长随机串」原来把 / 也算进去，于是 '
+    'AppData/Roaming/Cindy/owners/<id>/ghost-fs/… 这种路径会被判成凭据，'
+    '整条经验被丢掉，而且是**静默**丢掉：命令里只要出现一个长路径，这条经验就没了。'
+    '这一版把 / 从那条规则里排除（路径不是凭据），并把十六进制那条的门槛提到 48 位'
+    '（40 位的 git SHA 不是密钥，不该被拦）。另外加了一个可见的计数：'
+    '因为「看起来像凭据」而被丢掉的条数会记在经验文件里，这类损失不再看不见。'
+    '真机实测：修完之后，同一条「失败 → 改文件 → 校验通过」的经验真的进了库。'
     '**从市场装的版本会自动更新；从 .cindy 文件装的会在插件里收到更新提示**。版本号继续与官方通道错开。'
 )
 

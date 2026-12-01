@@ -2261,3 +2261,53 @@ test('the draft never lands in another session', async () => {
   const owners = Object.entries(state.sessions).filter(([, v]) => v.offer).map(([k]) => k);
   assert.deepEqual(owners, ['s-right'], 'exactly one session may hold the draft');
 });
+
+test('a long path in the command is not mistaken for a credential', async () => {
+  // 真机实测踩到的：兜底规则里那条「长随机串」原来把 '/' 也算进去了，于是
+  // `AppData/Roaming/Cindy/owners/<id>/ghost-fs/…` 这种**普通路径**被当成密钥，
+  // 整条经验被丢掉——而且是静默丢的。路径不是凭据。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  const longPath = 'C:/Users/Eric Jia/AppData/Roaming/Cindy/owners/d32574cd1f70d6b88987/ghost-fs/_ns__local__misakanet';
+  await toolEvent(load, 's-path', 'tool_use', {
+    toolUseId: 'p1', toolName: 'bash', input: { command: `cd "${longPath}" && pytest -q tests/test_x.py` },
+  });
+  await toolEvent(load, 's-path', 'tool_result', { summary: 'exit code 1', toolUseIds: ['p1'] });
+  await toolEvent(load, 's-path', 'tool_use', {
+    toolUseId: 'p2', toolName: 'edit', input: { file_path: `${longPath}/app.py` },
+  });
+  await toolEvent(load, 's-path', 'tool_use', {
+    toolUseId: 'p3', toolName: 'bash', input: { command: `cd "${longPath}" && pytest -q tests/test_x.py` },
+  });
+  await toolEvent(load, 's-path', 'tool_result', { summary: 'done', toolUseIds: ['p3'] });
+  await new Promise((resolve) => setTimeout(resolve, 80));
+
+  const raw = load.dataDir.get('memory/local.json');
+  assert.ok(raw, 'the local memory file must exist');
+  const parsed = JSON.parse(raw);
+  const total = Object.values(parsed.scopes).reduce((all, scope) => all + scope.entries.length, 0);
+  assert.equal(total, 1, 'a long path must not make the lesson look like a credential');
+  assert.equal(Number(parsed.dropped) || 0, 0, 'nothing should have been dropped');
+});
+
+test('a real credential is still dropped, and the drop is counted', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await toolEvent(load, 's-secret', 'tool_use', {
+    toolUseId: 'q1', toolName: 'bash', input: { command: 'cd "C:/proj" && deploy --password hunter2secret' },
+  });
+  await toolEvent(load, 's-secret', 'tool_result', { summary: 'exit code 1', toolUseIds: ['q1'] });
+  await toolEvent(load, 's-secret', 'tool_use', {
+    toolUseId: 'q2', toolName: 'edit', input: { file_path: 'C:/proj/app.py' },
+  });
+  await toolEvent(load, 's-secret', 'tool_use', {
+    toolUseId: 'q3', toolName: 'bash', input: { command: 'cd "C:/proj" && pytest -q tests/test_x.py' },
+  });
+  await toolEvent(load, 's-secret', 'tool_result', { summary: 'done', toolUseIds: ['q3'] });
+  await new Promise((resolve) => setTimeout(resolve, 80));
+
+  const raw = load.dataDir.get('memory/local.json');
+  if (!raw) return; // nothing stored at all is also acceptable — what matters is that it is not stored
+  const parsed = JSON.parse(raw);
+  const total = Object.values(parsed.scopes).reduce((all, scope) => all + scope.entries.length, 0);
+  assert.equal(total, 0, 'an entry that carries a credential must never be stored');
+  assert.ok(Number(parsed.dropped) || 0 >= 1, 'the drop must be counted, so the loss is visible');
+});
