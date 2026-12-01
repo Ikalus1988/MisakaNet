@@ -2311,3 +2311,24 @@ test('a real credential is still dropped, and the drop is counted', async () => 
   assert.equal(total, 0, 'an entry that carries a credential must never be stored');
   assert.ok(Number(parsed.dropped) || 0 >= 1, 'the drop must be counted, so the loss is visible');
 });
+
+test('a search result carries the user\'s own local lessons for this project', async () => {
+  // 装配上下文只对「在任务里选中了本插件」的任务生效，那个入口不好找（用户反馈）。
+  // 所以经验还有第二条路：**跟着检索结果一起回来**——工具在每个任务里都有。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  // 先在同一个项目里记一条经验（一次闭环）。
+  await feedClosedLoop(load, 's-lesson', 'l');
+  // 再用**同一个会话**检索一次：结果里应带上那条经验。
+  const answer = await callTool(load, 'misakanet_search', {
+    query: 'cd "C:/proj" && pytest -q tests/test_x.py',
+    // 宿主铸的会话上下文（真实宿主会注入，这里手写以便复现）。
+    session_context: { session_id: 's-lesson', workdir: 'C:/proj', workdir_is_local: true, workdir_is_read_only: false },
+  }, { callId: 'call-lesson' });
+  assert.ok(answer.ok, 'the search must succeed');
+  assert.ok(Array.isArray(answer.result.local_lessons) && answer.result.local_lessons.length >= 1,
+    'the search result must carry the local lesson: ' + JSON.stringify(answer.result.local_lessons));
+  const lesson = answer.result.local_lessons[0];
+  assert.match(lesson.error_sig, /pytest/);
+  assert.equal(lesson.source, 'local-private');
+  assert.match(answer.result.note, /本地私有经验/);
+});

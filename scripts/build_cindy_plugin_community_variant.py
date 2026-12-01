@@ -46,7 +46,7 @@ TARGET = REPO / ".cindy-plugin-community"
 #: The community channel's version line. Deliberately offset from the official one (1.6.x) so the
 #: two channels never take the same version slot on the same plugin id. Bump it when the community
 #: package is published; keep it below the official line.
-COMMUNITY_VERSION = "1.5.33"  # 1.5.15 / 1.5.28 被审核退回（版本号已烧掉）→ 这一版走 1.5.33
+COMMUNITY_VERSION = "1.5.34"  # 1.5.15 / 1.5.28 被审核退回（版本号已烧掉）→ 这一版走 1.5.34
 
 #: The community channel's own release story. The official package carries the official one.
 #: TODO（2026-11-29，用户决定「以后版本顺手带上」）：1.5.25 是带着旧文案提审的
@@ -54,14 +54,13 @@ COMMUNITY_VERSION = "1.5.33"  # 1.5.15 / 1.5.28 被审核退回（版本号已�
 #:  但那个工作流已经被删掉——发布者私钥只在本机，不能进 CI）。下一次提审时顺手改掉这一句，
 #: 不要为它单独提一个版本。源码里的文案已经是对的，这份文案是给已提审的 1.5.25 留的账。
 COMMUNITY_RELEASE_NOTES = (
-    '修一条真机测试逮到的丢经验 bug——「像凭据」的兜底规则把**普通路径**当成了密钥。'
-    '兜底规则里那条「长随机串」原来把 / 也算进去，于是 '
-    'AppData/Roaming/Cindy/owners/<id>/ghost-fs/… 这种路径会被判成凭据，'
-    '整条经验被丢掉，而且是**静默**丢掉：命令里只要出现一个长路径，这条经验就没了。'
-    '这一版把 / 从那条规则里排除（路径不是凭据），并把十六进制那条的门槛提到 48 位'
-    '（40 位的 git SHA 不是密钥，不该被拦）。另外加了一个可见的计数：'
-    '因为「看起来像凭据」而被丢掉的条数会记在经验文件里，这类损失不再看不见。'
-    '真机实测：修完之后，同一条「失败 → 改文件 → 校验通过」的经验真的进了库。'
+    '经验不再依赖「在任务里选中插件」那个开关——**检索结果里就带着你自己的经验**。'
+    '装配上下文（will-compose-context）只对选中了本插件的任务生效，而那个入口在宿主里不好找'
+    '（用户反馈：对用户太不友好、还不好找）。工具是每个任务都有的，所以这一版把本地经验'
+    '挂到 misakanet_search 的结果上：agent 一检索，你自己在这个项目上踩过的坑就跟着回来。'
+    '两路都留着——选中了插件的任务仍然会在装配上下文时拿到经验。'
+    '另外把「A 层」在手册里说清楚：它是什么、和公开语料（仓库 lessons/ → D1 → misakanet.org）怎么分工、'
+    '以及一条经验从本机走到公开语料要经过哪些关。'
     '**从市场装的版本会自动更新；从 .cindy 文件装的会在插件里收到更新提示**。版本号继续与官方通道错开。'
 )
 

@@ -21,7 +21,7 @@ const FETCH_TIMEOUT_MS = 45000;
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.5.33';
+const PLUGIN_VERSION = '1.5.34';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -1111,6 +1111,35 @@ const UNTRUSTED_NOTICE =
 
 
 /* ---------- 各工具的结果整形 ---------- */
+
+/**
+ * 检索结果里带上「你自己在这台机器上、这个项目里上次是怎么修的」。
+ *
+ * 为什么走**工具结果**而不只走装配上下文：装配上下文（`will-compose-context`）只对
+ * **在任务里选中了本插件**的任务生效，而那个入口在宿主里不好找（用户反馈：对用户太不友好、
+ * 还不好找）。工具是**每个任务都有**的——agent 一调检索，你自己的经验就跟着结果一起回来，
+ * 不必用户去任何地方点一下。
+ *
+ * 只给「对得上」的：报错特征或当时的改法与这次查询有 ≥2 个共同词。
+ */
+function localLessonsFor(query, session) {
+  const scope = session && session.scope;
+  if (!scope || !scope.key) return [];
+  const entries = memoryEntries(scope.key);
+  const q = asString(query);
+  const picked = entries
+    .filter((entry) => tokenOverlap(entry.error_sig, q) >= 2 || tokenOverlap(entry.working_approach, q) >= 2)
+    .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))
+    .slice(0, 3);
+  return picked.map((entry) => ({
+    error_sig: clip(entry.error_sig, 100),
+    working_approach: clip(entry.working_approach, 140),
+    anti_pattern: clip(entry.anti_pattern, 90),
+    verify_cmd: clip(entry.verify_cmd, 70),
+    hits: Number(entry.hits) || 0,
+    source: 'local-private',
+  }));
+}
 
 function shapeSearch(payload, args) {
   const detail = asString(payload.detail) || asString(args.detail) || 'compact';
@@ -2587,6 +2616,21 @@ async function handleToolCall(msg) {
       }
       const payload = await callReadTool(TOOLS.misakanet_search, searchArgs, callId);
       const shaped = shapeSearch(payload, searchArgs);
+      // 把你自己的本地经验一起带回来（**每个任务都有这个工具**，所以不需要任何开关）。
+      let localLessons = [];
+      if (ownerSessionId) {
+        try {
+          const state = await readCheckpointState();
+          localLessons = localLessonsFor(args.query, state.sessions[ownerSessionId]);
+        } catch (error) {
+          /* 经验是附赠，取不到不影响检索结果 */
+        }
+      }
+      if (localLessons.length) {
+        shaped.local_lessons = localLessons;
+        shaped.note = (shaped.note ? shaped.note + ' ' : '')
+          + '另外：你自己在这台机器上、这个项目里踩过同一个坑（本地私有经验，只在本机，不上传）——见 local_lessons。';
+      }
       // 「agent 自己查过」→ 轮末不再提醒它去查一次。
       // **这一步必须在工具调用处理里做**：工具执行事件流里根本没有插件自己的工具调用
       // （实测：22 个会话里 agentSearched = 0），等事件流是等不到的。
