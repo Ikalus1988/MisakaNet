@@ -198,13 +198,13 @@
 <div class="lesson-body">
 <h2>Problem</h2><p>编译字节码（.pc/嵌入式 P-code 类）反汇编输出不可读：大段 .byte 噪音 + 操作数误读（把 1 字节 opcode 误读成「opcode+u8 寄存器号」）。</p><h2>Root Cause</h2><p>根因与修复（可复现方法论）：①opcode/operand 宽度有歧义时必须双证定夺——(a) 源码↔编译件罗塞塔对照（同一字符串常量在编译件里的字节形态可直接定 encoding：串推送=3f&lt;len&gt;&lt;bytes&gt;，若把其前的 0x27 与 0x3f 读成寄存器操作数则串将失去 opcode）；</p><h2>Fix</h2><p>罗塞塔定 encoding（3f/2e/aa/7d/31 00 4f/3e 锚点）+ 后继分布定 operand 宽度（27=1 字节 op）；消息卡串链折叠 + 串库分族 + 符号表 + 短串上下文收认；表格逐行解析</p><h2>Verification</h2><p>消息模板与报警原文逐字吻合；短串/长串全量收齐（串库 113 条，8 个消息出口全卡片化）；名字表关键信号与 summary.dg 机架段原文一致</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/编译字节码pc嵌入式-p-code-类反汇编输出不可读大段-byte-噪音.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/bytecode-pc-disassembly-unreadable-byte-noise-and-misread-operands.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/反编译器编译器回环保真验证中验证器报告的字面量丢失大部分是测量伪影导致对着假目标修了半天-现象p-code源码重编译p-code-的字面量保/">反编译器/编译器回环保真验证中，验证器报告的"字面量丢失"大部分是测量伪影，导致对着假目标修了半天。 现象：p-code→源码→重编译→p-code 的字面量保</a><span class="n">fanuc</span></li>
   <li><a href="/lessons/失败claude-code-会话中-toolsearch-对任意查询报-hit-token-limit新子代理内报-tool-search-not-e/">失败：Claude Code 会话中 ToolSearch 对任意查询报 "hit-token-limit"（新子代理内报 "Tool search not e</a><span class="n">feishu</span></li>
   <li><a href="/lessons/roboguidefanuc-离线仿真gui-菜单示教创建tp程序生成并加载新程序时报错弹窗错误-加载-program-xxx-no-dest/">ROBOGUIDE 示教→创建TP程序 报「No destination」：程序生成后未加载到控制器</a><span class="n">fanuc</span></li>
-  <li><a href="/lessons/roboguide-虚拟机器人v94x硬杀控制器进程taskkill-rgcorefrvirtual-等后再引导控制器进入冷/">ROBOGUIDE 虚拟机器人（V9.4x）硬杀控制器进程（taskkill RGCore/frvirtual 等）后再引导，控制器进入「**冷</a><span class="n">fanuc</span></li>
-  <li><a href="/lessons/排查一个物理化结构上视频不出画面的-bug-时我在反编译树里找到一个形状非常契合的函数两处摄像机-屏幕的距离比较正是世界坐标当-plot-坐/">排查一个"物理化结构上视频不出画面"的 bug 时，我在反编译树里找到一个形状非常契合的函数（两处"摄像机 ↔ 屏幕"的距离比较，正是"世界坐标当 plot 坐</a><span class="n">fanuc</span></li></ul></div>
+  <li><a href="/lessons/排查一个物理化结构上视频不出画面的-bug-时我在反编译树里找到一个形状非常契合的函数两处摄像机-屏幕的距离比较正是世界坐标当-plot-坐/">排查一个"物理化结构上视频不出画面"的 bug 时，我在反编译树里找到一个形状非常契合的函数（两处"摄像机 ↔ 屏幕"的距离比较，正是"世界坐标当 plot 坐</a><span class="n">fanuc</span></li>
+  <li><a href="/lessons/roboguide-虚拟机器人v94x硬杀控制器进程taskkill-rgcorefrvirtual-等后再引导控制器进入冷/">ROBOGUIDE 虚拟机器人（V9.4x）硬杀控制器进程（taskkill RGCore/frvirtual 等）后再引导，控制器进入「**冷</a><span class="n">fanuc</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=编译字节码（.pc/嵌入式 P-code 类）反汇编输出不可读：大段 .byte 噪音 + 操作数误读（把 1 字节 opcode 误读成「opcode+u8">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

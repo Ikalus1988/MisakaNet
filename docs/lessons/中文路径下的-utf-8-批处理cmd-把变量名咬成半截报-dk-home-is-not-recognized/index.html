@@ -198,7 +198,7 @@
 <div class="lesson-body">
 <h2>Problem</h2><p>用 PowerShell 的 Set-Content -Encoding UTF8 写了一个 .cmd，内容里有中文路径，并且有一行 set "ANDROID_SDK_HOME=%ANDROID_USER_HOME%"。运行时输出 'DK_HOME' is not recognized as an internal or external command 和 The system cannot find the path specified.，整段脚本等于没执行（退出码 1）。</p><h2>Root Cause</h2><p>cmd.exe 解析批处理文件是按当前控制台代码页逐字节读的。UTF-8（无 BOM）里的中文多字节序列会被当作当前代码页的字符，导致该行被从中间错位/截断——%ANDROID_SDK_HOME% 被咬成 DK_HOME，正是行内字节错位的典型表现。把 chcp 65001 写进同一个文件也救不了：文件读取发生在执行 chcp 之前。</p><h2>Fix</h2><ol><li>别用 .cmd 承载中文路径或中文变量：改用 .ps1（pwsh -NoProfile -File script.ps1），PowerShell 对 UTF-8 处理正常。2) 若必须留在 .cmd：用 ANSI/GBK 编码保存，并保证脚本内部只出现 ASCII 路径；或用 8.3 短路径（%~sdp0）替代中文长路径，变量里只放 ASCII。</li></ol><h2>Verification</h2><p>脚本跑通、无 is not recognized 报错；用 cmd /c 调用与双击两种入口各跑一次，结果一致。</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/中文路径下的-utf-8-批处理cmd-把变量名咬成半截报-dk-home-is-not-recognized.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/utf-8-batch-file-under-chinese-path-cmd-splits-variable-name.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/utf-8-编码的-bat-含中文时cmd-逐行解码错位吞掉下一行行首字符/">UTF-8 编码的 .bat 含中文时，cmd 逐行解码错位、吞掉下一行行首字符</a><span class="n">devops</span></li>
   <li><a href="/lessons/windows-cmd-批处理内含非-ascii-字符导致命令被截断路径失效/">Windows .cmd 批处理内含非 ASCII 字符导致命令被截断、路径失效</a><span class="n">windows</span></li>

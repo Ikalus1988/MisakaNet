@@ -198,13 +198,13 @@
 <div class="lesson-body">
 <h2>Problem</h2><p>改完代码 <code>xcodebuild</code> 装不了真机，报签名错误；之前明明能装，代码本身没动签名相关的东西。</p><h2>Root Cause</h2><p>工程文件是脚本扫目录生成的，每次重跑都会重写 <code>project.pbxproj</code>。Xcode 里手选的 <code>DEVELOPMENT_TEAM</code> 存在工程文件里，被整个覆盖掉，于是签名找不到 Team。</p><h2>Fix</h2><p>把团队 ID 写进生成脚本常量，重生成时自动写入：</p><pre><code class="language-python">DEVELOPMENT_TEAM = "H4T4222QWF"   # 改团队就改这里，别在 Xcode 里改</code></pre><p>同理，<code>Info.plist</code> 也不许手改，改脚本里的模板。</p><h2>Verification</h2><p><code>python3 tools/gen_xcodeproj.py</code> 之后 <code>git diff</code> 为 0；<code>xcodebuild -showBuildSettings | grep DEVELOPMENT_TEAM</code> 有值；真机能装上。</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/重新生成-xcodeproj-会丢-development-team之后-xcodebuild-装不了真机.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/xcodeproj-regeneration-loses-development-team-cannot-install-on-device.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/mamaptypenavinight-挂在普通-mamapview-上白屏只剩左下角-logo/">MAMapType.naviNight 挂在普通 MAMapView 上白屏，只剩左下角 logo</a><span class="n">mobile</span></li>
-  <li><a href="/lessons/amapnavirideviewcameradegree-在锁车态不生效导航图面一直是斜的-3d/">AMapNaviRideView.cameraDegree 在锁车态不生效：导航图面一直是斜的 3D</a><span class="n">mobile</span></li>
-  <li><a href="/lessons/amapnavirideviewshowmode-被拖图改掉后不会自动恢复镜头停在原处/">AMapNaviRideView.showMode 被拖图改掉后不会自动恢复，镜头停在原处</a><span class="n">mobile</span></li>
-  <li><a href="/lessons/ble-短暂断链被当成永久断线读数立刻清空成-其实-04-秒就重连回来了/">BLE 短暂断链被当成永久断线：读数立刻清空成 --，其实 0.4 秒就重连回来了</a><span class="n">mobile</span></li>
-  <li><a href="/lessons/mamapviewdelegaterendererfor-在-add-时同步回调先-add-再登记会让所有折线同色/">MAMapViewDelegate.rendererFor 在 add() 时同步回调：先 add 再登记会让所有折线同色</a><span class="n">mobile</span></li></ul></div>
+  <li><a href="/lessons/高德导航-adddatarepresentative-不补发历史事件晚创建的视图拿不到路线和定位/">高德导航 addDataRepresentative 不补发历史事件：晚创建的视图拿不到路线和定位</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/百度导航-sdk-鉴权错误码-300-是网络错误230-才是包名安全码对不上/">百度导航 SDK 鉴权错误码：-300 是网络错误，230 才是包名/安全码对不上</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/高德-ios-sdk-showgreyafterpass-默认-no已走路段不置灰看起来像导航没启动/">高德 iOS SDK showGreyAfterPass 默认 NO：已走路段不置灰，看起来像「导航没启动」</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/高德导航两个-datarepresentable-协议导入-swift-后方法名不同ride-vs-ridemanager/">高德导航两个 DataRepresentable 协议导入 Swift 后方法名不同（ride vs rideManager）</a><span class="n">mobile</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=重新生成 .xcodeproj 会丢 DEVELOPMENT_TEAM：之后 xcodebuild 装不了真机">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

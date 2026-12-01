@@ -198,7 +198,7 @@
 <div class="lesson-body">
 <h2>Problem</h2><p>用一段"找到函数起点、从起点数大括号到配对为止、把这段整体替换"的脚本去改一个 JS 模块（sceneKit.js 里替换 doorway/mirror 两个函数）。脚本跑完报成功、文件大小也变了，但页面直接白屏。node 解析时报 <code>Unexpected token '="</code>，检查发现文件后半截被切掉：新函数之后残留了一段旧函数体。</p><h2>Root Cause</h2><p>配对逻辑只数 <code>{</code> 和 <code>}</code> 的字面数量，不区分字符串、模板字符串和注释。该文件里大量出现 `<code> </code>${expr}<code> </code><code> 和模板字符串中的花括号，这些 </code>}` 让计数提前归零，切割点落在函数中间，于是起点到切割点之间的内容被新文本替换，切割点之后的旧内容残留，整个模块语法失效。</p><h2>Fix</h2><p>改法有二，按代价从低到高：1）这类文件不要用脚本做函数级替换，直接整份重写（写工具覆盖全文件，最稳）；2）必须脚本化时，先剥掉字符串/模板字符串/注释再计数，或直接用 AST 工具（acorn/babel parse 后按节点 range 替换）。判断准则：文件里只要出现模板字符串或含花括号的字符串，括号计数法就不可用。</p><h2>Verification</h2><p>替换后立即 <code>node -e "import('&lt;PATH&gt;').then(...).catch(e=&gt;console.log(e.message))"</code> 做一次语法加载检查；再渲染一帧对比。两条都过才算改成功——只看到脚本打印"已替换"不算。</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/用脚本按大括号配对替换-js-函数被模板字符串带偏.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/brace-matching-js-replace-template-string-interpolation-offsets-file-truncated.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/章节重组后交叉引用全部悬空重构前先提取引用图收尾用差集断言卡住/">章节重组后交叉引用全部悬空：重构前先提取引用图，收尾用差集断言卡住</a><span class="n">development</span></li>
   <li><a href="/lessons/同步改异步后台投递后测试假红轮询只等了两个可见事件里的第一个/">同步改异步后台投递后测试假红：轮询只等了两个可见事件里的第一个</a><span class="n">testing</span></li>

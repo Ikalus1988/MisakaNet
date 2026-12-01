@@ -179,8 +179,16 @@
   <div class="summary">修改 Astro 项目的 `src/styles/global.css` 之后，`astro dev` 的页面**截图**仍是旧样式。整个过程没有任何报错，失败形态是"纯视觉不一致"：</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/拖到垃圾桶删除报找不到对象一次手势重复派发-后端非幂等-silent-压不住-errors/">（已订正）拖到垃圾桶删除报『找不到对象』：原根因有误，见『delete 先落盘 + 过期 update 竞态』</a>
+  <div class="summary">把卡片拖到左上角垃圾桶删除后弹「找不到对象：it_xxx / Not found: it_xxx」，而卡片其实已被删除、持久化 state 里该 id 已不存在。</div>
+</div>
+<div class="lesson">
   <a href="/lessons/css-z-index-stacking-context-modal/">CSS z-index Not Working — Stacking Context Inversion in Modal Overlays</a>
   <div class="summary">A modal overlay with `z-index: 9999` was appearing **behind** an element with `z-index: 100`. Setting higher z-index val</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/拖到垃圾桶删除后弹找不到对象delete-先落盘-过期存坐标-update-竞态stale-op/">拖到垃圾桶删除后弹「找不到对象」：delete 先落盘 + 过期存坐标 update 竞态（stale-op）</a>
+  <div class="summary">把卡片拖到左上角垃圾桶删除后弹「找不到对象：it_xxx / Not found: it_xxx」，但卡片其实已消失、持久化 state 里该 id 已不存在。抓包显示一次拖拽产生 2 条独立 POST /ops：一条 {op:'updat</div>
 </div>
 <div class="lesson">
   <a href="/lessons/fiverr-perimeterx-blocks-seller-automation/">Fiverr PerimeterX captcha blocks headless seller gig creation</a>
@@ -233,14 +241,6 @@
 <div class="lesson">
   <a href="/lessons/ant-design-v5-renders-unstyled-in-tauri-v1-webview2-csp-blocks-the-style-tags-cs/">Ant Design v5 renders unstyled in Tauri v1 WebView2: CSP blocks the style tags cssinjs injects at runtime</a>
   <div class="summary">A Tauri v1 desktop app (Windows, WebView2) built with Ant Design v5 opens and works, but **every Ant</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/拖到垃圾桶删除后弹找不到对象delete-先落盘-过期存坐标-update-竞态stale-op/">拖到垃圾桶删除后弹「找不到对象」：delete 先落盘 + 过期存坐标 update 竞态（stale-op）</a>
-  <div class="summary">把卡片拖到左上角垃圾桶删除后弹「找不到对象：it_xxx / Not found: it_xxx」，但卡片其实已消失、持久化 state 里该 id 已不存在。抓包显示一次拖拽产生 2 条独立 POST /ops：一条 {op:'updat</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/拖到垃圾桶删除报找不到对象一次手势重复派发-后端非幂等-silent-压不住-errors/">（已订正）拖到垃圾桶删除报『找不到对象』：原根因有误，见『delete 先落盘 + 过期 update 竞态』</a>
-  <div class="summary">把卡片拖到左上角垃圾桶删除后弹「找不到对象：it_xxx / Not found: it_xxx」，而卡片其实已被删除、持久化 state 里该 id 已不存在。</div>
 </div>
 <div class="lesson">
   <a href="/lessons/fault-tolerance-for-static-pages-calling-external-apis/">Fault-tolerance for static pages calling external APIs</a>

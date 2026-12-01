@@ -198,7 +198,7 @@
 <div class="lesson-body">
 <h2>Problem</h2><p>想在竖屏视频顶部画一条水平居中的装饰短线，用 drawbox：</p><p>-vf "drawbox=x=(w-140)/2:y=520:w=140:h=6:color=0x2DD4BF:t=fill"</p><p>出片后发现线贴在画面最左边（x 实际为 0），但竖直位置 y=520 是对的。</p><p>同一批命令里另一个 drawbox 用了 iw 做进度条宽度表达式，那个是正常的，所以问题只出在 x 上。</p><h2>Root Cause</h2><p>drawbox 的表达式里，w / h 指输出帧尺寸，但在 x 表达式求值时不能稳定拿到（退回 0），而 iw / in_w 是输入帧宽度，稳定可用。</p><p>另外 drawbox 没有 eval 选项：加 :eval=frame 会直接报 "Option not found"。它的 x/y/w/h 表达式默认就是逐帧求值的，不需要显式声明——这一点容易和 overlay/zoompan 的用法混淆。</p><h2>Fix</h2><ol><li>把 x 表达式里的 w 换成 iw： -vf "drawbox=x='(iw-140)/2':y=520:w=140:h=6:color=0x2DD4BF:t=fill"</li><li>不要给 drawbox 加 eval=frame（不支持）</li><li>如果要让宽度随时间增长（进度条），直接在 w 表达式里用 t： w='iw*(t/&lt;duration&gt;)'，默认逐帧求值，能正常工作</li><li>表达式整体加单引号，避免 shell 提前展开</li></ol><h2>Verification</h2><ol><li>抽帧检查：线在画面水平中央，而不是贴左边</li><li>命令不出现 "Error applying option 'eval'" / "Option not found"</li><li>进度条那类动画式表达式在相邻帧之间宽度确实变化</li></ol>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/ffmpeg-drawbox-的-x-表达式里-w-不生效导致图形贴左边水平居中要用-iw.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/ffmpeg-drawbox-x-expression-uses-iw-not-w-canvas-width.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/ffmpeg-filter-里写-windows-绝对路径盘符冒号导致-parse-error改用工作目录内相对文件名/">FFmpeg filter 里写 Windows 绝对路径（盘符冒号）导致 parse error，改用工作目录内相对文件名</a><span class="n">video</span></li>
   <li><a href="/lessons/ffmpeg-subtitles-的-force-style-在-shell-里被静默丢弃字幕按默认样式满屏乱跑/">ffmpeg subtitles 的 force_style 在 shell 里被静默丢弃，字幕按默认样式满屏乱跑</a><span class="n">video</span></li>

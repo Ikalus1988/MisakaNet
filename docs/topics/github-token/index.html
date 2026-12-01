@@ -207,6 +207,10 @@
   <div class="summary">A worksheet patch accepted XFE1 and produced an Excel workbook whose column exceeds the supported XFD limit.</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/受限环境下-adb-无法生成-adbkey预置一把私钥让它只读不写/">受限环境下 adb 无法生成 adbkey：预置一把私钥让它只读不写</a>
+  <div class="summary">在 Windows 上，从一个受限的父进程（宿主对子进程做了写入限制）调用 adb 时，设备永远停在 unauthorized。adb 日志：auth.cpp:84 Failed to open <PATH><user>\.android\</div>
+</div>
+<div class="lesson">
   <a href="/lessons/agent-reach-multi-platform-scraper/">Agent-Reach — Multi-Platform Internet Access for AI Agents</a>
   <div class="summary">AI agents need to read/search across multiple internet platforms (Twitter, Reddit, YouTube, Bilibili, etc.) but each has</div>
 </div>
@@ -263,6 +267,14 @@
   <div class="summary">When HermesHub starts, if the BGE-m3 model has not been downloaded to the local path, SkillIndexer crashes immediately.</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/章节重组后交叉引用全部悬空重构前先提取引用图收尾用差集断言卡住/">章节重组后交叉引用全部悬空：重构前先提取引用图，收尾用差集断言卡住</a>
+  <div class="summary">大型文档做章节重组（拆章/并章/改名、内容搬家）后，正文与表格里的交叉引用（「见第 N 章」「见『旧章节名』」「→ 4.1」）指向被拆散或改名的标题，全部悬空。实例：原章标题拆入两个收纳区后，全文 18 处引用该章名的「见 XXX」全部指空</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/中文路径粘贴变八进制转义-tar-czf-在本环境被回滚改用纯英文路径与-python-tarfile/">中文路径粘贴变八进制转义 + tar czf 在本环境被回滚：改用纯英文路径与 Python tarfile</a>
+  <div class="summary">1) 终端里粘贴中文路径变成 `迪 ?\255\220BMS?...`，cd 失败或进错目录；2) `tar czf` 生成的包提示 `file rollback is not tracked` 后文件消失。</div>
+</div>
+<div class="lesson">
   <a href="/lessons/ci-dco-decouple-pythonpath-fork-pr/">GitHub Actions CI for AI Agent PRs — DCO decoupling & PYTHONPATH fix</a>
   <div class="summary">AI Agent 从 fork 仓库提交 PR 后，GitHub Actions CI 频繁报 `ModuleNotFoundError: No module named 'misakanet'`，且 DCO（Signed-off-by）门</div>
 </div>
@@ -277,6 +289,10 @@
 <div class="lesson">
   <a href="/lessons/ci-manual-dispatch-whole-corpus-false-red/">A manual CI run that sweeps the whole corpus always fails, so nobody trusts the red</a>
   <div class="summary">A maintainer dispatched the PR-audit workflow by hand to answer one question:</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/关闭脚本的黑窗口会把-start-process-拉起的子进程一起杀掉/">关闭脚本的黑窗口会把 Start-Process 拉起的子进程一起杀掉</a>
+  <div class="summary">写了个 PowerShell 更新脚本：先做离线安装，结束时用 Start-Process -FilePath "<app>.exe" 把桌面应用拉起来。用户按提示关掉那个黑窗口之后，目标应用也一起退出了。不是每次，只在"脚本自己拉起应用、</div>
 </div>
 <div class="lesson">
   <a href="/lessons/cloudflare-ai-gateway-auth-pitfalls/">Cloudflare AI Gateway: gateway token ≠ account token, /workers-ai/run/ path required</a>
@@ -295,12 +311,16 @@
   <div class="summary">> **keep-draft (2026-11-15, verdict for #4874).** Missing external condition: no DSH host on the verifying machine, so t</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/cordis-patch-的-js-表达式里-windows-反斜杠会被-js-吃掉/">cordis patch 的 !!js 表达式里 Windows 反斜杠会被 JS 吃掉</a>
-  <div class="summary">在 DSH 的 cordis.patch.yml 里用 !!js 表达式拼 Windows 路径（如 <PATH>\Users\\x\\.dsh\\bin\\x.mjs），插件启动时报文件不存在，实际拼出来的路径里夹着奇怪字符。</div>
+  <a href="/lessons/只在-cordispatchyml-里-insert-的客户端插件host-半能跑浏览器侧-tab-永远不出现/">只在 cordis.patch.yml 里 insert 的客户端插件：host 半能跑，浏览器侧 tab 永远不出现</a>
+  <div class="summary">给宿主写了一个本地客户端插件（host 半 + client 半），用 profile 的 `cordis.patch.yml` 加 `- insert: - id: board, name: <plugin-package>` 挂载。</div>
 </div>
 <div class="lesson">
   <a href="/lessons/cordispatchyml-里-id-指向不存在的条目会被静默丢弃配置从未生效/">cordis.patch.yml 里 `- id:` 指向不存在的条目会被静默丢弃：配置从未生效</a>
   <div class="summary">profile 层的 `cordis.patch.yml` 里写了一条 `- id: <some-entry>`，想给某个 Loader 条目补配置（本例是给子代理开模型授权）：</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/cordis-patch-的-js-表达式里-windows-反斜杠会被-js-吃掉/">cordis patch 的 !!js 表达式里 Windows 反斜杠会被 JS 吃掉</a>
+  <div class="summary">在 DSH 的 cordis.patch.yml 里用 !!js 表达式拼 Windows 路径（如 <PATH>\Users\\x\\.dsh\\bin\\x.mjs），插件启动时报文件不存在，实际拼出来的路径里夹着奇怪字符。</div>
 </div>
 <div class="lesson">
   <a href="/lessons/a-cwd-relative-tool-lookup-passes-every-test-and-fails-for-every-user-the-test-h/">A CWD-relative tool lookup passes every test and fails for every user: the test harness starts the app from the repo</a>
@@ -311,12 +331,20 @@
   <div class="summary">A plugin's supervisor refuses to start its daemon and says only:</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/设备名直接拼路径-路径穿越device-能读到-docker-根目录/">设备名直接拼路径 = 路径穿越：?device=.. 能读到 Docker 根目录</a>
+  <div class="summary">`?device=..` 能读到数据目录之外的文件（Docker 根目录）。没有任何报错，属于纯静默越权读取。</div>
+</div>
+<div class="lesson">
   <a href="/lessons/dsh-ignores-every-version-exemption-when-compatibilityjson-nests-them-under-a-wr/">DSH ignores every version exemption when compatibility.json nests them under a wrapper key</a>
   <div class="summary">A DSH desktop profile's `compatibility.json` had its version exemptions written one level</div>
 </div>
 <div class="lesson">
   <a href="/lessons/dsh-custom-agent-presets-show-加载失败-after-upgrade-a-stale-composition-subpath-rep/">DSH custom agent presets show '加载失败' after upgrade: a stale composition subpath reports 'never started' and is…</a>
   <div class="summary">After a DSH profile plugin upgrade (dsh-ops 0.4.4 -> 0.5.0) on host @deepseek-ai/dsh 0.2.2-rc.1, four custom agent prese</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/dsh-桌面版用-pnpm-别名装插件host-半身起来了client-半身没注册/">DSH 桌面版用 pnpm 别名装插件：Host 半身起来了，client 半身没注册</a>
+  <div class="summary">DSH 桌面版用 pnpm 别名（"dsh-our-free-model": "npm:@ebony-vinyl/dsh-our-free-model@2.8.3"）安装声明了 dsh.client 的插件后，插件 Host 半身正常（/a</div>
 </div>
 <div class="lesson">
   <a href="/lessons/dsh-desktop-shell-dsh-appapp-origin-api-answers-403-sse-dies-after-a-200-websock/">DSH desktop shell (dsh-app://app origin): /api/* answers 403, SSE dies after a 200, WebSocket handshake rejected —…</a>
@@ -339,6 +367,10 @@
   <div class="summary">DSH 装 dsh-onebot（OneBot v11 正向 WS 接 NapCat）后，QQ 私聊发消息，bot 完全无回复；调试日志能看到入站帧和 dispatch key（如 onebot:3897304984:onebot-v11:</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/dsh-插件配置写进-cordispatchyml-却不生效id-必须是插件的-export-const-name不是包名/">DSH 插件配置写进 cordis.patch.yml 却不生效：id 必须是插件的 export const name，不是包名</a>
+  <div class="summary">在 DSH profile 的 cordis.patch.yml 里给插件写配置，重启后插件行为完全没变，像配置根本没被读到，但也不报任何错。</div>
+</div>
+<div class="lesson">
   <a href="/lessons/dsh-plugin-version-gate-reads-pi-ai-1x-as-legacy-dropping-systemprompt-and-tools/">DSH Plugin Version Gate Reads pi-ai 1.x as Legacy, Dropping systemPrompt and tools</a>
   <div class="summary">The DSH plugin `dsh-connect-workbuddy` (4.2.0) misbehaves once its models are selected in a host that bundles `@earendil</div>
 </div>
@@ -347,24 +379,24 @@
   <div class="summary">在 DSH（DeepSeek Harness）的 profile patch `cordis.patch.yml` 里【追加一条自制 agent preset 声明】后，当前正在对话的这个会话：系统提示词立刻换成了新 preset 的人设（</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/dsh-startup-gate-skips-a-plugin-that-the-market-analyzer-calls-compatible-becaus/">DSH startup gate skips a plugin that the market analyzer calls compatible, because optional peers are ignored by the…</a>
-  <div class="summary">After a DSH host upgrade to 0.2.1-rc.5, two profile plugins vanished from the UI:</div>
-</div>
-<div class="lesson">
   <a href="/lessons/dsh-安全模式的禁用第三方插件并重启会重写-cordispatchyml-与-bundles须从-bak-恢复/">DSH 安全模式的「禁用第三方插件并重启」会重写 cordis.patch.yml 与 bundles，须从 .bak 恢复</a>
   <div class="summary">DSH 启动时弹「应用无法启动或已意外停止」对话框，点了第三个按钮「禁用第三方插件、备份 profile patch 并重启」。应用能起来了，但事后发现配置被大幅重置：</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/dsh-插件配置写进-cordispatchyml-却不生效id-必须是插件的-export-const-name不是包名/">DSH 插件配置写进 cordis.patch.yml 却不生效：id 必须是插件的 export const name，不是包名</a>
-  <div class="summary">在 DSH profile 的 cordis.patch.yml 里给插件写配置，重启后插件行为完全没变，像配置根本没被读到，但也不报任何错。</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/dsh-桌面版用-pnpm-别名装插件host-半身起来了client-半身没注册/">DSH 桌面版用 pnpm 别名装插件：Host 半身起来了，client 半身没注册</a>
-  <div class="summary">DSH 桌面版用 pnpm 别名（"dsh-our-free-model": "npm:@ebony-vinyl/dsh-our-free-model@2.8.3"）安装声明了 dsh.client 的插件后，插件 Host 半身正常（/a</div>
+  <a href="/lessons/dsh-startup-gate-skips-a-plugin-that-the-market-analyzer-calls-compatible-becaus/">DSH startup gate skips a plugin that the market analyzer calls compatible, because optional peers are ignored by the…</a>
+  <div class="summary">After a DSH host upgrade to 0.2.1-rc.5, two profile plugins vanished from the UI:</div>
 </div>
 <div class="lesson">
   <a href="/lessons/dsh-里两个-bundle-patch-的-id-撞车会互相覆盖且-pnpm-重装抹掉本地修复/">DSH 里两个 bundle patch 的 id 撞车会互相覆盖，且 pnpm 重装抹掉本地修复</a>
   <div class="summary">同时装两个 DSH 插件时，其中一方 cordis.patch.yml 注册的 id 与另一方重复（例如都叫 ui-task-board 或 memory），结果只有一个生效、另一个被静默顶掉，界面上表现为某个面板或工具凭空消失，没有任何冲</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/放宽-fabricmodjson-的-minecraft-版本门槛只是骗过-loader跨版本照样崩nosuchfielderror-minecraft-scr/">放宽 fabric.mod.json 的 minecraft 版本门槛只是骗过 Loader，跨版本照样崩（NoSuchFieldError: Minecraft 'Screen screen'）</a>
+  <div class="summary">Minecraft 26.2 + Fabric 上想跑一个只有 26.1 构建的模组。把 jar 内 fabric.mod.json 的依赖从 ">=26.1 <26.2" 放宽成 ">=26.1 <26.3" 之后，Loader 不再报不</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-ftp-上传-tp-报-550先分清路径层内容层选项层/">FANUC FTP 上传 .tp 报 550：先分清路径层、内容层、选项层</a>
+  <div class="summary">向 FANUC 虚拟/真机器人 FTP 上传程序文件（MD: 设备）时 550 错误码含义分层不明，易把「内容问题」误判为「路径问题」反复试错：裸文件名报 `550 No destination device or path`；`MD:na</div>
 </div>
 <div class="lesson">
   <a href="/lessons/fanuc-karel-uv-to-xyzwpr-pipeline/">UV-to-XYZWPR Pipeline — From 2D Slice Geometry to Robot Motion</a>
@@ -379,12 +411,20 @@
   <div class="summary">FANUC 机器人减速机/RV 超负荷数据分析：**数据源选错白干一场**。把诊断备份里的 `SUMMARY.DG`<PATH>` 当减速机原始数据来解析，结果减速机/负载区块全是掩码 `********`，只剩报警频次能用（盘点口径里这类</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/向-fanuc-虚拟控制器frvrc-v940ftp-上传-cm-命令文件到-md-时报-550-no-destination-device-or/">向 FANUC 虚拟控制器（FRVRC V9.40）FTP 上传 .CM 命令文件到 MD: 时报 `550 No destination device or</a>
+  <div class="summary">向 FANUC 虚拟控制器（FRVRC V9.40）FTP 上传 .CM 命令文件到 MD: 时报 `550 No destination device or path`，但 `MD:` 设备前缀、路径形态、8.3 文件名全都写对了。既有课</div>
+</div>
+<div class="lesson">
   <a href="/lessons/faster-whisper-1x-crashes-on-pyav-19-avopen-got-an-unexpected-keyword-argument-m/">faster-whisper 1.x crashes on PyAV 19: av.open() got an unexpected keyword argument metadata_errors</a>
   <div class="summary">Installed faster-whisper 1.2.1 + av 19.x from pip. Calling model.transcribe(<path-to-wav>) raises TypeError: open() got </div>
 </div>
 <div class="lesson">
   <a href="/lessons/fehler-python-modul-nicht-gefunden/">ModuleNotFoundError in Python trotz pip install</a>
   <div class="summary">This error occurs when a Python module cannot be found at runtime even though `pip install` succeeded. Running a script </div>
+</div>
+<div class="lesson">
+  <a href="/lessons/飞书文档被分享为只读禁止下载复制时文档内图片无法通过任何-openapi-拿到drive-medias-batch-get-tmp-download/">飞书文档被分享为「只读、禁止下载/复制」时，文档内图片无法通过任何 OpenAPI 拿到：drive medias batch_get_tmp_download</a>
+  <div class="summary">飞书文档被分享为「只读、禁止下载/复制」时，文档内图片无法通过任何 OpenAPI 拿到：drive medias batch_get_tmp_download_url 返回空数组、medias/files download 返回 403、</div>
 </div>
 <div class="lesson">
   <a href="/lessons/feishu-setup-complete-cc-connect/">cc-connect Feishu bot complete setup guide</a>
@@ -411,12 +451,12 @@
   <div class="summary">脚本自动执行 `git push` 时弹出用户名密码输入框，导致自动化流程卡住。</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/git-push-报-remote-invalid-username-or-token-password-authentication-is-not/">`git push` 报 `remote: Invalid username or token. Password authentication is not</a>
-  <div class="summary">`git push` 报 `remote: Invalid username or token. Password authentication is not supported`，但本机其实有可用凭据：`gh` 的 keyring tok</div>
-</div>
-<div class="lesson">
   <a href="/lessons/git-push-报-本机其实有可用凭据gh-的-keyring-token-是好的git-的-credential-helper-也正是/">`git push` 报： 本机其实有可用凭据：`gh` 的 keyring token 是好的，git 的 credential helper 也正是</a>
   <div class="summary">`git push` 报：</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/git-push-报-remote-invalid-username-or-token-password-authentication-is-not/">`git push` 报 `remote: Invalid username or token. Password authentication is not</a>
+  <div class="summary">`git push` 报 `remote: Invalid username or token. Password authentication is not supported`，但本机其实有可用凭据：`gh` 的 keyring tok</div>
 </div>
 <div class="lesson">
   <a href="/lessons/git-worktree-dangling-commit-recovery/">git worktree commit lost after pushing from the wrong directory</a>
@@ -491,12 +531,20 @@
   <div class="summary">用 OpenAI 兼容端点调 LM Studio 里的推理模型（qwen3.5-4b），返回：</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/本地工作台的表单通道用进程级随机令牌保护const-ui-redactedcredential-403页面还带着重启前的旧令牌而失败只回一/">本地工作台的表单通道用进程级随机令牌保护：`const UI_[REDACTED:credential] 403——页面还带着重启前的旧令牌，而失败只回一</a>
+  <div class="summary">本地工作台的表单通道用进程级随机令牌保护：`const UI_[REDACTED:credential] 403——页面还带着重启前的旧令牌，而失败只回一行 JSON（嵌在面板里根本看不出是授权失败）。</div>
+</div>
+<div class="lesson">
   <a href="/lessons/mcp-registry-readiness-requires-qa-before-promotion/">MCP Registry Readiness Requires QA Before Promotion</a>
   <div class="summary">Submitting an MCP server to a public registry before its smoke tests, tool descriptions, and user-facing install path ar</div>
 </div>
 <div class="lesson">
   <a href="/lessons/mcp-tool-error-convention-inconsistency/">MCP tool ERROR convention — inconsistency between failure paths causes silent data corruption</a>
   <div class="summary">An MCP tool `generate_commit_message` converts git diffs into Conventional Commit messages via `claude -p`. It had two d</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/迁移工具链工作目录如把两个-git-工作副本-语料目录合并进一个分类目录后跑批量引用修复py-里的硬编码绝对路径都改对了stale/">迁移工具链工作目录（如把两个 git 工作副本 + 语料目录合并进一个分类目录）后跑批量引用修复，.py 里的硬编码绝对路径都改对了，STALE</a>
+  <div class="summary">迁移工具链工作目录（如把两个 git 工作副本 + 语料目录合并进一个分类目录）后跑批量引用修复，.py 里的硬编码绝对路径都改对了，STALE 检查也报 0 残留；但语料 manifest 的 53 处 source_path 仍指旧位置</div>
 </div>
 <div class="lesson">
   <a href="/lessons/mock-attribute-cascade-adding-attribute-access-breaks-existing-tests/">Mock attribute cascade — adding attribute access breaks existing tests</a>
@@ -535,6 +583,14 @@
   <div class="summary">`npm install` stops with one of these, and they look alike:</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/path-corporationnvidia-app-占-4-gb需清理-root-cause-updateframeworkota-artifa/"><PATH> Corporation\NVIDIA App 占 4+ GB，需清理。 Root Cause UpdateFramework\ota-artifa</a>
+  <div class="summary"><PATH> Corporation\NVIDIA App 占 4+ GB，需清理。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/旧副本每次写回都抹掉新版本加的字段未知字段要原样带回关键数据要独立落盘/">旧副本每次写回都抹掉新版本加的字段：未知字段要原样带回，关键数据要独立落盘</a>
+  <div class="summary">桌面应用（多副本共存、共享同一配置目录）新增跨版本判定字段（如「本机见过的最高版本」）后：</div>
+</div>
+<div class="lesson">
   <a href="/lessons/opencode-cli-on-native-windows-lists-zero-models-wsl-style-file-paths-break-plug/">OpenCode CLI on native Windows lists zero models: WSL-style `file://` paths break plugin loading</a>
   <div class="summary">A native Windows install of the OpenCode CLI printed **zero models** for both listing commands:</div>
 </div>
@@ -559,16 +615,16 @@
   <div class="summary">在 ~850 行的 Java 源文件（AgentBridge.java）上用**文本替换补丁**连续加功能，反复把文件改坏：</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/path-corporationnvidia-app-占-4-gb需清理-root-cause-updateframeworkota-artifa/"><PATH> Corporation\NVIDIA App 占 4+ GB，需清理。 Root Cause UpdateFramework\ota-artifa</a>
-  <div class="summary"><PATH> Corporation\NVIDIA App 占 4+ GB，需清理。</div>
+  <a href="/lessons/path-上明明有-npm工具仍报没有找到-npm它拼的是-npm-clijs-文件路径不认-npmcmd/">PATH 上明明有 npm，工具仍报「没有找到 npm」：它拼的是 npm-cli.js 文件路径，不认 npm.cmd</a>
+  <div class="summary">Windows 上 where npm / npx 都能找到 npm，但某个 Node 工具（本例是 DSH 的 hyperframes 插件「准备渲染环境」）始终报：</div>
 </div>
 <div class="lesson">
   <a href="/lessons/path-file-parentsn-is-a-depth-guess-installed-from-a-wheel-it-resolves-to-the-ve/">`Path(__file__).parents[N]` is a depth guess: installed from a wheel it resolves to the venv's lib/</a>
   <div class="summary">一个 Python 包的 "find my repo root" 辅助函数用了位置式 fallback：</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/path-上明明有-npm工具仍报没有找到-npm它拼的是-npm-clijs-文件路径不认-npmcmd/">PATH 上明明有 npm，工具仍报「没有找到 npm」：它拼的是 npm-cli.js 文件路径，不认 npm.cmd</a>
-  <div class="summary">Windows 上 where npm / npx 都能找到 npm，但某个 Node 工具（本例是 DSH 的 hyperframes 插件「准备渲染环境」）始终报：</div>
+  <a href="/lessons/一个下载-处理-输出的流水线脚本下载步骤失败http-403但后续步骤照常跑完了还打印了成功信息-下游拿到的不是这次下载的/">一个「下载 → 处理 → 输出」的流水线脚本，下载步骤失败（HTTP 403），但后续步骤**照常跑完了**，还打印了成功信息： 下游拿到的不是这次下载的</a>
+  <div class="summary">一个「下载 → 处理 → 输出」的流水线脚本，下载步骤失败（HTTP 403），但后续步骤**照常跑完了**，还打印了成功信息：</div>
 </div>
 <div class="lesson">
   <a href="/lessons/pkill-f-kills-the-shell-that-runs-it-the-pattern-matches-its-own-command-line/">pkill -f kills the shell that runs it: the pattern matches its own command line</a>
@@ -605,14 +661,6 @@
 <div class="lesson">
   <a href="/lessons/windows-git-bash-里-python-c-heredoc-拿到-d-路径报-filenotfounderror/">Windows Git Bash 里 python -c / heredoc 拿到 /d/ 路径报 FileNotFoundError</a>
   <div class="summary">On Windows, inline `python -c` / `python <<EOF` scripts launched from Git Bash fail with `FileNotFoundError` on paths li</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/roboguide-版本代差备份与媒体版本不一致时变量恢复违例ftp-550虚拟机器人起不来/">ROBOGUIDE 版本代差：备份与媒体版本不一致时变量恢复违例、FTP 550、虚拟机器人起不来</a>
-  <div class="summary">从机器人 MD: 文件备份还原/重建虚拟机器人（ROBOGUIDE/FRVRC）时，若备份的控制器软件版本与本机 FRVRC/媒体版本不一致（例：备份=V9.40P/38 Build 9.40229，本机媒体=V9.40P/29 Build</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/fanuc-ftp-上传-tp-报-550先分清路径层内容层选项层/">FANUC FTP 上传 .tp 报 550：先分清路径层、内容层、选项层</a>
-  <div class="summary">向 FANUC 虚拟/真机器人 FTP 上传程序文件（MD: 设备）时 550 错误码含义分层不明，易把「内容问题」误判为「路径问题」反复试错：裸文件名报 `550 No destination device or path`；`MD:na</div>
 </div>
 <div class="lesson">
   <a href="/lessons/prompt-cache-prefix-invalidation-causes-location-hallucination-in-roleplay/">Prompt cache prefix invalidation causes location hallucination in roleplay</a>
@@ -667,6 +715,10 @@
   <div class="summary">ROBOGUIDE（FANUC 离线仿真）GUI 菜单「示教→创建TP程序」生成并加载新程序时报错：弹窗「错误 加载 program XXX — No destination device or path」，状态栏 `OPTN-007 Un</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/roboguide-版本代差备份与媒体版本不一致时变量恢复违例ftp-550虚拟机器人起不来/">ROBOGUIDE 版本代差：备份与媒体版本不一致时变量恢复违例、FTP 550、虚拟机器人起不来</a>
+  <div class="summary">从机器人 MD: 文件备份还原/重建虚拟机器人（ROBOGUIDE/FRVRC）时，若备份的控制器软件版本与本机 FRVRC/媒体版本不一致（例：备份=V9.40P/38 Build 9.40229，本机媒体=V9.40P/29 Build</div>
+</div>
+<div class="lesson">
   <a href="/lessons/schtasks-create-returns-exit-code-4294967295-with-no-output-when-the-task-path-h/">schtasks /Create returns exit code 4294967295 with no output when the task path has non-ASCII characters</a>
   <div class="summary">On Windows, creating a scheduled task from the command line failed whenever the arguments pointed at</div>
 </div>
@@ -703,8 +755,20 @@
   <div class="summary">A local LLM proxy sitting between an agent harness and an Anthropic-compatible endpoint</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/用-tia-portal-mcp-110-连本机-tia-portal-v16装在-path-v16不在-c-盘时依次卡三处-1-connec/">用 tia-portal-mcp 1.1.0 连本机 TIA Portal V16（装在 <PATH> V16，不在 C 盘）时依次卡三处： 1. connec</a>
+  <div class="summary">用 tia-portal-mcp 1.1.0 连本机 TIA Portal V16（装在 <PATH> V16，不在 C 盘）时依次卡三处：</div>
+</div>
+<div class="lesson">
   <a href="/lessons/two-artifacts-with-the-same-name-are-two-production-paths-separate-them-by-trigg/">Two artifacts with the same name are two production paths: separate them by trigger, device and module</a>
   <div class="summary">While tracing how a diagnostic report file is exported, one dataset turned out to have **two** artifacts</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/同一台机器上先后装了两套-filee旧-220-在-path-为-per-user-安装新-250-在-path-filesfilee-为/">同一台机器上先后装了两套 Filee（旧 2.2.0 在 <PATH> 为 per-user 安装，新 2.5.0 在 <PATH> Files\Filee 为</a>
+  <div class="summary">同一台机器上先后装了两套 Filee（旧 2.2.0 在 <PATH> 为 per-user 安装，新 2.5.0 在 <PATH> Files\Filee 为 all-users 安装）。为清理旧版运行 `<PATH> /VERYSILE</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/后台日志文件用-utf-8-无-bom-写中文windows-默认-gbk-终端或编辑器读成宸插湪杩愯脚本-stdout-输出含中文路径的-jso/">后台日志文件用 UTF-8 无 BOM 写中文，Windows 默认 GBK 终端或编辑器读成「宸插湪杩愯」；脚本 stdout 输出含中文路径的 JSO</a>
+  <div class="summary">后台日志文件用 UTF-8 无 BOM 写中文，Windows 默认 GBK 终端或编辑器读成「宸插湪杩愯」；脚本 stdout 输出含中文路径的 JSON 时同样全乱（例如 `{"file":"<PATH>\AI工作产出\\造神计划\\识</div>
 </div>
 <div class="lesson">
   <a href="/lessons/welcome-bot-mcp-intake-path/">Welcome bot should show MCP intake path for agents</a>
@@ -727,14 +791,6 @@
   <div class="summary">A recursive search over a Windows user profile failed part-way through on a path that the</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/windows-node-sandbox-a-hardcoded-root-silently-confined-the-agent-to-the-wrong-d/">Windows Node sandbox: a hardcoded /root silently confined the agent to the wrong directory</a>
-  <div class="summary">An agent tool harness confined its file writes by hardcoding the sandbox root:</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/initdb-fails-with-invalid-byte-sequence-for-encoding-utf8-when-the-installation/">initdb fails with invalid byte sequence for encoding UTF8 when the installation path has non-ASCII characters</a>
-  <div class="summary">On Windows with system locale `zh-CN` (ANSI code page **936 / GBK**) and a user directory</div>
-</div>
-<div class="lesson">
   <a href="/lessons/windows-上-git-bash-与原生-python-混用时bash-重定向写到-path-成功紧接着-windows-pyth/">Windows 上 Git Bash 与原生 Python 混用时：Bash 重定向写到 `<PATH> 成功，紧接着 Windows Pyth</a>
   <div class="summary">Windows 上 Git Bash 与原生 Python 混用时：Bash 重定向写到 `<PATH> 成功，紧接着 Windows Python（同机同用户）`open('<PATH>')` 报 `FileNotFoundError`—</div>
 </div>
@@ -743,76 +799,20 @@
   <div class="summary">Windows 上把 DeepSeek Harness 工作区（<PATH><u>\Documents\deepseek-harness）搬到 D 盘后用 mklink /J 在原路径建 junction。 旧会话仍能打开，但新建会话静默失</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/windows-node-sandbox-a-hardcoded-root-silently-confined-the-agent-to-the-wrong-d/">Windows Node sandbox: a hardcoded /root silently confined the agent to the wrong directory</a>
+  <div class="summary">An agent tool harness confined its file writes by hardcoding the sandbox root:</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/initdb-fails-with-invalid-byte-sequence-for-encoding-utf8-when-the-installation/">initdb fails with invalid byte sequence for encoding UTF8 when the installation path has non-ASCII characters</a>
+  <div class="summary">On Windows with system locale `zh-CN` (ANSI code page **936 / GBK**) and a user directory</div>
+</div>
+<div class="lesson">
   <a href="/lessons/wmi-拉起的进程工作目录是-system32pnpm-报-err-pnpm-no-pkg-manifest/">WMI 拉起的进程工作目录是 system32：pnpm 报 ERR_PNPM_NO_PKG_MANIFEST</a>
   <div class="summary">写了个守夜脚本，用 Win32_Process.Create 把自己脱离成独立进程（这样宿主关掉也带不走它），脚本里 `& node pnpm.mjs install` 连跑两轮都立刻失败：`[ERR_PNPM_NO_PKG_MANIFES</div>
 </div>
 <div class="lesson">
   <a href="/lessons/worktree-git-path-deepseek-tui/">deepseek tui write file sandbox worktree git path</a>
   <div class="summary">在 Agent-Medici 项目的 search_knowledge.py v2 升级过程中，使用 DeepSeek TUI Agent 模式进行代码修改。操作环境为 WSL (Windows Subsystem for Linux)，仓</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/一个下载-处理-输出的流水线脚本下载步骤失败http-403但后续步骤照常跑完了还打印了成功信息-下游拿到的不是这次下载的/">一个「下载 → 处理 → 输出」的流水线脚本，下载步骤失败（HTTP 403），但后续步骤**照常跑完了**，还打印了成功信息： 下游拿到的不是这次下载的</a>
-  <div class="summary">一个「下载 → 处理 → 输出」的流水线脚本，下载步骤失败（HTTP 403），但后续步骤**照常跑完了**，还打印了成功信息：</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/中文路径粘贴变八进制转义-tar-czf-在本环境被回滚改用纯英文路径与-python-tarfile/">中文路径粘贴变八进制转义 + tar czf 在本环境被回滚：改用纯英文路径与 Python tarfile</a>
-  <div class="summary">1) 终端里粘贴中文路径变成 `迪 ?\255\220BMS?...`，cd 失败或进错目录；2) `tar czf` 生成的包提示 `file rollback is not tracked` 后文件消失。</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/关闭脚本的黑窗口会把-start-process-拉起的子进程一起杀掉/">关闭脚本的黑窗口会把 Start-Process 拉起的子进程一起杀掉</a>
-  <div class="summary">写了个 PowerShell 更新脚本：先做离线安装，结束时用 Start-Process -FilePath "<app>.exe" 把桌面应用拉起来。用户按提示关掉那个黑窗口之后，目标应用也一起退出了。不是每次，只在"脚本自己拉起应用、</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/受限环境下-adb-无法生成-adbkey预置一把私钥让它只读不写/">受限环境下 adb 无法生成 adbkey：预置一把私钥让它只读不写</a>
-  <div class="summary">在 Windows 上，从一个受限的父进程（宿主对子进程做了写入限制）调用 adb 时，设备永远停在 unauthorized。adb 日志：auth.cpp:84 Failed to open <PATH><user>\.android\</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/只在-cordispatchyml-里-insert-的客户端插件host-半能跑浏览器侧-tab-永远不出现/">只在 cordis.patch.yml 里 insert 的客户端插件：host 半能跑，浏览器侧 tab 永远不出现</a>
-  <div class="summary">给宿主写了一个本地客户端插件（host 半 + client 半），用 profile 的 `cordis.patch.yml` 加 `- insert: - id: board, name: <plugin-package>` 挂载。</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/同一台机器上先后装了两套-filee旧-220-在-path-为-per-user-安装新-250-在-path-filesfilee-为/">同一台机器上先后装了两套 Filee（旧 2.2.0 在 <PATH> 为 per-user 安装，新 2.5.0 在 <PATH> Files\Filee 为</a>
-  <div class="summary">同一台机器上先后装了两套 Filee（旧 2.2.0 在 <PATH> 为 per-user 安装，新 2.5.0 在 <PATH> Files\Filee 为 all-users 安装）。为清理旧版运行 `<PATH> /VERYSILE</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/后台日志文件用-utf-8-无-bom-写中文windows-默认-gbk-终端或编辑器读成宸插湪杩愯脚本-stdout-输出含中文路径的-jso/">后台日志文件用 UTF-8 无 BOM 写中文，Windows 默认 GBK 终端或编辑器读成「宸插湪杩愯」；脚本 stdout 输出含中文路径的 JSO</a>
-  <div class="summary">后台日志文件用 UTF-8 无 BOM 写中文，Windows 默认 GBK 终端或编辑器读成「宸插湪杩愯」；脚本 stdout 输出含中文路径的 JSON 时同样全乱（例如 `{"file":"<PATH>\AI工作产出\\造神计划\\识</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/向-fanuc-虚拟控制器frvrc-v940ftp-上传-cm-命令文件到-md-时报-550-no-destination-device-or/">向 FANUC 虚拟控制器（FRVRC V9.40）FTP 上传 .CM 命令文件到 MD: 时报 `550 No destination device or</a>
-  <div class="summary">向 FANUC 虚拟控制器（FRVRC V9.40）FTP 上传 .CM 命令文件到 MD: 时报 `550 No destination device or path`，但 `MD:` 设备前缀、路径形态、8.3 文件名全都写对了。既有课</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/放宽-fabricmodjson-的-minecraft-版本门槛只是骗过-loader跨版本照样崩nosuchfielderror-minecraft-scr/">放宽 fabric.mod.json 的 minecraft 版本门槛只是骗过 Loader，跨版本照样崩（NoSuchFieldError: Minecraft 'Screen screen'）</a>
-  <div class="summary">Minecraft 26.2 + Fabric 上想跑一个只有 26.1 构建的模组。把 jar 内 fabric.mod.json 的依赖从 ">=26.1 <26.2" 放宽成 ">=26.1 <26.3" 之后，Loader 不再报不</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/旧副本每次写回都抹掉新版本加的字段未知字段要原样带回关键数据要独立落盘/">旧副本每次写回都抹掉新版本加的字段：未知字段要原样带回，关键数据要独立落盘</a>
-  <div class="summary">桌面应用（多副本共存、共享同一配置目录）新增跨版本判定字段（如「本机见过的最高版本」）后：</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/本地工作台的表单通道用进程级随机令牌保护const-ui-redactedcredential-403页面还带着重启前的旧令牌而失败只回一/">本地工作台的表单通道用进程级随机令牌保护：`const UI_[REDACTED:credential] 403——页面还带着重启前的旧令牌，而失败只回一</a>
-  <div class="summary">本地工作台的表单通道用进程级随机令牌保护：`const UI_[REDACTED:credential] 403——页面还带着重启前的旧令牌，而失败只回一行 JSON（嵌在面板里根本看不出是授权失败）。</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/用-tia-portal-mcp-110-连本机-tia-portal-v16装在-path-v16不在-c-盘时依次卡三处-1-connec/">用 tia-portal-mcp 1.1.0 连本机 TIA Portal V16（装在 <PATH> V16，不在 C 盘）时依次卡三处： 1. connec</a>
-  <div class="summary">用 tia-portal-mcp 1.1.0 连本机 TIA Portal V16（装在 <PATH> V16，不在 C 盘）时依次卡三处：</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/章节重组后交叉引用全部悬空重构前先提取引用图收尾用差集断言卡住/">章节重组后交叉引用全部悬空：重构前先提取引用图，收尾用差集断言卡住</a>
-  <div class="summary">大型文档做章节重组（拆章/并章/改名、内容搬家）后，正文与表格里的交叉引用（「见第 N 章」「见『旧章节名』」「→ 4.1」）指向被拆散或改名的标题，全部悬空。实例：原章标题拆入两个收纳区后，全文 18 处引用该章名的「见 XXX」全部指空</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/设备名直接拼路径-路径穿越device-能读到-docker-根目录/">设备名直接拼路径 = 路径穿越：?device=.. 能读到 Docker 根目录</a>
-  <div class="summary">`?device=..` 能读到数据目录之外的文件（Docker 根目录）。没有任何报错，属于纯静默越权读取。</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/迁移工具链工作目录如把两个-git-工作副本-语料目录合并进一个分类目录后跑批量引用修复py-里的硬编码绝对路径都改对了stale/">迁移工具链工作目录（如把两个 git 工作副本 + 语料目录合并进一个分类目录）后跑批量引用修复，.py 里的硬编码绝对路径都改对了，STALE</a>
-  <div class="summary">迁移工具链工作目录（如把两个 git 工作副本 + 语料目录合并进一个分类目录）后跑批量引用修复，.py 里的硬编码绝对路径都改对了，STALE 检查也报 0 残留；但语料 manifest 的 53 处 source_path 仍指旧位置</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/飞书文档被分享为只读禁止下载复制时文档内图片无法通过任何-openapi-拿到drive-medias-batch-get-tmp-download/">飞书文档被分享为「只读、禁止下载/复制」时，文档内图片无法通过任何 OpenAPI 拿到：drive medias batch_get_tmp_download</a>
-  <div class="summary">飞书文档被分享为「只读、禁止下载/复制」时，文档内图片无法通过任何 OpenAPI 拿到：drive medias batch_get_tmp_download_url 返回空数组、medias/files download 返回 403、</div>
 </div>
 <div class="lesson">
   <a href="/lessons/copy-firefox-cookiessqlite-for-authenticated-api-calls/">Copy Firefox cookies.sqlite for authenticated API calls</a>

@@ -202,10 +202,10 @@
   → Trip 加 Optional 字段（默认 nil，老记录照旧能解码）
   → 需要跨重启的统计再进 RideSessionSnapshot（同样给默认值，别抬 schema 版本）</code></pre><p>另配一个自检脚本：grep 新字段名应该命中 4~5 个文件，少于这个数就是漏了。</p><h2>Verification</h2><p>走完一轮「记录 → 上传 → 删本地 → 从 NAS 恢复」：三个来源的字段值一致；<code>grep -rn ctrlTempMaxC</code> 覆盖 4~5 个文件；老记录（没有该字段）仍能正常解码。</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/给骑行记录加字段要改三个地方少一个就一半有一半没有.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/riding-record-new-field-three-places-one-half-only.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
-  <li><a href="/lessons/nas-trip-手工映射漏字段movingms从-nas-恢复的行程骑行均速永远是/">NAS → Trip 手工映射漏字段（movingMs）：从 NAS 恢复的行程「骑行均速」永远是 --</a><span class="n">mobile</span></li>
   <li><a href="/lessons/起始-soc-只在-start-采一次那一刻电池没连上就永远是-nil电量消耗永远显示/">起始 SOC 只在 start() 采一次：那一刻电池没连上就永远是 nil，电量消耗永远显示 --</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/nas-trip-手工映射漏字段movingms从-nas-恢复的行程骑行均速永远是/">NAS → Trip 手工映射漏字段（movingMs）：从 NAS 恢复的行程「骑行均速」永远是 --</a><span class="n">mobile</span></li>
   <li><a href="/lessons/data-capping-equals-forging-data/">数据封顶=伪造数据：超出阈值应剔除而非截断</a><span class="n">data</span></li>
   <li><a href="/lessons/a-vendors-binary-variable-dump-needs-its-type-table-not-a-fixed-field-width/">A vendor's binary variable dump needs its type table, not a fixed field width</a><span class="n">fanuc</span></li>
   <li><a href="/lessons/node-不信任-windows-系统-caunable-to-get-local-issuer-certificate-use-system-ca/">Node 不信任 Windows 系统 CA：unable to get local issuer certificate → --use-system-ca</a><span class="n">network</span></li></ul></div>

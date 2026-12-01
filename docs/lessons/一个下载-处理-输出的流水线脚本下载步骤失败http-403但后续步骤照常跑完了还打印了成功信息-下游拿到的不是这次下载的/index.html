@@ -215,7 +215,7 @@ if (-not $视频) {
     throw "下载没产出文件。目录里有旧文件 $($旧文件.Name)（$( $旧文件.LastWriteTime)），但那是上一次的，没用它。常见原因：HTTP 403 / 地区限制 / 链接失效。"
 }</code></pre><p><code>-2 秒</code> 是给文件系统时间戳精度留的余量。</p><p><strong>没有新文件就明确 throw。</strong> 报错信息里带上「有个旧文件但我没用它」，这样人一眼就知道发生了什么。</p><h2>Verification</h2><p>改之前：403 之后静默用了旧文件，报「✓ 0.9 MB」，抽帧得到上一个视频。</p><p>改之后：403 之后直接 throw，并指出「目录里有旧文件 X，但那是上一次的，没用它」。</p><p><strong>第二条经验</strong>：同一条命令重试一次就通了（第一次 403，第二次成功）。<strong>偶发的 403 不能作为「这条路不通」的结论。</strong> 加 <code>--cookies-from-browser</code> 反而可能失败在浏览器 cookie 数据库被占用（<code>Could not copy Chrome cookie database</code>），要先把浏览器关掉。</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/一个下载-处理-输出的流水线脚本下载步骤失败http.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/pipeline-download-403-but-later-steps-run-and-print-success.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/roboguide-虚拟控制器的-httprpcftp-通道在崩溃循环后逐一挂死dg-请求全部挂起超时kcl-回包退化成-web-server-主页/">ROBOGUIDE 虚拟控制器的 HTTP/RPC/FTP 通道在崩溃循环后逐一挂死：.DG 请求全部挂起超时、KCL 回包退化成 WEB SERVER 主页</a><span class="n">mcp</span></li>
   <li><a href="/lessons/four-parallel-windowed-queries-hit-the-upstreams-concurrency-limit-the-same-four/">Four parallel windowed queries hit the upstream's concurrency limit; the same four in series succeed</a><span class="n">api</span></li>

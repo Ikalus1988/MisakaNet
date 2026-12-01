@@ -202,7 +202,7 @@ mkdirSync(tmpHome, { recursive: true });
 process.env.DSH_HOME = tmpHome;
 await import('../lib/index.js');</code></pre><p>跑完 rmSync；并发测试用 mkdtemp 各自独立目录。</p><p>清理已污染的真实状态：调插件自己的 reset 接口（如 POST /emotion/reset）一次清内存与落盘，比手改 JSON 稳；再清空 diag.log 那几行。</p><h2>Verification</h2><p>跑测试前后 diff 真实 state.json 与 diag.log，应完全不变。更硬的验证：把测试 home 指到只读目录，测试应当仍然全过；若失败说明还有代码写真实路径。</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dsh-插件测试没隔离-dsh.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dsh-plugin-test-without-isolated-home-pollutes-real-state-file.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/dsh-插件安装时虚拟-home-环境变量导致-profile-安装路径漂移/">DSH 插件安装时虚拟 HOME 环境变量导致 profile 安装路径漂移</a><span class="n">devops</span></li>
   <li><a href="/lessons/dsh-web-uictxslotsregisteroptions-component-传了返回组件的工厂时标签页点开全白且没有任何报错/">DSH Web UI：`ctx.slots.register(options, component)` 传了「返回组件的工厂」时，标签页点开全白，且没有任何报错</a><span class="n">dsh</span></li>

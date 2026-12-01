@@ -198,7 +198,7 @@
 <div class="lesson-body">
 <h2>Problem</h2><p>UI 自动化测试正向断言偶发假红：单独跑全绿，连跑或进 CI 门禁就红，且失败项后面的点击断言却全过（说明元素其实存在、可点）。 场景：表单提交后断言「结果卡片里的标签可见」「某按钮可见」。 写法是 await locator.isVisible().catch(() =&gt; false)。</p><h2>Root Cause</h2><p>根因：isVisible() 不等待元素出现，调用瞬间不在 DOM 就返回 false。</p><h2>Fix</h2><p>正向断言（「应当出现」）一律 waitFor({state:'visible', timeout}) 再判；负向断言（「应当不出现」）继续用 isVisible 即可——等待对它们无意义。写成 visibleWithin() 助手统一调用。</p><h2>Verification</h2><p>同一测试脚本连跑 3 次全绿（此前 2 跑 1 红 1 绿）；完整门禁 release 层 10 项全绿复验通过。</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/ui-自动化测试正向断言偶发假红单独跑全绿连跑或进-ci.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/ui-automation-positive-assertion-flaky-only-when-run-in-ci.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/症状-带-ci-敏感词门哈希-denylist-滑窗扫描零明文的仓库里多-agent-会话按同步推送仓库的指令直接-git-push把本地积/">带哈希 denylist 的仓库里直接 push 会泄露积压的未推历史：敏感串还留在工作注释和工位名里</a><span class="n">mcp</span></li>
   <li><a href="/lessons/ci-敏感词黑名单把敏感词写进仓库防泄密闸自己成了泄密源/">CI 敏感词黑名单把敏感词写进仓库：防泄密闸自己成了泄密源</a><span class="n">mcp</span></li>

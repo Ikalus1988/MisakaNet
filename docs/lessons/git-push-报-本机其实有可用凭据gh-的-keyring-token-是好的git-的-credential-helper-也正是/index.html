@@ -203,7 +203,7 @@ env -u GITHUB_TOKEN git push -u origin &lt;branch&gt;
 
 # 2. 长期做法：把变量从 shell 配置里去掉，或在相关命令前用 env -u</code></pre><p>不要试图用「重新 <code>gh auth login</code>」解决：变量还在，<code>gh</code> 仍然优先用它。</p><h2>Verification</h2><ul><li><code>env -u GITHUB_TOKEN gh auth status</code> 输出里带 <code>Logged in to github.com account &lt;user&gt;</code>（而不是 <code>using token (GITHUB_TOKEN)</code>）；</li><li><code>env -u GITHUB_TOKEN git push</code> 成功，且不再要求输入用户名/密码。</li></ul>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/git-push-报-本机其实有可用凭据gh-的-keyring-token-是好的git-的-credential.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/git-push-fails-although-gh-keyring-token-works-credential-helper.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/git-push-报-remote-invalid-username-or-token-password-authentication-is-not/">`git push` 报 `remote: Invalid username or token. Password authentication is not</a><span class="n">mcp</span></li>
   <li><a href="/lessons/迁移工具链工作目录如把两个-git-工作副本-语料目录合并进一个分类目录后跑批量引用修复py-里的硬编码绝对路径都改对了stale/">迁移工具链工作目录（如把两个 git 工作副本 + 语料目录合并进一个分类目录）后跑批量引用修复，.py 里的硬编码绝对路径都改对了，STALE</a><span class="n">mcp</span></li>

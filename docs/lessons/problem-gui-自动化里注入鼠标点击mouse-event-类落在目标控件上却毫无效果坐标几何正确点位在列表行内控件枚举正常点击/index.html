@@ -198,13 +198,13 @@
 <div class="lesson-body">
 <h2>Problem</h2><p>GUI 自动化里注入鼠标点击（mouse_event 类）落在目标控件上却<strong>毫无效果</strong>：坐标几何正确（点位在列表行内）、控件枚举正常、点击 API 无报错、光标回读还异常（回 0,0）。对 VB6/传统 Win32 应用的列表框连点两种坐标制式（原始坐标、×1.5 DPI 换算），选项始终不入列；换成按钮类控件也偶发同样问题。</p><h2>Root Cause</h2><p><strong>注入点击不触发窗口激活</strong>（不产生 WM_MOUSEACTIVATE）——未激活窗口收到的鼠标消息会被应用丢弃（VB6 列表框尤其明显）。于是「点击成功」只是事件入了队，目标窗根本没认。光标回读 0,0 是同一现象的伴生症状（消息循环未接管）。排查顺序坑：坐标制式、DPI 缩放、控件 id、z-order 都可以先放一边——<strong>第一嫌疑是激活</strong>。</p><h2>Fix</h2><p>每次注入点击前<strong>强制前台激活</strong>目标窗口（AttachThreadInput + SetForegroundWindow + BringWindowToTop 的组合，或等价的 focus 工具），点击前 sleep ~0.4s；命中制式后固化进脚本流程。判别脚手架：同一点击加「激活前/激活后」对照 + 控件内容回读（如列表项计数）做硬判据。</p><h2>Verification</h2><p>同一自动化 A/B 对照：未激活时两种坐标制式下目标列表恒空（点击零效果、光标回读 0,0）；加入强制前台后<strong>同坐标同制式</strong>点击立即命中，逐项添加全部入列（目标列表计数 0→1→2→3），光标回读恢复正常。多轮重复一致。</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/problem-gui-自动化里注入鼠标点击mouse-event.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/injected-click-no-wm-mouseactivate-inactive-window-drops-it.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/windows-机器锁屏状态下做-gui-自动化真实输入sendinputmouse-eventkeybd-eventuia-clic/">Windows 机器锁屏状态下做 GUI 自动化：真实输入（SendInput/mouse_event/keybd_event、UIA clic</a><span class="n">windows</span></li>
   <li><a href="/lessons/gui-截图验收批量出图中途机器自动锁屏copyfromscreenpowershell-全程无报错10-张验收截图全部拍成锁屏壁纸脚本报成功假/">GUI 截图验收批量出图中途机器自动锁屏：CopyFromScreen/PowerShell 全程无报错，10 张「验收截图」全部拍成锁屏壁纸，脚本报成功——假</a><span class="n">windows</span></li>
   <li><a href="/lessons/windows-gui-自动化里点击按键发出去了但界面没反应的排障成本极高同一套脚本时灵时不灵连试数轮全哑最后发现问题与输入-ap/">Windows GUI 自动化里「点击/按键发出去了但界面没反应」的排障成本极高（同一套脚本时灵时不灵，连试数轮全哑），最后发现问题与输入 AP</a><span class="n">windows</span></li>
-  <li><a href="/lessons/windows-gui-自动化前台安全闸误报排查合成点击链的安全闸要求前台是目标窗口连跑两次都报前台不是-roboguide当前某某终端窗口标题/">Windows GUI 自动化「前台安全闸」误报排查：合成点击链的安全闸要求前台是目标窗口，连跑两次都报「前台不是 ROBOGUIDE（当前='某某终端窗口标题</a><span class="n">windows</span></li>
-  <li><a href="/lessons/windows-显示缩放-150-的机器上做-gui-自动化合成鼠标点击截屏定位点击系统性偏移到错误位置约-15检查点截图截到完全无关的窗口/">Windows 显示缩放 150% 的机器上做 GUI 自动化（合成鼠标点击/截屏定位），点击系统性偏移到错误位置（约 ×1.5），检查点截图截到完全无关的窗口</a><span class="n">windows</span></li></ul></div>
+  <li><a href="/lessons/windows-显示缩放-150-的机器上做-gui-自动化合成鼠标点击截屏定位点击系统性偏移到错误位置约-15检查点截图截到完全无关的窗口/">Windows 显示缩放 150% 的机器上做 GUI 自动化（合成鼠标点击/截屏定位），点击系统性偏移到错误位置（约 ×1.5），检查点截图截到完全无关的窗口</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-gui-自动化前台安全闸误报排查合成点击链的安全闸要求前台是目标窗口连跑两次都报前台不是-roboguide当前某某终端窗口标题/">Windows GUI 自动化「前台安全闸」误报排查：合成点击链的安全闸要求前台是目标窗口，连跑两次都报「前台不是 ROBOGUIDE（当前='某某终端窗口标题</a><span class="n">windows</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=注入点击不产生 WM_MOUSEACTIVATE：未激活窗口会丢弃鼠标消息，坐标与控件枚举看起来全对而点击毫无效果">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

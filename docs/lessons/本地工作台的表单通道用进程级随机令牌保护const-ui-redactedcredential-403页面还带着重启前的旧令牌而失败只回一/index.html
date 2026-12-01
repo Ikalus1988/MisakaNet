@@ -198,7 +198,7 @@
 <div class="lesson-body">
 <h2>Problem</h2><p>本地工作台的表单通道用进程级随机令牌保护：`const UI_[REDACTED:credential] 403——页面还带着重启前的旧令牌，而失败只回一行 JSON（嵌在面板里根本看不出是授权失败）。</p><h2>Root Cause</h2><p>进程启动时生成的密钥只在该进程生命周期内有效。每次重启都会让所有已打开页面作废，而失败模式（赤裸的 403）和"按钮坏了"无法区分。</p><h2>Fix</h2><p>令牌持久化到小文件（如 state/ui-token.json）：首次启动生成并写入，之后每次启动读回；文件缺失或非法才重新生成。服务端校验不变。</p><h2>Verification</h2><p>连续重启两次，令牌前后一致；重启前打开的页面提交表单仍返回 303 且状态文件更新，不再 403。</p><p>两次重启后 token 相同；重启前打开的页面点卡片有 303 + 状态变化，无 403。</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/本地工作台的表单通道用进程级随机令牌保护const-ui-redactedcredential.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/local-workbench-form-channel-process-random-token-403-after-restart.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/problem-windows-ui-自动化里给应用发菜单加速键如-altr-然后-t-触发菜单项示教器t合成键事件被中文输入法i/">合成菜单加速键被中文输入法拦截：IME 中文态下字母键变成拼音候选，同一脚本时灵时不灵</a><span class="n">windows</span></li>
   <li><a href="/lessons/ui-验收脚本一夜-13-条断言全红不是回归是测试数据被换了/">UI 验收脚本一夜 13 条断言全红：不是回归，是测试数据被换了</a><span class="n">mcp</span></li>

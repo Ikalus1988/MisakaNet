@@ -209,7 +209,7 @@ function assertInsideDataDir(p) {
   return real;
 }</code></pre><p>两层都要：先收紧名称，再校验最终路径（含符号链接解析）。</p><h2>Verification</h2><p><code>?device=..</code>、<code>?device=../../etc</code>、<code>?device=%2e%2e</code>、<code>?device=a/../../b</code> 全部返回 400 或落到 unknown；正常设备名仍能读到数据。</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/设备名直接拼路径-路径穿越device-能读到-docker-根目录.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/device-name-concatenated-into-path-path-traversal-docker-root.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/fsreaddirsyncdirlength-counts-directories-too-and-inflated-a-per-chat-file-metri/">fs.readdirSync(dir).length counts directories too and inflated a per-chat file metric 3x</a><span class="n">nodejs</span></li>
   <li><a href="/lessons/a-child-stat-failure-must-not-fail-the-whole-parent-directory-listing/">A child stat failure must not fail the whole parent directory listing</a><span class="n">nodejs</span></li>

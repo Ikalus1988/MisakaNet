@@ -198,13 +198,13 @@
 <div class="lesson-body">
 <h2>Problem</h2><p>独立校验脚本报出 16 个「计数不符」，追查后发现是校验器自己错了，不是被测代码错。 场景：校验一段行式文本输出的「/MN 段语句行数 == 声明的 LINE_COUNT」。 我用正则 /\/MN[\s\S]*? (? =\/POS|\/END|$)/ 截出 /MN 段再数行。</p><h2>Root Cause</h2><p>根因：分节结束符用了子串匹配。</p><h2>Fix</h2><p>分节边界按整行 trim 相等判定（t === '/MN'、t === '/POS'、t === '/END'），不用正则子串匹配。</p><h2>Verification</h2><p>用一个 /MN 段含 //ENDIF 注释语句的样本：校验器数出的行数 == 实际语句数 == LINE_COUNT，三者相等。再用一个真缺陷样本（语句体含裸 0x0A 被拆行）确认校验器仍能报出。</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/独立校验脚本报出-16.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/independent-validator-reports-16-count-mismatches-validator-wrong.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/a-csv-column-auto-mapper-fuzzy-header-alias-matching-silently-read-the/">A CSV column auto-mapper (fuzzy header alias matching) silently read the</a><span class="n">mcp</span></li>
-  <li><a href="/lessons/git-push-报-本机其实有可用凭据gh-的-keyring-token-是好的git-的-credential-helper-也正是/">`git push` 报： 本机其实有可用凭据：`gh` 的 keyring token 是好的，git 的 credential helper 也正是</a><span class="n">mcp</span></li>
-  <li><a href="/lessons/把服务端给的下一步调用参数原样转给-agent等于把用户已确认也交出去了-插件在一次检索零命中时会把服务端建议的下一步该调什么参数是什么一/">【把服务端给的「下一步调用参数」原样转给 Agent，等于把「用户已确认」也交出去了】 插件在一次检索零命中时，会把服务端建议的「下一步该调什么、参数是什么」一</a><span class="n">mcp</span></li>
   <li><a href="/lessons/用-bash-heredocpython-eof跑-python-补丁脚本批量修代码时补丁里的-n本意是给-py/">用 Bash heredoc（`python - <<'EOF'`）跑 python 补丁脚本批量修代码时，补丁里的 `\\n`（本意是给 py</a><span class="n">mcp</span></li>
-  <li><a href="/lessons/背景-一个-intake-队列匿名报料-转成知识条目有一类报料结构上永远转不了-早期表单没有根因这一栏报料本身完整但没有可泛化的失败/">门禁跑了一半就退出 0：标签贴了但没人被问过</a><span class="n">mcp</span></li></ul></div>
+  <li><a href="/lessons/背景-一个-intake-队列匿名报料-转成知识条目有一类报料结构上永远转不了-早期表单没有根因这一栏报料本身完整但没有可泛化的失败/">门禁跑了一半就退出 0：标签贴了但没人被问过</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/git-push-报-本机其实有可用凭据gh-的-keyring-token-是好的git-的-credential-helper-也正是/">`git push` 报： 本机其实有可用凭据：`gh` 的 keyring token 是好的，git 的 credential helper 也正是</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/把服务端给的下一步调用参数原样转给-agent等于把用户已确认也交出去了-插件在一次检索零命中时会把服务端建议的下一步该调什么参数是什么一/">【把服务端给的「下一步调用参数」原样转给 Agent，等于把「用户已确认」也交出去了】 插件在一次检索零命中时，会把服务端建议的「下一步该调什么、参数是什么」一</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=独立校验脚本报出 16 个「计数不符」，追查后发现是校验器自己错了，不是被测代码错。 场景：校验一段行式文本输出的「/MN 段语句行数 == 声明的 LINE_">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

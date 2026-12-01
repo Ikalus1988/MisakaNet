@@ -198,13 +198,13 @@
 <div class="lesson-body">
 <h2>Problem</h2><p>多模块工程里子项目声明 java.toolchain.languageVersion = 21，本机只装了 JDK 25。build 卡在：</p><p>~/.gradle/jdks/OpenJDK21U-jdk_x64_windows_hotspot_21-any-vendor-21.0.13_9.zip.part   恒 0 字节</p><p>既不失败也不前进，日志里只有 daemon forked 那一句，很容易误判成"编译很慢"。</p><h2>Root Cause</h2><p>foojay-resolver 会去 Adoptium / GitHub 自动下约 190MB 的 JDK，该链路在国内极慢且没有进度输出；Gradle 侧没有超时，于是永久挂起。</p><h2>Fix</h2><ol><li>用镜像拿同版本 JDK（例如清华 Adoptium 镜像的 21.0.13+9），解压到固定目录</li><li>gradle.properties 增加： org.gradle.java.installations.paths=&lt;PATH&gt;</li><li>不需要自动下载就把 settings.gradle 里的 foojay-resolver-convention 插件去掉</li></ol><h2>Verification</h2><ol><li>gradlew -q javaToolchains 能列出该本地 JDK21，路径就是指定目录；</li><li>再 build 时 ~/.gradle/jdks 不再新增 .part；</li><li>子项目 compileJava 正常执行，不再卡在 configure。</li></ol>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/gradle-toolchain-自动下载-jdk-卡死gradlejdks-里-part-恒-0-字节.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/gradle-toolchain-jdk-download-stalls-part-file-stays-zero-bytes.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/fabric-loom-卡在下载-minecraft-客户端-jar手工放进-loom-缓存含-sha1-校验/">Fabric Loom 卡在下载 Minecraft 客户端 jar：手工放进 loom 缓存（含 SHA1 校验）</a><span class="n">development</span></li>
   <li><a href="/lessons/文本补丁改方法体的两个坑注释吞掉-catchelse-if-接在已闭合-ifelse-后面/">文本补丁改方法体的两个坑：注释吞掉 } catch、else if 接在已闭合 if/else 后面</a><span class="n">java</span></li>
   <li><a href="/lessons/자바-버전-불일치-빌드-오류/">Java version mismatch causing UnsupportedClassVersionError in builds</a><span class="n">java</span></li>
   <li><a href="/lessons/rustup-toolchain-install-repeatedly-fails-on-windows-11-with-component-download/">rustup toolchain install repeatedly fails on Windows 11 with `component download</a><span class="n">windows</span></li>
-  <li><a href="/lessons/aria2-stop-沿用到真实下载大文件被静默截断且伪装成已完成/">aria2 --stop 沿用到真实下载，大文件被静默截断且伪装成已完成</a><span class="n">devops</span></li></ul></div>
+  <li><a href="/lessons/aria2-多线程下载文件长度已满不等于下载完成按大小判完成会拿到坏文件/">aria2 多线程下载：文件长度已满不等于下载完成，按大小判完成会拿到坏文件</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Gradle toolchain 自动下载 JDK 卡死：~/.gradle/jdks 里 .part 恒 0 字节">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

@@ -198,12 +198,12 @@
 <div class="lesson-body">
 <h2>Problem</h2><p>需求是「故意骑错一个路口，路线应该几秒内更新」，但真机试骑判断不了——误报是偶发的，试十次可能一次都碰不到，凭感觉调参只会来回摇摆。</p><h2>Root Cause</h2><p>偏航检测有一个<strong>几何下限</strong>：45° 转弯要骑到离路线 30m 才算偏航，按 15km/h 沿直行方向得骑 42m ≈ <strong>10 秒</strong>；垂直走错（90°）约 7 秒。这不是代码慢，是「必须骑出足够距离才能确认偏航」的物理约束。降阈值能更快，但开始误报。</p><h2>Fix</h2><p>写离线仿真 <code>tools/nav-reroute-sim/</code>，用真实录制的三份 GPS（473 / 400 / 1226 点）跑参数网格，把「误报」和「触发时间」同时量出来：</p><table><thead><tr><th>参数</th><th>触发中位</th><th>路线偏 15m 时</th></tr></thead><tbody><tr><td>35m/2点/无精度门限</td><td>10~19s</td><td>不报</td></tr><tr><td><strong>50 立即 / 30 两点 / 精度≤35</strong></td><td><strong>9~12s</strong></td><td><strong>不报（最大偏离 23.5m）</strong></td></tr><tr><td>40 立即 / 20 两点 / 精度≤30</td><td>7~8s</td><td>FAIL 2/3 份数据误报</td></tr><tr><td>45 立即 / 25 两点 / 精度≤30</td><td>8~10s</td><td>不报但只剩 1.5m 余量</td></tr></tbody></table><p>试过但否掉的判据：航向判据（GPS 航向 vs 路线方位角 &gt;75° 连续 3~5 秒）正常骑行 2~3 次/趟误报；进度停滞判据（4 秒内进度只涨位移 35%）在路线偏 8m 时误报 1~3 次；「只找剩余路段」与整条路线找最近点实测完全等价，不值得加状态。</p><p>体感上的「变快」主要来自另外两件事：旧路线不再被清空、SDK 轻量重算比完整算路快。</p><h2>Verification</h2><pre><code class="language-bash">swiftc BMSiOS/Geo/Geo.swift tools/nav-reroute-sim/main.swift -o &lt;PATH&gt; &amp;&amp; &lt;PATH&gt;</code></pre><p>预期：路线整体平移 15m 时误报 0；故意偏航触发时间中位 9~12 秒。</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/偏航阈值是几何下限不能再靠调参变快离线仿真实测5030精度35-是上限.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/off-route-threshold-is-geometric-floor-tuning-cannot-help.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
-  <li><a href="/lessons/amapnavirideviewcameradegree-在锁车态不生效导航图面一直是斜的-3d/">AMapNaviRideView.cameraDegree 在锁车态不生效：导航图面一直是斜的 3D</a><span class="n">mobile</span></li>
-  <li><a href="/lessons/偏航重算用-calcroute-会每次从新起点重新规划旧路线瞬间消失像重新开始导航/">偏航重算用 calcRoute 会「每次从新起点重新规划」：旧路线瞬间消失，像重新开始导航</a><span class="n">mobile</span></li>
-  <li><a href="/lessons/进导航后相机跳到北京天安门视图创建时还没有定位lastknown-只在导航中才赋值/">进导航后相机跳到北京天安门：视图创建时还没有定位，lastKnown 只在导航中才赋值</a><span class="n">mobile</span></li>
   <li><a href="/lessons/高德-ios-sdk-showgreyafterpass-默认-no已走路段不置灰看起来像导航没启动/">高德 iOS SDK showGreyAfterPass 默认 NO：已走路段不置灰，看起来像「导航没启动」</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/amapnavirideviewcameradegree-在锁车态不生效导航图面一直是斜的-3d/">AMapNaviRideView.cameraDegree 在锁车态不生效：导航图面一直是斜的 3D</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/进导航后相机跳到北京天安门视图创建时还没有定位lastknown-只在导航中才赋值/">进导航后相机跳到北京天安门：视图创建时还没有定位，lastKnown 只在导航中才赋值</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/偏航重算用-calcroute-会每次从新起点重新规划旧路线瞬间消失像重新开始导航/">偏航重算用 calcRoute 会「每次从新起点重新规划」：旧路线瞬间消失，像重新开始导航</a><span class="n">mobile</span></li>
   <li><a href="/lessons/mamaptypenavinight-挂在普通-mamapview-上白屏只剩左下角-logo/">MAMapType.naviNight 挂在普通 MAMapView 上白屏，只剩左下角 logo</a><span class="n">mobile</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=偏航阈值是几何下限，不能再靠调参变快（离线仿真实测：50/30/精度35 是上限）">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>

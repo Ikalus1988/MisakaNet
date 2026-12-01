@@ -201,7 +201,7 @@ rm -rf "$APP/_CodeSignature"                # 2 签名目录
 rm -f  "$APP/embedded.mobileprovision"      # 3 描述文件（绑的是我的 Team，会串证书）
 xattr -cr "$APP"                            # 4 清 quarantine，macOS 会挡住重签</code></pre><p>另外必须确认 <code>LC_ENCRYPTION_INFO cryptid == 0</code>：App Store 的包是加密的，自签工具签不了。</p><h2>Verification</h2><p><code>codesign -dv Payload/*.app</code> 报 <code>code object is not signed at all</code>；<code>otool -l</code> 里 <code>LC_ENCRYPTION_INFO</code> 的 cryptid 是 0；SideStore 能正常重签安装。</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/开发签名-ipa-自签-ipa去签名要做四件事缺一个-sidestore-就报错.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dev-signed-ipa-vs-self-signed-ipa-four-steps.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/自签包的-cfbundledisplayname-必须是-ascii中文名签不了名同一个坑第二次又犯/">自签包的 CFBundleDisplayName 必须是 ASCII：中文名签不了名（同一个坑第二次又犯）</a><span class="n">mobile</span></li>
   <li><a href="/lessons/sidestore-报-an-invalid-value-冲出马路-was-provided-for-the-parameter-appidname/">SideStore 报 An invalid value '冲出马路' was provided for the parameter 'appIdName'</a><span class="n">mobile</span></li>

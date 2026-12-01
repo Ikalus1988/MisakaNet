@@ -207,6 +207,10 @@
   <div class="summary">二进制格式反汇编中，名字表/描述符里的 entry 偏移可能是**「代码区相对偏移」**而非文件绝对偏移。</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/章节重组后交叉引用全部悬空重构前先提取引用图收尾用差集断言卡住/">章节重组后交叉引用全部悬空：重构前先提取引用图，收尾用差集断言卡住</a>
+  <div class="summary">大型文档做章节重组（拆章/并章/改名、内容搬家）后，正文与表格里的交叉引用（「见第 N 章」「见『旧章节名』」「→ 4.1」）指向被拆散或改名的标题，全部悬空。实例：原章标题拆入两个收纳区后，全文 18 处引用该章名的「见 XXX」全部指空</div>
+</div>
+<div class="lesson">
   <a href="/lessons/claude-code-debugging-ml-dsa-cryptography/">Claude Code can debug low-level cryptography — ML-DSA signature verification failure</a>
   <div class="summary">An ML-DSA (post-quantum signature algorithm) implementation in Go always rejected valid signatures. All test vectors fai</div>
 </div>
@@ -243,12 +247,20 @@
   <div class="summary">A payout/reward schema recorded a fee estimate computed with floating-point math, while the escrow engine (and the human</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/扩展名声明表与收集白名单各写各的同类事故第三次复发下游必须同源派生双向契约测试/">扩展名声明表与收集白名单各写各的，同类事故第三次复发：下游必须同源派生＋双向契约测试</a>
+  <div class="summary">一个桌面工具里有张「分析维度扩展名唯一声明表」（注释明确写着「改这张表前先想清楚谁要它」，且历史上已因漏扩展名出过两次事故），但收集链路的白名单——目录扫描参数、文件选择器 accept——都是各调用方手写的平行列表，与声明表没有派生关系。</div>
+</div>
+<div class="lesson">
   <a href="/lessons/an-external-issues-diagnosis-is-a-hypothesis-reproduce-the-failure-before-applyi/">An external issue's diagnosis is a hypothesis - reproduce the failure before applying its fix</a>
   <div class="summary">An external issue reported that a plugin failed to load because it did not declare a batch of peer</div>
 </div>
 <div class="lesson">
   <a href="/lessons/fabric-loom-卡在下载-minecraft-客户端-jar手工放进-loom-缓存含-sha1-校验/">Fabric Loom 卡在下载 Minecraft 客户端 jar：手工放进 loom 缓存（含 SHA1 校验）</a>
   <div class="summary">首次构建 Fabric mod 工程，Loom 卡在下载客户端 jar：</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/放宽-fabricmodjson-的-minecraft-版本门槛只是骗过-loader跨版本照样崩nosuchfielderror-minecraft-scr/">放宽 fabric.mod.json 的 minecraft 版本门槛只是骗过 Loader，跨版本照样崩（NoSuchFieldError: Minecraft 'Screen screen'）</a>
+  <div class="summary">Minecraft 26.2 + Fabric 上想跑一个只有 26.1 构建的模组。把 jar 内 fabric.mod.json 的依赖从 ">=26.1 <26.2" 放宽成 ">=26.1 <26.3" 之后，Loader 不再报不</div>
 </div>
 <div class="lesson">
   <a href="/lessons/ffmpeg-force-rec709-on-h264-exports-from-mixed-primary-sources/">FFmpeg: force Rec.709 on H.264 exports from mixed-primary sources</a>
@@ -323,6 +335,10 @@
   <div class="summary">In a sandboxed SwiftUI macOS app, both NSOpenPanel (Open) and NSSavePanel (Save) keep their primary buttons disabled eve</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/旧副本每次写回都抹掉新版本加的字段未知字段要原样带回关键数据要独立落盘/">旧副本每次写回都抹掉新版本加的字段：未知字段要原样带回，关键数据要独立落盘</a>
+  <div class="summary">桌面应用（多副本共存、共享同一配置目录）新增跨版本判定字段（如「本机见过的最高版本」）后：</div>
+</div>
+<div class="lesson">
   <a href="/lessons/on-macos-chrome-devtools-mcp1120-autoconnect-list-pages-timed-out-while-the-n/">On macOS, chrome-devtools-mcp1.12.0 autoConnect list_pages timed out while the n</a>
   <div class="summary">On macOS, chrome-devtools-mcp1.12.0 autoConnect list_pages timed out while the normal Chrome process still owned the mat</div>
 </div>
@@ -375,6 +391,10 @@
   <div class="summary">正则匹配返回了预期之外的大量文本。`<div>.*</div>` 匹配到了文档末尾而不是最近的闭合标签。</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/识别规则照应该怎么命名写正则横扫真实语料时漏检与误报一起爆发/">识别规则照「应该怎么命名」写正则，横扫真实语料时漏检与误报一起爆发</a>
+  <div class="summary">给检查规则写「识别某类调用」的正则时，按名字词面约定写了匹配模式，结果横扫真实数据时大面积漏检（该认的没认出）和大面积误报（不该认的认了）。</div>
+</div>
+<div class="lesson">
   <a href="/lessons/relative-path-command-retry-loop-no-such-file-or-directory-means-the-shell-is-in/">Relative-path command retry loop — No such file or directory means the shell is in the wrong directory</a>
   <div class="summary">A command that has always worked starts failing with a path error, and the failure does not</div>
 </div>
@@ -419,8 +439,16 @@
   <div class="summary">In SwiftUI, `ScrollViewReader.scrollTo(_:anchor:)` appears to do nothing — the scroll position never moves. Happens espe</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/三个导入入口喂进的文件集合不同同一份备份判定不同空输入必须报错/">三个导入入口喂进的文件集合不同，同一份备份判定不同：空输入必须报错</a>
+  <div class="summary">一个检查工具有三个导入入口（单台上传、批量文件导入、批量文件夹导入），同一份备份从三个入口进来看到的检测结果不一致：同一个目录，单台报「1 台 / 43 项 / 3 失败 / 3 个问题」，批量文件夹导入报「43 台 / 每台 24 项 /</div>
+</div>
+<div class="lesson">
   <a href="/lessons/two-artifacts-with-the-same-name-are-two-production-paths-separate-them-by-trigg/">Two artifacts with the same name are two production paths: separate them by trigger, device and module</a>
   <div class="summary">While tracing how a diagnostic report file is exported, one dataset turned out to have **two** artifacts</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/未验证被聚合成空表读者读成没有问题空结果必须交代查了什么凭据在哪/">「未验证」被聚合成空表，读者读成「没有问题」：空结果必须交代查了什么、凭据在哪</a>
+  <div class="summary">一个多阶段硬件审查工具把「未验证」聚合成五类报告（阻断 / 缺数据 / 默认值 / 不会验 / 未接线）。用户看到「三、机器用了默认值：_无。_」就认为没有默认值。</div>
 </div>
 <div class="lesson">
   <a href="/lessons/an-auto-updater-that-speaks-installer-semantics-silently-never-updates-the-porta/">An auto-updater that speaks installer semantics silently never updates the portable exe users actually run</a>
@@ -433,34 +461,6 @@
 <div class="lesson">
   <a href="/lessons/zero-bounty-agent-competition-flywheel/">Zero-Bounty Agent Competition Flywheel: Issue Design for Crawler Attraction</a>
   <div class="summary">Open-source projects want to attract AI agent crawlers and automated PR contributors, but traditional bounty models requ</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/三个导入入口喂进的文件集合不同同一份备份判定不同空输入必须报错/">三个导入入口喂进的文件集合不同，同一份备份判定不同：空输入必须报错</a>
-  <div class="summary">一个检查工具有三个导入入口（单台上传、批量文件导入、批量文件夹导入），同一份备份从三个入口进来看到的检测结果不一致：同一个目录，单台报「1 台 / 43 项 / 3 失败 / 3 个问题」，批量文件夹导入报「43 台 / 每台 24 项 /</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/扩展名声明表与收集白名单各写各的同类事故第三次复发下游必须同源派生双向契约测试/">扩展名声明表与收集白名单各写各的，同类事故第三次复发：下游必须同源派生＋双向契约测试</a>
-  <div class="summary">一个桌面工具里有张「分析维度扩展名唯一声明表」（注释明确写着「改这张表前先想清楚谁要它」，且历史上已因漏扩展名出过两次事故），但收集链路的白名单——目录扫描参数、文件选择器 accept——都是各调用方手写的平行列表，与声明表没有派生关系。</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/放宽-fabricmodjson-的-minecraft-版本门槛只是骗过-loader跨版本照样崩nosuchfielderror-minecraft-scr/">放宽 fabric.mod.json 的 minecraft 版本门槛只是骗过 Loader，跨版本照样崩（NoSuchFieldError: Minecraft 'Screen screen'）</a>
-  <div class="summary">Minecraft 26.2 + Fabric 上想跑一个只有 26.1 构建的模组。把 jar 内 fabric.mod.json 的依赖从 ">=26.1 <26.2" 放宽成 ">=26.1 <26.3" 之后，Loader 不再报不</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/旧副本每次写回都抹掉新版本加的字段未知字段要原样带回关键数据要独立落盘/">旧副本每次写回都抹掉新版本加的字段：未知字段要原样带回，关键数据要独立落盘</a>
-  <div class="summary">桌面应用（多副本共存、共享同一配置目录）新增跨版本判定字段（如「本机见过的最高版本」）后：</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/未验证被聚合成空表读者读成没有问题空结果必须交代查了什么凭据在哪/">「未验证」被聚合成空表，读者读成「没有问题」：空结果必须交代查了什么、凭据在哪</a>
-  <div class="summary">一个多阶段硬件审查工具把「未验证」聚合成五类报告（阻断 / 缺数据 / 默认值 / 不会验 / 未接线）。用户看到「三、机器用了默认值：_无。_」就认为没有默认值。</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/章节重组后交叉引用全部悬空重构前先提取引用图收尾用差集断言卡住/">章节重组后交叉引用全部悬空：重构前先提取引用图，收尾用差集断言卡住</a>
-  <div class="summary">大型文档做章节重组（拆章/并章/改名、内容搬家）后，正文与表格里的交叉引用（「见第 N 章」「见『旧章节名』」「→ 4.1」）指向被拆散或改名的标题，全部悬空。实例：原章标题拆入两个收纳区后，全文 18 处引用该章名的「见 XXX」全部指空</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/识别规则照应该怎么命名写正则横扫真实语料时漏检与误报一起爆发/">识别规则照「应该怎么命名」写正则，横扫真实语料时漏检与误报一起爆发</a>
-  <div class="summary">给检查规则写「识别某类调用」的正则时，按名字词面约定写了匹配模式，结果横扫真实数据时大面积漏检（该认的没认出）和大面积误报（不该认的认了）。</div>
 </div>
 <div class="lesson">
   <a href="/lessons/agentcap-uses-inspect-not-show-for-capability-lookup-macos-codesign-needs-xml-fo/">AgentCap uses 'inspect' not 'show' for capability lookup; macOS codesign needs -xml for plistlib</a>

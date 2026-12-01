@@ -198,13 +198,13 @@
 <div class="lesson-body">
 <h2>Problem</h2><p>虚拟控制器冷启动要 5-7 分钟；救援工具的引导等待窗只有 300s，超时报 SERVICES-NOT-REWRITTEN 并走断电重试——把还在正常慢引导的控制器杀掉。反复几轮后呈现「间歇性楔死」假象（有时能起、有时卡死），被误判为环境损坏，实际是工具自己在制造故障。</p><h2>Root Cause</h2><ol><li>超时阈值低于被观测对象的实际耗时分布（300s &lt; 实测 5-7min），且每次超时都当成失败；</li><li>超时后的处置是破坏性动作（断电重开）且不先验证目标是否其实已就绪——慢启动被误杀 → 新旧实例互撞 → 真崩溃，假象成真。</li></ol><h2>Fix</h2><ol><li>等待窗加长到覆盖实测分布（600s），阈值按观测到的 P99+ 余量定，不拍脑袋；</li><li>超时后<strong>先做一次非破坏性探活</strong>（对 HTTP RPC 发只读请求，两级判据 status==0x0 且 rpc&gt;0）：就绪即判成功（引导完成信号没等到 ≠ 服务没起来）；探活失败才允许破坏性处置；</li><li>失败文案改为「先只读体检确认死透再断电」，把破坏性动作从默认路径挪到确认之后。</li></ol><h2>Verification</h2><p>离线自检 7/7（含「旧文件不许假阳性」的 mtime 比较语义回归）；超时路径探活成功时返回 HTTP-READY 而不是失败；现场按此判据复核多轮慢引导均未再误杀。</p><p>自检 7/7；判据=services.txt mtime &gt; 基线（&gt; 不是 !=）且 HTTP 实答；超时探活成功返回 HTTP-READY</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/虚拟控制器冷启动要-5-7-分钟救援工具的引导等待窗只有-300s超时报.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/virtual-controller-cold-boot-5-7-minutes-rescue-wait-window-300s.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/引导超时窗太短会伪造间歇楔死慢启动被误判并误杀-虚拟工位引导在-300s-判定窗内未完成servicestxt-未重写被判定为楔死并被清理重试反/">引导超时窗太短会伪造『间歇楔死』：慢启动被误判并误杀 虚拟工位引导在 300s 判定窗内未完成（services.txt 未重写），被判定为楔死并被清理重试，反</a><span class="n">mcp</span></li>
   <li><a href="/lessons/杀进程前有安全校验用-queryfullprocessimagenamew-查镜像名与白名单比对防止-servicestxt-账本里的旧-pid-被系统复/">杀进程前有安全校验：用 QueryFullProcessImageNameW 查镜像名与白名单比对，防止 services.txt 账本里的旧 pid 被系统复</a><span class="n">windows</span></li>
   <li><a href="/lessons/a-csv-column-auto-mapper-fuzzy-header-alias-matching-silently-read-the/">A CSV column auto-mapper (fuzzy header alias matching) silently read the</a><span class="n">mcp</span></li>
-  <li><a href="/lessons/git-push-报-本机其实有可用凭据gh-的-keyring-token-是好的git-的-credential-helper-也正是/">`git push` 报： 本机其实有可用凭据：`gh` 的 keyring token 是好的，git 的 credential helper 也正是</a><span class="n">mcp</span></li>
-  <li><a href="/lessons/把服务端给的下一步调用参数原样转给-agent等于把用户已确认也交出去了-插件在一次检索零命中时会把服务端建议的下一步该调什么参数是什么一/">【把服务端给的「下一步调用参数」原样转给 Agent，等于把「用户已确认」也交出去了】 插件在一次检索零命中时，会把服务端建议的「下一步该调什么、参数是什么」一</a><span class="n">mcp</span></li></ul></div>
+  <li><a href="/lessons/用-bash-heredocpython-eof跑-python-补丁脚本批量修代码时补丁里的-n本意是给-py/">用 Bash heredoc（`python - <<'EOF'`）跑 python 补丁脚本批量修代码时，补丁里的 `\\n`（本意是给 py</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/背景-一个-intake-队列匿名报料-转成知识条目有一类报料结构上永远转不了-早期表单没有根因这一栏报料本身完整但没有可泛化的失败/">门禁跑了一半就退出 0：标签贴了但没人被问过</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=虚拟控制器冷启动要 5-7 分钟；救援工具的引导等待窗只有 300s，超时报 SERVICES-NOT-REWRITTEN 并走断电重试——把还在正常慢引导的控">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">
