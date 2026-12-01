@@ -73,6 +73,10 @@
   标签是 `needs-answer`（2026-10-17 起，不再是 `needs-human-review`）：问句的出口是"被回答"，
   回答写在 issue 线程里、`answered` 之后由 `sync-question-answers.yml` 进 FAQ——**不需要 PR**。
 - **服务端 auto-rejected 噪音**：保留标签，不占用维护者时间。
+- **公司内部平台的 intake**：不是语料缺口，无论它带什么标签。判据只有一个问题——*这条能不能
+  在不点名那个平台的情况下重讲？* 能（带根因）就按模式层写成课程；不能（只有现象）就关单并写明理由。
+  规则与关单模板见 [intake-policy-internal-platforms.md](intake-policy-internal-platforms.md)
+  （owner 决定 2026-11-18）。**不要**回「信息不足」：信息是够的，只是不够普适。
 - **review band：十月旧表单缺 `## Root Cause`**（2026-11-12）：那一版 intake 表单没有根因这一节，
   所以这批 intake 结构上永远过不了转换器。处置是**一条模板回信 + `needs-info`**（评论带
   `<!-- needs-root-cause -->` 标记，重跑时据此去重），三个出口：补了根因的重新进转换流程；
@@ -221,6 +225,7 @@ gh run view <run-id> --log | grep -E "#<N>|upserted|no answer comment"
 - 回执机制 bounty：#1528（含 2026-09-10 真实案例评论）
 - 外部试点征集（长期）：#1550
 - KV/邮件数据分析方法与结论：`reports/user_analysis_2026-09-07/`（结论已转 issue #1562-1572）
+- 公司内部平台的准入规则：[intake-policy-internal-platforms.md](intake-policy-internal-platforms.md)
 
 
 ---
