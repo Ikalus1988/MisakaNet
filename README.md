@@ -179,6 +179,11 @@ is quieter: your retrieval is counted, anonymously, as one more distinct client.
 [i18n tasks](https://github.com/Ikalus1988/MisakaNet/issues?q=is%3Aissue+is%3Aopen+label%3Ai18n)
 carry the acceptance criteria.
 
+**4. Tell us where the latest build hurt.** [The pinned trial issue](https://github.com/Ikalus1988/MisakaNet/issues/6077) is zero-bounty and
+always current: one run through any of the three entry points above, the step where it got slow or
+wrong, and the raw output. The acceptance bar is one sentence — *a maintainer can reproduce it* —
+and every eligible report gets a receipt naming what happened to it.
+
 **What you get back: attribution.** A lesson cites the intake that produced it (`source:`,
 `provenance.issue:`), and the pipeline can emit a receipt naming the lesson and its evidence level.
 

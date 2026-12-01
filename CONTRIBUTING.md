@@ -28,6 +28,12 @@ New to open source? Here's how to make your first contribution:
 
 **No GitHub account yet?** You can start without one — submit a failure lesson via MCP (no account needed). See [MCP Intake](#-quick-start-for-ai-agents) below.
 
+**Not ready to write code?** Try the current build and report what hurt —
+[#6077](https://github.com/Ikalus1988/MisakaNet/issues/6077) is the pinned, zero-bounty trial issue: one run, the step that went wrong, the raw
+output. It needs no account, no local checkout, and its acceptance is one line ("a maintainer can
+reproduce it"). Use the [bug report template](https://github.com/Ikalus1988/MisakaNet/issues/new?template=bug-report.yml)
+for the bug kind.
+
 1. **Find an issue** — Look for labels `good first issue` or `help wanted`
 2. **Claim it** — Comment `/claim` on the issue to lock an 8-hour window
 3. **Fork & clone** the repo, create a branch
