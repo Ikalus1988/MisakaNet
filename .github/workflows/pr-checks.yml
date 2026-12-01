@@ -269,6 +269,31 @@ jobs:
             exit 1
           fi
 
+      # ── Secret Scan (gitleaks, whole tree) ──
+      # Issue #2741: between them the two scanners above read six directories, and twenty
+      # top-level directories had no secret scanning in CI at all — `tests/`, `packages/`,
+      # `data/`, `misakanet/`, `integrations/`, `skills/` … This is the third-party scanner the
+      # repository already trusts locally (`.pre-commit-config.yaml`), run over the checkout, so
+      # CI and a contributor's hook now answer the same question instead of two different ones.
+      #
+      # The binary is pinned AND checksum-verified. A moving `latest` would mean this required
+      # check silently changes its rules whenever upstream cuts a release — the same reason every
+      # action in this repository is pinned to a SHA.
+      - name: Secret Scan (gitleaks)
+        run: |
+          set -euo pipefail
+          VERSION=8.30.1
+          SHA256=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+          URL="https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          curl -sSL -o "$RUNNER_TEMP/gitleaks.tar.gz" "$URL"
+          echo "${SHA256}  ${RUNNER_TEMP}/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          echo "running: $("$RUNNER_TEMP/gitleaks" version)"
+          # `dir` is the working tree, not the history: a history scan must be scoped by date or
+          # it re-reports what was acceptable when it was committed. `--exit-code 1` makes a
+          # finding block the merge; `--redact` keeps the value out of a public log.
+          "$RUNNER_TEMP/gitleaks" dir . --config .gitleaks.toml --exit-code 1 --redact -v
+
       # ── Security Checks (full scope, non-blocking advisory) ──
       - name: Security Advisory Checks
         if: steps.scope.outputs.scope == 'full'

@@ -90,7 +90,9 @@ def test_freshness_boosts_reach_compute_freshness():
 
 # ── (2) heal --write must not persist the raw log body ───────────────────────────────────────────
 
-SECRET_MARKER = "AKIA_HEAL_SECRET_MARKER_9f3a"
+# Built from parts: an `AKIA` prefix is an AWS access key to every scanner, and this is a
+# marker whose whole job is to prove it does *not* reach the log (issue #2741).
+SECRET_MARKER = "AKIA" + "_HEAL_SECRET_MARKER_9f3a"
 
 
 def _heal_env(monkeypatch, tmp_path):

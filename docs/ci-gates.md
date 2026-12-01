@@ -22,7 +22,7 @@ Read that way on 2026-09-29, the gates that block a merge are the rows below —
 | **test (ubuntu-latest, 3.11)** | `ci-cross-platform.yml` | The pytest suite on the `ubuntu-latest` + 3.11 leg of that workflow's matrix — every other Linux/macOS leg is *not* required, so none of them can hold a merge |
 | **test (windows-latest, 3.11)** | `ci-cross-platform.yml` | Required since 2026-11-01. The same suite on the platform most of this project's users run, at the Python floor the package now requires (3.0.0 is `>=3.11`). One leg, not three: the 3.12/3.13 Windows legs still report and still do not block |
 | **gate** | `lesson-gate.yml` | The lesson gate (structure, quality, injection). It deliberately has **no `paths:` filter**, because a required check that sometimes does not run blocks every PR that does not trigger it (#1920) |
-| **audit** | `pr-checks.yml` | The audit verdict: DCO audit, secret scan (`scripts/check_worker_secrets.py`), dependency audit, the worker `node --test` suite, and a `pytest --cov-fail-under=20` run. This is the job that turns a test failure into a blocked merge |
+| **audit** | `pr-checks.yml` | The audit verdict: DCO audit, secret scan (three scanners: `scripts/check_worker_secrets.py`, `scripts/check_published_secrets.py`, and pinned `gitleaks` over the whole tree since #2741), dependency audit, the worker `node --test` suite, and a `pytest --cov-fail-under=20` run. This is the job that turns a test failure into a blocked merge |
 
 Two notes on **what those commands actually measure** (both fixed 2026-10-02 after an audit found the
 gates naming scope they did not have):

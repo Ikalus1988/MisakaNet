@@ -37,7 +37,9 @@ class TestRedactText:
         assert "ghp_" not in result
 
     def test_slack_token(self):
-        result = redact_text("slack: xoxb-1234567890-1234567890123-abc")
+        # Built from parts, not exempted: an `xoxb-` allowlist entry would have exempted
+        # every real Slack token along with this fixture (issue #2741).
+        result = redact_text("slack: " + "xoxb-" + "1234567890-1234567890123-abc")
         assert "[REDACTED:slack_token]" in result
 
     def test_generic_api_key(self):
@@ -206,7 +208,12 @@ class TestInvalidJSON:
 
 class TestDuplicateLike:
     def test_repeated_secrets_each_redacted(self):
-        record = {"message": "key1: ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghij12 key2: ghp_XYABCDEFGHIJ1234567890abcdefghij12345678"}
+        # Built from parts: this fixture is two *different* tokens, and writing either one
+        # whole makes gitleaks' github-pat rule report the test that proves redaction works
+        # (measured 2026-12-01, issue #2741).
+        first = "ghp_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghij12"
+        second = "ghp_" + "XYABCDEFGHIJ1234567890abcdefghij12345678"
+        record = {"message": f"key1: {first} key2: {second}"}
         safe = redact_payload(record)
         assert safe["message"].count("[REDACTED:") >= 2
 

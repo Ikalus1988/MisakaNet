@@ -9,7 +9,12 @@ Two defects, the same shape, found by #2684:
 * The scope was `workers/` alone, so a credential in a workflow or a maintenance script was never
   read at all. Measured before widening (`.github/` 94 files, `scripts/` 161 files, **0 findings**),
   and `packages/`/`tests/` measured at 15 — all deliberate redaction fixtures, which need an
-  allowlist that does not exist yet, so they are still out.
+  allowlist that does not exist yet, so they are still out **of this scanner**.
+
+Since 2026-12-01 they are not out of *CI*: `gitleaks` runs over the whole tree in the same job
+(issue #2741, `tests/test_gitleaks_runs_in_ci.py`), so a credential in `tests/` or `packages/` is
+read by the upstream rule set instead of by these hand-written patterns. The two are complements:
+one is fast and covers six directories, the other is exhaustive and costs a pinned binary.
 
 The existing tests in `test_published_secrets_scan.py` cover the *prose* gate's patterns and the CI
 wiring. Neither belongs here: this is about which files get collected. The real tree cannot answer
