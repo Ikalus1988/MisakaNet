@@ -59,6 +59,17 @@ python3 scripts/queue_lesson.py \
 python3 misakanet/scripts/bulk_import_lessons.py wizard 你的节点名
 ```
 
+## 试用最新版并报回摩擦（零赏金）
+
+不是所有人都想写代码。如果你刚把 MisakaNet 接进某个客户端，**"哪一步最别扭"本身就是最有用的报告**：
+[#6077](https://github.com/Ikalus1988/MisakaNet/issues/6077) 是长期置顶的试用招募（`zero-bounty`），收两类东西——
+
+- **新用户旅程**：从决意试一下到第一次拿到课程，几步、每步多久、卡在哪、那一步的原始报错；
+- **bug 报告**：版本三件套（端点 `commit_sha` / 包版本 / 插件市场版本）+ 最小复现 + 原始输出。
+
+验收判据只有一条：**维护者能按你写的步骤复现一次**。合格的在 24–48 小时内给回执（修 / 不修 / 已重复）。
+脱敏是硬要求：token → `<REDACTED>`、家目录 → `<PATH>`、内网地址 → `<host>`。
+
 ## 贡献流程
 
 1. **每次有价值的对话结束时**，自问"有什么值得跨节点共享？"
