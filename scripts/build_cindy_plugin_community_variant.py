@@ -46,7 +46,7 @@ TARGET = REPO / ".cindy-plugin-community"
 #: The community channel's version line. Deliberately offset from the official one (1.6.x) so the
 #: two channels never take the same version slot on the same plugin id. Bump it when the community
 #: package is published; keep it below the official line.
-COMMUNITY_VERSION = "1.5.31"  # 1.5.15 / 1.5.28 被审核退回（版本号已烧掉）→ 这一版走 1.5.31
+COMMUNITY_VERSION = "1.5.32"  # 1.5.15 / 1.5.28 被审核退回（版本号已烧掉）→ 这一版走 1.5.32
 
 #: The community channel's own release story. The official package carries the official one.
 #: TODO（2026-11-29，用户决定「以后版本顺手带上」）：1.5.25 是带着旧文案提审的
@@ -54,10 +54,16 @@ COMMUNITY_VERSION = "1.5.31"  # 1.5.15 / 1.5.28 被审核退回（版本号已�
 #:  但那个工作流已经被删掉——发布者私钥只在本机，不能进 CI）。下一次提审时顺手改掉这一句，
 #: 不要为它单独提一个版本。源码里的文案已经是对的，这份文案是给已提审的 1.5.25 留的账。
 COMMUNITY_RELEASE_NOTES = (
-    '把「写了一半的文件被空状态覆盖」这个洞补到最后一个文件上——本机的经验文件'
-    '（memory/local.json）。状态文件上一版已经补了；经验文件是**用户自己的排障经验**，'
-    '插件更新或重启时正好读到上一个实例写了一半的内容，就会被一份空状态覆盖掉，'
-    '经验就没了。现在读坏了就先不写盘，把原样留着。'
+    '会话归属改用**宿主铸的 session_context**，并把它要什么说清楚。'
+    '上一版靠「工具执行事件流里按 callId 反查」来认会话——但真机实测（22 个会话）发现：'
+    '**插件自己的工具调用根本不会出现在那条事件流里**（agentSearched = 0），所以那条路对插件自己是死的。'
+    '宿主其实有一个权威来源：声明 sessionContext 之后，宿主会把本次会话的标识与工作目录'
+    '（args.session_context）注入**每一次**工具调用——原生调用和经 MCP 桥的调用都算。'
+    '这一版声明该能力并改用它：归属不再猜，A 层的项目分片也改用宿主给的工作目录（不再从命令里推）。'
+    '同时「agent 自己查过」这个标记也移到了工具调用处理里（等事件流是等不到的）。'
+    '说明里写清楚了宿主会交给插件什么：本次会话的标识与工作目录，只在本机，用来把经验归到正确的会话与项目。'
+    '真机实测：零命中的那次检索，草稿准确地落在发起它的那个会话里（22 个会话里只有那一个带草稿），'
+    '工作目录是 D:/MD（宿主给的，不是猜的）。'
     '**从市场装的版本会自动更新；从 .cindy 文件装的会在插件里收到更新提示**。版本号继续与官方通道错开。'
 )
 

@@ -1,6 +1,6 @@
 {
   "name": "MisakaNet Failure Memory",
-  "description": "MisakaNet lessons in your chat: check before re-debugging. Queries are read-only and only reach misakanet.org; submit_intake publishes a GitHub issue (only after you confirm). Your fixes stay on this machine: credentials filtered, nothing saved without a known project, notes go to the chosen model.",
+  "description": "MisakaNet lessons in your chat: check before re-debugging. Read-only queries to misakanet.org; submit_intake publishes a GitHub issue (only after you confirm). The host gives the plugin this session id and working directory (local only); your notes stay here, filtered, for the model you pick.",
   "whenToUse": "Use it on an error, CI failure, build failure or tool crash, to check whether a public lesson exists; to look up past failures for a stack or platform; or to find out whether a previous question was answered. Before a risky operation (migration, bulk import), ask me for a read-only risk check.",
   "tools": {
     "misakanet_search": {
