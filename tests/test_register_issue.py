@@ -186,7 +186,9 @@ def test_the_comment_omits_the_count_when_it_could_not_be_read():
 
 def test_a_credential_in_the_text_is_refused():
     with pytest.raises(ri.RegisterError) as e:
-        ri.refuse_credentials("here is your token: mcp_AbCdEf12345")
+        # Built from parts: the subject is a credential-shaped string, so the literal must not
+        # be one (issue #2741).
+        ri.refuse_credentials("here is your token: " + "mcp_" + "AbCdEf12345")
     assert "public" in str(e.value)
 
 

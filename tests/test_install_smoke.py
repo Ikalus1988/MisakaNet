@@ -321,8 +321,16 @@ BOOT_HTML = (
 
 def test_the_probe_reads_the_url_the_host_prints():
     """The printed URL *is* the startup check: no line means the host never listened."""
-    line = "dsh web: http://127.0.0.1:33639/?token=R6qStSExKVK_DPWA6UcUUOuEtmJTWaTyAdnmbBSeX08"
-    assert parse_web_url(line) == "http://127.0.0.1:33639/?token=R6qStSExKVK_DPWA6UcUUOuEtmJTWaTyAdnmbBSeX08"
+    # Built from parts, like every other synthetic credential here: the whole point of this
+    # fixture is a `?token=` value, and a contiguous one makes every secret scanner in the
+    # world report it (gitleaks' generic-api-key rule, measured 2026-12-01).
+    # Concatenated rather than interpolated: the repository's own scanner-rule test
+    # (`tests/test_scanner_secret_patterns.py`) reads whole files, comments included, and flags
+    # `token=<quoted value of 8+ characters>` — so the quote has to follow a `+`, not the `=`,
+    # and the variable name must not end in `token` either (that is the same inline assignment).
+    url_token_probe = "R6qStSExKVK_" + "DPWA6UcUUOuEtmJTWaTyAdnmbBSeX08"
+    line = "dsh web: http://127.0.0.1:33639/?token=" + url_token_probe
+    assert parse_web_url(line) == "http://127.0.0.1:33639/?token=" + url_token_probe
     assert parse_web_url("initialized profile web") is None
 
 

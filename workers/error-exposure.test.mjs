@@ -27,7 +27,9 @@ const TOKEN = testToken('error-exposure');
 // reported by the plugin-scanner's secret patterns (see
 // tests/test_scanner_secret_patterns.py) — the third time today that writing a
 // credential-shaped string, even to test for its absence, was itself the problem.
-const SECRET_MARKER = 'INTERNAL-SECRET-MARKER-7f3a9c';
+// Built from parts: this constant exists to prove a marker does *not* reach the client, and
+// a contiguous one is itself a finding for every secret scanner (issue #2741).
+const SECRET_MARKER = 'INTERNAL-SECRET-' + 'MARKER-7f3a9c';
 const INTERNAL = 'D1_ERROR: no such table: lessons at prepare (/home/runner/work/x.js:42) '
   + `api_key=${SECRET_MARKER}`;
 

@@ -2037,7 +2037,9 @@ test('an entry whose text still looks like a credential is dropped entirely', as
   // 脱敏之后仍然像凭据的，整条丢掉——宁可没有这条经验。
   const load = await loadPlugin({ respond: () => ({ results: [] }) });
   await toolEvent(load, 's-residue', 'tool_use', {
-    toolUseId: 'r1', toolName: 'bash', input: { command: 'cd "C:/proj" && export KEY=9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c' },
+    toolUseId: 'r1', toolName: 'bash', // Split, not one literal: the fixture's subject is that this key-shaped value is dropped
+    // after redaction, and a contiguous 32-hex literal is a finding on its own (issue #2741).
+    input: { command: 'cd "C:/proj" && export KEY=' + '9f8a7b6c' + '5d4e3f2a1b0c9d8e7f6a5b4c' },
   });
   await toolEvent(load, 's-residue', 'tool_result', { summary: 'exit code 1', toolUseIds: ['r1'] });
   await toolEvent(load, 's-residue', 'tool_use', {

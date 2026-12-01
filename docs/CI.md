@@ -159,6 +159,7 @@
 | lesson-gate / lesson-quality 红 | lesson 命名/结构/质量不达标 | 本地 `python3 scripts/check_lesson_quality.py` 与 `python3 scripts/validate_lessons.py` 复现后修改 |
 | pr-shape-guard 红 | PR 改动形状/单次意图不合规 | 读 guard 输出；保持 PR 单主题、避免大杂烩提交 |
 | lesson-security 红 | lesson 内含疑似密钥/危险模式 | 本地 `gitleaks git --pre-commit --config .gitleaks.toml` 复现；参考 `docs/cloudflare-waf/` 与 SECURITY.md |
+| Secret Scan (gitleaks) 红 | 全树里出现了凭据形状的字符串（不是 `workers/`·`docs/`·`lessons/` 那六个目录，而是**整棵树**） | 本地用同一份配置复现：`gitleaks dir . --config .gitleaks.toml --redact -v`。**先判断它是不是真的**：多数命中是测试夹具或公共数据（EVM 地址、词表里的 slug）。修法优先级：把合成 token 拆开拼（`"ghp_" + "A" * 36`）> 在 `.gitleaks.toml` 加**值形状**正则。**不要**加 `paths` 条目——那是整目录豁免，`tests/test_gitleaks_runs_in_ci.py` 会阻止它 |
 | CodeQL 红 | 静态分析告警（security-extended） | 看告警路径；.github/codeql/codeql-config.yml 记录了已知误报与排除理由 |
 | sync-d1 红 | D1/远端同步失败（配额/凭据/网络） | `workflow_dispatch` 重跑；检查 `CF_API_TOKEN` 与 D1 database_id |
 | update-lessons 红/无提交 | lessons.json 无变化则跳过提交是**预期** | 需要强制刷新时 `workflow_dispatch` 触发 |

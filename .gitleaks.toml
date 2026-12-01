@@ -4,14 +4,27 @@ title = "MisakaNet gitleaks configuration"
 [extend]
 useDefault = true
 
-# MisakaNet allowlist: intentional false positives.
-# - lessons/hook-raw archives contain redacted incident transcripts (REDACTED placeholders)
-# - tests/test_intake_redaction.py uses masked fixtures (ghp_ABCDEF***)
-# NOTE (2026-08-30): docs/index.html allowlist removed — the hardcoded Feishu
-# webhook was replaced by a server-side Worker proxy (/api/fallback-register);
-# the file must stay scanner-clean from now on.
+# ── The allowlist: value-shaped, never path-shaped (2026-12-01, issue #2741) ──────────────────
+#
+# This file is used twice: by the local `pre-commit` hook and by the `Secret Scan (gitleaks)`
+# step in `.github/workflows/pr-checks.yml`, which scans the whole tree — every top-level
+# directory, not the six the two hand-written scanners cover.
+#
+# Two rules for anything added below, and `tests/test_gitleaks_runs_in_ci.py` enforces both:
+#
+#   1. **No `paths` / `files` entries.** A path exemption is scoped to a directory, so one stale
+#      entry keeps exempting every future line in it — that is the hole #2741 refused to build.
+#      A regex here is matched against the *secret* (`regexTarget = "secret"`), so it can only
+#      exempt values of a particular shape.
+#   2. **Narrow enough that a real credential cannot match it.** Each pattern below is written
+#      with the arithmetic that makes it safe, and the test plants a realistic credential of the
+#      same family to prove the pattern does not swallow it.
+#
+# The 19 findings this run produced on 2026-12-01 were three shapes: 8 test fixtures (fixed in
+# place by building the synthetic token from parts — no exemption), 6 public on-chain addresses,
+# and 5 lowercase slugs out of the generated vocabulary. The last two are the two regexes below.
 [allowlist]
-description = "MisakaNet intentional false positives (test fixtures, redacted placeholders, CSS)"
+description = "Value shapes that are not credentials. No path entries on purpose — see above."
 paths = [
 ]
 regexTarget = "secret"
@@ -20,5 +33,24 @@ regexes = [
     '''\*''',                    # masked fixtures like ghp_ABCDEF***
     '''token_hex''',             # Python secrets.token_hex() API call
     '''REPLACE_WITH''',
-    '''xoxb-''',                 # test slack fixture
+    # `xoxb-` used to sit here, and it was a hole: the Slack rule reports tokens that start
+    # with exactly that prefix, so an unanchored `xoxb-` exemption swallowed **every real
+    # Slack bot token**. The fixture it was added for is built from parts instead.
+
+    # A public on-chain address. An EVM address is 20 bytes = 40 hex characters and is public by
+    # construction; the private key is 32 bytes = 64 hex characters, which this pattern cannot
+    # match (it is anchored, so the length has to be exactly 40 plus the `0x`).
+    # Found in: lessons/contrib/onchain-payout-preflight-checklist.md and the page generated from
+    # it — the lesson's subject is the exact USDC contract an agent must check before signing.
+    '''^0x[0-9a-fA-F]{40}$''',
+
+    # A lowercase, hyphen-separated slug: at least four segments, no uppercase, no underscore.
+    # Found in: data/public-vocabulary.json, which is generated from lesson titles and file names
+    # (`cloudflare-email-worker-registration-tra`, `lesson-16-aws-ecs-high-resolution-metric`) —
+    # the Cloudflare rule matches 37-character alphanumerics, and a slug is one.
+    # Why a real token cannot match: Cloudflare API tokens are 40 characters of [A-Za-z0-9_-]
+    # drawn at random. For one to match this pattern it would need no uppercase (P ≈ (26/64)^40)
+    # *and* at least three hyphens at segment boundaries (P < 1e-6 on its own), so the joint
+    # probability is around 1e-18 — and it would still have to survive the rule's own checks.
+    '''^[a-z0-9]+(-[a-z0-9]+){3,}$''',
 ]
