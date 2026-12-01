@@ -21,7 +21,7 @@ const FETCH_TIMEOUT_MS = 45000;
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.5.31';
+const PLUGIN_VERSION = '1.5.32';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -2536,12 +2536,21 @@ async function handleToolCall(msg) {
   const tool = msg.tool;
   // 这次调用属于哪个会话（宿主不发 sessionId，靠事件流按 callId 记）。
   const sessionId = sessionOfCall(callId, msg && msg.sessionId);
-  // 宿主铸的会话上下文（声明 sessionContext 才有）：工作目录是 A 层分片的权威依据。
+  // 宿主铸的会话上下文（声明 sessionContext 才有）：**唯一可靠的会话归属**。
+  // 实测（2026-12-01）：工具执行事件流里**根本没有插件自己的工具调用**（22 个会话里
+  // agentSearched = 0），所以靠事件流反查 callId 这条路对插件自己的工具是不通的；
+  // 宿主铸的 session_context 才是那次调用到底属于哪个会话的答案。
   const sessionContext = msg && msg.args ? msg.args.session_context : null;
-  if (sessionContext && typeof sessionContext === 'object' && sessionContext.workdir_is_local === true && sessionId) {
+  const contextSessionId = sessionContext && typeof sessionContext === 'object'
+    ? asString(sessionContext.session_id)
+    : '';
+  const ownerSessionId = contextSessionId || sessionId;
+  rememberCallSession(callId, ownerSessionId);
+  if (sessionContext && typeof sessionContext === 'object' && sessionContext.workdir_is_local === true && ownerSessionId) {
     const state = await readCheckpointState();
-    const session = state.sessions[sessionId];
-    if (session) noteSessionScope(session, sessionContext.workdir, []);
+    const session = state.sessions[ownerSessionId] || (state.sessions[ownerSessionId] = {});
+    // 宿主铸的工作目录是 A 层分片的权威依据（不用再从命令里猜项目根）。
+    noteSessionScope(session, sessionContext.workdir, []);
   }
   const args = msg.args || {};
   // 外发工具的失败路径必须区分三态，所以要知道这次调用是不是外发。
@@ -2559,6 +2568,21 @@ async function handleToolCall(msg) {
       }
       const payload = await callReadTool(TOOLS.misakanet_search, searchArgs, callId);
       const shaped = shapeSearch(payload, searchArgs);
+      // 「agent 自己查过」→ 轮末不再提醒它去查一次。
+      // **这一步必须在工具调用处理里做**：工具执行事件流里根本没有插件自己的工具调用
+      // （实测：22 个会话里 agentSearched = 0），等事件流是等不到的。
+      if (ownerSessionId) {
+        try {
+          const state = await readCheckpointState();
+          const session = state.sessions[ownerSessionId] || (state.sessions[ownerSessionId] = {});
+          session.searched = true;
+          session.agentSearched = true;
+          session.searchDue = 0;
+          await writeCheckpointState(state);
+        } catch (error) {
+          /* 记不住也不影响检索结果 */
+        }
+      }
       // 命中就画一张卡（手机上比一段文字好读）。零命中不画：那种情况该由 agent 去问用户，
       // 一张空卡只会让人以为出错了。
       if (Number(shaped.count) > 0) {
@@ -2577,8 +2601,8 @@ async function handleToolCall(msg) {
         const count = Number(shaped && shaped.count) || 0;
         if (count === 0) {
           const query = asString(args.query);
-          if (sessionId) {
-            await writeSessionOffer(sessionId, query);
+          if (ownerSessionId) {
+            await writeSessionOffer(ownerSessionId, query);
           } else {
             // 归属还没确定（事件流还没到）：先记着，等 callId → session 的映射出现再落盘。
             rememberPendingDraft(callId, query);
@@ -2727,7 +2751,7 @@ async function handleToolCall(msg) {
         irreversible: true,
       });
       // 真的发出去了 → 收掉**这个会话**的「要不要沉淀」备选（别去动别的会话的）。
-      markSessionSubmitted(sessionId);
+      markSessionSubmitted(ownerSessionId);
       const shaped = shapeIntake(payload);
       shaped.note =
         '用户已在确认卡上点了「确认提交」（宿主独占派发，票据一次性），内容已公开发布，发出后不可撤回。' +

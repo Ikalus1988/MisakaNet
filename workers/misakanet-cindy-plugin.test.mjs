@@ -2218,3 +2218,46 @@ test('a half-written experience file is not wiped by an empty state', async () =
   assert.ok(typeof raw === 'string' && raw.includes('s1'),
     'the damaged experience file must not be replaced by an empty state');
 });
+
+test('the host-minted session context attributes a plugin tool call', async () => {
+  // 插件自己的工具调用**不会**出现在工具执行事件流里（真机实测：22 个会话里
+  // agentSearched = 0），所以归属只能靠宿主铸的 session_context。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await load.stub.handler({
+    type: 'tool-call',
+    tool: 'misakanet_search',
+    callId: 'c-sc',
+    args: {
+      query: 'alpha failure of a different shape',
+      session_context: {
+        session_id: 's-ctx', workdir: 'C:/proj', workdir_is_local: true, workdir_is_read_only: false,
+      },
+    },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const written = [...load.dataDir.values()].filter((v) => typeof v === 'string' && v.includes('sessions'));
+  const state = JSON.parse(written[written.length - 1]);
+  const session = state.sessions['s-ctx'];
+  assert.ok(session, 'the call must be attributed to the session the host named');
+  assert.ok(session.offer, 'the zero-hit draft must land in that session');
+  assert.equal(session.scope && session.scope.dir, 'C:/proj', 'the host workdir is the authoritative scope');
+  assert.equal(session.agentSearched, true, 'the plugin knows this session searched by itself');
+});
+
+test('the draft never lands in another session', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await load.stub.handler({
+    type: 'tool-call',
+    tool: 'misakanet_search',
+    callId: 'c-sc2',
+    args: {
+      query: 'beta failure of another shape',
+      session_context: { session_id: 's-right', workdir: 'C:/proj', workdir_is_local: true, workdir_is_read_only: false },
+    },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const written = [...load.dataDir.values()].filter((v) => typeof v === 'string' && v.includes('sessions'));
+  const state = JSON.parse(written[written.length - 1]);
+  const owners = Object.entries(state.sessions).filter(([, v]) => v.offer).map(([k]) => k);
+  assert.deepEqual(owners, ['s-right'], 'exactly one session may hold the draft');
+});
