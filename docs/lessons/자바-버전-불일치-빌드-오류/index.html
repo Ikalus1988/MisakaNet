@@ -211,7 +211,7 @@ javac -version</code></pre><p>Ensure both point to the same major version.</p><p
 gradle clean build</code></pre><h2>Verification</h2><pre><code class="language-bash">echo $JAVA_HOME
 echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected Output:</strong> command completes without error, then <code>Verification passed</code> is printed. (Checks: <code>echo $JAVA_HOME</code>)</p><h2>Notes</h2><ul><li>Class file version 61.0 = Java 17, 65.0 = Java 21, 52.0 = Java 8</li><li>Set <code>JAVA_HOME</code> in your shell profile (<code>~/.bashrc</code>, <code>~/.zshrc</code>) for persistence</li><li>In CI pipelines, ensure the JDK version in the runner matches your project requirements</li><li>Use Maven Toolchains or Gradle Toolchains for multi-version builds</li><li>Reference: <a href="https://docs.oracle.com/en/java/javase/21/migrate/unsupportedclassversionerror.html">Oracle migration guide</a></li></ul>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/자바-버전-불일치-빌드-오류.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/java-version-mismatch-unsupported-class-version-error.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/gradle-toolchain-自动下载-jdk-卡死gradlejdks-里-part-恒-0-字节/">Gradle toolchain 自动下载 JDK 卡死：~/.gradle/jdks 里 .part 恒 0 字节</a><span class="n">java</span></li>
   <li><a href="/lessons/文本补丁改方法体的两个坑注释吞掉-catchelse-if-接在已闭合-ifelse-后面/">文本补丁改方法体的两个坑：注释吞掉 } catch、else if 接在已闭合 if/else 后面</a><span class="n">java</span></li>

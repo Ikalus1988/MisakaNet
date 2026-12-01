@@ -28,7 +28,7 @@ The guard shipped, and then this happened — for a published document, reachabl
 exact path the search API itself returns:
 
 ```
-$ curl -sS https://misakanet.org/mcp -d '{"…":"misakanet_get_lesson","arguments":{"path":"lessons/contrib/자바-버전-불일치-빌드-오류.md"}}'
+$ curl -sS https://misakanet.org/mcp -d '{"…":"misakanet_get_lesson","arguments":{"path":"lessons/contrib/java-version-mismatch-unsupported-class-version-error.md"}}'
 {"error":"Not a lesson path: path must look like lessons/<topic>/<slug>.md (got \"lessons/contrib/…\").",
  "code":"invalid_lesson_path"}
 ```

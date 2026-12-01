@@ -1857,6 +1857,7 @@
     "intake-text-cap-body-assembly-truncation-fix": "intake-text-cap-and-body-assembly-truncation-fix",
     "interrupted-install-leaves-dir-without-package-json-fails-at-require": "被中断的安装会留下有目录没-packagejson的残骸静态体检看不见require-时才炸",
     "issue-comment-newbie-welcome": "issue-comment-newbie-welcome",
+    "java-version-mismatch-unsupported-class-version-error": "자바-버전-불일치-빌드-오류",
     "jieba-synonym-expansion-pitfall": "jieba-synonym-expansion-pitfall",
     "js-dead-code-chain-break": "js-dead-code-chain-break",
     "js-regex-literal-dollar-vs-end-of-line-anchor": "js-regex-escape-a-literal-dollar-sign-never-escape-the-end-of-line-anchor",
@@ -2462,8 +2463,7 @@
     "zero-bounty-agent-competition-flywheel": "zero-bounty-agent-competition-flywheel",
     "zero-discrimination-means-thin-input-not-broken-detector": "zero-discrimination-on-a-scoring-tool-usually-means-thin-input-not-a-broken-dete",
     "zip-with-chinese-entry-names-python-utf8-flag-and-windows-extraction": "重建一个含中文目录文件名如-图片和附件xxxpng的-zip-交付物时两处翻车①-python-zipfile-默认把中文条目名写成-utf-8u",
-    "zygiskassistant-breaks-houdini-arm-translation-on-mumu": "zygiskassistant-breaks-mumus-houdini-arm-translation-so-arm64-only-apps-crash-wi",
-    "자바-버전-불일치-빌드-오류": "자바-버전-불일치-빌드-오류"
+    "zygiskassistant-breaks-houdini-arm-translation-on-mumu": "zygiskassistant-breaks-mumus-houdini-arm-translation-so-arm64-only-apps-crash-wi"
   },
   "titles": {
     "405-row-diff-zero-deviation-because-golden-shares-extractor": "对拍 405 行 0 偏差仍全错：golden 与提取层同源，只锁公式层不锁输入",
@@ -3059,6 +3059,7 @@
     "intake-text-cap-body-assembly-truncation-fix": "Intake Text Cap and Body Assembly Truncation Fix",
     "interrupted-install-leaves-dir-without-package-json-fails-at-require": "被中断的安装会留下“有目录没 package.json”的残骸：静态体检看不见，require 时才炸",
     "issue-comment-newbie-welcome": "Auto-Welcome Newcomers via issue_comment Event",
+    "java-version-mismatch-unsupported-class-version-error": "Java version mismatch causing UnsupportedClassVersionError in builds",
     "jieba-synonym-expansion-pitfall": "同义词扩展陷阱：jieba.add_word() 改变全局分词行为导致回归",
     "js-dead-code-chain-break": "JavaScript 执行链断裂：一个未捕获 TypeError 如何让整个页面静默失效",
     "js-regex-literal-dollar-vs-end-of-line-anchor": "JS regex: escape a literal dollar sign, never escape the end-of-line anchor",
@@ -3664,7 +3665,6 @@
     "zero-bounty-agent-competition-flywheel": "Zero-Bounty Agent Competition Flywheel: Issue Design for Crawler Attraction",
     "zero-discrimination-means-thin-input-not-broken-detector": "Zero discrimination on a scoring tool usually means thin input, not a broken detector",
     "zip-with-chinese-entry-names-python-utf8-flag-and-windows-extraction": "重建一个含中文目录/文件名（如 图片和附件\\xxx.png）的 zip 交付物时两处翻车：① Python zipfile 默认把中文条目名写成 UTF-8+U",
-    "zygiskassistant-breaks-houdini-arm-translation-on-mumu": "ZygiskAssistant breaks MuMu's houdini ARM translation, so arm64-only apps crash with EM_AARCH64 instead of EM_X86_64",
-    "자바-버전-불일치-빌드-오류": "Java version mismatch causing UnsupportedClassVersionError in builds"
+    "zygiskassistant-breaks-houdini-arm-translation-on-mumu": "ZygiskAssistant breaks MuMu's houdini ARM translation, so arm64-only apps crash with EM_AARCH64 instead of EM_X86_64"
   }
 }
