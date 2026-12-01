@@ -21,7 +21,7 @@ const FETCH_TIMEOUT_MS = 45000;
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.5.34';
+const PLUGIN_VERSION = '1.5.35';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -2194,6 +2194,8 @@ async function handleToolExecution(msg) {
     // 把「还有一次失败没人查过」记在会话上：下一轮装配上下文时提醒 agent 自己查。
     session.searchDue = session.failures.length;
     session.agentSearched = false;
+    // 又失败了一次 → 重新武装提醒（提醒仍然只给一次）。
+    session.nudgeInjected = false;
     feedMemoryResult(session, payload, true, paired.text || text);
   } else if (eventType === 'tool_result' || eventType === 'tool_result_full') {
     feedMemoryResult(session, payload, false);
@@ -2359,7 +2361,10 @@ function handleComposeContext(msg) {
     const agentSearched = session.agentSearched === true;
     const offer = session.offer || null;
     const offerText = offer && !offer.injected ? asString(offer.text).trim() : '';
-    const wantReminder = failures.length > 0 && searchDue && !agentSearched;
+    // **提醒只给一次**：原来只要 agent 没去查过，这条提醒会**一轮一轮重复出现**，
+    // 直到 agent 自己检索过为止——那不是提醒，是噪音（用户反馈：不需要反复出现提示）。
+    // 现在：一次失败提醒一次；**又发生了新的失败**才再提醒。
+    const wantReminder = failures.length > 0 && searchDue && !agentSearched && session.nudgeInjected !== true;
     const wantOffer = Boolean(offerText);
     const memoryText = buildMemoryBlock(session, asString(data.text));
     if (!wantReminder && !wantOffer && !memoryText) {
@@ -2367,10 +2372,13 @@ function handleComposeContext(msg) {
       return;
     }
     if (wantOffer) {
-      // 只读地标记一次，落盘交给后台（钩子里不写盘）。
+      // 只读地标记一次。**钩子里不写盘**（宿主给 2 秒，连续 3 次超时会熔断钩子能力）；
+      // 这个标记在内存里，下一次轮末写状态时一起落盘。
       offer.injected = true;
-      checkpointWarmup = null;
-      void writeCheckpointState(checkpointStateCache).catch(() => {});
+    }
+    if (wantReminder) {
+      // 这条失败已经提醒过一次了（新的失败会重新武装它）。同样只改内存，轮末再落盘。
+      session.nudgeInjected = true;
     }
     const blocks = [];
     const lines = [];

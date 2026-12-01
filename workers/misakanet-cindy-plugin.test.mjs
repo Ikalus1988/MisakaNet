@@ -2332,3 +2332,31 @@ test('a search result carries the user\'s own local lessons for this project', a
   assert.equal(lesson.source, 'local-private');
   assert.match(answer.result.note, /本地私有经验/);
 });
+
+test('the failure reminder appears once, and a new failure re-arms it', async () => {
+  // 用户反馈：「不需要反复出现提示」——原来只要 agent 没去查过，这条提醒会一轮一轮重复。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await toolEvent(load, 's-nudge', 'tool_use', {
+    toolUseId: 'n1', toolName: 'bash', input: { command: 'npm run build' },
+  });
+  await toolEvent(load, 's-nudge', 'tool_result', { summary: 'exit code 7', toolUseIds: ['n1'] });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+
+  const first = await composeVerdict(load, 'h-n1', 's-nudge', '继续');
+  assert.ok(first, 'the hook must be answered');
+  assert.match(verdictText(first), /先查一次/, 'the first failure must be announced once');
+
+  const second = await composeVerdict(load, 'h-n2', 's-nudge', '再来一次');
+  assert.ok(second, 'the hook must be answered again');
+  assert.doesNotMatch(verdictText(second), /先查一次/, 'the same failure must not be announced twice');
+
+  // 又失败了一次 → 重新武装。
+  await toolEvent(load, 's-nudge', 'tool_use', {
+    toolUseId: 'n2', toolName: 'bash', input: { command: 'npm run build' },
+  });
+  await toolEvent(load, 's-nudge', 'tool_result', { summary: 'exit code 7', toolUseIds: ['n2'] });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  const third = await composeVerdict(load, 'h-n3', 's-nudge', '再试');
+  assert.ok(third, 'the hook must be answered');
+  assert.match(verdictText(third), /先查一次/, 'a new failure must be announced again');
+});
