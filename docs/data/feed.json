@@ -1,21 +1,14 @@
 {
-  "generated_at": "2026-12-01T02:40:03.163073+00:00",
+  "generated_at": "2026-12-01T05:08:18.307721+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "feat(cindy-plugin): 1.5.32 —— 会话归属改用宿主铸的 session_context",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6039",
-      "timestamp": "2026-12-01T01:54:32Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "fix(pages): a lesson keeps its URL when the file is renamed, not only when the title changes",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6038",
-      "timestamp": "2026-12-01T01:45:26Z",
+      "title": "feat(cindy-plugin): 1.5.34 —— 经验随检索结果回来，不再依赖那个难找的开关",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6049",
+      "timestamp": "2026-12-01T04:42:45Z",
       "source": "github"
     },
     {
@@ -113,9 +106,23 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore(lessons): B1 — 325 Chinese-named lessons get ASCII filenames, with no URL moving",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6041",
-      "timestamp": "2026-12-01T02:39:50Z",
+      "title": "chore(lessons): the last non-ASCII lesson filename becomes ASCII, and its URL does not move",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6048",
+      "timestamp": "2026-12-01T05:08:03Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "chore(data): 市场在售版本更新为社区 1.5.34（KV 已同步）",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6050",
+      "timestamp": "2026-12-01T04:56:40Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "chore(data): 市场在售版本更新为社区 1.5.33（KV 已同步）",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6047",
+      "timestamp": "2026-12-01T03:55:54Z",
       "source": "github"
     },
     {
@@ -123,13 +130,6 @@
       "title": "chore(data): 市场在售版本更新为社区 1.5.32（KV 已同步）",
       "url": "https://github.com/Ikalus1988/MisakaNet/pull/6042",
       "timestamp": "2026-12-01T02:31:55Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(data): 市场在售版本更新为社区 1.5.31（KV 已同步）",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6037",
-      "timestamp": "2026-12-01T01:08:56Z",
       "source": "github"
     }
   ]
