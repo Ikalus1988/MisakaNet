@@ -106,6 +106,7 @@
   <url><loc>https://misakanet.org/lessons/a-hit-is-not-evidence-of-relevance-the-boundary-queries-that-must-come-back-empt/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-home-assistant-integration-that-verifies-a-controls-registry-row-by-python-ob/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-home-assistant-presence-observer-emitted-an-arrival-after-invalid-wi-fi-eviden/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/a-least-squares-algebraic-circle-fit-expanded-form-normal-equations-produced-a/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-media-controller-resumed-the-previous-music-queue-even-after-a-listener-stoppe/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-mobile-gps-update-delivered-late-looked-current-to-a-home-assistant-arrival-au/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-motion-triggered-light-can-turn-off-after-a-sensor-outage-even-though-the-reco/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -123,6 +124,7 @@
   <url><loc>https://misakanet.org/lessons/a-restored-integration-remained-not-loaded-in-isolated-home-assistant-core-even/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-resumable-uploader-retried-the-same-empty-target-check-four-times-and-never-cr/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-reviewed-python-source-bundle-had-identical-file-bytes-on-windows-and-posix-bu/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/a-robot-kinematics-test-suite-reported-114-failing-assertions-for-months-and-was/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-scheduling-grammar-with-an-unrestricted-task-wildcard-before-a-date-can-match/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-script-needed-to-read-a-google-api-search-console-for-a-project-whose-servic/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-single-job-firmware-build-can-exhaust-the-whole-host-while-compiling-the-large/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -270,6 +272,7 @@
   <url><loc>https://misakanet.org/lessons/cloudflare-email-worker-registration-trap/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/cloudflare-observability-mcp-oauth-separate-domain/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/cf-free-quota-is-per-account-not-per-service-a-second-worker-needs-its-own-gate/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/cloudflare-returns-error-1001-dns-resolution-error-for-wwwbush2beachcotz-afte/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/cloudflare-worker-deploy-three-pitfalls/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/cloudflare-workers-上实现成本闸门限流计数器时用-isolate-级内存计数-攒批落库攒够-n-条才写-d1会导致计数永远/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/同一份-cmd-在非系统盘双击必弹未知发布者安全警告无-motw-也触发入口挪到用户目录即绕过/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -315,6 +318,7 @@
   <url><loc>https://misakanet.org/lessons/debugging-memory-leaks-in-ruby/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/排查一个物理化结构上视频不出画面的-bug-时我在反编译树里找到一个形状非常契合的函数两处摄像机-屏幕的距离比较正是世界坐标当-plot-坐/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/反编译器编译器回环保真验证中验证器报告的字面量丢失大部分是测量伪影导致对着假目标修了半天-现象p-code源码重编译p-code-的字面量保/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/deepseek-harness-dsh-windows-after-the-plugin-console-updated-two-community-p/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/deepwiki-review-fair-hits-stale-misses-trajectory/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/拖到垃圾桶删除后弹找不到对象delete-先落盘-过期存坐标-update-竞态stale-op/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/删掉的行程同步后又回来了上传重试队列没撤销-删除标记收到-200-就清掉/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -401,6 +405,7 @@
   <url><loc>https://misakanet.org/lessons/editing-a-plugin-source-file-has-no-effect-because-pnpm-file-dependencies-are-co/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/用编辑工具改一份原本带-utf-8-bom-的-ps1中文注释-中文提示改完一跑就报一串-unexpected-token-in-expr/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/electron-builder-nsis-packaging-dies-on-a-tls-reset-while-downloading-its-binari/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/electron-desktop-ai-app-sidebar-projects-panel-did-not-show-projects-after-inser/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/electron-桌面壳里打开-web-ui按钮点击后完全无反应无报错无新窗口无进程变化-现象细节-web-插件面板内嵌的-iframe-显示正常/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/browser-provider-unavailable-the-electron-package-is-installed-without-its-dist/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/elevated-powershell-51-script-exits-2-with-no-log-when-it-contains-a-non-ascii-s/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -457,6 +462,9 @@
   <url><loc>https://misakanet.org/lessons/fanuc-虚拟控制器诊断纪律对回环端口的-tcp-探测会亲手把控制器弄崩/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/fanuc-客户端假活排查装有-dlpedr-的工控站上分层定位注入与内核过滤/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/fanuc-roboguide-v940folder-mode-恢复注入失效是假阴性恢复导入要跑几分钟引导后立刻查-md-会看到-404模板内容/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/fanuc-roboguide-虚拟控制器v940kcl-里执行-delete-一直报-parse-error曾据此误判kcl-没有删除动词而-t/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/fanuc-roboguide-虚拟机器人from-backup-镜像引导后一切笛卡尔moveto-操作报robot-not-calibratedc/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/fanuc-roboguide-虚拟机器人用-com-moveto-直驱接口createindependentpositionsetitemmoveto/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/fanuc-running-time-is-system-timenrun-tot-inside-sysvarssv-in-minutes-not-in-dg/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/fanuc-spot-wear-max-lookup/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/fanuc-tcp-tool-configuration-standards/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -582,7 +590,9 @@
   <url><loc>https://misakanet.org/lessons/grep-二进制找新符号返回-0前端资产被压缩嵌入裸-grep-是假阴性/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/用-grepregex-在大文本如百万行导出转储文件里搜复合后缀的标识符如-upperlimslowerlims没搜到/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/griffe-docstring-parsers-return-empty-instead-of-raising-a-tryexcept-fall-throug/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/gui-pixel-probing-automation-screen-getpixel-sampling-of-a-text-region-to-class/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/gui-截图验收批量出图中途机器自动锁屏copyfromscreenpowershell-全程无报错10-张验收截图全部拍成锁屏壁纸脚本报成功假/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/gui-自动答题监控机器人像素签名或-ocr-判题把判题区写死为绝对屏幕坐标后目标窗口一旦换位置重启换会话窗口管理器重排提问弹窗/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/problem-手写解析器-合成夹具测试全绿后对真实语料横扫出现统计口径归零解析位置记录的计数恒为-0几万个程序文件零位置记录但语句解/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/applying-a-review-computed-from-an-old-snapshot-as-a-blind-overwrite-silently-dr/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/症状-带-ci-敏感词门哈希-denylist-滑窗扫描零明文的仓库里多-agent-会话按同步推送仓库的指令直接-git-push把本地积/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -1007,6 +1017,7 @@
   <url><loc>https://misakanet.org/lessons/验收冒烟无配置零采集假红exe-同目录的-bootstrap-模板污染了环境/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/抓拍点自动同步接口只给版本号不给条数且版本没变时没推进-lastsyncat-导致每小时打一次/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-snapshot-writer-and-reader-with-different-filename-grammars-silently-keep-the/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/spring-boot-应用启动报-port-8080-was-already-in-useportinuseexception但用-powers/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/两个独立进程并发写同一个-sqlite-数据库wal-模式已开一个进程写批量事务期间另一个进程-insert-报-database-is-locked/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/squash-rebase-force-push-lease/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/ss-server-shadowsocks-libev-335-debian-launched-via-a-systemd-unit-ignores/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -1185,6 +1196,10 @@
   <url><loc>https://misakanet.org/lessons/zero-discrimination-on-a-scoring-tool-usually-means-thin-input-not-a-broken-dete/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/重建一个含中文目录文件名如-图片和附件xxxpng的-zip-交付物时两处翻车①-python-zipfile-默认把中文条目名写成-utf-8u/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/zygiskassistant-breaks-mumus-houdini-arm-translation-so-arm64-only-apps-crash-wi/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/一条既有经验硬杀-roboguide-虚拟控制器后引导楔死恢复把-workcell-的-robotinit-目录改名挂起被套用到同症状现场后反而加重把/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/在沙箱化环境无文件系统进程级自由权限做-threejs-场景的离屏截图验证时-screenshot-一次性模式只输出黑屏或背景色webgl-合成发/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/本地要跑通一个目标技术栈是-mysql-的应用spring-boot-mybatis-plus但本机-mysql-root-密码未知项目里也没有凭据/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/移植克隆-fanuc-roboguide-虚拟机器人镜像cmosimgfromimgfrvirt-三件套时混搭不同来源的文件引导后-syin-模块/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/pid-lockfile-so-earn-loops-do-not-double-run/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/agentcap-uses-inspect-not-show-for-capability-lookup-macos-codesign-needs-xml-fo/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/atomic-file-replace-for-agent-status-json/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
