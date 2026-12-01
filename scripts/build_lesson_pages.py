@@ -979,7 +979,8 @@ def read_redirect_sources(root: Path = REPO) -> dict[str, str]:
 
 
 def plan_with_slugs(lessons: list, known_slugs: dict[str, str] | None = None,
-                    root: Path = REPO) -> tuple[dict[str, dict], dict[str, str]]:
+                    root: Path = REPO, known_titles: dict[str, str] | None = None
+                    ) -> tuple[dict[str, dict], dict[str, str]]:
     """Plan every page, and return the lesson-id -> slug map that produced it.
 
     Slugs are **sticky**: a lesson keeps the URL it already has and only a new
@@ -987,8 +988,26 @@ def plan_with_slugs(lessons: list, known_slugs: dict[str, str] | None = None,
     every run meant that editing a title silently orphaned a live URL (the first
     wired run pruned 88 pages for exactly that reason) and left Google pointing at
     a 404. Sticky slugs are what a CMS does; the page content follows the title.
+
+    Sticky is looked up **two** ways, and the second one is the fix for a gap measured on
+    2026-11-30: the pin used to be keyed only by `id`, which is the file stem, so renaming a
+    lesson file dropped the pin and the next run re-derived its URL from the title — 36 of 325
+    renames changed a live URL, while 289 only *looked* safe because their pinned slug happened
+    to equal the title-derived one (`docs/maintainer/lesson-url-pinning.md`). Pass 1 therefore
+    also matches on the **title**, from the `titles` map the manifest carries.
+
+    What each key covers, so nobody assumes more than it gives: a rename keeps its URL (title
+    match), a title edit keeps its URL (id match), a lesson that is renamed *and* has its title
+    edited in the same commit is a new page (neither key matches) — and that is the honest
+    limit of a pin that lives outside the lesson file.
     """
     known = dict(known_slugs or {})
+    previous_titles = dict(known_titles or {})
+    by_title: dict[str, str] = {}
+    for previous_id, previous_slug in known.items():
+        previous_title = previous_titles.get(previous_id)
+        if previous_title and previous_title not in by_title:
+            by_title[previous_title] = previous_slug
     blocks = shared_markup(root)
 
     seen_slugs: dict[str, str] = {}
@@ -998,7 +1017,7 @@ def plan_with_slugs(lessons: list, known_slugs: dict[str, str] | None = None,
         title = lesson.get("title", "")
         if not title:
             continue
-        keep = known.get(lesson_id)
+        keep = known.get(lesson_id) or by_title.get(title)
         if keep and keep not in seen_slugs:
             seen_slugs[keep] = title
             assigned[lesson_id] = keep
@@ -1129,19 +1148,33 @@ def plan_with_slugs(lessons: list, known_slugs: dict[str, str] | None = None,
 
 
 def plan(lessons: list, known_slugs: dict[str, str] | None = None,
-         root: Path = REPO) -> dict[str, dict]:
+         root: Path = REPO, known_titles: dict[str, str] | None = None) -> dict[str, dict]:
     """Everything this generator would write, as {relative path: text}."""
-    return plan_with_slugs(lessons, known_slugs, root=root)[0]
+    return plan_with_slugs(lessons, known_slugs, root=root, known_titles=known_titles)[0]
 
 
 def load_slug_map(root: Path = REPO) -> dict[str, str]:
     """The lesson-id -> slug map recorded by the previous run (may be empty)."""
+    return _load_manifest_map(root, "slugs")
+
+
+def load_title_map(root: Path = REPO) -> dict[str, str]:
+    """The lesson-id -> title map recorded by the previous run (may be empty).
+
+    Added 2026-11-30 because the slug pin only knew ids, and ids are file stems: renaming a file
+    looked like a new lesson. A manifest written before this date has no `titles` key, so the map
+    is empty and behaviour is exactly what it was — the second lookup simply never matches.
+    """
+    return _load_manifest_map(root, "titles")
+
+
+def _load_manifest_map(root: Path, key: str) -> dict[str, str]:
     try:
         manifest = json.loads((root / MANIFEST).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
-    slugs = manifest.get("slugs")
-    return slugs if isinstance(slugs, dict) else {}
+    value = manifest.get(key)
+    return value if isinstance(value, dict) else {}
 
 
 def discover_generated(root: Path) -> set[str]:
@@ -1163,7 +1196,8 @@ def discover_generated(root: Path) -> set[str]:
 
 
 def sync(files: dict[str, str], *, root: Path = REPO,
-         slugs: dict[str, str] | None = None) -> dict[str, list[str]]:
+         slugs: dict[str, str] | None = None,
+         titles: dict[str, str] | None = None) -> dict[str, list[str]]:
     """Write planned pages, prune pages this generator no longer produces."""
     result = {"written": [], "pruned": [], "kept": []}
     for rel, text in files.items():
@@ -1194,12 +1228,15 @@ def sync(files: dict[str, str], *, root: Path = REPO,
             pass
 
     # The lesson-id -> slug map is what makes URLs sticky across title edits; keep
-    # the previous map when the caller does not supply one.
+    # the previous map when the caller does not supply one. `titles` is the second key the pin
+    # reads after a **rename** moved a lesson to a new id (2026-11-30, `load_title_map`).
     slug_map = slugs if slugs is not None else load_slug_map(root)
+    title_map = titles if titles is not None else load_title_map(root)
     (root / MANIFEST).write_text(
         json.dumps({"generator": "scripts/build_lesson_pages.py",
                     "pages": sorted(files),
-                    "slugs": dict(sorted(slug_map.items()))},
+                    "slugs": dict(sorted(slug_map.items())),
+                    "titles": dict(sorted(title_map.items()))},
                    indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8")
     return result
@@ -1369,7 +1406,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     known_slugs = load_slug_map(args.root)
-    files, slug_map = plan_with_slugs(lessons, known_slugs, root=args.root)
+    known_titles = load_title_map(args.root)
+    files, slug_map = plan_with_slugs(lessons, known_slugs, root=args.root,
+                                      known_titles=known_titles)
     if not args.quiet:
         print(f"Loaded {len(lessons)} lessons")
         print(f"Planned {sum(1 for p in files if p.startswith('docs/lessons/'))} lesson pages "
@@ -1401,10 +1440,19 @@ def main(argv: list[str] | None = None) -> int:
             print(f"✅ every one of the {len(lessons)} lessons in {LESSONS_JSON.as_posix()} has a page")
         return 0
 
-    result = sync(files, root=args.root, slugs=slug_map)
+    result = sync(files, root=args.root, slugs=slug_map,
+                  titles={l.get("id", ""): l.get("title", "") for l in lessons
+                          if l.get("id") and l.get("title")})
     if not args.quiet:
+        # "Kept sticky" counts both keys: after a rename the id no longer matches, and the pin that
+        # preserved the URL is the title one. Counting only `known_slugs` would report every renamed
+        # lesson as having lost its URL when it had not.
+        known_by_title = {known_titles[pid]: known_slugs[pid]
+                          for pid in known_slugs if known_titles.get(pid)}
+        title_of = {l.get("id", ""): l.get("title", "") for l in lessons}
         sticky = sum(1 for lesson_id, slug in slug_map.items()
-                     if known_slugs.get(lesson_id) == slug)
+                     if known_slugs.get(lesson_id) == slug
+                     or known_by_title.get(title_of.get(lesson_id, "")) == slug)
         print(f"Wrote/updated {len(result['written'])} pages, pruned {len(result['pruned'])} stale pages "
               f"({sticky} URL(s) kept sticky)")
         for rel in result["pruned"][:10]:
