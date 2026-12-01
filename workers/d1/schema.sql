@@ -177,3 +177,23 @@ CREATE TABLE IF NOT EXISTS kv_store (
 );
 
 CREATE INDEX IF NOT EXISTS idx_kv_store_expires ON kv_store(expires_at);
+
+-- Which *distinct* KV keys were written on a given day (#2074).
+--
+-- The health panel used to publish one number for two different questions: `noteKvWriteFamily`
+-- counted (isolate × key) — a Set per isolate, because isolates share nothing — while the quota
+-- charges *distinct keys per day*. Those differ by the number of isolates, which is how
+-- `traffic: 1,342` appeared next to 64 real keys in the namespace.
+--
+-- This table is the second number, and the primary key *is* the definition: a rewrite of the same
+-- key on the same day is the same row, so it is free here exactly as it is on the bill.
+-- `attempts` stays per-isolate (it measures write pressure, not keys) — the two are separate fields
+-- on `/api/health` and must not be folded back together.
+CREATE TABLE IF NOT EXISTS kv_write_keys (
+  day    TEXT NOT NULL,     -- UTC date, the same boundary the free allowance resets on
+  key    TEXT NOT NULL,     -- the KV key verbatim
+  family TEXT NOT NULL,     -- kvKeyFamily(key): bounded on purpose, it becomes a GROUP BY
+  PRIMARY KEY (day, key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_kv_write_keys_day ON kv_write_keys(day, family);
