@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-01T05:08:18.307721+00:00",
+  "generated_at": "2026-12-01T05:53:53.880825+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
@@ -106,6 +106,13 @@
     },
     {
       "type": "merged_pr",
+      "title": "chore(data): sync lessons.json + refresh feed",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6051",
+      "timestamp": "2026-12-01T05:22:53Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
       "title": "chore(lessons): the last non-ASCII lesson filename becomes ASCII, and its URL does not move",
       "url": "https://github.com/Ikalus1988/MisakaNet/pull/6048",
       "timestamp": "2026-12-01T05:08:03Z",
@@ -116,13 +123,6 @@
       "title": "chore(data): 市场在售版本更新为社区 1.5.34（KV 已同步）",
       "url": "https://github.com/Ikalus1988/MisakaNet/pull/6050",
       "timestamp": "2026-12-01T04:56:40Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(data): 市场在售版本更新为社区 1.5.33（KV 已同步）",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6047",
-      "timestamp": "2026-12-01T03:55:54Z",
       "source": "github"
     },
     {
