@@ -198,13 +198,13 @@
 <div class="lesson-body">
 <h2>Problem</h2><p>UI 从「切页卸载重建」改成 keep-alive（多页常驻 DOM + display 显隐）后，Playwright 自动化出现一类<strong>间歇性</strong>假红：<code>.first()</code> 定位的按钮/输入框「element is not visible」持续 30s 超时——本地单跑连续全绿、CI 门禁连红两次，且两次挂在不同用例的同名元素上（同一个「导出」按钮，一次在场景 A、一次在场景 B）。</p><h2>Root Cause</h2><p>多页常驻后同名元素（各页都有「清除/开始分析/导出」按钮、各自的 file input）同时存在于 DOM。测试写 <code>page.locator('button', { hasText: 'X' }).first()</code> 依赖 DOM 顺序恰好把活跃页排前面；在负载环境下（渲染/挂载时序波动）隐藏页的同名元素会抢到 first 匹配，Playwright 对隐藏元素的点击/可见断言就永远失败。单跑时序好 → 复现不了；门禁负载下 → 稳定踩中。</p><h2>Fix</h2><p>data-page 页容器标记 + 选择器定向到页容器；条件渲染按钮 waitFor visible 再点</p><h2>Verification</h2><p>三脚本（单台/批量/转换）选择器全部定向后：单跑 48/48、5/5、13/13；release 门禁 14/14 连续全绿（此前连红两轮同一类）。</p><p>三脚本 48/48、5/5、13/13；门禁 14/14 连续两轮绿</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/problem-ui-从切页卸载重建改成-keep-alive多页常驻-dom-display.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/keep-alive-first-selector-matches-hidden-page-element.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/ui-验收脚本一夜-13-条断言全红不是回归是测试数据被换了/">UI 验收脚本一夜 13 条断言全红：不是回归，是测试数据被换了</a><span class="n">mcp</span></li>
   <li><a href="/lessons/ci-敏感词黑名单把敏感词写进仓库防泄密闸自己成了泄密源/">CI 敏感词黑名单把敏感词写进仓库：防泄密闸自己成了泄密源</a><span class="n">mcp</span></li>
-  <li><a href="/lessons/扩展名白名单收口成单一声明表收集层仍各写一份存储器报告整列-na/">扩展名白名单收口成单一声明表，收集层仍各写一份：存储器报告整列 N/A</a><span class="n">mcp</span></li>
-  <li><a href="/lessons/声明了却没用的变量名-lint-报出上万条噪声共享-var-声明与-type-块淹没-4-条真信号/">「声明了却没用」的变量名 lint 报出上万条噪声：共享 VAR 声明与 TYPE 块淹没 4 条真信号</a><span class="n">mcp</span></li>
-  <li><a href="/lessons/共享可预测工作目录被并行流程改写产物中途消失内容寻址照单全收/">共享可预测工作目录被并行流程改写：产物中途消失，内容寻址照单全收</a><span class="n">mcp</span></li></ul></div>
+  <li><a href="/lessons/对拍-405-行-0-偏差仍全错golden-与提取层同源只锁公式层不锁输入/">对拍 405 行 0 偏差仍全错：golden 与提取层同源，只锁公式层不锁输入</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/后台跑长脚本接-tail输出文件-0-字节进度全丢/">后台跑长脚本接 | tail：输出文件 0 字节，进度全丢</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/容量水位分级numbernull0-让取不到被判成告急/">容量水位分级：Number(null)=0 让「取不到」被判成告急</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=keep-alive 后 Playwright .first() 定位到隐藏页的同名元素：间歇性 not visible 超时">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

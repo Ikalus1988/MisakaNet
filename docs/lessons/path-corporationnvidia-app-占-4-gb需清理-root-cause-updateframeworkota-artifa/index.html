@@ -198,7 +198,7 @@
 <div class="lesson-body">
 <h2>Problem</h2><p>&lt;PATH&gt; Corporation\NVIDIA App 占 4+ GB，需清理。</p><h2>Root Cause</h2><p>UpdateFramework\ota-artifacts\grd\ 是 NVIDIA 驱动 OTA 更新包缓存，含 .exe 安装包（约 800 MB）+ post-processing 解压文件（约 3.2 GB），是已下载但未安装的驱动更新包。Logs\ 是 NVDisplay.Container 轮转日志。</p><h2>Fix</h2><p>可安全删除：</p><ul><li>UpdateFramework\ota-artifacts\grd\（驱动更新包，NVIDIA App 需要时重新下载）</li><li>Logs\ 中非运行中的日志文件</li></ul><p>不能删：plugins、profile-catalog、registry、status（配置文件）。 注意：NVDisplay.Container 运行时，其日志文件（.log + .log1~.log5）被锁定无法删除，会自动轮转覆盖，无需强删。</p><h2>Verification</h2><p>2026-11-07 实测：删除 ota-artifacts\grd + 部分 Logs，C 盘释放 3.95 GB；驱动日志残留约 109 MB 因服务运行被占用。</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/path-corporationnvidia-app-占-4-gb需清理-root-cause.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/nvidia-app-ota-artifacts-occupy-4gb-needs-cleanup.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/nvidia-skillevaluators-pinned-skillspector-does-not-install-on-an-alpine-instal/">NVIDIA SkillEvaluator's pinned SkillSpector does not install on an Alpine instal</a><span class="n">mcp</span></li>
   <li><a href="/lessons/the-nvidia-skillevaluator-101-tier-1-image-can-report-incomplete-security-chec/">The NVIDIA SkillEvaluator 1.0.1 Tier 1 image can report incomplete security chec</a><span class="n">mcp</span></li>

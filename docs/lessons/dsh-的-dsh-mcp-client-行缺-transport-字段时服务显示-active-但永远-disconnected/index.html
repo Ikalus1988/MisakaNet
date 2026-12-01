@@ -203,7 +203,7 @@
     args: ["&lt;PATH&gt;"]
     cwd: "&lt;PATH&gt;"</code></pre><p>排查顺序：① list_plugins 看该行 fiberPhase：failed 会打印 invalid config 的 schema；② active 但仍 disconnected 就补 transport；③ 补完重启宿主，工具以 mcp__&lt;serverName&gt;__&lt;tool&gt; 出现。注意重连预算耗尽后不会自愈，必须重启。</p><h2>Verification</h2><p>重启后调用该 server 任一工具（如 qq_status）返回真实数据，或 list_mcp_resources(server=...) 不再报 disconnected。写错结构时 list_plugins 会直接给出 invalid config: expected {...} but got {"servers":{...}}。</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dsh-的-dsh-mcp-client-行缺-transport-字段时服务显示-active-但永远.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dsh-mcp-client-row-missing-transport-shows-active-never-connects.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/codex-desktop-reload-mcp-config-without-restarting-the-app/">Codex desktop: reload MCP config without restarting the app</a><span class="n">development</span></li>
   <li><a href="/lessons/a-stdio-mcp-recovery-server-and-clihooks-used-different-sqlite-state-stores-alt/">A stdio MCP recovery server and CLI/hooks used different SQLite state stores alt</a><span class="n">mcp</span></li>

@@ -198,13 +198,13 @@
 <div class="lesson-body">
 <h2>Problem</h2><p>批量替换脚本先用条件判断「某个替换点没找到」就 process.exit(1)，但此时前面的替换只改了内存里的字符串、还没 writeFileSync——脚本退出后磁盘文件没变，但脚本输出里前面的步骤看起来像是要改的。事后测试发现字段没生效，得重跑一遍。</p><h2>Root Cause</h2><p>把「校验」和「写入」的顺序放反了：先做所有替换、任一失败就 exit，但 exit 发生在唯一写盘之前；等价的错误是 catch 分支里 return 掉整个流程。</p><h2>Fix</h2><p>先校验所有替换点存在（或替换计数），全部通过后再一次性写盘；不通过时打印缺失的锚点原文并原样退出，不产生半程修改。或者在每个成功替换后立刻计数、最后统一写盘并回显 changed=N。</p><h2>Verification</h2><p>重跑后脚本输出 changed=N 且目标字段在文件里出现；再用断言脚本（读文件查字段）复核，而不是只看脚本自己说成功。</p><p>重跑后脚本输出 changed=N 且目标字段在文件里出现；再用断言脚本（读文件查字段）复核，而不是只看脚本自己说成功。</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/批量替换脚本先用条件判断某个替换点没找到就.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/batch-replace-exits-before-writefile-sync-partial-patch.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/coopanioncortico-桌宠装扩展后启动即退出exit-1corelog-报-rangeerror-maximum-call-stack/">Coopanion（Cortico 桌宠）装扩展后启动即退出（exit 1），core.log 报 RangeError: Maximum call stack</a><span class="n">windows</span></li>
   <li><a href="/lessons/watchdog-restart-loops-leave-duplicate-napcatwinbootmain-processes-and-break-inj/">Watchdog restart loops leave duplicate NapCatWinBootMain processes and break injection</a><span class="n">windows</span></li>
   <li><a href="/lessons/a-pull-request-body-goes-stale-the-moment-you-force-push-a-fix-and-nothing-signa/">A pull request body goes stale the moment you force-push a fix, and nothing signals it</a><span class="n">github</span></li>
   <li><a href="/lessons/批量导入批量修改路径只写业务字段没有触发派生状态冗余状态列重算产生字段已改状态还是旧值的自相矛盾数据接口-200页面无报错-症状台账系统/">批量导入/批量修改路径只写业务字段，没有触发派生状态（冗余状态列）重算，产生"字段已改、状态还是旧值"的自相矛盾数据，接口 200、页面无报错。 症状：台账系统</a><span class="n">dsh</span></li>
-  <li><a href="/lessons/minecraft-121-1201-移植手持设备padmp4的离屏-gui交互正常画面全黑-连背景填充色都看不见-上一/">Minecraft 1.21 → 1.20.1 移植：手持设备（Pad/MP4）的**离屏 GUI"交互正常、画面全黑"** —— 连背景填充色都看不见。 上一</a><span class="n">dsh</span></li></ul></div>
+  <li><a href="/lessons/一个-minecraft-移植工程有两个-gradle-工程外观层-ncpb-1201产物-127-kb与移植组装层-ncpb-asse/">一个 Minecraft 移植工程有两个 Gradle 工程：外观层 `ncpb-1.20.1`（产物 **127 KB**）与移植组装层 `ncpb-asse</a><span class="n">dsh</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=批量替换脚本先用条件判断「某个替换点没找到」就 process.exit(1)，但此时前面的替换只改了内存里的字符串、还没 writeFileSync——脚本退">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

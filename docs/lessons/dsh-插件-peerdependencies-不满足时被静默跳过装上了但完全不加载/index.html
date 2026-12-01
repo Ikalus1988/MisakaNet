@@ -198,7 +198,7 @@
 <div class="lesson-body">
 <h2>Problem</h2><p>插件装好了，node_modules 里有、package.json 的 dependencies 和 dsh.profile.bundles 都写了，重启后插件完全没生效，而且没有任何报错。</p><h2>Root Cause</h2><p>DSH 的加载器校验 peerDependencies，宿主版本不在插件声明的范围内就直接跳过该插件（例如插件要求 dsh-tools 0.1.x 而宿主是 0.2.x），既不降级也不告警。</p><h2>Fix</h2><p>装之前看插件 package.json 的 peerDependencies 和 README 的版本兼容表，装对应版本（作者一般留了旧版分支）；也可以先用插件市场的兼容性检查接口确认。</p><h2>Verification</h2><p>重启后插件页能看到该插件且状态是运行中。</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dsh-插件-peerdependencies-不满足时被静默跳过装上了但完全不加载.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/dsh-plugin-unsatisfied-peer-dependency-installs-but-never-loads.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/dsh-startup-gate-skips-a-plugin-that-the-market-analyzer-calls-compatible-becaus/">DSH startup gate skips a plugin that the market analyzer calls compatible, because optional peers are ignored by the…</a><span class="n">devops</span></li>
   <li><a href="/lessons/dsh-profile-的-dshprofilebundles-要写包全名写裸名该插件静默不加载/">DSH profile 的 dsh.profile.bundles 要写包全名，写裸名该插件静默不加载</a><span class="n">dsh</span></li>

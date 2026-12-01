@@ -243,6 +243,10 @@
   <div class="summary">ETL pipeline derives identifiers from source filenames (e.g., `robot_name` from Excel sheet names). Filenames are inhere</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/脱离父子关系的脚本仍随宿主退出被杀别指望等宿主关掉再干活/">脱离父子关系的脚本仍随宿主退出被杀：别指望“等宿主关掉再干活”</a>
+  <div class="summary">要在一个 Electron 宿主（DeepSeek Harness）完全退出之后，对它的 node_modules 跑一次 pnpm install（宿主运行时会锁住已加载的原生模块）。做法是写个"守夜"脚本：用 WMI `Win32_Pr</div>
+</div>
+<div class="lesson">
   <a href="/lessons/docker-desktop-unable-to-start-on-windows-when-wslexe-is-broken-use-docker-engin/">Docker Desktop "unable to start" on Windows when wsl.exe is broken: use Docker Engine inside a WSL2 distro</a>
   <div class="summary">On a Windows host, Docker Desktop refused to start:</div>
 </div>
@@ -253,6 +257,10 @@
 <div class="lesson">
   <a href="/lessons/dsh-cost-tracking-plugin-records-nothing-because-it-only-exposes-a-service-nobod/">DSH cost-tracking plugin records nothing because it only exposes a service nobody calls</a>
   <div class="summary">A cost-tracking plugin is installed and enabled, but its data file (e.g. .cost/ledger.jsonl) is never created and no spe</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/dsh-桌面版插件只能应用内装或退出后装边跑边装会撞文件锁/">DSH 桌面版插件只能应用内装或退出后装，边跑边装会撞文件锁</a>
+  <div class="summary">在 DSH 桌面版（Electron 打包）运行期间，用命令行 dsh plugin add 或插件市场装插件失败；市场报错会明说「这是官方桌面端：命令行那条路用不了，请改在应用的设置→插件里操作」。</div>
 </div>
 <div class="lesson">
   <a href="/lessons/dsh-experience-library-imports-no-lessons-its-meow-memory-adapter-resolves-memor/">dsh-experience-library imports no lessons: its meow-memory adapter resolves memory.db relative to the plugin and…</a>
@@ -291,10 +299,6 @@
   <div class="summary">Installing 11 plugins in one batch on the DeepSeek Harness (DSH) desktop client left the app crashing at</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/dsh-桌面版插件只能应用内装或退出后装边跑边装会撞文件锁/">DSH 桌面版插件只能应用内装或退出后装，边跑边装会撞文件锁</a>
-  <div class="summary">在 DSH 桌面版（Electron 打包）运行期间，用命令行 dsh plugin add 或插件市场装插件失败；市场报错会明说「这是官方桌面端：命令行那条路用不了，请改在应用的设置→插件里操作」。</div>
-</div>
-<div class="lesson">
   <a href="/lessons/editing-a-plugin-source-file-has-no-effect-because-pnpm-file-dependencies-are-co/">Editing a plugin source file has no effect because pnpm file: dependencies are copies in node_modules</a>
   <div class="summary">A local plugin is installed into a profile as a file: dependency. Editing the plugin source in the workspace and restart</div>
 </div>
@@ -331,6 +335,10 @@
   <div class="summary">On macOS, `gh auth login` never completes. The device-flow request fails before any code is shown:</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/没有-git-的机器装-github-only-的-dsh-插件gh-proxy-下-zip-再打-tgz/">没有 git 的机器装 GitHub-only 的 DSH 插件：gh-proxy 下 zip 再打 tgz</a>
+  <div class="summary">目标机器没装 git，插件只在 GitHub 上有（没发 npm），dsh plugin add github:owner/repo 直接失败；国内网络下 github 直连也常超时。</div>
+</div>
+<div class="lesson">
   <a href="/lessons/git-ls-remote-git-push-到-githubcom-间歇性挂起-2035-秒后失败报-recv-failure-conn/">`git ls-remote` / `git push` 到 github.com 间歇性挂起 20–35 秒后失败，报 `Recv failure: Conn</a>
   <div class="summary">`git ls-remote` / `git push` 到 github.com 间歇性挂起 20–35 秒后失败，报 `Recv failure: Connection was reset` 或 `Failed to connect t</div>
 </div>
@@ -343,12 +351,20 @@
   <div class="summary">HuBERT SSL 特征提取失败，音频克隆效果异常。</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/无-git-的主机装插件报-err-pnpm-git-resolve-failed走-codeload-zip-file-安装/">无 git 的主机装插件报 ERR_PNPM_GIT_RESOLVE_FAILED：走 codeload zip + file: 安装</a>
+  <div class="summary">在未安装 git 的 Windows 主机上执行</div>
+</div>
+<div class="lesson">
   <a href="/lessons/an-im-bot-is-a-guest-on-someone-elses-stack-pin-the-client-the-os-and-the-instal/">An IM bot is a guest on someone else's stack: pin the client, the OS, and the install order</a>
   <div class="summary">An IM bot (WeChat, Feishu, WeCom) runs entirely on infrastructure it does not own: the chat client is</div>
 </div>
 <div class="lesson">
   <a href="/lessons/installing-a-plugin-package-by-name-only-latest-036-failed-with-incompati/">Installing a plugin package by name only (latest = 0.3.6) failed with `incompati</a>
   <div class="summary">Installing a plugin package by name only (latest = 0.3.6) failed with `incompatible-version`. The rejection payload name</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/被中断的安装会留下有目录没-packagejson的残骸静态体检看不见require-时才炸/">被中断的安装会留下“有目录没 package.json”的残骸：静态体检看不见，require 时才炸</a>
+  <div class="summary">一个宿主插件（本地记忆插件）在重启后报“启动时没能加载”，但静态体检工具报 0 错误 0 警告，门禁预测也判定放行。逐项排查：包目录存在、入口文件存在、bundle 补丁声明正常、豁免已配、宿主版本匹配——全都正常。最后发现真正的病因是它的</div>
 </div>
 <div class="lesson">
   <a href="/lessons/kb-4sigma-quality-audit-pipeline/">Knowledge Base 4-Sigma Quality Audit Pipeline</a>
@@ -467,16 +483,16 @@
   <div class="summary">一个 Python 包的 "find my repo root" 辅助函数用了位置式 fallback：</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/pip-install-本地-wheel-报-is-invalid实为多线程下载的内部坏块而非文件名或元数据问题/">pip install 本地 wheel 报 is invalid，实为多线程下载的内部坏块而非文件名或元数据问题</a>
+  <div class="summary">用 aria2 多线程下载 torch 2.10.0+cu128 (win_amd64) wheel 后，本地安装报：</div>
+</div>
+<div class="lesson">
   <a href="/lessons/pip-install-proxy-timeout/">pip install ReadTimeoutError Behind Corporate Proxy: Certificate Validation and Timeout Configuration</a>
   <div class="summary">`pip install` fails with `ReadTimeoutError` or `ConnectionResetError` when behind corporate proxy with SSL inspection. C</div>
 </div>
 <div class="lesson">
   <a href="/lessons/pip-install-timeout-ssl/">pip install Network Timeout / SSL ErrorFix</a>
   <div class="summary">`pip install` 失败，常见报错信息包括：</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/pip-install-本地-wheel-报-is-invalid实为多线程下载的内部坏块而非文件名或元数据问题/">pip install 本地 wheel 报 is invalid，实为多线程下载的内部坏块而非文件名或元数据问题</a>
-  <div class="summary">用 aria2 多线程下载 torch 2.10.0+cu128 (win_amd64) wheel 后，本地安装报：</div>
 </div>
 <div class="lesson">
   <a href="/lessons/piping-a-command-into-tail-hides-its-exit-code-a-failing-gate-reads-as-exit-0/">piping a command into tail hides its exit code: a failing gate reads as exit 0</a>
@@ -487,8 +503,16 @@
   <div class="summary">A DSH plugin that was first installed with a raw `pnpm add` never loads afterwards. Running `dsh plugin --profile web ad</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/pnpm-被文件锁卡死时的替代路径把无依赖树包的-tarball-直接解进-node-modules/">pnpm 被文件锁卡死时的替代路径：把无依赖树包的 tarball 直接解进 node_modules</a>
+  <div class="summary">给运行中的 Electron 宿主装一个新插件，`pnpm install` 反复 `ERR_PNPM_EPERM`（rename 临时目录 → 目标被宿主映射）。按常规手法把被锁目录改名让路，下一次 install 又撞别的包，第三次撞在</div>
+</div>
+<div class="lesson">
   <a href="/lessons/pnpm-install-撞上运行中进程的-dll-锁靠目录改名绕过别删文件/">pnpm install 撞上运行中进程的 DLL 锁：靠目录改名绕过，别删文件</a>
   <div class="summary">在 Windows 上给一个正在运行的 Electron 宿主（DeepSeek Harness）所在的 pnpm profile 安装/调整依赖时，pnpm install 报 ERR_PNPM_EPERM: rename '...@im</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/pnpm-会把不在依赖树里的包搬进-node-modulesignored看着像被删了/">pnpm 会把不在依赖树里的包搬进 node_modules/.ignored，看着像被删了</a>
+  <div class="summary">手动放进 node_modules 的包，或者刚下载但没写进 package.json dependencies 的包，在下一次 pnpm install/add 之后原地消失。</div>
 </div>
 <div class="lesson">
   <a href="/lessons/pnpm-err-pnpm-peer-dep-issues-from-conflicting-cordis-plugin-peer-ranges-in-a-mo/">pnpm ERR_PNPM_PEER_DEP_ISSUES from conflicting Cordis plugin peer ranges in a monorepo</a>
@@ -501,14 +525,6 @@
 <div class="lesson">
   <a href="/lessons/pnpm-store-位置不一致会让-dsh-插件一键安装静默失败err-pnpm-unexpected-store/">pnpm store 位置不一致会让 DSH 插件「一键安装」静默失败（ERR_PNPM_UNEXPECTED_STORE）</a>
   <div class="summary">DSH 插件页里点「一键安装」，按钮毫无反应也没有报错，重试多次无效。插件本身在 npm 上存在且可访问。</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/pnpm-会把不在依赖树里的包搬进-node-modulesignored看着像被删了/">pnpm 会把不在依赖树里的包搬进 node_modules/.ignored，看着像被删了</a>
-  <div class="summary">手动放进 node_modules 的包，或者刚下载但没写进 package.json dependencies 的包，在下一次 pnpm install/add 之后原地消失。</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/pnpm-被文件锁卡死时的替代路径把无依赖树包的-tarball-直接解进-node-modules/">pnpm 被文件锁卡死时的替代路径：把无依赖树包的 tarball 直接解进 node_modules</a>
-  <div class="summary">给运行中的 Electron 宿主装一个新插件，`pnpm install` 反复 `ERR_PNPM_EPERM`（rename 临时目录 → 目标被宿主映射）。按常规手法把被锁目录改名让路，下一次 install 又撞别的包，第三次撞在</div>
 </div>
 <div class="lesson">
   <a href="/lessons/共享可预测工作目录被并行流程改写产物中途消失内容寻址照单全收/">共享可预测工作目录被并行流程改写：产物中途消失，内容寻址照单全收</a>
@@ -547,12 +563,12 @@
   <div class="summary">An app update cut a character's animation set from 106 clips to 11 (the updated package dropped two whole groups). Copyi</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/roboguide-wont-open-a-workcell-after-reinstall-the-frvrc-version-its-backupversi/">ROBOGUIDE won't open a workcell after reinstall: the FRVRC version its BackupVersion names is missing</a>
-  <div class="summary">After uninstalling and reinstalling ROBOGUIDE, a workcell (`.frw`) that used to open no longer does: the</div>
-</div>
-<div class="lesson">
   <a href="/lessons/roboguide-虚拟控制器的-httprpcftp-通道在崩溃循环后逐一挂死dg-请求全部挂起超时kcl-回包退化成-web-server-主页/">ROBOGUIDE 虚拟控制器的 HTTP/RPC/FTP 通道在崩溃循环后逐一挂死：.DG 请求全部挂起超时、KCL 回包退化成 WEB SERVER 主页</a>
   <div class="summary">ROBOGUIDE 虚拟控制器的 HTTP/RPC/FTP 通道在崩溃循环后逐一挂死：.DG 请求全部挂起超时、KCL 回包退化成 WEB SERVER 主页 HTML、FTP 登录/DELE 报 [WinError 10053] 断连；控</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/roboguide-wont-open-a-workcell-after-reinstall-the-frvrc-version-its-backupversi/">ROBOGUIDE won't open a workcell after reinstall: the FRVRC version its BackupVersion names is missing</a>
+  <div class="summary">After uninstalling and reinstalling ROBOGUIDE, a workcell (`.frw`) that used to open no longer does: the</div>
 </div>
 <div class="lesson">
   <a href="/lessons/rustup-toolchain-install-repeatedly-fails-on-windows-11-with-component-download/">rustup toolchain install repeatedly fails on Windows 11 with `component download</a>
@@ -617,22 +633,6 @@
 <div class="lesson">
   <a href="/lessons/wxauto-windows-python-not-wsl/">wxauto 必须在 Windows Python 下安装，不能走 WSL pip</a>
   <div class="summary">在 WSL2 中 `pip install wxauto` 报错 `No matching distribution found`。wxauto 是 Windows-only 库。</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/无-git-的主机装插件报-err-pnpm-git-resolve-failed走-codeload-zip-file-安装/">无 git 的主机装插件报 ERR_PNPM_GIT_RESOLVE_FAILED：走 codeload zip + file: 安装</a>
-  <div class="summary">在未安装 git 的 Windows 主机上执行</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/没有-git-的机器装-github-only-的-dsh-插件gh-proxy-下-zip-再打-tgz/">没有 git 的机器装 GitHub-only 的 DSH 插件：gh-proxy 下 zip 再打 tgz</a>
-  <div class="summary">目标机器没装 git，插件只在 GitHub 上有（没发 npm），dsh plugin add github:owner/repo 直接失败；国内网络下 github 直连也常超时。</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/脱离父子关系的脚本仍随宿主退出被杀别指望等宿主关掉再干活/">脱离父子关系的脚本仍随宿主退出被杀：别指望“等宿主关掉再干活”</a>
-  <div class="summary">要在一个 Electron 宿主（DeepSeek Harness）完全退出之后，对它的 node_modules 跑一次 pnpm install（宿主运行时会锁住已加载的原生模块）。做法是写个"守夜"脚本：用 WMI `Win32_Pr</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/被中断的安装会留下有目录没-packagejson的残骸静态体检看不见require-时才炸/">被中断的安装会留下“有目录没 package.json”的残骸：静态体检看不见，require 时才炸</a>
-  <div class="summary">一个宿主插件（本地记忆插件）在重启后报“启动时没能加载”，但静态体检工具报 0 错误 0 警告，门禁预测也判定放行。逐项排查：包目录存在、入口文件存在、bundle 补丁声明正常、豁免已配、宿主版本匹配——全都正常。最后发现真正的病因是它的</div>
 </div>
 <div class="lesson">
   <a href="/lessons/cap-exponential-backoff-so-jobs-finish/">Cap exponential backoff so jobs finish</a>

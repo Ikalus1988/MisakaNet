@@ -231,6 +231,10 @@
   <div class="summary">需要从外部 PC（Python/C++/其他）通过 TCP/IP 网络与 FANUC 机器人控制器建立 socket 通信，实现远程运动控制、变量读写、程序调用等功能。FANUC 控制器的通信配置涉及多个菜单层级和系统变量，初学者容易遗漏关</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/fanuc-dcs-dg-固定宽度解析校准脚本报状态列非-ok0真语料却有数千-chgd/">FANUC DCS .dg 固定宽度解析：校准脚本报状态列非 OK=0，真语料却有数千 CHGD</a>
+  <div class="summary">解析工业固定宽度文本（FANUC DCS .dg 安全链表）时，校准脚本报「状态列非 OK = 0」，但真语料里其实有数千行 CHGD。期望值与实测严重不符，且两边都「看起来合理」。</div>
+</div>
+<div class="lesson">
   <a href="/lessons/fanuc-dcs-safety-configuration/">FANUC DCS Safety System — Configuration and Stop Modes</a>
   <div class="summary">FANUC DCS (Dual Check Safety) is a critical safety system that uses independent dual CPUs to monitor robot position and </div>
 </div>
@@ -247,6 +251,10 @@
   <div class="summary">A FANUC ROBOGUIDE virtual robot controller (FRVRC) tries to auto-backup on every</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/fanuc-ftp-上传-tp-报-550先分清路径层内容层选项层/">FANUC FTP 上传 .tp 报 550：先分清路径层、内容层、选项层</a>
+  <div class="summary">向 FANUC 虚拟/真机器人 FTP 上传程序文件（MD: 设备）时 550 错误码含义分层不明，易把「内容问题」误判为「路径问题」反复试错：裸文件名报 `550 No destination device or path`；`MD:na</div>
+</div>
+<div class="lesson">
   <a href="/lessons/fanuc-handling-robot-auto-drop-diagnosis/">FANUC Handling Robot Unexpected Auto Mode Dropout Diagnosis</a>
   <div class="summary">FANUC 搬运机器人负责搬运车顶零件。零件到位后，销式快换耦合器（pin-type quick-change coupler）断开；点焊完成后重新连接。在此过程中，机器人**偶尔掉出自动模式**，需要手动按下电气控制面板上的复位和启动按钮</div>
 </div>
@@ -261,6 +269,10 @@
 <div class="lesson">
   <a href="/lessons/fanuc-karel-core-utility-modules/">KAREL Core Utility Modules: errors, system, Strings API Reference</a>
   <div class="summary">KAREL 是 FANUC 控制器上的类 Pascal 编译语言，没有标准库。开发者在每个项目中都要重复实现错误处理、字符串操作、类型转换等基础功能，导致代码冗余且质量参差不齐。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/症状对比-fanuc-karel-反编译产物与-tp-版实现的逻辑等价性时反编译文本里两个-if-出现空-then-体一处-wait-丢失成-stra/">症状：对比 FANUC KAREL 反编译产物与 TP 版实现的逻辑等价性时，反编译文本里两个 IF 出现「空 THEN 体」，一处 WAIT 丢失成 stra</a>
+  <div class="summary">症状：对比 FANUC KAREL 反编译产物与 TP 版实现的逻辑等价性时，反编译文本里两个 IF 出现「空 THEN 体」，一处 WAIT 丢失成 stray 残影、一处循环条件渲染成 UNTIL((0<=5))。按文本直读会得出「跳过</div>
 </div>
 <div class="lesson">
   <a href="/lessons/fanuc-karel-geometry-kinematics-layer/">Geometry and Kinematics Layer — Shapes, Pose, Sensors for Robot Programming</a>
@@ -287,6 +299,10 @@
   <div class="summary">FANUC KAREL标准库仅提供基础的PR读写和简单位姿操作，缺少以下关键能力：</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/fanuc-karel-pc-反编译例程局部变量名在字节码里根本不存在/">FANUC KAREL .pc 反编译：例程局部变量名在字节码里根本不存在</a>
+  <div class="summary">反编译 FANUC KAREL 的 .pc（p-code）字节码还原源码时，例程局部变量名全部还原不出来，产物只能用 r<段>_lc<槽> 这类合成名。排查了很久才确认：不是反编译器没解出来，是字节码里根本没有。</div>
+</div>
+<div class="lesson">
   <a href="/lessons/fanuc-karel-unit-testing-kunit/">Unit Testing FANUC KAREL Programs with KUnit Framework</a>
   <div class="summary">FANUC KAREL 程序没有原生的单元测试支持。开发者通常需要将程序部署到控制器或 ROBOGUIDE 上运行才能验证逻辑，调试效率低且风险高。需要一种在部署前就能系统性验证 KAREL 程序逻辑的方法。</div>
 </div>
@@ -309,6 +325,10 @@
 <div class="lesson">
   <a href="/lessons/fanuc-kl-mm-module-h-no-routine/">FANUC KL: mm_module_h.kl 禁止 ROUTINE 声明</a>
   <div class="summary">`mm_module_h.kl`（头文件）末尾存在如下声明：</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/fanuc-负载组下标不是工具号set-toolmi02-tch-的-n-不能拿去查-plst-grp1/">FANUC 负载组下标不是工具号：SET_TOOL/MI02_TCH 的 N 不能拿去查 $PLST_GRP1</a>
+  <div class="summary">从 FANUC 汽车产线机器人备份里做「负载超限」批量校核时，需要判定每个 `$PLST_GRP1[n]` 负载组是否真的在生产中被启用（备份里存的是全部配置，含人配了但程序没用的闲置组）。直觉做法是从 PNS 主程序调用链里抓 `MI02</div>
 </div>
 <div class="lesson">
   <a href="/lessons/fanuc-ls-程序解析段标记必须行首锚定否则注释会截断程序体/">FANUC LS 程序解析：段标记必须行首锚定，否则注释会截断程序体</a>
@@ -359,6 +379,10 @@
   <div class="summary">访问者问"fanuc r-2000ic 系列所有机器人的最大速度"，RAG 返回了 KUKA Series 2000 的数据。</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/fanuc-机器人减速机rv-超负荷数据分析数据源选错白干一场把诊断备份里的-summarydgpath-当减速机原始数据来解析结果/">FANUC 机器人减速机/RV 超负荷数据分析：**数据源选错白干一场**。把诊断备份里的 `SUMMARY.DG`<PATH>` 当减速机原始数据来解析，结果</a>
+  <div class="summary">FANUC 机器人减速机/RV 超负荷数据分析：**数据源选错白干一场**。把诊断备份里的 `SUMMARY.DG`<PATH>` 当减速机原始数据来解析，结果减速机/负载区块全是掩码 `********`，只剩报警频次能用（盘点口径里这类</div>
+</div>
+<div class="lesson">
   <a href="/lessons/fanuc-虚拟控制器诊断纪律对回环端口的-tcp-探测会亲手把控制器弄崩/">FANUC 虚拟控制器诊断纪律：对回环端口的 TCP 探测会亲手把控制器弄崩</a>
   <div class="summary">排查 ROBOGUIDE / FRVRC 虚拟控制器故障时，**诊断动作本身把被诊断对象弄崩**。</div>
 </div>
@@ -387,6 +411,10 @@
   <div class="summary">In automotive robot applications, TCP (Tool Center Point) and tool configuration must follow specific standards for each</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/向-fanuc-虚拟控制器frvrc-v940ftp-上传-cm-命令文件到-md-时报-550-no-destination-device-or/">向 FANUC 虚拟控制器（FRVRC V9.40）FTP 上传 .CM 命令文件到 MD: 时报 `550 No destination device or</a>
+  <div class="summary">向 FANUC 虚拟控制器（FRVRC V9.40）FTP 上传 .CM 命令文件到 MD: 时报 `550 No destination device or path`，但 `MD:` 设备前缀、路径形态、8.3 文件名全都写对了。既有课</div>
+</div>
+<div class="lesson">
   <a href="/lessons/a-confirmed-injection-exclusion-is-not-the-fix-three-security-layers-need-three/">A confirmed injection exclusion is not the fix: three security layers need three separate proofs</a>
   <div class="summary">ROBOGUIDE 虚拟控制器崩溃，已定位为三层终端安全软件组合冲突（用户态 DLP Detours 注入 + EDR AMSI + 内核 WFP 过滤）。按申请对 FANUC 目录下发 DLP 进程钩子注入排除后，进程模块表确认 `CGE</div>
 </div>
@@ -395,28 +423,12 @@
   <div class="summary">既有经验 `fanuc-rgcore-hang-endpoint-security-injection` 的根因判定是对的（用户态 DLP Detours 注入 + WFP 内核过滤 + EDR 驱动三层组合导致 `frsock.dll` </div>
 </div>
 <div class="lesson">
-  <a href="/lessons/fanuc-机器人减速机rv-超负荷数据分析数据源选错白干一场把诊断备份里的-summarydgpath-当减速机原始数据来解析结果/">FANUC 机器人减速机/RV 超负荷数据分析：**数据源选错白干一场**。把诊断备份里的 `SUMMARY.DG`<PATH>` 当减速机原始数据来解析，结果</a>
-  <div class="summary">FANUC 机器人减速机/RV 超负荷数据分析：**数据源选错白干一场**。把诊断备份里的 `SUMMARY.DG`<PATH>` 当减速机原始数据来解析，结果减速机/负载区块全是掩码 `********`，只剩报警频次能用（盘点口径里这类</div>
+  <a href="/lessons/症状fanuc-机器人每天凌晨第一次抓件执行到-call-调-karel-通讯标准块时丢程序号报警-apsh-000-mmrobot-socket-cl/">每天凌晨第一次抓件丢程序号并报 APSH-000：上位服务器午夜有秒级不可用窗口，加 10 秒延时只是掩盖触发源</a>
+  <div class="summary">症状：FANUC 机器人每天凌晨第一次抓件执行到 CALL 调 KAREL 通讯标准块时丢程序号，报警 APSH-000 "MM:Robot_Socket_Closed"，同刻可能伴随 SYST-034（HOLD signal from S</div>
 </div>
 <div class="lesson">
   <a href="/lessons/in-roboguide-vrc-a-batch-of-single-pose-karel-positioning-programs-mo/">In ROBOGUIDE VRC, a batch of single-pose KAREL positioning programs (MO</a>
   <div class="summary">Symptom: In ROBOGUIDE VRC, a batch of single-pose KAREL positioning programs (MOVE TO target, then DELAY for hold) runs </div>
-</div>
-<div class="lesson">
-  <a href="/lessons/fanuc-负载组下标不是工具号set-toolmi02-tch-的-n-不能拿去查-plst-grp1/">FANUC 负载组下标不是工具号：SET_TOOL/MI02_TCH 的 N 不能拿去查 $PLST_GRP1</a>
-  <div class="summary">从 FANUC 汽车产线机器人备份里做「负载超限」批量校核时，需要判定每个 `$PLST_GRP1[n]` 负载组是否真的在生产中被启用（备份里存的是全部配置，含人配了但程序没用的闲置组）。直觉做法是从 PNS 主程序调用链里抓 `MI02</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/fanuc-karel-pc-反编译例程局部变量名在字节码里根本不存在/">FANUC KAREL .pc 反编译：例程局部变量名在字节码里根本不存在</a>
-  <div class="summary">反编译 FANUC KAREL 的 .pc（p-code）字节码还原源码时，例程局部变量名全部还原不出来，产物只能用 r<段>_lc<槽> 这类合成名。排查了很久才确认：不是反编译器没解出来，是字节码里根本没有。</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/fanuc-ftp-上传-tp-报-550先分清路径层内容层选项层/">FANUC FTP 上传 .tp 报 550：先分清路径层、内容层、选项层</a>
-  <div class="summary">向 FANUC 虚拟/真机器人 FTP 上传程序文件（MD: 设备）时 550 错误码含义分层不明，易把「内容问题」误判为「路径问题」反复试错：裸文件名报 `550 No destination device or path`；`MD:na</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/封装-fanuc-lstp-编译器robotini-私有格式-gui-错误框静默挂死/">封装 FANUC LS→TP 编译器：robot.ini 私有格式 + GUI 错误框静默挂死</a>
-  <div class="summary">把 FANUC 官方 LS→TP 编译器（WinOLPC 工具链 maketp.exe）封装进 Windows 桌面应用时，按公开文档拼参数会连撞三堵墙：①编译器要求 robot.ini 配置文件但格式不公开（官方只说「运行 setrobo</div>
 </div>
 <div class="lesson">
   <a href="/lessons/pywinauto-uia-on-winforms-the-button-has-no-automationid-its-name-lives-in-windo/">pywinauto UIA on WinForms: the Button has no AutomationId, its name lives in window_text</a>
@@ -459,6 +471,10 @@
   <div class="summary">Opening a ROBOGUIDE workcell with the DutyEstimation plugin (motor duty / load-rate estimation) raises an</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/roboguide-虚拟控制器上注入并运行-karel-pc-的完整链路连环翻车v940-实测-1-ftp-stor-mdpc-不可用端/">ROBOGUIDE 虚拟控制器上注入并运行 KAREL .pc 的完整链路连环翻车（V9.40 实测）： 1) FTP `STOR MD:*.PC` 不可用：端</a>
+  <div class="summary">ROBOGUIDE 虚拟控制器上注入并运行 KAREL .pc 的完整链路连环翻车（V9.40 实测）：</div>
+</div>
+<div class="lesson">
   <a href="/lessons/roboguide-示教器激活弹出非致命托管异常厂商-com-竞态在-connect-事件前读取机器人对象/">ROBOGUIDE 示教器激活弹出非致命托管异常：厂商 COM 竞态在 Connect 事件前读取机器人对象</a>
   <div class="summary">ROBOGUIDE / FANUC 离线仿真里，**激活示教器**或**切换示教器连接方式**时弹出一个标题为</div>
 </div>
@@ -467,36 +483,20 @@
   <div class="summary">After uninstalling and reinstalling ROBOGUIDE, a workcell (`.frw`) that used to open no longer does: the</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/roboguide-虚拟控制器上注入并运行-karel-pc-的完整链路连环翻车v940-实测-1-ftp-stor-mdpc-不可用端/">ROBOGUIDE 虚拟控制器上注入并运行 KAREL .pc 的完整链路连环翻车（V9.40 实测）： 1) FTP `STOR MD:*.PC` 不可用：端</a>
-  <div class="summary">ROBOGUIDE 虚拟控制器上注入并运行 KAREL .pc 的完整链路连环翻车（V9.40 实测）：</div>
-</div>
-<div class="lesson">
   <a href="/lessons/roboguidefanuc-离线仿真gui-菜单示教创建tp程序生成并加载新程序时报错弹窗错误-加载-program-xxx-no-dest/">ROBOGUIDE 示教→创建TP程序 报「No destination」：程序生成后未加载到控制器</a>
   <div class="summary">ROBOGUIDE（FANUC 离线仿真）GUI 菜单「示教→创建TP程序」生成并加载新程序时报错：弹窗「错误 加载 program XXX — No destination device or path」，状态栏 `OPTN-007 Un</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/fanuc-dcs-dg-固定宽度解析校准脚本报状态列非-ok0真语料却有数千-chgd/">FANUC DCS .dg 固定宽度解析：校准脚本报状态列非 OK=0，真语料却有数千 CHGD</a>
-  <div class="summary">解析工业固定宽度文本（FANUC DCS .dg 安全链表）时，校准脚本报「状态列非 OK = 0」，但真语料里其实有数千行 CHGD。期望值与实测严重不符，且两边都「看起来合理」。</div>
+  <a href="/lessons/给工业机器人fanuc-虚拟控制器的-karel-运动程序下发正好等于软限位的关节目标如-j4-19000限位恰为-190/">给工业机器人（FANUC 虚拟控制器）的 KAREL 运动程序下发「正好等于软限位」的关节目标（如 J4=-190.00，限位恰为 -190），</a>
+  <div class="summary">给工业机器人（FANUC 虚拟控制器）的 KAREL 运动程序下发「正好等于软限位」的关节目标（如 J4=-190.00，限位恰为 -190），机器人到点后控制器进入错误态：后续所有运动指令报 `INTP-313 Motion statem</div>
 </div>
 <div class="lesson">
   <a href="/lessons/vertical-kb-question-bank-strategy/">Vertical KB Question Bank Strategy — FANUC Robot KB Case Study</a>
   <div class="summary">在飞书云文档中维护一个 FANUC 机器人垂直知识库的题库，经历了从第一批到第三批的迭代，发现了一些关键管理策略。</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/向-fanuc-虚拟控制器frvrc-v940ftp-上传-cm-命令文件到-md-时报-550-no-destination-device-or/">向 FANUC 虚拟控制器（FRVRC V9.40）FTP 上传 .CM 命令文件到 MD: 时报 `550 No destination device or</a>
-  <div class="summary">向 FANUC 虚拟控制器（FRVRC V9.40）FTP 上传 .CM 命令文件到 MD: 时报 `550 No destination device or path`，但 `MD:` 设备前缀、路径形态、8.3 文件名全都写对了。既有课</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/症状fanuc-机器人每天凌晨第一次抓件执行到-call-调-karel-通讯标准块时丢程序号报警-apsh-000-mmrobot-socket-cl/">每天凌晨第一次抓件丢程序号并报 APSH-000：上位服务器午夜有秒级不可用窗口，加 10 秒延时只是掩盖触发源</a>
-  <div class="summary">症状：FANUC 机器人每天凌晨第一次抓件执行到 CALL 调 KAREL 通讯标准块时丢程序号，报警 APSH-000 "MM:Robot_Socket_Closed"，同刻可能伴随 SYST-034（HOLD signal from S</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/症状对比-fanuc-karel-反编译产物与-tp-版实现的逻辑等价性时反编译文本里两个-if-出现空-then-体一处-wait-丢失成-stra/">症状：对比 FANUC KAREL 反编译产物与 TP 版实现的逻辑等价性时，反编译文本里两个 IF 出现「空 THEN 体」，一处 WAIT 丢失成 stra</a>
-  <div class="summary">症状：对比 FANUC KAREL 反编译产物与 TP 版实现的逻辑等价性时，反编译文本里两个 IF 出现「空 THEN 体」，一处 WAIT 丢失成 stray 残影、一处循环条件渲染成 UNTIL((0<=5))。按文本直读会得出「跳过</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/给工业机器人fanuc-虚拟控制器的-karel-运动程序下发正好等于软限位的关节目标如-j4-19000限位恰为-190/">给工业机器人（FANUC 虚拟控制器）的 KAREL 运动程序下发「正好等于软限位」的关节目标（如 J4=-190.00，限位恰为 -190），</a>
-  <div class="summary">给工业机器人（FANUC 虚拟控制器）的 KAREL 运动程序下发「正好等于软限位」的关节目标（如 J4=-190.00，限位恰为 -190），机器人到点后控制器进入错误态：后续所有运动指令报 `INTP-313 Motion statem</div>
+  <a href="/lessons/封装-fanuc-lstp-编译器robotini-私有格式-gui-错误框静默挂死/">封装 FANUC LS→TP 编译器：robot.ini 私有格式 + GUI 错误框静默挂死</a>
+  <div class="summary">把 FANUC 官方 LS→TP 编译器（WinOLPC 工具链 maketp.exe）封装进 Windows 桌面应用时，按公开文档拼参数会连撞三堵墙：①编译器要求 robot.ini 配置文件但格式不公开（官方只说「运行 setrobo</div>
 </div>
 <div class="lesson">
   <a href="/lessons/fanuc-backup-extract-guide/">FANUC 备份打不开？先别急，试这 3 步</a>

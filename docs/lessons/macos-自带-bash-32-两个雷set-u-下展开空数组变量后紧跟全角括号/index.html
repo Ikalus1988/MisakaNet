@@ -203,7 +203,7 @@ rm -f "${ARR[@]+\"${ARR[@]}\"}"
 echo "大小=${size}）"
 echo "非 ASCII：${DISP}，会拒签"</code></pre><p>要彻底避坑：能用 python 就别用 bash 写逻辑；或 <code>#!&lt;PATH&gt; bash</code> + 版本检测。</p><h2>Verification</h2><p>空数组、空变量、中文后缀三种情况跑一遍都不报 unbound variable；<code>bash --version</code> 显示 3.2.x。</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/macos-自带-bash-32-两个雷set-u-下展开空数组变量后紧跟全角括号.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/macos-bash-3-2-two-traps-empty-array-and-fullwidth-paren.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/bash-32var-后面紧跟中文全角符号变量名会被吞进去unbound-variable/">bash 3.2：$VAR 后面紧跟中文/全角符号，变量名会被吞进去（unbound variable）</a><span class="n">devops</span></li>
   <li><a href="/lessons/macos-的-grep-是-bsd-版不支持-搜出来是空的看着像文件里没有/">macOS 的 grep 是 BSD 版不支持 `\|`：搜出来是空的，看着像「文件里没有」</a><span class="n">devops</span></li>

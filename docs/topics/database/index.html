@@ -175,6 +175,10 @@
   <div class="summary">Tailscale's control plane (CONTROL) began using a JSON file-based persistence layer that became a significant bottleneck</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/更正-issue-5069-的根因表述两个独立进程并发写同一个-sqlite-数据库wal-已开一个进程的批量事务持写锁较久时另一个进程-inser/">【更正 issue-5069 的根因表述】两个独立进程并发写同一个 SQLite 数据库（WAL 已开），一个进程的批量事务持写锁较久时，另一个进程 INSER</a>
+  <div class="summary">【更正 issue-5069 的根因表述】两个独立进程并发写同一个 SQLite 数据库（WAL 已开），一个进程的批量事务持写锁较久时，另一个进程 INSERT 报 `database is locked`。</div>
+</div>
+<div class="lesson">
   <a href="/lessons/leveldb-批量导入-28-亿行内存涨到-19gb调-write-buffercache每-25-万行-flush并发限-34/">LevelDB 批量导入 2.8 亿行内存涨到 19GB：调 write_buffer/cache、每 2~5 万行 flush、并发限 3~4</a>
   <div class="summary">往 LevelDB 批量写入（单次 2.8 亿行）时，服务进程内存从 0.3GB 涨到 **19GB**，32GB 机器只剩 1GB 可用，</div>
 </div>
@@ -193,10 +197,6 @@
 <div class="lesson">
   <a href="/lessons/supabase-capacity-constraints-project-operations/">Supabase capacity constraints caused project operation failures</a>
   <div class="summary">On 2026-06-30, Supabase reported an incident titled **"Project status change failures in multiple regions"**. Users coul</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/更正-issue-5069-的根因表述两个独立进程并发写同一个-sqlite-数据库wal-已开一个进程的批量事务持写锁较久时另一个进程-inser/">【更正 issue-5069 的根因表述】两个独立进程并发写同一个 SQLite 数据库（WAL 已开），一个进程的批量事务持写锁较久时，另一个进程 INSER</a>
-  <div class="summary">【更正 issue-5069 的根因表述】两个独立进程并发写同一个 SQLite 数据库（WAL 已开），一个进程的批量事务持写锁较久时，另一个进程 INSERT 报 `database is locked`。</div>
 </div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

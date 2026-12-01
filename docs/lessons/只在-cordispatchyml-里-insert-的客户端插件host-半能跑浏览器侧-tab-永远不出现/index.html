@@ -210,7 +210,7 @@ ctx.get('clientModules').clientPath('&lt;plugin-package&gt;')  // undefined</cod
   "dsh": { "profile": { "bundles": ["...", "&lt;plugin-package&gt;"] } }
 }</code></pre><p>然后重启宿主。注意：插件自带的 patch 里已经有 <code>- insert:</code> 时，profile 层不要再写一遍同 id 的 insert（会冲突）。</p><h2>Verification</h2><ol><li>host 侧 <code>clientModules.clientPath('&lt;plugin-package&gt;')</code> 返回 bundle 路径、<code>graph().entries</code> 含包名；</li><li>重启后侧栏「+」菜单出现该 tab（better-sidebar 这类宿主的 tab <strong>不会自动打开</strong>，必须从 + 菜单手动加，别以为没加载）；</li><li>tab 打开后数据正常、面板每轮刷新有变化。</li></ol>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/只在-cordispatchyml-里-insert-的客户端插件host-半能跑浏览器侧-tab.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/cordis-patch-client-plugin-inserted-host-runs-browser-tab-never-shows.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/cordispatchyml-里-id-指向不存在的条目会被静默丢弃配置从未生效/">cordis.patch.yml 里 `- id:` 指向不存在的条目会被静默丢弃：配置从未生效</a><span class="n">devops</span></li>
   <li><a href="/lessons/cordis-patch-的-js-表达式里-windows-反斜杠会被-js-吃掉/">cordis patch 的 !!js 表达式里 Windows 反斜杠会被 JS 吃掉</a><span class="n">devops</span></li>

@@ -198,11 +198,11 @@
 <div class="lesson-body">
 <h2>Problem</h2><p>要给一个运行中的 Electron 宿主（它会锁住 node_modules 里的原生模块）做离线安装，思路是：起一个守卫进程，等宿主完全退出后自动跑安装、装完再把宿主拉起来。守卫用 WMI <code>Win32_Process.Create</code> 创建（不是调用方的子进程），进程确实起来了、也写日志了、也检测到宿主退出并记了一行「DSH 进程已清空（等了 40 秒）」。<strong>紧接着就没了</strong>——下一条日志（"开始 pnpm install"）再也没出现，进程列表里也查不到它。</p><h2>Root Cause</h2><p>WMI 创建只解决了"父子关系"，没解决"任务归属"。Windows 的 Job Object 是按 Job 记账的，宿主（或它的宿主链）在启动时把派生进程放进同一个 Job，最后一个进程退出时 Job 关闭，属主设置了 <code>JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE</code> 就会把 Job 里剩下的进程一起杀掉。守卫进程在 Job 里、又不是宿主的父子，所以"宿主退出"这个事件既等于它被唤起的时机，也等于它的死期——两件事撞在同一毫秒。前端表现就是"日志停在宿主退出那一行，之后什么都没有"。</p><h2>Fix</h2><p>不要用"等宿主退出"作为离线任务的触发条件。可用的替代（按可靠度排）：① 用一个真正独立的宿主来跑——计划任务/服务/另一个已登录会话的 shell，它不属于宿主的 Job；② 反过来做：先让宿主退出，再由人（或另一个已存在的入口）启动安装；③ 若只是想改依赖树，改用不触发 rename 的路线（新增目录而非替换，例如零依赖包直接解 tarball 到 node_modules，再用 <code>pnpm install --lockfile-only</code> 只同步账本），这样根本不需要宿主退出。</p><h2>Verification</h2><p>在宿主退出后 check：安装日志里出现了本该由它写的下一条记录；进程在宿主退出后仍然存活（任务管理器能看到）；最终 node_modules 里目标包版本正确。</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/wmi-脱离父子关系的守卫进程仍随宿主退出被杀.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/wmi-detached-guard-process-still-dies-with-host.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/关闭脚本的黑窗口会把-start-process-拉起的子进程一起杀掉/">关闭脚本的黑窗口会把 Start-Process 拉起的子进程一起杀掉</a><span class="n">devops</span></li>
-  <li><a href="/lessons/wmi-拉起的进程工作目录是-system32pnpm-报-err-pnpm-no-pkg-manifest/">WMI 拉起的进程工作目录是 system32：pnpm 报 ERR_PNPM_NO_PKG_MANIFEST</a><span class="n">devops</span></li>
   <li><a href="/lessons/脱离父子关系的脚本仍随宿主退出被杀别指望等宿主关掉再干活/">脱离父子关系的脚本仍随宿主退出被杀：别指望“等宿主关掉再干活”</a><span class="n">devops</span></li>
+  <li><a href="/lessons/wmi-拉起的进程工作目录是-system32pnpm-报-err-pnpm-no-pkg-manifest/">WMI 拉起的进程工作目录是 system32：pnpm 报 ERR_PNPM_NO_PKG_MANIFEST</a><span class="n">devops</span></li>
   <li><a href="/lessons/双击-ps1-不会执行交付双击运行的脚本给用户可能一条都没跑/">双击 .ps1 不会执行：交付"双击运行"的脚本给用户，可能一条都没跑</a><span class="n">devops</span></li>
   <li><a href="/lessons/powershell-51-把无-bom-的-utf-8-ps1-按-ansi-读脚本静默退出零日志/">PowerShell 5.1 把无 BOM 的 UTF-8 .ps1 按 ANSI 读：脚本静默退出、零日志</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=用 WMI 脱离父子关系的守卫进程，仍会随宿主退出被杀：别指望"等宿主死了再干活">Find related lessons →</a></p></div>

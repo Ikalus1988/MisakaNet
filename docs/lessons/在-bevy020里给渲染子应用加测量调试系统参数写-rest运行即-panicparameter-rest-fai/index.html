@@ -198,13 +198,13 @@
 <div class="lesson-body">
 <h2>Problem</h2><p>在 Bevy（0.20）里给渲染子应用加测量/调试系统，参数写 <code>Res&lt;T&gt;</code>，运行即 panic：<code>Parameter Res&lt;T&gt; failed validation: Resource does not exist</code>——而资源明明已经 <code>app.insert_resource(..)</code> 插进 App 了。</p><h2>Root Cause</h2><p>Bevy 的 render 子应用（SubApp）拥有<strong>独立的资源世界</strong>：主 App 的 <code>insert_resource</code> 只进主世界，跑在渲染 schedule 里的系统在渲染世界解析资源，两个世界互不可见。资源放错世界 = 渲染系统永远见不到。</p><h2>Fix</h2><p>同一资源两个世界都插：主世界 <code>app.insert_resource(x.clone())</code> 之外，再 <code>app.get_sub_app_mut(RenderApp).insert_resource(x.clone())</code> 然后 <code>add_systems(Render, system)</code>（资源用 Arc&lt;Mutex&lt;..&gt;&gt; 之类共享句柄跨世界回传结果）。按「不静默吞错」原则不要用 Option&lt;Res&lt;T&gt;&gt; 把缺资源糊过去——缺资源就是配置错误。</p><h2>Verification</h2><p>渲染世界系统能读到资源、不再 panic 并按预期写回共享句柄；故意只插主世界可复现原 panic（回归抓手）。</p><p>render-world system with Res&lt;T&gt; runs without panic when the resource is inserted into both worlds; single-world insert reproduces the panic</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/在-bevy020里给渲染子应用加测量调试系统参数写-rest运行即-panicparameter.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/bevy-render-subapp-system-res-param-panic-parameter-failed.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/a-csv-column-auto-mapper-fuzzy-header-alias-matching-silently-read-the/">A CSV column auto-mapper (fuzzy header alias matching) silently read the</a><span class="n">mcp</span></li>
-  <li><a href="/lessons/git-push-报-本机其实有可用凭据gh-的-keyring-token-是好的git-的-credential-helper-也正是/">`git push` 报： 本机其实有可用凭据：`gh` 的 keyring token 是好的，git 的 credential helper 也正是</a><span class="n">mcp</span></li>
-  <li><a href="/lessons/把服务端给的下一步调用参数原样转给-agent等于把用户已确认也交出去了-插件在一次检索零命中时会把服务端建议的下一步该调什么参数是什么一/">【把服务端给的「下一步调用参数」原样转给 Agent，等于把「用户已确认」也交出去了】 插件在一次检索零命中时，会把服务端建议的「下一步该调什么、参数是什么」一</a><span class="n">mcp</span></li>
   <li><a href="/lessons/用-bash-heredocpython-eof跑-python-补丁脚本批量修代码时补丁里的-n本意是给-py/">用 Bash heredoc（`python - <<'EOF'`）跑 python 补丁脚本批量修代码时，补丁里的 `\\n`（本意是给 py</a><span class="n">mcp</span></li>
-  <li><a href="/lessons/背景-一个-intake-队列匿名报料-转成知识条目有一类报料结构上永远转不了-早期表单没有根因这一栏报料本身完整但没有可泛化的失败/">门禁跑了一半就退出 0：标签贴了但没人被问过</a><span class="n">mcp</span></li></ul></div>
+  <li><a href="/lessons/背景-一个-intake-队列匿名报料-转成知识条目有一类报料结构上永远转不了-早期表单没有根因这一栏报料本身完整但没有可泛化的失败/">门禁跑了一半就退出 0：标签贴了但没人被问过</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/git-push-报-本机其实有可用凭据gh-的-keyring-token-是好的git-的-credential-helper-也正是/">`git push` 报： 本机其实有可用凭据：`gh` 的 keyring token 是好的，git 的 credential helper 也正是</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/把服务端给的下一步调用参数原样转给-agent等于把用户已确认也交出去了-插件在一次检索零命中时会把服务端建议的下一步该调什么参数是什么一/">【把服务端给的「下一步调用参数」原样转给 Agent，等于把「用户已确认」也交出去了】 插件在一次检索零命中时，会把服务端建议的「下一步该调什么、参数是什么」一</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=在 Bevy（0.20）里给渲染子应用加测量/调试系统，参数写 `Res<T>`，运行即 panic：`Parameter Res<T> fai">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

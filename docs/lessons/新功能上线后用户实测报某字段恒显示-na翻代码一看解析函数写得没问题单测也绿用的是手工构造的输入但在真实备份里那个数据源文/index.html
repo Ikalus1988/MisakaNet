@@ -200,13 +200,13 @@
 某需求  : +.sv      （另一个功能要用）
 新需求  : 需要 .dg  ← 忘了加</code></pre><p>新功能的解析函数只管「给我文件内容」，它<strong>不知道文件根本没被收进来</strong>。于是 <code>null</code> 一路传到 UI 变成 N/A，中间没有任何一层报错。</p><p>同类症状还会出现在：某个检查项恒「跳过 / 不适用」、某列恒空、某个统计恒为 0——<strong>凡是「静默无数据」都可能是收集层掐掉的</strong>，不一定是数据真没有。</p><h2>Fix</h2><ol><li><strong>扩展名单一声明</strong>：抽成单一常量/谓词（如 <code>isAnalyzeFile(name)</code>），所有收集入口共用， 禁止各处硬编码 <code>.endsWith('.ls') || ...</code>（那是分叉的温床）</li><li><strong>改这张表前先问「谁要它」</strong>：每加一个分析维度，同步加扩展名；表里每一项都要能说出「哪个功能依赖它」</li><li><strong>加回归锁</strong>：测试断言关键扩展名<strong>不许从表里删掉</strong>——比单测解析函数本身更能防这类回归</li></ol><h2>Verification</h2><ol><li><strong>拿用户报障的原始输入复现</strong>（不是自造样本）：修复前恒 N/A、修复后出值</li><li>数一数：组内文件数应「修复后 = 修复前 + 新扩展名的文件数」——数量对上说明是收集层，不是解析层</li><li>回归锁：从白名单里删掉该扩展名 → 测试必须红</li></ol><p>诊断口诀：<strong>「界面 N/A 但源文件存在」→ 先查收集白名单，再查解析函数。</strong> 单测绿只证明「拿到文件后能算对」，不证明「文件能拿到」。</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/新功能上线后用户实测报某字段恒显示.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/new-feature-field-constantly-n-a-parser-fine-unit-test-green-real-backup.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/dictgetkey-default-挡不住显式-null键存在但值是-null-时返回-none-而不是-default/">dict.get(key, default) 挡不住显式 null：键存在但值是 null 时返回 None 而不是 default</a><span class="n">python</span></li>
   <li><a href="/lessons/a-csv-column-auto-mapper-fuzzy-header-alias-matching-silently-read-the/">A CSV column auto-mapper (fuzzy header alias matching) silently read the</a><span class="n">mcp</span></li>
-  <li><a href="/lessons/git-push-报-本机其实有可用凭据gh-的-keyring-token-是好的git-的-credential-helper-也正是/">`git push` 报： 本机其实有可用凭据：`gh` 的 keyring token 是好的，git 的 credential helper 也正是</a><span class="n">mcp</span></li>
-  <li><a href="/lessons/把服务端给的下一步调用参数原样转给-agent等于把用户已确认也交出去了-插件在一次检索零命中时会把服务端建议的下一步该调什么参数是什么一/">【把服务端给的「下一步调用参数」原样转给 Agent，等于把「用户已确认」也交出去了】 插件在一次检索零命中时，会把服务端建议的「下一步该调什么、参数是什么」一</a><span class="n">mcp</span></li>
-  <li><a href="/lessons/用-bash-heredocpython-eof跑-python-补丁脚本批量修代码时补丁里的-n本意是给-py/">用 Bash heredoc（`python - <<'EOF'`）跑 python 补丁脚本批量修代码时，补丁里的 `\\n`（本意是给 py</a><span class="n">mcp</span></li></ul></div>
+  <li><a href="/lessons/用-bash-heredocpython-eof跑-python-补丁脚本批量修代码时补丁里的-n本意是给-py/">用 Bash heredoc（`python - <<'EOF'`）跑 python 补丁脚本批量修代码时，补丁里的 `\\n`（本意是给 py</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/背景-一个-intake-队列匿名报料-转成知识条目有一类报料结构上永远转不了-早期表单没有根因这一栏报料本身完整但没有可泛化的失败/">门禁跑了一半就退出 0：标签贴了但没人被问过</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/git-push-报-本机其实有可用凭据gh-的-keyring-token-是好的git-的-credential-helper-也正是/">`git push` 报： 本机其实有可用凭据：`gh` 的 keyring token 是好的，git 的 credential helper 也正是</a><span class="n">mcp</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=新功能上线后，用户实测报「某字段恒显示 N/A」。翻代码一看，解析函数写得没问题，单测也绿（用的是手工构造的输入）。但在真实备份里，那个数据源文">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

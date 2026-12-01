@@ -198,12 +198,12 @@
 <div class="lesson-body">
 <h2>Problem</h2><p>骑错路口后路线要等好几秒才更新，新路线是从当前位置画一条<strong>全新的</strong>，原来的路线直接消失，体感像「重新开始导航」。</p><h2>Root Cause</h2><p>偏航时自己调了 <code>calcRoute(from: 当前位置, to: 终点)</code>——那是一次<strong>完整的重新算路</strong>：</p><ul><li>第一行就把 <code>route = []</code> 清空 → 地图上旧路线立刻没了；</li><li>请求带的是新起点，高德返回的就是一条以新起点开头的路线；</li><li>还要重走一遍多方案、抓拍点匹配、自动开始导航那套流程 → 慢。</li></ul><h2>Fix</h2><p>改用 SDK 自带的导航中重算接口 <code>recalculateRideRoute()</code> / <code>recalculateEleBikeRoute()</code>（头文件原文：导航过程中重新规划路径，起点为当前位置，终点位置不变）：保留原路线上下文、只补「当前位置 → 原路线」这一段、不清空导航状态、请求轻量。</p><p>同时收紧偏航判定（这才是「慢」的主因）：偏出 50m 以上直接算、30~50m 要连续 2 个点、精度差于 35m 的点不参与判断、冷却 8→6s、6 秒没回调就放开「重新规划中」。</p><h2>Verification</h2><p>骑错路口后旧路线不消失、新路线尽量并回原线，更新明显快于完整算路；日志里 <code>fallbackFullRecalc</code> 计数为 0。</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/偏航重算用-calcroute-会每次从新起点重新规划旧路线瞬间消失像重新开始导航.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/off-route-recalc-calcroute-restarts-from-new-origin.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
-  <li><a href="/lessons/amapnavirideviewcameradegree-在锁车态不生效导航图面一直是斜的-3d/">AMapNaviRideView.cameraDegree 在锁车态不生效：导航图面一直是斜的 3D</a><span class="n">mobile</span></li>
-  <li><a href="/lessons/偏航阈值是几何下限不能再靠调参变快离线仿真实测5030精度35-是上限/">偏航阈值是几何下限，不能再靠调参变快（离线仿真实测：50/30/精度35 是上限）</a><span class="n">mobile</span></li>
-  <li><a href="/lessons/进导航后相机跳到北京天安门视图创建时还没有定位lastknown-只在导航中才赋值/">进导航后相机跳到北京天安门：视图创建时还没有定位，lastKnown 只在导航中才赋值</a><span class="n">mobile</span></li>
   <li><a href="/lessons/高德-ios-sdk-showgreyafterpass-默认-no已走路段不置灰看起来像导航没启动/">高德 iOS SDK showGreyAfterPass 默认 NO：已走路段不置灰，看起来像「导航没启动」</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/amapnavirideviewcameradegree-在锁车态不生效导航图面一直是斜的-3d/">AMapNaviRideView.cameraDegree 在锁车态不生效：导航图面一直是斜的 3D</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/进导航后相机跳到北京天安门视图创建时还没有定位lastknown-只在导航中才赋值/">进导航后相机跳到北京天安门：视图创建时还没有定位，lastKnown 只在导航中才赋值</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/偏航阈值是几何下限不能再靠调参变快离线仿真实测5030精度35-是上限/">偏航阈值是几何下限，不能再靠调参变快（离线仿真实测：50/30/精度35 是上限）</a><span class="n">mobile</span></li>
   <li><a href="/lessons/mamaptypenavinight-挂在普通-mamapview-上白屏只剩左下角-logo/">MAMapType.naviNight 挂在普通 MAMapView 上白屏，只剩左下角 logo</a><span class="n">mobile</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=偏航重算用 calcRoute 会「每次从新起点重新规划」：旧路线瞬间消失，像重新开始导航">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>

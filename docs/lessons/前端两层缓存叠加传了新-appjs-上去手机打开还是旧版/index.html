@@ -202,7 +202,7 @@ const noCache = /\.(html|js|css|webmanifest|sw\.js)$/i;
 // 2) sw.js 里把版本号 +1（约定写进 README）
 const CACHE = 'bms-web-v2';</code></pre><p>以后改任何前端文件，先想一遍「sw.js 的 CACHE 要不要 +1」。</p><h2>Verification</h2><p><code>curl -sI https://.../app.js | grep -i cache-control</code> 显示 no-cache；手机强杀重开是新版本；DevTools → Application → Cache Storage 里出现新版本号。</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/前端两层缓存叠加传了新-appjs-上去手机打开还是旧版.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/stacked-frontend-two-caches-new-app-js-still-old-on-phone.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/cdn-edge-cache-stale-after-deploy/">CDN edge cache serves stale responses for minutes after deploy</a><span class="n">network</span></li>
   <li><a href="/lessons/轻舟部署任务-success-不等于共享入口可达应用处于停止态时入口无后端健康检查一直等启动实例才恢复/">轻舟部署任务 SUCCESS 不等于共享入口可达：应用处于停止态时入口无后端、健康检查一直等，启动实例才恢复</a><span class="n">devops</span></li>

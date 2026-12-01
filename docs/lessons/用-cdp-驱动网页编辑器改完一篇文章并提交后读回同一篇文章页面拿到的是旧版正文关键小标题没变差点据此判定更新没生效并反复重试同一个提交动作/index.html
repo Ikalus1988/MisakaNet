@@ -198,7 +198,7 @@
 <div class="lesson-body">
 <h2>Problem</h2><p>用 CDP 驱动网页编辑器改完一篇文章并提交后，读回同一篇文章页面拿到的是<strong>旧版正文</strong>（关键小标题没变），差点据此判定「更新没生效」并反复重试同一个提交动作（连续点了两次发布）。</p><h2>Root Cause</h2><p>根因是浏览器/SPA 缓存了服务端旧版本的 SSR payload，不是更新失败。</p><h2>Fix</h2><p>「读回还是旧内容」在 CDP 场景下是二义的：(A) 更新没生效；(B) 读回命中了缓存。要先做判别再反应，不要反复重试同一个动作。判别办法：① 在页面上下文里 <code>fetch(location.pathname + '?cb=' + Date.now(), {cache:'no-store'})</code> 拿服务端原始 HTML，剥标签后查关键串；② 或直接新开一个标签页（不带任何历史参数）再读 DOM —— 新标签页拿到的是新的 SSR payload。两者任一显示新内容 → 更新已生效，旧的读回是客户端缓存。附带一个坑：同一个站点内多标签页互相干扰，<code>--match</code> 命中旧标签页时会读回旧数据；改用 <code>--target &lt;完整 id&gt;</code> 精确定位。另外，线上「更新已发布内容」通常会触发重新审核，审核期间公开页仍渲染上一版已过审内容 —— 这是服务端行为，不是更新失败。</p><h2>Verification</h2><p>服务端 <code>fetch(..., {cache:'no-store'})</code> 返回的 HTML 里目标小标题已是新版，且逐字包含改动后的关键句；另开新标签页读 DOM 同样为新版；同一 session 内再取文章列表接口，标题/摘要字段均为新值；判重确认没有产生第二篇文章。</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/用-cdp.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/cdp-edit-article-read-back-stale-body-wrongly-judged-update-ineffective.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/症状node-fetch-到某-cloudflare-workers-端点报-typeerror-fetch-failedcurl-报-connec/">裸 workers.dev 域名在部分网络被阻断：node fetch 报 fetch failed，同网络下 curl 与生产自定义域都正常</a><span class="n">mcp</span></li>
   <li><a href="/lessons/playwrightcdp-驱动-antd-ui-验收时点击嵌套-collapse-的内层面板把已展开的外层又合上了面板命中数1点击无报错但内容始终/">Playwright/CDP 驱动 antd UI 验收时，点击嵌套 Collapse 的内层面板把已展开的外层又合上了：面板命中数=1、点击无报错，但内容始终</a><span class="n">mcp</span></li>

@@ -205,13 +205,13 @@ mv.cameraDegree = 0
 mv.setCameraDegree(0, animated: false, duration: 0)
 mv.isRotateCameraEnabled = false   // 双指上滑别再拉成 3D</code></pre><p>WARNING: 别用 KVC <code>value(forKey: "mapView")</code> —— key 不存在会直接抛异常崩溃。 WARNING: 限流：0.3° 以内不动、0.5 秒最多写一次，避免和 SDK 的相机更新每帧互顶。</p><h2>Verification</h2><p>导航中图面是 2D 平面；双指上滑不再变成 3D；转弯与锁车/解锁切换时没有抖动或闪烁。</p>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/amapnavirideviewcameradegree-在锁车态不生效导航图面一直是斜的-3d.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/amapnavirideview-cameradegree-ignored-when-car-locked-3d-view-stays-tilted.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/进导航后相机跳到北京天安门视图创建时还没有定位lastknown-只在导航中才赋值/">进导航后相机跳到北京天安门：视图创建时还没有定位，lastKnown 只在导航中才赋值</a><span class="n">mobile</span></li>
+  <li><a href="/lessons/高德-ios-sdk-showgreyafterpass-默认-no已走路段不置灰看起来像导航没启动/">高德 iOS SDK showGreyAfterPass 默认 NO：已走路段不置灰，看起来像「导航没启动」</a><span class="n">mobile</span></li>
   <li><a href="/lessons/amapnavirideviewshowmode-被拖图改掉后不会自动恢复镜头停在原处/">AMapNaviRideView.showMode 被拖图改掉后不会自动恢复，镜头停在原处</a><span class="n">mobile</span></li>
   <li><a href="/lessons/偏航重算用-calcroute-会每次从新起点重新规划旧路线瞬间消失像重新开始导航/">偏航重算用 calcRoute 会「每次从新起点重新规划」：旧路线瞬间消失，像重新开始导航</a><span class="n">mobile</span></li>
-  <li><a href="/lessons/偏航阈值是几何下限不能再靠调参变快离线仿真实测5030精度35-是上限/">偏航阈值是几何下限，不能再靠调参变快（离线仿真实测：50/30/精度35 是上限）</a><span class="n">mobile</span></li>
-  <li><a href="/lessons/高德-ios-sdk-showgreyafterpass-默认-no已走路段不置灰看起来像导航没启动/">高德 iOS SDK showGreyAfterPass 默认 NO：已走路段不置灰，看起来像「导航没启动」</a><span class="n">mobile</span></li></ul></div>
+  <li><a href="/lessons/偏航阈值是几何下限不能再靠调参变快离线仿真实测5030精度35-是上限/">偏航阈值是几何下限，不能再靠调参变快（离线仿真实测：50/30/精度35 是上限）</a><span class="n">mobile</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=AMapNaviRideView.cameraDegree 在锁车态不生效：导航图面一直是斜的 3D">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

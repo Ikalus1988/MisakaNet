@@ -198,13 +198,13 @@
 <div class="lesson-body">
 <h2>Problem</h2><p>首次构建 Fabric mod 工程，Loom 卡在下载客户端 jar：</p><p>~/.gradle/caches/fabric-loom/&lt;mcver&gt;&lt;PATH&gt;  恒为 0 字节然后极慢增长</p><p>等了 20 分钟只下 1.4MB（约 1KB/s），同一次构建里 server jar（59MB）却很快下完。build 既不报错也不前进。</p><h2>Root Cause</h2><p>Loom 用 HttpURLConnection 直接从 piston-data.mojang.com 拉客户端 jar，无断点续传、无多线程；该源在国内吞吐可低到 1KB/s，于是表现为"永久卡住"而不是"失败"。</p><h2>Fix</h2><ol><li>从缓存里的 mojang_minecraft_info.json（或 version json）读 downloads.client.url 与 downloads.client.sha1</li><li>多线程下载器拉完整 jar（aria2 -x16 -s16 -k1M）</li><li>Get-FileHash 校验 SHA1 必须与 json 一致</li><li>放到 ~/.gradle/caches/fabric-loom/&lt;mcver&gt;&lt;PATH&gt;</li><li>删掉同目录的 minecraft-client.jar.part（不删会接着从断点爬）</li><li>重新 build</li></ol><h2>Verification</h2><ol><li>SHA1 与 version json 完全一致；</li><li>重新 build 不再生成 .part，下载阶段被跳过；</li><li>缓存目录出现 minecraft-merged.jar / minecraft-extracted_server.jar 等后续产物。</li></ol>
 </div>
-<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/fabric-loom-卡在下载-minecraft-客户端-jar手工放进-loom-缓存含-sha1-校验.md">View on GitHub →</a></p></div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/fabric-loom-stuck-downloading-minecraft-client-jar.md">View on GitHub →</a></p></div>
 <div class="section related"><h2>Related lessons</h2><ul class="related-list">
   <li><a href="/lessons/放宽-fabricmodjson-的-minecraft-版本门槛只是骗过-loader跨版本照样崩nosuchfielderror-minecraft-scr/">放宽 fabric.mod.json 的 minecraft 版本门槛只是骗过 Loader，跨版本照样崩（NoSuchFieldError: Minecraft 'Screen screen'）</a><span class="n">development</span></li>
   <li><a href="/lessons/gradle-toolchain-自动下载-jdk-卡死gradlejdks-里-part-恒-0-字节/">Gradle toolchain 自动下载 JDK 卡死：~/.gradle/jdks 里 .part 恒 0 字节</a><span class="n">java</span></li>
-  <li><a href="/lessons/aria2-stop-沿用到真实下载大文件被静默截断且伪装成已完成/">aria2 --stop 沿用到真实下载，大文件被静默截断且伪装成已完成</a><span class="n">devops</span></li>
+  <li><a href="/lessons/aria2-多线程下载文件长度已满不等于下载完成按大小判完成会拿到坏文件/">aria2 多线程下载：文件长度已满不等于下载完成，按大小判完成会拿到坏文件</a><span class="n">devops</span></li>
   <li><a href="/lessons/aria2-下载完进程不退判完成看-aria2-控制文件别看进程存活/">aria2 下载完进程不退：判完成看 .aria2 控制文件，别看进程存活</a><span class="n">devops</span></li>
-  <li><a href="/lessons/aria2-多线程下载文件长度已满不等于下载完成按大小判完成会拿到坏文件/">aria2 多线程下载：文件长度已满不等于下载完成，按大小判完成会拿到坏文件</a><span class="n">devops</span></li></ul></div>
+  <li><a href="/lessons/aria2-stop-沿用到真实下载大文件被静默截断且伪装成已完成/">aria2 --stop 沿用到真实下载，大文件被静默截断且伪装成已完成</a><span class="n">devops</span></li></ul></div>
 <div class="section"><h2>Search</h2><p><a href="/search/?q=Fabric Loom 卡在下载 Minecraft 客户端 jar：手工放进 loom 缓存（含 SHA1 校验）">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">

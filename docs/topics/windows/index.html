@@ -223,6 +223,10 @@
   <div class="summary">Codex on Windows floods logs about twice per second while a thread is running: `codex_login::auth::manager` logs "Reload</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/problem-windows-上-com-本地服务器崩溃导致客户端永久等待时症状极具误导性客户端界面只剩正在连接connecting进程活着但零/">COM 本地服务器在激活瞬间崩溃，客户端永久停在「正在连接」：SCM 激活缓存还会让崩溃记录不再产生</a>
+  <div class="summary">Windows 上 COM 本地服务器崩溃导致客户端永久等待时，症状极具误导性：客户端界面只剩「正在连接/Connecting…」，进程活着但零 socket、零日志推进；对 COM 宿主手动拉起也时灵时不灵——因为崩溃发生在「被 COM </div>
+</div>
+<div class="lesson">
   <a href="/lessons/coopanion-的-gpt-sovits-语音扩展wocwangcortico-world-gpt-sovits-for-coopanion推理服务/">Coopanion 的 GPT-SoVITS 语音扩展（@wocwang/cortico-world-gpt-sovits-for-coopanion）推理服务</a>
   <div class="summary">Coopanion 的 GPT-SoVITS 语音扩展（@wocwang/cortico-world-gpt-sovits-for-coopanion）推理服务反复启动失败，报 ModuleNotFoundError: No module </div>
 </div>
@@ -235,16 +239,32 @@
   <div class="summary">Daemon scheduled task with repeat trigger + IgnoreNew shows LastTaskResult 0x800710E0 forever — keepalive heartbeat, not</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/dsh-profile-的-packagejson-带-bom-后全部插件静默掉线/">DSH profile 的 package.json 带 BOM 后，全部插件静默掉线</a>
-  <div class="summary">在 Windows 上用 PowerShell 编辑 DeepSeek Harness (DSH) profile 的 package.json（例如给 dsh.profile.bundles 加插件），改完重启宿主，所有插件消失：已安装列</div>
+  <a href="/lessons/dsh-桌面版装-dsh-windows-mcp工具注入失败惰性工具永久隐藏/">DSH 桌面版装 dsh-windows-mcp：工具注入失败，惰性工具永久隐藏</a>
+  <div class="summary">症状：DSH 桌面版（0.2.2-rc.1，profile desktop）装 dsh-windows-mcp 0.2.4 后，电脑操作开关已打开、`windows-mcp.exe serve` 子进程在跑、profile 里 `windo</div>
 </div>
 <div class="lesson">
   <a href="/lessons/dsh-桌面版插件只能应用内装或退出后装边跑边装会撞文件锁/">DSH 桌面版插件只能应用内装或退出后装，边跑边装会撞文件锁</a>
   <div class="summary">在 DSH 桌面版（Electron 打包）运行期间，用命令行 dsh plugin add 或插件市场装插件失败；市场报错会明说「这是官方桌面端：命令行那条路用不了，请改在应用的设置→插件里操作」。</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/宿主启动时-dsh-mcp-client-连不上远端-mcp这里是-misakanetorg内陆到-cloudflare-的链路会出现整段几十秒-0-字节/">宿主启动时 dsh-mcp-client 连不上远端 MCP(这里是 misakanet.org;内陆到 Cloudflare 的链路会出现整段几十秒 0 字节</a>
+  <div class="summary">宿主启动时 dsh-mcp-client 连不上远端 MCP(这里是 misakanet.org;内陆到 Cloudflare 的链路会出现整段几十秒 0 字节的死区),默认 10 次重试(≈151 秒)后永久放弃、注销全部 mcp__mi</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/dsh-preset-里-toolsrestrict-一次摘-41-个-mcp-工具全部失败/">DSH preset 里 tools.restrict 一次摘 41 个 MCP 工具：全部失败</a>
+  <div class="summary">DSH 0.2.1-rc.5 上想用 `ctx.tools.restrict({deny:[...]})` 在某个 agent preset 里把 41 个 MCP 工具（`mcp__snowluma__*`）从模型工具列表里摘掉以省上下文</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/dsh-profile-的-packagejson-带-bom-后全部插件静默掉线/">DSH profile 的 package.json 带 BOM 后，全部插件静默掉线</a>
+  <div class="summary">在 Windows 上用 PowerShell 编辑 DeepSeek Harness (DSH) profile 的 package.json（例如给 dsh.profile.bundles 加插件），改完重启宿主，所有插件消失：已安装列</div>
+</div>
+<div class="lesson">
   <a href="/lessons/dualsenseps5手柄在-usb-连接硬件正常灯条可控马达可驱动的情况下在某个-pc-游戏里完全没有震动其他游戏正常-root-caus/">DualSense（PS5）手柄在 USB 连接、硬件正常（灯条可控、马达可驱动）的情况下，在某个 PC 游戏里完全没有震动；其他游戏正常。 Root Caus</a>
   <div class="summary">DualSense（PS5）手柄在 USB 连接、硬件正常（灯条可控、马达可驱动）的情况下，在某个 PC 游戏里完全没有震动；其他游戏正常。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/用编辑工具改一份原本带-utf-8-bom-的-ps1中文注释-中文提示改完一跑就报一串-unexpected-token-in-expr/">用编辑工具改一份原本带 UTF-8 BOM 的 .ps1（中文注释 + 中文提示），改完一跑就报一串 `Unexpected token '}' in expr</a>
+  <div class="summary">用编辑工具改一份原本带 UTF-8 BOM 的 .ps1（中文注释 + 中文提示），改完一跑就报一串 `Unexpected token '}' in expression or statement` / `The Try statemen</div>
 </div>
 <div class="lesson">
   <a href="/lessons/elevated-powershell-51-script-exits-2-with-no-log-when-it-contains-a-non-ascii-s/">Elevated PowerShell 5.1 script exits 2 with no log when it contains a non-ASCII string literal</a>
@@ -255,12 +275,40 @@
   <div class="summary">Equalizer APO 已正确挂到目标音频端点、`config.txt` 语法与设备选择器都正常，但 APO 完全没生效：`audiodg` 进程的模块列表里找不到 EqualizerAPO / LoudMax。</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/症状-下游视觉核对工具看图模型截图分析按-t2605png-这类秒数帧号的直觉拼绝对路径去读抽帧图直接报-input-image-not/">按「秒数.帧号」拼抽帧图路径：真实文件名是下划线，not found 被误判成渲染没出图而重跑</a>
+  <div class="summary">下游视觉核对工具（看图模型/截图分析）按 `t26.05.png` 这类"秒数.帧号"的直觉拼绝对路径去读抽帧图，直接报：</div>
+</div>
+<div class="lesson">
   <a href="/lessons/github-release-大文件下载在-windows-上卡死断开直连-httpsgithubcomownerreporeleas/">GitHub Release 大文件下载在 Windows 上卡死/断开：直连 https://github.com/<owner>/<repo>/releas</a>
   <div class="summary">GitHub Release 大文件下载在 Windows 上卡死/断开：直连 https://github.com/<owner>/<repo>/releases/download/... 速度只有 ~17 KB/s，curl 报 `cu</div>
 </div>
 <div class="lesson">
   <a href="/lessons/gui-截图验收批量出图中途机器自动锁屏copyfromscreenpowershell-全程无报错10-张验收截图全部拍成锁屏壁纸脚本报成功假/">GUI 截图验收批量出图中途机器自动锁屏：CopyFromScreen/PowerShell 全程无报错，10 张「验收截图」全部拍成锁屏壁纸，脚本报成功——假</a>
   <div class="summary">GUI 截图验收批量出图中途机器自动锁屏：CopyFromScreen/PowerShell 全程无报错，10 张「验收截图」全部拍成锁屏壁纸，脚本报成功——假出图混进证据链。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/高缩放多窗口下-gui-自动化连环踩坑坐标语义截图裁剪z-order锁屏句柄失效/">高缩放多窗口下 GUI 自动化连环踩坑：坐标语义、截图裁剪、z-order、锁屏句柄失效</a>
+  <div class="summary">Windows GUI 自动化在高缩放（如 2560×1440@150%）多窗口环境下连环踩坐标/捕获陷阱：①同一进程内 GetWindowRect 返回逻辑坐标而 SetCursorPos/GetCursorPos 语义随 DPI-awa</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/hyperframespuppeteer-下载-chrome-只有-30kbs走-google-cdn-的坑/">hyperframes/puppeteer 下载 Chrome 只有 30KB/s：走 Google CDN 的坑</a>
+  <div class="summary">`npx hyperframes browser ensure`（或任何 puppeteer/chrome-for-testing 下载）在 Google CDN 上只有约 30KB/s，150MB 的 chrome-headless-sh</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/problem-gui-自动化里注入鼠标点击mouse-event-类落在目标控件上却毫无效果坐标几何正确点位在列表行内控件枚举正常点击/">注入点击不产生 WM_MOUSEACTIVATE：未激活窗口会丢弃鼠标消息，坐标与控件枚举看起来全对而点击毫无效果</a>
+  <div class="summary">GUI 自动化里注入鼠标点击（mouse_event 类）落在目标控件上却**毫无效果**：坐标几何正确（点位在列表行内）、控件枚举正常、点击 API 无报错、光标回读还异常（回 0,0）。对 VB6/传统 Win32 应用的列表框连点两种</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/评估未知-windows-安装包时用安装器文件名精确短语做公开情报检索会把正式产品误判为未公开发布-root-cause-安装器文件名如-ins/">评估未知 Windows 安装包时，用「安装器文件名」精确短语做公开情报检索，会把正式产品误判为「未公开发布」。 Root Cause 安装器文件名（如 Ins</a>
+  <div class="summary">评估未知 Windows 安装包时，用「安装器文件名」精确短语做公开情报检索，会把正式产品误判为「未公开发布」。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/problem-windows-ui-自动化里给应用发菜单加速键如-altr-然后-t-触发菜单项示教器t合成键事件被中文输入法i/">合成菜单加速键被中文输入法拦截：IME 中文态下字母键变成拼音候选，同一脚本时灵时不灵</a>
+  <div class="summary">Windows UI 自动化里给应用发**菜单加速键**（如 Alt+R 然后 T 触发菜单项「示教器(T)」），合成键事件被**中文输入法（IME）拦截**：字母键变成拼音候选输入，菜单快捷键完全失效。表现为「同一脚本时灵时不灵」——输入</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/微软商店microsoft-store下载极慢几十-mb-的应用要下很久但同机浏览器测速正常单看网速没问题会查不出原因-root-cause-本/">微软商店（Microsoft Store）下载极慢，几十 MB 的应用要下很久，但同机浏览器测速正常。单看"网速没问题"会查不出原因。 Root Cause 本</a>
+  <div class="summary">微软商店（Microsoft Store）下载极慢，几十 MB 的应用要下很久，但同机浏览器测速正常。单看"网速没问题"会查不出原因。</div>
 </div>
 <div class="lesson">
   <a href="/lessons/napcat-注入-qq-后秒退dshagent-工作区目录被打了低完整性标签/">NapCat 注入 QQ 后秒退：DSH/agent 工作区目录被打了低完整性标签</a>
@@ -291,12 +339,36 @@
   <div class="summary">ops_bash 连续两次报 EXECUTOR_UNAVAILABLE：`the restricted Bash runtime could not be prepared: UNKNOWN: unknown error, link '<P</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/problem-仿真机器人控制器崩溃os-145power-off-controller-to-reset后一切重启控制器冷启动路径永久卡死在/">OS -145 之后所有重启路径永久卡死：虚拟机器人进程从未生成，清僵尸进程与补 COM 宿主都不够</a>
+  <div class="summary">仿真机器人控制器崩溃（OS -145「Power off controller to reset」）后，一切「重启控制器/冷启动」路径永久卡死在启动进度窗 + 「正在连接机器人服务器…」：虚拟机器人进程从未生成、机器人服务器进程起来但零 s</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/一个下载-处理-输出的流水线脚本下载步骤失败http-403但后续步骤照常跑完了还打印了成功信息-下游拿到的不是这次下载的/">一个「下载 → 处理 → 输出」的流水线脚本，下载步骤失败（HTTP 403），但后续步骤**照常跑完了**，还打印了成功信息： 下游拿到的不是这次下载的</a>
+  <div class="summary">一个「下载 → 处理 → 输出」的流水线脚本，下载步骤失败（HTTP 403），但后续步骤**照常跑完了**，还打印了成功信息：</div>
+</div>
+<div class="lesson">
   <a href="/lessons/pnpm-会把不在依赖树里的包搬进-node-modulesignored看着像被删了/">pnpm 会把不在依赖树里的包搬进 node_modules/.ignored，看着像被删了</a>
   <div class="summary">手动放进 node_modules 的包，或者刚下载但没写进 package.json dependencies 的包，在下一次 pnpm install/add 之后原地消失。</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/在-powershell-51-里写-node-scriptmjs-add-titlex-或-here-string-传-json/">在 PowerShell 5.1 里写 `node script.mjs --add '{"title":"x"}'` 或 here-string 传 JSON</a>
+  <div class="summary">在 PowerShell 5.1 里写 `node script.mjs --add '{"title":"x"}'` 或 here-string 传 JSON，node 收到的 argv 变成 `{title:x}` —— 双引号被剥掉，</div>
+</div>
+<div class="lesson">
   <a href="/lessons/powershell-51-decodes-a-bom-less-utf-8-ps1-as-ansigbk-so-non-ascii-becomes-bogus/">PowerShell 5.1 decodes a BOM-less UTF-8 .ps1 as ANSI/GBK, so non-ASCII becomes bogus parse errors</a>
   <div class="summary">A `.ps1` file that contained non-ASCII text — Chinese comments and Chinese `Write-Host`</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/用-powershell-对源码做批量字符串替换后中文注释全部变乱码且部分代码行凭空消失下一行被并进了注释里例如-const-k-整行/">用 PowerShell 对源码做批量字符串替换后：中文注释全部变乱码，且部分代码行凭空消失——下一行被并进了注释里（例如 `const k = ...` 整行</a>
+  <div class="summary">用 PowerShell 对源码做批量字符串替换后：中文注释全部变乱码，且部分代码行凭空消失——下一行被并进了注释里（例如 `const k = ...` 整行不见）。运行时报 `ReferenceError: k is not defin</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/在-windows-dsh-agent-环境下用-powershell-脚本通过-com-调用-microsoft-wordnew-object-com/">在 Windows + DSH agent 环境下用 PowerShell 脚本通过 COM 调用 Microsoft Word（New-Object -Com</a>
+  <div class="summary">在 Windows + DSH agent 环境下用 PowerShell 脚本通过 COM 调用 Microsoft Word（New-Object -ComObject Word.Application）来把 docx 转 PDF，进程</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/写自检历史时用-added-list-convertto-json没有元素时生成-added-null不是/">写自检历史时用 `@{ added = @($list) } | ConvertTo-Json`，没有元素时生成 `"added": null`（不是 `[]`</a>
+  <div class="summary">写自检历史时用 `@{ added = @($list) } | ConvertTo-Json`，没有元素时生成 `"added": null`（不是 `[]`）。Node 侧读回后 `Array.isArray(r.added)` 为 f</div>
 </div>
 <div class="lesson">
   <a href="/lessons/powershell-f-silently-eats-a-scripts-braces-so-the-whole-command-produces-nothin/">PowerShell -f silently eats a script's braces, so the whole command produces nothing</a>
@@ -305,6 +377,14 @@
 <div class="lesson">
   <a href="/lessons/powershell-home-is-read-only-the-assignment-errors-then-later-commands-silently/">PowerShell $home is read-only: the assignment errors, then later commands silently use the old value</a>
   <div class="summary">A script sets a convenience variable named $home (the same trap exists for $host, $pwd, $profile, $input, $args). PowerS</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/在-powershell-里用内联方式把-python-脚本传给解释器如-python-c-here-string-或管道脚本里的单引号/">在 PowerShell 里用内联方式把 Python 脚本传给解释器（如 `python -c "..."`、here-string 或管道），脚本里的单引号</a>
+  <div class="summary">在 PowerShell 里用内联方式把 Python 脚本传给解释器（如 `python -c "..."`、here-string 或管道），脚本里的单引号/双引号被 PowerShell 剥掉或改写，Python 端报 SyntaxE</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/一个原本正常的-powershell-安装脚本含中文提示用-python-读进来改了一行再写回之后powershell-noprofile-执行时/">一个原本正常的 PowerShell 安装脚本（含中文提示），用 Python 读进来改了一行再写回之后，`powershell -NoProfile` 执行时</a>
+  <div class="summary">一个原本正常的 PowerShell 安装脚本（含中文提示），用 Python 读进来改了一行再写回之后，`powershell -NoProfile` 执行时报「字符串缺少终止符」（The string is missing the te</div>
 </div>
 <div class="lesson">
   <a href="/lessons/powershell-pinvoke-needs-charsetunicode-to-read-window-titles-and-mfc-afxwnd-fie/">PowerShell P/Invoke needs CharSet.Unicode to read window titles, and MFC AfxWnd fields ignore WM_SETTEXT</a>
@@ -323,40 +403,16 @@
   <div class="summary">Agent driving a Windows desktop via a computer-use/GUI automation MCP could not automate a GPU rendered desktop app (a g</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/problem-gui-自动化里注入鼠标点击mouse-event-类落在目标控件上却毫无效果坐标几何正确点位在列表行内控件枚举正常点击/">注入点击不产生 WM_MOUSEACTIVATE：未激活窗口会丢弃鼠标消息，坐标与控件枚举看起来全对而点击毫无效果</a>
-  <div class="summary">GUI 自动化里注入鼠标点击（mouse_event 类）落在目标控件上却**毫无效果**：坐标几何正确（点位在列表行内）、控件枚举正常、点击 API 无报错、光标回读还异常（回 0,0）。对 VB6/传统 Win32 应用的列表框连点两种</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/viterollup-构建报-is-not-exported-bycommonjs-文件被-esm-命名导入/">Vite/Rollup 构建报 is not exported by：CommonJS 文件被 ESM 命名导入</a>
-  <div class="summary">JS 项目（Vite/Rollup 打包 + 共享工具层）构建报：`"X" is not exported by "src/.../config/index.js"`——该文件是 **CommonJS**（module.exports + </div>
-</div>
-<div class="lesson">
   <a href="/lessons/windows-git-bash-里-python-c-heredoc-拿到-d-路径报-filenotfounderror/">Windows Git Bash 里 python -c / heredoc 拿到 /d/ 路径报 FileNotFoundError</a>
   <div class="summary">On Windows, inline `python -c` / `python <<EOF` scripts launched from Git Bash fail with `FileNotFoundError` on paths li</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/高缩放多窗口下-gui-自动化连环踩坑坐标语义截图裁剪z-order锁屏句柄失效/">高缩放多窗口下 GUI 自动化连环踩坑：坐标语义、截图裁剪、z-order、锁屏句柄失效</a>
-  <div class="summary">Windows GUI 自动化在高缩放（如 2560×1440@150%）多窗口环境下连环踩坐标/捕获陷阱：①同一进程内 GetWindowRect 返回逻辑坐标而 SetCursorPos/GetCursorPos 语义随 DPI-awa</div>
 </div>
 <div class="lesson">
   <a href="/lessons/gui-进程-spawn-控制台子进程每次调用闪一个黑窗诊断输出刷屏/">GUI 进程 spawn 控制台子进程：每次调用闪一个黑窗，诊断输出刷屏</a>
   <div class="summary">Windows GUI 桌面应用在功能里调用命令行小工具（私有二进制转换器），每次调用都**闪出一个控制台窗口**并打印工具的无害唠叨（如 'Unable to find xxx.ini'）。导入百台级备份时每个文件调一次 → 窗口刷屏，用</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/problem-windows-ui-自动化里给应用发菜单加速键如-altr-然后-t-触发菜单项示教器t合成键事件被中文输入法i/">合成菜单加速键被中文输入法拦截：IME 中文态下字母键变成拼音候选，同一脚本时灵时不灵</a>
-  <div class="summary">Windows UI 自动化里给应用发**菜单加速键**（如 Alt+R 然后 T 触发菜单项「示教器(T)」），合成键事件被**中文输入法（IME）拦截**：字母键变成拼音候选输入，菜单快捷键完全失效。表现为「同一脚本时灵时不灵」——输入</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/problem-windows-上-com-本地服务器崩溃导致客户端永久等待时症状极具误导性客户端界面只剩正在连接connecting进程活着但零/">COM 本地服务器在激活瞬间崩溃，客户端永久停在「正在连接」：SCM 激活缓存还会让崩溃记录不再产生</a>
-  <div class="summary">Windows 上 COM 本地服务器崩溃导致客户端永久等待时，症状极具误导性：客户端界面只剩「正在连接/Connecting…」，进程活着但零 socket、零日志推进；对 COM 宿主手动拉起也时灵时不灵——因为崩溃发生在「被 COM </div>
-</div>
-<div class="lesson">
-  <a href="/lessons/vb6-自绘树控件只认真实输入链路合成消息不触发选中老化实例还会静默降级/">VB6 自绘树控件只认真实输入链路：合成消息不触发选中，老化实例还会静默降级</a>
-  <div class="summary">Windows 上自动化 VB6 自绘树控件（如 ThunderRT6/TreeView20WndClass 类）时，合成输入全部失效：SendMessage WM_LBUTTONDOWN/UP 只能触发展开切换、不注册节点选中（业务路径变</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/problem-仿真机器人控制器崩溃os-145power-off-controller-to-reset后一切重启控制器冷启动路径永久卡死在/">OS -145 之后所有重启路径永久卡死：虚拟机器人进程从未生成，清僵尸进程与补 COM 宿主都不够</a>
-  <div class="summary">仿真机器人控制器崩溃（OS -145「Power off controller to reset」）后，一切「重启控制器/冷启动」路径永久卡死在启动进度窗 + 「正在连接机器人服务器…」：虚拟机器人进程从未生成、机器人服务器进程起来但零 s</div>
+  <a href="/lessons/杀进程前有安全校验用-queryfullprocessimagenamew-查镜像名与白名单比对防止-servicestxt-账本里的旧-pid-被系统复/">杀进程前有安全校验：用 QueryFullProcessImageNameW 查镜像名与白名单比对，防止 services.txt 账本里的旧 pid 被系统复</a>
+  <div class="summary">杀进程前有安全校验：用 QueryFullProcessImageNameW 查镜像名与白名单比对，防止 services.txt 账本里的旧 pid 被系统复用后误杀无辜进程。但对 COM 起的宿主进程（镜像名以 -Embedding 启</div>
 </div>
 <div class="lesson">
   <a href="/lessons/pythonu2194nodejs-bridge-on-windows-corrupts-chinese-paths-subprocess-texttr/">Python\u2194Node.js bridge on Windows corrupts Chinese paths: subprocess text=Tr</a>
@@ -371,16 +427,36 @@
   <div class="summary">Automating a WinForms desktop app (a FANUC ROBOGUIDE cell-controller UI) with pywinauto's UIA</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/在-dsh-沙箱内启动-renodenet-程序报-但同一目录用-python-能删能建icacls-显示当前用户有完全控制权-f无/">在 DSH 沙箱内启动 Renode（.NET 程序），报： 但同一目录用 Python 能删能建，`icacls` 显示当前用户有完全控制权 (F)、无</a>
+  <div class="summary">在 DSH 沙箱内启动 Renode（.NET 程序），报：</div>
+</div>
+<div class="lesson">
   <a href="/lessons/restoring-the-source-videos-does-not-make-them-playable-a-pre-converted-frame-ca/">Restoring the source videos does not make them playable: a pre-converted frame cache is the real gate</a>
   <div class="summary">An app update cut a character's animation set from 106 clips to 11 (the updated package dropped two whole groups). Copyi</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/受限-windows-沙箱下用无头-chromium-做截图逐帧渲染-remote-debugging-port-端口始终不监听换遍参数-he/">受限 Windows 沙箱下用无头 Chromium 做截图/逐帧渲染：`--remote-debugging-port` 端口始终不监听。换遍参数（`--he</a>
+  <div class="summary">受限 Windows 沙箱下用无头 Chromium 做截图/逐帧渲染：`--remote-debugging-port` 端口始终不监听。换遍参数（`--headless=new` / 旧 `--headless` / 带窗口 / `--</div>
 </div>
 <div class="lesson">
   <a href="/lessons/rustup-toolchain-install-repeatedly-fails-on-windows-11-with-component-download/">rustup toolchain install repeatedly fails on Windows 11 with `component download</a>
   <div class="summary">rustup toolchain install repeatedly fails on Windows 11 with `component download failed for cargo/rustc-x86_64-pc-window</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/症状-在-windows-的-agent-沙箱里启动一个长驻后端uvicorn-node-server启动命令返回成功同一次-bash-调用里-cu/">沙箱用 Job Object 加 KILL_ON_JOB_CLOSE 管子进程：启动命令返回成功，下一次工具调用时进程已被回收</a>
+  <div class="summary">在 Windows 的 agent 沙箱里启动一个长驻后端（uvicorn / node server），启动命令返回成功、同一次 bash 调用里 curl 也能通。但**下一次工具调用**时进程已经没了。</div>
+</div>
+<div class="lesson">
   <a href="/lessons/schtasks-create-returns-exit-code-4294967295-with-no-output-when-the-task-path-h/">schtasks /Create returns exit code 4294967295 with no output when the task path has non-ASCII characters</a>
   <div class="summary">On Windows, creating a scheduled task from the command line failed whenever the arguments pointed at</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/用手柄长时间玩游戏时屏幕隔一段时间就渐暗熄灭动一下鼠标立刻恢复键盘手柄怎么按都无法唤醒屏幕看起来像显示器省电或面板故障-root-cause-win/">用手柄长时间玩游戏时，屏幕隔一段时间就渐暗/熄灭，动一下鼠标立刻恢复；键盘手柄怎么按都无法唤醒屏幕。看起来像显示器省电或面板故障。 Root Cause Win</a>
+  <div class="summary">用手柄长时间玩游戏时，屏幕隔一段时间就渐暗/熄灭，动一下鼠标立刻恢复；键盘手柄怎么按都无法唤醒屏幕。看起来像显示器省电或面板故障。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/自研工具对接-tia-portal-openness-apisiemensengineeringdll时连踩三个宿主依赖坑症状与修复如下tia-p/">自研工具对接 TIA Portal Openness API（Siemens.Engineering.dll）时连踩三个宿主/依赖坑，症状与修复如下（TIA P</a>
+  <div class="summary">自研工具对接 TIA Portal Openness API（Siemens.Engineering.dll）时连踩三个宿主/依赖坑，症状与修复如下（TIA Portal V19，Windows PowerShell 5.1 / pwsh </div>
 </div>
 <div class="lesson">
   <a href="/lessons/sendinput-with-keyeventf-unicode-returns-2-but-types-nothing-into-the-target/">SendInput with KEYEVENTF_UNICODE returns 2 but types nothing into the target</a>
@@ -391,8 +467,44 @@
   <div class="summary">On DeepSeek Harness (DSH) desktop, an agent tried to fix a broken half-installed third-party bundle by editing the profi</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/任务管理器显示某进程-cpu-占用-386据此判断这个程序在狂吃-cpu但实际整机并不卡一次采样就下结论会导致错怪程序-root-cause-任/">任务管理器显示某进程 CPU 占用 38.6%，据此判断"这个程序在狂吃 CPU"，但实际整机并不卡；一次采样就下结论会导致错怪程序。 Root Cause 任</a>
+  <div class="summary">任务管理器显示某进程 CPU 占用 38.6%，据此判断"这个程序在狂吃 CPU"，但实际整机并不卡；一次采样就下结论会导致错怪程序。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/自研工具对接-tia-portal-opennessv19第二轮实证powershell-宿主崩溃根因-归档工程两类-api-正确用法-检索-p/">自研工具对接 TIA Portal Openness（V19）第二轮实证：PowerShell 宿主崩溃根因 + 归档/工程两类 API 正确用法 + 检索 P</a>
+  <div class="summary">自研工具对接 TIA Portal Openness（V19）第二轮实证：PowerShell 宿主崩溃根因 + 归档/工程两类 API 正确用法 + 检索 PlcSoftware 的官方路径。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/用-tia-portal-mcp-110-连本机-tia-portal-v16装在-path-v16不在-c-盘时依次卡三处-1-connec/">用 tia-portal-mcp 1.1.0 连本机 TIA Portal V16（装在 <PATH> V16，不在 C 盘）时依次卡三处： 1. connec</a>
+  <div class="summary">用 tia-portal-mcp 1.1.0 连本机 TIA Portal V16（装在 <PATH> V16，不在 C 盘）时依次卡三处：</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/同一台机器上先后装了两套-filee旧-220-在-path-为-per-user-安装新-250-在-path-filesfilee-为/">同一台机器上先后装了两套 Filee（旧 2.2.0 在 <PATH> 为 per-user 安装，新 2.5.0 在 <PATH> Files\Filee 为</a>
+  <div class="summary">同一台机器上先后装了两套 Filee（旧 2.2.0 在 <PATH> 为 per-user 安装，新 2.5.0 在 <PATH> Files\Filee 为 all-users 安装）。为清理旧版运行 `<PATH> /VERYSILE</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/后台日志文件用-utf-8-无-bom-写中文windows-默认-gbk-终端或编辑器读成宸插湪杩愯脚本-stdout-输出含中文路径的-jso/">后台日志文件用 UTF-8 无 BOM 写中文，Windows 默认 GBK 终端或编辑器读成「宸插湪杩愯」；脚本 stdout 输出含中文路径的 JSO</a>
+  <div class="summary">后台日志文件用 UTF-8 无 BOM 写中文，Windows 默认 GBK 终端或编辑器读成「宸插湪杩愯」；脚本 stdout 输出含中文路径的 JSON 时同样全乱（例如 `{"file":"<PATH>\AI工作产出\\造神计划\\识</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/同一次会话里踩到四次两种完全不同的症状同一根因-症状-a校验全过退出码却是-1-断言一条没失败只是最后那行-全部通过-打不/">同一次会话里踩到**四次**，两种完全不同的症状，同一根因。 **症状 A：校验全过，退出码却是 1。** 断言一条没失败，只是最后那行 `全部通过 ✓` 打不</a>
+  <div class="summary">同一次会话里踩到**四次**，两种完全不同的症状，同一根因。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/vb6-自绘树控件只认真实输入链路合成消息不触发选中老化实例还会静默降级/">VB6 自绘树控件只认真实输入链路：合成消息不触发选中，老化实例还会静默降级</a>
+  <div class="summary">Windows 上自动化 VB6 自绘树控件（如 ThunderRT6/TreeView20WndClass 类）时，合成输入全部失效：SendMessage WM_LBUTTONDOWN/UP 只能触发展开切换、不注册节点选中（业务路径变</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/viterollup-构建报-is-not-exported-bycommonjs-文件被-esm-命名导入/">Vite/Rollup 构建报 is not exported by：CommonJS 文件被 ESM 命名导入</a>
+  <div class="summary">JS 项目（Vite/Rollup 打包 + 共享工具层）构建报：`"X" is not exported by "src/.../config/index.js"`——该文件是 **CommonJS**（module.exports + </div>
+</div>
+<div class="lesson">
   <a href="/lessons/watchdog-restart-loops-leave-duplicate-napcatwinbootmain-processes-and-break-inj/">Watchdog restart loops leave duplicate NapCatWinBootMain processes and break injection</a>
   <div class="summary">After a few restart cycles, several NapCatWinBootMain and QQ processes accumulate and NapCat stops injecting correctly e</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/windows-显示缩放-150-的机器上做-gui-自动化合成鼠标点击截屏定位点击系统性偏移到错误位置约-15检查点截图截到完全无关的窗口/">Windows 显示缩放 150% 的机器上做 GUI 自动化（合成鼠标点击/截屏定位），点击系统性偏移到错误位置（约 ×1.5），检查点截图截到完全无关的窗口</a>
+  <div class="summary">Windows 显示缩放 150% 的机器上做 GUI 自动化（合成鼠标点击/截屏定位），点击系统性偏移到错误位置（约 ×1.5），检查点截图截到完全无关的窗口；同一套坐标在 100% 机器上正常。脚本用 PowerShell `SetCu</div>
 </div>
 <div class="lesson">
   <a href="/lessons/a-utf-8-path-list-decoded-as-cp936-loses-211-files-and-nothing-raises/">A UTF-8 path list decoded as cp936 loses 211 files, and nothing raises</a>
@@ -403,92 +515,12 @@
   <div class="summary">Windows: an NSIS installer silently installs into <PATH> Files even though C: is nearly full and the user asked for anot</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/中文-windows-环境-python-脚本用-subprocessrun-capture-outputtrue-texttrue-捕获子/">中文 Windows 环境 Python 脚本用 subprocess.run(..., capture_output=True, text=True) 捕获子</a>
+  <div class="summary">中文 Windows 环境 Python 脚本用 subprocess.run(..., capture_output=True, text=True) 捕获子进程输出时，子进程输出含非 GBK 字节（如 UTF-8 中文）→ _reade</div>
+</div>
+<div class="lesson">
   <a href="/lessons/windows-cmd-批处理内含非-ascii-字符导致命令被截断路径失效/">Windows .cmd 批处理内含非 ASCII 字符导致命令被截断、路径失效</a>
   <div class="summary">在中文 Windows 上，把一份 .cmd（或 .bat）放进某个目录后双击或执行，cmd 报：</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/a-windows-directory-name-ending-in-a-dot-breaks-ripgrep-glob-and-recursive-io-os/">A Windows directory name ending in a dot breaks ripgrep, glob and recursive IO (os error 3)</a>
-  <div class="summary">A recursive search over a Windows user profile failed part-way through on a path that the</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/windows-gui-自动化里点击按键发出去了但界面没反应的排障成本极高同一套脚本时灵时不灵连试数轮全哑最后发现问题与输入-ap/">Windows GUI 自动化里「点击/按键发出去了但界面没反应」的排障成本极高（同一套脚本时灵时不灵，连试数轮全哑），最后发现问题与输入 AP</a>
-  <div class="summary">Windows GUI 自动化里「点击/按键发出去了但界面没反应」的排障成本极高（同一套脚本时灵时不灵，连试数轮全哑），最后发现问题与输入 API 本身无关，是三类环境性前置没满足。</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/windows-gui-自动化前台安全闸误报排查合成点击链的安全闸要求前台是目标窗口连跑两次都报前台不是-roboguide当前某某终端窗口标题/">Windows GUI 自动化「前台安全闸」误报排查：合成点击链的安全闸要求前台是目标窗口，连跑两次都报「前台不是 ROBOGUIDE（当前='某某终端窗口标题</a>
-  <div class="summary">Windows GUI 自动化「前台安全闸」误报排查：合成点击链的安全闸要求前台是目标窗口，连跑两次都报「前台不是 ROBOGUIDE（当前='某某终端窗口标题'）」，看似别的终端在抢前台，实际是**同窗口多标签的 WindowsTermi</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/a-windows-libvips-dll-loaded-twice-poisons-the-bundled-sharp-and-surfaces-as-tra/">A Windows libvips DLL loaded twice poisons the bundled sharp and surfaces as TRANSPORT</a>
-  <div class="summary">On Windows, a desktop host (Electron + bundled `sharp`) had every turn of an affected session fail</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/initdb-fails-with-invalid-byte-sequence-for-encoding-utf8-when-the-installation/">initdb fails with invalid byte sequence for encoding UTF8 when the installation path has non-ASCII characters</a>
-  <div class="summary">On Windows with system locale `zh-CN` (ANSI code page **936 / GBK**) and a user directory</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/a-second-parallel-edit-of-the-same-file-on-windows-fails-with-replacefilew-eio-w/">A second parallel edit of the same file on Windows fails with ReplaceFileW EIO (Win32 32)</a>
-  <div class="summary">Windows 上，一次性对**同一个文件**发出两个编辑调用（并行/同一批次），其中一个成功、另一个失败，报错原文：</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/windows-powershell-内联命令的双层转义陷阱node-e-静默失败/">Windows PowerShell 内联命令的双层转义陷阱（node -e 静默失败）</a>
-  <div class="summary">在 DSH harness 里用内联命令执行含引号／多行／JS 的命令时反复失败，且其中一类失败是静默的：</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/cmd-包装中文文件名-exe-在计划任务里退出码-255批处理要按-gbk-写盘或全用-ascii-名/">.cmd 包装中文文件名 exe 在计划任务里退出码 255：批处理要按 GBK 写盘或全用 ASCII 名</a>
-  <div class="summary">Windows 计划任务里用 `.cmd` 包装调用中文文件名的 exe（如 `数据更新.exe`），任务**立即以退出码 255</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/windows-ui-automation-观察者在导航后越界不再整程序枚举按钮改为导航后重取唯一具名面板只读白名单属性/">Windows UI Automation 观察者在导航后越界：不再整程序枚举按钮，改为导航后重取唯一具名面板、只读白名单属性</a>
-  <div class="summary">一个 Windows UI Automation（UIA）观察者本意是读设置元数据，但在一次正常导航把应用切到</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/windows-wsl2-环境下-node-的-fetchundici-访问-github-release-资源会-connect-timeout10/">Windows + WSL2 环境下 Node 的 fetch/undici 访问 GitHub release 资源会 connect timeout（10</a>
-  <div class="summary">Windows + WSL2 环境下 Node 的 fetch/undici 访问 GitHub release 资源会 connect timeout（10 秒后 fetch failed），而同机 curl 走系统代理 127.0.0.</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/windows-上-git-bash-与原生-python-混用时bash-重定向写到-path-成功紧接着-windows-pyth/">Windows 上 Git Bash 与原生 Python 混用时：Bash 重定向写到 `<PATH> 成功，紧接着 Windows Pyth</a>
-  <div class="summary">Windows 上 Git Bash 与原生 Python 混用时：Bash 重定向写到 `<PATH> 成功，紧接着 Windows Python（同机同用户）`open('<PATH>')` 报 `FileNotFoundError`—</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/windows-上-powershell-侧所有-https-出站全部失败但-node-内置-fetch-完全正常-root-cause-该机器的-schan/">Windows 上 PowerShell 侧所有 HTTPS 出站全部失败，但 Node 内置 fetch 完全正常 Root Cause 该机器的 SChan</a>
-  <div class="summary">Windows 上 PowerShell 侧所有 HTTPS 出站全部失败，但 Node 内置 fetch 完全正常</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/windows-上-skills-目录有-57-个条目6-个真目录-51-个指向库目录的-junctionnode-用-fsreaddirsy/">Windows 上 skills 目录有 57 个条目：6 个真目录 + 51 个指向库目录的 Junction。Node 用 `fs.readdirSy</a>
-  <div class="summary">Windows 上 skills 目录有 57 个条目：6 个真目录 + 51 个指向库目录的 Junction。Node 用 `fs.readdirSync(dir,{withFileTypes:true}).filter(e=>e.is</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/windows-上双击或程序调用-shellexecute-打开-pdf-时静默失败无反应文件本身完好edge-可正常打开-根因-hkcusof/">Windows 上双击或程序调用 ShellExecute 打开 .pdf 时静默失败/无反应，文件本身完好（Edge 可正常打开）。 根因 `HKCU\Sof</a>
-  <div class="summary">Windows 上双击或程序调用 ShellExecute 打开 .pdf 时静默失败/无反应，文件本身完好（Edge 可正常打开）。</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/windows-上只有一个商店版-python-313windowsapps-别名时所有需要落盘的脚本都失败tempfile-抛-no-usable/">Windows 上只有一个商店版 Python 3.13（WindowsApps 别名）时，所有需要落盘的脚本都失败：tempfile 抛 "No usable</a>
-  <div class="summary">Windows 上只有一个商店版 Python 3.13（WindowsApps 别名）时，所有需要落盘的脚本都失败：tempfile 抛 "No usable temporary directory"，open() 抛 Permissio</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/windows-上启动-electron-桌面应用antigravity-2360升级安装后进程秒退exitcode9窗口一闪即没只有把-st/">Windows 上启动 Electron 桌面应用（Antigravity 2.36.0，升级安装后）进程秒退，ExitCode=9，窗口一闪即没。只有把 st</a>
-  <div class="summary">Windows 上启动 Electron 桌面应用（Antigravity 2.36.0，升级安装后）进程秒退，ExitCode=9，窗口一闪即没。只有把 stdout/stderr 重定向到文件才看到真正原因：`Antigravity.e</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/windows-上在没有-ffmpeg且商店版-python-无法写盘tempfile-报-no-usable-temporary-directory/">Windows 上在没有 ffmpeg、且商店版 Python 无法写盘（tempfile 报 "No usable temporary directory"，</a>
-  <div class="summary">Windows 上在没有 ffmpeg、且商店版 Python 无法写盘（tempfile 报 "No usable temporary directory"，open 报 PermissionError）的环境里，需要程序化生成带音频的 </div>
-</div>
-<div class="lesson">
-  <a href="/lessons/windows-上把-deepseek-harness-工作区pathudocumentsdeepseek-harness搬到-d-盘后用-mk/">Windows 上把 DeepSeek Harness 工作区（<PATH><u>\Documents\deepseek-harness）搬到 D 盘后用 mk</a>
-  <div class="summary">Windows 上把 DeepSeek Harness 工作区（<PATH><u>\Documents\deepseek-harness）搬到 D 盘后用 mklink /J 在原路径建 junction。 旧会话仍能打开，但新建会话静默失</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/windows-上整仓-py-compile-语法闸偶发整个崩掉报-permissionerror-winerror-5-拒绝访问栈底是-i/">Windows 上整仓 `py_compile` 语法闸偶发整个崩掉，报 `PermissionError: [WinError 5] 拒绝访问`，栈底是 `i</a>
-  <div class="summary">Windows 上整仓 `py_compile` 语法闸偶发整个崩掉，报 `PermissionError: [WinError 5] 拒绝访问`，栈底是 `importlib._bootstrap_external._write_atom</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/windows-上用-pnpm-构建-monorepo-时默认-isolated-linker-报-err-pnpm-symlink-failed-s/">Windows 上用 pnpm 构建 monorepo 时，默认 isolated linker 报 `[ERR_PNPM_SYMLINK_FAILED] [s</a>
-  <div class="summary">Windows 上用 pnpm 构建 monorepo 时，默认 isolated linker 报 `[ERR_PNPM_SYMLINK_FAILED] [symlinkAllModules] Maximum call stack siz</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/windows-上自建的-net-服务里统计类-sql-全返回-0接口-http-200-且不报错但用同一个-db-文件在外部-sqlite3pyth/">Windows 上自建的 .NET 服务里统计类 SQL 全返回 0，接口 HTTP 200 且不报错，但用同一个 .db 文件在外部 sqlite3/pyth</a>
-  <div class="summary">Windows 上自建的 .NET 服务里统计类 SQL 全返回 0，接口 HTTP 200 且不报错，但用同一个 .db 文件在外部 sqlite3/python 里跑同样的 SQL 能算出几十条。</div>
 </div>
 <div class="lesson">
   <a href="/lessons/windows-上跑虚拟控制器-gui-宿主类仿真宿主进程拉起-embedding-的短路径子进程时重启切换工位后出现网络端口的登/">Windows 上跑「虚拟控制器 + GUI 宿主」类仿真（宿主进程拉起 `-Embedding` 的短路径子进程）时，重启/切换工位后出现：网络端口的登</a>
@@ -499,96 +531,56 @@
   <div class="summary">Windows 下 C++ 子进程经 stdout 向父进程传输二进制协议帧（[1B kind][4B len][body]，body 为 PCM 音频）。 静音/全零测试数据下一切正常，真实音频数据触发父进程报 frame too lar</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/windows-上-curl-通node-fetch-全失败node-不读系统证书库/">Windows 上 curl 通、Node fetch 全失败：Node 不读系统证书库</a>
+  <div class="summary">Windows 上 curl 能正常访问 GitHub/npm（走 Schannel + Windows 证书库），但同一台机器上 **Node.js 的 fetch/https 请求全部失败**：</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/a-windows-directory-name-ending-in-a-dot-breaks-ripgrep-glob-and-recursive-io-os/">A Windows directory name ending in a dot breaks ripgrep, glob and recursive IO (os error 3)</a>
+  <div class="summary">A recursive search over a Windows user profile failed part-way through on a path that the</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/windows-上自建的-net-服务里统计类-sql-全返回-0接口-http-200-且不报错但用同一个-db-文件在外部-sqlite3pyth/">Windows 上自建的 .NET 服务里统计类 SQL 全返回 0，接口 HTTP 200 且不报错，但用同一个 .db 文件在外部 sqlite3/pyth</a>
+  <div class="summary">Windows 上自建的 .NET 服务里统计类 SQL 全返回 0，接口 HTTP 200 且不报错，但用同一个 .db 文件在外部 sqlite3/python 里跑同样的 SQL 能算出几十条。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/windows-上启动-electron-桌面应用antigravity-2360升级安装后进程秒退exitcode9窗口一闪即没只有把-st/">Windows 上启动 Electron 桌面应用（Antigravity 2.36.0，升级安装后）进程秒退，ExitCode=9，窗口一闪即没。只有把 st</a>
+  <div class="summary">Windows 上启动 Electron 桌面应用（Antigravity 2.36.0，升级安装后）进程秒退，ExitCode=9，窗口一闪即没。只有把 stdout/stderr 重定向到文件才看到真正原因：`Antigravity.e</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/windows-上在没有-ffmpeg且商店版-python-无法写盘tempfile-报-no-usable-temporary-directory/">Windows 上在没有 ffmpeg、且商店版 Python 无法写盘（tempfile 报 "No usable temporary directory"，</a>
+  <div class="summary">Windows 上在没有 ffmpeg、且商店版 Python 无法写盘（tempfile 报 "No usable temporary directory"，open 报 PermissionError）的环境里，需要程序化生成带音频的 </div>
+</div>
+<div class="lesson">
+  <a href="/lessons/windows-上-git-bash-与原生-python-混用时bash-重定向写到-path-成功紧接着-windows-pyth/">Windows 上 Git Bash 与原生 Python 混用时：Bash 重定向写到 `<PATH> 成功，紧接着 Windows Pyth</a>
+  <div class="summary">Windows 上 Git Bash 与原生 Python 混用时：Bash 重定向写到 `<PATH> 成功，紧接着 Windows Python（同机同用户）`open('<PATH>')` 报 `FileNotFoundError`—</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/windows-gui-自动化里点击按键发出去了但界面没反应的排障成本极高同一套脚本时灵时不灵连试数轮全哑最后发现问题与输入-ap/">Windows GUI 自动化里「点击/按键发出去了但界面没反应」的排障成本极高（同一套脚本时灵时不灵，连试数轮全哑），最后发现问题与输入 AP</a>
+  <div class="summary">Windows GUI 自动化里「点击/按键发出去了但界面没反应」的排障成本极高（同一套脚本时灵时不灵，连试数轮全哑），最后发现问题与输入 API 本身无关，是三类环境性前置没满足。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/windows-gui-自动化前台安全闸误报排查合成点击链的安全闸要求前台是目标窗口连跑两次都报前台不是-roboguide当前某某终端窗口标题/">Windows GUI 自动化「前台安全闸」误报排查：合成点击链的安全闸要求前台是目标窗口，连跑两次都报「前台不是 ROBOGUIDE（当前='某某终端窗口标题</a>
+  <div class="summary">Windows GUI 自动化「前台安全闸」误报排查：合成点击链的安全闸要求前台是目标窗口，连跑两次都报「前台不是 ROBOGUIDE（当前='某某终端窗口标题'）」，看似别的终端在抢前台，实际是**同窗口多标签的 WindowsTermi</div>
+</div>
+<div class="lesson">
   <a href="/lessons/windows-大目录清理迁移时被两类问题阻断-1-移动或删除腾讯模拟器-imageversion-目录内含-systemvhd报对路/">Windows 大目录清理/迁移时被两类问题阻断： 1) 移动或删除腾讯模拟器 `Image\<version>\` 目录（内含 system.vhd）报"对路</a>
   <div class="summary">Windows 大目录清理/迁移时被两类问题阻断：</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/windows-守护脚本-start-watchdogbatagy-watchdog直接双击命令行启动时报已在运行中-pid-28096跳/">Windows 守护脚本 `start-watchdog.bat`（agy-watchdog）直接双击/命令行启动时报「已在运行中 (PID: 28096)，跳</a>
-  <div class="summary">Windows 守护脚本 `start-watchdog.bat`（agy-watchdog）直接双击/命令行启动时报「已在运行中 (PID: 28096)，跳过重复启动」，但任务管理器里根本没有 watchdog-daemon.ps1 进</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/windows-显示缩放-150-的机器上做-gui-自动化合成鼠标点击截屏定位点击系统性偏移到错误位置约-15检查点截图截到完全无关的窗口/">Windows 显示缩放 150% 的机器上做 GUI 自动化（合成鼠标点击/截屏定位），点击系统性偏移到错误位置（约 ×1.5），检查点截图截到完全无关的窗口</a>
-  <div class="summary">Windows 显示缩放 150% 的机器上做 GUI 自动化（合成鼠标点击/截屏定位），点击系统性偏移到错误位置（约 ×1.5），检查点截图截到完全无关的窗口；同一套坐标在 100% 机器上正常。脚本用 PowerShell `SetCu</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/windows-机器上用-npm-安装-devdependenciestypescript-wrangler-等npm-输出-changed-1-p/">Windows 机器上用 npm 安装 devDependencies（typescript / wrangler 等），npm 输出 "changed 1 p</a>
-  <div class="summary">Windows 机器上用 npm 安装 devDependencies（typescript / wrangler 等），npm 输出 "changed 1 package, and audited 1 package in 3s / fo</div>
+  <a href="/lessons/a-windows-libvips-dll-loaded-twice-poisons-the-bundled-sharp-and-surfaces-as-tra/">A Windows libvips DLL loaded twice poisons the bundled sharp and surfaces as TRANSPORT</a>
+  <div class="summary">On Windows, a desktop host (Electron + bundled `sharp`) had every turn of an affected session fail</div>
 </div>
 <div class="lesson">
   <a href="/lessons/windows-机器锁屏状态下做-gui-自动化真实输入sendinputmouse-eventkeybd-eventuia-clic/">Windows 机器锁屏状态下做 GUI 自动化：真实输入（SendInput/mouse_event/keybd_event、UIA clic</a>
   <div class="summary">Windows 机器锁屏状态下做 GUI 自动化：真实输入（SendInput/mouse_event/keybd_event、UIA click_input）全部无效——点击和按键都打在锁屏界面上，目标应用纹丝不动；表象是「控件不响应/菜</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/windows-计划任务schtasks直接调-pythonexe-跑脚本每次触发会闪出一个黑色控制台窗口干扰正在使用桌面的用户-root-caus/">Windows 计划任务（schtasks）直接调 python.exe 跑脚本，每次触发会闪出一个黑色控制台窗口，干扰正在使用桌面的用户。 Root Caus</a>
-  <div class="summary">Windows 计划任务（schtasks）直接调 python.exe 跑脚本，每次触发会闪出一个黑色控制台窗口，干扰正在使用桌面的用户。</div>
+  <a href="/lessons/windows-上把-deepseek-harness-工作区pathudocumentsdeepseek-harness搬到-d-盘后用-mk/">Windows 上把 DeepSeek Harness 工作区（<PATH><u>\Documents\deepseek-harness）搬到 D 盘后用 mk</a>
+  <div class="summary">Windows 上把 DeepSeek Harness 工作区（<PATH><u>\Documents\deepseek-harness）搬到 D 盘后用 mklink /J 在原路径建 junction。 旧会话仍能打开，但新建会话静默失</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/windows-计划任务定时拉起-powershellexe-时屏幕上会周期性闪出黑窗又立刻消失本例每-10-分钟一次用户误以为有程序在后台偷偷运行/">Windows 计划任务定时拉起 powershell.exe 时，屏幕上会周期性闪出黑窗又立刻消失（本例每 10 分钟一次），用户误以为有程序在后台偷偷运行。</a>
-  <div class="summary">Windows 计划任务定时拉起 powershell.exe 时，屏幕上会周期性闪出黑窗又立刻消失（本例每 10 分钟一次），用户误以为有程序在后台偷偷运行。</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/强杀工作单元型仿真工具后重开报文件被另一个进程使用无窗口僵尸实例-0-字节锁侧车/">强杀工作单元型仿真工具后重开报「文件被另一个进程使用」：无窗口僵尸实例 + 0 字节锁侧车</a>
-  <div class="summary">仿真/组态类工具（工作单元型应用）强杀进程（taskkill/Stop-Process -Force）后重开，报「工作单元正在被其他进程使用 / file is in use by another process」，但桌面上看不到任何相关窗</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/writing-dsh-profile-packagejson-with-powershell-utf8-bom-resets-the-whole-plugin/">Writing DSH profile package.json with PowerShell UTF8 BOM resets the whole plugin profile</a>
-  <div class="summary">After editing a DSH profile package.json with PowerShell (Set-Content -Encoding UTF8), restarting DSH comes up with ever</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/一个下载-处理-输出的流水线脚本下载步骤失败http-403但后续步骤照常跑完了还打印了成功信息-下游拿到的不是这次下载的/">一个「下载 → 处理 → 输出」的流水线脚本，下载步骤失败（HTTP 403），但后续步骤**照常跑完了**，还打印了成功信息： 下游拿到的不是这次下载的</a>
-  <div class="summary">一个「下载 → 处理 → 输出」的流水线脚本，下载步骤失败（HTTP 403），但后续步骤**照常跑完了**，还打印了成功信息：</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/一个原本正常的-powershell-安装脚本含中文提示用-python-读进来改了一行再写回之后powershell-noprofile-执行时/">一个原本正常的 PowerShell 安装脚本（含中文提示），用 Python 读进来改了一行再写回之后，`powershell -NoProfile` 执行时</a>
-  <div class="summary">一个原本正常的 PowerShell 安装脚本（含中文提示），用 Python 读进来改了一行再写回之后，`powershell -NoProfile` 执行时报「字符串缺少终止符」（The string is missing the te</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/中文-windows-环境-python-脚本用-subprocessrun-capture-outputtrue-texttrue-捕获子/">中文 Windows 环境 Python 脚本用 subprocess.run(..., capture_output=True, text=True) 捕获子</a>
-  <div class="summary">中文 Windows 环境 Python 脚本用 subprocess.run(..., capture_output=True, text=True) 捕获子进程输出时，子进程输出含非 GBK 字节（如 UTF-8 中文）→ _reade</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/任务管理器显示某进程-cpu-占用-386据此判断这个程序在狂吃-cpu但实际整机并不卡一次采样就下结论会导致错怪程序-root-cause-任/">任务管理器显示某进程 CPU 占用 38.6%，据此判断"这个程序在狂吃 CPU"，但实际整机并不卡；一次采样就下结论会导致错怪程序。 Root Cause 任</a>
-  <div class="summary">任务管理器显示某进程 CPU 占用 38.6%，据此判断"这个程序在狂吃 CPU"，但实际整机并不卡；一次采样就下结论会导致错怪程序。</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/写自检历史时用-added-list-convertto-json没有元素时生成-added-null不是/">写自检历史时用 `@{ added = @($list) } | ConvertTo-Json`，没有元素时生成 `"added": null`（不是 `[]`</a>
-  <div class="summary">写自检历史时用 `@{ added = @($list) } | ConvertTo-Json`，没有元素时生成 `"added": null`（不是 `[]`）。Node 侧读回后 `Array.isArray(r.added)` 为 f</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/受限-windows-沙箱下用无头-chromium-做截图逐帧渲染-remote-debugging-port-端口始终不监听换遍参数-he/">受限 Windows 沙箱下用无头 Chromium 做截图/逐帧渲染：`--remote-debugging-port` 端口始终不监听。换遍参数（`--he</a>
-  <div class="summary">受限 Windows 沙箱下用无头 Chromium 做截图/逐帧渲染：`--remote-debugging-port` 端口始终不监听。换遍参数（`--headless=new` / 旧 `--headless` / 带窗口 / `--</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/同一台机器上先后装了两套-filee旧-220-在-path-为-per-user-安装新-250-在-path-filesfilee-为/">同一台机器上先后装了两套 Filee（旧 2.2.0 在 <PATH> 为 per-user 安装，新 2.5.0 在 <PATH> Files\Filee 为</a>
-  <div class="summary">同一台机器上先后装了两套 Filee（旧 2.2.0 在 <PATH> 为 per-user 安装，新 2.5.0 在 <PATH> Files\Filee 为 all-users 安装）。为清理旧版运行 `<PATH> /VERYSILE</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/同一次会话里踩到四次两种完全不同的症状同一根因-症状-a校验全过退出码却是-1-断言一条没失败只是最后那行-全部通过-打不/">同一次会话里踩到**四次**，两种完全不同的症状，同一根因。 **症状 A：校验全过，退出码却是 1。** 断言一条没失败，只是最后那行 `全部通过 ✓` 打不</a>
-  <div class="summary">同一次会话里踩到**四次**，两种完全不同的症状，同一根因。</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/后台日志文件用-utf-8-无-bom-写中文windows-默认-gbk-终端或编辑器读成宸插湪杩愯脚本-stdout-输出含中文路径的-jso/">后台日志文件用 UTF-8 无 BOM 写中文，Windows 默认 GBK 终端或编辑器读成「宸插湪杩愯」；脚本 stdout 输出含中文路径的 JSO</a>
-  <div class="summary">后台日志文件用 UTF-8 无 BOM 写中文，Windows 默认 GBK 终端或编辑器读成「宸插湪杩愯」；脚本 stdout 输出含中文路径的 JSON 时同样全乱（例如 `{"file":"<PATH>\AI工作产出\\造神计划\\识</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/在-dsh-沙箱内启动-renodenet-程序报-但同一目录用-python-能删能建icacls-显示当前用户有完全控制权-f无/">在 DSH 沙箱内启动 Renode（.NET 程序），报： 但同一目录用 Python 能删能建，`icacls` 显示当前用户有完全控制权 (F)、无</a>
-  <div class="summary">在 DSH 沙箱内启动 Renode（.NET 程序），报：</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/在-powershell-51-里写-node-scriptmjs-add-titlex-或-here-string-传-json/">在 PowerShell 5.1 里写 `node script.mjs --add '{"title":"x"}'` 或 here-string 传 JSON</a>
-  <div class="summary">在 PowerShell 5.1 里写 `node script.mjs --add '{"title":"x"}'` 或 here-string 传 JSON，node 收到的 argv 变成 `{title:x}` —— 双引号被剥掉，</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/在-powershell-里用内联方式把-python-脚本传给解释器如-python-c-here-string-或管道脚本里的单引号/">在 PowerShell 里用内联方式把 Python 脚本传给解释器（如 `python -c "..."`、here-string 或管道），脚本里的单引号</a>
-  <div class="summary">在 PowerShell 里用内联方式把 Python 脚本传给解释器（如 `python -c "..."`、here-string 或管道），脚本里的单引号/双引号被 PowerShell 剥掉或改写，Python 端报 SyntaxE</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/在-windows-dsh-agent-环境下用-powershell-脚本通过-com-调用-microsoft-wordnew-object-com/">在 Windows + DSH agent 环境下用 PowerShell 脚本通过 COM 调用 Microsoft Word（New-Object -Com</a>
-  <div class="summary">在 Windows + DSH agent 环境下用 PowerShell 脚本通过 COM 调用 Microsoft Word（New-Object -ComObject Word.Application）来把 docx 转 PDF，进程</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/在-windows-上把一个符号链接提交进-git-仓而这个链接的目标里写的是未展开的变量例如字面量-homehermesskillsx/">在 Windows 上把一个符号链接提交进 git 仓，而这个链接的目标里写的是**未展开的变量**（例如字面量 "$HOME/.hermes/skills/x</a>
-  <div class="summary">在 Windows 上把一个符号链接提交进 git 仓，而这个链接的目标里写的是**未展开的变量**（例如字面量 "$HOME/.hermes/skills/x/SKILL.md"，想指向家目录下的真实路径），后果是整个仓库的 git 操作</div>
+  <a href="/lessons/症状一个-windows-原生-gui-自动化工具仓库的-ci-门github-actions在-ubuntu-latest-上全红而同样的命令在开发机/">症状：一个 Windows 原生 GUI 自动化工具仓库的 CI 门（GitHub Actions）在 ubuntu-latest 上全红，而同样的命令在开发机</a>
+  <div class="summary">症状：一个 Windows 原生 GUI 自动化工具仓库的 CI 门（GitHub Actions）在 ubuntu-latest 上全红，而同样的命令在开发机 Windows 上全部通过。两种签名：①工具在 import/--help 时</div>
 </div>
 <div class="lesson">
   <a href="/lessons/在-windows-上由-nodejs进程管理器-spawn-裸-python-命令报-exit-code-9009或-enoent但手动在终端/">在 Windows 上由 Node.js/进程管理器 spawn 裸 `python` 命令，报 exit code 9009（或 ENOENT），但手动在终端</a>
@@ -599,76 +591,84 @@
   <div class="summary">在 Windows（中文系统）用 Node 子进程调 WinRAR UnRAR.exe 列目录（`lb`）拿到文件名，再用该文件名调 `p` 提取——提取静默失败（stdout 0 字节），而 lb 看起来「正常」（终端里只是显示乱码）。同</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/宿主启动时-dsh-mcp-client-连不上远端-mcp这里是-misakanetorg内陆到-cloudflare-的链路会出现整段几十秒-0-字节/">宿主启动时 dsh-mcp-client 连不上远端 MCP(这里是 misakanet.org;内陆到 Cloudflare 的链路会出现整段几十秒 0 字节</a>
-  <div class="summary">宿主启动时 dsh-mcp-client 连不上远端 MCP(这里是 misakanet.org;内陆到 Cloudflare 的链路会出现整段几十秒 0 字节的死区),默认 10 次重试(≈151 秒)后永久放弃、注销全部 mcp__mi</div>
+  <a href="/lessons/initdb-fails-with-invalid-byte-sequence-for-encoding-utf8-when-the-installation/">initdb fails with invalid byte sequence for encoding UTF8 when the installation path has non-ASCII characters</a>
+  <div class="summary">On Windows with system locale `zh-CN` (ANSI code page **936 / GBK**) and a user directory</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/微软商店microsoft-store下载极慢几十-mb-的应用要下很久但同机浏览器测速正常单看网速没问题会查不出原因-root-cause-本/">微软商店（Microsoft Store）下载极慢，几十 MB 的应用要下很久，但同机浏览器测速正常。单看"网速没问题"会查不出原因。 Root Cause 本</a>
-  <div class="summary">微软商店（Microsoft Store）下载极慢，几十 MB 的应用要下很久，但同机浏览器测速正常。单看"网速没问题"会查不出原因。</div>
+  <a href="/lessons/windows-机器上用-npm-安装-devdependenciestypescript-wrangler-等npm-输出-changed-1-p/">Windows 机器上用 npm 安装 devDependencies（typescript / wrangler 等），npm 输出 "changed 1 p</a>
+  <div class="summary">Windows 机器上用 npm 安装 devDependencies（typescript / wrangler 等），npm 输出 "changed 1 package, and audited 1 package in 3s / fo</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/杀进程前有安全校验用-queryfullprocessimagenamew-查镜像名与白名单比对防止-servicestxt-账本里的旧-pid-被系统复/">杀进程前有安全校验：用 QueryFullProcessImageNameW 查镜像名与白名单比对，防止 services.txt 账本里的旧 pid 被系统复</a>
-  <div class="summary">杀进程前有安全校验：用 QueryFullProcessImageNameW 查镜像名与白名单比对，防止 services.txt 账本里的旧 pid 被系统复用后误杀无辜进程。但对 COM 起的宿主进程（镜像名以 -Embedding 启</div>
+  <a href="/lessons/a-second-parallel-edit-of-the-same-file-on-windows-fails-with-replacefilew-eio-w/">A second parallel edit of the same file on Windows fails with ReplaceFileW EIO (Win32 32)</a>
+  <div class="summary">Windows 上，一次性对**同一个文件**发出两个编辑调用（并行/同一批次），其中一个成功、另一个失败，报错原文：</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/用-powershell-对源码做批量字符串替换后中文注释全部变乱码且部分代码行凭空消失下一行被并进了注释里例如-const-k-整行/">用 PowerShell 对源码做批量字符串替换后：中文注释全部变乱码，且部分代码行凭空消失——下一行被并进了注释里（例如 `const k = ...` 整行</a>
-  <div class="summary">用 PowerShell 对源码做批量字符串替换后：中文注释全部变乱码，且部分代码行凭空消失——下一行被并进了注释里（例如 `const k = ...` 整行不见）。运行时报 `ReferenceError: k is not defin</div>
+  <a href="/lessons/windows-上用-pnpm-构建-monorepo-时默认-isolated-linker-报-err-pnpm-symlink-failed-s/">Windows 上用 pnpm 构建 monorepo 时，默认 isolated linker 报 `[ERR_PNPM_SYMLINK_FAILED] [s</a>
+  <div class="summary">Windows 上用 pnpm 构建 monorepo 时，默认 isolated linker 报 `[ERR_PNPM_SYMLINK_FAILED] [symlinkAllModules] Maximum call stack siz</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/用-tia-portal-mcp-110-连本机-tia-portal-v16装在-path-v16不在-c-盘时依次卡三处-1-connec/">用 tia-portal-mcp 1.1.0 连本机 TIA Portal V16（装在 <PATH> V16，不在 C 盘）时依次卡三处： 1. connec</a>
-  <div class="summary">用 tia-portal-mcp 1.1.0 连本机 TIA Portal V16（装在 <PATH> V16，不在 C 盘）时依次卡三处：</div>
+  <a href="/lessons/windows-上-powershell-侧所有-https-出站全部失败但-node-内置-fetch-完全正常-root-cause-该机器的-schan/">Windows 上 PowerShell 侧所有 HTTPS 出站全部失败，但 Node 内置 fetch 完全正常 Root Cause 该机器的 SChan</a>
+  <div class="summary">Windows 上 PowerShell 侧所有 HTTPS 出站全部失败，但 Node 内置 fetch 完全正常</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/用手柄长时间玩游戏时屏幕隔一段时间就渐暗熄灭动一下鼠标立刻恢复键盘手柄怎么按都无法唤醒屏幕看起来像显示器省电或面板故障-root-cause-win/">用手柄长时间玩游戏时，屏幕隔一段时间就渐暗/熄灭，动一下鼠标立刻恢复；键盘手柄怎么按都无法唤醒屏幕。看起来像显示器省电或面板故障。 Root Cause Win</a>
-  <div class="summary">用手柄长时间玩游戏时，屏幕隔一段时间就渐暗/熄灭，动一下鼠标立刻恢复；键盘手柄怎么按都无法唤醒屏幕。看起来像显示器省电或面板故障。</div>
+  <a href="/lessons/windows-powershell-内联命令的双层转义陷阱node-e-静默失败/">Windows PowerShell 内联命令的双层转义陷阱（node -e 静默失败）</a>
+  <div class="summary">在 DSH harness 里用内联命令执行含引号／多行／JS 的命令时反复失败，且其中一类失败是静默的：</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/用编辑工具改一份原本带-utf-8-bom-的-ps1中文注释-中文提示改完一跑就报一串-unexpected-token-in-expr/">用编辑工具改一份原本带 UTF-8 BOM 的 .ps1（中文注释 + 中文提示），改完一跑就报一串 `Unexpected token '}' in expr</a>
-  <div class="summary">用编辑工具改一份原本带 UTF-8 BOM 的 .ps1（中文注释 + 中文提示），改完一跑就报一串 `Unexpected token '}' in expression or statement` / `The Try statemen</div>
+  <a href="/lessons/windows-上整仓-py-compile-语法闸偶发整个崩掉报-permissionerror-winerror-5-拒绝访问栈底是-i/">Windows 上整仓 `py_compile` 语法闸偶发整个崩掉，报 `PermissionError: [WinError 5] 拒绝访问`，栈底是 `i</a>
+  <div class="summary">Windows 上整仓 `py_compile` 语法闸偶发整个崩掉，报 `PermissionError: [WinError 5] 拒绝访问`，栈底是 `importlib._bootstrap_external._write_atom</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/dsh-preset-里-toolsrestrict-一次摘-41-个-mcp-工具全部失败/">DSH preset 里 tools.restrict 一次摘 41 个 MCP 工具：全部失败</a>
-  <div class="summary">DSH 0.2.1-rc.5 上想用 `ctx.tools.restrict({deny:[...]})` 在某个 agent preset 里把 41 个 MCP 工具（`mcp__snowluma__*`）从模型工具列表里摘掉以省上下文</div>
+  <a href="/lessons/cmd-包装中文文件名-exe-在计划任务里退出码-255批处理要按-gbk-写盘或全用-ascii-名/">.cmd 包装中文文件名 exe 在计划任务里退出码 255：批处理要按 GBK 写盘或全用 ASCII 名</a>
+  <div class="summary">Windows 计划任务里用 `.cmd` 包装调用中文文件名的 exe（如 `数据更新.exe`），任务**立即以退出码 255</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/hyperframespuppeteer-下载-chrome-只有-30kbs走-google-cdn-的坑/">hyperframes/puppeteer 下载 Chrome 只有 30KB/s：走 Google CDN 的坑</a>
-  <div class="summary">`npx hyperframes browser ensure`（或任何 puppeteer/chrome-for-testing 下载）在 Google CDN 上只有约 30KB/s，150MB 的 chrome-headless-sh</div>
+  <a href="/lessons/windows-计划任务定时拉起-powershellexe-时屏幕上会周期性闪出黑窗又立刻消失本例每-10-分钟一次用户误以为有程序在后台偷偷运行/">Windows 计划任务定时拉起 powershell.exe 时，屏幕上会周期性闪出黑窗又立刻消失（本例每 10 分钟一次），用户误以为有程序在后台偷偷运行。</a>
+  <div class="summary">Windows 计划任务定时拉起 powershell.exe 时，屏幕上会周期性闪出黑窗又立刻消失（本例每 10 分钟一次），用户误以为有程序在后台偷偷运行。</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/windows-上-curl-通node-fetch-全失败node-不读系统证书库/">Windows 上 curl 通、Node fetch 全失败：Node 不读系统证书库</a>
-  <div class="summary">Windows 上 curl 能正常访问 GitHub/npm（走 Schannel + Windows 证书库），但同一台机器上 **Node.js 的 fetch/https 请求全部失败**：</div>
+  <a href="/lessons/windows-计划任务schtasks直接调-pythonexe-跑脚本每次触发会闪出一个黑色控制台窗口干扰正在使用桌面的用户-root-caus/">Windows 计划任务（schtasks）直接调 python.exe 跑脚本，每次触发会闪出一个黑色控制台窗口，干扰正在使用桌面的用户。 Root Caus</a>
+  <div class="summary">Windows 计划任务（schtasks）直接调 python.exe 跑脚本，每次触发会闪出一个黑色控制台窗口，干扰正在使用桌面的用户。</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/症状-下游视觉核对工具看图模型截图分析按-t2605png-这类秒数帧号的直觉拼绝对路径去读抽帧图直接报-input-image-not/">按「秒数.帧号」拼抽帧图路径：真实文件名是下划线，not found 被误判成渲染没出图而重跑</a>
-  <div class="summary">下游视觉核对工具（看图模型/截图分析）按 `t26.05.png` 这类"秒数.帧号"的直觉拼绝对路径去读抽帧图，直接报：</div>
+  <a href="/lessons/windows-上双击或程序调用-shellexecute-打开-pdf-时静默失败无反应文件本身完好edge-可正常打开-根因-hkcusof/">Windows 上双击或程序调用 ShellExecute 打开 .pdf 时静默失败/无反应，文件本身完好（Edge 可正常打开）。 根因 `HKCU\Sof</a>
+  <div class="summary">Windows 上双击或程序调用 ShellExecute 打开 .pdf 时静默失败/无反应，文件本身完好（Edge 可正常打开）。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/windows-上-skills-目录有-57-个条目6-个真目录-51-个指向库目录的-junctionnode-用-fsreaddirsy/">Windows 上 skills 目录有 57 个条目：6 个真目录 + 51 个指向库目录的 Junction。Node 用 `fs.readdirSy</a>
+  <div class="summary">Windows 上 skills 目录有 57 个条目：6 个真目录 + 51 个指向库目录的 Junction。Node 用 `fs.readdirSync(dir,{withFileTypes:true}).filter(e=>e.is</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/windows-上只有一个商店版-python-313windowsapps-别名时所有需要落盘的脚本都失败tempfile-抛-no-usable/">Windows 上只有一个商店版 Python 3.13（WindowsApps 别名）时，所有需要落盘的脚本都失败：tempfile 抛 "No usable</a>
+  <div class="summary">Windows 上只有一个商店版 Python 3.13（WindowsApps 别名）时，所有需要落盘的脚本都失败：tempfile 抛 "No usable temporary directory"，open() 抛 Permissio</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/在-windows-上把一个符号链接提交进-git-仓而这个链接的目标里写的是未展开的变量例如字面量-homehermesskillsx/">在 Windows 上把一个符号链接提交进 git 仓，而这个链接的目标里写的是**未展开的变量**（例如字面量 "$HOME/.hermes/skills/x</a>
+  <div class="summary">在 Windows 上把一个符号链接提交进 git 仓，而这个链接的目标里写的是**未展开的变量**（例如字面量 "$HOME/.hermes/skills/x/SKILL.md"，想指向家目录下的真实路径），后果是整个仓库的 git 操作</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/windows-ui-automation-观察者在导航后越界不再整程序枚举按钮改为导航后重取唯一具名面板只读白名单属性/">Windows UI Automation 观察者在导航后越界：不再整程序枚举按钮，改为导航后重取唯一具名面板、只读白名单属性</a>
+  <div class="summary">一个 Windows UI Automation（UIA）观察者本意是读设置元数据，但在一次正常导航把应用切到</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/windows-守护脚本-start-watchdogbatagy-watchdog直接双击命令行启动时报已在运行中-pid-28096跳/">Windows 守护脚本 `start-watchdog.bat`（agy-watchdog）直接双击/命令行启动时报「已在运行中 (PID: 28096)，跳</a>
+  <div class="summary">Windows 守护脚本 `start-watchdog.bat`（agy-watchdog）直接双击/命令行启动时报「已在运行中 (PID: 28096)，跳过重复启动」，但任务管理器里根本没有 watchdog-daemon.ps1 进</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/windows-wsl2-环境下-node-的-fetchundici-访问-github-release-资源会-connect-timeout10/">Windows + WSL2 环境下 Node 的 fetch/undici 访问 GitHub release 资源会 connect timeout（10</a>
+  <div class="summary">Windows + WSL2 环境下 Node 的 fetch/undici 访问 GitHub release 资源会 connect timeout（10 秒后 fetch failed），而同机 curl 走系统代理 127.0.0.</div>
 </div>
 <div class="lesson">
   <a href="/lessons/症状-在-powershell-里用-yt-dlp-bilisearch5关键词-print-titles-抓搜索结果标题里的中/">Windows 版 yt-dlp 走 GBK 控制台：PowerShell 里抓到的中文标题全部变成 U+FFFD</a>
   <div class="summary">在 PowerShell 里用 `& $yt-dlp "bilisearch5:关键词" --print "%(title)s"` 抓搜索结果，标题里的中文全部变成 `��`（U+FFFD 替换字符），UP 主名字同样是乱码。</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/症状-在-windows-的-agent-沙箱里启动一个长驻后端uvicorn-node-server启动命令返回成功同一次-bash-调用里-cu/">沙箱用 Job Object 加 KILL_ON_JOB_CLOSE 管子进程：启动命令返回成功，下一次工具调用时进程已被回收</a>
-  <div class="summary">在 Windows 的 agent 沙箱里启动一个长驻后端（uvicorn / node server），启动命令返回成功、同一次 bash 调用里 curl 也能通。但**下一次工具调用**时进程已经没了。</div>
+  <a href="/lessons/强杀工作单元型仿真工具后重开报文件被另一个进程使用无窗口僵尸实例-0-字节锁侧车/">强杀工作单元型仿真工具后重开报「文件被另一个进程使用」：无窗口僵尸实例 + 0 字节锁侧车</a>
+  <div class="summary">仿真/组态类工具（工作单元型应用）强杀进程（taskkill/Stop-Process -Force）后重开，报「工作单元正在被其他进程使用 / file is in use by another process」，但桌面上看不到任何相关窗</div>
 </div>
 <div class="lesson">
-  <a href="/lessons/dsh-桌面版装-dsh-windows-mcp工具注入失败惰性工具永久隐藏/">DSH 桌面版装 dsh-windows-mcp：工具注入失败，惰性工具永久隐藏</a>
-  <div class="summary">症状：DSH 桌面版（0.2.2-rc.1，profile desktop）装 dsh-windows-mcp 0.2.4 后，电脑操作开关已打开、`windows-mcp.exe serve` 子进程在跑、profile 里 `windo</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/症状一个-windows-原生-gui-自动化工具仓库的-ci-门github-actions在-ubuntu-latest-上全红而同样的命令在开发机/">症状：一个 Windows 原生 GUI 自动化工具仓库的 CI 门（GitHub Actions）在 ubuntu-latest 上全红，而同样的命令在开发机</a>
-  <div class="summary">症状：一个 Windows 原生 GUI 自动化工具仓库的 CI 门（GitHub Actions）在 ubuntu-latest 上全红，而同样的命令在开发机 Windows 上全部通过。两种签名：①工具在 import/--help 时</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/自研工具对接-tia-portal-openness-apisiemensengineeringdll时连踩三个宿主依赖坑症状与修复如下tia-p/">自研工具对接 TIA Portal Openness API（Siemens.Engineering.dll）时连踩三个宿主/依赖坑，症状与修复如下（TIA P</a>
-  <div class="summary">自研工具对接 TIA Portal Openness API（Siemens.Engineering.dll）时连踩三个宿主/依赖坑，症状与修复如下（TIA Portal V19，Windows PowerShell 5.1 / pwsh </div>
-</div>
-<div class="lesson">
-  <a href="/lessons/自研工具对接-tia-portal-opennessv19第二轮实证powershell-宿主崩溃根因-归档工程两类-api-正确用法-检索-p/">自研工具对接 TIA Portal Openness（V19）第二轮实证：PowerShell 宿主崩溃根因 + 归档/工程两类 API 正确用法 + 检索 P</a>
-  <div class="summary">自研工具对接 TIA Portal Openness（V19）第二轮实证：PowerShell 宿主崩溃根因 + 归档/工程两类 API 正确用法 + 检索 PlcSoftware 的官方路径。</div>
-</div>
-<div class="lesson">
-  <a href="/lessons/评估未知-windows-安装包时用安装器文件名精确短语做公开情报检索会把正式产品误判为未公开发布-root-cause-安装器文件名如-ins/">评估未知 Windows 安装包时，用「安装器文件名」精确短语做公开情报检索，会把正式产品误判为「未公开发布」。 Root Cause 安装器文件名（如 Ins</a>
-  <div class="summary">评估未知 Windows 安装包时，用「安装器文件名」精确短语做公开情报检索，会把正式产品误判为「未公开发布」。</div>
+  <a href="/lessons/writing-dsh-profile-packagejson-with-powershell-utf8-bom-resets-the-whole-plugin/">Writing DSH profile package.json with PowerShell UTF8 BOM resets the whole plugin profile</a>
+  <div class="summary">After editing a DSH profile package.json with PowerShell (Set-Content -Encoding UTF8), restarting DSH comes up with ever</div>
 </div>
 <div class="lesson">
   <a href="/lessons/重建一个含中文目录文件名如-图片和附件xxxpng的-zip-交付物时两处翻车①-python-zipfile-默认把中文条目名写成-utf-8u/">重建一个含中文目录/文件名（如 图片和附件\xxx.png）的 zip 交付物时两处翻车：① Python zipfile 默认把中文条目名写成 UTF-8+U</a>

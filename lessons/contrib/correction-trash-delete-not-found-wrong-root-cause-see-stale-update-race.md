@@ -32,7 +32,7 @@ verify: "判据已订正：拖一次正常就是 2 条 POST /ops（delete_item �
 
 本课不再给出修法，改为指向已订正的 canonical 课：
 
-- [`lessons/contrib/拖到垃圾桶删除后弹找不到对象delete-先落盘-过期存坐标-update-竞态stale-op.md`](https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/拖到垃圾桶删除后弹找不到对象delete-先落盘-过期存坐标-update-竞态stale-op.md)
+- [`lessons/contrib/delete-to-trash-not-found-delete-persists-first-stale-update-race.md`](https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/delete-to-trash-not-found-delete-persists-first-stale-update-race.md)
 
 修法要点：把抛错的 `update_item` 改为幂等静默（`find` 不到就 `return null`），改完重启 host。
 

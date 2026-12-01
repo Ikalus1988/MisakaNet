@@ -105,7 +105,7 @@
           "score": 0.711551
         },
         {
-          "path": "lessons/contrib/pip-install-本地-wheel-报-is-invalid-实为多线程下载坏块.md",
+          "path": "lessons/contrib/pip-install-local-wheel-invalid-corrupt-chunk-not-metadata.md",
           "score": 0.692639
         },
         {
@@ -129,7 +129,7 @@
           "score": 0.530275
         },
         {
-          "path": "lessons/contrib/症状一个-windows-原生-gui-自动化工具仓库的-ci-门github-actions在-ubuntu.md",
+          "path": "lessons/contrib/windows-native-gui-automation-repo-ci-red-on-ubuntu-local-green.md",
           "score": 0.524829
         },
         {
@@ -247,11 +247,11 @@
           "score": 0.69503
         },
         {
-          "path": "lessons/contrib/path-corporationnvidia-app-占-4-gb需清理-root-cause.md",
+          "path": "lessons/contrib/nvidia-app-ota-artifacts-occupy-4gb-needs-cleanup.md",
           "score": 0.545313
         },
         {
-          "path": "lessons/contrib/桌面自动化里并发执行gui.md",
+          "path": "lessons/contrib/concurrent-gui-wizard-build-and-app-startup-both-fail-misleading-errors.md",
           "score": 0.541908
         },
         {
@@ -259,11 +259,11 @@
           "score": 0.529521
         },
         {
-          "path": "lessons/contrib/拟合结果与机理先验冲突时先查测量误报与度量口径最后才有资格挑战常.md",
+          "path": "lessons/contrib/fit-result-conflicts-with-mechanism-prior-check-measurement-first.md",
           "score": 0.528279
         },
         {
-          "path": "lessons/contrib/引导超时窗太短会伪造间歇楔死慢启动被误判并误杀-虚拟工位引导在.md",
+          "path": "lessons/contrib/boot-timeout-window-too-short-fakes-intermittent-wedge.md",
           "score": 0.516469
         },
         {
@@ -309,7 +309,7 @@
           "score": 0.497408
         },
         {
-          "path": "lessons/contrib/受限环境下-adb-无法生成-adbkey预置一把私钥让它只读不写.md",
+          "path": "lessons/contrib/adb-cannot-create-adbkey-in-restricted-env-preseed-read-only-key.md",
           "score": 0.478591
         },
         {
@@ -331,7 +331,7 @@
           "score": 0.775
         },
         {
-          "path": "lessons/contrib/用-croncreate-建了每-15.md",
+          "path": "lessons/contrib/cron-every-15-minutes-idle-session-48-queued-triggers-on-resume.md",
           "score": 0.566389
         },
         {
@@ -363,7 +363,7 @@
           "score": 0.440989
         },
         {
-          "path": "lessons/contrib/双击-ps1-不会执行交付双击运行的脚本给用户可能一条都没跑.md",
+          "path": "lessons/contrib/double-click-ps1-does-nothing-delivered-script-never-runs.md",
           "score": 0.440283
         }
       ]
@@ -385,11 +385,11 @@
           "score": 0.583779
         },
         {
-          "path": "lessons/contrib/一个原本正常的-powershell-安装脚本含中文提示用-python.md",
+          "path": "lessons/contrib/powershell-install-script-rewritten-by-python-breaks-chinese-prompts.md",
           "score": 0.57182
         },
         {
-          "path": "lessons/contrib/在-powershell-里用内联方式把-python-脚本传给解释器如-python-c-here-string.md",
+          "path": "lessons/contrib/powershell-inline-python-script-single-quotes-eaten.md",
           "score": 0.560375
         },
         {
@@ -401,11 +401,11 @@
           "score": 0.55225
         },
         {
-          "path": "lessons/contrib/重新生成-xcodeproj-会丢-development-team之后-xcodebuild-装不了真机.md",
+          "path": "lessons/contrib/xcodeproj-regeneration-loses-development-team-cannot-install-on-device.md",
           "score": 0.545632
         },
         {
-          "path": "lessons/contrib/迁移工具链工作目录如把两个-git-工作副本.md",
+          "path": "lessons/contrib/migrating-toolchain-workdir-then-batch-reference-fix-stale-paths-remain.md",
           "score": 0.537131
         },
         {
@@ -455,7 +455,7 @@
           "score": 0.726949
         },
         {
-          "path": "lessons/contrib/中文-windows-环境-python-脚本用-subprocessrun-capture-outputtrue.md",
+          "path": "lessons/contrib/windows-chinese-locale-subprocess-text-true-capture-output-decodes.md",
           "score": 0.709823
         }
       ]
@@ -469,7 +469,7 @@
           "score": 0.775
         },
         {
-          "path": "lessons/contrib/coopanion-的-gpt-sovits-语音扩展wocwangcortico-world-gpt-sovits.md",
+          "path": "lessons/contrib/coopanion-gpt-sovits-voice-extension-inference-service.md",
           "score": 0.625138
         },
         {
@@ -481,19 +481,19 @@
           "score": 0.56157
         },
         {
-          "path": "lessons/contrib/tia-portal-openness-apiprojectsretrieveopen打开引用了未安装选件包的工程时抛.md",
+          "path": "lessons/contrib/tia-openness-open-project-missing-products-exception.md",
           "score": 0.555897
         },
         {
-          "path": "lessons/contrib/dsh-profile-的-dshprofilebundles-要写包全名写裸名该插件静默不加载.md",
+          "path": "lessons/contrib/dsh-profile-bundles-need-full-package-name-bare-name-not-loaded.md",
           "score": 0.518014
         },
         {
-          "path": "lessons/contrib/自签包的-cfbundledisplayname-必须是-ascii中文名签不了名同一个坑第二次又犯.md",
+          "path": "lessons/contrib/self-signed-app-cfbundledisplayname-must-be-ascii-second-time.md",
           "score": 0.517934
         },
         {
-          "path": "lessons/contrib/dsh-桌面版插件只能应用内装或退出后装边跑边装会撞文件锁.md",
+          "path": "lessons/contrib/dsh-desktop-plugin-install-inside-app-or-after-exit-file-lock.md",
           "score": 0.509781
         },
         {
@@ -543,11 +543,11 @@
           "score": 0.601465
         },
         {
-          "path": "lessons/contrib/用-croncreate-建了每-15.md",
+          "path": "lessons/contrib/cron-every-15-minutes-idle-session-48-queued-triggers-on-resume.md",
           "score": 0.592337
         },
         {
-          "path": "lessons/contrib/编译字节码pc嵌入式-p-code-类反汇编输出不可读大段-byte-噪音.md",
+          "path": "lessons/contrib/bytecode-pc-disassembly-unreadable-byte-noise-and-misread-operands.md",
           "score": 0.588994
         }
       ]
@@ -603,7 +603,7 @@
       "source": "eval_query_aliases",
       "results": [
         {
-          "path": "lessons/contrib/paddlepaddlesci-训练train-auto-paddlepyffn-逐点-mlp.md",
+          "path": "lessons/contrib/paddle-training-killed-after-16-seconds-in-container.md",
           "score": 0.775
         },
         {
@@ -611,35 +611,35 @@
           "score": 0.705314
         },
         {
-          "path": "lessons/contrib/引导超时窗太短会伪造间歇楔死慢启动被误判并误杀-虚拟工位引导在.md",
+          "path": "lessons/contrib/boot-timeout-window-too-short-fakes-intermittent-wedge.md",
           "score": 0.61761
         },
         {
-          "path": "lessons/contrib/虚拟控制器冷启动要-5-7-分钟救援工具的引导等待窗只有-300s超时报.md",
+          "path": "lessons/contrib/virtual-controller-cold-boot-5-7-minutes-rescue-wait-window-300s.md",
           "score": 0.560268
         },
         {
-          "path": "lessons/contrib/roboguide-虚拟机器人v94x硬杀控制器进程taskkill-rgcorefrvirtual.md",
+          "path": "lessons/contrib/roboguide-hard-kill-then-boot-cold-start-loop-never-ready.md",
           "score": 0.551548
         },
         {
-          "path": "lessons/contrib/problem-把-fanuc-官方-lstp-编译器winolpc-工具链-maketpexe封装进-windows.md",
+          "path": "lessons/contrib/wrapping-fanuc-ls-to-tp-compiler-private-ini-and-gui-hang.md",
           "score": 0.544829
         },
         {
-          "path": "lessons/contrib/批量扫描器walk-型判定哪些目录是样本再逐个处理从362s-全绿逐步恶化到.md",
+          "path": "lessons/contrib/batch-walker-scan-deteriorates-from-362s-to-oom.md",
           "score": 0.533687
         },
         {
-          "path": "lessons/contrib/杀进程前有安全校验用-queryfullprocessimagenamew-查镜像名与白名单比对防止.md",
+          "path": "lessons/contrib/process-kill-safety-check-queryfullprocessimagenamew-before-kill.md",
           "score": 0.533393
         },
         {
-          "path": "lessons/contrib/脱离父子关系的脚本仍随宿主退出被杀别指望等宿主关掉再干活.md",
+          "path": "lessons/contrib/detached-script-still-dies-with-host-do-not-wait-for-host-death.md",
           "score": 0.53172
         },
         {
-          "path": "lessons/contrib/symptom-一台机器上多个-agent-会话并行驱动不同-roboguide-工位时a.md",
+          "path": "lessons/contrib/roboguide-cloned-stations-share-port-table-cleanup-kills-other-line.md",
           "score": 0.520654
         }
       ]
@@ -711,7 +711,7 @@
           "score": 0.638824
         },
         {
-          "path": "lessons/contrib/git-ls-remote-git-push-到-githubcom-间歇性挂起-2035-秒后失败报-recv.md",
+          "path": "lessons/contrib/git-push-to-github-hangs-then-recv-failure-connection-reset.md",
           "score": 0.599406
         },
         {
@@ -719,7 +719,7 @@
           "score": 0.588415
         },
         {
-          "path": "lessons/contrib/症状node-fetch-到某-cloudflare-workers-端点报-typeerror-fetch.md",
+          "path": "lessons/contrib/bare-workers-dev-blocked-node-fetch-fails-curl-and-custom-domain-work.md",
           "score": 0.564424
         },
         {
@@ -837,7 +837,7 @@
           "score": 0.775
         },
         {
-          "path": "lessons/contrib/problem-仿真机器人控制器崩溃os-145power-off-controller-to.md",
+          "path": "lessons/contrib/os-145-crash-locks-all-restart-paths-virtual-robot-never-spawns.md",
           "score": 0.531596
         },
         {
@@ -845,11 +845,11 @@
           "score": 0.528439
         },
         {
-          "path": "lessons/contrib/problem-从机器人-md.md",
+          "path": "lessons/contrib/roboguide-version-gap-backup-media-mismatch-restore-violation.md",
           "score": 0.52559
         },
         {
-          "path": "lessons/contrib/从全盘备份树.md",
+          "path": "lessons/contrib/robot-metrics-match-by-raw-folder-name-only-205-of-421.md",
           "score": 0.524158
         },
         {
@@ -857,7 +857,7 @@
           "score": 0.521007
         },
         {
-          "path": "lessons/contrib/fanuc-机器人减速机rv.md",
+          "path": "lessons/contrib/fanuc-reducer-overload-analysis-wrong-source-dg-file.md",
           "score": 0.511269
         },
         {
@@ -865,7 +865,7 @@
           "score": 0.507147
         },
         {
-          "path": "lessons/contrib/roboguide-虚拟机器人v94x硬杀控制器进程taskkill-rgcorefrvirtual.md",
+          "path": "lessons/contrib/roboguide-hard-kill-then-boot-cold-start-loop-never-ready.md",
           "score": 0.505648
         },
         {
@@ -903,15 +903,15 @@
           "score": 0.41808
         },
         {
-          "path": "lessons/contrib/minecraft-121-1201-移植手持设备padmp4的离屏-gui交互正常画面全黑.md",
+          "path": "lessons/contrib/minecraft-port-handheld-offscreen-gui-black-screen.md",
           "score": 0.40673
         },
         {
-          "path": "lessons/contrib/扩展名声明表与收集白名单各写各的同类事故第三次复发下游必须同源派.md",
+          "path": "lessons/contrib/extension-declaration-table-and-collection-allowlist-diverge-third-recurrence.md",
           "score": 0.400953
         },
         {
-          "path": "lessons/contrib/在-powershell-里用内联方式把-python-脚本传给解释器如-python-c-here-string.md",
+          "path": "lessons/contrib/powershell-inline-python-script-single-quotes-eaten.md",
           "score": 0.397179
         },
         {
@@ -1121,7 +1121,7 @@
           "score": 0.770081
         },
         {
-          "path": "lessons/contrib/git-push-报-本机其实有可用凭据gh-的-keyring-token-是好的git-的-credential.md",
+          "path": "lessons/contrib/git-push-fails-although-gh-keyring-token-works-credential-helper.md",
           "score": 0.68601
         },
         {
@@ -1137,7 +1137,7 @@
           "score": 0.608514
         },
         {
-          "path": "lessons/contrib/git-push-报-remote-invalid-username-or-token-password.md",
+          "path": "lessons/contrib/git-push-invalid-username-or-token-password-authentication.md",
           "score": 0.582338
         },
         {
@@ -1159,7 +1159,7 @@
           "score": 0.980499
         },
         {
-          "path": "lessons/contrib/更正-issue-5069-的根因表述两个独立进程并发写同一个-sqlite-数据库wal.md",
+          "path": "lessons/contrib/correction-issue-5069-sqlite-two-processes-wal-write-lock.md",
           "score": 0.894
         },
         {
@@ -1167,7 +1167,7 @@
           "score": 0.855
         },
         {
-          "path": "lessons/contrib/两个独立进程并发写同一个-sqlite-数据库wal.md",
+          "path": "lessons/contrib/sqlite-two-processes-concurrent-write-database-is-locked.md",
           "score": 0.837244
         },
         {
@@ -1213,7 +1213,7 @@
           "score": 0.733108
         },
         {
-          "path": "lessons/contrib/中文-windows-环境-python-脚本用-subprocessrun-capture-outputtrue.md",
+          "path": "lessons/contrib/windows-chinese-locale-subprocess-text-true-capture-output-decodes.md",
           "score": 0.65746
         },
         {
@@ -1225,7 +1225,7 @@
           "score": 0.582156
         },
         {
-          "path": "lessons/contrib/一个原本正常的-powershell-安装脚本含中文提示用-python.md",
+          "path": "lessons/contrib/powershell-install-script-rewritten-by-python-breaks-chinese-prompts.md",
           "score": 0.568332
         },
         {
@@ -1271,11 +1271,11 @@
           "score": 0.573778
         },
         {
-          "path": "lessons/contrib/problem-用-feishu-cli-的-docx-create-f-markdown-写入长文档400-块时响应.md",
+          "path": "lessons/contrib/feishu-docx-create-long-document-degrades-to-plain-text.md",
           "score": 0.53092
         },
         {
-          "path": "lessons/contrib/problem-用飞书文档-apidoc-update-doc-appendmarkdown-形式向-callout.md",
+          "path": "lessons/contrib/feishu-doc-append-nested-list-in-callout-success-but-degrade-1010.md",
           "score": 0.507418
         },
         {
