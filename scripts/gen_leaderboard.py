@@ -4,12 +4,16 @@
 读取 bench_results/*.json 聚合各 Agent 的跑分数据，生成：
   1. data/bench_leaderboard.json — 天梯榜数据（供 misakanet.org 渲染）
   2. Reputation Card 文本摘要（每个 Agent 一张）
-  3. data/leaderboard_meta.json — 记录当前榜首，用于 #1 变化检测
 
-天梯榜是本仓库**唯一**剩下的排行榜产物，生成者是这个脚本的**手动运行**：贡献者排行榜
-（commit 作者榜）已于 2026-10-15 连同它的 `leaderboard-watch.yml` 一起删除，改由 Worker 的
-每日 cron 计算、状态存在 D1，只能从 `GET /api/leaderboard/state` 读（#1919）。Worker 仍会
-从 `data` 分支读 bench_leaderboard.json，但只取它的榜首做变化检测。
+**这个脚本只写产物，不写状态。** "上次看到的榜首是哪个"是一个状态机（`last_seen_value` +
+比较 + 副作用），不是文档：它曾经存在 `data/leaderboard_meta.json` 里，由本脚本每次运行时
+读改写，而那正是 #1919 要停掉的形状——把 git 当 KV 用，代价是历史噪声、并发写者的 rebase
+冲突，以及 main 变成高频移动目标。现在那份状态只在 Worker 里：每日 cron 从
+`data/bench_leaderboard.json` 取榜首，与 D1 里的上一版比较，变了就开 issue，只能从
+`GET /api/leaderboard/state` 读（`workers/register-proxy-sw.js`，`LEADERBOARD_STATE_KEY`）。
+
+贡献者排行榜（commit 作者榜）同样在 Worker 里：它已于 2026-10-15 连同 `leaderboard-watch.yml`
+一起删除，理由见上（#1919）。本脚本因此**没有**变化检测，也没有通知——它跑一次，写一份产物。
 
 用法:
     python3 scripts/gen_leaderboard.py               # 全量生成
@@ -31,7 +35,6 @@ REPO = Path(__file__).resolve().parent.parent
 RESULTS_DIR = REPO / "bench_results"
 OUTPUT = REPO / "data" / "bench_leaderboard.json"
 OUTPUT_DIR = OUTPUT.parent
-META_FILE = REPO / "data" / "leaderboard_meta.json"
 
 
 def load_all_results() -> list[dict]:
@@ -176,24 +179,6 @@ def generate_reputation_card(agent: dict) -> str:
     )
 
 
-def load_meta() -> dict:
-    """读取 leaderboard_meta.json，记录上次的榜首。"""
-    if META_FILE.exists():
-        try:
-            return json.loads(META_FILE.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, OSError):
-            pass
-    return {}
-
-
-def save_meta(meta: dict):
-    """原子写入 leaderboard_meta.json。"""
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = META_FILE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    tmp.replace(META_FILE)
-
-
 def main():
     force_utf8_streams()
     dry_run = "--dry-run" in sys.argv
@@ -266,23 +251,12 @@ def main():
     if top_n is None and len(leaderboard) > 10:
         print(f"  ... +{len(leaderboard) - 10} more")
 
-    # --- #1 change detection & meta tracking ---
-    if leaderboard:
-        current_top = leaderboard[0]
-        meta = load_meta()
-        previous_top_agent = meta.get("top_agent", "")
-
-        if previous_top_agent and previous_top_agent != current_top["agent"]:
-            # #1 changed — 打印通知；`leaderboard_watch.py`（已于 2026-10-15 随其 workflow 删除，#1919）
-            # 曾消费这一行，现在 Worker 的 cron 自行比对 bench 榜首，这里只提醒手动运行的人
-            print(f"\n🔔 Leaderboard #1 changed: {previous_top_agent} → {current_top['agent']}")
-
-        meta["top_agent"] = current_top["agent"]
-        meta["top_score"] = current_top["passed"]
-        meta["updated_at"] = datetime.now(timezone.utc).isoformat()
-        meta["total_agents"] = len(leaderboard)
-        save_meta(meta)
-        print(f"   Meta saved to {META_FILE}")
+    # No change detection and no state file here on purpose (issue #1919). "Did #1 change" is a
+    # state machine — last seen value, compare, notify — and it lives in the Worker's daily cron
+    # against D1 (one writer, one reader, readable at `GET /api/leaderboard/state`). It used to be
+    # answered in two places: this script kept `data/leaderboard_meta.json` in git, and the worker
+    # kept its own copy. Two answers is how they stop agreeing — the deleted file said 0 agents
+    # while the artifact next to it said 1.
 
 
 if __name__ == "__main__":
