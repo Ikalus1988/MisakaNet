@@ -357,3 +357,148 @@ def test_a_redaction_bug_may_not_turn_into_a_failed_hook(hook, payload, tmp_path
     """The hook's contract is absolute: it never breaks a session, and it exits 0."""
     result = run_hook(hook, payload, tmp_path=tmp_path)
     assert result.returncode == 0, f"the hook failed on {payload!r}: {result.stderr[-400:]}"
+
+
+# ── what the hook says when the fetch does not answer (issue #3720) ───────────────────
+# The opt-in fetch has four outcomes and the hook used to speak for two of them: "hit" and
+# "no_match". The other two — "the call failed" and "the answer is degraded" — printed
+# nothing, and nothing reads to the agent as *nobody searched yet*. That is the opposite of
+# what happened, and the reminder then sends the agent into a second blind attempt while
+# believing it is the first.
+#
+# So the words are pinned, in both implementations, for both outcomes, plus the shape that
+# is neither ("200, but none of the three verdicts"). The two installers ship different
+# runtimes, so a difference in wording is a difference in what a user's agent is told.
+
+NOT_RUN = "联网检索没跑成"
+DEGRADED = "检索回答是降级的"
+NO_VERDICT = "检索没有给出结论"
+
+# Port 1 has no listener: the connection is refused immediately, with no stall guard in the
+# way. That matters — the four-second cold-start case is a *timeout*, not a failure to reach
+# the network, and it would make this test flaky on a loaded Windows runner.
+REFUSED_ENDPOINT = "http://127.0.0.1:1/mcp"
+
+
+@contextmanager
+def endpoint_saying(structured: dict):
+    """A local MCP endpoint that answers one fixed `structuredContent` payload."""
+    bodies: list[str] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):  # noqa: N802
+            length = int(self.headers.get("Content-Length", "0"))
+            bodies.append(self.rfile.read(length).decode("utf-8", "replace"))
+            body = json.dumps({"jsonrpc": "2.0", "id": 1,
+                               "result": {"structuredContent": structured}}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}/mcp", bodies
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def run_until_the_endpoint_answers(hook: str, payload, *, tmp_path: Path, structured: dict):
+    """Run the hook until the endpoint's answer actually reaches it.
+
+    Same cold-start reason as `run_until_a_request_leaves`: the four-second stall guard can
+    fire while a fresh Node process is still loading its HTTP client, in which case the hook
+    correctly reports "did not run" — which is the *other* branch under test. Retrying until
+    the request arrives keeps the assertion about the answer, not about the machine's speed.
+    """
+    result = None
+    for _attempt in range(FETCH_ATTEMPTS):
+        with endpoint_saying(structured) as (url, bodies):
+            result = run_hook(hook, payload, tmp_path=tmp_path,
+                              env_extra={"MISAKANET_HOOK_FETCH": "1",
+                                         "MISAKANET_ENDPOINT": url,
+                                         "MISAKANET_HOOK_DEBUG": "1"})
+        assert result.returncode == 0, (
+            f"the hook must never break a session: {result.stderr[-400:]}")
+        if bodies:
+            return result
+        if "search failed" not in result.stderr:
+            return result        # never tried: that is the broken-fetch-path case
+    return result
+
+
+DEGRADED_ANSWER = {
+    "degraded": True,
+    "degraded_reasons": ["index_not_loaded"],
+    "notice": "The index has not finished loading; this answer came from the snapshot.",
+}
+
+
+@pytest.mark.parametrize("hook", sorted(HOOKS))
+def test_a_failed_fetch_says_the_lesson_was_not_checked(hook, tmp_path):
+    """The exact complaint: the reminder told the agent to search, without saying the hook tried."""
+    result = run_hook(hook, {"error": "exit code 137"}, tmp_path=tmp_path,
+                      env_extra={"MISAKANET_HOOK_FETCH": "1",
+                                 "MISAKANET_ENDPOINT": REFUSED_ENDPOINT})
+    assert result.returncode == 0, f"the hook must never break a session: {result.stderr[-400:]}"
+    assert NOT_RUN in result.stdout, (
+        f"a failed fetch is still silent, so it reads as 'nothing was searched yet':\n{result.stdout}")
+    assert "没查过" in result.stdout, (
+        f"the hook does not say the lesson was never checked:\n{result.stdout}")
+    assert "语料无命中" not in result.stdout, (
+        f"a failed fetch was reported as 'the corpus has no such lesson':\n{result.stdout}")
+
+
+@pytest.mark.parametrize("hook", sorted(HOOKS))
+def test_a_degraded_answer_is_reported_not_swallowed(hook, tmp_path):
+    """`degraded` is the server's own honesty signal; the tool description says to read it."""
+    result = run_until_the_endpoint_answers(hook, {"error": "exit code 137"},
+                                            tmp_path=tmp_path, structured=DEGRADED_ANSWER)
+    assert DEGRADED in result.stdout, (
+        f"the hook dropped the server's `degraded` flag and `notice`:\n{result.stdout}")
+    assert "index_not_loaded" in result.stdout, (
+        f"`degraded_reasons` never reached the agent:\n{result.stdout}")
+    assert "has not finished loading" in result.stdout, (
+        f"the server's `notice` never reached the agent:\n{result.stdout}")
+
+
+@pytest.mark.parametrize("hook", sorted(HOOKS))
+def test_an_answer_with_no_verdict_is_not_an_answer(hook, tmp_path):
+    """200 with `{"results": []}` is not `no_match`: it says nothing about the corpus."""
+    result = run_until_the_endpoint_answers(hook, {"error": "exit code 137"},
+                                            tmp_path=tmp_path, structured={"results": []})
+    assert NO_VERDICT in result.stdout, (
+        f"an unreadable answer was printed as silence:\n{result.stdout}")
+    assert "语料无命中" not in result.stdout, (
+        f"an answer with no verdict was reported as 'the corpus has no such lesson':\n{result.stdout}")
+
+
+@pytest.mark.parametrize(
+    "case, env_extra, structured",
+    [
+        ("failed", {"MISAKANET_ENDPOINT": REFUSED_ENDPOINT}, None),
+        ("degraded", {}, DEGRADED_ANSWER),
+        ("no_verdict", {}, {"results": []}),
+    ],
+)
+def test_the_two_hooks_say_the_same_thing_when_the_fetch_does_not_answer(
+        case, env_extra, structured, tmp_path):
+    """Byte parity, because these two installers ship to different users and must agree."""
+    payload = {"error": "exit code 137"}
+    outs = {}
+    for hook in sorted(HOOKS):
+        if structured is None:
+            outs[hook] = run_hook(hook, payload, tmp_path=tmp_path,
+                                  env_extra={"MISAKANET_HOOK_FETCH": "1", **env_extra}).stdout
+        else:
+            outs[hook] = run_until_the_endpoint_answers(
+                hook, payload, tmp_path=tmp_path, structured=structured).stdout
+    assert outs["node"] == outs["python"], (
+        f"[{case}] the two hooks tell the user different things:\n"
+        f"--- node ---\n{outs['node']}\n--- python ---\n{outs['python']}")

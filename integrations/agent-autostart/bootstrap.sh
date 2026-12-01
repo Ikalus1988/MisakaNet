@@ -35,8 +35,8 @@ FILES="install_misakanet_agent.py checkpoint_reminder.py checkpoint_reminder.mjs
 # >>> CHECKSUMS (generated: python3 scripts/update_install_checksums.py --write) >>>
 CHECKSUMS="
 8701da100f7623e42c2d7fffa35f6f6480f279f84cefc32325be40275bc73f0f  install_misakanet_agent.py
-de48dc3636db2992be0d1cec262599e795147854d278b6a6984d2104133b3f51  checkpoint_reminder.py
-41c1b7aa1bfb18025a7ce74645196d53f5f2e2323ea6a5106cea6dea93ea4e3a  checkpoint_reminder.mjs
+b7d6d40462fd040c64449b79b7c00e8845f8486e62a46aad5e9f934d92a92237  checkpoint_reminder.py
+ba82e5d1c3d8d725c959c03a075978e757e1c8bb11267ae8bdfc74349f2a2162  checkpoint_reminder.mjs
 004dba928c8e4b558a611348e47a0a9363e58b5f57775cb36f22cae0f6bf5466  prompt.md
 "
 # <<< CHECKSUMS <<<
