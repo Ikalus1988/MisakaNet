@@ -68,6 +68,11 @@ node packages/misakanet-setup/scripts/e2e-packaged-install.mjs --prefix /tmp/mn-
 python3 scripts/lesson_gate.py lessons/contrib/your-lesson.md
 python3 scripts/injection_scan.py --dir lessons        # high 级发现 → 退出码 1
 
+# 提交前的本地钩子（`.pre-commit-config.yaml`）：**只管异物**，风格类只打 warning
+# 硬编码家目录、别人的用户名、废弃项目前缀、缺必填字段 → 挡提交；命名/中文标题/Verification 形态 → 不挡
+# （2026-11-30 重新划定的理由见文件开头的 #6028 说明；判据全在一张 `ERROR_CODES` 表里）
+python3 scripts/check_lesson_quality.py lessons/contrib/your-lesson.md
+
 # 改了任何公开计数 / 站点文案：计数 SSOT 门禁（快，无依赖）
 python3 scripts/sync_lesson_count.py --check
 

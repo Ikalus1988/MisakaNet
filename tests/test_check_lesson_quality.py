@@ -20,6 +20,7 @@ What is pinned here is the part that *decides*: each check is driven both ways, 
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -64,8 +65,12 @@ def _lesson(tmp_path: Path, name: str = "a-lesson.md", *,
 
 
 def _run(*args: str) -> subprocess.CompletedProcess:
+    # The child prints verdicts in Chinese; without this its cp936 stdout would be decoded as UTF-8
+    # here and every message would arrive as mojibake (the class #6003 fixed on the other side).
+    env = dict(os.environ, PYTHONIOENCODING="utf-8")
     return subprocess.run([sys.executable, str(SCRIPT), *args],
-                          capture_output=True, text=True, encoding="utf-8", errors="replace")
+                          capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          env=env)
 
 
 # ── the clean case ───────────────────────────────────────────────────────────────────────────────
@@ -177,14 +182,15 @@ def test_one_json_yaml_mix_is_counted_once(tmp_path):
     assert len(reported) == 1, reported
 
 
-def test_the_cli_counts_one_json_yaml_mix_as_one_error(tmp_path):
+def test_the_cli_counts_one_json_yaml_mix_as_one_verdict(tmp_path):
+    """One problem, one line — and since 2026-11-30 a **warning**, because CI tolerates it."""
     mixed = _lesson(tmp_path, name="mixed.md",
                     frontmatter_raw='{"title": "t", "domain": "devops", "status": "published"}\n'
                                     'tags: [a]')
     proc = _run(str(mixed))
-    assert proc.returncode == 1
     assert proc.stdout.count("FRONTMATTER_MIX") == 1, proc.stdout
-    assert "1 " in proc.stdout and "2 " not in proc.stdout.split("总计")[-1], proc.stdout
+    assert "[WARN]" in proc.stdout and "[ERROR]" not in proc.stdout, proc.stdout
+    assert proc.returncode == 0, "a format nit must not block a commit"
 
 
 def test_a_missing_dependency_says_it_cannot_judge_rather_than_blaming_the_lesson(tmp_path, monkeypatch):
@@ -243,3 +249,47 @@ def test_the_hook_still_has_a_filename_to_judge():
     """Per-file checking is only safe because the hook still only fires on lessons."""
     hook = _hook("check-lesson-quality")
     assert hook["files"] == r"^lessons/.*\.md$", hook["files"]
+
+
+# ── which verdicts block a commit, and which only print (2026-11-30, #6028) ──────────────────────
+def test_a_style_only_lesson_does_not_block_a_commit(tmp_path):
+    """The whole point: 902 of 1,241 published lessons looked like failures to a hook that must not."""
+    thin = _lesson(tmp_path, name="thin.md", body="thin\n")           # CONTENT_SHORT
+    proc = _run(str(thin))
+    assert proc.returncode == 0, proc.stdout
+    assert "CONTENT_SHORT" in proc.stdout and "[WARN]" in proc.stdout, proc.stdout
+
+
+def test_a_foreign_object_blocks_a_commit(tmp_path):
+    """A real home path in a lesson cannot be taken back once it is pushed."""
+    lesson = _lesson(tmp_path, name="leaky.md",
+                     body=_body() + "\nsee /mnt/c/Users/someone/project\n")
+    proc = _run(str(lesson))
+    assert proc.returncode == 1, proc.stdout
+    assert "CONTENT_BANNED" in proc.stdout and "[ERROR]" in proc.stdout, proc.stdout
+
+
+def test_a_lesson_with_no_required_field_blocks_a_commit(tmp_path):
+    """No `status` means the index and the page cannot be built — that is data, not style."""
+    lesson = _lesson(tmp_path, name="nofield.md", frontmatter={"title": "x", "domain": "devops"})
+    proc = _run(str(lesson))
+    assert proc.returncode == 1 and "FRONTMATTER_REQUIRED" in proc.stdout, proc.stdout
+
+
+def test_the_severity_table_is_the_only_place_that_decides():
+    """Five separate `startswith(...)` checks used to decide this, and drifted apart."""
+    errors = {code for code in q.ERROR_CODES}
+    assert {"CONTENT_BANNED", "FILENAME_PREFIX", "FRONTMATTER_REQUIRED"} <= errors
+    for style in ("FILENAME_CN", "FILENAME_FORMAT", "FRONTMATTER_CN", "FRONTMATTER_MIX",
+                  "VERIFICATION_NO_COMMAND", "VERIFICATION_NO_OUTPUT", "CONTENT_SHORT",
+                  "CONTENT_WARN", "CONTENT_CN_WARN", "DUPLICATE", "VERIFICATION_MISSING"):
+        assert style not in errors, f"{style} is a style verdict and must not block a commit"
+        assert not q.is_error(f"{style}: anything")
+
+
+def test_meta_files_are_not_judged_as_lesson_names(tmp_path):
+    """`README.md` / `TEMPLATE.md` are docs by convention; the kebab rule was never meant for them."""
+    for name in ("README.md", "TEMPLATE.md", "LESSON_QUALITY_SCORING.md"):
+        assert q.check_filename(tmp_path / name) == [], name
+    # …and a lesson that merely looks capitalised is still judged
+    assert any("FILENAME_FORMAT" in e for e in q.check_filename(tmp_path / "SomeLesson.md"))
