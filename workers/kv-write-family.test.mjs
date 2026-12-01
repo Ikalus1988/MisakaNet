@@ -24,17 +24,30 @@ const LESSONS = [
     path: 'lessons/core/pip-timeout-mirror.md', summary: 'pip install times out' },
 ];
 
-/** Minimal D1 stand-in that records counters upserts and fails KV writes. */
+/** Minimal D1 stand-in that records counters upserts, the distinct-key table, and fails KV writes. */
 function createCountersD1({ fail = false } = {}) {
   const counters = new Map();
+  // `day|key` -> family. A Map is the same constraint the real table has (`PRIMARY KEY (day, key)`),
+  // which is the point: a rewrite of the same key must not count twice (#2074).
+  const distinctKeys = new Map();
   return {
     counters,
+    distinctKeys,
     prepare(sql) {
       const stmt = {
         _bound: [],
         bind(...args) { stmt._bound = args; return stmt; },
         async all() {
           if (fail) throw new Error('D1_ERROR: no such table: counters');
+          if (/SELECT family, COUNT\(\*\) AS keys FROM kv_write_keys/i.test(sql)) {
+            const [day] = stmt._bound;
+            const byFamily = new Map();
+            for (const [compound, family] of distinctKeys.entries()) {
+              if (!compound.startsWith(`${day}|`)) continue;
+              byFamily.set(family, (byFamily.get(family) || 0) + 1);
+            }
+            return { results: [...byFamily.entries()].map(([family, keys]) => ({ family, keys })) };
+          }
           if (/SELECT bucket, count FROM counters/i.test(sql)) {
             const [period] = stmt._bound;
             return { results: [...counters.entries()]
@@ -45,6 +58,11 @@ function createCountersD1({ fail = false } = {}) {
         },
         async run() {
           if (fail) throw new Error('D1_ERROR: no such table: counters');
+          if (/INSERT OR IGNORE INTO kv_write_keys/i.test(sql)) {
+            const [day, key, family] = stmt._bound;
+            if (!distinctKeys.has(`${day}|${key}`)) distinctKeys.set(`${day}|${key}`, family);
+            return { success: true };
+          }
           if (/INSERT INTO counters/i.test(sql)) {
             // The kvwrite upsert binds only (bucket, period) — `scope` is a literal in the SQL — so
             // destructuring three values here silently keyed every row on `undefined`, which is how the
@@ -151,21 +169,36 @@ const voteForLesson = (env, lessonId) => worker.fetch(new Request('https://misak
   body: JSON.stringify({ lesson_id: lessonId }),
 }), env);
 
-test('the same key is counted once, because the quota charges per distinct key', async () => {
+// ── the two numbers must stay two (#2074) ────────────────────────────────────────────────────────
+// The panel used to publish one number for two questions: `(isolate × key)` attempts, read as if it
+// were "distinct keys today" because the free allowance charges distinct keys. `traffic: 1,342` next
+// to 64 real keys in the namespace is that confusion, measured.
+//
+// The acceptance criterion for the fix is a reverse check: write *the same key* many times and the
+// two numbers must part company — `distinct_keys` unchanged, `attempts` plus every call.
+const distinctFor = (d1, family) => [...d1.distinctKeys.entries()]
+  .filter(([, fam]) => fam === family).length;
+
+test('a rewrite is one distinct key and many attempts', async () => {
   const d1 = createCountersD1();
   const env = createEnv({ d1 });
-  await probeKvWrite(env, 'rate:feedback:203.0.113.7');
-  await settle();
-  const after = totalFor(d1, 'rate');
-  await probeKvWrite(env, 'rate:feedback:203.0.113.7');
-  await settle();
-  assert.equal(totalFor(d1, 'rate'), after,
-    'a rewrite of the same key is free on the free tier, and must be free here too');
+  const line = 'rate:feedback:203.0.113.9';
+  const attemptsBefore = totalFor(d1, 'rate');
+  const distinctBefore = distinctFor(d1, 'rate');
 
-  // ...but a different key in the same family is a new unit of the budget, and must show up.
-  await probeKvWrite(env, 'rate:feedback:203.0.113.8');
+  for (let i = 0; i < 100; i += 1) await probeKvWrite(env, line);
   await settle();
-  assert.equal(totalFor(d1, 'rate'), after + 1, 'a second distinct key is a second charge');
+
+  assert.equal(distinctFor(d1, 'rate'), distinctBefore + 1,
+    'a hundred writes of one key is one distinct key — that is what the allowance charges');
+  assert.equal(totalFor(d1, 'rate'), attemptsBefore + 100,
+    'and a hundred attempts is a hundred attempts: collapsing them is how 1,342 was reported for 64 keys');
+
+  // ...while a different key in the same family is a second unit of the budget on both sides.
+  await probeKvWrite(env, 'rate:feedback:203.0.113.10');
+  await settle();
+  assert.equal(distinctFor(d1, 'rate'), distinctBefore + 2, 'a second distinct key is a second charge');
+  assert.equal(totalFor(d1, 'rate'), attemptsBefore + 101);
 });
 
 test('a broken counters table never breaks the request', async () => {
@@ -174,22 +207,28 @@ test('a broken counters table never breaks the request', async () => {
   assert.equal(response.status, 200, 'measurement is not allowed to take the search path down');
 });
 
-test('the ranking is exposed on /api/health', async () => {
+test('the two numbers are exposed under two names on /api/health', async () => {
   const d1 = createCountersD1();
   const env = createEnv({ d1 });
-  // An address this file has not probed with before: the dedupe set lives in the worker module, so every
-  // test in one process shares one "isolate" (exactly as production isolates do, and the reason a family
-  // can only be counted once per isolate).
+  // An address this file has not probed with before: the dedupe set lives in the worker module, so
+  // every test in one process shares one "isolate" (exactly as production isolates do).
   await probeKvWrite(env, 'rate:feedback:198.51.100.42');
   await settle();
   const body = await (await worker.fetch(new Request('https://misakanet.org/api/health'), env)).json();
-  assert.ok(body.kv_writes.families, 'the payload must carry the day\'s families');
-  assert.ok(Object.keys(body.kv_writes.families).includes('rate'),
-    JSON.stringify(body.kv_writes.families));
+  const kv = body.kv_writes;
+  assert.ok(kv.attempts_by_family, `the payload must carry attempts: ${JSON.stringify(kv)}`);
+  assert.ok(Object.keys(kv.attempts_by_family).includes('rate'), JSON.stringify(kv.attempts_by_family));
+  assert.ok(kv.distinct_keys_by_family, `the payload must carry distinct keys: ${JSON.stringify(kv)}`);
+  assert.ok(Object.keys(kv.distinct_keys_by_family).includes('rate'),
+    JSON.stringify(kv.distinct_keys_by_family));
+  // A reader who wants a number has to say which number: the shared name is gone on purpose.
+  assert.equal(kv.families, undefined,
+    '`families` is the shared name that let attempts be read as distinct keys (#2074)');
 });
 
-test('without D1 the ranking is absent rather than wrong', async () => {
+test('without D1 both numbers are absent rather than wrong', async () => {
   const env = createEnv({ d1: null });
   const body = await (await worker.fetch(new Request('https://misakanet.org/api/health'), env)).json();
-  assert.equal(body.kv_writes.families, null);
+  assert.equal(body.kv_writes.attempts_by_family, null);
+  assert.equal(body.kv_writes.distinct_keys_by_family, null);
 });

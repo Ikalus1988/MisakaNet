@@ -3138,6 +3138,10 @@ async function readKvHealth(env) {
 // families, they do not total the day's keys.
 const KV_FAMILY_SEEN_CAP = 400;
 const kvFamilySeen = new Map();
+// Per-isolate ceiling on the attempt counter, so a pathological loop cannot turn a measurement into
+// a D1 write storm. High enough that a real burst is still visible as a burst.
+const KV_ATTEMPT_CAP = 5000;
+const kvAttempts = new Map();
 
 /**
  * Known families are bounded on purpose: the bucket becomes a D1 row key.
@@ -3171,6 +3175,34 @@ function kvKeyFamily(key) {
  */
 function noteKvWriteFamily(env, key) {
   const family = kvKeyFamily(key);
+  const d1 = opsD1(env);
+  if (!d1) return;
+  const day = new Date().toISOString().slice(0, 10);
+
+  // Two questions, two statements, on purpose (#2074).
+  //
+  //   attempts      — every call, from this isolate only. It measures write *pressure*: a family
+  //                   that keeps retrying during an outage must stay visible, so it cannot be
+  //                   deduplicated. `KV_ATTEMPT_CAP` bounds a hot loop, not the reading.
+  //   distinct keys — `INSERT OR IGNORE` into a table whose primary key is (day, key). That is the
+  //                   number the free allowance charges, and the only one that can be compared
+  //                   across isolates.
+  //
+  // Both are fire and forget: measurement must not add a round trip to a write path, and a lost
+  // count when an isolate is evicted is a rounding error against the ranking it feeds.
+  kvAttempts.set(family, (kvAttempts.get(family) || 0) + 1);
+  if (kvAttempts.get(family) <= KV_ATTEMPT_CAP) {
+    d1.prepare(
+      `INSERT INTO counters (scope, bucket, period, count, updated_at)
+       VALUES ('kvwrite', ?1, ?2, 1, datetime('now'))
+       ON CONFLICT(scope, bucket, period)
+       DO UPDATE SET count = count + 1, updated_at = datetime('now')`,
+    ).bind(family, day).run()
+      .catch((error) => logInternal("kv write attempt record failed", error, { family }));
+  }
+
+  // The Set is only a round-trip guard now: a key this isolate has already inserted cannot be new
+  // (the row is already there), so re-sending it would spend a statement to change nothing.
   let seen = kvFamilySeen.get(family);
   if (!seen) {
     seen = new Set();
@@ -3179,34 +3211,55 @@ function noteKvWriteFamily(env, key) {
   const statement = String(key);
   if (seen.has(statement) || seen.size >= KV_FAMILY_SEEN_CAP) return;
   seen.add(statement);
-  const d1 = opsD1(env);
-  if (!d1) return;
   d1.prepare(
-    `INSERT INTO counters (scope, bucket, period, count, updated_at)
-     VALUES ('kvwrite', ?1, ?2, 1, datetime('now'))
-     ON CONFLICT(scope, bucket, period)
-     DO UPDATE SET count = count + 1, updated_at = datetime('now')`,
-  ).bind(family, new Date().toISOString().slice(0, 10)).run()
-    .catch((error) => logInternal("kv write family record failed", error, { family }));
+    `INSERT OR IGNORE INTO kv_write_keys (day, key, family) VALUES (?1, ?2, ?3)`,
+  ).bind(day, statement, family).run()
+    .catch((error) => logInternal("kv distinct key record failed", error, { family }));
 }
 
 const KV_FAMILY_REPORT_LIMIT = 8;
 
+/**
+ * The two numbers `/api/health` publishes, and they must stay two (#2074).
+ *
+ *   attempts_by_family      — write *operations*, from this isolate only. Relative across isolates;
+ *                             ranks pressure, does not total a day.
+ *   distinct_keys_by_family — `SELECT family, COUNT(*) … GROUP BY family` over `kv_write_keys`, the
+ *                             table whose primary key is (day, key). This is the quantity the free
+ *                             allowance charges, and the only one that is absolute.
+ *
+ * One number for both questions is what made the panel unusable: `traffic: 1,342` next to 64 keys.
+ */
 async function readKvWriteFamilies(env) {
+  const day = new Date().toISOString().slice(0, 10);
+  const out = { attempts_by_family: null, distinct_keys_by_family: null, distinct_keys_day: day };
   const d1 = opsD1(env);
-  if (!d1) return null;
+  if (!d1) return out;                 // both names present, both null: absent is not zero
   try {
     const { results } = await d1.prepare(
       `SELECT bucket, count FROM counters
         WHERE scope = 'kvwrite' AND period = ?1
         ORDER BY count DESC LIMIT ?2`,
-    ).bind(new Date().toISOString().slice(0, 10), KV_FAMILY_REPORT_LIMIT).all();
-    if (!results || !results.length) return null;
-    return Object.fromEntries(results.map((row) => [row.bucket, Number(row.count)]));
+    ).bind(day, KV_FAMILY_REPORT_LIMIT).all();
+    if (results && results.length) {
+      out.attempts_by_family = Object.fromEntries(results.map((row) => [row.bucket, Number(row.count)]));
+    }
   } catch (error) {
-    logInternal("kv write family read failed", error);
-    return null;
+    logInternal("kv write attempt read failed", error);
   }
+  try {
+    const { results } = await d1.prepare(
+      `SELECT family, COUNT(*) AS keys FROM kv_write_keys
+        WHERE day = ?1 GROUP BY family ORDER BY keys DESC LIMIT ?2`,
+    ).bind(day, KV_FAMILY_REPORT_LIMIT).all();
+    if (results) {
+      out.distinct_keys_by_family = Object.fromEntries(results.map((row) => [row.family, Number(row.keys)]));
+      out.distinct_keys_total = results.reduce((sum, row) => sum + Number(row.keys), 0);
+    }
+  } catch (error) {
+    logInternal("kv distinct key read failed", error);
+  }
+  return out;
 }
 
 
@@ -3715,6 +3768,29 @@ async function sweepExpiredStore(env, { limit = 500 } = {}) {
     return (meta && meta.changes) || 0;
   } catch (error) {
     logInternal("kv_store sweep failed", error);
+    return 0;
+  }
+}
+
+/**
+ * Drop the distinct-key meter's rows past their usefulness (30 days, #2074).
+ *
+ * The table is ~4-6 rows a day while KV is only a fallback — cheap enough to keep, and useless past
+ * a month: nobody compares this month's key count to last quarter's, and `kv_store` itself keeps the
+ * data that matters. Same shape as the store sweep beside it: delete a bounded batch, report the
+ * count, never throw into the cron.
+ */
+async function pruneKvWriteKeyDays(env, { days = 30 } = {}) {
+  const d1 = d1Binding(env);
+  if (!d1) return 0;
+  try {
+    const { meta } = await d1.prepare(
+      `DELETE FROM kv_write_keys
+        WHERE day < date('now', ?1)`,
+    ).bind(`-${days} day`).run();
+    return (meta && meta.changes) || 0;
+  } catch (error) {
+    logInternal("kv_write_keys prune failed", error);
     return 0;
   }
 }
@@ -10300,9 +10376,11 @@ export default {
                      global_error_kind: kvHealth.kv_error_kind || "",
                      global_error_code: kvHealth.kv_error_code || "",
                      global_backend: kvGlobal ? "d1" : "isolate",
-                     // Which key families spent today's allowance, most first (#1890). Relative, not a
-                     // total: each isolate counts the keys it has seen, and they do not share the sets.
-                     families: await readKvWriteFamilies(env) },
+                     // Two separate numbers, and they answer different questions (#2074):
+                     // `attempts_by_family` is write operations from *this isolate* (relative — it
+                     // ranks pressure), `distinct_keys_by_family` is the day's unique keys from D1
+                     // (absolute — it is what the free allowance charges). Never fold them together.
+                     ...(await readKvWriteFamilies(env)) },
         timestamp: new Date().toISOString(),
       });
     }
@@ -11888,6 +11966,12 @@ async function getCode() {
     ctx.waitUntil(sweepExpiredStore(env).then((reclaimed) => {
       if (reclaimed > 0) console.log(`[kv-store] reclaimed ${reclaimed} expired row(s)`);
     }).catch((e) => console.error("[kv-store] sweep failed", e.message)));
+    // The distinct-key meter keeps 30 days and no more (#2074). Daily is enough for a pruning job;
+    // it runs on every cron because the delete is one indexed statement and skipping it costs a
+    // forgotten job rather than a saved millisecond.
+    ctx.waitUntil(pruneKvWriteKeyDays(env).then((dropped) => {
+      if (dropped > 0) console.log(`[kv-meter] dropped ${dropped} day(s) of distinct-key rows`);
+    }).catch((e) => console.error("[kv-meter] prune failed", e.message)));
 
     // Gap lifecycle: clean up gap keys that now have covering lessons (Issue #1567)
     //

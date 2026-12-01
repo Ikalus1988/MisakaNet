@@ -216,6 +216,14 @@ $ curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" \
 - **#1822（仍 open）**：三处不会失败的门禁——工具数门禁的期望值是从**被测文件自身**数出来的
   （数学上不可能失败）；`doctor.py` 的远端可达性检查在 CI 里根本走不到（`--kv-only` 提前 return）；
   `/api/health` 顶层 `ok` 掩盖了 `kv_writes` **5/5 全失败**。
+- **2026-12-01（#2074）**：`/api/health` 的 KV 面板曾经**用一个数字回答两个问题**。`families` 统计的是
+  `(isolate × key)` 的写入尝试（每个 isolate 一个 Set，彼此不共享），而免费额度收的是**每天不同的键**——
+  两者相差一个"isolate 数量"。生产上就是这么读出 `traffic: 1,342` 而命名空间只有 64 个键的，于是
+  "要不要付 $5/月"这个问题在面板上根本答不了。现在两个字段分开：`attempts_by_family`（每 isolate，写入
+  压力，相对值）与 `distinct_keys_by_family`（`kv_write_keys` 表按 `(day, key)` 唯一，绝对值，就是计费
+  口径），`families` 这个名字**故意不再存在**——读数字的人必须先说是哪个数字。门禁：
+  `tests/test_kv_panel_and_families.py`（形状）+ `workers/kv-write-family.test.mjs`（行为：同一个键写
+  100 次 → distinct 不变、attempts +100）。
 - **#1999 / #2002（open PR）**：#1999 报告 23 条恒真测试；#2002 报告三处门禁**只能在真机上失败**。
 - **`auto-merge-docs.yml` 自己的注释**：这个通道"自写出来就没产出过"——触发事件选错了
   （`labeled` 才是 load-bearing 的那个），两个合法的外部 docs PR（#1842、#1801）因此一直挂着。
