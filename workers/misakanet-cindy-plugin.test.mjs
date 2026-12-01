@@ -2362,3 +2362,138 @@ test('the failure reminder appears once, and a new failure re-arms it', async ()
   assert.ok(third, 'the hook must be answered');
   assert.match(verdictText(third), /先查一次/, 'a new failure must be announced again');
 });
+
+/* ── A 层 v2：一条经验记的是「改了哪几行」，不是「改了哪个文件」 ───────────────── */
+
+test('an edit records what changed, not just which file it touched', async () => {
+  // 真机实测（2026-12-01）：28 条本机经验里大多数 working_approach 就是一条路径，因为
+  // `commandTextFrom` 对 `edit` 只能返回 `file_path`。拿到一条路径的模型仍然不知道当初改了哪几行，
+  // A 层最核心的承诺（「下次复用我上次的改法」）在这条链上是空的。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await toolEvent(load, 's-diff', 'tool_use', {
+    toolUseId: 'w1', toolName: 'bash', input: { command: 'cd "C:/proj" && pytest -q tests/test_x.py' },
+  });
+  await toolEvent(load, 's-diff', 'tool_result', { summary: 'exit code 1', toolUseIds: ['w1'] });
+  // 真机的 edit 载荷就是这个形状：{ path, edits: [{ oldText, newText }] }。
+  await toolEvent(load, 's-diff', 'tool_use', {
+    toolUseId: 'w2',
+    toolName: 'edit',
+    input: {
+      path: 'C:/proj/app.py',
+      edits: [{ oldText: 'return total == 1', newText: 'return total == 2' }],
+    },
+  });
+  await toolEvent(load, 's-diff', 'tool_use', {
+    toolUseId: 'w3', toolName: 'bash', input: { command: 'cd "C:/proj" && pytest -q tests/test_x.py' },
+  });
+  await toolEvent(load, 's-diff', 'tool_result', { summary: 'done', toolUseIds: ['w3'] });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+
+  const parsed = JSON.parse(load.dataDir.get('memory/local.json'));
+  const entries = Object.values(parsed.scopes).reduce((all, scope) => all.concat(scope.entries), []);
+  assert.equal(entries.length, 1);
+  const approach = entries[0].working_approach;
+  assert.match(approach, /return total == 2/, 'the fix itself must be remembered, not just the file name');
+  assert.doesNotMatch(approach, /^[A-Za-z]:[\/]/, 'a bare path is what this version exists to stop recording');
+  assert.deepEqual(entries[0].target_scope, ['C:/proj/app.py'], 'the path is still kept, as its own field');
+});
+
+test('a write records the content it wrote', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await toolEvent(load, 's-write', 'tool_use', {
+    toolUseId: 'x1', toolName: 'bash', input: { command: 'cd "C:/proj" && npm test' },
+  });
+  await toolEvent(load, 's-write', 'tool_result', { summary: 'exit code 1', toolUseIds: ['x1'] });
+  await toolEvent(load, 's-write', 'tool_use', {
+    toolUseId: 'x2',
+    toolName: 'write',
+    input: { path: 'C:/proj/config.json', content: '{\n  "retries": 3\n}\n' },
+  });
+  await toolEvent(load, 's-write', 'tool_use', {
+    toolUseId: 'x3', toolName: 'bash', input: { command: 'cd "C:/proj" && npm test' },
+  });
+  await toolEvent(load, 's-write', 'tool_result', { summary: 'done', toolUseIds: ['x3'] });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+
+  const parsed = JSON.parse(load.dataDir.get('memory/local.json'));
+  const entries = Object.values(parsed.scopes).reduce((all, scope) => all.concat(scope.entries), []);
+  assert.equal(entries.length, 1);
+  assert.match(entries[0].working_approach, /"retries": 3/, 'what was written is the reusable part');
+});
+
+test('a shell-only write still records its command', async () => {
+  // 命令行写操作没有「改动内容」可记（输入里没有 newText），必须退回记那条命令——
+  // 升级不能把这一类经验弄丢。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await toolEvent(load, 's-shell', 'tool_use', {
+    toolUseId: 'y1', toolName: 'bash', input: { command: 'cd "C:/proj" && pytest -q' },
+  });
+  await toolEvent(load, 's-shell', 'tool_result', { summary: 'exit code 1', toolUseIds: ['y1'] });
+  await toolEvent(load, 's-shell', 'tool_use', {
+    toolUseId: 'y2',
+    toolName: 'bash',
+    input: { command: 'cd "C:/proj" && sed -i "s/retries = 1/retries = 3/" app.py' },
+  });
+  await toolEvent(load, 's-shell', 'tool_use', {
+    toolUseId: 'y3', toolName: 'bash', input: { command: 'cd "C:/proj" && pytest -q' },
+  });
+  await toolEvent(load, 's-shell', 'tool_result', { summary: 'done', toolUseIds: ['y3'] });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+
+  const parsed = JSON.parse(load.dataDir.get('memory/local.json'));
+  const entries = Object.values(parsed.scopes).reduce((all, scope) => all.concat(scope.entries), []);
+  assert.equal(entries.length, 1);
+  assert.match(entries[0].working_approach, /sed -i/, 'a shell write has no inline diff: keep the command');
+});
+
+test('a legacy path-only lesson is labelled as a path, not dressed up as a fix', async () => {
+  // 旧版本写进库里的条目就是一条路径。指着它说「当时的改法：C:/proj/app.py」会把模型引到
+  // 「打开这个文件」上，而它真正需要的是「改了哪几行」。所以注入时必须说清它只是路径。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  const seed = {
+    version: 1,
+    updatedAt: Date.now(),
+    scopes: {},
+    dropped: 0,
+  };
+  // 先跑一次闭环，拿到真实的分片键，再把那条经验换成旧形状（路径），模拟升级前的库。
+  await feedClosedLoop(load, 's-legacy', 'g');
+  const parsed = JSON.parse(load.dataDir.get('memory/local.json'));
+  const scopeKey = Object.keys(parsed.scopes)[0];
+  seed.scopes[scopeKey] = parsed.scopes[scopeKey];
+  seed.scopes[scopeKey].entries[0].working_approach = 'C:/proj/app.py';
+  load.dataDir.set('memory/local.json', JSON.stringify(seed));
+
+  const fresh = await loadPlugin({ respond: () => ({ results: [] }), dataSeed: { 'memory/local.json': JSON.stringify(seed) } });
+  await toolEvent(fresh, 's-legacy2', 'tool_use', {
+    toolUseId: 'g2', toolName: 'bash', input: { command: 'cd "C:/proj" && pytest -q tests/test_x.py' },
+  });
+  await toolEvent(fresh, 's-legacy2', 'tool_result', { summary: 'exit code 1', toolUseIds: ['g2'] });
+  const verdict = await composeVerdict(fresh, 'h-legacy', 's-legacy2', '又挂了');
+  assert.ok(verdict, 'the hook must be answered');
+  const text = verdictText(verdict);
+  assert.match(text, /没有记下改动内容/, 'a legacy entry must not claim to be a fix');
+  assert.doesNotMatch(text, /当时的改法：\s*C:\/proj\/app\.py/);
+});
+
+test('a local lesson returned by search flags a path-only approach', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await feedClosedLoop(load, 's-flag', 'f');
+  const parsed = JSON.parse(load.dataDir.get('memory/local.json'));
+  const scopeKey = Object.keys(parsed.scopes)[0];
+  parsed.scopes[scopeKey].entries[0].working_approach = 'C:/proj/app.py';
+  load.dataDir.set('memory/local.json', JSON.stringify(parsed));
+
+  const fresh = await loadPlugin({
+    respond: () => ({ results: [] }),
+    dataSeed: { 'memory/local.json': JSON.stringify(parsed) },
+  });
+  const answer = await callTool(fresh, 'misakanet_search', {
+    query: 'cd "C:/proj" && pytest -q tests/test_x.py',
+    session_context: { session_id: 's-flag', workdir: 'C:/proj', workdir_is_local: true, workdir_is_read_only: false },
+  }, { callId: 'call-flag' });
+  assert.ok(answer.ok);
+  const lesson = (answer.result.local_lessons || [])[0];
+  assert.ok(lesson, 'the lesson must come back');
+  assert.equal(lesson.approach_is_path_only, true, 'the caller must be able to tell a path from a fix');
+});

@@ -21,7 +21,7 @@ const FETCH_TIMEOUT_MS = 45000;
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.6.25';
+const PLUGIN_VERSION = '1.6.26';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -1134,6 +1134,8 @@ function localLessonsFor(query, session) {
   return picked.map((entry) => ({
     error_sig: clip(entry.error_sig, 100),
     working_approach: clip(entry.working_approach, 140),
+    // 旧版本记的只是一条路径时，调用方要能看出「这不是一条改法」。
+    approach_is_path_only: looksLikePathOnly(entry.working_approach) || undefined,
     anti_pattern: clip(entry.anti_pattern, 90),
     verify_cmd: clip(entry.verify_cmd, 70),
     hits: Number(entry.hits) || 0,
@@ -1570,6 +1572,8 @@ const MEMORY_MAX_VARIANTS = 3;    // 同一个坑最多留几种修法（并发�
 const MEMORY_ENTRY_MAX = 400;     // 单条注入上限（字符）
 const MEMORY_INJECT_PROJECT = 4;  // 本项目最多注入几条
 const MEMORY_INJECT_MAX = 2000;   // 整段注入上限（字符）
+const MEMORY_CHANGE_MAX = 300;    // 一条经验里「改了什么」最多存多少字符（够认出那次改动，不是备份文件）
+const MEMORY_MAX_CHANGE_BLOCKS = 3;  // 一次 edit 往往改好几处：最多取前几处
 
 const memoryState = { loaded: false, scopes: {}, clearedAt: 0, dropped: 0 };
 //: 读到一个写了一半的经验文件：先不写（别用空状态去覆盖一个可能是好的文件）。
@@ -1751,10 +1755,59 @@ function feedMemoryUse(session, payload) {
     id,
     cmd,
     files: pathsFromToolUse(payload, cmd),
+    // 结构化写操作（edit / write / apply_patch）的内容。**这是 A 层的信息密度所在**：
+    // 只用 cmd 的话，一次 `edit` 的 cmd 就是那个文件路径——记下来的「我上次怎么修的」
+    // 只是一条路径，下次拿着它还是不知道当初改了哪几行（2026-12-01 真机实测：28 条经验里
+    // 大多数 working_approach 就是一条路径）。
+    diff: changeTextFrom(payload, name),
     ok: false,
     at: Date.now(),
   });
   while (window.length > MEMORY_WINDOW) window.shift();
+}
+
+/**
+ * 一次写操作**真实改了什么**。
+ *
+ * 三种形状（都来自宿主原样转发的工具输入，`did-tool-execution` 的 payload.input 里就有）：
+ *   - `edit` / `str_replace`：`{ path, edits: [{ oldText, newText }] }`——记**改后**的那几行；
+ *   - `write` / `create_file`：`{ path, content }`——记**写进去的内容**；
+ *   - `apply_patch` / `patch`：补丁正文本身就在输入里。
+ *
+ * 记 newText 而不是 oldText：oldText 是**坏掉的那段**，newText 才是「当时怎么修好的」。
+ * 返回空串表示这次写操作没有可复用的内容（比如只有一个路径），调用方退回记命令行。
+ */
+function changeTextFrom(payload, name) {
+  const input = (payload && (payload.input || payload.tool_input || payload.toolInput)) || null;
+  if (!input || typeof input !== 'object') return '';
+  const tool = String(name || '').toLowerCase();
+  const pieces = [];
+  const edits = Array.isArray(input.edits) ? input.edits : null;
+  if (edits && edits.length) {
+    for (const item of edits.slice(0, MEMORY_MAX_CHANGE_BLOCKS)) {
+      const row = item && typeof item === 'object' ? item : {};
+      const next = typeof row.newText === 'string' ? row.newText
+        : (typeof row.new_string === 'string' ? row.new_string : '');
+      if (!next.trim()) continue;
+      pieces.push(next);
+    }
+  }
+  if (!pieces.length) {
+    const written = typeof input.content === 'string' ? input.content
+      : (typeof input.file_text === 'string' ? input.file_text : '');
+    // `write` 写的是整份文件：只取开头一段就够「认出这是哪次改动」，全文没有额外的复用价值。
+    if (written.trim() && tool !== 'edit') pieces.push(written);
+  }
+  if (!pieces.length) {
+    for (const key of ['patch', 'diff']) {
+      if (typeof input[key] === 'string' && input[key].trim()) {
+        pieces.push(input[key]);
+        break;
+      }
+    }
+  }
+  if (!pieces.length) return '';
+  return clipFragment(pieces.join('\n…\n'), MEMORY_CHANGE_MAX);
 }
 
 function feedMemoryResult(session, payload, failed, failText) {
@@ -1987,7 +2040,11 @@ async function recordMemoryEntry(session, loop, sessionId) {
     error_sig: errorSig,
     // 路径保留（它就是「动了哪个文件」这条信息）；路径里若藏着凭据，下面那关会拦下整条。
     target_scope: (loop.write.files || []).slice(0, 5),
-    working_approach: clipFragment(redactSecrets(loop.write.cmd || ''), MEMORY_ENTRY_MAX),
+    // 「当时的改法」有两个来源，优先用**真的改了什么**：
+    //   - 结构化写操作（edit / write / apply_patch）→ 记下改后的那几行；
+    //   - 命令行写操作（sed -i / 重定向 / git apply）→ 记那条命令。
+    // 只用命令的话，一次 edit 的命令就是那个文件路径——下次拿到它仍然不知道当初改了哪几行。
+    working_approach: clipFragment(redactSecrets(loop.write.diff || loop.write.cmd || ''), MEMORY_ENTRY_MAX),
     anti_pattern: clipFragment(redactSecrets(loop.fail.cmd || loop.fail.text || ''), MEMORY_ENTRY_MAX),
     verify_cmd: clipFragment(redactSecrets(loop.verify.cmd || ''), 200),
     createdAt: Date.now(),
@@ -2095,11 +2152,33 @@ function formatMemoryEntry(entry) {
   const verify = clipFragment(redactSecrets(entry.verify_cmd || ''), 60);
   if (looksLikeSecret(sig) || looksLikeSecret(approach) || looksLikeSecret(anti) || looksLikeSecret(verify)) return '';
   if (sig) parts.push('上次遇到「' + sig + '」');
-  if (approach) parts.push('当时的改法：' + approach);
+  /*
+   * 旧版本记下来的 `working_approach` 往往只是**一个文件路径**（那时 `edit` 的命令原文就是路径）。
+   * 把一条路径写成「当时的改法：…」会把模型引到「打开这个文件」上，而它真正需要的是「改了哪几行」。
+   * 所以：像路径的就说它只是路径，不假装它是一条改法。
+   */
+  if (approach) {
+    parts.push(looksLikePathOnly(approach)
+      ? '当时动过这个文件（没有记下改动内容）：' + approach
+      : '当时的改法：' + approach);
+  }
   if (anti) parts.push('没用的改法：' + anti);
   if (verify) parts.push('校验命令：' + verify);
   if (parts.length < 2) return '';
   return '- ' + parts.join('；');
+}
+
+/**
+ * 这段文字是不是只是**一个路径**（旧版本 `working_approach` 的典型形状）。
+ *
+ * 判据故意写得窄：一个可选 `cd ` 前缀 + 一个路径，中间没有空格、没有管道/重定向、没有参数。
+ * `sed -i s/x/y/ app.py` 这种带参数的命令不是只路径，它本来就是一条改法。
+ */
+function looksLikePathOnly(text) {
+  const value = String(text || '').trim();
+  if (!value || value.length > 240) return false;
+  if (/[|&>]|&&|\s-\w|\s--/.test(value)) return false;
+  return /^(?:cd\s+)?(?:"[^"\n]+"|'[^'\n]+'|[A-Za-z]:[\\/][^\s]*|\/[^\s]*)$/.test(value);
 }
 
 /** 装配上下文时给 agent 的一段：你自己上次的经验（只在本地，不上传）。 */
