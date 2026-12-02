@@ -72,11 +72,26 @@
 // the delta looks like zero. Measure one corpus per process.
 //
 // Run: node --test workers/search-dual-floor.test.mjs
+//
+// A red states its denominators (#6127). Every message they build lives in `_floor-message.mjs`, which
+// refuses to render a numerator without the set it was counted from, and every corpus size it prints is
+// `CORPUS.length` — never a literal. Two separate failures on 2026-12-02 were both that mistake:
+//
+//   * the `#2358` red said `the answer … is a windows lesson: [...]` and named no corpus. It was measured
+//     on a batch branch whose `data/lessons.json` holds 1,230 rows while `main`'s holds 1,200 — so a
+//     reader checking against `main` could not reproduce it and concluded the case was wrong.
+//   * "18 rows contain 沙箱" was quoted three ways in one day (1,238 files, 1,200 rows, and `# pass 1252`
+//     from the test log). `# tests 1254 / # pass 1252 / # fail 1 = 1` is the fingerprint of a *test*
+//     count; corpus rows do not balance that way. Two numbers in one output are not one total.
+//
+// `workers/search-dual-floor-messages.test.mjs` mutates each helper and expects exactly this file to say
+// so, so the denominators cannot be dropped by a later edit.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import worker, { buildBM25Index, BM25_INDEX_KEY } from './register-proxy-sw.js';
 import { testToken } from './_test-token.mjs';
+import { describeCorpus, describeRate, dualFloorMessage, floorMessage } from './_floor-message.mjs';
 
 // Exported so the schema test and this file cannot disagree about which corpus these numbers describe.
 export const MEASURED_ON = '2026-10-30, data/lessons.json at 657 rows';
@@ -152,11 +167,19 @@ function tally(language) {
   };
 }
 
+// How many corpus rows carry the CJK term of the `#2358` query — reported as a rate, never as a bare
+// count (#6127). Counted here, over `CORPUS`, because that IS the set the search answered from: a
+// number taken from `ls lessons/` or from a CI log would be a different denominator.
+const SANDBOX_TERM = '\u6c99\u7bb1';
+const SANDBOX_MENTIONS = CORPUS.filter((l) => `${l.title} ${l.description} ${l.indexText}`.includes(SANDBOX_TERM)).length;
 const EN = tally('en');
 const ZH = tally('zh');
 
 // Printed on every run: the pair is the point, and a number nobody sees is a number nobody checks.
+// Each line names its denominator, including the corpus size — the bench measures against whatever
+// `data/lessons.json` its own branch carries, which is not the same file as `main`'s (#6127).
 console.log('search floor bench — ' + MEASURED_ON);
+console.log(`  ${describeCorpus(CORPUS.length)} (this run's working tree, not main's)`);
 console.log(`  English  hit1 ${EN.hit1}/${EN.total}  hit3 ${EN.hit3}/${EN.total}  (floors ${EN_FLOOR.hit1}/${EN_FLOOR.hit3})`);
 console.log(`  CJK      hit1 ${ZH.hit1}/${ZH.total}  hit3 ${ZH.hit3}/${ZH.total}  (floors ${ZH_FLOOR.hit1}/${ZH_FLOOR.hit3})`);
 for (const row of RESULTS) {
@@ -165,26 +188,18 @@ for (const row of RESULTS) {
   console.log(`         got ${JSON.stringify(row.ids.slice(0, 3))} want ${JSON.stringify(row.expected)}`);
 }
 
-function floorMessage(language, label, got, want, missed) {
-  return `${language} ${label} recall is ${got}, below the floor of ${want} measured on ${MEASURED_ON}. `
-    + 'A drop is the whole reason this file carries both languages: a CJK change that buys Chinese '
-    + 'recall with English recall fails here by construction (#2250 records four designs that did '
-    + `exactly that). Still missing: ${missed.map((r) => `"${r.query}"`).join(' | ')}`
-    + (language === 'English'
-      ? '. `encoding bug Python` has missed at every threshold since the set was written, so it is a '
-        + 'known corpus/ranking gap: raise this floor only with a measurement, and never lower it to '
-        + 'make a change green.'
-      : '.');
+function corpusAwareFloorMessage(language, label, got, total, want, missed) {
+  return floorMessage({ language, label, got, total, want, measuredOn: MEASURED_ON, corpusRows: CORPUS.length, missed });
 }
 
 test('the English floor does not drop', () => {
-  assert.ok(EN.hit1 >= EN_FLOOR.hit1, floorMessage('English', 'top-1', EN.hit1, EN_FLOOR.hit1, EN.rows.filter((r) => !r.hit1)));
-  assert.ok(EN.hit3 >= EN_FLOOR.hit3, floorMessage('English', 'top-3', EN.hit3, EN_FLOOR.hit3, EN.missed));
+  assert.ok(EN.hit1 >= EN_FLOOR.hit1, corpusAwareFloorMessage('English', 'top-1', EN.hit1, EN.total, EN_FLOOR.hit1, EN.rows.filter((r) => !r.hit1)));
+  assert.ok(EN.hit3 >= EN_FLOOR.hit3, corpusAwareFloorMessage('English', 'top-3', EN.hit3, EN.total, EN_FLOOR.hit3, EN.missed));
 });
 
 test('the CJK floor does not drop', () => {
-  assert.ok(ZH.hit1 >= ZH_FLOOR.hit1, floorMessage('CJK', 'top-1', ZH.hit1, ZH_FLOOR.hit1, ZH.rows.filter((r) => !r.hit1)));
-  assert.ok(ZH.hit3 >= ZH_FLOOR.hit3, floorMessage('CJK', 'top-3', ZH.hit3, ZH_FLOOR.hit3, ZH.missed));
+  assert.ok(ZH.hit1 >= ZH_FLOOR.hit1, corpusAwareFloorMessage('CJK', 'top-1', ZH.hit1, ZH.total, ZH_FLOOR.hit1, ZH.rows.filter((r) => !r.hit1)));
+  assert.ok(ZH.hit3 >= ZH_FLOOR.hit3, corpusAwareFloorMessage('CJK', 'top-3', ZH.hit3, ZH.total, ZH_FLOOR.hit3, ZH.missed));
 });
 
 test('every expected answer names a real lesson, and none is listed twice', () => {
@@ -246,14 +261,22 @@ test('the production-measured confidently-wrong answer is gone (#2358)', async (
   // lesson, so `no_match` is an honest answer here; an unrelated lesson is not. This is the case on the
   // *real* corpus, which the fixture in `workers/search-floor-term-space.test.mjs` cannot cover: there
   // the shape is reproduced in isolation, here it is pinned where it was measured.
-  const { ids, noMatch } = await search('wsl2 landlock 文件系统沙箱');
-  assert.ok(!ids.includes('chrome-relay-browser-automation'),
-    `the unrelated WSL2 browser-automation lesson is back: ${JSON.stringify(ids)}`);
+  //
+  // Every red carries three things it used to omit (#6127): the corpus row count, the ids returned, and
+  // the collision rate of the query's CJK term *over that same corpus*. Without them a reader replays
+  // the failure against their own checkout's `data/lessons.json` and gets a different answer — which is
+  // what happened on 2026-12-02, when this red was measured on a branch whose file holds 1,230 rows
+  // while `main`'s holds 1,200.
+  const QUERY = 'wsl2 landlock 文件系统沙箱';
+  const { ids, noMatch } = await search(QUERY);
+  const message = (kind, topDomain) => dualFloorMessage({
+    kind, query: QUERY, ids, corpusRows: CORPUS.length, mentions: SANDBOX_MENTIONS, topDomain,
+  });
+  assert.ok(!ids.includes('chrome-relay-browser-automation'), message('decoy', null));
   if (noMatch) return;
   const top = CORPUS.find((l) => l.id === ids[0]);
-  assert.ok(top, `the answer names a lesson the corpus does not have: ${ids[0]}`);
-  assert.ok(['wsl', 'linux'].includes(top.domain),
-    `the answer to a WSL2 filesystem-sandbox question is a ${top.domain} lesson: ${JSON.stringify(ids)}`);
+  assert.ok(top, message('missing', null));
+  assert.ok(['wsl', 'linux'].includes(top.domain), message('domain', top.domain));
 });
 
 test('a body-only query is answered from the body, not the title', () => {
