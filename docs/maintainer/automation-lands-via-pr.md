@@ -217,6 +217,18 @@ and **none** at an even hour's `:40` — the only moment `40 */2 * * *` asks for
 p90 **15.2 h**, and **0 of 32 gaps under 2 h**. What actually moves this workflow is
 `workflow_dispatch`: 8 in the last 24 h, against 2.58 scheduled runs a day.
 
+**Neither number is a constant, and neither may be used as a forecast.** `22%` describes this repository
+during a busy ten-day window; the delivery rate depends on repository activity and on whatever schedule
+quota GitHub happens to be granting at the time. So the usable claim is the weak one — *"a cadence
+nothing enforces cannot be waited on"* — and **not** *"expect roughly one run every five hours"*. Writing
+the second as if it were measured is the same mistake as dividing 22.6 days by a cadence that only
+existed for the last 10.8 of them, which is how this very table first produced 12%.
+
+**The sharpest test of a schedule is not its count but its declared moments.** `40 */2 * * *` asks for
+`:40` on even hours; across 33 runs that moment occurred **zero** times. One such check settles in
+seconds what a rate calculation only suggests: if the times a cron names never appear, the cron is not
+what is running the job.
+
 `auto-merge-sweep.yml` already carries the correction, written after the same surprise: *"in this
 repository `schedule` delivers far less often than it says: measured 2026-11-20 on the sweep itself,
 **2 runs in the first 14 hours** … A cadence nothing enforces is a comment."* Its
