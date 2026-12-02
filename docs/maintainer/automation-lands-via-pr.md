@@ -108,6 +108,21 @@ gh pr view <N> --json body --jq .body | grep -c '\[ \]'
 A body that quotes those four characters never arms — including inside a fenced block, and including
 while documenting the rule itself.
 
+**Order the two questions, or you will misread one as the other.** "Still running CI" and "skipped" also
+look identical (`BLOCKED`), so:
+
+1. **Is it finished?** `gh pr checks <N>` — any `pending` row means the answer is *not yet*, not *no*.
+2. **Only once nothing is pending:** `autoMergeRequest: null` with a green `audit` means a skip fired.
+
+Asked in the other order, `pending` gets classified as `skipped`, which is the same mistake this whole
+section is about — reading an absence as a verdict.
+
+**And do not read `auto_merge` off the pull request.** After a merge that field still holds what was
+used, so it answers "was it ever armed" rather than "is it armed now". The authoritative record is the
+timeline: `gh api repos/OWNER/REPO/issues/<N>/timeline --jq '.[]|select(.event=="auto_squash_enabled" or .event=="merged")|{event,created_at}'`.
+Both events present is the fingerprint of the gate having landed it; `merged` alone means a person did.
+That distinction is not cosmetic — it decides whether a wrong merge was the automation's fault.
+
 ## Reading a red run
 
 | Symptom | Cause | What to do |
@@ -202,6 +217,18 @@ and **none** at an even hour's `:40` — the only moment `40 */2 * * *` asks for
 p90 **15.2 h**, and **0 of 32 gaps under 2 h**. What actually moves this workflow is
 `workflow_dispatch`: 8 in the last 24 h, against 2.58 scheduled runs a day.
 
+**Neither number is a constant, and neither may be used as a forecast.** `22%` describes this repository
+during a busy ten-day window; the delivery rate depends on repository activity and on whatever schedule
+quota GitHub happens to be granting at the time. So the usable claim is the weak one — *"a cadence
+nothing enforces cannot be waited on"* — and **not** *"expect roughly one run every five hours"*. Writing
+the second as if it were measured is the same mistake as dividing 22.6 days by a cadence that only
+existed for the last 10.8 of them, which is how this very table first produced 12%.
+
+**The sharpest test of a schedule is not its count but its declared moments.** `40 */2 * * *` asks for
+`:40` on even hours; across 33 runs that moment occurred **zero** times. One such check settles in
+seconds what a rate calculation only suggests: if the times a cron names never appear, the cron is not
+what is running the job.
+
 `auto-merge-sweep.yml` already carries the correction, written after the same surprise: *"in this
 repository `schedule` delivers far less often than it says: measured 2026-11-20 on the sweep itself,
 **2 runs in the first 14 hours** … A cadence nothing enforces is a comment."* Its
@@ -219,6 +246,46 @@ repository `schedule` delivers far less often than it says: measured 2026-11-20 
 3. **If something must happen every N minutes, make something that runs often do it** — a `workflow_run`
    wake, or an interval check inside a workflow that is event-driven anyway. That is the shape the
    nudge uses, and it is why the batch moves at all.
+
+### A workflow's wake-ups are not its executions
+
+`auto-merge-sweep.yml` fires on `workflow_run` — so every push to `main` wakes it — but the job carries
+`if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request'`. A push
+wakes it and the run instantly reports **`skipped`**. Counting runs therefore overstates how often the
+sweep actually *checks* anything, by roughly an order of magnitude on a busy night.
+
+Measured 2026-12-02, the full chain that moved the intake batch — worth keeping because every link is a
+condition someone would otherwise have to rediscover:
+
+```
+11:24:31Z  #6001 (release PR) commits 2eb6f98
+11:24:37Z  its `pull_request` runs start — incl. Lesson Quality Gate, PR Shape Guard, DCO Check,
+           three of the five workflows in the sweep's `workflow_run.workflows` list
+11:25:46Z  Auto-Merge Sweep starts (event=workflow_run, conclusion=success — it passed the `if`)
+11:26:17Z  "newest intake-batch-convert run is 123 min old (interval 120 min)"
+11:26:18Z  dispatched intake-batch-convert
+11:28:11Z  the batch pushes a new head, and its pull_request runs execute instead of being held
+```
+
+Two lessons, both about reading evidence rather than the mechanism:
+
+* **A `skipped` run is not a run.** `gh run list` shows it like any other; only `conclusion` separates
+  "woke up and declined" from "looked at the world".
+* **A run you did not see is not a run that did not happen.** The sweep that dispatched was not the one
+  an adjacent check had named minutes earlier — the listing was paginated, and the relevant run was on
+  the next page. Both mistakes were made in the same session, in opposite directions.
+
+**And the property that follows is worse than "it is event-driven".** The 120-minute interval expired at
+`11:22:59Z`; nothing happened until `11:24:37Z`, when an **unrelated** release pull request started its
+runs; the sweep woke on one of those and only then read the age. So the honest description is not *"the
+nudge fires when the batch is stale"* but:
+
+> **the nudge fires when the batch is stale *and* somebody happens to push to a pull request.**
+
+Nothing in this repository is trying to make intake batches move; a release, a typo fix, a dependency
+bump — any `pull_request` run of those five workflows — will do it, and their absence will not. That is
+why the funnel looked automatic on a busy night and would simply stop on a quiet week, and it is the same
+shape as the cron above: **the guard rail exists, but what trips it is unrelated to what it guards.**
 
 ## A silence that could mean anything
 
@@ -241,6 +308,31 @@ be able to fail on *"this did not run"*, not only on *"this ran and was wrong"*.
 this repository is `ttfb.yml`'s *Open or close the one issue* step — it opens and closes the **same**
 issue, so the disappearance of the problem is reported too. The requirements for a scheduled monitor are
 listed in `docs/agents/repo-operations.md` (定时监控：三问之后还有三件).
+
+### Four shapes of the same failure, and where to look for each
+
+The three rows above are one family, and it has a fourth member that is the most expensive of them all.
+What they share is not just "the output is misread" — it is that **their normal state cannot be told
+apart from their failed state, unless you go and fetch something the mechanism does not write about
+itself.** That is the actionable half: each row names where the counter-evidence actually lives.
+
+| Shape | How it looks normal | Why that is not evidence | Where to look instead |
+|---|---|---|---|
+| **Skipped** | the check is **green** (`exit 0` on every skip path) | "declined to act" and "acted correctly" are the same colour | the gate's own log line, and the field it decided on — not the check's colour |
+| **Not delivered** | **no panel at all** — a `cron:` that did not fire writes nothing | a schedule that never ran and one that passes every time both produce silence | the run history of that workflow, filtered by event, and the **age** of the newest run |
+| **Filtered** | the run **exists but is empty** (`skipped` before any job) | a workflow woken and a workflow declined-to-run are one row each in the listing | the job's own `if:` / conclusion, plus the event that woke it |
+| **Represented** | **red — but red on the wrong thing** | a proxy that has expired still fires, and a red is *more* trusted than a green | replay the case the guard was written for, and check the guard still rejects *that* |
+
+The fourth is the dangerous one because **its red gets "fixed"**. Somebody sees a red on an assertion
+that no longer describes the property, and the two cheapest repairs — widen the assertion so the case
+passes, or remove the case that triggers it — are exactly the two moves that dismantle the guard's real
+value. A green invites attention; a red invites an edit. See #6127 for a live one: the guard's *first*
+half (the decoy is not returned) still holds, its *second* half tests a proxy that expired, and both
+cheap repairs would have deleted the half that still works.
+
+**The test for all four is the same question**: if this thing stopped working, what would I look at, and
+is that thing written down anywhere by the mechanism itself? If the answer is "the mechanism's own
+report", there is no test yet.
 
 ## Proven live, twice, on 2026-09-23
 
