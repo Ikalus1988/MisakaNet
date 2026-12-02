@@ -80,9 +80,16 @@ def _run_pinning_check(workflow_text: str, tmp_path: Path) -> tuple[int, str]:
     target = tmp_path / "wf.yml"
     target.write_text(workflow_text, encoding="utf-8", newline="\n")
     body = loop.replace('.github/workflows/*.yml .github/workflows/*.yaml',
-                        # Forward slashes: this string is spliced into a shell command, and bash
-                        # reads a backslash in a Windows path as an escape.
-                        str(target).replace("\\", "/"))
+                        # Quoted: this is spliced into a `for wf in …` **word list**, so an
+                        # unquoted path containing a space is split into several words, each
+                        # one fails `[ -f "$wf" ]`, and the check produces no output at all.
+                        # Measured 2026-12-02 on Windows (`C:\Users\Eric Jia\…`): the loop
+                        # silently inspected nothing and `test_a_tag_pin_is_still_reported`
+                        # failed with `assert '::warning' in ''` — a red that said "the check
+                        # stopped reporting" when the check was fine and the harness was not.
+                        # Linux runners use `/tmp/pytest-…` (no space), which is why this was
+                        # only ever red on Windows and never on the required matrix.
+                        '"' + str(target).replace("\\", "/") + '"')
     runner = tmp_path / "run.sh"
     # `newline="\n"` makes the bytes the same on every platform. It is **not** a fix for a
     # failure observed here: `write_text` does emit CRLF on Windows, and a CRLF script does fail
@@ -91,7 +98,12 @@ def _run_pinning_check(workflow_text: str, tmp_path: Path) -> tuple[int, str]:
     # `windows-latest`, including ones asserting the script exited 0 — so under Git Bash the
     # prediction does not hold, and the leg this file had red for a different reason entirely
     # (see `posix_shell` below). Pinning the newline is hygiene; do not read it as evidence.
-    runner.write_text("set -u\n" + body, encoding="utf-8", newline="\n")
+    #
+    # `ISSUES=0` mirrors the real step, which sets it before this loop. It is not cosmetic: the
+    # extracted fragment starts at `for wf in`, so under `set -u` every `ISSUES=$((ISSUES + 1))`
+    # aborted the script with `ISSUES: unbound variable` and returned 1 — **even when the finding
+    # was correct**. Nothing asserted the exit code, so that stayed invisible until now.
+    runner.write_text("set -u\nISSUES=0\n" + body, encoding="utf-8", newline="\n")
     shell = require_posix_shell()
     proc = subprocess.run([shell, str(runner)], capture_output=True, text=True,
                           encoding="utf-8", errors="replace", timeout=60)
@@ -120,6 +132,10 @@ def test_a_tag_pin_is_still_reported(tmp_path):
     code, output = _run_pinning_check(body, tmp_path)
     assert "@v4" in output, f"a real tag pin was not reported:\n{output}"
     assert "::warning" in output, output
+    # A correct finding must not kill the script. The harness used to exit 1 here for an
+    # unrelated reason (`ISSUES: unbound variable` under `set -u`, because the fragment started
+    # at `for wf in` without the `ISSUES=0` the real step sets first) — and nothing looked.
+    assert code == 0, f"the check reported the pin but still exited {code}:\n{output}"
 
 
 def test_a_sha_pin_is_not_reported(tmp_path):
@@ -142,6 +158,7 @@ def test_a_tag_pin_naming_a_sha_elsewhere_is_still_reported(tmp_path):
     assert "::warning" in output, (
         "a tag pin was dropped because its line also names a SHA. That is what adding `-E` to the "
         f"old filter would have done:\n{output}")
+    assert _code == 0, f"the check reported the pin but still exited {_code}:\n{output}"
 
 
 def test_a_uses_inside_a_comment_is_not_reported(tmp_path):
