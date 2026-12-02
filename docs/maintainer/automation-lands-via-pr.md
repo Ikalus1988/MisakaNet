@@ -312,6 +312,13 @@ gh api "repos/…/actions/workflows/auto-merge-sweep.yml/runs?per_page=50"   --j
 Nobody was trying to move the batch; somebody was editing a file. That is the property in one sentence, and
 it is not a metaphor: the flywheel advanced because a stranger pushed prose.
 
+**It closes on itself, and that is the part worth keeping.** The paragraph you are reading was written to
+describe a batch that waits for a stranger's pull request — and the batch it describes was woken, at
+`14:04:31Z` that evening, by the pull request carrying the paragraph. Not an illustration of the rule: an
+instance of it, caused by writing it down. If a future reader finds this claim hard to believe, the check is
+mechanical — the sweep that dispatched at `14:05:15Z` names its own waker, and that waker is the branch this
+text landed on.
+
 So the sentence to keep is not "the nudge moves the batch" but: **the batch waits for a stranger's pull
 request.** That is worth knowing before writing any verification plan that ends in "wait for the next
 nudge" — on a quiet night there is no next nudge, and on a busy one the nudge may be woken by something that
