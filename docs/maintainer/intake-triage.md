@@ -72,7 +72,20 @@
 - **question 类**：维护者直接在 issue 内答复（**答复即回执**），必要时沉淀进 FAQ/lesson。
   标签是 `needs-answer`（2026-10-17 起，不再是 `needs-human-review`）：问句的出口是"被回答"，
   回答写在 issue 线程里、`answered` 之后由 `sync-question-answers.yml` 进 FAQ——**不需要 PR**。
-- **服务端 auto-rejected 噪音**：保留标签，不占用维护者时间。
+- **服务端 auto-rejected 噪音**：保留标签，不占用维护者时间。但要救的时候，三条判据先记住
+  （2026-11-04 那张 44 条的救回工作表上的实测，原文件已归档到
+  [salvage-worksheet-2026-11-04.md](salvage-worksheet-2026-11-04.md)）：
+  1. **`format` 维度对 issue 结构性拿不到分**——intake 是 GitHub issue，本来就没有 frontmatter，
+     所以 40 分门槛实际靠 completeness/generalization/verification/detail/uniqueness 五维撑。
+     别在 frontmatter 上浪费时间（这条已记在 `scripts/intake_auto_review.py` 的注释里，
+     含那次 37 条样本的换算：去掉这个维度只挪 13/37）。
+  2. **最便宜的补分是加一行 `Error:`**——在 44 条上数过：`error missing` 26 条、
+     `No verification` 22 条、`fix missing` 18 条。补报错原文比补根因便宜得多，而它恰好同时喂
+     `error_count` 与「是否有可复现的症状」这两个判据。
+  3. **改完正文不会自动重评**：`intake-auto-review.yml` 只监听 `opened` / `reopened`
+     （`labeled` 是故意排除的——它自己会贴标签，监听就会重复评论）。所以要么
+     `workflow_dispatch` 指定 issue 号，要么 `gh issue close <N> --reason "not planned" && gh issue reopen <N>`。
+     想保留讨论又不想重评，就只改正文、不动标签。
 - **公司内部平台的 intake**：不是语料缺口，无论它带什么标签。判据只有一个问题——*这条能不能
   在不点名那个平台的情况下重讲？* 能（带根因）就按模式层写成课程；不能（只有现象）就关单并写明理由。
   规则与关单模板见 [intake-policy-internal-platforms.md](intake-policy-internal-platforms.md)
