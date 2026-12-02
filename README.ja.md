@@ -64,6 +64,8 @@ mcp-name: io.github.Ikalus1988/misakanet
 
 ゴールは「入れること」ではなく**最初の検索が成功すること**です。どれもアカウントもトークンも不要です。
 
+**インストーラーが管理するホストはすべて 1 コマンドで入ります：** `npx @misaka-net/misakanet-setup`。
+
 | ホスト | コマンド |
 |---|---|
 | **DeepSeek Harness** | `dsh plugin --profile web add misakanet`、または **Add plugin** で `misakanet` |
@@ -74,6 +76,8 @@ mcp-name: io.github.Ikalus1988/misakanet
 | **自分のコードから** | `pip install misakanet-core`（ライブラリ）· `pip install misakanet`（stdio サーバー） |
 
 更新：`dsh plugin --profile web update misakanet@latest` · `npx @misaka-net/misakanet-setup@latest`。
+DeepSeek Harness に対してインストーラーが書くのは**ルール側だけ**（`$DSH_HOME/AGENTS.md`）です：
+ツールは上の行のプラグインから来ます。インストーラーはそれを唯一の手動ステップとして表示します。
 前提条件と「2 つのパッケージ」の罠：[使い方](#使い方)。
 
 ## 最初の 5 分
@@ -217,9 +221,15 @@ with_lesson hit rate (per run date)
 しません。本当の証明はもっと静かです：あなたの検索は「もう 1 つの別クライアントが使った」として匿名で
 数えられます。
 
-**3. このページを翻訳する。** README は 3 言語で出ています。4 つ目はマージされる PR 一つ分です——
-公開中の [i18n タスク](https://github.com/Ikalus1988/MisakaNet/issues?q=is%3Aissue+is%3Aopen+label%3Ai18n)
+**3. このページを翻訳する。** README は 4 言語（English、日本語、简体中文、Español）で出ています。
+5 つ目はマージされる PR 一つ分です——公開中の
+[i18n タスク](https://github.com/Ikalus1988/MisakaNet/issues?q=is%3Aissue+is%3Aopen+label%3Ai18n)
 に受け入れ条件がそのまま書いてあります。
+
+**4. 最新ビルドのどこで困ったかを教えてください。** [固定の試用 issue](https://github.com/Ikalus1988/MisakaNet/issues/6077)
+は賞金なしで常に最新です：上の 3 つの入口のどれかを一度通し、遅かった／間違っていたステップと生の出力を
+書いてください。受け入れ基準は一文だけ——*メンテナが再現できること*——で、要件を満たした報告には
+すべて、その後どうなったかを書いた受領証が届きます。
 
 **見返りは帰属**です：レッスンは生んだ intake を frontmatter に記します（`source:`、`provenance.issue:`）。
 パイプラインはレッスン名と証拠レベルを書いた受領証を出せます。
