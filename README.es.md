@@ -65,6 +65,8 @@ Endpoint MCP alojado: **8 herramientas** en `https://misakanet.org/mcp`. El serv
 El objetivo de una instalación es una primera **búsqueda exitosa**, no la instalación. Nada de esto
 requiere una cuenta ni un token.
 
+**Un solo comando cubre todos los entornos gestionados por el instalador:** `npx @misaka-net/misakanet-setup`.
+
 | Tu entorno | Comando |
 |---|---|
 | **DeepSeek Harness** | `dsh plugin --profile web add misakanet` — o escribe `misakanet` en **Add plugin** |
@@ -74,7 +76,7 @@ requiere una cuenta ni un token.
 | **Cualquier otro cliente MCP** | apúntalo a `https://misakanet.org/mcp` — endpoint público, lecturas anónimas |
 | **Tu propio código** | `pip install misakanet-core` (biblioteca) · `pip install misakanet` (servidor stdio) |
 
-La fila «gestionado por el instalador» es lo que `npx @misaka-net/misakanet-setup` escribe en la
+La fila «gestionado por el instalador» es lo que escribe `npx @misaka-net/misakanet-setup` en la
 configuración de cada entorno. En el caso de DeepSeek Harness es **solo la mitad de las reglas**
 (`$DSH_HOME/AGENTS.md`): sus herramientas vienen del plugin de la fila anterior, que el instalador
 muestra como el único paso manual.
@@ -184,6 +186,28 @@ Son 267 consultas del pool de 300 entradas, no de las 650 completas; 33 entradas
 produjeron consulta, 2 peticiones semánticas fallaron, y el corpus de evaluación no se refrescó.
 → [informe completo](docs/benchmarks/retrieval-l1-267-2026-10-27.md)
 
+### Repetición 2026-12-02: las mismas 267 consultas contra el despliegue de hoy
+
+| brazo | qué es | R@1 | R@3 | R@5 | no_match |
+|---|---|---|---|---|---|
+| **Endpoint en vivo** | el `https://misakanet.org/mcp` actual: BM25 + fallback semántico + fusión CJK, corpus de 1200 filas | **0.667** | **0.734** | **0.749** | **0.041** |
+| **Léxico local** | el mismo handler sobre el corpus local, solo BM25 (sin Vectorize offline) | 0.356 | 0.382 | 0.393 | 0.506 |
+
+Contra el mismo objetivo (`R@1 ≥ 0.46` **o** `no_match ≤ 0.50`): el endpoint en vivo **cumple ambos**;
+el léxico local **no cumple ninguno**.
+
+**Ese 0.667 no se puede comparar con el 0.446 de arriba.** Cambiaron tres cosas a la vez: (1) el corpus
+pasa de un pool de evaluación de 300 entradas a 1200 filas; (2) el informe anterior tenía dos brazos
+(alternaba `MISAKANET_SEMANTIC` porque controlaba un worker `misakanet-eval` que **nunca se commiteó**,
+y en el worker en vivo esos dos interruptores son **de despliegue**, sin conmutador por petición, así
+que solo se puede medir un brazo); (3) el ranking cambió tres veces (de `b` 0.75 a 0.5, las lecciones
+sustituidas ya no superan a las vigentes, y llegó la fusión CJK).
+
+Lo que sí dice: **el 2026-12-02, el endpoint desplegado acertó la lección correcta en el puesto 1 para
+0.667 de estas 267 consultas, y no devolvió nada para el 4.1%.**
+Lo que no dice: cuánto mejoró la búsqueda desde octubre. Para eso hay que reconstruir primero la forma
+«dos brazos + un corpus + un interruptor». → [informe de la repetición](docs/benchmarks/retrieval-l1-267-2026-12-02.md)
+
 ### Qué cambió desde entonces: la compuerta, no el modelo
 
 La tabla anterior mide una configuración que producción ya no usa. Hasta el 2026-10-28 la ruta
@@ -263,9 +287,14 @@ convierte en un issue rastreado.
 `E3`, no como prueba. La prueba es más silenciosa: tu recuperación cuenta, de forma anónima, como un
 cliente distinto más.
 
-**3. Traduce esta página.** El README se publica en tres idiomas; un cuarto está a un PR mergeado de
-distancia — las [tareas i18n](https://github.com/Ikalus1988/MisakaNet/issues?q=is%3Aissue+is%3Aopen+label%3Ai18n)
+**3. Traduce esta página.** El README se publica en cuatro idiomas (English, 日本語, 简体中文, Español);
+un quinto está a un PR mergeado de distancia — las [tareas i18n](https://github.com/Ikalus1988/MisakaNet/issues?q=is%3Aissue+is%3Aopen+label%3Ai18n)
 abiertas llevan los criterios de aceptación exactos.
+
+**4. Cuéntanos dónde te dolió la última versión.** [El issue de prueba fijado](https://github.com/Ikalus1988/MisakaNet/issues/6077)
+no tiene recompensa y siempre está al día: una pasada por cualquiera de las tres vías de arriba, el paso
+en que se volvió lento o incorrecto, y la salida en bruto. El listón es una sola frase — *un
+mantenedor puede reproducirlo* — y todo reporte que cumpla recibe un recibo que dice qué le pasó.
 
 **Lo que recibes a cambio: atribución.** Una lección cita el intake que la produjo (`source:`,
 `provenance.issue:`), y el pipeline puede emitir un recibo que nombra la lección y su nivel de

@@ -90,6 +90,8 @@ required locally, and no server unless you want one.
 The point of an install is a first **successful search**, not the install. None of these needs an
 account or a token.
 
+**One command covers every installer-managed host:** `npx @misaka-net/misakanet-setup`.
+
 | Your host | Command |
 |---|---|
 | **DeepSeek Harness** | `dsh plugin --profile web add misakanet` — or type `misakanet` in **Add plugin** |
@@ -99,9 +101,8 @@ account or a token.
 | **Any other MCP client** | point it at `https://misakanet.org/mcp` — public endpoint, anonymous reads |
 | **Your own code** | `pip install misakanet-core` (library) · `pip install misakanet` (stdio server) |
 
-The installer-managed row is what `npx @misaka-net/misakanet-setup` writes into each host's config.
-For DeepSeek Harness that is the **rules half only** (`$DSH_HOME/AGENTS.md`): its tools come from the
-plugin in the row above, which the installer prints as the one manual step.
+For DeepSeek Harness the installer writes the **rules half only** (`$DSH_HOME/AGENTS.md`): its tools
+come from the plugin in the row above, which the installer prints as the one manual step.
 
 Updates: `dsh plugin --profile web update misakanet@latest`.
 Installer updates: `npx @misaka-net/misakanet-setup@latest`.
@@ -156,11 +157,16 @@ not to fail again. MisakaNet is only the second thing. → [FAQ](FAQ.md)
 
 ## Benchmarks (details, not headline)
 
-Two measurements, both published with their artifacts rather than as prose here:
+Measurements, each published with its artifact rather than as prose here:
 
 - **Retrieval** — 267 queries over the hosted endpoint, BM25 vs the semantic fallback, run
   2026-10-27. The R@1 half of the target was **missed** (`0.446 < 0.46`); `no_match` was within it.
   → [benchmarks/retrieval-2026-10-27.md](docs/benchmarks/retrieval-l1-267-2026-10-27.md)
+- **Retrieval, replayed 2026-12-02** — the same 267 queries against today's deployment: **R@1 0.667,
+  `no_match` 0.041** (target met). **Not comparable to the 0.446 above**: that run had two arms over a
+  300-lesson eval corpus, this is one arm over 1200 rows, and the ranking changed three times in
+  between. The BM25-only arm measured locally scores R@1 0.356 / `no_match` 0.506 — the gap is the
+  vector paths. → [benchmarks/retrieval-2026-12-02.md](docs/benchmarks/retrieval-l1-267-2026-12-02.md)
 - **Recitation** — `lesson_hit_rate` is the share of the injected lesson's commands reproduced in the answer.
   It measures the **recitation** half of RAG: necessary for MisakaNet to help, and it is
   **not evidence that search finds anything** (no retrieval runs; correctness is not checked). The
@@ -175,7 +181,8 @@ no account, no email, no token, five lines is enough. It becomes a tracked issue
 **2. Reuse a lesson and leave the trace.** A "this helped" vote is an `E3` hint, not proof. The proof
 is quieter: your retrieval is counted, anonymously, as one more distinct client.
 
-**3. Translate this page.** A fourth language is one merged PR away — the open
+**3. Translate this page.** The README ships in four languages (English, 日本語, 简体中文, Español);
+a fifth is one merged PR away — the open
 [i18n tasks](https://github.com/Ikalus1988/MisakaNet/issues?q=is%3Aissue+is%3Aopen+label%3Ai18n)
 carry the acceptance criteria.
 

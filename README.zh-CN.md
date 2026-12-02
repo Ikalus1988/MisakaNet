@@ -62,6 +62,8 @@ mcp-name: io.github.Ikalus1988/misakanet
 
 安装的目标是**一次成功的检索**，不是"装完"。下面每一种都不需要账号或 token。
 
+**一个命令覆盖所有由安装器管理的宿主：** `npx @misaka-net/misakanet-setup`。
+
 | 你的宿主 | 命令 |
 |---|---|
 | **DeepSeek Harness** | `dsh plugin --profile web add misakanet`，或在 **Add plugin** 里输入 `misakanet` |
@@ -72,6 +74,8 @@ mcp-name: io.github.Ikalus1988/misakanet
 | **自己的代码** | `pip install misakanet-core`（库）· `pip install misakanet`（stdio server） |
 
 更新：`dsh plugin --profile web update misakanet@latest` · `npx @misaka-net/misakanet-setup@latest`。
+DeepSeek Harness 安装器只写**规则的那一半**（`$DSH_HOME/AGENTS.md`）：它的工具来自上表里的插件，
+安装器会把它印成唯一的手动步骤。
 前置条件与"两个包"的坑：[怎么用](#怎么用)。
 
 ## 头五分钟
@@ -155,6 +159,24 @@ semantic fallback 把 R@1 提高 **23.6 个百分点**，把 `no_match` 降低 *
 这是 300 篇里的 267 条，不是完整 650；33 篇没有生成出 query，2 个 semantic 请求报错，eval corpus
 也没有刷新。→ [完整报告](docs/benchmarks/retrieval-l1-267-2026-10-27.md)
 
+### 2026-12-02 重跑：同一批 267 条，今天的部署
+
+| arm | 是什么 | R@1 | R@3 | R@5 | no_match |
+|---|---|---|---|---|---|
+| **线上端点** | 当前的 `https://misakanet.org/mcp`：BM25 + semantic fallback + CJK fusion，1200 行语料 | **0.667** | **0.734** | **0.749** | **0.041** |
+| **本地纯词法** | 同一个 handler 跑本地语料，只有 BM25（离线无 Vectorize） | 0.356 | 0.382 | 0.393 | 0.506 |
+
+对着同一个目标（`R@1 ≥ 0.46` **或** `no_match ≤ 0.50`）：线上**两项都过了**；本地纯词法**两项都没过**。
+
+**这一行 0.667 不能和上面那个 0.446 比大小。** 三件事同时变了：① 语料从 300 条的 eval 池子换成 1200 行；
+② 旧的报告有两条臂（能切 `MISAKANET_SEMANTIC`，因为手上有个 eval worker），那个 worker **从来没进过仓库**，
+线上这两个开关是**部署级**的、没有 per-request 开关，所以只能测一条臂；③ 排序实现改过三次
+（`b` 0.75 → 0.5、被取代的 lesson 不再压过在讲的、CJK fusion 上线）。
+
+它能说的是：**2026-12-02 这天，线上把 267 条里的 0.667 条在第一名就答对了，4.1% 什么都没返回。**
+它不能说的是：检索比十月提高了多少。要回答那个，得先把“两条臂 + 同一份语料 + 一个开关”的形状重建出来。
+→ [重跑报告](docs/benchmarks/retrieval-l1-267-2026-12-02.md)
+
 ## 复述基准：它测了什么，为什么暂停了
 
 只测了一个很窄的问题：**把一条 lesson 塞给模型，它会复述回多少？** 指标是 `lesson_hit_rate`——被注入
@@ -205,9 +227,13 @@ with_lesson hit rate (per run date)
 **2. 复用一条 lesson，留下痕迹。** "这有用"这一票记为 `E3` 提示，不冒充证明。真正的证明更安静：
 你的检索会被匿名计为"又一个不同客户端用过这篇"。
 
-**3. 翻译这一页。** README 现在有三种语言；第四种只差一个合并的 PR——公开的
+**3. 翻译这一页。** README 现在有四种语言（English、日本語、简体中文、Español）；第五种只差一个合并的 PR——公开的
 [i18n 任务](https://github.com/Ikalus1988/MisakaNet/issues?q=is%3Aissue+is%3Aopen+label%3Ai18n)
 里写好了验收标准。
+
+**4. 告诉我们最新这一版在哪里翩到了你。** [长期置顶的试用招募](https://github.com/Ikalus1988/MisakaNet/issues/6077)
+是零赏金、长期有效的：走一遍上面任意一条入口，记下变慢或出错的那一步，再贴上原始输出。
+验收标准只要一句话——**维护者能复现**——每一份合格的报告都会收到一张回执，写明它后来怎样了。
 
 **你得到的回报是署名**：lesson 在 frontmatter 里引用产生它的 intake（`source:`、`provenance.issue:`），
 管线可以出一张写明 lesson 与证据等级的回执。

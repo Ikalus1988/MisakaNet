@@ -64,6 +64,8 @@ mcp-name: io.github.Ikalus1988/misakanet
 
 ゴールは「入れること」ではなく**最初の検索が成功すること**です。どれもアカウントもトークンも不要です。
 
+**インストーラーが管理するホストはすべて 1 コマンドで入ります：** `npx @misaka-net/misakanet-setup`。
+
 | ホスト | コマンド |
 |---|---|
 | **DeepSeek Harness** | `dsh plugin --profile web add misakanet`、または **Add plugin** で `misakanet` |
@@ -74,6 +76,8 @@ mcp-name: io.github.Ikalus1988/misakanet
 | **自分のコードから** | `pip install misakanet-core`（ライブラリ）· `pip install misakanet`（stdio サーバー） |
 
 更新：`dsh plugin --profile web update misakanet@latest` · `npx @misaka-net/misakanet-setup@latest`。
+DeepSeek Harness に対してインストーラーが書くのは**ルール側だけ**（`$DSH_HOME/AGENTS.md`）です：
+ツールは上の行のプラグインから来ます。インストーラーはそれを唯一の手動ステップとして表示します。
 前提条件と「2 つのパッケージ」の罠：[使い方](#使い方)。
 
 ## 最初の 5 分
@@ -163,6 +167,25 @@ R@1 が解決したと宣言できるサンプルではありません。
 これは 300 レッスン中の 267 クエリで、650 全量ではありません。33 レッスンはクエリを生成できず、
 semantic 側は 2 件エラー、eval corpus も未更新です。→ [全文レポート](docs/benchmarks/retrieval-l1-267-2026-10-27.md)
 
+### 2026-12-02 の再実行：同じ 267 クエリを今日のデプロイで
+
+| arm | 内容 | R@1 | R@3 | R@5 | no_match |
+|---|---|---|---|---|---|
+| **ライブエンドポイント** | 現在の `https://misakanet.org/mcp`：BM25 + semantic fallback + CJK fusion、1200 行 | **0.667** | **0.734** | **0.749** | **0.041** |
+| **ローカル純詞法** | 同じ handler をローカルコーパスで、BM25 のみ（オフラインで Vectorize なし） | 0.356 | 0.382 | 0.393 | 0.506 |
+
+同じ目標（`R@1 ≥ 0.46` **または** `no_match ≤ 0.50`）に対して：ライブは**両方達成**、ローカル純詞法は**両方未達**。
+
+**この 0.667 を上の 0.446 と比べてはいけません。** 三つが同時に変わっています：① コーパスが 300 レッスンの
+eval プールから 1200 行へ；② 旧レポートは 2 アーム（`MISAKANET_SEMANTIC` を切り替えられたのは手元の
+eval worker があったからで、その worker は**リポジトリに入っていない**。ライブではこの二つのスイッチは
+**デプロイ単位**で、per-request の切替は無い。だから 1 アームしか測れない）；③ ランキング実装が 3 回変わった
+（`b` 0.75 → 0.5、superseded のレッスンが現行を上回らない、CJK fusion の導入）。
+
+言えること：**2026-12-02 時点で、ライブはこの 267 クエリのうち 0.667 を 1 位で正答し、4.1% は何も返さなかった。**
+言えないこと：10 月から検索がどれだけ良くなったか。それには「2 アーム + 同一コーパス + 1 つのスイッチ」の
+形をまず作り直す必要があります。→ [再実行レポート](docs/benchmarks/retrieval-l1-267-2026-12-02.md)
+
 ## 復唱ベンチマーク：何を測り、なぜ停止したか
 
 測ったのは 1 つの狭い問いだけです：**レッスンをモデルに渡したとき、そのレッスンのどれだけが返ってくるか。**
@@ -217,9 +240,15 @@ with_lesson hit rate (per run date)
 しません。本当の証明はもっと静かです：あなたの検索は「もう 1 つの別クライアントが使った」として匿名で
 数えられます。
 
-**3. このページを翻訳する。** README は 3 言語で出ています。4 つ目はマージされる PR 一つ分です——
-公開中の [i18n タスク](https://github.com/Ikalus1988/MisakaNet/issues?q=is%3Aissue+is%3Aopen+label%3Ai18n)
+**3. このページを翻訳する。** README は 4 言語（English、日本語、简体中文、Español）で出ています。
+5 つ目はマージされる PR 一つ分です——公開中の
+[i18n タスク](https://github.com/Ikalus1988/MisakaNet/issues?q=is%3Aissue+is%3Aopen+label%3Ai18n)
 に受け入れ条件がそのまま書いてあります。
+
+**4. 最新ビルドのどこで困ったかを教えてください。** [固定の試用 issue](https://github.com/Ikalus1988/MisakaNet/issues/6077)
+は賞金なしで常に最新です：上の 3 つの入口のどれかを一度通し、遅かった／間違っていたステップと生の出力を
+書いてください。受け入れ基準は一文だけ——*メンテナが再現できること*——で、要件を満たした報告には
+すべて、その後どうなったかを書いた受領証が届きます。
 
 **見返りは帰属**です：レッスンは生んだ intake を frontmatter に記します（`source:`、`provenance.issue:`）。
 パイプラインはレッスン名と証拠レベルを書いた受領証を出せます。
