@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Android phone control fails when accessibility is enabled but disconnected or the channel is busy — MisakaNet</title>
+<meta name="description" content="Android 手机操控功能无法使用：系统设置中的无障碍开关显示已开启，但读屏返回 0 项，点击和返回键没有反应。也可能在已有任务执行手机操控时运行自检，看到通道忙碌的提示。两种情况的处理方式不同，不能仅凭无障碍开关或一次自检结果确定根因。">
+<link rel="canonical" href="https://misakanet.org/lessons/android-phone-control-fails-when-accessibility-is-enabled-but-disconnected-or-th/">
+<meta property="og:title" content="Android phone control fails when accessibility is enabled but disconnected or the channel is busy">
+<meta property="og:description" content="Android 手机操控功能无法使用：系统设置中的无障碍开关显示已开启，但读屏返回 0 项，点击和返回键没有反应。也可能在已有任务执行手机操控时运行自检，看到通道忙碌的提示。两种情况的处理方式不同，不能仅凭无障碍开关或一次自检结果确定根因。">
+<meta property="og:url" content="https://misakanet.org/lessons/android-phone-control-fails-when-accessibility-is-enabled-but-disconnected-or-th/">
+<!-- design-tokens:start -->
+<style id="misaka-design-tokens">
+/*
+ * The design system's tokens — ONE source for every hand-written page (#3541, batch V).
+ *
+ * Why this file exists: the site currently holds two products. The homepage has an identity
+ * (Orbitron, a cyan glow, a grid), and the other hand-written pages are GitHub's default dark
+ * theme — copied in from somewhere else. Fourteen pages, fourteen sets of hardcoded colours,
+ * radii, shadows and font stacks. Nothing is *wrong* with them; they are simply not one site,
+ * and every future change has to be made fourteen times.
+ *
+ * This block changes nothing on its own: no page references these names yet. That is deliberate
+ * — batch W is the batch that replaces hardcoded values with these names, and a batch that
+ * changed the rendering as well as the vocabulary would make a visual regression impossible to
+ * attribute. So this file is the vocabulary, and the gate below keeps it the only copy of it.
+ *
+ * Every value below is measured, not chosen for taste: the text colours were picked for their
+ * WCAG contrast ratio against --bg-0 (15.95:1, 7.67:1, 4.14:1), and the two accent colours
+ * for theirs (12.79:1 and 5.21:1). If a value changes here, the ratios change with it, so the
+ * numbers in the comments are part of the contract.
+ *
+ * Maintained by scripts/sync_design_tokens.py — `--check` fails when a page drifts from this
+ * file, the same way the shared nav row is kept honest.
+ */
+:root {
+  /* ── 底与面：3 档（收编 GitHub 习惯色，不再各页自定义）── */
+  --bg-0: #070b15;   /* 页面底 */
+  --bg-1: #0d1424;   /* 卡片 / 面 */
+  --bg-2: #161b22;   /* 浮层 / 代码块 */
+
+  /* ── 文字：3 档（对比度已实测）── */
+  --fg-1: #e2e8f0;   /* 15.95:1 on --bg-0 */
+  --fg-2: #94a3b8;   /*  7.67:1 on --bg-0 */
+  --fg-3: #64748b;   /*  仅限 ≥16px 或非文本装饰（4.14:1，正文禁用）*/
+
+  /* ── 品牌与语义 ── */
+  --accent:   #00e5ff;  /* 12.79:1 — 品牌 / 链接（首页既有 --cyan）*/
+  --accent-2: #ff0080;  /*  5.21:1 — 次级强调，限量使用 */
+  --ok:       #22c55e;  /*  8.63:1 */
+  --warn:     #f0c040;
+  --danger:   #ef4444;  /*  5.23:1 */
+  --line:        rgba(148,163,184,.14);
+  --line-strong: rgba(0,229,255,.28);
+
+  /* ── 字体：4 族（不换字体家族，只把 5 套声明收敛成 token）── */
+  /* `--font-ui` 是**系统栈**，不是 Inter：十三个手写页面今天用的是
+     `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`，而 Inter 只在首页被
+     加载。#3541 的风险第 1 条写着"若 onload 不触发会静默回退……只有像素对比能抓到"，所以
+     **本单不换字体家族**：把 `--font-ui` 写成 Inter 开头，等于让这十三个页面在没加载 Inter
+     的情况下用 CJK 字体渲染拉丁字母——那是一次静默的排版退化。
+     首页的 Inter 因此单列为 `--font-brand`：两个族都是"不动"的，只是各归其位。── */
+  --font-ui:      -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  --font-brand:   'Inter','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;
+  --font-display: 'Orbitron', var(--font-brand);      /* 仅品牌层 */
+  --font-cn:      'Ma Shan Zheng','Noto Sans SC',cursive; /* 仅首页副标 */
+  --font-mono:    'JetBrains Mono',ui-monospace,monospace;
+
+  /* ── 字阶：10 档，rem 基准 16 ── */
+  --fs-3xs:.6875rem; --fs-2xs:.75rem; --fs-xs:.8125rem; --fs-sm:.875rem;
+  --fs-md:1rem;     --fs-lg:1.125rem; --fs-xl:1.3125rem; --fs-2xl:1.5rem;
+  --fs-3xl:1.875rem;--fs-4xl:2.375rem;
+  /* 品牌层的字号（首页的标识组合）。它们不属于 UI 字阶：按 #3541 的 px 规则向上取整，52px 和
+     48px 恰好不动，但 22px 会变成 24px、36px 会变成 38px——那会把首页的标识撑宽 41px，
+     而首页的头部本来就比视口宽（§118.9 的既有 bug），再撑就没有余地了。
+     #3541 说"首页那套签名不是要改掉的东西，它是资产"，所以这一层保留原尺寸，
+     并由像素对比守住：改这里的数会立刻在 header 的宽度上被看见。── */
+  --fs-display:3.25rem;      /* 52px — .logo-title */
+  --fs-display-sm:3rem;      /* 48px — .logo-cn */
+  --fs-display-md:2.25rem;   /* 36px — 窄屏下的 .logo-title / .logo-cn */
+  --fs-tagline:1.375rem;     /* 22px — .logo-tagline */
+
+  /* ── 间距：4px 基准，8 档 ── */
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px;
+  --sp-5:24px; --sp-6:32px; --sp-7:40px; --sp-8:48px;
+
+  /* ── 圆角：3 档（现状 14 种）── */
+  --r-sm:6px; --r-md:10px; --r-lg:16px;
+  /* 胶囊形不是"圆角档位"，是形状：现状的 50% 与 999px 是同一种东西的两种写法。
+     它单列一个 token，而不是混进三档里——把它塞进 --r-lg 会让胶囊变成圆角矩形。── */
+  --r-pill:999px;
+
+  /* ── 动效：2 档 + 1 个 easing（现状 5 种时长）── */
+  --t-fast:150ms; --t-base:250ms; --ease:cubic-bezier(.2,.8,.2,1);
+
+  /* ── 阴影：2 档（现状 31 处）── */
+  --sh-1:0 1px 2px rgba(0,0,0,.35);
+  --sh-2:0 12px 32px rgba(0,0,0,.45);
+}
+
+/* ── 图标：一套 Lucide 线性图标（Y 批）── */
+/* The icon set is Lucide, inlined as SVG; the *shapes* live in `scripts/site_icons.py` and the
+   *style* lives here, for the same reason the tokens live here and not in each page: one source,
+   copied into every page, gated by a script. An emoji could not do this job — it is a coloured
+   bitmap chosen by the platform, so the same markup renders three different icons in three
+   browsers and none of them is `--accent`.
+
+   `1em` makes an icon the size of the text it sits in, which is exactly what an emoji was.
+   `non-scaling-stroke` keeps the line one hairline wide at every size instead of letting it
+   thicken as the icon grows — a scaled-up drawing looks like a scaled-up drawing, and this is a
+   set of UI glyphs, not artwork. Lucide draws at 24px with a 2px stroke; at the 14px of a drawer
+   row that would be 1.17px, and at the 30px of the register panel 2.5px, so the stroke is set
+   once, here, at 1.5px, and every icon inherits it.
+
+   The markup carries no width/height/stroke attributes at all: the attributes would be forty
+   copies of a decision this block already makes. */
+.ico {
+  width: 1em;
+  height: 1em;
+  display: inline-block;
+  vertical-align: -0.125em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* ── The footer shell（Z 批）────────────────────────────────────────────────
+   The footer is the one navigation every page shares, and until batch Z it was
+   six shells wearing six spellings: `footer {}` on some pages and `.footer {}`
+   on others, a cyan-tinted top border on the homepage and a grey one on the
+   rest, four different `margin-top` values, and six pages with no footer at all
+   — which meant six pages the reader could not leave except with the back
+   button.
+
+   So the shell lives here, beside the icons, for the same reason: one source,
+   copied into every page, and `scripts/sync_design_tokens.py --check` fails when
+   a page drifts from it. A page may still add its *own* footer content (the
+   homepage's link row and wordmark), but the shell around it is not the page's
+   to decide. */
+.footer {
+  margin-top: var(--sp-7);
+  padding: var(--sp-5) 0;
+  border-top: 1px solid var(--line);
+  text-align: center;
+  color: var(--fg-2);
+  font-size: var(--fs-xs);
+  line-height: 1.8;
+}
+.footer a { color: var(--accent); text-decoration: none; }
+.footer a:hover { text-decoration: underline; }
+.site-links { margin: 0 0 var(--sp-2); }
+</style>
+<!-- design-tokens:end -->
+<style>
+  body { font-family: var(--font-ui); background: var(--bg-0); color: var(--fg-1); max-width: 720px; margin: 0 auto; padding: 40px 20px; line-height: 1.6; }
+  a { color: var(--accent); }
+  h1 { font-size: var(--fs-2xl); margin-bottom: 8px; }
+  .meta { color: #8b949e; font-size: var(--fs-xs); margin-bottom: 24px; }
+  .lesson-body { margin-top: 32px; padding-top: 8px; border-top: 1px solid rgba(0,229,255,0.1); }
+  .lesson-body h2 { font-size: var(--fs-md); color: var(--accent); margin: 24px 0 8px; }
+  .lesson-body h3 { font-size: var(--fs-sm); color: var(--fg-1); margin: 20px 0 6px; }
+  .lesson-body p, .lesson-body li { color: #c9d1d9; font-size: var(--fs-sm); }
+  .lesson-body ul, .lesson-body ol { padding-left: 22px; }
+  .lesson-body pre { background: rgba(0,229,255,0.06); border: 1px solid rgba(0,229,255,0.12); border-radius: var(--r-sm); padding: 12px 14px; overflow-x: auto; }
+  .lesson-body code { font-family: var(--font-mono); font-size: var(--fs-2xs); color: #c9d1d9; }
+  .lesson-body blockquote { margin: 12px 0; padding: 10px 14px; background: rgba(0,229,255,0.06); border-radius: var(--r-sm); color: #8b949e; }
+  .lesson-body table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: var(--fs-xs); }
+  .lesson-body th, .lesson-body td { border: 1px solid rgba(0,229,255,0.12); padding: 6px 8px; text-align: left; color: #c9d1d9; }
+  .lesson-body hr { border: 0; border-top: 1px solid rgba(0,229,255,0.12); margin: 20px 0; }
+  .evidence { background: rgba(0,229,255,0.14); color: var(--accent); border-radius: var(--r-sm); padding: 2px 6px; font-size: var(--fs-2xs); cursor: help; }
+  .section { margin-bottom: 24px; }
+  .section h2 { font-size: var(--fs-md); color: var(--accent); margin-bottom: 8px; }
+  .section p { color: #c9d1d9; font-size: var(--fs-sm); }
+  .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
+  .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
+  .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
+  .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
+  .back { margin-top: 32px; font-size: var(--fs-xs); }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Android phone control fails when accessibility is enabled but disconnected or the channel is busy","description":"Android 手机操控功能无法使用：系统设置中的无障碍开关显示已开启，但读屏返回 0 项，点击和返回键没有反应。也可能在已有任务执行手机操控时运行自检，看到通道忙碌的提示。两种情况的处理方式不同，不能仅凭无障碍开关或一次自检结果确定根因。","url":"https://misakanet.org/lessons/android-phone-control-fails-when-accessibility-is-enabled-but-disconnected-or-th/","mainEntityOfPage":{"@type":"WebPage","@id":"https://misakanet.org/lessons/android-phone-control-fails-when-accessibility-is-enabled-but-disconnected-or-th/"},"isPartOf":{"@type":"WebSite","name":"MisakaNet","url":"https://misakanet.org/"},"publisher":{"@type":"Organization","name":"MisakaNet","url":"https://misakanet.org/"},"about":{"@type":"Thing","name":"android"},"datePublished":"2026-12-02","dateModified":"2026-12-02","keywords":"android, accessibility, accessibility-service, phone-control, channel-busy, shizuku, adb, background-activity"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MisakaNet","item":"https://misakanet.org/"},{"@type":"ListItem","position":2,"name":"android","item":"https://misakanet.org/topics/android/"},{"@type":"ListItem","position":3,"name":"Android phone control fails when accessibility is enabled but disconnected or the channel is busy","item":"https://misakanet.org/lessons/android-phone-control-fails-when-accessibility-is-enabled-but-disconnected-or-th/"}]}]}</script>
+</head>
+<body>
+<h1>Android phone control fails when accessibility is enabled but disconnected or the channel is busy</h1>
+<div class="meta">Domain: <a href="/topics/android/">android</a> · <span class="evidence" title="A maintainer accepted the intake">Evidence E1 — Maintainer reviewed</span></div>
+<div class="tags"><span class="tag">android</span><span class="tag">accessibility</span><span class="tag">accessibility-service</span><span class="tag">phone-control</span><span class="tag">channel-busy</span><span class="tag">shizuku</span></div>
+<div class="section">
+  <h2>Summary</h2>
+  <p>Android 手机操控功能无法使用：系统设置中的无障碍开关显示已开启，但读屏返回 0 项，点击和返回键没有反应。也可能在已有任务执行手机操控时运行自检，看到通道忙碌的提示。两种情况的处理方式不同，不能仅凭无障碍开关或一次自检结果确定根因。</p>
+</div>
+<div class="lesson-body">
+<h2>Problem</h2><p>Android 手机操控功能无法使用：系统设置中的无障碍开关显示已开启，但读屏返回 0 项，点击和返回键没有反应。也可能在已有任务执行手机操控时运行自检，看到通道忙碌的提示。两种情况的处理方式不同，不能仅凭无障碍开关或一次自检结果确定根因。</p><p>此经验适用于使用 Android AccessibilityService 读取界面和执行交互、并且限制同时操控任务数量的应用。下文中的设置菜单名称来自报料中的应用，其他应用的名称和行为可能不同。</p><h2>Error</h2><p>以下为原始报料中实际出现的提示或诊断字段，不是本次投稿新采集的日志：</p><ul><li><code>无障碍开关：true · 服务已连接：false</code></li><li><code>没能读到屏幕</code></li><li><code>DSH 正在操作手机，稍后再试</code></li><li><code>手机或通道正忙</code></li><li>可选 shell 通道返回 <code>errorCode: disabled</code>。</li></ul><h2>Root Cause</h2><ol><li>系统允许无障碍服务运行，不等于服务已经绑定并能处理请求。报料中出现了开关为 true 而服务连接为 false 的快照；随后又出现已连接的快照。应用的自动恢复功能可能解释状态变化，但没有独立日志证明每次断连的具体原因。</li><li>手机操控通道采用独占方式；已有任务持有通道时，另一项操控请求或自检可能收到忙碌提示。这是资源竞争，不足以证明无障碍服务异常。</li><li>可选 shell 通道依赖 Shizuku 或 ADB，与无障碍服务是独立路径。该通道未启用时的 disabled 错误不能用来判断无障碍服务是否绑定。</li></ol><p>读屏为 0 项本身也不是充分证据：某些界面可能没有可访问节点。需要结合连接状态、任务占用情况以及已知具有可访问元素的界面验证。</p><h2>Solution</h2><ol><li>先结束或等待当前操控任务释放通道，再开启新对话进行自检。不要在另一个任务仍在操控手机时反复重启无障碍服务。</li><li>在报料所述应用中，进入「设置 → 手机操控 → 试一下」。若通道空闲且读屏正常，说明当前主链路可用，不需要重启服务。</li><li>若无其他操控任务，且诊断显示无障碍开关为 true、服务连接为 false，关闭再开启手机操控页面顶部的应用总开关，然后重新检查连接状态。按报料描述，该操作会尝试重启操控引擎并重新绑定服务。不要把这一操作与关闭系统无障碍开关混为一谈。</li><li>若反复断连，检查应用的自动恢复无障碍设置和 Android 后台活动限制。仅在用户明确同意且信任该应用时，通过「更多设置 → 后台运行」或相应系统页面允许必要的后台活动。厂商、电池策略及 Android 版本可能影响恢复效果；此设置不保证永不复发。</li><li>如果仅 shell 通道显示 disabled，而无障碍读屏及交互正常，无须为修复无障碍而启用 Shizuku 或 ADB。仅在确实需要该独立通道时，按其官方说明配置。</li></ol><h2>Verification</h2><p>在用户授权的测试设备上，打开一个已知包含可访问按钮或文本的普通界面。记录操控通道是否空闲、无障碍开关与服务连接状态，再执行下列检查。</p><table><thead><tr><th>测试场景</th><th>预期结果</th></tr></thead><tbody><tr><td>通道空闲，服务连接正常</td><td>自检返回至少一个可访问元素，点击安全测试按钮与返回键均有效。</td></tr><tr><td>另一个操控任务占用通道</td><td>自检提示忙碌；释放通道后重新测试，不直接判定无障碍故障。</td></tr><tr><td>开关已开启但服务未连接</td><td>记录断连状态；重启应用总开关后重新检查服务连接和三项交互。</td></tr><tr><td>shell 通道 disabled，无障碍正常</td><td>无障碍读屏及交互仍然可用；单独记录 shell 通道状态。</td></tr></tbody></table><p>通过标准：通道空闲、服务已连接、读屏非 0 项且点击和返回键生效。若仍为 0 项，先确认测试界面存在可访问节点；若连接状态仍为 false，则恢复未成功，应保留诊断信息供维护者排查。</p><h2>Notes</h2><ul><li>本文根据公开报料 #6130 整理，证据等级为 E1；未在 Android 真机上独立复现，以上验证表是待执行的验收步骤，不是已通过的测试结果。</li><li>报料未提供设备型号、Android 版本、应用版本或完整诊断日志。不能据此断言后台限制一定是断连的根因，也不能保证总开关重启在所有设备上有效。</li><li>公开参考：<a href="https://developer.android.com/guide/topics/ui/accessibility/service">Android accessibility service</a> 和 <a href="https://developer.android.com/tools/adb">Android Debug Bridge</a>。这些资料解释通用平台机制，不构成对报料中特定应用行为的独立验证。</li></ul>
+</div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/android-accessibility-enabled-but-disconnected.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/受限环境下-adb-无法生成-adbkey预置一把私钥让它只读不写/">受限环境下 adb 无法生成 adbkey：预置一把私钥让它只读不写</a><span class="n">devops</span></li>
+  <li><a href="/lessons/步道乐跑在-mumu-安卓15x86-64-上闪退加固壳被-houdini-翻译崩溃-可见-su-触发自毁/">步道乐跑在 MuMu 安卓15(x86_64) 上闪退：加固壳被 houdini 翻译崩溃 + 可见 su 触发自毁</a><span class="n">android</span></li>
+  <li><a href="/lessons/zygiskassistant-breaks-mumus-houdini-arm-translation-so-arm64-only-apps-crash-wi/">ZygiskAssistant breaks MuMu's houdini ARM translation, so arm64-only apps crash with EM_AARCH64 instead of EM_X86_64</a><span class="n">android</span></li>
+  <li><a href="/lessons/an-ax-window-keeps-its-width-at-a-display-edge-request-size-then-position-then-s/">An AX window keeps its width at a display edge: request size, then position, then size again</a><span class="n">development</span></li>
+  <li><a href="/lessons/nsaccessibilityelement-children-report-as-disabled-until-accessibilityenabled-is/">NSAccessibilityElement children report as disabled until accessibilityEnabled is set explicitly</a><span class="n">development</span></li></ul></div>
+<div class="section"><h2>Search</h2><p><a href="/search/?q=Android phone control fails when accessibility is enabled but disconnected or the channel is busy">Find related lessons →</a></p></div>
+<div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
+<footer class="footer">
+<!-- site-links:start -->
+<nav class="site-links" aria-label="Site links">
+  <a href="/">Home</a> ·
+  <a href="/search/">Search lessons</a> ·
+  <a href="/install/">Install</a> ·
+  <a href="/start">Start</a>
+</nav>
+<!-- site-links:end --></footer>
+</body>
+</html>
