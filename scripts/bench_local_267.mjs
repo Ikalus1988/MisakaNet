@@ -26,6 +26,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import worker, { buildBM25Index, BM25_INDEX_KEY } from '../workers/register-proxy-sw.js';
 import { testToken } from '../workers/_test-token.mjs';
+import { bucketRates, renderBuckets } from './bench_267_buckets.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -105,6 +106,8 @@ const hits = { 1: 0, 3: 0, 5: 0 };
 let rr = 0;
 let noMatch = 0;
 const sources = new Map();
+//: One entry per query, in the shape `bucketRates` expects.
+const perQuery = [];
 
 for (const [i, row] of rows.entries()) {
   const { ids, noMatch: miss, source } = await search(row.query);
@@ -113,8 +116,18 @@ for (const [i, row] of rows.entries()) {
   for (const k of [1, 3, 5]) {
     if (ids.slice(0, k).includes(row.lesson_id)) hits[k] += 1;
   }
-  const rank = ids.indexOf(row.lesson_id);
-  if (rank !== -1) rr += 1 / (rank + 1);
+  const index = ids.indexOf(row.lesson_id);
+  const rank = index === -1 ? null : index + 1;
+  if (rank !== null) rr += 1 / rank;
+  perQuery.push({
+    lesson_id: row.lesson_id,
+    lang: row.lang,
+    overlap_bucket: row.overlap_bucket,
+    rank,
+    no_match: miss || ids.length === 0,
+    ids,
+    ok: true,   // this arm has no transport: the worker runs in-process
+  });
   if ((i + 1) % 50 === 0 || i + 1 === rows.length) {
     const n = i + 1;
     console.log(`  ${n}/${rows.length}  R@1 ${(hits[1] / n).toFixed(3)}  no_match ${(noMatch / n).toFixed(3)}`);
@@ -144,6 +157,7 @@ const summary = {
   no_match: noMatch / n,
   errors: 0,
   sources: Object.fromEntries(sources),
+  buckets: bucketRates(perQuery),
 };
 summary.target_met = summary['R@1'] >= 0.46 || summary.no_match <= 0.5;
 
@@ -152,6 +166,7 @@ console.log(`R@1 ${summary['R@1'].toFixed(3)}   R@3 ${summary['R@3'].toFixed(3)}
   + `R@5 ${summary['R@5'].toFixed(3)}   MRR ${summary.MRR.toFixed(3)}   `
   + `no_match ${summary.no_match.toFixed(3)}`);
 console.log(`corpus ${CORPUS.length} rows · cjk_fuse ${summary.arms.cjk_fusion} · sources ${JSON.stringify(summary.sources)}`);
+console.log(renderBuckets(summary.buckets));
 console.log(`target (R@1 >= 0.46 or no_match <= 0.50): ${summary.target_met ? 'MET' : 'NOT MET'}`);
 console.log('not comparable to the 2026-10-27 report: different corpus, one arm, ranking changed since');
 
