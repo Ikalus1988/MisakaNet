@@ -183,6 +183,65 @@ registration always allocated it.
 4. Keep the "nothing changed → exit 0" early return the script gives you for free. A no-change run
    must not open a pull request.
 
+## A cadence nothing enforces is a comment
+
+A `cron:` line is a **declaration**, not a delivery schedule. GitHub explicitly does not guarantee either
+the time or the count for public repositories, and on this repository the gap is not theoretical.
+
+Measured 2026-12-02 against `intake-batch-convert.yml`'s own run history (33 scheduled runs over 22.6
+days; the cron has been changed three times in that window, so the rates are per era):
+
+| Era | Declared | Runs | Delivered |
+|---|---|---|---|
+| until 2026-11-19 | weekly, Mondays 06:40 | 2 | — |
+| 2026-11-19 → 11-21 | every 6 h at :40 | 2 | — |
+| 2026-11-21 → now | **every 2 h at :40 — 12/day** | **28 over 10.8 days** | **2.58/day ≈ 22%** |
+
+And the times are not the ones the cron names: of 33 scheduled runs, **exactly one** landed at `:40`,
+and **none** at an even hour's `:40` — the only moment `40 */2 * * *` asks for. Median gap **9.9 h**,
+p90 **15.2 h**, and **0 of 32 gaps under 2 h**. What actually moves this workflow is
+`workflow_dispatch`: 8 in the last 24 h, against 2.58 scheduled runs a day.
+
+`auto-merge-sweep.yml` already carries the correction, written after the same surprise: *"in this
+repository `schedule` delivers far less often than it says: measured 2026-11-20 on the sweep itself,
+**2 runs in the first 14 hours** … A cadence nothing enforces is a comment."* Its
+`INTERVAL_MINUTES` nudge exists precisely because the cron cannot be trusted to keep the batch moving.
+
+**What to do instead**, in the order that costs least:
+
+1. **Read the run history, not the cron line.** `gh api repos/…/actions/workflows/<file>/runs?event=schedule&per_page=100`.
+   Note `gh run list` defaults to the newest 30 and the dispatches crowd the schedule out — asking
+   for the last few runs shows **two**, not thirty-three.
+2. **Never write a verification plan that ends in "wait for the next scheduled run."** With a median gap
+   of ten hours, that is waiting on a clock that is late by a working day; if it has to be observed,
+   observe it from the dispatch path that actually fires (`auto-merge-sweep.yml`'s nudge runs
+   `main`'s workflow file, so it does exercise a fix that has landed).
+3. **If something must happen every N minutes, make something that runs often do it** — a `workflow_run`
+   wake, or an interval check inside a workflow that is event-driven anyway. That is the shape the
+   nudge uses, and it is why the batch moves at all.
+
+## A silence that could mean anything
+
+A monitor that cannot say **"nothing happened"** is a monitor whose silence means nothing. There are
+three separate verdicts — took effect, did not take effect, and **no information** — and collapsing the
+third into either of the others has cost this repository real time:
+
+| Instance | The third verdict looked like | What it cost |
+|---|---|---|
+| The intake funnel stopped for three days (2026-11-30 → 12-02) | every run was `action_required`-held, so **no check-run was published at all** — a green-looking absence | three days of batches; it read as "passing" |
+| A test that is skipped — by a marker, a platform condition, or an early return | most runners report **success** | the suite is green about a case that never ran |
+| Every one of the eight Auto-Merge Gate skips | each ends in **`exit 0`**, so `audit` reports success | the gate "declined to act" is indistinguishable from "waiting"; see *A skip is silent* above |
+
+Reading the first one as *failing* would have been just as wrong as reading it as passing: it would
+have sent someone hunting a code regression that did not exist — the code was fine, the credential was
+not. Both misreadings are the same mistake.
+
+**So a new monitor or gate is not acceptable until it can express the third verdict.** Concretely: it must
+be able to fail on *"this did not run"*, not only on *"this ran and was wrong"*. The positive example in
+this repository is `ttfb.yml`'s *Open or close the one issue* step — it opens and closes the **same**
+issue, so the disappearance of the problem is reported too. The requirements for a scheduled monitor are
+listed in `docs/agents/repo-operations.md` (定时监控：三问之后还有三件).
+
 ## Proven live, twice, on 2026-09-23
 
 The mechanism was not written and assumed. It was run against this repository before it was given
