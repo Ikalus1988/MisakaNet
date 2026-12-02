@@ -1,14 +1,28 @@
 {
-  "generated_at": "2026-12-01T05:53:53.880825+00:00",
+  "generated_at": "2026-12-02T03:04:50.938872+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "feat(cindy-plugin): 1.5.34 —— 经验随检索结果回来，不再依赖那个难找的开关",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6049",
-      "timestamp": "2026-12-01T04:42:45Z",
+      "title": "feat(cindy-plugin): A 层记的是「改了哪几行」，不再只是一个文件路径",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6088",
+      "timestamp": "2026-12-01T17:38:42Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "feat(worker): KV 面板把「写入次数」与「不同键」分成两个字段（#2074 + #2075）",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6073",
+      "timestamp": "2026-12-01T14:33:54Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "feat(ci): a spam guard that fires without breaking the workflow it lives in (adopts #5976)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5983",
+      "timestamp": "2026-11-29T14:54:02Z",
       "source": "github"
     },
     {
@@ -106,30 +120,16 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6051",
-      "timestamp": "2026-12-01T05:22:53Z",
+      "title": "docs(maintainer): 根目录的过程工作表离开，只有它知道的两件事进 SOP",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6101",
+      "timestamp": "2026-12-02T01:14:58Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(lessons): the last non-ASCII lesson filename becomes ASCII, and its URL does not move",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6048",
-      "timestamp": "2026-12-01T05:08:03Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(data): 市场在售版本更新为社区 1.5.34（KV 已同步）",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6050",
-      "timestamp": "2026-12-01T04:56:40Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(data): 市场在售版本更新为社区 1.5.32（KV 已同步）",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6042",
-      "timestamp": "2026-12-01T02:31:55Z",
+      "title": "docs(participation): 修正「不需要账号」的说法，并挂到站点已经在链的 JOIN.md",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6079",
+      "timestamp": "2026-12-01T15:55:06Z",
       "source": "github"
     }
   ]
