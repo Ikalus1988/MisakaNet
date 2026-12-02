@@ -235,6 +235,34 @@ repository `schedule` delivers far less often than it says: measured 2026-11-20 
    wake, or an interval check inside a workflow that is event-driven anyway. That is the shape the
    nudge uses, and it is why the batch moves at all.
 
+### A workflow's wake-ups are not its executions
+
+`auto-merge-sweep.yml` fires on `workflow_run` — so every push to `main` wakes it — but the job carries
+`if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request'`. A push
+wakes it and the run instantly reports **`skipped`**. Counting runs therefore overstates how often the
+sweep actually *checks* anything, by roughly an order of magnitude on a busy night.
+
+Measured 2026-12-02, the full chain that moved the intake batch — worth keeping because every link is a
+condition someone would otherwise have to rediscover:
+
+```
+11:24:31Z  #6001 (release PR) commits 2eb6f98
+11:24:37Z  its `pull_request` runs start — incl. Lesson Quality Gate, PR Shape Guard, DCO Check,
+           three of the five workflows in the sweep's `workflow_run.workflows` list
+11:25:46Z  Auto-Merge Sweep starts (event=workflow_run, conclusion=success — it passed the `if`)
+11:26:17Z  "newest intake-batch-convert run is 123 min old (interval 120 min)"
+11:26:18Z  dispatched intake-batch-convert
+11:28:11Z  the batch pushes a new head, and its pull_request runs execute instead of being held
+```
+
+Two lessons, both about reading evidence rather than the mechanism:
+
+* **A `skipped` run is not a run.** `gh run list` shows it like any other; only `conclusion` separates
+  "woke up and declined" from "looked at the world".
+* **A run you did not see is not a run that did not happen.** The sweep that dispatched was not the one
+  an adjacent check had named minutes earlier — the listing was paginated, and the relevant run was on
+  the next page. Both mistakes were made in the same session, in opposite directions.
+
 ## A silence that could mean anything
 
 A monitor that cannot say **"nothing happened"** is a monitor whose silence means nothing. There are
