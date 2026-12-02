@@ -81,6 +81,39 @@ a silent strip is how the marker comes back.
 | `::error::… the title contains '[skip ci]'` | A new title copied an old commit subject | Drop the marker: the merge is *meant* to trigger the push workflows (mirrors, site rebuild) |
 | The push is refused with `GH013 … required status checks` | Something still pushes to `main` directly | Convert it to this mechanism — that is what this page is for |
 
+## The gate that arms it, and the six things that are easy to get wrong
+
+`pr-checks.yml`'s `audit` job ends by arming squash auto-merge for pull requests it trusts. It
+skips eight cases (a fork head, no token, `mergeable != true`, changes under the **root**
+`lessons/`, changes under `.github/workflows/`, the `autorelease:` label, a `release-please--*`
+branch, and a `[ ]` anywhere in the body). Everything below is about that gate rather than about
+`land_change.py`, and every item was measured on this repository.
+
+1. **Armed is not landed.** Arming needs the verdict PASS *and* none of the eight skips; landing
+   needs the five required checks green. Measured on #6123 (2026-12-02): armed `07:33:04Z`, the
+   `audit` job's own check-run completed `07:33:08Z`, merged `07:33:12Z`. The gate runs *inside*
+   the job that owns one of those checks, so **a pull request can be armed while CI is not all
+   green** — and once the last check arrives, it lands four seconds later.
+2. **`lessons/` means the repository root.** The skip is `grep -c "^lessons/"`. A pull request that
+   only touches `docs/lessons/**` does not trip it, even though CI treats both as lessons.
+3. **The unchecked-box test is a bare string count** — `grep -c "\[ \]"` over the body. Quoting
+   those four characters anywhere, including inside a fenced block, counts as an open item.
+4. **`edited` is not a trigger.** The workflow listens to `opened`, `synchronize` and `reopened`
+   only, so ticking the boxes afterwards re-runs nothing; and unticking one cannot disarm a merge
+   that is already armed.
+5. **Draft is a pause, not a disarm.** Nothing in `pr-checks.yml` reads `draft`, so every push while
+   draft arms it again, and `ready_for_review` is not among the triggers either — marking ready
+   re-runs no audit, so if the required checks are green by then the merge can land with no fresh
+   verdict. `gh pr ready <N> --undo` parks a pull request; it does not turn the gate off.
+6. **The gate must stay *after* the verdict, not before.** pytest inside `audit` is
+   `continue-on-error: true`, so it cannot fail the job on its own. What stops a red pull request is
+   the `Post Audit Report` step (`if: always()`): it recomputes `pytest_exit` into the verdict and
+   exits 1. Move the arming step above that one and it will arm red pull requests.
+
+To stop one that is already armed: `gh pr merge <N> --disable-auto`, or the GraphQL
+`disablePullRequestAutoMerge` mutation — the CLI and the UI both resolve to that mutation, and REST
+has no endpoint for it. Write access, or being the pull request's author, is required.
+
 ## What must **not** be converted
 
 One automated writer is deliberately still outside this mechanism, because a pull request would make
