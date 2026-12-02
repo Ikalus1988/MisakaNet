@@ -287,6 +287,17 @@ bump — any `pull_request` run of those five workflows — will do it, and thei
 why the funnel looked automatic on a busy night and would simply stop on a quiet week, and it is the same
 shape as the cron above: **the guard rail exists, but what trips it is unrelated to what it guards.**
 
+**This was observed, not argued.** On 2026-12-02 the newest batch run was `11:26:18Z`, so the 120-minute
+interval expired at `13:26:18Z`. The last sweep before that ran at `13:11:59Z` and correctly said
+`newest intake-batch-convert run is 105 min old (interval 120 min) — recent enough`. **After the threshold
+expired there were zero sweep runs for the next 35 minutes** — zero, not slow. Nothing was wrong: the
+schedule is sparse, no `pull_request` run of the five watched workflows happened in that window, and the
+batch therefore did not move. A quiet repository means a stalled intake flywheel, with every panel green.
+
+So the sentence to keep is not "the nudge moves the batch" but: **the batch waits for a stranger's pull
+request.** That is worth knowing before writing any verification plan that ends in "wait for the next
+nudge" — on a quiet night there is no next nudge, and nothing will say so.
+
 ## A silence that could mean anything
 
 A monitor that cannot say **"nothing happened"** is a monitor whose silence means nothing. There are
