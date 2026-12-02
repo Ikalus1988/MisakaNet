@@ -50,7 +50,14 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
           script: |
-            const { github, context } = require('./.github/scripts/detect-spam-comments.js');
+            // Only the function is required. `github` and `context` are **already declared** in the
+            // scope `actions/github-script` builds (`new AsyncFunction(..., "github", "context", …)`),
+            // so destructuring them here redeclares an identifier and the whole step dies at parse
+            // time: `SyntaxError: Identifier 'github' has already been declared`. Measured: this
+            // file failed **44 of its first 50 runs and succeeded on none**, i.e. the guard never
+            // fired once since it landed in #5983 — see tests/test_workflow_script_scope.py, which
+            // now refuses that shape for every workflow in this repository.
+            const { detectSpamComments } = require('./.github/scripts/detect-spam-comments.js');
             const isSpam = await detectSpamComments({
               github,
               context,
