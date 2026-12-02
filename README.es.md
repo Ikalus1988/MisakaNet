@@ -186,6 +186,28 @@ Son 267 consultas del pool de 300 entradas, no de las 650 completas; 33 entradas
 produjeron consulta, 2 peticiones semánticas fallaron, y el corpus de evaluación no se refrescó.
 → [informe completo](docs/benchmarks/retrieval-l1-267-2026-10-27.md)
 
+### Repetición 2026-12-02: las mismas 267 consultas contra el despliegue de hoy
+
+| brazo | qué es | R@1 | R@3 | R@5 | no_match |
+|---|---|---|---|---|---|
+| **Endpoint en vivo** | el `https://misakanet.org/mcp` actual: BM25 + fallback semántico + fusión CJK, corpus de 1200 filas | **0.667** | **0.734** | **0.749** | **0.041** |
+| **Léxico local** | el mismo handler sobre el corpus local, solo BM25 (sin Vectorize offline) | 0.356 | 0.382 | 0.393 | 0.506 |
+
+Contra el mismo objetivo (`R@1 ≥ 0.46` **o** `no_match ≤ 0.50`): el endpoint en vivo **cumple ambos**;
+el léxico local **no cumple ninguno**.
+
+**Ese 0.667 no se puede comparar con el 0.446 de arriba.** Cambiaron tres cosas a la vez: (1) el corpus
+pasa de un pool de evaluación de 300 entradas a 1200 filas; (2) el informe anterior tenía dos brazos
+(alternaba `MISAKANET_SEMANTIC` porque controlaba un worker `misakanet-eval` que **nunca se commiteó**,
+y en el worker en vivo esos dos interruptores son **de despliegue**, sin conmutador por petición, así
+que solo se puede medir un brazo); (3) el ranking cambió tres veces (de `b` 0.75 a 0.5, las lecciones
+sustituidas ya no superan a las vigentes, y llegó la fusión CJK).
+
+Lo que sí dice: **el 2026-12-02, el endpoint desplegado acertó la lección correcta en el puesto 1 para
+0.667 de estas 267 consultas, y no devolvió nada para el 4.1%.**
+Lo que no dice: cuánto mejoró la búsqueda desde octubre. Para eso hay que reconstruir primero la forma
+«dos brazos + un corpus + un interruptor». → [informe de la repetición](docs/benchmarks/retrieval-l1-267-2026-12-02.md)
+
 ### Qué cambió desde entonces: la compuerta, no el modelo
 
 La tabla anterior mide una configuración que producción ya no usa. Hasta el 2026-10-28 la ruta
