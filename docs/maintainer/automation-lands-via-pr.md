@@ -275,6 +275,18 @@ Two lessons, both about reading evidence rather than the mechanism:
   an adjacent check had named minutes earlier — the listing was paginated, and the relevant run was on
   the next page. Both mistakes were made in the same session, in opposite directions.
 
+**And the property that follows is worse than "it is event-driven".** The 120-minute interval expired at
+`11:22:59Z`; nothing happened until `11:24:37Z`, when an **unrelated** release pull request started its
+runs; the sweep woke on one of those and only then read the age. So the honest description is not *"the
+nudge fires when the batch is stale"* but:
+
+> **the nudge fires when the batch is stale *and* somebody happens to push to a pull request.**
+
+Nothing in this repository is trying to make intake batches move; a release, a typo fix, a dependency
+bump — any `pull_request` run of those five workflows — will do it, and their absence will not. That is
+why the funnel looked automatic on a busy night and would simply stop on a quiet week, and it is the same
+shape as the cron above: **the guard rail exists, but what trips it is unrelated to what it guards.**
+
 ## A silence that could mean anything
 
 A monitor that cannot say **"nothing happened"** is a monitor whose silence means nothing. There are
