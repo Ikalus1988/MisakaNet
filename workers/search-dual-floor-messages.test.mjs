@@ -83,7 +83,8 @@ test('the #2358 message names the query, the corpus, the collision rate and the 
     'the collision rate over the same corpus — the number that says whether this recurs');
   assert.match(text, /top domain="windows"/);
   assert.match(text, /"某个-threejs","permission-denied-fix"/);
-  assert.match(text, /1,200 rows on `main` and 1,230 on the batch branch/, 'points at the 1,200 vs 1,230 trap');
+  assert.match(text, /not the same file on a pull request branch as on `main`/,
+    'points at the same-path-two-checkouts trap without quoting a number that goes stale');
 });
 
 test('the decoy failure says the case has NOT expired, and the domain failure says it has', () => {
@@ -139,3 +140,45 @@ test('the bare messages that caused the confusion are gone from the bench', () =
     'the old floor message printed a bare hit count');
   assert.doesNotMatch(source, /is a windows lesson: \$\{JSON\.stringify\(ids\)\}/);
 });
+
+test('no message states a corpus row count as a literal', () => {
+  // Found the hard way. The `domain` message said "1,200 on `main` and 1,230 on the batch branch",
+  // and the next batch made the branch 1,231 — so one red printed `corpus=1,231` and then, two lines
+  // later, "1,230 on the batch branch". The module exists so that a count travels with the set it was
+  // counted from; a literal inside a message cannot be re-measured, while `corpus=` can.
+  //
+  // `describeRate`'s own examples are exempt on purpose: they are arguments, not statements about the
+  // corpus this run measured. The rule is about the messages.
+  const base = { query: 'q', ids: ['x'], corpusRows: 1231, mentions: 19, topDomain: 'windows' };
+  for (const kind of ['decoy', 'missing', 'domain']) {
+    const text = dualFloorMessage({ ...base, kind });
+    // Every standalone row count in the text must be the one we passed in, formatted.
+    // Only comma-formatted numbers, because `describeCorpus` always formats with separators: a
+    // comma-formatted number in a message is therefore a corpus claim by its shape. A bare
+    // `1231` would slip through, and that is the rule's stated limit rather than a hidden gap —
+    // plain 4-digit tokens are also years (`2026-09-27`) and issue numbers (`#2358`), and a rule
+    // that reddens on a citation teaches people to ignore it.
+    //
+    // Known limit, measured: a literal that happens to equal this run's count passes (mutation 2
+    // in the table below). Catching that needs the corpus size to be the *only* count the message
+    // is allowed to contain, which is a different rule and a much stricter one.
+    const counts = [...text.matchAll(/(\d{1,3}(?:,\d{3})+)/g)].map((m) => m[1]);
+    for (const count of counts) {
+      assert.equal(count, '1,231',
+        `${kind} message quotes ${count}, which is not this run's corpus — a stale literal reads as a `
+        + 'measurement (see the 1,230-in-a-1,231-corpus case this rule was written from)');
+    }
+  }
+});
+
+// Mutation table for the literal rule, measured 2026-12-02:
+//
+// | mutation | result |
+// |---|---|
+// | put "1,200 on `main` and 1,230 on the branch that reddened" back into the domain message | 1 failed |
+// | put back a literal that equals this run's count ("1,231 rows, the same as `main`") | **passes** — the rule's stated limit |
+// | an earlier version matching any 4-digit token | reddened on `#2358` and `2026-09-27` in the same message, i.e. on citations |
+// | an earlier version whose regex was written through a Python heredoc and lost its `` to backspace characters | passed everything, permanently — a test that could not fail |
+//
+// The third row is why the rule only looks at comma-formatted numbers; the fourth is why the file
+// prints the regex it uses rather than describing it.

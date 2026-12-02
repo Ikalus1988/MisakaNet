@@ -4,9 +4,10 @@
 //
 //   * The `#2358` assertion fired with `the answer … is a windows lesson: ["…"]` — a query, some ids,
 //     and no statement of **which corpus** answered. A reader then goes and measures the corpus
-//     themselves, and measures it on the wrong branch: `data/lessons.json` is 1,200 rows on `main` and
-//     1,230 on the batch branch that failed, because the branch regenerates the file. Same path, two
-//     different worlds, and the red named neither.
+//     themselves, and measures it on the wrong branch: `data/lessons.json` is regenerated on every
+//     pull request branch, so the same path holds different row counts in different checkouts (1,200
+//     on `main` and 1,230/1,231 on the batch branch, minutes apart). Same path, two different worlds,
+//     and the red named neither.
 //   * Three different numbers were quoted for "how big is the corpus" in one day — 1,238 files,
 //     1,200 rows, and `# pass 1252` from the test runner — because a bare count cannot say which set
 //     it was counted from. `# tests 1254 / # pass 1252 / # fail 1` balances (1254 − 1252 − 1 = 1), which
@@ -112,9 +113,11 @@ export function dualFloorMessage({ kind, query, ids, corpusRows, mentions, topDo
   }
   if (kind === 'domain') {
     return shared + `top domain=${JSON.stringify(topDomain)}. That domain assertion is a proxy that `
-      + 'has expired: it was exact against the 418-row corpus of 2026-09-27, and an on-topic sandbox '
-      + 'lesson now ranks first. Read the corpus row count above before changing it — the same case '
-      + 'measured 1,200 rows on `main` and 1,230 on the batch branch that first reddened (#6127).';
+      + 'has expired: it was exact against the corpus of 2026-09-27, and an on-topic sandbox lesson '
+      + 'now ranks first. Read `corpus=` above before changing it, and measure the same case on '
+      + '`main` too — `data/lessons.json` is not the same file on a pull request branch as on `main`, '
+      + 'so the two runs can disagree about how many rows exist while agreeing about the ranking '
+      + '(#6127).';
   }
   throw new TypeError(
     `dualFloorMessage needs kind of 'decoy' | 'missing' | 'domain', got ${JSON.stringify(kind)}: the `
