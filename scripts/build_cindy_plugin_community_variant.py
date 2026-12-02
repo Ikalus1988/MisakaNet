@@ -46,7 +46,7 @@ TARGET = REPO / ".cindy-plugin-community"
 #: The community channel's version line. Deliberately offset from the official one (1.6.x) so the
 #: two channels never take the same version slot on the same plugin id. Bump it when the community
 #: package is published; keep it below the official line.
-COMMUNITY_VERSION = "1.5.36"  # 1.5.15 / 1.5.28 被审核退回（版本号已烧掉）→ 这一版走 1.5.36
+COMMUNITY_VERSION = "1.5.37"  # 1.5.15 / 1.5.28 被审核退回（版本号已烧掉）→ 这一版走 1.5.36
 
 #: The community channel's own release story. The official package carries the official one.
 #: TODO（2026-11-29，用户决定「以后版本顺手带上」）：1.5.25 是带着旧文案提审的
@@ -54,13 +54,14 @@ COMMUNITY_VERSION = "1.5.36"  # 1.5.15 / 1.5.28 被审核退回（版本号已�
 #:  但那个工作流已经被删掉——发布者私钥只在本机，不能进 CI）。下一次提审时顺手改掉这一句，
 #: 不要为它单独提一个版本。源码里的文案已经是对的，这份文案是给已提审的 1.5.25 留的账。
 COMMUNITY_RELEASE_NOTES = (
-    '本机私有经验（A 层）升级为**记下了真实的改动**，不再只是一个文件路径。'
-    '此前一次 `edit` 落库的「当时的改法」就是那个文件路径——拿到路径的模型仍然不知道当初改了哪几行，'
-    'A 层最核心的承诺在这条链上是空的。现在优先记 `edit` 的改动内容（改后的那几行）、'
-    '`write` 写入的内容、补丁正文；只有命令行写操作（`sed -i`、重定向、`git apply`）才退回记命令，'
-    '那本来也是一条可复用的改法。旧条目不会被改写，但注入时会明说「当时动过这个文件（没有记下改动内容）」，'
-    '检索结果里也带 `approach_is_path_only`——不把一条路径假装成一条改法。'
-    '本机、不上传、保存前过滤凭据这些承诺一条没变。'
+    '一件真泄漏 + 一条写在说明书里的边界。'
+    '① **待点的卡不再无上限累积**：实测 500 次检索会在内部待点表里留下 500 条，一张上报卡存着完整参数'
+    '（约 3.1 KB）——宿主是常驻进程，这是一条真泄漏。现在有 50 条上限，且淘汰**先动本会话自己**的、'
+    '先丢便宜的检索卡，不会把一个会话正在等用户点的上报卡挤掉；票据表同样按会话公平淘汰。'
+    '② **A 层（本机私有经验）活不过一次卸载重装**这件事写进了说明书：它存在插件**实例**的私有目录里，'
+    '实例键是「从哪个通道装的」的函数，卸载删目录、换实例键换目录。插件拦不住（它只能写宿主给的 data 根），'
+    '所以这是写在说明书里的边界，并给出真机判据：先快照、卸载重装后再核对，'
+    '退出码 0=没丢、2=没了、3=被重置。'
     '**从市场装的版本会自动更新；从 .cindy 文件装的会在插件里收到更新提示**。版本号继续与官方通道错开。'
 )
 

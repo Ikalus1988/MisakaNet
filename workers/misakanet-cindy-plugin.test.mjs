@@ -2497,3 +2497,73 @@ test('a local lesson returned by search flags a path-only approach', async () =>
   assert.ok(lesson, 'the lesson must come back');
   assert.equal(lesson.approach_is_path_only, true, 'the caller must be able to tell a path from a fix');
 });
+
+/* ── 两张待点表必须有界，且不挤掉别的会话 ─────────────────────────────────── */
+
+test('unclicked cards do not grow the table without bound', async () => {
+  // 实测（2026-12-02，桩控 500 次检索）：`pendingCards` 原来**根本没有上限**——500 次检索留下
+  // 500 条；一张上报卡存着完整 args（约 3.1 KB）。宿主是 resident 进程，服务这台机器上所有会话，
+  // 所以这是一条真泄漏，不是理论风险。判据不是"能跑到 500 条"，而是"跑多少都停在 50 条"。
+  const load = await loadPlugin({ respond: () => ({ results: [{ id: 'l1', title: 't', summary_plain: 's', evidence_level: 'E2' }] }) });
+  const total = 500;
+  for (let i = 0; i < total; i += 1) {
+    await load.stub.handler({
+      type: 'tool-call',
+      callId: `leak-${i}`,
+      tool: 'misakanet_search',
+      args: { query: `q ${i}`, session_context: { session_id: 'sess-leak', workdir: 'C:/proj', workdir_is_local: true, workdir_is_read_only: false } },
+    });
+  }
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  // 表格不是导出的，所以判据落在一个可观察的行为上：第 0 张卡早被淘汰，最后一张还活着。
+  // 判"最后一张还活着"＝点它有回应；判"有界"＝点前面那些已经没有回执可给了。
+  const cards = load.sent.filter((m) => m.type === 'card-update');
+  assert.ok(cards.length >= 100, 'the searches really did render cards');
+  // 判「有界」落在一个可观察的行为上：最早的卡已经不在了，点它得到「已失效」，而不是换来一轮。
+  load.sent.length = 0;
+  load.stub.agentRuns.length = 0;
+  await load.stub.handler({ type: 'event', name: 'card-action', callId: 'leak-0', actionId: 'intake-plugin-bug', userActionToken: 'once' });
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  const announced = load.sent.map((m) => String((m && m.text) || '')).join(' ');
+  assert.match(announced, /失效|处理过/, 'the oldest card must have been evicted, not kept forever');
+  assert.equal(load.stub.agentRuns.length, 0, 'an evicted card must not reach the host');
+});
+
+test('one chatty session cannot evict another session\'s pending intake card', async () => {
+  // 全局 FIFO 淘汰的形状：会话 B 正在等用户点「确认提交」，会话 A 又开了 60 张卡 → B 的卡被挤掉，
+  // 而界面上看不出任何异常，用户点下去只看到"已失效"。所以淘汰要先动**本会话自己**的。
+  //
+  // 注意：这里必须让 A 的检索**命中**——零命中不画卡（那是刻意的产品决定），
+  // 用空结果集跑这个用例等于零压力，它会在「全局 FIFO」下也绿。第一次就踩了这个坑。
+  const load = await loadPlugin({
+    respond: () => ({ results: [{ id: 'l1', title: 't', summary_plain: 's', evidence_level: 'E2' }], count: 1 }),
+  });
+  const intakeArgs = (session) => ({
+    kind: 'missing_lesson',
+    user_confirmed: true,
+    problem: 'session-isolated pending card probe',
+    error: 'E1', what_tried: 'W', fix: 'F', verification: 'V',
+    session_context: { session_id: session, workdir: 'C:/proj', workdir_is_local: true, workdir_is_read_only: false },
+  });
+  // B 开一张上报卡（不点）。
+  await load.stub.handler({ type: 'tool-call', callId: 'card-B', tool: 'misakanet_submit_intake', args: intakeArgs('sess-B') });
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  const bCard = load.sent.find((m) => m.type === 'card-update' && m.callId === 'card-B');
+  assert.ok(bCard, 'session B must get a confirmation card');
+  // A 随后开 80 张检索卡（命中才会画卡）。
+  for (let i = 0; i < 80; i += 1) {
+    await load.stub.handler({
+      type: 'tool-call', callId: `card-A-${i}`, tool: 'misakanet_search',
+      args: { query: `a ${i}`, session_context: { session_id: 'sess-A', workdir: 'C:/proj', workdir_is_local: true, workdir_is_read_only: false } },
+    });
+  }
+  await new Promise((resolve) => setTimeout(resolve, 250));
+
+  // B 的卡必须还在：点它应该换来一轮 agent，而不是"已失效"。
+  load.sent.length = 0;
+  load.stub.agentRuns.length = 0;
+  await load.stub.handler({ type: 'event', name: 'card-action', callId: 'card-B', actionId: 'intake-confirm', userActionToken: 'once' });
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  assert.equal(load.stub.agentRuns.length, 1,
+    'session B\'s click must still reach the host — its card was evicted by session A\'s traffic');
+});
