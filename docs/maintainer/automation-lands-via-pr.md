@@ -72,6 +72,42 @@ suppresses the *pull request's own* runs, so the required checks would not repor
 request could never merge. `land_change.py` refuses such a title instead of stripping it, because
 a silent strip is how the marker comes back.
 
+## A skip is silent, and that is the expensive part
+
+Every one of the eight skip conditions ends in `exit 0`. So when the gate declines to arm a pull
+request, `audit` still reports **success** — there is nothing red to look at, and the only trace is one
+echoed line inside a green job. "Arming was skipped" and "waiting for the required checks" are
+indistinguishable on every panel this repository has.
+
+Measured on #6125 (2026-12-02, a docs-only PR): the gate printed
+
+```
+Unchecked AC items: 1
+AC not all checked. Skipping.
+```
+
+at `09:40:24Z` and exited 0. The cause was the PR body quoting the four characters `[ ]` unescaped —
+the very rule in point 3 above, broken while *describing* that rule. The pull request then sat with
+`autoMergeRequest: null` and `BLOCKED`/`UNSTABLE` for forty minutes while two of us read it as "still
+waiting on CI". The required checks had been green the whole time.
+
+**Telling the two states apart**, cheapest first:
+
+```bash
+# 1. Is anything armed at all? `null` + a green `audit` means it was skipped, not pending.
+gh pr view <N> --json autoMergeRequest,mergeStateStatus
+
+# 2. What did the gate actually print? (The last line before its `exit 0` names the skip.)
+gh run list --workflow pr-checks.yml --limit 1 --json databaseId --jq '.[0].databaseId'
+gh run view <id> --log | grep -E 'Unchecked AC items|Skipping|Auto-merge enabled'
+
+# 3. Test the likeliest skip directly — it costs a second, and the other two can only narrow it down.
+gh pr view <N> --json body --jq .body | grep -c '\[ \]'
+```
+
+A body that quotes those four characters never arms — including inside a fenced block, and including
+while documenting the rule itself.
+
 ## Reading a red run
 
 | Symptom | Cause | What to do |
@@ -80,6 +116,7 @@ a silent strip is how the marker comes back.
 | The pull request exists but the required checks never appear | The branch was pushed with `GITHUB_TOKEN` | Re-run the job with `secrets.SHELDON_PAT` |
 | `::error::… the title contains '[skip ci]'` | A new title copied an old commit subject | Drop the marker: the merge is *meant* to trigger the push workflows (mirrors, site rebuild) |
 | The push is refused with `GH013 … required status checks` | Something still pushes to `main` directly | Convert it to this mechanism — that is what this page is for |
+| The pull request is green, unarmed, and nothing says why | A skip fired — each of the eight ends in `exit 0`, so `audit` stays green | See *A skip is silent* above: count `[ ]` in the body, then read the gate's log line |
 
 ## The gate that arms it, and the six things that are easy to get wrong
 
