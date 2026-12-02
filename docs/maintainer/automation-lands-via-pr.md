@@ -289,14 +289,33 @@ shape as the cron above: **the guard rail exists, but what trips it is unrelated
 
 **This was observed, not argued.** On 2026-12-02 the newest batch run was `11:26:18Z`, so the 120-minute
 interval expired at `13:26:18Z`. The last sweep before that ran at `13:11:59Z` and correctly said
-`newest intake-batch-convert run is 105 min old (interval 120 min) — recent enough`. **After the threshold
-expired there were zero sweep runs for the next 35 minutes** — zero, not slow. Nothing was wrong: the
-schedule is sparse, no `pull_request` run of the five watched workflows happened in that window, and the
-batch therefore did not move. A quiet repository means a stalled intake flywheel, with every panel green.
+`newest intake-batch-convert run is 105 min old (interval 120 min) — recent enough`.
+
+Then the threshold sat expired for **39 minutes**, and the two halves of that wait are worth separating:
+
+| Window | Sweep runs | Of those, runs that actually looked |
+|---|---|---|
+| `13:26:18Z` → `14:05:15Z` | 3 | **0** for the first 39 min, then 1 |
+| the two at `14:04:23Z`, `14:04:41Z` | 2 | **0** — both `skipped`, woken by a push to `main`, which the job's `if:` declines |
+| `14:05:15Z` | 1 | **1** — it read `159 min old` and dispatched |
+
+So the honest count is not "zero runs"; it is **"runs appeared and did nothing"**, which is the worse
+failure because it looks like activity. A listing that counts runs reports `3` where the number of checks is
+`1`. Use the conclusion, not the count:
+
+```bash
+gh api "repos/…/actions/workflows/auto-merge-sweep.yml/runs?per_page=50"   --jq '[.workflow_runs[]|select(.created_at>"2026-12-02T13:26:18Z")|select(.conclusion!="skipped")]|length'
+```
+
+**And what ended the wait is the part to remember.** The run that finally dispatched was woken by
+`pull_request` activity on **an unrelated documentation pull request** — the one that added this paragraph.
+Nobody was trying to move the batch; somebody was editing a file. That is the property in one sentence, and
+it is not a metaphor: the flywheel advanced because a stranger pushed prose.
 
 So the sentence to keep is not "the nudge moves the batch" but: **the batch waits for a stranger's pull
 request.** That is worth knowing before writing any verification plan that ends in "wait for the next
-nudge" — on a quiet night there is no next nudge, and nothing will say so.
+nudge" — on a quiet night there is no next nudge, and on a busy one the nudge may be woken by something that
+declines to look.
 
 ## A silence that could mean anything
 
