@@ -43,6 +43,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           fetch-depth: 0
+          # **No persisted credentials, because this workflow pushes with its own token** — and a
+          # branch pushed with `GITHUB_TOKEN` gets no *executable* `pull_request` runs. They are
+          # created and held as `action_required`, so not one check-run is published, the five
+          # required checks never report, and the pull request sits `BLOCKED` forever while every
+          # run says `success`. Measured on this workflow: the 2026-11-30 batch's pushes at 16:05Z
+          # and later are held, the 12-02 batch's 00:59 run (whose pull request was *opened* through
+          # `gh` with the PAT) executed. Nothing was red for three days and 0 batches merged after
+          # #5978 (2026-11-29T12:42:24Z).
+          #
+          # The two credentials do not coexist, which is why this has to be `false` rather than
+          # "leave it and add the PAT later": `actions/checkout` writes
+          # `http.https://github.com/.extraheader` into the local git config, and a later
+          # `git -c http.extraheader=…` *appends* a second Authorization header instead of replacing
+          # it — the server uses the checkout's. That is measured, not theorised: 2026-09-19 in
+          # `auto-sync-prs.yml`, where the runs created by the push carried `actor=github-actions[bot]`
+          # while the workflow believed it was the PAT.
+          persist-credentials: false
 
       - name: Setup Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
@@ -135,8 +152,19 @@ jobs:
         if: steps.changed.outputs.any == 'true'
         env:
           GH_TOKEN: ${{ secrets.SHELDON_PAT }}
+          # The same token again, for `git`. It is a separate variable on purpose: `GH_TOKEN` is read
+          # by `gh` from the environment, while the push below has to put it into a header.
+          SHELDON_PAT: ${{ secrets.SHELDON_PAT }}
         run: |
           set -euo pipefail
+          # Loud, not a skip. A batch pushed with `GITHUB_TOKEN` looks healthy and is not: its runs
+          # arrive held as `action_required` (see the checkout step for the measurement), no check-run
+          # is ever published, and the only symptom is a queue that does not shrink — the signal
+          # nobody watches. Failing here costs one red run instead of days of silence.
+          if [ -z "${SHELDON_PAT:-}" ]; then
+            echo "::error::SHELDON_PAT is empty. A batch branch pushed with GITHUB_TOKEN gets no runnable pull_request workflows (they arrive held as action_required), so its pull request can never merge and nothing is reported red. Set the secret and re-run; do not fall back to GITHUB_TOKEN."
+            exit 1
+          fi
           BRANCH="intake-batch/$(date -u +%Y-%m-%d)"
           git config user.name "misakanet-intake-bot"
           git config user.email "bot@misakanet.dev"
@@ -155,7 +183,17 @@ jobs:
           # 43885216486), each time after the lessons and the derived files were already committed.
           # `--force-with-lease` is not enough here: the workflow never fetches that branch, so the
           # lease has no expected value to compare against and the push stays rejected.
-          git push --force -u origin "$BRANCH"
+          #
+          # The token travels in a git config header rather than in a remote URL: a token in a URL
+          # shows up in error output, and secret scanners (rightly) flag the pattern. `-c` puts it on
+          # this one command and writes nothing to `.git/config`.
+          #
+          # `credential.helper=` clears the helper chain for this command too, so "the secret is
+          # missing or was renamed" fails loudly ("could not read Username") instead of quietly
+          # falling back to a stored credential — that fallback is the whole bug this step is fixing,
+          # and leaving it reachable means the next rename brings the silent version back.
+          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$SHELDON_PAT" | base64 -w0)"
+          git -c credential.helper= -c http.extraheader="$AUTH_HEADER" push --force -u origin "$BRANCH"
           # Idempotent on purpose: a re-run on the same day force-pushes the same branch, so the pull
           # request already exists and `gh pr create` would fail the job *after* the lessons and the
           # derived files are committed — measured 2026-11-16 (run 43890245556): the content landed,
