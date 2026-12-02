@@ -192,6 +192,11 @@ jobs:
           # missing or was renamed" fails loudly ("could not read Username") instead of quietly
           # falling back to a stored credential — that fallback is the whole bug this step is fixing,
           # and leaving it reachable means the next rename brings the silent version back.
+          #
+          # **Do not add `set -x` or `GIT_TRACE` to this step.** GitHub's secret masker only masks the
+          # literal PAT; the base64 form in `$AUTH_HEADER` is not covered by it, and `set -x` would
+          # print the whole header. git never echoes `http.extraheader` by itself, so the step is quiet
+          # as long as nobody turns tracing on while debugging it.
           AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$SHELDON_PAT" | base64 -w0)"
           git -c credential.helper= -c http.extraheader="$AUTH_HEADER" push --force -u origin "$BRANCH"
           # Idempotent on purpose: a re-run on the same day force-pushes the same branch, so the pull
