@@ -108,6 +108,21 @@ gh pr view <N> --json body --jq .body | grep -c '\[ \]'
 A body that quotes those four characters never arms — including inside a fenced block, and including
 while documenting the rule itself.
 
+**Order the two questions, or you will misread one as the other.** "Still running CI" and "skipped" also
+look identical (`BLOCKED`), so:
+
+1. **Is it finished?** `gh pr checks <N>` — any `pending` row means the answer is *not yet*, not *no*.
+2. **Only once nothing is pending:** `autoMergeRequest: null` with a green `audit` means a skip fired.
+
+Asked in the other order, `pending` gets classified as `skipped`, which is the same mistake this whole
+section is about — reading an absence as a verdict.
+
+**And do not read `auto_merge` off the pull request.** After a merge that field still holds what was
+used, so it answers "was it ever armed" rather than "is it armed now". The authoritative record is the
+timeline: `gh api repos/OWNER/REPO/issues/<N>/timeline --jq '.[]|select(.event=="auto_squash_enabled" or .event=="merged")|{event,created_at}'`.
+Both events present is the fingerprint of the gate having landed it; `merged` alone means a person did.
+That distinction is not cosmetic — it decides whether a wrong merge was the automation's fault.
+
 ## Reading a red run
 
 | Symptom | Cause | What to do |
