@@ -309,6 +309,31 @@ this repository is `ttfb.yml`'s *Open or close the one issue* step — it opens 
 issue, so the disappearance of the problem is reported too. The requirements for a scheduled monitor are
 listed in `docs/agents/repo-operations.md` (定时监控：三问之后还有三件).
 
+### Four shapes of the same failure, and where to look for each
+
+The three rows above are one family, and it has a fourth member that is the most expensive of them all.
+What they share is not just "the output is misread" — it is that **their normal state cannot be told
+apart from their failed state, unless you go and fetch something the mechanism does not write about
+itself.** That is the actionable half: each row names where the counter-evidence actually lives.
+
+| Shape | How it looks normal | Why that is not evidence | Where to look instead |
+|---|---|---|---|
+| **Skipped** | the check is **green** (`exit 0` on every skip path) | "declined to act" and "acted correctly" are the same colour | the gate's own log line, and the field it decided on — not the check's colour |
+| **Not delivered** | **no panel at all** — a `cron:` that did not fire writes nothing | a schedule that never ran and one that passes every time both produce silence | the run history of that workflow, filtered by event, and the **age** of the newest run |
+| **Filtered** | the run **exists but is empty** (`skipped` before any job) | a workflow woken and a workflow declined-to-run are one row each in the listing | the job's own `if:` / conclusion, plus the event that woke it |
+| **Represented** | **red — but red on the wrong thing** | a proxy that has expired still fires, and a red is *more* trusted than a green | replay the case the guard was written for, and check the guard still rejects *that* |
+
+The fourth is the dangerous one because **its red gets "fixed"**. Somebody sees a red on an assertion
+that no longer describes the property, and the two cheapest repairs — widen the assertion so the case
+passes, or remove the case that triggers it — are exactly the two moves that dismantle the guard's real
+value. A green invites attention; a red invites an edit. See #6127 for a live one: the guard's *first*
+half (the decoy is not returned) still holds, its *second* half tests a proxy that expired, and both
+cheap repairs would have deleted the half that still works.
+
+**The test for all four is the same question**: if this thing stopped working, what would I look at, and
+is that thing written down anywhere by the mechanism itself? If the answer is "the mechanism's own
+report", there is no test yet.
+
 ## Proven live, twice, on 2026-09-23
 
 The mechanism was not written and assumed. It was run against this repository before it was given
