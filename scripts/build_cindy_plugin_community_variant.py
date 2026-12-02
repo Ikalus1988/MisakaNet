@@ -46,7 +46,7 @@ TARGET = REPO / ".cindy-plugin-community"
 #: The community channel's version line. Deliberately offset from the official one (1.6.x) so the
 #: two channels never take the same version slot on the same plugin id. Bump it when the community
 #: package is published; keep it below the official line.
-COMMUNITY_VERSION = "1.5.37"  # 1.5.15 / 1.5.28 被审核退回（版本号已烧掉）→ 这一版走 1.5.36
+COMMUNITY_VERSION = "1.5.38"  # 1.5.15 / 1.5.28 被审核退回（版本号已烧掉）→ 这一版走 1.5.36
 
 #: The community channel's own release story. The official package carries the official one.
 #: TODO（2026-11-29，用户决定「以后版本顺手带上」）：1.5.25 是带着旧文案提审的
@@ -54,16 +54,19 @@ COMMUNITY_VERSION = "1.5.37"  # 1.5.15 / 1.5.28 被审核退回（版本号已�
 #:  但那个工作流已经被删掉——发布者私钥只在本机，不能进 CI）。下一次提审时顺手改掉这一句，
 #: 不要为它单独提一个版本。源码里的文案已经是对的，这份文案是给已提审的 1.5.25 留的账。
 COMMUNITY_RELEASE_NOTES = (
-    '一件真泄漏 + 一条写在说明书里的边界。'
-    '① **待点的卡不再无上限累积**：实测 500 次检索会在内部待点表里留下 500 条，一张上报卡存着完整参数'
-    '（约 3.1 KB）——宿主是常驻进程，这是一条真泄漏。现在有 50 条上限，且淘汰**先动本会话自己**的、'
-    '先丢便宜的检索卡，不会把一个会话正在等用户点的上报卡挤掉；票据表同样按会话公平淘汰。'
-    '② **A 层（本机私有经验）活不过一次卸载重装**这件事写进了说明书：它存在插件**实例**的私有目录里，'
-    '实例键是「从哪个通道装的」的函数，卸载删目录、换实例键换目录。插件拦不住（它只能写宿主给的 data 根），'
-    '所以这是写在说明书里的边界，并给出真机判据：先快照、卸载重装后再核对，'
-    '退出码 0=没丢、2=没了、3=被重置。'
-    '**从市场装的版本会自动更新；从 .cindy 文件装的会在插件里收到更新提示**。版本号继续与官方通道错开。'
+    '**恢复「第 20 轮起每 10 轮提醒沉淀」——但注入 agent 上下文，不再弹给人看。**'
+    '`CHECKPOINT_AT = 20` / `CHECKPOINT_EVERY = 10` 一直写在代码里却从未被引用：原来那条提醒是 toast，'
+    '2026-11-30 按外部评审删掉了（理由对：toast 是给人看的，而那句话是写给 AI 的），删完没有替代——'
+    '失败提醒只说「先查一次」，零命中提醒的前置是「这一轮真查过」，而 agent 完全可以整轮不查'
+    '（真机读数：24 个会话里只有 1 个 searched=true）⇒ 安装器给其它宿主都装了这个钩子，这里等于没有。'
+    '现在：轮次从 did-turn-end 数，第 20 轮起每满 10 轮在**下一次装配上下文时**注入提醒；'
+    '钩子里不写盘不联网（3 秒预算、超时三次熔断），水位线在内存推进、下一次轮末落盘，'
+    '崩溃最坏多提醒一次。失败提醒与轮次检查点是两个 block id。'
+    '同时修安装器两处口径：规则块第 6 条的 kind 写错了（已解决的应是 new_lesson_candidate，'
+    '不是 missing_lesson），以及对 Cindy 现在会印出项目侧那一步（它读工作目录的 AGENTS.md / CLAUDE.md，'
+    '与 Cursor 等五个目标同形）。'
 )
+
 
 #: The three substitutions, as (label, file, pattern, replacement).
 SUBS = [

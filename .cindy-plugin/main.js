@@ -21,7 +21,7 @@ const FETCH_TIMEOUT_MS = 45000;
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.6.27';
+const PLUGIN_VERSION = '1.6.28';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -1476,6 +1476,31 @@ const CHECKPOINT_STATE_FILE = 'checkpoint.json';
 const CHECKPOINT_AT = 20;
 const CHECKPOINT_EVERY = 10;
 
+/**
+ * 该不该在这一次上下文装配时提醒「现在做一次会话沉淀」？
+ *
+ * 这两个常量从 1.5.0 就写在这里，但一直**没有被任何代码引用**——原来那条「每 N 轮提醒」是通过
+ * `notify()` 弹给人看的 toast，2026-11-30 按外部评审删掉了（受众错了：那句话是写给 AI 的）。
+ * 删掉之后，Cindy 侧就再没有任何「到点提醒沉淀」的机制，而安装器对其它宿主都装了这个钩子。
+ *
+ * 现在改成注入 agent 上下文（受众对），并且只依赖轮末已经落盘的那个 turns：
+ * 水位线（lastPromptedTurn）是单调时钟，钩子只读它、只在内存里推进，下一轮的轮末一起落盘。
+ * 崩溃时最坏的结果是**多提醒一次**（at-least-once）——比漏一次好，且不需要写盘。
+ *
+ * 返回 { due, turn }；due 为真时调用方负责把 lastPromptedTurn 推到 turn。
+ */
+function checkpointDue(session) {
+  const turn = Number(session && session.turns) || 0;
+  if (turn < CHECKPOINT_AT) return { due: false, turn };
+  const last = Number(session.lastPromptedTurn) || 0;
+  // 第一次到点之后，每次都要满 CHECKPOINT_EVERY 轮；不靠取模，因为重提醒要能自愈。
+  const gap = last ? CHECKPOINT_EVERY : CHECKPOINT_AT;
+  if (turn - last < gap) return { due: false, turn };
+  // 刚提醒过又没推进（例如宿主重放了同一轮）就不要重复注入。
+  if (turn === last) return { due: false, turn };
+  return { due: true, turn };
+}
+
 // 轮次计数的权威副本在内存里，私有目录文件只用于跨重启延续。
 let checkpointStateCache = null;
 //: 读到一个写了一半的状态文件：先别写（别用内存里的东西去覆盖那个可能是好的文件）。
@@ -2491,8 +2516,12 @@ function handleComposeContext(msg) {
     // 现在：一次失败提醒一次；**又发生了新的失败**才再提醒。
     const wantReminder = failures.length > 0 && searchDue && !agentSearched && session.nudgeInjected !== true;
     const wantOffer = Boolean(offerText);
+    // 轮次 checkpoint：到点提醒 agent 做一次会话沉淀。受众对——注入的是 agent 上下文，不是 UI。
+    // 只读 session.turns 与 lastPromptedTurn（两个都在轮末落过盘），这里不写盘、不联网。
+    const checkpoint = checkpointDue(session);
+    const wantCheckpoint = checkpoint.due && session.checkpointPending !== checkpoint.turn;
     const memoryText = buildMemoryBlock(session, asString(data.text));
-    if (!wantReminder && !wantOffer && !memoryText) {
+    if (!wantReminder && !wantOffer && !wantCheckpoint && !memoryText) {
       answer('allow');
       return;
     }
@@ -2505,8 +2534,22 @@ function handleComposeContext(msg) {
       // 这条失败已经提醒过一次了（新的失败会重新武装它）。同样只改内存，轮末再落盘。
       session.nudgeInjected = true;
     }
+    if (wantCheckpoint) {
+      // 同上：只改内存。轮末那次 writeCheckpointState 会把水位线带下去。
+      session.lastPromptedTurn = checkpoint.turn;
+      session.checkpointPending = checkpoint.turn;
+    }
     const blocks = [];
     const lines = [];
+    const checkpointLines = [];
+    if (wantCheckpoint) {
+      checkpointLines.push('[MisakaNet 检查点] 这个会话已经走得够长了（第 ' + checkpoint.turn + ' 轮）。');
+      checkpointLines.push('现在顺手做一次会话沉淀，但**不要打断用户当前的任务**：');
+      checkpointLines.push('  1) 挑出本会话里真正值得复用的「失败→根因→修复→验证」；门槛是能泛化、有可跑判据；');
+      checkpointLines.push('  2) 先搜一次确认语料里没有重复（有就引用它的 id，别另写一篇）；');
+      checkpointLines.push('  3) 确实值得就告诉用户「我这轮有一条值得沉淀的经验，要不要发出去」，');
+      checkpointLines.push('     **用户明确同意后**再提交；不值就不提。');
+    }
     if (wantReminder) {
       lines.push('[MisakaNet] 上一轮有工具调用失败。在**动手或重试之前**先查一次已有教训（盲目重试就是重复犯错）：');
       lines.push('  misakanet_search(query=' + JSON.stringify(failures[failures.length - 1].text) +
@@ -2524,6 +2567,9 @@ function handleComposeContext(msg) {
         ' → 取全文 misakanet_get_lesson(id=' + JSON.stringify(hit.id) + ')。');
     }
     if (lines.length) blocks.push({ id: 'misakanet-failure-nudge', text: wrapInjectedContext(lines.join('\n')) });
+    if (checkpointLines.length) {
+      blocks.push({ id: 'misakanet-turn-checkpoint', text: wrapInjectedContext(checkpointLines.join('\n')) });
+    }
     // A 层：你自己上次的排障经验（本地私有，不上传）。
     if (memoryText) blocks.push({ id: 'misakanet-local-memory', text: wrapInjectedContext(memoryText, MEMORY_INJECT_MAX + 800) });
     answer('context', blocks);
@@ -2595,15 +2641,17 @@ async function handleTurnEnd(msg) {
   /*
    * 这里原本有一条「每 N 轮提醒沉淀」的 toast，已删除（2026-11-30，采纳外部评审意见）。
    *
-   * 理由：toast 是给人看的 UI，而那句话是写给 AI 的指令（`misakanet_submit_intake` /
-   * `new_lesson_candidate` / `proposal`）——受众错了。而且它跟当前上下文无关：路径 A（失败后
-   * 提醒 AI 查库）与路径 B（零命中时 AI 顺口问一句要不要沉淀）已经覆盖了真正值得沉淀的时刻，
-   * 再按轮次定时弹，只会让人想关掉插件。
+   * 理由是对的：toast 是给人看的 UI，而那句话是写给 AI 的指令——受众错了。
+   * 但**删掉之后没有替代**，于是 Cindy 侧再没有任何「到点提醒沉淀」的机制：路径 A（失败后
+   * 提醒查库）只说「先查一次」，路径 B（零命中后问要不要沉淀）的前置是「这一轮真查过」，
+   * 而 agent 完全可以整轮不查（真机读数：24 个会话里只有 1 个 searched=true）。
    *
-   * 如果将来要恢复，必须先满足三条：只在「本轮确实发生过未命中的报错」时触发、不含任何内部
-   * 工具名或枚举值、一句话不超过 20 字。
+   * 现在走 checkpointDue()：“注入 agent 上下文”是受众正确的位置，而不是再弹一条 UI。
+   *
+   * **水位线不在这里推进**：这一写发生在每一轮末，而到点判定必须留到下一次上下文装配时
+   * 才算数（在那里才真的注入）。第一版把两个位置搞反了，结果到点那一轮的 checkpointDue
+   * 在装配时已经算成 false——注入永远不发生，而单元测试恰好抓到了它。
    */
-
 }
 
 /**
