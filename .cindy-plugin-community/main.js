@@ -21,7 +21,7 @@ const FETCH_TIMEOUT_MS = 45000;
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.5.36';
+const PLUGIN_VERSION = '1.5.37';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -913,25 +913,71 @@ async function announce(text) {
  * 15 分钟、一次即废；没有票就一个请求都不发。
  */
 const TICKET_TTL_MS = 15 * 60 * 1000;
-//: callId → { args, at, clicked }：卡片供在哪次调用上，以及这次点击是不是已经处理过。
+//: callId → { args, at, clicked, session }：卡片供在哪次调用上、属于哪个会话，
+//: 以及这次点击是不是已经处理过。
 const pendingCards = new Map();
-//: ticket → { fingerprint, at }
+//: ticket → { fingerprint, at, session }
 const pendingTickets = new Map();
+
+/* 两张表都是 **resident 进程里的全局 Map**：一个插件进程服务这台机器上的所有会话。
+ * 所以它们必须同时满足三件事，缺一件就会出问题：
+ *
+ *   1. **有界**。实测（2026-12-02，桩控 500 次检索）：原来 `pendingCards` **根本没有上限**，
+ *      500 次检索留下 500 条；一张上报卡存着完整 `args`（约 **3.1 KB**）。长时间不重启的宿主上
+ *      这是一条真泄漏，不是理论风险。
+ *   2. **淘汰按会话公平**。全局 FIFO 会让一个聊天奋的会话把另一个会话“正在等用户点”的卡挤掉，
+ *      而日历上看不出任何异常——用户点下去只看到“已失效”。所以淘汰先动**本会话自己**的。
+ *   3. **先丢便宜的**。检索卡的 args 是 null（丢了只损失一个“反馈问题”按钮）；上报卡存着待公开
+ *      原文（丢了要用户重新确认一次）。所以同会话内先淘汰检索卡。
+ */
+const PENDING_CARD_CAP = 50;
+const PENDING_TICKET_CAP = 50;
+
+/** 这个 Map 里属于 `session` 的键，按插入顺序（旧→新）。 */
+function keysOfSession(map, session) {
+  const mine = [];
+  for (const [key, entry] of map) {
+    if (asString(entry && entry.session) === asString(session)) mine.push(key);
+  }
+  return mine;
+}
+
+/** 超过上限时淘汰一个：先本会话、再全局；本会话内先动检索卡（args 为空）、再按旧→新。 */
+function evictOne(map, session) {
+  const own = keysOfSession(map, session);
+  for (const key of own) {
+    if (!map.get(key).args) {
+      map.delete(key);
+      return;
+    }
+  }
+  if (own.length) {
+    map.delete(own[0]);
+    return;
+  }
+  map.delete(map.keys().next().value);
+}
 
 function canRunAgent() {
   return !!(typeof cindy === 'object' && cindy && cindy.agent && typeof cindy.agent.run === 'function');
 }
 
 /** 一张只对「这一版原文」有效的票据；用一次即废。 */
-function mintTicket(args) {
+function mintTicket(args, session) {
   const now = Date.now();
   for (const [key, entry] of pendingTickets) {
     if (now - entry.at > TICKET_TTL_MS) pendingTickets.delete(key);
   }
   const ticket = 'tkt-' + randomClientId().slice('cindy-'.length);
-  pendingTickets.set(ticket, { fingerprint: authorizationFingerprint(args), at: now });
-  while (pendingTickets.size > 50) pendingTickets.delete(pendingTickets.keys().next().value);
+  pendingTickets.set(ticket, { fingerprint: authorizationFingerprint(args), at: now, session: asString(session) });
+  while (pendingTickets.size > PENDING_TICKET_CAP) evictOne(pendingTickets, session);
   return ticket;
+}
+
+/** 登记一张待点的卡（同时保证 Map 有界且不挤掉别的会话）。 */
+function rememberCard(callId, entry) {
+  pendingCards.set(callId, entry);
+  while (pendingCards.size > PENDING_CARD_CAP) evictOne(pendingCards, entry.session);
 }
 
 /** 内容指纹：票据只对**这一段原文**有效，改一个字都不行。
@@ -1064,7 +1110,7 @@ async function handleCardAction(msg) {
   if (pending.clicked) return;
   pending.clicked = true;
 
-  const ticket = mintTicket(pending.args);
+  const ticket = mintTicket(pending.args, pending.session);
   let result = null;
   try {
     result = await cindy.agent.run(Object.assign({
@@ -2737,7 +2783,7 @@ async function handleToolCall(msg) {
       // 一张空卡只会让人以为出错了。
       if (Number(shaped.count) > 0) {
         // 登记这张卡：卡片底部的「反馈问题」按钮会以同一个 callId 回来，没有登记就没人接。
-        pendingCards.set(callId, { args: null, at: Date.now(), clicked: false });
+        rememberCard(callId, { args: null, at: Date.now(), clicked: false, session: asString(ownerSessionId) });
         void sendCardUpdate({
           type: 'card-update',
           callId,
@@ -2861,7 +2907,7 @@ async function handleToolCall(msg) {
             'not_sent',
           );
         }
-        pendingCards.set(callId, { args: intakeArgs, at: Date.now(), clicked: false });
+        rememberCard(callId, { args: intakeArgs, at: Date.now(), clicked: false, session: asString(ownerSessionId) });
         return await sendResult(callId, true, {
           awaiting_click: true,
           is_question: isQuestion || undefined,
