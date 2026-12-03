@@ -21,7 +21,7 @@ const FETCH_TIMEOUT_MS = 45000;
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.5.39';
+const PLUGIN_VERSION = '1.5.40';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -2362,6 +2362,10 @@ async function handleToolExecution(msg) {
     session.agentSearched = false;
     // 又失败了一次 → 重新武装提醒（提醒仍然只给一次）。
     session.nudgeInjected = false;
+    // 「这次失败发生在第几轮」：判断提醒到底欠没欠，得看「这次失败之后有没有注入过」。
+    // 没有这个数字，工具响应只能报一个 nudgeInjected=false，分不清「下一轮才会送」
+    // 与「永远不会送」——那就是 issue #6177 的起点。
+    session.failureTurn = Number(session.turns) || 0;
     feedMemoryResult(session, payload, true, paired.text || text);
   } else if (eventType === 'tool_result' || eventType === 'tool_result_full') {
     feedMemoryResult(session, payload, false);
@@ -2514,17 +2518,23 @@ function handleComposeContext(msg) {
     }
     if (settingsCache.injectHook === false) {
       // 用户关掉了注入：一次额外请求都不发，直接放行。
+      noteHookCall(sessionId, 'inject-disabled');
       answer('allow');
       return;
     }
     const session = checkpointStateCache.sessions && checkpointStateCache.sessions[sessionId];
     if (!session) {
+      noteHookCall(sessionId, 'no-session');
       answer('allow');
       return;
     }
     const failures = session.failures || [];
     const searchDue = Number(session.searchDue || 0) > 0;
     const agentSearched = session.agentSearched === true;
+    // 钩子被调用了：先记上。这一行是「钩子到底有没有跑」与「钩子跑了但什么都没注入」
+    // 两者之间唯一的区分点（issue #6177）——宿主调用钩子时我们才能到这里，
+    // 没选本插件的任务根本不会进这个函数，所以 `hookCalls === 0` 本身就是证据。
+    noteHookCall(sessionId, '');
     const offer = session.offer || null;
     const offerText = offer && !offer.injected ? asString(offer.text).trim() : '';
     // **提醒只给一次**：原来只要 agent 没去查过，这条提醒会**一轮一轮重复出现**，
@@ -2538,6 +2548,9 @@ function handleComposeContext(msg) {
     const wantCheckpoint = checkpoint.due && session.checkpointPending !== checkpoint.turn;
     const memoryText = buildMemoryBlock(session, asString(data.text));
     if (!wantReminder && !wantOffer && !wantCheckpoint && !memoryText) {
+      // 钩子跑了、但这一轮确实没有值得注入的东西。**这与「钩子没被调用」是两件事**，
+      // 所以原因要落下来；否则下一个人又只能看到 nudgeInjected=false。
+      session.hookLastSkip = 'nothing-to-inject';
       answer('allow');
       return;
     }
@@ -2588,11 +2601,109 @@ function handleComposeContext(msg) {
     }
     // A 层：你自己上次的排障经验（本地私有，不上传）。
     if (memoryText) blocks.push({ id: 'misakanet-local-memory', text: wrapInjectedContext(memoryText, MEMORY_INJECT_MAX + 800) });
+    session.hookInjects = (Number(session.hookInjects) || 0) + 1;
+    session.hookLastSkip = null;
+    session.hookLastInjectTurn = Number(session.turns) || 0;
     answer('context', blocks);
   } catch (error) {
     // 任何异常都不能变成「不回裁决」——那就是一次熔断计数。
     answer('allow');
   }
+}
+
+/**
+ * 记一次「钩子被调用了」。原因非空时顺便记下它为什么什么都没注入。
+ *
+ * 两个字段都只在内存里改，轮末那一次 `writeCheckpointState` 一起落盘（钩子里不写盘）。
+ */
+function noteHookCall(sessionId, skipReason) {
+  const state = checkpointStateCache;
+  const session = state && state.sessions && state.sessions[sessionId];
+  if (!session) return;
+  session.hookCalls = (Number(session.hookCalls) || 0) + 1;
+  session.hookLastCallAt = Date.now();
+  if (skipReason) session.hookLastSkip = skipReason;
+}
+
+/**
+ * 把「失败提醒到底有没有送达」算出来，挂到工具响应里（issue #6177）。
+ *
+ * 为什么只能挂这里：`will-compose-context` **只对在任务设置里选中了本插件的任务生效**
+ * （手册 §5.8），而工具调用对每个任务都发生。所以「钩子没被调用」这件事，只有从工具这一侧
+ * 才看得见——在钩子里写日志的修法，在那个场景下永远不生效（写日志的代码就在没被调用的函数里）。
+ *
+ * 真机读数（2026-12-03，本机两套实例）：`_ns__local__misakanet` 15 个会话、失败 3 条、
+ * `nudgeInjected` 全 false、注入痕迹 0 个；而 `_root__misakanet` 里有一个会话是
+ * `nudgeInjected: true` —— 阳性对照。差别就在那个任务有没有选中插件。
+ *
+ * 诚实边界：宿主是否熔断了钩子能力、是否把裁决判成 invalid-verdict，插件都看不见。
+ * 所以这里只报自己能观测到的东西，不填一个 `circuit_open` 去假装知道。
+ */
+function hookHealthFor(session) {
+  if (!session || typeof session !== 'object') return null;
+  const turns = Number(session.turns) || 0;
+  const hookCalls = Number(session.hookCalls) || 0;
+  const hookInjects = Number(session.hookInjects) || 0;
+  const failures = (session.failures || []).length;
+  const pending = failures > 0 && session.agentSearched !== true;
+  const failureTurn = Number(session.failureTurn) || 0;
+  const lastInjectTurn = session.hookLastInjectTurn == null ? null : Number(session.hookLastInjectTurn);
+  // 失败提醒是在「下一轮装配时」注入的，所以失败那一轮还没送出是正常，不算欠。
+  const deliveredSinceFailure = lastInjectTurn !== null && lastInjectTurn >= failureTurn;
+  const overdue = pending && turns - failureTurn >= 1 && !deliveredSinceFailure;
+
+  let judgement = 'nothing-pending';
+  if (overdue) {
+    if (hookCalls === 0) judgement = 'hook-never-called';
+    else if (hookInjects === 0) judgement = 'hook-called-but-nothing-injected';
+    else judgement = 'not-delivered-since-last-failure';
+  } else if (pending) {
+    judgement = 'delivered';
+  }
+
+  return {
+    turns,
+    hook_calls: hookCalls,
+    hook_injects: hookInjects,
+    pending_failures: failures,
+    turns_since_failure: failureTurn === 0 && session.failureTurn == null ? null : turns - failureTurn,
+    last_skip_reason: session.hookLastSkip || null,
+    judgement,
+  };
+}
+
+/**
+ * 工具响应尾部那一行：只在「该提醒而没送到」时出现。
+ *
+ * 这是这条链路上唯一不依赖钩子的通道——工具响应必然会到 agent 手里。
+ */
+function hookHealthWarning(health) {
+  if (!health || health.judgement === 'nothing-pending' || health.judgement === 'delivered') return '';
+  const how = health.judgement === 'hook-never-called'
+    ? '上下文钩子从未被调用，宿主只对选中了本插件的任务调用它'
+    : health.judgement === 'hook-called-but-nothing-injected'
+      ? '钩子被调用过，但一次都没注入成功'
+        + (health.last_skip_reason ? '（最近一次跳过原因：' + health.last_skip_reason + '）' : '')
+      : '钩子调用过、也注入过，但最近这次失败之后还没送到';
+  return '⚠ 本会话有 ' + health.pending_failures + ' 次工具调用失败尚未检索（' + how + '）。'
+    + '先自己 misakanet_search 一次，不要假定语料里没有。';
+}
+
+/** 把 hook_health 挂进读工具的返回体，并在需要时追加那一行提醒。 */
+function withHookHealth(result, sessionId, healthAtEntry) {
+  const session = checkpointStateCache && checkpointStateCache.sessions
+    ? checkpointStateCache.sessions[sessionId] : null;
+  // 调用方若在「自己改了状态之前」抓过快照，就以它为准（search 必须这样：它会把
+  // agentSearched 置真，之后算出来的永远是「什么都不欠」）。
+  const health = healthAtEntry || hookHealthFor(session);
+  if (!health) return result;
+  const warning = hookHealthWarning(health);
+  const out = Object.assign({}, result, { hook_health: health });
+  if (warning) {
+    const note = asString(result && result.note);
+    out.note = (note ? note + ' ' : '') + warning;
+  }
+  return out;
 }
 
 /**
@@ -2831,6 +2942,12 @@ async function handleToolCall(msg) {
         shaped.note = (shaped.note ? shaped.note + ' ' : '')
           + '另外：你自己在这台机器上、这个项目里踩过同一个坑（本地私有经验，只在本机，不上传）——见 local_lessons。';
       }
+      // **先抓一份健康快照**：下面这几行会把 `agentSearched` 置真、把 `searchDue` 归零，
+      // 也就是说这次检索本身会让「还欠一条提醒」这个状态消失。若等返回时再算，
+      // 报出来的永远是「什么都不欠」——正是 issue #6177 里那个「看起来一切正常」。
+      const healthAtEntry = ownerSessionId
+        ? hookHealthFor((checkpointStateCache && checkpointStateCache.sessions || {})[ownerSessionId])
+        : null;
       // 「agent 自己查过」→ 轮末不再提醒它去查一次。
       // **这一步必须在工具调用处理里做**：工具执行事件流里根本没有插件自己的工具调用
       // （实测：22 个会话里 agentSearched = 0），等事件流是等不到的。
@@ -2873,7 +2990,8 @@ async function handleToolCall(msg) {
       } catch (error) {
         /* 草稿只是附赠，失败不影响搜索结果 */
       }
-      return await sendResult(callId, true, shaped);
+      // 把「失败提醒送达了没有」挂在返回体里（issue #6177）：工具响应是唯一必然到达的通道。
+      return await sendResult(callId, true, withHookHealth(shaped, ownerSessionId, healthAtEntry));
     }
 
     if (tool === TOOLS.misakanet_get_lesson) {
@@ -2894,7 +3012,7 @@ async function handleToolCall(msg) {
           pruneLessonCache(now);
           void saveLessonCache();
         }
-        return await sendResult(callId, true, shapeLesson(payload));
+        return await sendResult(callId, true, withHookHealth(shapeLesson(payload), ownerSessionId));
       } catch (error) {
         // 端点是间歇性慢/断的，而内容本身低变化：用过期的旧副本比让 agent 干等更划算。
         // 但必须**标注**这是旧副本，不能假装是刚取回来的。
@@ -2918,7 +3036,7 @@ async function handleToolCall(msg) {
         return await fail(callId, 'MISSING_INTENT', 'misakanet_preflight 需要 intent：把打算做的操作具体描述出来。');
       }
       const payload = await callReadTool(TOOLS.misakanet_preflight, pickArgs(args, PREFLIGHT_ARGS), callId);
-      return await sendResult(callId, true, shapePreflight(payload, args));
+      return await sendResult(callId, true, withHookHealth(shapePreflight(payload, args), ownerSessionId));
     }
 
     if (tool === TOOLS.misakanet_submit_intake) {

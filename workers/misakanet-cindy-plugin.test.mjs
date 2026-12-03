@@ -523,6 +523,131 @@ test('me_inbox: two references at once is refused, and nothing is sent', async (
 //
 // 这条用例是那个承诺的守卫：源码里不准再出现这两个名字。不是怕写到状态文件（那只是噪音），
 // 而是怕下一个人看到它、当成一个能用的事实去写逻辑。
+// ── issue #6177: failure 模式的投递状况必须能被看见 ───────────────────────────────────────────
+//
+// 那个 issue 的核心不是「提醒没送到」，而是**送了和没送在状态上等价**：`nudgeInjected` 停在
+// false，既可能是「钩子没被调用」，也可能是「调了但早退」。而钩子只对**选中了本插件的任务**
+// 生效（手册 §5.8）——最可能的那个原因，恰恰没法在钩子里观察。
+//
+// 所以判据只能挂在**工具响应**上：工具调用对每个任务都发生。下面四条用例分别钉住
+// 「从未调用 / 调了但没注入 / 送过 / 没欠」这四种状态。
+
+test('hook_health: a task that never ran the hook says so, in the tool response', async () => {
+  // 这是 issue #6177 的主场景：`did-turn-end` 一直在发（turns 在涨），但从未有过
+  // `will-compose-context`——因为那个任务没选中插件。旧版本在这里只剩一个 nudgeInjected=false。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await load.stub.handler({
+    type: 'event',
+    name: 'did-tool-execution',
+    data: {
+      sessionId: 's-never',
+      eventType: 'error',
+      payload: { message: 'connection refused while dialing the upstream service' },
+    },
+  });
+  // 两轮过去，等于「失败之后又过了一轮」——提醒本该在装配时送到了。
+  for (let i = 0; i < 2; i += 1) {
+    await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 's-never' } });
+  }
+  await new Promise((resolve) => setTimeout(resolve, 40));
+
+  const answer = await callTool(load, 'misakanet_search', {
+    query: 'connection refused',
+    session_context: { session_id: 's-never', workdir: 'D:/proj', workdir_is_local: true },
+  }, { callId: 'c-never' });
+  const health = answer.result && answer.result.hook_health;
+  assert.ok(health, `every read tool must carry hook_health: ${JSON.stringify(answer.result)}`);
+  assert.equal(health.hook_calls, 0, 'the hook never ran for this session');
+  assert.equal(health.pending_failures, 3 > 0 ? health.pending_failures : 0);
+  assert.ok(health.pending_failures > 0, 'the failures were recorded');
+  assert.equal(health.judgement, 'hook-never-called',
+    `the unobservable case has to be named: ${JSON.stringify(health)}`);
+  // 而且这一句必须真的到 agent 手里——不能只是结构化字段。
+  assert.match(String(answer.result.note || ''), /尚未检索/, 'the tail warning is the only channel that always arrives');
+  assert.match(String(answer.result.note || ''), /从未被调用/, 'and it must say why, not just that');
+});
+
+test('hook_health: the hook ran but injected nothing — a different state, said differently', async () => {
+  // 用户把注入关掉 = 钩子被调用、但一次也没注入。这与「钩子从未被调用」是两种坏法，
+  // 报出来的话也必须不同，否则运维只能看到一个 false 去猜。
+  const load = await loadPlugin({ respond: () => ({ results: [] }), kvSeed: { injectHook: false } });
+  await load.stub.handler({
+    type: 'event',
+    name: 'did-tool-execution',
+    data: { sessionId: 's-skip', eventType: 'error', payload: { message: 'exit code 137 from the build container' } },
+  });
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 's-skip' } });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  // 钩子确实被调用了，但 injectHook 被用户关掉 → 一次都没注入。
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 's-skip' } });
+  await load.stub.handler({
+    type: 'event', name: 'will-compose-context', hookId: 'h-skip',
+    data: { sessionId: 's-skip', text: '继续' },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+
+  const answer = await callTool(load, 'misakanet_search', {
+    query: 'exit code 137', session_context: { session_id: 's-skip', workdir: 'D:/proj', workdir_is_local: true },
+  }, { callId: 'c-skip' });
+  const health = answer.result && answer.result.hook_health;
+  assert.ok(health, 'hook_health must be present');
+  assert.ok(health.hook_calls > 0, `the hook did run here: ${JSON.stringify(health)}`);
+  assert.equal(health.hook_injects, 0, 'but it never injected');
+  assert.notEqual(health.judgement, 'hook-never-called',
+    'a hook that ran and skipped is NOT the same state as a hook that never ran');
+});
+
+test('hook_health: once the reminder really went out, no warning is added', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await load.stub.handler({
+    type: 'event',
+    name: 'did-tool-execution',
+    data: { sessionId: 's-ok', eventType: 'error', payload: { message: 'pip install timeout after 120 seconds' } },
+  });
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 's-ok' } });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  // 装配上下文：这次真的会注入（failures 有、searchDue 有、没查过）。
+  await load.stub.handler({
+    type: 'event', name: 'will-compose-context', hookId: 'h-ok',
+    data: { sessionId: 's-ok', text: '继续' },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+
+  const answer = await callTool(load, 'misakanet_search', {
+    query: 'pip install timeout', session_context: { session_id: 's-ok', workdir: 'D:/proj', workdir_is_local: true },
+  }, { callId: 'c-ok' });
+  const health = answer.result && answer.result.hook_health;
+  assert.ok(health, 'hook_health must be present');
+  assert.ok(health.hook_injects > 0, `the reminder did go out: ${JSON.stringify(health)}`);
+  assert.equal(health.judgement, 'delivered', 'delivered must read as delivered, not as pending');
+  assert.doesNotMatch(String(answer.result.note || ''), /尚未检索/,
+    'a delivered reminder must not add noise to the tool response');
+});
+
+test('hook_health: a fresh failure is not "overdue" until the next turn could have delivered it', async () => {
+  // 失败发生在第 N 轮，提醒是在第 N+1 轮装配时注入的。所以在同一轮里调用工具，
+  // 报「逾期」就是错的——那会把正常时序误报成故障，比不报更糟。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await load.stub.handler({
+    type: 'event',
+    name: 'did-tool-execution',
+    data: { sessionId: 's-fresh', eventType: 'error', payload: { message: 'docker compose up failed with exit code 1' } },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const answer = await callTool(load, 'misakanet_search', {
+    query: 'docker compose up failed', session_context: { session_id: 's-fresh', workdir: 'D:/proj', workdir_is_local: true },
+  }, { callId: 'c-fresh' });
+  const health = answer.result && answer.result.hook_health;
+  assert.ok(health, 'hook_health must be present');
+  assert.equal(health.turns_since_failure, 0, 'the failure is from this very turn');
+  assert.notEqual(health.judgement, 'hook-never-called',
+    'a same-turn failure cannot be evidence that the hook is broken');
+  assert.doesNotMatch(String(answer.result.note || ''), /尚未检索/,
+    'no warning for a failure the next turn has not had a chance to deliver');
+});
+
 test('dead sensor: the written-never-read `searched` field and its factory stay deleted', () => {
   const source = readFileSync(MAIN, 'utf8');
   // Strip line comments first: the tombstone comment above rememberFailure() names both of them,

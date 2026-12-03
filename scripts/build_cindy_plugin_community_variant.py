@@ -46,7 +46,7 @@ TARGET = REPO / ".cindy-plugin-community"
 #: The community channel's version line. Deliberately offset from the official one (1.6.x) so the
 #: two channels never take the same version slot on the same plugin id. Bump it when the community
 #: package is published; keep it below the official line.
-COMMUNITY_VERSION = "1.5.39"  # 1.5.15 / 1.5.28 / 1.5.38 被审核退回（版本号已烧掉）→ 这一版走 1.5.39
+COMMUNITY_VERSION = "1.5.40"  # 1.5.15 / 1.5.28 / 1.5.38 被审核退回（版本号已烧掉）→ 这一版走 1.5.39
 
 #: The community channel's own release story. The official package carries the official one.
 #: TODO（2026-11-29，用户决定「以后版本顺手带上」）：1.5.25 是带着旧文案提审的
@@ -93,6 +93,15 @@ COMMUNITY_RELEASE_NOTES = (
     '所以即使转义修对，无标签的 PKCS#8 也从不命中。给 11 条规则各配了一条命中用例（断言的是'
     '**占位符出现**，不是「秘密不见了」）、一条反例，以及一条**源码级门禁**（扫 `pattern:` 字面量里'
     '丢失的 `\\s` / `\\d` / `\\b`，断言 0）。'
+    '\n\n'
+    '⑦ **「失败提醒没送到」现在看得见了**（1.5.40）。`nudgeInjected` 停在 false 的时候，'
+    '可能是钩子从未被调用、可能是调了但什么都没注入、也可能是注入了但没送达——三种坏法在状态上'
+    '长得一模一样，而其中最常见的一种（任务没选中本插件）根本没法在钩子里观察：没被调用的那个'
+    '函数写不了日志（issue #6177）。现在三个读工具的返回都带 `hook_health`（`hook_calls` /'
+    '`hook_injects` / `pending_failures` / `turns_since_failure` / `judgement` / `last_skip_reason`），'
+    '并在真的欠一条提醒时，把一句话直接附在工具响应尾部——工具响应是这条链路上唯一必然到达 agent'
+    '的通道，不依赖任何钩子。宿主是否熔断了钩子能力、是否把裁决判成 invalid-verdict，插件仍然看不见，'
+    '所以不填一个 `circuit_open` 去假装知道。'
 )
 
 #: The three substitutions, as (label, file, pattern, replacement).
