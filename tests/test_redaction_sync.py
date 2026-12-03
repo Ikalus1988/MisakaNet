@@ -236,3 +236,128 @@ def test_the_private_key_fixtures_are_actually_pem_shaped():
             f"otherwise the untagged PKCS#8 form can never match: {pattern!r}"
         )
         assert "-----END " in pattern, f"the pattern has no spaced END delimiter: {pattern!r}"
+
+
+# ── the URL-credential rule must match the same shape in all three copies ──────────────
+#
+# Two independent defects lived in this one rule, and the guard above could not see either:
+#
+#   1. `/api/intake`'s array copy had **no `//`** — it was spelled `[/:[^:]+:[^@]+@[^\s]+/g, …]`,
+#      i.e. a single colon. That version matches `12:30:45 user@example.com` and rewrites it into
+#      `12://[REDACTED:url_credential]@host`: any `time: …@domain` in an error message was split
+#      in half. `redactSecrets()` is the high-traffic caller (write_lesson + /api/intake), so this
+#      was the copy that mattered most.
+#   2. All three replaced the **whole** `user:pass@host/path` with `://[REDACTED:…]@host`,
+#      so the real host and path were destroyed and every URL collapsed onto the same literal
+#      `host`. That is not redaction, it is rewriting the fact.
+#
+# Why the existing guard missed (1): it compared the **replacement** strings across copies. A copy
+# whose pattern lost its `//` still has the same replacement, so it stayed green. The rule is now
+# pinned by its *pattern source*, and `url_credential` is added to the same treatment
+# `card_number` already had.
+
+URL_REDACTED = (
+    "postgres://app:hunter2@db.example.com/prod",
+    "redis://cache:pw@redis-1.internal:6379/0",
+    "https://alice:tok@storage.example.com/bucket/f.txt",
+)
+URL_KEPT = (
+    # A clock time followed by an e-mail is the shape the `//`-less copy ate.
+    "retried at 12:30:45 user@example.com then gave up",
+    "log 2026-12-03T11:33:07Z from ops@example.com",
+    # A plain URL with no userinfo is not a credential.
+    "see https://example.com/path for details",
+    # A colon-then-at in prose is not a credential either.
+    "on every single run: @echo off",
+    "contact: admin@example.com",
+)
+
+
+def _url_patterns_by_copy() -> dict[str, str]:
+    from_json = next(
+        p["pattern"] for p in json.loads(PATTERN_FILE.read_text(encoding="utf-8"))
+        if p["id"] == "url_credential"
+    )
+    source = WORKER_FILE.read_text(encoding="utf-8")
+    inline = re.findall(r"/([^\n]*?)/g, \"://\[REDACTED:url_credential\]@", source)
+    assert len(inline) == 2, (
+        "expected the url rule in both worker copies (/api/intake and redactIntake), "
+        f"found {len(inline)}"
+    )
+    return {"json": from_json, "api_intake": inline[0], "redact_intake": inline[1]}
+
+
+def _normalise_regex_source(pattern: str) -> str:
+    """Compare two regex sources by meaning, not spelling.
+
+    The JSON copy is a plain string (`://`); a worker copy is a regex **literal**, where the
+    delimiter `/` must be escaped (`:\\/\\/`). Both compile to the same thing, so comparing the
+    raw text would report drift that isn't drift — while still catching the real drift (a missing
+    `//`), which is what this guard is for.
+    """
+    return pattern.replace("\\/", "/")
+
+
+def test_the_three_url_credential_copies_are_the_same_pattern():
+    """Pinned by pattern source, not by replacement — the drift that lived here was in the pattern."""
+    copies = {name: _normalise_regex_source(p) for name, p in _url_patterns_by_copy().items()}
+    assert copies["json"] == copies["api_intake"] == copies["redact_intake"], (
+        "the URL-credential rule has drifted between workers/lib/redact-patterns.json and the "
+        f"worker's two inline copies: {copies}"
+    )
+
+
+@pytest.mark.parametrize("copy_name", ["json", "api_intake", "redact_intake"])
+def test_every_url_credential_copy_keeps_the_host_and_drops_the_password(copy_name):
+    pattern = _url_patterns_by_copy()[copy_name]
+    compiled = re.compile(pattern)
+    replacement = "://[REDACTED:url_credential]@"
+
+    for text in URL_REDACTED:
+        out = compiled.sub(replacement, text)
+        assert out != text, f"{copy_name}: a real credential was not redacted: {text!r}"
+        assert "hunter2" not in out and ":pw@" not in out and ":tok@" not in out, (
+            f"{copy_name}: the password survived: {out!r}"
+        )
+        # The host is not a secret: it is what makes the lesson findable next time.
+        host = re.search(r"@([^/:\s]+)", text).group(1)
+        assert host in out, (
+            f"{copy_name}: the host {host!r} was destroyed; redaction must not rewrite the fact: "
+            f"{text!r} -> {out!r}"
+        )
+
+    for text in URL_KEPT:
+        out = compiled.sub(replacement, text)
+        assert out == text, (
+            f"{copy_name}: ordinary text was rewritten by the URL rule: {text!r} -> {out!r}"
+        )
+
+
+def test_no_url_credential_copy_requires_only_one_colon():
+    """The defect's fingerprint: a pattern that starts at a single `:` instead of `://`."""
+    for name, pattern in _url_patterns_by_copy().items():
+        assert pattern.startswith("://") or pattern.startswith(r":\/\/"), (
+            f"{name}: the URL rule must anchor on `://`, otherwise `12:30:45 a@b` matches "
+            f"and gets split in half: {pattern!r}"
+        )
+        assert not pattern.startswith(":/[^") and not pattern.startswith(":[^"), (
+            f"{name}: single-colon anchor is the bug this test exists for: {pattern!r}"
+        )
+
+
+def test_no_url_credential_copy_hardcodes_the_host():
+    """`@host` as a literal replacement manufactures a hostname that never existed."""
+    source_json = json.loads(PATTERN_FILE.read_text(encoding="utf-8"))
+    replacements = {
+        "json": next(p["replacement"] for p in source_json if p["id"] == "url_credential"),
+    }
+    worker = WORKER_FILE.read_text(encoding="utf-8")
+    inline = re.findall(r"/g, \"([^\"]*url_credential[^\"]*)\"", worker)
+    assert len(inline) == 2, f"expected two inline replacements, found {inline}"
+    replacements["api_intake"], replacements["redact_intake"] = inline[0], inline[1]
+
+    for name, replacement in replacements.items():
+        assert "@host" not in replacement, (
+            f"{name}: the replacement hardcodes `@host`, so every URL loses its real host and "
+            f"they all collapse onto one name that never existed: {replacement!r}"
+        )

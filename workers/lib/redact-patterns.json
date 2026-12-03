@@ -57,9 +57,9 @@
   },
   {
     "id": "url_credential",
-    "pattern": "://[^:]+:[^@]+@[^\\s]+",
+    "pattern": "://[^:@/\\s]+:[^@/\\s]+@",
     "flags": "g",
-    "replacement": "://[REDACTED:url_credential]@host",
+    "replacement": "://[REDACTED:url_credential]@",
     "description": "Credentials embedded in URLs (user:pass@host)"
   },
   {
