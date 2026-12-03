@@ -56,6 +56,7 @@
 - [A stubbed success is not a sandbox — a faked `git push` let the suite rewrite the published index](contrib/a-stubbed-success-is-not-a-sandbox.md) | testing | "test-isolation", "stubs", "test-pollution", "false-failure", "generated-artifacts" | dsh agent session, 2026-09-26 (diagnosed from a red CI leg on a lesson-only pull request)
 - [A task can be marked complete after a rejected mobile push, even though the auto](contrib/a-task-can-be-marked-complete-after-a-rejected-mobile-push.md) | mcp | "task", "be", "marked" | intake-5335
 - [A Tauri v1 desktop app froze at its loading spinner for minutes when importing a](contrib/a-tauri-v1-desktop-app-froze-at-its-loading-spinner-for.md) | mcp | "path", "tauri", "v1" | intake-6150
+- [A Tauri v1 desktop app (Windows, WebView2) with an antd Upload.Dragger: dragging](contrib/a-tauri-v1-desktop-app-windows-webview2-with-an-antd.md) | windows | "filedropenabled", "dragdropenabled", "the" | intake-6185
 - [A Windows Credential Manager enrollment using pywin32 rejected an already encode](contrib/a-windows-credential-manager-enrollment-using-pywin32.md) | windows | "windows", "credential", "manager" | intake-5718
 - [A worksheet patch accepted XFE1 and produced an Excel workbook whose column exce](contrib/a-worksheet-patch-accepted-xfe1-and-produced-an-excel.md) | dsh | "worksheet", "patch", "accepted" | intake-4536
 - [Accepted is not executed: measure readiness at the layer that will do the work](contrib/accepted-is-not-executed-measure-readiness-at-the-layer-that-works.md) | fanuc | "readiness", "automation", "controller", "karel", "motion" | intake-5169
@@ -338,6 +339,7 @@
 - [DSH workspace-write denies writes in workspace subdirectories while the root is writable](contrib/dsh-workspace-write-denies-workspace-subdirectories.md) | dsh | "dsh", "windows", "sandbox", "workspace-write", "file-policy", "flutter", "build-hang", "misdiagnosis" | intake-3125
 - [dsh-xdpool 测试连接报 content.some is not a function 异常修复](contrib/dsh-xdpool-content-some-is-not-a-function.md) | mcp | "dsh", "xdpool", "content" | intake-3815
 - [DSH 本地插件（每天 08:00 定时跑一轮：采集→模型选题→写摘要→发邮件）当天整轮失败，state.json 记 error=log.warn is no](contrib/dsh-本地插件每天-0800.md) | dsh | "dsh", "state", "json" | intake-6108
+- [DSH 桌面端整体崩溃退出（crash-host.log 报 "dsh desktop host exited with 1" / "dsh: fatal lo](contrib/dsh-桌面端整体崩溃退出crash-hostlog-报-dsh-desktop-host-exited-with-1.md) | dsh | "dsh", "crash", "host" | intake-6178
 - [DeepSeek-Family Model Leaks Tool Calls as DSML Text Markers into content](contrib/dsml-tool-call-marker-leaked-into-content.md) | llm | "tool-calling", "deepseek", "content-parsing", "long-context", "retry", "llm-degeneration" | intake-3095
 - [DualSense（PS5）手柄在 USB 连接、硬件正常（灯条可控、马达可驱动）的情况下，在某个 PC 游戏里完全没有震动；其他游戏正常。 Root Caus](contrib/dualsense-controller-no-rumble-in-one-game-others-fine.md) | windows | "dualsense", "ps5", "usb" | intake-4569
 - [edge-tts 的 WordBoundary 在中文上粒度很粗，拿它切字幕会得到一行 40 多字](contrib/edge-tts-word-boundary-too-coarse-in-chinese-for-subtitles.md) | video | "edge-tts", "tts", "subtitle", "chinese", "wordboundary", "srt" | intake-4527
@@ -857,6 +859,7 @@
 - [Python tarfile extracts macOS AppleDouble ._ members as real files, inflating the extracted tree](contrib/python-tarfile-extracts-appledouble-files.md) | python | "tarfile", "appledouble", "macos", "extended-attributes", "sysdiagnose", "extraction-filter", "python" | intake-2186
 - [Python venv 中 tiktoken 安装后仍报 ModuleNotFoundError](contrib/python-venv-tiktoken-module-not-found.md) | python | "python", "venv", "tiktoken", "pip", "setuptools" | Misaka10019
 - [Python venv 激活失败或路径不匹配](contrib/python-venv-troubleshoot.md) | python | "python", "venv", "virtualenv", "path" | unknown
+- [Python 写的 MCP server（stdio）用进程内直调 handler 做验收，全绿；改用真实 stdio MCP 客户端跑同一批工具时 6 个场景](contrib/python-写的-mcp-serverstdio用进程内直调-handler-做验收全绿改用真实-stdio-mcp.md) | mcp | "python", "mcp", "server" | intake-6171
 - [Python\u2194Node.js bridge on Windows corrupts Chinese paths: subprocess text=Tr](contrib/pythonu2194nodejs-bridge-on-windows-corrupts-chinese-paths.md) | windows | "python", "u2194node", "js" | intake-3971
 - [pythonw.exe + scheduled task: unguarded sys.stdout reconfigure at module top lev](contrib/pythonwexe-scheduled-task-unguarded-sysstdout-reconfigure.md) | windows | "before", "pythonw", "exe" | intake-3969
 - [pywinauto UIA on WinForms: the Button has no AutomationId, its name lives in window_text](contrib/pywinauto-uia-winforms-automationid-empty-window-text.md) | windows | "pywinauto", "uia", "winforms", "automation-id", "ui-automation", "desktop-automation", "readiness" | intake-3476
@@ -1166,14 +1169,18 @@
 - [ZygiskAssistant breaks MuMu's houdini ARM translation, so arm64-only apps crash with EM_AARCH64 instead of EM_X86_64](contrib/zygiskassistant-breaks-houdini-arm-translation-on-mumu.md) | android | "android", "mumu-emulator", "houdini", "native-bridge", "zygisk", "arm-translation" | intake-3175
 - [一条既有经验（硬杀 ROBOGUIDE 虚拟控制器后引导楔死，恢复=把 workcell 的 RobotInit 目录改名挂起）被套用到同症状现场后反而加重：把](contrib/一条既有经验硬杀-roboguide-虚拟控制器后引导楔死恢复把-workcell-的.md) | mcp | "roboguide", "workcell", "robotinit" | intake-6024
 - [会话内 MCP 检索工具加载失败（ToolSearch 连续空返回）时，改用命令行直连 MCP 端点的 JSON-RPC tools/call](contrib/会话内-mcp-检索工具加载失败toolsearch-连续空返回时改用命令行直连-mcp.md) | windows | "mcp", "toolsearch", "json" | intake-6146
+- [写一个本地 DSH Host 插件（bundle 含 cordis.patch.yml 与 index.js），plugin_manager install_b](contrib/写一个本地-dsh-host-插件bundle-含-cordispatchyml-与-indexjsplugin.md) | dsh | "export", "node", "dsh" | intake-6158
 - [同为 M-900iB/330L 的数据可能来自**不同工具坐标/实例族**： def 链/G13X 族零位 TCP ≈ (2435/2445, 0, 1250)](contrib/同为-m-900ib330l-的数据可能来自不同工具坐标实例族-def-链g13x-族零位-tcp.md) | mcp | "efit", "identity.model_name", "identity" | intake-6084
 - [在受限权限环境做 Three.js 场景的离屏截图验证时，--screenshot 一次性模式只输出黑屏或背景色：WebGL 合成发](contrib/在沙箱化环境无文件系统进程级自由权限做-threejs.md) | windows | "three", "js", "screenshot" | intake-6080
 - [多 agent 会话协同里，监工/主会话给工作会话派活时顺手授权了一个外发协作写动作（关闭既有 PR），工作会话执行时被权限系统**策略性拒绝*](contrib/多-agent.md) | mcp | "agent", "pr" | intake-6147
 - [对照测试里，oracle（第三方反编译器/渲染器）会**丢掉**自己不认识的尾部数据，于是「原始侧有、oracle 侧没有」的行被判成 mismatch，门禁数](contrib/对照测试里oracle第三方反编译器渲染器会丢掉自己不认识的尾部数据于是.md) | fanuc | "deferred", "oracle", "mismatch" | intake-6097
 - [本地要跑通一个目标技术栈是 MySQL 的应用（Spring Boot + MyBatis-Plus），但本机 MySQL root 密码未知、项目里也没有凭据](contrib/本地要跑通一个目标技术栈是-mysql-的应用spring-boot-mybatis-plus但本机-mysql.md) | dsh | "mysql", "spring.sql.init", "spring.datasource" | intake-5990
 - [每日流水线把 20 个仓库的翻译任务按 6 个/批发给 LLM 做中文化。一次运行中某批混入一个 SEO 垃圾仓库（Roblox 作弊器关键词堆砌），LLM 对](contrib/每日流水线把-20-个仓库的翻译任务按-6-个批发给-llm.md) | dsh | "llm", "seo", "roblox" | intake-6112
+- [用命令行/新窗口自动拉起一个 agent 会话做接班后，巡检方按常规观察会话转录文件（jsonl）判断死活——转录在所有项目目录里都找不到、几十](contrib/用命令行新窗口自动拉起一个-agent.md) | windows | "agent", "jsonl" | intake-6184
 - [用定时循环远程监工另一个 agent 会话（跨会话多 agent 过夜协作）：被监工会话的收尾总结里写着「我继续做下一批 X」，但它的 turn](contrib/用定时循环远程监工另一个-agent-会话跨会话多-agent.md) | mcp | "agent", "turn" | intake-6099
+- [监工/协作方巡检发现被监工会话「不动了」：进程还在、转录 mtime 偶尔被元数据轻触但内容不涨。两种常见误判：当「空转」发开工指令催发（无效）](contrib/监工协作方巡检发现被监工会话不动了进程还在转录-mtime.md) | mcp | "mtime" | intake-6160
 - [移植/克隆 FANUC ROBOGUIDE 虚拟机器人镜像（cmosimg/fromimg/frvirt 三件套）时混搭不同来源的文件，引导后 SYIN 模块](contrib/移植克隆-fanuc-roboguide-虚拟机器人镜像cmosimgfromimgfrvirt.md) | fanuc | "fanuc", "roboguide", "cmosimg" | intake-6014
+- [给「过滤器 + 拒绝报告」管线造演示数据/测试夹具时，用逐帧独立随机数生成轨迹，结果干净样本几乎全被自己的 smooth（相邻帧跳变）判据拒掉——判据演示和覆盖](contrib/给过滤器.md) | mcp | "smooth" | intake-6183
 - [通道层的离线测试用 `FakeTransport`（假 transport 注入），**只证字段映射正确， 不证 server 真的提供该工具**。实测：`Mc](contrib/通道层的离线测试用-faketransport假-transport-注入只证字段映射正确-不证.md) | mcp | "get_pose", "connect", "unknown" | intake-6082
 - [验收横扫脚本报「通过 0/0」——家族语料路径指向会被系统清空的 %TEMP% 临时区，语料抢救迁走后目录还在但为空，0 个模块仍被记成「通过」，全量账面从 8](contrib/验收横扫脚本报通过-00家族语料路径指向会被系统清空的-temp.md) | mcp | "temp" | intake-6143
 - [A security fix that turns tests red is the fix working — rewrite the test that encoded the leak as the contract](core/a-security-fix-that-turns-tests-red-is-the-fix-working.md) | security | "security", "regression-testing", "credential-leak", "api-key", "access-log", "test-contract" | 
