@@ -234,7 +234,22 @@ jobs:
 
           # ── decide ──────────────────────────────────────────────────────────────────
           set +e
-          VERDICT="$(python3 scripts/lesson_pr_mergeable.py --json "$(cat "$TMP/payload.json")")"
+          # The payload goes in on **stdin**, not as an argument. `--json` accepts `-` for exactly
+          # this reason, and it stopped being a style question on 2026-12-03: PR #6148 carried 366
+          # files, the indented payload came to 133,302 bytes, and Linux's per-argument limit is
+          # MAX_ARG_STRLEN = 131,072. The shell answered
+          #
+          #     python3: Argument list too long
+          #
+          # and `$?` came back as **126**, which the case below reads as "unexpected verdict" — so
+          # the job failed with "refusing to act" on a pull request that was in fact fine. The
+          # failure mode scales the wrong way: it appears exactly on the largest batches, which are
+          # the ones where a missed merge costs the most, and it appears as a refusal rather than as
+          # a size error.
+          #
+          # Measured before the fix: `bash -c 'v="$(python3 x.py --json "$(cat payload.json)")"'` on a
+          # 133 KB payload prints `Argument list too long` and exits 126.
+          VERDICT="$(python3 scripts/lesson_pr_mergeable.py --json - < "$TMP/payload.json")"
           RC=$?
           set -e
           echo "verdict (exit $RC): $VERDICT"

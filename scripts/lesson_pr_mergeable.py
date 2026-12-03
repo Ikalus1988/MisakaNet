@@ -31,6 +31,12 @@ that, because a human explicitly saying "do not merge" always wins and must be v
 CLI
 ---
     python3 scripts/lesson_pr_mergeable.py --json '<payload>'
+    python3 scripts/lesson_pr_mergeable.py --json - < payload.json   # what the workflow does
+
+Prefer the second form in anything that builds the payload itself: a lesson pull request can carry
+hundreds of paths, and on 2026-12-03 #6148's indented payload reached 133,302 bytes against Linux's
+MAX_ARG_STRLEN of 131,072 — `--json "$(cat …)"` then dies with `Argument list too long` (exit 126),
+which reads as an unexpected verdict rather than as a size problem.
 
 prints ``<verdict>: <reason>`` and exits 0 for merge, 1 for refuse, 2 for wait. Exit 3
 means the payload itself was unusable (bad JSON / not an object) and the caller must not
