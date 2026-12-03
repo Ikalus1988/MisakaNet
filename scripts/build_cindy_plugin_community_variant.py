@@ -46,7 +46,7 @@ TARGET = REPO / ".cindy-plugin-community"
 #: The community channel's version line. Deliberately offset from the official one (1.6.x) so the
 #: two channels never take the same version slot on the same plugin id. Bump it when the community
 #: package is published; keep it below the official line.
-COMMUNITY_VERSION = "1.5.38"  # 1.5.15 / 1.5.28 被审核退回（版本号已烧掉）→ 这一版走 1.5.38
+COMMUNITY_VERSION = "1.5.39"  # 1.5.15 / 1.5.28 / 1.5.38 被审核退回（版本号已烧掉）→ 这一版走 1.5.39
 
 #: The community channel's own release story. The official package carries the official one.
 #: TODO（2026-11-29，用户决定「以后版本顺手带上」）：1.5.25 是带着旧文案提审的
@@ -80,6 +80,19 @@ COMMUNITY_RELEASE_NOTES = (
     '「安装器不写任何文件」了事，现在会印出**项目侧那一步**（Cindy 读工作目录的 AGENTS.md / CLAUDE.md，'
     '与 Cursor 等五个目标同形）。\n\n'
     '**从市场装的版本会自动更新；从 .cindy 文件装的会在插件里收到更新提示**。版本号继续与官方通道错开。'
+
+    # 1.5.39（2026-12-03）。退回意见这一次是真的，而且比它写的更广——所以这版不改文案、只改代码，
+    # 并且把「为什么以前看着是绿的」也写进去：旧用例在「整条被丢掉」时同样绿。
+    '\n\n⑥ **脱敏表自己漏了：卡号与 `Authorization: Bearer` 此前会原样落盘**（1.5.39）。'
+    '`SECRET_RULES` 的 11 条 pattern 全部只有一份反斜杠，而它们写在普通字符串里——'
+    'JS 把 `\\s`、`\\d`、`\\b` 降级成字母，正则照旧编译成功，于是整张表静默失效（`new RegExp()` 不报错，'
+    '`redactSecrets` 外面还有 try/catch）。真泄露的是卡号（16 位与四位一组两种写法）与 '
+    '`Authorization: Bearer`——兜底层也不认；PEM 私钥、`password=`、`--password` 则相反：脱敏漏掉后'
+    '`looksLikeSecret` 命中，整条经验被丢掉，不泄露但静默丢东西；带凭据的 URL 还会被改写成'
+    '一个并不存在的 `hostst.example.com`。同版修掉第二个 bug：`-----END PRIVATE KEY-----` 少一个空格，'
+    '所以即使转义修对，无标签的 PKCS#8 也从不命中。给 11 条规则各配了一条命中用例（断言的是'
+    '**占位符出现**，不是「秘密不见了」）、一条反例，以及一条**源码级门禁**（扫 `pattern:` 字面量里'
+    '丢失的 `\\s` / `\\d` / `\\b`，断言 0）。'
 )
 
 #: The three substitutions, as (label, file, pattern, replacement).

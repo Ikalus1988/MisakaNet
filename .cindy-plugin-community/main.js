@@ -21,7 +21,7 @@ const FETCH_TIMEOUT_MS = 45000;
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.5.38';
+const PLUGIN_VERSION = '1.5.39';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -220,17 +220,29 @@ const REDACT_RULES = [
  * `credential_arg` 是这张表的关键一条：市场审核的原话是「宿主现有脱敏不能覆盖所有凭据形式
  * （例如空格分隔的密码参数）」。`--password hunter2` 这种写法在 key=value 那一族规则里
  * 是看不见的，所以单独加一条。
+ *
+ * ⚠️ **这里的反斜杠必须写两份（`\\s`，不是 `\s`）**，因为它们是普通字符串，不是正则字面量。
+ * 写成单份时 JS 会把 `\s` 当成一个「未知转义」直接降级成字母 `s`：`[\s\S]` 变成 `[sS]`、
+ * `\d{16}` 变成 `d{16}`、`\b` 变成字母 `b`。而 `new RegExp()` 不会报错，`redactSecrets`
+ * 外面还有 try/catch，于是**整条规则静默失效**——2026-12-03 市场以「SECRET_RULES 的正则写在
+ * 普通字符串中，`\\s`、`\b` 等转义不正确，导致部分规则失效」退回了 1.5.38，实际是这张表的
+ * 11 条 pattern **全部**丢了反斜杠，7 条彻底不命中（卡号与 `Authorization: Bearer` 因此原样落盘）。
+ * 同文件的 `REDACT_RULES` 与 `SECRET_RESIDUE_RULES` 一直是对的（双反斜杠 / 正则字面量），
+ * 所以这是 #6029 加这张表时的一个单点回归。`workers/misakanet-cindy-plugin.test.mjs` 里有一条
+ * 源码级门禁盯着这个形状；改这里请一起跑。
  */
 const SECRET_RULES = [
   {
     id: 'private_key',
-    pattern: '-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\s\S]*?-----END(?: RSA | EC | OPENSSH )?PRIVATE KEY-----',
+    // END 后面那个空格是必需的：`-----END PRIVATE KEY-----`（无标签的 PKCS#8，最常见的一种）
+    // 没有它匹配不到，而 `-----END RSA PRIVATE KEY-----` 靠分支自带的空格侥幸能中。
+    pattern: '-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\\s\\S]*?-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----',
     flags: 'gi',
     replacement: '[REDACTED:private_key]',
   },
   {
     id: 'slack_token',
-    pattern: 'xox[bpras]-[a-zA-Z0-9\-]{10,}',
+    pattern: 'xox[bpras]-[a-zA-Z0-9-]{10,}',
     flags: 'g',
     replacement: '[REDACTED:slack_token]',
   },
@@ -254,37 +266,39 @@ const SECRET_RULES = [
   },
   {
     id: 'bearer_token',
-    pattern: '(?<![A-Za-z0-9])(?:Bearer|Authorization)\s+[A-Za-z0-9\-._~+/]{6,}=*',
+    pattern: '(?<![A-Za-z0-9])(?:Bearer|Authorization)\\s+[A-Za-z0-9\\-._~+/]{6,}=*',
     flags: 'gi',
     replacement: '[REDACTED:bearer_token]',
   },
   {
     id: 'credential',
-    pattern: '(?:password|passwd|secret|token|api[_-]?key|apikey|database[_-]?url)\s*[:=]\s*\S+',
+    pattern: '(?:password|passwd|secret|token|api[_-]?key|apikey|database[_-]?url)\\s*[:=]\\s*\\S+',
     flags: 'gi',
     replacement: '[REDACTED:credential]',
   },
   {
     id: 'credential_arg',
-    pattern: '(?<![A-Za-z0-9_])--?(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|access[-_]?key|private[-_]?key)(?:[=\s]+)["\']?[^\s"\'`]+',
+    pattern: '(?<![A-Za-z0-9_])--?(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|access[-_]?key|private[-_]?key)(?:[=\\s]+)["\']?[^\\s"\'`]+',
     flags: 'gi',
     replacement: '[REDACTED:credential]',
   },
   {
     id: 'url_credential',
-    pattern: '://[^:]+:[^@]+@[^\s]+',
+    // 只吃掉 `user:password@` 这一段。旧版的替身把 `@host` 写死了，配合被吃坏的 `[^s]+`
+    // （停在 `host` 的 s 上）会造出一个并不存在的 `hostst.example.com`——脱敏不该改写事实。
+    pattern: '://[^:@/\\s]+:[^@/\\s]+@',
     flags: 'g',
-    replacement: '://[REDACTED:url_credential]@host',
+    replacement: '://[REDACTED:url_credential]@',
   },
   {
     id: 'card_number',
-    pattern: '\b(?:\d{13,19}|\d{4}(?:[ -]\d{4}){3}[ -]\d{1,3}|\d{4}(?:[ -]\d{4}){3}|\d{4}(?:[ -]\d{4}){2}[ -]\d{1,4}|\d{4}[ -]\d{6}[ -]\d{4,5})\b',
+    pattern: '\\b(?:\\d{13,19}|\\d{4}(?:[ -]\\d{4}){3}[ -]\\d{1,3}|\\d{4}(?:[ -]\\d{4}){3}|\\d{4}(?:[ -]\\d{4}){2}[ -]\\d{1,4}|\\d{4}[ -]\\d{6}[ -]\\d{4,5})\\b',
     flags: 'g',
     replacement: '[REDACTED:card_number]',
   },
   {
     id: 'email',
-    pattern: '[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]*)*\.[A-Za-z]{2,}',
+    pattern: '[A-Za-z0-9._%+\\-]+@[A-Za-z0-9\\-]+(?:\\.[A-Za-z0-9\\-]*)*\\.[A-Za-z]{2,}',
     flags: 'g',
     replacement: '<REDACTED:email>',
   },

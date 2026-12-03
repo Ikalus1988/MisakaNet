@@ -2173,11 +2173,14 @@ test('a command with a space-separated password is never stored verbatim', async
   await toolEvent(load, 's-secret', 'tool_result', { summary: 'done', toolUseIds: ['p3'] });
   await new Promise((resolve) => setTimeout(resolve, 40));
 
+  // 这条以前写的是 `if (raw) { … }`，于是「脱敏」与「整条丢掉」都能让它绿。被退回的 1.5.38
+  // 就是靠这个形状空过的：`--password` 确实没进文件，因为整条经验被 `looksLikeSecret` 丢掉了。
+  // 断言必须要求**存在**，并且要求占位符出现。
   const raw = load.dataDir.get('memory/local.json');
-  if (raw) {
-    assert.doesNotMatch(raw, /hunter2secret/, 'the password must never reach the local file');
-    assert.doesNotMatch(raw, /abc123456789/, 'the token must never reach the local file');
-  }
+  assert.ok(raw, 'the lesson must be recorded — dropping it is not redaction');
+  assert.doesNotMatch(raw, /hunter2secret/, 'the password must never reach the local file');
+  assert.doesNotMatch(raw, /abc123456789/, 'the token must never reach the local file');
+  assert.match(raw, /\[REDACTED:credential\]/, 'and it must be there as a placeholder, not just absent');
 });
 
 test('an entry whose text still looks like a credential is dropped entirely', async () => {
@@ -2205,6 +2208,174 @@ test('an entry whose text still looks like a credential is dropped entirely', as
     assert.equal(total, 0, 'a credential-looking entry must be dropped, not stored');
     assert.doesNotMatch(raw, /9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c/);
   }
+});
+
+/* ── 凭据规则：这张表的转义被吃掉过一次，所以每条规则都要有一条真的命中的用例 ───── */
+
+/*
+ * 2026-12-03，市场以「SECRET_RULES 的正则写在普通字符串中，`\\s`、`\\b` 等转义不正确，
+ * 导致部分规则失效」退回了 1.5.38。实际形状比那条意见更广：这张表的 **11 条 pattern 全部**
+ * 只有一份反斜杠，JS 把未知转义降级成字母 —— `[\\s\\S]` → `[sS]`、`\\d{16}` → `d{16}`、
+ * `\\b` → 字母 `b`。`new RegExp()` 不报错，`redactSecrets` 还有 try/catch，于是整张表静默失效。
+ *
+ * 三件事一起做，缺一条这个 bug 就会再回来：
+ *   1. 源码形状的门禁（下面第一条用例，读的是字面量而不是行为）；
+ *   2. 每条规则的命中用例 —— 断言**占位符出现**，不是「秘密不见了」；
+ *   3. 反例（普通路径/普通代码不被改写）。
+ *
+ * 第 2 点为什么必须是「占位符出现」：脱敏后面还有一层 `looksLikeSecret`，命中的话会
+ * **整条经验丢掉**。只断言 `doesNotMatch(secret)` 的用例在「被丢掉」时也是绿的 ——
+ * `a command with a space-separated password is never stored verbatim` 之前正是这样空过的。
+ *
+ * fixture 一律拼接构造：连续的凭据形状本身就是 gitleaks 的一条 finding（issue #2741 没有
+ * path 豁免，只能从值上断开）。
+ */
+const PEM_HEAD = '-----BEGIN ' + 'PRIVATE KEY-----';
+const PEM_TAIL = '-----END ' + 'PRIVATE KEY-----';
+const PEM_BODY = 'MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQ';
+const PEM_BLOCK = [PEM_HEAD, PEM_BODY, PEM_TAIL].join('\n');
+const CARD_PLAIN = '1234' + '5678' + '9012' + '3456';
+const CARD_SPACED = '1234 5678 9012 3456';
+
+/**
+ * `pattern:` / `new RegExp('…')` 字面量里丢了反斜杠的位置。
+ *
+ * 判据是源码形状，不是行为：一份反斜杠 + `s`/`S`/`d`/`D`/`w`/`W`/`b`/`B` 就是漏。
+ * 先把 `\\` 折成一个哨兵，这样 look-behind 看不到被折掉的那一半。
+ */
+function lostBackslashLiterals(source) {
+  const LITERAL = /(?:pattern:\s*|new RegExp\(\s*)(['"])((?:[^'"\\]|\\[\s\S])*)\1/g;
+  const offenders = [];
+  source.split('\n').forEach((line, index) => {
+    for (const match of line.matchAll(LITERAL)) {
+      const collapsed = match[2].replace(/\\\\/g, '\u0001');
+      if (/(?<!\\)\\[sSdDwWbB]/.test(collapsed)) offenders.push({ line: index + 1, literal: match[2] });
+    }
+  });
+  return offenders;
+}
+
+test('no `pattern:` literal has lost its backslash', () => {
+  const offenders = lostBackslashLiterals(readFileSync(MAIN, 'utf8'));
+  assert.deepEqual(
+    offenders,
+    [],
+    'a regex written as an ordinary string lost its backslash, so the class it meant to write is a\n'
+      + 'literal letter now and the rule is silently dead. Write `\\\\s`, not `\\s`:\n'
+      + offenders.map((o) => `  line ${o.line}: ${o.literal}`).join('\n'),
+  );
+});
+
+test('the backslash gate would actually catch the defect it exists for', () => {
+  // 一条永远不会红的门禁等于没有门禁。这里喂给它退回版本里的原文（`[\s\S]` 只有一份反斜杠）。
+  // fixture 拼接构造：连续的一整行 PEM 形状会被扫描器当成凭据（issue #2741）。
+  const broken = "    pattern: '" + PEM_HEAD + "[\\s\\S]*?" + PEM_TAIL + "',";
+  const found = lostBackslashLiterals(broken);
+  assert.equal(found.length, 1, 'the detector must see the lost backslash it was written for');
+  assert.equal(found[0].line, 1);
+  // 修好的同一行必须放行，否则这条门禁只会训练人去改门禁。
+  const fixed = "    pattern: '" + PEM_HEAD + "[\\\\s\\\\S]*?" + PEM_TAIL + "',";
+  assert.deepEqual(lostBackslashLiterals(fixed), []);
+  // 正则字面量里写 `\s` 是对的，不该被这条门禁碰到。
+  assert.deepEqual(lostBackslashLiterals('const RE = /' + PEM_HEAD + '[\\s\\S]*?/i;'), []);
+});
+
+/**
+ * 一次闭环：命令报错 → 写一个带凭据的文件 → 校验通过。
+ *
+ * 凭据走 `write` 的 `content`，因为它就是**真的**落进 A 层的字段（`working_approach`）。
+ * 用一条 bash 命令当「改法」是不行的：只有被认成「写」的命令才闭合闭环。
+ */
+async function recordWriteAsLesson(load, sessionId, content) {
+  await toolEvent(load, sessionId, 'tool_use', {
+    toolUseId: `${sessionId}-1`, toolName: 'bash', input: { command: 'cd "C:/proj" && npm test' },
+  });
+  await toolEvent(load, sessionId, 'tool_result', { summary: 'exit code 1', toolUseIds: [`${sessionId}-1`] });
+  await toolEvent(load, sessionId, 'tool_use', {
+    toolUseId: `${sessionId}-2`, toolName: 'write', input: { path: 'C:/proj/config.env', content },
+  });
+  await toolEvent(load, sessionId, 'tool_use', {
+    toolUseId: `${sessionId}-3`, toolName: 'bash', input: { command: 'cd "C:/proj" && npm test' },
+  });
+  await toolEvent(load, sessionId, 'tool_result', { summary: 'done', toolUseIds: [`${sessionId}-3`] });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  const raw = load.dataDir.get('memory/local.json');
+  return raw ? Object.values(JSON.parse(raw).scopes).flatMap((scope) => scope.entries) : [];
+}
+
+test('a PEM private key is replaced in place, not used to throw the lesson away', async () => {
+  // 被退回的那一版这里看着是「好的」（`looksLikeSecret` 的正则字面量认得 PAEM 开头那一行），
+  // 但它是**整条丢掉**：不泄露、却静默丢经验。再叠上 END 少一个空格，连丢都不该丢。
+  // 修好后应该换成占位符，并留下这条经验。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  const entries = await recordWriteAsLesson(load, 's-pem', `KEY_FILE_CONTENT<<EOF\n${PEM_BLOCK}\nEOF\n`);
+  assert.equal(entries.length, 1, 'the lesson must survive — dropping it is not redaction');
+  const stored = JSON.stringify(entries[0]);
+  assert.doesNotMatch(stored, new RegExp(PEM_BODY.slice(0, 24)), 'the key body must never reach the machine');
+  assert.match(stored, /\[REDACTED:private_key\]/, 'the key must be replaced, and by its own placeholder');
+});
+
+test('a card number and an Authorization header are redacted — neither layer knew them', async () => {
+  // 这两条是**真的泄露**：`SECRET_RULES` 因为转义全灭，而 `SECRET_RESIDUE_RULES` 没有卡号与
+  // Bearer 的规则，于是原样落盘。fixture 拼接构造：一整行 `curl -H "Authorization: …"` 本身就是
+  // gitleaks 的 curl-auth-header 一条 finding（issue #2741 没有 path 豁免，只能从值上断开）。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  const entries = await recordWriteAsLesson(
+    load,
+    's-card',
+    'curl -H "' + 'Authorization: ' + 'Bearer abcdef123456' + '" https://pay.example.com --data "card ' + CARD_PLAIN + '"\n',
+  );
+  assert.equal(entries.length, 1);
+  const stored = JSON.stringify(entries[0]);
+  assert.doesNotMatch(stored, new RegExp(CARD_PLAIN), 'a 16-digit card must never be stored');
+  assert.doesNotMatch(stored, /abcdef123456/, 'a bearer token must never be stored');
+  assert.match(stored, /\[REDACTED:card_number\]/);
+  assert.match(stored, /\[REDACTED:bearer_token\]/);
+});
+
+test('a card number written in groups of four is redacted too', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  const entries = await recordWriteAsLesson(load, 's-card-spaced', `CARD="${CARD_SPACED}"\n`);
+  assert.equal(entries.length, 1);
+  assert.match(JSON.stringify(entries[0]), /\[REDACTED:card_number\]/);
+});
+
+test('a URL with embedded credentials keeps its host and loses the password', async () => {
+  // 旧规则把替身写成 `@host`，配上被吃坏的 `[^\s]+`（停在 `host` 的 s 上）会造出一个并不存在
+  // 的 `hostst.example.com`。脱敏可以少说，不能改事实。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  const entries = await recordWriteAsLesson(
+    load,
+    's-url',
+    // 不能写 `DATABASE_URL=…`：那样 `credential` 那条 key=value 规则会先吃掉整行（也是对的行为），
+    // 这条用例要验的是 `url_credential` 自己。
+    'psql postgres://app:hunter2secret@db.example.com/prod -c "select 1"\n',
+  );
+  assert.equal(entries.length, 1);
+  const stored = JSON.stringify(entries[0]);
+  assert.doesNotMatch(stored, /hunter2secret/, 'the password must never be stored');
+  assert.match(stored, /\[REDACTED:url_credential\]@/, 'only the userinfo is replaced');
+  assert.match(stored, /db\.example\.com/, 'the host is not a secret and must survive intact');
+  assert.doesNotMatch(stored, /hostst/, 'the old replacement manufactured a hostname that never existed');
+});
+
+test('ordinary code is not touched by the credential table', async () => {
+  // 反例。凭据表只该动凭据：路径、普通代码、普通 URL 都要原样留下（这正是这张表存在的理由 ——
+  // 它和 `REDACT_RULES` 分开，就是为了不把路径换成 `<PATH>`）。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  const content = [
+    'retries = 3',
+    'cache_dir = "C:/proj/.cache/build"',
+    'docs = "https://example.com/guide/getting-started"',
+    'log = "build finished in 12s"',
+    '',
+  ].join('\n');
+  const entries = await recordWriteAsLesson(load, 's-clean', content);
+  assert.equal(entries.length, 1);
+  const approach = entries[0].working_approach;
+  assert.doesNotMatch(approach, /REDACTED/, 'nothing here is a credential');
+  assert.match(approach, /C:\/proj\/\.cache\/build/, 'the path is the point of remembering the change');
+  assert.match(approach, /example\.com\/guide\/getting-started/, 'a plain URL is not a credential either');
 });
 
 test('a failure without a known project is not recorded at all', async () => {
@@ -2439,9 +2610,14 @@ test('a long path in the command is not mistaken for a credential', async () => 
 });
 
 test('a real credential is still dropped, and the drop is counted', async () => {
+  // 这条守的是**兜底那一层**，不是脱敏：`SECRET_RULES` 认得的形式会被换成占位符并留下
+  // （`a command with a space-separated password` 与下面几条用例覆盖那件事）。规则表认不出的
+  // 形状——这里是一段 44 字符的 base64 风格随机串——必须整条丢掉，而且**丢掉要留下数**，
+  // 否则这类损失看不见。
   const load = await loadPlugin({ respond: () => ({ results: [] }) });
   await toolEvent(load, 's-secret', 'tool_use', {
-    toolUseId: 'q1', toolName: 'bash', input: { command: 'cd "C:/proj" && deploy --password hunter2secret' },
+    toolUseId: 'q1', toolName: 'bash',
+    input: { command: 'cd "C:/proj" && deploy --key ' + 'Zm9vYmFyYmF6cXV1eGNvcmdlZ3JhdWx0Z2FycGx5' },
   });
   await toolEvent(load, 's-secret', 'tool_result', { summary: 'exit code 1', toolUseIds: ['q1'] });
   await toolEvent(load, 's-secret', 'tool_use', {
@@ -2454,11 +2630,15 @@ test('a real credential is still dropped, and the drop is counted', async () => 
   await new Promise((resolve) => setTimeout(resolve, 80));
 
   const raw = load.dataDir.get('memory/local.json');
-  if (!raw) return; // nothing stored at all is also acceptable — what matters is that it is not stored
-  const parsed = JSON.parse(raw);
-  const total = Object.values(parsed.scopes).reduce((all, scope) => all + scope.entries.length, 0);
-  assert.equal(total, 0, 'an entry that carries a credential must never be stored');
-  assert.ok(Number(parsed.dropped) || 0 >= 1, 'the drop must be counted, so the loss is visible');
+  const stored = raw ? JSON.stringify(raw) : '';
+  assert.doesNotMatch(stored, /Zm9vYmFyYmF6cXV1eGNvcmdlZ3JhdWx0Z2FycGx5/, 'the key must never be stored');
+  if (raw) {
+    const parsed = JSON.parse(raw);
+    const total = Object.values(parsed.scopes).reduce((all, scope) => all + scope.entries.length, 0);
+    assert.equal(total, 0, 'an entry that carries a credential must never be stored');
+    // `Number(parsed.dropped) || 0 >= 1` 是 `||` 与 `>=` 的优先级写错了：几乎恒真。
+    assert.ok((Number(parsed.dropped) || 0) >= 1, 'the drop must be counted, so the loss is visible');
+  }
 });
 
 test('a search result carries the user\'s own local lessons for this project', async () => {
