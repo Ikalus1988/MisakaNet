@@ -220,71 +220,84 @@ const REDACT_RULES = [
  * `credential_arg` 是这张表的关键一条：市场审核的原话是「宿主现有脱敏不能覆盖所有凭据形式
  * （例如空格分隔的密码参数）」。`--password hunter2` 这种写法在 key=value 那一族规则里
  * 是看不见的，所以单独加一条。
+ *
+ * ★ 每一条都用 `String.raw`。这条不是风格问题，是一次真的放过凭据事故（2026-12-03）：
+ * 这张表原先写的是普通单引号字符串，`'\s'` 到字符串里就变成 `'s'` —— 于是 11 条规则**全部**
+ * 认错了字符类：`card_number` 的 `\d` 变成字母 d、`bearer_token` 的 `\s+` 变成「一个 s」，
+ * `url_credential` 的 `[^\s]+` 变成「不含 s」（喂 `postgres://u:pw@hostst.example.com/db` 会
+ * 停在 host 的第一个 s 上，把一条 URL 弄脏），而 PEM 的 `[\s\S]*?` 变成 `［sS］*?`，
+ * 一条私钥块根本匹配不到。更坏的是它们**都不报错**：一条匹配不到东西的规则看起来和一条
+ * 「这条输入没有秘密」的规则完全一样。
+ * 源码级门禁 `tests/test_cindy_plugin_secret_rules_source.py` 守着这件事：这张表里出现
+ * 反斜杠就必须走 `String.raw`，出现 `\s` `\d` `\b` 不许是丢过一次的写法。
  */
 const SECRET_RULES = [
   {
     id: 'private_key',
-    pattern: '-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\s\S]*?-----END(?: RSA | EC | OPENSSH )?PRIVATE KEY-----',
+    // END 后面**必须有空格**：「-----END RSA PRIVATE KEY-----」是拼在一起的，
+    // 写成 `-----END(?: RSA …` 等于要求 `-----ENDRSA`，无标签的 PKCS#8 一条也匹配不到。
+    pattern: String.raw`-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\s\S]*?-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----`,
     flags: 'gi',
     replacement: '[REDACTED:private_key]',
   },
   {
     id: 'slack_token',
-    pattern: 'xox[bpras]-[a-zA-Z0-9\-]{10,}',
+    pattern: String.raw`xox[bpras]-[a-zA-Z0-9\-]{10,}`,
     flags: 'g',
     replacement: '[REDACTED:slack_token]',
   },
   {
     id: 'aws_key',
-    pattern: '(?:AKIA|ABIA|ACCA|ASIA)[A-Z0-9]{16}',
+    pattern: String.raw`(?:AKIA|ABIA|ACCA|ASIA)[A-Z0-9]{16}`,
     flags: 'g',
     replacement: '[REDACTED:aws_key]',
   },
   {
     id: 'github_token',
-    pattern: '(?<![A-Za-z0-9])(?:ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9]{10,}',
+    pattern: String.raw`(?<![A-Za-z0-9])(?:ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9]{10,}`,
     flags: 'g',
     replacement: '[REDACTED:github_token]',
   },
   {
     id: 'api_key',
-    pattern: '(?<![A-Za-z0-9])(?:sk|pk|rk|ak)[_-][A-Za-z0-9]{10,}',
+    pattern: String.raw`(?<![A-Za-z0-9])(?:sk|pk|rk|ak)[_-][A-Za-z0-9]{10,}`,
     flags: 'g',
     replacement: '[REDACTED:api_key]',
   },
   {
     id: 'bearer_token',
-    pattern: '(?<![A-Za-z0-9])(?:Bearer|Authorization)\s+[A-Za-z0-9\-._~+/]{6,}=*',
+    pattern: String.raw`(?<![A-Za-z0-9])(?:Bearer|Authorization)\s+[A-Za-z0-9\-._~+/]{6,}=*`,
     flags: 'gi',
     replacement: '[REDACTED:bearer_token]',
   },
   {
     id: 'credential',
-    pattern: '(?:password|passwd|secret|token|api[_-]?key|apikey|database[_-]?url)\s*[:=]\s*\S+',
+    pattern: String.raw`(?:password|passwd|secret|token|api[_-]?key|apikey|database[_-]?url)\s*[:=]\s*\S+`,
     flags: 'gi',
     replacement: '[REDACTED:credential]',
   },
   {
     id: 'credential_arg',
-    pattern: '(?<![A-Za-z0-9_])--?(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|access[-_]?key|private[-_]?key)(?:[=\s]+)["\']?[^\s"\'`]+',
+    // 模板字符串里不能直接写反引号，用 `\x60` 表达它（值仍然是「排除反引号」）。
+    pattern: String.raw`(?<![A-Za-z0-9_])--?(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|access[-_]?key|private[-_]?key)(?:[=\s]+)["']?[^\s"'\x60]+`,
     flags: 'gi',
     replacement: '[REDACTED:credential]',
   },
   {
     id: 'url_credential',
-    pattern: '://[^:]+:[^@]+@[^\s]+',
+    pattern: String.raw`://[^:]+:[^@]+@[^\s]+`,
     flags: 'g',
     replacement: '://[REDACTED:url_credential]@host',
   },
   {
     id: 'card_number',
-    pattern: '\b(?:\d{13,19}|\d{4}(?:[ -]\d{4}){3}[ -]\d{1,3}|\d{4}(?:[ -]\d{4}){3}|\d{4}(?:[ -]\d{4}){2}[ -]\d{1,4}|\d{4}[ -]\d{6}[ -]\d{4,5})\b',
+    pattern: String.raw`\b(?:\d{13,19}|\d{4}(?:[ -]\d{4}){3}[ -]\d{1,3}|\d{4}(?:[ -]\d{4}){3}|\d{4}(?:[ -]\d{4}){2}[ -]\d{1,4}|\d{4}[ -]\d{6}[ -]\d{4,5})\b`,
     flags: 'g',
     replacement: '[REDACTED:card_number]',
   },
   {
     id: 'email',
-    pattern: '[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]*)*\.[A-Za-z]{2,}',
+    pattern: String.raw`[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]*)*\.[A-Za-z]{2,}`,
     flags: 'g',
     replacement: '<REDACTED:email>',
   },

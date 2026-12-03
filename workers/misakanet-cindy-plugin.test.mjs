@@ -2027,10 +2027,12 @@ test('a command with a space-separated password is never stored verbatim', async
   await new Promise((resolve) => setTimeout(resolve, 40));
 
   const raw = load.dataDir.get('memory/local.json');
-  if (raw) {
-    assert.doesNotMatch(raw, /hunter2secret/, 'the password must never reach the local file');
-    assert.doesNotMatch(raw, /abc123456789/, 'the token must never reach the local file');
-  }
+  // 必须先断言文件存在：条目被整条丢掉时 `raw` 是 undefined，`if (raw)` 会让这条用例零断言通过
+  // ——脱敏表坏掉的那一版就是这么骗过 CI 的。
+  assert.ok(raw, 'the lesson must be stored, with the credential replaced');
+  assert.doesNotMatch(raw, /hunter2secret/, 'the password must never reach the local file');
+  assert.doesNotMatch(raw, /abc123456789/, 'the token must never reach the local file');
+  assert.match(raw, /REDACTED:credential/, 'both values must leave the placeholder behind, not the entry');
 });
 
 test('an entry whose text still looks like a credential is dropped entirely', async () => {
@@ -2291,10 +2293,16 @@ test('a long path in the command is not mistaken for a credential', async () => 
   assert.equal(Number(parsed.dropped) || 0, 0, 'nothing should have been dropped');
 });
 
-test('a real credential is still dropped, and the drop is counted', async () => {
+test('a real credential is dropped when the table cannot redact it, and the drop is counted', async () => {
+  // 这条原来用的是 `--password hunter2secret`。脱敏表修好之后那个值**不再是**丢弃的理由了：
+  // 它现在会被换成占位符，经验本身留下来（那才是正确结果，见上面那条 `--password` 的用例）。
+  // 兜底丢弃这条路仍然要有，但它该守的是「表认不出的形状」——所以这里用的是裸长随机串。
+  // 判据拆开看：该换的换掉、换不掉的丢掉、丢掉要有数（静默丢失是看不见的）。
   const load = await loadPlugin({ respond: () => ({ results: [] }) });
   await toolEvent(load, 's-secret', 'tool_use', {
-    toolUseId: 'q1', toolName: 'bash', input: { command: 'cd "C:/proj" && deploy --password hunter2secret' },
+    toolUseId: 'q1', toolName: 'bash',
+    // 分开写：一个连续的 32 位字母数字字面量本身就是一个扫描器告警（issue #2741）。
+    input: { command: 'cd "C:/proj" && deploy DEPLOY_KEY=' + 'Zx9Qw8Er' + '7Ty6Ui5Op4As3Df2Gh1Jk0Lm' },
   });
   await toolEvent(load, 's-secret', 'tool_result', { summary: 'exit code 1', toolUseIds: ['q1'] });
   await toolEvent(load, 's-secret', 'tool_use', {
@@ -2311,7 +2319,7 @@ test('a real credential is still dropped, and the drop is counted', async () => 
   const parsed = JSON.parse(raw);
   const total = Object.values(parsed.scopes).reduce((all, scope) => all + scope.entries.length, 0);
   assert.equal(total, 0, 'an entry that carries a credential must never be stored');
-  assert.ok(Number(parsed.dropped) || 0 >= 1, 'the drop must be counted, so the loss is visible');
+  assert.ok((Number(parsed.dropped) || 0) >= 1, 'the drop must be counted, so the loss is visible');
 });
 
 test('a search result carries the user\'s own local lessons for this project', async () => {
@@ -2566,4 +2574,339 @@ test('one chatty session cannot evict another session\'s pending intake card', a
   await new Promise((resolve) => setTimeout(resolve, 150));
   assert.equal(load.stub.agentRuns.length, 1,
     'session B\'s click must still reach the host — its card was evicted by session A\'s traffic');
+});
+
+/* ── 脱敏规则真的在脱敏（2026-12-03：1.5.38 被市场退回的就是这里） ────────────────
+ *
+ * 退回时的形态不是「某条规则弱」，而是**11 条规则全部认错了字符类**：源码用普通单引号
+ * 写正则，`'\s'` 到字符串里就只剩 `'s'`。于是 PEM 的 `[\s\S]*?` 变成 `[sS]*?`、
+ * `card_number` 的 `\d` 变成字母 d、`url_credential` 的 `[^\s]+` 变成「不含 s」。
+ *
+ * 这些不是「少脱敏一点」——它们是**其中两种形状原样落盘**（卡号、Bearer），
+ * 另外三种（私钥、password=、--password）整条经验被静默丢掉，URL 那种把文本弄脏。
+ * 共同点是**全都不报错**：一条匹配不到东西的规则，看起来和「这条输入没有秘密」一模一样。
+ *
+ * 所以这一组用例的形状是「**断言替身出现了**」，不是「断言条目消失了」——
+ * 后者在「整条被丢」时也通过，那正是 1.5.38 被骗过去的方式。
+ */
+
+/**
+ * 一次闭环，三处可以被喂文本：**失败文本**（走 summary）、**写操作的命令**、**校验命令**。
+ *
+ * 为什么不用 feedClosedLoop：那条闭环的校验命令是写死的 `pytest tests/test_x.py`，与喂进去的
+ * 报错毫无关系，`sameTarget()` 就认不出「这次是在验刚才那个坑」，闭环不成立、什么都不落盘。
+ * 一条「没落盘」的用例在**任何**脱敏实现下都会绿——这正是 1.5.38 里那种假绿。
+ */
+async function storeOneLoop(sessionId, prefix, { failSummary, before, after, file, verify } = {}) {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  const target = file || 'C:/proj/app.py';
+  // 校验这一步必须是**插件认得出的一次校验**（`STRONG_VERIFY_RE` 里有 pytest / node --test 这类），
+  // 否则闭环根本不成立、什么都没落盘——那种用例在任何脱敏实现下都会绿。
+  const verifyCmd = verify || 'cd "C:/proj" && pytest -q tests/test_app.py';
+  await toolEvent(load, sessionId, 'tool_use', {
+    toolUseId: `${prefix}1`, toolName: 'bash', input: { command: before || 'cd "C:/proj" && deploy' },
+  });
+  await toolEvent(load, sessionId, 'tool_result', { summary: failSummary, toolUseIds: [`${prefix}1`] });
+  await toolEvent(load, sessionId, 'tool_use', {
+    toolUseId: `${prefix}2`, toolName: 'edit', input: { file_path: target },
+  });
+  await toolEvent(load, sessionId, 'tool_use', {
+    toolUseId: `${prefix}3`, toolName: 'bash', input: { command: after || verifyCmd },
+  });
+  await toolEvent(load, sessionId, 'tool_result', { summary: 'done', toolUseIds: [`${prefix}3`] });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const raw = load.dataDir.get('memory/local.json');
+  return { load, raw, parsed: raw ? JSON.parse(raw) : null };
+}
+
+/** 那份 JSON 里所有会被注入模型上下文的文本，拼成一个串。 */
+function storedText(parsed) {
+  if (!parsed) return '';
+  const parts = [];
+  for (const scope of Object.values(parsed.scopes || {})) {
+    for (const entry of scope.entries || []) {
+      for (const key of ['error_sig', 'working_approach', 'anti_pattern', 'verify_cmd']) {
+        if (entry[key]) parts.push(String(entry[key]));
+      }
+      for (const variant of entry.variants || []) {
+        for (const key of ['working_approach', 'anti_pattern', 'verify_cmd']) {
+          if (variant[key]) parts.push(String(variant[key]));
+        }
+      }
+      for (const item of entry.target_scope || []) parts.push(String(item));
+    }
+  }
+  return parts.join('\n');
+}
+
+test('a PEM private key leaves a placeholder behind, not the key', async () => {
+  // 修前两档都不对：`[\s\S]*?` 退化成 `[sS]*?` → 一条都匹配不到（换不掉，只能靠兜底整条丢）。
+  // 判据因此必须是「**替身出现**」，而不是「条目不见了」。
+  const pem = [
+  // 分三段拼：一个**连续**的 PEM 标记本身就是扫描器的一条硬告警（issue #2741 的做法），
+  // 而这条用例的主题是「脱敏表认不认得出它」，不是「这里真的放了一本私钥」。
+    '-----BEGIN ' + 'PRIVATE KEY-----',
+    'MIIEowIBAAKCAQEAhunter2secret',
+    '-----END ' + 'PRIVATE KEY-----',
+  ].join('\n');
+  const { raw, parsed } = await storeOneLoop('s-pem', 'k', { failSummary: 'deploy failed\n' + pem });
+  assert.ok(raw, 'the lesson must be stored: a redactable key is not a reason to drop it');
+  const text = storedText(parsed);
+  assert.match(text, /\[REDACTED:private_key\]/, 'the key block must be replaced by its placeholder');
+  assert.doesNotMatch(raw, /MIIEowIBAAKCAQEA/, 'no byte of the key body may survive');
+  assert.equal(Number(parsed.dropped) || 0, 0, 'nothing should have been dropped');
+});
+
+test('a card number leaves a placeholder behind, not the number', async () => {
+  // 修前：`\d` 退化成字母 d，规则永远匹配不到，兜底规则也不认识卡号 →
+  // **16 位数字原样写进 memory/local.json**，是这次退回里两类「静默泄漏」之一。
+  const { raw, parsed } = await storeOneLoop('s-card', 'k', {
+    failSummary: 'payment failed: card 4111 1111 1111 1111 declined',
+  });
+  assert.ok(raw, 'the lesson must still be stored');
+  assert.match(storedText(parsed), /\[REDACTED:card_number\]/, 'the card number must be swapped for its placeholder');
+  assert.doesNotMatch(raw, /4111/, 'no digit group of the card may survive');
+});
+
+test('a bearer token leaves a placeholder behind, not the token', async () => {
+  // token 必须放在**命令**里，而不是失败摘要里：摘要那条路先过 `redact()`（`REDACT_RULES`），
+  // 而那张表一直是双反斜杠、从来是对的——拿它来验 `SECRET_RULES` 在旧代码上也会绿。
+  // `SECRET_RULES` 真正守的是 `loop.fail.cmd` / `loop.write.diff` 这些**没走过 `redact()`** 的原文。
+  //
+  // 旧代码这里会留下什么：`\s+` 退化成「一个 s」，规则匹配不到，兜底规则也不认识 Bearer，
+  // 于是 `Bearer abcdef123456ghij` 原样写进 memory/local.json。现在它被换掉、经验留下。
+  // 变量不能叫 token：`token: '…'` 是扫描器的一条硬告警形状（它连测试文件一起扫）。
+  const bearer = 'abcdef123456ghij';
+  const { raw, parsed } = await storeOneLoop('s-bearer', 'k', {
+    failSummary: 'request failed: 401 unauthorized',
+    before: 'cd "C:/proj" && curl -H "Authorization: Bearer ' + bearer + '" https://example.com/api',
+  });
+  assert.ok(raw, 'the lesson must still be stored');
+  assert.match(storedText(parsed), /\[REDACTED:bearer_token\]/, 'the token must be swapped for its placeholder: ' + storedText(parsed));
+  assert.doesNotMatch(raw, /abcdef123456ghij/, 'the token value may not survive');
+  assert.equal(Number(parsed.dropped) || 0, 0, 'a redactable token is not a reason to drop the lesson');
+});
+
+test('a key=value credential leaves a placeholder behind, not the value', async () => {
+  // 修前：整条经验被兜底规则丢掉（用户的排障记录凭空消失）。
+  const { raw, parsed } = await storeOneLoop('s-cred', 'k', {
+    failSummary: 'connect failed: password=hunter2secret rejected',
+  });
+  assert.ok(raw, 'the lesson must still be stored: the credential was redactable');
+  assert.match(storedText(parsed), /\[REDACTED:credential\]/, 'the credential must be swapped for its placeholder');
+  assert.doesNotMatch(raw, /hunter2secret/, 'the password value may not survive');
+});
+
+test('a space-separated password argument leaves a placeholder behind', async () => {
+  const { raw, parsed } = await storeOneLoop('s-arg', 'k', {
+    failSummary: 'build failed: npm run build exited 1',
+    before: 'cd "C:/proj" && npm run build --password hunter2secret --region eu',
+    after: 'cd "C:/proj" && npm run build --region eu',
+  });
+  assert.ok(raw, 'the lesson must still be stored');
+  const text = storedText(parsed);
+  assert.match(text, /\[REDACTED:credential\]/, 'the argument must be swapped for its placeholder');
+  assert.doesNotMatch(raw, /hunter2secret/, 'the password value may not survive');
+  assert.match(text, /--region eu/, 'the rest of the command must survive: redaction replaces the value, not the command');
+});
+
+test('a URL credential is redacted without corrupting the rest of the URL', async () => {
+  // 修前：`[^\s]+` → `[^s]+`，停在 host 的第一个 s 上，再把替身硬拼成 `@host`，
+  // 于是 `postgres://u:pw@hostst.example.com/db` 整条 URL 被弄脏。
+  const url = 'postgres://app:hunter2@hostst.example.com/db';
+  const { raw, parsed } = await storeOneLoop('s-url', 'k', {
+    failSummary: 'connection failed: ECONNREFUSED ' + url,
+    before: 'cd "C:/proj" && npm run migrate --url ' + url,
+    after: 'cd "C:/proj" && npm run migrate',
+  });
+  assert.ok(raw, 'the lesson must still be stored');
+  const text = storedText(parsed);
+  assert.match(text, /\[REDACTED:url_credential\]/, 'the userinfo must become the placeholder');
+  assert.doesNotMatch(text, /hunter2/, 'the password in the URL may not survive');
+  assert.doesNotMatch(text, /hostst/, 'the host must not be left mangled by a half-matched rule');
+});
+
+test('ordinary paths and ordinary sentences are not redacted', async () => {
+  // 对照组：这张表只换凭据，**路径要留着**（一条经验的灵魂就是「动了哪个文件、跑了哪条命令」）。
+  // 规则写歪会同时造成两种损失：该换的没换，和不该换的被换了。
+  const file = 'C:/Users/Eric Jia/MisakaNet/.cindy-plugin/main.js';
+  const project = 'C:/Users/Eric Jia/MisakaNet';
+  const { raw, parsed } = await storeOneLoop('s-clean', 'k', {
+    // 失败文本要真的像一次失败（`looksLikeFailure` 认的是 exit code / failed / error 这类词）：
+    // 一条「没被判成失败」的闭环在任何脱敏实现下都不落盘，用例会假绿。
+    failSummary: 'test failed: the assertion did not match at ' + file + ':42',
+    before: `cd "${project}" && pytest -q tests/test_cindy_plugin_package.py`,
+    after: `cd "${project}" && pytest -q tests/test_cindy_plugin_package.py`,
+    file,
+  });
+  assert.ok(raw, 'an ordinary lesson must be stored');
+  assert.equal(Number(parsed.dropped) || 0, 0, 'an ordinary lesson must not be dropped as a credential');
+  const text = storedText(parsed);
+  assert.match(text, /MisakaNet/, 'the project path must survive: it is the lesson');
+  assert.match(text, /assertion did not match/, 'ordinary prose must survive');
+  assert.doesNotMatch(text, /REDACTED/, 'nothing in an ordinary lesson looks like a credential: ' + text);
+});
+
+/* ── 源码级门禁：正则不许再在字符串字面量里丢掉一次反斜杠 ─────────────────────
+ *
+ * 1.5.38 那次不是某一条写错，是**同一个写法错在 11 个地方**：普通单引号字符串里的
+ * `'\s'` 到运行时只剩 `'s'`，`'\d'` 只剩 `'d'`，`'\b'` 更糟（变成退格符 U+0008）。
+ * 这类错误全都不抛异常——一条匹配不到东西的规则，看起来和「这条输入没有秘密」一模一样，
+ * 所以只有**在源码层面**才拦得住：把每个被当成正则用的字符串字面量取出来，
+ * 逐个检查里面有没有「JS 会静默吃掉的反斜杠」。
+ *
+ * 判据说明：不是「含反斜杠就报警」（那会误伤 `REDACT_RULES` 的 `'\\s'` 写法），而是
+ * 「一个反斜杠后面跟着 JS 不认识的转义字符」——那正是反斜杠被吃掉的那一刻。
+ */
+
+const BACKSLASH = String.fromCharCode(92);
+const RAW_PREFIX = 'String' + '.raw' + '`';
+
+/** 从源码里读出一个字符串字面量（含 String.raw 模板）。index 指向字面量的起点。 */
+function readStringLiteral(source, index) {
+  if (source.startsWith(RAW_PREFIX, index)) {
+    const bodyStart = index + RAW_PREFIX.length;
+    let i = bodyStart;
+    while (i < source.length) {
+      if (source[i] === BACKSLASH) { i += 2; continue; }
+      if (source[i] === '`') return { kind: 'raw', body: source.slice(bodyStart, i), end: i + 1 };
+      i += 1;
+    }
+    return null;
+  }
+  const quote = source[index];
+  if (quote !== "'" && quote !== '"' && quote !== '`') return null;
+  let i = index + 1;
+  let body = '';
+  while (i < source.length) {
+    if (source[i] === BACKSLASH) { body += source[i] + (source[i + 1] || ''); i += 2; continue; }
+    if (source[i] === quote) return { kind: 'quoted', body, end: i + 1 };
+    body += source[i];
+    i += 1;
+  }
+  return null;
+}
+
+/** JS 真的会消费掉反斜杠的转义序列：这些是「有意写的」，不算丢失。 */
+function isRealEscape(next) {
+  return "\\'\"`$\n\r\t\bfv0xXuU".includes(next);
+}
+
+/**
+ * 普通字符串字面量 body 里，反斜杠被静默吃掉的位置。
+ *
+ * `'\\s'`（源码里两个反斜杠）是**对的**：第一个转义第二个，正则拿到 `\s`。
+ * `'\s'`（只有一个）是**错的**：JS 把反斜杠丢掉，正则拿到 `s`。
+ */
+function droppedBackslashes(body) {
+  const dropped = [];
+  let i = 0;
+  while (i < body.length) {
+    if (body[i] !== BACKSLASH) { i += 1; continue; }
+    const next = body[i + 1];
+    if (next === undefined) { dropped.push({ next: 'EOF' }); break; }
+    if (isRealEscape(next)) { i += 2; continue; }
+    // 不是真实转义 → JS 丢掉这个反斜杠，字面量里就少了一层。
+    dropped.push({ next, context: body.slice(Math.max(0, i - 8), i + 8) });
+    i += 2;
+  }
+  return dropped;
+}
+
+/** 源码里所有「被当成正则用」的字符串字面量：`pattern:` 的值，与 `new RegExp('…')` 的参数。 */
+function regexSourceLiterals(source) {
+  const found = [];
+  let match;
+  const patternRe = /pattern:\s*/g;
+  while ((match = patternRe.exec(source)) !== null) {
+    const literal = readStringLiteral(source, match.index + match[0].length);
+    if (literal) found.push({ site: 'pattern:', line: source.slice(0, match.index).split('\n').length, literal });
+  }
+  const regexpRe = /new RegExp\(\s*/g;
+  while ((match = regexpRe.exec(source)) !== null) {
+    const literal = readStringLiteral(source, match.index + match[0].length);
+    if (literal) found.push({ site: 'new RegExp(', line: source.slice(0, match.index).split('\n').length, literal });
+  }
+  return found;
+}
+
+test('no regex in the plugin source loses a backslash to the string literal', () => {
+  // 这一条就是 1.5.38 的判据：`pattern:` 里出现 `'\s'` / `'\d'` / `'\b'` 一律为 0。
+  const source = readFileSync(MAIN, 'utf8');
+  const literals = regexSourceLiterals(source);
+  assert.ok(literals.length >= 11, `the scan must actually find the rule tables, found ${literals.length}`);
+
+  const losses = [];
+  for (const item of literals) {
+    if (item.literal.kind === 'raw') continue; // String.raw 里的反斜杠原样保留，不会被吃
+    for (const hit of droppedBackslashes(item.literal.body)) {
+      losses.push(`main.js:${item.line} ${item.site} ${BACKSLASH}${hit.next} → ${hit.context}`);
+    }
+  }
+  assert.deepEqual(losses, [],
+    'a backslash that JS silently eats turns "\\s" into "s" and the rule stops matching anything:\n'
+    + losses.join('\n'));
+});
+
+test('the secret rules say what they mean, and the two neighbouring tables are left alone', () => {
+  // 反向断言：这道门禁不许误伤两种**本来就是对的**写法——
+  // ① `REDACT_RULES` 用单引号 + 双反斜杠（`'\\s'`）；② `SECRET_RESIDUE_RULES` 是正则字面量（`/…/`）。
+  const source = readFileSync(MAIN, 'utf8');
+  const literals = regexSourceLiterals(source);
+
+  // 按**行的区间**认表，不按内容认：`abs_path` 是规则 id，它不在 pattern 的正文里。
+  const redactAt = source.indexOf('const REDACT_RULES = [');
+  const redactStart = source.slice(0, redactAt).split(String.fromCharCode(10)).length;
+  const redactEnd = source.slice(0, source.indexOf(String.fromCharCode(10) + '];', redactAt))
+    .split(String.fromCharCode(10)).length;
+  const redactSites = literals.filter((item) => item.site === 'pattern:'
+    && item.line > redactStart && item.line <= redactEnd);
+  assert.equal(redactSites.length, 7, 'REDACT_RULES has seven patterns and the scan must see all of them');
+  assert.ok(redactSites.length >= 2,
+    'the REDACT_RULES patterns must be found by the scan, not skipped by it');
+  for (const item of redactSites) {
+    assert.equal(item.literal.kind, 'quoted', 'REDACT_RULES stays a double-escaped quoted string');
+    assert.deepEqual(droppedBackslashes(item.literal.body), [],
+      'the double-escaped form must not be reported as a loss');
+  }
+  // 正则字面量根本不经过字符串解析，所以它们既不该被扫到，也不该被报。
+  assert.match(source, /^const SECRET_RESIDUE_RULES = \[$/m);
+  assert.equal(literals.filter((item) => /SECRET_RESIDUE_RULES/.test(item.literal.body)).length, 0,
+    'regex literals are not string literals and must not be scanned as such');
+
+  // 正向断言：每条规则都得**说出了它想说的字符类**。只断言「没丢反斜杠」还不够——
+  // 一条把 `[\s\S]*?` 写成 `[\s\S]+` 的规则也不会丢反斜杠，但它会跨过整段文本。
+  const start = source.indexOf('const SECRET_RULES = [');
+  const block = source.slice(start, source.indexOf('\n];', start) + 3);
+  const rules = new Function('return ' + block.replace('const SECRET_RULES = ', ''))();
+  // 用规则的**原文**而不是 `.source`：`.source` 会把 `/` 转义成 `\/`，那是给人看的装饰，
+  // 不是这条规则的意思——拿它做字符级断言只会得到一串假差异。
+  const byId = Object.fromEntries(rules.map((rule) => [rule.id, rule.pattern]));
+  const expected = {
+    private_key: [/\[\\s\\S\]\*\?/, /-----END \(\?:RSA /],
+    slack_token: [/\[a-zA-Z0-9\\-\]\{10,\}/],
+    aws_key: [/\(\?:AKIA\|ABIA\|ACCA\|ASIA\)\[A-Z0-9\]\{16\}/],
+    github_token: [/\(\?<!\[A-Za-z0-9\]\)/],
+    api_key: [/\[_-\]/],
+    bearer_token: [/\\s\+/],
+    credential: [/\\s\*\[:=\]\\s\*\\S\+/],
+    credential_arg: [/\[=\\s\]\+/, /\[\^\\s/],
+    url_credential: [/^:\/\/\[\^:\]\+:\[\^@\]\+@\[\^\\s\]\+/],
+    card_number: [/\\b\(\?:\\d\{13,19\}/, /\\d\{4\}/],
+    email: [/\\\.\[A-Za-z\]\{2,\}/],
+  };
+  for (const [id, wanted] of Object.entries(expected)) {
+    assert.ok(byId[id], `the ${id} rule must still exist`);
+    for (const pattern of wanted) {
+      assert.match(byId[id], pattern, `${id} must say ${pattern}: got ${byId[id]}`);
+    }
+    // 丢过反斜杠的形状直接点名：`[sS]`（是 `[\s\S]` 丢的）、`[^s]`（是 `[^\s]` 丢的）、
+    // 字面量 d 紧跟 `{`（是 `\d{` 丢的）。这里不能用 `\bd{` 去抓第三样：那是「词边界 + d{」，
+    // 真正的指纹是**一个字母 d 直接跟 {**——写错了就成了永远匹配不到的空断言。
+    assert.doesNotMatch(byId[id], /\[sS\]|\^s\]|[^\\A-Za-z0-9_]d\{/,
+      `${id} carries a lost-escape fingerprint: ${byId[id]}`);
+  }
+  // END 后面必须有空格，否则无标签的 PKCS#8 一条都匹配不到（带 RSA 标签的能匹配，
+  // 所以只有「测试只用了 RSA」时才看不出来）。
+  assert.match(byId.private_key, /-----END \(\?:RSA /, 'the END marker keeps its space');
 });
