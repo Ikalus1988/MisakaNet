@@ -11,7 +11,7 @@
 > 许多 workflow 是机器人/数据管道，失败常在外部依赖（D1、registry、配额）。
 
 
-## 质量门禁（27）
+## 质量门禁（28）
 
 | workflow | 用途 | 触发 | 定时 |
 |---|---|---|---|
@@ -34,6 +34,7 @@
 | `lesson-security.yml` | Lesson Security Scan | PR, push |  |
 | `mcp-stress.yml` | MCP Endpoint Stress Tests | PR, push, 手动 |  |
 | `misakanet-setup-ci.yml` | Setup Package CI（安装器：3 OS × Node 18/20/22 单测 + 打包产物 e2e + **drift**：npm 上已发布的安装器不许落后于本仓库）| PR, push, 手动, 定时 | `17 4 * * *` —— drift 巡检：漂移是**累积**的（发版被切了却没打 tag，或源码动了却没发版，都不会再产生任何 PR，只有下次有人碰这个包时才会被发现；npm 上的安装器因此停了 0.5.6 一个月，见 #3691）。定时触发只跑 drift 这一个 job，矩阵 job 在 schedule 下 `if:` 跳过 |
+| `portfolio-drift-watch.yml` | Portfolio Drift Watch（比对 `https://ikalus1988.github.io/` 与 Profile README 上引用的课程数与 `data/badges/lessons.json`；`1.2k+` 这类带下界的说法只许落后于语料、不许超前，裸的绝对数一律报出来。三种结果不许混淆：一致=绿/漂移=开一个 issue 且绿/读不到=红且不开 issue，理由同 `registry-drift-watch.yml`）| 定时, 手动 | `23 8 * * *` |
 | `pr-checks.yml` | Misaka Network Agent Auditor | PR, 手动 |  |
 | `pr-genius-check.yml` | PR Genius Check | PR |  |
 | `pr-quality-gate.yml` | PR Quality Gate | PR |  |

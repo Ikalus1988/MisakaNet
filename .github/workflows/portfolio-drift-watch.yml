@@ -1,0 +1,134 @@
+name: Portfolio Drift Watch
+
+# Does the portfolio site still quote the numbers the corpus actually has?
+#
+# Measured 2026-12-03: `data/badges/lessons.json` said 1236 lessons, while
+# `https://ikalus1988.github.io/` and the Profile README both said 1,200 — off by
+# 36, on a page whose entire argument is that every number is checkable. Nothing
+# caught it: `site-health.yml` and `deploy-freshness.yml` both probe
+# `misakanet.org`, and neither the site repository nor this one had a workflow
+# that read the published prose at all.
+#
+# The repository's own rule (`README.zh-CN.md`: the numbers that move are the
+# badges) covers this repository's README. The portfolio is a different surface
+# with a different cadence, so it gets its own watch rather than an exemption.
+#
+# Three outcomes, not allowed to blur (same discipline as registry-drift-watch.yml):
+#
+# * **consistent** (exit 0) — every floor claim is at or below the badge;
+# * **drift** (exit 1) — a page claims more than the corpus has, or quotes a bare
+#   absolute count. Annotation + one tracking issue; the run stays **green**,
+#   because a watch that is red every day for an already-tracked defect is noise
+#   and noise is what people mute;
+# * **could not answer** (exit 2, or a crash) — a page did not load, or the badge
+#   branch could not be read. The run is **red** and *no issue is opened*: a site
+#   that is briefly down is not evidence that its numbers are wrong.
+on:
+  schedule:
+    # Daily at 08:23 UTC. Off the hour, and neither coordinate is used anywhere
+    # else in `.github/workflows/` (checked against every cron in the directory),
+    # so nothing else can land on it and make this queue behind a slow job.
+    - cron: '23 8 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write          # keep one tracking issue up to date
+
+concurrency:
+  group: portfolio-drift-watch
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    # A job without a bound holds its runner until the platform default (six hours).
+    timeout-minutes: 15
+    outputs:
+      exit: ${{ steps.check.outputs.exit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          # The badge lives on the `data` branch, and `check_portfolio_drift.py`
+          # reads it through `git show` rather than an HTTP call, so the branch has
+          # to be present locally. `fetch-depth: 0` keeps the whole history because
+          # a shallow clone of `main` carries no `data` ref at all.
+          fetch-depth: 0
+
+      - name: Fetch the badge branch
+        run: git fetch --no-tags origin '+refs/heads/data:refs/remotes/origin/data'
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
+        with:
+          # Stdlib only, matching the suite's floor rather than the script's.
+          python-version: "3.11"
+
+      # The exit code is the verdict; it is captured rather than propagated so the
+      # report job can tell "drift" (green) from "could not measure" (red).
+      - name: Compare the published pages against the badge
+        id: check
+        run: |
+          set +e
+          python scripts/check_portfolio_drift.py | tee portfolio-drift-report.md
+          EXIT=${PIPESTATUS[0]}
+          echo "exit=$EXIT" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Annotate drift
+        if: steps.check.outputs.exit == '1'
+        run: |
+          echo "::warning title=Portfolio drift::The site or the Profile README quotes a lesson count that no longer matches the corpus. See portfolio-drift-report.md."
+
+      - name: Fail when the comparison could not be made
+        if: steps.check.outputs.exit != '0' && steps.check.outputs.exit != '1'
+        run: |
+          echo "::error title=Portfolio drift could not be measured::The script could not read a page or the badge branch. This is not evidence that the numbers are wrong."
+          exit 1
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: portfolio-drift-report
+          path: portfolio-drift-report.md
+          if-no-files-found: warn
+
+  report:
+    needs: compare
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write      # the report is one issue
+    steps:
+      - name: Collect the report
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8
+        with:
+          name: portfolio-drift-report
+
+      - name: Open or close the one issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXIT: ${{ needs.compare.outputs.exit }}
+        run: |
+          set -euo pipefail
+          TITLE="[portfolio-drift] the portfolio quotes a lesson count the corpus no longer has"
+          EXISTING=$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 50 \
+                     --search '"[portfolio-drift]" in:title' --json number,state \
+                     --jq '[.[] | select(.state == "OPEN")] | .[0].number // empty')
+
+          if [ "${EXIT:-9}" = "1" ]; then
+            BODY="$(cat portfolio-drift-report.md 2>/dev/null || echo '(the job uploaded no report)')"
+            if [ -n "$EXISTING" ]; then
+              gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" --body "$BODY"
+            else
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY"
+            fi
+          elif [ "${EXIT:-9}" = "0" ] && [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" \
+              --body "Clear - every published claim is at or below the badge again. Closing; the next drift opens a new one."
+            gh issue close "$EXISTING" --repo "$GITHUB_REPOSITORY" --reason completed
+          fi
