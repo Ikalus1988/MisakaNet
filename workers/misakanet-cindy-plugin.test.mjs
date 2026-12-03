@@ -2355,7 +2355,14 @@ test('a URL with embedded credentials keeps its host and loses the password', as
   const stored = JSON.stringify(entries[0]);
   assert.doesNotMatch(stored, /hunter2secret/, 'the password must never be stored');
   assert.match(stored, /\[REDACTED:url_credential\]@/, 'only the userinfo is replaced');
-  assert.match(stored, /db\.example\.com/, 'the host is not a secret and must survive intact');
+  // 整条相等，不用「主机名出现在字符串里」那种断言。CodeQL 对后者报
+  // `js/incomplete-url-substring-sanitization` 是有道理的：“db.example.com 出现过”也成立于一串
+  // 伪造的主机名。写成整条相等既避开那个形状，也真的更强：多一个字符少一个字符都会红。
+  assert.equal(
+    entries[0].working_approach,
+    'psql postgres://[REDACTED:url_credential]@db.example.com/prod -c "select 1"\n',
+    'the host is not a secret and must survive intact',
+  );
   assert.doesNotMatch(stored, /hostst/, 'the old replacement manufactured a hostname that never existed');
 });
 
@@ -2375,7 +2382,13 @@ test('ordinary code is not touched by the credential table', async () => {
   const approach = entries[0].working_approach;
   assert.doesNotMatch(approach, /REDACTED/, 'nothing here is a credential');
   assert.match(approach, /C:\/proj\/\.cache\/build/, 'the path is the point of remembering the change');
-  assert.match(approach, /example\.com\/guide\/getting-started/, 'a plain URL is not a credential either');
+  // 同上：整条相等，不用 URL 子串——后者正是 `js/incomplete-url-substring-sanitization` 的形状
+  // （“example.com 出现过”也成立于 `https://example.com.evil.tld/`）。
+  assert.equal(
+    approach,
+    content,
+    'nothing here is a credential, so the write must be remembered byte for byte',
+  );
 });
 
 test('a failure without a known project is not recorded at all', async () => {
