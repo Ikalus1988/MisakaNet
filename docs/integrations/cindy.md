@@ -8,16 +8,21 @@
 
 ## 0. 为什么安装器不写文件
 
-三条都实测过（2026-10-31 / 11-03）：
+三条都实测过（2026-10-31 / 11-03，第三条在 2026-12-03 被纠正）：
 
 1. Cindy 没有 Claude Code / Codex 那种**用户级 MCP 配置文件**。它的工具由插件在自己的宿主内注册；
 2. 插件内容存在**应用自己的 owner store** 里（一个安装登记表 + 应用数据目录），不是安装器可以写的路径；
    读它是越权，写它更不是安装器该做的事；
-3. Cindy 的应用内行为规则来自**插件自带的手册**（`manual/misakanet/MANUAL.md`，随插件安装出现在助手的
-   使用说明里），没有 `AGENTS.md` 这类文件可以注入。
+3. ~~Cindy 的应用内行为规则来自**插件自带的手册**，没有 `AGENTS.md` 这类文件可以注入。~~
+   **这条说错了**（2026-12-03 纠正）。Cindy 的 Pi 引擎消费 **context files**：本机 131 个会话记录里
+   有 84 个的 system prompt 带着 `<project_instructions path="…/AGENTS.md">`，而那段 MisakaNet 规则块
+   正是让 agent 真的去查库的东西。规则块能落，只是不落用户级、而落**项目级**（工作目录的
+   `AGENTS.md` / `CLAUDE.md`）——与 Cursor / Gemini CLI / Copilot / OpenCode / Kiro 五个目标完全同形。
+   而安装器不知道你的项目在哪，所以这一步只能印出来、由你自己做（安装器现在会印）。
 
 所以写任何文件都会得到同一类假绿：**文件看起来装了，应用里却没有工具**。这是这个仓库其它每个宿主都在
-避免的形状，Cindy 也一样——安装器打印步骤，`--verify` 说「查不了」，剩下的交给应用内安装。
+避免的形状，Cindy 也一样——安装器打印两个步骤（① 应用内装插件 ② 项目里加规则块），
+`--verify` 对工具那一半说「查不了」，剩下的交给应用内安装。
 
 ## 1. 安装（一步，在 Cindy 里）
 
@@ -44,7 +49,7 @@ npx @misaka-net/misakanet-setup --only cindy
 
 插件源码在本仓库 [`.cindy-plugin/`](https://github.com/Ikalus1988/MisakaNet/tree/main/.cindy-plugin)：
 `ghost.json`（清单）、`main.js`（电子脑）、`locales/en.json` 与 `locales/zh-CN.json`（文案）、
-`manual/misakanet/MANUAL.md`（随包手册）、`assets/icon.png`。市场里发布的就是本仓库这个包（提审期间市场可能仍显示上一版），仓库已到 **1.6.27**（市场评审后同步：三态外发、CSPRNG client id、`detail="full"` 透传正文、提醒计数以内存为准、四个读工具带 `trust_notice`、移除未用的 `network` 声明、清单默认描述与 zh-CN 对齐、`me_inbox` 拒绝同时给两个查询编号、domain 过滤零命中单独标记、首轮公告带版本号与更新办法、自报通道头 `X-MisakaNet-Channel`、透传端点带回的 `plugin_version` 并在落后时说出口、只读重试与确认卡闸门并进唯一真身、**装配上下文改用宿主要的 `blocks` 形状**（此前发的是 `context` 字符串，宿主判 invalid-verdict，材料根本进不了上下文）、**本机私有经验 A 层**（报错→改文件→校验通过记在本机私有目录；保存前过滤凭据、认不出项目就不记、注入时交给本次会话选定的模型）、**并发修复**（会话归属按宿主铸的 session_context 记、上报按会话记、A 层不覆盖别人的改法、半写文件不被空状态覆盖）、**A 层 v2**（一条经验记的是 `edit` 的改动内容 / `write` 写入的内容 / 补丁正文，不再只是一个文件路径；旧条目注入时会标明「没有记下改动内容」）、**待点表有界**（500 次检索曾在 `pendingCards` 里留下 500 条、上报卡约 3.1 KB/条，是常驻进程里的真泄漏；现在 50 条上限且按会话公平淘汰）、**A 层存活边界写进说明书**（它跟插件实例键走，卸载重装即丢；附真机判据脚本））；
+`manual/misakanet/MANUAL.md`（随包手册）、`assets/icon.png`。市场里发布的就是本仓库这个包（提审期间市场可能仍显示上一版），仓库已到 **1.6.28**（市场评审后同步：三态外发、CSPRNG client id、`detail="full"` 透传正文、提醒计数以内存为准、四个读工具带 `trust_notice`、移除未用的 `network` 声明、清单默认描述与 zh-CN 对齐、`me_inbox` 拒绝同时给两个查询编号、domain 过滤零命中单独标记、首轮公告带版本号与更新办法、自报通道头 `X-MisakaNet-Channel`、透传端点带回的 `plugin_version` 并在落后时说出口、只读重试与确认卡闸门并进唯一真身、**装配上下文改用宿主要的 `blocks` 形状**（此前发的是 `context` 字符串，宿主判 invalid-verdict，材料根本进不了上下文）、**本机私有经验 A 层**（报错→改文件→校验通过记在本机私有目录；保存前过滤凭据、认不出项目就不记、注入时交给本次会话选定的模型）、**并发修复**（会话归属按宿主铸的 session_context 记、上报按会话记、A 层不覆盖别人的改法、半写文件不被空状态覆盖）、**A 层 v2**（一条经验记的是 `edit` 的改动内容 / `write` 写入的内容 / 补丁正文，不再只是一个文件路径；旧条目注入时会标明「没有记下改动内容」）、**待点表有界**（500 次检索曾在 `pendingCards` 里留下 500 条、上报卡约 3.1 KB/条，是常驻进程里的真泄漏；现在 50 条上限且按会话公平淘汰）、**A 层存活边界写进说明书**（它跟插件实例键走，卸载重装即丢；附真机判据脚本））；
 审核通过后，仓库这与市场里的包内容一致。
 
 ### 1.1 社区通道的变体（`.cindy-plugin-community/`）
@@ -53,7 +58,7 @@ npx @misaka-net/misakanet-setup --only cindy
 **用同一份实现**。两份包只在三处不同：通道标记（`X-MisakaNet-Channel`）、版本号、更新说明。
 
 唯一真身在 [`.cindy-plugin/`](https://github.com/Ikalus1988/MisakaNet/tree/main/.cindy-plugin)
-（当前版本 1.6.27）；社区那份由 `scripts/build_cindy_plugin_community_variant.py` 从它**生成**
+（当前版本 1.6.28）；社区那份由 `scripts/build_cindy_plugin_community_variant.py` 从它**生成**
 （当前版本 1.5.37）。两个版本号刻意错开，免得互相占掉对方的版本位。
 
 社区变体**不是**另一份 fork：它是官方真身的薄壳。2026-11-11 之前两条通道是**双向分叉**的——

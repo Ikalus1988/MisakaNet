@@ -514,6 +514,34 @@ test('me_inbox: two references at once is refused, and nothing is sent', async (
   assert.equal(load.requests.length, 0, 'an ambiguous lookup must not reach the endpoint');
 });
 
+// 2026-12-03：删掉两个死东西。
+//
+// `searched` 字段：只被写、从未被读（真正参与判断的是 `agentSearched`）。两个名字叠在一起只
+// 制造一种幻觉——让后来的人以为这里有一个可用的传感器，而它从来没有可靠过（宿主的工具事件
+// 流里看不到插件自己的工具调用）。`newFailureRecord()` 工厂同一天一起删了：它只返回
+// `{ failures: [] }`，而且从来没被调用过。
+//
+// 这条用例是那个承诺的守卫：源码里不准再出现这两个名字。不是怕写到状态文件（那只是噪音），
+// 而是怕下一个人看到它、当成一个能用的事实去写逻辑。
+test('dead sensor: the written-never-read `searched` field and its factory stay deleted', () => {
+  const source = readFileSync(MAIN, 'utf8');
+  // Strip line comments first: the tombstone comment above rememberFailure() names both of them,
+  // and a guard that fires on its own explanation would be deleted within a week.
+  const code = source
+    .split(String.fromCharCode(10))
+    .map((line) => {
+      const i = line.indexOf('//');
+      return i >= 0 ? line.slice(0, i) : line;
+    })
+    .join(String.fromCharCode(10));
+  assert.ok(!/session\.searched\b/.test(code),
+    '`session.searched` was written but never read; it must not come back');
+  assert.ok(!/function newFailureRecord\b/.test(code),
+    '`newFailureRecord()` was never called; a factory nobody calls is a trap for the next reader');
+  // The real flag must still exist: deleting the decoy must not delete the decision.
+  assert.match(code, /session\.agentSearched/, 'the flag that actually gates the reminder stays');
+});
+
 test('the manifest declares the turn subscription, the resident launch and the notice capability', async () => {
   // The three fields are the plugin's whole reason for being resident: without them the turn
   // counter never runs, and a manifest that only promises tools would be a lie about the
@@ -534,6 +562,7 @@ test('the first turn announces once, and the timer toast is gone', async () => {
   // 2026-11-30：删掉了「每 N 轮提醒沉淀」的定时 toast。理由是受众错了——toast 是给人看的 UI，
   // 而那句话原本是写给 AI 的指令（misakanet_submit_intake / new_lesson_candidate / proposal）。
   // 真正的沉淀时机由事件驱动：失败后提醒 AI 查库（路径 A）与零命中时 AI 顺口问一句（路径 B）。
+  // 轮次 checkpoint 也没有回到 toast——它改注入 agent 上下文，见下面那条用例。
   const load = await loadPlugin();
   const notices = () => load.sent.filter((m) => m.type === 'notify');
   const endTurn = async (sessionId) => {
@@ -546,6 +575,124 @@ test('the first turn announces once, and the timer toast is gone', async () => {
 
   for (let i = 2; i <= 40; i += 1) await endTurn('s1');
   assert.equal(notices().length, 1, '40 轮之内不应再有任何定时提示');
+});
+
+/**
+ * 跑一次 will-compose-context，把裁决收下来。
+ *
+ * 钩子的形状在这里很关键：宿主只读 `blocks`（{id, text}[]），一个裸 `context` 字符串会被判成
+ * invalid-verdict，agent 一个字都看不到。所以断言一律走 verdictText()。
+ */
+async function composeContext(load, sessionId, hookId = 'h') {
+  const hooks = [];
+  const originalSend = load.stub.send;
+  load.stub.send = async (payload) => {
+    if (payload && payload.type === 'event-verdict') hooks.push(payload);
+    return originalSend(payload);
+  };
+  await load.stub.handler({
+    type: 'event', name: 'will-compose-context', hookId, data: { sessionId, text: '继续' },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  return hooks.find((h) => h.hookId === hookId);
+}
+
+// CHECKPOINT_AT / CHECKPOINT_EVERY 从 1.5.0 就写着，但一直没有被引用——正式那条「到点提醒」
+// 是 toast，2026-11-30 按外部评审删掉了（受众错了）。删掉之后 Cindy 侧再没有任何「该沉淀了」
+// 的机制，而安装器对其它宿主都装了那个钩子。
+// 现在它回到正确的位置：注入 agent 上下文，而不是弹给人看。
+test('turn checkpoint: at turn 20 the agent is told to distill, in context and not as a toast', async () => {
+  const load = await loadPlugin();
+  const endTurn = async (turns) => {
+    for (let i = 0; i < turns; i += 1) {
+      await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 'sc' } });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  };
+
+  // 第 1 轮是首轮公告，之后 18 轮都还没到点。
+  await endTurn(19);
+  const before = await composeContext(load, 'sc', 'h-before');
+  assert.ok(before && before.action === 'allow', '第 19 轮不该有任何注入');
+
+  // 第 20 轮：到点。
+  await endTurn(1);
+  const at = await composeContext(load, 'sc', 'h-20');
+  assert.ok(at, '钩子必须回裁决');
+  assert.equal(at.action, 'context', '到点就要注入，而不是只在 UI 上说一句');
+  assert.match(verdictText(at), /沉淀/, '它得说该干什么');
+  assert.match(verdictText(at), /misakanet_search|搜一次/, '它得先要求去重，否则会写出重复的那一篇');
+  assert.match(verdictText(at), /用户/, '公开是外发动作，必须先问用户');
+
+  // 一次到点只提醒一次：同一轮再装配上下文不重复。
+  const again = await composeContext(load, 'sc', 'h-20b');
+  assert.ok(again && again.action === 'allow', '同一轮不能重复注入（那就是噪音）');
+});
+
+test('turn checkpoint: it fires every 10 turns after the first, not only at 20', async () => {
+  const load = await loadPlugin();
+  const endTurn = async (turns) => {
+    for (let i = 0; i < turns; i += 1) {
+      await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 'sc2' } });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  };
+  const firesAt = async (hookId) => {
+    const v = await composeContext(load, 'sc2', hookId);
+    return Boolean(v && v.action === 'context' && /沉淀/.test(verdictText(v)));
+  };
+
+  await endTurn(19);
+  assert.equal(await firesAt('e19'), false, '19 轮未到点');
+  await endTurn(1);
+  assert.equal(await firesAt('e20'), true, '20 轮到点');
+  await endTurn(9);
+  assert.equal(await firesAt('e29'), false, '29 轮不够 10 轮');
+  await endTurn(1);
+  assert.equal(await firesAt('e30'), true, '30 轮再到点');
+  await endTurn(10);
+  assert.equal(await firesAt('e40'), true, '40 轮再到点');
+});
+
+test('turn checkpoint: the watermark is persisted at turn end, so a restart does not re-nag', async () => {
+  // 钩子里不能写盘（3 秒预算、超时三次熔断），所以水位线只能在轮末落盘——
+  // 而轮末那一写必须把它带上，否则重启后同一个回合会再提醒一遍。
+  const load = await loadPlugin();
+  for (let i = 0; i < 20; i += 1) {
+    await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 'sp' } });
+  }
+  await composeContext(load, 'sp', 'h-p');
+  // 再走一轮，让轮末把「已提醒到第几轮」写下去。
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 'sp' } });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+
+  const raw = load.dataDir.get('checkpoint.json');
+  assert.ok(raw, 'checkpoint.json 必须被写过');
+  const saved = JSON.parse(raw).sessions.sp;
+  assert.equal(saved.turns, 21, '轮次要落盘');
+  assert.ok(saved.lastPromptedTurn >= 20, `水位线要落盘，否则重启会重复提醒：${JSON.stringify(saved)}`);
+});
+
+test('turn checkpoint: a failure reminder and a checkpoint are two blocks, not one', async () => {
+  // 两条话是两件事（一条说「先查」，一条说「该沉淀了」），挤在同一个 block id 里会让
+  // 「谁被注入过」变得不可判——而宿主按 id 去重。
+  const load = await loadPlugin({ respond: () => ({ results: [], no_match: true }) });
+  await load.stub.handler({
+    type: 'event', name: 'did-tool-execution',
+    data: {
+      sessionId: 'sb', eventType: 'error',
+      payload: { message: 'connection refused while dialing the upstream service' },
+    },
+  });
+  for (let i = 0; i < 20; i += 1) {
+    await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 'sb' } });
+  }
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  const verdict = await composeContext(load, 'sb', 'h-both');
+  assert.ok(verdict, '钩子必须回裁决');
+  const ids = (verdict.blocks || []).map((b) => b.id);
+  assert.ok(ids.includes('misakanet-failure-nudge'), `失败提醒要保留自己的 id：${ids}`);
+  assert.ok(ids.includes('misakanet-turn-checkpoint'), `checkpoint 要有自己的 id：${ids}`);
 });
 
 

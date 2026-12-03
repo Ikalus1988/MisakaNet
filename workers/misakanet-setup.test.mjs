@@ -2335,6 +2335,69 @@ test('openclaw: a configured workspace that no longer exists falls back to the d
 // requirements.toml), so the checkpoint is rule-driven. This test keeps both halves in
 // the copy — and keeps the commands there, so the claim can be re-checked rather than
 // believed.
+// ── The rules block's KIND taxonomy ─────────────────────────────────────────────────────────────
+//
+// The rules block is the only thing most users ever read, and it tells the agent which `kind` to
+// submit. It shipped the wrong word: "just solved a non-trivial problem" was pointed at
+// `missing_lesson`, whose meaning is "searched, found nothing, still unsolved" — so every solved
+// lesson went into the gap queue. The MANUAL was corrected (guarded by
+// tests/test_cindy_plugin_package.py) but the installer's copy was not: two texts, one test, so
+// only one of them stayed honest.
+//
+// This is the missing second guard. It asserts the taxonomy, not the wording, so the block can be
+// rewritten freely as long as it keeps saying the right thing.
+function promptBlockText() {
+  const src = readFileSync(CLI, 'utf8');
+  const start = src.indexOf('const PROMPT_BLOCK = `');
+  assert.ok(start >= 0, 'the installer must still ship a PROMPT_BLOCK');
+  const from = src.indexOf('`', start) + 1;
+  // The block itself contains escaped backticks (\`summary_plain\`), so "the next backtick" is
+  // not the terminator — that truncated the block mid-sentence and failed the test for the wrong
+  // reason (first run). Skip escaped ones.
+  let end = -1;
+  for (let i = from; i < src.length; i += 1) {
+    if (src[i] === '\\') { i += 1; continue; }
+    if (src[i] === '`') { end = i; break; }
+  }
+  assert.ok(end > from, 'PROMPT_BLOCK must be a closed template literal');
+  return src.slice(from, end);
+}
+
+test('rules block: a solved problem is pointed at new_lesson_candidate, not missing_lesson', () => {
+  const block = promptBlockText();
+  const lines = block.split(String.fromCharCode(10));
+
+  // The rule may wrap across two lines (it does), so collect the whole rule: from the line that
+  // says "刚解决" until the next numbered rule starts.
+  const solveStart = lines.findIndex((l) => l.includes('刚解决'));
+  assert.ok(solveStart >= 0, `the block must say what to do after solving a problem:\n${block}`);
+  const numbered = /^\s*(\d+)\)/;
+  const rule = [lines[solveStart]];
+  for (let i = solveStart + 1; i < lines.length; i += 1) {
+    if (numbered.test(lines[i])) break;
+    rule.push(lines[i]);
+  }
+  const solveRule = rule.join(String.fromCharCode(10));
+  assert.match(solveRule, /new_lesson_candidate/,
+    `a just-solved problem belongs in new_lesson_candidate, not the gap queue:\n${solveRule}`);
+  assert.ok(!/missing_lesson\"?\)/.test(solveRule.replace(/new_lesson_candidate/g, '')),
+    `a solved problem must not be filed as a gap:\n${solveRule}`);
+
+  // The gap bucket must stay reachable with its own trigger, or the taxonomy loses a word.
+  const gapLine = lines.find((l) => l.includes('missing_lesson'));
+  assert.ok(gapLine, `the block must still say when to use missing_lesson:\n${block}`);
+  assert.match(gapLine, /搜不到|缺口|未解决|没有得到|没有解决/,
+    `missing_lesson needs its own trigger (searched, found nothing):\n${gapLine}`);
+});
+
+test('rules block: a plan or product request goes out as proposal', () => {
+  const block = promptBlockText();
+  assert.match(block, /kind="proposal"/,
+    'the block must name kind="proposal": a plan sent as a lesson lands in the lesson queue');
+  assert.match(block, /计划|产品请求|决策/,
+    'proposal needs its trigger spelled out, or the agent guesses — and guesses wrong');
+});
+
 test('the Codex checkout note names the commands that verify it', () => {
   const src = readFileSync(CLI, 'utf8');
   for (const cmd of ['codex mcp list', 'codex doctor', 'codex debug prompt-input']) {
@@ -3820,6 +3883,37 @@ test('cindy: writes nothing, prints the plugin step, and --verify says 查不了
       `a state we cannot read must not become a machine verdict (0 or 1):\n${verify.stdout}`);
     assert.match(verify.stdout, /查不了/, verify.stdout);
     assert.doesNotMatch(verify.stdout, /✗ 缺失/, 'it must not claim the plugin is missing');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+// The rules half had a place to land, and this target stayed silent about it.
+//
+// The old note said "the app reads its usage manual from the plugin, not from an AGENTS.md this
+// installer could write". Measured 2026-12-03: Cindy's Pi engine consumes context files — 84 of
+// 131 recorded session system prompts carry a `<project_instructions path="…/AGENTS.md">`
+// section, and the MisakaNet block inside it is what makes the agent look things up. So the
+// project-side step exists; it just is not a file *this process* can name, which is the same
+// situation Cursor / Gemini CLI / Copilot / OpenCode / Kiro are in — and all five print it.
+//
+test('cindy: it points at the project-side rules step instead of staying silent about it', () => {
+  const home = mkdtempSync(join(tmpdir(), 'mn-cindy-'));
+  try {
+    mkdirSync(join(home, '.cindy'), { recursive: true });
+    const install = runOffline(home, '--only', 'cindy');
+    assert.equal(install.status, 0, install.stdout + install.stderr);
+
+    // The claim it used to make was false; it must stay gone.
+    assert.doesNotMatch(install.stdout, /reads its usage manual from the plugin/,
+      'the false explanation must not come back');
+
+    // ...and the true one has to be printed, in the same shape the five MCP-only targets use:
+    // "there is no rules file I can write" + "here is your step".
+    assert.match(install.stdout, /Cindy：没有用户级规则文件/, install.stdout);
+    assert.match(install.stdout, /AGENTS\.md/, 'it must name the file the reader actually edits');
+    assert.match(install.stdout, /项目级/, 'and say what scope that is, or the reader looks in the wrong place');
+    assert.match(install.stdout, /让 Cindy 主动去查/, 'the step has to read as an action, not a remark');
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
