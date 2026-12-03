@@ -514,6 +514,34 @@ test('me_inbox: two references at once is refused, and nothing is sent', async (
   assert.equal(load.requests.length, 0, 'an ambiguous lookup must not reach the endpoint');
 });
 
+// 2026-12-03：删掉两个死东西。
+//
+// `searched` 字段：只被写、从未被读（真正参与判断的是 `agentSearched`）。两个名字叠在一起只
+// 制造一种幻觉——让后来的人以为这里有一个可用的传感器，而它从来没有可靠过（宿主的工具事件
+// 流里看不到插件自己的工具调用）。`newFailureRecord()` 工厂同一天一起删了：它只返回
+// `{ failures: [] }`，而且从来没被调用过。
+//
+// 这条用例是那个承诺的守卫：源码里不准再出现这两个名字。不是怕写到状态文件（那只是噪音），
+// 而是怕下一个人看到它、当成一个能用的事实去写逻辑。
+test('dead sensor: the written-never-read `searched` field and its factory stay deleted', () => {
+  const source = readFileSync(MAIN, 'utf8');
+  // Strip line comments first: the tombstone comment above rememberFailure() names both of them,
+  // and a guard that fires on its own explanation would be deleted within a week.
+  const code = source
+    .split(String.fromCharCode(10))
+    .map((line) => {
+      const i = line.indexOf('//');
+      return i >= 0 ? line.slice(0, i) : line;
+    })
+    .join(String.fromCharCode(10));
+  assert.ok(!/session\.searched\b/.test(code),
+    '`session.searched` was written but never read; it must not come back');
+  assert.ok(!/function newFailureRecord\b/.test(code),
+    '`newFailureRecord()` was never called; a factory nobody calls is a trap for the next reader');
+  // The real flag must still exist: deleting the decoy must not delete the decision.
+  assert.match(code, /session\.agentSearched/, 'the flag that actually gates the reminder stays');
+});
+
 test('the manifest declares the turn subscription, the resident launch and the notice capability', async () => {
   // The three fields are the plugin's whole reason for being resident: without them the turn
   // counter never runs, and a manifest that only promises tools would be a lie about the

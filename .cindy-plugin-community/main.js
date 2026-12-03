@@ -1514,15 +1514,16 @@ function warmCheckpointState() {
 }
 
 /**
- * 这个会话的失败记录（供「动手之前先查」与「自动总结判断 intake」用）。
+ * 会话里的失败记录（供「动手之前先查」与「自动总结判断 intake」用）。
  *
- * 有界：只留最近几条、每条截断——状态文件要跟着会话增长是不行的。
- * searched：这一段会话里查过 MisakaNet 吗？查过就别再催（重复的提醒是噪音，用户会关掉它）。
+ * 有界：只留最近几条、每条截断——状态文件要跟着会话增长是不行的。（写入在 `rememberFailure`，
+ * 这里曾有一个 `newFailureRecord()` 工厂，从来没被调用过，2026-12-03 一并删了。）
+ *
+ * 曾经还有一个 `searched` 字段（「这一段查过 MisakaNet 吗」），同一天删了：
+ * 它**只被写、从未被读**——真正参与判断的是 `agentSearched`（提醒要不要给）。
+ * 两个名字叠在一起只制造了一种幻觉，让后来的人以为这里有一个可用的传感器；
+ * 而它从来没有可靠过：宿主的工具事件流里看不到插件自己的工具调用。
  */
-function newFailureRecord() {
-  return { failures: [], searched: false };
-}
-
 function rememberFailure(session, tool, text) {
   const fragment = clipFragment(redact(text).split(/\s+/).join(' '), 120);
   if (!fragment) return;
@@ -2291,7 +2292,6 @@ async function handleToolExecution(msg) {
   const state = await readCheckpointState();
   const session = state.sessions[sessionId] || (state.sessions[sessionId] = { turns: 0, announced: false });
   session.failures = session.failures || [];
-  session.searched = session.searched === true;
 
   const eventType = asString(data.eventType);
   const payload = data.payload;
@@ -2307,8 +2307,7 @@ async function handleToolExecution(msg) {
     // 看到自己被调用过 search，就记住「这一段已经查过」。
     const name = toolNameFrom(payload);
     if (name === 'misakanet_search') {
-      session.searched = true;
-      // 新标记：agent 自己查过 → 轮末不再提醒，也不必再代查（插件本来也代查不了，见下）。
+      // agent 自己查过 → 轮末不再提醒，也不必再代查（插件本来也代查不了，见下）。
       session.agentSearched = true;
       session.searchDue = 0;
     }
@@ -2644,7 +2643,7 @@ async function handleTurnEnd(msg) {
    * 理由是对的：toast 是给人看的 UI，而那句话是写给 AI 的指令——受众错了。
    * 但**删掉之后没有替代**，于是 Cindy 侧再没有任何「到点提醒沉淀」的机制：路径 A（失败后
    * 提醒查库）只说「先查一次」，路径 B（零命中后问要不要沉淀）的前置是「这一轮真查过」，
-   * 而 agent 完全可以整轮不查（真机读数：24 个会话里只有 1 个 searched=true）。
+   * 而 agent 完全可以整轮不查（真机读数：24 个会话里只有 1 个 agentSearched=true）。
    *
    * 现在走 checkpointDue()：“注入 agent 上下文”是受众正确的位置，而不是再弹一条 UI。
    *
@@ -2657,8 +2656,11 @@ async function handleTurnEnd(msg) {
 /**
  * 这一轮失败之后的动作：查语料 → 告诉用户 → 有没有命中决定要不要供沉淀卡。
  *
- * 只在没有搜过、且失败文本够长（够当查询词）时做；一轮只做一次（搜完就把 searched 记上，
+ * 只在没有搜过、且失败文本够长（够当查询词）时做；一轮只做一次（搜完就把 searchDue 归零，
  * 否则每轮都会重复查同一条失败）。
+ *
+ * 这里的判据是 `agentSearched`，不是已删的 `searched`：后者只写不读，且从来没可靠过
+ * （宿主的工具事件流里看不到插件自己的工具调用）。
  */
 async function handleFailuresAfterTurn(sessionId, session) {
   const failures = (session && session.failures) || [];
@@ -2819,7 +2821,6 @@ async function handleToolCall(msg) {
         try {
           const state = await readCheckpointState();
           const session = state.sessions[ownerSessionId] || (state.sessions[ownerSessionId] = {});
-          session.searched = true;
           session.agentSearched = true;
           session.searchDue = 0;
           await writeCheckpointState(state);
