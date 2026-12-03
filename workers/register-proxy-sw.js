@@ -142,7 +142,16 @@ const REDACT_PATTERNS = [
   [/(?:Bearer|Authorization)\s+[a-zA-Z0-9\-._~+/]+=*/gi, "[REDACTED:bearer_token]"],
   [/(?:password|passwd|secret|token|api[_-]?key|apikey|database[_-]?url)\s*[:=]\s*\S+/gi, "[REDACTED:credential]"],
   [/(?<![A-Za-z0-9_])--?(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key)(?:[=\s]+)["']?[^\s"'`]+/gi, "[REDACTED:credential]"],
-  [/:[^:]+:[^@]+@[^\s]+/g, "://[REDACTED:url_credential]@host"],
+  // Anchored on `://` and replacing only `user:pass@`. Two defects lived here before:
+  //   1. this copy had no `//` at all, so `12:30:45 user@example.com` matched and became
+  //      `12://[REDACTED:url_credential]@host` — any `time: …@domain` was split in half.
+  //      `redactSecrets()` is the high-traffic caller (write_lesson + /api/intake), so this
+  //      was the copy that mattered; the guard only compared replacements, so it stayed green.
+  //   2. all three copies replaced the whole URL and hard-coded `@host`, destroying the real
+  //      host and path — rewriting the fact instead of redacting it. tests/test_redaction_sync.py
+  //      now pins this rule by its *pattern source*, across all three copies, with both a
+  //      credential case (host must survive) and a false-positive case (clock+e-mail must not move).
+  [/:\/\/[^:@/\s]+:[^@/\s]+@/g, "://[REDACTED:url_credential]@"],
   // #4060: the old rule counted *digits* and treated any run of spaces and hyphens between them
   // as decoration, so `32767-20261029` (a PID and a date) reached thirteen digits and was redacted
   // as a card. A card is grouped: 13-19 unseparated digits, four groups of four, 4-4-4-4-x for
@@ -4218,7 +4227,7 @@ function redactIntake(text) {
     r = r.replace(/(?:Bearer|Authorization)\s+[a-zA-Z0-9\-._~+/]+=*/gi, "[REDACTED:bearer_token]");
     r = r.replace(/(?:password|passwd|secret|token|api[_-]?key|apikey|database[_-]?url)\s*[:=]\s*\S+/gi, "[REDACTED:credential]");
     r = r.replace(/(?<![A-Za-z0-9_])--?(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key)(?:[=\s]+)["']?[^\s"'`]+/gi, "[REDACTED:credential]");
-    r = r.replace(/:\/\/[^:]+:[^@]+@[^\s]+/g, "://[REDACTED:url_credential]@host");
+    r = r.replace(/:\/\/[^:@\/\s]+:[^@\/\s]+@/g, "://[REDACTED:url_credential]@");
     // #4060: grouped shapes only — see the /api/intake copy above for why the digit-counting form
     // ate `32767-20261029`.
     r = r.replace(/\b(?:\d{13,19}|\d{4}(?:[ -]\d{4}){3}[ -]\d{1,3}|\d{4}(?:[ -]\d{4}){3}|\d{4}(?:[ -]\d{4}){2}[ -]\d{1,4}|\d{4}[ -]\d{6}[ -]\d{4,5})\b/g, "[REDACTED:card_number]");
