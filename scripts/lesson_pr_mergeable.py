@@ -97,8 +97,12 @@ INDEX_MIN_ADDITIONS = 1
 # The generators rewrite these from `lessons/`, so a conversion PR cannot be lessons-only: the corpus
 # snapshot, the OKF export, the counts, the site pages and the ranking fixture all move with it. They
 # are listed here rather than allowed by directory, because "docs/**" would let a PR change the site
-# itself — and every path here is *overwritten* by a generator the gate re-runs, so listing it is not
-# a promise about its content, only about who writes it.
+# itself — and every path here is written by a generator that runs from `lessons/`, so listing it
+# is not a promise about its content, only about who writes it.
+#
+# "Who writes it" is not always "a generator this gate re-runs": `docs/index.html` is rewritten by
+# `sync_lesson_count.py` (a main-side step below), while `docs/search/index.html` is only *partly*
+# generated — see its entry.
 GENERATED_PATHS = frozenset({
     "data/lessons.json",
     "data/okf/lessons.jsonl",
@@ -110,6 +114,19 @@ GENERATED_PATHS = frozenset({
     "docs/data/lessons-lite.json",
     "docs/data/lessons.json",
     "docs/index.html",
+    # `docs/index.html`'s sibling. `build_lesson_pages.py` injects the per-topic counts into
+    # both pages from one loop (`for page, limits in ((SEARCH_PAGE, …), (HOME_PAGE, …))`), so an
+    # intake batch that moves a topic count rewrites this file too — and was refused for it:
+    # measured on #6168, `refuse: file(s) outside lessons/: docs/search/index.html` while all 29
+    # checks were green. SEARCH_PAGE was added to that loop in #5971, which did not touch this set;
+    # the entry was simply missed, not withheld.
+    #
+    # Unlike the paths around it, no generator the gate re-runs overwrites this one:
+    # `build_lesson_pages.py` is not a main-side step, and `scripts/ci/check_dist_diff.py` lists
+    # this path in neither `DIST_ONLY` nor `MAIN_SIDE`. Its freshness is pinned by tests instead —
+    # `tests/test_lesson_count_ssot.py` and `tests/test_lesson_page_generator.py` both read it.
+    # Listing it here says "the generator writes this", not "the gate verifies this".
+    "docs/search/index.html",
     "docs/llms.txt",
     "docs/sitemap.xml",
     "docs/trust-semantics.md",
