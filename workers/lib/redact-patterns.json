@@ -1,7 +1,7 @@
 [
   {
     "id": "private_key",
-    "pattern": "-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\\s\\S]*?-----END(?: RSA | EC | OPENSSH )?PRIVATE KEY-----",
+    "pattern": "-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\\s\\S]*?-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----",
     "flags": "gi",
     "replacement": "[REDACTED:private_key]",
     "description": "PEM private key blocks"

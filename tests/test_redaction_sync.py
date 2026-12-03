@@ -157,3 +157,82 @@ def test_the_three_card_number_copies_agree_on_the_fixtures():
                 f"a non-card was rewritten by {pattern!r}: {text!r} -> "
                 f"{compiled.sub('[REDACTED:card_number]', text)!r}"
             )
+
+
+# ── the private-key rule must match every PEM form, not only the tagged ones ──────────────
+#
+# The END delimiter used to be `-----END(?: RSA | EC | OPENSSH )?PRIVATE KEY-----`. Each branch
+# carries its own *leading* space, so that spelling means `-----ENDRSA`, `-----ENDEC` … — it can
+# never match the untagged form `-----END PRIVATE KEY-----`, which is what `openssl genpkey`
+# writes by default. The tagged branches hid the defect: every fixture anyone wrote used `RSA`,
+# so the rule looked fine while the most common PKCS#8 block went through untouched.
+#
+# This is the same defect the Cindy plugin's own table had (fixed in #6161 for the client side);
+# the server side was left behind because its fixtures were, once again, all tagged.
+
+PEM_HEAD = "-----BEGIN " + "PRIVATE KEY-----"
+PEM_BODY = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQ"
+PEM_TAIL = "-----END " + "PRIVATE KEY-----"
+PEM_FORMS = (
+    # (label, begin marker, end marker) — the untagged PKCS#8 form is the default output of
+    # `openssl genpkey`, so it is the one that matters most.
+    ("pkcs8", "-----BEGIN " + "PRIVATE KEY-----", "-----END " + "PRIVATE KEY-----"),
+    ("rsa", "-----BEGIN RSA " + "PRIVATE KEY-----", "-----END RSA " + "PRIVATE KEY-----"),
+    ("ec", "-----BEGIN EC " + "PRIVATE KEY-----", "-----END EC " + "PRIVATE KEY-----"),
+    ("openssh", "-----BEGIN OPENSSH " + "PRIVATE KEY-----", "-----END OPENSSH " + "PRIVATE KEY-----"),
+)
+
+
+def _private_key_patterns_by_copy() -> dict[str, str]:
+    """The private-key pattern as each of the three copies spells it."""
+    from_json = next(
+        p["pattern"] for p in json.loads(PATTERN_FILE.read_text(encoding="utf-8"))
+        if p["id"] == "private_key"
+    )
+    source = WORKER_FILE.read_text(encoding="utf-8")
+    inline = re.findall(r"/([^\n]*?)/gi, \"\[REDACTED:private_key\]\"", source)
+    assert len(inline) == 2, (
+        "expected the private-key rule in both worker copies (/api/intake and redactIntake), "
+        f"found {len(inline)}"
+    )
+    return {"json": from_json, "api_intake": inline[0], "redact_intake": inline[1]}
+
+
+def test_the_three_private_key_copies_are_the_same_pattern():
+    copies = _private_key_patterns_by_copy()
+    assert copies["json"] == copies["api_intake"] == copies["redact_intake"], (
+        f"the private-key rule has drifted between the three copies: {copies}"
+    )
+
+
+@pytest.mark.parametrize("label,begin,end", PEM_FORMS)
+def test_every_pem_form_is_redacted(label, begin, end):
+    """All four PEM forms, not just the tagged ones — `pkcs8` is the default `openssl genpkey` output."""
+    block = f"{begin}\n{PEM_BODY}\n{end}"
+    from scripts.intake_redact import redact_text
+
+    redacted = redact_text("deploy failed\n" + block)
+    assert "[REDACTED:private_key]" in redacted, (
+        f"the {label} PEM form was not redacted: {redacted!r}"
+    )
+    assert PEM_BODY not in redacted, f"the {label} key body survived redaction"
+
+    for pattern in _private_key_patterns_by_copy().values():
+        compiled = re.compile(pattern)
+        assert compiled.sub("[REDACTED:private_key]", block) != block, (
+            f"the {label} PEM form does not match {pattern!r}"
+        )
+
+
+def test_the_private_key_fixtures_are_actually_pem_shaped():
+    """A fixture that is not PEM-shaped would pass by matching nothing, and prove nothing."""
+    for label, begin, end in PEM_FORMS:
+        assert begin.startswith("-----BEGIN ") and begin.endswith("PRIVATE KEY-----"), label
+        assert end.startswith("-----END ") and end.endswith("PRIVATE KEY-----"), label
+    # The defect's fingerprint: a branch without its own leading space after END.
+    for pattern in _private_key_patterns_by_copy().values():
+        assert "-----END(" not in pattern, (
+            "the END delimiter lost its space: each branch needs its own leading space, "
+            f"otherwise the untagged PKCS#8 form can never match: {pattern!r}"
+        )
+        assert "-----END " in pattern, f"the pattern has no spaced END delimiter: {pattern!r}"
