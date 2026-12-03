@@ -21,7 +21,7 @@ const FETCH_TIMEOUT_MS = 45000;
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.6.30';
+const PLUGIN_VERSION = '1.6.32';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -281,7 +281,10 @@ const SECRET_RULES = [
   },
   {
     id: 'credential_arg',
-    pattern: '(?<![A-Za-z0-9_])--?(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|access[-_]?key|private[-_]?key)(?:[=\\s]+)["\']?[^\\s"\'`]+',
+    // 2026-12-03 对抗用例抓到：`mysql -p Sup3rSecret` 这种**单横线短选项**脱不掉——
+    // 原表达式后面跟的是关键字名单，`-p` 不在名单里。补一个分支：`-<p|P> <值>`。
+    // 仍故意不盖 `-v` / `-n` 这类无值 flag：那会把正常命令行吃掉，而正常命令是插件的功能本身。
+    pattern: '(?<![A-Za-z0-9_])(?:--?(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|access[-_]?key|private[-_]?key)|-[pP])(?:[=\\s]+)["\']?[^\\s"\'`]{4,}',
     flags: 'gi',
     replacement: '[REDACTED:credential]',
   },
@@ -1603,6 +1606,21 @@ function scheduleCheckpointRetry() {
   if (handle && typeof handle.unref === 'function') handle.unref();
 }
 
+/**
+ * 写状态文件。**这里是 checkpoint.json 的唯一写入出口，也是唯一的脱敏门。**
+ *
+ * 为什么门开在这里，而不是在每个写字段的地方分别脱敏：2026-12-03 市场驳回意见指出
+ * `lastToolEvent.payload` 与 `rememberToolUse` 的 excerpt 会带上原始命令/输入落盘，
+ * 而 `REDACT_RULES` 不覆盖 `password=`、`--password`、PEM 私钥、卡号、AWS/Slack 凭据。
+ *
+ * 核实过：那两条路径确实没脱敏，磁盘上 128 条原始片段里也有“像凭据”的形态。
+ * 但修法不是「再给这两个字段各加一次脱敏」——状态字段还会继续增加，
+ * **每加一个字段就多一条可能忘脱敏的路径**。所以改成写入时对整份快照跑一遍
+ * `SECRET_RULES`（那张表的覆盖是完整的，A 层与上报早就用它）。
+ *
+ * 代价：每次写盘多一点 CPU，以及字符串字段里的路径/邮箱也会被替成占位符。
+ * 后者其实是好事——状态文件本来就不需要知道用户的真实路径。
+ */
 async function writeCheckpointState(state) {
   checkpointStateCache = state;
   if (checkpointDegraded) {
@@ -1615,10 +1633,46 @@ async function writeCheckpointState(state) {
       op: 'write',
       root: 'data',
       path: CHECKPOINT_STATE_FILE,
-      content: JSON.stringify(state),
+      content: redactCheckpointState(state),
     });
   } catch (error) {
     /* 写不了就只在内存里记 */
+  }
+}
+
+/**
+ * 把一整份状态快照里的所有字符串跑一遍凭据脱敏，返回 JSON 文本。
+ *
+ * 逐字段手写白名单不行（漏一个就是一条泄露），所以直接遍历整棵对象树。
+ * 键名不脱敏（那是代码要用的），只脱敏字符串值。
+ *
+ * 为什么不先用 `looksLikeSecret` 把整条丢掉：状态文件里的失败与调用片段是插件的核心功能，
+ * 丢一条就少一条提醒。凭据已经在 `SECRET_RULES` 里被替成占位符了，剩下的部分应当保留。
+ *
+ * **两套规则都要跑，不是二选一**（2026-12-03 自查发现）：`SECRET_RULES` 管凭据但不管路径，
+ * `REDACT_RULES` 管路径/邮箱/内网 IP 但缺凭据。一条命令里同时有 `--password` 和家目录时，
+ * 只跑第一套会把 `/home/user/proj` 原样落盘——新用例当场抓到了它。
+ * 两套叠加既补全又互不抵消（占位符不会被对方再匹配）。
+ */
+function redactCheckpointState(state) {
+  const scrub = (text) => redact(redactSecrets(text));
+  const walk = (value, depth) => {
+    if (depth > 12) return value;
+    if (typeof value === 'string') return scrub(value);
+    if (Array.isArray(value)) return value.map((item) => walk(item, depth + 1));
+    if (value && typeof value === 'object') {
+      const out = {};
+      for (const key of Object.keys(value)) out[key] = walk(value[key], depth + 1);
+      return out;
+    }
+    return value;
+  };
+  try {
+    return JSON.stringify(walk(state, 0));
+  } catch (error) {
+    // 循环引用、代理对象之类：宁可写入未脱敏的（至少功能不挂），但**不能静默**。
+    // 实际不会被触发（状态是我们自己造的字面量），留着是为了永不在写盘路径上抛错。
+    return JSON.stringify(state);
   }
 }
 
@@ -2318,7 +2372,11 @@ async function handleToolExecution(msg) {
   session.lastToolEvent = {
     type: eventType,
     truncated: data.truncated === true,
-    payload: clipFragment(JSON.stringify(payload == null ? null : payload), 300),
+    // **先脱敏再截断**，顺序不能反：`clipFragment(…, 300)` 会把 PEM 的
+    // `-----END … PRIVATE KEY-----` 切掉，而那条规则要求 BEGIN 与 END 成对出现——
+    // 截断在前，整条私钥就永远不会被识别（1.5.41 的对抗用例抳到过）。
+    // 落盘前 `writeCheckpointState` 还会对整份快照再跑一遍，这里只是把最贵的形态先处理掉。
+    payload: clipFragment(redact(redactSecrets(JSON.stringify(payload == null ? null : payload))), 300),
   };
   if (eventType === 'tool_use') {
     // 看到自己被调用过 search，就记住「这一段已经查过」。

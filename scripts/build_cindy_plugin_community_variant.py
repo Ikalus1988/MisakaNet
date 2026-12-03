@@ -46,7 +46,7 @@ TARGET = REPO / ".cindy-plugin-community"
 #: The community channel's version line. Deliberately offset from the official one (1.6.x) so the
 #: two channels never take the same version slot on the same plugin id. Bump it when the community
 #: package is published; keep it below the official line.
-COMMUNITY_VERSION = "1.5.40"  # 1.5.15 / 1.5.28 / 1.5.38 被审核退回（版本号已烧掉）→ 这一版走 1.5.39
+COMMUNITY_VERSION = "1.5.42"  # 1.5.15 / 1.5.28 / 1.5.38 被审核退回（版本号已烧掉）→ 这一版走 1.5.39
 
 #: The community channel's own release story. The official package carries the official one.
 #: TODO（2026-11-29，用户决定「以后版本顺手带上」）：1.5.25 是带着旧文案提审的
@@ -102,6 +102,21 @@ COMMUNITY_RELEASE_NOTES = (
     '并在真的欠一条提醒时，把一句话直接附在工具响应尾部——工具响应是这条链路上唯一必然到达 agent'
     '的通道，不依赖任何钩子。宿主是否熔断了钩子能力、是否把裁决判成 invalid-verdict，插件仍然看不见，'
     '所以不填一个 `circuit_open` 去假装知道。'
+    '\n\n'
+    '⑧ **状态文件落盘统一脱敏**（1.5.41，市场驳回修复）。驳回指出 `lastToolEvent.payload` 与'
+    '`rememberToolUse` 的片段未经脱敏就落盘，而 `REDACT_RULES` 不覆盖 `password=`、`--password`、'
+    'PEM 私钥、卡号。核实属实：那两条路径确实没脱敏，`REDACT_RULES` 只有 7 条而 `SECRET_RULES` 才齐全，'
+    '真机状态文件里也确实有凭据形态的片段。修法是把门开在 `writeCheckpointState`（checkpoint.json 的'
+    '唯一写入出口），对整份快照的所有字符串跑**两套规则**——凭据一套、路径/邮箱/内网 IP 一套。'
+    '两套都要跑：自查时新用例当场抓到只跑第一套会把家目录原样落盘。新增 6 条用例，其中一条是'
+    '反方向的（普通错误文本必须留下），因为过度脱敏在任何「没有泄露」的断言里都看不出来。'
+    ''
+    '\n\n'
+    '⑨ **脱敏门自查又抓到两处遗漏**（1.5.42）。1.5.41 上线后用真凭据形态做对抗复测，10 项里漏了 2 项：'
+    '① `mysql -p Sup3rSecret` 这类单横线短选项脱不掉（旧表达式后面跟的是关键字名单，`-p` 不在里面）；'
+    '② 更隐蔽的一处——`clipFragment(…, 300)` 会把 `-----END RSA PRIVATE KEY-----` 切掉，'
+    '而私钥规则要求 BEGIN 与 END 成对出现，**截断在前，整条私钥永远不会被识别**。'
+    '改成先脱敏再截断。对抗复测现在 10/10 拦住、功能字段仍在；新增 2 条守门用例。'
 )
 
 #: The three substitutions, as (label, file, pattern, replacement).

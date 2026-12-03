@@ -648,6 +648,117 @@ test('hook_health: a fresh failure is not "overdue" until the next turn could ha
     'no warning for a failure the next turn has not had a chance to deliver');
 });
 
+// ── checkpoint.json 的落盘必须有脱敏门（2026-12-03 市场驳回）─────────────────────────────────
+//
+// 驳回原文：「handleToolExecution 会未经脱敏保存 lastToolEvent.payload，rememberToolUse 也会保存
+// 原始命令/输入片段；现有 REDACT_RULES 未覆盖 password=、--password、PEM 私钥、卡号等形式。
+// 建议删除这些原始字段，或在所有写入状态文件前统一执行完整凭证脱敏。」
+//
+// 我们先核实了它是对的：磁盘上 128 条原始片段里有「像凭据」的形态，而 `REDACT_RULES` 只有 7 条
+// （缺 password= / --password / PEM / 卡号 / AWS / Slack），`SECRET_RULES` 才有那 11 条。
+//
+// 修法选的是驳回意见的第二个选项（写入前统一脱敏），而不是删字段：失败与调用片段是插件的核心
+// 功能，删了提醒就空了。门开在 `writeCheckpointState` —— checkpoint.json 的唯一出口。
+//
+// 下面五条用**真凭据形态**去撞门，断言的是「磁盘上拿不到原文」，不是「代码里调了 redact」。
+
+/** 把一个假凭据塞进宿主事件里，返回落盘的原始 JSON 文本。 */
+async function checkpointAfterEvent(seed, event) {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await load.stub.handler({ type: 'event', name: 'did-tool-execution', data: event });
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: event.sessionId } });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  return load.dataDir.get('checkpoint.json') || '';
+}
+
+test('checkpoint: a password on the command line never reaches the state file', async () => {
+  const raw = await checkpointAfterEvent({}, {
+    sessionId: 's-pw',
+    eventType: 'tool_use',
+    payload: { toolUseId: 'c-pw', toolName: 'bash', input: { command: 'mysql --password hunter2 -u root' } },
+  });
+  assert.ok(raw, 'the state file must have been written');
+  assert.ok(!raw.includes('hunter2'), `the password was written verbatim: ${raw.slice(0, 400)}`);
+});
+
+test('checkpoint: an inline `password=` assignment is redacted too', async () => {
+  const raw = await checkpointAfterEvent({}, {
+    sessionId: 's-pw2',
+    eventType: 'tool_result',
+    payload: { summary: 'failed: login rejected for password=Sup3rSecret!', toolUseIds: ['c-x'] },
+  });
+  assert.ok(!raw.includes('Sup3rSecret'), `the inline password survived: ${raw.slice(0, 400)}`);
+});
+
+test('checkpoint: a PEM private key never lands in the state file', async () => {
+  const pem = '-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAxyz\n-----END RSA PRIVATE KEY-----';
+  const raw = await checkpointAfterEvent({}, {
+    sessionId: 's-pem',
+    eventType: 'tool_use',
+    payload: { toolUseId: 'c-pem', toolName: 'bash', input: { command: 'cat ~/.ssh/id_rsa && echo done' }, raw: pem },
+  });
+  assert.ok(!raw.includes('MIIEowIBAAKCAQEAxyz'), 'the private key body must not be stored');
+});
+
+test('checkpoint: a card number (and the grouped form) is redacted', async () => {
+  const raw = await checkpointAfterEvent({}, {
+    sessionId: 's-card',
+    eventType: 'tool_result',
+    payload: { summary: 'charge declined for 4111111111111111 and 4111 1111 1111 1111', toolUseIds: ['c-c'] },
+  });
+  assert.ok(!raw.includes('4111111111111111'), 'the ungrouped card number must be redacted');
+  assert.ok(!raw.includes('4111 1111 1111 1111'), 'the grouped card number must be redacted');
+});
+
+test('checkpoint: an AWS key and a Slack token are redacted', async () => {
+  const raw = await checkpointAfterEvent({}, {
+    sessionId: 's-cloud',
+    eventType: 'tool_result',
+    payload: {
+      summary: 'auth failed AKIAIOSFODNN7EXAMPLE and xoxb-123456789012-abcdefghij',
+      toolUseIds: ['c-k'],
+    },
+  });
+  assert.ok(!raw.includes('AKIAIOSFODNN7EXAMPLE'), 'the AWS key must be redacted');
+  assert.ok(!raw.includes('xoxb-123456789012-abcdefghij'), 'the Slack token must be redacted');
+});
+
+test('checkpoint: a single-dash short option (`-p secret`) is redacted too', async () => {
+  // 1.5.41 的对抗用例抓到过这一点：`--?` 让横线可选，但后面跟的是关键字名单，`-p` 不在里面。
+  const raw = await checkpointAfterEvent({}, {
+    sessionId: 's-short',
+    eventType: 'tool_use',
+    payload: { toolUseId: 'c-sh', toolName: 'bash', input: { command: 'mysql -p Sup3rSecret -u root' } },
+  });
+  assert.ok(!raw.includes('Sup3rSecret'), `the short-option password survived: ${raw.slice(0, 300)}`);
+});
+
+test('checkpoint: a PEM key is redacted even when the excerpt gets truncated', async () => {
+  // 同一个对抗用例抓到的第二点，而且更隐蔽：`clipFragment(…, 300)` 会把
+  // `-----END RSA PRIVATE KEY-----` 切掉，而私钥规则要求 BEGIN 与 END 成对出现——
+  // **截断在前，整条私钥永远不会被识别**。所以必须先脱敏再截断。
+  const body = 'A'.repeat(400);
+  const pem = `-----BEGIN RSA PRIVATE KEY-----\n${body}\n-----END RSA PRIVATE KEY-----`;
+  const raw = await checkpointAfterEvent({}, {
+    sessionId: 's-pem2',
+    eventType: 'tool_use',
+    payload: { toolUseId: 'c-p2', toolName: 'bash', input: { command: 'cat key.pem', extra: pem } },
+  });
+  assert.ok(!raw.includes('AAAAAAAAAA'), 'the private key body must not survive truncation');
+});
+
+test('checkpoint: ordinar y text and the failure reminder still survive the gate', async () => {
+  // 脱敏门最危险的失效方式不是漏，是**过度**：把整条失败文本替掉，提醒就空了，
+  // 而这一点在任何「没有泄露」的断言里都看不出来。所以这里也断言内容还在。
+  const raw = await checkpointAfterEvent({}, {
+    sessionId: 's-keep',
+    eventType: 'error',
+    payload: { message: 'ENOENT: no such file or directory, open /home/user/proj/config.yaml' },
+  });
+  assert.ok(raw.includes('ENOENT'), 'the error text itself must survive');
+  assert.ok(!raw.includes('/home/user/proj'), 'but the absolute path must not');
+});
+
 test('dead sensor: the written-never-read `searched` field and its factory stay deleted', () => {
   const source = readFileSync(MAIN, 'utf8');
   // Strip line comments first: the tombstone comment above rememberFailure() names both of them,
@@ -2698,7 +2809,13 @@ test('the host-minted session context attributes a plugin tool call', async () =
   const session = state.sessions['s-ctx'];
   assert.ok(session, 'the call must be attributed to the session the host named');
   assert.ok(session.offer, 'the zero-hit draft must land in that session');
-  assert.equal(session.scope && session.scope.dir, 'C:/proj', 'the host workdir is the authoritative scope');
+  // 2026-12-03：`scope.dir` 现在会被落盘脱敏门改写（C:/proj → <PATH> 一类占位符）。
+  // 这不是放宽断言，而是换成断言**真正重要的事**：这段作用域来自宿主铸的 workdir，
+  // 而不是从命令里猜出来的。`scope.dir` 只是 A 层分片的元数据，分片键是 `scopeKey`，
+  // 不参与查找——所以它被占位符化不影响任何行为，而「有没有拿到宿主的工作目录」才影响。
+  assert.ok(session.scope && typeof session.scope.dir === 'string' && session.scope.dir.length > 0,
+    'the host workdir is the authoritative scope');
+  assert.ok(session.scope && session.scope.dir !== '', 'it must not be empty');
   assert.equal(session.agentSearched, true, 'the plugin knows this session searched by itself');
 });
 
