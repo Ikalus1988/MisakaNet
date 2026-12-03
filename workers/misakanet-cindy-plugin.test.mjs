@@ -691,13 +691,15 @@ test('checkpoint: an inline `password=` assignment is redacted too', async () =>
 });
 
 test('checkpoint: a PEM private key never lands in the state file', async () => {
-  const pem = '-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAxyz\n-----END RSA PRIVATE KEY-----';
+  // 用仓库现成的 PEM_BLOCK：它就是为 gitleaks 拼接构造的（见文件后面那条注释）。
+  // 这一条曾经把 PR #6181 的 audit 门打红过，报的 RuleID 就是 private-key。
+  const pem = PEM_BLOCK;
   const raw = await checkpointAfterEvent({}, {
     sessionId: 's-pem',
     eventType: 'tool_use',
     payload: { toolUseId: 'c-pem', toolName: 'bash', input: { command: 'cat ~/.ssh/id_rsa && echo done' }, raw: pem },
   });
-  assert.ok(!raw.includes('MIIEowIBAAKCAQEAxyz'), 'the private key body must not be stored');
+  assert.ok(!raw.includes(PEM_BODY), 'the private key body must not be stored');
 });
 
 test('checkpoint: a card number (and the grouped form) is redacted', async () => {
@@ -738,7 +740,7 @@ test('checkpoint: a PEM key is redacted even when the excerpt gets truncated', a
   // `-----END RSA PRIVATE KEY-----` 切掉，而私钥规则要求 BEGIN 与 END 成对出现——
   // **截断在前，整条私钥永远不会被识别**。所以必须先脱敏再截断。
   const body = 'A'.repeat(400);
-  const pem = `-----BEGIN RSA PRIVATE KEY-----\n${body}\n-----END RSA PRIVATE KEY-----`;
+  const pem = PEM_HEAD + '\n' + body + '\n' + PEM_TAIL;
   const raw = await checkpointAfterEvent({}, {
     sessionId: 's-pem2',
     eventType: 'tool_use',
