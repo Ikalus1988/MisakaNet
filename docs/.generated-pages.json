@@ -1060,6 +1060,7 @@
     "docs/lessons/在-windows-上把一个符号链接提交进-git-仓而这个链接的目标里写的是未展开的变量例如字面量-homehermesskillsx/index.html",
     "docs/lessons/在-windows-上由-nodejs进程管理器-spawn-裸-python-命令报-exit-code-9009或-enoent但手动在终端/index.html",
     "docs/lessons/在-windows中文系统用-node-子进程调-winrar-unrarexe-列目录lb拿到文件名再用该文件名调-p-提/index.html",
+    "docs/lessons/在受限权限环境做-threejs-场景的离屏截图验证时-screenshot-一次性模式只输出黑屏或背景色webgl-合成发/index.html",
     "docs/lessons/地图标注只加不删-取景没算浮层遮挡起终点残留路线被卡片挡住/index.html",
     "docs/lessons/声明了却没用的变量名-lint-报出上万条噪声共享-var-声明与-type-块淹没-4-条真信号/index.html",
     "docs/lessons/复用组件的可选闭包回调最容易漏传不传也能编译运行时静默无效/index.html",
@@ -2463,7 +2464,8 @@
     "zero-bounty-agent-competition-flywheel": "zero-bounty-agent-competition-flywheel",
     "zero-discrimination-means-thin-input-not-broken-detector": "zero-discrimination-on-a-scoring-tool-usually-means-thin-input-not-a-broken-dete",
     "zip-with-chinese-entry-names-python-utf8-flag-and-windows-extraction": "重建一个含中文目录文件名如-图片和附件xxxpng的-zip-交付物时两处翻车①-python-zipfile-默认把中文条目名写成-utf-8u",
-    "zygiskassistant-breaks-houdini-arm-translation-on-mumu": "zygiskassistant-breaks-mumus-houdini-arm-translation-so-arm64-only-apps-crash-wi"
+    "zygiskassistant-breaks-houdini-arm-translation-on-mumu": "zygiskassistant-breaks-mumus-houdini-arm-translation-so-arm64-only-apps-crash-wi",
+    "在沙箱化环境无文件系统进程级自由权限做-threejs": "在受限权限环境做-threejs-场景的离屏截图验证时-screenshot-一次性模式只输出黑屏或背景色webgl-合成发"
   },
   "titles": {
     "405-row-diff-zero-deviation-because-golden-shares-extractor": "对拍 405 行 0 偏差仍全错：golden 与提取层同源，只锁公式层不锁输入",
@@ -3665,6 +3667,7 @@
     "zero-bounty-agent-competition-flywheel": "Zero-Bounty Agent Competition Flywheel: Issue Design for Crawler Attraction",
     "zero-discrimination-means-thin-input-not-broken-detector": "Zero discrimination on a scoring tool usually means thin input, not a broken detector",
     "zip-with-chinese-entry-names-python-utf8-flag-and-windows-extraction": "重建一个含中文目录/文件名（如 图片和附件\\xxx.png）的 zip 交付物时两处翻车：① Python zipfile 默认把中文条目名写成 UTF-8+U",
-    "zygiskassistant-breaks-houdini-arm-translation-on-mumu": "ZygiskAssistant breaks MuMu's houdini ARM translation, so arm64-only apps crash with EM_AARCH64 instead of EM_X86_64"
+    "zygiskassistant-breaks-houdini-arm-translation-on-mumu": "ZygiskAssistant breaks MuMu's houdini ARM translation, so arm64-only apps crash with EM_AARCH64 instead of EM_X86_64",
+    "在沙箱化环境无文件系统进程级自由权限做-threejs": "在受限权限环境做 Three.js 场景的离屏截图验证时，--screenshot 一次性模式只输出黑屏或背景色：WebGL 合成发"
   }
 }

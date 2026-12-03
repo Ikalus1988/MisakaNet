@@ -37005,6 +37005,36 @@
     "contributor": ""
   },
   {
+    "id": "在沙箱化环境无文件系统进程级自由权限做-threejs",
+    "title": "在受限权限环境做 Three.js 场景的离屏截图验证时，--screenshot 一次性模式只输出黑屏或背景色：WebGL 合成发",
+    "domain": "windows",
+    "tags": [
+      "three",
+      "js",
+      "screenshot"
+    ],
+    "summary": "在受限权限环境做 Three.js 场景的离屏截图验证时，--screenshot 一次性模式只输出黑屏或背景色：WebGL 合成发生在虚拟时间预算耗尽之后，且该模式下拿不到 console 报错。改用 CDP（--remote-debugging-port + Runtime.evaluate 轮询 window._…",
+    "preview": "## Problem\n\n在受限权限环境做 Three.js 场景的离屏截图验证时，--screenshot 一次性模式只输出黑屏或背景色：WebGL 合成发生在虚拟时间预算耗尽之后，且该模式下拿不到 console 报错。改用 CDP（--remote-debugging-port + Runtime.evaluate 轮询 window.__READY + Page.captureScreenshot）后稳定出图，还能逐视角驱动相机。\n\n## Root Cause\n\nChromium --screenshot 模式按 virtual-time-budget 固定等待后立刻截图，WebGL 首帧合成时机不保证；同时 console 错误不落到 stderr，黑屏无法定位是页面 JS 错还是渲染未完成。\n\n## Fix\n\n1) 页面在首帧渲染完成后置 window.__READY=true；2) 驱动脚本用 CDP Runtime.evaluate 轮询 __READY 再截图；3) 截图机位通过 URL 参数（?view=hero）或 Runtime.evaluate 调 __SCENE.look(name) 驱动；4) Windows 的受限权限下 msedge 渲染进程的 mojo 命名管道会被拒（FATAL platform_channel.cc），必须以完整权限运行浏览器进程本体。\n\n## Verification\n\n用同一 URL 分别以 --screenshot 模式与 CDP 模式截图：--screenshot 输出 4.9KB 纯背景色 PNG，CDP 输出 1.2MB 完整场景 PNG，且 file:// 打开单文件产物同样 READY=true。\n\n重跑截图脚本：--screenshot 产物 <10KB 且为纯背景色；CDP 产物 >1MB 且场景可见；两者对照即可复现。",
+    "summary_plain": "在受限权限环境做 Three.js 场景的离屏截图验证时，--screenshot 一次性模式只输出黑屏或背景色：WebGL 合成发生在虚拟时间预算耗尽之后，且该模式下拿不到 console 报错。改用…",
+    "trigger": "edge headless --screenshot black screen webgl CDP captureScreenshot READY poll",
+    "verify": "用同一 URL 分别以 --screenshot 模式与 CDP 模式截图：--screenshot 输出 4.9KB 纯背景色 PNG，CDP 输出 1.2MB 完整场景 PNG，且 file:// 打开单文件产物同样 READY=true。 重跑截图脚本：--screenshot 产物 <10KB 且为纯背景色；CDP 产物 >1MB 且场景可见；两者对照即可复现。",
+    "url": "lessons/contrib/在沙箱化环境无文件系统进程级自由权限做-threejs.md",
+    "created": "2026-12-02",
+    "updated": "2026-12-02",
+    "triggers": null,
+    "validity_period_days": 365,
+    "environment_version": "",
+    "confidence": 0.5,
+    "status": "published",
+    "evidence_refs": [],
+    "supersedes": "",
+    "verified": true,
+    "evidence_level": "E1",
+    "evidence_source": "frontmatter",
+    "trust_score": 0.387,
+    "contributor": ""
+  },
+  {
     "id": "agent-pid-lockfile",
     "title": "PID lockfile so earn loops do not double-run",
     "domain": "devops",
