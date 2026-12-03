@@ -422,7 +422,7 @@ def main():
         tags = meta.get("tags", [])
         if not isinstance(tags, list):
             tags = [tags] if tags else []
-        status = meta.get("status", "active")
+        status = meta.get("status", "published")
         summary = meta.get("summary", "") or get_summary(content)
         preview = get_preview(content)
         rel_path = f.relative_to(LESSONS_DIR).as_posix()
