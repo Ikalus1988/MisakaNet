@@ -46,7 +46,7 @@ TARGET = REPO / ".cindy-plugin-community"
 #: The community channel's version line. Deliberately offset from the official one (1.6.x) so the
 #: two channels never take the same version slot on the same plugin id. Bump it when the community
 #: package is published; keep it below the official line.
-COMMUNITY_VERSION = "1.5.42"  # 1.5.15 / 1.5.28 / 1.5.38 被审核退回（版本号已烧掉）→ 这一版走 1.5.39
+COMMUNITY_VERSION = "1.5.43"  # 1.5.15 / 1.5.28 / 1.5.38 被审核退回（版本号已烧掉）→ 这一版走 1.5.39
 
 #: The community channel's own release story. The official package carries the official one.
 #: TODO（2026-11-29，用户决定「以后版本顺手带上」）：1.5.25 是带着旧文案提审的
@@ -117,6 +117,16 @@ COMMUNITY_RELEASE_NOTES = (
     '② 更隐蔽的一处——`clipFragment(…, 300)` 会把 `-----END RSA PRIVATE KEY-----` 切掉，'
     '而私钥规则要求 BEGIN 与 END 成对出现，**截断在前，整条私钥永远不会被识别**。'
     '改成先脱敏再截断。对抗复测现在 10/10 拦住、功能字段仍在；新增 2 条守门用例。'
+    ''
+    '\n\n'
+    '⑩ **脱敏从「各出口分别补」改成「一处并集」**（1.5.43，市场第三次驳回）。驳回点名三处裸奔：'
+    'search 的 query、preflight 的 intent/context 原样发往 misakanet.org；失败文本未经凭据脱敏就'
+    '注入模型上下文；以及「只脱敏了落盘副本」。核实全部属实，而根因是结构性的——脱敏被加在'
+    '各个出口上，`REDACT_RULES`（7 条）与 `SECRET_RULES`（11 条）被用在不同地方，'
+    '**每新增一个出口就是一条可能漏掉的路径**，前三次驳回都是这么来的。这一版把并集放进'
+    '`redact()` 本身，所有已有调用点自动获得全集覆盖；再补三处完全裸奔的出口。'
+    '新增 3 条用例断言的是**离开插件的那一份**（请求体 / verdict 正文），不是落盘副本；'
+    '反向验证过：把 `redact()` 退回单一规则集，这 3 条立刻全红。'
 )
 
 #: The three substitutions, as (label, file, pattern, replacement).

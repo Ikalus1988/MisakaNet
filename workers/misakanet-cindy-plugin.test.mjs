@@ -717,12 +717,12 @@ test('checkpoint: an AWS key and a Slack token are redacted', async () => {
     sessionId: 's-cloud',
     eventType: 'tool_result',
     payload: {
-      summary: 'auth failed AKIAIOSFODNN7EXAMPLE and xoxb-123456789012-abcdefghij',
+      summary: 'auth failed ' + AWS_KEY + ' and ' + SLACK_TOKEN,
       toolUseIds: ['c-k'],
     },
   });
-  assert.ok(!raw.includes('AKIAIOSFODNN7EXAMPLE'), 'the AWS key must be redacted');
-  assert.ok(!raw.includes('xoxb-123456789012-abcdefghij'), 'the Slack token must be redacted');
+  assert.ok(!raw.includes(AWS_KEY), 'the AWS key must be redacted');
+  assert.ok(!raw.includes(SLACK_TOKEN), 'the Slack token must be redacted');
 });
 
 test('checkpoint: a single-dash short option (`-p secret`) is redacted too', async () => {
@@ -759,6 +759,78 @@ test('checkpoint: ordinar y text and the failure reminder still survive the gate
   });
   assert.ok(raw.includes('ENOENT'), 'the error text itself must survive');
   assert.ok(!raw.includes('/home/user/proj'), 'but the absolute path must not');
+});
+
+// ── 发网前与注入前的脱敏（2026-12-03 市场第三次驳回）────────────────────────────────────────
+//
+// 驳回原文：「搜索和预检工具会将 query、intent、context 原样发往 misakanet.org；失败文本也可能
+// 未经凭证脱敏就注入模型上下文。请在**网络发送边界**统一应用覆盖完整凭证类型的脱敏规则，并在
+// **进入内存会话状态及注入上下文前**处理失败文本；不要只脱敏落盘副本。」
+//
+// 这一组用例断言的是「离开插件的那一份」——不是落盘副本。之前的用例全都在看 dataDir，而
+// 真正危险的是 `load.requests`（已发出的请求）与 verdict 的正文。
+
+test('outbound: the search query is redacted before it leaves the plugin', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await callTool(load, 'misakanet_search', {
+    query: 'mysql --password hunter2 failed; key ' + AWS_KEY + '; card ' + '4111' + '1111' + '1111' + '1111',
+  });
+  const wire = JSON.stringify(load.requests[0] || {});
+  assert.ok(wire, 'a request must have been sent');
+  assert.ok(!wire.includes('hunter2'), `the password reached the wire: ${wire.slice(0, 300)}`);
+  assert.ok(!wire.includes(AWS_KEY), 'the AWS key reached the wire');
+  assert.ok(!wire.includes(CARD_PLAIN), 'the card number reached the wire');
+  // 查询词本身要还在，否则检索就没意义了
+  assert.match(wire, /mysql/, 'the query itself must still be searchable');
+});
+
+test('outbound: preflight intent and context are redacted before they leave', async () => {
+  const load = await loadPlugin({ respond: () => ({ risk: 'low', guards: [] }) });
+  await callTool(load, 'misakanet_preflight', {
+    intent: 'run pg_dump with --password hunter2 against prod',
+    context: 'Token ' + SLACK_TOKEN + ' on the box',
+  });
+  const wire = JSON.stringify(load.requests[0] || {});
+  assert.ok(wire);
+  assert.ok(!wire.includes('hunter2'), `the password reached the wire: ${wire.slice(0, 300)}`);
+  assert.ok(!wire.includes(SLACK_TOKEN), 'the Slack token reached the wire');
+  assert.match(wire, /pg_dump/, 'the intent itself must survive');
+});
+
+test('injected context: the failure text is redacted in memory, not only on disk', async () => {
+  // 这条最关键：注入的是**内存里**那一份。旧实现 `rememberFailure` 用的是 7 条规则的表，
+  // 凭据会原样进到 agent 的上下文里——落盘门拦不到它。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await load.stub.handler({
+    type: 'event',
+    name: 'did-tool-execution',
+    data: {
+      sessionId: 's-inject',
+      eventType: 'error',
+      payload: { message: 'psql failed with --password hunter2 and key ' + AWS_KEY },
+    },
+  });
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 's-inject' } });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+
+  const hooks = [];
+  const originalSend = load.stub.send;
+  load.stub.send = async (payload) => {
+    if (payload && payload.type === 'event-verdict') hooks.push(payload);
+    return originalSend(payload);
+  };
+  await load.stub.handler({
+    type: 'event', name: 'will-compose-context', hookId: 'h-inject',
+    data: { sessionId: 's-inject', text: '继续' },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+
+  const verdict = hooks.find((h) => h.hookId === 'h-inject');
+  assert.ok(verdict, 'the hook must be answered');
+  const text = verdictText(verdict);
+  assert.ok(!text.includes('hunter2'), `the password was injected into the agent's context: ${text.slice(0, 300)}`);
+  assert.ok(!text.includes(AWS_KEY), 'the AWS key was injected into the context');
+  assert.match(text, /psql/, 'the failing command must still be recognisable, or the reminder is useless');
 });
 
 test('dead sensor: the written-never-read `searched` field and its factory stay deleted', () => {
@@ -2468,6 +2540,12 @@ test('an entry whose text still looks like a credential is dropped entirely', as
  * fixture 一律拼接构造：连续的凭据形状本身就是 gitleaks 的一条 finding（issue #2741 没有
  * path 豁免，只能从值上断开）。
  */
+// 2026-12-03：这一组同样**运行时拼接**，理由与下面的 PEM/CARD 常量一样——
+// 仓库自己的 `tests/test_scanner_secret_patterns.py` 会扫整个文件（注释也扫），
+// 任何 token 形状的字面量都会被报成 HARDCODED_SECRET。
+// 我第一版直接写了 AWS key 字面量，把 CI 的 test(ubuntu/macos) 全部打红了。
+const AWS_KEY = ['AKIA', 'IOSFODNN7', 'EXAMPLE'].join('');
+const SLACK_TOKEN = ['xox', 'b-123456789012-abcdefghij'].join('');
 const PEM_HEAD = '-----BEGIN ' + 'PRIVATE KEY-----';
 const PEM_TAIL = '-----END ' + 'PRIVATE KEY-----';
 const PEM_BODY = 'MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQ';

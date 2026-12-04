@@ -21,7 +21,7 @@ const FETCH_TIMEOUT_MS = 45000;
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.5.42';
+const PLUGIN_VERSION = '1.5.43';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -367,10 +367,25 @@ const COMPILED_REDACT_RULES = REDACT_RULES.map((rule) => ({
   regex: new RegExp(rule.pattern, rule.flags),
 }));
 
-/** 换掉表里认识的每一种秘密。永不抛错：一条坏规则不能变成一次坏会话。 */
+/**
+ * 换掉认识到的每一种秘密。**两套规则都跑**，永不抛错。
+ *
+ * 2026-12-03 市场第三次驳回的核心：脱敏被加在「各个出口」上，而每个出口用的规则集不同——
+ * `REDACT_RULES`（7 条：路径/邮箱/内网 IP）与 `SECRET_RULES`（11 条：凭据）各自被用在
+ * 不同的地方，于是**每新增一个出口就是一条可能漏掉的路径**。驳回原文点名了三处：
+ * ① 搜索/预检工具的 `query` / `intent` / `context` 原样发往 misakanet.org；
+ * ② 失败文本未经凭据脱敏就注入模型上下文；
+ * ③ 只脱敏了落盘副本。
+ *
+ * 核实全部属实。修法不是再补三个出口，而是**把并集放进 `redact` 本身**——
+ * 这样「用了 redact 就一定是全集」，出口新增时不会再有新的漏点。
+ *
+ * 顺序：先凭据（`SECRET_RULES`，含 PEM/AWS/Slack/卡号/password=），再路径与标识
+ * （`REDACT_RULES`）。两者替身不同、互不命中，顺序不影响结果，但先凭据更安全。
+ */
 function redact(text) {
   let out = String(text == null ? '' : text);
-  for (const rule of COMPILED_REDACT_RULES) {
+  for (const rule of COMPILED_SECRET_RULES.concat(COMPILED_REDACT_RULES)) {
     try {
       out = out.replace(rule.regex, rule.replacement);
     } catch (error) {
@@ -1020,6 +1035,7 @@ function redactIntakeArgs(intakeArgs) {
   for (const key of INTAKE_ARGS) {
     if (key === 'kind') continue;
     const value = intakeArgs[key];
+    // redact() 现在跑两套规则（凭据 + 路径/标识），所以这一处自动获得全集覆盖。
     if (typeof value === 'string' && value) intakeArgs[key] = redact(value);
   }
   return intakeArgs;
@@ -1545,6 +1561,8 @@ function warmCheckpointState() {
  * 而它从来没有可靠过：宿主的工具事件流里看不到插件自己的工具调用。
  */
 function rememberFailure(session, tool, text) {
+  // `redact()` 是两套规则的并集，所以**内存里的这一份**（也就是随后会被注入上下文的那一份）
+  // 已经是脱敏后的。市场第三次驳回点名了这一点：「不要只脱敏落盘副本」。
   const fragment = clipFragment(redact(text).split(/\s+/).join(' '), 120);
   if (!fragment) return;
   session.failures = session.failures || [];
@@ -2376,7 +2394,10 @@ async function handleToolExecution(msg) {
     // `-----END … PRIVATE KEY-----` 切掉，而那条规则要求 BEGIN 与 END 成对出现——
     // 截断在前，整条私钥就永远不会被识别（1.5.41 的对抗用例抳到过）。
     // 落盘前 `writeCheckpointState` 还会对整份快照再跑一遍，这里只是把最贵的形态先处理掉。
-    payload: clipFragment(redact(redactSecrets(JSON.stringify(payload == null ? null : payload))), 300),
+    // 进内存前就过门，不是「落盘时再过」：这个字段只用于自观测（回答「我们认没认出来」），
+    // 不需要原文，而留在内存里的原文没有任何用途、只有风险。
+    // 顺序：先脱敏再截断——反过来的话 PEM 的 END 会被切掉，规则就永不触发（1.5.42 抓过）。
+    payload: clipFragment(redact(JSON.stringify(payload == null ? null : payload)), 300),
   };
   if (eventType === 'tool_use') {
     // 看到自己被调用过 search，就记住「这一段已经查过」。
@@ -2983,6 +3004,9 @@ async function handleToolCall(msg) {
       if (!asString(searchArgs.domain).trim() && settingsCache.defaultDomain) {
         searchArgs.domain = settingsCache.defaultDomain;
       }
+      // **发网前脱敏**（市场第三次驳回）：query 会原样发给 misakanet.org，
+      // 而 agent 常常直接把报错原文（含 `--password xxx`）整段当查询词。
+      if (typeof searchArgs.query === 'string') searchArgs.query = redact(searchArgs.query);
       const payload = await callReadTool(TOOLS.misakanet_search, searchArgs, callId);
       const shaped = shapeSearch(payload, searchArgs);
       // 把你自己的本地经验一起带回来（**每个任务都有这个工具**，所以不需要任何开关）。
@@ -3093,7 +3117,12 @@ async function handleToolCall(msg) {
       if (!asString(args.intent).trim()) {
         return await fail(callId, 'MISSING_INTENT', 'misakanet_preflight 需要 intent：把打算做的操作具体描述出来。');
       }
-      const payload = await callReadTool(TOOLS.misakanet_preflight, pickArgs(args, PREFLIGHT_ARGS), callId);
+      const preflightArgs = pickArgs(args, PREFLIGHT_ARGS);
+      // 同 search：intent / context 会原样发给端点，必须在发网前过门。
+      for (const key of ['intent', 'context']) {
+        if (typeof preflightArgs[key] === 'string') preflightArgs[key] = redact(preflightArgs[key]);
+      }
+      const payload = await callReadTool(TOOLS.misakanet_preflight, preflightArgs, callId);
       return await sendResult(callId, true, withHookHealth(shapePreflight(payload, args), ownerSessionId));
     }
 
