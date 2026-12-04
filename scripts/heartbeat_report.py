@@ -21,6 +21,14 @@ shell around them:
 4. a day with no rows says so — `None` (unreadable) and `[]` (genuinely empty) render as two
    different sentences and neither renders as `0`.
 
+Failure recurrence — the KPI of line A — is measured in panel 3, by the same reader that defines
+it everywhere else (`scripts/recurrence_report.py`, the single source of the number). It is a
+**separate reading inside panel 3**, because it answers a different question from "did it help": it
+counts the questions that came *back* after the corpus had already answered them. It carries the
+same discipline as the rest of the digest — a failed read is one sentence, not a zero — and it
+refuses to be called a help metric, because a repeat cannot distinguish one person coming back
+from two people asking the same thing.
+
 One more reading rides along, marked as *not* one of the three: the density of `E4`, the evidence
 ladder's top rung, which the worker now confers on `COUNT(DISTINCT client_hint) >= 2`. It needs the
 same D1 credential, and a real `0` there is a finding about the design rather than a quiet day.
@@ -97,6 +105,18 @@ try:
 except Exception:  # pragma: no cover — a checkout without scripts/ still has three panels
     pipeline_status = None  # type: ignore[assignment]
 
+# The recurrence reading (2026-12-04). `scripts/recurrence_report.py` is the **single source** of
+# the recurrence number: the window, the threshold, the normalization, the shape predicate and the
+# probe exclusion all live there, and this composer only renders what it returns. A missing module
+# degrades the reading to one reported line instead of taking the digest down — the same rule the
+# pipeline panel follows.
+try:
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+    from scripts import recurrence_report  # noqa: F401 — the module is optional for the other panels
+except Exception:  # pragma: no cover — a checkout without scripts/ still has the other panels
+    recurrence_report = None  # type: ignore[assignment]
+
 #: The vote reading covers this many UTC days, ending on the reported day. Seven, because that is
 #: the window the retrieval counts beside it already use (`/api/analytics`), and a ratio whose
 #: numerator and denominator cover different spans is not a ratio.
@@ -113,6 +133,11 @@ ANALYTICS_TEXT_LIMIT = 120
 #: How much of an unanswered query this public comment will repeat. The full row is available to
 #: the maintainer token; the comment is world-readable, so the bound is deliberately short.
 GAP_TEXT_DISPLAY_LIMIT = 60
+
+#: How many recurring questions the digest repeats. The **rate** is the KPI; the list is the
+#: reading aid, and the digest is a public comment — so the text goes through the same redaction as
+#: every other query text here.
+RECURRING_LIST_LIMIT = 5
 
 # ── The self/bot/monitor parameter (honesty rule 2) ──────────────────────────────────────────
 #
@@ -458,14 +483,19 @@ def looks_like_prompt(text: str) -> bool:
     )
 
 
-def redact_gap_query(query: str) -> str:
-    """A failed query as it may appear in a public comment: short, or marked as withheld."""
+def redact_public_query(query: str) -> str:
+    """A query as it may appear in a public comment: short, or marked as withheld."""
     if looks_like_prompt(query):
         return "<withheld: prompt-like text, not a query>"
     cleaned = "".join(char for char in query if char.isprintable()).strip()
     if len(cleaned) > GAP_TEXT_DISPLAY_LIMIT:
         return "<withheld: prompt-like text, not a query>"
     return cleaned or "<empty query>"
+
+
+def redact_gap_query(query: str) -> str:
+    """A failed query as it may appear in a public comment: short, or marked as withheld."""
+    return redact_public_query(query)
 
 
 def _table(header: list[str], rows: list[list[str]]) -> list[str]:
@@ -667,14 +697,83 @@ def panel_helped(counters, analytics: dict | None, retrievals: dict[str, int] | 
               "Fetched is not fixed, and nothing here records whether the caller's problem went "
               "away — no vote, no follow-up, no identifier. There is no help number in this "
               "digest, only retrieval counts and vote counts.", "",
-              "The intended next step is **failure recurrence**: a normalized query that comes "
-              "back on a later day is a signal the earlier answer did not stick. It is observable "
-              "without any identifier — the `gap` counter already stores one row per normalized "
-              "query per day, and `lesson_usage.query` carries the matched searches with their "
-              "`created_at` — so it needs no worker change and no client change. It is not "
-              "implemented here: choosing which series is authoritative (unanswered `gap` rows or "
-              "matched searches), the normalization, and the threshold are the open item. Until "
-              "it lands, this panel is a retrieval count with this paragraph attached.", ""]
+              "The closest thing to that signal is **failure recurrence**: a normalized query that "
+              "comes back on a later day is a signal the earlier answer did not stick. It is "
+              "observable without any identifier — the matched searches carry their query text and "
+              "their `created_at` — so it needs no worker change and no client change, and it is "
+              "measured in the reading below. It is not a help metric either: a repeat is an upper "
+              "bound, because one person coming back and two people asking the same thing are the "
+              "same observation.", ""]
+    return lines
+
+
+def panel_recurrence(recurrence: dict | None, error: str, day: str) -> list[str]:
+    """The recurrence reading: the KPI of line A, inside panel 3.
+
+    `recurrence` is the payload `scripts/recurrence_report.py` returns — the summary row, the
+    recurring questions and the window they were measured over. **Every number in it comes from
+    there**: the window, the threshold, the normalization, the shape predicate and the probe
+    exclusion are defined in that one module, so the digest cannot drift away from the number the
+    rest of the repository quotes.
+
+    `None` means the read failed, and the panel says so in one sentence: a failed read is not a
+    rate of zero (rule 4), and a zero rate would be a finding.
+    """
+    lines = ["### Failure recurrence — the closest thing to \"did it stick?\"", ""]
+    if recurrence_report is None:  # pragma: no cover — only when the module is missing
+        return lines + ["**Not compiled into this checkout** — `scripts/recurrence_report.py` is "
+                        "missing, so the recurrence number is not in this digest.", ""]
+    summary = (recurrence or {}).get("recurrence") or {}
+    if not summary:
+        reason = f" ({error})" if error else " (no reason recorded)"
+        return lines + [f"⚠️ **The recurrence reading could not be read{reason}.** That is a "
+                        "failed read, not a rate of zero: the KPI is missing from this digest "
+                        "rather than measured as zero.", ""]
+
+    window_days = int((recurrence or {}).get("window_days") or 0)
+    min_days = int((recurrence or {}).get("min_recurring_days") or 0)
+    distinct = int(summary.get("distinct_queries") or 0)
+    recurring = int(summary.get("recurring_queries") or 0)
+    same_lesson = int(summary.get("recurring_same_lesson_pairs") or 0)
+    rate = summary.get("rate")
+    rate_text = "—" if rate is None else f"{rate * 100:.1f}%"
+
+    lines += [f"**recurrence rate = {recurring:,} / {distinct:,} = {rate_text}** — {recurring:,} of "
+              f"{distinct:,} distinct questions came back on **{min_days} or more distinct days** "
+              f"inside the {window_days} days ending on {day}. {same_lesson:,} of them came back "
+              "*with the same lesson* every time — a subset of the number above, not a rival rate.", ""]
+    lines += [f"- matched searches in the window: **{int(summary.get('window_rows') or 0):,}** · "
+              f"rejected by the shape predicate (a pasted prompt or a one-word literal is not a "
+              f"question): **{int(summary.get('unshapeable_rows') or 0):,}** · our own probes "
+              f"subtracted by client id "
+              f"(`{'`, `'.join((recurrence or {}).get('probe_client_ids') or [])}`): "
+              f"**{int(summary.get('probe_rows_excluded') or 0):,}**", ""]
+
+    recurring_rows = (recurrence or {}).get("recurring") or []
+    if recurring_rows:
+        lines += ["**The recurring questions** — the rate is the KPI; this is the list:", ""]
+        for row in recurring_rows[:RECURRING_LIST_LIMIT]:
+            days = int(row.get("days") or 0)
+            lessons = int(row.get("lessons") or 0)
+            lines.append(f"- `{redact_public_query(str(row.get('query') or ''))}` — {days} "
+                         f"day{'' if days == 1 else 's'}, {lessons} "
+                         f"lesson{'' if lessons == 1 else 's'}")
+        if len(recurring_rows) > RECURRING_LIST_LIMIT:
+            lines.append(f"- … {len(recurring_rows) - RECURRING_LIST_LIMIT} more recurring "
+                         "questions (the full list is in `scripts/recurrence_report.py --json`)")
+        lines += [""]
+
+    lines += staleness_sentence(summary.get("newest"), day, int(summary.get("window_rows") or 0))
+    lines += ["**What this number is, and what it is not.** It is an **upper bound**: without an "
+              "identifier, \"the same person came back because the lesson did not help\" and \"a "
+              "different person asked the same thing\" are the same observation. It is **not** a "
+              "help metric and **not** a failure rate — a question that did not come back does not "
+              "mean the lesson fixed anything. What it measures is narrow and worth having: how "
+              "often a question returns after the corpus has already answered it.", ""]
+    lines += ["Read from `search_signals` in the live telemetry database by "
+              "`scripts/recurrence_report.py`, which is the single source of this number: the "
+              "window, the threshold, the normalization and the probe exclusion are defined there "
+              "and nowhere else.", ""]
     return lines
 
 
@@ -875,7 +974,8 @@ def panel_pipeline(pipeline: dict | None, error: str, day: str) -> list[str]:
 
 def panel_sources(counters, analytics: dict | None, funnel: dict | None, e4: dict | None,
                   retrievals: dict[str, int] | None, day: str, errors: dict[str, str],
-                  counters_freshness: dict | None = None) -> list[str]:
+                  counters_freshness: dict | None = None,
+                  recurrence: dict | None = None) -> list[str]:
     """The footer: what was read, what each number cannot say, and the errors, if any."""
     lines = ["---", "", "## Sources, and what each number cannot say", ""]
     counters_state = ("read" if counters is not None
@@ -895,6 +995,9 @@ def panel_sources(counters, analytics: dict | None, funnel: dict | None, e4: dic
     retrievals_state = (
         "read" if retrievals is not None
         else f"**could not be read** ({errors.get('retrievals', 'no reason recorded')})")
+    recurrence_state = (
+        "read" if recurrence is not None
+        else f"**could not be read** ({errors.get('recurrence', 'no reason recorded')})")
     lines += _table(
         ["source", "state", "what it is"],
         [
@@ -908,6 +1011,9 @@ def panel_sources(counters, analytics: dict | None, funnel: dict | None, e4: dic
             [f"`search_signals` (D1, `{OPS_DB}`)", e4_state,
              "the E4 reading above: rows, hits, distinct lessons, and how many lessons sit at the "
              "top rung"],
+            ["the recurrence KPI (the same table)", recurrence_state,
+             "the questions that came back on three or more distinct days — the KPI of line A, "
+             "read by `scripts/recurrence_report.py`, which is where that number is defined"],
             [f"`lesson_usage` (D1, `{MAIN_DB}`)", retrievals_state,
              f"per-day retrievals (`event='{RETRIEVAL_EVENT}'`) — the denominator of the vote "
              f"ratio, read here because the API's `top_lessons` is capped at ten lessons and is "
@@ -985,13 +1091,14 @@ def render_digest(*, day: str, counters, analytics: dict | None, funnel: dict | 
                   e4: dict | None = None, retrievals: dict[str, int] | None = None,
                   errors: dict[str, str] | None = None, pipeline: dict | None = None,
                   pipeline_error: str = "", counters_freshness: dict | None = None,
-                  prs: list[dict] | None = None, prs_error: str = "") -> str:
+                  prs: list[dict] | None = None, prs_error: str = "",
+                  recurrence: dict | None = None) -> str:
     """The whole comment body for one UTC day.
 
-    `counters` / `analytics` / `funnel` / `e4` / `retrievals` are plain data or `None` for
-    "could not be read"; `errors` maps a source to the reason, so the digest can say what it
-    could not see instead of printing a number nobody can trust. `counters_freshness` is the
-    table's own age (`MAX(updated_at)`), which turns "no rows for this day" from an ambiguous
+    `counters` / `analytics` / `funnel` / `e4` / `retrievals` / `recurrence` are plain data or
+    `None` for "could not be read"; `errors` maps a source to the reason, so the digest can say
+    what it could not see instead of printing a number nobody can trust. `counters_freshness` is
+    the table's own age (`MAX(updated_at)`), which turns "no rows for this day" from an ambiguous
     answer into a checkable one.
     """
     errors = errors or {}
@@ -1005,9 +1112,10 @@ def render_digest(*, day: str, counters, analytics: dict | None, funnel: dict | 
         "is still running is a partial count, and a heartbeat that quotes partial counts needs a "
         "caveat on every number. Re-running the workflow edits **this** comment rather than "
         "posting a second one. It answers three questions — who is calling, what they asked, "
-        "whether it helped — plus a fourth panel on whether the intake pipeline moved (issues in, "
-        "lessons out), and it needs nothing from anyone. The caveats at the bottom are part "
-        "of the numbers, not small print._",
+        "whether it helped (and, inside that third panel, the **recurrence rate**: the questions "
+        "that came back after the corpus had already answered them) — plus a fourth panel on "
+        "whether the intake pipeline moved (issues in, lessons out), and it needs nothing from "
+        "anyone. The caveats at the bottom are part of the numbers, not small print._",
     ]
     lines += [""] + pulse_line(analytics, day, errors) + ["", "---", ""]
     lines += counters_staleness(counters_freshness, day)
@@ -1021,11 +1129,12 @@ def render_digest(*, day: str, counters, analytics: dict | None, funnel: dict | 
     lines += panel_what(counters, analytics, day, errors)
     lines += ["---", ""]
     lines += panel_helped(counters, analytics, retrievals, day, errors)
+    lines += panel_recurrence(recurrence, errors.get("recurrence", ""), day)
     lines += panel_e4(e4, day, errors)
     lines += panel_pipeline(pipeline, pipeline_error, day)
     lines += panel_contribution(prs, prs_error, day)
     lines += panel_sources(counters, analytics, funnel, e4, retrievals, day, errors,
-                           counters_freshness)
+                           counters_freshness, recurrence)
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -1343,6 +1452,25 @@ def fetch_e4_density() -> dict | None:
     return e4_density(rows[0] if rows else None)
 
 
+def fetch_recurrence(day: str) -> dict:
+    """The recurrence reading, from the module that defines it.
+
+    `scripts/recurrence_report.py` owns the whole definition — the window, the threshold, the
+    normalization, the shape predicate and the probe exclusion — so this function asks it for the
+    reading and hands the result to the panel unchanged. The window **ends on the reported day**,
+    not on the day the digest happens to be composed, which is the same rule the vote window uses.
+
+    Raises `RuntimeError` when the read fails, so `collect` records the reason instead of the
+    digest printing a zero.
+    """
+    if recurrence_report is None:  # pragma: no cover — only when the module is missing
+        raise RuntimeError("scripts/recurrence_report.py is missing")
+    return recurrence_report.collect(days=recurrence_report.WINDOW_DAYS,
+                                     min_days=recurrence_report.MIN_RECURRING_DAYS,
+                                     limit=RECURRING_LIST_LIMIT,
+                                     end_day=day)
+
+
 def fetch_json(url: str) -> dict:
     """A public GET. `urllib` rather than a client library: this repository's Python side has zero
     runtime dependencies by design, and both endpoints are plain JSON."""
@@ -1352,7 +1480,8 @@ def fetch_json(url: str) -> dict:
 
 
 def collect(day: str) -> tuple[list[dict] | None, dict | None, dict | None, dict | None,
-                               dict[str, int] | None, dict | None, dict[str, str]]:
+                               dict[str, int] | None, dict | None, dict | str, dict | None,
+                               dict[str, str]]:
     """Read every source, keeping each failure as a *reason* rather than as a zero."""
     errors: dict[str, str] = {}
     try:
@@ -1380,7 +1509,12 @@ def collect(day: str) -> tuple[list[dict] | None, dict | None, dict | None, dict
         funnel: dict | None = fetch_json("https://misakanet.org/api/funnel?days=7")
     except (urllib.error.URLError, OSError, ValueError) as error:
         funnel, errors["funnel"] = None, reason_text(f"{type(error).__name__}: {error}")
-    return counters, analytics, funnel, e4, retrievals, counters_freshness, errors
+    recurrence: dict | None = None
+    try:
+        recurrence = fetch_recurrence(day)
+    except Exception as error:  # noqa: BLE001 — the digest reports the reason, it does not crash
+        errors["recurrence"] = reason_text(f"{type(error).__name__}: {error}")
+    return (counters, analytics, funnel, e4, retrievals, counters_freshness, errors, recurrence)
 
 
 def collect_pipeline(day: str) -> tuple[dict | None, str]:
@@ -1406,6 +1540,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--retrievals-json", type=Path,
                        help="a saved per-day retrieval count ({day: count}), or nothing to leave "
                             "the denominator unread")
+    parser.add_argument("--recurrence-json", type=Path,
+                       help="a saved `scripts/recurrence_report.py --json` payload; without it (and "
+                            "without --fetch) the recurrence reading says it could not be read")
     parser.add_argument("--issues-json", type=Path,
                        help="a saved GitHub issue list for the pipeline panel; without it (and "
                             "without --fetch) the panel reports that it could not be read")
@@ -1437,12 +1574,14 @@ def main(argv: list[str] | None = None) -> int:
     funnel: dict | None = None
     e4: dict | None = None
     retrievals: dict[str, int] | None = None
+    recurrence: dict | None = None
     errors: dict[str, str] = {}
 
     pipeline: dict | None = None
     pipeline_error = ""
     if args.fetch:
-        counters, analytics, funnel, e4, retrievals, counters_freshness, errors = collect(day)
+        (counters, analytics, funnel, e4, retrievals, counters_freshness, errors,
+         recurrence) = collect(day)
         pipeline, pipeline_error = collect_pipeline(day)
     if args.issues_json:
         issues = json.loads(args.issues_json.read_text(encoding="utf-8"))
@@ -1461,6 +1600,8 @@ def main(argv: list[str] | None = None) -> int:
         e4 = e4_density(rows[0] if rows else None)
     if args.retrievals_json:
         retrievals = retrieval_counts(json.loads(args.retrievals_json.read_text(encoding="utf-8")))
+    if args.recurrence_json:
+        recurrence = json.loads(args.recurrence_json.read_text(encoding="utf-8"))
 
     prs: list[dict] | None = None
     prs_error = ""
@@ -1472,7 +1613,8 @@ def main(argv: list[str] | None = None) -> int:
     digest = render_digest(day=day, counters=counters, analytics=analytics, funnel=funnel, e4=e4,
                            retrievals=retrievals, errors=errors, pipeline=pipeline,
                            pipeline_error=pipeline_error,
-                           counters_freshness=counters_freshness, prs=prs, prs_error=prs_error)
+                           counters_freshness=counters_freshness, prs=prs, prs_error=prs_error,
+                           recurrence=recurrence)
     if args.out:
         args.out.write_text(digest, encoding="utf-8")
     else:
