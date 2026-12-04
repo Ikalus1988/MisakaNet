@@ -35,6 +35,8 @@ import { testToken } from './_test-token.mjs';
 
 const TODAY = utcDayKey(0);
 const TOKEN = testToken('activity-history');
+// A fixed instant on *today*, so freezing the clock cannot move the window out from under the tests.
+const PINNED_INSTANT = `${TODAY}T12:00:00Z`;
 
 const SERIES_KEYS = ['generated_at', 'source', 'window', 'series'];
 const DAY_KEYS = ['date', 'total', 'calls'];
@@ -96,6 +98,28 @@ function createEnv(options = {}) {
 
 function request(path, headers = {}) {
   return new Request(`https://misakanet.org${path}`, { headers });
+}
+
+/**
+ * Run `run` with `new Date()` pinned to `iso`.
+ *
+ * `generated_at` is second-resolution (`…T07:12:55Z`), so two requests that straddle a second boundary
+ * differ by that field alone while the route behaves perfectly — #6187 was exactly that (`07:12:55Z`
+ * vs `07:12:54Z`, every other field byte-identical). Pinning the clock rather than dropping the field
+ * from the assertion keeps the comparison a whole-body `deepEqual`, so a field that really does start
+ * varying by caller still fails it. (Dropping the field would not have hidden that — the assertion
+ * would still compare everything else — but it would leave the fixture unable to say what the route
+ * stamped, and the pin asserted below is what proves the freeze is working.)
+ */
+function withFrozenClock(iso, run) {
+  const RealDate = globalThis.Date;
+  const fixed = RealDate.parse(iso);
+  class FrozenDate extends RealDate {
+    constructor(...args) { super(...(args.length ? args : [fixed])); }
+    static now() { return fixed; }
+  }
+  globalThis.Date = FrozenDate;
+  return Promise.resolve().then(run).finally(() => { globalThis.Date = RealDate; });
 }
 
 /** `caches.default` is absent under `node --test`; install the two methods the route uses. */
@@ -228,10 +252,37 @@ test('with no cache available the route still answers', async () => {
 // ── what must not be published ───────────────────────────────────────────────────────────────────
 
 test('it is anonymous-only: the maintainer token changes nothing', async () => {
-  const anonymous = await (await worker.fetch(request('/api/activity/history'), createEnv())).json();
-  const maintainer = await (await worker.fetch(
-    request('/api/activity/history', { Authorization: `Bearer ${TOKEN}` }), createEnv())).json();
+  // Both requests are pinned to one instant (see `withFrozenClock`): `generated_at` ticks with the
+  // wall clock, and a test that fails whenever two requests straddle a second boundary is a test that
+  // reports the clock, not the caller.
+  const { anonymous, maintainer } = await withFrozenClock(PINNED_INSTANT, async () => ({
+    anonymous: await (await worker.fetch(request('/api/activity/history'), createEnv())).json(),
+    maintainer: await (await worker.fetch(
+      request('/api/activity/history', { Authorization: `Bearer ${TOKEN}` }), createEnv())).json(),
+  }));
+  // If the freeze ever stops taking effect this fails instead of passing by luck 999 times in 1000.
+  assert.equal(anonymous.generated_at, PINNED_INSTANT, 'the clock was not pinned');
   assert.deepEqual(maintainer, anonymous, 'the body varies by caller — a shared cache entry is not safe');
+});
+
+test('a second boundary moves `generated_at` and nothing else — the flake the check above pins shut', async () => {
+  // Documents the #6187 mechanism rather than guarding it: the two requests are one second apart, so
+  // the bodies differ in `generated_at` alone — that is what used to fail the anonymous-only check on
+  // an unrelated data PR. It cannot be a regression guard, because that flake needs a real second
+  // boundary and cannot be provoked on demand; the pin asserted in the check above is the guard.
+  const first = await withFrozenClock(`${TODAY}T12:00:00Z`, async () =>
+    (await worker.fetch(request('/api/activity/history'), createEnv())).json());
+  const second = await withFrozenClock(`${TODAY}T12:00:01Z`, async () =>
+    (await worker.fetch(request('/api/activity/history'), createEnv())).json());
+  assert.notDeepEqual(second, first, 'the bodies are identical, so the fixture no longer models a second boundary');
+  assert.equal(first.generated_at, `${TODAY}T12:00:00Z`);
+  assert.equal(second.generated_at, `${TODAY}T12:00:01Z`);
+  const strip = body => { const { generated_at: _clock, ...rest } = body; return rest; };
+  assert.deepEqual(strip(second), strip(first), 'a second apart, the clock is the only field that moved');
+  // There is deliberately no assertion here that "a payload field would still be caught": `second`
+  // already differs from `first` in `generated_at`, so any `notDeepEqual` between them passes on the
+  // clock alone and would prove nothing about the payload. That property belongs to the assertion in
+  // the anonymous-only check above (a whole-body `deepEqual`), where a differing field does fail.
 });
 
 test('no per-client counts and no failed-query text are published', async () => {
