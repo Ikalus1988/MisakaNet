@@ -97,6 +97,7 @@ import argparse
 import json
 import re
 import sys
+from datetime import date
 from pathlib import Path
 from typing import Callable
 
@@ -498,11 +499,61 @@ def lesson_link_resolver(assigned: dict[str, str], lessons: list) -> "Callable[[
 #   to index is decoration.
 _DATE_ONLY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
+#: The same calendar date at the head of a longer value: `2026-05-13 01:01:46 UTC`,
+#: `2026-05-13T01:01:46Z`, `2026-05-13`.
+_DATE_HEAD = re.compile(r"^(\d{4})-(\d{2})-(\d{2})")
+
 
 def _iso_date(value: object) -> str:
     """A `YYYY-MM-DD` string, or "" — `created`/`updated` are optional in the frontmatter."""
     text = str(value or "").strip()
     return text if _DATE_ONLY.match(text) else ""
+
+
+def _w3c_date(value: object) -> str:
+    """A real calendar date as `YYYY-MM-DD`, or "" — what `<lastmod>` may claim.
+
+    The corpus stores three shapes for the same field: `2026-09-25` (most lessons),
+    `2026-05-13 01:01:46 UTC` (a write timestamp) and `2026-05-13T01:01:46Z`. Only the
+    calendar date is kept: `<lastmod>` accepts a full W3C datetime, but a lesson's
+    time-of-day is when the file was written, not when the page changed, and re-expressing
+    it in another timezone could move the day — which would be a different claim than the
+    one the corpus makes. The date is the part that is true.
+
+    A value that is not a real calendar date (`2026-13-45`, `unknown`, empty) returns "":
+    a date that cannot be parsed is not a date, and this function's job is to keep an
+    unreadable value out of the sitemap rather than to guess at it.
+    """
+    text = str(value or "").strip()
+    match = _DATE_HEAD.match(text)
+    if not match:
+        return ""
+    year, month, day = (int(part) for part in match.groups())
+    try:
+        date(year, month, day)          # rejects 2026-02-31 and friends
+    except ValueError:
+        return ""
+    return f"{year:04d}-{month:02d}-{day:02d}"
+
+
+def lesson_lastmod(lesson: dict) -> str:
+    """The newest date this lesson actually records, or "" — the only date a sitemap may claim.
+
+    `updated` is when the lesson was edited and `created` when it first appeared; the
+    newer of the two is the last moment the page's content could have changed. A lesson
+    with neither gets **no** `<lastmod>` at all.
+
+    That absence is deliberate. `<lastmod>` is a claim about the page, and this
+    repository holds a date for 1,139 of its 1,198 published lessons. Filling the
+    remaining 59 with "today" would make every entry look fresh on every run, which is
+    the one thing a crawler learns to discount — a sitemap whose `lastmod` is always
+    today carries no more information than a sitemap with no `lastmod` at all, and it
+    costs the site the crawler's trust in the field. A missing field is an absence a
+    reader can see; a false one is not.
+    """
+    dates = [value for value in (_w3c_date(lesson.get("updated")),
+                                  _w3c_date(lesson.get("created"))) if value]
+    return max(dates) if dates else ""
 
 
 def lesson_json_ld(*, title: str, description: str, canonical: str, domain: str,
@@ -816,10 +867,39 @@ def inject_search_browse_topics(html: str, entries: list[tuple[str, str, int]],
     _old, tail = rest.split(SEARCH_BROWSE_END, 1)
     return head + block + tail
 
-def generate_sitemap(lesson_slugs: list, domains: list) -> str:
-    """Generate sitemap.xml with all pages."""
+def generate_sitemap(lesson_slugs: list, domains: list,
+                     lastmod: dict[str, str] | None = None,
+                     topic_lastmod: dict[str, str] | None = None) -> str:
+    """Generate sitemap.xml with all pages.
+
+    `lastmod` maps a lesson slug to the date its page last changed and `topic_lastmod`
+    does the same for a topic slug; both are optional, and a URL with no date behind it
+    is listed **without** a `<lastmod>`.
+
+    Why the field exists at all (2026-12-04). The sitemap advertised 1,258 URLs and not
+    one `<lastmod>`: a crawler could not tell a page published this morning from one that
+    has not changed since the site launched, so every crawl had to re-read the whole
+    corpus. On a site whose product *is* a growing corpus that is the whole crawl budget
+    spent on pages nobody came to look for, and the growth story — "new lessons arrive
+    every day" — is invisible to the one reader that decides how often to come back.
+
+    Why a missing `<lastmod>` is the right answer for 59 lessons. The dates come from the
+    corpus (`updated`, then `created`; see `lesson_lastmod`), and 59 published lessons
+    carry neither. Filling those with the generation date would make every entry look
+    fresh on every run — a `lastmod` that is always today is worth exactly as much as no
+    `lastmod` at all, and crawlers learn to discount it. So the field is present where the
+    repository knows a date and absent where it does not.
+    """
+    lesson_dates = lastmod or {}
+    topic_dates = topic_lastmod or {}
     lines = ['<?xml version="1.0" encoding="UTF-8"?>',
              '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+
+    def entry(loc: str, freq: str, prio: str, when: str = "") -> str:
+        """One `<url>` — `<lastmod>` only when a real date backs it."""
+        stamp = f"<lastmod>{when}</lastmod>" if when else ""
+        return (f"  <url><loc>{loc}</loc>{stamp}"
+                f"<changefreq>{freq}</changefreq><priority>{prio}</priority></url>")
 
     # Static **pages**. Two constraints pull against each other and the second won (2026-11-16).
     #
@@ -846,16 +926,22 @@ def generate_sitemap(lesson_slugs: list, domains: list) -> str:
         ("https://misakanet.org/dataset/", "weekly", "0.7"),
     ]
     for url, freq, prio in static:
-        lines.append(f"  <url><loc>{url}</loc><changefreq>{freq}</changefreq><priority>{prio}</priority></url>")
+        # No `<lastmod>`: these three pages are hand-written (the home page carries a generated
+        # block, the other two are static), and the repository records no date for a hand edit.
+        lines.append(entry(url, freq, prio))
 
-    # Topic pages (including the /topics/ index itself)
-    lines.append(f"  <url><loc>{SITE_URL}/topics/</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>")
+    # Topic pages (including the /topics/ index itself). A topic page's content is the lessons
+    # behind it, so its date is the newest date among them — a real date from the corpus, not a
+    # guess about when the page was last rendered.
+    topic_dates_all = sorted(topic_dates.values())
+    index_date = topic_dates_all[-1] if topic_dates_all else ""
+    lines.append(entry(f"{SITE_URL}/topics/", "weekly", "0.8", index_date))
     for domain in domains:
-        lines.append(f"  <url><loc>{SITE_URL}/topics/{domain}/</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>")
+        lines.append(entry(f"{SITE_URL}/topics/{domain}/", "weekly", "0.8", topic_dates.get(domain, "")))
 
     # Lesson pages
     for slug in lesson_slugs:
-        lines.append(f"  <url><loc>{SITE_URL}/lessons/{slug}/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>")
+        lines.append(entry(f"{SITE_URL}/lessons/{slug}/", "monthly", "0.6", lesson_dates.get(slug, "")))
 
     lines.append('</urlset>')
     return '\n'.join(lines) + '\n'
@@ -867,10 +953,19 @@ def _haystack(lesson: dict) -> str:
 
 
 def topic_plan(lessons: list, root: Path = REPO,
-               markup: dict[str, str] | None = None) -> dict[str, tuple[str, int]]:
-    """Map topic slug -> (generated HTML, lesson count) for every topic page."""
+               markup: dict[str, str] | None = None
+               ) -> tuple[dict[str, tuple[str, int]], dict[str, list[dict]]]:
+    """Map topic slug -> (generated HTML, lesson count) for every topic page.
+
+    The second return value is the lessons behind each topic page. A topic page has no
+    date of its own in the corpus — it is generated from the lessons it lists — so the
+    sitemap dates it by the newest date among those lessons. Returning the groups here
+    is what lets that be a fact instead of a guess: the same list the page is rendered
+    from, not a second, independently-derived grouping that could drift from it.
+    """
     blocks = markup if markup is not None else shared_markup(root)
     pages: dict[str, tuple[str, int]] = {}
+    groups: dict[str, list[dict]] = {}
 
     by_domain: dict[str, list] = {}
     for lesson in lessons:
@@ -881,6 +976,7 @@ def topic_plan(lessons: list, root: Path = REPO,
     for domain, group in by_domain.items():
         slug = domain.lower().replace(" ", "-").replace("/", "-")
         pages[slug] = (build_topic_page(domain, group, root=root, markup=blocks), len(group))
+        groups[slug] = group
 
     for topic_slug, config in INTENT_TOPICS.items():
         matched = [l for l in lessons if any(kw in _haystack(l) for kw in config["keywords"])]
@@ -889,6 +985,7 @@ def topic_plan(lessons: list, root: Path = REPO,
                 build_topic_page(config["title"], matched, description=config["description"],
                                  root=root, markup=blocks),
                 len(matched))
+            groups[topic_slug] = matched
 
     for topic_slug, blurb in LEGACY_TOPICS.items():
         if topic_slug in pages:
@@ -900,8 +997,9 @@ def topic_plan(lessons: list, root: Path = REPO,
                 build_topic_page(topic_slug.title(), matched, description=blurb, root=root,
                                  markup=blocks),
                 len(matched))
+            groups[topic_slug] = matched
 
-    return pages
+    return pages, groups
 
 
 
@@ -1030,6 +1128,10 @@ def plan_with_slugs(lessons: list, known_slugs: dict[str, str] | None = None,
 
     lesson_pages: dict[str, str] = {}
     lesson_slugs: list[str] = []
+    #: slug -> the date the corpus records for that lesson, for the sitemap's `<lastmod>`.
+    #: A lesson with no date in the corpus is simply absent from this map, and the sitemap
+    #: then lists it without a `<lastmod>` rather than with a made-up one.
+    lesson_dates: dict[str, str] = {}
     resolve_link = lesson_link_resolver(assigned, lessons)
 
     # Assign every `_slug` **before** rendering any page. `related_lessons` looks up *other*
@@ -1062,10 +1164,20 @@ def plan_with_slugs(lessons: list, known_slugs: dict[str, str] | None = None,
         # lessons (score < 0.5) are not indexed." Maintainer decision, 2026-10-04.
         if is_published_status(lesson.get("status")):
             lesson_slugs.append(slug)
+            when = lesson_lastmod(lesson)
+            if when:
+                lesson_dates[slug] = when
         lesson_pages[slug] = build_lesson_page(lesson, root=root, markup=blocks,
                                                resolve=resolve_link, lessons=lessons)
 
-    topics = topic_plan(lessons, root=root, markup=blocks)
+    topics, topic_groups = topic_plan(lessons, root=root, markup=blocks)
+    # A topic page is generated from the lessons it lists, so its date is the newest date
+    # among them — a date the corpus holds, not the moment the page happened to be rendered.
+    topic_dates: dict[str, str] = {}
+    for topic_slug, group in topic_groups.items():
+        dates = [value for value in (lesson_lastmod(lesson) for lesson in group) if value]
+        if dates:
+            topic_dates[topic_slug] = max(dates)
     index_entries = []
     for slug, (_html, count) in topics.items():
         title = INTENT_TOPICS[slug]["title"] if slug in INTENT_TOPICS else slug.title()
@@ -1116,7 +1228,9 @@ def plan_with_slugs(lessons: list, known_slugs: dict[str, str] | None = None,
     # discover_generated() reports), and `str(Path)` on Windows would make this one key
     # `docs\sitemap.xml` — which the committed manifest then reads back as a page this run
     # no longer generates, so `check()` demands a prune of the live sitemap.
-    files[SITEMAP.as_posix()] = generate_sitemap(lesson_slugs, list(topics))
+    files[SITEMAP.as_posix()] = generate_sitemap(lesson_slugs, list(topics),
+                                                 lastmod=lesson_dates,
+                                                 topic_lastmod=topic_dates)
 
     # `/search/` is hand-written, so this is an **in-place** injection between two markers rather
     # than a generated page: the generator owns only the marked region and leaves the rest alone.
@@ -1208,7 +1322,13 @@ def sync(files: dict[str, str], *, root: Path = REPO,
             current = None
         if current != text:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text, encoding="utf-8")
+            # `newline="\n"` is load-bearing on Windows: without it `write_text` translates every
+            # "\n" into "\r\n", so a Windows run rewrites all 1,258 sitemap lines (and the whole
+            # manifest) as a diff that looks like a content change and is not one. The repository
+            # stores LF, and the bytes a Linux CI run produces must be the bytes a Windows run
+            # produces — otherwise the committed artifact is whatever the last contributor's
+            # platform happened to write.
+            path.write_text(text, encoding="utf-8", newline="\n")
             result["written"].append(rel)
 
     for rel in sorted(discover_generated(root) - set(files)):
@@ -1232,13 +1352,25 @@ def sync(files: dict[str, str], *, root: Path = REPO,
     # reads after a **rename** moved a lesson to a new id (2026-11-30, `load_title_map`).
     slug_map = slugs if slugs is not None else load_slug_map(root)
     title_map = titles if titles is not None else load_title_map(root)
-    (root / MANIFEST).write_text(
-        json.dumps({"generator": "scripts/build_lesson_pages.py",
-                    "pages": sorted(files),
-                    "slugs": dict(sorted(slug_map.items())),
-                    "titles": dict(sorted(title_map.items()))},
-                   indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8")
+    # Written only when the text differs, for the same reason `sync()` does it: an unconditional
+    # write bumps the file's mtime, and on a checkout where `core.autocrlf` translates line endings
+    # an unconditional `newline="\n"` write makes `git status` report this manifest as modified
+    # while its bytes are identical. Measured 2026-12-04: that turned
+    # `test_the_generators_are_a_no_op_on_an_unchanged_corpus` red on all three Windows CI legs
+    # while passing on Linux and passing on `main` — because `main` had no `newline=` here, so its
+    # Windows write happened to match what autocrlf had checked out.
+    manifest_text = json.dumps({"generator": "scripts/build_lesson_pages.py",
+                                "pages": sorted(files),
+                                "slugs": dict(sorted(slug_map.items())),
+                                "titles": dict(sorted(title_map.items()))},
+                               indent=2, ensure_ascii=False) + "\n"
+    manifest_path = root / MANIFEST
+    try:
+        unchanged = manifest_path.read_text(encoding="utf-8") == manifest_text
+    except OSError:
+        unchanged = False
+    if not unchanged:
+        manifest_path.write_text(manifest_text, encoding="utf-8", newline="\n")
     return result
 
 
