@@ -32,6 +32,14 @@ name: DCO Missing Context Watch
 # It also earns its keep during a *transition*: a `pull_request` workflow's definition comes from the
 # pull request's own head, so a pull request opened before this change has no `DCO / Signed-off-by`
 # job until its branch picks the change up. This watcher is what says so, per pull request.
+#
+# **The one false alarm.** A branch pushed with `GITHUB_TOKEN` (rather than a PAT) gets **no
+# workflow run at all** from GitHub, and a run that is *held* publishes no check run either — so
+# that head commit carries no `DCO / Signed-off-by` check run, and an hour later it appears here.
+# The pull request is not at fault in that case: the **token shape** is the cause, and the remedy
+# is a push with a PAT (or an approval of the held run), not a re-signed commit. The watcher
+# cannot tell that shape apart from a real gap, so the issue body asks the reader to rule it out
+# before acting.
 on:
   schedule:
     # Twice an hour, as the backstop …
@@ -128,9 +136,13 @@ jobs:
               lines,
               '',
               'The context is the job name of the `DCO / Signed-off-by` job in `pr-checks.yml` (a',
-              '`pull_request` run), so GitHub writes it. A pull request without one either never got',
-              'a `pull_request` run (a branch pushed with `GITHUB_TOKEN` arrives **held** for approval;',
-              'a fork PR may be held too) or the workflow itself failed to start.',
+              '`pull_request` run), so GitHub writes it; a pull request without one either never got',
+              'a `pull_request` run or the workflow itself failed to start.',
+              '',
+              'Before acting: was that head commit pushed with `GITHUB_TOKEN` rather than a PAT? GitHub',
+              'creates no workflow run for such a push, and a run that is held publishes no check run',
+              'either, so the head looks empty and the entry above is a **false positive**, not a',
+              'missing report.',
             ].join('\n');
 
             const open = await github.paginate(github.rest.issues.listForRepo, {
