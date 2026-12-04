@@ -66,10 +66,10 @@
         "stage": 6,
         "stage_name": "dco-check",
         "label": "DCO 检查",
-        "description": "dco-check.yml validates that every commit includes a Signed-off-by trailer. If missing, github-actions[bot] posts a structured remediation comment with exact git commands.",
+        "description": "The `DCO / Signed-off-by` job in pr-checks.yml validates that every commit includes a Signed-off-by trailer. If missing, CI posts a structured remediation comment with exact git commands.",
         "ring": "Ring-3",
         "icon": "🔒",
-        "workflow": ".github/workflows/dco-check.yml",
+        "workflow": ".github/workflows/pr-checks.yml",
         "on_failure": "Bot posts remediation: git rebase --signoff + git push --force"
       },
       {

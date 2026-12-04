@@ -15,9 +15,26 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
+# `scripts/` too: since 2026-12-03 this file imports the publication vocabulary from
+# `build_lesson_pages` instead of restating it, and that import has to work in both shapes — as
+# `python3 scripts/update_lessons_json.py` (the script's own dir is already on the path) and as
+# `from scripts.update_lessons_json import ...` from a test (only REPO is). Without this entry the
+# second shape died with `ModuleNotFoundError: No module named 'build_lesson_pages'`, which
+# `tests/test_no_test_writes_repo_data.py` caught in a fresh interpreter.
+#
+# `append`, not `insert`, on purpose: `scripts/` holds things named like top-level modules
+# (`reputation.py`, `lesson_gate.py`, `normalize_metadata.py`), and putting that directory at
+# `sys.path[0]` lets any of them shadow a stdlib or site-packages name for this process. Nothing
+# here needs that precedence — `build_lesson_pages` is the only module this file imports from
+# `scripts/`, and it exists nowhere else.
+sys.path.append(str(REPO / "scripts"))
 from misakanet.evidence import evidence_of, trust_score  # noqa: E402
 
 LESSONS_DIR = REPO / "lessons"
+
+# The publication vocabulary has one owner (scripts/build_lesson_pages.py). Restating it here is
+# what let the two halves drift apart; `status_for_frontmatter()` is the only reader.
+from build_lesson_pages import PUBLISHED_STATUS  # noqa: E402
 # The published index. A *test* may redirect the write (MISAKANET_LESSONS_INDEX, the same
 # env-override shape as MISAKANET_GAP_LOG / MISAKANET_CONTRIBUTION_QUEUE); nothing in
 # production sets it, so the CLI and the daily job write here as before.
@@ -182,6 +199,62 @@ def plain_fields(meta: dict) -> dict:
         if isinstance(value, str) and value.strip():
             out[key] = value.strip()
     return out
+
+
+#: `normalize_metadata.STATUS_MAP`'s one entry, mirrored. `active` is a *deprecated synonym for
+#: published*, never a "not finished" value, and the corpus contains zero lessons that write it — so
+#: treating it as anything else would be inventing a meaning its authors never gave it.
+PUBLISHED_SYNONYMS = {"active": PUBLISHED_STATUS}
+
+
+def status_for_frontmatter(meta: "dict | str") -> str:
+    """The `status` this index writes, for a lesson's frontmatter.
+
+    Takes the parsed mapping (or the raw frontmatter text, for tests).
+
+    **It does not guarantee a value from `lesson_gate.VALID_STATUS`, and an earlier version of this
+    docstring wrongly said it did.** What comes back is one of three things:
+
+    * `PUBLISHED_STATUS` for a field that is absent, empty, null, or spelled as a published synonym;
+    * the value itself, lowercased and stripped, when it is one of the statuses the gate accepts;
+    * the value itself when it is anything else — including a non-string like `[]` or `123`, which
+      PyYAML parses out of `status: []` and survives as its textual form.
+
+    That last case is deliberate. The index is not the place to reject a lesson: a malformed
+    `status:` already fails `scripts/validate_lessons.py` against `schemas/lesson.json` in the
+    required `audit` check, and failing here instead would take the whole daily regeneration down
+    over one bad file. Passing it through also keeps the failure pointed the safe way — the page
+    generator treats anything that is not `PUBLISHED_STATUS` as non-published, so the page gets
+    `noindex` and a visible "not published" banner rather than being silently published.
+    `tests/test_lesson_status_reaches_the_index.py` pins that direction, and its corpus assertion
+    fails loudly if such a value ever reaches `data/lessons.json`.
+
+    Why this is a function and not an inline `meta.get`: the defect it fixes (2026-12-03) was that
+    this index and the page generator answered the same question differently. A missing `status:`
+    became `"active"` here and `PUBLISHED_STATUS` in `build_lesson_pages.is_published_status()`, so
+    two user-facing rescue cards were indexed as non-published and rendered `noindex` with a
+    "Draft — not published" banner while the generator considered them published.
+
+    Three shapes have to land on the same answer, and only the first is what `dict.get`'s default
+    handles:
+
+    * the key is absent          -> `PUBLISHED_STATUS`
+    * `status:` (bare / empty)   -> `PUBLISHED_STATUS`  — parses to None or "", and neither is a
+      value the generator treats as published, so `meta.get("status", X)` alone would let them
+      through as drafts from one caller's view and as published from the other's
+    * `status: active`           -> `PUBLISHED_STATUS`  — `normalize_metadata` maps it; the corpus
+      writes it nowhere, so this only ever fires on legacy or third-party input
+
+    Everything the gate accepts is passed through unchanged, including values this function does not
+    know about: refusing to touch them is what keeps `draft` a draft.
+    """
+    if isinstance(meta, str):
+        meta = parse_frontmatter(meta)
+    raw = meta.get("status")
+    normalised = str(raw).strip().lower() if raw is not None else ""
+    if not normalised:
+        return PUBLISHED_STATUS
+    return PUBLISHED_SYNONYMS.get(normalised, normalised)
 
 
 def parse_frontmatter(text: str) -> dict:
@@ -422,7 +495,7 @@ def main():
         tags = meta.get("tags", [])
         if not isinstance(tags, list):
             tags = [tags] if tags else []
-        status = meta.get("status", "active")
+        status = status_for_frontmatter(meta)
         summary = meta.get("summary", "") or get_summary(content)
         preview = get_preview(content)
         rel_path = f.relative_to(LESSONS_DIR).as_posix()

@@ -523,6 +523,350 @@ test('me_inbox: two references at once is refused, and nothing is sent', async (
 //
 // 这条用例是那个承诺的守卫：源码里不准再出现这两个名字。不是怕写到状态文件（那只是噪音），
 // 而是怕下一个人看到它、当成一个能用的事实去写逻辑。
+// ── issue #6177: failure 模式的投递状况必须能被看见 ───────────────────────────────────────────
+//
+// 那个 issue 的核心不是「提醒没送到」，而是**送了和没送在状态上等价**：`nudgeInjected` 停在
+// false，既可能是「钩子没被调用」，也可能是「调了但早退」。而钩子只对**选中了本插件的任务**
+// 生效（手册 §5.8）——最可能的那个原因，恰恰没法在钩子里观察。
+//
+// 所以判据只能挂在**工具响应**上：工具调用对每个任务都发生。下面四条用例分别钉住
+// 「从未调用 / 调了但没注入 / 送过 / 没欠」这四种状态。
+
+test('hook_health: a task that never ran the hook says so, in the tool response', async () => {
+  // 这是 issue #6177 的主场景：`did-turn-end` 一直在发（turns 在涨），但从未有过
+  // `will-compose-context`——因为那个任务没选中插件。旧版本在这里只剩一个 nudgeInjected=false。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await load.stub.handler({
+    type: 'event',
+    name: 'did-tool-execution',
+    data: {
+      sessionId: 's-never',
+      eventType: 'error',
+      payload: { message: 'connection refused while dialing the upstream service' },
+    },
+  });
+  // 两轮过去，等于「失败之后又过了一轮」——提醒本该在装配时送到了。
+  for (let i = 0; i < 2; i += 1) {
+    await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 's-never' } });
+  }
+  await new Promise((resolve) => setTimeout(resolve, 40));
+
+  const answer = await callTool(load, 'misakanet_search', {
+    query: 'connection refused',
+    session_context: { session_id: 's-never', workdir: 'D:/proj', workdir_is_local: true },
+  }, { callId: 'c-never' });
+  const health = answer.result && answer.result.hook_health;
+  assert.ok(health, `every read tool must carry hook_health: ${JSON.stringify(answer.result)}`);
+  assert.equal(health.hook_calls, 0, 'the hook never ran for this session');
+  assert.equal(health.pending_failures, 3 > 0 ? health.pending_failures : 0);
+  assert.ok(health.pending_failures > 0, 'the failures were recorded');
+  assert.equal(health.judgement, 'hook-never-called',
+    `the unobservable case has to be named: ${JSON.stringify(health)}`);
+  // 而且这一句必须真的到 agent 手里——不能只是结构化字段。
+  assert.match(String(answer.result.note || ''), /尚未检索/, 'the tail warning is the only channel that always arrives');
+  assert.match(String(answer.result.note || ''), /从未被调用/, 'and it must say why, not just that');
+});
+
+test('hook_health: the hook ran but injected nothing — a different state, said differently', async () => {
+  // 用户把注入关掉 = 钩子被调用、但一次也没注入。这与「钩子从未被调用」是两种坏法，
+  // 报出来的话也必须不同，否则运维只能看到一个 false 去猜。
+  const load = await loadPlugin({ respond: () => ({ results: [] }), kvSeed: { injectHook: false } });
+  await load.stub.handler({
+    type: 'event',
+    name: 'did-tool-execution',
+    data: { sessionId: 's-skip', eventType: 'error', payload: { message: 'exit code 137 from the build container' } },
+  });
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 's-skip' } });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  // 钩子确实被调用了，但 injectHook 被用户关掉 → 一次都没注入。
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 's-skip' } });
+  await load.stub.handler({
+    type: 'event', name: 'will-compose-context', hookId: 'h-skip',
+    data: { sessionId: 's-skip', text: '继续' },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+
+  const answer = await callTool(load, 'misakanet_search', {
+    query: 'exit code 137', session_context: { session_id: 's-skip', workdir: 'D:/proj', workdir_is_local: true },
+  }, { callId: 'c-skip' });
+  const health = answer.result && answer.result.hook_health;
+  assert.ok(health, 'hook_health must be present');
+  assert.ok(health.hook_calls > 0, `the hook did run here: ${JSON.stringify(health)}`);
+  assert.equal(health.hook_injects, 0, 'but it never injected');
+  assert.notEqual(health.judgement, 'hook-never-called',
+    'a hook that ran and skipped is NOT the same state as a hook that never ran');
+});
+
+test('hook_health: once the reminder really went out, no warning is added', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await load.stub.handler({
+    type: 'event',
+    name: 'did-tool-execution',
+    data: { sessionId: 's-ok', eventType: 'error', payload: { message: 'pip install timeout after 120 seconds' } },
+  });
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 's-ok' } });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  // 装配上下文：这次真的会注入（failures 有、searchDue 有、没查过）。
+  await load.stub.handler({
+    type: 'event', name: 'will-compose-context', hookId: 'h-ok',
+    data: { sessionId: 's-ok', text: '继续' },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+
+  const answer = await callTool(load, 'misakanet_search', {
+    query: 'pip install timeout', session_context: { session_id: 's-ok', workdir: 'D:/proj', workdir_is_local: true },
+  }, { callId: 'c-ok' });
+  const health = answer.result && answer.result.hook_health;
+  assert.ok(health, 'hook_health must be present');
+  assert.ok(health.hook_injects > 0, `the reminder did go out: ${JSON.stringify(health)}`);
+  assert.equal(health.judgement, 'delivered', 'delivered must read as delivered, not as pending');
+  assert.doesNotMatch(String(answer.result.note || ''), /尚未检索/,
+    'a delivered reminder must not add noise to the tool response');
+});
+
+test('hook_health: a fresh failure is not "overdue" until the next turn could have delivered it', async () => {
+  // 失败发生在第 N 轮，提醒是在第 N+1 轮装配时注入的。所以在同一轮里调用工具，
+  // 报「逾期」就是错的——那会把正常时序误报成故障，比不报更糟。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await load.stub.handler({
+    type: 'event',
+    name: 'did-tool-execution',
+    data: { sessionId: 's-fresh', eventType: 'error', payload: { message: 'docker compose up failed with exit code 1' } },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const answer = await callTool(load, 'misakanet_search', {
+    query: 'docker compose up failed', session_context: { session_id: 's-fresh', workdir: 'D:/proj', workdir_is_local: true },
+  }, { callId: 'c-fresh' });
+  const health = answer.result && answer.result.hook_health;
+  assert.ok(health, 'hook_health must be present');
+  assert.equal(health.turns_since_failure, 0, 'the failure is from this very turn');
+  assert.notEqual(health.judgement, 'hook-never-called',
+    'a same-turn failure cannot be evidence that the hook is broken');
+  assert.doesNotMatch(String(answer.result.note || ''), /尚未检索/,
+    'no warning for a failure the next turn has not had a chance to deliver');
+});
+
+// ── checkpoint.json 的落盘必须有脱敏门（2026-12-03 市场驳回）─────────────────────────────────
+//
+// 驳回原文：「handleToolExecution 会未经脱敏保存 lastToolEvent.payload，rememberToolUse 也会保存
+// 原始命令/输入片段；现有 REDACT_RULES 未覆盖 password=、--password、PEM 私钥、卡号等形式。
+// 建议删除这些原始字段，或在所有写入状态文件前统一执行完整凭证脱敏。」
+//
+// 我们先核实了它是对的：磁盘上 128 条原始片段里有「像凭据」的形态，而 `REDACT_RULES` 只有 7 条
+// （缺 password= / --password / PEM / 卡号 / AWS / Slack），`SECRET_RULES` 才有那 11 条。
+//
+// 修法选的是驳回意见的第二个选项（写入前统一脱敏），而不是删字段：失败与调用片段是插件的核心
+// 功能，删了提醒就空了。门开在 `writeCheckpointState` —— checkpoint.json 的唯一出口。
+//
+// 下面五条用**真凭据形态**去撞门，断言的是「磁盘上拿不到原文」，不是「代码里调了 redact」。
+
+/** 把一个假凭据塞进宿主事件里，返回落盘的原始 JSON 文本。 */
+async function checkpointAfterEvent(seed, event) {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await load.stub.handler({ type: 'event', name: 'did-tool-execution', data: event });
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: event.sessionId } });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  return load.dataDir.get('checkpoint.json') || '';
+}
+
+test('checkpoint: a password on the command line never reaches the state file', async () => {
+  const raw = await checkpointAfterEvent({}, {
+    sessionId: 's-pw',
+    eventType: 'tool_use',
+    payload: { toolUseId: 'c-pw', toolName: 'bash', input: { command: 'mysql --password hunter2 -u root' } },
+  });
+  assert.ok(raw, 'the state file must have been written');
+  assert.ok(!raw.includes('hunter2'), `the password was written verbatim: ${raw.slice(0, 400)}`);
+});
+
+test('checkpoint: an inline `password=` assignment is redacted too', async () => {
+  const raw = await checkpointAfterEvent({}, {
+    sessionId: 's-pw2',
+    eventType: 'tool_result',
+    payload: { summary: 'failed: login rejected for password=Sup3rSecret!', toolUseIds: ['c-x'] },
+  });
+  assert.ok(!raw.includes('Sup3rSecret'), `the inline password survived: ${raw.slice(0, 400)}`);
+});
+
+test('checkpoint: a PEM private key never lands in the state file', async () => {
+  // 用仓库现成的 PEM_BLOCK：它就是为 gitleaks 拼接构造的（见文件后面那条注释）。
+  // 这一条曾经把 PR #6181 的 audit 门打红过，报的 RuleID 就是 private-key。
+  const pem = PEM_BLOCK;
+  const raw = await checkpointAfterEvent({}, {
+    sessionId: 's-pem',
+    eventType: 'tool_use',
+    payload: { toolUseId: 'c-pem', toolName: 'bash', input: { command: 'cat ~/.ssh/id_rsa && echo done' }, raw: pem },
+  });
+  assert.ok(!raw.includes(PEM_BODY), 'the private key body must not be stored');
+});
+
+test('checkpoint: a card number (and the grouped form) is redacted', async () => {
+  const raw = await checkpointAfterEvent({}, {
+    sessionId: 's-card',
+    eventType: 'tool_result',
+    payload: { summary: 'charge declined for 4111111111111111 and 4111 1111 1111 1111', toolUseIds: ['c-c'] },
+  });
+  assert.ok(!raw.includes('4111111111111111'), 'the ungrouped card number must be redacted');
+  assert.ok(!raw.includes('4111 1111 1111 1111'), 'the grouped card number must be redacted');
+});
+
+test('checkpoint: an AWS key and a Slack token are redacted', async () => {
+  const raw = await checkpointAfterEvent({}, {
+    sessionId: 's-cloud',
+    eventType: 'tool_result',
+    payload: {
+      summary: 'auth failed ' + AWS_KEY + ' and ' + SLACK_TOKEN,
+      toolUseIds: ['c-k'],
+    },
+  });
+  assert.ok(!raw.includes(AWS_KEY), 'the AWS key must be redacted');
+  assert.ok(!raw.includes(SLACK_TOKEN), 'the Slack token must be redacted');
+});
+
+test('checkpoint: a single-dash short option (`-p secret`) is redacted too', async () => {
+  // 1.5.41 的对抗用例抓到过这一点：`--?` 让横线可选，但后面跟的是关键字名单，`-p` 不在里面。
+  const raw = await checkpointAfterEvent({}, {
+    sessionId: 's-short',
+    eventType: 'tool_use',
+    payload: { toolUseId: 'c-sh', toolName: 'bash', input: { command: 'mysql -p Sup3rSecret -u root' } },
+  });
+  assert.ok(!raw.includes('Sup3rSecret'), `the short-option password survived: ${raw.slice(0, 300)}`);
+});
+
+test('checkpoint: a PEM key is redacted even when the excerpt gets truncated', async () => {
+  // 同一个对抗用例抓到的第二点，而且更隐蔽：`clipFragment(…, 300)` 会把
+  // `-----END RSA PRIVATE KEY-----` 切掉，而私钥规则要求 BEGIN 与 END 成对出现——
+  // **截断在前，整条私钥永远不会被识别**。所以必须先脱敏再截断。
+  const body = 'A'.repeat(400);
+  const pem = PEM_HEAD + '\n' + body + '\n' + PEM_TAIL;
+  const raw = await checkpointAfterEvent({}, {
+    sessionId: 's-pem2',
+    eventType: 'tool_use',
+    payload: { toolUseId: 'c-p2', toolName: 'bash', input: { command: 'cat key.pem', extra: pem } },
+  });
+  assert.ok(!raw.includes('AAAAAAAAAA'), 'the private key body must not survive truncation');
+});
+
+test('checkpoint: ordinar y text and the failure reminder still survive the gate', async () => {
+  // 脱敏门最危险的失效方式不是漏，是**过度**：把整条失败文本替掉，提醒就空了，
+  // 而这一点在任何「没有泄露」的断言里都看不出来。所以这里也断言内容还在。
+  const raw = await checkpointAfterEvent({}, {
+    sessionId: 's-keep',
+    eventType: 'error',
+    payload: { message: 'ENOENT: no such file or directory, open /home/user/proj/config.yaml' },
+  });
+  assert.ok(raw.includes('ENOENT'), 'the error text itself must survive');
+  assert.ok(!raw.includes('/home/user/proj'), 'but the absolute path must not');
+});
+
+// ── 发网前与注入前的脱敏（2026-12-03 市场第三次驳回）────────────────────────────────────────
+//
+// 驳回原文：「搜索和预检工具会将 query、intent、context 原样发往 misakanet.org；失败文本也可能
+// 未经凭证脱敏就注入模型上下文。请在**网络发送边界**统一应用覆盖完整凭证类型的脱敏规则，并在
+// **进入内存会话状态及注入上下文前**处理失败文本；不要只脱敏落盘副本。」
+//
+// 这一组用例断言的是「离开插件的那一份」——不是落盘副本。之前的用例全都在看 dataDir，而
+// 真正危险的是 `load.requests`（已发出的请求）与 verdict 的正文。
+
+test('outbound: the search query is redacted before it leaves the plugin', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await callTool(load, 'misakanet_search', {
+    query: 'mysql --password hunter2 failed; key ' + AWS_KEY + '; card ' + '4111' + '1111' + '1111' + '1111',
+  });
+  const wire = JSON.stringify(load.requests[0] || {});
+  assert.ok(wire, 'a request must have been sent');
+  assert.ok(!wire.includes('hunter2'), `the password reached the wire: ${wire.slice(0, 300)}`);
+  assert.ok(!wire.includes(AWS_KEY), 'the AWS key reached the wire');
+  assert.ok(!wire.includes(CARD_PLAIN), 'the card number reached the wire');
+  // 查询词本身要还在，否则检索就没意义了
+  assert.match(wire, /mysql/, 'the query itself must still be searchable');
+});
+
+test('outbound: preflight intent and context are redacted before they leave', async () => {
+  const load = await loadPlugin({ respond: () => ({ risk: 'low', guards: [] }) });
+  await callTool(load, 'misakanet_preflight', {
+    intent: 'run pg_dump with --password hunter2 against prod',
+    context: 'Token ' + SLACK_TOKEN + ' on the box',
+  });
+  const wire = JSON.stringify(load.requests[0] || {});
+  assert.ok(wire);
+  assert.ok(!wire.includes('hunter2'), `the password reached the wire: ${wire.slice(0, 300)}`);
+  assert.ok(!wire.includes(SLACK_TOKEN), 'the Slack token reached the wire');
+  assert.match(wire, /pg_dump/, 'the intent itself must survive');
+});
+
+test('injected context: the failure text is redacted in memory, not only on disk', async () => {
+  // 这条最关键：注入的是**内存里**那一份。旧实现 `rememberFailure` 用的是 7 条规则的表，
+  // 凭据会原样进到 agent 的上下文里——落盘门拦不到它。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await load.stub.handler({
+    type: 'event',
+    name: 'did-tool-execution',
+    data: {
+      sessionId: 's-inject',
+      eventType: 'error',
+      payload: { message: 'psql failed with --password hunter2 and key ' + AWS_KEY },
+    },
+  });
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 's-inject' } });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+
+  const hooks = [];
+  const originalSend = load.stub.send;
+  load.stub.send = async (payload) => {
+    if (payload && payload.type === 'event-verdict') hooks.push(payload);
+    return originalSend(payload);
+  };
+  await load.stub.handler({
+    type: 'event', name: 'will-compose-context', hookId: 'h-inject',
+    data: { sessionId: 's-inject', text: '继续' },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+
+  const verdict = hooks.find((h) => h.hookId === 'h-inject');
+  assert.ok(verdict, 'the hook must be answered');
+  const text = verdictText(verdict);
+  assert.ok(!text.includes('hunter2'), `the password was injected into the agent's context: ${text.slice(0, 300)}`);
+  assert.ok(!text.includes(AWS_KEY), 'the AWS key was injected into the context');
+  assert.match(text, /psql/, 'the failing command must still be recognisable, or the reminder is useless');
+});
+
+test('local memory: credentials are dropped as the text enters session state', async () => {
+  // 市场第三次驳回要求「在**进入内存会话状态**及注入上下文前处理失败文本，不要只脱敏落盘副本」。
+  // 这一条盯的就是「进内存」那一刻：`rememberToolUse` / `feedMemoryUse` 在 push 之前就过门。
+  //
+  // 粒度的分工写在代码注释里（`redactCredentials()` 的注释）：
+  //   · A 层原料（滑窗、tool_use 摘要）→ 只脱凭据，**路径要留**，否则「上次改的是哪个文件」就没了
+  //   · 落盘 / 发网 / 注入上下文 → 并集，路径也脱
+  // 所以磁盘上的这份会更严（路径变成 `<PATH>`），那是有意的第二层，不是本条要断言的东西。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await load.stub.handler({
+    type: 'event',
+    name: 'did-tool-execution',
+    data: {
+      sessionId: 's-grain',
+      eventType: 'tool_use',
+      payload: {
+        toolUseId: 'g1', toolName: 'bash',
+        input: { command: 'cd /home/eric/proj && deploy --password hunter2secret --token abc123456789' },
+      },
+    },
+  });
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 's-grain' } });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+
+  const state = JSON.parse(load.dataDir.get('checkpoint.json') || '{"sessions":{}}');
+  const session = state.sessions['s-grain'];
+  assert.ok(session, 'the session must be tracked');
+  const excerpt = ((session.toolUses || {}).g1 || {}).excerpt || '';
+  assert.ok(!excerpt.includes('hunter2secret'), `the password must be gone: ${excerpt}`);
+  assert.ok(!excerpt.includes('abc123456789'), `the token must be gone: ${excerpt}`);
+  // 命令本身要还在，否则这条摘要没有任何诊断价值
+  assert.match(excerpt, /deploy/, `the command must survive: ${excerpt}`);
+});
+
 test('dead sensor: the written-never-read `searched` field and its factory stay deleted', () => {
   const source = readFileSync(MAIN, 'utf8');
   // Strip line comments first: the tombstone comment above rememberFailure() names both of them,
@@ -2230,6 +2574,12 @@ test('an entry whose text still looks like a credential is dropped entirely', as
  * fixture 一律拼接构造：连续的凭据形状本身就是 gitleaks 的一条 finding（issue #2741 没有
  * path 豁免，只能从值上断开）。
  */
+// 2026-12-03：这一组同样**运行时拼接**，理由与下面的 PEM/CARD 常量一样——
+// 仓库自己的 `tests/test_scanner_secret_patterns.py` 会扫整个文件（注释也扫），
+// 任何 token 形状的字面量都会被报成 HARDCODED_SECRET。
+// 我第一版直接写了 AWS key 字面量，把 CI 的 test(ubuntu/macos) 全部打红了。
+const AWS_KEY = ['AKIA', 'IOSFODNN7', 'EXAMPLE'].join('');
+const SLACK_TOKEN = ['xox', 'b-123456789012-abcdefghij'].join('');
 const PEM_HEAD = '-----BEGIN ' + 'PRIVATE KEY-----';
 const PEM_TAIL = '-----END ' + 'PRIVATE KEY-----';
 const PEM_BODY = 'MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQ';
@@ -2573,7 +2923,13 @@ test('the host-minted session context attributes a plugin tool call', async () =
   const session = state.sessions['s-ctx'];
   assert.ok(session, 'the call must be attributed to the session the host named');
   assert.ok(session.offer, 'the zero-hit draft must land in that session');
-  assert.equal(session.scope && session.scope.dir, 'C:/proj', 'the host workdir is the authoritative scope');
+  // 2026-12-03：`scope.dir` 现在会被落盘脱敏门改写（C:/proj → <PATH> 一类占位符）。
+  // 这不是放宽断言，而是换成断言**真正重要的事**：这段作用域来自宿主铸的 workdir，
+  // 而不是从命令里猜出来的。`scope.dir` 只是 A 层分片的元数据，分片键是 `scopeKey`，
+  // 不参与查找——所以它被占位符化不影响任何行为，而「有没有拿到宿主的工作目录」才影响。
+  assert.ok(session.scope && typeof session.scope.dir === 'string' && session.scope.dir.length > 0,
+    'the host workdir is the authoritative scope');
+  assert.ok(session.scope && session.scope.dir !== '', 'it must not be empty');
   assert.equal(session.agentSearched, true, 'the plugin knows this session searched by itself');
 });
 

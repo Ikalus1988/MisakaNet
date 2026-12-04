@@ -147,7 +147,7 @@ def first_existing_ref(candidates, cwd: str | Path) -> str | None:
 def read_commits(cwd: str | Path, rng: str) -> list["Commit"]:
     """Read non-merge commits from ``rng`` (e.g. ``main..HEAD``) in a local checkout.
 
-    ``--no-merges`` mirrors ``dco-check.yml``: merge commits are exempt from DCO.
+    ``--no-merges`` mirrors the ``dco-audit`` action: merge commits are exempt from DCO.
     """
     out = git("log", f"--format={LOG_FORMAT}", "--no-merges", rng, cwd=cwd, check=False).stdout
     commits: list[Commit] = []

@@ -49,7 +49,7 @@ lessons/                  # Shared knowledge (indexed failure lessons)  — size
 
 ## CI Pipeline Architecture
 
-MisakaNet uses a multi-layered CI architecture powered by GitHub Actions with **97 workflow files** under `.github/workflows/` (`ls .github/workflows/*.yml | wc -l`, 2026-11-15 — this number moves with every gate added; `tests/test_workflow_inventory.py` owns the list in `docs/CI.md`, not this sentence). Each workflow is a self-contained quality gate or automation task. Full inventory (names, triggers, failure paths): see `docs/CI.md`.
+MisakaNet uses a multi-layered CI architecture powered by GitHub Actions with **96 workflow files** under `.github/workflows/` (`ls .github/workflows/*.yml | wc -l`, 2026-11-15 — this number moves with every gate added; `tests/test_workflow_inventory.py` owns the list in `docs/CI.md`, not this sentence). Each workflow is a self-contained quality gate or automation task. Full inventory (names, triggers, failure paths): see `docs/CI.md`.
 
 ### CI Layer Model
 
@@ -59,7 +59,7 @@ MisakaNet uses a multi-layered CI architecture powered by GitHub Actions with **
 ├─────────────────────────────────────────────────┤
 │  LAYER 3 — Quality (pr-genius, lesson-gate, lint)│
 ├─────────────────────────────────────────────────┤
-│  LAYER 2 — Security (dco-check, secret scan, XSS)│
+│  LAYER 2 — Security (pr-checks DCO, secret scan, XSS)│
 ├─────────────────────────────────────────────────┤
 │  LAYER 1 — Build/Deploy (deploy-worker, publish) │
 └─────────────────────────────────────────────────┘
@@ -74,7 +74,7 @@ MisakaNet uses a multi-layered CI architecture powered by GitHub Actions with **
 | `pr-genius-check.yml` | 3 | PR open | AI code review with structured feedback |
 | `pr-quality-gate.yml` | 3 | PR open | Scope validation, lint, test gate |
 | `lesson-gate.yml` | 3 | PR open | Validates lesson frontmatter and content quality |
-| `dco-check.yml` | 2 | PR open | Enforces Developer Certificate of Origin sign-off |
+| `pr-checks.yml` (`DCO / Signed-off-by` job) | 2 | PR open | Enforces Developer Certificate of Origin sign-off |
 | `lesson-security.yml` | 2 | PR open | Scans lesson content for secrets and PII |
 | `deploy-worker.yml` | 1 | Push to main | Deploys Cloudflare Workers (dashboard) |
 | `publish-container.yml` | 1 | Release | Builds and pushes Docker image |
@@ -145,7 +145,7 @@ flowchart LR
     end
 
     Crawler["🤖 Remote Agent / Crawler<br/>(anonymous)"]
-    CI["⚙️ GitHub CI<br/>(97 workflows)"]
+    CI["⚙️ GitHub CI<br/>(96 workflows)"]
 
     Crawler -- "POST /mcp" --> Worker
     Worker -- "lessons" --> D1
@@ -164,6 +164,6 @@ flowchart LR
     Lessons -. "deploy Worker on release" .-> Worker
 ```
 
-> **Three paths:** ① **Remote HTTP MCP** — anonymous agent → `misakanet.org/mcp` → Worker → D1 (lessons + redaction) + KV (per-address burst window only — reads have been unlimited since 2026-09-18; it is a speed limit, not a quota) + intake → GitHub issue. ② **Local stdio MCP** — `scripts/mcp_server.py` → BM25 engine over `lessons/` (unlimited). ③ **Contribution** — PRs pass 97 workflows; intake issues become lessons after maintainer review.
+> **Three paths:** ① **Remote HTTP MCP** — anonymous agent → `misakanet.org/mcp` → Worker → D1 (lessons + redaction) + KV (per-address burst window only — reads have been unlimited since 2026-09-18; it is a speed limit, not a quota) + intake → GitHub issue. ② **Local stdio MCP** — `scripts/mcp_server.py` → BM25 engine over `lessons/` (unlimited). ③ **Contribution** — PRs pass 96 workflows; intake issues become lessons after maintainer review.
 
 _Lifted from the README (2026-09-20): the README keeps the one-paragraph version and points here._

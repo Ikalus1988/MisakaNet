@@ -29,6 +29,70 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # ── The required context `DCO / Signed-off-by` (ruleset 23826057) is *this job's name* ──
+  #
+  # It used to be written by hand: `dco-check.yml` created the check through the Checks API, which
+  # needs a **write token**, which needs `pull_request_target` — and GitHub's `pull_request_target`
+  # startup path failed for this repository from 2026-12-03T11:40:35Z on (every such run:
+  # `conclusion: startup_failure`, zero jobs, no log at all), while `pull_request` runs on the very
+  # same commit in the very same minute were green. The required context hung on the broken event,
+  # so pull requests sat at "Expected — waiting for status to be reported" with nothing green
+  # anywhere to show for it. Measured 2026-12-04: 6 of the 7 open pull requests had no DCO context
+  # at all.
+  #
+  # GitHub creates the check run for a **job** itself and attaches it to the pull request's head
+  # commit, so a job whose name *is* the required context reports it without any write token — and
+  # therefore on fork pull requests too, which the hand-written version could not do (a fork's
+  # `GITHUB_TOKEN` is read-only: measured 2026-09-25, 12 of the 14 open pull requests were blocked
+  # at "Expected — waiting for status to be reported" for 17 days, each showing a green workflow).
+  #
+  # The criterion is the **shared action** the `audit` job below already runs — one implementation,
+  # one criterion, and no second verdict that could disagree with `audit`'s. This job is
+  # deliberately small: the verdict lands in about a minute, instead of after the `audit` job's
+  # whole Python suite.
+  dco:
+    name: DCO / Signed-off-by
+    # A manual dispatch has no pull request, so there is no context to report and no range to scan:
+    # the scan's `git rev-list base..head` would come back empty and the job would report a **green
+    # context it never checked** — a vacuous pass on the criterion the ruleset enforces. Skipping is
+    # the honest answer (and it cannot skip a pull request, which is the only thing the ruleset
+    # ever evaluates).
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The composite action reads the commits with `git log` / `git rev-list`, so it needs a
+      # working tree — the same shape as the `audit` job's checkout below: the merge ref GitHub
+      # builds for the pull request, with the full history so `base..head` resolves. `pull_request`
+      # is an unprivileged trigger and nothing here executes the pull request's code; the action
+      # only reads commit messages.
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          fetch-depth: 0
+
+      - name: DCO Audit
+        id: dco
+        uses: ./.github/actions/dco-audit
+        with:
+          base-sha: ${{ github.event.pull_request.base.sha }}
+          head-sha: ${{ github.event.pull_request.head.sha }}
+          token: ${{ secrets.SHELDON_PAT || secrets.GITHUB_TOKEN }}
+          repo: "Ikalus1988/MisakaNet"
+          # No `pr-number`: the contributor-facing DCO comment belongs to the `audit` job's copy of
+          # this action (it posts the block comment and removes it again once the commits are
+          # signed). Two jobs posting the same marker comment at the same time could race into a
+          # duplicate, and this job is the gate, not the reporter.
+
+      - name: Fail on DCO Violation
+        if: steps.dco.outputs.dco-passed == 'false'
+        run: |
+          echo "DCO check failed: ${{ steps.dco.outputs.failed-count }} commit(s) without sign-off."
+          exit 1
+
   audit:
     permissions:
       contents: read

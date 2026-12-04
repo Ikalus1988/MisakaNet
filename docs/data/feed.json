@@ -1,68 +1,61 @@
 {
-  "generated_at": "2026-12-02T03:04:50.938872+00:00",
+  "generated_at": "2026-12-04T04:34:28.852725+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "feat(cindy-plugin): A 层记的是「改了哪几行」，不再只是一个文件路径",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6088",
-      "timestamp": "2026-12-01T17:38:42Z",
+      "title": "fix(ci): the auto-merge gate refused a file its own generator writes (#6168)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6182",
+      "timestamp": "2026-12-03T16:14:14Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "feat(worker): KV 面板把「写入次数」与「不同键」分成两个字段（#2074 + #2075）",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6073",
-      "timestamp": "2026-12-01T14:33:54Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "feat(ci): a spam guard that fires without breaking the workflow it lives in (adopts #5976)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/5983",
-      "timestamp": "2026-11-29T14:54:02Z",
+      "title": "fix(cindy): a rescue card was labelled a draft because two defaults disagreed about a missing status",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6180",
+      "timestamp": "2026-12-03T15:21:13Z",
       "source": "github"
     },
     {
       "type": "lesson",
-      "title": "A CSV column auto-mapper (fuzzy header alias matching) silently read the",
-      "url": "lessons/contrib/a-csv-column-auto-mapper-fuzzy-header-alias-matching.md",
-      "timestamp": "2026-11-29",
+      "title": "A CI gate asserted that a per-row bucket counter (\"deferred\") must move by exact",
+      "url": "lessons/contrib/a-ci-gate-asserted-that-a-per-row-bucket-counter-deferred.md",
+      "timestamp": "2026-12-03",
       "domain": "mcp",
       "source": "lessons"
     },
     {
       "type": "lesson",
-      "title": "A PyTorch training run always fell back to CPU with the log line `[WARNING] CUDA",
-      "url": "lessons/contrib/a-pytorch-training-run-always-fell-back-to-cpu-with-the-log.md",
-      "timestamp": "2026-11-29",
-      "domain": "windows",
+      "title": "A DSH cordis plugin (@local/dsh-memory-archiver v1.1.0) showed fiberPhase \"faile",
+      "url": "lessons/contrib/a-dsh-cordis-plugin-localdsh-memory-archiver-v110-showed.md",
+      "timestamp": "2026-12-03",
+      "domain": "dsh",
       "source": "lessons"
     },
     {
       "type": "lesson",
-      "title": "用 Bash heredoc（`python - <<'EOF'`）跑 python 补丁脚本批量修代码时，补丁里的 `\\\\n`（本意是给 py",
-      "url": "lessons/contrib/bash-heredoc-python-patch-script-double-escaped-newline.md",
-      "timestamp": "2026-11-29",
+      "title": "A least-squares algebraic circle fit (expanded-form normal equations) produced a",
+      "url": "lessons/contrib/a-least-squares-algebraic-circle-fit-expanded-form-normal.md",
+      "timestamp": "2026-12-03",
       "domain": "mcp",
       "source": "lessons"
     },
     {
       "type": "lesson",
-      "title": "Codex 会话被一个控制字符毒化：之后每次重试都 400 Invalid request parameters",
-      "url": "lessons/contrib/codex-400-poisoned-conversation-control-char-in-tool-arguments.md",
-      "timestamp": "2026-11-29",
-      "domain": "llm",
+      "title": "A robot-kinematics test suite reported 114 failing assertions for months and was",
+      "url": "lessons/contrib/a-robot-kinematics-test-suite-reported-114-failing.md",
+      "timestamp": "2026-12-03",
+      "domain": "mcp",
       "source": "lessons"
     },
     {
       "type": "lesson",
-      "title": "Codex on Windows floods logs about twice per second while a thread is running: `",
-      "url": "lessons/contrib/codex-on-windows-floods-logs-about-twice-per-second-while-a.md",
-      "timestamp": "2026-11-29",
-      "domain": "windows",
+      "title": "A Tauri v1 desktop app froze at its loading spinner for minutes when importing a",
+      "url": "lessons/contrib/a-tauri-v1-desktop-app-froze-at-its-loading-spinner-for.md",
+      "timestamp": "2026-12-03",
+      "domain": "mcp",
       "source": "lessons"
     },
     {
@@ -120,16 +113,23 @@
     },
     {
       "type": "merged_pr",
-      "title": "docs(maintainer): 根目录的过程工作表离开，只有它知道的两件事进 SOP",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6101",
-      "timestamp": "2026-12-02T01:14:58Z",
+      "title": "chore(data): sync lessons.json + refresh feed",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6149",
+      "timestamp": "2026-12-03T19:30:53Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "docs(participation): 修正「不需要账号」的说法，并挂到站点已经在链的 JOIN.md",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6079",
-      "timestamp": "2026-12-01T15:55:06Z",
+      "title": "chore: auto-update lessons.json, public counts and generated pages",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6154",
+      "timestamp": "2026-12-03T19:30:50Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "docs(cindy-plugin): the comment said `\\b` becomes the letter `b`, but it becomes U+0008",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6176",
+      "timestamp": "2026-12-03T14:28:04Z",
       "source": "github"
     }
   ]

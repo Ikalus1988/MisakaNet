@@ -160,6 +160,29 @@ ghost_call({ ghost_id: "misakanet", tool: "misakanet_preflight",
 **旧宿主没有这些主题/钩子时，插件照常工作**（只是这两项自动行为不会出现）：主题与钩子都是
 「有就送、没有就安静」。
 
+#### 5.8.1 提醒没送到时，你不会只看到一个 false
+
+上面第三条边界有个后果：**提醒没送达的原因，在钩子里看不见**。没被调用的那个函数写不了日志。
+所以 1.5.40 起，这条链路的状况挂在**工具响应**上——工具调用对每个任务都发生，它才是必然到达的通道。
+
+三个读工具（`misakanet_search` / `misakanet_get_lesson` / `misakanet_preflight`）的返回里都会带：
+
+| 字段 | 含义 |
+|---|---|
+| `hook_calls` | 本会话里上下文钩子被调用了多少次。**0 = 从未被调用**（最常见的原因是任务没选中本插件） |
+| `hook_injects` | 真的把提醒注入出去过几次 |
+| `pending_failures` | 记下的、还没被这次检索覆盖掉的失败条数 |
+| `turns_since_failure` | 最近一次失败之后又过了几轮 |
+| `judgement` | `nothing-pending` / `delivered` / `hook-never-called` / `hook-called-but-nothing-injected` / `not-delivered-since-last-failure` |
+| `last_skip_reason` | 钩子跑了却没注入的原因（`inject-disabled` / `nothing-to-inject` / `no-session`） |
+
+当 `judgement` 不是前两种时，工具响应尾部还会多一句话：**「⚠ 本会话有 N 次工具调用失败尚未检索」**，
+并说明是哪种坏法。看到它就自己查一次，不要假定语料里没有。
+
+诚实边界：宿主是否**熔断了钩子能力**、是否把裁决判成 `invalid-verdict`，插件都看不见——
+所以这里没有 `circuit_open` 这种假装知道宿主的字段。
+
+
 ### 5.9 轮次检查点：第 20 轮起每 10 轮提醒一次沉淀
 
 仓库里那份 Claude Code 钩子做三件事，第三件是「数用户轮次，到第 20 轮、之后每 10 轮提醒一次

@@ -311,7 +311,7 @@ By signing off, you certify that:
 
 ### CI enforcement
 
-A `dco-check.yml` workflow runs on every PR and re-checks on **every push, including force-pushes**. If any commit lacks `Signed-off-by:`, the check fails and the `needs-dco` label is applied. Once you amend the offending commit with `--signoff` and force-push, the next scan clears the label **automatically — do NOT push an empty/new commit** to "re-trigger"; just wait a few minutes for CI to finish. Merge commits are exempt from sign-off.
+A `DCO / Signed-off-by` job in the `pr-checks.yml` workflow runs on every PR and re-checks on **every push, including force-pushes**. If any commit lacks `Signed-off-by:`, that job fails — and because the job's *name* is the required check, GitHub reports it as a blocking status — and the `needs-dco` label is applied. Once you amend the offending commit with `--signoff` and force-push, the next scan clears the label **automatically — do NOT push an empty/new commit** to "re-trigger"; just wait a few minutes for CI to finish. Merge commits are exempt from sign-off.
 
 ## Node.js Test Conventions (worker suite)
 
