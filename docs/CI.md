@@ -11,7 +11,7 @@
 > 许多 workflow 是机器人/数据管道，失败常在外部依赖（D1、registry、配额）。
 
 
-## 质量门禁（26）
+## 质量门禁（27）
 
 | workflow | 用途 | 触发 | 定时 |
 |---|---|---|---|
@@ -38,6 +38,7 @@
 | `pr-quality-gate.yml` | PR Quality Gate | PR |  |
 | `provenance-gate.yml` | Provenance Gate（溯源矩阵完整性）| PR, 定时, 手动 | `17 6 * * 1` |
 | `pr-shape-guard.yml` | PR Shape Guard | PR(目标) |  |
+| `portfolio-drift-watch.yml` | Portfolio Drift Watch（站点与 Profile README 引用的语料数字与实际数量对齐；三种判决 consistent / drift / could not answer，最后一种才算红）| 定时, 手动 | `53 4 * * *` |
 | `approval-watch.yml` | Approval Watch | 定时, 手动 | `17,47 * * * *` —— 列出 `status: waiting` 的 run，维护一个跟踪 issue；**永不审批**（`tests/test_approval_watch.py` 断言它不含任何审批调用） |
 | `dco-context-watch.yml` | DCO Missing Context Watch（监控：head commit 上**根本没有** `DCO / Signed-off-by` check run 的开放 PR 超过 1 小时 → 摘要 + 注解 + 一个跟踪 issue。**不再补发**——补发路径已失效：dispatch 出来的 job 的 check run 落在 dispatch 的 ref 上，补不到 PR 的 head）| 定时, 手动, run后+types | `17,47 * * * *` —— 旧的 `reconcile-dco.yml` 是「每 30 分钟补发一次」，实测它 8–22 小时才跑一次且会整段丢窗口，而且它补的是症状不是根因；现在它只负责**看见**缺报 |
 | `shadow-branch.yml` | Shadow Branch - External Agent Isolation | PR |  |
