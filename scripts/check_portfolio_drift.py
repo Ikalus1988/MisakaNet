@@ -82,6 +82,10 @@ def read_badge(ref: str) -> int:
     out = subprocess.run(
         ["git", "show", f"{ref}:{BADGE_PATH}"],
         capture_output=True, text=True, check=False,
+        # UTF-8 is what `update-badges.yml` writes; unnamed, the child's bytes are decoded with the
+        # host locale (cp936 on Windows), and a non-ASCII byte there surfaces as `stdout is None`
+        # rather than as a decode error — a verdict lost instead of raised.
+        encoding="utf-8", errors="replace",
     )
     if out.returncode != 0:
         raise RuntimeError(f"git show {ref}:{BADGE_PATH} failed: {out.stderr.strip()}")
