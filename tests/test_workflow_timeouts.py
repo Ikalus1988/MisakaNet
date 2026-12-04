@@ -64,7 +64,6 @@ OBSERVED_MAX_JOB_MINUTES = 7.5
 #: languages; the row records the slowest leg across both, because a matrix adds legs rather than
 #: lengthening them.
 OBSERVED_JOB_MINUTES = (
-    ("dco-check.yml", "dco", 0.1, 29),
     ("mcp-stress.yml", "stress", 0.7, 30),
     ("nightly-mirror-consistency.yml", "check", 0.13, 12),
     ("benchmark-workers-ai.yml", "benchmark", 4.7, 16),

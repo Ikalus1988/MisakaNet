@@ -75,7 +75,7 @@ def test_the_list_covers_the_required_checks():
     producers = {
         "gate": "Lesson Quality Gate",
         "provenance": "Provenance Gate",
-        "dco": "DCO Check",
+        "DCO / Signed-off-by": "Misaka Network Agent Auditor",
         "audit-shape": "PR Shape Guard",
     }
     for check in lpm.REQUIRED_CHECKS:

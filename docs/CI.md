@@ -11,7 +11,7 @@
 > 许多 workflow 是机器人/数据管道，失败常在外部依赖（D1、registry、配额）。
 
 
-## 质量门禁（27）
+## 质量门禁（26）
 
 | workflow | 用途 | 触发 | 定时 |
 |---|---|---|---|
@@ -22,7 +22,6 @@
 | `check-documented-gates.yml` | Documented Gates Ratchet（比对 `docs/ci-gates.md` 的门禁表与规则集 23826057 的真实集合，不一致则开 issue）| 定时, 手动 | `11 7 * * 1` |
 | `ci-cross-platform.yml` | Cross-Platform Tests | PR, 手动 |  |
 | `codeql.yml` | CodeQL | PR, push, 定时 | `0 6 * * 0` |
-| `dco-check.yml` | DCO Check | PR, 手动 |  |
 | `external-asset-integrity.yml` | External Asset Integrity | 定时, 手动 | `23 7 * * 3` —— 重算 CDN 实际下发的字节，和 `data/external_assets.json` 里钉的 sha384 对比。离线的另一半在 `tests/test_external_asset_integrity.py`（每个 PR 跑）：markup 与清单必须一致、且不允许存在清单外的外部脚本。见 #2683 |
 | `dsh-client-e2e.yml` | DSH Client E2E（真宿主 + Chromium：`/misakanet` 浮层、全窗口 toast、设置行↔面板三条行为场景；库请求被拦截，不依赖公网。**2026-10-02 起跑 PR**：composer 起不来的根因是 seed 的 workspace 记录缺 `createdAt`/`updatedAt`，宿主会自己建首条会话）| PR, 手动, 定时 | `40 3 * * *` |
 | `field-report-schema.yml` | Field Report Schema（FR3 家目录规则另跑语料外的已发布面：`docs/**` 减去 `linguist-generated` 的路径，加上 `lessons/**`）| PR, push, 手动, 定时 | `23 6 * * 1` —— `--strict-all` 全量审计唯一的定时入口；#3011 之前它只在 `workflow_dispatch` 上，而那个入口的累计运行数是 **0**，于是"某个没人碰过的文件里有泄漏"在结构上不可能被报出来 |
@@ -34,13 +33,13 @@
 | `lesson-security.yml` | Lesson Security Scan | PR, push |  |
 | `mcp-stress.yml` | MCP Endpoint Stress Tests | PR, push, 手动 |  |
 | `misakanet-setup-ci.yml` | Setup Package CI（安装器：3 OS × Node 18/20/22 单测 + 打包产物 e2e + **drift**：npm 上已发布的安装器不许落后于本仓库）| PR, push, 手动, 定时 | `17 4 * * *` —— drift 巡检：漂移是**累积**的（发版被切了却没打 tag，或源码动了却没发版，都不会再产生任何 PR，只有下次有人碰这个包时才会被发现；npm 上的安装器因此停了 0.5.6 一个月，见 #3691）。定时触发只跑 drift 这一个 job，矩阵 job 在 schedule 下 `if:` 跳过 |
-| `pr-checks.yml` | Misaka Network Agent Auditor | PR, 手动 |  |
+| `pr-checks.yml` | Misaka Network Agent Auditor（两个 job：`audit`（审查报告 + secret 扫描 + 测试套件）与 **`DCO / Signed-off-by`**——后者就是**必需 context 的名字**，由 GitHub 自己生成 check run 挂在 PR 的 head commit 上，所以 fork PR 也拿得到、不会再缺报；未签核则该 job 直接红。判据用共享 action `.github/actions/dco-audit`，与 `audit` 里那份同一个实现）| PR, 手动 |  |
 | `pr-genius-check.yml` | PR Genius Check | PR |  |
 | `pr-quality-gate.yml` | PR Quality Gate | PR |  |
 | `provenance-gate.yml` | Provenance Gate（溯源矩阵完整性）| PR, 定时, 手动 | `17 6 * * 1` |
 | `pr-shape-guard.yml` | PR Shape Guard | PR(目标) |  |
 | `approval-watch.yml` | Approval Watch | 定时, 手动 | `17,47 * * * *` —— 列出 `status: waiting` 的 run，维护一个跟踪 issue；**永不审批**（`tests/test_approval_watch.py` 断言它不含任何审批调用） |
-| `reconcile-dco.yml` | Reconcile DCO status | 定时, 手动 | `17,47 * * * *` —— 对「head 提交上完全没有 DCO 状态」的开放 PR 补发 `dco-check.yml`（平台 startup failure 的兜底）；已有状态（含失败）的 PR 不动 |
+| `dco-context-watch.yml` | DCO Missing Context Watch（监控：head commit 上**根本没有** `DCO / Signed-off-by` check run 的开放 PR 超过 1 小时 → 摘要 + 注解 + 一个跟踪 issue。**不再补发**——补发路径已失效：dispatch 出来的 job 的 check run 落在 dispatch 的 ref 上，补不到 PR 的 head）| 定时, 手动, run后+types | `17,47 * * * *` —— 旧的 `reconcile-dco.yml` 是「每 30 分钟补发一次」，实测它 8–22 小时才跑一次且会整段丢窗口，而且它补的是症状不是根因；现在它只负责**看见**缺报 |
 | `shadow-branch.yml` | Shadow Branch - External Agent Isolation | PR |  |
 
 ## 数据/索引（28）

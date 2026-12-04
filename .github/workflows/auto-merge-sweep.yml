@@ -40,7 +40,9 @@ on:
     workflows:
       - Lesson Quality Gate
       - Provenance Gate
-      - DCO Check
+      # The DCO context is the job name of the `DCO / Signed-off-by` job in the auditor workflow
+      # since 2026-12-04 (it used to be the `DCO Check` workflow, which was deleted).
+      - Misaka Network Agent Auditor
       - PR Shape Guard
       - Cross-Platform Tests
     types: [completed]

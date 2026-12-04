@@ -1,0 +1,187 @@
+name: DCO Missing Context Watch
+
+# `DCO / Signed-off-by` is a REQUIRED status check on `main` (ruleset 23826057). Since 2026-12-04 it
+# is produced by the **job name** of the `DCO / Signed-off-by` job in `pr-checks.yml` (a
+# `pull_request` run), so GitHub itself writes the check run and it cannot go missing because a
+# workflow failed to start.
+#
+# …which is exactly why this watcher exists. The *previous* producer was a hand-written check run
+# created through the Checks API, and when its event broke — GitHub's `pull_request_target` startup
+# path failed for this repository from 2026-12-03T11:40:35Z on (every such run: `conclusion:
+# startup_failure`, zero jobs, no log) — the required context simply never appeared, and the pull
+# request sat at "Expected — waiting for status to be reported" with nothing green anywhere to show
+# for it. Measured 2026-12-04: 6 of the 7 open pull requests had no DCO context at all.
+#
+# This used to be `reconcile-dco.yml`, and it *dispatched* `dco-check.yml` for every pull request
+# whose head commit carried no DCO status. Two reasons that path is gone:
+#
+# * **It cannot work any more.** A dispatched run reports its check run against the dispatched ref's
+#   commit (the default branch), not against the pull request's head — which is why the job-name
+#   producer cannot be triggered by hand at all.
+# * **It was hiding the failure it was meant to repair.** Dispatching every 30 minutes kept the
+#   symptom away while the required context kept being produced by a different mechanism than the
+#   one the ruleset relies on. The cron itself was unreliable too: `17,47 * * * *` produced **one run
+#   every 8–22 hours** in the measured week (2026-12-01 → 2026-12-04), and six consecutive windows
+#   on 2026-12-04 created no run at all.
+#
+# So this is a **watcher, not a repair loop**: it finds the pull requests whose head commit carries
+# no `DCO / Signed-off-by` check run at all and makes that visible — a step summary, an annotation,
+# and one tracking issue a human can act on. It never dispatches anything: the producer is
+# `pull_request`, and a dispatch cannot put a context on a pull request's head commit.
+#
+# It also earns its keep during a *transition*: a `pull_request` workflow's definition comes from the
+# pull request's own head, so a pull request opened before this change has no `DCO / Signed-off-by`
+# job until its branch picks the change up. This watcher is what says so, per pull request.
+on:
+  schedule:
+    # Twice an hour, as the backstop …
+    - cron: "17,47 * * * *"
+  # … and the event itself, because the cron is the part that fails: GitHub drops scheduled runs
+  # under load, and this repository runs a lot of CI. The auditor workflow finishing is the moment a
+  # missing context becomes visible — and it finishes on every pull request, so the gap is noticed
+  # in minutes instead of hours.
+  workflow_run:
+    workflows: ["Misaka Network Agent Auditor"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: write
+
+concurrency:
+  group: dco-context-watch
+  cancel-in-progress: true
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Report the pull requests whose required DCO context never appeared
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const CONTEXT = 'DCO / Signed-off-by';
+            // A `pull_request` run reports its check run seconds after the push (measured 2026-12-04:
+            // a push at 13:05:44Z had its checks at 13:05:51Z). Half an hour is one cron cycle; an
+            // hour is two missed ones, which is the point where a missing context stops being "the
+            // run has not started yet" and starts being "the context is not coming".
+            const THRESHOLD_MIN = 60;
+            const TITLE = 'Required DCO context missing on a pull request';
+
+            const prs = await github.paginate(github.rest.pulls.list, {
+              ...context.repo, state: 'open', per_page: 100,
+            });
+
+            const missing = [];
+            for (const pr of prs) {
+              const sha = pr.head.sha;
+              // The context is a **check run** now, not a commit status: GitHub creates the check run
+              // for the job named `DCO / Signed-off-by`. The old producer wrote both forms, so the
+              // commit-status API would still answer — but only for the runs it wrote itself, and
+              // the check run is the form the job-name producer uses.
+              const runs = await github.paginate(github.rest.checks.listForRef, {
+                ...context.repo, ref: sha,
+              }, (response) => response.data.check_runs);
+              if (runs.some((r) => r.name === CONTEXT)) {
+                continue;
+              }
+              // The age of the *head commit*, not of the pull request: a comment moves the pull
+              // request's `updated_at` without moving its commit, and a pull request touched an hour
+              // ago whose head is three days old has been waiting three days.
+              const { data: commit } = await github.rest.repos.getCommit({ ...context.repo, ref: sha });
+              const ageMin = (Date.now() - Date.parse(commit.commit.committer.date)) / 60000;
+              if (ageMin < THRESHOLD_MIN) {
+                continue;
+              }
+              missing.push({ number: pr.number, title: pr.title, sha, ageMin });
+            }
+
+            const lines = missing.length
+              ? missing.map((m) => `- **#${m.number}** — no \`${CONTEXT}\` check run on \`${m.sha.slice(0, 7)}\``
+                + ` for ${m.ageMin.toFixed(0)} min — ${m.title}`)
+              : '_Every open pull request carries the required DCO context._';
+
+            // The list lives in the step summary first: it belongs with the measurement.
+            await core.summary.addHeading(`Pull requests missing ${CONTEXT}: ${missing.length}`, 3)
+              .addRaw(lines + '\n')
+              .write();
+
+            if (!missing.length) {
+              core.info('every open pull request carries the required DCO context');
+              return;
+            }
+
+            // An annotation, so the gap shows up in the Actions tab too, not only in the issue.
+            core.warning(`${missing.length} open pull request(s) have no \`${CONTEXT}\` check run: `
+              + missing.map((m) => `#${m.number}`).join(', '));
+
+            const body = [
+              '<!-- dco-context-watch -->',
+              `Updated ${new Date().toISOString()} by \`dco-context-watch.yml\`.`,
+              '',
+              `**${missing.length}** open pull request(s) carry no \`${CONTEXT}\` check run on their head commit.`,
+              '',
+              lines,
+              '',
+              'The context is the job name of the `DCO / Signed-off-by` job in `pr-checks.yml` (a',
+              '`pull_request` run), so GitHub writes it. A pull request without one either never got',
+              'a `pull_request` run (a branch pushed with `GITHUB_TOKEN` arrives **held** for approval;',
+              'a fork PR may be held too) or the workflow itself failed to start.',
+            ].join('\n');
+
+            const open = await github.paginate(github.rest.issues.listForRepo, {
+              ...context.repo, state: 'open', per_page: 100,
+            });
+            const existing = open.find((i) => i.title === TITLE && !i.pull_request);
+
+            // A body edit notifies nobody: GitHub notifies issue *subscribers* on a new comment, not
+            // on an edit, so a tracker that only edits is a tracker that has to be visited on purpose
+            // (`approval-watch.yml` records the same lesson). The body stays the full current state
+            // (one issue, no comment spam) — the comment is the push, not the record.
+            const fingerprint = missing.map((m) => `#${m.number}`).sort().join(',');
+            const previous = existing
+              ? (existing.body.match(/<!-- dco-context-watch:seen=(\S*) -->/) || [])[1]
+              : undefined;
+
+            if (existing) {
+              await github.rest.issues.update({
+                ...context.repo, issue_number: existing.number,
+                body: body.replace('<!-- dco-context-watch -->',
+                  `<!-- dco-context-watch -->\n<!-- dco-context-watch:seen=${fingerprint} -->`),
+              });
+              core.info(`updated #${existing.number}`);
+              // The label decides whether the tracker is read at all: without a routing label it sits
+              // in the issue list and nobody works it (`approval-watch.yml` measured the same).
+              const hasRouting = (existing.labels || []).some((l) => (l.name || l) === 'needs-human-review');
+              if (!hasRouting) {
+                await github.rest.issues.addLabels({
+                  ...context.repo, issue_number: existing.number, labels: ['needs-human-review'],
+                });
+                core.info(`#${existing.number}: added needs-human-review so the gap enters the human queue`);
+              }
+              if (previous !== fingerprint) {
+                await github.rest.issues.createComment({
+                  ...context.repo, issue_number: existing.number,
+                  body: [
+                    '🔔 **dco-context-watch** — the set of pull requests missing the required context changed.',
+                    '',
+                    `**${missing.length}** open pull request(s) without \`${CONTEXT}\`:`,
+                    '',
+                    ...missing.map((m) => `- **#${m.number}** — \`${m.sha.slice(0, 7)}\`, waiting ${m.ageMin.toFixed(0)} min`),
+                  ].join('\n'),
+                });
+                core.info(`commented on #${existing.number}`);
+              }
+            } else {
+              const created = await github.rest.issues.create({
+                ...context.repo, title: TITLE,
+                body: body.replace('<!-- dco-context-watch -->',
+                  `<!-- dco-context-watch -->\n<!-- dco-context-watch:seen=${fingerprint} -->`),
+                labels: ['needs-human-review'],
+              });
+              core.info(`created #${created.data.number}`);
+            }

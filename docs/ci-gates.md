@@ -18,7 +18,7 @@ Read that way on 2026-09-29, the gates that block a merge are the rows below —
 
 | Check (context as GitHub reports it) | Workflow | What it validates |
 |---|---|---|
-| **DCO / Signed-off-by** | `dco-check.yml` | Every commit carries `Signed-off-by:` |
+| **DCO / Signed-off-by** | `pr-checks.yml` | Every commit carries `Signed-off-by:` — the context **is** the job name, so GitHub writes the check run itself |
 | **test (ubuntu-latest, 3.11)** | `ci-cross-platform.yml` | The pytest suite on the `ubuntu-latest` + 3.11 leg of that workflow's matrix — every other Linux/macOS leg is *not* required, so none of them can hold a merge |
 | **test (windows-latest, 3.11)** | `ci-cross-platform.yml` | Required since 2026-11-01. The same suite on the platform most of this project's users run, at the Python floor the package now requires (3.0.0 is `>=3.11`). One leg, not three: the 3.12/3.13 Windows legs still report and still do not block |
 | **gate** | `lesson-gate.yml` | The lesson gate (structure, quality, injection). It deliberately has **no `paths:` filter**, because a required check that sometimes does not run blocks every PR that does not trigger it (#1920) |
