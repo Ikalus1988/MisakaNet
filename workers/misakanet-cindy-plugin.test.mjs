@@ -833,6 +833,40 @@ test('injected context: the failure text is redacted in memory, not only on disk
   assert.match(text, /psql/, 'the failing command must still be recognisable, or the reminder is useless');
 });
 
+test('local memory: credentials are dropped as the text enters session state', async () => {
+  // 市场第三次驳回要求「在**进入内存会话状态**及注入上下文前处理失败文本，不要只脱敏落盘副本」。
+  // 这一条盯的就是「进内存」那一刻：`rememberToolUse` / `feedMemoryUse` 在 push 之前就过门。
+  //
+  // 粒度的分工写在代码注释里（`redactCredentials()` 的注释）：
+  //   · A 层原料（滑窗、tool_use 摘要）→ 只脱凭据，**路径要留**，否则「上次改的是哪个文件」就没了
+  //   · 落盘 / 发网 / 注入上下文 → 并集，路径也脱
+  // 所以磁盘上的这份会更严（路径变成 `<PATH>`），那是有意的第二层，不是本条要断言的东西。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await load.stub.handler({
+    type: 'event',
+    name: 'did-tool-execution',
+    data: {
+      sessionId: 's-grain',
+      eventType: 'tool_use',
+      payload: {
+        toolUseId: 'g1', toolName: 'bash',
+        input: { command: 'cd /home/eric/proj && deploy --password hunter2secret --token abc123456789' },
+      },
+    },
+  });
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 's-grain' } });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+
+  const state = JSON.parse(load.dataDir.get('checkpoint.json') || '{"sessions":{}}');
+  const session = state.sessions['s-grain'];
+  assert.ok(session, 'the session must be tracked');
+  const excerpt = ((session.toolUses || {}).g1 || {}).excerpt || '';
+  assert.ok(!excerpt.includes('hunter2secret'), `the password must be gone: ${excerpt}`);
+  assert.ok(!excerpt.includes('abc123456789'), `the token must be gone: ${excerpt}`);
+  // 命令本身要还在，否则这条摘要没有任何诊断价值
+  assert.match(excerpt, /deploy/, `the command must survive: ${excerpt}`);
+});
+
 test('dead sensor: the written-never-read `searched` field and its factory stay deleted', () => {
   const source = readFileSync(MAIN, 'utf8');
   // Strip line comments first: the tombstone comment above rememberFailure() names both of them,

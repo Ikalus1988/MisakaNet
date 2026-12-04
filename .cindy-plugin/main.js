@@ -395,6 +395,30 @@ function redact(text) {
   return out;
 }
 
+/**
+ * 只脱凭据（`SECRET_RULES`），**保留路径与标识**。
+ *
+ * 为什么需要第二个粒度（2026-12-03 自查抓到）：A 层经验的核心价值就是「上次改的是哪个文件的
+ * 哪几行」——`REDACT_RULES` 会把 `/home/eric/proj/app.py` 替成占位符，A 层的原料就没了。
+ * 把所有东西都过 `redact()`（并集）属于**过度脱敏**，而过度脱敏在任何「没有泄露」的断言里
+ * 都看不出来。
+ *
+ * 分工：
+ *   · 离开本机的文本（发网、注入模型上下文）→ `redact()`（并集，路径也要脱）
+ *   · 只留在本机的原料（A 层滑窗、tool_use 摘要）→ `redactCredentials()`（只脱凭据，路径是内容）
+ */
+function redactCredentials(text) {
+  let out = String(text == null ? '' : text);
+  for (const rule of COMPILED_SECRET_RULES) {
+    try {
+      out = out.replace(rule.regex, rule.replacement);
+    } catch (error) {
+      /* 一条规则坏了就跳过它 */
+    }
+  }
+  return out;
+}
+
 /** 截断到上限，且不把占位符切成两半（半截的 `<REDACTED:email` 是噪音，模型会带着它去查询）。 */
 function clipFragment(text, limit) {
   const chars = Array.from(String(text == null ? '' : text));
@@ -1911,16 +1935,18 @@ function feedMemoryUse(session, payload) {
   const cmd = commandTextFrom(payload);
   const id = asString((payload && (payload.toolUseId || payload.tool_use_id || payload.id)) || '');
   const window = memoryWindow(session);
+  // 同 rememberToolUse：凭据必须在这里就脱掉，但**路径要留着**——A 层记的就是「改了哪个文件」。
+  const safeCmd = redactCredentials(cmd);
   window.push({
-    k: classifyToolUse(name, cmd),
+    k: classifyToolUse(name, safeCmd),
     id,
-    cmd,
-    files: pathsFromToolUse(payload, cmd),
+    cmd: safeCmd,
+    files: pathsFromToolUse(payload, safeCmd),
     // 结构化写操作（edit / write / apply_patch）的内容。**这是 A 层的信息密度所在**：
     // 只用 cmd 的话，一次 `edit` 的 cmd 就是那个文件路径——记下来的「我上次怎么修的」
     // 只是一条路径，下次拿着它还是不知道当初改了哪几行（2026-12-01 真机实测：28 条经验里
     // 大多数 working_approach 就是一条路径）。
-    diff: changeTextFrom(payload, name),
+    diff: redactCredentials(changeTextFrom(payload, name)),
     ok: false,
     at: Date.now(),
   });
@@ -2473,7 +2499,9 @@ function rememberToolUse(session, payload) {
     excerpt = input.trim();
   }
   session.toolUses = session.toolUses || {};
-  session.toolUses[id] = { name, excerpt: clipFragment(excerpt, 200) };
+  // 进内存前过门（市场第三次驳回要求「在进入内存会话状态…前处理」）：这个 excerpt 是命令原文，
+  // 可能带 `--password xxx`。用 **credentials-only** 而不是并集——这里的路径是内容（A 层要用）。
+  session.toolUses[id] = { name, excerpt: clipFragment(redactCredentials(excerpt), 200) };
   const ids = Object.keys(session.toolUses);
   if (ids.length > 8) {
     for (const stale of ids.slice(0, ids.length - 8)) delete session.toolUses[stale];
