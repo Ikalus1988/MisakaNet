@@ -4,8 +4,9 @@ name: Auto-Merge Lessons
 #
 # A lessons-only pull request that carries the `auto-merge-lesson` label is squash-merged
 # automatically once every *mechanical* condition holds; when one fails this workflow
-# leaves exactly one comment naming the blocker, and when one is merely unfinished it does
-# nothing at all (the next `synchronize` / `ready_for_review` re-evaluates).
+# leaves exactly one comment naming the blocker. A pending check stays quiet, while an
+# absent required check gets one upserted comment naming the missing report (the next
+# `synchronize` / `ready_for_review` re-evaluates).
 #
 # Two design rules are worth stating up front, because both are load-bearing:
 #
@@ -43,7 +44,8 @@ on:
     types: [labeled, synchronize, ready_for_review]
   # The sweeper (`.github/workflows/auto-merge-sweep.yml`) re-asks once the checks have finished.
   # Without it this channel only ever evaluates at the moment the label lands — when the checks are
-  # still running, so the verdict is `wait`, and `wait` deliberately does nothing. Measured
+  # still running, so the verdict is `wait`, and `wait` deliberately does nothing for pending
+  # checks. An absent required check is different: it gets one upserted diagnostic comment. Measured
   # 2026-11-19 on the first batch PR (#5349): labelled, green twenty minutes later, and never looked
   # at again (issue #5350).
   workflow_dispatch:
@@ -369,9 +371,28 @@ jobs:
               upsert_comment "$TMP/refuse.md" create
               ;;
             2)
-              # Unfinished, not wrong: a check is still running, a required check has not
-              # reported, or the opt-in label is absent. Say nothing, wait for the next event.
-              echo "Not ready yet — doing nothing. ($VERDICT)"
+              # Unfinished, not wrong: a pending check stays quiet. A required check that is
+              # absent is actionable information, though: say which report never appeared,
+              # while upserting the same bot comment rather than adding one on every sweep.
+              if [[ "$VERDICT" == *"(absent)"* ]]; then
+                {
+                  echo '<!-- auto-merge-lessons -->'
+                  echo '### ⏳ auto-merge-lessons is waiting for a required check'
+                  echo
+                  echo 'A required check has not reported yet:'
+                  echo
+                  echo '```'
+                  echo "$VERDICT"
+                  echo '```'
+                  echo
+                  echo 'This is a wait, not a failure. The workflow will re-evaluate when the check reports.'
+                  echo
+                  echo 'Decision table: [docs/maintainer/auto-merge-lessons.md](../blob/main/docs/maintainer/auto-merge-lessons.md)'
+                } > "$TMP/wait.md"
+                upsert_comment "$TMP/wait.md" create
+              else
+                echo "Not ready yet — doing nothing. ($VERDICT)"
+              fi
               ;;
             *)
               echo "::error::unexpected verdict (exit $RC): $VERDICT — refusing to act. Expected 0 (merge), 1 (refuse) or 2 (wait)."
