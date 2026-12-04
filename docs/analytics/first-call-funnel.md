@@ -28,6 +28,13 @@ be recognised by, and that is a property of the shape rather than of a policy.
   made "users are arriving" unreadable. The split is the smallest thing that makes it readable, and it
   costs nothing in privacy — the bucket is a day-level integer, and the *decision* sits above the
   write, not inside it.
+  **Status ruling (2026-12-05): an observation, not a decision anchor.** Measured over the 9 days
+  2026-11-26 → 2026-12-04 (`GET /api/funnel`) it equalled `register` on **every** day: automation
+  supplies a random `client_id` too, and a `client_id` is a self-declared string rather than an
+  identity, so the split does not separate a person from churn. The counter stays — deleting it
+  would delete the evidence — but no decision may hang on it, and the reading that "users are
+  arriving" was meant to come from it does not exist. `scripts/heartbeat_report.py` prints the number
+  with that sentence attached.
 - `funnel.activate_24h` — a node whose **first** successful tool call landed within 24 h of its own
   `registered_at` (2026-11-24). This is the number the funnel has been missing: how many of today's
   new nodes were ever *used*. It is not a per-token history — the claim key
@@ -36,6 +43,12 @@ be recognised by, and that is a property of the shape rather than of a policy.
   is not activation, and an anonymous call has no token to claim with. Read it as
   `activate_24h / register` for the day, and only across a week — one day's ratio is noise at these
   counts.
+  **Status ruling (2026-12-05): it reads near zero, and the reason is in the code, not in the
+  users.** `recordActivation` requires a token, and the read tools (`misakanet_search` /
+  `misakanet_get_lesson`) are token-free — so a real client that reads without a `Bearer` header
+  never counts as activation. The ratio therefore measures *activation through a token*, not *use*:
+  it cannot answer "of today's new nodes, how many were ever used" until either the read path
+  carries a token or activation is counted without one. Until then it is a floor, not the answer.
 - `funnel.first_search` — **retired**, and not approximated. "First" relates one search to the caller
   who made it, which needs a cross-session identifier; the client half's contract is "no credential,
   no account, no client_id" (`docs/maintainer/client-half-acceptance.md`, D3). Use `funnel.search`
@@ -60,7 +73,8 @@ be recognised by, and that is a property of the shape rather than of a policy.
    `counters:funnel:<event>:<day>` KV key as the fallback — no schema change, no new table.
 4. Gate: `tests/test_funnel_event_names.py` — the event set is closed, no write argument may come
    from the request, neither the retired nor the derived name may appear as a bucket, and this file
-   must keep naming the same five events.
+   must keep naming the same events the worker writes (`visit`, `register`, `register_named`,
+   `authorize`, `pair`, `search`, `activate_24h`).
 
 ### Success Criteria
 - <5min time-to-first-search

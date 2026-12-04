@@ -102,8 +102,12 @@ ANALYTICS = {
 FUNNEL = {
     "source": "counters/funnel",
     "days": 7,
-    "series": [{"date": DAY, "visit": 46, "register": 151, "authorize": 3, "pair": 0,
-                "search": 59, "activation_per_register": 0.3907, "drop_off_rate": -2.28}],
+    # `register_named` and `activate_24h` are here because the live `/api/funnel` series carries
+    # them (the reader enumerates the closed event set). The values below are the shape the real
+    # API has had since 2026-11-26: `register_named` equal to `register`, `activate_24h` near zero.
+    "series": [{"date": DAY, "visit": 46, "register": 151, "register_named": 151, "authorize": 3,
+                "pair": 0, "search": 59, "activate_24h": 0,
+                "activation_per_register": 0.3907, "drop_off_rate": -2.28}],
 }
 
 #: Per-day retrievals — `lesson_usage` rows with `event='get_lesson'` — over the same window the
@@ -625,6 +629,42 @@ def test_the_funnel_caveats_travel_with_the_funnel_numbers():
     assert "creates a fresh one on every call" in out
     assert "are served by `misakanet-web`" in out
     assert "the value for 2026-10-16 was `-2.28`" in out
+
+
+def test_activation_is_printed_with_the_reason_it_reads_near_zero():
+    """`activate_24h` is the number the funnel was missing, and it reads near zero for a reason that
+    is in the code (`recordActivation` needs a token; the read tools do not ask for one).
+
+    A reader who sees `activate_24h 0` without that sentence reads it as "nobody activated" — so
+    the sentence has to be in the same report, not in a doc nobody opens.
+    """
+    out = digest()
+    assert "activate_24h 0" in out
+    assert "never counts as activation" in out
+    assert "nobody activated" in out
+
+
+def test_register_named_is_printed_as_an_observation_not_as_a_decision_anchor():
+    """Measured 2026-11-26 → 2026-12-04, `register_named` equalled `register` on every day, so it
+    cannot separate a person from churn.
+
+    The counter stays (deleting it would delete the evidence); the *report* has to say it cannot
+    carry a decision, or the next reader will hang one on it.
+    """
+    out = digest()
+    assert "register_named" in out
+    assert "not a decision anchor" in out
+    assert "2026-11-26" in out
+
+
+def test_a_payload_without_the_two_counters_says_so_instead_of_printing_zero():
+    """Absent is not zero. A payload that does not carry `activate_24h` must not be read as a day
+    with no activation."""
+    payload = {"source": "counters/funnel", "days": 7,
+               "series": [{"date": DAY, "visit": 46, "register": 151, "search": 59}]}
+    out = digest(funnel=payload)
+    assert "activate_24h not reported by this payload" in out
+    assert "register_named` (the registrations that presented a `client_id`) was not reported" in out
 
 
 # ── the constraints that are not about wording ──────────────────────────────────────────────

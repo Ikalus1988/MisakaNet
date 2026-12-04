@@ -926,12 +926,39 @@ def panel_sources(counters, analytics: dict | None, funnel: dict | None, e4: dic
             lines += [f"The funnel reported no row for {day} in its window, so there is no "
                       f"register/search count for that day (absent is not zero).", ""]
         else:
+            # `activate_24h` is printed because it is the number the funnel was missing, and it is
+            # printed *together with the reason it reads near zero*: a reader who sees `0` without
+            # the reason reads it as "nobody activated" (2026-12-05).
+            activation = today.get("activate_24h")
             lines += [
                 f"Funnel on {day}: register {today.get('register')} · search {today.get('search')} · "
-                f"visit {today.get('visit')}. Read it carefully: `visit` counts only the pageviews "
+                f"visit {today.get('visit')}"
+                + (f" · activate_24h {activation}" if activation is not None
+                   else " · activate_24h not reported by this payload")
+                + ". Read it carefully: `visit` counts only the pageviews "
                 f"*this* worker serves (`/` and `/search/` are served by `misakanet-web` and never "
                 f"reach it), and `register` counts **nodes** — a client that omits `client_id` "
                 f"creates a fresh one on every call — so it is neither people nor agents.", "",
+            ]
+            named = today.get("register_named")
+            lines += [
+                "`register_named` (the registrations that presented a `client_id`) was "
+                + (f"{named}" if named is not None else "not reported by this payload")
+                + f" on {day}. It is an **observation, not a decision anchor**: measured over the "
+                "9 days 2026-11-26 → 2026-12-04 (`GET /api/funnel`) it equalled `register` on "
+                "every single day, because automation supplies a random `client_id` too and a "
+                "`client_id` is a self-declared string, not an identity. A counter that cannot "
+                "separate a person from churn cannot decide where the next week goes. The counter "
+                "is kept — deleting it would delete the evidence, not the problem — but the "
+                "decision it was meant to carry has to be carried by something else.", "",
+            ]
+            lines += [
+                "`activate_24h` (a node's first successful tool call within 24 h of its own "
+                "registration) is the number the funnel was missing, and it reads near zero for a "
+                "reason that is in the code, not in the users: `recordActivation` needs a token, "
+                "and the read tools (`misakanet_search` / `misakanet_get_lesson`) are token-free — "
+                "so a real client that reads without a `Bearer` header never counts as activation. "
+                "Read it as *activation counted through a token*, never as *nobody activated*.", "",
             ]
 
     # `drop_off_rate` is a ratio between two different units and is deliberately unclamped, so it

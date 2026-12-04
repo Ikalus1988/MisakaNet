@@ -1,10 +1,16 @@
 # MisakaNet 4-Month Roadmap
 
-Last updated: 2026-11-23（上一版：2026-10-28，原文保留在下方，未改写）
+Last updated: 2026-12-05（上一版：2026-11-23，原文保留在下方，未改写）
 
-> **要看"今天是什么状态"，先看下一节 [`2026-10-28 裁定`](#2026-10-28-裁定--adr-0002-结项③-的验收第二半失守三条工作线入册)
-> ——它是这一轮对账后的现状：③ 的验收两半分别是什么结果、三条工作线、里程碑 1 的四个环节各完成到哪，
-> 以及 L2 为什么被降为"不做"。**
+> **要看"今天是什么状态"，先看下一节 [`2026-12-05 裁定`](#2026-12-05-裁定--漏斗的两个计数器不是决策锚-analytics-engine-已建-npm_token-已结项)
+> ——它是这一轮对账后的现状：`register_named` 为什么不能当决策锚、`activate_24h` 为什么几乎为 0、
+> Analytics Engine 是否已建、`#2113` 结了没有。**
+>
+> **上一节是 [`2026-11-23 裁定`](#2026-11-23-裁定--安装量的总量跟发布节奏走基线是平的队列的一半是生成物)
+> ——三条读数各自的实测、安装量为什么跟着发布节奏走，以及"先修读数，再决定投内容还是投分发"那条排序。**
+> 再往前是 [`2026-10-28 裁定`](#2026-10-28-裁定--adr-0002-结项③-的验收第二半失守三条工作线入册)
+> ——③ 的验收两半分别是什么结果、三条工作线、里程碑 1 的四个环节各完成到哪，
+> 以及 L2 为什么被降为"不做"。
 >
 > **要看"计划本身"（A/B 与里程碑 1/2/3 的框架），看 [`2026-10-17 定位与三个里程碑（owner 决定）`](#2026-10-17-定位与三个里程碑owner-决定)
 > ——它是那套框架的唯一对外口径，README 的「Where it is going」写的就是它。10-28 的裁定不改框架，只改状态。**
@@ -31,6 +37,114 @@ private intake -> classification -> maintainer demand board -> curated lesson/re
 
 MisakaNet should stay offline-first and Git-backed. External listings are useful
 "amplifiers", not the product itself.
+
+## 2026-12-05 裁定 — 漏斗的两个计数器不是决策锚 Analytics Engine 已建 NPM_TOKEN 已结项
+
+> 本节和下面各节一样是**状态裁定，不是新承诺**：旧条目一字未改。三条各自附实测与复现命令，
+> 然后是它们共同的结论：**一个数要能被读出来，也要能被信；一个恒等于另一个的数不是读数。**
+
+### 一、`register_named` 不能当决策锚（2026-11-26 → 2026-12-04 实测）
+
+`#5688` 于 2026-11-24 上线 `funnel.register_named`（带 `client_id` 的注册）与 `funnel.activate_24h`。
+**上线后的 9 天里，`register_named` 与 `register` 逐日完全相等**（`GET /api/funnel?days=9`）：
+
+| 日期 | register | register_named | activate_24h | search |
+|---|---|---|---|---|
+| 2026-11-26 | 459 | 459 | 0 | 539 |
+| 2026-11-27 | 605 | 605 | 1 | 776 |
+| 2026-11-28 | 476 | 476 | 0 | 1117 |
+| 2026-11-29 | 768 | 768 | 2 | 1261 |
+| 2026-11-30 | 754 | 754 | 1 | 749 |
+| 2026-12-01 | 881 | 881 | 0 | 712 |
+| 2026-12-02 | 908 | 908 | 0 | 1190 |
+| 2026-12-03 | 886 | 886 | 1 | 760 |
+| 2026-12-04 | 532 | 532 | 0 | 393 |
+
+**为什么**：自动化调用**也**带一个随机 `client_id`（工具描述只说"不带名字每次都新建节点"，
+反过来说"带了名字"并不能证明是谁），而 `client_id` 只是一个**自填字符串**——它不是身份。
+所以这一列分不出"人"和"churn"，它恒等于总数。
+
+**裁定**：
+
+1. **`register_named` 不再作为任何决策的锚。** 11-23 裁定 §二.3.a 想用它回答"这 500–1,000 个新节点
+   里有多少是某个客户端第一次来"——**这个数现在读不出来**，它就是 `register`。
+2. **写入与计数一律保留。** 它仍是观测值：删了会连证据一起删掉，而"它恒等于 `register`"本身
+   就是要留着的那条证据。**只在报告层声明它不能作决策锚**——`scripts/heartbeat_report.py` 现在把
+   这句话与漏斗数一起打出来，`docs/analytics/first-call-funnel.md` 里对应两条写了同样的裁定。
+3. **"内容 vs 分发 vs 激活"这个决策暂时不靠漏斗做。** 11-23 裁定 §三 把"激活"列为"现在证据最强的
+   第三个选项"，那句话的前提是激活能被读出来——今天它不能（见 §二）。
+
+### 二、`activate_24h` 为什么几乎为 0（是机制，不是用户）
+
+`recordActivation`（`workers/register-proxy-sw.js:4542-4553`）的第一行就是
+`if (!token || (result && result.error)) return false;`（`workers/register-proxy-sw.js:4543`）
+——**没有 token 就不计激活**。而 `misakanet_search` / `misakanet_get_lesson` 这两个**读接口免 token**
+（`AGENTS.md` §3.2：开放、匿名、不限次数），所以真实客户端不带 `Bearer` 调读时，
+**永远不会计入激活**。
+
+**裁定**：今天 `activate_24h` 测的是"**带 token 的激活**"，不是"用起来了"——它是一个**下界**，不是答案。
+要它变成答案只有两条路（都不是本节的决定）：读路径带上 token，或者激活在没有 token 时也能计。
+在此之前，`activate_24h / register` **不是激活率**。心跳报告现在把 `activate_24h` 与这句话一起打出来。
+
+### 三、Analytics Engine 已建（10-28 裁定 §三 那行「未建 / 阻塞」已过时）
+
+2026-10-28 裁定 §三 写的是"未建：`GET /accounts/.../analytics_engine/datasets` → 404"。
+**它现在已建**：
+
+- `workers/wrangler.toml:165-167` 已配 `[[analytics_engine_datasets]] binding = "EVENTS"` /
+  `dataset = "misakanet_events"`（#4927，commit `a7701012f`）；
+- worker 侧自 2026-11-15 起，为每次完成的 `search` / `get_lesson` / `submit_intake` 写一个数据点
+  （`workers/register-proxy-sw.js:4370-4408`）；**缺 binding 时是 no-op**，所以旧部署与本地开发不受影响；
+- 读侧 `scripts/ae_query.py` 能问四个问题（miss 率 / p95 / 分阶段 p95 / top missed），
+  `docs/integrations/cindy.md:96` 记了本地 token 的用法。
+
+**当时为什么 404**：数据集必须在 dashboard 建，API 建不了（`docs/maintainer/resource-leverage-2026-10-28.md`
+里的 CF-6 "blocked"）。
+
+**这一条的证据口径（写明，免得被当成实时读数）**：它是**用仓库内的配置 + 2026-11-15/17 的实测读数**
+核的，不是今天现查 API——**本机缓存的 Cloudflare token 已于 2026-11-30 过期**，现查会得到
+`Authentication error`。实测读数在 `docs/maintainer/handoff-2026-11-17.md:31`（"近 24 小时分阶段 p95
+（526 次搜索里 295 次带 phase）"）与同文件 §2「实测数字」的 p95 表里。
+
+**裁定**：10-28 裁定 §三 那行「未建 / **阻塞**」**已过时**（原文一字未改，按惯例只在此处销账）。
+季度「state of agent failures」**现在有数据源**。
+
+### 四、`#2113`（NPM_TOKEN）已于 2026-12-01 结项
+
+11-23 裁定 §二.4 决定"**不轮换**，让它在 12-01 过期，用真实发布去验证 OIDC"。**那天到了，什么都没发生**：
+
+- issue 于 **2026-12-01T07:57:49Z 关闭**（state `CLOSED` / reason `COMPLETED`），owner 的收据在 issue 里；
+- `misakanet` 自 **3.20.0** 起完全走 OIDC / trusted publishing，publish workflow 里没有 `NODE_AUTH_TOKEN`；
+- `@misaka-net/fatal-guard` **OIDC 已实证**：run `43628994968`（2026-11-15）的日志写着
+  `OIDC available: npm will authenticate with trusted publishing (no long-lived token)`，随后发出 0.3.3；
+- `@misaka-net/misakanet-setup` 自 2026-11-15 起没有发布，**它的 OIDC 路径仍未走过**——
+  这不是凭据悬崖，是一次配置提示（`Configure a trusted publisher for workflow
+  misakanet-setup-publish.yml on npmjs.com`）。
+
+**有意留下的**：两个辅助包的 workflow 里仍写着 `secrets.NPM_TOKEN` 作为过渡回退。凭据已经过期，
+它永远不会再认证成功——**留着是死重，删掉是改发布路径**，所以它归自己的 PR，不归这条路线图。
+
+**裁定**：11-23 裁定 §二.4 那条**已经执行完毕并结项**，不再是一个待办。
+
+### 复现
+
+```bash
+# ① 漏斗：register_named 恒等于 register，activate_24h 近零
+curl -s "https://misakanet.org/api/funnel?days=9" | python3 -c "
+import json,sys
+for r in json.load(sys.stdin)['series']:
+    print(r['date'], r['register'], r['register_named'], r['activate_24h'], r['search'])"
+
+# ② 激活的 token 守卫（读接口免 token，所以这条读数是下界）
+sed -n '4542,4543p' workers/register-proxy-sw.js
+
+# ③ Analytics Engine 的 binding
+sed -n '165,167p' workers/wrangler.toml
+
+# ④ #2113 的结项
+gh issue view 2113 --json state,stateReason,closedAt
+gh issue view 2113 --json comments --jq '.comments[-1].body' | head -20
+```
 
 ## 2026-11-23 裁定 — 安装量的总量跟发布节奏走、基线是平的、队列的一半是生成物
 
