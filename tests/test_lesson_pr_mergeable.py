@@ -25,7 +25,7 @@ import lesson_pr_mergeable as lpm  # noqa: E402
 GREEN_CHECKS = {
     "gate": "success",
     "provenance": "success",
-    "dco": "success",
+    "DCO / Signed-off-by": "success",
     "audit-shape": "success",
     "test (ubuntu-latest, 3.11)": "success",
     "test (ubuntu-latest, 3.12)": "success",
@@ -270,7 +270,7 @@ def test_a_held_run_is_reported_as_held_not_absent():
     run is still work that has not happened.
     """
     checks = dict(GREEN_CHECKS)
-    for name in ("gate", "provenance", "dco", "audit-shape"):
+    for name in ("gate", "provenance", "DCO / Signed-off-by", "audit-shape"):
         del checks[name]
     held = [
         {"name": "Lesson Quality Gate", "html_url": "https://github.com/o/r/actions/runs/1"},
@@ -330,10 +330,10 @@ def test_a_required_check_that_is_absent_waits_but_not_a_matrix_leg_that_never_r
     by a test rather than left implicit — see docs/maintainer/auto-merge-lessons.md.
     """
     checks = dict(GREEN_CHECKS)
-    del checks["dco"]
+    del checks["DCO / Signed-off-by"]
     verdict, reason = verdict_of(payload(checks=checks))
     assert verdict == lpm.WAIT
-    assert "dco" in reason
+    assert "DCO / Signed-off-by" in reason
 
     checks = dict(GREEN_CHECKS)
     del checks["test (windows-latest, 3.13)"]
@@ -378,8 +378,8 @@ def test_index_md_without_stats_waits_instead_of_guessing():
     [
         ({}, 0),
         ({"review_state": "CHANGES_REQUESTED"}, 1),
-        ({"checks": dict(GREEN_CHECKS, dco="failure")}, 1),
-        ({"labels": ["auto-merge-lesson"], "checks": dict(GREEN_CHECKS, dco="queued")}, 2),
+        ({"checks": dict(GREEN_CHECKS, **{"DCO / Signed-off-by": "failure"})}, 1),
+        ({"labels": ["auto-merge-lesson"], "checks": dict(GREEN_CHECKS, **{"DCO / Signed-off-by": "queued"})}, 2),
     ],
 )
 def test_cli_exit_codes_are_the_workflow_contract(override, expected_code):

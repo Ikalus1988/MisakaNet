@@ -186,6 +186,15 @@ ruleset 现在还能正常放行。
 **挂起**——本仓都踩过，前者现在没有，后者有测试（`tests/test_dco_reports_both_status_forms.py`）
 和文档记着。
 
+> **2026-12-04 更新（这份文件是 2026-10-17 的测量快照，数字与表格保留原样）**：上面点名的
+> "唯一一处例外"——`dco-check.yml` 的 job `if:`——**已经不存在了**：那个文件连同它的
+> `pull_request_target` 触发一起删掉了。必需 context `DCO / Signed-off-by` 现在是
+> **`pr-checks.yml` 里一个 job 的名字**（`pull_request` 事件，GitHub 自己为 job 生成 check run 并
+> 挂在 PR 的 head commit 上），job 上没有 `if:`；于是"必需 context 依赖另一个机制兜底"不再是事实，
+> fork PR 也因此第一次能拿到这个 context。记着这件事的那份测试也随之改名与重写：
+> `tests/test_dco_reports_both_status_forms.py` → `tests/test_dco_context_is_the_job_name.py`
+> （旧名字描述的是已经删掉的"两种形态都报"）。
+
 ### 2.2 带 `schedule:` 的，有没有最近没跑的？
 
 **没有一个是"该跑却没跑"的。** 31 个 workflow 带 `schedule:`，实测最近一次运行时间：

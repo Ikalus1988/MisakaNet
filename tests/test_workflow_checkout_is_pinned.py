@@ -74,11 +74,17 @@ def test_the_two_known_pinned_workflows_are_the_only_privileged_ones() -> None:
     above vacuously — it has **no `actions/checkout` at all** (it only calls `gh` and dispatches), so
     there is no ref to pin to the wrong branch. Worth stating explicitly: the reason it is safe is
     the absence of a checkout, not a promise about how it uses one.
+
+    Two changes on 2026-12-04, both about the same mechanism: `dco-check.yml` left the privileged
+    set (it was deleted — the required DCO context is the **job name** of the `DCO / Signed-off-by`
+    job in `pr-checks.yml`, on `pull_request`), and `dco-context-watch.yml` joined it (it watches
+    that context through `workflow_run`, and it has no checkout either — it reads check runs through
+    the API).
     """
     names = {name for name, _ in _privileged()}
     assert names == {
         "approval-watch.yml", "auto-merge-docs.yml", "auto-merge-sweep.yml", "ci-lesson-search.yml",
-        "dco-check.yml", "deploy-freshness.yml", "intake-bot-demo.yml", "pr-merged-thank.yml",
+        "dco-context-watch.yml", "deploy-freshness.yml", "intake-bot-demo.yml", "pr-merged-thank.yml",
         "pr-shape-guard.yml", "pr-thank-you.yml", "pr-welcome.yml", "update-badges.yml",
     }, (
         f"the set of privileged workflows changed: {sorted(names)} — check each new one against the "

@@ -16,7 +16,6 @@ area:workflow:
 area:ci:
 - changed-files:
   - any-glob-to-any-file: .github/workflows/pr-checks.yml
-  - any-glob-to-any-file: .github/workflows/dco-check.yml
 
 area:tests:
 - changed-files:

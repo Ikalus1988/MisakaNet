@@ -72,7 +72,7 @@ CONVERTED = (
 )
 
 # A `git push` only counts when it is in command position. Written this way because the strings
-# below are *about* pushing — `dco-check.yml` ships instructions to contributors containing
+# below are *about* pushing — `pr-welcome.yml` ships instructions to contributors containing
 # "git push --force-with-lease", and my own comments in the converted workflows quote the command
 # they replaced. A rule that reads raw text is satisfied by the prose describing the defect it is
 # looking for; this repository has made that mistake five times.

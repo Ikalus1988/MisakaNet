@@ -100,7 +100,6 @@ PROVENANCE_GATE = REPO / "scripts" / "check_provenance.py"
 # are the artifacts that carry the criterion, and every one of them is executed (see `_drive`).
 HARD_GATES_DOC = REPO / "docs" / "ci-gates.md"
 DCO_ACTION = REPO / ".github" / "actions" / "dco-audit" / "action.yml"
-DCO_WORKFLOW = REPO / ".github" / "workflows" / "dco-check.yml"
 CROSS_PLATFORM_WORKFLOW = REPO / ".github" / "workflows" / "ci-cross-platform.yml"
 PR_CHECKS_WORKFLOW = REPO / ".github" / "workflows" / "pr-checks.yml"
 
@@ -765,9 +764,18 @@ def _require_text(path: Path, needle: str, what: str) -> None:
 def _drive_dco(scenario: Path) -> int:
     """Execute the DCO audit's own `Scan DCO` step against a real git history."""
     _require_text(PR_CHECKS_WORKFLOW, "steps.dco.outputs.dco-passed == 'false'",
-                  "the audit job's DCO verdict")
-    _require_text(DCO_WORKFLOW, "conclusion: pass ? 'success' : 'failure'",
-                  "the `DCO / Signed-off-by` check's conclusion")
+                  "the DCO job's verdict: the step that turns it into a red job")
+    # The `DCO / Signed-off-by` context is the **job name** of the `dco` job in `pr-checks.yml`
+    # since 2026-12-04, so the verdict is the job's conclusion: an unsigned commit has to fail the
+    # *job*, and GitHub writes the context. These needles pin that mechanism end to end — the
+    # context string is still the job's name, the job still runs the **shared action** (one
+    # criterion for the whole repository), and the criterion still lives in that action alone.
+    _require_text(PR_CHECKS_WORKFLOW, "name: DCO / Signed-off-by",
+                  "the `DCO / Signed-off-by` context's job name")
+    _require_text(PR_CHECKS_WORKFLOW, "uses: ./.github/actions/dco-audit",
+                  "the shared action that implements the criterion")
+    _require_text(DCO_ACTION, "Signed-off-by: .* <.*>",
+                  "the criterion inside the shared action")
 
     payload = _dco_payload(scenario)
     base_message = payload.get("base")
@@ -1067,7 +1075,8 @@ GATES: dict[str, Gate] = {
         name="dco",
         check="DCO / Signed-off-by",
         description=("every commit in the pull request range carries `Signed-off-by:` "
-                     "(the dco-audit composite action, and the check `dco-check.yml` reports)"),
+                     "(the dco-audit composite action, which the `DCO / Signed-off-by` job in "
+                     "`pr-checks.yml` reports)"),
         script=DCO_ACTION,
         prepare=_prepare_dco_scenario,
         command=_workflow_gate_command("dco"),

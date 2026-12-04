@@ -48,7 +48,7 @@ Payload shape (exactly what the workflow builds from the GitHub API)::
       "files": ["lessons/contrib/foo.md"],          # changed paths
       "file_stats": {"lessons/contrib/foo.md": [42, 0]},  # path -> [additions, deletions]
       "checks": {"gate": "success", "provenance": "success",
-                 "dco": "success", "audit-shape": "success",
+                 "DCO / Signed-off-by": "success", "audit-shape": "success",
                  "test (ubuntu-latest, 3.12)": "success"},  # name -> conclusion
       "labels": ["auto-merge-lesson"],
       "draft": false,
@@ -80,7 +80,12 @@ OPT_IN_LABEL = "auto-merge-lesson"
 DENY_LABELS = ("do-not-merge", "wip")
 
 # Required checks by exact name...
-REQUIRED_CHECKS = ("gate", "provenance", "dco", "audit-shape")
+# The DCO one is the **required context's own name**: since 2026-12-04 it is the name of the
+# `DCO / Signed-off-by` job in `pr-checks.yml`, so the check run GitHub writes carries that name.
+# It used to be `dco` — the *job id* of the deleted `dco-check.yml`, whose check run was always
+# green (the job only reported a verdict through the API, it never failed). Requiring that one was
+# requiring nothing; this one is the verdict itself.
+REQUIRED_CHECKS = ("gate", "provenance", "DCO / Signed-off-by", "audit-shape")
 # ...plus every matrix leg of the cross-platform test job ("test (os, python)").
 REQUIRED_CHECK_PREFIXES = ("test (",)
 

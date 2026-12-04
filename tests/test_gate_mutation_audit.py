@@ -200,7 +200,7 @@ def test_audit_passes_for_the_current_gates():
         pytest.skip("bash is required to execute the workflow-driven gates on this machine")
     watched = [
         REPO / gma.BASELINE_LESSON, gma.LESSON_GATE, gma.PROVENANCE_GATE,
-        gma.HARD_GATES_DOC, gma.DCO_ACTION, gma.DCO_WORKFLOW,
+        gma.HARD_GATES_DOC, gma.DCO_ACTION,
         gma.CROSS_PLATFORM_WORKFLOW, gma.PR_CHECKS_WORKFLOW,
     ]
     before = {path: _digest(path) for path in watched}

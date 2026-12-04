@@ -59,7 +59,7 @@ def a_check(name: str, conclusion: str, started: str = "2026-10-17T10:00:00Z") -
 GREEN_CHECKS = [
     a_check("gate", "success"),
     a_check("provenance", "success"),
-    a_check("dco", "success"),
+    a_check("DCO / Signed-off-by", "success"),
     a_check("audit-shape", "success"),
     a_check("test (ubuntu-latest, 3.11)", "success"),
 ]
