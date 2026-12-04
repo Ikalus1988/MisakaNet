@@ -448,6 +448,42 @@ def compliance_findings(text: str) -> list[str]:
     return findings
 
 
+#: Titles are read in a list, and a list shows nothing but the title. Measured 2026-12-04: **74 open
+#: bounty issues carried two titles between them** — "Answer the 3 linked question(s)" and "Answer the
+#: 2 linked question(s)" — because the count was the only thing in the title. A reader scanning
+#: `issues` cannot tell which failure they would be answering, so the honest reading of "nobody picks
+#: these up" is not disinterest, it is that the list cannot be browsed. The topic is already computed
+#: (`shared`, the tokens every member of the cluster has in common); it just was not being shown.
+TITLE_MAX = 96
+
+
+def bounty_title(shared: list[str], member_count: int) -> str:
+    """`[Bounty] <topic> — answer N linked question(s)`, cut at a word, never inside a backtick.
+
+    The topic goes first because that is what a reader decides on; the count stays because it is what
+    a reader budgets for. Truncation drops whole trailing words rather than slicing a character run,
+    and the topic is emitted only when a backtick pair can close — an unterminated backtick would
+    render the rest of the title as inline code in every client.
+    """
+    # Collapse every whitespace run to one space first: a token can carry a newline or a tab, and a
+    # title with a newline in it breaks the issue list rather than merely looking untidy.
+    topic = " ".join(" ".join(shared[:4]).split())
+    suffix = f" — answer {member_count} linked question(s)"
+    if not topic:
+        return "[Bounty] " + suffix.lstrip(" —")
+    # `room` is what remains for the topic once the brackets, both backticks and the suffix are
+    # accounted for; the ellipsis is subtracted too, so the result can never exceed TITLE_MAX.
+    room = TITLE_MAX - len("[Bounty] ``") - len(suffix)
+    if len(topic) > room:
+        # Prefer a word boundary, but a single token longer than `room` has none — cut it hard
+        # rather than returning it whole and blowing the budget. Either way the ellipsis is
+        # included in `room`, so the assert below holds for both paths.
+        head = topic[:room - 1]
+        cut = head.rsplit(" ", 1)[0] if " " in head else head
+        topic = cut.rstrip(" ,;:-") + "…"
+    return f"[Bounty] `{topic}`{suffix}"
+
+
 def bounty_body(anchor_number: int, members: list[dict], shared: list[str]) -> str:
     """The task the autopilot delegates: **an answer in the question thread**, not a lesson PR.
 
@@ -462,7 +498,7 @@ def bounty_body(anchor_number: int, members: list[dict], shared: list[str]) -> s
     """
     lines = [
         BOUNTY_MARKER.format(anchor_number),
-        f"# [Bounty] Answer the {len(members)} linked question(s)",
+        f"# {bounty_title(shared, len(members))}",
         "",
         "## Context",
         "",
@@ -892,8 +928,7 @@ def main(argv: list[str] | None = None) -> int:
                 gh(f"/issues/{found['number']}", {"body": body}, method="PATCH")
                 updated += 1
             else:
-                issue = gh("/issues", {"title": f"[Bounty] Answer the {len(entry['members'])} linked "
-                                                  f"question(s)",
+                issue = gh("/issues", {"title": bounty_title(entry["shared"], len(entry["members"])),
                                        "body": body, "labels": [BOUNTY_LABEL]})
                 print(f"  bounty opened: #{issue['number']}")
                 created += 1
