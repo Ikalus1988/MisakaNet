@@ -838,3 +838,125 @@ def test_the_sources_row_names_the_counters_database_and_its_age():
         "rows_total": 1234, "newest_period": DAY, "newest_write": f"{DAY} 06:00:00"})
     assert "`counters` (D1, `misakanet-ops`)" in out
     assert "1234 row(s)" in out
+
+
+# ── the recurrence reading: the KPI of line A, inside panel 3 (2026-12-04) ────────────────────
+#
+# The number itself is defined in `scripts/recurrence_report.py` — the single source of the
+# window, the threshold, the normalization, the shape predicate and the probe exclusion. These
+# tests pin what the *composer* does with it: it reports the rate with its denominators, it keeps
+# a failed read out of the numbers, it withholds prompt-shaped text from a public comment, and it
+# does not call the number a help metric.
+
+#: The recurrence reading, as `scripts/recurrence_report.py` returns it.
+RECURRENCE = {
+    "window_days": 30,
+    "window_start": "2026-09-17",
+    "window_end": DAY,
+    "min_recurring_days": 3,
+    "recurrence": {
+        "distinct_queries": 1043,
+        "recurring_queries": 12,
+        "recurring_same_lesson_pairs": 7,
+        "window_rows": 8410,
+        "unshapeable_rows": 3102,
+        "probe_rows_excluded": 96,
+        "newest": "2026-10-16T09:00:00Z",
+        "rate": 12 / 1043,
+    },
+    "gap_recurrence": {
+        "buckets_total": 1666,
+        "recurring_buckets": 9,
+        "bucket_days": 4000,
+        "newest": DAY,
+        "rate": 9 / 1666,
+    },
+    "recurring": [
+        {"query": "pip install timeout", "days": 46, "lessons": 1},
+        {"query": "database is locked", "days": 28, "lessons": 2},
+        {"query": A_PROMPT, "days": 5, "lessons": 1},
+    ],
+    "probe_client_ids": ["misakanet-ttfb-bench", "misakanet-body-probe"],
+    "probe_client_hints": ["9fa07d12", "7cf36f9a"],
+}
+
+
+def test_the_recurrence_reading_is_in_the_digest_with_its_rate():
+    out = digest(recurrence=RECURRENCE)
+    assert "**recurrence rate = 12 / 1,043 = 1.2%**" in out
+    assert "3 or more distinct days" in out
+    assert "inside the 30 days ending on 2026-10-16" in out
+
+
+def test_the_recurrence_reading_lives_inside_the_helped_panel():
+    out = digest(recurrence=RECURRENCE)
+    panel = out.split("## 3 · Whether it helped")[1].split("## Sources")[0]
+    assert "Failure recurrence" in panel
+    assert "recurrence rate = 12 / 1,043" in panel
+
+
+def test_an_unreadable_recurrence_reading_is_not_a_zero():
+    out = digest(recurrence=None, errors={"recurrence": "wrangler failed"})
+    assert "The recurrence reading could not be read" in out
+    assert "wrangler failed" in out
+    assert "not a rate of zero" in out
+    assert "recurrence rate = 0" not in out
+
+
+def test_the_recurrence_reading_prints_what_it_left_out():
+    """A rate with its denominators: what was counted, what was rejected, what was subtracted."""
+    out = digest(recurrence=RECURRENCE)
+    assert "matched searches in the window: **8,410**" in out
+    assert "rejected by the shape predicate" in out
+    assert "**3,102**" in out
+    assert ("our own probes subtracted by client id (`misakanet-ttfb-bench`, "
+            "`misakanet-body-probe`): **96**") in out
+
+
+def test_the_recurrence_reading_refuses_to_be_a_help_metric():
+    out = digest(recurrence=RECURRENCE)
+    assert "upper bound" in out
+    assert "not** a help metric" in out
+    assert "not** a failure rate" in out
+
+
+def test_the_recurrence_reading_names_where_the_number_is_defined():
+    """One definition, one place: the composer does not carry a second copy of the rules."""
+    out = digest(recurrence=RECURRENCE)
+    assert "scripts/recurrence_report.py" in out
+    assert "single source of this number" in out
+
+
+def test_a_prompt_shaped_recurring_question_is_withheld_from_the_public_comment():
+    out = digest(recurrence=RECURRENCE)
+    assert "<withheld: prompt-like text, not a query>" in out
+    assert A_PROMPT not in out
+
+
+def test_the_sources_table_names_the_recurrence_reading():
+    out = digest(recurrence=RECURRENCE)
+    assert "the recurrence KPI (the same table)" in out
+    assert "read" in out.split("the recurrence KPI (the same table)")[1][:40]
+
+
+def test_the_recurrence_reading_ends_on_the_reported_day(monkeypatch):
+    """The window is the reported day's, not the day the digest happens to be composed."""
+    seen = {}
+
+    def fake_collect(**kwargs):
+        seen.update(kwargs)
+        return {"recurrence": {}}
+
+    monkeypatch.setattr(hr.recurrence_report, "collect", fake_collect)
+    hr.fetch_recurrence("2026-10-16")
+    assert seen["end_day"] == "2026-10-16"
+    assert seen["days"] == hr.recurrence_report.WINDOW_DAYS
+    assert seen["min_days"] == hr.recurrence_report.MIN_RECURRING_DAYS
+
+
+def test_the_composer_does_not_carry_a_second_copy_of_the_recurrence_rules():
+    """The window, the threshold, the predicate and the probe list live in one module."""
+    composer = (REPO / "scripts" / "heartbeat_report.py").read_text(encoding="utf-8")
+    assert "MIN_QUERY_LENGTH" not in composer
+    assert "PROBE_CLIENT_IDS" not in composer
+    assert "recurrence_report.WINDOW_DAYS" in composer

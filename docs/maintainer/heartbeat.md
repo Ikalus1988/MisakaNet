@@ -3,7 +3,10 @@
 One comment per UTC day on the long-lived issue labelled **`heartbeat`**, answering exactly three
 questions about the traffic — **who is calling, what they asked, and whether it helped** — plus a
 fourth panel about the **intake pipeline**: issues in, lessons out, and where the backlog is oldest
-(see [Panel 4](#panel-4--the-pipeline-issues--lessons)). The owner reads one
+(see [Panel 4](#panel-4--the-pipeline-issues--lessons)). Inside the third panel sits the
+**recurrence rate** — the questions that came *back* after the corpus had already answered them —
+which is the KPI of line A and the only number in this digest that tries to answer "did it stick?".
+The owner reads one
 notification and does nothing — there is no vote, no button and no manual dispatch in the loop.
 The point is the frame the project is built on: MisakaNet earns its keep as the owner's own
 cross-agent failure memory, so the numbers that matter are calls, topics, and reuse.
@@ -84,12 +87,14 @@ states that no help number exists, and names the intended next step:
 > **failure recurrence** — a normalized query that comes back on a later day is a signal the
 > earlier answer did not stick.
 
-That signal needs no identifier, no vote and no client change: the `gap` counter already stores
-one row per normalized query per day, and `lesson_usage.query` carries the matched searches with
-their `created_at`. It is **not implemented here**. The open item is a decision, not a blocker:
-which series is authoritative (unanswered `gap` rows or matched searches), what normalization is
-applied to compare two days, and what recurrence threshold is worth reporting. Until that lands,
-the panel stays a retrieval count with the paragraph attached.
+That signal needs no identifier, no vote and no client change: the matched searches carry their
+query text and their `created_at`, so it is observable from what the worker already writes. It is
+**measured now**, in the `### Failure recurrence` section below panel 3: one rate with its
+numerator and denominator, the rows the shape predicate rejected, the rows our own probes were
+subtracted from, and the recurring questions themselves. The number is defined in exactly one
+place — [`scripts/recurrence_report.py`](../../scripts/recurrence_report.py) — and the
+**2026-12-04 裁定** at the end of this section records which series, normalization and threshold
+it uses, and why the series changed.
 
 #### 2026-10-28 决定：复发率的三个决议，以及第一个数字
 
@@ -133,6 +138,57 @@ the panel stays a retrieval count with the paragraph attached.
 #    SELECT query, COUNT(DISTINCT date(created_at)) d FROM lesson_usage
 #      WHERE LENGTH(query) BETWEEN 12 AND 120 AND INSTR(query,char(10))=0
 #      GROUP BY query ORDER BY d DESC
+```
+
+#### 2026-12-04 裁定：复发率只有一个口径（`search_signals`），并接入每日心跳
+
+2026-10-28 那三个决议里，**② 和 ③ 继续有效**；**① 换了序列**，理由是机制与实测，不是偏好。
+本段是状态裁定，上面 2026-10-28 的原文一字未改。
+
+**①（改）权威序列 = `search_signals`（ops 库，命中行 `solved = 1`）**
+
+| | 2026-10-28 选的 `lesson_usage`（serving 库） | 现在选的 `search_signals`（ops 库） |
+|---|---|---|
+| 是不是活表 | 是（worker 一直在写） | 是；主库同名副本 2026-10-26 就停了（#4640/#4696），ops 库才是活的那份 |
+| 能不能说"当时答没答" | 不能：`lesson_usage` 混着 `search`/`no_match`/`get_lesson`/`intent`/`intake_gate` 五种事件 | 能：每行一次检索，带 `solved` 和 `top_id`（给出答案的那一课） |
+| 能不能减掉我们自己的探针 | **不能**：当前 worker 从不写 `lesson_usage.user_agent`（`trackUsage` 只带 `query`），行级没有调用方身份 | **能**：`client_hint` 是客户端 id 的加盐哈希，读侧按名单扣掉 |
+
+第三行是最硬的一条：我们的两个探针（`scripts/bench_ttfb.py`、`scripts/probe_mcp_body.py`）每天问**同一个
+固定问题**，不扣掉的话它们会永远坐在复发清单的第一行——那不是别人的失败，是我们的心跳自己。
+
+**现在的口径（一个数字，代码里只有一处定义）**
+
+- **窗口**：30 天，**结束于被汇报的那一天**（不是读者打开评论的那一天）；
+- **序列**：`search_signals`（ops 库）中 `solved = 1` 的行；
+- **归一化**：`LOWER(TRIM(query))`；
+- **形状谓词**：`12 ≤ length ≤ 120` 且不含换行（这一列在 worker 侧被截到 80 字符，所以真正起作用的是下限）；
+- **阈值**：同一段归一化查询在窗口内出现于 **≥3 个不同日期**；
+- **探针**：读侧按客户端 id 扣掉我们自己的探针，名单在 `scripts/recurrence_report.py` 的
+  `PROBE_CLIENT_IDS`（**待与写入侧名单合并**，写入侧正在另行修复）。面板会把**扣掉的行数**打印出来，
+  所以名单一旦失配是看得见的，不会静默变成"没有污染"。
+
+**口径写在哪儿**：`scripts/recurrence_report.py` 是这个数字的**唯一来源**——窗口、阈值、归一化、形状谓词、
+探针名单全在那儿；`scripts/heartbeat_report.py` 只负责把它渲染成面板 3 里的 `### Failure recurrence`
+一节。2026-11-11 落地的旧脚本口径（7 天窗口、≥2 天、无长度过滤）与 2026-10-28 的旧口径（`lesson_usage`）
+已经合并到上面这一套，**不再有两套口径**。
+
+**面板上会看到什么**：一个带分子分母的比率（`recurrence rate = N / M`）、被形状谓词拒掉的行数、被扣掉的
+探针行数、前 5 条复发问题（公开评论里按 `gap` 同样的规则脱敏），以及一句它**不是**什么：没有标识符时，
+"同一个人又回来了"和"另一个人问了同样的问题"是同一个观测，所以这个率是**上界**；它不是 help 指标，
+也不是失败率——没复发不等于课修好了。
+
+**`gap` 那一路还在，但它是另一个指标**：`scripts/recurrence_report.py` 里仍读 `counters` 的 `gap`
+（同样的窗口、同样的阈值、同样的形状谓词），它回答的是"从未被覆盖的问题"，**不是 KPI**；
+2026-10-28 否掉 `gap` 的理由（客户端把它当垃圾桶）没有因为换序列而失效。
+
+**复现**：
+
+```bash
+# 同一个数字，单独跑（需要 Cloudflare 凭据）
+python3 scripts/recurrence_report.py
+python3 scripts/recurrence_report.py --json     # 机器可读，含复发清单
+# 面板里的那一节（每天自动跑，见 .github/workflows/heartbeat.yml）
+python3 scripts/heartbeat_report.py --fetch --out /tmp/heartbeat.md
 ```
 
 ### Panel 3's vote reading — panel votes vs other votes (#3510)
