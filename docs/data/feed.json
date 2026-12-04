@@ -1,28 +1,21 @@
 {
-  "generated_at": "2026-12-03T15:21:28.941986+00:00",
+  "generated_at": "2026-12-04T04:34:28.852725+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
+      "title": "fix(ci): the auto-merge gate refused a file its own generator writes (#6168)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6182",
+      "timestamp": "2026-12-03T16:14:14Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
       "title": "fix(cindy): a rescue card was labelled a draft because two defaults disagreed about a missing status",
       "url": "https://github.com/Ikalus1988/MisakaNet/pull/6180",
       "timestamp": "2026-12-03T15:21:13Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "fix(redact): the URL rule had no `//` in one copy, so clock times and e-mails were split in half",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6175",
-      "timestamp": "2026-12-03T13:55:43Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "fix(redact): the server's PEM rule could not match an untagged PKCS#8 key",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6166",
-      "timestamp": "2026-12-03T12:22:38Z",
       "source": "github"
     },
     {
@@ -120,16 +113,23 @@
     },
     {
       "type": "merged_pr",
-      "title": "docs(cindy-plugin): the comment said `\\b` becomes the letter `b`, but it becomes U+0008",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6176",
-      "timestamp": "2026-12-03T14:28:04Z",
+      "title": "chore(data): sync lessons.json + refresh feed",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6149",
+      "timestamp": "2026-12-03T19:30:53Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "test(cindy-plugin): 两条 URL 断言改成子串检查，CodeQL 不再把它读成主机匹配",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6165",
-      "timestamp": "2026-12-03T12:27:20Z",
+      "title": "chore: auto-update lessons.json, public counts and generated pages",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6154",
+      "timestamp": "2026-12-03T19:30:50Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "docs(cindy-plugin): the comment said `\\b` becomes the letter `b`, but it becomes U+0008",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6176",
+      "timestamp": "2026-12-03T14:28:04Z",
       "source": "github"
     }
   ]
