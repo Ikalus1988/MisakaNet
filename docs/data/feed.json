@@ -1,21 +1,35 @@
 {
-  "generated_at": "2026-12-04T04:34:28.852725+00:00",
+  "generated_at": "2026-12-04T22:37:04.819803+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "fix(ci): the auto-merge gate refused a file its own generator writes (#6168)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6182",
-      "timestamp": "2026-12-03T16:14:14Z",
+      "title": "feat(heartbeat): the recurrence number gets one definition and a daily reader",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6218",
+      "timestamp": "2026-12-04T19:25:52Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "fix(cindy): a rescue card was labelled a draft because two defaults disagreed about a missing status",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6180",
-      "timestamp": "2026-12-03T15:21:13Z",
+      "title": "feat(intake): a bounty title now names the failure, so the list can be browsed",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6219",
+      "timestamp": "2026-12-04T19:21:44Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "fix(report): the funnel's two new counters cannot carry a decision, so the report says so",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6215",
+      "timestamp": "2026-12-04T18:37:24Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "fix(ci): the required DCO context is a job name, so GitHub writes it",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6213",
+      "timestamp": "2026-12-04T17:43:45Z",
       "source": "github"
     },
     {
@@ -113,23 +127,9 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6149",
-      "timestamp": "2026-12-03T19:30:53Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore: auto-update lessons.json, public counts and generated pages",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6154",
-      "timestamp": "2026-12-03T19:30:50Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "docs(cindy-plugin): the comment said `\\b` becomes the letter `b`, but it becomes U+0008",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6176",
-      "timestamp": "2026-12-03T14:28:04Z",
+      "title": "ci: a daily watch so the portfolio cannot quote a number the corpus outgrew",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6179",
+      "timestamp": "2026-12-04T18:14:36Z",
       "source": "github"
     }
   ]
