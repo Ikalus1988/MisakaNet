@@ -116,6 +116,22 @@ def test_every_probe_identifies_itself_as_the_benchmark():
     assert json_body_matches_length(request, body)
 
 
+def test_the_probe_is_also_named_in_the_header_the_record_carries():
+    """`X-MisakaNet-Client` tags a *counter*; `User-Agent` tags the **row** top-searches groups.
+
+    Measured 2026-12-04: the sample query held 4,315 of a 7-day `top_searches` window whose
+    runner-up had 97 — every row ours, every row anonymous, because this request carried no
+    `User-Agent` at all. A tag that only reaches `search_signals` cannot tell a ranking that
+    our own footsteps are standing on it.
+    """
+    request = bt.request_bytes("misakanet.org", "tools/call", "application/json",
+                               {"name": "misakanet_search", "arguments": {"query": "x"}})
+    assert b"User-Agent: misakanet-ttfb-bench/1.0\r\n" in request
+    # The prefix is load-bearing: the worker's aggregate and the heartbeat both key on it.
+    assert bt.BENCH_CLIENT_ID.startswith("misakanet-"), (
+        "rename this and the probes stop being excludable — the exclusion is a prefix, not a list")
+
+
 def json_body_matches_length(request: bytes, body: bytes) -> bool:
     head = request.split(b"\r\n\r\n", 1)[0].decode()
     for line in head.split("\r\n"):

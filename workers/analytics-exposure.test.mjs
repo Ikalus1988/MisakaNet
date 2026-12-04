@@ -28,8 +28,17 @@ const PROMPT = 'What supported method reloads MCP configuration in an already-ru
 
 /** Minimal D1 stand-in: answers the five analytics queries and the counter reads, nothing else. */
 function createD1() {
+  // A row our own probes wrote, present **only** when the query does not filter it. That is the
+  // assertion: a ranking that forgets the exclusion starts showing `wsl2 landlock 文件系统沙箱`
+  // at the top again, the shape measured on 2026-12-04 (4,315 of a 7-day window, runner-up 97).
+  const PROBE_QUERY = 'wsl2 landlock 文件系统沙箱';
   const rowsFor = (sql) => {
-    if (/event='search'/.test(sql)) return [{ query: 'pip install timeout corporate proxy', n: 159 }];
+    const filtersProbes = /NOT LIKE 'misakanet-%'/.test(sql);
+    if (/event='search'/.test(sql)) {
+      return filtersProbes
+        ? [{ query: 'pip install timeout corporate proxy', n: 159 }]
+        : [{ query: PROBE_QUERY, n: 4315 }, { query: 'pip install timeout corporate proxy', n: 159 }];
+    }
     if (/event='get_lesson'/.test(sql)) return [{ lesson_id: 'lessons/contrib/pip-install-proxy-timeout.md', n: 67 }];
     if (/event='no_match'/.test(sql)) return [{ query: PROMPT, n: 15 }];
     if (/event='intent'/.test(sql)) return [{ intent: 'reload-mcp-config', n: 4 }];
@@ -87,6 +96,15 @@ test('anonymous analytics keep the aggregate and withhold the words', async () =
   const long = 'x'.repeat(500);
   assert.ok(body.top_searches.every(row => row.query.length <= 120), JSON.stringify(body.top_searches));
   assert.ok(long.length > 120, 'the fixture must be longer than the bound for this test to mean anything');
+});
+
+test('our own probes are not in the ranking they would otherwise dominate', async () => {
+  // The fixture answers with the probe's query at 4,315 when the SQL does not filter `misakanet-`
+  // User-Agents, so this fails on a regression rather than on a remembered constant.
+  const { body } = await get(createEnv(), '/api/analytics');
+  assert.ok(!body.top_searches.some(row => row.query === 'wsl2 landlock 文件系统沙箱'),
+    `our own probes took the top of top_searches: ${JSON.stringify(body.top_searches)}`);
+  assert.equal(body.top_searches[0].query, 'pip install timeout corporate proxy');
 });
 
 test('the maintainer token still gets the full breakdown', async () => {

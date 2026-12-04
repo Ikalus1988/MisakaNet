@@ -97,6 +97,11 @@ def request_bytes(host: str, method: str, accept: str, params: dict | None = Non
         f"POST /mcp HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/json\r\n"
         f"Accept: {accept}\r\nMCP-Protocol-Version: 2025-06-18\r\nOrigin: https://misakanet.org\r\n"
         f"X-MisakaNet-Client: {CLIENT_ID}\r\n"
+        # `lesson_usage.user_agent` — the column `/api/analytics` groups top searches by — comes
+        # from this header, and these probes sent none: every run was indistinguishable from a
+        # stranger searching the sample query. The `misakanet-` prefix is what the heartbeat
+        # (`SELF_PRODUCED_PREFIXES`) and the worker's aggregate read; keep it on rename.
+        f"User-Agent: {CLIENT_ID}/1.0\r\n"
         f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n"
     )
     return head.encode() + body

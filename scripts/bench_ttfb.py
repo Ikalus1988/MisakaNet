@@ -83,6 +83,15 @@ def request_bytes(host: str, method: str, accept: str, params: dict | None = Non
         f"POST /mcp HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/json\r\n"
         f"Accept: {accept}\r\nMCP-Protocol-Version: 2025-06-18\r\nOrigin: https://misakanet.org\r\n"
         f"X-MisakaNet-Client: {BENCH_CLIENT_ID}\r\n"
+        # The same name in the header a *record* carries, not only the one a counter carries.
+        # `X-MisakaNet-Client` lands in `search_signals.client_hint`; `lesson_usage.user_agent` —
+        # the column `/api/analytics` groups top searches by — is written from this header, and
+        # these probes sent none, so every run appeared as an anonymous caller searching
+        # `wsl2 landlock 文件系统沙箱`. Measured 2026-12-04: that one query held 4,315 of the
+        # 7-day top-searches window. The `misakanet-` prefix is the convention the heartbeat
+        # already reads (`SELF_PRODUCED_PREFIXES`) and the worker's aggregate now filters on it,
+        # so keep the prefix if this constant is ever renamed.
+        f"User-Agent: {BENCH_CLIENT_ID}/1.0\r\n"
         f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n"
     )
     return head.encode() + body

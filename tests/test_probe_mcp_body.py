@@ -117,6 +117,12 @@ def test_the_request_asks_for_one_protocol_version_and_names_its_client():
     assert b"Accept: application/json, text/event-stream" in head
     assert b"MCP-Protocol-Version: 2025-06-18" in head
     assert b"X-MisakaNet-Client: misakanet-body-probe" in head
+    # The `User-Agent` is what `lesson_usage.user_agent` stores, and that column is what
+    # `/api/analytics` groups `top_searches` by — without it this probe's every run looks like an
+    # anonymous stranger asking the sample question (measured 2026-12-04: 2,696 such rows).
+    assert b"User-Agent: misakanet-body-probe/1.0" in head
+    assert pmb.CLIENT_ID.startswith("misakanet-"), (
+        "the worker's exclusion is a prefix, not a list — a rename without it silently stops working")
     assert f"Content-Length: {len(body)}".encode() in head
     assert b'"method": "tools/call"' in body
 
