@@ -65,6 +65,44 @@ const KEEPALIVE_ENDPOINTS = [
 const KEEPALIVE_FAIL_KEY = "keepalive:fail-count";
 const KEEPALIVE_FAIL_ALERT_AFTER = 3;
 
+// ── The monitoring stack's own traffic ─────────────────────────────────────────────────────────────
+//
+// `scripts/bench_ttfb.py` (time to first byte) and `scripts/probe_mcp_body.py` (body
+// completeness) send `X-MisakaNet-Client: misakanet-ttfb-bench` / `misakanet-body-probe` on every
+// request, and both ask the same real question — "wsl2 landlock 文件系统沙箱" — because a probe
+// needs a query whose answer it knows. They measure the service; they are not a human need.
+//
+// Measured 2026-12-04: that one probe query was the **top search of the month** (4,327 of them) in
+// `lesson_usage`, and the same rows were the recurrence sample `scripts/recurrence_report.py`
+// reads — so the monitoring stack was both out-voting the users and polluting the KPI that says
+// what people keep asking for.
+//
+// An explicit list of ids, not a fuzzy match, on purpose. The alternative — recognising the *query
+// text* — would silently drop a real user's identical query, which is the shape this repository has
+// refused before: the intake side has the same problem and solves it with `PROBE_DECLARATIONS`
+// (below), where every marker is anchored to a probe **word** for exactly that reason, and where
+// the principle is the one used here: *the tell is the declaration, not a guess about intent*.
+//
+// Not to be confused with `PROBE_DECLARATIONS`: that one reads the words of an intake, this one
+// reads the identity a request declares. The declaration is self-declared, so a caller could claim a
+// probe's id — which only ever removes that caller from the demand statistics and fabricates
+// nothing, so the direction of the mistake is safe.
+const PROBE_CLIENT_IDS = Object.freeze([
+  "misakanet-ttfb-bench",   // scripts/bench_ttfb.py — time to first byte
+  "misakanet-body-probe",   // scripts/probe_mcp_body.py — body completeness
+]);
+
+/**
+ * True when this request is one of our own monitoring probes (see `PROBE_CLIENT_IDS`).
+ *
+ * An anonymous request cannot be told apart from a probe that forgot to identify itself; that is the
+ * accepted limit of this rule, and the reason it is a list of declared ids rather than a heuristic.
+ */
+function isProbeClient(clientId) {
+  const id = String(clientId || "").trim();
+  return id !== "" && PROBE_CLIENT_IDS.includes(id);
+}
+
 // Read-path trust boundary (L3 in docs/agents/content-injection-defense.md).
 // Lessons and answered questions are contributed text that an agent is about to
 // read into its own context; instruction-shaped content in that text is aimed at
@@ -4783,8 +4821,11 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
   // searching could spend the day's distinct-key budget that registration needs. With D1
   // it is a row (scope='gap', bucket=query, period=day) and the increment is atomic.
   // The KV path stays for a deployment without the binding, cap included.
-  async function logSearchGap(env, query, source) {
+  async function logSearchGap(env, query, source, clientId = "") {
     try {
+      // A probe's miss is not a knowledge gap. The gap counter answers "what do people still not
+      // find", and the probe's answer is known before it asks (see `PROBE_CLIENT_IDS`).
+      if (isProbeClient(clientId)) return;
       if (!env.MISAKANET_KV) return;
       const normalized = query.toLowerCase().trim();
       const day = new Date().toISOString().slice(0, 10);
@@ -4827,8 +4868,12 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     return m ? `${m[1]}::/32` : "0.0.0.0";
   }
 
-  async function trackUsage(env, ctx, event, fields = {}) {
+  async function trackUsage(env, ctx, event, fields = {}, clientId = "") {
     try {
+      // `lesson_usage` is where the demand statistics are read from — the top searches, the
+      // retrievals per day, the vote ratio. A probe's own traffic is not demand (see
+      // `PROBE_CLIENT_IDS`).
+      if (isProbeClient(clientId)) return;
       const d1 = d1Binding(env);
       if (!d1) return;
       const ip = anonymizeIp(fields.ip || clientIp || "unknown");
@@ -5014,19 +5059,19 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       // response (today's gap records were only "eventually" written by luck), and
       // `waitUntil` also makes the work awaitable in tests, which is how a latent
       // race in the gap test surfaced on 2026-09-12.
-      const gapWork = logSearchGap(env, args.query, source).catch(() => {});
+      const gapWork = logSearchGap(env, args.query, source, args.client_id).catch(() => {});
       if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(gapWork);
       // PRD ④ #1357: record knowledge-gap events for analytics.
-      if (ctx) ctx.waitUntil(trackUsage(env, ctx, "no_match", { query: args.query }));
+      if (ctx) ctx.waitUntil(trackUsage(env, ctx, "no_match", { query: args.query }, args.client_id));
     } else if (results && results.length > 0) {
-      if (ctx) ctx.waitUntil(trackUsage(env, ctx, "search", { query: args.query }));
+      if (ctx) ctx.waitUntil(trackUsage(env, ctx, "search", { query: args.query }, args.client_id));
     }
 
     // Coogen borrow (Phase 2): ?intent= instrumentation — id-only, opt-in,
     // invalid values silently dropped. Recorded as its own analytics event so
     // "what users come to do" aggregates without touching business logic.
     const intent = normalizeIntent(args.intent);
-    if (intent && ctx) ctx.waitUntil(trackUsage(env, ctx, "intent", { query: intent }));
+    if (intent && ctx) ctx.waitUntil(trackUsage(env, ctx, "intent", { query: intent }, args.client_id));
 
     // Content-level suspicion scan — computed on the FULL result objects, before
     // progressive disclosure trims fields (compact drops description/body, which is
@@ -5112,7 +5157,12 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     //
     // Fire-and-forget through `waitUntil`, the same discipline as `trackUsage`/
     // `recordSearchSignal` below: telemetry must not be able to change, delay, or break the answer.
-    if (ctx) ctx.waitUntil(
+    //
+    // A monitoring probe is not a first-time user journey — it never registers — so counting its
+    // searches here would make the funnel's `search/register` ratio a measurement of the monitoring
+    // stack (see `PROBE_CLIENT_IDS`). The service-side latency of the same request is still
+    // recorded below, in the Analytics Engine point, which is where the availability picture lives.
+    if (ctx && !isProbeClient(args.client_id)) ctx.waitUntil(
       bumpCounter(env, "funnel", "search", new Date().toISOString().slice(0, 10), 1).catch(() => {}),
     );
 
@@ -5143,6 +5193,9 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
         // arrives from a header too (X-MisakaNet-Client), so this works for readers who never
         // registered — which is the point of the 2026-09-18 read-policy change.
         clientHint: args.client_id ? dedupKey(env, args.client_id) : "",
+        // The id itself, so the writer can tell our own probes from a real client's request (see
+        // `PROBE_CLIENT_IDS`). It is not stored: the row above holds only the hash.
+        clientId: args.client_id || "",
         // Self-declared and optional (2026-09-18): the installer knows the OS and the
         // assistant; a client that sends none of this is still served.
         agent: args.agent || "", version: args.client_version || "", os: args.os || "",
@@ -5200,6 +5253,9 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       domain: args.domain,
       latencyMs: Date.now() - searchStartedAt,
       clientHint: args.client_id ? dedupKey(env, args.client_id) : "",
+      // The id itself, so the writer can tell our own probes from a real client's request (see
+      // `PROBE_CLIENT_IDS`). It is not stored: the row above holds only the hash.
+      clientId: args.client_id || "",
       // Self-declared and optional (2026-09-18): the installer knows the OS and the
       // assistant; a client that sends none of this is still served.
       agent: args.agent || "", version: args.client_version || "", os: args.os || "",
@@ -5243,7 +5299,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       if (ctx) ctx.waitUntil(trackUsage(env, ctx, "get_lesson", {
         lesson_id: lesson?.path || args.id || args.path || "",
         domain: lesson?.domain || "",
-      }));
+      }, args.client_id));
       const aura = await getIdentityAura(env, authToken);
       // Content-level check on the fetched body (see the search path above): the
       // response already carries the generic trust_notice, but when *this* lesson
@@ -5600,7 +5656,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     // Recorded before dedup so even duplicate submissions count toward
     // "what users come to do"; never affects the intake outcome.
     const intent = normalizeIntent(args.intent);
-    if (intent && ctx) ctx.waitUntil(trackUsage(env, ctx, "intent", { query: intent }));
+    if (intent && ctx) ctx.waitUntil(trackUsage(env, ctx, "intent", { query: intent }, args.client_id));
 
     // Kind whitelist — question is for asking help about a knowledge gap.
     if (args.kind && !INTAKE_KINDS.includes(args.kind)) {
@@ -5987,7 +6043,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
         if (ctx) {
           ctx.waitUntil(trackUsage(env, ctx, "intake_gate", {
             disposition: attention.disposition, closed: String(closed),
-          }));
+          }, args.client_id));
         }
       }
       if (intakeNode) {
@@ -8771,8 +8827,21 @@ function latencyValue(value) {
 async function recordSearchSignal(env, {
   solved, query, topId, resultCount, domain,
   clientHint = "", agent = "", version = "", os = "", latencyMs = null,
+  clientId = "",
 } = {}) {
   try {
+    // `search_signals` is two things at once, and neither of them is a probe:
+    //
+    // * the **recurrence sample** `scripts/recurrence_report.py` reads — "what do people keep
+    //   asking for", and a probe asks the same question on a schedule, which is exactly the shape
+    //   that inflates a recurrence rate;
+    // * the **E4 evidence table** — `misakanet_me_events` counts distinct `client_hint`s per
+    //   lesson, so a probe's row would manufacture evidence that a lesson is reused.
+    //
+    // The service-side latency of the same request is not lost: it is in the Analytics Engine point
+    // (and the probe measures TTFB from its own side), which is the channel the availability
+    // picture is read from. See `PROBE_CLIENT_IDS`.
+    if (isProbeClient(clientId)) return null;
     // Kill switch: `MISAKANET_SEARCH_SIGNALS=0` stops recording without a
     // redeploy (the search path itself is unaffected — see the rollback section
     // of docs/maintainer/search-metrics.md).
@@ -12336,6 +12405,12 @@ export {
   autoCloseIssue,
   mentionsSubject,
   PROBE_DECLARATIONS,
+  // Exported for workers/probe-traffic-excluded.test.mjs: the list of client ids our own
+  // monitoring probes declare, and the predicate that recognises them. The test asserts the
+  // behaviour end to end (a probe's search writes no demand telemetry) and cross-checks the list
+  // against the ids the probe scripts actually send, so the two cannot drift apart.
+  PROBE_CLIENT_IDS,
+  isProbeClient,
   OFF_TOPIC_SUBJECTS,
   SELF_REFERENTIAL,
   legacyCounterKey,
