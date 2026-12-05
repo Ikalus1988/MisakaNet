@@ -1,35 +1,21 @@
 {
-  "generated_at": "2026-12-04T22:37:04.819803+00:00",
+  "generated_at": "2026-12-05T08:03:22.376464+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "feat(heartbeat): the recurrence number gets one definition and a daily reader",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6218",
-      "timestamp": "2026-12-04T19:25:52Z",
+      "title": "fix(analytics): our own probes were the top search of the month, and the recurrence sample",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6217",
+      "timestamp": "2026-12-05T05:03:37Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "feat(intake): a bounty title now names the failure, so the list can be browsed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6219",
-      "timestamp": "2026-12-04T19:21:44Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "fix(report): the funnel's two new counters cannot carry a decision, so the report says so",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6215",
-      "timestamp": "2026-12-04T18:37:24Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "fix(ci): the required DCO context is a job name, so GitHub writes it",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6213",
-      "timestamp": "2026-12-04T17:43:45Z",
+      "title": "feat(seo): the sitemap says when a page last changed, and only when it knows",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6216",
+      "timestamp": "2026-12-05T04:58:01Z",
       "source": "github"
     },
     {
@@ -127,9 +113,23 @@
     },
     {
       "type": "merged_pr",
-      "title": "ci: a daily watch so the portfolio cannot quote a number the corpus outgrew",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6179",
-      "timestamp": "2026-12-04T18:14:36Z",
+      "title": "docs(handoff): vol 55 records how it landed, not what was true the minute it did",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6240",
+      "timestamp": "2026-12-05T06:47:48Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "docs(handoff): vol 55 — one failing check that looked like one fault was three",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6239",
+      "timestamp": "2026-12-05T06:18:36Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "chore(data): sync lessons.json + refresh feed",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6209",
+      "timestamp": "2026-12-04T22:54:01Z",
       "source": "github"
     }
   ]
