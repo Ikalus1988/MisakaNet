@@ -17,7 +17,9 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT))  # audit T2.5: import misakanet.lesson_index
+sys.path.insert(0, str(REPO_ROOT))
+
+from scripts.write_if_changed import write_if_changed  # noqa: E402 — needs REPO_ROOT on the path  # audit T2.5: import misakanet.lesson_index
 LESSONS_DIR = REPO_ROOT / "lessons"
 DEFAULT_OUTPUT = REPO_ROOT / "data" / "okf"
 
@@ -379,7 +381,8 @@ def main():
                   file=sys.stderr)
             sys.exit(1)
 
-    output_file.write_text(serialise(okf_records, args.format), encoding="utf-8")
+    # Compared before writing: an unchanged corpus must not dirty the tree (2026-12-05).
+    write_if_changed(output_file, serialise(okf_records, args.format))
 
     # Summary
     print(f"Exported {len(okf_records)} lessons to {output_file}")

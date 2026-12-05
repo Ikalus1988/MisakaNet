@@ -17,6 +17,9 @@ import argparse
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from scripts.write_if_changed import write_if_changed  # noqa: E402
+
 REPO = Path(__file__).resolve().parent.parent
 LESSONS_DIR = REPO / "lessons"
 INDEX_PATH = LESSONS_DIR / "index.md"
@@ -103,7 +106,10 @@ def _scan_lessons() -> list[dict]:
             rel = md.relative_to(LESSONS_DIR)
             entries.append(
                 {
-                    "path": str(rel),
+                    # `as_posix()`: this string becomes a **URL** in `lessons/index.md`. On Windows
+                    # `str(Path)` yields `contrib\x.md`, which renders as a broken link and made the
+                    # regenerated index differ from the committed one on every line (2026-12-05).
+                    "path": rel.as_posix(),
                     "title": str(title),
                     "domain": str(domain),
                     "tags": [str(t) for t in tags],
@@ -222,7 +228,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     # Rebuild mode
-    INDEX_PATH.write_text(new_content, encoding="utf-8")
+    # Compared before writing: an unchanged corpus must not dirty the tree (2026-12-05).
+    write_if_changed(INDEX_PATH, new_content)
     entry_count = len(_scan_lessons())
     print(f"✅ Rebuilt lessons/index.md ({entry_count} entries)")
     return 0

@@ -1,5 +1,5 @@
 ---
-title: cc-connect Feishu bot complete setup guide
+title: "Placeholder docs for a cc-connect Feishu bridge cause failed installs and duplicate lessons"
 domain: feishu
 tags:
 - feishu
@@ -15,7 +15,7 @@ updated: '2026-07-21'
 source: bootstrap
 confidence: 0.95
 summary_plain: "Agents need a complete, copy-pasteable path to connect coding agents to Feishu (Lark) via **cc-connect**."
-trigger: "cc-connect Feishu bot complete setup guide. Agents need a complete, copy-pasteable path to connect coding agents to Feishu (Lark)…"
+trigger: "Docs with placeholder bridge tool names cause failed Feishu installs and duplicate lessons; a copy-pasteable cc-connect path is what stops both."
 ---
 
 <!-- provenance:

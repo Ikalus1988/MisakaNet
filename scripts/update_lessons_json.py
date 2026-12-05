@@ -149,6 +149,34 @@ def atomic_write(target: Path, payload: "str | bytes") -> None:
     no content change at all, which is what made it hard to diagnose from the log.
     """
     target.parent.mkdir(parents=True, exist_ok=True)
+
+    # A write that would not change anything is skipped (2026-12-05).
+    #
+    # "Would not change" is judged in the *file's own* line endings, not the payload's. The payload
+    # is LF; the checkout may be LF (`core.autocrlf=false`) or CRLF (`=true`, which is what
+    # `git clone` selects on Windows even when the source repository says false — measured here).
+    # Comparing raw strings across those two settings reports a difference that `git diff` does not,
+    # which is the whole defect. So: read what is there, translate the payload to match it, compare.
+    existing: "str | None" = None
+    if target.exists() and not isinstance(payload, bytes):
+        try:
+            with open(target, "r", encoding="utf-8", newline="") as probe:
+                existing = probe.read()
+        except (OSError, UnicodeDecodeError):
+            existing = None
+    if existing is not None:
+        payload = payload.replace("\r\n", "\n")          # normalise the payload to LF first
+        if existing.count("\r\n") > existing.count("\n") // 2:
+            payload = payload.replace("\n", "\r\n")      # a CRLF checkout keeps CRLF
+        if existing == payload:
+            return
+    elif isinstance(payload, bytes) and target.exists():
+        try:
+            if target.read_bytes() == payload:
+                return
+        except OSError:
+            pass
+
     # mkstemp creates 0600; a tracked file that is rewritten must not silently become private.
     mode = target.stat().st_mode & 0o777 if target.exists() else None
     fd, tmp_name = tempfile.mkstemp(
@@ -166,7 +194,15 @@ def atomic_write(target: Path, payload: "str | bytes") -> None:
         if isinstance(payload, bytes):
             handle = os.fdopen(fd, "wb")
         else:
-            handle = os.fdopen(fd, "w", encoding="utf-8", newline=None)
+            # `newline=""` writes the payload's own line endings *without translating them*.
+            #
+            # The payload's endings were already matched to the checkout above, so this is the only
+            # setting that does what was decided. `newline=None` (the previous choice) translated
+            # LF to CRLF on Windows regardless of what the checkout held: on an
+            # `core.autocrlf=false` tree — where the index and the working tree are both LF —
+            # every run rewrote `data/lessons.json` as CRLF, **39,203 changed lines with zero
+            # content difference**. It was invisible in review because `git diff` shows the file.
+            handle = os.fdopen(fd, "w", encoding="utf-8", newline="")
         with handle:
             handle.write(payload)
             handle.flush()

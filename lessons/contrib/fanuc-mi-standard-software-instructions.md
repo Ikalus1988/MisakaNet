@@ -1,5 +1,5 @@
 ---
-title: FANUC MI Standard Software — Complete Instruction Reference (MI01-MI22)
+title: "MI Standard module parameters are undocumented per instruction, so PLC and weld calls are copied by guesswork"
 domain: fanuc
 tags:
 - mi-standard
@@ -23,7 +23,7 @@ provenance:
   merged_at: "2026-08-23"
   evidence: "post-publication"
 summary_plain: "MI Standard Software is a comprehensive instruction library for automotive FANUC robots, covering PLC communication…"
-trigger: "FANUC MI Standard Software — Complete Instruction Reference (MI01-MI22). MI Standard Software is a comprehensive instruction library for automotive FANUC…"
+trigger: "MI Standard module parameters are not documented per instruction, so PLC, spot-weld and stud-weld calls get copied by guesswork between cells."
 ---
 
 ## Problem
