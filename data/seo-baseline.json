@@ -7,19 +7,22 @@
     "`scripts/seo_watch.py` opens one issue when `measured_on` is older than `check_interval_days`."
   ],
   "property": "https://misakanet.org/",
-  "measured_on": "2026-11-23",
+  "measured_on": "2026-11-30",
   "check_interval_days": 7,
-  "indexed": 555,
-  "not_indexed": 371,
+  "indexed": 692,
+  "not_indexed": 639,
   "not_indexed_breakdown": {
-    "crawled_not_indexed": 154,
-    "page_with_redirect": 185,
+    "crawled_not_indexed": 406,
+    "page_with_redirect": 186,
     "not_found_404": 16,
     "excluded_by_robots_txt": 10,
     "soft_404": 3,
-    "other": 3
+    "other": 18
   },
-  "previous": null,
+  "previous": {
+    "measured_on": "2026-11-23",
+    "crawled_not_indexed": 154
+  },
   "_crawled_not_indexed_context": [
     "154 is the number #5971 was built to move: 1199 pages existed with no links between them, so a",
     "crawler that reached one page could not reach the corpus. #5971 merged 2026-11-29 (related",
