@@ -107,7 +107,13 @@ SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 
 
 def get_local_tools() -> list[str]:
-    """Extract tool names from register-proxy-sw.js MCP_TOOLS definition."""
+    """Extract tool names from register-proxy-sw.js MCP_TOOLS definition — **bare**, no prefix.
+
+    The contract is the suffix: `tests/test_glama_listing_metadata.py::_worker_tools()` re-adds
+    `misakanet_`. Changing it here to a qualified name double-prefixed every caller (measured
+    2026-12-05: `misakanet_misakanet_register`), so the qualification happens at the call sites
+    that compare against a listing, not in this reader.
+    """
     text = WORKER.read_text(encoding="utf-8")
     return re.findall(r'name:\s*"misakanet_(\w+)"', text)
 
@@ -370,11 +376,27 @@ def get_glama_listing() -> dict:
 # ── deciding ──────────────────────────────────────────────────────────────────────────────────
 
 
-def compare(local_tools: list[str], declared_version: str, listing: dict) -> dict:
+def compare(local_tools: list[str], declared_version: str, listing: dict,
+            stdio_tools: list[str] | None = None) -> dict:
     """Compare what we publish with what the listing says. Pure.
 
     Returns `{"outcome": "match"|"mismatch"|"cannot-answer", ...}`. The three outcomes are
     the whole point: a probe that could not answer must never answer "the listing is wrong".
+
+    Two surfaces, one package (2026-12-05)
+    --------------------------------------
+    This repository ships a **worker** (`workers/register-proxy-sw.js`, 8 tools, served at
+    `https://misakanet.org/mcp`) and a **stdio server** (`misakanet/server/tools.py`, 11 tools,
+    started by the Dockerfile). `server.json` declares both.
+
+    Glama builds and introspects the Dockerfile, so a listing produced from this repository
+    describes the **stdio** surface. Comparing it against the worker — which is what this
+    function did until 2026-12-05 — reported a permanent mismatch for a listing that was
+    correct: three of the stdio server's tools do not exist in the worker, by design.
+
+    So the listing is judged against **either** surface, and it has to match one of them
+    exactly. A listing that is a blend of both is still drift — that is the shape the original
+    alert (#3323) was about, and it stays reported.
     """
     advertised = list(listing.get("tools") or [])
     advertised_version = listing.get("version")
@@ -387,11 +409,26 @@ def compare(local_tools: list[str], declared_version: str, listing: dict) -> dic
             "stale_on_glama": [],
             "missing_from_glama": [],
             "version_ok": False,
+            "matched_surface": None,
         }
 
     missing_core = [tool for tool in EXPECTED_CORE_TOOLS if tool not in advertised]
-    local_set = set(local_tools)
     advertised_set = set(advertised)
+
+    #: The surfaces this repository can legitimately be described as. The worker is what a remote
+    #: client reaches; the stdio server is what the Dockerfile starts (and therefore what a
+    #: build-from-repository listing introspects).
+    surfaces: list[tuple[str, set[str]]] = [("worker", set(local_tools))]
+    if stdio_tools:
+        surfaces.append(("stdio", set(stdio_tools)))
+
+    matched_surface = next(
+        (name for name, tools in surfaces if tools == advertised_set), None)
+
+    # The closest surface decides *what the difference is called*, even when none matches: a
+    # listing that is the stdio set plus one stale name is stdio drift, not worker drift.
+    closest = max(surfaces, key=lambda pair: len(pair[1] & advertised_set))
+    local_set = closest[1]
     stale_tools = sorted(advertised_set - local_set)
     new_tools = sorted(local_set - advertised_set)
 
@@ -406,13 +443,14 @@ def compare(local_tools: list[str], declared_version: str, listing: dict) -> dic
             "stale_on_glama": stale_tools,
             "missing_from_glama": new_tools,
             "version_ok": False,
+            "matched_surface": matched_surface,
         }
 
     # The listing may carry a version *newer* than ours — that is fine, it means it saw a
     # release we have not published yet. Older is drift: the listing is behind the repository.
     version_ok = published >= declared
 
-    drifted = bool(missing_core or stale_tools or new_tools) or not version_ok
+    drifted = (matched_surface is None) or bool(missing_core) or not version_ok
     return {
         "outcome": "mismatch" if drifted else "match",
         "reason": None,
@@ -420,6 +458,8 @@ def compare(local_tools: list[str], declared_version: str, listing: dict) -> dic
         "stale_on_glama": stale_tools,
         "missing_from_glama": new_tools,
         "version_ok": version_ok,
+        "matched_surface": matched_surface,
+        "closest_surface": closest[0],
     }
 
 
@@ -436,11 +476,10 @@ def main(argv: list[str] | None = None, listing: dict | None = None) -> int:
 
     local_tools = [f"misakanet_{suffix}" for suffix in get_local_tools()]
     declared_version = get_declared_version()
+    stdio_tools = get_stdio_tools()
     if listing is None:
         listing = get_glama_listing()
-    verdict = compare(local_tools, declared_version, listing)
-
-    stdio_tools = get_stdio_tools()
+    verdict = compare(local_tools, declared_version, listing, stdio_tools)
     # The names the listing advertises but the hosted worker does not serve are, in this
     # repository, the stdio server's tools: the listing is an introspection of what the
     # Dockerfile starts. Saying so is the difference between "the listing is broken" and "the
@@ -469,6 +508,8 @@ def main(argv: list[str] | None = None, listing: dict | None = None) -> int:
         "glama_scored_at": listing.get("scored_at"),
         "glama_error": listing.get("error"),
         "glama_source": listing.get("source"),
+        "matched_surface": verdict.get("matched_surface"),
+        "closest_surface": verdict.get("closest_surface"),
         "healthy": verdict["outcome"] == "match",
     }
 
@@ -505,9 +546,14 @@ def main(argv: list[str] | None = None, listing: dict | None = None) -> int:
             print(f"Version drift: Glama publishes {result['glama_version']}, "
                   f"this repository declares {declared_version}")
         if verdict["outcome"] == "match":
-            print("✅ Glama listing matches what this repository publishes")
+            print(f"✅ Glama listing matches the {result['matched_surface']} surface")
         elif verdict["outcome"] == "mismatch":
-            print("❌ Glama listing does not match what this repository publishes")
+            if result["matched_surface"] is None:
+                print(f"❌ Glama listing matches neither surface (closest: "
+                      f"{result['closest_surface']})")
+            else:
+                print(f"❌ Glama tools match the {result['matched_surface']} surface, but something "
+                      f"else does not")
         else:
             print("⚠️  The probe could not answer — Glama was not asked, so nothing is claimed")
 

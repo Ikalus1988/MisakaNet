@@ -441,15 +441,28 @@ def test_a_matching_listing_exits_zero(capsys):
 
 
 def test_a_listing_that_advertises_a_tool_the_worker_does_not_serve_exits_one(capsys):
+    """A listing that is neither surface exactly is drift, and it exits 1.
+
+    Before 2026-12-05 this compared against the worker only, so any listing that described the
+    stdio surface was reported as drift — and the real listing does describe the stdio surface
+    (`server.json` publishes both, and Glama introspects the Dockerfile). The shape this test
+    builds is a **blend**: the worker's eight tools plus one that only the stdio server has. No
+    surface is that set, which is the case that must stay reported.
+    """
     probe = _load_probe()
     tools = sorted(set(_worker_tools()) | {"misakanet_usage_status"})
     listing = _listing(tools, probe.get_declared_version())
 
-    verdict = probe.compare(_worker_tools(), probe.get_declared_version(), listing)
+    verdict = probe.compare(_worker_tools(), probe.get_declared_version(), listing,
+                            probe.get_stdio_tools())
     assert verdict["outcome"] == "mismatch", verdict
-    assert verdict["stale_on_glama"] == ["misakanet_usage_status"], verdict
+    assert verdict["matched_surface"] is None, (
+        f"a blend of both surfaces is not a match: {verdict}")
+    # The difference is named against the *closest* surface, which for this blend is stdio.
+    assert verdict["closest_surface"] == "stdio", verdict
+    assert "misakanet_memory_context" in verdict["missing_from_glama"], verdict
     assert probe.main([], listing=listing) == 1
-    assert "Stale on Glama" in capsys.readouterr().out
+    assert "matches neither surface" in capsys.readouterr().out
 
 
 def test_a_listing_that_is_missing_a_core_tool_exits_one():
@@ -632,3 +645,46 @@ def test_the_page_parser_reports_an_unreadable_page_instead_of_an_empty_tool_lis
     answer = probe.listing_from_page("<html><body>nothing here</body></html>")
     assert answer["tools"] == [], answer
     assert answer["error"], "an unreadable page must carry a reason"
+
+
+def test_a_listing_that_describes_the_stdio_surface_is_a_match(capsys):
+    """Glama introspects the Dockerfile, so the stdio surface is a correct listing (2026-12-05).
+
+    This repository ships two surfaces: the worker (`workers/register-proxy-sw.js`, 8 tools,
+    served at `/mcp`) and the stdio server (`misakanet/server/tools.py`, 11 tools, started by the
+    `Dockerfile`). `server.json` declares both. Glama builds and introspects the Dockerfile, so a
+    listing produced from this repository describes the **stdio** surface.
+
+    Until this change `compare()` only knew the worker, so the real listing — correct for the
+    surface it describes — reported as a permanent mismatch against a set it was never meant to
+    equal. That is how #3323/#3644 stayed open for 51 days behind a monitor that ran daily.
+
+    Proved both ways: the same tools under the *wrong* surface flag are still drift, and the
+    function needs the stdio list to be able to say so.
+    """
+    probe = _load_probe()
+    stdio = probe.get_stdio_tools()
+    listing = _listing(stdio, probe.get_declared_version())
+
+    verdict = probe.compare(_worker_tools(), probe.get_declared_version(), listing, stdio)
+    assert verdict["outcome"] == "match", verdict
+    assert verdict["matched_surface"] == "stdio", verdict
+    assert probe.main([], listing=listing) == 0
+    assert "matches the stdio surface" in capsys.readouterr().out
+
+    # Without the stdio list the same listing is drift — the surface has to be declared, it is
+    # not inferred from which set happens to be closer.
+    absent = probe.compare(_worker_tools(), probe.get_declared_version(), listing)
+    assert absent["outcome"] == "mismatch", absent
+    assert absent["matched_surface"] is None, absent
+
+
+def test_the_two_surfaces_really_differ_so_this_test_means_something():
+    """Guard the guard: if the surfaces were the same set, the test above would pass vacuously."""
+    probe = _load_probe()
+    worker = set(_worker_tools())
+    stdio = set(probe.get_stdio_tools())
+    assert worker != stdio, (
+        "the worker and stdio server now serve the same tools — the two-surface rule in "
+        "`compare()` no longer has anything to distinguish, so re-read why it was added")
+    assert len(worker) >= 8 and len(stdio) >= 8, (len(worker), len(stdio))
