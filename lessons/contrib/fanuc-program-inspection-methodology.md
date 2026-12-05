@@ -25,7 +25,7 @@ trigger: "Robot programs inspected without a fixed checklist miss signal-mapping
 
 ## Problem
 
-Robot programs need systematic inspection before production to catch signal mapping errors, safety violations, and logic bugs. Without a structured methodology, inspectors miss critical issues or check inconsistently across different robots.
+Robot programs reviewed without a fixed order lose signal-mapping errors and safety violations, and two inspectors checking the same robot reach different verdicts. A written methodology turns the review into a repeatable pass.
 
 ## Solution
 
