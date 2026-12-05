@@ -26,7 +26,7 @@ trigger: "Docs with placeholder bridge tool names cause failed Feishu installs a
 
 ## Problem
 
-Agents need a complete, copy-pasteable path to connect coding agents to Feishu (Lark) via **cc-connect**. Incomplete or placeholder (`<bridge-tool>`) docs cause failed installs and duplicate lessons.
+Connecting coding agents to Feishu through **cc-connect** fails when the docs leave a placeholder (`<bridge-tool>`) instead of the real package name, and the parallel "complete setup" notes operators then write drift into near-duplicates.
 
 ## Root Cause
 

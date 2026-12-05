@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Unstructured FANUC robot program review misses signal-mapping and safety faults that a fixed checklist catches — MisakaNet</title>
-<meta name="description" content="Robot programs need systematic inspection before production to catch signal mapping errors, safety violations, and logic bugs. Without a structured me...">
+<meta name="description" content="Robot programs reviewed without a fixed order lose signal-mapping errors and safety violations, and two inspectors checking the same robot reach diffe...">
 <link rel="canonical" href="https://misakanet.org/lessons/fanuc-program-inspection-methodology/">
 <meta property="og:title" content="Unstructured FANUC robot program review misses signal-mapping and safety faults that a fixed checklist catches">
-<meta property="og:description" content="Robot programs need systematic inspection before production to catch signal mapping errors, safety violations, and logic bugs. Without a structured me...">
+<meta property="og:description" content="Robot programs reviewed without a fixed order lose signal-mapping errors and safety violations, and two inspectors checking the same robot reach diffe...">
 <meta property="og:url" content="https://misakanet.org/lessons/fanuc-program-inspection-methodology/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="MisakaNet">
@@ -189,7 +189,7 @@
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Unstructured FANUC robot program review misses signal-mapping and safety faults that a fixed checklist catches","description":"Robot programs need systematic inspection before production to catch signal mapping errors, safety violations, and logic bugs. Without a structured me...","url":"https://misakanet.org/lessons/fanuc-program-inspection-methodology/","mainEntityOfPage":{"@type":"WebPage","@id":"https://misakanet.org/lessons/fanuc-program-inspection-methodology/"},"isPartOf":{"@type":"WebSite","name":"MisakaNet","url":"https://misakanet.org/"},"publisher":{"@type":"Organization","name":"MisakaNet","url":"https://misakanet.org/"},"about":{"@type":"Thing","name":"fanuc"},"datePublished":"2026-07-14","keywords":"inspection, checklist, program-review, signal-check, collision-zone, fine-point, quality"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MisakaNet","item":"https://misakanet.org/"},{"@type":"ListItem","position":2,"name":"fanuc","item":"https://misakanet.org/topics/fanuc/"},{"@type":"ListItem","position":3,"name":"Unstructured FANUC robot program review misses signal-mapping and safety faults that a fixed checklist catches","item":"https://misakanet.org/lessons/fanuc-program-inspection-methodology/"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Unstructured FANUC robot program review misses signal-mapping and safety faults that a fixed checklist catches","description":"Robot programs reviewed without a fixed order lose signal-mapping errors and safety violations, and two inspectors checking the same robot reach diffe...","url":"https://misakanet.org/lessons/fanuc-program-inspection-methodology/","mainEntityOfPage":{"@type":"WebPage","@id":"https://misakanet.org/lessons/fanuc-program-inspection-methodology/"},"isPartOf":{"@type":"WebSite","name":"MisakaNet","url":"https://misakanet.org/"},"publisher":{"@type":"Organization","name":"MisakaNet","url":"https://misakanet.org/"},"about":{"@type":"Thing","name":"fanuc"},"datePublished":"2026-07-14","keywords":"inspection, checklist, program-review, signal-check, collision-zone, fine-point, quality"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MisakaNet","item":"https://misakanet.org/"},{"@type":"ListItem","position":2,"name":"fanuc","item":"https://misakanet.org/topics/fanuc/"},{"@type":"ListItem","position":3,"name":"Unstructured FANUC robot program review misses signal-mapping and safety faults that a fixed checklist catches","item":"https://misakanet.org/lessons/fanuc-program-inspection-methodology/"}]}]}</script>
 </head>
 <body>
 <h1>Unstructured FANUC robot program review misses signal-mapping and safety faults that a fixed checklist catches</h1>
@@ -197,10 +197,10 @@
 <div class="tags"><span class="tag">inspection</span><span class="tag">checklist</span><span class="tag">program-review</span><span class="tag">signal-check</span><span class="tag">collision-zone</span><span class="tag">fine-point</span></div>
 <div class="section">
   <h2>Summary</h2>
-  <p>Robot programs need systematic inspection before production to catch signal mapping errors, safety violations, and logic bugs. Without a structured methodology,…</p>
+  <p>Robot programs reviewed without a fixed order lose signal-mapping errors and safety violations, and two inspectors checking the same robot reach different verdi…</p>
 </div>
 <div class="lesson-body">
-<h2>Problem</h2><p>Robot programs need systematic inspection before production to catch signal mapping errors, safety violations, and logic bugs. Without a structured methodology, inspectors miss critical issues or check inconsistently across different robots.</p><h2>Solution</h2><h3>Inspection Categories</h3><h4>1. Signal Check (All Robots)</h4><p>Verify all DI/DO/GI/GO signals against the configuration standard:</p><pre><code>Signal ranges:
+<h2>Problem</h2><p>Robot programs reviewed without a fixed order lose signal-mapping errors and safety violations, and two inspectors checking the same robot reach different verdicts. A written methodology turns the review into a repeatable pass.</p><h2>Solution</h2><h3>Inspection Categories</h3><h4>1. Signal Check (All Robots)</h4><p>Verify all DI/DO/GI/GO signals against the configuration standard:</p><pre><code>Signal ranges:
   DIDO-PLC:        1-512        (PLC communication)
   DIDO-Connection:  513-2648     (ISV vision, etc.)
   DIDO-Tool:        2649-4096    (end effector tools)</code></pre><p>For each signal:</p><ul><li>Verify signal number matches configuration standard</li><li>Verify signal name matches function</li><li>Flag undefined signals with suggested purpose</li></ul><h4>2. Collision Zone FINE Point Check</h4><p><strong>Critical safety check</strong>: The motion command BEFORE releasing a collision zone must use FINE positioning (not CNT).</p><p>Search pattern:</p><pre><code>Search: "CollZone Release" or "CollZone, Release"

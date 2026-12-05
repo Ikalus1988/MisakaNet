@@ -25,7 +25,7 @@ verify: "Execute verification commands to validate configuration syntax, service
 
 ## Problem
 
-When managing multi-service topologies (such as a web application, background worker, relational database, and cache) via individual `docker run` commands, developers encounter common deployment failures:
+Starting a multi-service stack with individual `docker run` commands fails in three ways at once: application containers crash because the dependent database has opened its process but accepts no TCP yet, separately-started containers cannot resolve each other by hostname, and volume mounts drift between local and staging.
 
 1. Application containers crash immediately upon startup because dependent databases have initialized the container process but are not yet accepting incoming TCP socket connections.
 2. Inter-service hostname resolution fails because containers started separately on the default bridge network lack automatic DNS resolution.

@@ -28,7 +28,7 @@ trigger: "MI Standard module parameters are not documented per instruction, so P
 
 ## Problem
 
-MI Standard Software is a comprehensive instruction library for automotive FANUC robots, covering PLC communication, tool change, spot welding, gluing, SPR riveting, FDS, stud welding, and more. Engineers need a quick reference for all MI module instructions and their parameters.
+MI Standard module parameters are not documented per instruction, so PLC, spot-weld, SPR and stud-weld calls get copied by guesswork between cells and a wrong argument is found only at run time. This is the per-module parameter reference.
 
 ## Solution
 
