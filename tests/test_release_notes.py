@@ -319,3 +319,43 @@ def test_the_tag_job_reads_the_published_body_back():
         "the Release already exists at this point; failing would skip the PyPI/npm dispatches"
     )
     assert step.get("if") == "steps.release_tag.outputs.created == 'true'"
+
+
+# ── the name the workflow passes is the name this parser accepts (2026-12-05) ────────────────────
+
+def test_every_component_in_the_release_config_can_be_rendered():
+    """`release-please.yml` passes `$COMPONENT`; this parser must accept every value it can hold.
+
+    Measured 2026-12-05 on misakanet-setup 0.10.2: the tag-dispatch step read the component from
+    `release-please-config.json` (`misakanet-setup`), passed it to
+    `release_notes.py --package misakanet-setup`, and the parser answered
+    `invalid choice: 'misakanet-setup' (choose from 'fatal-guard', 'root', 'setup')` — exit 2. The
+    workflow had already tagged and dispatched, so the release ended with **no GitHub Release body**
+    and a red run.
+
+    Pinned by reading both sides rather than by naming the alias: a fourth package, or a renamed
+    component, fails here instead of in a release run.
+    """
+    config = json.loads((REPO / "release-please-config.json").read_text(encoding="utf-8"))
+    components = {
+        block.get("component") for block in (config.get("packages") or {}).values()
+        if block.get("component")
+    }
+    assert components, "release-please-config names no component; this test would pass vacuously"
+
+    accepted = set(release_notes.PACKAGES) | set(getattr(release_notes, "ALIASES", {}))
+    missing = sorted(components - accepted)
+    assert not missing, (
+        f"`release-please.yml` can pass {missing} to `--package`, and this parser refuses them. "
+        f"Accepted: {sorted(accepted)}. Add an entry to ALIASES in scripts/release_notes.py.")
+
+
+def test_the_alias_resolves_to_the_package_that_owns_that_changelog():
+    """An alias that pointed at the wrong package would render the wrong changelog silently."""
+    alias = getattr(release_notes, "ALIASES", {})
+    assert alias, "ALIASES is empty; the test above would have nothing to check"
+    for name, key in alias.items():
+        assert key in release_notes.PACKAGES, (name, key)
+        package = release_notes.PACKAGES[key]
+        assert package.changelog.is_file(), (
+            f"{name} -> {key} resolves to {package.changelog}, which does not exist")

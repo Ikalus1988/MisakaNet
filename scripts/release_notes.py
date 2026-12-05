@@ -117,6 +117,16 @@ FATAL_GUARD = Package(
 
 PACKAGES = {package.key: package for package in (ROOT, SETUP, FATAL_GUARD)}
 
+#: The name `release-please-config.json` gives each package, for the two that differ from `key`.
+#:
+#: `release-please.yml` passes the **component** (`$COMPONENT`, read from the config by
+#: `release_tags.py`), not the key — so `--package misakanet-setup` arrived at a parser whose choices
+#: were `root|setup|fatal-guard` and exited 2. Measured 2026-12-05 on misakanet-setup 0.10.2: the tag
+#: and the dispatch both succeeded, then the release body failed to render, so the tag existed with no
+#: GitHub Release and the workflow went red. Accepted as an alias rather than renamed, because the key
+#: is what the entry points and the tests already use.
+ALIASES = {"misakanet-setup": "setup"}
+
 
 def section(text: str, version: str) -> str:
     """The `## <version>` block, up to the next `## ` heading (or EOF). Empty when absent."""
@@ -178,7 +188,7 @@ def main(argv: list[str] | None = None, default_package: str | None = None) -> i
     )
     parser.add_argument(
         "--package",
-        choices=sorted(PACKAGES),
+        choices=sorted(PACKAGES) + sorted(ALIASES),
         default=default_package,
         required=default_package is None,
         help="the release line to render (default: whatever the entry point pins)",
@@ -196,7 +206,7 @@ def main(argv: list[str] | None = None, default_package: str | None = None) -> i
     )
     args = parser.parse_args(argv)
 
-    package = PACKAGES[args.package]
+    package = PACKAGES[ALIASES.get(args.package, args.package)]
     path = Path(args.changelog) if args.changelog else package.changelog
     if not path.is_file():
         print(f"FAIL: no changelog at {path}", file=sys.stderr)
