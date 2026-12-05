@@ -56,7 +56,11 @@ def test_all_corpus_files_covered():
         for md in sorted(d.glob("*.md")):
             if md.name in skip:
                 continue
-            rel = str(md.relative_to(REPO / "lessons"))
+            # `as_posix()`: the index stores these as URL paths, and the generator writes them
+            # that way on every platform (2026-12-05 — `str(Path)` produced `core\x.md` on Windows,
+            # which is a broken link *and* made every regenerated row differ from the committed
+            # one). Asserting the Windows spelling here would pin the defect.
+            rel = md.relative_to(REPO / "lessons").as_posix()
             assert rel in index_content, f"missing from index: {rel}"
 
 
