@@ -40,6 +40,16 @@ permissions:
 
 jobs:
   measure:
+    # Not the release bot's PR. release-please keeps one long-lived PR open and rewrites
+    # `workers/register-proxy-sw.js` (the version constant) on every release, so that PR matches
+    # the path filter above and fired these probes again on **every merge to main** — measured
+    # 2026-12-04: 84 of the last 100 runs came from `release-please--branches--main`, ~40 live
+    # searches per run, against a workflow whose own header says it is deliberately *not* a
+    # per-PR check. Those runs measured a version string; the scheduled run still covers the
+    # response path, and a human PR touching the worker still runs it.
+    if: >-
+      github.event_name != 'pull_request' ||
+      !startsWith(github.event.pull_request.head.ref, 'release-please--')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

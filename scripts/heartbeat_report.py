@@ -627,6 +627,11 @@ def panel_what(counters, analytics: dict | None, day: str, errors: dict[str, str
                 lines += ["", "_Generic strings are marked rather than averaged in: they are the "
                               "string `npm run build`, not a problem anyone hit, and a count that "
                               "mixes them with failure topics measures the mix._"]
+            lines += ["", "_Our own probes are not in this list: `/api/analytics` drops rows whose "
+                          "`user_agent` starts with `misakanet-` (the TTFB bench and the body probe "
+                          "search against production). Until 2026-12-04 those probes sent no "
+                          "`User-Agent`, so their one fixed query — a real lesson title — took the "
+                          "top of this ranking and made our own footsteps look like demand._"]
         else:
             lines += [f"`/api/analytics` returned no search rows in its 7-day window for {day}."]
         lines += [""]

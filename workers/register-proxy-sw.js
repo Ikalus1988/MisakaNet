@@ -5062,16 +5062,27 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       const gapWork = logSearchGap(env, args.query, source, args.client_id).catch(() => {});
       if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(gapWork);
       // PRD ④ #1357: record knowledge-gap events for analytics.
-      if (ctx) ctx.waitUntil(trackUsage(env, ctx, "no_match", { query: args.query }, args.client_id));
+      // Both arguments, and they answer different questions: `user_agent` names the *row* (what
+      // `/api/analytics` groups the ranking by, and what the heartbeat's marketplace reading
+      // matches), while `client_id` is the declared identity `isProbeClient` reads to keep our own
+      // probes out of the table. Dropping either one loses a reader — see the two comments on
+      // `trackUsage` and `declaredClientLabel`.
+      if (ctx) ctx.waitUntil(trackUsage(env, ctx, "no_match", {
+        query: args.query, user_agent: declaredClientLabel(args, request),
+      }, args.client_id));
     } else if (results && results.length > 0) {
-      if (ctx) ctx.waitUntil(trackUsage(env, ctx, "search", { query: args.query }, args.client_id));
+      if (ctx) ctx.waitUntil(trackUsage(env, ctx, "search", {
+        query: args.query, user_agent: declaredClientLabel(args, request),
+      }, args.client_id));
     }
 
     // Coogen borrow (Phase 2): ?intent= instrumentation — id-only, opt-in,
     // invalid values silently dropped. Recorded as its own analytics event so
     // "what users come to do" aggregates without touching business logic.
     const intent = normalizeIntent(args.intent);
-    if (intent && ctx) ctx.waitUntil(trackUsage(env, ctx, "intent", { query: intent }, args.client_id));
+    if (intent && ctx) ctx.waitUntil(trackUsage(env, ctx, "intent", {
+      query: intent, user_agent: declaredClientLabel(args, request),
+    }, args.client_id));
 
     // Content-level suspicion scan — computed on the FULL result objects, before
     // progressive disclosure trims fields (compact drops description/body, which is
@@ -5299,6 +5310,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       if (ctx) ctx.waitUntil(trackUsage(env, ctx, "get_lesson", {
         lesson_id: lesson?.path || args.id || args.path || "",
         domain: lesson?.domain || "",
+        user_agent: declaredClientLabel(args, request),
       }, args.client_id));
       const aura = await getIdentityAura(env, authToken);
       // Content-level check on the fetched body (see the search path above): the
@@ -5656,7 +5668,9 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     // Recorded before dedup so even duplicate submissions count toward
     // "what users come to do"; never affects the intake outcome.
     const intent = normalizeIntent(args.intent);
-    if (intent && ctx) ctx.waitUntil(trackUsage(env, ctx, "intent", { query: intent }, args.client_id));
+    if (intent && ctx) ctx.waitUntil(trackUsage(env, ctx, "intent", {
+      query: intent, user_agent: declaredClientLabel(args, request),
+    }, args.client_id));
 
     // Kind whitelist — question is for asking help about a knowledge gap.
     if (args.kind && !INTAKE_KINDS.includes(args.kind)) {
@@ -6043,6 +6057,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
         if (ctx) {
           ctx.waitUntil(trackUsage(env, ctx, "intake_gate", {
             disposition: attention.disposition, closed: String(closed),
+            user_agent: declaredClientLabel(args, request),
           }, args.client_id));
         }
       }
@@ -9232,11 +9247,40 @@ function noteSearchBackend(env, backend) {
 }
 
 function mcpClientBucket(params, request) {
+  const name = declaredClientName(params, request);
+  return MCP_CLIENT_BUCKET_PREFIX + (name || "unknown");
+}
+
+/**
+ * The sanitised self-declared name in a request: `clientInfo.name`, else the `User-Agent`.
+ *
+ * Split out of `mcpClientBucket` so **the row and the counter can name the same caller the same
+ * way**. Measured 2026-12-04: `lesson_usage.user_agent` was empty on every `search` row, because
+ * the write site passed only `{query}` — so `/api/analytics` grouped top searches by a name nobody
+ * wrote, and our own probes (which search a real lesson title in production) were
+ * indistinguishable from strangers. 4,315 of a 7-day window was one probe's fixed query, with a
+ * runner-up of 97. A column that is always empty is not "no callers named themselves"; it is a
+ * field wired to nothing.
+ */
+function declaredClientName(params, request) {
   const declared = params && params.clientInfo && (params.clientInfo.name || params.clientInfo.title);
   const ua = (request && request.headers && request.headers.get("User-Agent")) || "";
   const candidate = String(declared || ua).toLowerCase();
-  const name = candidate.replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32);
-  return MCP_CLIENT_BUCKET_PREFIX + (name || "unknown");
+  return candidate.replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32);
+}
+
+/**
+ * The same name, from a **tool call** — which has no `clientInfo` (that only arrives on `initialize`).
+ *
+ * Order is `User-Agent`, then the caller's own `client_id` pseudonym, then nothing. The UA comes
+ * first on purpose: it is what every client sends on every request, so a row's name does not depend
+ * on whether the caller passed a pseudonym. `scripts/bench_ttfb.py` and `scripts/probe_mcp_body.py`
+ * both present a `misakanet-` UA, which is what makes them subtractable instead of invisible.
+ */
+function declaredClientLabel(args, request) {
+  const ua = (request && request.headers && request.headers.get("User-Agent")) || "";
+  const candidate = String(ua || (args && args.client_id) || "").toLowerCase();
+  return candidate.replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32);
 }
 
 /** One class's count for one day, from whichever store holds it.
@@ -10760,17 +10804,30 @@ export default {
         // The two audiences get **separate keys**: the maintainer's payload carries
         // `knowledge_gaps`, which is other people's verbatim failed queries. One key would hand
         // them to the first anonymous caller that missed.
-        const audienceKey = `insights:analytics:7d:${maintainer ? "maintainer" : "anonymous"}`;
+        const audienceKey = `insights:analytics:7d:v2:${maintainer ? "maintainer" : "anonymous"}`;
         const payload = await getWithCache(env, audienceKey, async () => {
+          // Our own probes are not demand. `scripts/bench_ttfb.py` and `scripts/probe_mcp_body.py`
+          // search against production, and until 2026-12-04 they sent no `User-Agent`, so every run
+          // landed in `lesson_usage` as an anonymous caller: the single query
+          // `wsl2 landlock 文件系统沙箱` held 4,315 of a 7-day top-searches window whose runner-up
+          // had 97. They now identify themselves with a `misakanet-` User-Agent, and these four
+          // aggregates drop that prefix.
+          //
+          // Why filter rather than label here: `top_searches` is a ranked list, and a label on a
+          // row that occupies the whole top of a ranking still teaches the reader a false shape.
+          // The exclusion is not silent — the digest that reads this says so, and `panelOne`
+          // already separates self-produced names — but a ranking is one of the few places where
+          // *removing* our own footprint is the honest edit rather than marking it.
+          const selfProduced = "(user_agent IS NULL OR user_agent NOT LIKE 'misakanet-%')";
           const [topQueries, topLessons, topGaps, topIntents, daily] = await Promise.all([
           d1.prepare(
             `SELECT query, COUNT(*) AS n FROM lesson_usage
-             WHERE event='search' AND created_at >= datetime('now','-7 days')
+             WHERE event='search' AND ${selfProduced} AND created_at >= datetime('now','-7 days')
              GROUP BY query ORDER BY n DESC LIMIT 10`
           ).all(),
           d1.prepare(
             `SELECT lesson_id, COUNT(*) AS n FROM lesson_usage
-             WHERE event='get_lesson' AND created_at >= datetime('now','-7 days')
+             WHERE event='get_lesson' AND ${selfProduced} AND created_at >= datetime('now','-7 days')
              GROUP BY lesson_id ORDER BY n DESC LIMIT 10`
           ).all(),
           // The failed-query aggregate belongs to the maintainer alone: `knowledge_gaps` carries
@@ -10792,7 +10849,7 @@ export default {
           // query=<normalized intent>) — what users come to do.
           d1.prepare(
             `SELECT query AS intent, COUNT(*) AS n FROM lesson_usage
-             WHERE event='intent' AND created_at >= datetime('now','-7 days')
+             WHERE event='intent' AND ${selfProduced} AND created_at >= datetime('now','-7 days')
              GROUP BY query ORDER BY n DESC LIMIT 10`
           ).all(),
           // Day-aligned window (#4640). `datetime('now','-7 days')` is a rolling timestamp, so the
@@ -10802,7 +10859,7 @@ export default {
           // whole and only the newest day is partial (which the heartbeat already caveats).
           d1.prepare(
             `SELECT date(created_at) AS day, COUNT(*) AS n FROM lesson_usage
-             WHERE created_at >= datetime(date('now','-7 days'))
+             WHERE ${selfProduced} AND created_at >= datetime(date('now','-7 days'))
              GROUP BY day ORDER BY day`
           ).all(),
           ]);
