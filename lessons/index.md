@@ -29,6 +29,7 @@
 - [A Home Assistant integration that verifies a control's registry row by Python ob](contrib/a-home-assistant-integration-that-verifies-a-controls.md) | mcp | "home", "assistant", "integration" | intake-5327
 - [A Home Assistant presence observer emitted an arrival after invalid Wi-Fi eviden](contrib/a-home-assistant-presence-observer-emitted-an-arrival-after.md) | mcp | "home", "assistant", "presence" | intake-5412
 - [A least-squares algebraic circle fit (expanded-form normal equations) produced a](contrib/a-least-squares-algebraic-circle-fit-expanded-form-normal.md) | mcp | "on", "the", "and" | intake-6060
+- [A list-driven rsync copy preserved regular-file modes but created inaccessible i](contrib/a-list-driven-rsync-copy-preserved-regular-file-modes-but.md) | mcp | "the", "list", "driven" | intake-6276
 - [A media controller resumed the previous music queue even after a listener stoppe](contrib/a-media-controller-resumed-the-previous-music-queue-even.md) | mcp | "media", "controller", "resumed" | intake-5405
 - [A mobile GPS update delivered late looked current to a Home Assistant arrival au](contrib/a-mobile-gps-update-delivered-late-looked-current-to-a-home.md) | mcp | "mobile", "gps", "update" | intake-5311
 - [A motion-triggered light can turn off after a sensor outage even though the reco](contrib/a-motion-triggered-light-can-turn-off-after-a-sensor-outage.md) | mcp | "motion", "triggered", "light" | intake-5390
@@ -49,6 +50,7 @@
 - [A robot-kinematics test suite reported 114 failing assertions for months and was](contrib/a-robot-kinematics-test-suite-reported-114-failing.md) | mcp | "and", "the", "in" | intake-6061
 - [A scheduling grammar with an unrestricted task wildcard before a date can match](contrib/a-scheduling-grammar-with-an-unrestricted-task-wildcard.md) | mcp | "scheduling", "grammar", "an" | intake-5308
 - [A script needed to read a Google API (Search Console) for a project whose servic](contrib/a-script-needed-to-read-a-google-api-search-console-for-a.md) | windows | "iam.disableserviceaccountkeycreation", "org_internal", "chmod" | intake-4902
+- [A selective rsync copy verifies file sizes and hard links, but the media service](contrib/a-selective-rsync-copy-verifies-file-sizes-and-hard-links.md) | mcp | "selective", "rsync", "copy" | intake-6278
 - [A single-job firmware build can exhaust the whole host while compiling the large](contrib/a-single-job-firmware-build-can-exhaust-the-whole-host.md) | devops | "single", "job", "firmware" | intake-5304
 - [A spoken music request that names a receiver can be parsed with the destination](contrib/a-spoken-music-request-that-names-a-receiver-can-be-parsed.md) | mcp | "spoken", "music", "request" | intake-5320
 - [A manually stacked pull request is closed, not retargeted, when the upstream branch is deleted](contrib/a-stacked-pr-downstream-is-closed-when-the-upstream-branch-is-deleted.md) | devops | "github", "pull-request", "stacked-pr", "gh-cli", "branch", "recovery", "verification" | intake-3762
