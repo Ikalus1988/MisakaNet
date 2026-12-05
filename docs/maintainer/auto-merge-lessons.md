@@ -116,7 +116,7 @@ run 44714007969 结论 `skipped`、零个 step）。所以那个守卫现在写�
 | 6 | 动了 `lessons/index.md` 且 `deletions > 0` 或 `additions >` **新增课程数**（至少 1） | **refuse** | `lessons/index.md must be at most a one-line-per-new-lesson addition: +3/-0 (allowed: +2/-0) …` |
 | 6b | 动了 `lessons/index.md` 但拿不到行数 | **wait** | `lessons/index.md is touched but its line stats are unknown` |
 | 7 | 任一必需检查结论不是 `success` | **refuse** | `required check(s) not successful: provenance (failure)` |
-| 8 | 任一必需检查缺失 / 还在跑 / 排队 | **wait** | `required check(s) not green yet: provenance (in_progress)` |
+| 8 | 任一必需检查缺失 / 还在跑 / 排队 | **wait** | 还在跑/排队时不评论；缺失时用同一条评论说明 `required check(s) not green yet: dco (absent)` |
 | 9 | 以上都不命中 | **merge** | 合并后把上一次的"拒绝"评论改写成"已合并" |
 
 **必需检查**（名字完全匹配）：
@@ -128,7 +128,7 @@ run 44714007969 结论 `skipped`、零个 step）。所以那个守卫现在写�
 - 所有名字以 `test (` 开头的矩阵分片（Cross-Platform Tests）
 
 **"缺失"与"没上报"的区别（重要）**：`gate` / `provenance` / `dco` / `audit-shape` 这四个名字是**写死**的，
-缺一个就 `wait`（不合并、不评论）；而 `test (…)` 分片是把**当前上报了的**名字全部要求为 `success`——
+缺一个就 `wait`（不合并；缺失时用 `<!-- auto-merge-lessons -->` 评论一次并持续更新，正在跑则不评论）；而 `test (…)` 分片是把**当前上报了的**名字全部要求为 `success`——
 **某个分片整个没跑，这里是看不见的**（分片数量写在 `ci-cross-platform.yml` 里，不在这条通道的输入里）。
 `skipped` / `neutral` 这类"跑了但没通过"的结论按 `refuse` 处理（比分支保护更严）。
 
@@ -137,7 +137,9 @@ run 44714007969 结论 `skipped`、零个 step）。所以那个守卫现在写�
 
 ### wait 与 refuse 的分界
 
-- **wait**：没有错，只是**还没完成**。什么都不做，因为检查/事件会再来一次。
+- **wait**：没有错，只是**还没完成**。检查正在跑或排队时什么都不做；必需检查完全缺失时
+  用同一条带 `<!-- auto-merge-lessons -->` 标记的评论说明缺口，避免 `dco` / `audit-shape` 永久
+  `absent` 时静默等待。
 - **refuse**：有东西**明确不成立**，只有人（或新提交）能解除。留一条评论，并在下一次 push 时
   **改写同一条评论**（用 `<!-- auto-merge-lessons -->` 标记定位，且只改写**本 token 自己发的**那条），
   不会每次 push 刷一条新评论。

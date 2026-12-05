@@ -18,7 +18,8 @@ Verdicts
 ``merge``   every mechanical condition holds — squash-merge it.
 ``wait``    nothing is wrong, something is simply not finished (a check is still running,
             a required check has not been reported at all, the opt-in label is absent).
-            The workflow does **nothing** on ``wait``: no comment, no retry storm.
+            The workflow stays quiet for pending checks, but comments once when a required
+            check is absent so the missing report is visible without a retry storm.
 ``refuse``  a condition is violated and only a human (or a new commit) can clear it. The
             workflow posts exactly one comment naming the blocker.
 
