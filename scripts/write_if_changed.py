@@ -53,6 +53,34 @@ def _matches_checkout(payload: str, existing: str) -> str:
     return normalised
 
 
+def _committed_endings(path: Path) -> str | None:
+    """`"lf"` / `"crlf"` for what `HEAD:` holds, or None when git cannot say.
+
+    The reason this exists: matching the *working tree* is only right when the working tree agrees
+    with what is committed. Measured 2026-12-05 — `lessons/index.md` had been written as CRLF by an
+    earlier run of the same generator, so a later run faithfully reproduced CRLF, and the CRLF gate
+    failed on all three Linux legs. "Preserve what is there" cannot repair a file that is already
+    wrong; only the index can say which side is wrong.
+    """
+    try:
+        import subprocess
+        out = subprocess.run(
+            ["git", "ls-files", "--eol", "--", str(path)],
+            cwd=path.parent if path.parent.exists() else None,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
+        ).stdout.strip()
+    except OSError:                                      # pragma: no cover - no git on PATH
+        return None
+    if not out:
+        return None                                      # untracked: nothing to be faithful to
+    first = out.split()[0] if out.split() else ""
+    if first == "i/lf":
+        return "lf"
+    if first == "i/crlf":
+        return "crlf"
+    return None                                          # `i/-text` (binary) or unknown
+
+
 def write_if_changed(path: Path | str, text: str, *, encoding: str = "utf-8") -> bool:
     """Write `text` to `path` unless the file already holds it. Returns True when it wrote.
 
@@ -68,9 +96,17 @@ def write_if_changed(path: Path | str, text: str, *, encoding: str = "utf-8") ->
         existing = None
 
     if existing is not None:
-        if existing == _matches_checkout(text, existing):
+        # What the index holds wins over what the working tree happens to contain, when they
+        # disagree: a file already dirty with the wrong endings cannot be fixed by copying them.
+        committed = _committed_endings(target)
+        if committed == "lf":
+            text = text.replace("\r\n", "\n")
+        elif committed == "crlf":
+            text = text.replace("\r\n", "\n").replace("\n", "\r\n")
+        else:
+            text = _matches_checkout(text, existing)
+        if existing == text:
             return False
-        text = _matches_checkout(text, existing)
 
     target.parent.mkdir(parents=True, exist_ok=True)
     # `newline=""` writes the string as given: the endings were already matched above, and asking
