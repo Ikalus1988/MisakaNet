@@ -7,6 +7,94 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.25.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.24.0...v3.25.0) (2026-12-05)
+
+
+### Features
+
+* **bench:** the 267 replay splits by overlap and language, so the headline stops averaging two populations ([#6141](https://github.com/Ikalus1988/MisakaNet/issues/6141)) ([41f8843](https://github.com/Ikalus1988/MisakaNet/commit/41f8843c181dfd428a1e6e47e17834d9bb4c2ad9)), closes [#6139](https://github.com/Ikalus1988/MisakaNet/issues/6139)
+* **ci:** gitleaks reads the whole tree, with no path exemptions ([#2741](https://github.com/Ikalus1988/MisakaNet/issues/2741)) ([#6070](https://github.com/Ikalus1988/MisakaNet/issues/6070)) ([2f9c0dd](https://github.com/Ikalus1988/MisakaNet/commit/2f9c0dd97473ba92865ee9ce84be8d0e63ca9bfc))
+* **cindy-plugin:** 1.5.26 —— 反馈闭环做减法（删定时 toast，加「插件自身问题」通道） ([#6010](https://github.com/Ikalus1988/MisakaNet/issues/6010)) ([d781067](https://github.com/Ikalus1988/MisakaNet/commit/d7810675455240c527b0d9d4c70736c2ef055b11))
+* **cindy-plugin:** 1.5.29 —— 修好注入的形状，加上本机私有经验（A 层，按市场意见改） ([#6029](https://github.com/Ikalus1988/MisakaNet/issues/6029)) ([a9ef64f](https://github.com/Ikalus1988/MisakaNet/commit/a9ef64fe3bd69b06e639b28007237ca20196b2f3))
+* **cindy-plugin:** 1.5.32 —— 会话归属改用宿主铸的 session_context ([#6039](https://github.com/Ikalus1988/MisakaNet/issues/6039)) ([490b736](https://github.com/Ikalus1988/MisakaNet/commit/490b736e595b7ed0a95e88ade133bc670b3f1938))
+* **cindy-plugin:** 1.5.34 —— 经验随检索结果回来，不再依赖那个难找的开关 ([#6049](https://github.com/Ikalus1988/MisakaNet/issues/6049)) ([58ad0c7](https://github.com/Ikalus1988/MisakaNet/commit/58ad0c72f777feb3ee60f8f5d60788e45f33b544))
+* **cindy-plugin:** 1.6.26 —— A 层记的是「改了哪几行」，不再只是一个文件路径 ([#6088](https://github.com/Ikalus1988/MisakaNet/issues/6088)) ([f90199e](https://github.com/Ikalus1988/MisakaNet/commit/f90199e546f66e906c99d2fc0d98b8021f9a70a9)), closes [#2074](https://github.com/Ikalus1988/MisakaNet/issues/2074)
+* **heartbeat:** the recurrence number gets one definition and a daily reader ([#6218](https://github.com/Ikalus1988/MisakaNet/issues/6218)) ([c9257a8](https://github.com/Ikalus1988/MisakaNet/commit/c9257a891050bf32a032c804bdfa3fbbe3f6d807))
+* **intake:** a bounty title now names the failure, so the list can be browsed ([#6219](https://github.com/Ikalus1988/MisakaNet/issues/6219)) ([b1165a5](https://github.com/Ikalus1988/MisakaNet/commit/b1165a5a28b4701f6254c2493fcd0270171fcfc5))
+* **lessons:** add the [#6080](https://github.com/Ikalus1988/MisakaNet/issues/6080) sandbox-screenshot lesson with wording that does not claim a filesystem topic ([#6152](https://github.com/Ikalus1988/MisakaNet/issues/6152)) ([b37782c](https://github.com/Ikalus1988/MisakaNet/commit/b37782cccf5194190ea26796a4579f73ea651556))
+* **lessons:** intake batch 2026-12-03 ([#6148](https://github.com/Ikalus1988/MisakaNet/issues/6148)) ([060aaca](https://github.com/Ikalus1988/MisakaNet/commit/060aaca6e2f2a6e62673402ad53a425f877b3f94))
+* **lessons:** intake batch 2026-12-05 ([#6231](https://github.com/Ikalus1988/MisakaNet/issues/6231)) ([1fa45f7](https://github.com/Ikalus1988/MisakaNet/commit/1fa45f75b558d7cfe79c99fdc45d3348e47ad327))
+* readme entry points, lesson-page cards, and the Search Console reading nobody was reading ([#6255](https://github.com/Ikalus1988/MisakaNet/issues/6255)) ([ce5fd9e](https://github.com/Ikalus1988/MisakaNet/commit/ce5fd9e54a3da6bad5e0c0554d18b77d078e5d18))
+* **seo:** a watcher that can tell a stale reading from a healthy one ([#5999](https://github.com/Ikalus1988/MisakaNet/issues/5999)) ([5dee2c5](https://github.com/Ikalus1988/MisakaNet/commit/5dee2c553b16b5979b7e67995b7c714d7061d2e8))
+* **seo:** the sitemap says when a page last changed, and only when it knows ([#6216](https://github.com/Ikalus1988/MisakaNet/issues/6216)) ([3360ce2](https://github.com/Ikalus1988/MisakaNet/commit/3360ce2af1e7d54c1aff886914af08fc1f7cc4e4))
+* **worker:** the KV panel reports operations and distinct keys separately ([#2074](https://github.com/Ikalus1988/MisakaNet/issues/2074)) ([#6073](https://github.com/Ikalus1988/MisakaNet/issues/6073)) ([b33e43d](https://github.com/Ikalus1988/MisakaNet/commit/b33e43d31e6e87c21c4acc1550b35b6dfd7a8002)), closes [#2075](https://github.com/Ikalus1988/MisakaNet/issues/2075)
+
+
+### Bug Fixes
+
+* **analytics:** our own probes were the top search of the month, and the recurrence sample ([#6217](https://github.com/Ikalus1988/MisakaNet/issues/6217)) ([ca06bc8](https://github.com/Ikalus1988/MisakaNet/commit/ca06bc8fc33b78a08a361f3394927b7357ccfa21))
+* **bench:** the [#2358](https://github.com/Ikalus1988/MisakaNet/issues/2358) red quoted corpus row counts as literals, and one of them was already stale ([#6142](https://github.com/Ikalus1988/MisakaNet/issues/6142)) ([7dc1a8c](https://github.com/Ikalus1988/MisakaNet/commit/7dc1a8c6314303d26490368d953b648bcd5adbd2)), closes [#6127](https://github.com/Ikalus1988/MisakaNet/issues/6127)
+* **cindy-plugin:** 1.5.30 —— 并发那一轮：会话之间不再互相抢东西 ([#6031](https://github.com/Ikalus1988/MisakaNet/issues/6031)) ([f0b123e](https://github.com/Ikalus1988/MisakaNet/commit/f0b123ea825904c64350526dd4a12b4ac8d2cd15))
+* **cindy-plugin:** 1.5.31 —— 经验文件的半写保护 ([#6035](https://github.com/Ikalus1988/MisakaNet/issues/6035)) ([e63facd](https://github.com/Ikalus1988/MisakaNet/commit/e63facdc45aff147a091504e6643f39ebb6e0768))
+* **cindy-plugin:** 1.5.33 —— 「像凭据」的兜底规则把普通路径当成了密钥 ([#6046](https://github.com/Ikalus1988/MisakaNet/issues/6046)) ([6455a73](https://github.com/Ikalus1988/MisakaNet/commit/6455a73741d49e6c4cf4c223ab1594112a114657))
+* **cindy-plugin:** 1.5.35 —— 失败提醒只给一次，让插件安静下来 ([#6053](https://github.com/Ikalus1988/MisakaNet/issues/6053)) ([142ec80](https://github.com/Ikalus1988/MisakaNet/commit/142ec804c0c75c40896d0844afb015a55d7a86fa))
+* **cindy-plugin:** 1.6.27 —— 待点表有界且按会话公平淘汰；A 层的存活边界写进说明书 ([#6118](https://github.com/Ikalus1988/MisakaNet/issues/6118)) ([2020501](https://github.com/Ikalus1988/MisakaNet/commit/202050138a1a927b4f9452a4a0c66e1be5982821))
+* **cindy-plugin:** the redaction table lost every backslash, so card numbers and Bearer tokens were stored in the clear ([#6161](https://github.com/Ikalus1988/MisakaNet/issues/6161)) ([4c1d034](https://github.com/Ikalus1988/MisakaNet/commit/4c1d034a884f93ad6cbc12dc8e46cf783132717d))
+* **cindy:** a rescue card was labelled a draft because two defaults disagreed about a missing `status` ([#6180](https://github.com/Ikalus1988/MisakaNet/issues/6180)) ([7aba358](https://github.com/Ikalus1988/MisakaNet/commit/7aba35821c86c6e777a477366bad8ff2958c4310))
+* **cindy:** an empty `status:` slipped past the index and was read as a draft by the page ([#6190](https://github.com/Ikalus1988/MisakaNet/issues/6190)) ([4bf2ad2](https://github.com/Ikalus1988/MisakaNet/commit/4bf2ad2c3ffee9f5cd174b0b0338e31603f5351d))
+* **cindy:** 恢复轮次沉淀检查点，并修安装器两处口径（1.6.28 / 1.5.38） ([#6144](https://github.com/Ikalus1988/MisakaNet/issues/6144)) ([bbc62a6](https://github.com/Ikalus1988/MisakaNet/commit/bbc62a6f8fa5cf380115bf003c20d5ddb3cb803d))
+* **ci:** surface absent lesson checks ([#6195](https://github.com/Ikalus1988/MisakaNet/issues/6195)) ([f0cfda4](https://github.com/Ikalus1988/MisakaNet/commit/f0cfda406a2dc84bb50a5419c9c090d9a7bb95b3))
+* **ci:** the alert was a comment naming an event this workflow does not have ([#6247](https://github.com/Ikalus1988/MisakaNet/issues/6247)) ([3001e6b](https://github.com/Ikalus1988/MisakaNet/commit/3001e6b74cc9d153647c0f9d76856ef95e7b0a93))
+* **ci:** the auto-merge channel passed its payload through argv, and 366 files is past the limit ([#6155](https://github.com/Ikalus1988/MisakaNet/issues/6155)) ([5daada1](https://github.com/Ikalus1988/MisakaNet/commit/5daada1e24e5c8b6e9ad5b1e2c15607d4c991edf)), closes [#6148](https://github.com/Ikalus1988/MisakaNet/issues/6148)
+* **ci:** the auto-merge gate refused a file its own generator writes ([#6168](https://github.com/Ikalus1988/MisakaNet/issues/6168)) ([#6182](https://github.com/Ikalus1988/MisakaNet/issues/6182)) ([82a3b7b](https://github.com/Ikalus1988/MisakaNet/commit/82a3b7ba28410fdf590b945b6456654db1246abb))
+* **ci:** the required DCO context is a job name, so GitHub writes it ([#6213](https://github.com/Ikalus1988/MisakaNet/issues/6213)) ([29cee96](https://github.com/Ikalus1988/MisakaNet/commit/29cee96884dc4a489dc0133b8b3d9a5e60fb30f3))
+* **ci:** the spam guard's script never parsed — it redeclared `github`/`context` ([#6121](https://github.com/Ikalus1988/MisakaNet/issues/6121)) ([c642aee](https://github.com/Ikalus1988/MisakaNet/commit/c642aeec00474cf89c784e7c124e026ca72e154d))
+* **deps:** pin `ws` above the pong-doom advisory, which blocks every release PR ([#6138](https://github.com/Ikalus1988/MisakaNet/issues/6138)) ([de4af03](https://github.com/Ikalus1988/MisakaNet/commit/de4af03909cfd94557d730980604242ce44f347e)), closes [#6137](https://github.com/Ikalus1988/MisakaNet/issues/6137)
+* **encoding:** guard every misakanet entry point, and gate it ([#6015](https://github.com/Ikalus1988/MisakaNet/issues/6015)) ([3bff04b](https://github.com/Ikalus1988/MisakaNet/commit/3bff04b06f295c2f7e1621723708737110582aae))
+* **encoding:** guard the write side in 41 scripts, and sweep the read side in tests/ ([#6009](https://github.com/Ikalus1988/MisakaNet/issues/6009)) ([c12cf80](https://github.com/Ikalus1988/MisakaNet/commit/c12cf8078d5a198f5bde7766ee83264bca91025f))
+* **encoding:** name the codec on all 88 subprocess reads, and gate it ([#6005](https://github.com/Ikalus1988/MisakaNet/issues/6005)) ([f25c481](https://github.com/Ikalus1988/MisakaNet/commit/f25c48189d0d52f08fdb9b860a2c8a6a3ed12edf))
+* **encoding:** three scripts could not print their own verdict on a Windows console ([#6003](https://github.com/Ikalus1988/MisakaNet/issues/6003)) ([4e3e0d7](https://github.com/Ikalus1988/MisakaNet/commit/4e3e0d7d83d39d608df51df2564b7a3beafd9224))
+* **gate:** the pre-commit lesson check counted one problem twice and blamed the lesson for a missing package ([#6023](https://github.com/Ikalus1988/MisakaNet/issues/6023)) ([3dcc4ea](https://github.com/Ikalus1988/MisakaNet/commit/3dcc4ea732ad43835b51fdc0f85441bda7c90861))
+* **hook:** a failed fetch now says it failed, instead of reading as "nobody searched" ([#6063](https://github.com/Ikalus1988/MisakaNet/issues/6063)) ([0ef934b](https://github.com/Ikalus1988/MisakaNet/commit/0ef934b8362c1bbdd59dc0f5d762aed98fdf4756)), closes [#3720](https://github.com/Ikalus1988/MisakaNet/issues/3720)
+* **intake:** the batch pushed with GITHUB_TOKEN, so its pull requests could never merge ([#6126](https://github.com/Ikalus1988/MisakaNet/issues/6126)) ([656f99d](https://github.com/Ikalus1988/MisakaNet/commit/656f99d00d6c80c54e981c0246ec2bccf4c9ddb3))
+* **lesson-quality:** the pre-commit hook blocks foreign objects only, and 902 lessons stop looking broken ([#6044](https://github.com/Ikalus1988/MisakaNet/issues/6044)) ([f44680f](https://github.com/Ikalus1988/MisakaNet/commit/f44680f96d7254905ef1fdb93e13f80a4cf97c23))
+* **lessons:** seven titles named a format, not the failure — and a generator that rewrote 39,203 unchanged lines ([#6257](https://github.com/Ikalus1988/MisakaNet/issues/6257)) ([f94e26c](https://github.com/Ikalus1988/MisakaNet/commit/f94e26c134029216845975d3dff52dd357ff6795))
+* **lessons:** the four descriptions that still described how to use the page ([#6266](https://github.com/Ikalus1988/MisakaNet/issues/6266)) ([9a9cfb7](https://github.com/Ikalus1988/MisakaNet/commit/9a9cfb73c855e540f349725bd9679ada514c94dd))
+* **pages:** a lesson keeps its URL when the file is renamed, not only when the title changes ([#6038](https://github.com/Ikalus1988/MisakaNet/issues/6038)) ([c1f4842](https://github.com/Ikalus1988/MisakaNet/commit/c1f484275f7009a67d0be72b5609fc7798a4d7e6))
+* **redact:** the server's PEM rule could not match an untagged PKCS[#8](https://github.com/Ikalus1988/MisakaNet/issues/8) key ([#6166](https://github.com/Ikalus1988/MisakaNet/issues/6166)) ([96a0a3b](https://github.com/Ikalus1988/MisakaNet/commit/96a0a3b33f83b94530a53acecfc4375ce2380486))
+* **redact:** the URL rule had no `//` in one copy, so clock times and e-mails were split in half ([#6175](https://github.com/Ikalus1988/MisakaNet/issues/6175)) ([efdbe7a](https://github.com/Ikalus1988/MisakaNet/commit/efdbe7a9f8bf38150d59b1dae521117b31ac7ecf))
+* **release:** the tag step passes a component name the notes renderer refuses ([#6270](https://github.com/Ikalus1988/MisakaNet/issues/6270)) ([becde65](https://github.com/Ikalus1988/MisakaNet/commit/becde65c8e4ec9302e831e5e6a6572b19cbb7241))
+* **report:** the funnel's two new counters cannot carry a decision, so the report says so ([#6215](https://github.com/Ikalus1988/MisakaNet/issues/6215)) ([5872e47](https://github.com/Ikalus1988/MisakaNet/commit/5872e4732a13b65f8387172d52d7ff5228336db9))
+* **telemetry:** our own probes were the top search, because the row never named its caller ([#6198](https://github.com/Ikalus1988/MisakaNet/issues/6198)) ([31ccf1e](https://github.com/Ikalus1988/MisakaNet/commit/31ccf1e7105eeb2645191c520d4195b2ec19d602))
+* **test:** the anonymous-only check compared two clock ticks, not two callers ([#6187](https://github.com/Ikalus1988/MisakaNet/issues/6187)) ([#6205](https://github.com/Ikalus1988/MisakaNet/issues/6205)) ([4c4239c](https://github.com/Ikalus1988/MisakaNet/commit/4c4239c9776598587fcc95919df9dc24c1f5d5fc))
+
+
+### Documentation
+
+* **ci:** a heartbeat cannot be written by the thing it watches ([#6132](https://github.com/Ikalus1988/MisakaNet/issues/6132)) ([b31d158](https://github.com/Ikalus1988/MisakaNet/commit/b31d158c28511079b0a385a893f3d7c99d2a6ba1))
+* **ci:** a scheduled monitor has three more requirements than a gate ([#6129](https://github.com/Ikalus1988/MisakaNet/issues/6129)) ([7cba7a4](https://github.com/Ikalus1988/MisakaNet/commit/7cba7a410c0283124cacb5fc6b75c3244683e370))
+* **cindy-plugin:** the comment said `\b` becomes the letter `b`, but it becomes U+0008 ([#6176](https://github.com/Ikalus1988/MisakaNet/issues/6176)) ([d436c5e](https://github.com/Ikalus1988/MisakaNet/commit/d436c5e12e9780005d199701c658d729d8032905))
+* **evidence:** the badge page describes the ladder that exists, and a gate keeps it there ([#6064](https://github.com/Ikalus1988/MisakaNet/issues/6064)) ([90039cf](https://github.com/Ikalus1988/MisakaNet/commit/90039cfb4a00b9c0c1189919e3ecde7eccf812a3)), closes [#2747](https://github.com/Ikalus1988/MisakaNet/issues/2747)
+* **participation:** fix the account claim, and put the trial on the page the site already links ([#6079](https://github.com/Ikalus1988/MisakaNet/issues/6079)) ([7c99f61](https://github.com/Ikalus1988/MisakaNet/commit/7c99f6154fce1d20ca7fe61dfb2423d358a8f766)), closes [#6077](https://github.com/Ikalus1988/MisakaNet/issues/6077)
+* **participation:** the pinned trial issue is linked where people actually look ([#6078](https://github.com/Ikalus1988/MisakaNet/issues/6078)) ([d592213](https://github.com/Ikalus1988/MisakaNet/commit/d592213fa1d5a3f1c1722f9dc9db17e69aa834dc)), closes [#6077](https://github.com/Ikalus1988/MisakaNet/issues/6077)
+* **readme:** stop pointing newcomers at a good first issue that was closed a month ago ([#6004](https://github.com/Ikalus1988/MisakaNet/issues/6004)) ([100f005](https://github.com/Ikalus1988/MisakaNet/commit/100f005d79d337e5fd34040e3b2f92155bb944bd))
+* **readme:** 四份 README 在「新人会动手的四件事」上对齐，并加一条同步门禁 ([#6109](https://github.com/Ikalus1988/MisakaNet/issues/6109)) ([7e2e66d](https://github.com/Ikalus1988/MisakaNet/commit/7e2e66d0df0bfcbfe0272e24dc6f78a5b39beab9))
+
+
+### Tests
+
+* **cindy-plugin:** the two URL assertions compare whole strings, so CodeQL stops reading them as host matching ([#6165](https://github.com/Ikalus1988/MisakaNet/issues/6165)) ([c2347fc](https://github.com/Ikalus1988/MisakaNet/commit/c2347fcb8f0b66cef805f7178a8c493721e3ac50))
+* **gates:** the rule [#6238](https://github.com/Ikalus1988/MisakaNet/issues/6238) asked for is both too broad and too narrow, so gate what it missed ([#6250](https://github.com/Ikalus1988/MisakaNet/issues/6250)) ([59ef826](https://github.com/Ikalus1988/MisakaNet/commit/59ef826ce96feea1b80742acdc503a9ce5bbd81b))
+* **redaction:** pin what the url_credential rule reaches, not just that its copies agree ([#6193](https://github.com/Ikalus1988/MisakaNet/issues/6193)) ([30600f0](https://github.com/Ikalus1988/MisakaNet/commit/30600f0c2dcf199a5fbfeff2029dee5409238d67))
+* **search:** a red now says which corpus it measured, and a rate carries its denominator ([#6136](https://github.com/Ikalus1988/MisakaNet/issues/6136)) ([c4621a6](https://github.com/Ikalus1988/MisakaNet/commit/c4621a67937e5aaf9beb5605cb67496f5deda977)), closes [#6127](https://github.com/Ikalus1988/MisakaNet/issues/6127)
+* **worker:** KV may only be a fallback or a once-a-day counter ([#2115](https://github.com/Ikalus1988/MisakaNet/issues/2115)) ([#6072](https://github.com/Ikalus1988/MisakaNet/issues/6072)) ([40e998a](https://github.com/Ikalus1988/MisakaNet/commit/40e998a55f5b854a3ee3ecb91a7108858c5e1320))
+* **workflow-hygiene:** the tag-pin tests were failing on their own harness, not on a regression ([#6123](https://github.com/Ikalus1988/MisakaNet/issues/6123)) ([77a7510](https://github.com/Ikalus1988/MisakaNet/commit/77a7510c6128a5f0bf1cfea88374549fb1437439))
+
+
+### CI/CD
+
+* a daily watch so the portfolio cannot quote a number the corpus outgrew ([#6179](https://github.com/Ikalus1988/MisakaNet/issues/6179)) ([295ca30](https://github.com/Ikalus1988/MisakaNet/commit/295ca309087dfb64f294187f4595a395c2ca6c3a))
+
 ## [3.24.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.23.0...v3.24.0) (2026-11-29)
 
 
