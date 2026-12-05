@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-05T17:34:02.786905+00:00",
+  "generated_at": "2026-12-05T18:11:22.186182+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
@@ -113,6 +113,13 @@
     },
     {
       "type": "merged_pr",
+      "title": "chore(data): sync lessons.json + refresh feed",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6265",
+      "timestamp": "2026-12-05T17:58:30Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
       "title": "chore(seo): the first real Search Console reading — and why 154 is no longer the target",
       "url": "https://github.com/Ikalus1988/MisakaNet/pull/6256",
       "timestamp": "2026-12-05T15:23:28Z",
@@ -123,13 +130,6 @@
       "title": "docs(handoff): vol 57 — a rebase makes a PR description false, and a proposed gate that punishes the right code",
       "url": "https://github.com/Ikalus1988/MisakaNet/pull/6254",
       "timestamp": "2026-12-05T12:54:56Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "test(gates): #6238's rule is both too broad and too narrow, so gate what it missed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6250",
-      "timestamp": "2026-12-05T12:32:39Z",
       "source": "github"
     }
   ]
