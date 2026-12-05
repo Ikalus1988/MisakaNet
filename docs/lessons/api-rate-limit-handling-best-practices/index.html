@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>api rate limit handling best practices — MisakaNet</title>
+<title>A bulk API job loses its whole batch to a 429 mid-run because nothing probed the rate limit first — MisakaNet</title>
 <meta name="description" content="大批量API任务没有提前测试限流，任务中途被截断，无法续命。例如：向某第三方API批量发送10000条请求，跑到第3000条时触发429错误，整个任务崩溃，已处理数据全部丢失，只能从头重跑，浪费大量时间和资源。">
 <link rel="canonical" href="https://misakanet.org/lessons/api-rate-limit-handling-best-practices/">
-<meta property="og:title" content="api rate limit handling best practices">
+<meta property="og:title" content="A bulk API job loses its whole batch to a 429 mid-run because nothing probed the rate limit first">
 <meta property="og:description" content="大批量API任务没有提前测试限流，任务中途被截断，无法续命。例如：向某第三方API批量发送10000条请求，跑到第3000条时触发429错误，整个任务崩溃，已处理数据全部丢失，只能从头重跑，浪费大量时间和资源。">
 <meta property="og:url" content="https://misakanet.org/lessons/api-rate-limit-handling-best-practices/">
 <meta property="og:type" content="article">
@@ -189,10 +189,10 @@
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"api rate limit handling best practices","description":"大批量API任务没有提前测试限流，任务中途被截断，无法续命。例如：向某第三方API批量发送10000条请求，跑到第3000条时触发429错误，整个任务崩溃，已处理数据全部丢失，只能从头重跑，浪费大量时间和资源。","url":"https://misakanet.org/lessons/api-rate-limit-handling-best-practices/","mainEntityOfPage":{"@type":"WebPage","@id":"https://misakanet.org/lessons/api-rate-limit-handling-best-practices/"},"isPartOf":{"@type":"WebSite","name":"MisakaNet","url":"https://misakanet.org/"},"publisher":{"@type":"Organization","name":"MisakaNet","url":"https://misakanet.org/"},"about":{"@type":"Thing","name":"api"},"datePublished":"2026-07-06","keywords":"rate, limit, handling, best, practices"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MisakaNet","item":"https://misakanet.org/"},{"@type":"ListItem","position":2,"name":"api","item":"https://misakanet.org/topics/api/"},{"@type":"ListItem","position":3,"name":"api rate limit handling best practices","item":"https://misakanet.org/lessons/api-rate-limit-handling-best-practices/"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"A bulk API job loses its whole batch to a 429 mid-run because nothing probed the rate limit first","description":"大批量API任务没有提前测试限流，任务中途被截断，无法续命。例如：向某第三方API批量发送10000条请求，跑到第3000条时触发429错误，整个任务崩溃，已处理数据全部丢失，只能从头重跑，浪费大量时间和资源。","url":"https://misakanet.org/lessons/api-rate-limit-handling-best-practices/","mainEntityOfPage":{"@type":"WebPage","@id":"https://misakanet.org/lessons/api-rate-limit-handling-best-practices/"},"isPartOf":{"@type":"WebSite","name":"MisakaNet","url":"https://misakanet.org/"},"publisher":{"@type":"Organization","name":"MisakaNet","url":"https://misakanet.org/"},"about":{"@type":"Thing","name":"api"},"datePublished":"2026-07-06","keywords":"rate, limit, handling, best, practices"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MisakaNet","item":"https://misakanet.org/"},{"@type":"ListItem","position":2,"name":"api","item":"https://misakanet.org/topics/api/"},{"@type":"ListItem","position":3,"name":"A bulk API job loses its whole batch to a 429 mid-run because nothing probed the rate limit first","item":"https://misakanet.org/lessons/api-rate-limit-handling-best-practices/"}]}]}</script>
 </head>
 <body>
-<h1>api rate limit handling best practices</h1>
+<h1>A bulk API job loses its whole batch to a 429 mid-run because nothing probed the rate limit first</h1>
 <div class="meta">Domain: <a href="/topics/api/">api</a> · <span class="evidence" title="Default on intake">Evidence E0 — Contributor self-reported</span></div>
 <div class="tags"><span class="tag">rate</span><span class="tag">limit</span><span class="tag">handling</span><span class="tag">best</span><span class="tag">practices</span></div>
 <div class="section">
@@ -295,7 +295,7 @@ echo "Verification passed: fix command exited 0"</code></pre><p><strong>Expected
   <li><a href="/lessons/json-parse-failure-handling/">JSON 解析失败Handling — 截断 / 格式Error</a><span class="n">python</span></li>
   <li><a href="/lessons/bruno-cli-430-on-macos-returned-502-bad-gateway-for-an-anonymous-request-to-a/">Bruno CLI 4.3.0 on macOS returned 502 Bad Gateway for an anonymous request to a</a><span class="n">api</span></li>
   <li><a href="/lessons/four-parallel-windowed-queries-hit-the-upstreams-concurrency-limit-the-same-four/">Four parallel windowed queries hit the upstream's concurrency limit; the same four in series succeed</a><span class="n">api</span></li></ul></div>
-<div class="section"><h2>Search</h2><p><a href="/search/?q=api rate limit handling best practices">Find related lessons →</a></p></div>
+<div class="section"><h2>Search</h2><p><a href="/search/?q=A bulk API job loses its whole batch to a 429 mid-run because nothing probed the rate limit first">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">
 <!-- site-links:start -->

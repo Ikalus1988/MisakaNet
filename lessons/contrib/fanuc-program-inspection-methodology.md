@@ -1,5 +1,5 @@
 ---
-title: FANUC Robot Program Inspection Methodology — Systematic Check Guide
+title: "Unstructured FANUC robot program review misses signal-mapping and safety faults that a fixed checklist catches"
 domain: fanuc
 tags:
 - inspection
@@ -20,7 +20,7 @@ provenance:
   merged_at: "2026-08-23"
   evidence: "post-publication"
 summary_plain: "Robot programs need systematic inspection before production to catch signal mapping errors, safety violations, and…"
-trigger: "FANUC Robot Program Inspection Methodology — Systematic Check Guide. Robot programs need systematic inspection before production to catch signal mapping…"
+trigger: "Robot programs inspected without a fixed checklist miss signal-mapping errors and safety violations, and two inspectors disagree on the same robot."
 ---
 
 ## Problem

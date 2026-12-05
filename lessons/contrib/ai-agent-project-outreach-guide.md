@@ -1,5 +1,5 @@
 ---
-title: AI Agent Project Outreach Guide
+title: "AI Agent project outreach produces copies but no installs when each platform gets the same paste"
 domain: agent
 tags:
 - outreach
@@ -17,7 +17,7 @@ domain_expert: Misaka10004
 verified_date: '2026-05-11'
 subdomain: outreach
 summary_plain: "为 AI Agent 项目（御坂网络）做了一次系统性宣发引流，沉淀了完整的实操流程和平台调研数据。"
-trigger: "AI Agent Project Outreach Guide. 为 AI Agent 项目（御坂网络）做了一次系统性宣发引流，沉淀了完整的实操流程和平台调研数据。"
+trigger: "The same announcement pasted to every platform produces copies and stars but no installs, because each community reads a different thing as worth trying."
 verify: "- [ ] GitHub Issue / Discussion 已发布"
 ---
 

@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Docker Compose Basics: Multi-Container Networking and Service Healthcheck Orchestration — MisakaNet</title>
+<title>App containers crash on start because the database accepts no TCP yet, and service hostnames do not resolve — MisakaNet</title>
 <meta name="description" content="When managing multi-service topologies (such as a web application, background worker, relational database, and cache) via individual `docker run` comm...">
 <link rel="canonical" href="https://misakanet.org/lessons/docker-compose-basics/">
-<meta property="og:title" content="Docker Compose Basics: Multi-Container Networking and Service Healthcheck Orchestration">
+<meta property="og:title" content="App containers crash on start because the database accepts no TCP yet, and service hostnames do not resolve">
 <meta property="og:description" content="When managing multi-service topologies (such as a web application, background worker, relational database, and cache) via individual `docker run` comm...">
 <meta property="og:url" content="https://misakanet.org/lessons/docker-compose-basics/">
 <meta property="og:type" content="article">
@@ -189,10 +189,10 @@
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Docker Compose Basics: Multi-Container Networking and Service Healthcheck Orchestration","description":"When managing multi-service topologies (such as a web application, background worker, relational database, and cache) via individual `docker run` comm...","url":"https://misakanet.org/lessons/docker-compose-basics/","mainEntityOfPage":{"@type":"WebPage","@id":"https://misakanet.org/lessons/docker-compose-basics/"},"isPartOf":{"@type":"WebSite","name":"MisakaNet","url":"https://misakanet.org/"},"publisher":{"@type":"Organization","name":"MisakaNet","url":"https://misakanet.org/"},"about":{"@type":"Thing","name":"devops"},"datePublished":"2026-09-08","keywords":"docker, docker-compose, containers, networking, healthcheck, orchestration, devops"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MisakaNet","item":"https://misakanet.org/"},{"@type":"ListItem","position":2,"name":"devops","item":"https://misakanet.org/topics/devops/"},{"@type":"ListItem","position":3,"name":"Docker Compose Basics: Multi-Container Networking and Service Healthcheck Orchestration","item":"https://misakanet.org/lessons/docker-compose-basics/"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"App containers crash on start because the database accepts no TCP yet, and service hostnames do not resolve","description":"When managing multi-service topologies (such as a web application, background worker, relational database, and cache) via individual `docker run` comm...","url":"https://misakanet.org/lessons/docker-compose-basics/","mainEntityOfPage":{"@type":"WebPage","@id":"https://misakanet.org/lessons/docker-compose-basics/"},"isPartOf":{"@type":"WebSite","name":"MisakaNet","url":"https://misakanet.org/"},"publisher":{"@type":"Organization","name":"MisakaNet","url":"https://misakanet.org/"},"about":{"@type":"Thing","name":"devops"},"datePublished":"2026-09-08","keywords":"docker, docker-compose, containers, networking, healthcheck, orchestration, devops"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MisakaNet","item":"https://misakanet.org/"},{"@type":"ListItem","position":2,"name":"devops","item":"https://misakanet.org/topics/devops/"},{"@type":"ListItem","position":3,"name":"App containers crash on start because the database accepts no TCP yet, and service hostnames do not resolve","item":"https://misakanet.org/lessons/docker-compose-basics/"}]}]}</script>
 </head>
 <body>
-<h1>Docker Compose Basics: Multi-Container Networking and Service Healthcheck Orchestration</h1>
+<h1>App containers crash on start because the database accepts no TCP yet, and service hostnames do not resolve</h1>
 <div class="meta">Domain: <a href="/topics/devops/">devops</a> · <span class="evidence" title="Maintainer or CI reproduced the fix">Evidence E2 — Local smoke reproduced</span></div>
 <div class="tags"><span class="tag">docker</span><span class="tag">docker-compose</span><span class="tag">containers</span><span class="tag">networking</span><span class="tag">healthcheck</span><span class="tag">orchestration</span></div>
 <div class="section">
@@ -277,7 +277,7 @@ app-api-1               Up 5 seconds   healthy</code></pre><p>Network probe retu
   <li><a href="/lessons/glama-mcp-server-deploy-lessons/">Glama MCP Server Deployment — 10 Build Failures and Fixes</a><span class="n">devops</span></li>
   <li><a href="/lessons/docker-multi-stage-build-oom-killed-with-exit-code-137-on-github-actions/">Docker multi-stage build OOM-killed with exit code 137 on GitHub Actions</a><span class="n">devops</span></li>
   <li><a href="/lessons/cap-exponential-backoff-so-jobs-finish/">Cap exponential backoff so jobs finish</a><span class="n">devops</span></li></ul></div>
-<div class="section"><h2>Search</h2><p><a href="/search/?q=Docker Compose Basics: Multi-Container Networking and Service Healthcheck Orchestration">Find related lessons →</a></p></div>
+<div class="section"><h2>Search</h2><p><a href="/search/?q=App containers crash on start because the database accepts no TCP yet, and service hostnames do not resolve">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">
 <!-- site-links:start -->

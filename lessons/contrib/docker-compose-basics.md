@@ -1,5 +1,5 @@
 ---
-title: "Docker Compose Basics: Multi-Container Networking and Service Healthcheck Orchestration"
+title: "App containers crash on start because the database accepts no TCP yet, and service hostnames do not resolve"
 domain: devops
 tags:
   - docker
@@ -19,7 +19,7 @@ provenance:
   merged_at: "2026-09-08"
   evidence: "post-publication"
 summary_plain: "When managing multi-service topologies (such as a web application, background worker, relational database, and cache)…"
-trigger: "Docker Compose Basics: Multi-Container Networking and Service Healthcheck Orchestration. When managing multi-service topologies (such as a web application…"
+trigger: "App containers crash on startup: the database opened its process but accepts no TCP yet, and separately-started containers cannot resolve each other by name."
 verify: "Execute verification commands to validate configuration syntax, service health transitions, and inter-service network connectivity:"
 ---
 
