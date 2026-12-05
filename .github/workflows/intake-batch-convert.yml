@@ -61,6 +61,25 @@ jobs:
           # while the workflow believed it was the PAT.
           persist-credentials: false
 
+      # Move onto whatever `main` is **now**, not onto what it was at checkout time (2026-12-05).
+      #
+      # The checkout is minutes old by the time the converters finish, and on this repository minutes
+      # are enough: a batch writes ~100 derived files (`data/lessons.json`, `docs/**`,
+      # `lessons/index.md`, `tests/fixtures/ranking-snapshot.json`), and any merge to `main` in
+      # between touches the same ones. Measured on #6231: 92 of the files it carried conflicted with
+      # `main` by the time the push landed, while the job was green — the branch existed, the pull
+      # request existed, and nothing could ever merge it. Three such batches (#6168, #6191, #6231)
+      # had piled up, and every two hours this workflow rebuilt another on the same stale base.
+      #
+      # Done **before** the conversion, so the derived files are generated from this base rather than
+      # from the checkout's. Moving after the fact would discard the lessons the run just wrote.
+      - name: Fast-forward to the current main
+        run: |
+          set -euo pipefail
+          git fetch --quiet origin main
+          git reset --quiet --hard origin/main
+          git log --oneline -1
+
       - name: Setup Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
         with:
