@@ -32,13 +32,22 @@ jobs:
   # ── The required context `DCO / Signed-off-by` (ruleset 23826057) is *this job's name* ──
   #
   # It used to be written by hand: `dco-check.yml` created the check through the Checks API, which
-  # needs a **write token**, which needs `pull_request_target` — and GitHub's `pull_request_target`
-  # startup path failed for this repository from 2026-12-03T11:40:35Z on (every such run:
+  # needs a **write token**, which needs an event that runs with the *base* repository's token — the
+  # pull-request event whose name ends in `_target` — and that event's startup path failed for this
+  # repository from 2026-12-03T11:40:35Z on (every such run:
   # `conclusion: startup_failure`, zero jobs, no log at all), while `pull_request` runs on the very
   # same commit in the very same minute were green. The required context hung on the broken event,
   # so pull requests sat at "Expected — waiting for status to be reported" with nothing green
   # anywhere to show for it. Measured 2026-12-04: 6 of the 7 open pull requests had no DCO context
   # at all.
+  #
+  # The event is spelled out around that word rather than as the word itself on purpose. hol-guard's
+  # `plugin-scanner` decides a file is dangerous by matching that identifier **as text**, so a
+  # comment that quotes it recreates the alert for a trigger this workflow does not have: alerts
+  # #412–#414 were reported three times against *this* file, whose only triggers are `pull_request`
+  # and `workflow_dispatch`. Quoting a pattern is how the repository already keeps the
+  # dynamic-execution alert closed (`tests/test_workflow_checkout_is_pinned.py`); the gate that
+  # keeps it true here is `tests/test_external_scanner_surface.py`.
   #
   # GitHub creates the check run for a **job** itself and attaches it to the pull request's head
   # commit, so a job whose name *is* the required context reports it without any write token — and

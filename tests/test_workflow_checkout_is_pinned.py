@@ -91,6 +91,67 @@ def test_the_two_known_pinned_workflows_are_the_only_privileged_ones() -> None:
         "rule above, then update this list so the next reader sees the decision was made")
 
 
+#: Workflows whose text matches the privileged-trigger rule while their `on:` block does not carry
+def _trigger_names(text: str) -> set[str]:
+    """The keys under `on:`, by structure (a comment cannot add one)."""
+    head = re.split(r"^jobs:", text, maxsplit=1, flags=re.MULTILINE)[0]
+    block = re.search(r"^on:\s*\n((?:[ \t]+.*\n|\n)*)", head, re.MULTILINE)
+    if not block:
+        return set()
+    return set(re.findall(r"^  ([a-z_]+):", block.group(1), re.MULTILINE))
+
+
+def test_a_workflow_that_does_not_use_the_privileged_event_does_not_name_it() -> None:
+    """The scanner reads this rule off the file's *text*, so a comment that quotes the event
+    recreates the alert for a workflow that cannot be exploited.
+
+    Reported three times as #412–#414 against `pr-checks.yml`, whose only triggers are
+    `pull_request` and `workflow_dispatch`: the matching identifier was in one explanatory comment
+    (added by #6213, the change that *removed* the privileged trigger). The scanner's own rule has
+    three clauses — the trigger appears anywhere in the text, an `actions/checkout` appears, and a
+    pull-request or workflow-run head ref appears — and `pr-checks.yml` met all three while meeting
+    none of them in its `on:` block.
+
+    So the gate mirrors the scanner's clause for clause and exempts, by name, the workflows where
+    the mismatch is a known false positive with the alert that was dismissed for it. Mirrored
+    rather than abbreviated on purpose: a rule that is stricter than the scanner keeps files that
+    would never be reported out of the repository's prose, which is the opposite of the point.
+    """
+    privileged = re.compile(r"\bpull_request_target\b|\bworkflow_run\s*:", re.MULTILINE)
+    head_ref = re.compile(
+        r"github\.event\.pull_request\.head\.(?:sha|ref)"
+        r"|github\.event\.workflow_run\.head_(?:sha|branch)")
+    #: Workflow name -> the dismissed alert for the same finding. Both pin `ref:` to the default
+    #: branch; the scanner cannot read that, which is what the dismissal says.
+    KNOWN_FALSE_POSITIVE = {
+        "ci-lesson-search.yml": (
+            "#384/#397 — `ref:` is the default branch; the head ref is read as a string for the "
+            "search report"
+        ),
+    }
+
+    offenders = []
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        text = path.read_text(encoding="utf-8")
+        if not privileged.search(text):
+            continue
+        if "actions/checkout" not in text and "git checkout" not in text:
+            continue
+        if not head_ref.search(text):
+            continue
+        if {"pull_request_target", "workflow_run"} & _trigger_names(text):
+            continue  # genuinely privileged — the rule above is the one that governs it
+        if path.name in KNOWN_FALSE_POSITIVE:
+            continue
+        offenders.append(path.name)
+
+    assert not offenders, (
+        "these workflows name a privileged trigger without having one, and the external scanner "
+        "reports that as GITHUB_ACTIONS_UNTRUSTED_CHECKOUT on the file — describe the event instead "
+        "of quoting it (`pull_request_target` -> \"the pull-request event whose name ends in "
+        "`_target`\"): " + ", ".join(offenders))
+
+
 def test_no_tracked_file_quotes_the_dynamic_execution_api_by_name() -> None:
     """The API's name as *text* is what the scanner matches — a comment that names it recreates the
     alert.
