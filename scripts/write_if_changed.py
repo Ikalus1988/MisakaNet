@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Write a tracked text file only when its content really changed, in the checkout's own endings.
+
+Why this exists (2026-12-05)
+----------------------------
+Three generators in this repository rewrote a tracked file on every run with no content change, and
+the resulting dirt is invisible in review because `git diff` shows the whole file:
+
+    $ python scripts/update_lessons_json.py && git diff --numstat data/lessons.json
+    39203   39203   data/lessons.json        ← zero content difference
+
+The cause is a pair of translations that cannot both be right:
+
+* `Path.write_text(...)` with no `newline=` translates `\\n` to `os.linesep`. On Windows that means
+  CRLF, so on a `core.autocrlf=false` checkout — where the index **and** the working tree are LF —
+  the file comes back dirty with identical content.
+* `newline="\\n"` fixes that and breaks the other setting: under `core.autocrlf=true` the working
+  tree is CRLF, so writing LF leaves a file whose blob hash equals `HEAD:` while `git status`
+  reports ` M`. That is #6216.
+
+And `git clone` sets `core.autocrlf=true` on Windows **even when the source repository says false**
+(measured: the test sandbox clones this repository and gets CRLF while the developer checkout is LF),
+so a single repository can be regenerated under both settings depending on where it runs.
+
+So there is no correct translation. There is only "do not write when nothing changed", which is what
+this module provides: read the file as it is (`newline=""` keeps `\\r\\n` as two characters), match
+the payload's endings to it, compare, and write nothing when equal.
+
+Usage
+-----
+    from scripts.write_if_changed import write_if_changed
+    write_if_changed(path, text)
+
+`atomic_write` in `scripts/update_lessons_json.py` keeps its own copy of the comparison because it
+also does the temp-file-and-rename dance; this module is for the plain writes, which are the ones
+that dirtied the tree.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+
+def _matches_checkout(payload: str, existing: str) -> str:
+    """The payload re-expressed in the line endings `existing` uses.
+
+    A file whose CRLF count is at least half its line count is a CRLF checkout. The ratio rather than
+    a strict equality because a file can end with one unconverted final line; the point is to pick a
+    side, not to be exact about a trailing byte.
+    """
+    normalised = payload.replace("\r\n", "\n")
+    if existing.count("\r\n") > existing.count("\n") // 2:
+        return normalised.replace("\n", "\r\n")
+    return normalised
+
+
+def write_if_changed(path: Path | str, text: str, *, encoding: str = "utf-8") -> bool:
+    """Write `text` to `path` unless the file already holds it. Returns True when it wrote.
+
+    An unreadable or differently-encoded file is treated as "differs": refusing to write because a
+    comparison could not be made would be the same class of defect in the other direction.
+    """
+    target = Path(path)
+    existing: str | None = None
+    try:
+        with open(target, "r", encoding=encoding, newline="") as probe:
+            existing = probe.read()
+    except (OSError, UnicodeDecodeError):
+        existing = None
+
+    if existing is not None:
+        if existing == _matches_checkout(text, existing):
+            return False
+        text = _matches_checkout(text, existing)
+
+    target.parent.mkdir(parents=True, exist_ok=True)
+    # `newline=""` writes the string as given: the endings were already matched above, and asking
+    # the platform to translate them again is what created the defect.
+    with open(target, "w", encoding=encoding, newline="") as handle:
+        handle.write(text)
+    return True

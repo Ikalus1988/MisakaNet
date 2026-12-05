@@ -257,7 +257,6 @@ BASELINE: dict[str, str] = {
     "scripts/generate_clients_table.py:161": "docs/install/index.html",
     "scripts/growth_funnel_snapshot.py:185": "docs/maintainer/growth-funnel.md",
     "scripts/rebuild_lesson_pr.py:259": "docs/trust-semantics.md",
-    "scripts/rebuild_lessons_index.py:225": "lessons/index.md",
     "scripts/retrieval_noisebench.py:194": "data/retrieval_noisebench_report.json",
     "scripts/sync_intake_hints.py:99": "workers/lib/utils.js",
     "scripts/update_install_checksums.py:82": "integrations/agent-autostart/bootstrap.sh",
