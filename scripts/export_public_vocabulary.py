@@ -41,6 +41,9 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from scripts.write_if_changed import write_if_changed  # noqa: E402
+
 REPO = Path(__file__).resolve().parent.parent
 LESSONS = REPO / "data" / "lessons.json"
 TARGET = REPO / "data" / "public-vocabulary.json"
@@ -131,7 +134,8 @@ def main(argv: list[str] | None = None) -> int:
               f"{len(current.get('allowlist') or [])} allowlisted")
         return 0
 
-    TARGET.write_text(json.dumps(fresh, ensure_ascii=False, indent=0) + "\n", encoding="utf-8")
+    # Compared before writing: an unchanged corpus must not dirty the tree (2026-12-05).
+    write_if_changed(TARGET, json.dumps(fresh, ensure_ascii=False, indent=0) + "\n")
     print(f"wrote {TARGET.relative_to(REPO)}: {len(fresh['corpus'])} corpus tokens, "
           f"{len(fresh['allowlist'])} allowlisted")
     return 0

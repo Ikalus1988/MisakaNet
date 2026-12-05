@@ -302,7 +302,7 @@
         },
         "canonical_evidence": {
           "file": "lessons/contrib/api-rate-limit-handling-best-practices.md",
-          "quote": "title: api rate limit handling best practices"
+          "quote": "title: \"A bulk API job loses its whole batch to a 429 mid-run because nothing probed the rate limit first\""
         },
         "canonical_match": "phrase"
       }
@@ -1538,7 +1538,7 @@
         },
         "canonical_evidence": {
           "file": "lessons/contrib/docker-compose-basics.md",
-          "quote": "title: \"Docker Compose Basics: Multi-Container Networking and Service Healthcheck Orchestration\""
+          "quote": "title: \"App containers crash on start because the database accepts no TCP yet, and service hostnames do not resolve\""
         },
         "canonical_match": "phrase"
       }
@@ -2013,7 +2013,7 @@
         },
         "canonical_evidence": {
           "file": "lessons/contrib/api-rate-limit-handling-best-practices.md",
-          "quote": "title: api rate limit handling best practices"
+          "quote": "title: \"A bulk API job loses its whole batch to a 429 mid-run because nothing probed the rate limit first\""
         },
         "canonical_match": "phrase"
       }

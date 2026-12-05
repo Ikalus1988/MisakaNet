@@ -249,7 +249,6 @@ BASELINE: dict[str, str] = {
     "scripts/build_page_scorer.py:78": "scripts/page_scorer.mjs",
     "scripts/check_provenance.py:530": "data/provenance-baseline.json",
     "scripts/emit_intake_receipt.py:125": "data/intake_receipts.jsonl",
-    "scripts/export_public_vocabulary.py:134": "data/public-vocabulary.json",
     "scripts/extract_tasks.py:243": "tasks/index.json",
     "scripts/gen_intake_benchmark.py:124": "tests/benchmarks/intake_benchmark.json",
     "scripts/gen_leaderboard.py:236": "data/bench_leaderboard.json",
