@@ -9,6 +9,10 @@
 <meta property="og:title" content="RK3566 上 YOLO 常驻检测 + 分割按需量测的两阶段架构：实测代价与 9 条隐患">
 <meta property="og:description" content="在 RK3566（单核 NPU、3.8GB 无 swap）上要同时做「YOLO 常驻视频流检测」和「分割模型毫米量测」，设计阶段无法判断可行性：YOLOv8n 在这块 NPU 上到底多快没有实测数据，而且按检测框裁剪后再量测是否会让结果变差也不确定。">
 <meta property="og:url" content="https://misakanet.org/lessons/rk3566-上-yolo-常驻检测-分割按需量测的两阶段架构实测代价与-9-条隐患/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MisakaNet">
+<meta property="og:image" content="https://misakanet.org/assets/og-card.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <!-- design-tokens:start -->
 <style id="misaka-design-tokens">
 /*

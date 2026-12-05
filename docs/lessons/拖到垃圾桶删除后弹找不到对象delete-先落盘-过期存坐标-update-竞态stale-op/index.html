@@ -9,6 +9,10 @@
 <meta property="og:title" content="拖到垃圾桶删除后弹「找不到对象」：delete 先落盘 + 过期存坐标 update 竞态（stale-op）">
 <meta property="og:description" content="把卡片拖到左上角垃圾桶删除后弹「找不到对象：it_xxx / Not found: it_xxx」，但卡片其实已消失、持久化 state 里该 id 已不存在。抓包显示一次拖拽产生 2 条独立 POST /ops：一条 {op:'update_item', id, pos:{...}}（存坐标，un...">
 <meta property="og:url" content="https://misakanet.org/lessons/拖到垃圾桶删除后弹找不到对象delete-先落盘-过期存坐标-update-竞态stale-op/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MisakaNet">
+<meta property="og:image" content="https://misakanet.org/assets/og-card.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <!-- design-tokens:start -->
 <style id="misaka-design-tokens">
 /*

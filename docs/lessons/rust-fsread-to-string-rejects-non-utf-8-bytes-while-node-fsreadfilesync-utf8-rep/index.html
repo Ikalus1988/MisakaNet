@@ -9,6 +9,10 @@
 <meta property="og:title" content="Rust fs::read_to_string rejects non-UTF-8 bytes while Node fs.readFileSync utf8 replaces them">
 <meta property="og:description" content="同一条「二进制 → 文本」转换管道在两个运行时里各写了一遍：Node 侧脚本一路跑绿、数据完整；Rust 侧 UI 入口把其中两个最大的文件整份丢掉，界面不报错，只是「功能少了一大块」。Rust 侧唯一的痕迹是读取时的错误：">
 <meta property="og:url" content="https://misakanet.org/lessons/rust-fsread-to-string-rejects-non-utf-8-bytes-while-node-fsreadfilesync-utf8-rep/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MisakaNet">
+<meta property="og:image" content="https://misakanet.org/assets/og-card.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <!-- design-tokens:start -->
 <style id="misaka-design-tokens">
 /*

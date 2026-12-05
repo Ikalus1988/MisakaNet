@@ -24,6 +24,7 @@ import importlib.util
 import json
 import os
 import re
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -960,3 +961,54 @@ def test_the_composer_does_not_carry_a_second_copy_of_the_recurrence_rules():
     assert "MIN_QUERY_LENGTH" not in composer
     assert "PROBE_CLIENT_IDS" not in composer
     assert "recurrence_report.WINDOW_DAYS" in composer
+
+
+# ── the Search Console reading's age (2026-12-05) ────────────────────────────────────────────────
+#
+# `seo-watch.yml` already reports a stale baseline correctly — one issue, opened when the reading
+# ages past its interval. Measured 2026-12-05: it had been reporting the 2026-11-23 reading for
+# twelve days, and both of its issues (#3323 / #3644 for the sibling registry watch) sat among 762
+# open issues where nothing reads them. A monitor whose only reader is the issue list has no reader.
+# The digest is the surface a person opens on purpose, so the age rides in panel 4.
+
+def test_a_reading_inside_its_interval_says_nothing():
+    """Silence is the correct output when there is nothing to report — a daily reminder gets muted."""
+    reading = (2, 7, {"measured_on": "2026-12-03", "indexed": 555, "not_indexed": 371,
+                      "not_indexed_breakdown": {"crawled_not_indexed": 154}})
+    assert hr.panel_seo(reading, "2026-12-05") == []
+
+
+def test_an_overdue_reading_names_its_age_and_the_next_action():
+    reading = (12, 7, {"measured_on": "2026-11-23", "indexed": 555, "not_indexed": 371,
+                       "not_indexed_breakdown": {"crawled_not_indexed": 154}})
+    text = "\n".join(hr.panel_seo(reading, "2026-12-05"))
+    assert "12 days old" in text, text
+    assert "555 indexed / 371 not indexed" in text, text
+    assert "154" in text, "the crawled-not-indexed figure is the one #5971 targets"
+    assert "seo_baseline.py" in text, "an alert with no next action is a nudge nobody can act on"
+
+
+def test_an_unreadable_reading_is_not_rendered_as_fresh():
+    """`None` means nobody can tell; a fresh reading means nothing to report. Different sentences."""
+    text = "\n".join(hr.panel_seo(None, "2026-12-05"))
+    assert "could not be read" in text, text
+    assert "Not a zero" in text, text
+
+
+def test_the_age_comes_from_measured_on_not_from_the_file_mtime():
+    """The file changes only when a human reads the console; its mtime is not a measurement."""
+    reading = hr.seo_reading_age(date(2026, 12, 5))
+    assert reading is not None, "data/seo-baseline.json should be readable in this checkout"
+    age, interval, baseline = reading
+    expected = (date(2026, 12, 5) - date.fromisoformat(baseline["measured_on"])).days
+    assert age == expected, (age, expected)
+    assert interval >= 1
+
+
+def test_the_digest_carries_the_seo_age_where_a_person_will_see_it():
+    """Guard the wiring, not just the renderer: a correct panel nobody calls is decoration."""
+    composer = (REPO / "scripts" / "heartbeat_report.py").read_text(encoding="utf-8")
+    assert "panel_seo(seo, day)" in composer, (
+        "panel_seo exists but render_digest does not call it — the alert would never be printed")
+    assert "seo_reading_age(date.fromisoformat(day))" in composer, (
+        "the age must be computed from the reported day, not from the day this happens to run")

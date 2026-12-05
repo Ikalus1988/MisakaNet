@@ -58,6 +58,26 @@ mcp-name: io.github.Ikalus1988/misakanet
 
 ---
 
+## 什么是 MisakaNet？
+
+**给 AI 编码 agent 用的、由 git 托管的失败记忆。** 报错出现 → agent 检索 → 套用别人已经验证过的修法 → 如果没有命中，这次落空就变成一条 intake，而 intake 会变成下一位 agent 的 lesson。
+
+每条 lesson 都是一个 Markdown 文件：像代码一样被评审，按证据强度分级，用只依赖 Python 标准库的 BM25 检索。托管版 MCP 端点只在 BM25 完全没有命中时才加一层**可选的语义兜底**（bge-m3 + Vectorize），`MISAKANET_SEMANTIC=0` 可关。本地不需要向量库，也不需要跑服务端——除非你想要。
+
+| | |
+|---|---|
+| **课程** | 故障恢复知识库，在 `lessons/` 下公开、可审计 |
+| **领域** | rag · devops · fanuc · docker · feishu · mcp · network · ci · wsl · windows …… |
+| **证据** | E0 intake → E1 已评审 → E2 已复现 → E3 CI 已验证 → **E4 观测到两个以上不同客户端复用** |
+
+| 它不是 | 它是 |
+|---|---|
+| ❌ 通用记忆系统 | ✅ 故障恢复的知识层 |
+| ❌ agent 运行时 | ✅ 可检索的 lesson 数据库 |
+| ❌ 强制的向量库 / RAG 栈 | ✅ 先 BM25；语义兜底在托管端，可关 |
+| ❌ 技能市场 | ✅ 来自真实会话的排错知识 |
+| ❌ 通用评测平台 | ✅ 按证据分级的语料，已发布一次 267 查询检索结果 |
+
 ## 安装（30 秒）
 
 安装的目标是**一次成功的检索**，不是"装完"。下面每一种都不需要账号或 token。

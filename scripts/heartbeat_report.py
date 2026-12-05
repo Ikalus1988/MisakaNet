@@ -977,6 +977,65 @@ def panel_pipeline(pipeline: dict | None, error: str, day: str) -> list[str]:
     return ["---", ""] + pipeline_status.render_lines(pipeline) + [""]
 
 
+#: Where the Search Console reading lives. It changes only when a human reads the console, so
+#: the file's mtime is not a measurement and this reads `measured_on` instead.
+SEO_BASELINE = REPO_ROOT / "data" / "seo-baseline.json"
+
+
+def seo_reading_age(today: date) -> tuple[int, int, dict] | None:
+    """`(age_days, interval_days, baseline)` — or None when the file cannot be read.
+
+    None and (0, n, {}) are different answers: a missing file is "nobody can tell", which the
+    panel states, and a fresh reading is "nothing to report", which the panel does not.
+    """
+    try:
+        baseline = json.loads(SEO_BASELINE.read_text(encoding="utf-8"))
+        measured = date.fromisoformat(str(baseline["measured_on"]))
+        interval = int(baseline.get("check_interval_days", 7))
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return (today - measured).days, interval, baseline
+
+
+def panel_seo(reading: tuple[int, int, dict] | None, day: str) -> list[str]:
+    """The Search Console reading's age, in the one place someone reads every day.
+
+    Why here and not only in `seo-watch.yml` (2026-12-05): that workflow is correct — one issue,
+    opened when the reading goes stale, closed when it does not — and it had been reporting the
+    same overdue reading since 2026-11-23. Both of its issues sat among **762 open issues**, where
+    nothing reads them. A monitor whose only reader is the issue list is a monitor with no reader;
+    the digest is the one surface a person opens on purpose.
+
+    This is a *pointer*, not a second monitor: it states the age and the next action, and leaves
+    the breakdown and the probe to `seo-watch.yml`.
+    """
+    if reading is None:
+        return ["", "**Search Console reading**: could not be read "
+                    f"(`{SEO_BASELINE.relative_to(REPO_ROOT)}` is missing or malformed). "
+                    "Not a zero — nothing is known about the index today.", ""]
+    age, interval, baseline = reading
+    if age <= interval:
+        return []
+    indexed = baseline.get("indexed")
+    not_indexed = baseline.get("not_indexed")
+    breakdown = baseline.get("not_indexed_breakdown") or {}
+    crawled = breakdown.get("crawled_not_indexed")
+    return [
+        "",
+        f"⚠️ **Search Console reading is {age} days old** (measured {baseline['measured_on']}, "
+        f"interval {interval}) — the only index figures that exist are "
+        f"**{indexed} indexed / {not_indexed} not indexed**"
+        + (f", of which **{crawled}** crawled-not-indexed" if crawled is not None else "")
+        + ".",
+        "",
+        "Until it is refreshed, anything that moved after that date is invisible here — including "
+        "the orphan-page fix (#5971, 2026-11-29) and the sitemap `lastmod` (#6216). "
+        "**Next action:** read *Page indexing* in Search Console and run "
+        "`python3 scripts/seo_baseline.py --indexed <N> --crawled-not-indexed <N>`.",
+        "",
+    ]
+
+
 def panel_sources(counters, analytics: dict | None, funnel: dict | None, e4: dict | None,
                   retrievals: dict[str, int] | None, day: str, errors: dict[str, str],
                   counters_freshness: dict | None = None,
@@ -1137,6 +1196,14 @@ def render_digest(*, day: str, counters, analytics: dict | None, funnel: dict | 
     lines += panel_recurrence(recurrence, errors.get("recurrence", ""), day)
     lines += panel_e4(e4, day, errors)
     lines += panel_pipeline(pipeline, pipeline_error, day)
+    # The SEO reading's age rides here, not in a section of its own: a stale baseline is a backlog
+    # item (nobody read the console), and this is the panel whose subject is backlog. See
+    # `panel_seo` for why it is also not only in `seo-watch.yml`.
+    try:
+        seo = seo_reading_age(date.fromisoformat(day))
+    except ValueError:
+        seo = None
+    lines += panel_seo(seo, day)
     lines += panel_contribution(prs, prs_error, day)
     lines += panel_sources(counters, analytics, funnel, e4, retrievals, day, errors,
                            counters_freshness, recurrence)

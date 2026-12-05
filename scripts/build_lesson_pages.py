@@ -27,6 +27,22 @@ Output:
     docs/sitemap.xml                 — every generated URL + the static pages
     docs/.generated-pages.json       — manifest of what this generator owns
 
+Social cards on every generated page (2026-12-05)
+------------------------------------------------
+`/` carried `og:image` and `twitter:card`; all 1236 lesson pages and 57 topic pages carried
+`og:title` / `og:description` / `og:url` but neither, so every shared lesson link previewed as
+bare text. Measured that day on a generated page: `twitter:card`=0, `og:image`=0.
+
+One card site-wide rather than 1236 of them: a page generated from a Markdown file has no
+illustration, and a per-page image that is always this card would be the same bytes under 1236
+names. `summary_large_image` is what makes clients render it instead of a thumbnail.
+
+This is **not** the whole SEO gap — the Search Console reading of 2026-11-23 (555 indexed /
+371 not indexed, of which 154 `crawled_not_indexed`) predates the orphan-page fix of #5971
+(2026-11-29) and the sitemap `lastmod` of #6216, so that number describes a site that no longer
+exists. Card metadata is the part that is verifiably missing today regardless of what the next
+reading says.
+
 Design tokens and the footer shell (2026-10-21)
 -----------------------------------------------
 The 571 generated pages used to be **outside** the design-convergence gate: the gate read the
@@ -195,6 +211,10 @@ HTML_TEMPLATE = """\
 {robots}<meta property="og:title" content="{title}">
 <meta property="og:description" content="{description}">
 <meta property="og:url" content="{canonical}">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MisakaNet">
+<meta property="og:image" content="https://misakanet.org/assets/og-card.jpg">
+<meta name="twitter:card" content="summary_large_image">
 {tokens}
 <style>
   body {{ font-family: var(--font-ui); background: var(--bg-0); color: var(--fg-1); max-width: 720px; margin: 0 auto; padding: 40px 20px; line-height: 1.6; }}
@@ -247,6 +267,10 @@ TOPIC_TEMPLATE = """\
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{description}">
 <meta property="og:url" content="{canonical}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MisakaNet">
+<meta property="og:image" content="https://misakanet.org/assets/og-card.jpg">
+<meta name="twitter:card" content="summary_large_image">
 {tokens}
 <style>
   body {{ font-family: var(--font-ui); background: var(--bg-0); color: var(--fg-1); max-width: 720px; margin: 0 auto; padding: 40px 20px; line-height: 1.6; }}
