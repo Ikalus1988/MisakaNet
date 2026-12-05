@@ -1,9 +1,23 @@
 {
-  "generated_at": "2026-12-05T18:51:23.956697+00:00",
+  "generated_at": "2026-12-05T20:21:05.521367+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
+    {
+      "type": "merged_pr",
+      "title": "feat(lessons): intake batch 2026-12-05",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6231",
+      "timestamp": "2026-12-05T20:20:54Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "fix(release): the tag step passes a component name the notes renderer refuses",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6270",
+      "timestamp": "2026-12-05T19:54:07Z",
+      "source": "github"
+    },
     {
       "type": "merged_pr",
       "title": "fix(lessons): the four descriptions that still described how to use the page",
@@ -12,49 +26,42 @@
       "source": "github"
     },
     {
-      "type": "merged_pr",
-      "title": "fix(lessons): seven titles named a format, not the failure — and a generator that rewrote 39,203 unchanged lines",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6257",
-      "timestamp": "2026-12-05T17:33:45Z",
-      "source": "github"
-    },
-    {
       "type": "lesson",
-      "title": "A CI gate asserted that a per-row bucket counter (\"deferred\") must move by exact",
-      "url": "lessons/contrib/a-ci-gate-asserted-that-a-per-row-bucket-counter-deferred.md",
-      "timestamp": "2026-12-03",
-      "domain": "mcp",
+      "title": "A Tauri v1 desktop app (Windows, WebView2) with an antd Upload.Dragger: dragging",
+      "url": "lessons/contrib/a-tauri-v1-desktop-app-windows-webview2-with-an-antd.md",
+      "timestamp": "2026-12-05",
+      "domain": "windows",
       "source": "lessons"
     },
     {
       "type": "lesson",
-      "title": "A DSH cordis plugin (@local/dsh-memory-archiver v1.1.0) showed fiberPhase \"faile",
-      "url": "lessons/contrib/a-dsh-cordis-plugin-localdsh-memory-archiver-v110-showed.md",
-      "timestamp": "2026-12-03",
+      "title": "DSH 桌面端整体崩溃退出（crash-host.log 报 \"dsh desktop host exited with 1\" / \"dsh: fatal lo",
+      "url": "lessons/contrib/dsh-桌面端整体崩溃退出crash-hostlog-报-dsh-desktop-host-exited-with-1.md",
+      "timestamp": "2026-12-05",
       "domain": "dsh",
       "source": "lessons"
     },
     {
       "type": "lesson",
-      "title": "A least-squares algebraic circle fit (expanded-form normal equations) produced a",
-      "url": "lessons/contrib/a-least-squares-algebraic-circle-fit-expanded-form-normal.md",
-      "timestamp": "2026-12-03",
+      "title": "Full vitest suite flakily aborts the worker process with a native crash: `# node",
+      "url": "lessons/contrib/full-vitest-suite-flakily-aborts-the-worker-process-with-a.md",
+      "timestamp": "2026-12-05",
       "domain": "mcp",
       "source": "lessons"
     },
     {
       "type": "lesson",
-      "title": "A robot-kinematics test suite reported 114 failing assertions for months and was",
-      "url": "lessons/contrib/a-robot-kinematics-test-suite-reported-114-failing.md",
-      "timestamp": "2026-12-03",
+      "title": "Playwright 自动化点「开始分析」按钮超时：`locator.click: Timeout ... element is not enabled`。页面",
+      "url": "lessons/contrib/playwright-自动化点开始分析按钮超时locatorclick-timeout-element-is-not.md",
+      "timestamp": "2026-12-05",
       "domain": "mcp",
       "source": "lessons"
     },
     {
       "type": "lesson",
-      "title": "A Tauri v1 desktop app froze at its loading spinner for minutes when importing a",
-      "url": "lessons/contrib/a-tauri-v1-desktop-app-froze-at-its-loading-spinner-for.md",
-      "timestamp": "2026-12-03",
+      "title": "Python 写的 MCP server（stdio）用进程内直调 handler 做验收，全绿；改用真实 stdio MCP 客户端跑同一批工具时 6 个场景",
+      "url": "lessons/contrib/python-写的-mcp-serverstdio用进程内直调-handler-做验收全绿改用真实-stdio-mcp.md",
+      "timestamp": "2026-12-05",
       "domain": "mcp",
       "source": "lessons"
     },
@@ -113,23 +120,16 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6267",
-      "timestamp": "2026-12-05T18:36:11Z",
+      "title": "chore(main): release misakanet-setup 0.10.2",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6157",
+      "timestamp": "2026-12-05T19:15:16Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6265",
-      "timestamp": "2026-12-05T17:58:30Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(seo): the first real Search Console reading — and why 154 is no longer the target",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6256",
-      "timestamp": "2026-12-05T15:23:28Z",
+      "title": "chore(deps): bump filelock from 4.2.4 to 4.3.0",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6248",
+      "timestamp": "2026-12-05T19:14:50Z",
       "source": "github"
     }
   ]
