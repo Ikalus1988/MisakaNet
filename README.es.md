@@ -60,6 +60,26 @@ Endpoint MCP alojado: **8 herramientas** en `https://misakanet.org/mcp`. El serv
 
 ---
 
+## ¿Qué es MisakaNet?
+
+**Memoria de fallos respaldada por git, para agentes de código con IA.** Aparece un error → el agente busca → aplica un arreglo que alguien ya verificó → si no encuentra nada, ese fallo se convierte en un intake, y el intake se convierte en una lección para el siguiente agente.
+
+Cada lección es un archivo Markdown: se revisa como código, se clasifica por evidencia y se recupera con BM25 sobre la biblioteca estándar de Python. El endpoint MCP alojado añade un **respaldo semántico opcional** (bge-m3 + Vectorize) solo cuando BM25 no devuelve nada; `MISAKANET_SEMANTIC=0` lo desactiva. No hace falta una base de datos vectorial en local, ni un servidor, salvo que lo quieras.
+
+| | |
+|---|---|
+| **Lecciones** | base de conocimiento de recuperación de fallos, abierta y auditable en `lessons/` |
+| **Dominios** | rag · devops · fanuc · docker · feishu · mcp · network · ci · wsl · windows … |
+| **Evidencia** | E0 intake → E1 revisada → E2 reproducida → E3 verificada en CI → **E4 reutilización observada por dos o más clientes distintos** |
+
+| No es | Es |
+|---|---|
+| ❌ un sistema de memoria genérico | ✅ una capa de conocimiento para recuperarse de fallos |
+| ❌ un runtime de agentes | ✅ una base de lecciones consultable |
+| ❌ una base vectorial / pila RAG obligatoria | ✅ BM25 primero; respaldo semántico opcional y desactivable |
+| ❌ un mercado de skills | ✅ conocimiento de depuración salido de sesiones reales |
+| ❌ una plataforma de benchmark genérica | ✅ un corpus clasificado por evidencia; hay una corrida de 267 consultas publicada |
+
 ## Instalación (30 segundos)
 
 El objetivo de una instalación es una primera **búsqueda exitosa**, no la instalación. Nada de esto

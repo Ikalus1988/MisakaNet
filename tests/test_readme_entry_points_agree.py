@@ -197,6 +197,75 @@ def test_every_readme_states_the_deepseek_harness_caveat() -> None:
     )
 
 
+def test_every_readme_says_what_this_is_before_it_says_how_to_install() -> None:
+    """A reader who does not know what this is cannot decide to install it.
+
+    Measured 2026-12-05: `README.md` carried a `## What is MisakaNet?` section (the pitch, the
+    evidence ladder E0→E4, and the "it is not / it is" table). All three translations jumped
+    straight from the badge wall to `## Install`, so `ja` / `zh-CN` / `es` readers were asked to
+    run an install command for a project nobody had described to them — and the install section
+    sat at line 61-63 in those files against line 88 in English, which is how the omission was
+    visible in the line numbers before anyone read the prose.
+
+    The section is allowed to be worded however a translation words it. What is pinned: it
+    exists, and it comes **before** the install heading. A translation is not required to be a
+    literal rendering — it is required to tell the reader the same thing in the same order.
+    """
+    intro = re.compile(
+        r"^##\s+(What is MisakaNet\?|MisakaNet\s*とは|什么是\s*MisakaNet|¿Qué es MisakaNet\?)",
+        re.MULTILINE)
+    install = re.compile(r"^##\s+(Install|インストール|安装|Instalación)", re.MULTILINE)
+
+    problems = []
+    for name in READMES:
+        body = text(name)
+        found = intro.search(body)
+        if not found:
+            problems.append(f"{name}: no 'what is this' section")
+            continue
+        heading = install.search(body)
+        if not heading:
+            problems.append(f"{name}: no install heading to order against")
+            continue
+        if found.start() > heading.start():
+            problems.append(
+                f"{name}: the 'what is this' section comes after `{heading.group(0).strip()}`, "
+                f"so the reader is asked to install before being told what it is")
+    assert not problems, (
+        "every README must describe the project before it asks for an install:\n  "
+        + "\n  ".join(problems)
+    )
+
+
+def test_the_intro_section_is_not_empty_prose() -> None:
+    """A heading with one sentence would satisfy the rule above without informing anyone.
+
+    The English section carries the two facts a newcomer needs to decide: what problem it solves
+    and how a lesson earns trust. Pinned as **length and two structural markers** rather than as
+    wording, so a translation keeps the substance without copying the sentences.
+    """
+    intro = re.compile(
+        r"^##\s+(What is MisakaNet\?|MisakaNet\s*とは|什么是\s*MisakaNet|¿Qué es MisakaNet\?)"
+        r"([\s\S]*?)(?=^##\s)", re.MULTILINE)
+    problems = []
+    for name in READMES:
+        match = intro.search(text(name))
+        if not match:
+            problems.append(f"{name}: no intro section")
+            continue
+        body = match.group(2)
+        if len(body.strip()) < 400:
+            problems.append(f"{name}: intro section is {len(body.strip())} chars — too thin to inform")
+        if body.count("|") < 6:
+            problems.append(f"{name}: intro section has no comparison table")
+        if not re.search(r"E[0-4]", body):
+            problems.append(f"{name}: intro section does not mention the evidence ladder")
+    assert not problems, (
+        "the intro section must carry the pitch, the table and the evidence ladder:\n  "
+        + "\n  ".join(problems)
+    )
+
+
 if __name__ == "__main__":  # pragma: no cover - manual run
     import sys
 
