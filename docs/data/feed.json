@@ -1,21 +1,21 @@
 {
-  "generated_at": "2026-12-05T08:03:22.376464+00:00",
+  "generated_at": "2026-12-05T17:34:02.786905+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "fix(analytics): our own probes were the top search of the month, and the recurrence sample",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6217",
-      "timestamp": "2026-12-05T05:03:37Z",
+      "title": "fix(lessons): seven titles named a format, not the failure — and a generator that rewrote 39,203 unchanged lines",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6257",
+      "timestamp": "2026-12-05T17:33:45Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "feat(seo): the sitemap says when a page last changed, and only when it knows",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6216",
-      "timestamp": "2026-12-05T04:58:01Z",
+      "title": "feat: readme entry points, lesson-page cards, and the Search Console reading nobody was reading",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6255",
+      "timestamp": "2026-12-05T14:33:40Z",
       "source": "github"
     },
     {
@@ -113,23 +113,23 @@
     },
     {
       "type": "merged_pr",
-      "title": "docs(handoff): vol 55 records how it landed, not what was true the minute it did",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6240",
-      "timestamp": "2026-12-05T06:47:48Z",
+      "title": "chore(seo): the first real Search Console reading — and why 154 is no longer the target",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6256",
+      "timestamp": "2026-12-05T15:23:28Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "docs(handoff): vol 55 — one failing check that looked like one fault was three",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6239",
-      "timestamp": "2026-12-05T06:18:36Z",
+      "title": "docs(handoff): vol 57 — a rebase makes a PR description false, and a proposed gate that punishes the right code",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6254",
+      "timestamp": "2026-12-05T12:54:56Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6209",
-      "timestamp": "2026-12-04T22:54:01Z",
+      "title": "test(gates): #6238's rule is both too broad and too narrow, so gate what it missed",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6250",
+      "timestamp": "2026-12-05T12:32:39Z",
       "source": "github"
     }
   ]
