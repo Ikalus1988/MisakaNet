@@ -80,12 +80,74 @@ jobs:
             if [ -s seo-report.md ]; then cat seo-report.md; else echo "(no report was produced)"; fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # The one external reading a robot *can* fetch (2026-12-05). `scripts/gsc_pull.py` has existed
+      # since 2026-10-27 and no workflow called it, because the coverage figures it cannot fetch
+      # (`indexed` / `crawled_not_indexed`) are the ones `data/seo-baseline.json` tracks. But its
+      # *other* half — the queries people actually typed — is fetchable and has never been read.
+      #
+      # Optional on purpose: with no `GSC_CREDENTIALS` these steps do nothing and the job stays
+      # green. A missing credential is not a regression in the site, and `seo-watch`'s whole point
+      # is that its red means something.
+      - name: Search Console queries (needs `GSC_CREDENTIALS`)
+        id: gsc
+        if: github.event_name != 'pull_request'
+        env:
+          GSC_CREDENTIALS: ${{ secrets.GSC_CREDENTIALS }}
+        run: |
+          set +e
+          if [ -z "$GSC_CREDENTIALS" ]; then
+            echo "::notice::GSC_CREDENTIALS is not configured — skipping the query pull."
+            echo "pulled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # The secret is a service-account key as JSON. Written to `$RUNNER_TEMP`, never the
+          # workspace, so it cannot be swept up by a later `git add`.
+          printf '%s' "$GSC_CREDENTIALS" > "$RUNNER_TEMP/gsc.json"
+          chmod 600 "$RUNNER_TEMP/gsc.json"
+          PYTHONIOENCODING=utf-8 python3 scripts/gsc_pull.py \
+            --credentials "$RUNNER_TEMP/gsc.json" --days 28 --dimension query \
+            --out "$RUNNER_TEMP/gsc" > gsc-queries.txt 2>&1
+          STATUS=$?
+          rm -f "$RUNNER_TEMP/gsc.json"
+          if [ "$STATUS" -ne 0 ]; then
+            # A credential that stopped working is worth saying and not worth failing the job for:
+            # it is not a fact about the site, and this workflow's red must keep meaning "the site".
+            echo "::warning::the Search Console pull failed (exit $STATUS); the report continues"
+            echo "pulled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "pulled=true" >> "$GITHUB_OUTPUT"
+          cat gsc-queries.txt
+
+      - name: Append the queries to the report
+        if: always() && github.event_name != 'pull_request'
+        env:
+          PULLED: ${{ steps.gsc.outputs.pulled }}
+        run: |
+          set -euo pipefail
+          if [ "$PULLED" = "true" ] && [ -s gsc-queries.txt ]; then
+            {
+              echo ""
+              echo "### Search queries, last 28 days (Search Console)"
+              echo ""
+              echo '```'
+              # Bounded: this is a public issue body, and the digest's own limit is the precedent.
+              head -n 40 gsc-queries.txt
+              echo '```'
+              echo ""
+              echo "_This is the half of Search Console a robot can read. The coverage figures"
+              echo "(indexed / crawled-not-indexed) are UI-only and still need \`seo_baseline.py\`._"
+            } >> seo-report.md
+          fi
+
       - name: Upload the report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         with:
           name: seo-report
-          path: seo-report.md
+          path: |
+            seo-report.md
+            gsc-queries.txt
           if-no-files-found: warn
 
       - name: Open, update or close the one issue
