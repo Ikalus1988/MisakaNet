@@ -1,29 +1,54 @@
 {
-  "generated_at": "2026-12-06T07:50:32.619264+00:00",
+  "generated_at": "2026-12-06T18:10:47.265749+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "feat(ci): a Worker deploy gets its own environment — its review happened at the merge",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6341",
-      "timestamp": "2026-12-06T07:07:15Z",
+      "title": "fix(ci): a bot merge fires no push, so update-lessons and publish-dist get workflow_run backstops",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6372",
+      "timestamp": "2026-12-06T17:58:39Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "fix(publish): the token that shadowed OIDC, in both package workflows",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6326",
-      "timestamp": "2026-12-06T06:11:36Z",
+      "title": "feat(metrics): measure search → read, the one flywheel stage with no number",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6370",
+      "timestamp": "2026-12-06T16:56:58Z",
       "source": "github"
     },
     {
-      "type": "merged_pr",
-      "title": "feat(intake): a report with no cause section is refused, and told why",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6317",
-      "timestamp": "2026-12-06T04:54:23Z",
-      "source": "github"
+      "type": "lesson",
+      "title": "A bytewise guard compared an offline LXC config snapshot with the current stoppe",
+      "url": "lessons/contrib/a-bytewise-guard-compared-an-offline-lxc-config-snapshot.md",
+      "timestamp": "2026-12-06",
+      "domain": "mcp",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "A list-driven rsync copy preserved regular-file modes but created inaccessible i",
+      "url": "lessons/contrib/a-list-driven-rsync-copy-preserved-regular-file-modes-but.md",
+      "timestamp": "2026-12-06",
+      "domain": "mcp",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "A selective rsync copy verifies file sizes and hard links, but the media service",
+      "url": "lessons/contrib/a-selective-rsync-copy-verifies-file-sizes-and-hard-links.md",
+      "timestamp": "2026-12-06",
+      "domain": "mcp",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "A stopped qBittorrent job can be repointed to a migrated payload while its old i",
+      "url": "lessons/contrib/a-stopped-qbittorrent-job-can-be-repointed-to-a-migrated.md",
+      "timestamp": "2026-12-06",
+      "domain": "mcp",
+      "source": "lessons"
     },
     {
       "type": "lesson",
@@ -31,38 +56,6 @@
       "url": "lessons/contrib/a-tauri-v1-desktop-app-windows-webview2-with-an-antd.md",
       "timestamp": "2026-12-05",
       "domain": "windows",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "DSH 桌面端整体崩溃退出（crash-host.log 报 \"dsh desktop host exited with 1\" / \"dsh: fatal lo",
-      "url": "lessons/contrib/dsh-桌面端整体崩溃退出crash-hostlog-报-dsh-desktop-host-exited-with-1.md",
-      "timestamp": "2026-12-05",
-      "domain": "dsh",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "Full vitest suite flakily aborts the worker process with a native crash: `# node",
-      "url": "lessons/contrib/full-vitest-suite-flakily-aborts-the-worker-process-with-a.md",
-      "timestamp": "2026-12-05",
-      "domain": "mcp",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "Playwright 自动化点「开始分析」按钮超时：`locator.click: Timeout ... element is not enabled`。页面",
-      "url": "lessons/contrib/playwright-自动化点开始分析按钮超时locatorclick-timeout-element-is-not.md",
-      "timestamp": "2026-12-05",
-      "domain": "mcp",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "Python 写的 MCP server（stdio）用进程内直调 handler 做验收，全绿；改用真实 stdio MCP 客户端跑同一批工具时 6 个场景",
-      "url": "lessons/contrib/python-写的-mcp-serverstdio用进程内直调-handler-做验收全绿改用真实-stdio-mcp.md",
-      "timestamp": "2026-12-05",
-      "domain": "mcp",
       "source": "lessons"
     },
     {
@@ -82,6 +75,13 @@
         "scope:repo"
       ],
       "timestamp": "2026-11-12T13:55:20Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "fix(intake): one intake converts to one lesson, and the lesson channel arms itself",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/3361",
+      "timestamp": "2026-10-17T06:11:44Z",
       "source": "github"
     },
     {
@@ -120,16 +120,16 @@
     },
     {
       "type": "merged_pr",
-      "title": "docs(handoff): vol 58 — three automations that reported success while protecting something broken",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6344",
-      "timestamp": "2026-12-06T07:36:32Z",
+      "title": "docs(lessons): carry Harmit3's Android accessibility rewrite onto main (#6134)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6373",
+      "timestamp": "2026-12-06T18:04:36Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "docs(credentials): the token is gone, and the document still described it as a fallback",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6336",
-      "timestamp": "2026-12-06T06:40:22Z",
+      "title": "chore(main): release 3.26.0",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6319",
+      "timestamp": "2026-12-06T17:26:45Z",
       "source": "github"
     }
   ]
