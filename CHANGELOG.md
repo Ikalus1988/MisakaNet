@@ -7,6 +7,28 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.26.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.25.0...v3.26.0) (2026-12-06)
+
+
+### Features
+
+* **ci:** a Worker deploy gets its own environment — its review happened at the merge ([#6341](https://github.com/Ikalus1988/MisakaNet/issues/6341)) ([637cab1](https://github.com/Ikalus1988/MisakaNet/commit/637cab153e5f9c9bf61a06ad7637b315393c901e))
+* **intake:** a report with no cause section is refused, and told why ([#6317](https://github.com/Ikalus1988/MisakaNet/issues/6317)) ([307ec71](https://github.com/Ikalus1988/MisakaNet/commit/307ec718aa95dd3af16832f8f192c6f9032fa4f8))
+* **lessons:** intake batch 2026-12-06 ([#6314](https://github.com/Ikalus1988/MisakaNet/issues/6314)) ([5920183](https://github.com/Ikalus1988/MisakaNet/commit/59201832887d7c00f2ce7f4b4f9203e63ab1ec62))
+* **lessons:** intake batch 2026-12-06 ([#6349](https://github.com/Ikalus1988/MisakaNet/issues/6349)) ([3360118](https://github.com/Ikalus1988/MisakaNet/commit/33601180f0f8a6e1e0c42570170d3c327294e292))
+* **metrics:** measure search → read, the one stage of the flywheel with no number ([#6370](https://github.com/Ikalus1988/MisakaNet/issues/6370)) ([4f5671b](https://github.com/Ikalus1988/MisakaNet/commit/4f5671b7c1614a8c95cf9ffd8e7106f671b240af))
+
+
+### Bug Fixes
+
+* **plugin:** forward and advertise the lesson-shape fields, or every such intake is refused ([#6025](https://github.com/Ikalus1988/MisakaNet/issues/6025)) ([#6347](https://github.com/Ikalus1988/MisakaNet/issues/6347)) ([57c6e1a](https://github.com/Ikalus1988/MisakaNet/commit/57c6e1a75a5761b7a566712bfe29ef1d47e63da0))
+* **publish:** the token that shadowed OIDC, in both package workflows ([#6326](https://github.com/Ikalus1988/MisakaNet/issues/6326)) ([f3b4928](https://github.com/Ikalus1988/MisakaNet/commit/f3b49285bda3e4e754d8c4a4efa5d8116e50ba3c))
+
+
+### Refactoring
+
+* **ci+scripts:** BASELINE 21→7, DCO watcher fixed, audit-shape omission expiring ([#6192](https://github.com/Ikalus1988/MisakaNet/issues/6192)) ([#6348](https://github.com/Ikalus1988/MisakaNet/issues/6348)) ([cc6232e](https://github.com/Ikalus1988/MisakaNet/commit/cc6232ed493c64101c1d9e304923e1cada553491))
+
 ## [3.25.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.24.0...v3.25.0) (2026-12-05)
 
 
