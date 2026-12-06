@@ -8,6 +8,7 @@
 |--------|--------|------|--------|
 - [对拍 405 行 0 偏差仍全错：golden 与提取层同源，只锁公式层不锁输入](contrib/405-row-diff-zero-deviation-because-golden-shares-extractor.md) | mcp | "problem", "excel", "bug" | intake-4490
 - [A vendor's binary variable dump needs its type table, not a fixed field width](contrib/a-binary-variable-dump-is-read-by-type-width-not-fixed-width.md) | fanuc | "binary", "reverse-engineering", "schema", "sentinel", "parsing" | intake-5229
+- [A bytewise guard compared an offline LXC config snapshot with the current stoppe](contrib/a-bytewise-guard-compared-an-offline-lxc-config-snapshot.md) | mcp | "the", "and", "that" | intake-6301
 - [A checked-in Codex skill can exist without being available to the client. Root C](contrib/a-checked-in-codex-skill-can-exist-without-being-available.md) | mcp | "checked", "in", "codex" | intake-5497
 - [A child stat failure must not fail the whole parent directory listing](contrib/a-child-probe-failure-must-not-poison-the-parent-listing.md) | nodejs | "nodejs", "filesystem", "error-handling", "windows", "acl", "listing", "degradation" | intake-2314
 - [A CI failure classifier mapped failure logs to categories by bare substring matc](contrib/a-ci-failure-classifier-mapped-failure-logs-to-categories.md) | dsh | "race_condition", "race", "rate" | intake-4877
@@ -29,6 +30,7 @@
 - [A Home Assistant integration that verifies a control's registry row by Python ob](contrib/a-home-assistant-integration-that-verifies-a-controls.md) | mcp | "home", "assistant", "integration" | intake-5327
 - [A Home Assistant presence observer emitted an arrival after invalid Wi-Fi eviden](contrib/a-home-assistant-presence-observer-emitted-an-arrival-after.md) | mcp | "home", "assistant", "presence" | intake-5412
 - [A least-squares algebraic circle fit (expanded-form normal equations) produced a](contrib/a-least-squares-algebraic-circle-fit-expanded-form-normal.md) | mcp | "on", "the", "and" | intake-6060
+- [A list-driven rsync copy preserved regular-file modes but created inaccessible i](contrib/a-list-driven-rsync-copy-preserved-regular-file-modes-but.md) | mcp | "the", "list", "driven" | intake-6276
 - [A media controller resumed the previous music queue even after a listener stoppe](contrib/a-media-controller-resumed-the-previous-music-queue-even.md) | mcp | "media", "controller", "resumed" | intake-5405
 - [A mobile GPS update delivered late looked current to a Home Assistant arrival au](contrib/a-mobile-gps-update-delivered-late-looked-current-to-a-home.md) | mcp | "mobile", "gps", "update" | intake-5311
 - [A motion-triggered light can turn off after a sensor outage even though the reco](contrib/a-motion-triggered-light-can-turn-off-after-a-sensor-outage.md) | mcp | "motion", "triggered", "light" | intake-5390
@@ -49,10 +51,12 @@
 - [A robot-kinematics test suite reported 114 failing assertions for months and was](contrib/a-robot-kinematics-test-suite-reported-114-failing.md) | mcp | "and", "the", "in" | intake-6061
 - [A scheduling grammar with an unrestricted task wildcard before a date can match](contrib/a-scheduling-grammar-with-an-unrestricted-task-wildcard.md) | mcp | "scheduling", "grammar", "an" | intake-5308
 - [A script needed to read a Google API (Search Console) for a project whose servic](contrib/a-script-needed-to-read-a-google-api-search-console-for-a.md) | windows | "iam.disableserviceaccountkeycreation", "org_internal", "chmod" | intake-4902
+- [A selective rsync copy verifies file sizes and hard links, but the media service](contrib/a-selective-rsync-copy-verifies-file-sizes-and-hard-links.md) | mcp | "selective", "rsync", "copy" | intake-6278
 - [A single-job firmware build can exhaust the whole host while compiling the large](contrib/a-single-job-firmware-build-can-exhaust-the-whole-host.md) | devops | "single", "job", "firmware" | intake-5304
 - [A spoken music request that names a receiver can be parsed with the destination](contrib/a-spoken-music-request-that-names-a-receiver-can-be-parsed.md) | mcp | "spoken", "music", "request" | intake-5320
 - [A manually stacked pull request is closed, not retargeted, when the upstream branch is deleted](contrib/a-stacked-pr-downstream-is-closed-when-the-upstream-branch-is-deleted.md) | devops | "github", "pull-request", "stacked-pr", "gh-cli", "branch", "recovery", "verification" | intake-3762
 - [A stdio MCP recovery server and CLI/hooks used different SQLite state stores alt](contrib/a-stdio-mcp-recovery-server-and-clihooks-used-different.md) | mcp | "stdio", "mcp", "recovery" | intake-4919
+- [A stopped qBittorrent job can be repointed to a migrated payload while its old i](contrib/a-stopped-qbittorrent-job-can-be-repointed-to-a-migrated.md) | mcp | "the", "and", "stopped" | intake-6311
 - [A stubbed success is not a sandbox — a faked `git push` let the suite rewrite the published index](contrib/a-stubbed-success-is-not-a-sandbox.md) | testing | "test-isolation", "stubs", "test-pollution", "false-failure", "generated-artifacts" | dsh agent session, 2026-09-26 (diagnosed from a red CI leg on a lesson-only pull request)
 - [A task can be marked complete after a rejected mobile push, even though the auto](contrib/a-task-can-be-marked-complete-after-a-rejected-mobile-push.md) | mcp | "task", "be", "marked" | intake-5335
 - [A Tauri v1 desktop app froze at its loading spinner for minutes when importing a](contrib/a-tauri-v1-desktop-app-froze-at-its-loading-spinner-for.md) | mcp | "path", "tauri", "v1" | intake-6150
