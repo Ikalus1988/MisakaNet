@@ -50,12 +50,53 @@ COMMUNITY = REPO / ".cindy-plugin-community" / "main.js"
 
 
 def _js_string_array(text: str, name: str) -> list[str]:
-    """Parse `const NAME = [ 'a', 'b' ]` out of a JS source, in order."""
+    """Parse `const NAME = [ 'a', 'b' ]` out of a JS source, in order.
+
+    `'[^']+'` rather than `'([a-z_]+)'`: the narrower pattern does not fail on an entry it cannot
+    spell, it **skips** it, so a camelCase or hyphenated field would leave every comparison below
+    running against a shorter list — passing, while the field it names is never forwarded.
+    """
     match = re.search(rf"const\s+{name}\s*=\s*\[(.*?)\]", text, re.S)
     assert match, (
         f"no `const {name} = [...]` in the source this gate reads — the reader stopped finding it, "
         "which is how a gate quietly stops gating")
-    return re.findall(r"'([a-z_]+)'", match.group(1))
+    return re.findall(r"'([^']+)'", match.group(1))
+
+
+def _block_after(text: str, opener: str) -> str:
+    """The brace-matched body of the block that starts at `opener`, strings and comments skipped."""
+    start = text.index(opener) + len(opener)
+    depth = 1
+    index = start
+    quote: str | None = None
+    while index < len(text) and depth:
+        char = text[index]
+        if quote is not None:
+            if char == "\\":
+                index += 2
+                continue
+            if char == quote:
+                quote = None
+        elif char in "'\"`":
+            quote = char
+        elif char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+        index += 1
+    return text[start:index - 1]
+
+
+def _pushed_markers(source: str) -> set[str]:
+    """Every `missing.push("...")` inside the `if (lessonShaped) {` block.
+
+    Sliced by **braces**, not by the first line that looks like `    }`. The indentation-based slice
+    this replaced would stop at any nested block that happened to close at the same depth, silently
+    reading a prefix of the guard — so a requirement added after that point would stop being
+    required without a single test going red.
+    """
+    return set(re.findall(r'missing\.push\("([a-z_]+)"\)',
+                          _block_after(source, "if (lessonShaped) {")))
 
 
 def _plugin_intake_args(path: Path) -> list[str]:
@@ -69,11 +110,7 @@ def _lesson_shape_required() -> set[str]:
     calls inside the `if (lessonShaped)` branch. A field added to that branch must reach the plugin
     automatically, or this test cannot be about the contract it claims to be about.
     """
-    text = WORKER.read_text(encoding="utf-8")
-    start = text.index("if (lessonShaped) {")
-    end = text.index("\n    }", start)
-    branch = text[start:end]
-    pushed = set(re.findall(r'missing\.push\("([a-z_]+)"\)', branch))
+    pushed = _pushed_markers(WORKER.read_text(encoding="utf-8"))
     assert pushed, (
         "the lesson-shape guard no longer pushes any `missing` field — either the guard was "
         "removed or its shape changed, and this gate is now reading nothing")
@@ -246,3 +283,91 @@ def test_an_unmapped_new_requirement_is_reported(monkeypatch):
         test_every_required_marker_has_a_way_to_be_satisfied()
     assert "some_new_field" in str(excinfo.value), (
         "the gate failed, but not with the message that names the unmapped field")
+
+
+# ── the second way the same field gets lost: the text that tells the model what to send ────────
+#
+# `INTAKE_ARGS` is what `pickArgs` forwards, but the *agent* is told what to send twice: by the tool
+# schema, and by the plugin's own prompt after the user clicks 「确认提交」. That prompt used to
+# enumerate a hand-written subset — `problem / error / what_tried / fix / verification /
+# matched_lesson_id` — leaving out `trigger` and `root_cause_unknown`. So even with the whitelist
+# fixed, the click-to-confirm path still sent a lesson-shaped submission the endpoint refused, and
+# every assertion above stayed green because none of them read prose.
+
+CONFIRM_PROMPT = re.compile(r"promptTemplate:\s*(.*?)\n\s*userMessage:", re.S)
+
+
+def _confirmation_prompt() -> str:
+    body = PLUGIN.read_text(encoding="utf-8")
+    match = CONFIRM_PROMPT.search(body)
+    assert match, (
+        "the post-confirmation `promptTemplate` moved — this gate reads it, and a gate that stops "
+        "finding its subject is how the drift it guards happens again")
+    return match.group(1)
+
+
+def test_the_confirmation_prompt_does_not_enumerate_a_subset():
+    """Either it enumerates fields — and then it must name every required one — or it enumerates none."""
+    prompt = _confirmation_prompt()
+    named = {name for name in _plugin_intake_args(PLUGIN) if name in prompt}
+    if not named:
+        return                                    # "pass the event's fields as they are" — fine
+    required_args = {MARKER_TO_ARGUMENT[marker] for marker in _lesson_shape_required()}
+    missing = sorted(required_args - named)
+    assert not missing, (
+        "the confirmation prompt tells the agent to send an explicit list of fields and that list "
+        f"omits {missing}. `pickArgs` would forward them if given, so the drop happens in the "
+        "instruction, before the request exists. Enumerate nothing and say \"the event's fields\", "
+        "or derive the list from INTAKE_ARGS.")
+
+
+def test_the_confirmation_card_can_show_a_boolean():
+    """`root_cause_unknown` is the only boolean; `asString(true)` is `''`, so it rendered blank."""
+    body = PLUGIN.read_text(encoding="utf-8")
+    start = body.index("function renderIntakeCard")
+    end = body.index("\n}", start)
+    card = body[start:end]
+    assert "typeof value === 'boolean'" in card, (
+        "renderIntakeCard stringifies every value with asString(), which returns '' for a boolean: "
+        "a user confirming the card cannot see that `root_cause_unknown` is set, while it is part "
+        "of the content fingerprint the ticket is bound to")
+
+
+def test_the_fields_prompt_and_whitelist_come_from_one_list():
+    """Non-vacuity: a re-introduced literal list of fields must be caught even if it is complete."""
+    prompt = _confirmation_prompt()
+    assert "INTAKE_ARGS" in prompt or not any(
+        name in prompt for name in _plugin_intake_args(PLUGIN)), (
+        "the prompt hand-writes field names instead of deriving them from INTAKE_ARGS — a complete "
+        "list today is a subset tomorrow, which is exactly what happened with `trigger`")
+
+
+# ── the readers themselves must not drop what they cannot spell ────────────────────────────────
+
+def test_the_array_reader_keeps_multi_word_field_names():
+    """`'([a-z_]+)'` silently SKIPS a camelCase or hyphenated entry instead of failing.
+
+    A skipped entry is worse than a wrong one: the whitelist comparison then runs against a shorter
+    list and passes, while the field it names is never forwarded.
+    """
+    text = "const INTAKE_ARGS = [\n  'kind',\n  'rootCauseUnknown',\n  'x-y',\n];\n"
+    assert _js_string_array(text, "INTAKE_ARGS") == ["kind", "rootCauseUnknown", "x-y"]
+
+
+def test_the_lesson_shape_reader_does_not_slice_by_indentation():
+    """The guard body ends at the first `\\n    }` — a nested block with that shape would truncate it.
+
+    Here the first nested `    }` closes an inner `if`, so an indentation-based slice reads only the
+    first `missing.push` and misses the second: a required field would silently stop being required,
+    and every assertion in this file would keep passing.
+    """
+    text = (
+        "if (lessonShaped) {\n"
+        "  if (a) {\n"
+        "    }\n"                       # ← same indentation, not the end of the guard
+        "  if (causeMissing) missing.push(\"root_cause\");\n"
+        "  if (t < 12) missing.push(\"trigger\");\n"
+        "}\n"
+    )
+    required = _pushed_markers(text)
+    assert required == {"root_cause", "trigger"}, required
