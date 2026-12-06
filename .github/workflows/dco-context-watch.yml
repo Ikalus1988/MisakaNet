@@ -103,15 +103,21 @@ jobs:
               //    there and opens a tracking issue for it.
               //
               // A loop rather than `github.paginate` so neither behaviour depends on the octokit
-              // bundle's mapper signature.
+              // bundle's mapper signature. It stops on a **short page**, which is the server's own
+              // statement that there is nothing more — the reference implementation in
+              // `scripts/workers_builds_watch.py` does the same and says why: reading `total_count`
+              // means trusting a second number to describe the first. `?? 0` on it was worse than
+              // useless — absent `total_count` made "we have everything" true on page 1, which is
+              // the one-page truncation this loop exists to prevent.
+              const PER_PAGE = 100;
               const runs = [];
-              for (let page = 1; ; page += 1) {
+              for (let page = 1; page <= 20; page += 1) {   // 20 pages is a hard ceiling
                 const { data } = await github.rest.checks.listForRef({
-                  ...context.repo, ref: sha, per_page: 100, page,
+                  ...context.repo, ref: sha, per_page: PER_PAGE, page,
                 });
                 const batch = data.check_runs ?? [];
                 runs.push(...batch);
-                if (batch.length < 100 || runs.length >= (data.total_count ?? 0)) break;
+                if (batch.length < PER_PAGE) break;
               }
               if (runs.some((r) => r.name === CONTEXT)) {
                 continue;

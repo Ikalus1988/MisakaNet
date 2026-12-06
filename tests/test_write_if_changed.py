@@ -256,3 +256,26 @@ def test_the_setting_is_read_rather_than_guessed(tmp_path):
     # directory itself it would ask git from the parent and could pick up a global setting.
     assert _auto_crlf(repo_a / "x.txt") is True
     assert _auto_crlf(repo_b / "x.txt") is False
+
+
+def test_autocrlf_input_still_repairs(tmp_path):
+    """`input` converts on *commit*, not on checkout — so the working tree is not git's doing.
+
+    Treating it as "translates" would skip the repair that `_committed_endings` exists for, on the
+    checkouts most likely to set it (macOS and Linux).
+    """
+    from scripts.write_if_changed import _auto_crlf
+
+    if not _git_available():
+        pytest.skip("git is not on PATH")
+    repo = _git_repo(tmp_path, autocrlf="input")
+    assert _auto_crlf(repo / "x.txt") is False, (
+        "`input` was treated as a translating checkout; the repair branch is then dead code")
+
+    target = repo / "index.md"
+    target.write_bytes(b"one\ntwo\n")
+    _git("add", "index.md", cwd=repo)
+    _git("commit", "-q", "-m", "init", cwd=repo)
+    target.write_bytes(b"one\r\ntwo\r\n")        # a previous run dirtied it
+    assert write_if_changed(target, "one\ntwo\n") is True
+    assert target.read_bytes() == b"one\ntwo\n", "the wrong endings survived on an `input` checkout"

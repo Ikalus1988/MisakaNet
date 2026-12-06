@@ -76,13 +76,17 @@ def test_the_list_covers_the_required_checks():
         "gate": "Lesson Quality Gate",
         "provenance": "Provenance Gate",
         "DCO / Signed-off-by": "Misaka Network Agent Auditor",
-        # `audit-shape` is deliberately absent: it left `REQUIRED_CHECKS` on 2026-12-06 because its
-        # producer (`PR Shape Guard`) fires only on `pull_request_target`, which has not started a
-        # run in this repository since 2026-12-03 (#6192). The gate in
-        # `tests/test_lesson_pr_mergeable.py` re-adds it the moment that changes.
+        # Still listed here as documentation of who *would* produce it, but not required any more:
+        # `audit-shape` left `REQUIRED_CHECKS` on 2026-12-06 because `PR Shape Guard` fires only on
+        # `pull_request_target` and has not started a run since 2026-12-03 (#6192). The loop below
+        # only walks `REQUIRED_CHECKS`, so this entry is not asserted to be in the wake-up list —
+        # and `tests/test_lesson_pr_mergeable.py` re-adds the requirement the moment that changes.
         "audit-shape": "PR Shape Guard",
     }
     for check in lpm.REQUIRED_CHECKS:
+        assert check in producers, (
+            f"required check {check!r} is not in the producer map — add it and the workflow that "
+            "produces it, or the wake-up list cannot be checked")
         assert producers[check] in listed, f"required check {check!r} has no workflow in the wake-up list"
     assert lpm.REQUIRED_CHECK_PREFIXES == ("test (",)
     assert "Cross-Platform Tests" in listed, "the matrix legs come from Cross-Platform Tests"

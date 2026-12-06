@@ -181,6 +181,12 @@ def _registered_tool_names() -> set[str]:
     return set(re.findall(r'name:\s*"(misakanet_[a-z_]+)"', text))
 
 
+#: Agent-facing surfaces that legitimately name no tool, and why. Empty today: every surface in
+#: `ALL_SURFACES` names at least one. The escape exists so adding, say, a data-model page to the
+#: list does not fail CI for the crime of not mentioning a tool — with an escape hatch, "names no
+#: tool" stays a decision instead of a reason to put a tool name in prose to satisfy a test.
+TOOL_FREE: dict[str, str] = {}
+
 #: A tool name as an agent-facing surface writes it. The lookbehind and lookahead keep
 #: `scripts/misakanet_cli.py` out: that is a script whose *name* starts with `misakanet_`, not a
 #: tool, and a reader cannot call it over MCP.
@@ -203,10 +209,12 @@ def test_every_tool_a_surface_names_is_registered(surface: str):
     text = _surface_text(surface)
     named = {match.group(1) for match in TOOL_MENTION.finditer(text)}
     if not named:
+        if surface in TOOL_FREE:
+            pytest.skip(TOOL_FREE[surface])
         raise AssertionError(
-            f"{surface} names no `misakanet_*` tool at all. An agent-facing surface that teaches "
-            "nothing about the tools is not a defect by itself — but a regex that stopped matching "
-            "is, and this is where that would show.")
+            f"{surface} names no `misakanet_*` tool at all. A surface that legitimately does not "
+            "belongs in TOOL_FREE with the reason; otherwise this is either a deleted tool list or "
+            "a regex that stopped matching, and both are worth failing on.")
     local = (REPO / "misakanet" / "server" / "tools.py").read_text(encoding="utf-8")
     local_names = set(re.findall(r'"name":\s*"(misakanet_[a-z_]+)"', local))
     unknown = sorted(named - _registered_tool_names() - local_names)

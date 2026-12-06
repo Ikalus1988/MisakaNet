@@ -49,7 +49,7 @@ Payload shape (exactly what the workflow builds from the GitHub API)::
       "files": ["lessons/contrib/foo.md"],          # changed paths
       "file_stats": {"lessons/contrib/foo.md": [42, 0]},  # path -> [additions, deletions]
       "checks": {"gate": "success", "provenance": "success",
-                 "DCO / Signed-off-by": "success", "audit-shape": "success",
+                 "DCO / Signed-off-by": "success",
                  "test (ubuntu-latest, 3.12)": "success"},  # name -> conclusion
       "labels": ["auto-merge-lesson"],
       "draft": false,

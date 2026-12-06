@@ -69,6 +69,9 @@ def _auto_crlf(path: Path) -> bool | None:
     `None` means git could not say (no git on PATH, not a repository), in which case the caller
     falls back to matching the working tree — the behaviour this module had before `_committed_endings`
     existed, which is the safe direction when nothing can be verified.
+
+    `input` answers **False**: it converts on *commit*, not on checkout, so the working tree is what
+    the platform would have written and a wrongly-CRLF file still has to be repaired.
     """
     try:
         import subprocess
@@ -79,9 +82,14 @@ def _auto_crlf(path: Path) -> bool | None:
         ).stdout.strip().lower()
     except OSError:                                      # pragma: no cover - no git on PATH
         return None
-    if out in ("true", "input", "1", "yes", "on"):
+    if out in ("true", "1", "yes", "on"):
         return True
-    if out in ("false", "0", "no", "off"):
+    # `input` is **not** "this checkout translates": it converts CRLF → LF when committing, and
+    # leaves the working tree alone. Treating it as translating killed the repair branch for every
+    # checkout that sets it (a common setting on macOS and Linux): a file a previous run had written
+    # CRLF would compare equal, nothing would be written, and `git diff` would stay silent while the
+    # CRLF gate failed on the Linux legs — the #6216 shape, for the population most likely to hit it.
+    if out in ("false", "input", "0", "no", "off"):
         return False
     return None                                          # unset (git's default is platform-dependent)
 

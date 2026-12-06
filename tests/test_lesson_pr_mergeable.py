@@ -518,13 +518,15 @@ def test_the_whitelist_is_paths_not_directories():
 
 SHAPE_GUARD = ROOT / ".github" / "workflows" / "pr-shape-guard.yml"
 
-#: Events that run against a pull request and can therefore attach a check run to its head.
-#: `workflow_dispatch` is deliberately **not** one: it runs on whatever ref it was dispatched with,
-#: so "the workflow has more than one trigger" is not evidence that it can report on a PR head.
-PR_EVENTS = frozenset({
-    "pull_request", "pull_request_target", "pull_request_review",
-    "pull_request_review_comment", "merge_group",
-})
+#: Events whose check runs land on a **pull request head** — the only place `audit-shape` matters.
+#: Deliberately excluded, each for a stated reason rather than convenience:
+#:   * `workflow_dispatch` runs on whatever ref it was dispatched with;
+#:   * `merge_group` creates check runs against the merge-queue's synthetic commit, not the PR head;
+#:   * `pull_request_review` / `_review_comment` run without a new push, so a check run they create
+#:     says nothing about the code that is being merged.
+#: Counting any of them would force the check back on while no run can be attached — the permanent
+#: `wait` this whole omission exists to avoid, returning through a trigger nobody would suspect.
+PR_EVENTS = frozenset({"pull_request", "pull_request_target"})
 
 #: The event that has been `startup_failure` for every run in this repository since 2026-12-03
 #: (#6192: 332/332 measured). A workflow that fires *only* on this cannot produce a check run.
@@ -579,16 +581,22 @@ def test_audit_shape_is_required_again_once_its_producer_runs() -> None:
             "so the #6192 compensation has expired: put 'audit-shape' back into REQUIRED_CHECKS. "
             "Leaving it out now is a permanent hole, not a workaround.")
         return
+    # The date leg comes **first** on the "do nothing" path. After a platform-side repair the YAML
+    # still reads "only the dead event", so `live` is empty and `required` must stay false — and the
+    # remedy the date message asks for ("require it again") would be rejected by the assert below.
+    # Ordering them this way makes the expiry the thing the reader is told to act on.
+    assert date.today() < OMISSION_REVIEW_BY, (
+        "the `audit-shape` omission was justified on 2026-12-06 and its review date "
+        f"({OMISSION_REVIEW_BY.isoformat()}) has passed. Re-measure whether `{SHAPE_GUARD.name}` "
+        "can start now. If it can, require the check again — which on a platform-side repair also "
+        "means removing `pull_request_target` from `DEAD_EVENTS`, because the YAML will still show "
+        "only that event. If it still cannot start, move the review date forward **in the same "
+        "commit as a fresh measurement**, not on its own.")
     assert not required, (
         f"{SHAPE_GUARD.name} still fires only on {sorted(events & PR_EVENTS) or 'no PR event'}, "
         "which cannot start in this repository (332/332 startup_failure since 2026-12-03, #6192). "
         "Requiring `audit-shape` makes every candidate `wait` forever — a green job, a green "
         "check, no comment, and a pull request nobody can merge. Fix the producer first.")
-    assert date.today() < OMISSION_REVIEW_BY, (
-        "the `audit-shape` omission was justified on 2026-12-06 and its review date "
-        f"({OMISSION_REVIEW_BY.isoformat()}) has passed. Re-measure whether `{SHAPE_GUARD.name}` "
-        "can start now: if it can, require the check again; if it still cannot, move the review "
-        "date forward **in the same commit as a fresh measurement**, not on its own.")
 
 
 def test_a_manual_dispatch_is_not_evidence_the_check_can_appear() -> None:

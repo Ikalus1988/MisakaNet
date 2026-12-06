@@ -84,21 +84,23 @@ def test_the_two_copies_are_identical():
 def test_the_registration_contract_survives_in_both():
     """The fact that drifted must be *present*, not merely equal to itself.
 
-    Identity alone would be satisfied by deleting the paragraph from both copies. These two
-    assertions are the reason the paragraph exists: `client_id` is a key, and the kinds are not
-    interchangeable.
+    Identity alone is satisfied by deleting the paragraph from both copies. These assertions are the
+    reason the paragraph exists: `client_id` is a **private, randomly generated key**.
+
+    The first version asserted `"key" in text.lower()` — which `keyword` (SKILL.md:79) and `keys`
+    (:217) both satisfy, so deleting the sentence this test exists for left it green. The needles
+    are now looked for **in the paragraph that mentions `client_id`**, and `uuid`/`private` are
+    specific enough that ordinary prose cannot supply them.
     """
     for path in (ROOT_SKILL, INSTALLED_SKILL):
         text = path.read_text(encoding="utf-8")
-        lowered = text.lower()
         assert "client_id" in text, f"{path.name} no longer explains client_id"
-        # `"key" in text.lower()` matched "keyboard", "keyword" and "keys" anywhere in an 8 KB file —
-        # it did not verify the sentence. These three words are the contract itself: the identifier
-        # is (a) a key you keep, (b) random, (c) private. Identity with a deleted paragraph would
-        # otherwise keep this test green while the fact it exists for was gone from both copies.
-        for needle in ("uuid", "private", "key"):
-            assert needle in lowered, (
-                f"{path.name} no longer says client_id is a private, randomly generated key "
-                f"(missing {needle!r})")
+        paragraphs = [block for block in text.split("\n\n") if "client_id" in block]
+        assert paragraphs, f"{path.name}: client_id appears only inside a longer block"
+        contract = " ".join(paragraphs).lower()
+        for needle in ("uuid", "private"):
+            assert needle in contract, (
+                f"{path.name} no longer says, near `client_id`, that it is a private, randomly "
+                f"generated key (missing {needle!r}) — `key` alone is satisfied by `keyword`")
         for kind in ("missing_lesson", "question", "proposal"):
             assert kind in text, f"{path.name} no longer names the `{kind}` intake kind"
