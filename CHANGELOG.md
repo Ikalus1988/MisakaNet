@@ -15,7 +15,6 @@ All notable changes to the Misaka Network project are documented here.
 * **ci:** a Worker deploy gets its own environment — its review happened at the merge ([#6341](https://github.com/Ikalus1988/MisakaNet/issues/6341)) ([637cab1](https://github.com/Ikalus1988/MisakaNet/commit/637cab153e5f9c9bf61a06ad7637b315393c901e))
 * **intake:** a report with no cause section is refused, and told why ([#6317](https://github.com/Ikalus1988/MisakaNet/issues/6317)) ([307ec71](https://github.com/Ikalus1988/MisakaNet/commit/307ec718aa95dd3af16832f8f192c6f9032fa4f8))
 * **lessons:** intake batch 2026-12-06 ([#6314](https://github.com/Ikalus1988/MisakaNet/issues/6314)) ([5920183](https://github.com/Ikalus1988/MisakaNet/commit/59201832887d7c00f2ce7f4b4f9203e63ab1ec62))
-* **lessons:** intake batch 2026-12-06 ([#6349](https://github.com/Ikalus1988/MisakaNet/issues/6349)) ([3360118](https://github.com/Ikalus1988/MisakaNet/commit/33601180f0f8a6e1e0c42570170d3c327294e292))
 * **metrics:** measure search → read, the one stage of the flywheel with no number ([#6370](https://github.com/Ikalus1988/MisakaNet/issues/6370)) ([4f5671b](https://github.com/Ikalus1988/MisakaNet/commit/4f5671b7c1614a8c95cf9ffd8e7106f671b240af))
 
 
