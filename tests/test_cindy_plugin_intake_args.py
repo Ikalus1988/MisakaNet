@@ -64,7 +64,13 @@ def _js_string_array(text: str, name: str) -> list[str]:
 
 
 def _block_after(text: str, opener: str) -> str:
-    """The brace-matched body of the block that starts at `opener`, strings and comments skipped."""
+    """The brace-matched body of the block that starts at `opener`, strings **and comments** skipped.
+
+    Comments matter for a reason that is not hypothetical: a `// don't push {twice} here` inside the
+    guard opens a phantom string on the apostrophe (swallowing the rest of the file, and with it every
+    unrelated `missing.push`) or closes the block early (truncating the real ones). Both directions
+    are silent.
+    """
     start = text.index(opener) + len(opener)
     depth = 1
     index = start
@@ -77,6 +83,14 @@ def _block_after(text: str, opener: str) -> str:
                 continue
             if char == quote:
                 quote = None
+        elif text.startswith("//", index):
+            newline = text.find("\n", index)
+            index = len(text) if newline == -1 else newline + 1
+            continue
+        elif text.startswith("/*", index):
+            end = text.find("*/", index)
+            index = len(text) if end == -1 else end + 2
+            continue
         elif char in "'\"`":
             quote = char
         elif char == "{":
@@ -95,7 +109,10 @@ def _pushed_markers(source: str) -> set[str]:
     reading a prefix of the guard — so a requirement added after that point would stop being
     required without a single test going red.
     """
-    return set(re.findall(r'missing\.push\("([a-z_]+)"\)',
+    # `[a-z_]+` **skipped** a marker it could not spell — a camelCase or hyphenated field would
+    # shorten the required set and every assertion downstream would pass while the field was never
+    # forwarded. Anything inside the quotes is a marker now.
+    return set(re.findall(r'missing\.push\("([^"]+)"\)',
                           _block_after(source, "if (lessonShaped) {")))
 
 
@@ -296,13 +313,21 @@ def test_an_unmapped_new_requirement_is_reported(monkeypatch):
 
 CONFIRM_PROMPT = re.compile(r"promptTemplate:\s*(.*?)\n\s*userMessage:", re.S)
 
+#: The handler the confirmation prompt lives in. Anchoring on the *first* `promptTemplate` in the
+#: file read the wrong string: the plugin has an earlier one (the 「卡片有问题」 bug-report path), so
+#: this gate was asserting against a prompt that has nothing to do with intake fields — and it passed,
+#: because that prompt enumerates nothing. A gate reading the wrong subject is worse than absent.
+CONFIRM_GUARD = "actionId !== CARD_ACTION_CONFIRM"
+
 
 def _confirmation_prompt() -> str:
     body = PLUGIN.read_text(encoding="utf-8")
-    match = CONFIRM_PROMPT.search(body)
+    start = body.index(CONFIRM_GUARD)
+    match = CONFIRM_PROMPT.search(body, start)
     assert match, (
-        "the post-confirmation `promptTemplate` moved — this gate reads it, and a gate that stops "
-        "finding its subject is how the drift it guards happens again")
+        "the post-confirmation `promptTemplate` moved — this gate reads it from "
+        f"`{CONFIRM_GUARD}`, and a gate that stops finding its subject is how the drift it guards "
+        "happens again")
     return match.group(1)
 
 
@@ -327,10 +352,14 @@ def test_the_confirmation_card_can_show_a_boolean():
     start = body.index("function renderIntakeCard")
     end = body.index("\n}", start)
     card = body[start:end]
-    assert "typeof value === 'boolean'" in card, (
-        "renderIntakeCard stringifies every value with asString(), which returns '' for a boolean: "
-        "a user confirming the card cannot see that `root_cause_unknown` is set, while it is part "
-        "of the content fingerprint the ticket is bound to")
+    # Scoped to the **filter**: the previous assertion only required the string to occur somewhere in
+    # the function, and it occurs in the `.map` that formats the value — so reverting the filter to
+    # `asString(value).trim() !== ''` would drop the boolean from the card with the test still green.
+    filter_start = card.index(".filter((key) =>")
+    filter_end = card.index(".map((key)")
+    assert "typeof value === 'boolean'" in card[filter_start:filter_end], (
+        "the card's field filter still drops booleans: `asString(true)` is '' so `root_cause_unknown` "
+        "never reaches the card, while it is part of the content fingerprint")
 
 
 def test_the_fields_prompt_and_whitelist_come_from_one_list():
@@ -371,3 +400,22 @@ def test_the_lesson_shape_reader_does_not_slice_by_indentation():
     )
     required = _pushed_markers(text)
     assert required == {"root_cause", "trigger"}, required
+
+
+def test_the_lesson_shape_reader_skips_comments():
+    """A `//` comment inside the guard must not open a phantom string or close the block early.
+
+    `// don't push {twice} here` used to do both, in one of the two directions: the apostrophe opened
+    a string that swallowed the rest of the file (importing unrelated `missing.push` calls), or the
+    `}` closed the block before the real markers.
+    """
+    text = (
+        "if (lessonShaped) {\n"
+        "  // don't push {twice} here — and a stray } must not close this block\n"
+        "  if (t < 12) missing.push(\"trigger\");\n"
+        "  /* block comment with } and an apostrophe's quote */\n"
+        "  if (v < 12) missing.push(\"verification\");\n"
+        "}\n"
+        "if (other) missing.push(\"not_part_of_the_guard\");\n"
+    )
+    assert _pushed_markers(text) == {"trigger", "verification"}
