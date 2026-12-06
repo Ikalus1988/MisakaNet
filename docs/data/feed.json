@@ -1,14 +1,28 @@
 {
-  "generated_at": "2026-12-06T00:16:59.500079+00:00",
+  "generated_at": "2026-12-06T07:50:32.619264+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "feat(lessons): intake batch 2026-12-05",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6231",
-      "timestamp": "2026-12-05T20:20:54Z",
+      "title": "feat(ci): a Worker deploy gets its own environment — its review happened at the merge",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6341",
+      "timestamp": "2026-12-06T07:07:15Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "fix(publish): the token that shadowed OIDC, in both package workflows",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6326",
+      "timestamp": "2026-12-06T06:11:36Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "feat(intake): a report with no cause section is refused, and told why",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6317",
+      "timestamp": "2026-12-06T04:54:23Z",
       "source": "github"
     },
     {
@@ -106,30 +120,16 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore(main): release 3.25.0",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6001",
-      "timestamp": "2026-12-05T20:59:30Z",
+      "title": "docs(handoff): vol 58 — three automations that reported success while protecting something broken",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6344",
+      "timestamp": "2026-12-06T07:36:32Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore: auto-update lessons.json, public counts and generated pages",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6281",
-      "timestamp": "2026-12-05T20:48:08Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6280",
-      "timestamp": "2026-12-05T20:41:01Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(main): release misakanet-setup 0.10.2",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6157",
-      "timestamp": "2026-12-05T19:15:16Z",
+      "title": "docs(credentials): the token is gone, and the document still described it as a fallback",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6336",
+      "timestamp": "2026-12-06T06:40:22Z",
       "source": "github"
     }
   ]
