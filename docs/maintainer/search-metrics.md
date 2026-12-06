@@ -215,12 +215,67 @@ npx wrangler d1 execute misakanet-ops --remote --command \
   客户端总耗时只会更长；两者的差值要单独量（`bench_search_latency.py --remote` 量的是客户端侧）。
 - **2026-11-03 之前的行没有延迟**：历史窗口的直方图会偏小，不要拿它和之后的窗口直接比。
 
+## 7.5 检索之后**读没读**（search → read）
+
+心跳面板的第一级是 `register 823 → search 405 → visit 250 → activate_24h **0**`，而最后一级恒为
+0 —— `register` 计的是 **node**（客户端不给 `client_id` 时每次调用新建一个），既不是人也不是
+agent。于是飞轮里最要紧的一步**「检索了，然后有没有把课程取全文」没有任何数**。
+
+`scripts/search_to_read.py` 补这一步。它读 `misakanet-db.lesson_usage`（同一张表里既有
+`event='search'|'no_match'`，也有 `event='get_lesson'`），用 **(ip, user_agent) + 时间窗**
+（默认 30 分钟）配对，输出：
+
+    sessions / search_sessions / read_after_search / rate
+    另附：检索→取全文的中位与 p90 分钟、无前置检索的读取数、最高频 query 的占比
+
+**为什么只能这样配对，以及它换不来什么**：
+
+- `lesson_usage` **没有 `client_hint`**（那个列只在遥测库的 `search_signals` 里，而
+  `search_signals` 只记搜索、不记取全文），所以**跨库按客户端配对做不到**。(ip, user_agent) 是
+  **代理不是身份**：同一个出口网段、同一版本客户端的多个调用方会被合成一个会话；
+- 本表在 `get_lesson` 行上记 `lesson_id`、在 `search` 行上记 `query`，但**没有**把某条检索结果
+  绑定到某次取全文的列 —— 所以「搜了并读了」**不等于**「读的正是这次命中的那篇」；
+- 读了**不等于**修好了：仍然没有任何列记录调用方的问题是否消失（见 §4）。
+- 没有前置 `search` 的 `get_lesson` 是正常的（深链、本地 stdio、agent 已知路径），单独报出来而
+  不是算成失败。
+
+**契约与命中率脚本一致**：退出 **0** = 量到了（含「0%」这种真实读数）；退出 **2** = 测不出
+（没有输入 / 窗口内没有行 / 没有含检索的会话），此时**不打印速率行**——「0 次读取」和「读不出来」
+必须能分开看，否则就会得到一个漂亮的 0%。
+
+**当前状态**：
+
+```
+状态：尚未取数（本机没有 Cloudflare 凭据）
+```
+
+2026-12-06 在维护者工作机上尝试取数时，`~/.cache/cf_api_token` 已不在（记忆里的那个 2026-11-30
+到期），所以**这个读数还没有被真正算出来过一次**。不要引用任何百分比。补上它的步骤：
+
+1. 导出原始行（只读）：
+
+   ```bash
+   npx wrangler d1 execute misakanet-db --remote --json --command \
+     "SELECT event, query, lesson_id, ip, user_agent, created_at FROM lesson_usage \
+      WHERE created_at >= datetime('now','-30 day')" > rows.json
+   python3 scripts/search_to_read.py --jsonl rows.json
+   ```
+
+2. 把**原样输出**贴到本节，注明日期、窗口与会话窗口分钟数。
+3. 若最高频 query 占比 ≥ 25%（且检索数 ≥ 50，脚本会自己判定样本够不够），先用剔除它之后的分母
+   重算一遍再引用——2026-12-06 实测 `wsl2 landlock 文件系统沙箱` 一周 2919 次，是第二名的 47 倍，
+   它撑大的是**分母**，不是需求。
+
+**下一步（未做，单独一次改动）**：把它接进 `scripts/heartbeat_report.py` 的漏斗面板，替掉
+`activate_24h`。那需要心跳侧新增一条**原始行**读取路径（现在只取按天聚合），属于另一件事。
+
 ## 8. 相关文件
 
 - `workers/register-proxy-sw.js` — 记录处（检索结算分支）、`recordSearchSignal`、`GET /api/search-signals/stats`
 - `scripts/search_hit_rate.py` — 聚合脚本
 - `tests/test_search_hit_rate.py` — 聚合算术与 CLI 契约（离线）
 - `workers/search-signals.test.mjs` — 检索路径写行、kill switch、失败不影响检索、端点契约（含延迟直方图）
+- `scripts/search_to_read.py` — 检索 → 取全文的配对读数（§7.5）；`tests/test_search_to_read.py` 钉住「0%」与「测不出」两个方向
 - `scripts/bench_search_latency.py` — 客户端视角的延迟测量；`--remote` 把冷启动那次单独报成 `cold_ms`
 - `tests/test_bench_search_latency.py` — 远程测量的算术、错误计数与退出码（离线）
 - `docs/maintainer/blueprint-and-strategy-review-2026-09-16.md` §4.3 — "能提效"的成色评估（本 issue 的由来）
