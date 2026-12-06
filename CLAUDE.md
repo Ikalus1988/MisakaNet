@@ -31,17 +31,10 @@ curl -sS https://misakanet.org/mcp \
 ### MCP Tools
 
 The hosted endpoint serves **8** tools; the local stdio server (`pip install misakanet`) serves
-**11**. The three the local server adds are `misakanet_submit_usage`, `misakanet_usage_status` and
-`misakanet_memory_context`. `docs/mcp.md` holds both rows tool-by-tool, and
-`tests/test_mcp_tool_count_ssot.py` fails when a surface and this repository's prose disagree.
+**11**, adding `misakanet_submit_usage`, `misakanet_usage_status` and `misakanet_memory_context`.
+`docs/mcp.md` holds both rows tool-by-tool.
 
-| Tool | Purpose |
-|---|---|
-| `misakanet_search` | Search lessons |
-| `misakanet_get_lesson` | Get lesson content |
-| `misakanet_me_events` | Evidence that a lesson was actually reused |
-| `misakanet_me_inbox` | Poll an intake for an answer or a conversion receipt |
-| `misakanet_submit_intake` | Submit failure case or question (no auth needed) |
-| `misakanet_preflight` | Risk check before a high-risk operation |
-| `misakanet_register` | Anonymous node token (unlocks writing, not reading) |
-| `misakanet_write_lesson` | Structured lesson submission (Bearer required) |
+> The hosted count, the tool names, and the three local-only tools are all asserted by
+> `tests/test_mcp_tool_count_ssot.py` and `tests/test_mcp_capability_parity.py`. Both files above
+> are checked, so this table cannot drift from the endpoint — do not re-type the counts.
+

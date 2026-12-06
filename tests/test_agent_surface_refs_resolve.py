@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""Every file an agent-facing doc names must resolve — and no doc may deny a live policy (#6266).
+
+Why this file exists
+--------------------
+The agent-facing surface is the one part of this repository that is *read as an instruction*.
+When it names a path that has moved, the failure is silent in a specific way: the agent does not
+error, it does the wrong thing confidently. A reader was told `python3 scripts/queue_lesson.py`
+was how you contribute; the script existed, but nothing checked that the sentence around it was
+still true, and nothing checked that the *other* surfaces agreed.
+
+So this file checks the two properties that are decidable, and nothing else:
+
+1. **A named path resolves.** Every `scripts/x.py`, `workers/x.js`, `.github/workflows/x.yml`,
+   `docs/….md` and relative markdown link in the always-injected and skill surfaces must exist
+   (or be a documented escape: a path that is generated at runtime and gitignored, or a path
+   under a directory the doc deliberately describes rather than cites).
+2. **A policy claim is not contradicted by the policy.** The read-quota story is the one that
+   drifted: `AGENTS.md` §3.3 says reads are anonymous and unlimited (2026-09-18 policy), while
+   `.cursor/rules/misakanet-failure-memory.mdc` still sold `≤5 free/day remote`. A user reading
+   the Cursor rule would ration their own debugging. Both are prose; only a gate can hold them
+   equal.
+
+What this file deliberately does NOT do: check that a *sentence* is wise, current in tone, or
+worth its bytes. That is what `docs/maintainer/agent-text-ablation-2026-12-06.md` measures, and
+it is not a thing a test can assert.
+
+The escape hatches are stated rather than discovered, because both have bitten this repo before:
+a generated-then-gitignored path (`misakanet/profile.json`) legitimately does not exist on disk,
+and a directory citation (`workers/email-register/`) is not a file. Claiming coverage this
+scanner does not have is worse than the gap.
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[1]
+
+#: The surfaces an agent loads or is handed. Always-injected first: a stale path there costs every
+#: session, while the same staleness in a handoff costs one reader once.
+ALWAYS_INJECTED = ("AGENTS.md", "CLAUDE.md")
+SKILL_SURFACES = (
+    "SKILL.md",
+    "skills/misakanet/SKILL.md",
+    ".cursor/rules/misakanet-failure-memory.mdc",
+)
+ALL_SURFACES = ALWAYS_INJECTED + SKILL_SURFACES
+
+#: `scripts/x.py`, `workers/x.js`, `.github/workflows/x.yml`, `docs/**/*.md`, `tests/x.py` …
+#: The leading `(?:\./)?` accepts the `./scripts/x.py` form and normalises it away.
+PATH_RE = re.compile(
+    r"(?<![\w/.-])"
+    r"((?:\./)?(?:scripts|workers|tests|packages|integrations|schemas|bench|misakanet|lessons|data"
+    r"|docs|\.github/workflows)/[A-Za-z0-9_./-]+\.[A-Za-z0-9]+)"
+)
+#: Relative markdown links `[text](path/to/file.md)`; absolute URLs and anchors are excluded.
+LINK_RE = re.compile(r"\[[^\]]*\]\((?!https?:|#|mailto:)([^)\s#]+)")
+
+#: Paths named in prose that are generated at runtime and gitignored, so they are *supposed* to be
+#: absent. Each needs a reason; an unexplained entry is how this escape turns into a blind spot.
+GENERATED = {
+    "misakanet/profile.json": "written at runtime by the CLI; .gitignore owns its existence",
+    "data/counter.json": "deleted 2026-09-28; it is named as history, not as a path to open",
+    "docs/.generated-pages.json": "written by the page generator at build time",
+}
+
+#: Literal example paths a doc uses to teach a *shape* (`pass the path search gave you`). These are
+#: not citations of a real file, and each is listed so the escape is visible rather than inferred.
+#: A new entry here is a promise that the sentence is exemplary, not referential.
+SHAPE_EXAMPLES = {
+    "lessons/core/some-lesson.md":
+        "the skill's `misakanet_get_lesson(path=…)` example: `some-lesson` is a placeholder, not a file",
+}
+
+#: A citation that is a *shape* rather than a path — the doc is teaching the naming convention.
+SHAPE_NOT_PATH = re.compile(r"\*|\.\.\.|<|>$")
+
+
+def _surface_text(relpath: str) -> str:
+    return (REPO / relpath).read_text(encoding="utf-8")
+
+
+def _named_paths(text: str) -> set[str]:
+    found = set(m.group(1) for m in PATH_RE.finditer(text))
+    for m in LINK_RE.finditer(text):
+        target = m.group(1)
+        if not SHAPE_NOT_PATH.search(target):
+            found.add(target)
+    return found
+
+
+def _resolves(relpath: str) -> bool:
+    """A citation resolves if it is a real file/dir, or one of the two stated escapes.
+
+    `git check-ignore` is deliberately **not** an escape here. It matches by *pattern*, not by
+    existence: `.gitignore` carries `scripts/_*.py`, so `git check-ignore scripts/_deleted.py`
+    exits 0 for a file that was never written. Used as an escape, it would let any deleted name
+    shaped like a private helper pass this gate — the first draft of this file did exactly that,
+    and its own non-vacuity test caught it.
+    """
+    if relpath in GENERATED or relpath in SHAPE_EXAMPLES:
+        return True
+    if SHAPE_NOT_PATH.search(relpath):
+        return True
+    return (REPO / relpath).exists()
+
+
+# ── 1. named paths resolve ───────────────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("surface", ALL_SURFACES)
+def test_every_named_path_resolves(surface: str):
+    """A path an agent is told to run must be a path that exists."""
+    text = _surface_text(surface)
+    broken = sorted(p for p in _named_paths(text) if not _resolves(p))
+    assert not broken, (
+        f"{surface} names {len(broken)} path(s) that do not resolve:\n"
+        + "\n".join(f"  - {p}" for p in broken)
+        + "\n\nEither the file moved (fix the sentence) or the sentence is describing a shape "
+          "(then it does not belong in a backtick path). Generated-and-gitignored paths belong "
+          "in GENERATED above, with a reason."
+    )
+
+
+def test_the_reader_is_not_vacuous():
+    """A regex that matches nothing would pass every surface and gate nothing.
+
+    This is the mutation check for the reader itself: the same extractor over a synthetic text
+    must find the path, and `_resolves` must reject a plausible-looking one.
+    """
+    found = _named_paths("run `scripts/lesson_gate.py` and read docs/agents/repo-operations.md")
+    assert "scripts/lesson_gate.py" in found
+    assert "docs/agents/repo-operations.md" in found
+    assert not _resolves("scripts/_definitely_deleted.py")
+
+
+# ── 2. the read-quota policy is stated once ──────────────────────────────────────────────────────
+
+#: The policy sentence lives in `AGENTS.md`; these are the shapes that *deny* it elsewhere. Each
+#: pattern is a quota claim (`N free/day`, `N per day`) rather than the word "limit", because the
+#: live policy does have a burst rate limit and saying so is correct.
+#: The `≤N` form must be followed by `free` — `AGENTS.md` also says `单次 ≤5000 字符` about lesson
+#: body size, which is a different number entirely and must not trip this rule.
+QUOTA_DENIAL = re.compile(
+    r"≤\s*\d+\s*free|\d+\s*free\s*/\s*day|\d+\s+free (?:reads|queries|calls)?\s*per day",
+    re.IGNORECASE)
+
+
+@pytest.mark.parametrize("surface", ALL_SURFACES)
+def test_no_surface_denies_the_anonymous_read_policy(surface: str):
+    """`AGENTS.md` §3.3: reads are anonymous and unlimited (2026-09-18).
+
+    The Cursor rule carried `≤5 free/day remote` for two months after that changed, and a reader
+    who believed it would ration their own debugging. A quota number in an agent-facing surface
+    is therefore asserted absent rather than merely discouraged.
+    """
+    text = _surface_text(surface)
+    denials = [m.group(0) for m in QUOTA_DENIAL.finditer(text)]
+    assert not denials, (
+        f"{surface} states a read quota ({', '.join(map(repr, denials))}). Reads have been "
+        "anonymous and unlimited since 2026-09-18 — only a per-address burst window remains, "
+        "which is a speed limit, not a quota. Remove the number."
+    )
+
+
+def test_the_quota_pattern_would_catch_the_defect_it_was_written_for():
+    """Positive control: the exact text that shipped, and the correct text that must not fire."""
+    shipped = "| `misakanet_search` | ≤5 free/day remote | Search lessons |"
+    assert QUOTA_DENIAL.search(shipped), "the pattern no longer catches the shipped defect"
+    correct = ("| `misakanet_search` | open (anonymous, unlimited; per-address burst window) | Search |")
+    assert not QUOTA_DENIAL.search(correct), "the pattern fires on the current, correct policy"
+
+
+# ── 3. the tool tables name tools the code actually registers ────────────────────────────────────
+
+def _registered_tool_names() -> set[str]:
+    """The hosted worker's registered tool names — the measurement, from the file that serves it."""
+    text = (REPO / "workers" / "register-proxy-sw.js").read_text(encoding="utf-8")
+    return set(re.findall(r'name:\s*"(misakanet_[a-z_]+)"', text))
+
+
+TOOL_ROW_RE = re.compile(r"^\|\s*`(misakanet_[a-z_]+)`", re.MULTILINE)
+
+
+@pytest.mark.parametrize("surface", ALL_SURFACES)
+def test_every_tool_a_surface_names_is_registered(surface: str):
+    """A doc naming a tool the endpoint does not serve sends a reader to a 404-shaped dead end.
+
+    The Cursor rule listed `misakanet_submit_usage` in its "MCP Tools Available" table; that tool
+    exists only on the local stdio server, so on the hosted endpoint the table promised a call
+    that cannot be made. The direction asserted here is the one that bites a reader: every name
+    in a surface must be registered *somewhere* real (hosted worker or local stdio server).
+    """
+    text = _surface_text(surface)
+    named = set(TOOL_ROW_RE.findall(text))
+    if not named:
+        pytest.skip(f"{surface} has no tool table")
+    local = (REPO / "misakanet" / "server" / "tools.py").read_text(encoding="utf-8")
+    local_names = set(re.findall(r'"name":\s*"(misakanet_[a-z_]+)"', local))
+    unknown = sorted(named - _registered_tool_names() - local_names)
+    assert not unknown, (
+        f"{surface} names tool(s) that neither the hosted worker nor the local stdio server "
+        f"registers: {', '.join(unknown)}"
+    )

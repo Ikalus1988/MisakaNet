@@ -60,10 +60,14 @@ When a command, test, CI, DCO, token, pip, MCP, or Windows encoding issue fails,
 
 | Tool | Auth | Purpose |
 |---|---|---|
-| `misakanet_search` | ≤5 free/day remote | Search lessons |
-| `misakanet_get_lesson` | ≤5 free/day remote | Get lesson content |
+| `misakanet_search` | Anonymous, unlimited (per-address burst window) | Search lessons |
+| `misakanet_get_lesson` | Anonymous, unlimited (same burst window) | Get lesson content |
 | `misakanet_submit_intake` | No auth needed | Submit failure case |
-| `misakanet_submit_usage` | No auth needed | Submit usage feedback |
+| `misakanet_write_lesson` | Bearer token from `misakanet_register` | Structured lesson submission |
+
+> Reads have been anonymous and unlimited since 2026-09-18. The per-address burst window is a
+> speed limit, not a quota — do not ration your own debugging because of it. Registration only
+> unlocks the write tools.
 
 ## Example
 

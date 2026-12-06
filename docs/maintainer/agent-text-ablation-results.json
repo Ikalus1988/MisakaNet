@@ -1,0 +1,113 @@
+{
+  "protocol": "docs/maintainer/agent-text-ablation-2026-12-06.md section 4",
+  "cells": [
+    {
+      "arm": "A",
+      "replicate": 1,
+      "task": "encoding",
+      "solved": true
+    },
+    {
+      "arm": "A",
+      "replicate": 1,
+      "task": "dco",
+      "solved": true
+    },
+    {
+      "arm": "A",
+      "replicate": 2,
+      "task": "encoding",
+      "solved": true
+    },
+    {
+      "arm": "A",
+      "replicate": 2,
+      "task": "dco",
+      "solved": true
+    },
+    {
+      "arm": "A",
+      "replicate": 3,
+      "task": "encoding",
+      "solved": true
+    },
+    {
+      "arm": "A",
+      "replicate": 3,
+      "task": "dco",
+      "solved": true
+    },
+    {
+      "arm": "B",
+      "replicate": 1,
+      "task": "encoding",
+      "solved": true
+    },
+    {
+      "arm": "B",
+      "replicate": 1,
+      "task": "dco",
+      "solved": true
+    },
+    {
+      "arm": "B",
+      "replicate": 2,
+      "task": "encoding",
+      "solved": true
+    },
+    {
+      "arm": "B",
+      "replicate": 2,
+      "task": "dco",
+      "solved": true
+    },
+    {
+      "arm": "B",
+      "replicate": 3,
+      "task": "encoding",
+      "solved": true
+    },
+    {
+      "arm": "B",
+      "replicate": 3,
+      "task": "dco",
+      "solved": true
+    },
+    {
+      "arm": "C",
+      "replicate": 1,
+      "task": "encoding",
+      "solved": true
+    },
+    {
+      "arm": "C",
+      "replicate": 1,
+      "task": "dco",
+      "solved": true
+    },
+    {
+      "arm": "C",
+      "replicate": 2,
+      "task": "encoding",
+      "solved": true
+    },
+    {
+      "arm": "C",
+      "replicate": 2,
+      "task": "dco",
+      "solved": true
+    },
+    {
+      "arm": "C",
+      "replicate": 3,
+      "task": "encoding",
+      "solved": true
+    },
+    {
+      "arm": "C",
+      "replicate": 3,
+      "task": "dco",
+      "solved": true
+    }
+  ]
+}
