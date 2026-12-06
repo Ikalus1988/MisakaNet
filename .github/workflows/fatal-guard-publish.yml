@@ -77,18 +77,23 @@ jobs:
       - name: Publish to npm
         if: steps.npm_state.outputs.already != 'true'
         run: |
-          # Trusted publishing first; the token is the transitional fallback. With neither, say so by name
-          # instead of letting npm emit a bare 401 (2026-09-30).
-          if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] && [ -z "${NODE_AUTH_TOKEN}" ]; then
-            echo "::error::Neither trusted publishing (no OIDC token request URL) nor NPM_TOKEN is available."
-            echo "::error::Configure a trusted publisher for workflow fatal-guard-publish.yml on npmjs.com,"
-            echo "::error::or the transitional NPM_TOKEN secret."
+          # Trusted publishing only (2026-12-06). The token fallback is gone for the same reason as in
+          # `misakanet-setup-publish.yml`: npm *prefers* a token whenever one is present, so an env var
+          # left behind while the secret rots reads like a backup right up until the day it is not.
+          # Measured on that workflow: OIDC reported available, then `npm publish` answered
+          # `404 Not Found - PUT …` because the expired token shadowed the exchange.
+          set -euo pipefail
+          if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+            echo "::error::No OIDC environment: ACTIONS_ID_TOKEN_REQUEST_URL is empty."
+            echo "::error::This job needs 'permissions: id-token: write' (it has it) — if this fires,"
+            echo "::error::the permissions block was changed."
             exit 1
           fi
-          if [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
-            echo "OIDC available: npm will authenticate with trusted publishing (no long-lived token)."
-            echo "node $(node --version) / npm $(npm --version)"
+          echo "OIDC available: npm will authenticate with trusted publishing (no long-lived token)."
+          echo "node $(node --version) / npm $(npm --version)"
+          if [ -n "${NODE_AUTH_TOKEN:-}" ] || [ -n "${NPM_TOKEN:-}" ]; then
+            echo "::error::A token is set in this job's environment, and npm prefers it over OIDC."
+            echo "::error::Remove the env var — the trusted publisher for this workflow is configured."
+            exit 1
           fi
           npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

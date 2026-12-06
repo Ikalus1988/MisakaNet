@@ -235,42 +235,37 @@ jobs:
       - name: Prove one e2e check can fail (injection)
         run: node scripts/e2e-packaged-install.mjs --prefix "$RUNNER_TEMP/prefix" --inject leftover-temp
 
-      # Fail-fast diagnostics. The first attempt at this publish failed with a bare
-      # `PUT ... 404`, which npm also returns when the token simply is not allowed to
-      # *create* a new package (an existing package in the same scope publishes fine with a
-      # package-scoped granular token) - so the message says nothing actionable. These two
-      # commands name the account and list what the token can actually touch. Neither prints
-      # the token itself.
-      - name: Check npm identity and publish rights
+      # Trusted publishing only (2026-12-06). The token fallback is gone, deliberately and
+      # completely: npm prefers a token whenever one is present, so an env var left in place while
+      # the secret rot is indistinguishable from working until the day it silently is not.
+      #
+      # Measured on misakanet-setup 0.10.2: two runs printed
+      #   OIDC available: npm will authenticate with trusted publishing (no long-lived token)
+      # and then failed with `404 Not Found - PUT …/@misaka-net%2fmisakanet-setup`, because the
+      # expired `NPM_TOKEN` was still being *preferred* over the exchange that had just succeeded.
+      # The same trap is recorded in `misakanet-publish.yml`'s header — where the fix was taken.
+      - name: Check the OIDC path is available
         run: |
-          # Trusted publishing first, token second (2026-09-30). Asking for `id-token: write` means GitHub
-          # exposes `ACTIONS_ID_TOKEN_REQUEST_URL`, and npm CLI (>= 11.5.1) exchanges that OIDC token for a
-          # short-lived credential **before** falling back to a token — so an empty `NPM_TOKEN` is only fatal
-          # when there is no OIDC either. `npm whoami` also runs on the token path only: under OIDC there is
-          # no long-lived identity to name.
-          if [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
-            echo "OIDC available: npm will authenticate with trusted publishing (no long-lived token)."
-            echo "node $(node --version) / npm $(npm --version)"
-          elif [ -z "${NODE_AUTH_TOKEN}" ]; then
-            echo "::error::Neither trusted publishing (no OIDC token request URL) nor NPM_TOKEN is available."
-            echo "::error::Configure a trusted publisher for workflow misakanet-setup-publish.yml on npmjs.com,"
-            echo "::error::or set the transitional NPM_TOKEN secret."
+          set -euo pipefail
+          if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+            echo "::error::No OIDC environment: ACTIONS_ID_TOKEN_REQUEST_URL is empty."
+            echo "::error::This job needs 'permissions: id-token: write' (it has it) — if this fires,"
+            echo "::error::the permissions block was changed."
             exit 1
-          elif ! ACCOUNT=$(npm whoami 2>/tmp/whoami.err); then
-            echo "::error::npm rejected NPM_TOKEN (npm whoami failed)."
-            sed 's/^/    /' /tmp/whoami.err | head -5
-            echo "::error::A rejected token is usually expired (npm tokens default to 90 days;"
-            echo "::error::a 401 here is not a permissions problem) or belongs to another registry."
-            echo "::error::Fix: create a new automation token on npmjs.com and update the"
-            echo "::error::NPM_TOKEN repository secret, then re-run this workflow."
-            exit 1
-          else
-            echo "account: $ACCOUNT (token fallback)"
-            echo "packages this token can reach:"
-            npm access list packages --json 2>/dev/null || echo "  (npm access not permitted by this token)"
           fi
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          echo "OIDC available: npm will authenticate with trusted publishing (no long-lived token)."
+          echo "node $(node --version) / npm $(npm --version)"
+          # A leftover token would shadow the exchange, and the failure would look like a
+          # permissions problem again. Refuse loudly instead.
+          if [ -n "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "::error::NODE_AUTH_TOKEN is set, and npm prefers it over trusted publishing."
+            echo "::error::Remove the env var from every step in this workflow."
+            exit 1
+          fi
+          if [ -n "${NPM_TOKEN:-}" ]; then
+            echo "::error::NPM_TOKEN is set in this job's environment; it will shadow OIDC. Remove it."
+            exit 1
+          fi
 
       # Idempotent by design (2026-09-30, matching `misakanet-publish.yml`): a re-run after a successful
       # publish used to fail with a bare npm conflict, so "run it again to be sure" was impossible and a
@@ -311,8 +306,17 @@ jobs:
             echo "::error::'All packages' write access, then update the NPM_TOKEN secret."
           fi
           exit $RC
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        # **No `NODE_AUTH_TOKEN`** (2026-12-06). npm prefers a token whenever one is present, so
+        # setting the env var while switching to trusted publishing would have silently changed
+        # nothing — the same trap `misakanet-publish.yml` records in its header ("both had to go").
+        #
+        # Measured: misakanet-setup 0.10.2 failed twice with
+        #   OIDC available: npm will authenticate with trusted publishing (no long-lived token)
+        #   npm error 404 Not Found - PUT …/@misaka-net%2fmisakanet-setup
+        # because the expired `NPM_TOKEN` was still being preferred over the OIDC exchange.
+        #
+        # `misakanet` has published through OIDC since 2026-10-06 (run 37442613070), so the path is
+        # proven on this account; the trusted publisher for this workflow is configured on npmjs.com.
 
       # The installer's version used to exist only on npm. Measured 2026-10-23: the last 100
       # GitHub Releases contained **zero** `misakanet-setup-*` entries, and
