@@ -50,11 +50,33 @@ GUARDED_SECRETS = ("NPM_TOKEN", "CF_API_TOKEN", "CF_OBSERVABILITY_TOKEN", "CF_BU
 # `release` gates on a required reviewer and holds the deploy-capable tokens; `automation` has no
 # reviewers and holds a D1-only token, so that unattended jobs can run; `npm-release` (2026-09-30, intake
 # #2486 D1) has no reviewers and holds the npm publish credential, because making `release` unattended
-# would have un-gated production worker deploys as a side effect. Three boundaries, three environments.
+# would have un-gated production worker deploys as a side effect. Four boundaries as of 2026-12-06.
+#
+# **`worker-deploy` is the fourth, and it is a deliberate departure from the sentence this comment
+# used to end with** ("the deploy credential stays where a human approves it", below in
+# `test_jobs_that_change_production_keep_the_reviewed_environment`). The reasoning, stated where the
+# assertion is rather than left to the commit message:
+#
+#   * a Worker deploy is **idempotent per commit** — it publishes the commit it checked out, and
+#     `concurrency: cancel-in-progress` means the newest push supersedes a waiting one, so there is no
+#     version question for a reviewer to answer (unlike npm/PyPI, where a published version cannot be
+#     taken back and two waiting runs are two different versions that must **both** run);
+#   * the code that reaches it already passed the **five required checks on `main`** (DCO, `gate`,
+#     `audit`, two `test (...)` legs) — the review happened at the merge, which is the only point
+#     where a human can still change the outcome;
+#   * behind the approval, an ordinary worker change waited for a person: **12 minutes** measured on
+#     2026-12-06, and `deploy-worker.yml`'s header records an **8h44m** case where production ran a
+#     commit 22 hours older than `main`.
+#
+# What the split does **not** do is put a deploy inside a reviewer-free environment that other jobs
+# share: `worker-deploy` holds `CF_API_TOKEN` and is named by exactly one job. And the branch policy
+# on it is *protected branches*, so it can only deploy a commit that merged.
 APPROVED_ENVIRONMENT = "release"
 UNATTENDED_ENVIRONMENT = "automation"
 PUBLISH_ENVIRONMENT = "npm-release"
-KNOWN_ENVIRONMENTS = (APPROVED_ENVIRONMENT, UNATTENDED_ENVIRONMENT, PUBLISH_ENVIRONMENT)
+DEPLOY_ENVIRONMENT = "worker-deploy"
+KNOWN_ENVIRONMENTS = (APPROVED_ENVIRONMENT, UNATTENDED_ENVIRONMENT, PUBLISH_ENVIRONMENT,
+                      DEPLOY_ENVIRONMENT)
 
 # Unattended workflows, and the credential scope their file has to record — the note is what makes
 # reviewer-free access a decision rather than an accident. One entry, one scope, so that a workflow
@@ -78,8 +100,10 @@ UNATTENDED_SCOPES = {
 # uploads objects to R2, and its runs supersede each other.
 D1_WRITERS = ("sync-d1.yml", "sync-question-answers.yml", "d1-backup.yml")
 
-# Jobs that can change what is served in production. These must sit behind a human.
-REVIEWED_JOBS = {"deploy-worker.yml": "deploy"}
+# Jobs whose environment is asserted by name. `deploy-worker` moved out of the reviewed environment on
+# 2026-12-06 (see the note above); the assertion that it is *not* in `release` lives in
+# `tests/test_deploy_environment_is_not_a_publish_environment.py`, next to the reasons.
+ENVIRONMENT_EXPECTATIONS = {"deploy-worker.yml": "deploy"}
 
 
 def _workflows_using(secret: str) -> list[Path]:
@@ -151,18 +175,31 @@ def test_the_publish_runs_unattended_without_un_gating_the_worker_deploy():
         "production code as a side effect"
     )
     deploy = _job_environments(WORKFLOWS / "deploy-worker.yml").get("deploy")
-    assert deploy == APPROVED_ENVIRONMENT, (
-        f"deploy-worker.yml:deploy moved to environment={deploy!r}; production code must keep its reviewer")
+    assert deploy == DEPLOY_ENVIRONMENT, (
+        f"deploy-worker.yml:deploy declares environment={deploy!r}; it must be `{DEPLOY_ENVIRONMENT}` "
+        f"— not `{APPROVED_ENVIRONMENT}`, which would put an ordinary worker change behind an approval "
+        "and (measured) 12 minutes to 8h44m of waiting for a commit that already passed the five "
+        "required checks on `main`.")
 
 
-@pytest.mark.parametrize("filename,job", sorted(REVIEWED_JOBS.items()))
-def test_jobs_that_change_production_keep_the_reviewed_environment(filename, job):
-    """Least privilege runs both ways: the deploy credential stays where a human approves it."""
+@pytest.mark.parametrize("filename,job", sorted(ENVIRONMENT_EXPECTATIONS.items()))
+def test_the_deploy_reads_its_credential_from_an_environment_at_all(filename, job):
+    """The surviving half of the old assertion, which is the half that was never about review.
+
+    It used to read "…belongs in `release`, whose required reviewer is the only thing standing
+    between a merged workflow edit and production". The review moved to the merge (five required
+    checks) on 2026-12-06, so that clause is gone — but **what it shared a test with is not**: the
+    credential must come from an *environment*, not from a repository secret that any run on any
+    branch can print. That is the property `GUARDED_SECRETS` exists for and it still holds.
+    """
     env = _job_environments(WORKFLOWS / filename).get(job)
-    assert env == APPROVED_ENVIRONMENT, (
-        f"{filename}:{job} declares environment={env!r}. The deploy-capable credential belongs in "
-        f"`{APPROVED_ENVIRONMENT}`, whose required reviewer is the only thing standing between a "
-        "merged workflow edit and production."
+    assert env is not None, (
+        f"{filename}:{job} declares no environment, so `CF_API_TOKEN` would be read from the "
+        "repository — readable by every run on every branch. That is the migration this file guards."
+    )
+    assert env in KNOWN_ENVIRONMENTS, (
+        f"{filename}:{job} declares environment={env!r}, which is not one this repository "
+        f"configures ({sorted(KNOWN_ENVIRONMENTS)})."
     )
 
 

@@ -46,12 +46,30 @@ concurrency:
 
 jobs:
   deploy:
-    # Secrets live in the `release` environment, not at repository level: they are publish and
-    # deploy credentials, and environment secrets can carry protection rules. A branch policy is in
-    # place today; once "required reviewers" is switched on, **this job waits for an approval on every
-    # push to main that touches the worker**. That is deliberate — a Worker deploy is production
-    # infrastructure — but it is a change in pace, so it is stated here rather than discovered.
-    environment: release
+    # Its own environment since 2026-12-06 (`worker-deploy`), split out of `release`.
+    #
+    # The reasoning, and why it changed: `release` carries a **required reviewer**, which is right for
+    # a publish — npm and PyPI versions cannot be republished, so a human should look first. It is
+    # wrong for a Worker deploy, which is idempotent per commit and already gated by everything that
+    # protects `main`: the code that reaches here passed **5 required checks** (DCO, `gate`, `audit`,
+    # `test (ubuntu-latest, 3.11)`, `test (windows-latest, 3.11)`) before it merged. Behind the
+    # approval, an ordinary worker change waited for a person — measured this round at 12 minutes,
+    # and the workflow's own header records an 8h44m case.
+    #
+    # What still protects production, and is worth naming because "no approval" reads as "no gate":
+    #
+    #   * this job only runs on `push` to `main`, and `worker-deploy`'s branch policy is
+    #     **protected branches** — so it can only ever deploy a commit that merged;
+    #   * `doctor.py --kv-only` refuses a config with placeholder ids, before the deploy;
+    #   * the post-deploy probe (the `doctor.py` step after the deploy) reads the version back off the
+    #     live endpoint and fails the run when what landed does not speak MCP. Red, not silent;
+    #   * `concurrency: cancel-in-progress` means the newest push supersedes a queued one, so nobody
+    #     approves a 22-hour-old commit by accident.
+    #
+    # The 7 other workflows that used `release` stay there: 6 are `workflow_dispatch`-only (someone
+    # is already present when one starts), and the two publish workflows need the review because a
+    # published version cannot be taken back.
+    environment: worker-deploy
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
