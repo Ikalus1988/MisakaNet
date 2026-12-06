@@ -35,6 +35,19 @@ on:
     branches: [main]
   workflow_dispatch:  # republish by hand (first creation of `dist`, or after a bad build)
 
+  # A merge performed by the automation produces **no `push` event run at all**. Measured
+  # 2026-12-06: the auto-merge lane merged #6314 at 12:53:50Z and #6349 at 13:13:43Z, and neither
+  # sha has a single workflow run recorded against it, while the human-merged #6370 (16:56:58Z) has
+  # 42 — including `push`. That is GitHub's documented rule (events triggered by `GITHUB_TOKEN` do
+  # not start new runs), and it means every bot merge silently skips every push-triggered workflow.
+  #
+  # This trigger is the backstop for that: `Auto-Merge Lessons` completes after it merges anything,
+  # and `workflow_run` fires on that completion regardless of who authored the push. It is not the
+  # primary path — a human merge still goes through `push` above.
+  workflow_run:
+    workflows: ["Auto-Merge Lessons"]
+    types: [completed]
+
 permissions:
   # The only scope needed: create/update the `dist` branch and force-push it. Nothing here opens a
   # pull request, comments, or touches releases.
@@ -51,6 +64,17 @@ concurrency:
 
 jobs:
   publish:
+    # The `workflow_run` backstop above wakes on *any* completed run of Auto-Merge Lessons, and a
+    # fork's pull request can start that workflow (it runs on `pull_request`). The listener runs with
+    # **base-repository** permissions — `contents: write` here — so it must not be reachable by a
+    # run a fork controls. `Auto-Merge Lessons` can only merge a branch that lives in this
+    # repository, so the same-repository check keeps every legitimate wake-up and drops the rest.
+    # Written as `event_name != 'workflow_run' || …` because this job also serves `push`, `schedule`
+    # and `workflow_dispatch`, whose payloads have no `workflow_run`: a bare comparison would
+    # evaluate to false there and silently skip the primary path.
+    if: >-
+      github.event_name != 'workflow_run'
+      || github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
