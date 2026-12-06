@@ -39,6 +39,11 @@ import re
 import shutil
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from write_if_changed import write_if_changed
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.write_if_changed import write_if_changed  # type: ignore[no-redef]
+
 REPO = Path(__file__).resolve().parent.parent
 OFFICIAL = REPO / ".cindy-plugin"
 TARGET = REPO / ".cindy-plugin-community"
@@ -172,14 +177,14 @@ def build() -> None:
     text = main_path.read_text(encoding="utf-8")
     for label, _, pattern, replacement in SUBS:
         text = sub_once(text, pattern, replacement, label)
-    main_path.write_text(text, encoding="utf-8", newline="\n")
+    write_if_changed(main_path, text)
 
     manifest_path = TARGET / "ghost.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     manifest["version"] = COMMUNITY_VERSION
     manifest["releaseNotes"] = COMMUNITY_RELEASE_NOTES
-    manifest_path.write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
+    write_if_changed(
+        manifest_path, json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
     )
 
     official_manifest = json.loads((OFFICIAL / "ghost.json").read_text(encoding="utf-8"))

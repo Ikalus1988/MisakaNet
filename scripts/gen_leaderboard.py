@@ -27,6 +27,11 @@ from pathlib import Path
 from collections import defaultdict
 
 try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from write_if_changed import write_if_changed
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.write_if_changed import write_if_changed  # type: ignore[no-redef]
+
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
     from console_utf8 import force_utf8_streams
 except ImportError:  # … `import scripts.x` puts the repo root there instead.
     from scripts.console_utf8 import force_utf8_streams
@@ -233,10 +238,7 @@ def main():
 
     # 写入文件
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(
-        json.dumps(output, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
+    write_if_changed(OUTPUT, json.dumps(output, ensure_ascii=False, indent=2) + "\n")
 
     # 打印摘要
     print(f"🏆 Bench Leaderboard — {len(leaderboard)} agents, {len(runs)} runs")

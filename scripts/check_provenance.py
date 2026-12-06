@@ -60,8 +60,10 @@ import urllib.request
 
 try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
     from console_utf8 import force_utf8_streams
+    from write_if_changed import write_if_changed
 except ImportError:  # … `import scripts.x` puts the repo root there instead.
     from scripts.console_utf8 import force_utf8_streams
+    from scripts.write_if_changed import write_if_changed  # type: ignore[no-redef]
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 LESSONS = REPO / "lessons"
@@ -527,7 +529,8 @@ def main(argv=None) -> int:
                            for u in dead],
             "exempt_urls": baseline.get("exempt_urls") or [],
         }
-        BASELINE.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        write_if_changed(
+            BASELINE, json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
         print(f"baseline updated: {len(dead)} dead URL(s) recorded -> {BASELINE.relative_to(REPO)}")
         return 0
 

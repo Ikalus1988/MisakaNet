@@ -40,6 +40,11 @@ import sys
 import urllib.request
 from datetime import date, timedelta
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from write_if_changed import write_if_changed
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.write_if_changed import write_if_changed  # type: ignore[no-redef]
+
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 DOC = REPO_ROOT / "docs" / "maintainer" / "growth-funnel.md"
 REPO = "Ikalus1988/MisakaNet"
@@ -182,7 +187,7 @@ def main() -> int:
         print(f"{today} already in the Update Log — nothing written")
         return 0
     head, _, tail = text.partition(heading)
-    DOC.write_text(f"{head}{heading}\n\n{entry}\n\n{tail.lstrip()}", encoding="utf-8")
+    write_if_changed(DOC, f"{head}{heading}\n\n{entry}\n\n{tail.lstrip()}")
     print(f"wrote {today} into {DOC.relative_to(REPO_ROOT)}")
     return 0
 

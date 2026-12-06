@@ -238,27 +238,13 @@ def _label(path: Path) -> str:
 #: BM25 tests read). Doing both at once is a 200-line diff nobody reviews carefully, which is how
 #: #6216 happened in the first place.
 BASELINE: dict[str, str] = {
-    "scripts/align_versions.py:363": "pyproject.toml",
-    "scripts/align_versions.py:378": "scripts/misakanet_cli.py",
-    "scripts/align_versions.py:385": "workers/register-proxy-sw.js",
-    "scripts/align_versions.py:417": "API.md",
-    "scripts/align_versions.py:421": "JOIN.md",
     "scripts/benchmark_bm25_weights.py:204": "data/bm25_weight_benchmark.json",
-    "scripts/build_cindy_plugin_community_variant.py:175": ".cindy-plugin-community/main.js",
-    "scripts/build_cindy_plugin_community_variant.py:181": ".cindy-plugin-community/ghost.json",
     "scripts/build_page_scorer.py:78": "scripts/page_scorer.mjs",
-    "scripts/check_provenance.py:530": "data/provenance-baseline.json",
     "scripts/emit_intake_receipt.py:125": "data/intake_receipts.jsonl",
-    "scripts/extract_tasks.py:243": "tasks/index.json",
     "scripts/gen_intake_benchmark.py:124": "tests/benchmarks/intake_benchmark.json",
-    "scripts/gen_leaderboard.py:236": "data/bench_leaderboard.json",
     "scripts/gen_ranking_snapshot.py:204": "tests/fixtures/ranking-snapshot.json",
-    "scripts/generate_clients_table.py:161": "docs/install/index.html",
-    "scripts/growth_funnel_snapshot.py:185": "docs/maintainer/growth-funnel.md",
     "scripts/rebuild_lesson_pr.py:259": "docs/trust-semantics.md",
     "scripts/retrieval_noisebench.py:194": "data/retrieval_noisebench_report.json",
-    "scripts/sync_intake_hints.py:99": "workers/lib/utils.js",
-    "scripts/update_install_checksums.py:82": "integrations/agent-autostart/bootstrap.sh",
 }
 
 #: Reviewed exemptions: `relative-path` -> why this tracked write legitimately skips a clause.

@@ -18,8 +18,10 @@ from pathlib import Path
 
 try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
     from console_utf8 import force_utf8_streams
+    from write_if_changed import write_if_changed
 except ImportError:  # … `import scripts.x` puts the repo root there instead.
     from scripts.console_utf8 import force_utf8_streams
+    from scripts.write_if_changed import write_if_changed  # type: ignore[no-redef]
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 LESSONS_DIR = REPO_ROOT / "lessons"
@@ -234,14 +236,16 @@ def main():
     for task in tasks:
         tid = task["task_id"]
         path = TASKS_DIR / f"{tid}.json"
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(task, f, ensure_ascii=False, indent=2)
+        # `json.dump` emits no trailing newline and these files are tracked, so the payload is
+        # built exactly as `json.dump(...)` would and handed to `write_if_changed`, which leaves
+        # the bytes alone when the content is unchanged (a plain `open("w")` rewrote all 66 of
+        # these on every run under one of the two checkout settings — #6216's family).
+        write_if_changed(path, json.dumps(task, ensure_ascii=False, indent=2))
 
     # Write index
     index = [{"task_id": t["task_id"], "title": t["title"], "domain": t["domain"],
               "tags": t["tags"], "source": t["source"]} for t in tasks]
-    with open(TASKS_DIR / "index.json", "w", encoding="utf-8") as f:
-        json.dump(index, f, ensure_ascii=False, indent=2)
+    write_if_changed(TASKS_DIR / "index.json", json.dumps(index, ensure_ascii=False, indent=2))
 
     print(f"✅ {extracted}/{total} lessons extracted to tasks/")
     print(f"   Index: tasks/index.json")

@@ -22,6 +22,12 @@ import json
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from write_if_changed import write_if_changed
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.write_if_changed import write_if_changed  # type: ignore[no-redef]
+
 REPO = Path(__file__).resolve().parent.parent
 DATA = REPO / "docs" / "data" / "clients.json"
 PAGE = REPO / "docs" / "install" / "index.html"
@@ -158,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
         if current == block:
             print(f"the client table is already up to date: {PAGE}")
             return 0
-        PAGE.write_text(text.replace(current, block), encoding="utf-8")
+        write_if_changed(PAGE, text.replace(current, block))
         print(f"wrote the client table into {PAGE}")
         return 0
 
