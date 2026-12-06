@@ -120,7 +120,14 @@ def _bump_card_version(rel: str, version: str) -> None:
     if hits:
         try:
             if json.loads(edited) == expected:
-                path.write_text(edited, encoding="utf-8")
+                # `write_if_changed`, not `write_text`: this surgical path was the last writer that
+                # dirtied a tracked file on a bump to the version already in it. Measured on
+                # `origin/main` before this change: `align_versions.py --source <current>` left six
+                # tracked files modified (this one, the manifest, both READMEs, package.json and
+                # pyproject.toml); routing the other five dropped it to this one. The cause is the
+                # same as #6216's: `write_text` with no `newline=` translates to the platform's
+                # separator, and `.codex-plugin/plugin.json` is checked out CRLF on an LF index.
+                write_if_changed(path, edited)
                 return
         except json.JSONDecodeError:
             pass

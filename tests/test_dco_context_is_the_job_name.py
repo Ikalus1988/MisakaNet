@@ -321,13 +321,64 @@ def test_the_watcher_watches_the_same_context_name_it_produces() -> None:
         f"the job in {WORKFLOW.name} produces")
 
 
+def _code_only(script: str) -> str:
+    """The script with `//` comments removed.
+
+    The assertions below name `checks.listForRef` and `check_runs`, and this repository has already
+    been bitten once by a comment satisfying a text-shaped assertion (vol 58 §5: a note mentioning
+    `--post-deploy` 876 characters before the step made "probe after deploy" read as "probe before
+    deploy"). Comments here explain the very call they would otherwise prove exists.
+    """
+    return "\n".join(re.sub(r"//.*$", "", line) for line in script.splitlines())
+
+
 def test_the_watcher_reads_check_runs_without_a_paginate_mapper() -> None:
     """The exact call that failed 30 runs: a mapper dereferencing `.data`, which v9 does not pass."""
-    body = _github_script(yaml.safe_load(WATCHER.read_text(encoding="utf-8")))
+    body = _code_only(_github_script(yaml.safe_load(WATCHER.read_text(encoding="utf-8"))))
     assert "checks.listForRef" in body, (
         "the watcher no longer reads check runs — the context is produced as a check run by the job "
         "name, so the commit-status API cannot answer for it")
     assert "check_runs" in body, "the watcher does not read `.check_runs` from the response"
+
+
+def test_the_watcher_pages_through_check_runs() -> None:
+    """One page is not enough: this repository has measured 187 check runs on a single head commit.
+
+    A capped read that happens to omit `DCO / Signed-off-by` reports a gap that is not there, and
+    the watcher's whole output is an issue saying a context never appeared — so a false gap is the
+    expensive direction. `tests/test_github_list_reads_paginate.py` holds the measurement; this
+    asserts the shape that respects it, from code rather than from the comment that describes it.
+    """
+    body = _code_only(_github_script(yaml.safe_load(WATCHER.read_text(encoding="utf-8"))))
+    arguments = _call_arguments(body, "checks.listForRef")
+    assert re.search(r"\bpage\b", arguments), (
+        "the check-run read is not paginated — with 187 check runs measured on one head commit, a "
+        "single page can miss `DCO / Signed-off-by` and report a gap that is not there. The "
+        "assertion is on *this call's* arguments, not on the file: the watcher also paginates its "
+        "pull-request list, and a bare `github.paginate` search passes on that one instead.")
+
+
+def _call_arguments(source: str, callee: str) -> str:
+    """The argument list of the first `callee(...)` call, by paren matching."""
+    start = source.index(callee)
+    open_paren = source.index("(", start)
+    depth = 0
+    for index in range(open_paren, len(source)):
+        char = source[index]
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return source[open_paren + 1:index]
+    raise AssertionError(f"unbalanced parentheses in the {callee} call")
+
+
+def test_the_watcher_context_name_is_code_not_a_comment() -> None:
+    """`CONTEXT = '…'` must be a statement, not prose inside a comment about the context."""
+    body = _code_only(_github_script(yaml.safe_load(WATCHER.read_text(encoding="utf-8"))))
+    assert re.search(rf"CONTEXT\s*=\s*['\"]{re.escape(CONTEXT)}['\"]", body), (
+        f"the watcher does not assign CONTEXT = {CONTEXT!r} in code")
 
 
 @pytest.mark.parametrize("workflow", sorted(WORKFLOWS.glob("*.yml")), ids=lambda p: p.name)

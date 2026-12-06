@@ -87,23 +87,32 @@ jobs:
             const missing = [];
             for (const pr of prs) {
               const sha = pr.head.sha;
-              // The context is a **check run** now, not a commit status: GitHub creates the check run
-              // for the job named `DCO / Signed-off-by`. The old producer wrote both forms, so the
-              // commit-status API would still answer — but only for the runs it wrote itself, and
-              // the check run is the form the job-name producer uses.
+              // Paginated with an explicit loop, for two separate reasons.
               //
-              // Paginated with no mapper on purpose. Until 2026-12-06 this call passed
-              // `(response) => response.data.check_runs` as `paginate`'s third argument, which under
-              // `actions/github-script@v9` receives the **data**, not a response — so the mapper
-              // returned `undefined`, `paginate` collected `[undefined]`, and `r.name` threw
-              // `TypeError: Cannot read properties of undefined (reading 'name')`. The watcher never
-              // succeeded once (30 of its first 30 runs failed, all for this line), so the thing that
-              // was supposed to notice a missing DCO context was itself the thing nobody noticed.
-              // A check run list per commit is small, so one page is enough and the mapper is gone.
-              const { data: checks } = await github.rest.checks.listForRef({
-                ...context.repo, ref: sha, per_page: 100,
-              });
-              const runs = checks.check_runs ?? [];
+              // 1. **The mapper form crashed.** Until 2026-12-06 this call passed
+              //    `(response) => response.data.check_runs` as `paginate`'s third argument. Under
+              //    `actions/github-script@v9` that argument receives the **data**, so `response.data`
+              //    was `undefined`, `paginate` collected `[undefined]`, and `r.name` threw
+              //    `TypeError: Cannot read properties of undefined (reading 'name')`. All 30 of the
+              //    watcher's first 30 runs failed on this line — the automation that reports an absent
+              //    context was itself absent.
+              // 2. **One page is not enough**, which a single `listForRef` would have been. This
+              //    repository has measured 187 check runs on one head commit
+              //    (`tests/test_github_list_reads_paginate.py`, ALLOWED entry for the auto-merge
+              //    sweep). A capped read that omits `DCO / Signed-off-by` reports a gap that is not
+              //    there and opens a tracking issue for it.
+              //
+              // A loop rather than `github.paginate` so neither behaviour depends on the octokit
+              // bundle's mapper signature.
+              const runs = [];
+              for (let page = 1; ; page += 1) {
+                const { data } = await github.rest.checks.listForRef({
+                  ...context.repo, ref: sha, per_page: 100, page,
+                });
+                const batch = data.check_runs ?? [];
+                runs.push(...batch);
+                if (batch.length < 100 || runs.length >= (data.total_count ?? 0)) break;
+              }
               if (runs.some((r) => r.name === CONTEXT)) {
                 continue;
               }

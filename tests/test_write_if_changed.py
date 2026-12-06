@@ -22,10 +22,13 @@ The two failures that actually happen, one per checkout setting this project has
 The line-ending half is asserted on **bytes**, not on the decoded string: `Path.read_text()` folds
 `\\r\\n` and would happily call a CRLF rewrite "unchanged", which is the exact blindness #6216 was.
 
-Git is deliberately unavailable to these tests. `_committed_endings` returns `None` when
-`git ls-files` says nothing — which is also the only path a caller has when git is not installed —
-so the fallback ("match what is on disk") is what is exercised here. The committed-endings branch is
-measured separately against a real repository at the bottom of this file.
+Two layers, because they fail differently:
+
+* the **fallback** — no git, or an untracked file — is exercised with bare files in `tmp_path`:
+  `_committed_endings` returns `None` and the payload is matched to the working tree;
+* the **git-aware** layer is exercised against real repositories at the bottom, one per
+  `core.autocrlf` setting. Those tests `skip` when git is absent; that skip is stated here rather
+  than left to be discovered, because on a git-less runner this is the half that would go quiet.
 """
 from __future__ import annotations
 
@@ -139,7 +142,7 @@ def test_a_dirty_crlf_tree_is_repaired_to_what_the_index_holds(tmp_path):
     if not _git_available():
         pytest.skip("git is not on PATH")
     repo = tmp_path / "repo"
-    repo.mkdir()
+    repo.mkdir(parents=True)
     _git("init", "-q", "-b", "main", cwd=repo)
     _git("config", "user.name", "t", cwd=repo)
     _git("config", "user.email", "t@example.invalid", cwd=repo)
@@ -160,3 +163,96 @@ def test_a_dirty_crlf_tree_is_repaired_to_what_the_index_holds(tmp_path):
 def _git_available() -> bool:
     import shutil
     return shutil.which("git") is not None
+
+
+# ── the checkout setting the first version of this file left untested ──────────────────────────
+#
+# `git ls-files --eol` prints the same line for two opposite states:
+#
+#     i/lf  w/crlf    ← normal on an `autocrlf=true` checkout
+#     i/lf  w/crlf    ← a file that was written CRLF on an `autocrlf=false` checkout
+#
+# Only `core.autocrlf` separates them. Without it, "force the index's endings" rewrote every CRLF
+# file on every run of `autocrlf=true`, which is the checkout mode Windows gets by default from
+# `git clone` — the exact population this module exists for.
+
+def _git_repo(tmp_path: Path, *, autocrlf: str) -> Path:
+    repo = tmp_path / "repo"
+    repo.mkdir(parents=True)
+    _git("init", "-q", "-b", "main", cwd=repo)
+    _git("config", "user.name", "t", cwd=repo)
+    _git("config", "user.email", "t@example.invalid", cwd=repo)
+    _git("config", "core.autocrlf", autocrlf, cwd=repo)
+    return repo
+
+
+def test_an_autocrlf_checkout_is_not_rewritten_on_every_run(tmp_path):
+    """The measured defect: identical content came back `True` and the file was left as LF.
+
+    On `autocrlf=true`, CRLF in the working tree is what git checked out — not a mistake. Forcing
+    the index's LF rewrites the file every time a generator runs, and silently changes the bytes of
+    a checkout git considers clean.
+    """
+    if not _git_available():
+        pytest.skip("git is not on PATH")
+    repo = _git_repo(tmp_path, autocrlf="true")
+    target = repo / "f.txt"
+    target.write_bytes(b"a\nb\n")
+    _git("add", "f.txt", cwd=repo)
+    _git("commit", "-q", "-m", "init", cwd=repo)
+    # `git checkout --` is a no-op on a file whose stat cache is clean, so delete it first: what
+    # this test needs is the bytes git *materialises*, not a rewrite of an untouched file.
+    target.unlink()
+    _git("checkout", "--", "f.txt", cwd=repo)
+    assert target.read_bytes() == b"a\r\nb\r\n", "the premise: the checkout is CRLF"
+    before = target.stat().st_mtime_ns
+
+    assert write_if_changed(target, "a\nb\n") is False, (
+        "an unchanged file on an autocrlf=true checkout was reported as written")
+    assert target.read_bytes() == b"a\r\nb\r\n", "the checkout's own endings were replaced with LF"
+    assert target.stat().st_mtime_ns == before
+
+
+def test_an_autocrlf_checkout_still_gets_a_real_change(tmp_path):
+    """The other half: not rewriting must not become "never writes"."""
+    if not _git_available():
+        pytest.skip("git is not on PATH")
+    repo = _git_repo(tmp_path, autocrlf="true")
+    target = repo / "f.txt"
+    target.write_bytes(b"a\nb\n")
+    _git("add", "f.txt", cwd=repo)
+    _git("commit", "-q", "-m", "init", cwd=repo)
+    target.unlink()
+    _git("checkout", "--", "f.txt", cwd=repo)
+
+    assert write_if_changed(target, "a\nZ\n") is True
+    assert target.read_bytes() == b"a\r\nZ\r\n", "the new content was not written with the crlf ending"
+
+
+def test_an_autocrlf_false_checkout_repairs_a_wrongly_crlf_file(tmp_path):
+    """The #6216 shape stays repaired: index LF, working tree CRLF, checkout NOT translating."""
+    if not _git_available():
+        pytest.skip("git is not on PATH")
+    repo = _git_repo(tmp_path, autocrlf="false")
+    target = repo / "index.md"
+    target.write_bytes(b"one\ntwo\n")
+    _git("add", "index.md", cwd=repo)
+    _git("commit", "-q", "-m", "init", cwd=repo)
+    target.write_bytes(b"one\r\ntwo\r\n")            # a previous run dirtied it
+
+    assert write_if_changed(target, "one\ntwo\n") is True
+    assert target.read_bytes() == b"one\ntwo\n", "the wrong endings were preserved"
+
+
+def test_the_setting_is_read_rather_than_guessed(tmp_path):
+    """Non-vacuity for the reader: `true` and `false` must not both collapse to None."""
+    from scripts.write_if_changed import _auto_crlf
+
+    if not _git_available():
+        pytest.skip("git is not on PATH")
+    repo_a = _git_repo(tmp_path / "a", autocrlf="true")
+    repo_b = _git_repo(tmp_path / "b", autocrlf="false")
+    # The reader takes the *file*, because its `cwd` is that file's directory; given the repo
+    # directory itself it would ask git from the parent and could pick up a global setting.
+    assert _auto_crlf(repo_a / "x.txt") is True
+    assert _auto_crlf(repo_b / "x.txt") is False

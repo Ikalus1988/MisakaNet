@@ -96,7 +96,15 @@ def _rows(**per_arm: list[bool]) -> list[dict]:
 
 
 def test_a_tie_at_the_ceiling_prunes_the_larger_set(capsys):
-    """The result this repository actually measured: 2/2/2 for all three arms."""
+    """The result this repository actually measured: 2/2/2 for all three arms.
+
+    **Read the ceiling before reading the verdict.** All 18 cells solved both tasks, so the measure
+    has zero variance: `2/2/2` cannot distinguish "the text helped" from "the text was ignored".
+    What this test pins is that the *pre-registered rule was applied as written* — not that the
+    text is worthless. `docs/maintainer/agent-text-ablation-2026-12-06.md` §5.1 says the same thing
+    at length, and a future reader who treats this verdict as evidence that `AGENTS.md` can be
+    deleted would be misreading a tie at the top as a win at the bottom.
+    """
     ablation.report(_rows(A=[True] * 6, B=[True] * 6, C=[True] * 6))
     out = capsys.readouterr().out
     assert "median(A) - median(C) = 0" in out
@@ -111,12 +119,15 @@ def test_a_two_point_gap_keeps_the_larger_set(capsys):
     assert "keep A's extra text" in out, out
 
 
-def test_a_regression_on_one_task_overrides_a_winning_median(capsys):
-    """The guard: A may not lose a task C solves, even if its median is higher.
+def test_a_lost_task_is_reported_as_a_regression_not_as_a_median_gap(capsys):
+    """The guard: A losing a task C solves is a regression, whatever the medians say.
 
-    A solves `encoding` only (score 1 each replicate) while C solves both (score 2). The median
-    gap is -1, so the median rule would also prune — but the *reason* must be the regression, and
-    this asserts the guard is what fired.
+    A solves `encoding` only (score 1 per replicate), C solves both (score 2), so the median gap is
+    -1 and the median rule would prune as well. The point of the test is that the *reason* names
+    the guard — a smaller arm is not automatically the better one when a task was lost.
+
+    (The previous name claimed "a winning median", which this fixture never builds: A's median is
+    lower. A test whose name states a case it does not construct teaches the wrong thing.)
     """
     rows = []
     for replicate in (1, 2, 3):
@@ -144,6 +155,7 @@ def test_the_scored_tasks_are_the_verified_ones():
     """This harness delegates scoring; a task name it invents would have no verified fixture."""
     from bounty_tasks import TASKS  # noqa: PLC0415 — deliberately late, it is the source of truth
 
+    assert ablation.TASKS, "the harness scores no tasks — a subset of anything is true of this"
     assert set(ablation.TASKS) <= set(TASKS), (
         f"{set(ablation.TASKS) - set(TASKS)} is scored here but has no fixture in bounty_tasks.py"
     )

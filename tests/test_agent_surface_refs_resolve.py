@@ -181,22 +181,32 @@ def _registered_tool_names() -> set[str]:
     return set(re.findall(r'name:\s*"(misakanet_[a-z_]+)"', text))
 
 
-TOOL_ROW_RE = re.compile(r"^\|\s*`(misakanet_[a-z_]+)`", re.MULTILINE)
+#: A tool name as an agent-facing surface writes it. The lookbehind and lookahead keep
+#: `scripts/misakanet_cli.py` out: that is a script whose *name* starts with `misakanet_`, not a
+#: tool, and a reader cannot call it over MCP.
+TOOL_MENTION = re.compile(r"(?<![\w/.-])(misakanet_[a-z_]+)(?![\w.-])")
 
 
 @pytest.mark.parametrize("surface", ALL_SURFACES)
 def test_every_tool_a_surface_names_is_registered(surface: str):
-    """A doc naming a tool the endpoint does not serve sends a reader to a 404-shaped dead end.
+    """A doc naming a tool the endpoint does not serve sends a reader to a dead end.
 
     The Cursor rule listed `misakanet_submit_usage` in its "MCP Tools Available" table; that tool
-    exists only on the local stdio server, so on the hosted endpoint the table promised a call
-    that cannot be made. The direction asserted here is the one that bites a reader: every name
-    in a surface must be registered *somewhere* real (hosted worker or local stdio server).
+    exists only on the local stdio server, so on the hosted endpoint the table promised a call that
+    cannot be made.
+
+    This reads **every mention**, not only table rows. The first version scanned rows and `skip`ped
+    a surface with no table — which meant a surface that *deleted* its table went green, and the two
+    `SKILL.md` copies (which list tools in call syntax rather than a table) were never checked at
+    all. Naming a tool is the claim; the table was only ever one way of making it.
     """
     text = _surface_text(surface)
-    named = set(TOOL_ROW_RE.findall(text))
+    named = {match.group(1) for match in TOOL_MENTION.finditer(text)}
     if not named:
-        pytest.skip(f"{surface} has no tool table")
+        raise AssertionError(
+            f"{surface} names no `misakanet_*` tool at all. An agent-facing surface that teaches "
+            "nothing about the tools is not a defect by itself — but a regex that stopped matching "
+            "is, and this is where that would show.")
     local = (REPO / "misakanet" / "server" / "tools.py").read_text(encoding="utf-8")
     local_names = set(re.findall(r'"name":\s*"(misakanet_[a-z_]+)"', local))
     unknown = sorted(named - _registered_tool_names() - local_names)
@@ -204,3 +214,10 @@ def test_every_tool_a_surface_names_is_registered(surface: str):
         f"{surface} names tool(s) that neither the hosted worker nor the local stdio server "
         f"registers: {', '.join(unknown)}"
     )
+
+
+def test_the_tool_name_reader_is_not_vacuous():
+    """It must see a real mention, and it must not see a script that merely shares the prefix."""
+    found = {m.group(1) for m in TOOL_MENTION.finditer(
+        "call `misakanet_search`, then `misakanet_get_lesson`; see scripts/misakanet_cli.py")}
+    assert found == {"misakanet_search", "misakanet_get_lesson"}, found

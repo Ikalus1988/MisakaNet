@@ -90,7 +90,15 @@ def test_the_registration_contract_survives_in_both():
     """
     for path in (ROOT_SKILL, INSTALLED_SKILL):
         text = path.read_text(encoding="utf-8")
+        lowered = text.lower()
         assert "client_id" in text, f"{path.name} no longer explains client_id"
-        assert "key" in text.lower(), f"{path.name} no longer says client_id is a key"
+        # `"key" in text.lower()` matched "keyboard", "keyword" and "keys" anywhere in an 8 KB file —
+        # it did not verify the sentence. These three words are the contract itself: the identifier
+        # is (a) a key you keep, (b) random, (c) private. Identity with a deleted paragraph would
+        # otherwise keep this test green while the fact it exists for was gone from both copies.
+        for needle in ("uuid", "private", "key"):
+            assert needle in lowered, (
+                f"{path.name} no longer says client_id is a private, randomly generated key "
+                f"(missing {needle!r})")
         for kind in ("missing_lesson", "question", "proposal"):
             assert kind in text, f"{path.name} no longer names the `{kind}` intake kind"
