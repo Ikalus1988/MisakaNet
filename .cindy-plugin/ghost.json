@@ -171,7 +171,16 @@
           "verification": {
             "type": "string",
             "maxLength": 2000,
-            "description": "可选：怎么确认修好了（命令、复现步骤或观察到的现象）。"
+            "description": "可选：怎么确认修好了（命令、复现步骤或观察到的现象）。lesson 形状的提交（含 root cause 或 fix）要求它 >=12 字符，否则端点拒收。"
+          },
+          "trigger": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "lesson 形状的提交必需：将来检索会用的报错片段或关键词（不要重复标题），端点要求非空且 >=12 字符。普通故障报告与提问可不填。"
+          },
+          "root_cause_unknown": {
+            "type": "boolean",
+            "description": "只有在你复现了故障但还没诊断出原因时才传 true。等价于在 problem 里写 `## Root Cause` 再加一句「已复现、未诊断」，但更省事。已经知道原因时不要传它——这时 problem 必须带 `## Root Cause` 小节，否则端点拒收（不建 issue、不写去重）。"
           },
           "matched_lesson_id": {
             "type": "string",

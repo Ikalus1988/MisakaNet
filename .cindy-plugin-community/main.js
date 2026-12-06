@@ -129,7 +129,18 @@ function buildHeaders(client) {
   return headers;
 }
 
-/* 托管端点 schema 里真实存在的参数（rpsw.js 的 TOOLS 定义）。 */
+/* 托管端点 schema 里真实存在的参数（rpsw.js 的 TOOLS 定义）。
+ *
+ * 这份清单是**白名单**：`pickArgs` 只转发这里出现的键，其余一律丢掉。所以它必须覆盖端点
+ * 判为 lesson-shaped 时强制要求的那几项 —— 少了任何一个，用户从插件提交的
+ * `new_lesson_candidate` 会被端点拒收（`submitted:false, missing:[...]`），而预览卡上又看不出
+ * 区别。门禁：`tests/test_cindy_plugin_intake_args.py` 从 worker 源码里解析出必填集合，与本清单
+ * 和 `ghost.json` 的参数声明两头比对。
+ *
+ * 注意 `root_cause` 不是参数：端点看的是 `problem` 里有没有 `## Root Cause` 小节，或者
+ * `root_cause_unknown: true` 这个逃逸阀。所以白名单里需要的是后者（布尔值，`pickArgs` 会
+ * 按原类型保留）。
+ */
 const SEARCH_ARGS = ['query', 'domain', 'top', 'detail', 'kind'];
 const LESSON_ARGS = ['id', 'path'];
 const PREFLIGHT_ARGS = ['intent', 'context'];
@@ -140,6 +151,8 @@ const INTAKE_ARGS = [
   'what_tried',
   'fix',
   'verification',
+  'trigger',
+  'root_cause_unknown',
   'matched_lesson_id',
   'contributor',
 ];
@@ -889,11 +902,21 @@ function renderIntakeCard(args) {
   // 遍历**将要外发的那份参数**，不另抄一份字段表：漏掉一个字段（2026-11-24 的审核就是
   // 因为 `matched_lesson_id` 没进预览、确认之后还能被改）就是把「预览」变成一句声明。
   const fields = INTAKE_ARGS
-    .filter((key) => asString(args[key]).trim())
+    .filter((key) => {
+      // 布尔字段也要上图：`asString(true)` 是空串，会把 `root_cause_unknown` 从确认卡上吞掉，
+      // 而它又会进内容指纹 —— 用户在卡上看不到的东西不应该影响这张票据的有效范围。
+      const value = args[key];
+      if (typeof value === 'boolean') return true;
+      return asString(value).trim() !== '';
+    })
     .map((key) => [key, args[key]]);
   const rows = fields
     .map(([key, value]) => {
-      const text = escapeHtml(asString(value));
+      // 布尔值也要可见：`root_cause_unknown: true` 会改变端点收不收这条上报，用户在卡上看不见
+      // 就不可能"过一眼再确认"。它又进了内容指纹，所以看不见的字段不应影响票据范围。
+      const text = escapeHtml(
+        typeof value === 'boolean' ? (value ? '是（true）' : '否（false）') : asString(value),
+      );
       return (
         '<div style="padding:6px 0;border-bottom:1px solid var(--border-default, #e4e4e0)">' +
         '<div style="font-size:12px;color:var(--text-secondary, #6b6b6b)">' + escapeHtml(key) + '</div>' +
@@ -1042,10 +1065,17 @@ function rememberCard(callId, entry) {
 /** 内容指纹：票据只对**这一段原文**有效，改一个字都不行。
  *
  * 遍历 `INTAKE_ARGS`：授权绑定的是「将要外发的全部字段」，不是人工挑出来的那几个。
+ * 布尔字段（`root_cause_unknown`）也是内容：`asString(true)` 是空串，直接用它会让「先确认
+ * 原文、再把 `root_cause_unknown` 从 true 改成 false」这条路绕过票据，所以这里按字面值取。
  */
+function fingerprintValue(value) {
+  if (typeof value === 'boolean') return value ? 'true' : 'false';
+  return asString(value).trim();
+}
+
 function authorizationFingerprint(args) {
   return INTAKE_ARGS
-    .map((key) => key + '=' + asString(args[key]).trim())
+    .map((key) => key + '=' + fingerprintValue(args[key]))
     .join('\u0000');
 }
 
@@ -1176,9 +1206,9 @@ async function handleCardAction(msg) {
     result = await cindy.agent.run(Object.assign({
       mode: 'continue',
       promptTemplate:
-        '用户已经在 MisakaNet 插件的确认卡上点了「确认提交」。请**原样**把事件里的上报字段' +
-        '（problem / error / what_tried / fix / verification / matched_lesson_id）作为参数，' +
-        '带上 click_ticket 调用一次 misakanet_submit_intake；不要改写原文，也不要再问用户。' +
+        '用户已经在 MisakaNet 插件的确认卡上点了「确认提交」。请把事件里的字段**原样**作为参数：' +
+        '不要增删字段、不要改写原文，也不要再问用户。带上 click_ticket 调用一次 ' +
+        'misakanet_submit_intake。' +
         '{{event_json}} {{user_message}}',
       userMessage: '继续（这条上报已由用户点击确认）',
       event: Object.assign({ click_ticket: ticket }, pickArgs(pending.args, INTAKE_ARGS)),
