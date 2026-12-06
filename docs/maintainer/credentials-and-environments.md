@@ -170,8 +170,19 @@ with OIDC it holds nothing at all.
    `NODE_AUTH_TOKEN` passthrough from the workflow. Until then the token is a deliberate fallback, so a
    migration mistake cannot turn into a release that silently does not happen.
 
-**While the token still exists** it expires **2026-11-30** and cannot be renewed forever: npm caps every
-granular write token at a 90-day lifetime
+**The token was deleted on 2026-12-06** (owner), before the last two packages had proven OIDC — the
+condition below was written as "wait for attestations on all three", and the owner chose the other
+route: fix the workflow so a token cannot shadow the exchange, then let the next release be the proof.
+That is a deliberate departure, and it is recorded here rather than quietly satisfying the old wording.
+
+Why it is defensible: the failure mode the old rule guarded against ("a release that silently does not
+happen") had already happened *with* the token present — `misakanet-setup` 0.10.2 failed twice while
+printing `OIDC available`, because npm prefers a token over the exchange. A stored credential that
+shadows the real one is not a fallback; it is a second, silently-wrong answer. Both package workflows
+now **refuse to run** with a token in the environment, so the wrong answer cannot come back.
+
+**What was true while the token existed**: it expired **2026-11-30** and could not be renewed forever:
+npm caps every granular write token at a 90-day lifetime
 ([2025-11-05 change](https://github.blog/changelog/2025-11-05-npm-security-update-classic-token-creation-disabled-and-granular-token-changes/)).
 To rotate it: *Generate New Token* → Granular Access Token, `read and write` on `misakanet`,
 `@misaka-net/fatal-guard`, `@misaka-net/misakanet-setup` → update the secret in the `npm-release`
@@ -186,7 +197,9 @@ there is nothing to do until then. Provenance/attestations are produced *only* b
 path, which makes them the evidence rather than a guess:
 
 ```sh
-for p in misakanet @misaka-net/misakanet-setup @misaka-net/fatal-guard; do
+# The three npm packages this repository publishes. `misakanet` itself is on PyPI (§4.1a), not npm —
+# the earlier version of this snippet listed it here and printed "(not on npm)" for that reason.
+for p in @misaka-net/misakanet-setup @misaka-net/fatal-guard; do
   enc=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=''))" "$p")
   curl -sS "https://registry.npmjs.org/$enc" | python3 -c "
 import json,sys
@@ -195,9 +208,9 @@ print(d['name'], v, 'attestations:', bool(d['versions'][v].get('dist', {}).get('
 done
 ```
 
-Delete `NPM_TOKEN` (and the `NODE_AUTH_TOKEN` passthrough) only when all three print `attestations: True`.
-Deleting earlier trades a working fallback for a release that can fail with a bare 401, and step 5 above is
-the only thing that makes deletion safe.
+Each should print `attestations: True` once that version was published through OIDC. Measured 2026-12-06:
+both still print `False`, because their latest versions predate the migration — `misakanet-setup` 0.10.2
+is the first release that will prove it, and it is waiting on the `release` environment approval.
 
 ### 4.1a PyPI: trusted publishing *and* PEP 740 attestations (2026-11-01)
 
