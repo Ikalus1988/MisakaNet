@@ -15,6 +15,11 @@ import json
 import sys
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from write_if_changed import write_if_changed
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.write_if_changed import write_if_changed  # type: ignore[no-redef]
+
 ROOT = Path(__file__).resolve().parent.parent
 JSON_PATH = ROOT / "data" / "intake-kind-hints.json"
 JS_PATH = ROOT / "workers" / "lib" / "utils.js"
@@ -96,7 +101,7 @@ def sync(check_only: bool = False) -> bool:
         print("STALE: utils.js differs from intake-kind-hints.json — run `python3 scripts/sync_intake_hints.py`", file=sys.stderr)
         return False
 
-    JS_PATH.write_text(patched, encoding="utf-8")
+    write_if_changed(JS_PATH, patched)
     print(f"Patched {JS_PATH.relative_to(ROOT)}")
     return True
 

@@ -87,13 +87,38 @@ jobs:
             const missing = [];
             for (const pr of prs) {
               const sha = pr.head.sha;
-              // The context is a **check run** now, not a commit status: GitHub creates the check run
-              // for the job named `DCO / Signed-off-by`. The old producer wrote both forms, so the
-              // commit-status API would still answer — but only for the runs it wrote itself, and
-              // the check run is the form the job-name producer uses.
-              const runs = await github.paginate(github.rest.checks.listForRef, {
-                ...context.repo, ref: sha,
-              }, (response) => response.data.check_runs);
+              // Paginated with an explicit loop, for two separate reasons.
+              //
+              // 1. **The mapper form crashed.** Until 2026-12-06 this call passed
+              //    `(response) => response.data.check_runs` as `paginate`'s third argument. Under
+              //    `actions/github-script@v9` that argument receives the **data**, so `response.data`
+              //    was `undefined`, `paginate` collected `[undefined]`, and `r.name` threw
+              //    `TypeError: Cannot read properties of undefined (reading 'name')`. All 30 of the
+              //    watcher's first 30 runs failed on this line — the automation that reports an absent
+              //    context was itself absent.
+              // 2. **One page is not enough**, which a single `listForRef` would have been. This
+              //    repository has measured 187 check runs on one head commit
+              //    (`tests/test_github_list_reads_paginate.py`, ALLOWED entry for the auto-merge
+              //    sweep). A capped read that omits `DCO / Signed-off-by` reports a gap that is not
+              //    there and opens a tracking issue for it.
+              //
+              // A loop rather than `github.paginate` so neither behaviour depends on the octokit
+              // bundle's mapper signature. It stops on a **short page**, which is the server's own
+              // statement that there is nothing more — the reference implementation in
+              // `scripts/workers_builds_watch.py` does the same and says why: reading `total_count`
+              // means trusting a second number to describe the first. `?? 0` on it was worse than
+              // useless — absent `total_count` made "we have everything" true on page 1, which is
+              // the one-page truncation this loop exists to prevent.
+              const PER_PAGE = 100;
+              const runs = [];
+              for (let page = 1; page <= 20; page += 1) {   // 20 pages is a hard ceiling
+                const { data } = await github.rest.checks.listForRef({
+                  ...context.repo, ref: sha, per_page: PER_PAGE, page,
+                });
+                const batch = data.check_runs ?? [];
+                runs.push(...batch);
+                if (batch.length < PER_PAGE) break;
+              }
               if (runs.some((r) => r.name === CONTEXT)) {
                 continue;
               }

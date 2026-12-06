@@ -41,6 +41,7 @@ from the workflow files rather than remembered.
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -284,3 +285,157 @@ def test_the_files_python_is_reading_are_the_real_ones() -> None:
     assert WORKFLOW.is_file() and ACTION.is_file()
     with pytest.raises(AssertionError):
         raise AssertionError("this file is the real one")
+
+
+# ── the watcher: the automation that notices a missing context must itself be running ──────────
+#
+# Added 2026-12-06. `dco-context-watch.yml` shipped with #6213 on 2026-12-04 and **failed all 30 of
+# its first runs**, every one on the same line, and nothing said so — the second half of vol 58 §1's
+# shape: the watcher was red, and a red watcher is equivalent to no watcher because the thing it
+# reports is "nothing showed up", which also looks like "nothing is wrong".
+#
+# The crash: `github.paginate(route, params, (response) => response.data.check_runs)`. Under
+# `actions/github-script@v9` the third argument receives the **data**, so `response.data` was
+# `undefined`, the mapper returned `undefined`, and `runs.some((r) => r.name === CONTEXT)` threw
+# `TypeError: Cannot read properties of undefined (reading 'name')`.
+
+WATCHER = WORKFLOWS / "dco-context-watch.yml"
+
+
+def _github_script(doc: dict) -> str:
+    """Every `actions/github-script` body in a workflow, concatenated."""
+    bodies = []
+    for job in doc.get("jobs", {}).values():
+        for step in job.get("steps", []):
+            if str(step.get("uses", "")).startswith("actions/github-script"):
+                bodies.append(str(step.get("with", {}).get("script", "")))
+    assert bodies, "no actions/github-script step — this reader is looking at the wrong file"
+    return "\n".join(bodies)
+
+
+def test_the_watcher_watches_the_same_context_name_it_produces() -> None:
+    """A watcher bound to a different string reports on a context nobody requires."""
+    body = _github_script(yaml.safe_load(WATCHER.read_text(encoding="utf-8")))
+    assert f"CONTEXT = '{CONTEXT}'" in body, (
+        f"{WATCHER.name} does not bind CONTEXT = {CONTEXT!r}, so it watches a different string than "
+        f"the job in {WORKFLOW.name} produces")
+
+
+def _code_only(script: str) -> str:
+    """The script with `//` comments removed.
+
+    The assertions below name `checks.listForRef` and `check_runs`, and this repository has already
+    been bitten once by a comment satisfying a text-shaped assertion (vol 58 §5: a note mentioning
+    `--post-deploy` 876 characters before the step made "probe after deploy" read as "probe before
+    deploy"). Comments here explain the very call they would otherwise prove exists.
+    """
+    return "\n".join(re.sub(r"//.*$", "", line) for line in script.splitlines())
+
+
+def test_the_watcher_reads_check_runs_without_a_paginate_mapper() -> None:
+    """The exact call that failed 30 runs: a mapper dereferencing `.data`, which v9 does not pass."""
+    body = _code_only(_github_script(yaml.safe_load(WATCHER.read_text(encoding="utf-8"))))
+    assert "checks.listForRef" in body, (
+        "the watcher no longer reads check runs — the context is produced as a check run by the job "
+        "name, so the commit-status API cannot answer for it")
+    assert "check_runs" in body, "the watcher does not read `.check_runs` from the response"
+
+
+def test_the_watcher_pages_through_check_runs() -> None:
+    """One page is not enough: this repository has measured 187 check runs on a single head commit.
+
+    A capped read that happens to omit `DCO / Signed-off-by` reports a gap that is not there, and
+    the watcher's whole output is an issue saying a context never appeared — so a false gap is the
+    expensive direction. `tests/test_github_list_reads_paginate.py` holds the measurement; this
+    asserts the shape that respects it, from code rather than from the comment that describes it.
+    """
+    body = _code_only(_github_script(yaml.safe_load(WATCHER.read_text(encoding="utf-8"))))
+    arguments = _call_arguments(body, "checks.listForRef")
+    assert re.search(r"\bpage\b", arguments), (
+        "the check-run read is not paginated — with 187 check runs measured on one head commit, a "
+        "single page can miss `DCO / Signed-off-by` and report a gap that is not there. The "
+        "assertion is on *this call's* arguments, not on the file: the watcher also paginates its "
+        "pull-request list, and a bare `github.paginate` search passes on that one instead.")
+    assert re.search(r"batch\.length\s*<\s*PER_PAGE", body) and "total_count" not in body.split("PER_PAGE")[1][:600], (
+        "the loop must stop on a **short page**, not on `total_count`: `?? 0` made an absent count "
+        "mean 'we have everything' and stopped after page 1, which is the truncation this loop "
+        "exists to prevent (cf. scripts/workers_builds_watch.py, which says the same)")
+
+
+def _call_arguments(source: str, callee: str) -> str:
+    """The argument list of the first `callee(...)` call, by paren matching."""
+    start = source.index(callee)
+    open_paren = source.index("(", start)
+    depth = 0
+    for index in range(open_paren, len(source)):
+        char = source[index]
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return source[open_paren + 1:index]
+    raise AssertionError(f"unbalanced parentheses in the {callee} call")
+
+
+def test_the_watcher_context_name_is_code_not_a_comment() -> None:
+    """`CONTEXT = '…'` must be a statement, not prose inside a comment about the context."""
+    body = _code_only(_github_script(yaml.safe_load(WATCHER.read_text(encoding="utf-8"))))
+    assert re.search(rf"CONTEXT\s*=\s*['\"]{re.escape(CONTEXT)}['\"]", body), (
+        f"the watcher does not assign CONTEXT = {CONTEXT!r} in code")
+
+
+@pytest.mark.parametrize("workflow", sorted(WORKFLOWS.glob("*.yml")), ids=lambda p: p.name)
+def test_no_workflow_passes_a_paginate_mapper_that_derefs_data(workflow: Path) -> None:
+    """The shape, repo-wide: `github.paginate(route, params, (r) => r.data.x)` returns `undefined`.
+
+    github-script's third argument is the response *data* under v9, so an `.data` dereference inside
+    it yields `undefined`, `paginate` collects `[undefined]`, and the first property read throws. The
+    one call in this repository did exactly that and failed every run for two days.
+    """
+    text = workflow.read_text(encoding="utf-8")
+    for mapper in _paginate_mappers(text):
+        assert ".data" not in mapper, (
+            f"{workflow.name}: `github.paginate` is passed a mapper that dereferences `.data` "
+            f"({mapper.strip()[:80]!r}). Under actions/github-script v9 that argument is the data "
+            "itself, so `.data` is undefined and the call throws on the first property read. "
+            "Drop the mapper and paginate the plain array."
+        )
+
+
+def _paginate_mappers(text: str) -> list[str]:
+    """The third argument of every `github.paginate(...)` call, if it has one.
+
+    A scanner rather than a regex, because the argument list contains nested calls, template
+    literals and commas inside strings — the first version counted those and reported a mapper for
+    every `paginate` call in the repository (96 failures, 0 real). String state is tracked so a
+    comma inside `'a, b'` cannot split an argument.
+    """
+    found: list[str] = []
+    for match in re.finditer(r"github\.paginate\(", text):
+        index = match.end()
+        depth = 0
+        commas: list[int] = []
+        quote: str | None = None
+        while index < len(text):
+            char = text[index]
+            if quote is not None:
+                if char == "\\":
+                    index += 2
+                    continue
+                if char == quote:
+                    quote = None
+            elif char in "'\"`":
+                quote = char
+            elif char in "([{":
+                depth += 1
+            elif char in ")]}":
+                if depth == 0:
+                    break
+                depth -= 1
+            elif char == "," and depth == 0:
+                commas.append(index)
+            index += 1
+        if len(commas) >= 2:
+            found.append(text[commas[1] + 1:index])
+    return found

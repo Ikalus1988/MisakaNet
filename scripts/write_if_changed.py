@@ -53,6 +53,47 @@ def _matches_checkout(payload: str, existing: str) -> str:
     return normalised
 
 
+def _auto_crlf(path: Path) -> bool | None:
+    """Whether this checkout translates line endings on checkout (`core.autocrlf`).
+
+    This is the signal that separates the two states `git ls-files --eol` reports identically:
+
+        i/lf    w/crlf   ← normal on an `autocrlf=true` checkout (CRLF is what git checked out)
+        i/lf    w/crlf   ← wrong on an `autocrlf=false` checkout (the file was written CRLF)
+
+    Both print `i/lf w/crlf`; only the config says which one is a defect. Without it, "force the
+    index's endings" rewrites every CRLF file on every `autocrlf=true` checkout — measured
+    2026-12-06 in a throwaway repo: a file that was already exactly what git checked out came back
+    `write_if_changed(...) is True` and was left as LF in a CRLF checkout.
+
+    `None` means git could not say (no git on PATH, not a repository), in which case the caller
+    falls back to matching the working tree — the behaviour this module had before `_committed_endings`
+    existed, which is the safe direction when nothing can be verified.
+
+    `input` answers **False**: it converts on *commit*, not on checkout, so the working tree is what
+    the platform would have written and a wrongly-CRLF file still has to be repaired.
+    """
+    try:
+        import subprocess
+        out = subprocess.run(
+            ["git", "config", "--get", "core.autocrlf"],
+            cwd=path.parent if path.parent.exists() else None,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
+        ).stdout.strip().lower()
+    except OSError:                                      # pragma: no cover - no git on PATH
+        return None
+    if out in ("true", "1", "yes", "on"):
+        return True
+    # `input` is **not** "this checkout translates": it converts CRLF → LF when committing, and
+    # leaves the working tree alone. Treating it as translating killed the repair branch for every
+    # checkout that sets it (a common setting on macOS and Linux): a file a previous run had written
+    # CRLF would compare equal, nothing would be written, and `git diff` would stay silent while the
+    # CRLF gate failed on the Linux legs — the #6216 shape, for the population most likely to hit it.
+    if out in ("false", "input", "0", "no", "off"):
+        return False
+    return None                                          # unset (git's default is platform-dependent)
+
+
 def _committed_endings(path: Path) -> str | None:
     """`"lf"` / `"crlf"` for what `HEAD:` holds, or None when git cannot say.
 
@@ -96,12 +137,15 @@ def write_if_changed(path: Path | str, text: str, *, encoding: str = "utf-8") ->
         existing = None
 
     if existing is not None:
-        # What the index holds wins over what the working tree happens to contain, when they
-        # disagree: a file already dirty with the wrong endings cannot be fixed by copying them.
+        # What the index holds wins over what the working tree happens to contain — **but only when
+        # the checkout is not translating line endings**. Under `core.autocrlf=true` the working tree
+        # is CRLF *because git put it there*, so forcing the index's LF would rewrite a file that was
+        # already right, on every single run.
         committed = _committed_endings(target)
-        if committed == "lf":
+        translating = _auto_crlf(target)
+        if committed == "lf" and translating is not True:
             text = text.replace("\r\n", "\n")
-        elif committed == "crlf":
+        elif committed == "crlf" and translating is not True:
             text = text.replace("\r\n", "\n").replace("\n", "\r\n")
         else:
             text = _matches_checkout(text, existing)

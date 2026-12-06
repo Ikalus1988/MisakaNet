@@ -13,6 +13,7 @@ import json
 import pathlib
 import subprocess
 import sys
+from datetime import date
 
 import pytest
 
@@ -26,7 +27,6 @@ GREEN_CHECKS = {
     "gate": "success",
     "provenance": "success",
     "DCO / Signed-off-by": "success",
-    "audit-shape": "success",
     "test (ubuntu-latest, 3.11)": "success",
     "test (ubuntu-latest, 3.12)": "success",
     "test (windows-latest, 3.13)": "success",
@@ -255,10 +255,10 @@ def test_a_check_queued_waits():
 
 def test_a_required_check_that_never_reported_waits():
     checks = dict(GREEN_CHECKS)
-    del checks["audit-shape"]
+    del checks["provenance"]
     verdict, reason = verdict_of(payload(checks=checks))
     assert verdict == lpm.WAIT
-    assert "audit-shape" in reason
+    assert "provenance" in reason
 
 
 def test_a_held_run_is_reported_as_held_not_absent():
@@ -270,7 +270,7 @@ def test_a_held_run_is_reported_as_held_not_absent():
     run is still work that has not happened.
     """
     checks = dict(GREEN_CHECKS)
-    for name in ("gate", "provenance", "DCO / Signed-off-by", "audit-shape"):
+    for name in lpm.REQUIRED_CHECKS:
         del checks[name]
     held = [
         {"name": "Lesson Quality Gate", "html_url": "https://github.com/o/r/actions/runs/1"},
@@ -507,3 +507,104 @@ def test_the_whitelist_is_paths_not_directories():
     )
     assert verdict == lpm.REFUSE
     assert "docs/googled7bffcd986dade3f.html" in reason
+
+
+# ── the omission that must not become permanent (#6192) ────────────────────────────────────────
+#
+# `audit-shape` was dropped from REQUIRED_CHECKS on 2026-12-06 because its producer cannot start.
+# An exemption like that has one failure mode worth gating: it outlives its reason. The moment
+# `pr-shape-guard.yml` gains a trigger this repository can actually run, the check must be required
+# again — otherwise the lane stays permanently un-gated while everyone remembers "we decided that".
+
+SHAPE_GUARD = ROOT / ".github" / "workflows" / "pr-shape-guard.yml"
+
+#: Events whose check runs land on a **pull request head** — the only place `audit-shape` matters.
+#: Deliberately excluded, each for a stated reason rather than convenience:
+#:   * `workflow_dispatch` runs on whatever ref it was dispatched with;
+#:   * `merge_group` creates check runs against the merge-queue's synthetic commit, not the PR head;
+#:   * `pull_request_review` / `_review_comment` run without a new push, so a check run they create
+#:     says nothing about the code that is being merged.
+#: Counting any of them would force the check back on while no run can be attached — the permanent
+#: `wait` this whole omission exists to avoid, returning through a trigger nobody would suspect.
+PR_EVENTS = frozenset({"pull_request", "pull_request_target"})
+
+#: The event that has been `startup_failure` for every run in this repository since 2026-12-03
+#: (#6192: 332/332 measured). A workflow that fires *only* on this cannot produce a check run.
+DEAD_EVENTS = frozenset({"pull_request_target"})
+
+#: The omission is a *temporary* compensation, so it carries a review date. Reading the triggers
+#: cannot see a platform-side repair: GitHub could fix `pull_request_target` tomorrow and the YAML
+#: would still read "only a dead event", keeping `audit-shape` out for good. Once this date passes,
+#: the test fails and asks for a fresh measurement rather than trusting a stale premise.
+OMISSION_REVIEW_BY = date(2027, 3, 6)
+
+
+def _shape_guard() -> dict:
+    import yaml  # noqa: PLC0415 — the only YAML reader in this file
+
+    return yaml.safe_load(SHAPE_GUARD.read_text(encoding="utf-8"))
+
+
+def _events(document: dict) -> set[str]:
+    raw = document.get("on", document.get(True)) or {}
+    if isinstance(raw, str):
+        return {raw}
+    if isinstance(raw, list):
+        return set(raw)
+    return set(raw)
+
+
+def test_the_shape_guard_check_name_is_the_job_name() -> None:
+    """The producer's *job name* is what GitHub reports, so that is what the tuple would name."""
+    document = _shape_guard()
+    assert "audit-shape" in document["jobs"], (
+        "the job that would produce the `audit-shape` check is no longer called that — the name in "
+        "`REQUIRED_CHECKS` and the job's own name have to be the same string")
+
+
+def test_audit_shape_is_required_again_once_its_producer_runs() -> None:
+    """Both directions, so the compensation cannot drift free of its cause.
+
+    While the producer fires only on a dead PR event: requiring the check makes every candidate
+    `wait` (exit 2), which reports as a green job, a green check and **no comment** — the state
+    #6286/#6314 sat in. Once it can start, requiring it costs nothing and protects the lane.
+
+    A third leg exists because the first two cannot see a platform-side repair: `OMISSION_REVIEW_BY`
+    expires the premise itself, so the omission has to be re-argued rather than inherited.
+    """
+    events = _events(_shape_guard())
+    live = (events & PR_EVENTS) - DEAD_EVENTS
+    required = "audit-shape" in lpm.REQUIRED_CHECKS
+    if live:
+        assert required, (
+            f"{SHAPE_GUARD.name} now has a trigger that runs against a pull request ({sorted(live)}), "
+            "so the #6192 compensation has expired: put 'audit-shape' back into REQUIRED_CHECKS. "
+            "Leaving it out now is a permanent hole, not a workaround.")
+        return
+    # The date leg comes **first** on the "do nothing" path. After a platform-side repair the YAML
+    # still reads "only the dead event", so `live` is empty and `required` must stay false — and the
+    # remedy the date message asks for ("require it again") would be rejected by the assert below.
+    # Ordering them this way makes the expiry the thing the reader is told to act on.
+    assert date.today() < OMISSION_REVIEW_BY, (
+        "the `audit-shape` omission was justified on 2026-12-06 and its review date "
+        f"({OMISSION_REVIEW_BY.isoformat()}) has passed. Re-measure whether `{SHAPE_GUARD.name}` "
+        "can start now. If it can, require the check again — which on a platform-side repair also "
+        "means removing `pull_request_target` from `DEAD_EVENTS`, because the YAML will still show "
+        "only that event. If it still cannot start, move the review date forward **in the same "
+        "commit as a fresh measurement**, not on its own.")
+    assert not required, (
+        f"{SHAPE_GUARD.name} still fires only on {sorted(events & PR_EVENTS) or 'no PR event'}, "
+        "which cannot start in this repository (332/332 startup_failure since 2026-12-03, #6192). "
+        "Requiring `audit-shape` makes every candidate `wait` forever — a green job, a green "
+        "check, no comment, and a pull request nobody can merge. Fix the producer first.")
+
+
+def test_a_manual_dispatch_is_not_evidence_the_check_can_appear() -> None:
+    """`workflow_dispatch` runs on the dispatched ref, so it cannot report on a PR head.
+
+    The first version of the rule above counted *any* non-dead trigger, so adding a fire-never
+    `workflow_dispatch:` would have forced `audit-shape` back and recreated the permanent `wait`.
+    """
+    events = {"pull_request_target", "workflow_dispatch"}
+    assert not ((events & PR_EVENTS) - DEAD_EVENTS), (
+        "a dispatch trigger was treated as a way to produce a pull-request check run")

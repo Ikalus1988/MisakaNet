@@ -49,7 +49,7 @@ Payload shape (exactly what the workflow builds from the GitHub API)::
       "files": ["lessons/contrib/foo.md"],          # changed paths
       "file_stats": {"lessons/contrib/foo.md": [42, 0]},  # path -> [additions, deletions]
       "checks": {"gate": "success", "provenance": "success",
-                 "DCO / Signed-off-by": "success", "audit-shape": "success",
+                 "DCO / Signed-off-by": "success",
                  "test (ubuntu-latest, 3.12)": "success"},  # name -> conclusion
       "labels": ["auto-merge-lesson"],
       "draft": false,
@@ -86,7 +86,29 @@ DENY_LABELS = ("do-not-merge", "wip")
 # It used to be `dco` — the *job id* of the deleted `dco-check.yml`, whose check run was always
 # green (the job only reported a verdict through the API, it never failed). Requiring that one was
 # requiring nothing; this one is the verdict itself.
-REQUIRED_CHECKS = ("gate", "provenance", "DCO / Signed-off-by", "audit-shape")
+#
+# `audit-shape` was removed on 2026-12-06, by decision on #6192, and the omission **expires**:
+# its producer is `pr-shape-guard.yml`, which fires on `pull_request_target` only, and every such
+# run in this repository has been `startup_failure` since 2026-12-03T02:24Z (332/332 measured).
+# A required check whose producer cannot start does not protect anything — it turns the whole lane
+# into `wait` (exit 2), and `wait` is the one verdict that looks like success: green job, green
+# check, no comment. Measured consequence: the lesson batches #6286 and #6314 sat CLEAN and
+# unmergeable while this tuple asked for a check that no run could write.
+#
+# What was NOT traded away, and why this is not "we removed a gate":
+#
+# * The check still exists and still runs the moment its producer is fixed. This tuple is the
+#   *auto-merge* lane's opinion, not the ruleset's required set, so a human-reviewed pull request
+#   is unaffected.
+# * This lane's own scope rule (`_evaluate_files`) already refuses every path outside `lessons/`
+#   plus an explicit generated-file allowlist. Packaging damage, a root-level solution dump, a new
+#   top-level directory and a README rewrite are all "file(s) outside lessons/" here — the classes
+#   `audit-shape` is best known for are refused one step earlier, by the gate that actually runs.
+# * `tests/test_lesson_pr_mergeable.py::test_audit_shape_is_required_again_once_its_producer_runs`
+#   aborts the omission as soon as `pr-shape-guard.yml` gains a trigger that can start in this
+#   repository. The compensation is pinned to its cause instead of becoming permanent, which is the
+#   failure mode #6192 was open about.
+REQUIRED_CHECKS = ("gate", "provenance", "DCO / Signed-off-by")
 # ...plus every matrix leg of the cross-platform test job ("test (os, python)").
 REQUIRED_CHECK_PREFIXES = ("test (",)
 

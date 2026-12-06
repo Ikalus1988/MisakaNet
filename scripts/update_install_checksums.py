@@ -28,6 +28,11 @@ import re
 import sys
 from pathlib import Path
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from write_if_changed import write_if_changed
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.write_if_changed import write_if_changed  # type: ignore[no-redef]
+
 REPO = Path(__file__).resolve().parents[1]
 BOOTSTRAP = REPO / "integrations" / "agent-autostart" / "bootstrap.sh"
 START = "# >>> CHECKSUMS (generated: python3 scripts/update_install_checksums.py --write) >>>"
@@ -79,8 +84,7 @@ def main(argv: list[str] | None = None) -> int:
         print("found:\n" + have, file=sys.stderr)
         return 1
 
-    BOOTSTRAP.write_text(BLOCK.sub(lambda _m: START + "\n" + want + "\n" + END, text, count=1),
-                         encoding="utf-8")
+    write_if_changed(BOOTSTRAP, BLOCK.sub(lambda _m: START + "\n" + want + "\n" + END, text, count=1))
     print(f"wrote bootstrap CHECKSUMS for {len(files_of(text))} file(s)")
     return 0
 

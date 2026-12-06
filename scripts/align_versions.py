@@ -68,8 +68,10 @@ from pathlib import Path
 
 try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
     from console_utf8 import force_utf8_streams
+    from write_if_changed import write_if_changed
 except ImportError:  # … `import scripts.x` puts the repo root there instead.
     from scripts.console_utf8 import force_utf8_streams
+    from scripts.write_if_changed import write_if_changed  # type: ignore[no-redef]
 
 REPO = Path(__file__).resolve().parent.parent
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
@@ -95,7 +97,7 @@ def _read_json(rel: str) -> dict:
 
 
 def _write_json(rel: str, data: dict) -> None:
-    (REPO / rel).write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_if_changed(REPO / rel, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
 
 
 
@@ -118,7 +120,14 @@ def _bump_card_version(rel: str, version: str) -> None:
     if hits:
         try:
             if json.loads(edited) == expected:
-                path.write_text(edited, encoding="utf-8")
+                # `write_if_changed`, not `write_text`: this surgical path was the last writer that
+                # dirtied a tracked file on a bump to the version already in it. Measured on
+                # `origin/main` before this change: `align_versions.py --source <current>` left six
+                # tracked files modified (this one, the manifest, both READMEs, package.json and
+                # pyproject.toml); routing the other five dropped it to this one. The cause is the
+                # same as #6216's: `write_text` with no `newline=` translates to the platform's
+                # separator, and `.codex-plugin/plugin.json` is checked out CRLF on an LF index.
+                write_if_changed(path, edited)
                 return
         except json.JSONDecodeError:
             pass
@@ -360,7 +369,7 @@ def bump_source(version: str) -> None:
     py = REPO / "pyproject.toml"
     text = re.sub(r'(?m)^version\s*=\s*"[^"]+"', f'version = "{version}"',
                   py.read_text(encoding="utf-8"))
-    py.write_text(text, encoding="utf-8")
+    write_if_changed(py, text)
     pkg = _read_json("package.json")
     pkg["version"] = version
     _write_json("package.json", pkg)
@@ -375,14 +384,14 @@ def bump_source(version: str) -> None:
     text = cli.read_text(encoding="utf-8")
     updated = re.sub(r'(?m)^(VERSION\s*=\s*")[0-9.]+(")', rf"\g<1>{version}\g<2>", text)
     if updated != text:
-        cli.write_text(updated, encoding="utf-8")
+        write_if_changed(cli, updated)
         print(f"  scripts/misakanet_cli.py VERSION -> {version}")
     worker = REPO / "workers" / "register-proxy-sw.js"
     text = worker.read_text(encoding="utf-8")
     updated = re.sub(r'(version:\s*env\.MCP_VERSION\s*\|\|\s*")[0-9.]+(")',
                      rf"\g<1>{version}\g<2>", text)
     if updated != text:
-        worker.write_text(updated, encoding="utf-8")
+        write_if_changed(worker, updated)
         print(f"  workers/register-proxy-sw.js serverInfo -> {version}")
     for rel in ("README.md", "README.zh-CN.md"):
         p = REPO / rel
@@ -393,7 +402,10 @@ def bump_source(version: str) -> None:
             rf"\g<1>{version}",
             p.read_text(encoding="utf-8"),
         )
-        p.write_text(text, encoding="utf-8")
+        # The target here is `REPO / rel` over a list, which the write gate's resolver cannot name:
+        # this call sat in the 120–180 "unresolved" set while rewriting both READMEs as CRLF on a
+        # CRLF checkout. Routing it through `write_if_changed` fixes it *and* removes it from that set.
+        write_if_changed(p, text)
     print(f"source line bumped to {version}: pyproject, package.json, manifest, README npm claims")
 
 
@@ -414,11 +426,11 @@ def bump_registry(version: str) -> None:
     api = REPO / "API.md"
     text = re.sub(r"(\*\*Version:\*\*\s*)[0-9.]+", rf"\g<1>{version}",
                   api.read_text(encoding="utf-8"))
-    api.write_text(text, encoding="utf-8")
+    write_if_changed(api, text)
     join = REPO / "JOIN.md"
     text = re.sub(r"(MisakaNet v?)[0-9.]+", rf"\g<1>{version}",
                   join.read_text(encoding="utf-8"))
-    join.write_text(text, encoding="utf-8")
+    write_if_changed(join, text)
     for rel in WELL_KNOWN_CARDS:
         _bump_card_version(rel, version)
     print(f"registry line bumped to {version}: server.json(+pypi entry), glama.json, API.md, JOIN.md, "
