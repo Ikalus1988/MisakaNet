@@ -313,6 +313,21 @@ TOOLS = [
                         " if known."
                     ),
                 },
+                "root_cause_unknown": {
+                    "type": "boolean",
+                    "description": (
+                        "Set true only when the failure was"
+                        " reproduced but NOT diagnosed. Equivalent"
+                        " to a `## Root Cause` section saying"
+                        " 'reproduced, not diagnosed'. Omit it when"
+                        " the cause is known: then problem must"
+                        " carry a `## Root Cause` section, and the"
+                        " hosted endpoint refuses the submission"
+                        " without one (#2026-12-05: 88% of open"
+                        " intakes had no cause and none of them"
+                        " could become a lesson)."
+                    ),
+                },
                 "trigger": {
                     "type": "string",
                     "description": (
