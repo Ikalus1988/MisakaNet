@@ -26,7 +26,6 @@ GREEN_CHECKS = {
     "gate": "success",
     "provenance": "success",
     "DCO / Signed-off-by": "success",
-    "audit-shape": "success",
     "test (ubuntu-latest, 3.11)": "success",
     "test (ubuntu-latest, 3.12)": "success",
     "test (windows-latest, 3.13)": "success",
@@ -255,10 +254,10 @@ def test_a_check_queued_waits():
 
 def test_a_required_check_that_never_reported_waits():
     checks = dict(GREEN_CHECKS)
-    del checks["audit-shape"]
+    del checks["provenance"]
     verdict, reason = verdict_of(payload(checks=checks))
     assert verdict == lpm.WAIT
-    assert "audit-shape" in reason
+    assert "provenance" in reason
 
 
 def test_a_held_run_is_reported_as_held_not_absent():
@@ -270,7 +269,7 @@ def test_a_held_run_is_reported_as_held_not_absent():
     run is still work that has not happened.
     """
     checks = dict(GREEN_CHECKS)
-    for name in ("gate", "provenance", "DCO / Signed-off-by", "audit-shape"):
+    for name in lpm.REQUIRED_CHECKS:
         del checks[name]
     held = [
         {"name": "Lesson Quality Gate", "html_url": "https://github.com/o/r/actions/runs/1"},
@@ -507,3 +506,62 @@ def test_the_whitelist_is_paths_not_directories():
     )
     assert verdict == lpm.REFUSE
     assert "docs/googled7bffcd986dade3f.html" in reason
+
+
+# ── the omission that must not become permanent (#6192) ────────────────────────────────────────
+#
+# `audit-shape` was dropped from REQUIRED_CHECKS on 2026-12-06 because its producer cannot start.
+# An exemption like that has one failure mode worth gating: it outlives its reason. The moment
+# `pr-shape-guard.yml` gains a trigger this repository can actually run, the check must be required
+# again — otherwise the lane stays permanently un-gated while everyone remembers "we decided that".
+
+SHAPE_GUARD = ROOT / ".github" / "workflows" / "pr-shape-guard.yml"
+
+#: The event that has been `startup_failure` for every run in this repository since 2026-12-03
+#: (#6192: 332/332 measured). A workflow that fires *only* on this cannot produce a check run.
+DEAD_EVENT = "pull_request_target"
+
+
+def _shape_guard() -> dict:
+    import yaml  # noqa: PLC0415 — the only YAML reader in this file
+
+    return yaml.safe_load(SHAPE_GUARD.read_text(encoding="utf-8"))
+
+
+def _events(document: dict) -> set[str]:
+    raw = document.get("on", document.get(True)) or {}
+    if isinstance(raw, str):
+        return {raw}
+    if isinstance(raw, list):
+        return set(raw)
+    return set(raw)
+
+
+def test_the_shape_guard_check_name_is_the_job_name() -> None:
+    """The producer's *job name* is what GitHub reports, so that is what the tuple would name."""
+    document = _shape_guard()
+    assert "audit-shape" in document["jobs"], (
+        "the job that would produce the `audit-shape` check is no longer called that — the name in "
+        "`REQUIRED_CHECKS` and the job's own name have to be the same string")
+
+
+def test_audit_shape_is_required_again_once_its_producer_runs() -> None:
+    """Both directions, so the compensation cannot drift free of its cause.
+
+    While the producer fires only on the dead event: requiring the check makes every candidate
+    `wait` (exit 2), which reports as a green job, a green check and **no comment** — the state
+    #6286/#6314 sat in. Once it can start, requiring it costs nothing and protects the lane.
+    """
+    can_run = bool(_events(_shape_guard()) - {DEAD_EVENT})
+    required = "audit-shape" in lpm.REQUIRED_CHECKS
+    if can_run:
+        assert required, (
+            f"{SHAPE_GUARD.name} now has a trigger that can start in this repository, so the #6192 "
+            "compensation has expired: put 'audit-shape' back into REQUIRED_CHECKS. Leaving it out "
+            "now is a permanent hole, not a workaround.")
+    else:
+        assert not required, (
+            f"{SHAPE_GUARD.name} still fires only on `{DEAD_EVENT}`, which has not started a run "
+            "in this repository since 2026-12-03 (#6192). Requiring `audit-shape` makes every "
+            "candidate `wait` forever — a green job, a green check, no comment, and a pull "
+            "request nobody can merge. Fix the producer first.")

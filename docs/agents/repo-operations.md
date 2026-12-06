@@ -116,7 +116,7 @@ python3 scripts/bench_production_recall.py --json     # 机器可读
 |---|---|---|
 | **DCO** | 所有 PR | 提交缺 `Signed-off-by:`（用 `git commit --signoff`） |
 | **audit** | 所有 PR | DCO 违规、secret 扫描（`scripts/check_worker_secrets.py`）、依赖审计、PR 体积超限 |
-| **audit-shape**（shape guard） | 所有 PR | 在源码/测试里粘贴 diff 或 markdown；改动越出标题声称的范围 |
+| **audit-shape**（shape guard） | ⚠️ **本仓自 2026-12-03 起一次也没跑过**（`pull_request_target` 全部 `startup_failure`，见 #6192） | 当它还能跑时：在源码/测试里粘贴 diff 或 markdown；改动越出标题声称的范围。它**不是** ruleset 的硬阻断——只是 lesson 自动合入通道的必需检查，而那条通道已暂时不再要求它（`scripts/lesson_pr_mergeable.py` 的注释与 `docs/maintainer/auto-merge-lessons.md` 写了理由和失效条件） |
 | **lesson-gate** | 变更 `lessons/**` | frontmatter 缺字段、标题重复、domain 不在白名单、正文 <100 字符 |
 | **lesson-security** | 变更 `lessons/**` | 代码块外的危险命令；注入/污染扫描 high 级命中 |
 | **tests** | 所有 PR | ubuntu/macos/windows × 3.11–3.13 任一失败——**但只有 `test (ubuntu-latest, 3.11)` 是硬阻断**，其余腿红不拦合并 |

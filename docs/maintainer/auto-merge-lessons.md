@@ -123,11 +123,23 @@ run 44714007969 结论 `skipped`、零个 step）。所以那个守卫现在写�
 
 - `gate`（Lesson Quality Gate）
 - `provenance`（Provenance Gate）
-- `dco`（DCO Check）
-- `audit-shape`（PR Shape Guard）
+- `DCO / Signed-off-by`（`pr-checks.yml` 里同名 job——GitHub 自己写这条 check run；**不是**旧的 `dco`，那个是已删工作流的 *job id*，永远是绿的）
 - 所有名字以 `test (` 开头的矩阵分片（Cross-Platform Tests）
 
-**"缺失"与"没上报"的区别（重要）**：`gate` / `provenance` / `dco` / `audit-shape` 这四个名字是**写死**的，
+`audit-shape`（PR Shape Guard）不在这个清单里，**2026-12-06 按 #6192 的决定移除**，理由是它的生产者的**唯一触发**
+是 `pull_request_target`，而本仓自 2026-12-03T02:24Z 起这类运行全部 `startup_failure`（实测 332/332）。
+一条永远不会出现的必需检查不会保护任何东西，它只会让整条通道变成 `wait`（exit 2）——而 `wait` 是唯一
+看起来像成功的档位：job 绿、check 绿、PR 上只有一个永远 pending 的格子。实测后果：#6286 / #6314 都是
+`CLEAN` 却合不了。
+
+**这条只是通道自己的清单，不是规则集的必需集合**，所以人工审阅的 PR 不受影响；而且这条通道自己的范围规则
+（`_evaluate_files`）本来就拒绝 `lessons/` 之外的一切路径（打包破坏、根目录 solution 转储、新顶层目录、
+README 整文重写都属于「file(s) outside lessons/」），`audit-shape` 最出名的几类在更前面一步就被拒了。
+
+**这个豁免会自己过期**：`tests/test_lesson_pr_mergeable.py::test_audit_shape_is_required_again_once_its_producer_runs`
+在 `pr-shape-guard.yml` 获得一个在本仓能启动的触发器的**那一刻**把这条检查要求加回来，两个方向都会红。
+
+**"缺失"与"没上报"的区别（重要）**：`gate` / `provenance` / `DCO / Signed-off-by` 这三个名字是**写死**的，
 缺一个就 `wait`（不合并；缺失时用 `<!-- auto-merge-lessons -->` 评论一次并持续更新，正在跑则不评论）；而 `test (…)` 分片是把**当前上报了的**名字全部要求为 `success`——
 **某个分片整个没跑，这里是看不见的**（分片数量写在 `ci-cross-platform.yml` 里，不在这条通道的输入里）。
 `skipped` / `neutral` 这类"跑了但没通过"的结论按 `refuse` 处理（比分支保护更严）。
@@ -169,8 +181,8 @@ run 44714007969 结论 `skipped`、零个 step）。所以那个守卫现在写�
 ```bash
 python3 scripts/lesson_pr_mergeable.py --json '{
   "files":["lessons/contrib/x.md"], "file_stats":{"lessons/contrib/x.md":[58,0]},
-  "checks":{"gate":"success","provenance":"success","dco":"success",
-            "audit-shape":"success","test (ubuntu-latest, 3.12)":"success"},
+  "checks":{"gate":"success","provenance":"success","DCO / Signed-off-by":"success",
+            "test (ubuntu-latest, 3.12)":"success"},
   "labels":["auto-merge-lesson"], "draft":false, "review_state":"APPROVED"}'
 ```
 
