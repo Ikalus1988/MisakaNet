@@ -33,7 +33,6 @@ on:
       - "CF diagnostics"
       - "D1 Bootstrap (PRD ④)"
       - "D1 counters report"
-      - "Deploy Cloudflare Worker"
       - "Intake Pipeline Test (PRD ③)"
       - "Publish @misaka-net/fatal-guard"
       - "Publish @misaka-net/misakanet-setup"
@@ -41,6 +40,22 @@ on:
       # rule as "Publish misakanet" below: it publishes from the reviewer-free `automation`
       # environment on a daily cron now, so there is no wait for this watcher to make visible.
       # (Its old home, `release`, made every corpus merge a click — eight in two days.)
+      # "Deploy Cloudflare Worker" left this list on 2026-12-06, and the reason is the opposite of the
+      # entries below: it did not move to a reviewer-free environment to become unattended — the *review*
+      # moved to the merge. A Worker deploy is idempotent per commit and its code already passed the five
+      # required checks on `main` (DCO, `gate`, `audit`, two `test (...)` legs), so the only thing the
+      # approval added was waiting: 12 minutes measured that day, and the header of `deploy-worker.yml`
+      # records an 8h44m case where production ran a commit 22 hours older than `main`. The watcher's job
+      # is to make a wait visible; there is no longer a wait there to see.
+      #
+      # This repository's own gate rejected an earlier attempt at the same shape
+      # (`tests/test_secret_scoping.py`, quoted in the header above): "the deploy-capable credential
+      # belongs behind a reviewer, because the workflow file itself is editable by anyone who can merge".
+      # The answer to that is not a reviewer-free shared environment — it is a **separate** environment
+      # named by exactly one job, holding only this credential, with a branch policy of *protected
+      # branches* so it can only deploy a commit that merged. That is `worker-deploy`, and
+      # `tests/test_deploy_environment_is_not_a_publish_environment.py` asserts it.
+      #
       # "Publish misakanet" left this list on 2026-09-30 (intake #2486, D1 = A): it publishes from the
       # reviewer-free `npm-release` environment now, so it no longer waits for a person and there is
       # nothing for this watcher to make visible. If that environment ever regains required reviewers,
