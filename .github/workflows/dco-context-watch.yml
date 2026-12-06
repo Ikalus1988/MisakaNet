@@ -91,9 +91,19 @@ jobs:
               // for the job named `DCO / Signed-off-by`. The old producer wrote both forms, so the
               // commit-status API would still answer — but only for the runs it wrote itself, and
               // the check run is the form the job-name producer uses.
-              const runs = await github.paginate(github.rest.checks.listForRef, {
-                ...context.repo, ref: sha,
-              }, (response) => response.data.check_runs);
+              //
+              // Paginated with no mapper on purpose. Until 2026-12-06 this call passed
+              // `(response) => response.data.check_runs` as `paginate`'s third argument, which under
+              // `actions/github-script@v9` receives the **data**, not a response — so the mapper
+              // returned `undefined`, `paginate` collected `[undefined]`, and `r.name` threw
+              // `TypeError: Cannot read properties of undefined (reading 'name')`. The watcher never
+              // succeeded once (30 of its first 30 runs failed, all for this line), so the thing that
+              // was supposed to notice a missing DCO context was itself the thing nobody noticed.
+              // A check run list per commit is small, so one page is enough and the mapper is gone.
+              const { data: checks } = await github.rest.checks.listForRef({
+                ...context.repo, ref: sha, per_page: 100,
+              });
+              const runs = checks.check_runs ?? [];
               if (runs.some((r) => r.name === CONTEXT)) {
                 continue;
               }

@@ -41,6 +41,7 @@ from the workflow files rather than remembered.
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -284,3 +285,102 @@ def test_the_files_python_is_reading_are_the_real_ones() -> None:
     assert WORKFLOW.is_file() and ACTION.is_file()
     with pytest.raises(AssertionError):
         raise AssertionError("this file is the real one")
+
+
+# ── the watcher: the automation that notices a missing context must itself be running ──────────
+#
+# Added 2026-12-06. `dco-context-watch.yml` shipped with #6213 on 2026-12-04 and **failed all 30 of
+# its first runs**, every one on the same line, and nothing said so — the second half of vol 58 §1's
+# shape: the watcher was red, and a red watcher is equivalent to no watcher because the thing it
+# reports is "nothing showed up", which also looks like "nothing is wrong".
+#
+# The crash: `github.paginate(route, params, (response) => response.data.check_runs)`. Under
+# `actions/github-script@v9` the third argument receives the **data**, so `response.data` was
+# `undefined`, the mapper returned `undefined`, and `runs.some((r) => r.name === CONTEXT)` threw
+# `TypeError: Cannot read properties of undefined (reading 'name')`.
+
+WATCHER = WORKFLOWS / "dco-context-watch.yml"
+
+
+def _github_script(doc: dict) -> str:
+    """Every `actions/github-script` body in a workflow, concatenated."""
+    bodies = []
+    for job in doc.get("jobs", {}).values():
+        for step in job.get("steps", []):
+            if str(step.get("uses", "")).startswith("actions/github-script"):
+                bodies.append(str(step.get("with", {}).get("script", "")))
+    assert bodies, "no actions/github-script step — this reader is looking at the wrong file"
+    return "\n".join(bodies)
+
+
+def test_the_watcher_watches_the_same_context_name_it_produces() -> None:
+    """A watcher bound to a different string reports on a context nobody requires."""
+    body = _github_script(yaml.safe_load(WATCHER.read_text(encoding="utf-8")))
+    assert f"CONTEXT = '{CONTEXT}'" in body, (
+        f"{WATCHER.name} does not bind CONTEXT = {CONTEXT!r}, so it watches a different string than "
+        f"the job in {WORKFLOW.name} produces")
+
+
+def test_the_watcher_reads_check_runs_without_a_paginate_mapper() -> None:
+    """The exact call that failed 30 runs: a mapper dereferencing `.data`, which v9 does not pass."""
+    body = _github_script(yaml.safe_load(WATCHER.read_text(encoding="utf-8")))
+    assert "checks.listForRef" in body, (
+        "the watcher no longer reads check runs — the context is produced as a check run by the job "
+        "name, so the commit-status API cannot answer for it")
+    assert "check_runs" in body, "the watcher does not read `.check_runs` from the response"
+
+
+@pytest.mark.parametrize("workflow", sorted(WORKFLOWS.glob("*.yml")), ids=lambda p: p.name)
+def test_no_workflow_passes_a_paginate_mapper_that_derefs_data(workflow: Path) -> None:
+    """The shape, repo-wide: `github.paginate(route, params, (r) => r.data.x)` returns `undefined`.
+
+    github-script's third argument is the response *data* under v9, so an `.data` dereference inside
+    it yields `undefined`, `paginate` collects `[undefined]`, and the first property read throws. The
+    one call in this repository did exactly that and failed every run for two days.
+    """
+    text = workflow.read_text(encoding="utf-8")
+    for mapper in _paginate_mappers(text):
+        assert ".data" not in mapper, (
+            f"{workflow.name}: `github.paginate` is passed a mapper that dereferences `.data` "
+            f"({mapper.strip()[:80]!r}). Under actions/github-script v9 that argument is the data "
+            "itself, so `.data` is undefined and the call throws on the first property read. "
+            "Drop the mapper and paginate the plain array."
+        )
+
+
+def _paginate_mappers(text: str) -> list[str]:
+    """The third argument of every `github.paginate(...)` call, if it has one.
+
+    A scanner rather than a regex, because the argument list contains nested calls, template
+    literals and commas inside strings — the first version counted those and reported a mapper for
+    every `paginate` call in the repository (96 failures, 0 real). String state is tracked so a
+    comma inside `'a, b'` cannot split an argument.
+    """
+    found: list[str] = []
+    for match in re.finditer(r"github\.paginate\(", text):
+        index = match.end()
+        depth = 0
+        commas: list[int] = []
+        quote: str | None = None
+        while index < len(text):
+            char = text[index]
+            if quote is not None:
+                if char == "\\":
+                    index += 2
+                    continue
+                if char == quote:
+                    quote = None
+            elif char in "'\"`":
+                quote = char
+            elif char in "([{":
+                depth += 1
+            elif char in ")]}":
+                if depth == 0:
+                    break
+                depth -= 1
+            elif char == "," and depth == 0:
+                commas.append(index)
+            index += 1
+        if len(commas) >= 2:
+            found.append(text[commas[1] + 1:index])
+    return found
