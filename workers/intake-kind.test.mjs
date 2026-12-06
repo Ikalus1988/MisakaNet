@@ -126,7 +126,7 @@ test('submit_intake missing_lesson keeps standard labels and title', async () =>
   let captured = null;
   const restore = captureGitHubFetch(env, (p) => { captured = p; });
   try {
-    const resp = await submitIntake({ kind: 'missing_lesson', problem: 'pip times out on corporate proxy' }, env);
+    const resp = await submitIntake({ kind: 'missing_lesson', root_cause_unknown: true, problem: 'pip times out on corporate proxy' }, env);
     assert.equal(resp.status, 200);
     const body = await resp.json();
     const result = JSON.parse(body.result.content[0].text);
@@ -147,7 +147,7 @@ test('submit_intake writes the pipeline placeholder for a whitespace-only proble
   let captured = null;
   const restore = captureGitHubFetch(env, (p) => { captured = p; });
   try {
-    const resp = await submitIntake({ kind: 'missing_lesson', problem: '   ' }, env);
+    const resp = await submitIntake({ kind: 'missing_lesson', root_cause_unknown: true, problem: '   ' }, env);
     assert.equal(resp.status, 200);
     assert.ok(captured);
     // Same body both paths produce for a textless report — the scorer reads this heading (#4427).
@@ -171,7 +171,7 @@ test('submit_intake default kind is missing_lesson when omitted', async () => {
   let captured = null;
   const restore = captureGitHubFetch(env, (p) => { captured = p; });
   try {
-    const resp = await submitIntake({ problem: 'plain failure' }, env);
+    const resp = await submitIntake({ problem: 'plain failure', root_cause_unknown: true }, env);
     assert.equal(resp.status, 200);
     const body = await resp.json();
     const result = JSON.parse(body.result.content[0].text);
@@ -191,13 +191,13 @@ test('submit_intake rejects duplicate submissions by content hash', async () => 
   const restore = captureGitHubFetch(env, (p) => { captured = p; });
   try {
     // First submission creates the issue.
-    const first = await submitIntake({ kind: 'missing_lesson', problem: 'duplicate test problem' }, env);
+    const first = await submitIntake({ kind: 'missing_lesson', root_cause_unknown: true, problem: 'duplicate test problem' }, env);
     const firstResult = JSON.parse((await first.json()).result.content[0].text);
     assert.equal(firstResult.submitted, true);
     assert.equal(firstResult.dedup_key, contentHashOf('missing_lesson', 'duplicate test problem'));
 
     // Identical problem → dedup hit, no second issue.
-    const dup = await submitIntake({ kind: 'missing_lesson', problem: 'duplicate test problem' }, env);
+    const dup = await submitIntake({ kind: 'missing_lesson', root_cause_unknown: true, problem: 'duplicate test problem' }, env);
     const dupBody = await dup.json();
     const dupResult = JSON.parse(dupBody.result.content[0].text);
     assert.equal(dupResult.submitted, false);
@@ -219,13 +219,13 @@ test('same problem with a different error excerpt is still a duplicate', async (
   const restore = captureGitHubFetch(env, () => { calls += 1; });
   try {
     const first = await submitIntake({
-      kind: 'missing_lesson', problem: 'same problem, different excerpt', error: 'first excerpt',
+      kind: 'missing_lesson', root_cause_unknown: true, problem: 'same problem, different excerpt', error: 'first excerpt',
     }, env);
     const firstResult = JSON.parse((await first.json()).result.content[0].text);
     assert.equal(firstResult.submitted, true);
 
     const dup = await submitIntake({
-      kind: 'missing_lesson', problem: 'same problem, different excerpt', error: 'second excerpt',
+      kind: 'missing_lesson', root_cause_unknown: true, problem: 'same problem, different excerpt', error: 'second excerpt',
     }, env);
     const dupResult = JSON.parse((await dup.json()).result.content[0].text);
     assert.equal(dupResult.submitted, false);
@@ -302,7 +302,7 @@ test('omitted kind + ZH question phrasing auto-routes to question', async () => 
 test('explicit missing_lesson with question content but no failure evidence is re-routed', async () => {
   const env = createEnv();
   const { result, captured } = await submitAndCapture(
-    { kind: 'missing_lesson', problem: 'How do I guide characters out of a narrative loop?' }, env);
+    { kind: 'missing_lesson', root_cause_unknown: true, problem: 'How do I guide characters out of a narrative loop?' }, env);
   assert.equal(result.routing.kind, 'question');
   assert.equal(result.routing.auto_detected, true);
   assert.match(captured.title, /^\[Question\]/);
@@ -312,14 +312,14 @@ test('failure submissions are never re-routed to question', async () => {
   const env = createEnv();
   // Structured error field present → missing_lesson kept.
   let { result, captured } = await submitAndCapture(
-    { kind: 'missing_lesson', problem: 'How do I fix the timeout?', error: 'ReadTimeoutError' }, env);
+    { kind: 'missing_lesson', root_cause_unknown: true, problem: 'How do I fix the timeout?', error: 'ReadTimeoutError' }, env);
   assert.equal(result.routing.kind, 'missing_lesson');
   assert.equal(result.routing.auto_detected, false);
   assert.match(captured.title, /^\[Intake\]/);
 
   // Failure keyword in problem text (no structured fields) → missing_lesson kept.
   ({ result, captured } = await submitAndCapture(
-    { problem: 'pip install timed out on corporate proxy' }, env));
+    { problem: 'pip install timed out on corporate proxy', root_cause_unknown: true }, env));
   assert.equal(result.routing.kind, 'missing_lesson');
   assert.equal(result.routing.auto_detected, false);
   assert.match(captured.title, /^\[Intake\]/);
@@ -329,7 +329,7 @@ test('failure submissions are never re-routed to question', async () => {
 test('non-missing_lesson explicit kinds are never overridden', async () => {
   const env = createEnv();
   let { result, captured } = await submitAndCapture(
-    { kind: 'stale_lesson', problem: 'How do I update the outdated lesson?' }, env);
+    { kind: 'stale_lesson', root_cause_unknown: true, problem: 'How do I update the outdated lesson?' }, env);
   assert.equal(result.routing.kind, 'stale_lesson');
   assert.equal(result.routing.auto_detected, false);
   assert.match(captured.title, /^\[Intake\]/);

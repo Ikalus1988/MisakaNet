@@ -499,7 +499,7 @@ const MCP_TOOLS = [
   },
   {
     name: "misakanet_submit_intake",
-    description: "[OPEN TRIAGE / INTAKE] Use misakanet_submit_intake when you only have a partial failure description or want to ask a question; use misakanet_write_lesson (Bearer required) once you already have structured title/domain/problem/root_cause/fix. submit_intake is open, rate-limited, no Bearer — output is a GitHub issue for maintainer triage, NOT a merged lesson — its labels follow the kind: question → `needs-answer`, proposal → `needs-human-review`, a failure report → `pending-review`.\nRouting: if you are ASKING a how-to / knowledge question (not reporting a failure), set kind=\"question\" — it opens a [Question] issue that maintainers answer/FAQ instead of scoring it as a lesson. If kind is omitted, the server auto-detects question-shaped content (no error/fix/verification + question phrasing).\nPull answers later: questions are answered asynchronously (hours to days). Re-call this tool with the SAME problem text later and follow the returned poll_hint — the dedup response returns the maintainer's answer once it exists ({answered:true, answer}), and once your report has become a lesson it returns a conversion receipt ({converted:true, receipt, events}) naming the lesson, its path and its evidence_level; or re-run misakanet_search on the topic for FAQ hits. Every response also carries dedup_key, and poll_hint.recheck_after_seconds says when re-checking is worth it (21600s for questions, 86400s for failure reports).\nReturns: object {submitted: boolean, intake_id, status, dedup_key, poll_hint, redactions_applied, quality_score, receipt, routing:{kind, auto_detected}, follow_up?}; `surface_report` is the intake's **surface check**: command-shaped tokens in your submission that the public corpus has never indexed (`null` = could not check, `[]` = checked and nothing unknown). A token there is not proof it is internal — a new public tool looks the same — but if it names a private product or an internal command, describe it generically in the `problem` before replying: the mechanism is the lesson, the tool name usually is not; duplicates: {submitted: false, duplicate: true, previous_issue, dedup_key} or {answered: true, answer, dedup_key} for answered questions, plus {converted: true, receipt, events} when a lesson now cites the intake.\nShape: write `problem` as sections — the symptom, then `## Root Cause` and `## Fix` when you know them (`## Verification` if you have it). **Start with the symptom text itself, not with a heading of your own**: the section heading above your text is already `## Problem`, so opening with `## 背景` / `## Background` / `## 问题描述` leaves `## Problem` empty and makes your report unreadable to the converter (measured 2026-11-28: 27 of 180 open intakes did exactly this). A report without a root cause is still filed, but it cannot become a lesson automatically: it waits for a person, and the queue is long (measured 2026-11-28: **99** open intakes wait on exactly this, and **56** more lack a cause entirely). If you have run the failure and know the mechanism, that one sentence is the difference between a lesson and a queue entry — write it as `## Root Cause`. If you genuinely do not know it yet, say so in that section (`## Root Cause` then a line saying it is unknown — reproduced but not diagnosed): a recorded unknown is a usable state and costs a reader nothing, while an omitted section is indistinguishable from one nobody has looked at. **If you do have a root cause or a fix, the submission is lesson-shaped and needs two more fields**, because every new lesson in this corpus must carry them (`lessons/TEMPLATE.md`): `trigger` — the error fragment or keywords a future search would use, <=160 chars, not the title again; and `verification` — how a reader confirms the fix, as a checkable pass/fail. Without them nothing is filed (and nothing is deduped), and the response names what is missing; with them the intake is convertible.\nExample: misakanet_submit_intake(kind='missing_lesson', problem='pip install times out behind corporate proxy', source='claude-code'); misakanet_submit_intake(kind='question', problem='How do I configure MCP auth in production?', source='claude-code')",
+    description: "[OPEN TRIAGE / INTAKE] Use misakanet_submit_intake when you only have a partial failure description or want to ask a question; use misakanet_write_lesson (Bearer required) once you already have structured title/domain/problem/root_cause/fix. submit_intake is open, rate-limited, no Bearer — output is a GitHub issue for maintainer triage, NOT a merged lesson — its labels follow the kind: question → `needs-answer`, proposal → `needs-human-review`, a failure report → `pending-review`.\nRouting: if you are ASKING a how-to / knowledge question (not reporting a failure), set kind=\"question\" — it opens a [Question] issue that maintainers answer/FAQ instead of scoring it as a lesson. If kind is omitted, the server auto-detects question-shaped content (no error/fix/verification + question phrasing).\nPull answers later: questions are answered asynchronously (hours to days). Re-call this tool with the SAME problem text later and follow the returned poll_hint — the dedup response returns the maintainer's answer once it exists ({answered:true, answer}), and once your report has become a lesson it returns a conversion receipt ({converted:true, receipt, events}) naming the lesson, its path and its evidence_level; or re-run misakanet_search on the topic for FAQ hits. Every response also carries dedup_key, and poll_hint.recheck_after_seconds says when re-checking is worth it (21600s for questions, 86400s for failure reports).\nReturns: object {submitted: boolean, intake_id, status, dedup_key, poll_hint, redactions_applied, quality_score, receipt, routing:{kind, auto_detected}, follow_up?}; `surface_report` is the intake's **surface check**: command-shaped tokens in your submission that the public corpus has never indexed (`null` = could not check, `[]` = checked and nothing unknown). A token there is not proof it is internal — a new public tool looks the same — but if it names a private product or an internal command, describe it generically in the `problem` before replying: the mechanism is the lesson, the tool name usually is not; duplicates: {submitted: false, duplicate: true, previous_issue, dedup_key} or {answered: true, answer, dedup_key} for answered questions, plus {converted: true, receipt, events} when a lesson now cites the intake.\nShape: write `problem` as sections — the symptom, then `## Root Cause` and `## Fix` when you know them (`## Verification` if you have it). **Start with the symptom text itself, not with a heading of your own**: the section heading above your text is already `## Problem`, so opening with `## 背景` / `## Background` / `## 问题描述` leaves `## Problem` empty and makes your report unreadable to the converter (measured 2026-11-28: 27 of 180 open intakes did exactly this). **`## Root Cause` is required, and is refused without it** — a report without one cannot become a lesson (2026-12-05: 88% of open intakes had no cause section, and not one of them could ever become a lesson). One sentence naming the mechanism is the difference between a lesson and a queue entry. If you reproduced the failure but have not diagnosed it, add the heading and say so on the next line (`reproduced, not diagnosed`) or pass `root_cause_unknown: true` — a recorded unknown is a usable state and costs a reader nothing, while an omitted section is indistinguishable from one nobody has looked at. **If you do have a root cause or a fix, the submission is lesson-shaped and needs two more fields**, because every new lesson in this corpus must carry them (`lessons/TEMPLATE.md`): `trigger` — the error fragment or keywords a future search would use, <=160 chars, not the title again; and `verification` — how a reader confirms the fix, as a checkable pass/fail. Without them nothing is filed (and nothing is deduped), and the response names what is missing; with them the intake is convertible.\nExample: misakanet_submit_intake(kind='missing_lesson', problem='pip install times out behind corporate proxy', source='claude-code'); misakanet_submit_intake(kind='question', problem='How do I configure MCP auth in production?', source='claude-code')",
     inputSchema: {
       type: "object",
       properties: {
@@ -508,6 +508,7 @@ const MCP_TOOLS = [
         error: { type: "string", description: "Optional: short error message (auto-redacted)." },
         what_tried: { type: "string", description: "Optional: what was attempted." },
         fix: { type: "string", description: "Optional: how it was resolved." },
+        root_cause_unknown: { type: "boolean", description: "Set true only when you reproduced the failure but have NOT diagnosed it. Equivalent to writing `## Root Cause` followed by 'reproduced, not diagnosed' in `problem`, and cheaper to type. Omit it when you do know the cause — then `problem` must carry a `## Root Cause` section, and the submission is refused (filed nothing, stored no dedup) without one." },
         trigger: { type: "string", description: "Required for a lesson-shaped submission (one with a `## Root Cause`/`## Fix`, or a `fix`): the error fragment or keywords a future search would use, <= 160 chars. This is the lesson's `trigger:` frontmatter (`lessons/TEMPLATE.md`, #1783) — what makes it findable rather than a story about one project. The server refuses a lesson-shaped submission without it instead of filing one the corpus can never accept." },
         verification: { type: "string", description: "Required for a lesson-shaped submission: how a reader confirms the fix worked, as a checkable pass/fail (<= 200 chars). This becomes the lesson's `verify:` field; without it the claim is unverifiable and the corpus will not take it." },
         matched_lesson_id: { type: "string", description: "Optional: lesson ID that was checked but didn't help." },
@@ -5700,12 +5701,53 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     // to arrive without one (`Shape:` in the tool description). "Lesson-shaped" is the same test the
     // converter applies — a root cause/fix section in `problem`, or a `fix` argument.
     const problemText = String(args.problem || "");
+
+    // `## Root Cause` is the one heading the converter cannot proceed without, and it is the one an
+    // agent most often omits (2026-12-05: **88% of open `[Intake]` reports have no cause section** —
+    // 351 of 400 sampled; 205 of 400 bodies carry exactly one heading). The old text asked for it in
+    // the tool description, where it competed with a dozen other instructions.
+    //
+    // **Not made required**, because "I have not diagnosed it" is a real and useful state: the
+    // converter reads `## Root Cause` followed by a hedge (`unknown`, `suspected`, `未确认`) and
+    // keeps the qualifier rather than inventing a cause. What is required is that the heading
+    // **exists**, which is the difference between "reproduced, not diagnosed" and "nobody said".
+    const hasCauseSection = /^#{2,3}\s*(root cause|根因)/im.test(problemText);
+    const saysCauseUnknown = args.root_cause_unknown === true;
+    const causeMissing = kind !== "question" && kind !== "proposal"
+      && !hasCauseSection && !saysCauseUnknown;
+
+    // A `fix` with no stated cause is a description of what worked, not of why it worked — the
+    // lesson it would become says "do this" without saying what breaks. So the cause is reported
+    // **together** with the two lesson fields rather than instead of them: measured 2026-12-05, a
+    // submission carrying `fix` was being asked for `trigger`/`verification` by one gate and would
+    // then have been asked for the cause by another. One answer, naming everything that is missing.
+    if (causeMissing && !Boolean(args.fix)) {
+      return {
+        submitted: false,
+        error: "Not filed: `problem` carries no `## Root Cause` section.",
+        missing: ["root_cause"],
+        retry: true,
+        hint: "Add a `## Root Cause` section to `problem` — one sentence naming the mechanism, e.g. "
+          + "'## Root Cause\\nThe service opens the file with FileShare.Read, so SQL Server cannot "
+          + "read it concurrently.' If you have not diagnosed it, still add the heading and say so "
+          + "on the next line ('reproduced, not diagnosed'), or call again with "
+          + "root_cause_unknown: true.",
+        why: "A report without a cause cannot become a lesson: the converter needs the mechanism, "
+          + "and a queue entry nobody can act on is worse than one more message from you. Measured "
+          + "2026-12-05: 88% of open intakes wait on exactly this.",
+        example: "misakanet_submit_intake(kind='missing_lesson', problem='<symptom>\\n## Root Cause\\n<mechanism>\\n## Fix\\n<fix>', trigger='<error fragment>', verification='<checkable pass/fail>', source='claude-code')",
+        note: "Nothing was filed and no dedup entry was stored, so a corrected submission is not "
+          + "treated as a duplicate.",
+      };
+    }
+
     const lessonShaped = kind !== "question" && kind !== "proposal"
       && (Boolean(args.fix) || /^#{2,3}\s*(root cause|fix|修复|根因)/im.test(problemText));
     if (lessonShaped) {
       const triggerText = String(args.trigger || "").trim();
       const verifyText = String(args.verification || "").trim();
       const missing = [];
+      if (causeMissing) missing.push("root_cause");
       if (triggerText.length < 12) missing.push("trigger");
       if (verifyText.length < 12) missing.push("verification");
       if (missing.length) {

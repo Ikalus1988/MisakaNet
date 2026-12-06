@@ -131,7 +131,7 @@ test('misakanet_submit_intake records valid intent and still submits', async () 
   };
   try {
     const resp = await mcpCall('misakanet_submit_intake',
-      { problem: 'intent test problem', intent: 'intake' }, env, ctx);
+      { problem: 'intent test problem', root_cause_unknown: true, intent: 'intake' }, env, ctx);
     assert.equal(resp.status, 200);
     const result = await resultText(resp);
     assert.equal(result.submitted, true);
@@ -163,7 +163,7 @@ test('misakanet_submit_intake silently drops invalid intent', async () => {
   };
   try {
     const resp = await mcpCall('misakanet_submit_intake',
-      { problem: 'intent invalid test', intent: 'hack' }, env, ctx);
+      { problem: 'intent invalid test', root_cause_unknown: true, intent: 'hack' }, env, ctx);
     assert.equal(resp.status, 200);
     const result = await resultText(resp);
     assert.equal(result.submitted, true);

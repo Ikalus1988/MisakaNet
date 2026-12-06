@@ -243,7 +243,7 @@ test('a new intake writes kind/new, and never the problem text', async () => {
       html_url: 'https://github.com/Ikalus1988/MisakaNet/issues/900',
     }), { status: 201, headers: { 'content-type': 'application/json' } });
   }, () => callTool(env, 'misakanet_submit_intake', {
-    kind: 'missing_lesson',
+    kind: 'missing_lesson', root_cause_unknown: true,
     problem: INTAKE_PROBLEM,
     error: 'ENOENT',
     source: 'mcp',
@@ -269,7 +269,7 @@ test('a duplicate intake writes kind/dedup without reading the problem back out'
   store.set(`intake_dedup:${dedupHash}`,
     'https://github.com/Ikalus1988/MisakaNet/issues/900');
   const payload = await callTool(env, 'misakanet_submit_intake', {
-    kind: 'missing_lesson',
+    kind: 'missing_lesson', root_cause_unknown: true,
     problem: INTAKE_PROBLEM,
     source: 'mcp',
   });
