@@ -198,7 +198,7 @@ test('fresh question submit carries dedup_key + poll_hint (6h recheck)', async (
 test('fresh missing_lesson submit carries dedup_key + poll_hint (24h recheck)', async () => {
   const env = createEnv(createIntakeD1({ lessons: [] }));
   const problem = 'vertex chat completions rejects a bare model id with 404';
-  const { result, posts } = await submitAndCapture({ kind: 'missing_lesson', problem }, env);
+  const { result, posts } = await submitAndCapture({ kind: 'missing_lesson', root_cause_unknown: true, problem }, env);
 
   assert.equal(result.submitted, true);
   assert.equal(result.intake_id, 'issue-42');
@@ -228,8 +228,8 @@ test('re-submitting an intake cited by a lesson returns converted + receipt, no 
     })],
   }));
 
-  const { posts } = await submitAndCapture({ kind: 'missing_lesson', problem }, env);
-  const result = await submitIntake({ kind: 'missing_lesson', problem }, env);
+  const { posts } = await submitAndCapture({ kind: 'missing_lesson', root_cause_unknown: true, problem }, env);
+  const result = await submitIntake({ kind: 'missing_lesson', root_cause_unknown: true, problem }, env);
 
   assert.equal(result.submitted, false);
   assert.equal(result.duplicate, true);
@@ -261,8 +261,8 @@ test('an unconverted intake is still a plain duplicate (no converted key)', asyn
     })],
   }));
 
-  const { posts } = await submitAndCapture({ kind: 'missing_lesson', problem }, env);
-  const result = await submitIntake({ kind: 'missing_lesson', problem }, env);
+  const { posts } = await submitAndCapture({ kind: 'missing_lesson', root_cause_unknown: true, problem }, env);
+  const result = await submitIntake({ kind: 'missing_lesson', root_cause_unknown: true, problem }, env);
 
   assert.equal(result.submitted, false);
   assert.equal(result.duplicate, true);
@@ -296,7 +296,7 @@ test('a number mentioned only in the frontmatter body is NOT a citation', async 
   }));
   seedDedup(env, 'missing_lesson', problem, 'https://github.com/Ikalus1988/MisakaNet/issues/1940');
 
-  const result = await submitIntake({ kind: 'missing_lesson', problem }, env);
+  const result = await submitIntake({ kind: 'missing_lesson', root_cause_unknown: true, problem }, env);
   assert.equal(result.duplicate, true);
   assert.equal('converted' in result, false, 'a bare number inside a source URL is not a citation');
   // The LIKE prefilter *did* select this row (481940 contains 1940): what refused it is the exact
@@ -339,7 +339,7 @@ test('all four citation shapes the corpus uses resolve to a receipt', async () =
     seedDedup(env, 'missing_lesson', problem,
       `https://github.com/Ikalus1988/MisakaNet/issues/${shape.issue}`);
 
-    const result = await submitIntake({ kind: 'missing_lesson', problem }, env);
+    const result = await submitIntake({ kind: 'missing_lesson', root_cause_unknown: true, problem }, env);
     assert.equal(result.converted, true, `#${shape.issue} (${shape.path}) did not resolve`);
     assert.equal(result.events.length, 1);
     assert.equal(result.events[0].intake, `#${shape.issue}`);

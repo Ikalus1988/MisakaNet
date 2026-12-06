@@ -150,16 +150,31 @@ test('a question is never asked for a trigger — its exit is an answer, not a l
   }
 });
 
-test('a partial report with no root cause is still welcome', async () => {
+test('a partial report with no root cause is still welcome — through the admission', async () => {
+  // The intent of this test has not changed: a report the submitter cannot explain is still a
+  // filing. What changed on 2026-12-05 is that the endpoint now asks for the admission explicitly,
+  // because 88% of open intakes were silently landing in a queue nothing could convert.
+  //
+  // Refused without it, accepted with it — both halves are asserted, because "still welcome" is only
+  // true if there is a path.
   const env = createEnv();
   const restore = captureGitHubFetch(() => {});
   try {
-    const result = await call({
+    const refused = await call({
       kind: 'missing_lesson',
       problem: 'pip install times out behind the corporate proxy and I have not found the cause yet.',
       source: 'claude-code',
     }, env);
-    assert.equal(result.submitted, true, 'a report the submitter cannot explain is still a filing');
+    assert.equal(refused.submitted, false);
+    assert.deepEqual(refused.missing, ['root_cause']);
+
+    const accepted = await call({
+      kind: 'missing_lesson',
+      problem: 'pip install times out behind the corporate proxy and I have not found the cause yet.',
+      root_cause_unknown: true,
+      source: 'claude-code',
+    }, env);
+    assert.equal(accepted.submitted, true, 'a report the submitter cannot explain is still a filing');
   } finally {
     restore();
   }
@@ -175,7 +190,9 @@ test('a `fix` argument makes it lesson-shaped even without headings in problem',
       fix: 'raise the account role in the project settings',
     }, env);
     assert.equal(result.submitted, false);
-    assert.deepEqual(result.missing, ['trigger', 'verification']);
+    // `root_cause` joined this list on 2026-12-05: a `fix` with no stated mechanism describes what
+    // worked, not why it worked. The three are reported together so the submitter answers once.
+    assert.deepEqual(result.missing, ['root_cause', 'trigger', 'verification']);
   } finally {
     restore();
   }

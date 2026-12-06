@@ -90,6 +90,9 @@ test('the intake still files, and the point records the probe', async () => {
           name: 'misakanet_submit_intake',
           arguments: {
             kind: 'missing_lesson',
+            // The subject here is the coverage probe, not the cause gate; declare the admission so
+            // the report leaves the endpoint the way this file needs it to.
+            root_cause_unknown: true,
             problem: 'webgl context lost on the second canvas attach in safari 17',
             error: 'WebGL: CONTEXT_LOST_WEBGL',
             source: 'mcp',
