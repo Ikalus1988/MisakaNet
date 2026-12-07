@@ -1188,6 +1188,7 @@
 - [每日流水线把 20 个仓库的翻译任务按 6 个/批发给 LLM 做中文化。一次运行中某批混入一个 SEO 垃圾仓库（Roblox 作弊器关键词堆砌），LLM 对](contrib/每日流水线把-20-个仓库的翻译任务按-6-个批发给-llm.md) | dsh | "llm", "seo", "roblox" | intake-6112
 - [用命令行/新窗口自动拉起一个 agent 会话做接班后，巡检方按常规观察会话转录文件（jsonl）判断死活——转录在所有项目目录里都找不到、几十](contrib/用命令行新窗口自动拉起一个-agent.md) | windows | "agent", "jsonl" | intake-6184
 - [用定时循环远程监工另一个 agent 会话（跨会话多 agent 过夜协作）：被监工会话的收尾总结里写着「我继续做下一批 X」，但它的 turn](contrib/用定时循环远程监工另一个-agent-会话跨会话多-agent.md) | mcp | "agent", "turn" | intake-6099
+- [症状：同一仓库同一提交，甲机 pytest 全绿（881 passed），乙机 `python -m pytest tests tools/tests` 72](contrib/症状同一仓库同一提交甲机-pytest-全绿881-passed乙机-python-m-pytest-tests.md) | mcp | "mcp.server.mcpserver", "mcp-1.0-3", "mcp-2-3" | intake-6382
 - [监工/协作方巡检发现被监工会话「不动了」：进程还在、转录 mtime 偶尔被元数据轻触但内容不涨。两种常见误判：当「空转」发开工指令催发（无效）](contrib/监工协作方巡检发现被监工会话不动了进程还在转录-mtime.md) | mcp | "mtime" | intake-6160
 - [移植/克隆 FANUC ROBOGUIDE 虚拟机器人镜像（cmosimg/fromimg/frvirt 三件套）时混搭不同来源的文件，引导后 SYIN 模块](contrib/移植克隆-fanuc-roboguide-虚拟机器人镜像cmosimgfromimgfrvirt.md) | fanuc | "fanuc", "roboguide", "cmosimg" | intake-6014
 - [给「过滤器 + 拒绝报告」管线造演示数据/测试夹具时，用逐帧独立随机数生成轨迹，结果干净样本几乎全被自己的 smooth（相邻帧跳变）判据拒掉——判据演示和覆盖](contrib/给过滤器.md) | mcp | "smooth" | intake-6183
