@@ -58,6 +58,12 @@ GH_WRAPPERS = re.compile(
     r"^(?:sudo|command|env|nice|time)\s+|^[A-Za-z_][A-Za-z0-9_]*=\S+\s+"
     r"|^(?:if|then|elif|else|while|until|do|done|fi|!|\{|\(|\[\[)\s*")
 HEREDOC_START = re.compile(r"<<-?\s*[\"\']?(\w+)")
+# A command substitution runs a command of its own. `PR=$(gh api …)` hid a real call from the
+# scan below until 2026-12-07: the assignment wrapper ate `$(gh` as a `NAME=value` prefix and what
+# remained (`api …`) does not start with `gh`. Both spellings, one level of nesting (the depth the
+# workflows in this repository use; a deeper nest is a limitation this file should state, not
+# pretend to handle).
+SUBSTITUTION = re.compile(r"\$\(([^()]*)\)|`([^`]*)`")
 
 
 def gh_invocations(script: str) -> list[tuple[int, str]]:
@@ -77,6 +83,15 @@ def gh_invocations(script: str) -> list[tuple[int, str]]:
             heredoc_end = marker.group(1)
         for chunk in re.split(r"\|\||&&|[;|]", line):
             command = chunk.strip().lstrip("!").strip()
+            for match in SUBSTITUTION.finditer(command):
+                inner = (match.group(1) or match.group(2) or "").strip()
+                while True:
+                    wrapper = GH_WRAPPERS.match(inner)
+                    if not wrapper:
+                        break
+                    inner = inner[wrapper.end():].strip()
+                if re.match(r"gh\s+\w", inner):
+                    found.append((number, inner))
             while True:
                 wrapper = GH_WRAPPERS.match(command)
                 if not wrapper:
@@ -149,6 +164,11 @@ TRICKY_FORMS = {
     "inline assignment": "GH_TOKEN=x gh workflow run a.yml",
     "after a separator": "make build && gh pr merge 1 --squash",
     "sudo": "sudo gh api /repos/x/y",
+    # Added 2026-12-07, found while migrating the shape guard: the assignment wrapper ate `$(gh`
+    # as a `NAME=value` prefix, so a whole class of real calls was invisible to this guard.
+    "command substitution": "PR=$(gh api /repos/x/y --jq .number)",
+    "backtick substitution": "N=`gh pr list --jq length`",
+    "substitution inside a condition": "if [ -n \"$(gh api /repos/x/y --jq .id)\" ]; then :; fi",
 }
 
 
