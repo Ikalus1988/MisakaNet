@@ -1,15 +1,37 @@
 {
-  "generated_at": "2026-12-07T00:24:00.078067+00:00",
+  "generated_at": "2026-12-07T13:51:07.804752+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "fix(ci): a bot merge fires no push, so update-lessons and publish-dist get workflow_run backstops",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6372",
-      "timestamp": "2026-12-06T17:58:39Z",
+      "title": "fix(intake): the daily answer-delivery sweep has 502'd on its first step for nine days",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6387",
+      "timestamp": "2026-12-07T05:15:44Z",
       "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "feat(lessons): intake batch 2026-12-07",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6384",
+      "timestamp": "2026-12-07T04:09:08Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "feat(intake): close settled intakes, and stop our own closure receipt from becoming the answer",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6383",
+      "timestamp": "2026-12-07T03:57:45Z",
+      "source": "github"
+    },
+    {
+      "type": "lesson",
+      "title": "症状：同一仓库同一提交，甲机 pytest 全绿（881 passed），乙机 `python -m pytest tests tools/tests` 72",
+      "url": "lessons/contrib/症状同一仓库同一提交甲机-pytest-全绿881-passed乙机-python-m-pytest-tests.md",
+      "timestamp": "2026-12-07",
+      "domain": "mcp",
+      "source": "lessons"
     },
     {
       "type": "lesson",
@@ -44,14 +66,6 @@
       "source": "lessons"
     },
     {
-      "type": "lesson",
-      "title": "A Tauri v1 desktop app (Windows, WebView2) with an antd Upload.Dragger: dragging",
-      "url": "lessons/contrib/a-tauri-v1-desktop-app-windows-webview2-with-an-antd.md",
-      "timestamp": "2026-12-05",
-      "domain": "windows",
-      "source": "lessons"
-    },
-    {
       "type": "challenge",
       "title": "[Bounty][$0][i18n] 多语言 README：新增 한국어 / Español / Français / Deutsch / Português(BR) / Русский（一门语言一个 PR）",
       "url": "https://github.com/Ikalus1988/MisakaNet/issues/4751",
@@ -68,13 +82,6 @@
         "scope:repo"
       ],
       "timestamp": "2026-11-12T13:55:20Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "fix(intake): one intake converts to one lesson, and the lesson channel arms itself",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/3361",
-      "timestamp": "2026-10-17T06:11:44Z",
       "source": "github"
     },
     {
@@ -113,23 +120,16 @@
     },
     {
       "type": "merged_pr",
+      "title": "chore: auto-update lessons.json, public counts and generated pages",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6385",
+      "timestamp": "2026-12-07T05:13:11Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
       "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6374",
-      "timestamp": "2026-12-06T18:35:04Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "docs(lessons): carry Harmit3's Android accessibility rewrite onto main (#6134)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6373",
-      "timestamp": "2026-12-06T18:04:36Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(main): release 3.26.0",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6319",
-      "timestamp": "2026-12-06T17:26:45Z",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6380",
+      "timestamp": "2026-12-07T00:48:56Z",
       "source": "github"
     }
   ]
