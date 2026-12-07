@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -28,7 +28,7 @@ sys.path.insert(0, str(REPO))
 
 from scripts import close_settled_intakes as csi  # noqa: E402  (需要先插入仓库根目录)
 
-NOW = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
 
 
 def issue(number, *labels, days_ago=10, title="t"):
@@ -50,29 +50,13 @@ def test_answered_is_settled_because_closure_is_what_delivers_it():
     assert [r["number"] for r in result["close"]["answered"]] == [2]
 
 
-def test_needs_info_outside_the_window_is_settled():
-    result = csi.plan([issue(3, "needs-info", days_ago=45)], needs_info_days=30, now=NOW)
-    assert [r["number"] for r in result["close"]["needs-info-stale"]] == [3]
-
-
-def test_needs_info_inside_the_window_is_left_alone():
-    """The reporter may still be working on it; closing early is the wrong direction."""
-    result = csi.plan([issue(4, "needs-info", days_ago=5)], needs_info_days=30, now=NOW)
-    assert result["total"] == 0
-
-
-def test_an_unparseable_creation_time_is_left_alone():
-    bad = {"number": 5, "title": "t", "created_at": "not a date", "labels": [{"name": "needs-info"}]}
-    assert csi.plan([bad], now=NOW)["total"] == 0
-
-
 # ── what it may never touch ────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("guard", sorted(csi.NEVER_CLOSE))
 def test_a_guarded_label_wins_over_every_rule(guard):
     """Even `answered`: a `needs-human-review` issue still expects a lesson from it."""
     row = issue(10, guard, "answered", "auto-rejected", "needs-info", days_ago=99)
-    result = csi.plan([row], needs_info_days=30, now=NOW)
+    result = csi.plan([row], now=NOW)
     assert result["total"] == 0, f"{guard} must block every closing rule"
     assert result["kept_by_guard"] == 1
 
@@ -177,7 +161,7 @@ def test_split_verified_moves_unanswered_labels_out_of_the_close_list():
               "close": {"answered": [{"number": 1, "title": "a"}, {"number": 2, "title": "b"}]}}
     answers = {1: True, 2: False}
     original = csi.deliverable_answer
-    csi.deliverable_answer = answers.get
+    csi.deliverable_answer = lambda number, body="": answers.get(number)
     try:
         updated = csi.split_verified(result)
     finally:
@@ -192,7 +176,7 @@ def test_split_verified_keeps_a_failed_read_out_of_both_lists():
     result = {"examined": 1, "total": 1, "kept_by_guard": 0,
               "close": {"answered": [{"number": 3, "title": "c"}]}}
     original = csi.deliverable_answer
-    csi.deliverable_answer = lambda number: None
+    csi.deliverable_answer = lambda number, body="": None
     try:
         updated = csi.split_verified(result)
     finally:
@@ -231,3 +215,15 @@ def test_the_marker_the_script_posts_is_the_one_the_extractor_ignores():
     from scripts.sync_answered_questions import AUTOMATED_MARKERS
 
     assert csi.MARKER in AUTOMATED_MARKERS
+
+
+def test_a_stale_needs_answer_does_not_block_an_answered_issue():
+    """`needs-answer` is applied at intake and never removed, so it coexists with `answered`.
+
+    Measured 2026-12-06 on every one of the 12 answered-and-open issues (#2166, #2169, …): each
+    carried `needs-answer` **and** `answered`. Treating the stale label as "work is pending" would
+    have made the rule fire on nothing, so the later state wins — and the label wants cleaning up,
+    which this script deliberately does not do.
+    """
+    result = csi.plan([issue(60, "question", "needs-answer", "answered")], now=NOW)
+    assert [r["number"] for r in result["close"]["answered"]] == [60]

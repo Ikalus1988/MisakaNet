@@ -24,9 +24,12 @@ The three rules, and why each has no judgement left in it
    2026-12-06, 9 of the 28 issues carrying it have **no comment from anyone but the triage bot**, so
    closing on the label would deliver nothing and close a question nobody answered. The verify step
    below refuses those and names them, because a label without an answer is its own defect.
-3. **`needs-info` older than `--needs-info-days`** — the maintainer asked a question and the
-   reporter did not come back. The close comment says exactly what to add and that reopening is
-   enough; nothing is lost, because the body is still there.
+A fourth rule was drafted and **removed before merge**: close `needs-info` after N days of silence.
+The reason it is not here is that the only clock this script can see is the issue's `created_at`, and
+a label applied last week to an issue opened in October would fire immediately — a 2026-12-06 review
+pointed that out, and the rule closed **zero** issues in the measured set, so the honest move was to
+delete it rather than ship a wrong timeout. Closing a `needs-info` issue needs the label's own
+timestamp, which means the timeline API; that is a separate change with its own justification.
 
 Everything else is refused, and the refusal is a list rather than a filter, so a label added later
 cannot be swept up by accident: an intake that could still become a lesson (`needs-human-review`,
@@ -52,7 +55,7 @@ import json
 import os
 import subprocess
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime
 
 REPO = os.environ.get("GITHUB_REPOSITORY") or "Ikalus1988/MisakaNet"
 
@@ -85,16 +88,11 @@ RULES = {
         "`misakanet_me_inbox` — that path reads closed issues only, which is why answering alone "
         "was not enough.",
     ),
-    "needs-info-stale": (
-        "A maintainer asked for detail and the reporter did not come back inside the window.",
-        "Closed for now: this needs information only you can add, and the window has passed. "
-        "**Reopening is enough** — nothing was deleted, and the request for detail is still above.",
-    ),
 }
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def _parse(value: str | None) -> datetime | None:
@@ -104,14 +102,14 @@ def _parse(value: str | None) -> datetime | None:
         parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
     except ValueError:
         return None
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
 def labels_of(issue: dict) -> set[str]:
     return {str(label.get("name")) for label in issue.get("labels") or [] if label.get("name")}
 
 
-def rule_for(issue: dict, *, needs_info_days: int, now: datetime) -> str | None:
+def rule_for(issue: dict, *, now: datetime) -> str | None:
     """Which rule closes this issue, or None. The `NEVER_CLOSE` check comes first on purpose."""
     labels = labels_of(issue)
     if labels & NEVER_CLOSE:
@@ -120,14 +118,10 @@ def rule_for(issue: dict, *, needs_info_days: int, now: datetime) -> str | None:
         return "auto-rejected"
     if "answered" in labels:
         return "answered"
-    if "needs-info" in labels:
-        created = _parse(issue.get("created_at"))
-        if created is not None and now - created > timedelta(days=needs_info_days):
-            return "needs-info-stale"
     return None
 
 
-def plan(issues, *, needs_info_days: int = 30, now: datetime | None = None) -> dict:
+def plan(issues, *, now: datetime | None = None) -> dict:
     """Group the open issues by the rule that closes them. Pure: no API, no writes."""
     now = now or _now()
     closed: dict[str, list[dict]] = {name: [] for name in RULES}
@@ -135,12 +129,13 @@ def plan(issues, *, needs_info_days: int = 30, now: datetime | None = None) -> d
     for issue in issues:
         if issue.get("pull_request"):
             continue
-        name = rule_for(issue, needs_info_days=needs_info_days, now=now)
+        name = rule_for(issue, now=now)
         if name is None:
             if labels_of(issue) & NEVER_CLOSE:
                 kept_by_guard += 1
             continue
-        closed[name].append({"number": int(issue["number"]), "title": str(issue.get("title") or "")})
+        closed[name].append({"number": int(issue["number"]), "title": str(issue.get("title") or ""),
+                             "body": str(issue.get("body") or "")})
     by_rule = {name: sorted(rows, key=lambda r: r["number"]) for name, rows in closed.items() if rows}
     return {
         "examined": sum(1 for issue in issues if not issue.get("pull_request")),
@@ -191,7 +186,16 @@ def _is_bot(login: str) -> bool:
     return str(login or "").strip().endswith("[bot]")
 
 
-def deliverable_answer(number: int) -> bool | None:
+def _sync_module():
+    """The delivery path's own module, imported the way this script is invoked."""
+    try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+        import sync_answered_questions as module
+    except ImportError:
+        from scripts import sync_answered_questions as module  # type: ignore[no-redef]
+    return module
+
+
+def deliverable_answer(number: int, body: str = "") -> bool | None:
     """Would closing this issue actually deliver an answer? True / False / None (read failed).
 
     This calls `sync_answered_questions.extract_answer` — the **same function the delivery path
@@ -205,23 +209,39 @@ def deliverable_answer(number: int) -> bool | None:
     That is a **pre-existing property of the delivery path**, not something this script introduces;
     `--verify` surfaces the issues where it matters instead of hiding them.
     """
-    proc = _gh("api", f"repos/{REPO}/issues/{number}/comments?per_page=100", "--paginate")
-    if proc.returncode != 0:
-        return None
     try:
-        rows = json.loads(proc.stdout or "[]")
-    except json.JSONDecodeError:
+        sync = _sync_module()
+    except ImportError as exc:                           # pragma: no cover - module moved
+        # Explicit, not a silent `None`: a missing module means every `answered` issue would be
+        # reported as "unreadable", which is the same class of lie as reporting zero.
+        print(f"! cannot import sync_answered_questions: {exc}", file=sys.stderr)
         return None
-    try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
-        from sync_answered_questions import extract_answer
-    except ImportError:
-        try:  # … `import scripts.x` puts the repo root there instead.
-            from scripts.sync_answered_questions import extract_answer
-        except ImportError as exc:                       # pragma: no cover - module moved
-            # Explicit, not a silent `None`: a missing extractor means every `answered` issue would
-            # be reported as "unreadable", which is the same class of lie as reporting zero.
-            print(f"! cannot import sync_answered_questions.extract_answer: {exc}", file=sys.stderr)
-            return None
+    # Whether the issue *can* be stored at all. `upsert_answered` skips a submission whose body has
+    # no syncable `**Kind:**`, so a "deliverable" verdict that ignored this would promise a delivery
+    # the writer refuses to make. A 2026-12-06 review found exactly that gap.
+    kind, _problem, _error = sync.parse_kind_and_problem(body)
+    if not kind:
+        # `upsert_answered` writes nothing for a submission with no `**Kind:**` line, so a
+        # "deliverable" verdict here would promise a delivery the writer refuses to make.
+        #
+        # The writer filters one step further — its own `_SYNCABLE_KINDS` — and that list is a local
+        # inside its `main()`, so this script deliberately does **not** copy it: measured 2026-12-06,
+        # referencing it as a module constant raised `AttributeError` on the real path (the unit test
+        # mocked the verdict, which is why it did not show). The residual gap is stated rather than
+        # papered over: an answered intake of a non-syncable kind passes this check and the writer
+        # skips it, so the issue is closed without a stored answer. The `Kind` check catches the
+        # common case (a body with no header at all); the rest needs the writer's list to become a
+        # module constant, which is a change to the delivery path and belongs in its own review.
+        return False
+    # The **same extractor** the delivery path uses, over a reader with the **same bound**: the
+    # delivery path reads at most 5 pages (500 comments) per issue, so a view that read further
+    # would judge an answer deliverable that delivery then cannot see. Reading through `gh` also
+    # keeps one auth path — the sync module's `gh_api` needs a `GITHUB_TOKEN` in the environment and
+    # answers 401 without one, measured 2026-12-06.
+    rows = _thread_comments(number)
+    if rows is None:
+        return None
+    extract_answer = sync.extract_answer
     answer, _created, comment_id = extract_answer(rows)
     if answer is None:
         return False
@@ -243,7 +263,7 @@ def split_verified(result: dict) -> dict:
         return result
     closable, unverified, unreadable = [], [], []
     for row in rows:
-        verdict = deliverable_answer(row["number"])
+        verdict = deliverable_answer(row["number"], row.get("body") or "")
         if verdict is None:
             unreadable.append(row)
         elif verdict:
@@ -262,6 +282,35 @@ def split_verified(result: dict) -> dict:
     return updated
 
 
+def _thread_comments(number: int) -> list[dict] | None:
+    """Up to 5 pages of an issue's comments — the delivery path's own bound.
+
+    `None` means the read failed, which is not the same as "no comments": that distinction is what
+    keeps a failure from being reported as "nobody answered".
+    """
+    rows: list[dict] = []
+    for page in range(1, 6):
+        proc = _gh("api", f"repos/{REPO}/issues/{number}/comments?per_page=100&page={page}")
+        if proc.returncode != 0:
+            return None
+        try:
+            batch = json.loads(proc.stdout or "[]")
+        except json.JSONDecodeError:
+            return None
+        if not isinstance(batch, list) or not batch:
+            break
+        rows.extend(batch)
+    return rows
+
+
+def _has_receipt(number: int) -> bool:
+    """Whether this script already commented on the issue — the idempotency test."""
+    rows = _thread_comments(number)
+    if rows is None:
+        return False                        # cannot tell: post rather than skip silently
+    return any(MARKER in str(row.get("body") or "") for row in rows)
+
+
 def apply_plan(result: dict) -> int:
     """Close what the plan names, one comment each. Returns the number actually closed."""
     done = 0
@@ -269,10 +318,18 @@ def apply_plan(result: dict) -> int:
         body = f"{MARKER}\n\n{RULES[name][1]}\n"
         for row in rows:
             number = row["number"]
-            comment = _gh("api", f"repos/{REPO}/issues/{number}/comments", "-f", f"body={body}")
-            if comment.returncode != 0:
-                print(f"  ! #{number}: comment failed — {comment.stderr.strip()[:120]}", file=sys.stderr)
-                continue
+            # The marker is a *receipt already posted* test, not just a label on the body: a retry
+            # after a partial failure, or an issue someone reopened, must not collect a second
+            # comment. A 2026-12-06 review caught that this claim was in the docstring and not in
+            # the code.
+            if _has_receipt(number):
+                print(f"  = #{number}: already has a receipt comment, closing only")
+            else:
+                comment = _gh("api", f"repos/{REPO}/issues/{number}/comments", "-f", f"body={body}")
+                if comment.returncode != 0:
+                    print(f"  ! #{number}: comment failed — {comment.stderr.strip()[:120]}",
+                          file=sys.stderr)
+                    continue
             closed = _gh("api", "-X", "PATCH", f"repos/{REPO}/issues/{number}",
                          "-f", "state=closed")
             if closed.returncode != 0:
@@ -293,13 +350,11 @@ def main(argv=None) -> int:
     parser.add_argument("--json", action="store_true", help="machine-readable plan")
     parser.add_argument("--jsonl", default=None, metavar="PATH",
                         help="read open issues from a file instead of the API (offline review/tests)")
-    parser.add_argument("--needs-info-days", type=int, default=30, metavar="N",
-                        help="close `needs-info` after N days of silence (default 30)")
     args = parser.parse_args(argv)
 
     try:
         if args.jsonl:
-            with open(args.jsonl, "r", encoding="utf-8") as handle:
+            with open(args.jsonl, encoding="utf-8") as handle:
                 text = handle.read().strip()
             issues = json.loads(text) if text.startswith("[") else [
                 json.loads(line) for line in text.splitlines() if line.strip().startswith("{")]
@@ -310,7 +365,7 @@ def main(argv=None) -> int:
         print("没有拿到 issue 列表，因此这次**不知道**该关哪些（不是「一条都不用关」）。", file=sys.stderr)
         return 2
 
-    result = plan(issues, needs_info_days=max(1, args.needs_info_days))
+    result = plan(issues)
     if not args.jsonl:
         # Ask the thread, not the label: `extract_answer` is what the delivery path will run, and an
         # `answered` label it cannot answer from is exactly the defect this step surfaces. Reads
