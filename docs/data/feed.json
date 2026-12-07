@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-06T18:10:47.265749+00:00",
+  "generated_at": "2026-12-07T00:24:00.078067+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
@@ -9,13 +9,6 @@
       "title": "fix(ci): a bot merge fires no push, so update-lessons and publish-dist get workflow_run backstops",
       "url": "https://github.com/Ikalus1988/MisakaNet/pull/6372",
       "timestamp": "2026-12-06T17:58:39Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "feat(metrics): measure search → read, the one flywheel stage with no number",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6370",
-      "timestamp": "2026-12-06T16:56:58Z",
       "source": "github"
     },
     {
@@ -116,6 +109,13 @@
         "onboarding"
       ],
       "timestamp": "2026-08-23T14:53:19Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "chore(data): sync lessons.json + refresh feed",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6374",
+      "timestamp": "2026-12-06T18:35:04Z",
       "source": "github"
     },
     {
