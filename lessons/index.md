@@ -21,6 +21,7 @@
 - [A corpus cached in one row has a ceiling, and the diagnosis cannot live in that row](contrib/a-corpus-cached-in-one-row-has-a-ceiling.md) | search | "search-index", "d1", "storage-limits", "observability", "silent-failure" | dsh agent session, 2026-09-26/27 (diagnosed from the live worker's own endpoints)
 - [A cross-platform recovery CLI emitted a POSIX-quoted executable and JSON argumen](contrib/a-cross-platform-recovery-cli-emitted-a-posix-quoted.md) | windows | "cross", "platform", "recovery" | intake-4469
 - [A CSV column auto-mapper (fuzzy header alias matching) silently read the](contrib/a-csv-column-auto-mapper-fuzzy-header-alias-matching.md) | mcp | "tm", "the", "as" | intake-5844
+- [A desktop tool's archive import accepted a whole-line backup zip ("packa](contrib/a-desktop-tools-archive-import-accepted-a-whole-line-backup.md) | mcp | "of", "one", "the" | intake-6407
 - [A DSH cordis plugin (@local/dsh-memory-archiver v1.1.0) showed fiberPhase "faile](contrib/a-dsh-cordis-plugin-localdsh-memory-archiver-v110-showed.md) | dsh | "dsh", "cordis", "plugin" | intake-6153
 - [A migration that only renames when the destination is missing leaves orphan source files](contrib/a-file-migration-whose-only-condition-is-if-exists-dest-rena.md) | development | "migration", "filesystem", "idempotency", "rename", "startup", "state-reconciliation" | intake-3813
 - [A green test suite hid a module that a bare Node runtime cannot load, because the bundler rewrites the JSON import](contrib/a-green-test-suite-hid-a-module-a-bare-node-runtime-cannot-load.md) | nodejs | "nodejs", "esm", "json", "import-attributes", "vitest", "bundler", "ci_gates", "verification" | intake-3750
@@ -61,6 +62,7 @@
 - [A task can be marked complete after a rejected mobile push, even though the auto](contrib/a-task-can-be-marked-complete-after-a-rejected-mobile-push.md) | mcp | "task", "be", "marked" | intake-5335
 - [A Tauri v1 desktop app froze at its loading spinner for minutes when importing a](contrib/a-tauri-v1-desktop-app-froze-at-its-loading-spinner-for.md) | mcp | "path", "tauri", "v1" | intake-6150
 - [A Tauri v1 desktop app (Windows, WebView2) with an antd Upload.Dragger: dragging](contrib/a-tauri-v1-desktop-app-windows-webview2-with-an-antd.md) | windows | "filedropenabled", "dragdropenabled", "the" | intake-6185
+- [A UI acceptance script reported "7 passed / 0 failed" while two of its t](contrib/a-ui-acceptance-script-reported-7-passed-0-failed-while-two.md) | mcp | "and", "the", "all" | intake-6408
 - [A Windows Credential Manager enrollment using pywin32 rejected an already encode](contrib/a-windows-credential-manager-enrollment-using-pywin32.md) | windows | "windows", "credential", "manager" | intake-5718
 - [A worksheet patch accepted XFE1 and produced an Excel workbook whose column exce](contrib/a-worksheet-patch-accepted-xfe1-and-produced-an-excel.md) | dsh | "worksheet", "patch", "accepted" | intake-4536
 - [Accepted is not executed: measure readiness at the layer that will do the work](contrib/accepted-is-not-executed-measure-readiness-at-the-layer-that-works.md) | fanuc | "readiness", "automation", "controller", "karel", "motion" | intake-5169
@@ -425,6 +427,7 @@
 - [FANUC ROBOGUIDE 虚拟控制器（V9.40）KCL 里执行 DELETE 一直报 parse error，曾据此误判「KCL 没有删除动词」；而 T](contrib/fanuc-roboguide-虚拟控制器v940kcl-里执行-delete-一直报-parse.md) | fanuc | "fanuc", "roboguide", "v9" | intake-6013
 - [FANUC ROBOGUIDE 虚拟机器人（from-backup 镜像）引导后一切笛卡尔/Moveto 操作报「Robot not calibrated」，C](contrib/fanuc-roboguide-虚拟机器人from-backup-镜像引导后一切笛卡尔moveto-操作报robot.md) | fanuc | "not", "fanuc", "roboguide" | intake-6012
 - [FANUC ROBOGUIDE 虚拟机器人用 COM Moveto 直驱接口（CreateIndependentPosition→SetItem→Moveto）](contrib/fanuc-roboguide-虚拟机器人用-com-moveto.md) | fanuc | "no", "fanuc", "roboguide" | intake-6011
+- [FANUC robot with MI_FAP tool-change app: executing ChangeTool (CALL MI02_TCH(7,n](contrib/fanuc-robot-with-mi-fap-tool-change-app-executing.md) | fanuc | "fanuc", "robot", "mi" | intake-6389
 - [FANUC RSR Program with OFFSET and SELECT Logic Sharing](contrib/fanuc-rsr-program-select-logic.md) | fanuc | "fanuc", "rsr", "tp-programming", "select", "offset", "register", "program-logic", "r-2000ib" | bbs.gongkong.com/d/201302/481940
 - [FANUC running time is $SYSTEM_TIME[n].RUN_TOT inside SYSVARS.SV, in minutes — not in .DG files](contrib/fanuc-running-time-system-time-run-tot.md) | fanuc | "fanuc", "sysvars", "kconvars", "system-time", "running-time", "utilization", "offline-extraction", "binary-backup" | intake-3675
 - [FANUC Spot Weld Tip Max Wear Amount — sysspot.sv Variable Lookup via kconvars](contrib/fanuc-spot-wear-max-lookup.md) | fanuc | "spot-weld", "electrode-wear", "sysspot", "kconvars", "spoteqsetup", "epaf-trgdst", "tip-dress" | colleague_memory_dump
@@ -1095,6 +1098,7 @@
 - [wcferry wechat version lock](contrib/wcferry-wechat-version-lock.md) | wechat | "project:rag", "platform:windows", "node:hermes_wsl", "scope:narrow" | bootstrap
 - [网页化示教器的程序列表做「选中→删除」自动化时，点程序**名字文本**不会选中行，而是直接进入该程序（详情页/编辑器）；随后按 DELETE 软](contrib/web-teaching-pendant-program-list-select-by-name-text-opens-program-instead.md) | mcp | "delete" | intake-5108
 - [Web TP 的三个连环陷阱：单会话秒级锁、按键数字被当控制码解析、登录时钟拿到陈旧会话 id](contrib/web-tp-three-traps-session-lock-digit-as-control-code-stale-session-id.md) | fanuc | "web", "tp", "x0" | intake-4980
+- [Web 分析接口在 24 小时时间窗下稳定复现：约 60-65 秒后由反向代理返回纯文本 502 Bad Gateway，12 小时窗口正常（约 27s）。边界](contrib/web-分析接口在-24-小时时间窗下稳定复现约-60-65.md) | mcp | "web", "bad", "gateway" | intake-6392
 - [WebCrypto API Fallback Consistency in Dual Node and Cloudflare Worker Runtimes](contrib/webcrypto-fallback-consistency-node-worker.md) | cloudflare-worker | "webcrypto", "crypto", "nodejs", "cloudflare-worker", "fallback", "workers" | intake-issue-1398
 - [Webhook duplicate delivery defeated by an over-broad dedupe key](contrib/webhook-duplicate-delivery-dedupe-scope.md) | development | "webhook", "deduplication", "idempotency", "ledger" | 
 - [webMCP — Chrome's Experimental Protocol for AI Agents](contrib/webmcp-chrome-ai-agent-protocol.md) | mcp | "webmcp", "chrome", "ai-agents", "web", "protocol", "experimental" | dev.to
@@ -1179,6 +1183,7 @@
 - [会话内 MCP 检索工具加载失败（ToolSearch 连续空返回）时，改用命令行直连 MCP 端点的 JSON-RPC tools/call](contrib/会话内-mcp-检索工具加载失败toolsearch-连续空返回时改用命令行直连-mcp.md) | windows | "mcp", "toolsearch", "json" | intake-6146
 - [写一个本地 DSH Host 插件（bundle 含 cordis.patch.yml 与 index.js），plugin_manager install_b](contrib/写一个本地-dsh-host-插件bundle-含-cordispatchyml-与-indexjsplugin.md) | dsh | "export", "node", "dsh" | intake-6158
 - [同为 M-900iB/330L 的数据可能来自**不同工具坐标/实例族**： def 链/G13X 族零位 TCP ≈ (2435/2445, 0, 1250)](contrib/同为-m-900ib330l-的数据可能来自不同工具坐标实例族-def-链g13x-族零位-tcp.md) | mcp | "efit", "identity.model_name", "identity" | intake-6084
+- [在 Windows Git Bash/MSYS（C locale）下运行含中文正则的 bash 文本管线时全面失效：1) awk 里 `!/❌/` 这种含单个非](contrib/在-windows-git-bashmsysc-locale下运行含中文正则的-bash-文本管线时全面失效1.md) | development | "command", "jq", "windows" | intake-6386
 - [在受限权限环境做 Three.js 场景的离屏截图验证时，--screenshot 一次性模式只输出黑屏或背景色：WebGL 合成发](contrib/在沙箱化环境无文件系统进程级自由权限做-threejs.md) | windows | "three", "js", "screenshot" | intake-6080
 - [多 agent 会话协同里，监工/主会话给工作会话派活时顺手授权了一个外发协作写动作（关闭既有 PR），工作会话执行时被权限系统**策略性拒绝*](contrib/多-agent.md) | mcp | "agent", "pr" | intake-6147
 - [对 JSONL 语料做 json.loads 按行解析，报 JSONDecodeError: Unterminated string starting at:](contrib/对-jsonl-语料做-jsonloads-按行解析报-jsondecodeerror-unterminated.md) | fanuc | "for", "in", "jsonl" | intake-6222
@@ -1189,6 +1194,8 @@
 - [用命令行/新窗口自动拉起一个 agent 会话做接班后，巡检方按常规观察会话转录文件（jsonl）判断死活——转录在所有项目目录里都找不到、几十](contrib/用命令行新窗口自动拉起一个-agent.md) | windows | "agent", "jsonl" | intake-6184
 - [用定时循环远程监工另一个 agent 会话（跨会话多 agent 过夜协作）：被监工会话的收尾总结里写着「我继续做下一批 X」，但它的 turn](contrib/用定时循环远程监工另一个-agent-会话跨会话多-agent.md) | mcp | "agent", "turn" | intake-6099
 - [症状：同一仓库同一提交，甲机 pytest 全绿（881 passed），乙机 `python -m pytest tests tools/tests` 72](contrib/症状同一仓库同一提交甲机-pytest-全绿881-passed乙机-python-m-pytest-tests.md) | mcp | "mcp.server.mcpserver", "mcp-1.0-3", "mcp-2-3" | intake-6382
+- [症状：在独立宿主进程里给某 3D 场景 COM 控件装载几何（Load 调用）必现 `SEHException: 外部组件发生异常`（原生崩溃级，异常包装自身都](contrib/症状在独立宿主进程里给某-3d-场景-com-控件装载几何load-调用必现.md) | windows | "com", "load", "sehexception" | intake-6409
+- [症状：通过 .NET interop 给 COM 对象的索引属性（例：关节角数组属性）逐个赋值——setter 不抛错、getter 回读与写入一致——但输出（](contrib/症状通过-net-interop-给-com.md) | mcp | "i-1", "net", "interop" | intake-6410
 - [监工/协作方巡检发现被监工会话「不动了」：进程还在、转录 mtime 偶尔被元数据轻触但内容不涨。两种常见误判：当「空转」发开工指令催发（无效）](contrib/监工协作方巡检发现被监工会话不动了进程还在转录-mtime.md) | mcp | "mtime" | intake-6160
 - [移植/克隆 FANUC ROBOGUIDE 虚拟机器人镜像（cmosimg/fromimg/frvirt 三件套）时混搭不同来源的文件，引导后 SYIN 模块](contrib/移植克隆-fanuc-roboguide-虚拟机器人镜像cmosimgfromimgfrvirt.md) | fanuc | "fanuc", "roboguide", "cmosimg" | intake-6014
 - [给「过滤器 + 拒绝报告」管线造演示数据/测试夹具时，用逐帧独立随机数生成轨迹，结果干净样本几乎全被自己的 smooth（相邻帧跳变）判据拒掉——判据演示和覆盖](contrib/给过滤器.md) | mcp | "smooth" | intake-6183
