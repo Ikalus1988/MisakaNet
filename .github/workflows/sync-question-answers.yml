@@ -18,7 +18,14 @@ on:
         type: string
 
 concurrency:
-  group: sync-question-answers-${{ github.event.issue.number || 'all' }}
+  # The group must include the **dispatched issue number**. Measured 2026-12-07: the recovery
+  # command in #6383 dispatches one run per corrupted issue, and `github.event.issue` is empty on
+  # `workflow_dispatch`, so all twelve landed in the single group `sync-question-answers-all` —
+  # GitHub keeps one running and one pending per group, so **11 of the 12 were cancelled** and only
+  # the last one ever synced. The documented recovery could not have restored the rows it was
+  # written for. `inputs.issue` is empty for `schedule` and for the label path, which keeps those
+  # on `all` / the issue number exactly as before.
+  group: sync-question-answers-${{ github.event.issue.number || inputs.issue || 'all' }}
   cancel-in-progress: false
 
 permissions:
