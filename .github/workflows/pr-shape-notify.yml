@@ -92,11 +92,15 @@ jobs:
             SHA=$(gh api "repos/${REPOSITORY}/actions/runs/${RUN_ID}" --jq .head_sha)
           fi
           # `commits/{sha}/pulls` also answers for pull requests that merely *contain* the commit, so
-          # the head sha is part of the filter. `--slurp` turns the per-page outputs into one array:
-          # without it, `--paginate` runs `--jq` once per page and two matches concatenate into
-          # `123456`, which then breaks `$GITHUB_OUTPUT`.
-          PR=$(gh api --paginate --slurp "repos/${REPOSITORY}/commits/${SHA}/pulls" \
-                 --jq "[add[] | select(.state == \"open\" and .head.sha == \"${SHA}\")][0].number // empty")
+          # the head sha is part of the filter.
+          #
+          # `gh` refuses `--slurp` together with `--jq` ("the `--slurp` option is not supported with
+          # `--jq`", measured on the first live run of this workflow), and `--paginate --jq` runs the
+          # filter once **per page**, so the outputs are concatenated. A commit rarely has more than
+          # one associated pull request, but "rarely" is not a format: keep one non-empty line.
+          PR_ALL=$(gh api --paginate "repos/${REPOSITORY}/commits/${SHA}/pulls" \
+                     --jq "[.[] | select(.state == \"open\" and .head.sha == \"${SHA}\")][0].number // empty")
+          PR=$(printf '%s\n' "${PR_ALL}" | awk 'NF{print; exit}')
           if [ -z "${PR}" ]; then
             echo "no open pull request whose head is ${SHA} — nothing to deliver"
             echo "usable=false" >> "$GITHUB_OUTPUT"
