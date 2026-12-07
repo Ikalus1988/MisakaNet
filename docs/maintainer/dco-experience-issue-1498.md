@@ -42,7 +42,7 @@
 
 | 文件 | 行为 |
 |---|---|
-| `.github/workflows/pr-shape-guard.yml:206-214`（`pull_request_target: opened/synchronize/reopened`） | **只 add**：`if (!hasDCO) toAdd.push('needs-dco')`——通过时**不** `toRemove` |
+| 原 `pr-shape-guard.yml` 的 Gate 4（`pull_request_target: opened/synchronize/reopened`；该文件已于 2026-12-07 迁为 `pr-shape.yml` + `pr-shape-notify.yml`） | **只 add**：`if (!hasDCO) toAdd.push('needs-dco')`——通过时**不** `toRemove` |
 | `.github/workflows/pr-quality-gate.yml:71`（`check_run` + `synchronize`） | 只把 `existing.includes('needs-dco')` 当 `ready-to-merge` 的**阻断条件**，自身从不 remove 该标签 |
 | 全仓 grep | **没有任何一处 `removeLabel('needs-dco')`**（含 dco-audit action） |
 
@@ -54,7 +54,7 @@
 |---|---|---|
 | `dco-check.yml` | `git log upstream/main..HEAD`（**含 merge 提交**） | `grep -qi 'Signed-off-by:'` |
 | `.github/actions/dco-audit/action.yml`（pr-checks 用） | `git rev-list --no-merges`（**排除 merge**） | `grep -qE 'Signed-off-by: .* <.*>'` |
-| `pr-shape-guard.yml` Gate 4 | REST `listCommits`（**含 merge 提交**） | `.includes('Signed-off-by:')` |
+| `pr-shape.yml`（原 `pr-shape-guard.yml`）Gate 4 | REST `listCommits`（**含 merge 提交**） | `.includes('Signed-off-by:')` |
 
 贡献者 `git merge main` 产生的**未签名 merge 提交**会在 shape-guard/dco-check 被判失败，而权威 audit 判通过 → 又一个标签误挂来源（#1411/#1400 的 upstream merge 提交恰好都带签，故未触发）。
 
@@ -108,7 +108,7 @@
 - **backfill**：对 3 个开放 PR（#1400/#1411/#1461）与 64 个已合并 PR 用 REST 核对 commits（no-merges）后移除失实 `needs-dco`（开放 PR 可即刻解锁合并；已合并属数据卫生）。→ 一次性脚本 `scripts/dco_label_backfill.py` 或 workflow_dispatch。
 
 ### P1 根治（核心，随 PR 合入）
-1. **`pr-shape-guard.yml` Gate 4**：`hasDCO` 为真时 `toRemove.push('needs-dco')`；commit 范围对齐 dco-audit——跳过 merge 提交（`c.parents.length <= 1` 再判 sign-off）。shape-guard 走 `pull_request_target` + SHELDON_PAT，fork PR 也能写标签 → **自动清除在每次 push 生效**（正是 #1498 诉求）。
+1. **`pr-shape.yml`（原 `pr-shape-guard.yml`）Gate 4**：`hasDCO` 为真时 `toRemove.push('needs-dco')`；commit 范围对齐 dco-audit——跳过 merge 提交（`c.parents.length <= 1` 再判 sign-off）。shape-guard 走 `pull_request_target` + SHELDON_PAT，fork PR 也能写标签 → **自动清除在每次 push 生效**（正是 #1498 诉求）。
 2. **`pr-quality-gate.yml`**：阻断条件从"标签存在"改为"DCO 检查结论"——解析 checkRuns 中 `dco`/`DCO / Signed-off-by` 的 conclusion；`action_required/failure` 才算阻断；另加 `toRemove.push('needs-dco')` 兜底（防 shape-guard 与 quality-gate 并发竞态）。
 3. **评论就地更新**：`dco-audit` 与 pr-checks 报告引入 marker（如 `<!-- misakanet-dco-block -->`），重跑时 updateComment 替代 createComment（shape-guard 失败评论已用此模式，直接复用）。fork PR 上注释/检查创建本就静默失败——在 pr-checks 报告里改为非静默告警或 README 说明。
 
@@ -148,7 +148,7 @@ merged 且仍挂 needs-dco                         64 (15.4%)
   的 PR 并按 commits（no-merges）核对——**移除 102 个失实标签**（3 open：**#1400/#1411/#1461**
   即刻解锁 + 99 closed 数据卫生）；200 个 closed PR 因确有未签名提交而保留标签（语义真实）。
 - **P1 根治**：随 **PR #1502（merged `8cc2967f3`）** 合入——
-  - `pr-shape-guard.yml` Gate 4：每次 push（含 force-push）重扫，全签即 `toRemove needs-dco`；
+  - `pr-shape.yml`（原 `pr-shape-guard.yml`）Gate 4：每次 push（含 force-push）重扫，全签即 `toRemove needs-dco`；
     merge 提交（2+ parents）豁免（与 dco-audit `--no-merges` 对齐）
   - `pr-quality-gate.yml`：`ready-to-merge` 改由 DCO **check run 结论**驱动（`dcoOk`），
     标签仅作无 run 时的兜底；标签生命周期（过清/败加）由 check run 双保险

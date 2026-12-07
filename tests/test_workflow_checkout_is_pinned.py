@@ -80,12 +80,18 @@ def test_the_two_known_pinned_workflows_are_the_only_privileged_ones() -> None:
     job in `pr-checks.yml`, on `pull_request`), and `dco-context-watch.yml` joined it (it watches
     that context through `workflow_run`, and it has no checkout either — it reads check runs through
     the API).
+
+    Two more on 2026-12-07 (#6192), the same trade in the same direction: `pr-shape-guard.yml` left
+    the privileged set (deleted — every privileged run had been `startup_failure` since 2026-12-03)
+    and `pr-shape-notify.yml` joined it. The notifier has **no `actions/checkout`**: it downloads one
+    JSON artifact and applies it as data, so there is no ref that could be pinned to the wrong
+    branch. The verdict itself stayed unprivileged, in `pr-shape.yml` on `pull_request`.
     """
     names = {name for name, _ in _privileged()}
     assert names == {
         "approval-watch.yml", "auto-merge-docs.yml", "auto-merge-sweep.yml", "ci-lesson-search.yml",
         "dco-context-watch.yml", "deploy-freshness.yml", "intake-bot-demo.yml", "pr-merged-thank.yml",
-        "pr-shape-guard.yml", "pr-thank-you.yml", "pr-welcome.yml", "update-badges.yml",
+        "pr-shape-notify.yml", "pr-thank-you.yml", "pr-welcome.yml", "update-badges.yml",
         # Joined 2026-12-06. A merge made by the auto-merge lane produces **no `push` run at all**
         # (measured: the lane's two merges that afternoon have zero workflow runs against their
         # shas, while a human merge in the same window has 42), so these two consumers get a

@@ -259,9 +259,9 @@ The `scripts/heartbeat.sh` script can be wired into cron for periodic health pin
 
 ---
 
-## 6. CI/CD Pipeline (`pr-shape-guard.yml`)
+## 6. CI/CD Pipeline (`pr-shape.yml`)
 
-The PR Shape Guard (`pr-shape-guard.yml`) enforces deployment safety:
+The PR Shape Check (`pr-shape.yml`, job `audit-shape`; delivery in `pr-shape-notify.yml`) enforces deployment safety:
 
 | Check | What It Verifies |
 |-------|-----------------|

@@ -87,28 +87,31 @@ DENY_LABELS = ("do-not-merge", "wip")
 # green (the job only reported a verdict through the API, it never failed). Requiring that one was
 # requiring nothing; this one is the verdict itself.
 #
-# `audit-shape` was removed on 2026-12-06, by decision on #6192, and the omission **expires**:
-# its producer is `pr-shape-guard.yml`, which fires on `pull_request_target` only, and every such
-# run in this repository has been `startup_failure` since 2026-12-03T02:24Z (332/332 measured).
-# A required check whose producer cannot start does not protect anything — it turns the whole lane
-# into `wait` (exit 2), and `wait` is the one verdict that looks like success: green job, green
-# check, no comment. Measured consequence: the lesson batches #6286 and #6314 sat CLEAN and
-# unmergeable while this tuple asked for a check that no run could write.
+# `audit-shape` was removed on 2026-12-06, by decision on #6192, because its producer fired on
+# `pull_request_target` only, and every such run in this repository has been `startup_failure` since
+# 2026-12-03T02:24Z (332/332 measured). A required check whose producer cannot start does not
+# protect anything — it turns the whole lane into `wait` (exit 2), and `wait` is the one verdict that
+# looks like success: green job, green check, no comment. Measured consequence: the lesson batches
+# #6286 and #6314 sat CLEAN and unmergeable while this tuple asked for a check that no run could
+# write.
+#
+# It came back on 2026-12-07 with the producer: `audit-shape` is now the **job name** in
+# `pr-shape.yml`, which runs on `pull_request` and therefore gets its check run attached to the head
+# commit even for a fork (read-only token, no extra write needed — the same mechanism that made
+# `DCO / Signed-off-by` survive this outage). The comment/label half moved to
+# `pr-shape-notify.yml`, which is delivery only and cannot change the verdict.
 #
 # What was NOT traded away, and why this is not "we removed a gate":
 #
-# * The check still exists and still runs the moment its producer is fixed. This tuple is the
-#   *auto-merge* lane's opinion, not the ruleset's required set, so a human-reviewed pull request
-#   is unaffected.
+# * The check still exists and still runs. This tuple is the *auto-merge* lane's opinion, not the
+#   ruleset's required set, so a human-reviewed pull request is unaffected either way.
 # * This lane's own scope rule (`_evaluate_files`) already refuses every path outside `lessons/`
 #   plus an explicit generated-file allowlist. Packaging damage, a root-level solution dump, a new
 #   top-level directory and a README rewrite are all "file(s) outside lessons/" here — the classes
 #   `audit-shape` is best known for are refused one step earlier, by the gate that actually runs.
-# * `tests/test_lesson_pr_mergeable.py::test_audit_shape_is_required_again_once_its_producer_runs`
-#   aborts the omission as soon as `pr-shape-guard.yml` gains a trigger that can start in this
-#   repository. The compensation is pinned to its cause instead of becoming permanent, which is the
-#   failure mode #6192 was open about.
-REQUIRED_CHECKS = ("gate", "provenance", "DCO / Signed-off-by")
+# * `tests/test_lesson_pr_mergeable.py` asserts that the name in this tuple and the producer's job
+#   name are the same string, so the check cannot be retired by renaming one of them.
+REQUIRED_CHECKS = ("gate", "provenance", "DCO / Signed-off-by", "audit-shape")
 # ...plus every matrix leg of the cross-platform test job ("test (os, python)").
 REQUIRED_CHECK_PREFIXES = ("test (",)
 

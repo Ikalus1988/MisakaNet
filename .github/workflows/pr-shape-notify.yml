@@ -1,0 +1,283 @@
+name: PR Shape Notify
+
+# Delivery half of the shape guard: comments and labels, which need a write token that a fork pull
+# request does not have. `pr-shape.yml` produces the verdict; this workflow only applies it.
+#
+# Why a separate workflow instead of two jobs in one file: `workflow_run` runs with the base
+# repository's token and secrets, while `pull_request` runs with the pull request's (read-only for
+# forks). Putting the write half on the read-only event is how it silently stopped working in the
+# first place, and putting the read half on this event is how the guard ended up unable to start at
+# all (#6192).
+#
+# Safety: this workflow never checks out code. It downloads one JSON artifact and treats it as
+# **data**:
+#   * the pull request is resolved from the API by the triggering run's head commit, never from the
+#     artifact — a pull request that rewrites `pr-shape.yml` can write anything into its own plan;
+#   * labels are filtered against literal allowlists below, with a **narrower** list for removals, so
+#     an injected plan cannot strip a maintainer's triage label or add one the guard does not own;
+#   * comment text is a template; only a bounded, sanitized set of findings lines is inserted, with
+#     `@`, links, HTML, fences and `#1234` cross-references neutralised;
+#   * only the newest completed run for a head commit may deliver, because `edited` re-runs the
+#     guard on the **same** sha and an older plan would otherwise overwrite a newer verdict.
+on:
+  workflow_run:
+    workflows: ["PR Shape Check"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "run id of a PR Shape Check run to deliver (the artifact comes from it)"
+        required: true
+        type: string
+
+concurrency:
+  group: pr-shape-notify-${{ github.event.workflow_run.head_sha || inputs.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+  actions: read
+
+jobs:
+  deliver:
+    # Only a run that actually judged something: `cancelled` (superseded), `skipped`, `timed_out`
+    # and `startup_failure` publish no plan worth delivering, and a missing artifact cannot be told
+    # apart from an empty verdict after the fact.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'pull_request' &&
+       contains(fromJSON('["success", "failure"]'), github.event.workflow_run.conclusion))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch the verdict (the triggering run's artifact)
+        id: fetch
+        # A run can complete without an artifact (checkout or API failure upstream), and this action
+        # fails when the named artifact is absent. `continue-on-error` lets the step below say
+        # "nothing to deliver" instead of turning a broken guard into a second, unrelated failure.
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8
+        with:
+          name: pr-shape-plan
+          path: .shape
+          run-id: ${{ github.event.workflow_run.id || inputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Read the plan as data
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ ! -s .shape/plan.json ]; then
+            echo "no plan artifact in that run (upstream failure, or the verdict did not run) — nothing to deliver"
+            echo "usable=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # The artifact was written by a workflow file the pull request can edit, so its *shape* is
+          # checked here, before anything reads a field. A malformed plan is "nothing to deliver",
+          # not a crash in a privileged workflow.
+          if ! jq -e 'type == "object"' .shape/plan.json >/dev/null 2>&1; then
+            echo "plan.json is not a JSON object — refusing to deliver it"
+            echo "usable=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          SHA="${RUN_SHA}"
+          if [ -z "${SHA}" ]; then
+            SHA=$(gh api "repos/${REPOSITORY}/actions/runs/${RUN_ID}" --jq .head_sha)
+          fi
+          # `commits/{sha}/pulls` also answers for pull requests that merely *contain* the commit, so
+          # the head sha is part of the filter. `--slurp` turns the per-page outputs into one array:
+          # without it, `--paginate` runs `--jq` once per page and two matches concatenate into
+          # `123456`, which then breaks `$GITHUB_OUTPUT`.
+          PR=$(gh api --paginate --slurp "repos/${REPOSITORY}/commits/${SHA}/pulls" \
+                 --jq "[add[] | select(.state == \"open\" and .head.sha == \"${SHA}\")][0].number // empty")
+          if [ -z "${PR}" ]; then
+            echo "no open pull request whose head is ${SHA} — nothing to deliver"
+            echo "usable=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # One head commit can have several runs (`edited` does not move the sha). Only the newest
+          # **completed** run may deliver: a plan judged against an older body would overwrite the
+          # newer verdict, and the head-sha check in the delivery step cannot see that difference.
+          WF_ID=$(gh api "repos/${REPOSITORY}/actions/workflows/pr-shape.yml" --jq .id)
+          NEWEST=$(gh api "repos/${REPOSITORY}/actions/workflows/${WF_ID}/runs?head_sha=${SHA}&event=pull_request&per_page=30" \
+                     --jq '[.workflow_runs[] | select(.status == "completed" and (.conclusion == "success" or .conclusion == "failure"))] | max_by(.id) | .id // empty')
+          if [ -n "${NEWEST}" ] && [ "${NEWEST}" != "${RUN_ID}" ]; then
+            echo "run ${RUN_ID} is not the newest completed run for ${SHA} (${NEWEST}) — superseded"
+            echo "usable=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "number=${PR}" >> "$GITHUB_OUTPUT"
+          echo "head_sha=${SHA}" >> "$GITHUB_OUTPUT"
+          echo "usable=true" >> "$GITHUB_OUTPUT"
+
+      # Area labels are path-derived and have no judgement in them; the action is the repository's
+      # single implementation of that rule, and `pr-number` is what lets it work outside a
+      # pull-request event.
+      - name: Area labels (by file path)
+        if: steps.plan.outputs.usable == 'true'
+        uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13  # v7
+        with:
+          repo-token: ${{ secrets.SHELDON_PAT || secrets.GITHUB_TOKEN }}
+          configuration-path: .github/labeler.yml
+          pr-number: ${{ steps.plan.outputs.number }}
+
+      - name: Apply the plan
+        if: steps.plan.outputs.usable == 'true'
+        env:
+          PR_NUMBER: ${{ steps.plan.outputs.number }}
+          PR_HEAD_SHA: ${{ steps.plan.outputs.head_sha }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9
+        with:
+          # A fork's own run carries no secrets, which is why the comment did not land there before;
+          # this workflow runs on the base repository, so the PAT (when configured) is available.
+          github-token: ${{ secrets.SHELDON_PAT || secrets.GITHUB_TOKEN }}
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- misakanet-pr-shape-guard -->';
+            const plan = JSON.parse(fs.readFileSync('.shape/plan.json', 'utf8'));
+
+            const prNumber = Number(process.env.PR_NUMBER);
+            const headSha = process.env.PR_HEAD_SHA;
+            const { data: pr } = await github.rest.pulls.get({
+              owner: context.repo.owner, repo: context.repo.repo, pull_number: prNumber,
+            });
+
+            if (pr.state !== 'open') {
+              core.info(`#${prNumber} is ${pr.state} — nothing to deliver`);
+              return;
+            }
+            if (pr.head && pr.head.sha !== headSha) {
+              core.info(`#${prNumber} moved to ${pr.head.sha} after this run judged ${headSha} — ` +
+                'the verdict is stale and a newer run will deliver its own');
+              return;
+            }
+
+            // ── labels: literal allowlists, because the plan is untrusted ───────────────────────
+            // Adding and removing are separate lists on purpose. The guard only ever removes its own
+            // five mutually-exclusive/DCO labels; a shared list would let an injected plan strip a
+            // maintainer's `needs-human-review` (or relabel a code change as `docs-only`).
+            const ALLOWED_ADD = new Set([
+              'lessons-only', 'needs-human-review', 'tests-only', 'docs-only',
+              'risk:high', 'workflow-change', 'generated-file',
+              'destructive-rewrite', 'shape-risk', 'shape-safe', 'needs-dco',
+            ]);
+            const ALLOWED_REMOVE = new Set([
+              'destructive-rewrite', 'shape-risk', 'shape-safe', 'generated-file', 'needs-dco',
+            ]);
+            const wanted = (arr, allowed) =>
+              [...new Set((Array.isArray(arr) ? arr : []).filter(l => allowed.has(l)))];
+            const toAdd = wanted((plan.labels || {}).add, ALLOWED_ADD);
+            const toRemove = wanted((plan.labels || {}).remove, ALLOWED_REMOVE);
+
+            const existing = new Set((pr.labels || []).map(l => l.name));
+            const add = toAdd.filter(l => !existing.has(l));
+            const remove = toRemove.filter(l => existing.has(l));
+
+            if (add.length > 0) {
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner, repo: context.repo.repo, issue_number: prNumber, labels: add,
+              });
+            }
+            for (const label of remove) {
+              try {
+                await github.rest.issues.removeLabel({
+                  owner: context.repo.owner, repo: context.repo.repo, issue_number: prNumber, name: label,
+                });
+              } catch (e) {
+                // 404 is "the label is already gone", which is the state we wanted. Anything else
+                // (403, 5xx) is a delivery failure and must not be swallowed inside a privileged
+                // workflow — `tests/test_self_running_mechanisms.py` holds this rule.
+                if (e.status !== 404) throw e;
+              }
+            }
+
+            // ── the comment: fixed template, bounded sanitized findings ──────────────────────────
+            const failures = (Array.isArray(plan.failures) ? plan.failures : []).slice(0, 20);
+            if (failures.length === 0) {
+              // Nothing to report. Leave the thread alone so a fixed pull request is not re-commented.
+              return;
+            }
+
+            // Untrusted text is rendered inside a maintainer-voiced comment, so everything that can
+            // carry a reader somewhere (links, images, HTML, cross-references) or open a code block
+            // is neutralised, one line each, bounded length.
+            const oneLine = (text) => {
+              let out = String(text).replace(/[\r\n\u2028\u2029]+/g, ' ');
+              // Nested `[![a](b)](c)` survives a single pass, so link/image syntax is unwrapped
+              // until it stops changing (a small bound; the input is capped anyway).
+              for (let i = 0; i < 5; i++) {
+                const next = out.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1');
+                if (next === out) break;
+                out = next;
+              }
+              return out
+                // A zero-width space after `<` breaks HTML (comments included) while leaving the
+                // visible text intact — `<!-- shape-guard: … -->` still reads correctly.
+                .replace(/</g, '<\u200b')
+                .replace(/https?:\/\//g, (m) => m.slice(0, -2) + '\u200b//')
+                .replace(/@/g, '@\u200b')
+                .replace(/#(?=\d+\b)/g, '#\u200b')
+                .replace(/```|~~~/g, "'''")
+                .slice(0, 300);
+            };
+            const sanitized = failures.map(oneLine);
+            // A line array rather than a template literal: the template's continuation lines would
+            // start at column 0 and end the YAML `script:` block early.
+            const body = [
+              marker,
+              '### ⚠️ PR Shape Guard detected unsafe patch patterns',
+              '',
+              `Hi @${pr.user.login}, thanks for the contribution. This PR is not ready for review because its patch shape looks unsafe.`,
+              '',
+              '**Detected issues:**',
+              '',
+              ...sanitized.map(x => `- ${x}`),
+              '',
+              '---',
+              '',
+              '**How to fix:**',
+              '',
+              'Please recreate or rebase the PR from `main` with a clean, minimal patch:',
+              '',
+              '- edit the intended file directly',
+              '- do not create files like `README.md ---`',
+              '- do not paste markdown diff blocks into source files',
+              '- do not replace the whole README or core source file',
+              '- keep one issue per PR',
+              '',
+              'Thanks — happy to review a corrected PR.',
+            ].join('\n');
+
+            const comments = await github.paginate(github.rest.issues.listComments,
+              { owner: context.repo.owner, repo: context.repo.repo, issue_number: prNumber, per_page: 100 });
+
+            // Only rewrite a comment this token itself wrote. A comment is matched by its marker, and
+            // anyone can put that marker in their own comment; editing theirs would put the bot's
+            // words in a stranger's mouth.
+            // Installation tokens may not answer this; `null` falls back to the Bot flag below.
+            const auth = await github.rest.users.getAuthenticated().catch(() => null);
+            const selfLogin = auth && auth.data ? auth.data.login : null;
+            const old = comments.find(c => {
+              if (!c.body || !c.body.includes(marker)) return false;
+              const user = c.user || {};
+              // Without an identity from the token, only the Actions bot owns the comment we may
+              // rewrite — not every account GitHub labels `Bot`.
+              return selfLogin ? user.login === selfLogin : user.login === 'github-actions[bot]';
+            });
+
+            if (old) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner, repo: context.repo.repo, comment_id: old.id, body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner, repo: context.repo.repo, issue_number: prNumber, body,
+              });
+            }

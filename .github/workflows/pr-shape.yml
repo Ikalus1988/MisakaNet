@@ -1,48 +1,82 @@
-name: PR Shape Guard
+name: PR Shape Check
 
+# The PR-shape verdict, published where a pull request head can still receive it.
+#
+# This file replaced `pr-shape-guard.yml` on 2026-12-07 (issue #6192). The old one fired only on the
+# privileged pull-request event whose name ends in `_target`, and every such run in this repository
+# has been `startup_failure` since 2026-12-03T02:24Z (332/332 measured, then still failing on
+# 2026-12-07) — zero jobs, no log, no annotation. So the guard's verdict had not been published for
+# five days, and the auto-merge lane (which needs a check named `audit-shape` on the head commit)
+# only ever saw it as *absent*.
+#
+# Two things are deliberately separate, because they need different tokens:
+#
+#   1. **this file — the verdict.** It runs on `pull_request`, executes no pull-request code, and
+#      writes nothing. GitHub creates the check run for a job and attaches it to the head commit,
+#      so a job named `audit-shape` reports it even for a fork pull request (whose `GITHUB_TOKEN` is
+#      read-only). Same mechanism `pr-checks.yml` uses for `DCO / Signed-off-by`.
+#   2. **`pr-shape-notify.yml` — the delivery.** Comments and labels need a write token, which a fork
+#      pull request does not have. It runs after this workflow completes, on the default branch, and
+#      reads this run's artifact as **data**. It never checks out code.
+#
+# The honest trade-off, stated rather than implied: `pull_request` takes the workflow file from the
+# pull request, so a contribution could weaken this guard for itself. That was already true of the
+# `gate` this lane depends on, and it is not a ruleset requirement — the lane's own path rule
+# (`scripts/lesson_pr_mergeable.py::_evaluate_files`) refuses everything outside `lessons/`, which
+# is where most of these shape rules would have fired. The alternative was an event that cannot
+# start, which protects nothing at all.
 on:
-  pull_request_target:
-    # `edited` is what makes the declared-rewrite marker usable: a contributor learns about the rule
-    # from a failed run, adds the line to the PR body, and the guard re-evaluates without a push.
+  pull_request:
+    # `edited` is what keeps the declared-rewrite marker usable: a contributor learns about the rule
+    # from a failed run, adds the marker to the PR body, and the guard re-evaluates without a push.
     types: [opened, synchronize, reopened, edited]
+
+# One verdict per pull request at a time, and **no cancellation**. `edited` re-runs the guard on the
+# same head sha; cancelling that run would publish a `cancelled` check run on the head, which the
+# merge lane reads as a red check and refuses over — and it would do so for an edit that is usually
+# the contributor *fixing* what the guard complained about. A queued run cancelled by a newer one
+# leaves no check run at all, which the lane reads as "not yet" and waits for.
+#
+# Stale delivery is handled where it can be seen: `pr-shape-notify.yml` only delivers the newest
+# completed run for a head commit.
+concurrency:
+  group: pr-shape-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
-  pull-requests: read
-  issues: write
 
 jobs:
   audit-shape:
+    # The job's **name** is the check context the auto-merge lane requires. Anything that renames it
+    # must rename `REQUIRED_CHECKS` in `scripts/lesson_pr_mergeable.py` in the same commit;
+    # `tests/test_lesson_pr_mergeable.py` asserts the two spellings agree.
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
-      - name: Area labels (by file path)
-        uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13  # v7
-        with:
-          repo-token: ${{ secrets.SHELDON_PAT || secrets.GITHUB_TOKEN }}
-          configuration-path: .github/labeler.yml
-
       # ── the tested half of this guard ────────────────────────────────────────────────────────────
       #
-      # The JS block below reports shapes it can see in the file list. Three defects from #2066 and the
-      # 2026-09-26/27 triage need more than a file list (a base/head `pyproject.toml` comparison, the
-      # body of the *claimed* issue), and they are the ones that cost the most review time: three
-      # template-only bounty PRs, a root `ai_solution.py` answering a different issue than the one it
-      # claimed, `solutions/issue_2283_solution.ts`, and a `pyproject.toml` rewrite that dropped
-      # `[build-system]` and `[project]`. They live in `scripts/pr_shape_guard.py` as pure functions so
-      # they can be tested (`tests/test_pr_shape_guard.py`) instead of argued about.
+      # The JS block below reports shapes it can see in the file list. Three defects from #2066 and
+      # the 2026-09-26/27 triage need more than a file list (a base/head `pyproject.toml`
+      # comparison, the body of the *claimed* issue), and they are the ones that cost the most
+      # review time: three template-only bounty PRs, a root `ai_solution.py` answering a different
+      # issue than the one it claimed, `solutions/issue_2283_solution.ts`, and a `pyproject.toml`
+      # rewrite that dropped `[build-system]` and `[project]`. They live in
+      # `scripts/pr_shape_guard.py` as pure functions so they can be tested
+      # (`tests/test_pr_shape_guard.py`) instead of argued about.
       #
-      # Checkout is the **base** (the default for `pull_request_target`): the PR's code is never
-      # executed, only its file *names* and texts are passed in as data.
+      # Checkout is the **base** commit: the pull request's code is never executed, only its file
+      # *names* and texts are passed in as data.
       - name: Check out the trusted base
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
 
       - name: Shape predicates (pure, tested)
         id: predicates
         env:
-          GH_TOKEN: ${{ secrets.SHELDON_PAT || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -52,12 +86,23 @@ jobs:
             --jq '.[].filename' > /tmp/changed-files.txt || : > /tmp/changed-files.txt
           gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}" --jq '.title + "\n" + (.body // "")' \
             > /tmp/pr-text.txt || : > /tmp/pr-text.txt
-          # The base's file is on HEAD (this checkout is the base); the PR's must come from the PR ref.
-          # Fetching a ref and reading one blob is *data*: `pull_request_target` never executes the PR's
-          # code, which is why the comparison is safe here and why the script itself takes texts.
+          # The base's file is on disk (this checkout is the base). The pull request's is one blob:
+          # fetch the pull ref and read that one file. Both are *data*; this workflow never executes
+          # the pull request's code. The comparison only matters when `pyproject.toml` changed, so
+          # it is only fetched then — and a failed fetch leaves the file **absent**, never a
+          # half-written one. (A redirect of `gh api` would write the JSON error body on 404/403,
+          # which the predicates read as a file without `[build-system]`: a false "packaging damage"
+          # on every pull request that never touched it.)
           git show "${BASE_SHA}:pyproject.toml" > /tmp/base-pyproject.toml 2>/dev/null || true
-          git fetch --no-tags origin "pull/${PR_NUMBER}/head:refs/remotes/origin/pr-${PR_NUMBER}" >/dev/null 2>&1 || true
-          git show "refs/remotes/origin/pr-${PR_NUMBER}:pyproject.toml" > /tmp/head-pyproject.toml 2>/dev/null || true
+          if grep -qx 'pyproject.toml' /tmp/changed-files.txt; then
+            if git fetch --no-tags --depth=1 origin "pull/${PR_NUMBER}/head" >/dev/null 2>&1; then
+              # A *deleted* pyproject.toml must still reach the comparison as an empty file:
+              # "cannot read the pull request's file" and "the pull request removed it" are
+              # different answers, and only the predicates know which one is a finding.
+              git show FETCH_HEAD:pyproject.toml > /tmp/head-pyproject.toml 2>/dev/null \
+                || : > /tmp/head-pyproject.toml
+            fi
+          fi
           # The base branch's top-level directories. Read out of the trusted base checkout that is
           # already on disk, so the list of what the repository has cannot go stale — a constant in
           # the guard would be a list that rots the first time the repository gains a directory.
@@ -80,20 +125,24 @@ jobs:
                   out[str(n)] = body
           print(json.dumps(out))
           PYEOF
+          mkdir -p .shape
           python3 scripts/pr_shape_guard.py --changed-files /tmp/changed-files.txt \
             --pr-body /tmp/pr-text.txt --base-pyproject /tmp/base-pyproject.toml \
             --head-pyproject /tmp/head-pyproject.toml --issue-bodies /tmp/issue-bodies.json \
             --repo-dirs /tmp/repo-dirs.txt \
-            > findings.json || echo '[]' > findings.json
+            > .shape/findings.json || echo '[]' > .shape/findings.json
 
-      - name: Shape guard + auto-label
-        if: always()
+      - name: Judge (no writes — delivery is the next workflow)
+        id: judge
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9
         with:
-          github-token: ${{ secrets.SHELDON_PAT || secrets.GITHUB_TOKEN }}
+          github-token: ${{ github.token }}
           script: |
+            const fs = require('fs');
             const marker = '<!-- misakanet-pr-shape-guard -->';
             const pr = context.payload.pull_request;
+            const out = '.shape';
+            fs.mkdirSync(out, { recursive: true });
 
             // A declared whole-file rewrite. Rule 2 below is a *heuristic* for "the body was replaced
             // rather than edited", and it fires on the legitimate case too: a PR whose whole purpose is
@@ -121,7 +170,7 @@ jobs:
             // in so one comment and one check report everything. A missing or unreadable file must never
             // be a failure of its own — the guard reports shapes, it does not police itself.
             try {
-              const extra = JSON.parse(require('fs').readFileSync('findings.json', 'utf8'));
+              const extra = JSON.parse(fs.readFileSync(`${out}/findings.json`, 'utf8'));
               if (Array.isArray(extra)) failures.push(...extra);
             } catch (e) {
               core.info(`shape predicates produced no findings file: ${e.message}`);
@@ -196,63 +245,8 @@ jobs:
               failures.push('**范围越权**: PR 声明为 docs-only/docs，但实际修改了代码文件。');
             }
 
-            // Post shape guard comment if failures
-            if (failures.length > 0) {
-              const body = `${marker}
-            ### ⚠️ PR Shape Guard detected unsafe patch patterns
-
-            Hi @${pr.user.login}, thanks for the contribution. This PR is not ready for review because its patch shape looks unsafe.
-
-            **Detected issues:**
-
-            ${failures.map(x => `- ${x}`).join('\n')}
-
-            ---
-
-            **How to fix:**
-
-            Please recreate or rebase the PR from \`main\` with a clean, minimal patch:
-
-            - edit the intended file directly
-            - do not create files like \`README.md ---\`
-            - do not paste markdown diff blocks into source files
-            - do not replace the whole README or core source file
-            - keep one issue per PR
-
-            Thanks — happy to review a corrected PR.
-            `;
-
-              const comments = await github.paginate(
-                github.rest.issues.listComments,
-                {
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  issue_number: pr.number,
-                  per_page: 100,
-                }
-              );
-
-              const old = comments.find(c => c.body && c.body.includes(marker));
-
-              if (old) {
-                await github.rest.issues.updateComment({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  comment_id: old.id,
-                  body,
-                });
-              } else {
-                await github.rest.issues.createComment({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  issue_number: pr.number,
-                  body,
-                });
-              }
-            }
-
             // ═══════════════════════════════════════════
-            // AUTO-LABEL (scope / risk / shape / quality)
+            // AUTO-LABEL PLAN (applied by pr-shape-notify.yml)
             // ═══════════════════════════════════════════
 
             const toAdd = [];
@@ -322,31 +316,25 @@ jobs:
               toRemove.push('needs-dco');
             }
 
-            // ── Apply labels ──
-            const existing = pr.labels.map(l => l.name);
-            const uniqueAdd = [...new Set(toAdd)].filter(l => !existing.includes(l));
-            const uniqueRemove = [...new Set(toRemove)].filter(l => existing.includes(l));
-
-            if (uniqueAdd.length > 0) {
-              await github.rest.issues.addLabels({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: pr.number,
-                labels: uniqueAdd,
-              });
-            }
-
-            for (const label of uniqueRemove) {
-              try {
-                await github.rest.issues.removeLabel({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  issue_number: pr.number,
-                  name: label,
-                });
-              } catch (e) { /* label may not exist on this PR */ }
-            }
+            const plan = {
+              pr: pr.number,
+              head_sha: (context.payload.pull_request.head || {}).sha || null,
+              author: pr.user.login,
+              labels: { add: [...new Set(toAdd)], remove: [...new Set(toRemove)] },
+              failures,
+            };
+            fs.writeFileSync(`${out}/plan.json`, JSON.stringify(plan, null, 2));
 
             if (failures.length > 0) {
-              core.setFailed('PR Shape Guard failed.');
+              core.setFailed(`PR Shape Guard failed: ${failures.length} finding(s).`);
             }
+
+      - name: Upload the verdict for the delivery workflow
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: pr-shape-plan
+          path: .shape/plan.json
+          # `warn`, not `error`: a checkout or API failure upstream can remove the plan, and a
+          # second failure here would point at the artifact instead of at the thing that broke.
+          if-no-files-found: warn
