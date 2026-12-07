@@ -43,7 +43,9 @@ on:
       # The DCO context is the job name of the `DCO / Signed-off-by` job in the auditor workflow
       # since 2026-12-04 (it used to be the `DCO Check` workflow, which was deleted).
       - Misaka Network Agent Auditor
-      - PR Shape Guard
+      # Renamed 2026-12-07 when the guard moved to `pull_request` (#6192): the job name
+      # `audit-shape` is what the decider requires, and this is the workflow that publishes it.
+      - PR Shape Check
       - Cross-Platform Tests
     types: [completed]
 
@@ -60,7 +62,15 @@ jobs:
   sweep:
     # A `workflow_run` from a push to `main` is not a question about a pull request. Only PR-initiated
     # runs wake the sweep; the schedule covers everything else.
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request'
+    #
+    # A **cancelled** run is not a verdict either (#6192, 2026-12-07): a superseded `PR Shape Check`
+    # writes a `cancelled` check run on the head, and waking the decider at that instant would read it
+    # as a red required check and refuse the pull request — for a run that was replaced, not judged.
+    # The run that replaced it wakes the sweep when it completes.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.conclusion != 'cancelled')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

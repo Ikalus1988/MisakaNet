@@ -9,8 +9,8 @@ and each cost a human reply. A predicate that decides "this is a template dump, 
 cheap, checkable, and does not need judgement — so it belongs in code, not in a review queue.
 
 Deliberately **pure**: every function takes data (file names, file texts, issue bodies) and returns
-findings. No network, no git, no globals — because the caller is a `pull_request_target` workflow that
-must never check out the PR's code (`.github/workflows/pr-shape-guard.yml` checks out the *base* and
+findings. No network, no git, no globals — because the caller is a `pull_request` workflow that
+must never check out the PR's code (`.github/workflows/pr-shape.yml` checks out the *base commit* and
 passes this module the PR's file *names*, which are data, not code).
 
 Nothing here closes a pull request. It reports; a human decides.

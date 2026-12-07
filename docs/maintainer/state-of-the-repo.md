@@ -75,7 +75,7 @@
 PR / issue 事件上自己动的：`auto-merge-docs.yml`（`pull_request_target` + 标签驱动的合并）、
 `auto-merge-lessons.yml`（`pull_request` + 标签，判定逻辑在 `scripts/lesson_pr_mergeable.py`）、
 `pr-audit-watch.yml`、`intake-auto-review.yml`、`issue-intake-triage.yml`、`claim-enforcer.yml`、
-`newbie-welcome.yml`、`pr-shape-guard.yml` 等。
+`newbie-welcome.yml`、`pr-shape-notify.yml` 等。
 
 按量级感受一下：**最近 8 天（`created>=2026-09-15`）有 33,094 次 workflow run**，约 4,100 次/天。
 
@@ -109,10 +109,11 @@ PR / issue 事件上自己动的：`auto-merge-docs.yml`（`pull_request_target`
 ### 1.3 走 owner PAT 的那条链
 
 **6 个 workflow** 读仓库级 secret `SHELDON_PAT`：`auto-merge-docs.yml` · `auto-sync-prs.yml` ·
-`misakanet-publish.yml` · `pr-checks.yml` · `pr-shape-guard.yml` · `release-please.yml`。
+`misakanet-publish.yml` · `pr-checks.yml` · `pr-shape-notify.yml` · `release-please.yml`。
 （名字是公开的——它写在公开的 workflow 文件里，也在 `credentials-and-environments.md` 的表里；
-值不在仓库里。）此外 **5 个 workflow** 用 `pull_request_target`：`auto-merge-docs.yml` ·
-`pr-merged-thank.yml` · `pr-shape-guard.yml` · `pr-thank-you.yml` · `pr-welcome.yml`。
+值不在仓库里。）此外 **4 个 workflow** 用 `pull_request_target`：`auto-merge-docs.yml` ·
+`pr-merged-thank.yml` · `pr-thank-you.yml` · `pr-welcome.yml`。（`pr-shape.yml` 于 2026-12-07 迁到
+`pull_request`，交付那一半在 `pr-shape-notify.yml`，用 `workflow_run`。）
 
 ### 1.4 这造成的失效模式（点名，不是泛泛而谈）
 
@@ -194,7 +195,7 @@ $ curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" \
 | 门禁 | 工作流 | 跑什么 |
 |---|---|---|
 | ~~`audit`~~ → 见 §2.1 | `pr-checks.yml`（"Misaka Network Agent Auditor"） | **2026-09-27 起为必需检查**：全量测试 + DCO 审计 + secret 扫描 + lesson schema + verdict |
-| `audit-shape` | `pr-shape-guard.yml` | 把 diff/markdown 粘进源码、改动越出标题范围 |
+| `audit-shape` | `pr-shape.yml`（交付：`pr-shape-notify.yml`） | 把 diff/markdown 粘进源码、改动越出标题范围 |
 | `lesson-gate` | `lesson-gate.yml` | frontmatter 必填字段、标题重复、domain 白名单 |
 | `lesson-security` | `lesson-security.yml` | lesson 里的危险命令、注入扫描 |
 | `unit` / `e2e` | `misakanet-setup-ci.yml` | 安装器单测 + 打包产物 e2e（`--inject` 必须让它变红） |

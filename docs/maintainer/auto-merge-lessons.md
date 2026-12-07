@@ -73,7 +73,7 @@ run 44714007969 结论 `skipped`、零个 step）。所以那个守卫现在写�
 但一个变绿的批次可能等上几小时，而入库队列以小时计。
 所以扫尾器现在**也在“问题变得可回答的那一刻”醒来**：`workflow_run: types: [completed]`，
 `workflows:` 只列那五个产生必需检查的工作流（`Lesson Quality Gate` / `Provenance Gate` /
-`DCO Check` / `PR Shape Guard` / `Cross-Platform Tests`）。
+`Misaka Network Agent Auditor` 里的 `DCO / Signed-off-by` job / `PR Shape Check` / `Cross-Platform Tests`）。
 
 为什么是名单而不是 `check_suite` 或“任何 workflow”：
 
@@ -126,20 +126,31 @@ run 44714007969 结论 `skipped`、零个 step）。所以那个守卫现在写�
 - `DCO / Signed-off-by`（`pr-checks.yml` 里同名 job——GitHub 自己写这条 check run；**不是**旧的 `dco`，那个是已删工作流的 *job id*，永远是绿的）
 - 所有名字以 `test (` 开头的矩阵分片（Cross-Platform Tests）
 
-`audit-shape`（PR Shape Guard）不在这个清单里，**2026-12-06 按 #6192 的决定移除**，理由是它的生产者的**唯一触发**
-是 `pull_request_target`，而本仓自 2026-12-03T02:24Z 起这类运行全部 `startup_failure`（实测 332/332）。
-一条永远不会出现的必需检查不会保护任何东西，它只会让整条通道变成 `wait`（exit 2）——而 `wait` 是唯一
-看起来像成功的档位：job 绿、check 绿、PR 上只有一个永远 pending 的格子。实测后果：#6286 / #6314 都是
-`CLEAN` 却合不了。
+- `audit-shape`（PR Shape Check：`pr-shape.yml` 里同名 job）
+
+`audit-shape` **在 2026-12-06 被移除过、2026-12-07 又回来了**，两次都是同一个原因的两面：一条必需检查
+只有在它的生产者能产生 check run 时才有意义。旧生产者 `pr-shape-guard.yml` 的唯一触发是 `pull_request_target`，
+本仓自 2026-12-03T02:24Z 起这类运行全部 `startup_failure`（实测 332/332），于是这条检查永远 `absent`，
+整条通道变成 `wait`（exit 2）——唯一看起来像成功的档位：job 绿、check 绿、PR 上只有一个永远 pending 的格子。
+实测后果：#6286 / #6314 都是 `CLEAN` 却合不了。
+
+现在新生产者跑在 `pull_request` 上，**job 的名字就是 check 的名字**，GitHub 自己把 check run 挂到 head commit，
+fork PR 的只读 token 也够用（与 `DCO / Signed-off-by` 同一机制）。评论/打标需要写 token，那一半在
+`pr-shape-notify.yml`（`workflow_run`），它只应用裁决工件、**不重算裁决**——两个判决器会互相漂移，这是
+这个仓库反复付过学费的形态。
 
 **这条只是通道自己的清单，不是规则集的必需集合**，所以人工审阅的 PR 不受影响；而且这条通道自己的范围规则
 （`_evaluate_files`）本来就拒绝 `lessons/` 之外的一切路径（打包破坏、根目录 solution 转储、新顶层目录、
 README 整文重写都属于「file(s) outside lessons/」），`audit-shape` 最出名的几类在更前面一步就被拒了。
 
-**这个豁免会自己过期**：`tests/test_lesson_pr_mergeable.py::test_audit_shape_is_required_again_once_its_producer_runs`
-在 `pr-shape-guard.yml` 获得一个在本仓能启动的触发器的**那一刻**把这条检查要求加回来，两个方向都会红。
+**一处人为代价**：`pull_request` 上的 fork PR 受 GitHub 的「首次贡献者需批准」设置约束，未批准时
+`audit-shape` 是 `absent` —— 通道会 `wait` 并（按下面的规则）留一条说明缺口的评论，不会误合。旧的特权事件
+不受这条限制，但它在本仓一次也启动不了；审批一分钟，静默五天，后者才是实际发生的那个。
 
-**"缺失"与"没上报"的区别（重要）**：`gate` / `provenance` / `DCO / Signed-off-by` 这三个名字是**写死**的，
+**配对关系由测试钉住**：`tests/test_lesson_pr_mergeable.py` 断言元组里的名字与 `pr-shape.yml` 的 job 名是同一个
+字符串，且那个工作流只在能挂到 PR head 的事件上跑——改名或换事件都会红。
+
+**"缺失"与"没上报"的区别（重要）**：`gate` / `provenance` / `DCO / Signed-off-by` / `audit-shape` 这几个名字是**写死**的，
 缺一个就 `wait`（不合并；缺失时用 `<!-- auto-merge-lessons -->` 评论一次并持续更新，正在跑则不评论）；而 `test (…)` 分片是把**当前上报了的**名字全部要求为 `success`——
 **某个分片整个没跑，这里是看不见的**（分片数量写在 `ci-cross-platform.yml` 里，不在这条通道的输入里）。
 `skipped` / `neutral` 这类"跑了但没通过"的结论按 `refuse` 处理（比分支保护更严）。
@@ -182,7 +193,7 @@ README 整文重写都属于「file(s) outside lessons/」），`audit-shape` �
 python3 scripts/lesson_pr_mergeable.py --json '{
   "files":["lessons/contrib/x.md"], "file_stats":{"lessons/contrib/x.md":[58,0]},
   "checks":{"gate":"success","provenance":"success","DCO / Signed-off-by":"success",
-            "test (ubuntu-latest, 3.12)":"success"},
+            "audit-shape":"success","test (ubuntu-latest, 3.12)":"success"},
   "labels":["auto-merge-lesson"], "draft":false, "review_state":"APPROVED"}'
 ```
 

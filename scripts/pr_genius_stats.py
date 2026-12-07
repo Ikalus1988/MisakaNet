@@ -24,7 +24,7 @@ DEFAULT_REPO = "Ikalus1988/MisakaNet"
 PR_GENIUS_WORKFLOW_FILENAMES = {
     "pr-quality-gate.yml",
     "pr-genius-check.yml",
-    "pr-shape-guard.yml",
+    "pr-shape.yml",
 }
 
 

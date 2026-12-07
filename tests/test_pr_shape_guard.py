@@ -297,12 +297,22 @@ def test_the_cli_prints_json_for_the_workflow(tmp_path):
 
 
 def test_the_workflow_runs_this_module_and_merges_its_findings():
-    """A predicate nobody runs is a comment. The wiring is asserted, not remembered."""
-    text = (REPO / ".github" / "workflows" / "pr-shape-guard.yml").read_text(encoding="utf-8")
+    """A predicate nobody runs is a comment. The wiring is asserted, not remembered.
+
+    The producer moved on 2026-12-07 (#6192) from the privileged pull-request event to
+    `pull_request` + base-commit checkout: it must still run this module, still collect
+    `findings.json`, and still never execute the pull request's code — that last property is now a
+    property of the `ref:` it checks out, not of the event.
+    """
+    text = (REPO / ".github" / "workflows" / "pr-shape.yml").read_text(encoding="utf-8")
     assert "scripts/pr_shape_guard.py" in text, "the workflow does not run the predicates"
     assert "findings.json" in text, "the workflow does not collect the predicate output"
-    assert "pull_request_target" in text, (
-        "the guard must run on the trusted base, never checking out the PR's code"
+    assert "ref: ${{ github.event.pull_request.base.sha }}" in text, (
+        "the guard must check out the trusted base commit, never the pull request's code"
+    )
+    assert not [line for line in text.splitlines()
+                if line.strip().startswith("ref:") and "head" in line], (
+        "a checkout of the pull request head would execute code the guard is judging"
     )
 
 
@@ -350,7 +360,7 @@ def test_an_internal_artifact_is_flagged():
 
 def test_a_dot_directory_the_repository_has_is_left_alone():
     """The negative half: `.github/` is the repository's own, so a workflow file is not an artifact."""
-    assert internal_artifact([".github/workflows/pr-shape-guard.yml"], REPO_DIRS) == []
+    assert internal_artifact([".github/workflows/pr-shape.yml"], REPO_DIRS) == []
     assert internal_artifact([".claude-plugin/plugin.json"], REPO_DIRS) == []
     # A dot-*file* at the root is not a directory and cannot hold scratch.
     assert internal_artifact([".gitignore", ".gitleaks.toml"], REPO_DIRS) == []

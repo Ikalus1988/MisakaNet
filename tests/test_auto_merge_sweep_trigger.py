@@ -76,12 +76,9 @@ def test_the_list_covers_the_required_checks():
         "gate": "Lesson Quality Gate",
         "provenance": "Provenance Gate",
         "DCO / Signed-off-by": "Misaka Network Agent Auditor",
-        # Still listed here as documentation of who *would* produce it, but not required any more:
-        # `audit-shape` left `REQUIRED_CHECKS` on 2026-12-06 because `PR Shape Guard` fires only on
-        # `pull_request_target` and has not started a run since 2026-12-03 (#6192). The loop below
-        # only walks `REQUIRED_CHECKS`, so this entry is not asserted to be in the wake-up list —
-        # and `tests/test_lesson_pr_mergeable.py` re-adds the requirement the moment that changes.
-        "audit-shape": "PR Shape Guard",
+        # Back in the list on 2026-12-07 (#6192): the producer moved off the event that had not
+        # started since 2026-12-03, so this check now really does gate the lane again.
+        "audit-shape": "PR Shape Check",
     }
     for check in lpm.REQUIRED_CHECKS:
         assert check in producers, (

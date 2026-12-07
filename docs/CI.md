@@ -11,7 +11,7 @@
 > 许多 workflow 是机器人/数据管道，失败常在外部依赖（D1、registry、配额）。
 
 
-## 质量门禁（27）
+## 质量门禁（28）
 
 | workflow | 用途 | 触发 | 定时 |
 |---|---|---|---|
@@ -37,7 +37,8 @@
 | `pr-genius-check.yml` | PR Genius Check | PR |  |
 | `pr-quality-gate.yml` | PR Quality Gate | PR |  |
 | `provenance-gate.yml` | Provenance Gate（溯源矩阵完整性）| PR, 定时, 手动 | `17 6 * * 1` |
-| `pr-shape-guard.yml` | PR Shape Guard | PR(目标) |  |
+| `pr-shape.yml` | PR Shape Check（`audit-shape` job：裁决，PR 事件 + base 提交检出；评论/打标由下面那个 `workflow_run` 交付）| PR |  |
+| `pr-shape-notify.yml` | PR Shape Notify（把上面那条 run 的 plan 工件当数据：仅按白名单打标、发模板评论；**不重算裁决**）| run后(PR Shape Check), 手动 |  |
 | `portfolio-drift-watch.yml` | Portfolio Drift Watch（站点与 Profile README 引用的语料数字与实际数量对齐；三种判决 consistent / drift / could not answer，最后一种才算红）| 定时, 手动 | `53 4 * * *` |
 | `approval-watch.yml` | Approval Watch | 定时, 手动 | `17,47 * * * *` —— 列出 `status: waiting` 的 run，维护一个跟踪 issue；**永不审批**（`tests/test_approval_watch.py` 断言它不含任何审批调用） |
 | `dco-context-watch.yml` | DCO Missing Context Watch（监控：head commit 上**根本没有** `DCO / Signed-off-by` check run 的开放 PR 超过 1 小时 → 摘要 + 注解 + 一个跟踪 issue。**不再补发**——补发路径已失效：dispatch 出来的 job 的 check run 落在 dispatch 的 ref 上，补不到 PR 的 head）| 定时, 手动, run后+types | `17,47 * * * *` —— 旧的 `reconcile-dco.yml` 是「每 30 分钟补发一次」，实测它 8–22 小时才跑一次且会整段丢窗口，而且它补的是症状不是根因；现在它只负责**看见**缺报 |
@@ -157,7 +158,7 @@
 |---|---|---|
 | DCO Check 红 | commit 缺 `Signed-off-by` | `git commit --amend -s`；或在 PR 评论发 `/fix-dco`（`fix-dco.yml`） |
 | lesson-gate / lesson-quality 红 | lesson 命名/结构/质量不达标 | 本地 `python3 scripts/check_lesson_quality.py` 与 `python3 scripts/validate_lessons.py` 复现后修改 |
-| pr-shape-guard 红 | PR 改动形状/单次意图不合规 | 读 guard 输出；保持 PR 单主题、避免大杂烩提交 |
+| `audit-shape` 红（`PR Shape Check`）| PR 改动形状/单次意图不合规 | 读 `audit-shape` 那一步的 findings；保持 PR 单主题、避免大杂烩提交。评论/标签由 `pr-shape-notify` 交付，它红只说明通报没送到 |
 | lesson-security 红 | lesson 内含疑似密钥/危险模式 | 本地 `gitleaks git --pre-commit --config .gitleaks.toml` 复现；参考 `docs/cloudflare-waf/` 与 SECURITY.md |
 | Secret Scan (gitleaks) 红 | 全树里出现了凭据形状的字符串（不是 `workers/`·`docs/`·`lessons/` 那六个目录，而是**整棵树**） | 本地用同一份配置复现：`gitleaks dir . --config .gitleaks.toml --redact -v`。**先判断它是不是真的**：多数命中是测试夹具或公共数据（EVM 地址、词表里的 slug）。修法优先级：把合成 token 拆开拼（`"ghp_" + "A" * 36`）> 在 `.gitleaks.toml` 加**值形状**正则。**不要**加 `paths` 条目——那是整目录豁免，`tests/test_gitleaks_runs_in_ci.py` 会阻止它 |
 | CodeQL 红 | 静态分析告警（security-extended） | 看告警路径；.github/codeql/codeql-config.yml 记录了已知误报与排除理由 |
