@@ -12,107 +12,249 @@ invisible to search forever. So both directions of a mistake are expensive:
 
 The rule is not restated here. The test checks that the script *cannot disagree* with the sync: it
 must call `extract_answer`, the same function the sync uses, rather than looking for markers itself.
+
+Two properties are pinned because getting them wrong is silent
+--------------------------------------------------------------
+**The read is REST, never GraphQL-with-comments.** Asking GraphQL for `comments` on 500 issues
+returns `HTTP 502` at this repository's size (measured 2026-12-07, reproduced outside CI), and this
+step runs *first* in `sync-question-answers.yml` — so the delivery step after it never ran and eight
+scheduled runs in a row failed here (11-28 … 12-06). The test asserts that `candidates()` never goes
+through `gh_json` at all: the moment it does, the 502 can come back and every other test here would
+stay green.
+
+**Issues with no comments are skipped before any thread request.** A REST issue carries
+`comments: N`. Without that filter, unlabelled-and-unanswerable issues sit at the head of every run
+and the per-run cap starves everything behind them — a review found exactly that in the first
+version of this fix.
 """
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 
 import backfill_answered_labels as backfill  # noqa: E402
+import sync_answered_questions as sync  # noqa: E402
+
+ANSWER = {"body": "<!-- misakanet-answer -->\nUse the header form.", "created_at": "2026-10-02T00:00:00Z",
+          "id": 1, "user": {"login": "Ikalus1988"}, "author_association": "OWNER"}
+BOT = {"body": "<!-- misakanet-intake-triage -->\nTriaged.", "created_at": "2026-10-01T00:00:00Z",
+       "id": 2, "user": {"login": "github-actions[bot]"}}
+PLAIN = {"body": "thanks for reporting", "created_at": "2026-10-01T00:00:00Z",
+         "id": 3, "user": {"login": "someone"}}
 
 
-def issue(number, labels, comments):
-    return {"number": number, "title": f"issue {number}", "closedAt": "2026-10-01T00:00:00Z",
-            "labels": [{"name": n} for n in labels], "comments": comments}
+def issue(number, labels, comments=(), state="closed", comments_count=None):
+    return {"number": number, "title": f"issue {number}", "state": state,
+            "closed_at": "2026-10-01T00:00:00Z" if state == "closed" else None,
+            "labels": [{"name": name} for name in labels],
+            "comments": len(comments) if comments_count is None else comments_count,
+            "_thread": list(comments)}
 
 
-ANSWER = {"body": "<!-- misakanet-answer -->\nUse the header form.", "createdAt": "2026-10-02T00:00:00Z", "id": 1}
-BOT = {"body": "<!-- misakanet-intake-triage -->\nTriaged.", "createdAt": "2026-10-01T00:00:00Z", "id": 2}
-PLAIN = {"body": "thanks for reporting", "createdAt": "2026-10-01T00:00:00Z", "id": 3}
+def wire(monkeypatch, issues):
+    """Stub the sync's two readers; `candidates()` must not need anything else."""
+    by_number = {int(i["number"]): i["_thread"] for i in issues}
+    monkeypatch.setattr(sync, "fetch_question_issues",
+                        lambda closed: [i for i in issues if (i["state"] == "closed") == closed])
+    monkeypatch.setattr(sync, "fetch_issue_comments", lambda number: by_number.get(int(number), []))
+    # The guard for the 502: `candidates()` must not reach for the GraphQL list query at all.
+    def refuse(*_a, **_k):
+        raise AssertionError("candidates() went through gh_json — that is the query that 502s")
+    monkeypatch.setattr(backfill, "gh_json", refuse)
 
 
-def only_open(issues):
-    """`gh_json` stub: the one-issue fixture belongs to the `open` query, closed answers nothing.
-
-    `candidates()` asks for both states since 2026-11-02; a stub that ignores its arguments returns
-    the same issue twice and makes the assertions look flaky.
-    """
-    return lambda args: list(issues) if "--state" in args and "open" in args else []
-
+# ── what it should label ─────────────────────────────────────────────────────────────────────
 
 def test_an_unlabelled_issue_with_a_real_answer_is_a_candidate(monkeypatch):
-    monkeypatch.setattr(backfill, "gh_json", only_open([issue(1, ["question"], [BOT, ANSWER])]))
+    wire(monkeypatch, [issue(1, ["question"], [BOT, ANSWER])])
     rows = backfill.candidates()
     assert [r["number"] for r in rows] == [1]
     assert rows[0]["answer_chars"] > 0
 
 
+def test_an_answered_but_open_issue_is_a_candidate(monkeypatch):
+    """The label is what the delivery loop reads, not what closing means.
+
+    Measured 2026-11-02: #4109 had been answered in-thread on 2026-10-30, was still open and
+    unlabelled, so the daily sync skipped it and the answer never reached the FAQ. A first version
+    of this script only asked for `--state closed`, which fixed the closed backlog and left every
+    answered-but-open question exactly where it was.
+    """
+    wire(monkeypatch, [issue(7, ["question"], [BOT, ANSWER], state="open")])
+    assert [r["number"] for r in backfill.candidates()] == [7]
+
+
 def test_an_already_labelled_issue_is_not_reported(monkeypatch):
-    monkeypatch.setattr(backfill, "gh_json", only_open([issue(2, ["question", "answered"], [ANSWER])]))
+    wire(monkeypatch, [issue(2, ["question", "answered"], [ANSWER])])
     assert backfill.candidates() == []
 
 
+# ── what it must not label ────────────────────────────────────────────────────────────────
+
 def test_a_thread_with_no_answer_is_not_labelled(monkeypatch):
-    # The four issues the real run left alone. Labelling them would serve a question as an answer.
-    monkeypatch.setattr(backfill, "gh_json", only_open([issue(3, ["question"], [BOT, PLAIN])]))
+    wire(monkeypatch, [issue(3, ["question"], [BOT, PLAIN])])
     assert backfill.candidates() == []
 
 
 def test_the_automated_markers_are_not_answers(monkeypatch):
-    # `question_autopilot`'s receipt is explicitly not an answer; `extract_answer` encodes that, and
-    # this script must inherit the rule rather than restate it.
-    autopilot = {"body": "<!-- misakanet-question-autopilot -->\nCoverage report.", "createdAt": "x", "id": 4}
-    monkeypatch.setattr(backfill, "gh_json", only_open([issue(4, ["question"], [autopilot])]))
+    autopilot = {"body": "<!-- misakanet-question-autopilot -->\n### Automated triage\n" + "x" * 200,
+                 "created_at": "2026-10-01T00:00:00Z", "id": 4,
+                 "user": {"login": "github-actions[bot]"}}
+    wire(monkeypatch, [issue(4, ["question"], [autopilot])])
     assert backfill.candidates() == []
 
 
+# ── the two properties that fail silently ─────────────────────────────────────────────────
+
+def test_an_issue_with_no_comments_costs_no_thread_request(monkeypatch):
+    """`comments: 0` is known from the list payload; asking for the thread anyway is waste, and
+    worse, it lets unanswerable issues occupy the per-run cap."""
+    asked = []
+    issues = [issue(10, ["question"], [], comments_count=0),
+              issue(11, ["question"], [ANSWER], comments_count=1)]
+    by_number = {10: [], 11: [ANSWER]}
+    monkeypatch.setattr(sync, "fetch_question_issues",
+                        lambda closed: [i for i in issues if (i["state"] == "closed") == closed])
+    monkeypatch.setattr(sync, "fetch_issue_comments",
+                        lambda number: asked.append(number) or by_number.get(int(number), []))
+    monkeypatch.setattr(backfill, "gh_json", lambda *a, **k: pytest.fail("gh_json must not be used"))
+    rows = backfill.candidates()
+    assert [r["number"] for r in rows] == [11]
+    assert asked == [11], f"a thread was read for an issue with no comments: {asked}"
+
+
+def test_closed_issues_are_looked_at_before_open_ones(monkeypatch):
+    """A closed answer can be delivered today; an open one cannot. Under a cap, order is the
+    difference between progress and starvation."""
+    issues = [issue(20, ["question"], [ANSWER], state="open"),
+              issue(21, ["question"], [ANSWER], state="closed")]
+    wire(monkeypatch, issues)
+    rows = backfill.candidates(max_lookups=1)
+    assert [r["number"] for r in rows] == [21]
+
+
+def test_one_unreadable_thread_does_not_stop_the_rest(monkeypatch):
+    """`gh_api` maps 404 to `[]`, but a transient 5xx can still raise; one bad issue must not
+    abandon every issue behind it."""
+    issues = [issue(30, ["question"], [ANSWER]), issue(31, ["question"], [ANSWER])]
+    monkeypatch.setattr(sync, "fetch_question_issues",
+                        lambda closed: [i for i in issues if (i["state"] == "closed") == closed])
+
+    def flaky(number):
+        if int(number) == 30:
+            raise RuntimeError("HTTP 503")
+        return [ANSWER]
+
+    monkeypatch.setattr(sync, "fetch_issue_comments", flaky)
+    monkeypatch.setattr(backfill, "gh_json", lambda *a, **k: pytest.fail("gh_json must not be used"))
+    assert [r["number"] for r in backfill.candidates()] == [31]
+
+
+# ── the CLI ────────────────────────────────────────────────────────────────────────────────
+
 def test_it_reports_without_applying_by_default(monkeypatch, capsys):
-    calls = []
-    monkeypatch.setattr(backfill, "gh_json", only_open([issue(5, ["question"], [ANSWER])]))
-    monkeypatch.setattr(backfill, "label", lambda n: calls.append(n) or True)
+    wire(monkeypatch, [issue(5, ["question"], [ANSWER])])
+    labelled = []
+    monkeypatch.setattr(backfill, "label", lambda n: labelled.append(n) or True)
     assert backfill.main([]) == 0
-    assert calls == [], "the default run must not touch GitHub"
+    assert labelled == []
     assert "#    5" in capsys.readouterr().out
 
 
 def test_apply_labels_every_candidate(monkeypatch):
+    wire(monkeypatch, [issue(6, ["question"], [ANSWER]), issue(8, ["question"], [ANSWER])])
     labelled = []
-    monkeypatch.setattr(backfill, "gh_json",
-                        only_open([issue(6, ["question"], [ANSWER]), issue(7, ["question"], [ANSWER])]))
     monkeypatch.setattr(backfill, "label", lambda n: labelled.append(n) or True)
     assert backfill.main(["--apply"]) == 0
-    assert labelled == [6, 7]
+    assert labelled == [6, 8]
 
 
 def test_a_failed_label_is_reported_and_exits_non_zero(monkeypatch):
-    monkeypatch.setattr(backfill, "gh_json", only_open([issue(8, ["question"], [ANSWER])]))
+    wire(monkeypatch, [issue(9, ["question"], [ANSWER])])
     monkeypatch.setattr(backfill, "label", lambda _n: False)
     assert backfill.main(["--apply"]) == 1
 
 
-def test_an_answered_but_open_issue_is_a_candidate(monkeypatch):
-    """The label is what the delivery loop reads, not what closing means.
+def test_the_window_rotates_so_the_tail_is_not_starved(monkeypatch):
+    """An issue with comments but no answer never gains the label, so it never leaves the list.
 
-    Measured 2026-11-02: #4109 had been answered in-thread on 2026-10-30 and was still open and
-    unlabelled, so the daily sync skipped it and the answer never reached the FAQ. The first version
-    of this script only asked GitHub for `--state closed`, which fixed 42 unlabelled *closed* issues
-    and left every answered-but-open question exactly where it was — the same shape of bug as a
-    permission that covers one step and not the next.
+    With a fixed `[:max_lookups]` those issues re-occupy the head on every run and everything behind
+    them is never examined — measured 2026-12-07: 458 unlabelled question issues, all with comments
+    (the triage bot writes to every thread), so "skip the ones with no comments" removes nothing.
+    The window is offset by the day, so coverage happens across runs without storing state.
     """
-    seen_states = []
+    issues = [issue(n, ["question"], [PLAIN]) for n in range(100, 140)]
+    seen_today = []
+    monkeypatch.setattr(sync, "fetch_question_issues",
+                        lambda closed: [i for i in issues if (i["state"] == "closed") == closed])
+    monkeypatch.setattr(sync, "fetch_issue_comments",
+                        lambda number: seen_today.append(int(number)) or [PLAIN])
+    monkeypatch.setattr(backfill, "gh_json", lambda *a, **k: pytest.fail("gh_json must not be used"))
 
-    def fake_gh(args):
-        seen_states.append(args[args.index("--state") + 1])
-        # An open issue with an answer comes back from the `open` query; the `closed` query answers
-        # nothing, so the assertion below is about the *filter*, not about the fixture.
-        return [issue(7, ["question"], [BOT, ANSWER])] if "open" in args else []
+    class Day:
+        def __init__(self, ordinal):
+            self._ordinal = ordinal
 
-    monkeypatch.setattr(backfill, "gh_json", fake_gh)
-    rows = backfill.candidates()
-    assert "open" in seen_states and "closed" in seen_states, (
-        "the script has to ask for both states; asking only for closed is how 20 answered-open "
-        "questions stayed invisible to search")
-    assert [r["number"] for r in rows] == [7]
+        def toordinal(self):
+            return self._ordinal
+
+    import datetime as real_datetime
+
+    class FakeDate(real_datetime.date):
+        _ordinal_override = 1
+
+        @classmethod
+        def today(cls):
+            return real_datetime.date.fromordinal(737000 + cls._ordinal_override)
+
+    monkeypatch.setattr(backfill, "date", FakeDate)
+    FakeDate._ordinal_override = 0
+    backfill.candidates(max_lookups=5)
+    first = set(seen_today)
+    seen_today.clear()
+    FakeDate._ordinal_override = 1
+    backfill.candidates(max_lookups=5)
+    second = set(seen_today)
+    assert first != second, (
+        "the same five issues were examined on two different days — the tail of the list is starved")
+
+
+def test_an_open_issue_is_always_examined_even_behind_a_closed_backlog(monkeypatch):
+    """The closed group takes the window *minus one slot* on purpose.
+
+    A review (2026-12-07) found the first version's arithmetic: the offset stepped by the window
+    width, so it only ever took `gcd(len, step)` distinct positions — and because the open group
+    received only the slots the closed group left, a closed backlog of `max_lookups` or more starved
+    it completely.
+    """
+    closed = [issue(n, ["question"], [PLAIN]) for n in range(200, 260)]
+    opened = [issue(300, ["question"], [ANSWER], state="open")]
+    issues = closed + opened
+    monkeypatch.setattr(sync, "fetch_question_issues",
+                        lambda closed: [i for i in issues if (i["state"] == "closed") == closed])
+    monkeypatch.setattr(sync, "fetch_issue_comments",
+                        lambda number: {i["number"]: i["_thread"] for i in issues}.get(int(number), []))
+    monkeypatch.setattr(backfill, "gh_json", lambda *a, **k: pytest.fail("gh_json must not be used"))
+    rows = backfill.candidates(max_lookups=10)
+    assert [r["number"] for r in rows] == [300], (
+        "the open issue never got a slot — the closed backlog consumed the whole window")
+
+
+def test_every_read_failing_is_cannot_judge_not_nothing_to_label(monkeypatch, capsys):
+    issues = [issue(40, ["question"], [ANSWER]), issue(41, ["question"], [ANSWER])]
+    monkeypatch.setattr(sync, "fetch_question_issues",
+                        lambda closed: [i for i in issues if (i["state"] == "closed") == closed])
+
+    def broken(_number):
+        raise RuntimeError("HTTP 502")
+
+    monkeypatch.setattr(sync, "fetch_issue_comments", broken)
+    monkeypatch.setattr(backfill, "gh_json", lambda *a, **k: pytest.fail("gh_json must not be used"))
+    with pytest.raises(SystemExit) as excinfo:
+        backfill.candidates()
+    assert "could not judge" in str(excinfo.value)
