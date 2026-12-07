@@ -47,6 +47,12 @@ AUTOMATED_MARKERS = ("<!-- misakanet-intake-triage -->", "<!-- misakanet-intake-
                      # `extract_answer`'s rule is "has an answer marker AND no automated marker", so
                      # registering it here is what keeps a receipt out of the FAQ.
                      "<!-- misakanet-question-autopilot -->",
+                     # A closing receipt (`scripts/close_settled_intakes.py`). Measured 2026-12-06:
+                     # closing an answered question with a comment made that comment the *last* long
+                     # non-bot one, so `extract_answer`'s fallback stored the receipt as the answer and
+                     # the reporter's `me_inbox` served it back as the maintainer's reply. A receipt
+                     # describing the closure is never the answer to the question.
+                     "<!-- close-settled-intakes -->",
                      "## MCP Intake Triage", "## [QUESTION]", "## [REJECTED]")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
