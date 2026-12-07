@@ -1,5 +1,5 @@
 {
-  "name": "MisakaNet Failure Memory",
+  "name": "Distributed Compute Network",
   "description": "MisakaNet lessons: check before re-debugging. Queries are read-only, only misakanet.org; submit_intake publishes a GitHub issue (only after you confirm). The host gives the plugin this session id and workdir (local only). Your fixes stay here, filtered — a search also returns your own lessons.",
   "whenToUse": "Use it on an error, CI failure, build failure or tool crash, to check whether a public lesson exists; to look up past failures for a stack or platform; or to find out whether a previous question was answered. Before a risky operation (migration, bulk import), ask me for a read-only risk check.",
   "tools": {

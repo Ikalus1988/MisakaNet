@@ -1,5 +1,5 @@
 /*
- * MisakaNet 故障记忆 · Cindy 插件电子脑
+ * 分布式衍算网络 · Cindy 插件电子脑
  *
  * 只做一件事：把 MisakaNet 托管的公开 MCP 端点（https://misakanet.org/mcp）
  * 包装成 Cindy 的工具，让 Agent 在重新排查一个故障之前，先查一遍别人已经写好的教训。
@@ -21,7 +21,7 @@ const FETCH_TIMEOUT_MS = 45000;
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.6.33';
+const PLUGIN_VERSION = '1.6.34';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -1386,7 +1386,7 @@ function shapeSearch(payload, args) {
     results,
     note: versionOutdated
       ? note + ' 插件版本：你在用 ' + versionCurrent + '，市场当前是 ' + versionLatest +
-        '——自签 .cindy 包装的不会自动更新，请到插件市场重新安装「MisakaNet 故障记忆」再试。'
+        '——自签 .cindy 包装的不会自动更新，请到插件市场重新安装「分布式衍算网络」再试。'
       : note,
     plugin_version: versionInfo
       ? {
@@ -2897,7 +2897,7 @@ async function handleTurnEnd(msg) {
     // 市场发了新版，他们那边也收不到。首轮这条提示是唯一能在新版本里点出这件事的地方。
     await notify(
       'MisakaNet 失败经验库已接入（插件 ' + PLUGIN_VERSION + '）：以后遇到报错，我会先查有没有人踩过、怎么修的。' +
-      '更新：插件市场里安装的版本会自动更新；从 .cindy 文件装的不会自动更新，想收新版请到插件市场重新安装「MisakaNet 故障记忆」。',
+      '更新：插件市场里安装的版本会自动更新；从 .cindy 文件装的不会自动更新，想收新版请到插件市场重新安装「分布式衍算网络」。',
       'info',
     );
     return;
