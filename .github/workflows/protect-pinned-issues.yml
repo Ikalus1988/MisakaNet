@@ -1,66 +1,78 @@
 name: Protect long-running issues
 
-# Guard for curated "always open" issues. GitHub auto-closes an issue whenever a
-# merged PR/commit says "Closes #N" — which has now bitten #1550 twice:
-#   * 2026-09-08  PR #1554 ("Closes #1550") auto-closed it
-#   * 2026-09-09  PR #1560 merge closed it again (workflow #1560 referenced it)
-# #1258 (onboarding entry, "always open" by design) was hit by the same class of
-# accident through register.yml before that.
+# Guard for curated "always open" issues — the ones that are a *surface*, not a backlog item:
+# a standing call for trial reports (#6077), the onboarding entry (#1258), the intake-bot pilot
+# (#1550), the D1-token rotation reminder (#1886).
 #
-# This workflow reopens the protected issues and leaves a short note so the
-# closing cause is visible. To intentionally close one (e.g. #1550 when it
-# reaches 20 pilot reports), remove its number from PROTECTED below first.
-
+# Three ways they have been closed without a decision:
+#   * a merged PR body containing "Closes #N" — #1550 twice (2026-09-08 #1554, 2026-09-09 #1560),
+#     #1258 once through register.yml;
+#   * a **sweep**: #6077 was closed 2026-12-05 with `state_reason: completed` while its own §7 said
+#     "本条长期置顶" — the standing call for reports deleted itself;
+#   * a bulk edit or a mis-click, which no closer-level fix can see.
+#
+# This workflow used to hold their numbers in a literal list (`PROTECTED: "1550,1258"`), which is
+# how #6077 was closed: nobody remembered to add it. The list is now the `keep` label — the word the
+# repository already uses for this (`stale.yml` exempts it; `close_settled_intakes.NEVER_CLOSE` now
+# refuses it too). Removing the label is the documented way to close one for good.
+#
+# Why a cron *and* the close event: an `issues` event raised by a GITHUB_TOKEN action does not start
+# workflows, so an automated close can be invisible to the event half. The schedule is the half that
+# survives that, and survives a mis-click. The event half exists because six hours of a missing
+# surface is still six hours.
 on:
   issues:
     types: [closed]
+  schedule:
+    # Every six hours, off the hour: this repository measured its `*/30` cron delivering twice in
+    # fourteen hours, so a denser schedule is a fiction.
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Print what would be reopened, and write nothing"
+        type: boolean
+        default: false
+
+concurrency:
+  group: protect-pinned-issues
+  cancel-in-progress: false
 
 permissions:
+  contents: read
   issues: write
 
 jobs:
   reopen:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
+    env:
+      # `gh` needs this in its environment; `permissions:` alone does not export it (three workflows
+      # in this repository learned that the hard way, hence tests/test_workflow_gh_auth.py).
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
     steps:
-      - name: Reopen protected long-running issue
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9
-        env:
-          PROTECTED: "1550,1258"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
-          script: |
-            const protectedNumbers = (process.env.PROTECTED || '')
-              .split(',').map(s => parseInt(s.trim(), 10)).filter(Boolean);
-            const number = context.payload.issue.number;
-            if (!protectedNumbers.includes(number)) {
-              core.info(`#${number} is not a protected long-running issue — nothing to do`);
-              return;
-            }
-            if (context.payload.issue.state === 'open') {
-              core.info(`#${number} is already open`);
-              return;
-            }
+          persist-credentials: false
 
-            await github.rest.issues.update({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: number,
-              state: 'open',
-            });
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
+        with:
+          python-version: "3.12"
 
-            const actor = context.payload.sender?.login || 'unknown';
-            await github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: number,
-              body: [
-                `♻️ **自动重开**（长期开放 issue 守护）`,
-                ``,
-                `本 issue 被 \`${actor}\` 的提交/合并自动关闭了（通常是某个 PR 正文写了 \`Closes #${number}\`）。`,
-                `它是**长期开放**的策展 issue，已由 \`.github/workflows/protect-pinned-issues.yml\` 自动重开。`,
-                ``,
-                `> 贡献者请注意：涉及本 issue 的 PR **不要写 \`Closes #${number}\`**——交付报告用 "Refs #${number}" 即可。`,
-                `> 维护者如需真正关闭（例如 #1550 收满 20 份试点报告），先把编号从 workflow 的 \`PROTECTED\` 列表移除。`,
-              ].join('\n'),
-            });
-            core.info(`Reopened protected issue #${number}`);
+      - name: Reopen the `keep` issues that were closed
+        # The exit code is the verdict: 0 = a plan was produced, 2 = the list or a thread could not be
+        # read. A run that cannot see the list must not look like "nothing to reopen", so there is no
+        # `|| true` and no `continue-on-error` here.
+        env:
+          # Through the environment, never interpolated into the shell: a workflow expression inside
+          # a `run:` body is substituted before bash parses it
+          # (tests/test_workflow_script_injection.py).
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [ "$DRY_RUN" = "true" ]; then
+            python3 scripts/keep_issues_open.py
+          else
+            python3 scripts/keep_issues_open.py --apply
+          fi

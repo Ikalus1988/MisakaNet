@@ -113,7 +113,7 @@ def _prose_lines(source: str) -> set[int]:
 #: page, so the caller *does* see the whole collection. Recognised because the alternative reading —
 #: "not a `page=` variable, therefore one page" — reported a correct call as a defect and the fix it
 #: suggested (hand-rolling a loop) would add a second, worse implementation of the same thing.
-GH_PAGINATE = re.compile(r"--paginate")
+GH_PAGINATE = re.compile(r"--paginate")
 
 
 def _reads_paginate(line: str, window: list[str]) -> bool:
@@ -445,6 +445,14 @@ def test_the_detector_distinguishes_paginated_from_not():
         assert not _reads_paginate(line, []), f"should be seen as single-page: {line}"
     loop_above = ["    page = 1", "    while True:", '        items = api("x")']
     assert _reads_paginate('        items = api(f"/issues/N/comments?per_page=100&page={page}")', loop_above)
+    # The third spelling — the repository's recommended idiom — was not covered, and the pattern
+    # carried a literal backspace (`--paginate\x08`), so **no** `gh api --paginate` call in
+    # `scripts/` was ever recognised as paginated. It surfaced on 2026-12-07 as a correct paginated
+    # read being reported as single-page (scripts/keep_issues_open.py). Pin both halves.
+    assert _reads_paginate('proc = _gh("api", "/issues/N/comments?per_page=100", "--paginate")', [])
+    assert not any(ord(ch) < 32 for ch in GH_PAGINATE.pattern), (
+        f"GH_PAGINATE contains a control character: {GH_PAGINATE.pattern!r} — a real `--paginate` "
+        "will not match it")
 
 
 def test_the_lookbehind_that_keeps_the_detector_honest_is_pinned():
