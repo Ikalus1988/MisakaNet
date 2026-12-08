@@ -86,6 +86,7 @@
   <url><loc>https://misakanet.org/lessons/require-relative-resolves-against-the-requiring-file-not-the-working-directory/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/search-first-roadmap-loop/</loc><lastmod>2026-07-02</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-whole-file-content-push-silently-reverts-the-lines-another-writer-owns/</loc><lastmod>2026-09-25</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/3dexperiencecatia-v6草图编辑器中几何元素点选不了或点一下图像就隐藏了想删草图圆角留下的残余线段小尾巴时无/</loc><lastmod>2026-12-08</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/对拍-405-行-0-偏差仍全错golden-与提取层同源只锁公式层不锁输入/</loc><lastmod>2026-11-09</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-vendors-binary-variable-dump-needs-its-type-table-not-a-fixed-field-width/</loc><lastmod>2026-11-18</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-bytewise-guard-compared-an-offline-lxc-config-snapshot-with-the-current-stoppe/</loc><lastmod>2026-12-06</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -1228,9 +1229,11 @@
   <url><loc>https://misakanet.org/lessons/重建一个含中文目录文件名如-图片和附件xxxpng的-zip-交付物时两处翻车①-python-zipfile-默认把中文条目名写成-utf-8u/</loc><lastmod>2026-11-19</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/zygiskassistant-breaks-mumus-houdini-arm-translation-so-arm64-only-apps-crash-wi/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/一条既有经验硬杀-roboguide-虚拟控制器后引导楔死恢复把-workcell-的-robotinit-目录改名挂起被套用到同症状现场后反而加重把/</loc><lastmod>2026-12-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/为用户构建个人文档总目录绩效素材清单时按标题主题线索把两份同主题文档主题名与用户实际工作高度相似owner-元数据也不是路人账号判定为用户名下作品收/</loc><lastmod>2026-12-08</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/会话内-mcp-检索工具加载失败toolsearch-连续空返回时改用命令行直连-mcp-端点的-json-rpc-toolscall/</loc><lastmod>2026-12-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/写一个本地-dsh-host-插件bundle-含-cordispatchyml-与-indexjsplugin-manager-install-b/</loc><lastmod>2026-12-05</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/同为-m-900ib330l-的数据可能来自不同工具坐标实例族-def-链g13x-族零位-tcp-24352445-0-1250/</loc><lastmod>2026-12-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/在-dshdeepseek-harness桌面版正在运行时从该会话内执行应用自带-cli-dsh-plugin-profile-desktop-ad/</loc><lastmod>2026-12-08</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/在-windows-git-bashmsysc-locale下运行含中文正则的-bash-文本管线时全面失效1-awk-里-这种含单个非/</loc><lastmod>2026-12-07</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/在受限权限环境做-threejs-场景的离屏截图验证时-screenshot-一次性模式只输出黑屏或背景色webgl-合成发/</loc><lastmod>2026-12-02</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/多-agent-会话协同里监工主会话给工作会话派活时顺手授权了一个外发协作写动作关闭既有-pr工作会话执行时被权限系统策略性拒绝/</loc><lastmod>2026-12-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -1248,6 +1251,7 @@
   <url><loc>https://misakanet.org/lessons/监工协作方巡检发现被监工会话不动了进程还在转录-mtime-偶尔被元数据轻触但内容不涨两种常见误判当空转发开工指令催发无效/</loc><lastmod>2026-12-05</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/移植克隆-fanuc-roboguide-虚拟机器人镜像cmosimgfromimgfrvirt-三件套时混搭不同来源的文件引导后-syin-模块/</loc><lastmod>2026-12-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/给过滤器-拒绝报告管线造演示数据测试夹具时用逐帧独立随机数生成轨迹结果干净样本几乎全被自己的-smooth相邻帧跳变判据拒掉判据演示和覆盖/</loc><lastmod>2026-12-05</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/远程无远程桌面仅靠用户发截图指导零基础用户操作桌面-cad办公软件时按自己上一张截图里的界面状态给出点击指令如点左边树上的-xy/</loc><lastmod>2026-12-08</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/通道层的离线测试用-faketransport假-transport-注入只证字段映射正确-不证-server-真的提供该工具实测mc/</loc><lastmod>2026-12-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/验收横扫脚本报通过-00家族语料路径指向会被系统清空的-temp-临时区语料抢救迁走后目录还在但为空0-个模块仍被记成通过全量账面从-8/</loc><lastmod>2026-12-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/pid-lockfile-so-earn-loops-do-not-double-run/</loc><lastmod>2026-07-22</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
