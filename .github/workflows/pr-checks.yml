@@ -166,7 +166,7 @@ jobs:
           cache: pip
 
       # The worker suite needs node; the Python steps in this job do not assume it.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7
         with:
           node-version: "22"
 
@@ -175,7 +175,7 @@ jobs:
       # lessons-only pull request would have no `uv`, every test in that file would skip, and the
       # uv.lock drift they exist to catch would go unseen — the "gate that skips" failure this
       # repository has already paid for once (see the comment above the `ruff` install).
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
 
       - name: Install Dependencies
         if: steps.scope.outputs.scope == 'full'
