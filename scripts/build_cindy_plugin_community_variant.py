@@ -51,24 +51,24 @@ TARGET = REPO / ".cindy-plugin-community"
 #: The community channel's version line. Deliberately offset from the official one (1.6.x) so the
 #: two channels never take the same version slot on the same plugin id. Bump it when the community
 #: package is published; keep it below the official line.
-COMMUNITY_VERSION = "1.5.56"  # 1.5.44 – 1.5.55 连续十二次提审被退回（版本号已烧掉）→ 这一版走 1.5.56
+COMMUNITY_VERSION = "1.5.57"  # 1.5.44 – 1.5.56 连续十三次提审被退回（版本号已烧掉）→ 这一版走 1.5.57
 
 #: The community channel's own release story. The official package carries the official one.
 COMMUNITY_RELEASE_NOTES = (
-    # 市场在售是 1.5.43。1.5.44 – 1.5.55 提审被退回（版本号已烧），这一版从 1.5.43 起完整覆盖。
-    "**卡片与请求用同一份快照；轮次计数不再进模型；端点收到的字段逐项列全（相对已上架的 1.5.43）。**\n"
+    # 市场在售是 1.5.43。1.5.44 – 1.5.56 提审被退回（版本号已烧），这一版从 1.5.43 起完整覆盖。
+    "**逐字段拦截（不再把被拦字段当空串）；MySQL 紧贴 -p 的口令；带票调用只核销快照（相对已上架的 1.5.43）。**\n"
     "\n"
-    "① **一份快照决定一切**：预览卡、一次性票据、指纹与真正发出的请求都来自同一份冻结载荷（含 `top` 这种数字，缺失时补上默认 5）。用户点「确认发送」之后，第二次调用只认票据里的那一份——调用方另传的参数一律不采用，于是「卡上看到的」和「发出去的」不可能是两个东西。\n"
+    "① **拦截状态不再丢失**：预检、上报与回显共用同一道逐字段闸——任一处被拦就**整份拒绝**（`INTAKE_FIELD_BLOCKED` / `REPLY_UNSAFE` / `OUTBOUND_UNSAFE_PAYLOAD`），不再把这个字段清空后继续发。模型看到的回包也走同一道闸。\n"
     "\n"
-    "② **不能安全处理就不回显**：整份载荷先过 `strict` 脱敏，再逐字段（连键名）查残留；只要还有一处说不清，就既不发端点也不进模型上下文，直接回错误。带引号的 `pwd=\"a b c\"`、非 JSON 的 `pass=hunter2` 都已补进规则。\n"
+    "② **补两类口令形状**：`mysql -phunter2`（紧贴 `-p` 的口令）与 `pwd=\"a b c\"` / `pass: \"two words\"`；反向断言 `ssh -p22`、`docker -p8080:80` 这类**端口**不会被误吃。\n"
     "\n"
-    "③ **上报卡与预览卡都列客户端标签**（程序名、插件版本、通道、系统、随机客户端 id），因为它们随每个请求发出却不在参数里。\n"
+    "③ **声明类型在快照之前校验**：`query: 123`、`top: \"abc\"` 这种形状直接拒（`SEARCH_TYPE_INVALID` / `PREFLIGHT_TYPE_INVALID` / …），不会带着走到端点。\n"
     "\n"
-    "④ **轮次计数不进模型**：从工具结果的 `hook_health` 与检查点提示里都移除了；它只留在本机。\n"
+    "④ **带票调用只核销并发送对应快照**：这次另传的参数一个都不解析、不校验；卡片、票据、请求是同一份冻结载荷（含补齐的 `top`）。\n"
     "\n"
-    "⑤ **清空与写盘**：`publishCandidate` 只活在内存、不进状态文件；写盘若因清空代数被跳过，内存缓存也一并作废（下次从磁盘重读），旧快照不会被当成权威；「已清空」只在文件不存在或读回为空时报告。\n"
+    "⑤ **清空与所有普通写入同一队列**：经验文件、状态文件、课程缓存三个写入都在同一把锁里，且都带清空代数；`publishCandidate` 不再存在于会话对象，改放模块级内存表，清空时整表清。只读回**确认文件不存在或读回为空**才报「已清空」，读失败一律报失败并重试。\n"
     "\n"
-    "⑥ **文案统一列全字段**：市场简介、设置页、手册都列出端点实际接收的字段（query/domain/top/kind/detail、intent/context、上报正文与 intake_id/dedup_key、id/path、查询编号与客户端标签），并写明上报正文先经 misakanet.org 再公开到 GitHub。\n"
+    "⑥ **文案核对**：市场简介、设置页、手册一致——列出端点实际接收的全部字段、上报正文先经 misakanet.org 再公开到 GitHub、轮次计数不进模型。\n"
     "\n"
     "工具、权限、网络目标均未变化。"
 )

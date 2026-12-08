@@ -102,6 +102,9 @@ const SECRETS = {
   'pass assignment': 'pass=hunter2 ./run',
   'quoted pwd': 'pwd="a b c" some-cli',
   'pass with colon': 'pass: "two words"',
+  // MySQL 紧贴 `-p` 的口令（第十三轮点名）。
+  'mysql attached password': 'mysql -uroot -phunter2 -e "select 1"',
+  'mysql attached long password': 'mysql -h db -pS3cr3tPw9 mydb',
   'short password': 'password=x',
   'short password arg': 'mysql --password ab db',
   'cookie header': 'curl -H "Cookie: sid=8f3a9c0d1e; theme=dark" https://x',
@@ -131,6 +134,9 @@ const CLEAN = {
   'port env': 'PORT=8080 docker run --rm web',
   // 路径在这里会（按设计）被 strict 模式改写成 <PATH>，所以这条断言必须 path-free。
   'auth sock env': 'SSH_AUTH_SOCK=agent ssh-add -l',
+  // 反向：`-p` 后面紧跟**数字**是端口（`-p22` / `-p3306`），不是口令，不能被吃掉。
+  'ssh port flag': 'ssh -p22 host uptime',
+  'docker port flag': 'docker run -p8080:80 nginx',
 };
 
 // ── the five exits ───────────────────────────────────────────────────────────────────────────

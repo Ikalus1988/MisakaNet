@@ -21,7 +21,7 @@ const FETCH_TIMEOUT_MS = 45000;
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.5.56';
+const PLUGIN_VERSION = '1.5.57';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -310,6 +310,16 @@ const SECRET_RULES = [
     id: 'short_credential',
     pattern: '(?<![A-Za-z0-9])(?:password|passwd|pwd|pass|secret|token|api[_-]?key|apikey)\\s*[:=]\\s*(?!\\[REDACTED:)[^\\s"\'`]{1,3}(?![A-Za-z0-9])',
     flags: 'gi',
+    replacement: '[REDACTED:credential]',
+  },
+  {
+    /*
+     * `mysql -phunter2`：口令**紧贴**在 `-p` 后面、没有空格（第十三轮审核点名）。
+     * 下一个字符不能是数字——`ssh -p22`、`docker -p3306` 是端口，不是口令。
+     */
+    id: 'mysql_attached_password',
+    pattern: '(?<![A-Za-z0-9])-p(?=[^\\s\\d-])\\S{1,}',
+    flags: 'g',
     replacement: '[REDACTED:credential]',
   },
   {
@@ -615,6 +625,43 @@ function scrubExit(text, mode) {
  * 是召回内容本身的一部分（一条教训的修法就长那样），所以这里用 `local` 粒度：
  * 只换凭据，不毁内容；残留就整段丢掉。
  */
+/**
+ * 逐字段脱敏，**保留拦截状态**（第十三轮：「保留拦截状态，任一字段无法安全处理就拒绝整份载荷」）。
+ *
+ * 原来的 `scrubExitText()` 把 `blocked` 变成空串，于是「这个字段被拦了」与「这个字段本来是空的」
+ * 在调用方看来一模一样——上一次审核点名过这个形状（空查询被当成安全结果发了出去）。
+ * 现在任何一层 blocked 都往上冒，调用方必须拒绝**整份**载荷。
+ */
+function scrubGate(value, mode, depth) {
+  const level = Number(depth) || 0;
+  if (level > 12) return { status: SCRUB_BLOCKED, value: null };
+  if (typeof value === 'string') {
+    const result = scrubExit(value, mode || 'strict');
+    return { status: result.status, value: result.text };
+  }
+  if (Array.isArray(value)) {
+    const out = [];
+    for (const item of value) {
+      const part = scrubGate(item, mode, level + 1);
+      if (part.status === SCRUB_BLOCKED) return { status: SCRUB_BLOCKED, value: null };
+      out.push(part.value);
+    }
+    return { status: SCRUB_CLEAN, value: out };
+  }
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const key of Object.keys(value)) {
+      const safeKey = scrubGate(String(key), mode, level + 1);
+      if (safeKey.status === SCRUB_BLOCKED) return { status: SCRUB_BLOCKED, value: null };
+      const part = scrubGate(value[key], mode, level + 1);
+      if (part.status === SCRUB_BLOCKED) return { status: SCRUB_BLOCKED, value: null };
+      out[safeKey.value] = part.value;
+    }
+    return { status: SCRUB_CLEAN, value: out };
+  }
+  return { status: SCRUB_CLEAN, value };
+}
+
 function scrubPayloadDeep(value, mode, depth) {
   const level = Number(depth) || 0;
   // 第九轮审核：「超深内容直接丢弃」。原来是把超深的那一层**原样**交出去——那正是
@@ -658,6 +705,30 @@ function validateOutbound(value, kind) {
   if (value.length > limit) return `${kind} 超过 ${limit} 字符`;
   // 控制字符（除了换行与制表）不该出现在任何外发字段里：它们只会是二进制或终端转义的残渣。
   if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)) return `${kind} 含控制字符`;
+  return '';
+}
+
+/**
+ * 声明类型校验（第十三轮：「在生成快照前拒绝非声明类型」）。
+ *
+ * 每个工具的参数在 manifest 里是有类型的；`query: 123`、`top: "abc"` 这种形状以前会被
+ * 一路带到远端（端点再来一次自己的判断）。这里在**出卡/发网之前**就拒掉。
+ */
+const DECLARED_TYPES = {
+  misakanet_search: { query: 'string', domain: 'string', top: 'integer', kind: 'string', detail: 'string' },
+  misakanet_preflight: { intent: 'string', context: 'string' },
+  misakanet_get_lesson: { id: 'string', path: 'string' },
+  misakanet_me_inbox: { intake_id: 'string', dedup_key: 'string' },
+};
+
+function validateDeclaredTypes(tool, payload) {
+  const table = DECLARED_TYPES[tool] || {};
+  for (const key of Object.keys(table)) {
+    const value = payload[key];
+    if (value === undefined || value === null) continue;
+    if (table[key] === 'string' && typeof value !== 'string') return `${key} 必须是字符串`;
+    if (table[key] === 'integer' && !Number.isInteger(value)) return `${key} 必须是整数`;
+  }
   return '';
 }
 
@@ -1198,17 +1269,22 @@ function pruneLessonCache(now) {
 }
 
 async function saveLessonCache() {
-  try {
-    await cindy.send({
-      type: 'fs-request',
-      op: 'write',
-      root: 'data',
-      path: LESSON_CACHE_FILE,
-      content: JSON.stringify(lessonCache || {}),
-    });
-  } catch (error) {
-    /* 写不进去就只在内存里缓存 */
-  }
+  // 课程缓存也是「普通写入」：清空与它必须排在同一个队列里（第十三轮），并且带代数守卫。
+  const generation = clearGeneration;
+  await withWriteLock(async () => {
+    if (generation !== clearGeneration) return;
+    try {
+      await cindy.send({
+        type: 'fs-request',
+        op: 'write',
+        root: 'data',
+        path: LESSON_CACHE_FILE,
+        content: JSON.stringify(lessonCache || {}),
+      });
+    } catch (error) {
+      /* 写不进去就只在内存里缓存 */
+    }
+  });
 }
 
 /* ---------- 结果卡：检索命中 / 上报回执 ---------- */
@@ -1449,7 +1525,16 @@ async function supplyOutboundCard(callId, tool, payload, labels) {
  * 只要还有一处说不清，就整份不出去（既不发给端点，也不进入模型上下文）。
  */
 function gatePayloadForModel(payload) {
-  const scrubbed = scrubPayloadDeep(payload, 'strict');
+  const gated = scrubGate(payload, 'strict');
+  if (gated.status === SCRUB_BLOCKED) {
+    return {
+      error:
+        '这份请求里有遮不掉的凭据（或形状可疑的字段名），所以既没有回显给你，也没有发给端点。' +
+        '改成关键片段再试一次（工具名、报错类名、错误码）。',
+      code: 'OUTBOUND_UNSAFE_PAYLOAD',
+    };
+  }
+  const scrubbed = gated.value;
   const unsafe = (value, depth) => {
     if (depth > 6) return false;
     if (typeof value === 'string') return looksLikeSecret(value) || looksUncertain(value);
@@ -1726,8 +1811,12 @@ function redactIntakeArgs(intakeArgs) {
       // 统一出口：被拦截就丢这个字段（发出去的是「没有这一项」，不是原文）。
       const scrubbed = scrubExit(value, 'strict');
       if (scrubbed.status === SCRUB_BLOCKED) {
-        intakeArgs[key] = '';
-        continue;
+        // 第十三轮：「保留拦截状态…拒绝整份载荷」。以前是把这个字段清空继续发，
+        // 用户以为那段内容发出去了——其实被静默删掉了。
+        throw new Error(
+          `INTAKE_FIELD_BLOCKED: ${key} 里有遮不掉的凭据，所以整条上报都没有提交。` +
+          '把那一行删掉再重新调用一次（不要指望插件替你删）。',
+        );
       }
       // 格式校验：形状不对就整条上报拒绝（宁可这次不发，也不发一份结构错的东西）。
       const invalid = validateOutbound(scrubbed.text, key);
@@ -1966,6 +2055,44 @@ function outboundFingerprint(tool, payload) {
   const keys = Object.keys(payload || {}).sort();
   return String(tool) + '\u0000' +
     keys.map((key) => key + '=' + JSON.stringify(payload[key])).join('\u0000');
+}
+
+/**
+ * 核销一张外发票据（第十三轮：「带票调用只核销并发送对应快照」）。
+ *
+ * 带票的调用**不再解析、不再校验**这次另传的参数：票据里那一份快照就是请求本身。
+ * 三道拒（不存在 / 过期 / 跨会话）都返回结构化错误，调用方直接回失败、什么都不发。
+ */
+async function redeemSendTicket(tool, ticket, session) {
+  const id = asString(ticket).trim();
+  const entry = pendingTickets.get(id);
+  if (!entry || entry.kind !== 'outbound' || entry.tool !== tool) {
+    return {
+      error: {
+        code: 'SEND_TICKET_UNKNOWN',
+        message: '这张发送票据没有对应的待发送请求（可能已经用过，或者已过期）。**没有发出去**；重新调用一次本工具会再给你一张预览卡。',
+      },
+    };
+  }
+  if (Date.now() - entry.at > TICKET_TTL_MS) {
+    pendingTickets.delete(id);
+    return {
+      error: {
+        code: 'SEND_TICKET_EXPIRED',
+        message: '这张发送票据已经过期（15 分钟）。**没有发出去**；重新调用一次本工具会再给你一张预览卡。',
+      },
+    };
+  }
+  if (!entry.session || !session || entry.session !== asString(session)) {
+    return {
+      error: {
+        code: 'SEND_TICKET_SESSION_MISMATCH',
+        message: '这张票据属于另一个会话，所以**什么都没发出去**。在这个会话里重新调用一次，会再出一张预览卡。',
+      },
+    };
+  }
+  pendingTickets.delete(id);
+  return { payload: JSON.parse(JSON.stringify(entry.payload)) };
 }
 
 /** 外发预览卡点过「确认发送」之后出的一次性票据。 */
@@ -3432,7 +3559,7 @@ async function clearLocalEverything(stamp) {
       const state = JSON.parse(read.content);
       for (const session of Object.values((state && state.sessions) || {})) {
         if (!session || typeof session !== 'object') continue;
-        for (const key of ['failures', 'loopWindow', 'offer', 'toolUses', 'offerText', 'lastToolEvent', 'publishCandidate']) {
+        for (const key of ['failures', 'loopWindow', 'offer', 'toolUses', 'offerText', 'lastToolEvent']) {
           if (key in session) ok = false;
         }
       }
@@ -3447,10 +3574,11 @@ async function clearLocalEverything(stamp) {
   const stateNow = checkpointStateCache || { sessions: {} };
   for (const session of Object.values(stateNow.sessions || {})) {
     if (!session) continue;
-    for (const key of ['failures', 'loopWindow', 'offer', 'toolUses', 'offerText', 'lastToolEvent', 'publishCandidate']) {
+    for (const key of ['failures', 'loopWindow', 'offer', 'toolUses', 'offerText', 'lastToolEvent']) {
       if (key in session) ok = false;
     }
   }
+  publishCandidates.clear();
   if (pendingDrafts.size || pendingCards.size || pendingTickets.size) ok = false;
 
   if (!ok) {
@@ -3676,12 +3804,17 @@ async function maybeRecordClosedLoop(session, sessionId) {
    * 两条路都不含原文：候选里只有工具族 / 类别 / 标识符，整理用的原文在对话里，不在插件手里。
    */
   if (settingsCache.experienceDestination === 'repo') {
-    session.publishCandidate = {
+    /*
+     * 候选**不进会话状态**（第十三轮：「清除内存中的 publishCandidate」）：它只是一句
+     * 「下一轮要提一次」的临时记号，存在会话对象里就要跟着序列化、跟着清空、跟着核对。
+     * 现在放在模块级 Map 里，注入一次即删，清空时整表清掉——状态文件里根本没有这个字段。
+     */
+    publishCandidates.set(asString(sessionId), {
       tool: (loop.fail && loop.fail.tool) || 'other',
       kind: (loop.fail && loop.fail.kind) || 'unknown',
       ids: ((loop.fail && loop.fail.ids) || []).slice(0, 3),
       at: Date.now(),
-    };
+    });
     return;
   }
   await recordMemoryEntry(session, loop, sessionId);
@@ -4088,7 +4221,7 @@ function handleComposeContext(msg) {
      * 经验去向 = repo：这一段出现过闭环，但要由 agent 把它整理成一条教训、走确认卡上传。
      * 插件手里没有原文（A 层只存形状），所以这里只给线索与步骤，整理用的材料在对话里。
      */
-    const candidate = session.publishCandidate || null;
+    const candidate = publishCandidates.get(asString(sessionId)) || null;
     if (settingsCache.experienceDestination === 'repo' && candidate) {
       const clue = [candidate.tool && candidate.tool !== 'other' ? candidate.tool : '']
         .concat(candidate.ids || [], candidate.kind && candidate.kind !== 'unknown' ? [ERROR_KIND_LABELS[candidate.kind]] : [])
@@ -4100,8 +4233,8 @@ function handleComposeContext(msg) {
       publishLines.push('  2) 没有的话，把「失败 → 根因 → 修法 → 验证」整理成一句可泛化、带可跑判据的教训，');
       publishLines.push('     用 misakanet_submit_intake(kind="new_lesson_candidate") 提交；确认卡由用户点；');
       publishLines.push('  3) 用户不点，这条经验就不留存（这是这个设置的含义，别说成「已记下」）。');
-      // 只提一次：注入过就从内存里清掉，轮末一起落盘。
-      session.publishCandidate = null;
+      // 只提一次：注入过就从内存里清掉（它本来也不落盘）。
+      publishCandidates.delete(asString(sessionId));
     }
     const hit = session.hit || null;
     if (hit && hit.id) {
@@ -4352,6 +4485,9 @@ async function handleFailuresAfterTurn(sessionId, session) {
  * A 会话的草稿会落到 B 会话头上；而且因为宿主根本不发 sessionId，它平时干脆是空的——
  * 那条「零命中 → 备一份沉淀草稿 → 下一轮问用户要不要公开」的链路**从来没触发过**。
  */
+//: sessionId -> 一条「下一轮要提一次上传」的临时记号（只在内存里，不进状态文件）。
+const publishCandidates = new Map();
+
 const callSession = new Map();     // callId -> sessionId
 const pendingDrafts = new Map();   // callId -> {text, at}（等归属确定后再落盘）
 
@@ -4466,6 +4602,24 @@ async function handleToolCall(msg) {
         return await fail(callId, 'MISSING_QUERY', 'misakanet_search 需要 query：把报错原文或关键词（脱敏后）传进来。');
       }
       const searchArgs = pickArgs(args, SEARCH_ARGS);
+      /*
+       * 带票调用：**只核销并发送对应快照**（第十三轮）。这次另传的参数一个都不解析、不校验——
+       * 卡上确认的那一份就是请求本身。
+       */
+      let ticketedSearch = false;
+      if (asString(args.send_ticket).trim()) {
+        const redeemed = await redeemSendTicket(TOOLS.misakanet_search, args.send_ticket, ownerSessionId);
+        if (redeemed.error) return await fail(callId, redeemed.error.code, redeemed.error.message, 'not_sent');
+        for (const key of Object.keys(searchArgs)) delete searchArgs[key];
+        Object.assign(searchArgs, redeemed.payload);
+        ticketedSearch = true;
+      }
+      if (!ticketedSearch) {
+      // 声明类型（第十三轮：「在生成快照前拒绝非声明类型」）：`query: 123` 这种形状不往下走。
+      const searchTypeInvalid = validateDeclaredTypes(TOOLS.misakanet_search, searchArgs);
+      if (searchTypeInvalid) {
+        return await fail(callId, 'SEARCH_TYPE_INVALID', searchTypeInvalid + '，所以没有发出去。', 'not_sent');
+      }
       // 设置里的默认领域只在调用方没给的时候补，绝不覆盖显式参数。
       if (!asString(searchArgs.domain).trim() && settingsCache.defaultDomain) {
         searchArgs.domain = settingsCache.defaultDomain;
@@ -4501,9 +4655,19 @@ async function handleToolCall(msg) {
         for (const key of Object.keys(searchArgs)) delete searchArgs[key];
         Object.assign(searchArgs, previewed.args);
       }
+      }  // !ticketedSearch：带票的调用跳过上面这一整段准备
       const rawSearch = await callReadTool(TOOLS.misakanet_search, searchArgs, callId);
-      // 检索回包同样过一遍（教训正文是别人粘的，里面可能有凭据形态的片段）。
-      const payload = scrubPayloadDeep(rawSearch, 'local');
+      // 检索回包过同一道闸：任一处被拦就整份丢掉（不把被清空的字段当成数据交给模型）。
+      const replyGate = scrubGate(rawSearch, 'local');
+      if (replyGate.status === SCRUB_BLOCKED) {
+        return await fail(
+          callId,
+          'REPLY_UNSAFE',
+          '端点回来的内容里有一处无法安全处理（像凭据或说不清的长串），所以整份都没有交给模型。换一个查询词试试。',
+          'not_sent',
+        );
+      }
+      const payload = replyGate.value;
       const shaped = shapeSearch(payload, searchArgs);
       // 把你自己的本地经验一起带回来 —— 受「本地经验记忆」开关管：关掉就不带，
       // 且交给模型前再脱一次（2026-12-08 审核：开关要同时管住这条路径）。
@@ -4584,6 +4748,10 @@ async function handleToolCall(msg) {
         const invalid = validateField(name, value);
         if (invalid) return await fail(callId, 'LESSON_REF_INVALID', invalid + '，所以没有发出去。', 'not_sent');
       }
+      const lessonTypeInvalid = validateDeclaredTypes(TOOLS.misakanet_get_lesson, { id, path });
+      if (lessonTypeInvalid) {
+        return await fail(callId, 'LESSON_TYPE_INVALID', lessonTypeInvalid + '，所以没有发出去。', 'not_sent');
+      }
       const cache = await loadLessonCache();
       const key = lessonCacheKey(id, path);
       const cached = cache[key];
@@ -4620,10 +4788,23 @@ async function handleToolCall(msg) {
     }
 
     if (tool === TOOLS.misakanet_preflight) {
+      const preflightArgs = pickArgs(args, PREFLIGHT_ARGS);
+      let ticketedPreflight = false;
+      if (asString(args.send_ticket).trim()) {
+        const redeemed = await redeemSendTicket(TOOLS.misakanet_preflight, args.send_ticket, ownerSessionId);
+        if (redeemed.error) return await fail(callId, redeemed.error.code, redeemed.error.message, 'not_sent');
+        for (const key of Object.keys(preflightArgs)) delete preflightArgs[key];
+        Object.assign(preflightArgs, redeemed.payload);
+        ticketedPreflight = true;
+      }
+      if (!ticketedPreflight) {
       if (!asString(args.intent).trim()) {
         return await fail(callId, 'MISSING_INTENT', 'misakanet_preflight 需要 intent：把打算做的操作具体描述出来。');
       }
-      const preflightArgs = pickArgs(args, PREFLIGHT_ARGS);
+      const preflightTypeInvalid = validateDeclaredTypes(TOOLS.misakanet_preflight, preflightArgs);
+      if (preflightTypeInvalid) {
+        return await fail(callId, 'PREFLIGHT_TYPE_INVALID', preflightTypeInvalid + '，所以没有发出去。', 'not_sent');
+      }
       // intent 是「你打算做什么」，必须留人话（端点靠它理解）；context 是辅助材料，
       // 所以它按检索那条路走——优先结构化关键词。两段都要过「说不清就不发」。
       if (typeof preflightArgs.intent === 'string') {
@@ -4648,10 +4829,19 @@ async function handleToolCall(msg) {
         for (const key of Object.keys(preflightArgs)) delete preflightArgs[key];
         Object.assign(preflightArgs, preflightPreviewed.args);
       }
+      }  // !ticketedPreflight
       const rawPayload = await callReadTool(TOOLS.misakanet_preflight, preflightArgs, callId);
-      // 回包也要过一遍：端点会把命中的教训原样带回来，里面可能有别人粘过的凭据。
-      const payload = scrubPayloadDeep(rawPayload, 'local');
-      return await sendResult(callId, true, withHookHealth(shapePreflight(payload, preflightArgs), ownerSessionId));
+      // 回包过逐字段闸：任一处无法安全处理就整份不交给模型（第十三轮）。
+      const preflightReply = scrubGate(rawPayload, 'local');
+      if (preflightReply.status === SCRUB_BLOCKED) {
+        return await fail(
+          callId,
+          'REPLY_UNSAFE',
+          '端点的预检回包里有一处无法安全处理（像凭据或说不清的长串），所以整份都没有交给模型。换一种说法再试一次。',
+          'not_sent',
+        );
+      }
+      return await sendResult(callId, true, withHookHealth(shapePreflight(preflightReply.value, preflightArgs), ownerSessionId));
     }
 
     if (tool === TOOLS.misakanet_submit_intake) {
@@ -4753,10 +4943,19 @@ async function handleToolCall(msg) {
       irreversibleCall = true;
       // 发的是**用户确认过的快照**，不是这次调用传来的字段：即使两者指纹一致，也以快照为准。
       const confirmedArgs = ticketEntry.snapshot || pickArgs(intakeArgs, INTAKE_ARGS);
-      // 回执里会回声我们发出去的字段与端点自己的措辞，交给模型之前统一过滤（第八轮审核）。
-      const payload = scrubPayloadDeep(await callHostedTool(TOOLS.misakanet_submit_intake, confirmedArgs, callId, {
+      // 回执里会回声我们发出去的字段与端点自己的措辞；任一处被拦就整份不交给模型（第十三轮）。
+      const intakeReply = scrubGate(await callHostedTool(TOOLS.misakanet_submit_intake, confirmedArgs, callId, {
         irreversible: true,
       }), 'local');
+      if (intakeReply.status === SCRUB_BLOCKED) {
+        return await fail(
+          callId,
+          'REPLY_UNSAFE',
+          '端点回执里有一处无法安全处理的内容，所以整份都没有交给模型。**上报可能已经发出**——去 misakanet_me_inbox 用同一个 problem 文本查一次，不要重发。',
+          DELIVERY_UNCERTAIN,
+        );
+      }
+      const payload = intakeReply.value;
       // 真的发出去了 → 收掉**这个会话**的「要不要沉淀」备选（别去动别的会话的）。
       markSessionSubmitted(ownerSessionId);
       const shaped = shapeIntake(payload);
@@ -4799,6 +4998,10 @@ async function handleToolCall(msg) {
         if (invalid) return await fail(callId, 'INBOX_REF_INVALID', invalid + '，所以没有发出去。', 'not_sent');
       }
       const inboxArgs = pickArgs(args, INBOX_ARGS);
+      const inboxTypeInvalid = validateDeclaredTypes(TOOLS.misakanet_me_inbox, inboxArgs);
+      if (inboxTypeInvalid) {
+        return await fail(callId, 'INBOX_TYPE_INVALID', inboxTypeInvalid + '，所以没有发出去。', 'not_sent');
+      }
       // 回包也要过滤（第八轮审核：「…回执…统一过滤后再交给模型」）：答复是维护者写的自由文本。
       const payload = scrubPayloadDeep(await callReadTool(TOOLS.misakanet_me_inbox, inboxArgs, callId), 'local');
       return await sendResult(callId, true, shapeInbox(payload));
