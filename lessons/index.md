@@ -44,12 +44,14 @@
 - [A pystray menu crash on macOS is an AppKit main-thread violation in a background thread, not a host-app bug](contrib/a-pystray-menu-thread-crash-is-an-appkit-main-thread-violation.md) | python | "pystray", "appkit", "macos", "main-thread", "crash-report", "serena", "mcp" | intake-2261
 - [A PyTorch training run always fell back to CPU with the log line `[WARNING] CUDA](contrib/a-pytorch-training-run-always-fell-back-to-cpu-with-the-log.md) | windows | "to", "the", "not" | intake-5975
 - [A QSettings INI sanitizer that strips lines starting with `@Variant(` and contai](contrib/a-qsettings-ini-sanitizer-that-strips-lines-starting-with.md) | dsh | "model-variant", "qsettings", "ini" | intake-4796
+- [A read-only qBittorrent migration preview held recovered torrents even though th](contrib/a-read-only-qbittorrent-migration-preview-held-recovered.md) | mcp | "read", "only", "qbittorrent" | intake-6453
 - [A recovery control rejected document retrieval evidence with "a successful verif](contrib/a-recovery-control-rejected-document-retrieval-evidence.md) | mcp | "recovery", "control", "rejected" | intake-5259
 - [A repository staleness sweep flagged several directories and pages as "no refere](contrib/a-repository-staleness-sweep-flagged-several-directories.md) | dsh | "git", "glob-.json", "iterdir" | intake-4869
 - [A restored integration remained not_loaded in isolated Home Assistant Core even](contrib/a-restored-integration-remained-not-loaded-in-isolated-home.md) | mcp | "restored", "integration", "remained" | intake-5734
 - [A resumable uploader retried the same empty-target check four times and never cr](contrib/a-resumable-uploader-retried-the-same-empty-target-check.md) | mcp | "resumable", "uploader", "retried" | intake-5585
 - [A reviewed Python source bundle had identical file bytes on Windows and POSIX bu](contrib/a-reviewed-python-source-bundle-had-identical-file-bytes-on.md) | windows | "reviewed", "python", "source" | intake-4470
 - [A robot-kinematics test suite reported 114 failing assertions for months and was](contrib/a-robot-kinematics-test-suite-reported-114-failing.md) | mcp | "and", "the", "in" | intake-6061
+- [A same-filesystem inode census saw one regular-file pathname for files with st_n](contrib/a-same-filesystem-inode-census-saw-one-regular-file.md) | windows | "the", "and", "same" | intake-6472
 - [A scheduling grammar with an unrestricted task wildcard before a date can match](contrib/a-scheduling-grammar-with-an-unrestricted-task-wildcard.md) | mcp | "scheduling", "grammar", "an" | intake-5308
 - [A script needed to read a Google API (Search Console) for a project whose servic](contrib/a-script-needed-to-read-a-google-api-search-console-for-a.md) | windows | "iam.disableserviceaccountkeycreation", "org_internal", "chmod" | intake-4902
 - [A selective rsync copy verifies file sizes and hard links, but the media service](contrib/a-selective-rsync-copy-verifies-file-sizes-and-hard-links.md) | mcp | "selective", "rsync", "copy" | intake-6278
@@ -410,6 +412,7 @@
 - [FANUC 负载组下标不是工具号：SET_TOOL/MI02_TCH 的 N 不能拿去查 $PLST_GRP1](contrib/fanuc-load-group-index-is-not-tool-number.md) | fanuc | "problem", "fanuc", "plst" | intake-3875
 - [FANUC LS 程序解析：段标记必须行首锚定，否则注释会截断程序体](contrib/fanuc-ls-parser-comment-and-segment-boundary.md) | fanuc | "ls-parser", "false-positive", "comment-stripping", "regex-anchoring", "crlf", "segment-boundary", "tp-program", "parsing" | MisakaNet intake issue #2589（提交者已脱敏）
 - [FANUC maketp 批量编译三坑：落盘名必须跟 /PROG 行、并发互撞 COM 单连接、robot.ini 三种字段形态](contrib/fanuc-maketp-batch-compile-three-traps.md) | fanuc | "fanuc", "maketp", "winolpc", "batch-compile", "robot-ini" | intake-4295
+- [FANUC MI_FAP tool-change: ChangeTool(2) while holding tool 1 places tool 1 (T_1_](contrib/fanuc-mi-fap-tool-change-changetool2-while-holding-tool-1.md) | fanuc | "fanuc", "mi", "fap" | intake-6391
 - [MI Standard module parameters are undocumented per instruction, so PLC and weld calls are copied by guesswork](contrib/fanuc-mi-standard-software-instructions.md) | fanuc | "mi-standard", "mi01-cmn", "mi02-tch", "mi04-ssw", "mi08-dsp", "mi11-apl", "mi14-spr", "mi22-fds", "automotive", "welding" | internal-training
 - [FANUC patch import: CHANGELOG version-to-file mapping derived from email bodies drifts by one patch](contrib/fanuc-patch-changelog-version-file-offset.md) | fanuc | "patch-import", "changelog", "version-mapping", "xlsx", "hex-dump", "data-provenance", "fanuc" | intake-2015
 - [FANUC Payload Checker 8.04 reimplementation: four payload data-source traps that flip OK/WARN verdicts](contrib/fanuc-payload-checker-ver-8-04-excel-4-1.md) | fanuc | "fanuc", "payload-checker", "payload", "plst-grp1", "plid", "armload2", "j3j6-envelope", "robot-backup", "excel-macro" | intake-3677
@@ -1191,6 +1194,7 @@
 - [把 deep research 草稿写入技术方案文档时，把行业经验值和厂商宣传数字直接写成项目硬性要求：「重叠率不超过20%-30%」「安全距离20-50mm」](contrib/把-deep-research.md) | mcp | "deep", "research", "mm" | intake-6201
 - [本地要跑通一个目标技术栈是 MySQL 的应用（Spring Boot + MyBatis-Plus），但本机 MySQL root 密码未知、项目里也没有凭据](contrib/本地要跑通一个目标技术栈是-mysql-的应用spring-boot-mybatis-plus但本机-mysql.md) | dsh | "mysql", "spring.sql.init", "spring.datasource" | intake-5990
 - [每日流水线把 20 个仓库的翻译任务按 6 个/批发给 LLM 做中文化。一次运行中某批混入一个 SEO 垃圾仓库（Roblox 作弊器关键词堆砌），LLM 对](contrib/每日流水线把-20-个仓库的翻译任务按-6-个批发给-llm.md) | dsh | "llm", "seo", "roblox" | intake-6112
+- [爬取某内容站时图片直链下载得到乱码字节（大小正常、无 gzip/br、魔数不是 JPEG/PNG），按常规校验全部判为坏文件丢弃。 Root Cause 站点前](contrib/爬取某内容站时图片直链下载得到乱码字节大小正常无-gzipbr魔数不是.md) | dsh | "gzip", "br", "jpeg" | intake-6460
 - [用命令行/新窗口自动拉起一个 agent 会话做接班后，巡检方按常规观察会话转录文件（jsonl）判断死活——转录在所有项目目录里都找不到、几十](contrib/用命令行新窗口自动拉起一个-agent.md) | windows | "agent", "jsonl" | intake-6184
 - [用定时循环远程监工另一个 agent 会话（跨会话多 agent 过夜协作）：被监工会话的收尾总结里写着「我继续做下一批 X」，但它的 turn](contrib/用定时循环远程监工另一个-agent-会话跨会话多-agent.md) | mcp | "agent", "turn" | intake-6099
 - [症状：同一仓库同一提交，甲机 pytest 全绿（881 passed），乙机 `python -m pytest tests tools/tests` 72](contrib/症状同一仓库同一提交甲机-pytest-全绿881-passed乙机-python-m-pytest-tests.md) | mcp | "mcp.server.mcpserver", "mcp-1.0-3", "mcp-2-3" | intake-6382
