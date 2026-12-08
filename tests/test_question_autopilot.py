@@ -662,3 +662,61 @@ def test_a_hand_filed_bounty_task_is_not_retired():
     # ...and the still-valid cases are unaffected: an owned task with all questions answered still goes.
     owned = _bounty(9, 100, [100])
     assert qa.retirement_reason(owned, {}, {}, {}) == "every linked question is answered or closed"
+
+
+# ── the digest is rendered from D1 pending rows, not from the open state (2026-12-08) ──────────
+#
+# Measured before this change: closing 251 unanswered questions would have made the digest honestly
+# report **0** — `build_plan` took its items from `open_issues()`, so the only work queue had the
+# open state as its sole input. A closed question still has a D1 row, and losing it from every list
+# is the one thing "reduce the open count" must not do.
+
+def test_a_closed_pending_row_stays_in_the_digest():
+    population = [
+        {"number": 1, "problem": "qbittorrent recheck", "state": "open"},
+        {"number": 2, "problem": "the same, filed later", "state": "closed"},
+    ]
+    body = qa.digest_body(population, [], None, {"items": []}, still_open=1)
+    assert "| #1 | open |" in body and "| #2 | closed |" in body
+    assert "**2** pending question(s); **1** of their issues are still open" in body
+    assert "a closed question" in body, "the body must say why a closed row is still listed"
+
+
+def test_the_digest_counts_agree_with_what_it_lists():
+    population = [{"number": n, "problem": f"p{n}", "state": "open"} for n in range(1, qa.DIGEST_LIST_LIMIT + 6)]
+    body = qa.digest_body(population, [], None, {"items": []}, still_open=len(population))
+    assert f"**{len(population)}** pending question(s)" in body
+    listed = sum(1 for line in body.splitlines() if line.startswith("| #"))
+    assert listed == qa.DIGEST_LIST_LIMIT
+    assert f"_{len(population) - qa.DIGEST_LIST_LIMIT} more" in body
+
+
+def test_the_digest_shows_the_same_clusters_the_consolidation_acts_on():
+    clusters = [{"anchor": 10, "members": [20, 30], "shared": ["qbittorrent", "recheck"]}]
+    body = qa.digest_body([{"number": 10, "problem": "x", "state": "open"}], clusters, None,
+                          {"items": []}, still_open=1)
+    assert "| #10 | #10, #20, #30 |" in body.replace("**", "")
+    assert "`qbittorrent`, `recheck`" in body
+
+
+def test_an_unreadable_d1_is_not_an_empty_population(monkeypatch, capsys):
+    """The direction that matters: cannot-tell must never render (or publish) as "nothing pending"."""
+    monkeypatch.setattr(qa, "pending_rows", lambda: None)
+    items, still_open, total = qa.digest_population(set())
+    assert items is None and total == 0
+    monkeypatch.setattr(qa, "open_issues", lambda: [])
+    monkeypatch.setattr(qa, "build_plan", lambda *a, **k: {"items": [], "groups": []})
+    monkeypatch.setattr(qa, "shared_clusters", lambda issues: [])
+    assert qa.main(["--post"]) == 2
+    assert "refusing to publish" in capsys.readouterr().err
+
+
+def test_the_plan_can_share_the_run_issue_read():
+    """One read, so the plan and the population cannot disagree about what is open."""
+    issues = [
+        {"number": 7, "title": "[Question] a", "labels": [], "body": "## Problem\nx", "comments": 0},
+        {"number": 8, "title": "[Question] b", "labels": [{"name": "auto-rejected"}],
+         "body": "## Problem\ny", "comments": 0},
+    ]
+    plan = qa.build_plan(0, issues=issues)
+    assert [item["number"] for item in plan["items"]] == [7]
