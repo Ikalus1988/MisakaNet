@@ -509,6 +509,56 @@ def test_the_whitelist_is_paths_not_directories():
     assert "docs/googled7bffcd986dade3f.html" in reason
 
 
+# ── a producer that cannot start is not "a check nobody ran" (#6192) ──────────────────────────
+
+def test_a_startup_failure_is_named_as_a_broken_producer():
+    """`absent` covers two states with opposite remedies: not-run-yet, and the producer is broken.
+
+    `startup_failure` produces no check-run, no log and no annotation — the same absence as a
+    workflow that has simply not run yet. Naming it is the whole fix (#6192); the verdict stays
+    `wait`, because nothing here is mergeable.
+    """
+    checks = dict(GREEN_CHECKS)
+    del checks["audit-shape"]
+    verdict, reason = verdict_of(payload(
+        checks=checks,
+        broken_runs=[{"name": "PR Shape Check", "html_url": "https://example.invalid/run"}],
+    ))
+    assert verdict == lpm.WAIT
+    assert "audit-shape (absent)" in reason
+    assert "failed to start" in reason and "PR Shape Check" in reason
+    assert "https://example.invalid/run" in reason
+
+
+def test_broken_runs_of_other_workflows_do_not_block_a_merge():
+    """The sentence is diagnostic. Every required check green still merges, whatever else failed to
+    start — otherwise a cosmetic workflow's outage would hold the lane hostage."""
+    verdict, _ = verdict_of(payload(
+        broken_runs=[{"name": "PR Welcome", "html_url": "https://example.invalid/run"}],
+    ))
+    assert verdict == lpm.MERGE
+
+
+def test_the_named_broken_runs_are_capped():
+    broken = [{"name": f"wf-{i}", "html_url": f"https://example.invalid/{i}"} for i in range(7)]
+    checks = dict(GREEN_CHECKS)
+    del checks["gate"]
+    _, reason = verdict_of(payload(checks=checks, broken_runs=broken))
+    assert "wf-0" in reason and "wf-4" in reason
+    assert "wf-5" not in reason and "+2 more" in reason
+
+
+def test_the_workflow_and_the_decider_agree_on_the_payload_key():
+    """A payload key one side writes and the other never reads is a comment, not a measurement."""
+    import inspect  # noqa: PLC0415
+
+    workflow = (ROOT / ".github" / "workflows" / "auto-merge-lessons.yml").read_text(encoding="utf-8")
+    assert '"broken_runs":' in workflow
+    assert "startup_failure" in workflow
+    assert "broken_runs" in inspect.signature(lpm.decide).parameters
+    assert "broken_runs" in inspect.signature(lpm._evaluate_checks).parameters
+
+
 # ── the shape check and its producer (#6192) ───────────────────────────────────────────────────
 #
 # `audit-shape` was dropped from REQUIRED_CHECKS on 2026-12-06 because its producer fired only on
