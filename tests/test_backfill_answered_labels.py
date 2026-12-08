@@ -258,3 +258,47 @@ def test_every_read_failing_is_cannot_judge_not_nothing_to_label(monkeypatch, ca
     with pytest.raises(SystemExit) as excinfo:
         backfill.candidates()
     assert "could not judge" in str(excinfo.value)
+
+
+# ── whose reply counts as the answer (2026-12-08) ──────────────────────────────────────────────
+#
+# `extract_answer`'s fallback takes the last long non-bot comment from **anyone**. Measured on
+# 2026-12-08: 153 open questions carried `answered` on a reply by a CONTRIBUTOR (e.g. #2337, 2,122
+# characters by `2lll5`), and `close_settled_intakes` refused every one of them — it requires the
+# answer's author to have write access, because closing is what serves the text to the reporter as
+# the maintainer's answer. Two scripts, one fact: the list is imported, not restated.
+
+BYSTANDER = {"body": "x" * 200, "created_at": "2026-10-02T00:00:00Z", "id": 5,
+             "user": {"login": "2lll5"}, "author_association": "CONTRIBUTOR"}
+
+
+def test_a_bystanders_long_reply_is_not_an_answer(monkeypatch):
+    wire(monkeypatch, [issue(20, ["question"], [BOT, BYSTANDER])])
+    assert backfill.candidates() == [], (
+        "a long reply from someone without write access must not get the label — the delivery path "
+        "would serve it to the reporter as the maintainer's answer")
+
+
+def test_stale_labels_separates_no_answer_from_bystander(monkeypatch):
+    wire(monkeypatch, [
+        issue(30, ["question", "answered"], [BOT, BYSTANDER]),
+        issue(31, ["question", "answered"], [ANSWER]),
+        issue(32, ["question", "answered"], [BOT]),
+    ])
+    rows = {row["number"]: row["reason"] for row in backfill.stale_labels()}
+    assert rows == {30: "bystander", 32: "no answer"}, rows
+
+
+def test_stale_labels_leaves_the_privileged_answers_alone(monkeypatch):
+    wire(monkeypatch, [issue(33, ["question", "answered"], [ANSWER])])
+    assert backfill.stale_labels() == []
+
+
+def test_the_unlabel_dry_run_writes_nothing(monkeypatch, capsys):
+    wire(monkeypatch, [issue(34, ["question", "answered"], [BOT])])
+    calls = []
+    monkeypatch.setattr(backfill.subprocess, "run", lambda *a, **k: calls.append(a) or type(
+        "P", (), {"returncode": 0})())
+    assert backfill.main(["--unlabel"]) == 0
+    assert calls == []
+    assert "without an answer from someone with write access" in capsys.readouterr().out

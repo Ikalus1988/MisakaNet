@@ -57,6 +57,28 @@ def _sync():
     return module
 
 
+#: Whose reply counts as *the answer*, imported rather than restated: `close_settled_intakes` owns
+#: this list because closing on a bystander's remark is what it refuses to do (it would serve a
+#: stranger's advice to the reporter as the maintainer's answer). The label and that closure gate
+#: answer the same question — "is there a real answer here?" — so two copies of the list would be
+#: two opinions about one fact.
+from close_settled_intakes import PRIVILEGED_ASSOCIATIONS  # noqa: E402
+
+
+def privileged_answer(comments: list[dict], comment_id) -> bool | None:
+    """Did the answer that `extract_answer` chose come from someone with write access? None = unknown.
+
+    `extract_answer`'s fallback takes the last long non-bot comment from **anyone**. Without this
+    check the label would say "answered" while nothing an agent should trust exists — measured
+    2026-12-08: 153 open questions carried `answered` on a reply by a CONTRIBUTOR (e.g. #2337, 2,122
+    characters by `2lll5`), and `close_settled_intakes` refused all of them for exactly this reason.
+    """
+    chosen = next((row for row in comments if row.get("id") == comment_id), None)
+    if chosen is None:
+        return None
+    return str(chosen.get("author_association") or "").upper() in PRIVILEGED_ASSOCIATIONS
+
+
 def candidates(max_lookups: int = 200) -> list[dict]:
     """Question issues with no `answered` label that DO have an answer in-thread.
 
@@ -106,28 +128,78 @@ def candidates(max_lookups: int = 200) -> list[dict]:
               + rotate(open_)[:max(0, max_lookups - closed_take)])
     looked = list(looked)
     failed: list[int] = []
+    bystander: list[int] = []
     found = []
     for issue in looked:
         try:
-            answer, _created, comment_id = sync.extract_answer(
-                sync.fetch_issue_comments(int(issue["number"])))
+            comments = sync.fetch_issue_comments(int(issue["number"]))
+            answer, _created, comment_id = sync.extract_answer(comments)
         except Exception as exc:                       # noqa: BLE001 — one issue must not stop the rest
             failed.append(int(issue.get("number") or 0))
             print(f"  ! #{issue.get('number')}: could not read the thread — {exc}", file=sys.stderr)
             continue
         if not answer:
             continue
+        if privileged_answer(comments, comment_id) is not True:
+            # A long reply from someone without write access. Labeling it would put a stranger's
+            # advice into the FAQ as an answer and make `close_settled_intakes` call it unverified.
+            bystander.append(int(issue["number"]))
+            continue
         found.append({"number": int(issue["number"]), "title": issue.get("title") or "",
                       "closed_at": issue.get("closed_at"), "answer_id": comment_id,
                       "answer_chars": len(answer)})
     print(f"looked at {len(looked)}/{len(with_comments)} issue(s) that have comments "
           f"({len(unlabelled) - len(with_comments)} skipped with none)", file=sys.stderr)
+    if bystander:
+        print(f"{len(bystander)} issue(s) have only a bystander's long reply — not an answer: "
+              f"{bystander[:8]}", file=sys.stderr)
     if looked and len(failed) == len(looked):
         # Every read failed. That is not "nothing to label" — the caller must be able to tell the two
         # apart, or a broken token reads as a clean run (a review found the first version swallowed
         # this with a bare `except`).
         raise SystemExit("error: every thread read failed — this run could not judge anything")
     return sorted(found, key=lambda i: i["number"])
+
+
+def stale_labels(max_lookups: int = 200) -> list[dict]:
+    """Issues carrying `answered` where no answer by someone with write access exists.
+
+    The label is the delivery switch (`sync_answered_questions` reads closed + `answered`), so a
+    label on a thread whose only long reply came from a bystander makes the FAQ promise an answer
+    that a reader cannot use — and makes `close_settled_intakes` call those 3-of-153 "unverified".
+    Measured 2026-12-08: **153** open questions were in that state.
+
+    Reasons are kept apart because they need different repairs: `no answer` is a thread that has
+    none, `bystander` is a real reply from someone without write access, which a maintainer can
+    endorse by answering — or leave, if it is wrong.
+    """
+    sync = _sync()
+    issues = sync.fetch_question_issues(closed=True) + sync.fetch_question_issues(closed=False)
+    labelled = [i for i in issues if LABEL in {l["name"] for l in i.get("labels") or []}]
+    out: list[dict] = []
+    looked = 0
+    for issue in labelled[:max_lookups]:
+        try:
+            comments = sync.fetch_issue_comments(int(issue["number"]))
+        except Exception as exc:                       # noqa: BLE001 — one read must not stop the rest
+            print(f"  ! #{issue.get('number')}: could not read the thread — {exc}", file=sys.stderr)
+            continue
+        looked += 1
+        answer, _created, comment_id = sync.extract_answer(comments)
+        if answer is None:
+            out.append({"number": int(issue["number"]), "title": issue.get("title") or "",
+                        "reason": "no answer"})
+        elif privileged_answer(comments, comment_id) is not True:
+            out.append({"number": int(issue["number"]), "title": issue.get("title") or "",
+                        "reason": "bystander"})
+    print(f"looked at {looked}/{len(labelled)} labelled issue(s)", file=sys.stderr)
+    return out
+
+
+def unlabel(issue_number: int) -> bool:
+    out = subprocess.run(["gh", "issue", "edit", str(issue_number), "--remove-label", LABEL],
+                         capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return out.returncode == 0
 
 
 def label(issue_number: int) -> bool:
@@ -138,9 +210,26 @@ def label(issue_number: int) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--apply", action="store_true", help="add the label (default: report only)")
+    ap.add_argument("--apply", action="store_true", help="write (add the label, or remove stale ones)")
+    ap.add_argument("--unlabel", action="store_true",
+                    help="the other direction: remove `answered` where no privileged answer exists")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
+
+    if args.unlabel:
+        stale = stale_labels()
+        if args.json:
+            print(json.dumps({"stale": stale, "count": len(stale)}, ensure_ascii=False, indent=1))
+        else:
+            print(f"{len(stale)} issue(s) carry `{LABEL}` without an answer from someone with write access")
+            for row in stale:
+                print(f"  #{row['number']:5d} {row['reason']:9s} {row['title'][:70]}")
+        if not args.apply or not stale:
+            return 0
+        failed = [row["number"] for row in stale if not unlabel(row["number"])]
+        print(f"unlabelled {len(stale) - len(failed)}/{len(stale)}"
+              + (f"; failed: {failed}" if failed else ""))
+        return 1 if failed else 0
 
     rows = candidates()
     if args.json:
