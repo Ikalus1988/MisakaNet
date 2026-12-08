@@ -21,7 +21,7 @@ const FETCH_TIMEOUT_MS = 45000;
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.5.44';
+const PLUGIN_VERSION = '1.5.50';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -257,6 +257,15 @@ const SECRET_RULES = [
     replacement: '[REDACTED:private_key]',
   },
   {
+    // 半截私钥（2026-12-08 审核点名）：只有 BEGIN，END 被截断或被后面的内容吞掉了。
+    // 上面那条要求 BEGIN/END 成对，于是这种最危险的形态——整段密钥正文还在——一条都盖不住。
+    // 这里从 BEGIN 吃到文末：宁可能把尾部的普通文本一起丢掉，也不能把密钥正文发出去。
+    id: 'private_key_unterminated',
+    pattern: '-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\\s\\S]*$',
+    flags: 'gi',
+    replacement: '[REDACTED:private_key]',
+  },
+  {
     id: 'slack_token',
     pattern: 'xox[bpras]-[a-zA-Z0-9-]{10,}',
     flags: 'g',
@@ -287,19 +296,87 @@ const SECRET_RULES = [
     replacement: '[REDACTED:bearer_token]',
   },
   {
-    id: 'credential',
-    pattern: '(?:password|passwd|secret|token|api[_-]?key|apikey|database[_-]?url)\\s*[:=]\\s*\\S+',
+    // Basic 认证头（2026-12-08 审核点名）。它是 base64，不是 Bearer，上一条接不住；
+    // 而 `curl -H "Authorization: Basic dXNlcjpwYXNz"` 是脚本里最常见的一种写法。
+    id: 'basic_auth',
+    pattern: '(?<![A-Za-z0-9])(?:Authorization\\s*:\\s*)?Basic\\s+[A-Za-z0-9+/]{8,}=*',
+    flags: 'gi',
+    replacement: '[REDACTED:basic_auth]',
+  },
+  {
+    // 短凭据（2026-12-08 审核：「补齐短密码等常见形式」）。旧规则要求值至少 4 个字符，
+    // 于是 `password=x`、`--password ab`、`pwd=12` 全部漏过——而它们恰恰是最常见的测试值。
+    // 只覆盖**关键字形态**，不碰 `-p`（那是端口，把 `docker run -p 80:80` 吃掉是另一种破坏）。
+    id: 'short_credential',
+    pattern: '(?<![A-Za-z0-9])(?:password|passwd|pwd|secret|token|api[_-]?key|apikey)\\s*[:=]\\s*(?!\\[REDACTED:)[^\\s"\'`]{1,3}(?![A-Za-z0-9])',
     flags: 'gi',
     replacement: '[REDACTED:credential]',
+  },
+  {
+    id: 'short_credential_arg',
+    pattern: '(?<![A-Za-z0-9])(?:--?(?:password|passwd|pwd|secret|token))\\s+[^\\s"\'`]{1,3}(?![A-Za-z0-9])',
+    flags: 'gi',
+    replacement: '[REDACTED:credential]',
+  },
+  {
+    // Cookie / 会话凭据（2026-12-08 审核点名）。`Cookie: a=b; sid=…` 与 `Set-Cookie:` 整行都吃掉：
+    // 会话标识的键名是**任意**的（`sid`、`PHPSESSID`、`connect.sid`……），按名单枚举必然漏。
+    id: 'cookie_header',
+    pattern: '(?<![A-Za-z0-9])(?:Set-)?Cookie\\s*:\\s*[^\\n]+',
+    flags: 'gi',
+    replacement: '[REDACTED:cookie]',
+  },
+  {
+    id: 'session_token',
+    pattern: '(?<![A-Za-z0-9])(?:session[_-]?id|sessionid|phpsessid|jsessionid|connect\\.sid|csrftoken|xsrf[-_]?token|asp\\.net_sessionid)\\s*=\\s*[^;\\s]{6,}',
+    flags: 'gi',
+    replacement: '[REDACTED:session_token]',
+  },
+  {
+    // 结构化的多词键名（2026-12-08 审核点名 `client_secret` / `refresh_token`）。
+    // 它们里的 `secret` / `token` 前面带了限定词，而旧名单要求键名整条匹配，于是整组漏掉。
+    // 先跑 JSON 形式，再跑 `key=value` / `key: value` 形式；两者替身相同。
+    id: 'structured_credential_json',
+    pattern: '("(?:client[_-]?secret|refresh[_-]?token|access[_-]?token|id[_-]?token|session[_-]?token|auth[_-]?token|private[_-]?token|signing[_-]?key)"\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*"',
+    flags: 'gi',
+    replacement: '$1"[REDACTED:credential]"',
+  },
+  {
+    id: 'structured_credential',
+    pattern: '(?<![A-Za-z0-9])((?:client[_-]?secret|refresh[_-]?token|access[_-]?token|id[_-]?token|session[_-]?token|auth[_-]?token|private[_-]?token|signing[_-]?key)\\s*[:=]\\s*)\\S+',
+    flags: 'gi',
+    replacement: '$1[REDACTED:credential]',
   },
   {
     id: 'credential_arg',
     // 2026-12-03 对抗用例抓到：`mysql -p Sup3rSecret` 这种**单横线短选项**脱不掉——
     // 原表达式后面跟的是关键字名单，`-p` 不在名单里。补一个分支：`-<p|P> <值>`。
     // 仍故意不盖 `-v` / `-n` 这类无值 flag：那会把正常命令行吃掉，而正常命令是插件的功能本身。
-    pattern: '(?<![A-Za-z0-9_])(?:--?(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|access[-_]?key|private[-_]?key)|-[pP])(?:[=\\s]+)["\']?[^\\s"\'`]{4,}',
+    // 2026-12-08 审核再抓：带引号的**多词密码**（`--password "a b c"`）旧规则只吃到第一个词。
+    // 现在优先匹配一对完整引号（含空格），没有引号才退回单词形式。
+    pattern: '(?<![A-Za-z0-9_])(?:--?(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|access[-_]?key|private[-_]?key)|-[pP])(?:[=\\s]+)(?:"[^"\n]{1,200}"|\'[^\'\n]{1,200}\'|[^\\s"\'`]{4,})',
     flags: 'gi',
     replacement: '[REDACTED:credential]',
+  },
+  {
+    id: 'credential',
+    // `(?!\[REDACTED:)`：已经换成占位符的值不再二次命中。否则 `refresh_token=[REDACTED:credential]`
+    // 会被这条规则以 `token=…` 再吃一次，把键名切出一个 `refresh_` 的残缺文本。
+    // 右侧优先吃一整对引号（`password="a b c"`：2026-12-08 审核点名，旧规则只吃到 `"a`），
+    // 没有引号才退回单词形式。
+    pattern: '(?:password|passwd|secret|token|api[_-]?key|apikey|database[_-]?url)\\s*[:=]\\s*(?!\\[REDACTED:)(?:"[^"\\n]{1,200}"|\'[^\'\\n]{1,200}\'|\\S+)',
+    flags: 'gi',
+    replacement: '[REDACTED:credential]',
+  },
+  {
+    // JSON / 配置里的同名键（2026-12-07 审核点名「补测 JSON 凭据」）。
+    // 上面那条要求键后面紧跟 `:` 或 `=`，而 JSON 里键后面是**引号**：`"password": "hunter2"`
+    // 一个都匹配不到——而配置文件、日志里的凭据绝大多数就是这个形状。
+    // 保留键名、只换值：读的人还知道这里原来是什么字段。
+    id: 'json_credential',
+    pattern: '("(?:password|passwd|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|authorization)"\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*"',
+    flags: 'gi',
+    replacement: '$1"[REDACTED:credential]"',
   },
   {
     id: 'url_credential',
@@ -335,7 +412,8 @@ function redactSecrets(text) {
     try {
       out = out.replace(rule.regex, rule.replacement);
     } catch (error) {
-      /* 一条规则坏了就跳过它 */
+      // 同上：失败即丢弃，不退回原文。
+      return '';
     }
   }
   return out;
@@ -349,6 +427,11 @@ const SECRET_RESIDUE_RULES = [
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/i,
   /(?<![A-Za-z0-9_])(?:password|passwd|secret|token|api[-_]?key|apikey|access[-_]?key|private[-_]?key)\s*[:=]\s*\S{4,}/i,
   /(?<![A-Za-z0-9_])--?(?:password|passwd|pwd|secret|token|api[_-]?key)\s+\S{4,}/i,
+  // JSON 形状的残留：规则表若因任何原因没吃到，这里再拦一次（值里还没出现占位符就算秘密）。
+  /"(?:password|passwd|secret|token|api[-_]?key|apikey|access[-_]?key|private[-_]?key|authorization)"\s*:\s*"(?![^"]*REDACTED)[^"]{4,}"/i,
+  // 多词键名的残留（`client_secret` / `refresh_token` 这一组），JSON 与 key=value 两种都拦。
+  /"(?:client[-_]?secret|refresh[-_]?token|access[-_]?token|id[-_]?token|session[-_]?token|auth[-_]?token|private[-_]?token|signing[-_]?key)"\s*:\s*"(?![^"]*REDACTED)[^"]{4,}"/i,
+  /(?<![A-Za-z0-9])(?:client[-_]?secret|refresh[-_]?token|access[-_]?token|id[-_]?token|session[-_]?token|auth[-_]?token|private[-_]?token|signing[-_]?key)\s*[:=]\s*\S{4,}/i,
   /*
    * 一段**不含路径分隔符**的长随机串（base64 风格的密钥）。
    *
@@ -361,6 +444,28 @@ const SECRET_RESIDUE_RULES = [
   // 足够长的十六进制串（sha256 级）。40 位的 git SHA 不是密钥，不该被拦。
   /\b[0-9a-f]{48,}\b/i,
 ];
+
+/**
+ * **无法确认安全**的内容（2026-12-08 审核：不确定就不保存、不发网、不交模型）。
+ *
+ * `looksLikeSecret` 回答的是「看起来像秘密」；这一条回答的是「我说不清它是不是」——
+ * 自动采集的命令 / 报错 / 文件片段里出现一个又长又不像路径、不像哈希的一整串字符时，
+ * 宁可不要这条经验，也不要把一段无法判断的东西留在本机再交给模型。
+ */
+function looksUncertain(text) {
+  const value = String(text == null ? '' : text);
+  if (!value) return false;
+  // 一整段没有分隔符的长串（≥40），又不是路径、不是固件版本那种带点的形态。
+  const tokens = value.split(/[\s"'`,;(){}\[\]]+/).filter(Boolean);
+  for (const token of tokens) {
+    if (token.length < 40) continue;
+    if (/[/\\]/.test(token)) continue;          // 路径：A 层的内容，不是秘密
+    if (/^[0-9a-f]{40,}$/i.test(token)) continue; // git SHA / 十六进制：不是凭据
+    if (/^\d+\.\d+/.test(token)) continue;      // 版本号
+    return true;
+  }
+  return false;
+}
 
 /** 这段文字里还有没有像凭据的东西？有就别存、也别注入。 */
 function looksLikeSecret(text) {
@@ -402,7 +507,8 @@ function redact(text) {
     try {
       out = out.replace(rule.regex, rule.replacement);
     } catch (error) {
-      /* 一条规则坏了就跳过它 */
+      // 规则表坏了就是脱敏坏了。宁可整段丢掉，也不把原文写下去（2026-12-07 审核要求）。
+      return '';
     }
   }
   return out;
@@ -426,10 +532,84 @@ function redactCredentials(text) {
     try {
       out = out.replace(rule.regex, rule.replacement);
     } catch (error) {
-      /* 一条规则坏了就跳过它 */
+      // 同上：失败即丢弃，不退回原文。
+      return '';
     }
   }
   return out;
+}
+
+/**
+ * **失败即停的统一出口**（2026-12-08 审核：检索/预检/上报统一到一条过滤流程）。
+ *
+ * 三种出口共用一个判断：脱敏之后的文本里**仍然**看着像秘密，就整段丢掉，绝不「带着提醒发出去」。
+ * 之前的写法是各出口自己记得调 `redact` 再自己记得查残留——漏一个出口就是一条泄露。
+ *
+ *   · mode `strict` — 离开本机的文本（查词、预检字段、上报字段）：路径也脱。
+ *   · mode `local`  — 只在本机流动、但要交给模型的文本（A 层经验）：路径是内容，只脱凭据。
+ */
+const SCRUB_CLEAN = 'clean';
+const SCRUB_BLOCKED = 'blocked';
+
+/**
+ * 三态结果，**不是字符串**（2026-12-08 审核抓到的回归）。
+ *
+ * 上一版让 `scrubStrict()` 在被拦截时返回空串，于是调用方 `if (looksLikeSecret(safe))` 判不出来——
+ * 空串看着「安全」，检索就这样把**空查询**发了出去。空串必须只表示「本来就没有内容」，
+ * 「被拦截」要是一个调用方无法忽略的独立状态。
+ */
+function scrubExit(text, mode) {
+  const input = String(text == null ? '' : text);
+  if (!input) return { status: SCRUB_CLEAN, text: '' };
+  const safe = mode === 'local' ? redactCredentials(input) : redact(input);
+  if (looksLikeSecret(safe)) return { status: SCRUB_BLOCKED, text: '' };
+  // 只在本机流动的内容（自动采集的命令/报错/片段）多一道：说不清就不留。
+  if (mode === 'local' && looksUncertain(safe)) return { status: SCRUB_BLOCKED, text: '' };
+  return { status: SCRUB_CLEAN, text: safe };
+}
+
+/**
+ * 回包侧：把一份服务端回来的 payload 里所有字符串过一遍（默认只脱凭据）。
+ *
+ * 审核（2026-12-08）：「预检回包、检索结果也要先脱敏查残留再交给模型」。回包里的路径
+ * 是召回内容本身的一部分（一条教训的修法就长那样），所以这里用 `local` 粒度：
+ * 只换凭据，不毁内容；残留就整段丢掉。
+ */
+function scrubPayloadDeep(value, mode, depth) {
+  const level = Number(depth) || 0;
+  if (level > 12) return value;
+  if (typeof value === 'string') return scrubExitText(value, mode || 'local');
+  if (Array.isArray(value)) return value.map((item) => scrubPayloadDeep(item, mode, level + 1));
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const key of Object.keys(value)) out[key] = scrubPayloadDeep(value[key], mode, level + 1);
+    return out;
+  }
+  return value;
+}
+
+/**
+ * 外发参数的**格式校验**（2026-12-08 审核：所有外发参数都要校验，不只是脱敏）。
+ *
+ * 返回一句原因就拒绝发送；返回空串表示通过。校验的是形状与长度，不是内容——
+ * 内容已经由 `scrubExit` 负责，这里挡住的是「根本不是这个字段该有的东西」：
+ * 非字符串、空、超长、或带控制字符。
+ */
+const OUTBOUND_LIMITS = { query: 2000, intent: 2000, context: 8000, problem: 20000, field: 20000 };
+
+function validateOutbound(value, kind) {
+  if (typeof value !== 'string') return `${kind} 必须是字符串`;
+  const limit = OUTBOUND_LIMITS[kind] || OUTBOUND_LIMITS.field;
+  if (value.length > limit) return `${kind} 超过 ${limit} 字符`;
+  // 控制字符（除了换行与制表）不该出现在任何外发字段里：它们只会是二进制或终端转义的残渣。
+  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)) return `${kind} 含控制字符`;
+  return '';
+}
+
+/** 便捷包装：只关心「有没有被拦截」的注入路径用它。 */
+function scrubExitText(text, mode) {
+  const result = scrubExit(text, mode);
+  return result.status === SCRUB_BLOCKED ? '' : result.text;
 }
 
 /** 截断到上限，且不把占位符切成两半（半截的 `<REDACTED:email` 是噪音，模型会带着它去查询）。 */
@@ -874,7 +1054,40 @@ function renderSearchCard(results, query, note) {
   );
 }
 
+/**
+ * 「已公开」只能由**端点的回执**授予。
+ *
+ * 2026-12-07 审核：插件在工具调用一返回就写「内容已公开发布」，而“工具调用没报错”与“端点确认建了
+ * 公开 issue”是两件事——重复上报、被拒收、以及端点只回了个 dedup_key 的情况，用户会得到一句
+ * 关于自己的隐私的错话。四种状态分开写，不确定就说不确定。
+ */
+function publicationState(shaped) {
+  if (shaped.submitted === true) {
+    return {
+      title: '已公开',
+      line: '端点已确认：这条内容已作为 intake issue 公开发布，发出后不可撤回。答复用 misakanet_me_inbox 查。',
+    };
+  }
+  if (shaped.duplicate === true) {
+    return {
+      title: '已存在',
+      line: '端点判定为重复上报，**没有新建公开内容**（同一个 dedup_key 已有 issue）。',
+    };
+  }
+  if (shaped.status === 'rejected' || shaped.status === 'refused') {
+    return {
+      title: '被拒收',
+      line: '端点拒收了这次上报（状态 ' + shaped.status + '）：**没有发布任何内容**，原因看回执。',
+    };
+  }
+  return {
+    title: '状态未知',
+    line: '端点没有回确认字段，所以**无法断定是否已公开**；把 intake_id / dedup_key 如实转给用户，不要声称已发布。',
+  };
+}
+
 function renderReceiptCard(shaped) {
+  const state = publicationState(shaped);
   const lines = [
     ['intake_id', shaped.intake_id],
     ['状态', shaped.status],
@@ -889,10 +1102,10 @@ function renderReceiptCard(shaped) {
   ).join('');
   return (
     '<div style="padding:12px;font-size:13px">' +
-    '<div style="font-weight:600;margin-bottom:6px">已提交</div>' +
+    '<div style="font-weight:600;margin-bottom:6px">' + escapeHtml(state.title) + '</div>' +
     rows +
     '<div style="color:var(--text-secondary, #6b6b6b);font-size:12px;margin-top:8px">' +
-    '内容已公开发布、发出后不可撤回。答复用 misakanet_me_inbox 查。</div>' +
+    escapeHtml(state.line) + '</div>' +
     '</div>'
   );
 }
@@ -1046,12 +1259,22 @@ function canRunAgent() {
 
 /** 一张只对「这一版原文」有效的票据；用一次即废。 */
 function mintTicket(args, session) {
+  // 审核（2026-12-08）：出票时必须拿到**可信的会话标识**；拿不到就不出票。
+  // 之前是「有就记、没有就放过」，于是跨会话复用票据在无会话标识时畅通无阻。
+  if (!asString(session)) return null;
   const now = Date.now();
   for (const [key, entry] of pendingTickets) {
     if (now - entry.at > TICKET_TTL_MS) pendingTickets.delete(key);
   }
   const ticket = 'tkt-' + randomClientId().slice('cindy-'.length);
-  pendingTickets.set(ticket, { fingerprint: authorizationFingerprint(args), at: now, session: asString(session) });
+  pendingTickets.set(ticket, {
+    fingerprint: authorizationFingerprint(args),
+    // 用户在卡片上确认的**那一份字段**。提交时发的是这个快照，不是调用方另传一份
+    // （2026-12-08 审核：「只发送用户在卡片上确认的结构化快照」）。
+    snapshot: pickArgs(args, INTAKE_ARGS),
+    at: now,
+    session: asString(session),
+  });
   while (pendingTickets.size > PENDING_TICKET_CAP) evictOne(pendingTickets, session);
   return ticket;
 }
@@ -1090,7 +1313,18 @@ function redactIntakeArgs(intakeArgs) {
     if (key === 'kind') continue;
     const value = intakeArgs[key];
     // redact() 现在跑两套规则（凭据 + 路径/标识），所以这一处自动获得全集覆盖。
-    if (typeof value === 'string' && value) intakeArgs[key] = redact(value);
+    if (typeof value === 'string' && value) {
+      // 统一出口：被拦截就丢这个字段（发出去的是「没有这一项」，不是原文）。
+      const scrubbed = scrubExit(value, 'strict');
+      if (scrubbed.status === SCRUB_BLOCKED) {
+        intakeArgs[key] = '';
+        continue;
+      }
+      // 格式校验：形状不对就整条上报拒绝（宁可这次不发，也不发一份结构错的东西）。
+      const invalid = validateOutbound(scrubbed.text, key);
+      if (invalid) throw new Error(`INTAKE_INVALID: ${invalid}`);
+      intakeArgs[key] = scrubbed.text;
+    }
   }
   return intakeArgs;
 }
@@ -1201,6 +1435,17 @@ async function handleCardAction(msg) {
   pending.clicked = true;
 
   const ticket = mintTicket(pending.args, pending.session);
+  if (!ticket) {
+    // 没有可信会话标识：这张卡点了也发不出去，如实告诉用户，不要假装成功。
+    await sendCardUpdate({
+      type: 'card-update',
+      callId,
+      state: 'done',
+      html: '<div style="padding:12px;font-size:13px">这个会话没有可用的标识，所以没有出票、也没有提交任何内容。</div>',
+      height: 110,
+    });
+    return;
+  }
   let result = null;
   try {
     result = await cindy.agent.run(Object.assign({
@@ -1477,6 +1722,7 @@ function shapeIntake(payload) {
 
   return {
     submitted: payload.submitted === true ? true : false,
+    duplicate: duplicate || undefined,
     intake_id: asString(payload.intake_id) || undefined,
     status: asString(payload.status) || undefined,
     kind: (routing && asString(routing.kind)) || asString(payload.kind) || undefined,
@@ -1512,7 +1758,8 @@ function shapeIntake(payload) {
 }
 
 function shapeInbox(payload) {
-  const answer = asString(payload.answer);
+  // 答复是维护者写的自由文本，可能带着别人粘的凭据；它会被原样转给用户与模型。
+  const answer = scrubExitText(asString(payload.answer), 'local');
   const converted = payload.converted === true;
   const status = asString(payload.status);
   let note;
@@ -1727,7 +1974,11 @@ async function writeCheckpointState(state) {
  * 两套叠加既补全又互不抵消（占位符不会被对方再匹配）。
  */
 function redactCheckpointState(state) {
-  const scrub = (text) => redact(redactSecrets(text));
+  // 残留拦截（2026-12-08 审核）：脱敏之后还看着像秘密的字符串不写盘，直接丢掉。
+  const scrub = (text) => {
+    const safe = redact(redactSecrets(text));
+    return looksLikeSecret(safe) ? '' : safe;
+  };
   const walk = (value, depth) => {
     if (depth > 12) return value;
     if (typeof value === 'string') return scrub(value);
@@ -1742,9 +1993,9 @@ function redactCheckpointState(state) {
   try {
     return JSON.stringify(walk(state, 0));
   } catch (error) {
-    // 循环引用、代理对象之类：宁可写入未脱敏的（至少功能不挂），但**不能静默**。
-    // 实际不会被触发（状态是我们自己造的字面量），留着是为了永不在写盘路径上抛错。
-    return JSON.stringify(state);
+    // 循环引用、代理对象之类：**不能**退回未脱敏的原文（那是审核点名的「不回退原文」）。
+    // 宁可丢掉这份快照：轮次计数丢了就会多提醒一次，而泄露是不可撤回的。
+    return JSON.stringify({ sessions: {}, dropped: 'redaction-failed' });
   }
 }
 
@@ -1791,6 +2042,10 @@ const MEMORY_CHANGE_MAX = 300;    // 一条经验里「改了什么」最多存�
 const MEMORY_MAX_CHANGE_BLOCKS = 3;  // 一次 edit 往往改好几处：最多取前几处
 
 const memoryState = { loaded: false, scopes: {}, clearedAt: 0, dropped: 0 };
+
+//: 每次「清空本地经验」+1。异步任务在开始时抄一份，写回前比对——代数变了就放弃写。
+//: 审核（2026-12-08）：「阻止清空前的异步任务写回」。
+let clearGeneration = 0;
 //: 读到一个写了一半的经验文件：先不写（别用空状态去覆盖一个可能是好的文件）。
 let memoryDegraded = false;
 
@@ -1902,7 +2157,9 @@ function commandTextFrom(payload) {
   } else if (typeof input === 'string') {
     text = input;
   }
-  return clipFragment(text, 300);
+  // 先脱敏再截断：切在前面的私钥会把 `-----END …-----` 切掉，而规则要求 BEGIN/END 成对，
+  // 于是整条私钥永远不被识别（同一类缺陷 1.5.42 修过一次，这条路径当时漏了）。
+  return clipFragment(redactCredentials(text), 300);
 }
 
 /** 这次调用动过的文件（只存路径，不存内容）。 */
@@ -1961,6 +2218,8 @@ function memoryWindow(session) {
 }
 
 function feedMemoryUse(session, payload) {
+  // 关掉本地经验就**不再采集滑窗**：开关必须管住「记录」，不只是「不写盘」。
+  if (settingsCache.localMemory === false) return;
   const name = toolNameFrom(payload);
   const cmd = commandTextFrom(payload);
   const id = asString((payload && (payload.toolUseId || payload.tool_use_id || payload.id)) || '');
@@ -2024,10 +2283,12 @@ function changeTextFrom(payload, name) {
     }
   }
   if (!pieces.length) return '';
-  return clipFragment(pieces.join('\n…\n'), MEMORY_CHANGE_MAX);
+  // 同上：脱敏在截断之前。MEMORY_CHANGE_MAX 比 300 小，被切掉的尾巴里完全可能藏着 END 标记。
+  return clipFragment(redactCredentials(pieces.join('\n…\n')), MEMORY_CHANGE_MAX);
 }
 
 function feedMemoryResult(session, payload, failed, failText) {
+  if (settingsCache.localMemory === false) return;
   const ids = payload && Array.isArray(payload.toolUseIds)
     ? payload.toolUseIds
     : (payload && payload.toolUseId ? [payload.toolUseId] : []);
@@ -2139,7 +2400,9 @@ function pruneMemory() {
   }
 }
 
-async function saveMemoryState() {
+async function saveMemoryState(generationAtStart) {
+  // 清空发生在这次写入之前 ⇒ 放弃写（否则会把用户刚删掉的东西原样写回来）。
+  if (generationAtStart !== undefined && generationAtStart !== clearGeneration) return;
   pruneMemory();
   if (memoryDegraded) {
     // 文件可能是好的，只是我们读到了一半：**先别写**。
@@ -2212,6 +2475,39 @@ async function clearMemoryIfRequested() {
   if (memoryState.clearedAt && stamp <= memoryState.clearedAt) return;
   memoryState.clearedAt = stamp;
   memoryState.scopes = {};
+  clearGeneration += 1;
+  // 审核（2026-12-08）：清空必须连**滑窗**一起清，否则旧片段的原料还在 checkpoint 里，
+  // 下一次闭环检测就能把刚删掉的东西重新记回来。
+  try {
+    const state = checkpointStateCache || (await readCheckpointState());
+    for (const session of Object.values(state.sessions || {})) {
+      if (session && typeof session === 'object') {
+        delete session.loopWindow;
+        delete session.failures;
+        delete session.offer;
+        delete session.offerText;
+        delete session.failureTurn;
+        delete session.nudgeInjected;
+        delete session.lastToolEvent;
+        delete session.toolEvents;
+        delete session.toolUses;
+        // 轮次重置：简介与手册都承诺「可随时清空」，那就得连计数一起清，
+        // 否则「清空之后还说你已经聊了 30 轮」是同一句不准确的话。
+        session.turns = 0;
+      }
+    }
+    await writeCheckpointState(state);
+  } catch (error) {
+    /* 清不掉就下次清 */
+  }
+  // 待归属的草稿也在内存里：卡里存着完整的上报原文、票据里存着确认快照。
+  // 清了经验文件却把它们留着，等于「说清空了、原文还在内存里等用户点」。
+  try {
+    pendingCards.clear();
+    pendingTickets.clear();
+  } catch (error) {
+    /* Map 清不掉不可能发生，留着是为了这条路径永不抛 */
+  }
   try {
     await cindy.send({ type: 'fs-request', op: 'delete', root: 'data', path: MEMORY_FILE });
   } catch (error) {
@@ -2239,6 +2535,8 @@ function noteSessionScope(session, workdir, paths) {
 
 /** 闭环成立 → 落一条 A 层经验（同一个报错签名就更新，不重复堆条目）。 */
 async function recordMemoryEntry(session, loop, sessionId) {
+  // 这个任务可能是在清空之前发起、清空之后才走到这里的：代数变了就什么都不写。
+  const generation = clearGeneration;
   /*
    * 三条硬约束（市场审核 2026-12-01 的退回意见）：
    * ① **认不出项目就不记**——「无法确定项目时还可能跨项目复用」。这一版的形状是：
@@ -2249,6 +2547,7 @@ async function recordMemoryEntry(session, loop, sessionId) {
    */
   const scope = session.scope;
   if (!scope || !scope.key) return;
+  if (generation !== clearGeneration) return;
   const scopeKey = scope.key;
   const errorSig = normalizeErrorSig(redactSecrets(loop.fail.text || ''));
   if (!errorSig) return;
@@ -2261,9 +2560,9 @@ async function recordMemoryEntry(session, loop, sessionId) {
     //   - 结构化写操作（edit / write / apply_patch）→ 记下改后的那几行；
     //   - 命令行写操作（sed -i / 重定向 / git apply）→ 记那条命令。
     // 只用命令的话，一次 edit 的命令就是那个文件路径——下次拿到它仍然不知道当初改了哪几行。
-    working_approach: clipFragment(redactSecrets(loop.write.diff || loop.write.cmd || ''), MEMORY_ENTRY_MAX),
-    anti_pattern: clipFragment(redactSecrets(loop.fail.cmd || loop.fail.text || ''), MEMORY_ENTRY_MAX),
-    verify_cmd: clipFragment(redactSecrets(loop.verify.cmd || ''), 200),
+    working_approach: clipFragment(scrubExitText(loop.write.diff || loop.write.cmd || '', 'local'), MEMORY_ENTRY_MAX),
+    anti_pattern: clipFragment(scrubExitText(loop.fail.cmd || loop.fail.text || '', 'local'), MEMORY_ENTRY_MAX),
+    verify_cmd: clipFragment(scrubExitText(loop.verify.cmd || '', 'local'), 200),
     createdAt: Date.now(),
     updatedAt: Date.now(),
     hits: 0,
@@ -2274,7 +2573,7 @@ async function recordMemoryEntry(session, loop, sessionId) {
     || entry.target_scope.some((file) => looksLikeSecret(file))) {
     // 这一条像是带着凭据 → 不存。但**丢掉要留下数**，否则这类损失是看不见的。
     memoryState.dropped = (Number(memoryState.dropped) || 0) + 1;
-    await saveMemoryState();
+    await saveMemoryState(generation);
     return;
   }
   const variant = {
@@ -2325,6 +2624,15 @@ async function recordMemoryEntry(session, loop, sessionId) {
 /** 闭环检测 + 落盘。每次工具事件后跑一次；只有真的闭环了才写盘。 */
 async function maybeRecordClosedLoop(session, sessionId) {
   if (settingsCache.localMemory === false) return;
+  // 清空水位线（2026-12-08 审核）：清空之后，**清空前就存在的窗口条目**不能再参与闭环——
+  // 否则一次迟到的轮末事件会把刚删掉的经验原样写回来，而用户以为自己已经清空了。
+  const clearedAt = Number(memoryState.clearedAt) || 0;
+  if (clearedAt) {
+    const window = memoryWindow(session);
+    for (let i = window.length - 1; i >= 0; i -= 1) {
+      if ((Number(window[i] && window[i].at) || 0) < clearedAt) window.splice(i, 1);
+    }
+  }
   const loop = detectClosedLoop(session);
   if (!loop) return;
   // 记一次就够：把这条链从窗口里去掉，避免同一个闭环被记很多遍。
@@ -2335,6 +2643,35 @@ async function maybeRecordClosedLoop(session, sessionId) {
 }
 
 /** 注入用的经验条目：只给「对得上的」——同一个坑、同一批文件、或者这次消息里提到了它。 */
+function scrubLessonsForModel(entries) {
+  // 只脱凭据，**路径留着**（路径是 A 层的内容）；残留就整条丢掉，不把可能带秘密的东西交给模型。
+  const out = [];
+  for (const entry of entries || []) {
+    if (!entry || typeof entry !== 'object') continue;
+    const safe = {};
+    let dropped = false;
+    for (const key of Object.keys(entry)) {
+      const value = entry[key];
+      if (typeof value === 'string') {
+        const text = redactCredentials(value);
+        if (looksLikeSecret(text)) {
+          dropped = true;
+          break;
+        }
+        safe[key] = text;
+      } else if (Array.isArray(value)) {
+        safe[key] = value
+          .map((item) => (typeof item === 'string' ? redactCredentials(item) : item))
+          .filter((item) => typeof item !== 'string' || !looksLikeSecret(item));
+      } else {
+        safe[key] = value;
+      }
+    }
+    if (!dropped) out.push(safe);
+  }
+  return out;
+}
+
 function pickMemoryEntries(session, userText) {
   // 只给**当前项目**的经验：认不出项目就没有归属，也就没有可给的东西（不跨项目复用）。
   const scope = session.scope;
@@ -2363,10 +2700,10 @@ function pickMemoryEntries(session, userText) {
 function formatMemoryEntry(entry) {
   const parts = [];
   // 交给模型之前再过一遍：存的时候过滤过，但库里可能有旧版本写的条目。
-  const sig = clipFragment(redactSecrets(entry.error_sig || ''), 100);
-  const approach = clipFragment(redactSecrets(entry.working_approach || ''), 120);
-  const anti = clipFragment(redactSecrets(entry.anti_pattern || ''), 80);
-  const verify = clipFragment(redactSecrets(entry.verify_cmd || ''), 60);
+  const sig = clipFragment(scrubExitText(entry.error_sig || '', 'local'), 100);
+  const approach = clipFragment(scrubExitText(entry.working_approach || '', 'local'), 120);
+  const anti = clipFragment(scrubExitText(entry.anti_pattern || '', 'local'), 80);
+  const verify = clipFragment(scrubExitText(entry.verify_cmd || '', 'local'), 60);
   if (looksLikeSecret(sig) || looksLikeSecret(approach) || looksLikeSecret(anti) || looksLikeSecret(verify)) return '';
   if (sig) parts.push('上次遇到「' + sig + '」');
   /*
@@ -2453,7 +2790,17 @@ async function handleToolExecution(msg) {
     // 进内存前就过门，不是「落盘时再过」：这个字段只用于自观测（回答「我们认没认出来」），
     // 不需要原文，而留在内存里的原文没有任何用途、只有风险。
     // 顺序：先脱敏再截断——反过来的话 PEM 的 END 会被切掉，规则就永不触发（1.5.42 抓过）。
-    payload: clipFragment(redact(JSON.stringify(payload == null ? null : payload)), 300),
+    // 只留必要字段（2026-12-08 审核：工具事件不要存整包快照）。
+    // 这个字段的唯一用途是回答「我们认没认出来这次调用」，而回答它不需要原文：
+    // 工具名、有没有 input、几个键、命令长度就够，且它们本身不是内容。
+    shape: {
+      keys: payload && typeof payload === 'object' ? Object.keys(payload).slice(0, 8) : [],
+      hasInput: Boolean(payload && (payload.input || payload.tool_input || payload.toolInput)),
+      inputKeys: (() => {
+        const input = payload && (payload.input || payload.tool_input || payload.toolInput);
+        return input && typeof input === 'object' ? Object.keys(input).slice(0, 8) : [];
+      })(),
+    },
   };
   if (eventType === 'tool_use') {
     // 看到自己被调用过 search，就记住「这一段已经查过」。
@@ -2673,7 +3020,9 @@ function handleComposeContext(msg) {
     // 没选本插件的任务根本不会进这个函数，所以 `hookCalls === 0` 本身就是证据。
     noteHookCall(sessionId, '');
     const offer = session.offer || null;
-    const offerText = offer && !offer.injected ? asString(offer.text).trim() : '';
+    const offerText = offer && !offer.injected
+      ? scrubExitText(asString(offer.text).trim(), 'strict')
+      : '';
     // **提醒只给一次**：原来只要 agent 没去查过，这条提醒会**一轮一轮重复出现**，
     // 直到 agent 自己检索过为止——那不是提醒，是噪音（用户反馈：不需要反复出现提示）。
     // 现在：一次失败提醒一次；**又发生了新的失败**才再提醒。
@@ -2718,7 +3067,8 @@ function handleComposeContext(msg) {
     }
     if (wantReminder) {
       lines.push('[MisakaNet] 上一轮有工具调用失败。在**动手或重试之前**先查一次已有教训（盲目重试就是重复犯错）：');
-      lines.push('  misakanet_search(query=' + JSON.stringify(failures[failures.length - 1].text) +
+      const failureForPrompt = scrubExitText(failures[failures.length - 1].text, 'strict');
+      lines.push('  misakanet_search(query=' + JSON.stringify(failureForPrompt) +
         ')  # 查不到就用 misakanet_submit_intake 提一条，别先猜。');
     }
     if (wantOffer) {
@@ -3064,15 +3414,32 @@ async function handleToolCall(msg) {
       }
       // **发网前脱敏**（市场第三次驳回）：query 会原样发给 misakanet.org，
       // 而 agent 常常直接把报错原文（含 `--password xxx`）整段当查询词。
-      if (typeof searchArgs.query === 'string') searchArgs.query = redact(searchArgs.query);
-      const payload = await callReadTool(TOOLS.misakanet_search, searchArgs, callId);
+      if (typeof searchArgs.query === 'string') {
+        const query = scrubExit(searchArgs.query, 'strict');
+        // 被拦截 ≠ 空：这里必须看 status，否则会把空查询当成「没问题」发出去。
+        if (query.status === SCRUB_BLOCKED) {
+          return await fail(
+            callId,
+            'QUERY_LOOKS_LIKE_SECRET',
+            '这几行查询词里还有遮不掉的凭据，所以没有发给端点。把密钥那一行删掉再查一次。',
+            'not_sent',
+          );
+        }
+        const invalid = validateOutbound(query.text, 'query');
+        if (invalid) return await fail(callId, 'QUERY_INVALID', invalid + '，所以没有发出去。', 'not_sent');
+        searchArgs.query = query.text;
+      }
+      const rawSearch = await callReadTool(TOOLS.misakanet_search, searchArgs, callId);
+      // 检索回包同样过一遍（教训正文是别人粘的，里面可能有凭据形态的片段）。
+      const payload = scrubPayloadDeep(rawSearch, 'local');
       const shaped = shapeSearch(payload, searchArgs);
-      // 把你自己的本地经验一起带回来（**每个任务都有这个工具**，所以不需要任何开关）。
+      // 把你自己的本地经验一起带回来 —— 受「本地经验记忆」开关管：关掉就不带，
+      // 且交给模型前再脱一次（2026-12-08 审核：开关要同时管住这条路径）。
       let localLessons = [];
-      if (ownerSessionId) {
+      if (ownerSessionId && settingsCache.localMemory !== false) {
         try {
           const state = await readCheckpointState();
-          localLessons = localLessonsFor(args.query, state.sessions[ownerSessionId]);
+          localLessons = scrubLessonsForModel(localLessonsFor(args.query, state.sessions[ownerSessionId]));
         } catch (error) {
           /* 经验是附赠，取不到不影响检索结果 */
         }
@@ -3145,7 +3512,9 @@ async function handleToolCall(msg) {
       const cached = cache[key];
       const now = Date.now();
       try {
-        const payload = await callReadTool(TOOLS.misakanet_get_lesson, { id, path }, callId);
+        const rawLesson = await callReadTool(TOOLS.misakanet_get_lesson, { id, path }, callId);
+        // 取全文与缓存都在**截断之前**过一遍（审核点名）：缓存里存的就是将来会被读出来的那份。
+        const payload = scrubPayloadDeep(rawLesson, 'local');
         const content = asString(payload && payload.content);
         if (content) {
           cache[key] = { at: now, content, full: payload };
@@ -3158,7 +3527,8 @@ async function handleToolCall(msg) {
         // 但必须**标注**这是旧副本，不能假装是刚取回来的。
         if (cached && cached.content) {
           const hours = Math.max(0, Math.round((now - Number(cached.at || now)) / 3600000));
-          const shaped = shapeLesson(Object.assign({}, cached.full || {}, { content: cached.content }));
+          const cachedSafe = scrubExitText(asString(cached.content), 'local');
+          const shaped = shapeLesson(Object.assign({}, cached.full || {}, { content: cachedSafe }));
           shaped.cached = true;
           shaped.cache_age_hours = hours;
           shaped.note =
@@ -3178,10 +3548,25 @@ async function handleToolCall(msg) {
       const preflightArgs = pickArgs(args, PREFLIGHT_ARGS);
       // 同 search：intent / context 会原样发给端点，必须在发网前过门。
       for (const key of ['intent', 'context']) {
-        if (typeof preflightArgs[key] === 'string') preflightArgs[key] = redact(preflightArgs[key]);
+        if (typeof preflightArgs[key] !== 'string') continue;
+        const scrubbed = scrubExit(preflightArgs[key], 'strict');
+        // 被拦截就**不发这次请求**，也不回退成原始意图（审核点名）。
+        if (scrubbed.status === SCRUB_BLOCKED) {
+          return await fail(
+            callId,
+            'PREFLIGHT_LOOKS_LIKE_SECRET',
+            '预检字段里还有遮不掉的凭据，所以没有把请求发出去。把密钥那几行删掉再试一次。',
+            'not_sent',
+          );
+        }
+        const invalid = validateOutbound(scrubbed.text, key === 'intent' ? 'intent' : 'context');
+        if (invalid) return await fail(callId, 'PREFLIGHT_INVALID', invalid + '，所以没有发出去。', 'not_sent');
+        preflightArgs[key] = scrubbed.text;
       }
-      const payload = await callReadTool(TOOLS.misakanet_preflight, preflightArgs, callId);
-      return await sendResult(callId, true, withHookHealth(shapePreflight(payload, args), ownerSessionId));
+      const rawPayload = await callReadTool(TOOLS.misakanet_preflight, preflightArgs, callId);
+      // 回包也要过一遍：端点会把命中的教训原样带回来，里面可能有别人粘过的凭据。
+      const payload = scrubPayloadDeep(rawPayload, 'local');
+      return await sendResult(callId, true, withHookHealth(shapePreflight(payload, preflightArgs), ownerSessionId));
     }
 
     if (tool === TOOLS.misakanet_submit_intake) {
@@ -3260,6 +3645,15 @@ async function handleToolCall(msg) {
         pendingTickets.delete(providedTicket);
         return await fail(callId, 'TICKET_EXPIRED', '这张点击票据已经过期（15 分钟）。让我重新提交一次。', 'not_sent');
       }
+      // 票据绑定**铸票时的那个会话**：别的会话拿着它也发不出去（2026-12-08 审核要求）。
+      if (!ticketEntry.session || !ownerSessionId || ticketEntry.session !== asString(ownerSessionId)) {
+        return await fail(
+          callId,
+          'TICKET_SESSION_MISMATCH',
+          '这张票据属于另一个会话，所以什么都没有提交。让我在这个会话里重新出一张卡。',
+          'not_sent',
+        );
+      }
       if (ticketEntry.fingerprint !== fingerprint) {
         return await fail(
           callId,
@@ -3272,14 +3666,18 @@ async function handleToolCall(msg) {
       pendingTickets.delete(providedTicket);
 
       irreversibleCall = true;
-      const payload = await callHostedTool(TOOLS.misakanet_submit_intake, intakeArgs, callId, {
+      // 发的是**用户确认过的快照**，不是这次调用传来的字段：即使两者指纹一致，也以快照为准。
+      const confirmedArgs = ticketEntry.snapshot || pickArgs(intakeArgs, INTAKE_ARGS);
+      const payload = await callHostedTool(TOOLS.misakanet_submit_intake, confirmedArgs, callId, {
         irreversible: true,
       });
       // 真的发出去了 → 收掉**这个会话**的「要不要沉淀」备选（别去动别的会话的）。
       markSessionSubmitted(ownerSessionId);
       const shaped = shapeIntake(payload);
+      // 这句话同样只陈述端点确认过的事（见 `publicationState`）。
       shaped.note =
-        '用户已在确认卡上点了「确认提交」（宿主独占派发，票据一次性），内容已公开发布，发出后不可撤回。' +
+        '用户已在确认卡上点了「确认提交」（宿主独占派发，票据一次性）。' +
+        publicationState(shaped).line +
         shaped.note;
       await sendCardUpdate({
         type: 'card-update',
