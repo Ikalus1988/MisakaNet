@@ -321,3 +321,7 @@ def test_the_workflow_runs_twice_a_day_with_a_record_and_a_bound():
     assert "--record-issue" in text, "an unattended close must leave a visible record"
     assert "--limit" in text, "an unattended close must be bounded"
     assert "question-digest" in text
+    # One identity owns the rolling comment: GitHub only lets a token edit comments it authored, and
+    # the first live run failed with a 403 for exactly that reason (2026-12-08T10:06Z).
+    assert "secrets.GITHUB_TOKEN" in text
+    assert "SHELDON_PAT" not in text, "the record must be owned by the bot that rewrites it"

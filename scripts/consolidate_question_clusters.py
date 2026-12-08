@@ -287,10 +287,17 @@ def record(issue: int, result: dict, applied: dict | None) -> bool:
     existing = record_comments(issue)
     if not existing:
         proc = _gh("api", "-X", "POST", f"repos/{REPO}/issues/{issue}/comments", "-f", f"body={body}")
+        if proc.returncode != 0:
+            print(f"could not post the record comment: {proc.stderr.strip() or 'gh exited non-zero'}",
+                  file=sys.stderr)
         return proc.returncode == 0
     newest, older = existing[-1], existing[:-1]
     proc = _gh("api", "-X", "PATCH", f"repos/{REPO}/issues/comments/{newest}", "-f", f"body={body}")
     if proc.returncode != 0:
+        # The usual cause is identity, not permission scope: GitHub only lets a token edit comments
+        # **it** authored. Say it, so the next reader does not chase a 403 as a missing scope.
+        print(f"could not rewrite record comment {newest}: {proc.stderr.strip() or 'gh exited non-zero'}",
+              file=sys.stderr)
         return False
     # A duplicate is not history worth keeping: it is the same rolling line, written twice.
     for comment_id in older:
