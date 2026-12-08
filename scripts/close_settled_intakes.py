@@ -65,6 +65,13 @@ REPO = os.environ.get("GITHUB_REPOSITORY") or "Ikalus1988/MisakaNet"
 NEVER_CLOSE = frozenset({
     "needs-human-review", "needs-salvage", "decision", "bounty", "ready", "needs-ac",
     "do-not-merge",
+    # `keep` is the repository's own word for "this issue is a surface, not a backlog item": a
+    # standing call for reports (#6077), a tracking page (#1886). It was missing here, so an
+    # `answered` or `auto-rejected` issue carrying it was still closeable — and #6077 itself was
+    # closed on 2026-12-05 by a sweep. The label is enforced twice now: this set, and
+    # `.github/workflows/keep-issues-open.yml`, which reopens anything that closed one anyway
+    # (a guarantee that only depends on closers behaving has one failure point per closer).
+    "keep",
 })
 
 #: `author_association` values that mean "this account can write to the repository". Anything else
