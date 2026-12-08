@@ -49,9 +49,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      # `gh` needs this in its environment; `permissions:` alone does not export it. The PAT when
-      # configured, so the member comments are posted by the maintainer identity the members expect.
-      GH_TOKEN: ${{ secrets.SHELDON_PAT || secrets.GITHUB_TOKEN }}
+      # `gh` needs this in its environment; `permissions:` alone does not export it.
+      #
+      # **The bot token, deliberately — not the PAT.** The record is one rolling comment that each
+      # run rewrites, and GitHub only lets a token edit comments **it** authored. The first live run
+      # (2026-12-08T10:06Z) failed exactly there: the comment on the digest had been written by the
+      # maintainer identity, the job ran as the other one, and the rewrite answered 403 — the run then
+      # exited 2 with "could not record the run". Pinning one identity for the record makes the
+      # rewrite deterministic; the member comments this run posts are the bot's too, which is fine
+      # (they are boilerplate, and the label is the triage signal).
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GITHUB_REPOSITORY: ${{ github.repository }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7

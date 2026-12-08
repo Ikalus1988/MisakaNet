@@ -252,14 +252,47 @@ def test_the_record_is_rewritten_not_appended(monkeypatch):
     monkeypatch.setattr(cqc, "_gh", fake_gh)
     root = cqc.plan(three_about_qbittorrent())
 
-    monkeypatch.setattr(cqc, "_comment_id", lambda issue: None)
+    monkeypatch.setattr(cqc, "record_comments", lambda issue: [])
     assert cqc.record(900, root, {"closed": [20], "failed": []})
     assert any("POST" in call for call in calls), calls
 
     calls.clear()
-    monkeypatch.setattr(cqc, "_comment_id", lambda issue: "4242")
+    monkeypatch.setattr(cqc, "record_comments", lambda issue: ["4242"])
     assert cqc.record(900, root, {"closed": [20], "failed": []})
     assert any("PATCH" in call and "comments/4242" in " ".join(call) for call in calls), calls
+
+
+def test_a_duplicate_record_is_removed_not_kept(monkeypatch):
+    """Two records is not history, it is the same rolling line written twice (measured 2026-12-08)."""
+    calls: list[tuple[str, ...]] = []
+
+    def fake_gh(*args):
+        calls.append(tuple(args))
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(cqc, "_gh", fake_gh)
+    monkeypatch.setattr(cqc, "record_comments", lambda issue: ["111", "222"])
+    assert cqc.record(900, cqc.plan([]), {"closed": [], "failed": []})
+    patched = [call for call in calls if "PATCH" in call]
+    deleted = [call for call in calls if "DELETE" in call]
+    assert len(patched) == 1 and "comments/222" in " ".join(patched[0]), calls
+    assert ["comments/111" in " ".join(call) for call in deleted] == [True], calls
+    assert not any("POST" in call for call in calls), "an existing record must be rewritten, not added to"
+
+
+def test_an_unreadable_digest_thread_writes_nothing(monkeypatch):
+    """The duplicate on 2026-12-08T10:04 came from this read failing and being read as "no comment"."""
+    calls: list[tuple[str, ...]] = []
+
+    def fake_gh(*args):
+        calls.append(tuple(args))
+        return SimpleNamespace(returncode=1, stdout="", stderr="EOF")
+
+    monkeypatch.setattr(cqc, "_gh", fake_gh)
+    with pytest.raises(RuntimeError):
+        cqc.record(900, cqc.plan([]), {"closed": [], "failed": []})
+    assert calls and all("comments" in " ".join(call) for call in calls), calls
+    assert not any("POST" in call or "PATCH" in call for call in calls), calls
 
 
 def test_a_dry_run_never_records(tmp_path, monkeypatch):
@@ -288,3 +321,7 @@ def test_the_workflow_runs_twice_a_day_with_a_record_and_a_bound():
     assert "--record-issue" in text, "an unattended close must leave a visible record"
     assert "--limit" in text, "an unattended close must be bounded"
     assert "question-digest" in text
+    # One identity owns the rolling comment: GitHub only lets a token edit comments it authored, and
+    # the first live run failed with a 403 for exactly that reason (2026-12-08T10:06Z).
+    assert "secrets.GITHUB_TOKEN" in text
+    assert "SHELDON_PAT" not in text, "the record must be owned by the bot that rewrites it"
