@@ -255,34 +255,47 @@ def record_body(result: dict, applied: dict | None) -> str:
     return "\n".join(lines)
 
 
-def _comment_id(issue: int) -> str | None:
-    """Our previous record comment on this issue, if any."""
+def record_comments(issue: int) -> list[str]:
+    """Ids of our record comments on this issue, oldest first.
+
+    **Raises** when the read fails. This used to return an empty list, and on 2026-12-08T10:04 the
+    API answered `EOF` mid-read: the upsert saw "no comment", posted a second one, and the digest
+    carried two records — the exact "cannot tell read as nothing" shape this file refuses everywhere
+    else. A read failure must produce no write, not a duplicate.
+    """
     proc = _gh("api", "--paginate", f"repos/{REPO}/issues/{issue}/comments?per_page=100", "--jq", ".[]")
     if proc.returncode != 0:
-        return None
-    for line in reversed(proc.stdout.splitlines()):
+        raise RuntimeError(proc.stderr.strip() or "could not read the digest's comments")
+    ids: list[str] = []
+    for line in proc.stdout.splitlines():
         line = line.strip()
         if not line:
             continue
         try:
             comment = json.loads(line)
-        except json.JSONDecodeError:
-            continue
+        except json.JSONDecodeError as error:
+            raise RuntimeError(f"a comment was not JSON: {error}") from error
         if comment.get("user", {}).get("login") in ("github-actions[bot]", "Ikalus1988") \
                 and RECORD_MARKER in (comment.get("body") or ""):
-            return str(comment.get("id"))
-    return None
+            ids.append(str(comment.get("id")))
+    return ids
 
 
 def record(issue: int, result: dict, applied: dict | None) -> bool:
-    """Upsert the rolling comment. One comment, rewritten — not two per day for a year."""
+    """Upsert the rolling comment: rewrite the newest, delete any older copy this tool made."""
     body = record_body(result, applied)
-    previous = _comment_id(issue)
-    if previous:
-        proc = _gh("api", "-X", "PATCH", f"repos/{REPO}/issues/comments/{previous}", "-f", f"body={body}")
-    else:
+    existing = record_comments(issue)
+    if not existing:
         proc = _gh("api", "-X", "POST", f"repos/{REPO}/issues/{issue}/comments", "-f", f"body={body}")
-    return proc.returncode == 0
+        return proc.returncode == 0
+    newest, older = existing[-1], existing[:-1]
+    proc = _gh("api", "-X", "PATCH", f"repos/{REPO}/issues/comments/{newest}", "-f", f"body={body}")
+    if proc.returncode != 0:
+        return False
+    # A duplicate is not history worth keeping: it is the same rolling line, written twice.
+    for comment_id in older:
+        _gh("api", "-X", "DELETE", f"repos/{REPO}/issues/comments/{comment_id}")
+    return True
 
 
 def _close(issue: int) -> bool:
@@ -356,7 +369,11 @@ def main(argv: list[str] | None = None) -> int:
         result["applied"] = apply(result, limit=args.limit)
     record_failed = False
     if args.apply and args.record_issue:
-        record_failed = not record(args.record_issue, result, result.get("applied"))
+        try:
+            record_failed = not record(args.record_issue, result, result.get("applied"))
+        except RuntimeError as error:
+            print(f"could not record the run: {error}", file=sys.stderr)
+            return 2
 
     if args.json or args.jsonl:
         print(json.dumps(result, ensure_ascii=False, indent=2))
