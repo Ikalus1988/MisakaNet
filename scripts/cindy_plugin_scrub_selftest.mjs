@@ -98,6 +98,10 @@ const SECRETS = {
   // 第十一轮审核点名 `pwd` / `pass` 这类 JSON 键名。
   'json pwd key': '{"pwd":"hunter2","user":"bob"}',
   'json pass key': '{"pass":"s3cr3t-value"}',
+  // 非 JSON 的 `pass` 赋值与带引号的多词值（第十二轮审核点名）。
+  'pass assignment': 'pass=hunter2 ./run',
+  'quoted pwd': 'pwd="a b c" some-cli',
+  'pass with colon': 'pass: "two words"',
   'short password': 'password=x',
   'short password arg': 'mysql --password ab db',
   'cookie header': 'curl -H "Cookie: sid=8f3a9c0d1e; theme=dark" https://x',

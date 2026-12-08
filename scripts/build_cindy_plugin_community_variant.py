@@ -51,22 +51,24 @@ TARGET = REPO / ".cindy-plugin-community"
 #: The community channel's version line. Deliberately offset from the official one (1.6.x) so the
 #: two channels never take the same version slot on the same plugin id. Bump it when the community
 #: package is published; keep it below the official line.
-COMMUNITY_VERSION = "1.5.55"  # 1.5.44 – 1.5.54 连续十一次提审被退回（版本号已烧掉）→ 这一版走 1.5.55
+COMMUNITY_VERSION = "1.5.56"  # 1.5.44 – 1.5.55 连续十二次提审被退回（版本号已烧掉）→ 这一版走 1.5.56
 
 #: The community channel's own release story. The official package carries the official one.
 COMMUNITY_RELEASE_NOTES = (
-    # 市场在售是 1.5.43。1.5.44 – 1.5.54 提审被退回（版本号已烧），这一版从 1.5.43 起完整覆盖。
-    "**上报正文先经 misakanet.org 再公开到 GitHub；预览卡列出全部参数与客户端标签（相对已上架的 1.5.43）。**\n"
+    # 市场在售是 1.5.43。1.5.44 – 1.5.55 提审被退回（版本号已烧），这一版从 1.5.43 起完整覆盖。
+    "**卡片与请求用同一份快照；轮次计数不再进模型；端点收到的字段逐项列全（相对已上架的 1.5.43）。**\n"
     "\n"
-    "① **公开上报的出口收紧**：JSON 里 `pwd` / `pass` 这类键也算凭据；回包的**键名**也过滤（键过不去就整条丢掉）；旧课程缓存读进来先脱敏再使用；端点错误正文先脱敏再截断。\n"
+    "① **一份快照决定一切**：预览卡、一次性票据、指纹与真正发出的请求都来自同一份冻结载荷（含 `top` 这种数字，缺失时补上默认 5）。用户点「确认发送」之后，第二次调用只认票据里的那一份——调用方另传的参数一律不采用，于是「卡上看到的」和「发出去的」不可能是两个东西。\n"
     "\n"
-    "② **文案统一**：市场简介、设置页、手册与各语言版本都写明「上报正文先经 misakanet.org、再由它写到公开 GitHub」，并披露**点击确认前那份预览载荷**（以及客户端标签）也在本次会话模型的上下文里——预览卡不是隔离带。\n"
+    "② **不能安全处理就不回显**：整份载荷先过 `strict` 脱敏，再逐字段（连键名）查残留；只要还有一处说不清，就既不发端点也不进模型上下文，直接回错误。带引号的 `pwd=\"a b c\"`、非 JSON 的 `pass=hunter2` 都已补进规则。\n"
     "\n"
-    "③ **预览卡完整**：列出将发的全部参数（含 `top` 这类数字）与每次请求都会带的客户端标签；`send_ticket` 已写进工具 schema。\n"
+    "③ **上报卡与预览卡都列客户端标签**（程序名、插件版本、通道、系统、随机客户端 id），因为它们随每个请求发出却不在参数里。\n"
     "\n"
-    "④ **清空与写盘**：读回结果区分「不存在」与「读取失败」（读失败不算清空成功）；写盘与清空共用同一队列，且**旧快照带代数守卫**——清空之后排到执行的那一份不写；`publishCandidate` 在报成功之前就已清掉。\n"
+    "④ **轮次计数不进模型**：从工具结果的 `hook_health` 与检查点提示里都移除了；它只留在本机。\n"
     "\n"
-    "⑤ 之前几轮的形状都保留：只存结构化字段、检索发关键词、自由文本先预览、短值与引号凭据、短凭据、清空锁内查两份磁盘文件。\n"
+    "⑤ **清空与写盘**：`publishCandidate` 只活在内存、不进状态文件；写盘若因清空代数被跳过，内存缓存也一并作废（下次从磁盘重读），旧快照不会被当成权威；「已清空」只在文件不存在或读回为空时报告。\n"
+    "\n"
+    "⑥ **文案统一列全字段**：市场简介、设置页、手册都列出端点实际接收的字段（query/domain/top/kind/detail、intent/context、上报正文与 intake_id/dedup_key、id/path、查询编号与客户端标签），并写明上报正文先经 misakanet.org 再公开到 GitHub。\n"
     "\n"
     "工具、权限、网络目标均未变化。"
 )

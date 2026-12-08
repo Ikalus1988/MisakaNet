@@ -75,8 +75,11 @@
     <div style="font-weight:600;color:inherit;margin-bottom:4px">这个插件会做什么</div>
     <ul style="margin:0;padding-left:18px">
       <li>只访问 <b>misakanet.org</b> 一个域名，<b>不保存任何凭证</b>；</li>
-      <li>发给端点的只有查询词与自报标签（客户端名、版本、系统、随机客户端 id，用于统计独立客户端）；</li>
-      <li>订阅宿主的<b>工具执行</b>事件，用来识别「刚才哪个工具失败了」；按会话的轮次计数只留在本机，不上传；</li>
+      <li><b>端点（misakanet.org）收到的全部字段</b>：检索的 <code>query</code> / <code>domain</code> / <code>top</code> /
+        <code>kind</code> / <code>detail</code>；预检的 <code>intent</code> / <code>context</code>；上报的
+        <code>problem</code> 等正文与 <code>intake_id</code> / <code>dedup_key</code>；取全文的 <code>id</code> / <code>path</code>；
+        外加查询编号与自报客户端标签（程序名、插件版本、系统、通道、随机客户端 id，用于统计独立客户端）。没有别的；</li>
+      <li>订阅宿主的<b>工具执行</b>事件，用来识别「刚才哪个工具失败了」；按会话的轮次计数只留在本机、不上传，也<b>不会出现在给模型的工具结果里</b>；</li>
       <li><b>本机私有目录</b>里会留两份东西：会话计数状态，和（开启时）你自己的修法经验——都不联网，都可在上面清空；</li>
       <li>只有你在确认卡上点「确认提交」之后，才会把那段文本公开发布到 GitHub（发出后不可撤回）；</li>
       <li>「个人积累的经验去哪儿」选<b>上传公开仓库</b>时，插件不写本机经验文件，改由 agent 整理成一条教训并同样等你点确认；</li>

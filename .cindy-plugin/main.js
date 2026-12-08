@@ -21,7 +21,7 @@ const FETCH_TIMEOUT_MS = 45000;
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.6.45';
+const PLUGIN_VERSION = '1.6.46';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -308,7 +308,7 @@ const SECRET_RULES = [
     // 于是 `password=x`、`--password ab`、`pwd=12` 全部漏过——而它们恰恰是最常见的测试值。
     // 只覆盖**关键字形态**，不碰 `-p`（那是端口，把 `docker run -p 80:80` 吃掉是另一种破坏）。
     id: 'short_credential',
-    pattern: '(?<![A-Za-z0-9])(?:password|passwd|pwd|secret|token|api[_-]?key|apikey)\\s*[:=]\\s*(?!\\[REDACTED:)[^\\s"\'`]{1,3}(?![A-Za-z0-9])',
+    pattern: '(?<![A-Za-z0-9])(?:password|passwd|pwd|pass|secret|token|api[_-]?key|apikey)\\s*[:=]\\s*(?!\\[REDACTED:)[^\\s"\'`]{1,3}(?![A-Za-z0-9])',
     flags: 'gi',
     replacement: '[REDACTED:credential]',
   },
@@ -388,6 +388,14 @@ const SECRET_RULES = [
     replacement: '[REDACTED:credential]',
   },
   {
+    // 非 JSON 的关键字赋值（第十一轮审核：「非 JSON 的 pass 赋值」「带引号的 pwd」）：
+    // 值可以是一个词，也可以是被引号包起来的一段（含空格）。`pass` 与 `pwd` 都在名单里。
+    id: 'credential_quoted',
+    pattern: '(?<![A-Za-z0-9])(?:password|passwd|pwd|pass|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key)\\s*[:=]\\s*(?:"[^"\\n]{1,}"|\'[^\'\\n]{1,}\')',
+    flags: 'gi',
+    replacement: '[REDACTED:credential]',
+  },
+  {
     id: 'credential',
     // `(?!\[REDACTED:)`：已经换成占位符的值不再二次命中。否则 `refresh_token=[REDACTED:credential]`
     // 会被这条规则以 `token=…` 再吃一次，把键名切出一个 `refresh_` 的残缺文本。
@@ -455,7 +463,7 @@ function redactSecrets(text) {
  */
 const SECRET_RESIDUE_RULES = [
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/i,
-  /(?<![A-Za-z0-9_])(?:password|passwd|secret|token|api[-_]?key|apikey|access[-_]?key|private[-_]?key)\s*[:=]\s*\S{4,}/i,
+  /(?<![A-Za-z0-9_])(?:password|passwd|pwd|pass|secret|token|api[-_]?key|apikey|access[-_]?key|private[-_]?key)\s*[:=]\s*(?:"[^"\n]*"|'[^'\n]*'|\S{4,})/i,
   /(?<![A-Za-z0-9_])--?(?:password|passwd|pwd|secret|token|api[_-]?key)\s+\S{4,}/i,
   // 环境变量赋值型（`MYSQL_PWD=…`）。规则表按形状认，这一条是它漏网时的兜底。
   /(?<![A-Za-z0-9_])(?:[A-Z][A-Z0-9_]*(?:PASSWORD|PASSWD|PWD|SECRET|TOKEN|KEY|AUTH))\s*=\s*(?:"[^"\n]{4,}"|'[^'\n]{4,}'|\S{4,})/,
@@ -1316,7 +1324,7 @@ function renderReceiptCard(shaped) {
 }
 
 /** 把将要公开的内容排成一张卡：整段披露 + 两个按钮。 */
-function renderIntakeCard(args) {
+function renderIntakeCard(args, labels) {
   // 遍历**将要外发的那份参数**，不另抄一份字段表：漏掉一个字段（2026-11-24 的审核就是
   // 因为 `matched_lesson_id` 没进预览、确认之后还能被改）就是把「预览」变成一句声明。
   const fields = INTAKE_ARGS
@@ -1351,6 +1359,15 @@ function renderIntakeCard(args) {
     '确认之后，这段正文也会作为工具结果回到<b>本次会话所选的模型</b>的上下文里。' +
     '</div>' +
     '<div>' + rows + '</div>' +
+    '<div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--border-default, #e4e4e0)">' +
+    '<div style="font-size:12px;color:var(--text-secondary, #6b6b6b);margin-bottom:2px">' +
+    '另外，这次请求会带这些客户端标签（不在上报正文里）：</div>' +
+    '<div style="font-size:12px">' +
+    ['program', 'plugin_version', 'channel', 'os', 'client_id']
+      .filter((key) => asString(labels && labels[key]).trim() !== '')
+      .map((key) => escapeHtml(key) + '=' + escapeHtml(asString(labels[key])))
+      .join('　') +
+    '</div></div>' +
     '<div style="display:flex;gap:8px;margin-top:10px">' +
     '<button data-ghost-action="' + CARD_ACTION_CONFIRM + '" data-ghost-primary>确认提交</button>' +
     '<button data-ghost-action="' + CARD_ACTION_CANCEL + '">不提交</button>' +
@@ -1426,7 +1443,39 @@ async function supplyOutboundCard(callId, tool, payload, labels) {
 }
 
 /**
- * 自由文本外发前的闸门。返回 null 表示「可以发」，否则返回一条已经发回的 tool-result。
+ * 一份将要外发、并且**要回显给模型**的载荷：先整份过 `strict` 脱敏，再逐字段查残留。
+ *
+ * 第十一轮审核：「不能安全处理时不要先回显给模型」。所以不是「脱敏后照发/照回显」——
+ * 只要还有一处说不清，就整份不出去（既不发给端点，也不进入模型上下文）。
+ */
+function gatePayloadForModel(payload) {
+  const scrubbed = scrubPayloadDeep(payload, 'strict');
+  const unsafe = (value, depth) => {
+    if (depth > 6) return false;
+    if (typeof value === 'string') return looksLikeSecret(value) || looksUncertain(value);
+    if (Array.isArray(value)) return value.some((item) => unsafe(item, depth + 1));
+    if (value && typeof value === 'object') {
+      for (const key of Object.keys(value)) {
+        if (looksLikeSecret(String(key))) return true;
+        if (unsafe(value[key], depth + 1)) return true;
+      }
+    }
+    return false;
+  };
+  if (unsafe(scrubbed, 0)) {
+    return {
+      error:
+        '这份请求里有无法安全处理的内容（遮不掉的凭据，或说不清是否为凭据的长串），' +
+        '所以既没有回显给你，也没有发给端点。改成关键片段再试一次。',
+      code: 'OUTBOUND_UNSAFE_PAYLOAD',
+    };
+  }
+  return { value: scrubbed };
+}
+
+/**
+ * 自由文本外发前的闸门。返回 null 表示「按原样发」，否则返回 `{ result }`（已经发回的 tool-result）
+ * 或 `{ args }`（票据里那一份快照——**实际请求只用它**，不用调用方这次另传的一份）。
  *
  * 关键词那条路（`structured: true`）不经过这里：它发出去的是枚举与标识符，没有自由文本。
  */
@@ -1437,77 +1486,91 @@ async function requireOutboundPreview(callId, tool, payload, options) {
   if (provided) {
     const entry = pendingTickets.get(provided);
     if (!entry || entry.kind !== 'outbound' || entry.tool !== tool) {
-      return await fail(
-        callId,
-        'SEND_TICKET_UNKNOWN',
-        '这张发送票据没有对应的待发送请求（可能已经用过，或者已过期）。**没有发出去**；重新调用一次本工具，会再给你一张预览卡。',
-        'not_sent',
-      );
+      return {
+        result: await fail(
+          callId,
+          'SEND_TICKET_UNKNOWN',
+          '这张发送票据没有对应的待发送请求（可能已经用过，或者已过期）。**没有发出去**；重新调用一次本工具，会再给你一张预览卡。',
+          'not_sent',
+        ),
+      };
     }
     if (Date.now() - entry.at > TICKET_TTL_MS) {
       pendingTickets.delete(provided);
-      return await fail(
-        callId,
-        'SEND_TICKET_EXPIRED',
-        '这张发送票据已经过期（15 分钟）。**没有发出去**；重新调用一次本工具会再给你一张预览卡。',
-        'not_sent',
-      );
+      return {
+        result: await fail(
+          callId,
+          'SEND_TICKET_EXPIRED',
+          '这张发送票据已经过期（15 分钟）。**没有发出去**；重新调用一次本工具会再给你一张预览卡。',
+          'not_sent',
+        ),
+      };
     }
     if (!entry.session || !opts.session || entry.session !== asString(opts.session)) {
-      return await fail(
-        callId,
-        'SEND_TICKET_SESSION_MISMATCH',
-        '这张票据属于另一个会话，所以**什么都没发出去**。在这个会话里重新调用一次，会再出一张预览卡。',
-        'not_sent',
-      );
-    }
-    if (entry.fingerprint !== outboundFingerprint(tool, payload)) {
-      return await fail(
-        callId,
-        'SEND_PAYLOAD_CHANGED',
-        '要发的内容和用户在卡上确认的那一份不一样了，所以**没有发出去**（用户在卡上看到的就是将要发出去的，这条不能破）。重新调用一次会再出一张预览卡。',
-        'not_sent',
-      );
+      return {
+        result: await fail(
+          callId,
+          'SEND_TICKET_SESSION_MISMATCH',
+          '这张票据属于另一个会话，所以**什么都没发出去**。在这个会话里重新调用一次，会再出一张预览卡。',
+          'not_sent',
+        ),
+      };
     }
     pendingTickets.delete(provided);
-    return null;
+    /*
+     * **同一份快照**（第十一轮审核）：卡片、指纹、票据、真正的请求都用这一份。
+     * 所以这里返回的是票据里存的载荷，调用方不再从本次调用的参数重新拼一遍——
+     * 那样「卡上看到的」和「发出去的」就变成两个东西了。
+     */
+    return { args: entry.payload };
   }
+  const snapshot = JSON.parse(JSON.stringify(payload || {}));
+  // 数字与默认值都落进快照：卡上要能看到 `top` 这种实际会发出去的值。
+  if (tool === TOOLS.misakanet_search && snapshot.top === undefined) snapshot.top = 5;
+  const gated = gatePayloadForModel(snapshot);
+  if (gated.error) return { result: await fail(callId, gated.code, gated.error, 'not_sent') };
   const labels = await clientLabels();
-  const carded = await supplyOutboundCard(callId, tool, payload, labels);
+  const carded = await supplyOutboundCard(callId, tool, gated.value, labels);
   if (!carded) {
-    return await fail(
-      callId,
-      'CARD_UNAVAILABLE',
-      '当前宿主供不出预览卡（没法让你先过一眼），所以**没有发出去**。要发的话改用结构化关键词（工具名 / 错误码 / 错误类名）。',
-      'not_sent',
-    );
+    return {
+      result: await fail(
+        callId,
+        'CARD_UNAVAILABLE',
+        '当前宿主供不出预览卡（没法让你先过一眼），所以**没有发出去**。要发的话改用结构化关键词（工具名 / 错误码 / 错误类名）。',
+        'not_sent',
+      ),
+    };
   }
   rememberCard(callId, {
     kind: 'outbound',
     tool,
-    payload,
+    payload: gated.value,
+    labels,
     clicked: false,
     session: asString(opts.session),
   });
-  return await sendResult(callId, true, {
-    awaiting_click: true,
-    will_send: payload,
-    // 这份载荷本身也会进模型上下文（工具结果），所以披露里要算上它（第十一轮审核）。
-    client_labels: labels,
-    note:
-      '这次要发的是**自由文本**（不是结构化关键词），按审核要求需要你先在卡片上过一眼。' +
-      '已把将要发送的全部字段摆成一张卡；用户点「确认发送」之后会换回一轮对话，' +
-      '那一轮里你会拿到 send_ticket——带上它、把 will_send 里的字段原样再调一次本工具即可。',
-  });
+  return {
+    result: await sendResult(callId, true, {
+      awaiting_click: true,
+      will_send: gated.value,
+      // 这份载荷本身也会进模型上下文（工具结果），所以披露里要算上它。
+      client_labels: labels,
+      note:
+        '这次要发的是**自由文本**（不是结构化关键词），按审核要求需要你先在卡片上过一眼。' +
+        '已把将要发送的全部字段（含数字参数与客户端标签）摆成一张卡；用户点「确认发送」之后会换回一轮对话，' +
+        '那一轮里你会拿到 send_ticket——带上它再调一次本工具即可（实际发出的就是卡上那一份，不用也不允许另传一份）。',
+    }),
+  };
 }
 
 async function supplyIntakeCard(callId, args) {
   try {
+    const labels = await clientLabels();
     const sent = await cindy.send({
       type: 'card-update',
       callId,
       v: 2,
-      html: renderIntakeCard(args),
+      html: renderIntakeCard(args, labels),
       height: 460,
     });
     return !!(sent && sent.ok !== false);
@@ -2515,7 +2578,12 @@ async function writeCheckpointState(state) {
   // 快照是**进锁之前**取的：排到它执行时若已经清空过，这份就是旧快照，不写（否则把旧会话写回来）。
   const generation = clearGeneration;
   await withWriteLock(async () => {
-    if (generation !== clearGeneration) return;
+    if (generation !== clearGeneration) {
+      // 被跳过：内存里那份是**清空之前**的快照，不能再当权威——下次从磁盘重读。
+      checkpointStateCache = null;
+      checkpointWarmup = null;
+      return;
+    }
     try {
       await cindy.send({
         type: 'fs-request',
@@ -2551,6 +2619,21 @@ function redactCheckpointState(state) {
     const safe = redact(redactSecrets(text));
     return looksLikeSecret(safe) ? '' : safe;
   };
+  /*
+   * `publishCandidate` 不进状态文件（第十二轮审核点名）：它只是「下一轮要提一句」的临时标记，
+   * 落盘就把「清空之后还可能被一条迟到的写带回来」这件事又开了一次门。内存里活一次即清，
+   * 重启丢了也不会丢经验（那条经验本来就不在本机）。
+   */
+  const stripEphemeral = (value) => {
+    if (!value || typeof value !== 'object') return value;
+    if (Array.isArray(value)) return value.map(stripEphemeral);
+    const out = {};
+    for (const key of Object.keys(value)) {
+      if (key === 'publishCandidate') continue;
+      out[key] = stripEphemeral(value[key]);
+    }
+    return out;
+  };
   const walk = (value, depth) => {
     if (depth > 12) return value;
     if (typeof value === 'string') return scrub(value);
@@ -2563,7 +2646,7 @@ function redactCheckpointState(state) {
     return value;
   };
   try {
-    return JSON.stringify(walk(state, 0));
+    return JSON.stringify(walk(stripEphemeral(state), 0));
   } catch (error) {
     // 循环引用、代理对象之类：**不能**退回未脱敏的原文（那是审核点名的「不回退原文」）。
     // 宁可丢掉这份快照：轮次计数丢了就会多提醒一次，而泄露是不可撤回的。
@@ -3979,7 +4062,8 @@ function handleComposeContext(msg) {
     const checkpointLines = [];
     const publishLines = [];
     if (wantCheckpoint) {
-      checkpointLines.push('[MisakaNet 检查点] 这个会话已经走得够长了（第 ' + checkpoint.turn + ' 轮）。');
+      // 不报具体轮次（第十二轮）：那是本机计数，进模型上下文只会变成一句多余的自我评价。
+      checkpointLines.push('[MisakaNet 检查点] 这个会话已经走得够长了。');
       checkpointLines.push('现在顺手做一次会话沉淀，但**不要打断用户当前的任务**：');
       checkpointLines.push('  1) 挑出本会话里真正值得复用的「失败→根因→修复→验证」；门槛是能泛化、有可跑判据；');
       checkpointLines.push('  2) 先搜一次确认语料里没有重复（有就引用它的 id，别另写一篇）；');
@@ -4092,11 +4176,11 @@ function hookHealthFor(session) {
   }
 
   return {
-    turns,
+    // 轮次计数不进模型上下文（第十二轮审核）：它是本机状态，模型拿它做不了任何事，
+    // 只会多一个「你已经聊了 N 轮」的暗示。判断「该提醒而没送到」只需要下面这几个布尔与计数。
     hook_calls: hookCalls,
     hook_injects: hookInjects,
     pending_failures: failures,
-    turns_since_failure: failureTurn === 0 && session.failureTurn == null ? null : turns - failureTurn,
     last_skip_reason: session.hookLastSkip || null,
     judgement,
   };
@@ -4411,7 +4495,12 @@ async function handleToolCall(msg) {
         ticket: args.send_ticket,
         session: ownerSessionId,
       });
-      if (previewed) return previewed;
+      if (previewed) {
+        if (previewed.result) return previewed.result;
+        // 票据里的那一份快照就是这次要发的请求：调用方另传的参数一律不采用。
+        for (const key of Object.keys(searchArgs)) delete searchArgs[key];
+        Object.assign(searchArgs, previewed.args);
+      }
       const rawSearch = await callReadTool(TOOLS.misakanet_search, searchArgs, callId);
       // 检索回包同样过一遍（教训正文是别人粘的，里面可能有凭据形态的片段）。
       const payload = scrubPayloadDeep(rawSearch, 'local');
@@ -4554,7 +4643,11 @@ async function handleToolCall(msg) {
         ticket: args.send_ticket,
         session: ownerSessionId,
       });
-      if (preflightPreviewed) return preflightPreviewed;
+      if (preflightPreviewed) {
+        if (preflightPreviewed.result) return preflightPreviewed.result;
+        for (const key of Object.keys(preflightArgs)) delete preflightArgs[key];
+        Object.assign(preflightArgs, preflightPreviewed.args);
+      }
       const rawPayload = await callReadTool(TOOLS.misakanet_preflight, preflightArgs, callId);
       // 回包也要过一遍：端点会把命中的教训原样带回来，里面可能有别人粘过的凭据。
       const payload = scrubPayloadDeep(rawPayload, 'local');
