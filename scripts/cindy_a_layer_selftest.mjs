@@ -69,6 +69,23 @@ const LEGACY = {
 };
 files.set('memory/local.json', JSON.stringify(LEGACY));
 
+// The other file the eighth review named: `checkpoint.json` used to hold `failures[].text`,
+// `toolUses[*].excerpt` and `offer.text`. A state file is not an experience library, so it is the
+// one that gets forgotten — this session proves the upgrade clears it and keeps the turn count.
+const LEGACY_STATE = {
+  sessions: {
+    S0: {
+      turns: 7,
+      announced: true,
+      failures: [{ tool: 'pytest', text: 'MYSQL_PWD=hunter2 pytest --password x', at: 1 }],
+      toolUses: { u9: { name: 'Bash', excerpt: 'pytest --password x tests/test_x.py' } },
+      offer: { text: 'the zero-hit query that must not be kept', at: 1 },
+      loopWindow: [{ k: 'fail', cmd: 'pytest --password x', files: [], at: 1 }],
+    },
+  },
+};
+files.set('checkpoint.json', JSON.stringify(LEGACY_STATE));
+
 await import('../.cindy-plugin/main.js');
 if (!handler) {
   console.error('✖ the host message handler was never registered — main.js changed shape');
@@ -192,6 +209,42 @@ if (!checkpoint) {
       }
       if (failure.tool !== 'pytest' || failure.kind !== 'module-missing') {
         fail(`the failure record must hold the enums, got ${JSON.stringify(failure)}`);
+      }
+    }
+  }
+}
+
+// ── 2b. the upgrade cleared the state file too, and kept what is not text ────────────────────
+const migrated = files.get('checkpoint.json');
+if (!migrated) {
+  fail('checkpoint.json was never written back after the migration');
+} else {
+  for (const needle of ['MYSQL_PWD', 'hunter2', 'excerpt', 'must not be kept', '--password x']) {
+    if (migrated.includes(needle)) fail(`checkpoint.json kept legacy text: ${JSON.stringify(needle)}`);
+  }
+  let state = null;
+  try {
+    state = JSON.parse(migrated);
+  } catch (error) {
+    fail(`migrated checkpoint.json is not JSON: ${error.message}`);
+  }
+  if (state) {
+    if (Number(state.stateVersion) !== 2) fail(`stateVersion must be 2 after migration, got ${state.stateVersion}`);
+    const old = state.sessions && state.sessions.S0;
+    if (!old) fail('the migration deleted the session instead of clearing its text');
+    else {
+      if (Number(old.turns) !== 7) fail(`the migration lost the turn count: ${old.turns}`);
+      const failure = (old.failures || [])[0];
+      if (!failure) fail('the migration dropped the failure record instead of converting it');
+      else {
+        if (failure.kind !== 'command-missing' && failure.kind !== 'unknown' && failure.kind !== 'module-missing') {
+          fail(`the converted failure kept no usable kind: ${JSON.stringify(failure)}`);
+        }
+        if ('text' in failure) fail('the converted failure still carries its text');
+      }
+      if (old.offer && 'text' in old.offer) fail('the offer still carries the query text');
+      if (old.toolUses && old.toolUses.u9 && 'excerpt' in old.toolUses.u9) {
+        fail('a toolUse still carries its command excerpt');
       }
     }
   }

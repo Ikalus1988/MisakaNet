@@ -103,6 +103,9 @@ const SECRETS = {
   'mysql pwd env': 'MYSQL_PWD=hunter2 mysql -u root -e "select 1"',
   'postgres password env': 'PGPASSWORD=pg-s3cr3t-value pg_dump mydb > dump.sql',
   'redis auth env': 'REDISCLI_AUTH=redis-token-9f3a redis-cli ping',
+  // 值被引号包起来（第八轮审核点名）：`MYSQL_PWD="…"` 与 `PGPASSWORD='…'`。
+  'quoted env value': 'MYSQL_PWD="hunter2 with spaces" mysql -u root',
+  'single-quoted env value': "PGPASSWORD='pg s3cr3t value' pg_dump mydb", 
 };
 
 // Deliberately **path-free**: `strict` removes paths on purpose (they leave the machine), so a path

@@ -51,24 +51,28 @@ TARGET = REPO / ".cindy-plugin-community"
 #: The community channel's version line. Deliberately offset from the official one (1.6.x) so the
 #: two channels never take the same version slot on the same plugin id. Bump it when the community
 #: package is published; keep it below the official line.
-COMMUNITY_VERSION = "1.5.51"  # 1.5.44 – 1.5.50 连续七次提审被退回（版本号已烧掉）→ 这一版走 1.5.51
+COMMUNITY_VERSION = "1.5.52"  # 1.5.44 – 1.5.51 连续八次提审被退回（版本号已烧掉）→ 这一版走 1.5.52
 
 #: The community channel's own release story. The official package carries the official one.
 COMMUNITY_RELEASE_NOTES = (
-    # 市场在售是 1.5.43。1.5.44 – 1.5.50 提审被退回（版本号已烧），这一版从 1.5.43 起完整覆盖。
-    "**A 层只存结构化字段，以及第七轮审核点名的四处（相对已上架的 1.5.43）。**\n"
+    # 市场在售是 1.5.43。1.5.44 – 1.5.51 提审被退回（版本号已烧），这一版从 1.5.43 起完整覆盖。
+    "**外发只发形状与关键词，两份状态文件里的旧文本一并清掉（相对已上架的 1.5.43）。**\n"
     "\n"
-    "① **自动采集换成结构化字段**：报错原文、命令原文、改动内容——一个都不存。记的是工具名（枚举）、错误类别（枚举）、错误标识符（`ModuleNotFoundError` / `TS2345` / `EADDRINUSE` 这种形状）、退出码、文件名、改动的处数与行数。每个字段进内存之前按形状校验，不合格的**丢掉**而不是脱敏后保留；于是「落盘 / 注入 / 交给模型」这三处没有原文可漏。代价写在手册里：A 层不再记得上次改的那几行代码。\n"
+    "① **检索优先发结构化关键词**：能取到工具名 / 错误码 / 错误类名就只发这些；取不到才发脱敏后的原文，而说不清是否安全的原文（一整串既不像路径也不像哈希的字符）**不发**。预检的 `intent` 保留你的原话（同样先脱敏、说不清不发），`context` 按关键词优先。\n"
     "\n"
-    "② **旧经验的处置**：1.5.50 及以前存的是四段原文（当时的脱敏版）。升级后读到 `version` 不是 2 的经验文件时整份丢弃，丢了多少条记在 `droppedLegacy`（这类损失必须可数）。\n"
+    "② **外发字段横着校验一遍**：`detail` / `kind` 是枚举，`domain` 是 slug，`top` 是 1–20 的整数，`intake_id` / `dedup_key` / `lesson_id` / `lesson_path` 各有严格格式；不合格就不发这次请求。\n"
     "\n"
-    "③ **环境变量赋值型凭据**：`MYSQL_PWD=` / `PGPASSWORD=` / `REDISCLI_AUTH=` 这一类**按形状**认——全大写变量名以 `PASSWORD` / `PASSWD` / `PWD` / `SECRET` / `TOKEN` / `KEY` / `AUTH` 结尾、紧跟 `=`、值至少 4 个字符；不靠键名清单（那个清单永远列不完）。反向也测了：`FLASK_ENV=` / `PORT=` 这种普通变量不会被误吃。\n"
+    "③ **环境变量赋值型凭据按形状认**（`MYSQL_PWD=` / `PGPASSWORD=` / `REDISCLI_AUTH=`，含值被引号包起来的），并反向确认 `FLASK_ENV=` / `PORT=` / `SSH_AUTH_SOCK=` 不被误吃。\n"
     "\n"
-    "④ **清空是事务，不是一次删除**：待归属的上报草稿（`pendingDrafts`）一起清；清空之前发起的落盘带代数守卫，不会在清空之后把内容写回来；「已清空」这句话改由插件在真的删完之后发通知，设置页点按钮只登记请求。\n"
+    "④ **本机经验只存结构化字段**：工具名、错误类别、错误标识符、退出码、文件名、改动处数与行数——报错原文、命令原文、改动内容一个都不存。旧格式经验在升级时整份丢弃并计数（`droppedLegacy`）。\n"
     "\n"
-    "⑤ **各语言简介、手册、运行提示同口径**：四种语言的简介都写明预检会发送 `intent` / `context`，以及本机经验只存结构化字段、这些字段可能交给本次会话所选的那个云端模型。\n"
+    "⑤ **两份状态文件的旧文本一起清**：`memory/local.json`，以及 `checkpoint.json` 里的 `failures[].text`、`toolUses[].excerpt`、`offer.text`——升级时先取形状、再删原文。零命中草稿只留结构化线索，不再保存或注入查询原文。\n"
     "\n"
-    "⑥ **自带自测矩阵**：`node scripts/cindy_plugin_scrub_selftest.mjs`，5 个出口 ×（12 种凭据 + 6 条普通文本）× 双向；另加一节专门验「带原文的条目、路径形状的文件名、编出来的类别」都过不了 `sanitizeEntry()`。\n"
+    "⑥ **清空与写盘串行**：清空排在写盘队列里，删完之后**读回确认**经验文件、状态文件与待处理草稿都空了才说「已清空」；没做干净会说失败并安排重试。\n"
+    "\n"
+    "⑦ **回包也过滤**：端点错误、上报回执、维护者答复、缓存回退都先过滤再交给模型。\n"
+    "\n"
+    "⑧ **简介与手册分两栏**：写给 misakanet.org 的、只交给会话所选模型的、两边都不发的，各自列清楚。\n"
     "\n"
     "工具、权限、网络目标均未变化。"
 )
