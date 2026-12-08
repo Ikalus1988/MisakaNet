@@ -215,7 +215,9 @@ def _required_check_names(checks: Mapping[str, Any]) -> list[str]:
 
 
 def _evaluate_checks(
-    checks: Mapping[str, Any], held_runs: Sequence[Mapping[str, Any]] = ()
+    checks: Mapping[str, Any],
+    held_runs: Sequence[Mapping[str, Any]] = (),
+    broken_runs: Sequence[Mapping[str, Any]] = (),
 ) -> tuple[str, str]:
     """Every required check green? Returns (merge, "") when yes, else (verdict, reason).
 
@@ -227,6 +229,12 @@ def _evaluate_checks(
     sends a reader looking for a failing check that does not exist, when the remedy is to approve
     the run. Naming that state is the whole fix; the verdict stays `wait`, because a held run is
     still work that has not happened.
+
+    `broken_runs` is the same distinction for the other way a producer can be silent (#6192): a
+    workflow that **fails to start** (`startup_failure`) publishes no check-run and no log, so the
+    check reads as `absent` and the reader is sent to look for a check that was never created. That
+    is the difference between "nobody has run this yet" and "the thing that runs it is broken", and
+    only the second is worth escalating. The verdict is still `wait`: nothing here is mergeable.
     """
     not_successful: list[str] = []
     unfinished: list[str] = []
@@ -257,6 +265,18 @@ def _evaluate_checks(
                 " — but this head has "
                 f"{len(held_runs)} run(s) held awaiting approval (`action_required`), so they are "
                 f"held rather than missing: {where}{more}. Approve them and this decides again."
+            )
+        if broken_runs:
+            where = ", ".join(
+                f"{run.get('name') or 'a workflow'} ({run.get('html_url') or 'no url'})"
+                for run in list(broken_runs)[:5]
+            )
+            more = "" if len(broken_runs) <= 5 else f", +{len(broken_runs) - 5} more"
+            reason += (
+                " — and "
+                f"{len(broken_runs)} run(s) on this head **failed to start** (`startup_failure`, so "
+                f"they have no log and publish no check at all): {where}{more}. That is a broken "
+                "producer, not a check nobody has run: fix why it cannot start before waiting on it."
             )
         return WAIT, reason
     return MERGE, ""
@@ -339,6 +359,7 @@ def decide(
     body: str = "",
     file_stats: Mapping[str, Any] | None = None,
     held_runs: Sequence[Mapping[str, Any]] = (),
+    broken_runs: Sequence[Mapping[str, Any]] = (),
 ) -> tuple[str, str]:
     """Return ``(verdict, reason)`` for one pull request. Pure: no IO, no network.
 
@@ -371,7 +392,7 @@ def decide(
     if verdict != MERGE:
         return verdict, reason
 
-    verdict, reason = _evaluate_checks(check_map, held_runs)
+    verdict, reason = _evaluate_checks(check_map, held_runs, broken_runs)
     if verdict != MERGE:
         return verdict, reason
 
@@ -421,6 +442,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         body=payload.get("body") or "",
         file_stats=payload.get("file_stats") or {},
         held_runs=payload.get("held_runs") or [],
+        broken_runs=payload.get("broken_runs") or [],
     )
     print(f"{verdict}: {reason}")
     return EXIT_CODES[verdict]
