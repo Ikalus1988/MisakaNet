@@ -126,41 +126,26 @@ node scripts/sign-plugin-package.mjs verify --package misakanet-<版本>.cindy
 私钥只在本机（`~/.cindy/publisher-keys/`），从未进仓库、`.cindy` 包或聊天记录；公钥是公开印章样本。
 官方随包通道那份不含本节的发布者签名——它的签名由平台发布流水线写入。
 
-#### 发版时那一件手工活（`githubRelease` 更新通道）
+#### 更新通道：只有市场（`githubRelease` 已于 2026-12-08 撤掉）
 
-`ghost.json` 声明了 `githubRelease: "Ikalus1988/MisakaNet"`：从 `.cindy` 文件装的副本**不会**跟随
-市场更新（插件自己量到「近 7 天 48% 的检索跑在三个版本以前」），它靠这个 release 源检查新版本。
+**决定（owner，2026-12-08）：插件不在本仓库发 release。** 理由是实测出来的，不是口味：
 
-**宿主到底怎么找**（读 `app.asar` 的实现，不是猜）：
+- 12-08 的 06:38–10:45 之间出现了 **7 个**插件 release（`v1.5.51` … `v1.5.57`），标题是手写命令的
+  形状（`misakanet 1.5.57`），而仓库里社区清单停在 **1.5.43**——这些版本对应的源码从没进过 git；
+- 宿主的更新检查**只扫最近 30 条 release**（`GET /repos/<owner>/<repo>/releases?per_page=30`，
+  `tag_name` 严格等于 `v<semver>`，资产名 `<id>-<版本>.cindy`，且要有 `sha256` digest）。这种速度
+  一周就能把真版本挤出窗口，用户装到的是 git 里查不到的构建；
+- 而**市场来源的安装本来就跟随市场更新**（§1），插件自己也在读工具返回里透传的 `plugin_version`
+  并在落后时说出口。仓库这条 release 线是给「从 `.cindy` 文件装的副本」用的旁路，现在没有它也不
+  影响任何人拿到更新。
 
-| 条件 | 值 |
-|---|---|
-| 接口 | `GET /repos/<owner>/<repo>/releases?per_page=30` — **只扫最近 30 条** |
-| release | `draft === false`，`tag_name` 严格等于 `v<semver>` |
-| 资产名 | `<plugin-id>-<tag 去掉 v>.cindy`，`state = "uploaded"`，`size > 0`，且 GitHub 必须给出 `sha256` digest |
-| 下载 | 未登录时走 `https://github.com/<repo>/releases/download/v<版本>/<id>-<版本>.cindy` |
+所以两份 `ghost.json` 都不再声明 `githubRelease`，`.github/workflows/cindy-plugin-bundle.yml` 已删除，
+`scripts/release_cindy_plugin.py` 也**拒绝**在清单重新出现该字段时继续（决策写进代码，不靠记性）。
+要恢复这条线，先把上面三条实测一起反驳掉，再一起加回来。
 
-于是 **tag 必须是插件版本**（`v1.5.25`），不是仓库版本（`v3.23.0`）。仓库自己的 release 走
-release-please 的 `v3.x.y`，两条线不是一回事——把插件包挂到 `v3.x.y` 上，宿主按
-`-3.23.0.cindy` 后缀去匹配，**永远找不到**。（第一版文档就是这么写错的，详见下面的教训。）
-
-挂包现在**自动**了：`.github/workflows/cindy-plugin-bundle.yml` 在插件源码变动、社区版本号
-变化时触发，构建（**不签名**）→ 若 `v<插件版本>` 还没有这个资产就建 release 并挂上 → 再验一遍
-资产名与 `sha256` digest。手工只需要做签名之外的判断：真的不想自动挂时，把 workflow 关掉即可。
-
-手工兜底（workflow 挂了、或想立刻重挂）：
-
-```bash
-python3 scripts/release_cindy_plugin.py --variant community --version <插件版本号>   # 构建+签名
-gh release upload v<插件版本号> .cindy-plugin-community/misakanet-<插件版本号>.cindy --clobber
-gh release view v<插件版本号> --json assets --jq '.assets[].name'
-```
-
-**自动挂的是未签名包，这是有意的取舍**（2026-11-29 定）：签名私钥只在本机，进 CI 等于让任何
-workflow（及其引用的第三方 action）都能签出「看起来来自同一个发布者」的包。所以自动通道发的是
-**未签名**包，宿主会在插件的信任行里标 `unsigned`；手工挂的签名包则会显示「发布者已验证」。
-对一个故障知识库插件来说，**「能看到更新」比「标签更好看」更重要** —— 上游若给出不把私钥交给
-CI 的信任路径（`makecindy/cindy-official-plugins#447`），再改成全部签名。
+签名的取舍没变：私钥仍只在本机（`~/.cindy/publisher-keys/`），进 CI 等于让任何 workflow 及其引用的
+第三方 action 都能签出「看起来来自同一个发布者」的包。发版＝`release_cindy_plugin.py` 构建+签名，
+再走市场提审（脚本会打印 `ghost_contribution_prepare`/`submit` 两个调用）。
 
 **为什么签名这一步仍然手工**：它要 Ed25519 私钥，而私钥按本节的设计**只在本机**。搬进 CI 意味着
 任何能读该 secret 的 workflow（以及它们引用的第三方 action）都能签出「看起来来自同一个发布者」的包——

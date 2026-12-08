@@ -176,3 +176,40 @@ def test_a_solved_problem_is_pointed_at_new_lesson_candidate():
     )
     assert 'kind="new_lesson_candidate"' in solve_line, solve_line
     assert 'kind="missing_lesson"' not in solve_line, solve_line
+
+
+# ── the GitHub release channel is gone (owner decision, 2026-12-08) ────────────────────────────
+#
+# The plugin used to declare `githubRelease` so sideloaded copies could look for a newer bundle on
+# this repository's releases page. Measured on 2026-12-08: seven releases (`v1.5.51`…`v1.5.57`) were
+# created by hand between 06:38 and 10:45, with titles in the manual command's shape and versions that
+# **no commit in the repository carried** (the committed community manifest was 1.5.43). The host only
+# scans the newest 30 releases, so that rate pushes the real version out of the window within a week
+# — a user then installs a build whose source is not in git.
+#
+# Marketplace installs follow the marketplace (§1 of docs/integrations/cindy.md), so the channel was
+# removed. These three tests are what keeps it removed without anyone remembering the decision.
+
+def test_no_plugin_manifest_declares_a_release_channel():
+    for manifest in (REPO / ".cindy-plugin" / "ghost.json",
+                     REPO / ".cindy-plugin-community" / "ghost.json"):
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        assert "githubRelease" not in data, (
+            f"{manifest.parent.name} declares `githubRelease` again — the update channel is the "
+            "marketplace only (owner decision 2026-12-08; see docs/integrations/cindy.md). Re-argue "
+            "the three measurements there before re-adding it.")
+
+
+def test_the_release_script_does_not_advertise_gh_release_create():
+    source = (REPO / "scripts" / "release_cindy_plugin.py").read_text(encoding="utf-8")
+    code = "\n".join(line for line in source.splitlines() if not line.lstrip().startswith("#"))
+    assert "gh release create" not in code, (
+        "the release helper prints a `gh release create` command again — that is the path that "
+        "produced seven source-less releases in one morning")
+    assert 'githubRelease' in code, "the guard against re-adding the field is gone"
+
+
+def test_the_bundle_workflow_is_gone():
+    assert not (REPO / ".github" / "workflows" / "cindy-plugin-bundle.yml").exists(), (
+        "the workflow that auto-created one release per plugin bump is back; the marketplace is the "
+        "only update channel now")

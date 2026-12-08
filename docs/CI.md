@@ -116,11 +116,10 @@
 | `protect-pinned-issues.yml` | Protect long-running issues（**长期开放 issue 的守护**：带 `keep` 标签的 issue 只要被关闭就重开，并留一条说明「这是长期表面，不是待办」。名单从写死的编号改成标签 —— #6077 就是没被想起来的那个：它自己的 §7 写着「本条长期置顶」，2026-12-05 被一次清扫以 `state_reason: completed` 关掉。**`issues` 事件由 GITHUB_TOKEN 触发时不会启动工作流**，所以自动关闭对事件那一半是不可见的；定时那一半才是兜底。要永久关闭一个就摘掉 `keep`）| issues, 定时, 手动 | `23 */6 * * *` |
 | `pr-audit-watch.yml` | PR Audit Watch（PR 审查巡检）| 定时, 手动 | `17 */2 * * *` |
 
-## 基础设施（13）
+## 基础设施（12）
 
 | workflow | 用途 | 触发 | 定时 |
 |---|---|---|---|
-| `cindy-plugin-bundle.yml` | Attach the Cindy plugin bundle to a plugin release（插件版本 `v1.5.x` 的 release 上挂 `<id>-<version>.cindy`，给本地安装副本的更新通道用；**未签名**——签名私钥只在本机，见 `docs/integrations/cindy.md`）| push(main, 插件源码), 手动 |  |
 | `ci-lesson-search.yml` | Search MisakaNet on CI Failure（CI 失败时检索匹配课程；`workflow_dispatch` 可手工验证）| workflow_run（仅 `Cross-Platform Tests` 失败）、手动 |  |
 | `intake-bot-demo.yml` | Intake Bot Demo（失败 CI 上跑 intake-bot 的 dogfood 入口）| workflow_run, 手动 |  |
 | `intake-benchmark.yml` | Intake Bot Benchmark | push, 手动 |  |

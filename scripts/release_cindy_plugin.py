@@ -177,18 +177,17 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  2. ghost_forge_install(dir={str(base)!r}, namespace='local')   # the market copy cannot be overwritten by a local package")
     print(f"  3. ghost_contribution_prepare(ghost_id='{manifest['id']}', namespace='local')")
     print("     → then ghost_contribution_submit(prepared_id=…)")
-    # 3. 本地安装副本的更新通道。宿主只认 **tag = v<插件版本>** 的 release，资产名必须是
-    #    <plugin-id>-<version>.cindy，而且只扫最近 30 条 release（实测 app.asar 里的
-    #    readCandidates/checkGithubPluginRelease）。仓库自己的 release 是 v3.x.y（仓库版本），
-    #    两者不是一条线——把插件包挂到 v3.x.y 上，宿主按 `-<tag去v>.cindy` 后缀匹配，永远找不到。
-    #    这里只打印命令、不代为执行：发 release 是对外动作。
-    tag = f"v{version}"
-    print("\nFor locally installed copies (the `githubRelease` update channel):")
-    print("  # the host scans tags of the form v<plugin version>, newest 30 releases only")
-    print(f"  gh release view {tag} --json assets --jq '.assets[].name' 2>/dev/null || \\")
-    print(f"    gh release create {tag} --title 'misakanet {version}' --notes 'plugin bundle {version}'")
-    print(f"  gh release upload {tag} {package} --clobber")
-    print(f"  # asset name must be {manifest['id']}-{version}.cindy (it already is)")
+    # 3. 更新通道：**只有市场**。
+    #
+    # 这里曾经打印 `gh release create v<版本>`：从 `.cindy` 文件装的副本靠它检查新版本。2026-12-08
+    # 撤掉了这条线——同一天 06:38–10:45 出现了 7 个 release（v1.5.51…v1.5.57），标题是手写命令的
+    # 形状、版本号在仓库里根本不存在（社区清单停在 1.5.43），而宿主的更新检查只扫最近 30 条
+    # release：这种速度下周就会把真版本挤出窗口，用户装到的是 git 里查不到的构建。
+    # 市场来源的安装本来就跟随市场更新（docs/integrations/cindy.md §1），owner 的决定是只留那一条。
+    if any("githubRelease" in (REPO / d / "ghost.json").read_text(encoding="utf-8")
+           for d in (".cindy-plugin", ".cindy-plugin-community")):
+        raise SystemExit("a plugin manifest declares `githubRelease` again — the update channel "
+                         "is the marketplace only (owner decision, 2026-12-08); remove the field")
 
     print("\nAfter the review approves it, write the KV once (the marketplace's version, not the repo's):")
     print("  python scripts/publish_cindy_plugin_version.py")
