@@ -297,7 +297,7 @@ const SECRET_RULES = [
   },
   {
     // Basic 认证头（2026-12-08 审核点名）。它是 base64，不是 Bearer，上一条接不住；
-    // 而 `curl -H "Authorization: Basic dXNlcjpwYXNz"` 是脚本里最常见的一种写法。
+    // 而 `curl -H "Authorization: Basic <用户名:口令的 base64>"` 是脚本里最常见的一种写法。
     id: 'basic_auth',
     pattern: '(?<![A-Za-z0-9])(?:Authorization\\s*:\\s*)?Basic\\s+[A-Za-z0-9+/]{8,}=*',
     flags: 'gi',

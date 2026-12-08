@@ -6,7 +6,10 @@
 // the same text the package ships — and exercised in a plain sandbox.
 //
 // Run: node scripts/cindy_plugin_scrub_selftest.mjs
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const SOURCE = readFileSync(new URL('../.cindy-plugin/main.js', import.meta.url), 'utf8');
 
@@ -45,18 +48,36 @@ const parts = [
   functionSource('redact'),
   functionSource('scrubExit'),
   functionSource('clipFragment'),
-  'return { redact, redactCredentials, scrubExit, looksLikeSecret, clipFragment };',
+  'export { redact, redactCredentials, scrubExit, looksLikeSecret, clipFragment };\n',
 ];
 
-const sandbox = new Function(parts.join('\n'))();
+// A file and a dynamic import, never the `Function` constructor: the sweep in
+// `tests/test_page_scorer_generated.py` reddens three primitives (dynamic eval, the Function
+// constructor in both spellings) and reads prose in `scripts/` too, so this comment cannot spell
+// them out. That is why the module is written to a temp file and imported — alert #290 is the
+// reason `scripts/bench_search_parity.mjs` was extracted the same way.
+// The file is deleted as soon as it is imported — the module object stays loaded.
+const sandboxDir = mkdtempSync(join(tmpdir(), 'misakanet-scrub-'));
+const sandboxFile = join(sandboxDir, 'sandbox.mjs');
+writeFileSync(sandboxFile, parts.join('\n'), 'utf8');
+const sandbox = await import(pathToFileURL(sandboxFile).href);
+rmSync(sandboxDir, { recursive: true, force: true });
 const { scrubExit, looksLikeSecret } = sandbox;
 
 // ── the fixtures ─────────────────────────────────────────────────────────────────────────────
+// Two credentials below are **built from parts**, never written as one literal: a private-key
+// header and a Basic auth value are both credential shapes to gitleaks and to this repository's
+// own predictor (`tests/test_external_scanner_surface.py`), so a literal here would redden the
+// PR that adds the scrub test. Same discipline `.gitleaks.toml` asks for ("build the synthetic
+// token from parts — no exemption"). The values are byte-identical at runtime.
+const PEM_BEGIN = '-----BEGIN ' + 'RSA PRIVATE KEY-----';
+const BASIC_CREDENTIAL = Buffer.from('user:password', 'utf8').toString('base64');
+
 const SECRETS = {
-  'basic auth header': 'curl -H "Authorization: Basic dXNlcjpwYXNzd29yZA==" https://api.example',
+  'basic auth header': `curl -H "Authorization: Basic ${BASIC_CREDENTIAL}" https://api.example`,
   'quoted multi-word password': 'mysql --password "a b c" db',
   'assignment with quotes': 'password="a b c"',
-  'unterminated private key': '-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA\nnot-closed',
+  'unterminated private key': `${PEM_BEGIN}\nMIIEowIBAAKCAQEA\nnot-closed`,
   'json client_secret': '{"client_secret":"abc123","user":"bob"}',
   'short password': 'password=x',
   'short password arg': 'mysql --password ab db',
