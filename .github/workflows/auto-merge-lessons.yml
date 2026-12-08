@@ -181,10 +181,17 @@ jobs:
           # head's runs are read by sha and filtered below.
           gh_read "$TMP/broken.ndjson" --paginate "repos/$REPO/actions/runs?head_sha=$SHA&per_page=100" --jq '.workflow_runs[]' || exit 0
 
-          python3 - "$TMP" <<'PY'
+          python3 - "$TMP" "$SHA" <<'PY'
           import json, pathlib, sys
 
           tmp = pathlib.Path(sys.argv[1])
+          # The head sha, from the shell's `$SHA`. It has to be a Python name: the two comprehensions
+          # below filter by it, and a shell variable is not visible inside a **quoted** heredoc. The
+          # held-runs filter had this latent since #5618 — it never fired because a head with no
+          # `action_required` runs never evaluates its `if`. The broken-runs filter does (every head
+          # has runs), so the builder crashed with `NameError: name 'SHA' is not defined` on the
+          # first real dispatch (#6483's merge, 2026-12-08).
+          sha = sys.argv[2]
 
 
           def ndjson(name):
@@ -235,14 +242,14 @@ jobs:
               "held_runs": [
                   {"name": r.get("name"), "html_url": r.get("html_url")}
                   for r in held_runs
-                  if r.get("head_sha") == SHA
+                  if r.get("head_sha") == sha
               ],
               # Same two fields, same reason: the decider quotes a name and a link, never the
               # workflow payload (this string ends up in a public comment).
               "broken_runs": [
                   {"name": r.get("name"), "html_url": r.get("html_url")}
                   for r in broken_runs
-                  if r.get("head_sha") == SHA and r.get("conclusion") == "startup_failure"
+                  if r.get("head_sha") == sha and r.get("conclusion") == "startup_failure"
               ],
           }
           (tmp / "payload.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
