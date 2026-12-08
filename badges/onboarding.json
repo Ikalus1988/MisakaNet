@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "label": "onboarding",
-  "message": "setup 377/wk · MCP 7.2k/day",
+  "message": "setup 377/wk · MCP 2.2k/day",
   "color": "blue",
-  "generated_at": "2026-12-08T04:54:19Z",
+  "generated_at": "2026-12-08T05:00:41Z",
   "window": {
     "downloads": "last-week",
-    "activity": "2026-12-07",
+    "activity": "2026-12-08",
     "traffic": "14d"
   },
   "downloads": {
@@ -14,16 +14,16 @@
     "misakanet-setup": 377
   },
   "activity": {
-    "date": "2026-12-07",
-    "total": 7692,
+    "date": "2026-12-08",
+    "total": 2337,
     "calls": {
-      "agent": 22,
-      "crawler": 251,
-      "mcp": 7194,
-      "pageview": 225
+      "agent": 16,
+      "crawler": 49,
+      "mcp": 2199,
+      "pageview": 73
     }
   },
   "traffic": null,
-  "mcp_per_weekly_install": 133.6,
+  "mcp_per_weekly_install": 40.8,
   "mcp_per_weekly_install_note": "proxy, not a conversion rate: npx caching depresses the denominator and one agent makes many calls. Read it as a trend, never as a score."
 }
