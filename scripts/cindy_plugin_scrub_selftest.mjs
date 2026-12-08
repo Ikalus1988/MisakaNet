@@ -26,6 +26,22 @@ function arrayLiteral(name) {
   return `const ${name} = ${SOURCE.slice(SOURCE.indexOf('[', start), end - 1)};\n`;
 }
 
+/** Any module-level `const`, by name: one line when it ends with `;`, else up to its closer. */
+function declaration(name) {
+  const start = lift(`const ${name}`);
+  const eol = SOURCE.indexOf('\n', start);
+  const first = SOURCE.slice(start, eol).trim();
+  if (first.endsWith(';')) return first + '\n';
+  const rest = SOURCE.slice(start);
+  // Closer by **priority**, not by position: `];` also sits inside a `new Set([...])` literal,
+  // and taking the earliest occurrence swallowed the next declaration instead of this one.
+  for (const [marker, size] of [['\n]);', 4], ['\n];', 3], ['\n};', 3]]) {
+    const index = rest.indexOf(marker);
+    if (index !== -1) return rest.slice(0, index + size) + '\n';
+  }
+  throw new Error(`the source no longer declares ${name} — this self-test is stale`);
+}
+
 /** A function declaration, by name, ending at the first line that is a lone `}`. */
 function functionSource(name) {
   const start = SOURCE.search(new RegExp(`\\n(?:async )?function ${name}\\(`));
@@ -83,15 +99,25 @@ const SECRETS = {
   'short password arg': 'mysql --password ab db',
   'cookie header': 'curl -H "Cookie: sid=8f3a9c0d1e; theme=dark" https://x',
   'session id in a url': 'GET /admin?PHPSESSID=9c1f7a2b8e4d5f6a HTTP/1.1',
+  // 环境变量赋值型（第七轮审核点名的 `MYSQL_PWD=`）：靠形状认，不靠键名清单。
+  'mysql pwd env': 'MYSQL_PWD=hunter2 mysql -u root -e "select 1"',
+  'postgres password env': 'PGPASSWORD=pg-s3cr3t-value pg_dump mydb > dump.sql',
+  'redis auth env': 'REDISCLI_AUTH=redis-token-9f3a redis-cli ping',
 };
 
 // Deliberately **path-free**: `strict` removes paths on purpose (they leave the machine), so a path
 // here would be rewritten by design and the assertion would be wrong. The local/strict difference is
 // asserted separately below.
+// 反向断言（第七轮审核的方向反过来也要成立）：脱敏不能把**普通的环境变量**也吃掉，
+// 否则一份能用的报错会被改写成一个没用的东西——过脱敏同样是一种破坏。
 const CLEAN = {
   'ordinary failure': 'ModuleNotFoundError: No module named yaml',
   'ordinary command': 'python -m pytest tests/test_x.py -q',
   'short prose': 'the build stopped after the second step',
+  'non-credential env': 'FLASK_ENV=production python app.py',
+  'port env': 'PORT=8080 docker run --rm web',
+  // 路径在这里会（按设计）被 strict 模式改写成 <PATH>，所以这条断言必须 path-free。
+  'auth sock env': 'SSH_AUTH_SOCK=agent ssh-add -l',
 };
 
 // ── the five exits ───────────────────────────────────────────────────────────────────────────
@@ -148,6 +174,65 @@ const empty = scrubExit('', 'strict');
 if (empty.status !== 'clean' || empty.text !== '') {
   fail(`empty text must be clean, got ${JSON.stringify(empty)}`);
 }
+
+// ── the structured fields ────────────────────────────────────────────────────────────────────
+// 1.5.50 的 A 层存的是四段原文（脱敏后）。第七轮审核要的是「只保留必要的结构化字段」，
+// 所以这一节证明那道闸是真的：带原文的条目、路径形状的「文件名」、编出来的类别、
+// 越界的退出码，都要在 `sanitizeEntry()` 之后不见。
+const shapeParts = [
+  declaration('TOOL_FAMILIES'),
+  declaration('FILE_TOOL_FAMILY'),
+  declaration('FILE_BASENAME_RE'),
+  declaration('ERROR_ID_RES'),
+  declaration('ERROR_KIND_LABELS'),
+  functionSource('sanitizeEntry'),
+  functionSource('entryLine'),
+  'export { sanitizeEntry, entryLine };\n',
+];
+const shapeDir = mkdtempSync(join(tmpdir(), 'misakanet-shapes-'));
+const shapeFile = join(shapeDir, 'shapes.mjs');
+writeFileSync(shapeFile, shapeParts.join('\n'), 'utf8');
+const shapes = await import(pathToFileURL(shapeFile).href);
+rmSync(shapeDir, { recursive: true, force: true });
+
+const shaped = shapes.sanitizeEntry({
+  tool: 'pytest',
+  kind: 'module-missing',
+  ids: ['ModuleNotFoundError'],
+  files: ['conftest.py', '../etc/passwd', 'C:/Windows/system.ini', 'no spaces.py'],
+  exit: 1,
+  // 这四段是 1.5.50 真正存过的东西，也是第七轮结束的那条路。
+  error_sig: 'MYSQL_PWD=hunter2 mysql failed',
+  working_approach: `curl -H "Authorization: Basic ${BASIC_CREDENTIAL}" https://x`,
+  anti_pattern: 'PGPASSWORD=pg-s3cr3t-value pg_dump',
+  verify_cmd: 'pytest -q',
+});
+if (!shaped) {
+  fail('a fully shaped entry was dropped — the gate is stricter than the collector');
+} else {
+  const text = JSON.stringify(shaped);
+  for (const leak of ['MYSQL_PWD', 'Authorization', 'PGPASSWORD', 'pytest -q', 'passwd', 'system.ini']) {
+    if (text.includes(leak)) fail(`sanitizeEntry kept ${leak}: ${text}`);
+  }
+  if (JSON.stringify(shaped.files) !== '["conftest.py"]') {
+    fail(`files must keep only bare file names, got ${JSON.stringify(shaped.files)}`);
+  }
+  const line = shapes.entryLine(shaped);
+  if (!line.includes('conftest.py')) fail(`entryLine lost the file name: ${line}`);
+  if (line.includes('MYSQL_PWD')) fail(`entryLine carried raw text: ${line}`);
+}
+
+const nothingShaped = shapes.sanitizeEntry({
+  tool: 'PYTEST',
+  kind: 'made-up',
+  ids: ['not an id', 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'],
+  files: ['a/b.py'],
+  exit: 1e9,
+  verify: 'nope',
+  error_sig: 'MYSQL_PWD=hunter2 mysql failed',
+});
+if (nothingShaped) fail(`an entry with no valid shape must be dropped, got ${JSON.stringify(nothingShaped)}`);
+console.log('structured fields: a raw-text entry, a path-shaped file name and a made-up kind all leave empty');
 
 if (failures) {
   console.error(`\n${failures} check(s) failed`);

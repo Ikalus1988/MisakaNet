@@ -21,7 +21,7 @@ const FETCH_TIMEOUT_MS = 45000;
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.6.40';
+const PLUGIN_VERSION = '1.6.41';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -319,6 +319,21 @@ const SECRET_RULES = [
     replacement: '[REDACTED:credential]',
   },
   {
+    /*
+     * 环境变量赋值型的凭据（2026-12-08 审核点名的 `MYSQL_PWD=`）。
+     *
+     * 这一类**不能靠枚举键名**接住：`MYSQL_PWD` 之后还有 `PGPASSWORD`、`REDISCLI_AUTH`、
+     * `MONGO_PASSWORD`、`AWS_SECRET_ACCESS_KEY`……审核第七轮就是拿这一条结束「枚举」这条路的。
+     * 所以这里认的是**形状**：全大写（含数字下划线）的变量名，且以
+     * PASSWORD/PASSWD/PWD/SECRET/TOKEN/KEY/AUTH 结尾，紧跟 `=`。
+     * 值至少 4 个字符（`KEY=x` 那种极短值另有 short_credential 一族在管，别在这里抢）。
+     */
+    id: 'env_assignment',
+    pattern: '(?<![A-Za-z0-9_])(?:[A-Z][A-Z0-9_]*(?:PASSWORD|PASSWD|PWD|SECRET|TOKEN|KEY|AUTH))\\s*=\\s*[^\\s"\'`]{4,}',
+    flags: 'g',
+    replacement: '[REDACTED:env_assignment]',
+  },
+  {
     // Cookie / 会话凭据（2026-12-08 审核点名）。`Cookie: a=b; sid=…` 与 `Set-Cookie:` 整行都吃掉：
     // 会话标识的键名是**任意**的（`sid`、`PHPSESSID`、`connect.sid`……），按名单枚举必然漏。
     id: 'cookie_header',
@@ -427,6 +442,8 @@ const SECRET_RESIDUE_RULES = [
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/i,
   /(?<![A-Za-z0-9_])(?:password|passwd|secret|token|api[-_]?key|apikey|access[-_]?key|private[-_]?key)\s*[:=]\s*\S{4,}/i,
   /(?<![A-Za-z0-9_])--?(?:password|passwd|pwd|secret|token|api[_-]?key)\s+\S{4,}/i,
+  // 环境变量赋值型（`MYSQL_PWD=…`）。规则表按形状认，这一条是它漏网时的兜底。
+  /(?<![A-Za-z0-9_])(?:[A-Z][A-Z0-9_]*(?:PASSWORD|PASSWD|PWD|SECRET|TOKEN|KEY|AUTH))\s*=\s*\S{4,}/,
   // JSON 形状的残留：规则表若因任何原因没吃到，这里再拦一次（值里还没出现占位符就算秘密）。
   /"(?:password|passwd|secret|token|api[-_]?key|apikey|access[-_]?key|private[-_]?key|authorization)"\s*:\s*"(?![^"]*REDACTED)[^"]{4,}"/i,
   // 多词键名的残留（`client_secret` / `refresh_token` 这一组），JSON 与 key=value 两种都拦。
@@ -1501,27 +1518,29 @@ const UNTRUSTED_NOTICE =
  * 还不好找）。工具是**每个任务都有**的——agent 一调检索，你自己的经验就跟着结果一起回来，
  * 不必用户去任何地方点一下。
  *
- * 只给「对得上」的：报错特征或当时的改法与这次查询有 ≥2 个共同词。
+ * 返回的每条都是结构化字段（工具族 / 类别 / 标识符 / 文件 / 改法数字），外加一句由这些
+ * 字段拼出来的 `hint`。**这里没有原文**，所以不需要脱敏——这正是第七轮审核要的形状。
  */
 function localLessonsFor(query, session) {
   const scope = session && session.scope;
   if (!scope || !scope.key) return [];
-  const entries = memoryEntries(scope.key);
-  const q = asString(query);
-  const picked = entries
-    .filter((entry) => tokenOverlap(entry.error_sig, q) >= 2 || tokenOverlap(entry.working_approach, q) >= 2)
-    .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))
-    .slice(0, 3);
-  return picked.map((entry) => ({
-    error_sig: clip(entry.error_sig, 100),
-    working_approach: clip(entry.working_approach, 140),
-    // 旧版本记的只是一条路径时，调用方要能看出「这不是一条改法」。
-    approach_is_path_only: looksLikePathOnly(entry.working_approach) || undefined,
-    anti_pattern: clip(entry.anti_pattern, 90),
-    verify_cmd: clip(entry.verify_cmd, 70),
-    hits: Number(entry.hits) || 0,
-    source: 'local-private',
-  }));
+  const signal = signalsFromText(query);
+  return memoryEntries(scope.key)
+    .map((entry) => ({ entry, score: entryScore(entry, signal, []) }))
+    .filter((item) => item.score > 0)
+    .sort((a, b) => (b.score - a.score) || ((Number(b.entry.updatedAt) || 0) - (Number(a.entry.updatedAt) || 0)))
+    .slice(0, 3)
+    .map((item) => ({
+      tool: item.entry.tool,
+      kind: item.entry.kind,
+      ids: item.entry.ids,
+      files: item.entry.files,
+      edits: item.entry.edits || undefined,
+      verify: item.entry.verify,
+      hits: Number(item.entry.hits) || 0,
+      hint: entryLine(item.entry),
+      source: "local-private",
+    }));
 }
 
 function shapeSearch(payload, args) {
@@ -1861,14 +1880,45 @@ function warmCheckpointState() {
  * 两个名字叠在一起只制造了一种幻觉，让后来的人以为这里有一个可用的传感器；
  * 而它从来没有可靠过：宿主的工具事件流里看不到插件自己的工具调用。
  */
-function rememberFailure(session, tool, text) {
-  // `redact()` 是两套规则的并集，所以**内存里的这一份**（也就是随后会被注入上下文的那一份）
-  // 已经是脱敏后的。市场第三次驳回点名了这一点：「不要只脱敏落盘副本」。
-  const fragment = clipFragment(redact(text).split(/\s+/).join(' '), 120);
-  if (!fragment) return;
+function rememberFailure(session, signals) {
+  /*
+   * 只存结构化字段（第七轮审核：「自动采集只保留必要的结构化字段」）。
+   *
+   * 这条记录会进状态文件、进上下文装配、进 A 层匹配，所以它是「原文要不要留」这个问题的
+   * 答案本身：不留。工具族 / 类别 / 标识符 / 退出码都是可枚举、可校验的形状，
+   * 一个 `MYSQL_PWD=` 或一段私钥也不可能穿过它们。
+   */
+  const info = signals || {};
+  const entry = {
+    tool: (() => {
+      const tool = String(info.tool || "other");
+      if (tool === FILE_TOOL_FAMILY || tool === "other") return tool;
+      return TOOL_FAMILIES.has(tool) ? tool : "other";
+    })(),
+    kind: Object.prototype.hasOwnProperty.call(ERROR_KIND_LABELS, String(info.kind))
+      ? String(info.kind) : "unknown",
+    ids: errorIdsFrom((info.ids || []).join(" ")),
+    exit: Number.isInteger(info.exit) ? clampExit(info.exit) : null,
+    at: Date.now(),
+  };
+  if (entry.kind === "unknown" && !entry.ids.length && !Number.isInteger(entry.exit)) return;
   session.failures = session.failures || [];
-  session.failures.push({ tool: String(tool || '?'), text: fragment, at: Date.now() });
+  session.failures.push(entry);
   if (session.failures.length > 3) session.failures = session.failures.slice(-3);
+}
+
+/** 这次失败该拿什么当查询词：由结构化字段拼出来，不含任何原文。 */
+function queryFromFailure(failure) {
+  const parts = [];
+  if (failure && failure.tool && failure.tool !== "other" && failure.tool !== FILE_TOOL_FAMILY) {
+    parts.push(failure.tool);
+  }
+  for (const id of (failure && failure.ids) || []) parts.push(id);
+  if (failure && failure.kind && failure.kind !== "unknown") {
+    parts.push(ERROR_KIND_LABELS[failure.kind]);
+  }
+  if (!parts.length && failure && Number.isInteger(failure.exit)) parts.push("exit " + failure.exit);
+  return parts.join(" ").trim();
 }
 
 async function readCheckpointState() {
@@ -2023,25 +2073,27 @@ function pruneSessions(state) {
  * FAIL → 至少一次写操作 → 一次同类校验通过，才算一次闭环。
  * 纯只读命令（ls / cat / grep）不算校验通过——看一眼文件不等于验证。
  *
- * 一条经验五个字段（都来自工具事件里已经有的文本，不额外采集）：
- *   error_sig         归一化后的报错特征（去路径/行号/时间戳/哈希）
- *   target_scope      当时动的文件（只存路径，不存内容）
- *   working_approach  失败到成功之间真正做的那次写操作
- *   anti_pattern      试过但没用的改法
- *   verify_cmd        最后跑通的那条校验命令
+ * 一条经验**只存结构化字段**（2026-12-08 第七轮审核的方向，见「结构化字段」一节）：
+ *   tool / verify     工具族（枚举，认不出是 other）
+ *   kind              错误类别（枚举）
+ *   ids               错误标识符（形状受限，≤3 个）
+ *   exit              退出码（整数）
+ *   files             动过的**文件名**（≤5 个，形状受限）
+ *   edits             改法规模（几处、几行）——两个数字，不含内容
+ *
+ * 1.5.50 及以前存的是 `error_sig` / `working_approach` / `anti_pattern` / `verify_cmd` 四段
+ * 原文（脱敏后）。那种条目在读取时被整体丢弃（`version` 不是 2 就不读），并在 `dropped` 里
+ * 留一个数——留着它们等于把「原文不落盘」这句话变成一句假话。
  * ==================================================================== */
 const MEMORY_FILE = 'memory/local.json';
 const MEMORY_MAX_ENTRIES = 120;   // 全部条目上限（超了从最旧的分片开始淘汰）
 const MEMORY_MAX_SCOPES = 20;     // 项目分片上限
 const MEMORY_WINDOW = 12;         // 闭环检测的滑动窗口（工具事件条数）
 const MEMORY_MAX_VARIANTS = 3;    // 同一个坑最多留几种修法（并发会话各修过一次时不会互相覆盖）
-const MEMORY_ENTRY_MAX = 400;     // 单条注入上限（字符）
 const MEMORY_INJECT_PROJECT = 4;  // 本项目最多注入几条
 const MEMORY_INJECT_MAX = 2000;   // 整段注入上限（字符）
-const MEMORY_CHANGE_MAX = 300;    // 一条经验里「改了什么」最多存多少字符（够认出那次改动，不是备份文件）
-const MEMORY_MAX_CHANGE_BLOCKS = 3;  // 一次 edit 往往改好几处：最多取前几处
 
-const memoryState = { loaded: false, scopes: {}, clearedAt: 0, dropped: 0 };
+const memoryState = { loaded: false, scopes: {}, clearedAt: 0, dropped: 0, droppedLegacy: 0 };
 
 //: 每次「清空本地经验」+1。异步任务在开始时抄一份，写回前比对——代数变了就放弃写。
 //: 审核（2026-12-08）：「阻止清空前的异步任务写回」。
@@ -2140,7 +2192,13 @@ function classifyToolUse(name, cmd) {
   return 'other';
 }
 
-/** 工具调用里的命令原文（写操作与校验判定都要看它）。 */
+/**
+ * 工具调用里的命令原文。
+ *
+ * **只在事件发生时用一次**：判定这次调用是「写 / 校验 / 只读」、取出它提到的文件。
+ * 2026-12-08 的市场审核要求「自动采集只保留必要的结构化字段」，所以原文不落任何地方——
+ * 它不进滑窗、不进状态文件、不进经验库，事件处理完就没了。
+ */
 function commandTextFrom(payload) {
   if (!payload || typeof payload !== 'object') return '';
   const input = payload.input || payload.tool_input || payload.toolInput;
@@ -2157,44 +2215,196 @@ function commandTextFrom(payload) {
   } else if (typeof input === 'string') {
     text = input;
   }
-  // 先脱敏再截断：切在前面的私钥会把 `-----END …-----` 切掉，而规则要求 BEGIN/END 成对，
-  // 于是整条私钥永远不被识别（同一类缺陷 1.5.42 修过一次，这条路径当时漏了）。
-  return clipFragment(redactCredentials(text), 300);
+  return clipFragment(text, 400);
 }
 
-/** 这次调用动过的文件（只存路径，不存内容）。 */
-function pathsFromToolUse(payload, cmd) {
+/* ──────────────────────────────────────────────────────────────────────────── *
+ * 结构化字段：A 层**唯一**允许保存、注入、交给模型的东西
+ *
+ * 第七轮审核的原话是「自动采集只保留必要的结构化字段」。前六轮已经证明
+ * 「先采集原文、再想办法脱敏」是一条永远差一个的防线：`MYSQL_PWD=` 之后还有
+ * `PGPASSWORD`、`REDISCLI_AUTH`、`--token-file`，每一轮都能再找到一个真漏点。
+ *
+ * 所以采集这一侧换了方向，只留六种形状：
+ *   工具族    枚举（`TOOL_FAMILIES`，认不出就是 `other`）
+ *   错误类别  枚举（`ERROR_KINDS` 的键，只看报错的形状）
+ *   错误标识  形状受限的标识符（`ModuleNotFoundError` / `TS2345` / `EADDRINUSE` / `ERR_X`）
+ *   退出码    整数（-999999…999999）
+ *   文件      文件名（`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`，不含目录、不含空格）
+ *   改法      两个数字（几处、几行）
+ *
+ * 每个值都在**进入内存之前**按形状校验，不合格的**丢掉**而不是脱敏后保留。于是
+ * 「落盘前 / 注入前 / 交给模型前」要处理的那份原文根本不存在；需要脱敏的只剩外发参数
+ * 那一侧（用户自己写的查询词、预检字段、上报正文），那条路仍走 `scrubExit()`。
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+/** 工具族白名单。命中的 token 才落盘，否则记 `other`——这是一个可枚举的集合。 */
+const TOOL_FAMILIES = new Set([
+  'pytest', 'unittest', 'python', 'python3', 'pip', 'pip3', 'uv', 'poetry', 'conda',
+  'node', 'npm', 'npx', 'yarn', 'pnpm', 'bun', 'deno', 'tsc', 'eslint', 'jest', 'vitest',
+  'mocha', 'webpack', 'vite', 'rollup', 'ruff', 'mypy', 'black', 'flake8', 'pylint',
+  'go', 'cargo', 'rustc', 'make', 'cmake', 'ninja', 'dotnet', 'mvn', 'gradle', 'java',
+  'javac', 'php', 'composer', 'ruby', 'bundle', 'rake', 'rspec', 'gcc', 'g++', 'clang',
+  'git', 'docker', 'kubectl', 'helm', 'terraform', 'ansible',
+  'bash', 'sh', 'zsh', 'pwsh', 'powershell', 'cmd', 'curl', 'ssh', 'grep', 'rg', 'find',
+  'sed', 'awk', 'jq', 'tar', 'zip', 'ffmpeg', 'sqlite3', 'psql', 'mysql', 'redis-cli',
+]);
+
+/** 文件类工具没有「命令首词」，单独一个族。 */
+const FILE_TOOL_FAMILY = 'file-write';
+
+const FAMILY_TOKEN_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/;
+const FILE_BASENAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+
+/** 标识符的形状。三条都要能判「是 / 不是」，所以都是锚定的整词模式。 */
+const ERROR_ID_RES = [
+  /\b[A-Z][A-Za-z0-9]{2,30}(?:Error|Exception)\b/,
+  /\b(?:TS|CS|MSB|NU)\d{3,5}\b/,
+  /\bE[A-Z]{3,12}\b/,
+  /\bERR_[A-Z0-9_]{2,40}\b/,
+];
+
+/** 报错类别：键就是落盘的值。顺序即优先级（先命中的先用）。 */
+const ERROR_KINDS = [
+  ['module-missing', /\bNo module named\b|\bModuleNotFoundError\b|\bCannot find module\b|\bMODULE_NOT_FOUND\b/],
+  ['command-missing', /\bcommand not found\b|\bis not recognized as an internal or external command\b|\bENOENT\b/],
+  ['permission', /\bPermission denied\b|\bEACCES\b|\bEPERM\b|\bAccess is denied\b/],
+  ['port-in-use', /\bEADDRINUSE\b|address already in use/i],
+  ['syntax', /\bSyntaxError\b|\bParseError\b|\bunexpected token\b|\bUnexpected end of\b/i],
+  ['type', /\bTypeError\b|\bAttributeError\b|\bmypy\b|\btype mismatch\b/i],
+  ['test-failed', /\b\d+ failed\b|\bFAILED\b|AssertionError/i],
+  ['timeout', /timed out|ETIMEDOUT/i],
+  ['network', /\bECONNREFUSED\b|\bENOTFOUND\b|\bEAI_AGAIN\b|Could not resolve/i],
+  ['conflict', /\bmerge conflict\b|\bCONFLICT\b|\bdiverged\b/i],
+  ['disk', /\bENOSPC\b|\bNo space left\b/i],
+];
+
+/** 类别 → 中文短标签。模板只拼这些固定的词，不拼任何原文。 */
+const ERROR_KIND_LABELS = {
+  'module-missing': '缺模块',
+  'command-missing': '命令不存在',
+  permission: '权限不足',
+  'port-in-use': '端口占用',
+  syntax: '语法或编译错',
+  type: '类型错',
+  'test-failed': '测试红',
+  timeout: '超时',
+  network: '网络错',
+  conflict: '冲突',
+  disk: '磁盘或配额',
+  'exit-nonzero': '非零退出',
+  unknown: '一次失败',
+};
+
+function familyFromToken(token) {
+  const base = String(token || '').split(/[\\/]/).pop().replace(/\.(exe|cmd|bat|ps1)$/i, '').toLowerCase();
+  if (!FAMILY_TOKEN_RE.test(base)) return 'other';
+  return TOOL_FAMILIES.has(base) ? base : 'other';
+}
+
+function familyOfCommand(cmd) {
+  const first = String(cmd || '').trim().split(/\s+/)[0] || '';
+  return familyFromToken(first);
+}
+
+function familyOfTool(name) {
+  const value = String(name || '').trim();
+  if (!value) return 'other';
+  if (WRITE_TOOL_RE.test(value)) return FILE_TOOL_FAMILY;
+  return familyFromToken(value);
+}
+
+/** 报错文本 → 类别（枚举）。认不出就是 `unknown`。 */
+function errorKindFrom(text) {
+  const value = String(text || '');
+  if (!value) return 'unknown';
+  for (const [kind, re] of ERROR_KINDS) if (re.test(value)) return kind;
+  return 'unknown';
+}
+
+/** 报错文本 → 标识符（≤3 个，形状受限）。 */
+function errorIdsFrom(text) {
+  const value = String(text || '');
   const out = [];
+  for (const re of ERROR_ID_RES) {
+    const scan = new RegExp(re.source, 'g');
+    let match;
+    while ((match = scan.exec(value)) !== null) {
+      const id = match[0];
+      if (id.length < 4 || id.length > 40) continue;
+      if (out.indexOf(id) === -1) out.push(id);
+      if (out.length >= 3) return out;
+    }
+  }
+  return out;
+}
+
+function clampExit(value) {
+  const n = Math.trunc(Number(value));
+  if (!Number.isFinite(n)) return null;
+  return Math.max(-999999, Math.min(999999, n));
+}
+
+/** 退出码：整数，认不出就是 null。 */
+function exitCodeFrom(payload, text) {
+  if (payload && typeof payload === 'object') {
+    for (const key of ['exit_code', 'exitCode', 'returncode', 'returnCode', 'statusCode']) {
+      const value = payload[key];
+      if (typeof value === 'number' && Number.isFinite(value)) return clampExit(value);
+    }
+  }
+  const match = /\bexit code\s*(-?\d{1,6})\b/i.exec(String(text || ''));
+  if (match) return clampExit(Number(match[1]));
+  return null;
+}
+
+/** 一次结构化写操作「改了多少」：只留两个数字，不留内容。 */
+function writeShapeFrom(payload, name) {
+  const input = (payload && (payload.input || payload.tool_input || payload.toolInput)) || null;
+  if (!input || typeof input !== 'object') return null;
+  const tool = String(name || '').toLowerCase();
+  const edits = Array.isArray(input.edits) ? input.edits : null;
+  if (edits && edits.length) {
+    let lines = 0;
+    for (const item of edits.slice(0, 20)) {
+      const row = item && typeof item === 'object' ? item : {};
+      const next = typeof row.newText === 'string' ? row.newText
+        : (typeof row.new_string === 'string' ? row.new_string : '');
+      lines += next ? next.split('\n').length : 1;
+    }
+    return { blocks: edits.length, lines };
+  }
+  if (tool === 'edit') return null;
+  for (const key of ['content', 'file_text', 'patch', 'diff']) {
+    const value = input[key];
+    if (typeof value === 'string' && value.trim()) {
+      return { blocks: 1, lines: value.split('\n').length };
+    }
+  }
+  return null;
+}
+
+/** 这次调用提到的文件：**只取文件名**（目录里可能有用户名，不是这里需要的）。 */
+function basenamesFrom(payload, cmd) {
+  const out = [];
+  const push = (value) => {
+    const base = String(value || '').trim().split(/[\\/]/).pop() || '';
+    if (base.length > 64 || !FILE_BASENAME_RE.test(base)) return;
+    if (out.indexOf(base) === -1) out.push(base);
+  };
   const input = (payload && (payload.input || payload.tool_input || payload.toolInput)) || null;
   if (input && typeof input === 'object') {
     for (const key of ['file_path', 'filePath', 'path', 'notebook_path']) {
-      if (typeof input[key] === 'string' && input[key].trim()) out.push(input[key].trim());
+      if (typeof input[key] === 'string' && input[key].trim()) push(input[key]);
     }
   }
   for (const item of absolutePaths(cmd)) {
-    if (looksLikeFilePath(item)) out.push(item);
+    if (looksLikeFilePath(item)) push(item);
   }
-  const unique = [];
-  for (const item of out) {
-    if (unique.indexOf(item) === -1) unique.push(item);
-    if (unique.length >= 5) break;
-  }
-  return unique;
+  return out.slice(0, 5);
 }
 
-/** 报错特征：去掉路径、行号、时间戳、哈希——同一个坑在不同机器上要归到同一条。 */
-function normalizeErrorSig(text) {
-  let out = asString(text).replace(/\r?\n+/g, ' ');
-  out = out.replace(/[A-Za-z]:[\\/][^\s"']*/g, '<PATH>');
-  out = out.replace(/(?:\/[\w.\-]+){2,}/g, '<PATH>');
-  out = out.replace(/\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}\S*/g, '<TIME>');
-  out = out.replace(/\b[0-9a-f]{7,40}\b/gi, '<HASH>');
-  out = out.replace(/\b\d+\b/g, '#');
-  out = out.replace(/\s+/g, ' ').trim();
-  return out.slice(0, 200);
-}
-
-/** 有辨识度的词（长度 ≥ 4），用来判断「这次报错」和「上次那条经验」是不是同一个坑。 */
+/** 有辨识度的词（长度 ≥ 4）：只用来判断「这段文字提到了哪个工具族」。 */
 function significantTokens(text) {
   const out = new Set();
   const re = /[A-Za-z_][A-Za-z0-9_.\-]{3,}/g;
@@ -2203,12 +2413,14 @@ function significantTokens(text) {
   return out;
 }
 
-function tokenOverlap(left, right) {
-  const a = significantTokens(left);
-  const b = significantTokens(right);
-  let count = 0;
-  for (const token of a) if (b.has(token)) count += 1;
-  return count;
+/** 一段**用户写的**文字 → 结构化线索（只取形状，不保留原文）。 */
+function signalsFromText(text) {
+  const value = String(text || '');
+  const families = [];
+  for (const token of significantTokens(value)) {
+    if (TOOL_FAMILIES.has(token) && families.indexOf(token) === -1) families.push(token);
+  }
+  return { ids: errorIdsFrom(value), kind: errorKindFrom(value), families };
 }
 
 /** 每个会话一个滑动窗口（跟着 checkpoint 状态一起活到下一轮）。 */
@@ -2223,19 +2435,49 @@ function feedMemoryUse(session, payload) {
   const name = toolNameFrom(payload);
   const cmd = commandTextFrom(payload);
   const id = asString((payload && (payload.toolUseId || payload.tool_use_id || payload.id)) || '');
-  const window = memoryWindow(session);
-  // 同 rememberToolUse：凭据必须在这里就脱掉，但**路径要留着**——A 层记的就是「改了哪个文件」。
-  const safeCmd = redactCredentials(cmd);
-  window.push({
-    k: classifyToolUse(name, safeCmd),
+  const kind = classifyToolUse(name, cmd);
+  const item = {
+    k: kind,
     id,
-    cmd: safeCmd,
-    files: pathsFromToolUse(payload, safeCmd),
-    // 结构化写操作（edit / write / apply_patch）的内容。**这是 A 层的信息密度所在**：
-    // 只用 cmd 的话，一次 `edit` 的 cmd 就是那个文件路径——记下来的「我上次怎么修的」
-    // 只是一条路径，下次拿着它还是不知道当初改了哪几行（2026-12-01 真机实测：28 条经验里
-    // 大多数 working_approach 就是一条路径）。
-    diff: redactCredentials(changeTextFrom(payload, name)),
+    tool: WRITE_TOOL_RE.test(name) ? FILE_TOOL_FAMILY : familyOfCommand(cmd),
+    files: basenamesFrom(payload, cmd),
+    ok: false,
+    at: Date.now(),
+  };
+  if (kind === 'write') {
+    const shape = writeShapeFrom(payload, name);
+    if (shape) item.edits = shape;
+  }
+  const window = memoryWindow(session);
+  window.push(item);
+  while (window.length > MEMORY_WINDOW) window.shift();
+}
+
+/**
+ * 结果事件进滑窗。失败那条只留 `{工具族, 类别, 标识符, 退出码, 文件}`——
+ * 原文在这里读出形状就被丢掉，滑窗里从来没有过它。
+ */
+function feedMemoryResult(session, payload, failed, signals, paired) {
+  if (settingsCache.localMemory === false) return;
+  const ids = payload && Array.isArray(payload.toolUseIds)
+    ? payload.toolUseIds
+    : (payload && payload.toolUseId ? [payload.toolUseId] : []);
+  const window = memoryWindow(session);
+  for (const raw of ids) {
+    const id = asString(raw);
+    if (!id) continue;
+    for (const item of window) if (item.id === id) item.ok = !failed;
+  }
+  if (!failed) return;
+  const info = signals || { kind: 'unknown', ids: [], exit: null };
+  window.push({
+    k: 'fail',
+    id: '',
+    tool: (paired && paired.tool) || 'other',
+    files: (paired && paired.files) || [],
+    kind: info.kind || 'unknown',
+    ids: (info.ids || []).slice(0, 3),
+    exit: Number.isInteger(info.exit) ? info.exit : null,
     ok: false,
     at: Date.now(),
   });
@@ -2243,84 +2485,16 @@ function feedMemoryUse(session, payload) {
 }
 
 /**
- * 一次写操作**真实改了什么**。
- *
- * 三种形状（都来自宿主原样转发的工具输入，`did-tool-execution` 的 payload.input 里就有）：
- *   - `edit` / `str_replace`：`{ path, edits: [{ oldText, newText }] }`——记**改后**的那几行；
- *   - `write` / `create_file`：`{ path, content }`——记**写进去的内容**；
- *   - `apply_patch` / `patch`：补丁正文本身就在输入里。
- *
- * 记 newText 而不是 oldText：oldText 是**坏掉的那段**，newText 才是「当时怎么修好的」。
- * 返回空串表示这次写操作没有可复用的内容（比如只有一个路径），调用方退回记命令行。
+ * 写操作与校验命令是不是在说同一件事。三个判据，全部基于结构化字段：
+ * 同一个文件；失败的那条命令被重跑了一遍（同一工具族）；写的就是跑的那个工具。
  */
-function changeTextFrom(payload, name) {
-  const input = (payload && (payload.input || payload.tool_input || payload.toolInput)) || null;
-  if (!input || typeof input !== 'object') return '';
-  const tool = String(name || '').toLowerCase();
-  const pieces = [];
-  const edits = Array.isArray(input.edits) ? input.edits : null;
-  if (edits && edits.length) {
-    for (const item of edits.slice(0, MEMORY_MAX_CHANGE_BLOCKS)) {
-      const row = item && typeof item === 'object' ? item : {};
-      const next = typeof row.newText === 'string' ? row.newText
-        : (typeof row.new_string === 'string' ? row.new_string : '');
-      if (!next.trim()) continue;
-      pieces.push(next);
-    }
-  }
-  if (!pieces.length) {
-    const written = typeof input.content === 'string' ? input.content
-      : (typeof input.file_text === 'string' ? input.file_text : '');
-    // `write` 写的是整份文件：只取开头一段就够「认出这是哪次改动」，全文没有额外的复用价值。
-    if (written.trim() && tool !== 'edit') pieces.push(written);
-  }
-  if (!pieces.length) {
-    for (const key of ['patch', 'diff']) {
-      if (typeof input[key] === 'string' && input[key].trim()) {
-        pieces.push(input[key]);
-        break;
-      }
-    }
-  }
-  if (!pieces.length) return '';
-  // 同上：脱敏在截断之前。MEMORY_CHANGE_MAX 比 300 小，被切掉的尾巴里完全可能藏着 END 标记。
-  return clipFragment(redactCredentials(pieces.join('\n…\n')), MEMORY_CHANGE_MAX);
-}
-
-function feedMemoryResult(session, payload, failed, failText) {
-  if (settingsCache.localMemory === false) return;
-  const ids = payload && Array.isArray(payload.toolUseIds)
-    ? payload.toolUseIds
-    : (payload && payload.toolUseId ? [payload.toolUseId] : []);
-  const window = memoryWindow(session);
-  let failedCmd = '';
-  for (const raw of ids) {
-    const id = asString(raw);
-    if (!id) continue;
-    for (const item of window) {
-      if (item.id === id) {
-        item.ok = !failed;
-        if (failed && !failedCmd) failedCmd = item.cmd || '';
-      }
-    }
-  }
-  if (!failed) return;
-  const text = clipFragment(redact(failText || failureTextFrom(payload)), 300);
-  if (!text) return;
-  window.push({ k: 'fail', id: '', cmd: failedCmd, files: [], text, ok: false, at: Date.now() });
-  while (window.length > MEMORY_WINDOW) window.shift();
-}
-
-/** 写操作与校验命令是不是在说同一件事（同一批文件、同一类工具，或把失败那条命令重跑了一遍）。 */
 function sameTarget(write, verify, fail) {
   const files = write.files || [];
-  for (const file of files) {
-    const base = file.split(/[\\/]/).pop() || file;
-    if (base && String(verify.cmd || '').indexOf(base) !== -1) return true;
-  }
-  if (tokenOverlap(write.cmd, verify.cmd) >= 1) return true;
-  // 最常见的一种：失败的那条命令改完之后又跑了一遍。
-  if (fail && fail.cmd && tokenOverlap(fail.cmd, verify.cmd) >= 1) return true;
+  const verifyFiles = new Set([].concat(verify.files || [], (fail && fail.files) || []));
+  if (files.some((file) => verifyFiles.has(file))) return true;
+  const verifyTool = verify.tool || 'other';
+  if (fail && fail.tool && fail.tool !== 'other' && fail.tool === verifyTool) return true;
+  if (write.tool && write.tool !== 'other' && write.tool === verifyTool) return true;
   return false;
 }
 
@@ -2415,16 +2589,29 @@ async function saveMemoryState(generationAtStart) {
       root: 'data',
       path: MEMORY_FILE,
       content: JSON.stringify({
-        version: 1,
+        // 2 = 结构化字段格式（1 及以前存的是原文，读到就不要了；见 loadMemoryState）。
+        version: 2,
         updatedAt: Date.now(),
         scopes: memoryState.scopes,
         // 因为「看起来像凭据」而被丢掉的条数：这一类丢失是静默的，得有个数能看见。
         dropped: Number(memoryState.dropped) || 0,
+        // 旧格式（存原文）在升级时被丢掉的条数：同上，必须可数。
+        droppedLegacy: Number(memoryState.droppedLegacy) || 0,
       }),
     });
   } catch (error) {
     /* 写不了就只在内存里留着 */
   }
+}
+
+/** 一份旧格式经验文件里有多少条（只用于把「升级时丢了几条」说出口）。 */
+function countLegacyEntries(parsed) {
+  if (!parsed || typeof parsed !== 'object' || !parsed.scopes || typeof parsed.scopes !== 'object') return 0;
+  let count = 0;
+  for (const bucket of Object.values(parsed.scopes)) {
+    if (bucket && Array.isArray(bucket.entries)) count += bucket.entries.length;
+  }
+  return count;
 }
 
 async function loadMemoryState() {
@@ -2455,11 +2642,28 @@ async function loadMemoryState() {
       if (clearAt && clearAt > (Number(parsed.updatedAt) || 0)) {
         // 这份已经被要求清空了：不读回来。
         memoryState.clearedAt = clearAt;
+        // 但**旧格式的条数**还是要数出来：这条路径抢在清空之前发生，
+        // 不清点的话「升级时丢了几条」这句提示就永远说不出口。
+        memoryState.droppedLegacy = countLegacyEntries(parsed);
         return memoryState;
       }
       if (parsed && typeof parsed === 'object' && parsed.scopes && typeof parsed.scopes === 'object') {
-        memoryState.scopes = parsed.scopes;
-        memoryState.dropped = Number(parsed.dropped) || 0;
+        if (Number(parsed.version) === 2) {
+          memoryState.scopes = parsed.scopes;
+          memoryState.dropped = Number(parsed.dropped) || 0;
+          // 这个数要跨重启带着：它是「升级时丢了多少条旧格式」的唯一记录，
+          // 丢了它，「其中 N 条是旧格式」那句话就永远说不出口。
+          memoryState.droppedLegacy = Number(parsed.droppedLegacy) || 0;
+        } else {
+          /*
+           * 旧格式（≤1.5.50）里存的是四段原文。审核第七轮要求「自动采集只保留必要的结构化
+           * 字段」，把旧条目继续读进来，等于这条要求只对新写入生效、盘上仍是原文。
+           * 所以整份丢掉，并把这个数留在 dropped 里（这类损失必须是可数的）。
+           */
+          memoryState.scopes = {};
+          memoryState.droppedLegacy = countLegacyEntries(parsed);
+          memoryState.dropped = Number(parsed.dropped) || 0;
+        }
       }
     }
   } catch (error) {
@@ -2473,7 +2677,15 @@ async function clearMemoryIfRequested() {
   const stamp = Number(settingsCache.clearLocalMemoryAt) || 0;
   if (!stamp) return;
   if (memoryState.clearedAt && stamp <= memoryState.clearedAt) return;
+  // **同步**先占位：清空只做一次。下面有 await，两个并发的调用若都在等待期间通过上面那道判断，
+  // 就会各清一遍、各发一条「已清空」（真机 smoke 里逮到过）。
   memoryState.clearedAt = stamp;
+  // 先读一眼再清：清空之后那份文件就没了，而「升级时丢了几条旧格式条目」这句话只能从这里得到。
+  try {
+    await loadMemoryState();
+  } catch (error) {
+    /* 数不出来就不说那一句，清空本身照做 */
+  }
   memoryState.scopes = {};
   clearGeneration += 1;
   // 审核（2026-12-08）：清空必须连**滑窗**一起清，否则旧片段的原料还在 checkpoint 里，
@@ -2502,18 +2714,43 @@ async function clearMemoryIfRequested() {
   }
   // 待归属的草稿也在内存里：卡里存着完整的上报原文、票据里存着确认快照。
   // 清了经验文件却把它们留着，等于「说清空了、原文还在内存里等用户点」。
+  //
+  // 第七轮审核点名的正是这一处：`pendingDrafts` 当时不在这个清单里，而它是**唯一一份
+  // 还没落盘的原文**——清空之后一次迟到的归属事件就能把它写回状态文件。
   try {
     pendingCards.clear();
     pendingTickets.clear();
+    pendingDrafts.clear();
   } catch (error) {
     /* Map 清不掉不可能发生，留着是为了这条路径永不抛 */
   }
+  let deleted = false;
   try {
-    await cindy.send({ type: 'fs-request', op: 'delete', root: 'data', path: MEMORY_FILE });
+    const answer = await cindy.send({ type: 'fs-request', op: 'delete', root: 'data', path: MEMORY_FILE });
+    deleted = !(answer && answer.ok === false);
   } catch (error) {
     /* 删不掉就靠下一次写覆盖 */
   }
   await saveMemoryState();
+  /*
+   * 「已清空」只能在这之后说（审核原文：「实际清理成功后再显示」）。
+   *
+   * 设置页那一侧只登记一个时间戳（`clearLocalMemoryAt`），它**不代表**文件已经删掉——
+   * 真正的删除发生在下一次插件动作里，也就是这里。所以那句话由这里发，而不是点按钮时发。
+   */
+  if (deleted) {
+    try {
+      await cindy.send({
+        type: 'notify',
+        text: memoryState.droppedLegacy > 0
+          ? '本地经验已清空（其中 ' + memoryState.droppedLegacy + ' 条是旧格式、含原文，升级时已丢弃）。'
+          : '本地经验已清空。',
+        tone: 'success',
+      });
+    } catch (error) {
+      /* 提示失败不影响清空本身 */
+    }
+  }
 }
 
 /** 会话 → 项目分片。优先用宿主铸的工作目录，没有就从命令里的绝对路径推。 */
@@ -2521,75 +2758,136 @@ function noteSessionScope(session, workdir, paths) {
   const dir = normalizeWorkdir(workdir);
   if (dir) {
     // 宿主铸的工作目录最准，直接覆盖之前从路径猜的。
-    const scope = { key: hashScope(dir), dir };
+    // **只留哈希**：目录本身是用户路径，没有任何一处代码读它（1.5.51 顺手删掉——它曾经被
+    // 原样写进 memory/local.json 和状态文件，而那两个文件都在「只存结构化字段」这句话的射程内）。
+    const scope = { key: hashScope(dir) };
     session.scope = scope;
     return scope;
   }
   if (session.scope && session.scope.key) return session.scope;
   const guess = commonDir(paths || []);
   if (!guess) return null;
-  const scope = { key: hashScope(guess), dir: guess };
+  const scope = { key: hashScope(guess) };
   session.scope = scope;
   return scope;
 }
 
-/** 闭环成立 → 落一条 A 层经验（同一个报错签名就更新，不重复堆条目）。 */
+/** 一条经验的主键：由结构化字段拼出来，同一族工具 / 同一类错 / 同一批文件 = 同一条。 */
+function memoryKeyOf(entry) {
+  return 'a' + hashScope([
+    entry.tool, entry.kind, (entry.ids || []).join(','), (entry.files || []).join(','),
+  ].join('|'));
+}
+
+/**
+ * 写盘前的统一校验：每个字段按形状重判一次，不合格的丢掉。
+ *
+ * 采集入口已经判过一遍；这里再判一次的理由和 `writeCheckpointState` 那层一样——磁盘上的
+ * 旧条目、并发会话写进来的条目、以后新加的一个入口，都不该让一个不合格的形状走到「注入」。
+ */
+function sanitizeEntry(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const family = (value) => {
+    const text = String(value == null ? "" : value);
+    if (text === FILE_TOOL_FAMILY || text === "other") return text;
+    return TOOL_FAMILIES.has(text) ? text : "other";
+  };
+  const kind = Object.prototype.hasOwnProperty.call(ERROR_KIND_LABELS, String(raw.kind))
+    ? String(raw.kind) : "unknown";
+  const ids = (Array.isArray(raw.ids) ? raw.ids : [])
+    .map((id) => String(id))
+    .filter((id) => id.length >= 4 && id.length <= 40
+      && ERROR_ID_RES.some((re) => new RegExp("^(?:" + re.source + ")$").test(id)))
+    .slice(0, 3);
+  const files = (Array.isArray(raw.files) ? raw.files : [])
+    .map((item) => String(item))
+    .filter((item) => item.length <= 64 && FILE_BASENAME_RE.test(item))
+    .slice(0, 5);
+  const exit = Number.isInteger(raw.exit) && Math.abs(raw.exit) <= 999999 ? raw.exit : null;
+  const edits = raw.edits && Number.isInteger(raw.edits.blocks) && Number.isInteger(raw.edits.lines)
+    && raw.edits.blocks > 0 && raw.edits.blocks <= 500
+    && raw.edits.lines > 0 && raw.edits.lines <= 200000
+    ? { blocks: raw.edits.blocks, lines: raw.edits.lines } : null;
+  const entry = {
+    v: 2,
+    tool: family(raw.tool),
+    kind,
+    ids,
+    exit,
+    verify: family(raw.verify),
+    files,
+    edits,
+    hits: Number.isInteger(raw.hits) && raw.hits >= 0 ? raw.hits : 0,
+    createdAt: Number(raw.createdAt) || Date.now(),
+    updatedAt: Number(raw.updatedAt) || Date.now(),
+  };
+  // 什么形状都没有的条目没有复用价值，也没有信息——不写。
+  if (kind === "unknown" && !ids.length && !files.length && !edits) return null;
+  return entry;
+}
+
+/**
+ * 一条经验 → 一行中文。所有插值都是枚举、整数或文件名，**拼不出原文**——
+ * 这条路径就是「交给模型」的那一步，所以它不需要再过一遍脱敏。
+ */
+function entryLine(entry) {
+  const clean = sanitizeEntry(entry);
+  if (!clean) return "";
+  const parts = [];
+  const tool = clean.tool !== "other" && clean.tool !== FILE_TOOL_FAMILY ? clean.tool : "";
+  const label = ERROR_KIND_LABELS[clean.kind] || ERROR_KIND_LABELS.unknown;
+  let head = tool ? tool + " 上" + label : label;
+  if (clean.ids.length) head += "（" + clean.ids.join("、") + "）";
+  if (Number.isInteger(clean.exit) && clean.exit !== 0) head += "，exit " + clean.exit;
+  parts.push("上次踩过：" + head);
+  if (clean.files.length) parts.push("动过 " + clean.files.join("、"));
+  if (clean.edits) parts.push("改法：" + clean.edits.blocks + " 处 " + clean.edits.lines + " 行");
+  if (clean.verify !== "other") parts.push("校验：" + clean.verify + " 通过");
+  return parts.join("；");
+}
+
+/** 闭环成立 → 落一条 A 层经验（同一个结构化签名就更新，不重复堆条目）。 */
 async function recordMemoryEntry(session, loop, sessionId) {
   // 这个任务可能是在清空之前发起、清空之后才走到这里的：代数变了就什么都不写。
   const generation = clearGeneration;
-  /*
-   * 三条硬约束（市场审核 2026-12-01 的退回意见）：
-   * ① **认不出项目就不记**——「无法确定项目时还可能跨项目复用」。这一版的形状是：
-   *    一条经验只属于一个项目；认不出项目 = 没有归属 = 不落盘、不注入。
-   * ② **保存前先过滤凭据**——「请在保存和注入前过滤凭据」。命令原文里可能有
-   *    `--password 这样的空格分隔参数，宿主的脱敏不覆盖这一类，所以插件自己来。
-   * ③ **它会进模型上下文**——所以过滤必须在「交给模型」之前完成，而不是事后再说。
-   */
   const scope = session.scope;
   if (!scope || !scope.key) return;
   if (generation !== clearGeneration) return;
-  const scopeKey = scope.key;
-  const errorSig = normalizeErrorSig(redactSecrets(loop.fail.text || ''));
-  if (!errorSig) return;
-  const entry = {
-    id: 'a' + hashScope(scopeKey + '|' + errorSig),
-    error_sig: errorSig,
-    // 路径保留（它就是「动了哪个文件」这条信息）；路径里若藏着凭据，下面那关会拦下整条。
-    target_scope: (loop.write.files || []).slice(0, 5),
-    // 「当时的改法」有两个来源，优先用**真的改了什么**：
-    //   - 结构化写操作（edit / write / apply_patch）→ 记下改后的那几行；
-    //   - 命令行写操作（sed -i / 重定向 / git apply）→ 记那条命令。
-    // 只用命令的话，一次 edit 的命令就是那个文件路径——下次拿到它仍然不知道当初改了哪几行。
-    working_approach: clipFragment(scrubExitText(loop.write.diff || loop.write.cmd || '', 'local'), MEMORY_ENTRY_MAX),
-    anti_pattern: clipFragment(scrubExitText(loop.fail.cmd || loop.fail.text || '', 'local'), MEMORY_ENTRY_MAX),
-    verify_cmd: clipFragment(scrubExitText(loop.verify.cmd || '', 'local'), 200),
+  const fail = loop.fail || {};
+  const write = loop.write || {};
+  const entry = sanitizeEntry({
+    tool: fail.tool || "other",
+    kind: fail.kind || "unknown",
+    ids: fail.ids || [],
+    exit: fail.exit,
+    verify: (loop.verify && loop.verify.tool) || "other",
+    files: write.files || [],
+    edits: write.edits || null,
+    hits: 0,
     createdAt: Date.now(),
     updatedAt: Date.now(),
-    hits: 0,
-  };
-  // 脱敏之后仍然看着像凭据 → 整条丢掉。宁可没有这条经验，也不能把凭据存到本机再交给模型。
-  if (looksLikeSecret(entry.error_sig) || looksLikeSecret(entry.working_approach)
-    || looksLikeSecret(entry.anti_pattern) || looksLikeSecret(entry.verify_cmd)
-    || entry.target_scope.some((file) => looksLikeSecret(file))) {
-    // 这一条像是带着凭据 → 不存。但**丢掉要留下数**，否则这类损失是看不见的。
+  });
+  if (!entry) {
+    // 形状不合格 = 这条经验不成立。丢掉要留下数，否则这类损失是看不见的。
     memoryState.dropped = (Number(memoryState.dropped) || 0) + 1;
     await saveMemoryState(generation);
     return;
   }
+  entry.id = memoryKeyOf(entry);
+  const scopeKey = scope.key;
   const variant = {
-    working_approach: entry.working_approach,
-    anti_pattern: entry.anti_pattern,
-    verify_cmd: entry.verify_cmd,
-    target_scope: entry.target_scope,
+    edits: entry.edits,
+    files: entry.files,
+    verify: entry.verify,
     at: entry.updatedAt,
-    session: asString(sessionId || ''),
+    session: asString(sessionId || ""),
   };
   if (!memoryState.scopes[scopeKey]) {
-    memoryState.scopes[scopeKey] = { dir: scope.dir || '', updatedAt: Date.now(), entries: [] };
+    memoryState.scopes[scopeKey] = { updatedAt: Date.now(), entries: [] };
   }
   const bucket = memoryState.scopes[scopeKey];
   bucket.updatedAt = Date.now();
-  const existing = bucket.entries.find((item) => item.error_sig === errorSig);
+  const existing = bucket.entries.find((item) => item.id === entry.id);
   if (existing) {
     /*
      * 同一个坑的**另一种修法**要留着。
@@ -2600,16 +2898,15 @@ async function recordMemoryEntry(session, loop, sessionId) {
      */
     existing.variants = Array.isArray(existing.variants) ? existing.variants : [];
     const last = existing.variants[existing.variants.length - 1];
-    const sameAsLast = last && last.working_approach === variant.working_approach
-      && last.session === variant.session;
+    const sameAsLast = last && JSON.stringify([last.edits, last.files, last.verify]) ===
+      JSON.stringify([variant.edits, variant.files, variant.verify]) && last.session === variant.session;
     if (!sameAsLast) {
       existing.variants.push(variant);
       while (existing.variants.length > MEMORY_MAX_VARIANTS) existing.variants.shift();
     }
-    existing.working_approach = entry.working_approach || existing.working_approach;
-    existing.anti_pattern = entry.anti_pattern || existing.anti_pattern;
-    existing.verify_cmd = entry.verify_cmd || existing.verify_cmd;
-    existing.target_scope = entry.target_scope.length ? entry.target_scope : existing.target_scope;
+    existing.edits = entry.edits || existing.edits;
+    existing.files = entry.files.length ? entry.files : existing.files;
+    existing.verify = entry.verify !== "other" ? entry.verify : existing.verify;
     existing.updatedAt = Date.now();
     existing.hits = (Number(existing.hits) || 0) + 1;
   } else {
@@ -2642,115 +2939,84 @@ async function maybeRecordClosedLoop(session, sessionId) {
   await recordMemoryEntry(session, loop, sessionId);
 }
 
-/** 注入用的经验条目：只给「对得上的」——同一个坑、同一批文件、或者这次消息里提到了它。 */
-function scrubLessonsForModel(entries) {
-  // 只脱凭据，**路径留着**（路径是 A 层的内容）；残留就整条丢掉，不把可能带秘密的东西交给模型。
-  const out = [];
-  for (const entry of entries || []) {
-    if (!entry || typeof entry !== 'object') continue;
-    const safe = {};
-    let dropped = false;
-    for (const key of Object.keys(entry)) {
-      const value = entry[key];
-      if (typeof value === 'string') {
-        const text = redactCredentials(value);
-        if (looksLikeSecret(text)) {
-          dropped = true;
-          break;
-        }
-        safe[key] = text;
-      } else if (Array.isArray(value)) {
-        safe[key] = value
-          .map((item) => (typeof item === 'string' ? redactCredentials(item) : item))
-          .filter((item) => typeof item !== 'string' || !looksLikeSecret(item));
-      } else {
-        safe[key] = value;
-      }
+/**
+ * 一条经验与「这次的情况」有多对得上。
+ *
+ * 两侧都只有结构化字段：左边是经验里的 `{tool, kind, ids, files}`，右边是这次从
+ * 失败 / 用户消息里现取出的形状。没有原文可对齐，所以判据必须写成集合运算而不是词重叠。
+ */
+function entryScore(entry, signal, windowFiles) {
+  let score = 0;
+  const kind = signal && signal.kind;
+  if (kind && kind !== "unknown" && entry.kind === kind) score += 3;
+  const ids = (signal && signal.ids) || [];
+  for (const id of entry.ids || []) if (ids.indexOf(id) !== -1) score += 3;
+  const families = (signal && signal.families) || [];
+  if (families.indexOf(entry.tool) !== -1) score += 2;
+  if (entry.verify && families.indexOf(entry.verify) !== -1) score += 1;
+  const files = windowFiles || [];
+  if ((entry.files || []).some((file) => files.indexOf(file) !== -1)) score += 2;
+  return score;
+}
+
+/** 这次会话的上下文形状：这一轮的失败 + 用户这句话。 */
+function sessionSignal(session, userText) {
+  const fromText = signalsFromText(userText);
+  const merged = {
+    kind: fromText.kind,
+    ids: fromText.ids.slice(),
+    families: fromText.families.slice(),
+  };
+  for (const item of (session && session.failures) || []) {
+    if (item.kind && item.kind !== "unknown" && merged.kind === "unknown") merged.kind = item.kind;
+    for (const id of item.ids || []) if (merged.ids.indexOf(id) === -1) merged.ids.push(id);
+    if (item.tool && item.tool !== "other" && merged.families.indexOf(item.tool) === -1) {
+      merged.families.push(item.tool);
     }
-    if (!dropped) out.push(safe);
+  }
+  return merged;
+}
+
+function windowFiles(session) {
+  const out = [];
+  for (const item of memoryWindow(session)) {
+    for (const file of item.files || []) if (out.indexOf(file) === -1) out.push(file);
   }
   return out;
 }
 
+/** 注入用的经验条目：只给「对得上的」——同一个坑、同一批文件、或者这次消息里提到了它。 */
 function pickMemoryEntries(session, userText) {
   // 只给**当前项目**的经验：认不出项目就没有归属，也就没有可给的东西（不跨项目复用）。
   const scope = session.scope;
   if (!scope || !scope.key) return [];
   const project = memoryEntries(scope.key);
-  const failureText = (session.failures || []).map((item) => item.text).join(' ');
-  const windowFiles = memoryWindow(session).reduce((all, item) => all.concat(item.files || []), []);
-  const score = (entry) => {
-    let value = 0;
-    if (failureText && tokenOverlap(entry.error_sig, failureText) >= 2) value += 4;
-    if (userText && tokenOverlap(entry.error_sig, userText) >= 2) value += 2;
-    const files = entry.target_scope || [];
-    if (files.some((file) => windowFiles.some((item) => String(item).indexOf(file) !== -1 || String(file).indexOf(item) !== -1))) {
-      value += 2;
-    }
-    return value;
-  };
+  const signal = sessionSignal(session, userText);
+  const files = windowFiles(session);
   return project
-    .map((entry) => ({ entry, score: score(entry) }))
+    .map((entry) => ({ entry, score: entryScore(entry, signal, files) }))
     .filter((item) => item.score > 0)
     .sort((a, b) => (b.score - a.score) || ((Number(b.entry.updatedAt) || 0) - (Number(a.entry.updatedAt) || 0)))
     .map((item) => item.entry)
     .slice(0, MEMORY_INJECT_PROJECT);
 }
 
-function formatMemoryEntry(entry) {
-  const parts = [];
-  // 交给模型之前再过一遍：存的时候过滤过，但库里可能有旧版本写的条目。
-  const sig = clipFragment(scrubExitText(entry.error_sig || '', 'local'), 100);
-  const approach = clipFragment(scrubExitText(entry.working_approach || '', 'local'), 120);
-  const anti = clipFragment(scrubExitText(entry.anti_pattern || '', 'local'), 80);
-  const verify = clipFragment(scrubExitText(entry.verify_cmd || '', 'local'), 60);
-  if (looksLikeSecret(sig) || looksLikeSecret(approach) || looksLikeSecret(anti) || looksLikeSecret(verify)) return '';
-  if (sig) parts.push('上次遇到「' + sig + '」');
-  /*
-   * 旧版本记下来的 `working_approach` 往往只是**一个文件路径**（那时 `edit` 的命令原文就是路径）。
-   * 把一条路径写成「当时的改法：…」会把模型引到「打开这个文件」上，而它真正需要的是「改了哪几行」。
-   * 所以：像路径的就说它只是路径，不假装它是一条改法。
-   */
-  if (approach) {
-    parts.push(looksLikePathOnly(approach)
-      ? '当时动过这个文件（没有记下改动内容）：' + approach
-      : '当时的改法：' + approach);
-  }
-  if (anti) parts.push('没用的改法：' + anti);
-  if (verify) parts.push('校验命令：' + verify);
-  if (parts.length < 2) return '';
-  return '- ' + parts.join('；');
-}
-
-/**
- * 这段文字是不是只是**一个路径**（旧版本 `working_approach` 的典型形状）。
- *
- * 判据故意写得窄：一个可选 `cd ` 前缀 + 一个路径，中间没有空格、没有管道/重定向、没有参数。
- * `sed -i s/x/y/ app.py` 这种带参数的命令不是只路径，它本来就是一条改法。
- */
-function looksLikePathOnly(text) {
-  const value = String(text || '').trim();
-  if (!value || value.length > 240) return false;
-  if (/[|&>]|&&|\s-\w|\s--/.test(value)) return false;
-  return /^(?:cd\s+)?(?:"[^"\n]+"|'[^'\n]+'|[A-Za-z]:[\\/][^\s]*|\/[^\s]*)$/.test(value);
-}
-
 /** 装配上下文时给 agent 的一段：你自己上次的经验（只在本地，不上传）。 */
 function buildMemoryBlock(session, userText) {
-  if (settingsCache.localMemory === false) return '';
+  if (settingsCache.localMemory === false) return "";
   const entries = pickMemoryEntries(session, userText);
-  if (!entries.length) return '';
-  const lines = ['[MisakaNet] 你自己上次的排障经验（本机私有，不上传；只给对得上的）：'];
+  if (!entries.length) return "";
+  const lines = ["[MisakaNet] 你自己上次的排障经验（本机私有，不上传；只存了结构化字段，只给对得上的）："];
   let total = 0;
   for (const entry of entries) {
-    const line = formatMemoryEntry(entry);
+    const line = entryLine(entry);
     if (!line) continue;
     if (total + line.length > MEMORY_INJECT_MAX) break;
-    lines.push(line);
+    lines.push("- " + line);
     total += line.length;
   }
-  if (lines.length === 1) return '';
-  return lines.join('\n');
+  if (lines.length === 1) return "";
+  return lines.join("\n");
 }
 
 async function notify(text, tone) {
@@ -2834,11 +3100,14 @@ async function handleToolExecution(msg) {
     || ((eventType === 'tool_result' || eventType === 'tool_result_full') && looksLikeFailure(payload));
   if (failed && text) {
     const paired = pairWithToolUse(session, payload);
-    rememberFailure(
-      session,
-      paired.name || toolNameFrom(payload) || 'tool',
-      paired.text || text,
-    );
+    // 失败原文在这里变成四个形状就结束了：工具族、类别、标识符、退出码。
+    const signals = {
+      tool: paired.tool !== 'other' ? paired.tool : familyOfTool(paired.name || toolNameFrom(payload)),
+      kind: errorKindFrom(text),
+      ids: errorIdsFrom(text),
+      exit: exitCodeFrom(payload, text),
+    };
+    rememberFailure(session, signals);
     // 把「还有一次失败没人查过」记在会话上：下一轮装配上下文时提醒 agent 自己查。
     session.searchDue = session.failures.length;
     session.agentSearched = false;
@@ -2848,9 +3117,9 @@ async function handleToolExecution(msg) {
     // 没有这个数字，工具响应只能报一个 nudgeInjected=false，分不清「下一轮才会送」
     // 与「永远不会送」——那就是 issue #6177 的起点。
     session.failureTurn = Number(session.turns) || 0;
-    feedMemoryResult(session, payload, true, paired.text || text);
+    feedMemoryResult(session, payload, true, signals, paired);
   } else if (eventType === 'tool_result' || eventType === 'tool_result_full') {
-    feedMemoryResult(session, payload, false);
+    feedMemoryResult(session, payload, false, null, null);
   }
   // 闭环检测：FAIL → 写 → 校验通过 成立就落一条本地经验（只有这时才写盘）。
   await maybeRecordClosedLoop(session, sessionId);
@@ -2858,27 +3127,19 @@ async function handleToolExecution(msg) {
 
 /** 记住一次工具调用（工具名 + 输入片段），按调用 id 索引。 */
 function rememberToolUse(session, payload) {
-  if (!payload || typeof payload !== 'object') return;
+  if (!payload || typeof payload !== "object") return;
   const id = asString(payload.toolUseId || payload.tool_use_id || payload.id);
   if (!id) return;
   const name = toolNameFrom(payload);
-  const input = payload.input || payload.tool_input || payload.toolInput;
-  let excerpt = '';
-  if (input && typeof input === 'object') {
-    for (const key of ['command', 'cmd', 'file_path', 'path', 'pattern', 'query', 'url']) {
-      if (typeof input[key] === 'string' && input[key].trim()) {
-        excerpt = input[key].trim();
-        break;
-      }
-    }
-    if (!excerpt) excerpt = clipFragment(JSON.stringify(input), 160);
-  } else if (typeof input === 'string') {
-    excerpt = input.trim();
-  }
+  const cmd = commandTextFrom(payload);   // 用完即弃：只从这里取工具族与文件名
   session.toolUses = session.toolUses || {};
-  // 进内存前过门（市场第三次驳回要求「在进入内存会话状态…前处理」）：这个 excerpt 是命令原文，
-  // 可能带 `--password xxx`。用 **credentials-only** 而不是并集——这里的路径是内容（A 层要用）。
-  session.toolUses[id] = { name, excerpt: clipFragment(redactCredentials(excerpt), 200) };
+  // 配对只需要「这次调用是谁、动了哪些文件」——命令原文在这里就该消失，
+  // 它原来以 excerpt 的形式留在内存和状态文件里，那正是第七轮审核点掉的东西。
+  session.toolUses[id] = {
+    name,
+    tool: WRITE_TOOL_RE.test(name) ? FILE_TOOL_FAMILY : familyOfCommand(cmd),
+    files: basenamesFrom(payload, cmd),
+  };
   const ids = Object.keys(session.toolUses);
   if (ids.length > 8) {
     for (const stale of ids.slice(0, ids.length - 8)) delete session.toolUses[stale];
@@ -2886,12 +3147,12 @@ function rememberToolUse(session, payload) {
 }
 
 /**
- * 把 tool_result 配上它对应的 tool_use：工具名 + 命令片段 + 结果摘要。
- * 配不上就用结果摘要本身（宁可信息少，也不要错配）。
+ * 把 tool_result 配上它对应的 tool_use：工具名 + 工具族 + 提到过的文件。
+ * 配不上就返回空——宁可信息少，也不要错配。
  */
 function pairWithToolUse(session, payload) {
-  const result = { name: '', text: '' };
-  if (!payload || typeof payload !== 'object') return result;
+  const result = { name: "", tool: "other", files: [] };
+  if (!payload || typeof payload !== "object") return result;
   const ids = Array.isArray(payload.toolUseIds)
     ? payload.toolUseIds
     : (payload.toolUseId ? [payload.toolUseId] : []);
@@ -2901,14 +3162,8 @@ function pairWithToolUse(session, payload) {
     const use = id ? uses[id] : null;
     if (!use) continue;
     result.name = use.name || result.name;
-    const summary = asString(payload.summary).trim();
-    // 顺序很重要：整段失败文本会被 rememberFailure 截到 120 字，**summary 必须排在前面**——
-    // 它是宿主替我们总结的「哪儿错了」；命令行片段放后面，超长就让它先被截掉。
-    const parts = [];
-    if (use.name) parts.push(use.name);
-    if (summary) parts.push(summary);
-    if (use.excerpt) parts.push(clipFragment(use.excerpt, 70));
-    result.text = parts.join(' | ');
+    result.tool = use.tool || result.tool;
+    result.files = (use.files || []).slice(0, 5);
     break;
   }
   return result;
@@ -3067,9 +3322,11 @@ function handleComposeContext(msg) {
     }
     if (wantReminder) {
       lines.push('[MisakaNet] 上一轮有工具调用失败。在**动手或重试之前**先查一次已有教训（盲目重试就是重复犯错）：');
-      const failureForPrompt = scrubExitText(failures[failures.length - 1].text, 'strict');
+      const failureForPrompt = queryFromFailure(failures[failures.length - 1]);
       lines.push('  misakanet_search(query=' + JSON.stringify(failureForPrompt) +
         ')  # 查不到就用 misakanet_submit_intake 提一条，别先猜。');
+      // 这条查询词是从结构化字段拼出来的（工具族 + 错误标识符 + 类别），不是报错原文：
+      // 原文在采集那一刻就已经不存了。
     }
     if (wantOffer) {
       lines.push('  刚才那次失败**语料里没有命中**——这类失败通常值得沉淀成一条教训。');
@@ -3283,8 +3540,8 @@ async function handleFailuresAfterTurn(sessionId, session) {
   if (session.agentSearched === true) return;
   const alreadyHandled = Number(session.searchDue) || 0;
   if (failures.length <= alreadyHandled) return;
-  const fragment = failures[failures.length - 1].text;
-  if (!fragment || fragment.length < 8) return;
+  // 没有可拼的查询词（形状什么都没认出来）就不做这件事：提醒一个查不了的失败是噪音。
+  if (!queryFromFailure(failures[failures.length - 1])) return;
 
   /*
    * 这里**不替 agent 查**，也不再假装在查。
@@ -3347,12 +3604,19 @@ function sessionOfCall(callId, directSessionId) {
   return asString(callSession.get(asString(callId)));
 }
 
-/** 把「零命中 → 这段原文值得沉淀」的草稿记到**这个会话**头上。 */
-async function writeSessionOffer(sessionId, text) {
+/**
+ * 把「零命中 → 这段原文值得沉淀」的草稿记到**这个会话**头上。
+ *
+ * `generation` 是清空代数：这个落盘可能在清空**之前**发起、清空**之后**才执行。
+ * 只删 `pendingDrafts` 不够——一份已经在飞行中的写入不带代数就会把刚删掉的东西写回来。
+ */
+async function writeSessionOffer(sessionId, text, generation) {
   const id = asString(sessionId);
   const body = asString(text).trim();
   if (!id || !body) return;
+  if (generation !== undefined && generation !== clearGeneration) return;
   const state = await readCheckpointState();
+  if (generation !== undefined && generation !== clearGeneration) return;
   const session = state.sessions[id] || (state.sessions[id] = {});
   session.offer = { text: clipFragment(redact(body), 240), at: Date.now() };
   await writeCheckpointState(state);
@@ -3362,19 +3626,21 @@ function rememberPendingDraft(callId, text) {
   const id = asString(callId);
   const body = asString(text).trim();
   if (!id || !body) return;
-  pendingDrafts.set(id, { text: body, at: Date.now() });
+  // 连同发起时的代数一起记：归属事件可能要到清空之后才来。
+  pendingDrafts.set(id, { text: body, at: Date.now(), generation: clearGeneration });
   for (const [key, value] of pendingDrafts) {
     if (Date.now() - value.at > PENDING_DRAFT_TTL_MS) pendingDrafts.delete(key);
   }
 }
 
-/** 归属刚刚确定：把等着的那份草稿落盘。 */
+/** 归属刚刚确定：把等着的那份草稿落盘（清空之前攒下的，一律作废）。 */
 async function flushPendingDraft(callId, sessionId) {
   const id = asString(callId);
   const draft = pendingDrafts.get(id);
   if (!draft) return;
   pendingDrafts.delete(id);
-  await writeSessionOffer(sessionId, draft.text);
+  if (draft.generation !== clearGeneration) return;
+  await writeSessionOffer(sessionId, draft.text, draft.generation);
 }
 
 async function handleToolCall(msg) {
@@ -3439,7 +3705,7 @@ async function handleToolCall(msg) {
       if (ownerSessionId && settingsCache.localMemory !== false) {
         try {
           const state = await readCheckpointState();
-          localLessons = scrubLessonsForModel(localLessonsFor(args.query, state.sessions[ownerSessionId]));
+          localLessons = localLessonsFor(args.query, state.sessions[ownerSessionId]);
         } catch (error) {
           /* 经验是附赠，取不到不影响检索结果 */
         }
@@ -3488,7 +3754,7 @@ async function handleToolCall(msg) {
         if (count === 0) {
           const query = asString(args.query);
           if (ownerSessionId) {
-            await writeSessionOffer(ownerSessionId, query);
+            await writeSessionOffer(ownerSessionId, query, clearGeneration);
           } else {
             // 归属还没确定（事件流还没到）：先记着，等 callId → session 的映射出现再落盘。
             rememberPendingDraft(callId, query);

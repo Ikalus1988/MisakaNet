@@ -67,14 +67,18 @@ $('save').onclick = async () => {
 };
 
 // 清空本地经验：写一个时间戳，插件看到比上次新的时间戳就把本机那份删掉。
+//
+// 这里只登记**请求**，不说「已清空」（2026-12-08 审核：「实际清理成功后再显示」）。
+// 真正的删除发生在下一次插件动作里，完成之后由插件自己发一条通知；在此之前，
+// 经验文件、内存滑窗、待归属的草稿都还在。
 $('clearMemory').onclick = async () => {
   const status = $('clearStatus');
   try {
     clearStamp = Date.now();
     await put(readForm());
-    status.textContent = '已清空';
+    status.textContent = '已登记清空请求：插件下次动作时执行，完成会通知你';
   } catch (error) {
-    status.textContent = '清空失败：' + (error && error.message ? error.message : '未知原因');
+    status.textContent = '清空请求没写进去：' + (error && error.message ? error.message : '未知原因');
   }
 };
 
