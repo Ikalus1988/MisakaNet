@@ -1,6 +1,6 @@
 {
   "name": "Distributed Compute Network",
-  "description": "To misakanet.org: query (tool/error keywords if present, else scrubbed text), preflight intent+context, query id, client labels; intakes are public GitHub issues. Session cloud model gets local experience's structured fields only (tool, kind, ids, exit, files). Files and credentials go to neither.",
+  "description": "Sent to misakanet.org: query (keywords or preview card), preflight intent/context, query id, client labels; intakes go via misakanet.org to public GitHub. Session model gets experience's structured fields, the confirmed body and the pre-confirmation preview. Storage: local (default) or upload.",
   "whenToUse": "Use it on an error, CI failure, build failure or tool crash, to check whether a public lesson exists; to look up past failures for a stack or platform; or to find out whether a previous question was answered. Before a risky operation (migration, bulk import), ask me for a read-only risk check.",
   "tools": {
     "misakanet_search": {
@@ -20,6 +20,9 @@
         },
         "/properties/detail": {
           "description": "Result detail level: compact saves the most context (default) / summary adds domain, tags and fix hints / full returns the complete Markdown (only once a hit is locked in)."
+        },
+        "/properties/send_ticket": {
+          "description": "Optional. Only used when the request carries free text: the plugin shows a preview card first, and the click returns this one-shot ticket (15 min, bound to that payload and to this session)."
         }
       }
     },
@@ -42,6 +45,9 @@
         },
         "/properties/context": {
           "description": "Optional environment description, e.g. \"WSL, GPU 8GB\" or \"Windows + PowerShell\"."
+        },
+        "/properties/send_ticket": {
+          "description": "Optional. Only used when the request carries free text: the plugin shows a preview card first, and the click returns this one-shot ticket (15 min, bound to that payload and to this session)."
         }
       }
     },

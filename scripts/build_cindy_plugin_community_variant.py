@@ -51,24 +51,22 @@ TARGET = REPO / ".cindy-plugin-community"
 #: The community channel's version line. Deliberately offset from the official one (1.6.x) so the
 #: two channels never take the same version slot on the same plugin id. Bump it when the community
 #: package is published; keep it below the official line.
-COMMUNITY_VERSION = "1.5.54"  # 1.5.44 – 1.5.53 连续十次提审被退回（版本号已烧掉）→ 这一版走 1.5.54
+COMMUNITY_VERSION = "1.5.55"  # 1.5.44 – 1.5.54 连续十一次提审被退回（版本号已烧掉）→ 这一版走 1.5.55
 
 #: The community channel's own release story. The official package carries the official one.
 COMMUNITY_RELEASE_NOTES = (
-    # 市场在售是 1.5.43。1.5.44 – 1.5.53 提审被退回（版本号已烧），这一版从 1.5.43 起完整覆盖。
-    "**个人积累的经验多了一个去处：只留本机，或整理成教训上传公开仓库（相对已上架的 1.5.43）。**\n"
+    # 市场在售是 1.5.43。1.5.44 – 1.5.54 提审被退回（版本号已烧），这一版从 1.5.43 起完整覆盖。
+    "**上报正文先经 misakanet.org 再公开到 GitHub；预览卡列出全部参数与客户端标签（相对已上架的 1.5.43）。**\n"
     "\n"
-    "① **设置里新增「个人积累的经验去哪儿」**：默认「只保存在本机」（与之前完全一致）；选「整理成一条教训，上传公开仓库」时，插件**不写本机经验文件**，改在下一轮告诉 agent：先搜一次确认没有重复，再把「失败 → 根因 → 修法 → 验证」整理成 `new_lesson_candidate`，摆出确认卡由你点。你不点，这条经验不留存（设置页与手册都这么写）。\n"
+    "① **公开上报的出口收紧**：JSON 里 `pwd` / `pass` 这类键也算凭据；回包的**键名**也过滤（键过不去就整条丢掉）；旧课程缓存读进来先脱敏再使用；端点错误正文先脱敏再截断。\n"
     "\n"
-    "② **两条路都不含原文**：插件手里只有工具名、错误类别、错误标识符、退出码、文件名、改动处数与行数；整理用的材料在对话里，不在插件手里。\n"
+    "② **文案统一**：市场简介、设置页、手册与各语言版本都写明「上报正文先经 misakanet.org、再由它写到公开 GitHub」，并披露**点击确认前那份预览载荷**（以及客户端标签）也在本次会话模型的上下文里——预览卡不是隔离带。\n"
     "\n"
-    "③ **自由文本外发前先给你看实际载荷**：检索与预检保留原文时，把将要发出的**全部字段**摆成预览卡，你点「确认发送」才发；票据一次性、绑定这一份载荷，改一个字就作废。能取到工具名/错误码/错误类名的检索只发关键词，不打扰你。\n"
+    "③ **预览卡完整**：列出将发的全部参数（含 `top` 这类数字）与每次请求都会带的客户端标签；`send_ticket` 已写进工具 schema。\n"
     "\n"
-    "④ **外发字段全部按形状校验**：`detail`/`kind` 枚举、`domain` slug、`top` 1–20、`intake_id`/`dedup_key`/`lesson_id`/`lesson_path` 各有严格格式；不合格不发请求。\n"
+    "④ **清空与写盘**：读回结果区分「不存在」与「读取失败」（读失败不算清空成功）；写盘与清空共用同一队列，且**旧快照带代数守卫**——清空之后排到执行的那一份不写；`publishCandidate` 在报成功之前就已清掉。\n"
     "\n"
-    "⑤ **短值与带引号的凭据**：`MYSQL_PWD=x`、`REDISCLI_AUTH=\"ab\"`、`PGPASSWORD='a b'` 都是凭据；`FLASK_ENV=`/`PORT=`/`SSH_AUTH_SOCK=` 仍然原样通过。公开上报脱敏后仍说不清就整条拒绝。\n"
-    "\n"
-    "⑥ **升级真的删掉旧经验文件**（当场 `fs delete`，计数留在 `droppedLegacy`）；`checkpoint.json` 里的旧文本先取形状再删；清空在写盘锁内**读回两份磁盘文件**核对，没干净就报失败并重试；回包错误、回执、答复、缓存回退都过滤后再交给模型，超深内容直接丢弃。\n"
+    "⑤ 之前几轮的形状都保留：只存结构化字段、检索发关键词、自由文本先预览、短值与引号凭据、短凭据、清空锁内查两份磁盘文件。\n"
     "\n"
     "工具、权限、网络目标均未变化。"
 )

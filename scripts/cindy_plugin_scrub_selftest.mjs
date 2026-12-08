@@ -95,6 +95,9 @@ const SECRETS = {
   'assignment with quotes': 'password="a b c"',
   'unterminated private key': `${PEM_BEGIN}\nMIIEowIBAAKCAQEA\nnot-closed`,
   'json client_secret': '{"client_secret":"abc123","user":"bob"}',
+  // 第十一轮审核点名 `pwd` / `pass` 这类 JSON 键名。
+  'json pwd key': '{"pwd":"hunter2","user":"bob"}',
+  'json pass key': '{"pass":"s3cr3t-value"}',
   'short password': 'password=x',
   'short password arg': 'mysql --password ab db',
   'cookie header': 'curl -H "Cookie: sid=8f3a9c0d1e; theme=dark" https://x',

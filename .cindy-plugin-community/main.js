@@ -21,7 +21,7 @@ const FETCH_TIMEOUT_MS = 45000;
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.5.54';
+const PLUGIN_VERSION = '1.5.55';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -403,7 +403,8 @@ const SECRET_RULES = [
     // 一个都匹配不到——而配置文件、日志里的凭据绝大多数就是这个形状。
     // 保留键名、只换值：读的人还知道这里原来是什么字段。
     id: 'json_credential',
-    pattern: '("(?:password|passwd|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|authorization)"\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*"',
+    // 第十一轮审核点名 `{"pwd": "..."}`：`pwd` / `pass` 也是常见的 JSON 凭据键名。
+    pattern: '("(?:password|passwd|pwd|pass|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|authorization)"\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*"',
     flags: 'gi',
     replacement: '$1"[REDACTED:credential]"',
   },
@@ -459,7 +460,7 @@ const SECRET_RESIDUE_RULES = [
   // 环境变量赋值型（`MYSQL_PWD=…`）。规则表按形状认，这一条是它漏网时的兜底。
   /(?<![A-Za-z0-9_])(?:[A-Z][A-Z0-9_]*(?:PASSWORD|PASSWD|PWD|SECRET|TOKEN|KEY|AUTH))\s*=\s*(?:"[^"\n]{4,}"|'[^'\n]{4,}'|\S{4,})/,
   // JSON 形状的残留：规则表若因任何原因没吃到，这里再拦一次（值里还没出现占位符就算秘密）。
-  /"(?:password|passwd|secret|token|api[-_]?key|apikey|access[-_]?key|private[-_]?key|authorization)"\s*:\s*"(?![^"]*REDACTED)[^"]{4,}"/i,
+  /"(?:password|passwd|pwd|pass|secret|token|api[-_]?key|apikey|access[-_]?key|private[-_]?key|authorization)"\s*:\s*"(?![^"]*REDACTED)[^"]{4,}"/i,
   // 多词键名的残留（`client_secret` / `refresh_token` 这一组），JSON 与 key=value 两种都拦。
   /"(?:client[-_]?secret|refresh[-_]?token|access[-_]?token|id[-_]?token|session[-_]?token|auth[-_]?token|private[-_]?token|signing[-_]?key)"\s*:\s*"(?![^"]*REDACTED)[^"]{4,}"/i,
   /(?<![A-Za-z0-9])(?:client[-_]?secret|refresh[-_]?token|access[-_]?token|id[-_]?token|session[-_]?token|auth[-_]?token|private[-_]?token|signing[-_]?key)\s*[:=]\s*\S{4,}/i,
@@ -619,7 +620,16 @@ function scrubPayloadDeep(value, mode, depth) {
   if (Array.isArray(value)) return value.map((item) => scrubPayloadDeep(item, mode, level + 1));
   if (value && typeof value === 'object') {
     const out = {};
-    for (const key of Object.keys(value)) out[key] = scrubPayloadDeep(value[key], mode, level + 1);
+    for (const key of Object.keys(value)) {
+      /*
+       * 键名一样可能带凭据（`"mysql_pwd=x": 1` 这种把参数塞进键里的形状），而过滤普通
+       * 只看值 —— 第十一轮审核点名「回包键名」。键过不去就整条丢掉，不重命名（重命名会
+       * 变成另一个字段，调用方会把噪声当成数据）。
+       */
+      const safeKey = scrubExitText(key, mode || 'local');
+      if (!safeKey) continue;
+      out[safeKey] = scrubPayloadDeep(value[key], mode, level + 1);
+    }
     return out;
   }
   return value;
@@ -912,7 +922,8 @@ async function callHostedTool(toolName, args, callId, options) {
     const err = new Error('HTTP ' + status);
     err.code = 'MISAKANET_HTTP';
     err.status = status;
-    err.hint = 'MisakaNet 返回 HTTP ' + status + '。' + clip(raw, 300);
+    // 先脱敏再截断（审核要求）：反过来会把 `-----END …-----` 切掉，规则就认不出私钥。
+    err.hint = 'MisakaNet 返回 HTTP ' + status + '。' + clipFragment(scrubExitText(raw, 'local'), 300);
     if (irreversible) {
       err.delivery = classifyDelivery(raw, status);
       err.hint = deliveryHint(err.delivery) + err.hint;
@@ -926,7 +937,7 @@ async function callHostedTool(toolName, args, callId, options) {
   } catch (error) {
     const err = new Error('响应不是合法 JSON');
     err.code = 'MISAKANET_BAD_RESPONSE';
-    err.hint = 'MisakaNet 响应无法解析为 JSON：' + clip(raw, 300);
+    err.hint = 'MisakaNet 响应无法解析为 JSON：' + clipFragment(scrubExitText(raw, 'local'), 300);
     if (irreversible) {
       // 回执解析失败：请求已经到达端点，它可能已经建了 issue。
       err.delivery = DELIVERY_UNCERTAIN;
@@ -936,7 +947,7 @@ async function callHostedTool(toolName, args, callId, options) {
   }
 
   if (envelope && envelope.error) {
-    const err = new Error(asString(envelope.error.message) || 'MCP 错误');
+    const err = new Error(scrubExitText(asString(envelope.error.message), 'local') || 'MCP 错误');
     err.code = 'MISAKANET_MCP_ERROR';
     err.hint = err.message;
     if (irreversible) err.delivery = DELIVERY_UNCERTAIN;
@@ -1143,7 +1154,26 @@ async function loadLessonCache() {
     const read = await cindy.send({ type: 'fs-request', op: 'read', root: 'data', path: LESSON_CACHE_FILE });
     if (read && read.ok === true && typeof read.content === 'string') {
       const parsed = JSON.parse(read.content);
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) lessonCache = parsed;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        /*
+         * 旧缓存也要过滤（第十一轮审核：「旧缓存…补齐出口过滤」）。这份文件是**老版本**
+         * 写下的，里面的正文可能没经过现在这套规则；读进来就过一遍，脏了就在下次写入时刷掉。
+         */
+        let dirty = false;
+        const cleaned = {};
+        for (const [key, item] of Object.entries(parsed)) {
+          if (!item || typeof item !== 'object') continue;
+          const content = typeof item.content === 'string' ? scrubExitText(item.content, 'local') : '';
+          const full = item.full === undefined ? undefined : scrubPayloadDeep(item.full, 'local');
+          if (content !== (item.content || '') || JSON.stringify(full) !== JSON.stringify(item.full)) dirty = true;
+          cleaned[key] = Object.assign({}, item, { content, full });
+        }
+        lessonCache = cleaned;
+        if (dirty) {
+          lessonCacheDirty = true;
+          void saveLessonCache();
+        }
+      }
     }
   } catch (error) {
     /* 读不到就从空缓存开始 */
@@ -1335,12 +1365,23 @@ function renderIntakeCard(args) {
 
 /** 供卡；宿主画不出来时返回 false（调用方必须停止发送，不能降级成直发）。 */
 /** 将要发给 misakanet.org 的那些字段，原样摆出来（键与值都摆，不做美化）。 */
-function renderOutboundCard(tool, payload) {
+function renderOutboundCard(tool, payload, labels) {
   const label = tool === TOOLS.misakanet_preflight ? '预检' : '检索';
+  const tags = labels || {};
+  const tagRows = ['program', 'plugin_version', 'channel', 'os', 'client_id']
+    .filter((key) => asString(tags[key]).trim() !== '')
+    .map((key) => [key, asString(tags[key])]);
   const rows = Object.keys(payload || {})
-    .filter((key) => asString(payload[key]).trim() !== '' || typeof payload[key] === 'number')
+    // 数字（`top`）与布尔也算「实际参数」：漏掉它们，卡上显示的就不是将要发的那一份。
+    .filter((key) => {
+      const value = payload[key];
+      return (typeof value === 'string' && value.trim() !== '')
+        || typeof value === 'number'
+        || typeof value === 'boolean';
+    })
     .map((key) => {
-      const value = escapeHtml(asString(payload[key]));
+      const raw = payload[key];
+      const value = escapeHtml(typeof raw === 'boolean' ? String(raw) : asString(raw));
       return (
         '<div style="padding:6px 0;border-bottom:1px solid var(--border-default, #e4e4e0)">' +
         '<div style="font-size:12px;color:var(--text-secondary, #6b6b6b)">' + escapeHtml(key) + '</div>' +
@@ -1356,6 +1397,12 @@ function renderOutboundCard(tool, payload) {
     '下面是<b>已经脱敏</b>、将要原样发出的字段，除此之外不发别的（不带动你的文件、对话或账号）。' +
     '</div>' +
     '<div>' + rows + '</div>' +
+    '<div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--border-default, #e4e4e0)">' +
+    '<div style="font-size:12px;color:var(--text-secondary, #6b6b6b);margin-bottom:2px">' +
+    '另外，每次请求都会带这些客户端标签（不在上面的字段里）：</div>' +
+    '<div style="font-size:12px">' +
+    tagRows.map(([key, value]) => escapeHtml(key) + '=' + escapeHtml(value)).join('　') +
+    '</div></div>' +
     '<div style="display:flex;gap:8px;margin-top:10px">' +
     '<button data-ghost-action="' + CARD_ACTION_SEND + '" data-ghost-primary>确认发送</button>' +
     '<button data-ghost-action="' + CARD_ACTION_CANCEL + '">不发</button>' +
@@ -1363,13 +1410,13 @@ function renderOutboundCard(tool, payload) {
   );
 }
 
-async function supplyOutboundCard(callId, tool, payload) {
+async function supplyOutboundCard(callId, tool, payload, labels) {
   try {
     const sent = await cindy.send({
       type: 'card-update',
       callId,
       v: 2,
-      html: renderOutboundCard(tool, payload),
+      html: renderOutboundCard(tool, payload, labels),
       height: 340,
     });
     return !!(sent && sent.ok !== false);
@@ -1425,7 +1472,8 @@ async function requireOutboundPreview(callId, tool, payload, options) {
     pendingTickets.delete(provided);
     return null;
   }
-  const carded = await supplyOutboundCard(callId, tool, payload);
+  const labels = await clientLabels();
+  const carded = await supplyOutboundCard(callId, tool, payload, labels);
   if (!carded) {
     return await fail(
       callId,
@@ -1444,6 +1492,8 @@ async function requireOutboundPreview(callId, tool, payload, options) {
   return await sendResult(callId, true, {
     awaiting_click: true,
     will_send: payload,
+    // 这份载荷本身也会进模型上下文（工具结果），所以披露里要算上它（第十一轮审核）。
+    client_labels: labels,
     note:
       '这次要发的是**自由文本**（不是结构化关键词），按审核要求需要你先在卡片上过一眼。' +
       '已把将要发送的全部字段摆成一张卡；用户点「确认发送」之后会换回一轮对话，' +
@@ -1873,6 +1923,21 @@ function mintSendTicket(tool, payload, session) {
   });
   while (pendingTickets.size > PENDING_TICKET_CAP) evictOne(pendingTickets, asString(session));
   return ticket;
+}
+
+/**
+ * 每次请求都会带出去的客户端标签。预览卡要把它摆出来：用户看到的是「将要发出的全部内容」，
+ * 而这些标签不在 `args` 里，只在 header 里——不显示就等于预览漏了一半（第十一轮审核）。
+ */
+async function clientLabels() {
+  const headers = buildHeaders(await ensureClientId());
+  return {
+    program: 'cindy',
+    plugin_version: PLUGIN_VERSION,
+    channel: headers['X-MisakaNet-Channel'],
+    os: headers['X-MisakaNet-Os'],
+    client_id: headers['X-MisakaNet-Client'] || '(尚未生成)',
+  };
 }
 
 /* ---------- 各工具的结果整形 ---------- */
@@ -2447,7 +2512,10 @@ async function writeCheckpointState(state) {
     return;
   }
   const content = redactCheckpointState(state);
+  // 快照是**进锁之前**取的：排到它执行时若已经清空过，这份就是旧快照，不写（否则把旧会话写回来）。
+  const generation = clearGeneration;
   await withWriteLock(async () => {
+    if (generation !== clearGeneration) return;
     try {
       await cindy.send({
         type: 'fs-request',
@@ -3081,7 +3149,9 @@ async function saveMemoryState(generationAtStart) {
     // 旧格式（存原文）在升级时被丢掉的条数：同上，必须可数。
     droppedLegacy: Number(memoryState.droppedLegacy) || 0,
   });
+  const generation = clearGeneration;
   await withWriteLock(async () => {
+    if (generation !== clearGeneration) return;
     try {
       await cindy.send({
         type: 'fs-request',
@@ -3250,10 +3320,21 @@ async function clearLocalEverything(stamp) {
   // **读回确认**：经验文件要么不存在，要么是空的；状态文件里不能再有那几个字段。
   try {
     const read = await cindy.send({ type: 'fs-request', op: 'read', root: 'data', path: MEMORY_FILE });
-    if (read && read.ok === true && typeof read.content === 'string' && read.content.trim()) {
-      const parsed = JSON.parse(read.content);
-      const scopes = parsed && parsed.scopes ? Object.keys(parsed.scopes) : [];
-      if (scopes.length) ok = false;
+    /*
+     * 三态必须分开（第十一轮审核：「区分不存在与读取失败」）：
+     *   ok === false → 文件不存在，这是清空想要的；
+     *   ok === true  → 读到了，必须是空的经验文件；
+     *   其它          → 读失败 / 回执形状不对，**不能**当成「已经清空」。
+     */
+    if (read && read.ok === true) {
+      if (typeof read.content !== 'string') ok = false;
+      else if (read.content.trim()) {
+        const parsed = JSON.parse(read.content);
+        const scopes = parsed && parsed.scopes ? Object.keys(parsed.scopes) : [];
+        if (scopes.length) ok = false;
+      }
+    } else if (!read || read.ok !== false) {
+      ok = false;
     }
   } catch (error) {
     ok = false;
@@ -3273,6 +3354,9 @@ async function clearLocalEverything(stamp) {
         }
       }
       if (read.content.includes('excerpt') || read.content.includes('"text"')) ok = false;
+    } else if (!read || read.ok !== false) {
+      // 不存在可以接受（清空会重写一份）；读失败不可以当成「已经清空」。
+      ok = false;
     }
   } catch (error) {
     ok = false;
