@@ -44,7 +44,7 @@
 | `dco-context-watch.yml` | DCO Missing Context Watch（监控：head commit 上**根本没有** `DCO / Signed-off-by` check run 的开放 PR 超过 1 小时 → 摘要 + 注解 + 一个跟踪 issue。**不再补发**——补发路径已失效：dispatch 出来的 job 的 check run 落在 dispatch 的 ref 上，补不到 PR 的 head）| 定时, 手动, run后+types | `17,47 * * * *` —— 旧的 `reconcile-dco.yml` 是「每 30 分钟补发一次」，实测它 8–22 小时才跑一次且会整段丢窗口，而且它补的是症状不是根因；现在它只负责**看见**缺报 |
 | `shadow-branch.yml` | Shadow Branch - External Agent Isolation | PR |  |
 
-## 数据/索引（28）
+## 数据/索引（29）
 
 | workflow | 用途 | 触发 | 定时 |
 |---|---|---|---|
@@ -73,6 +73,7 @@
 | `guarded-repository.yml` | Guarded Repository（仓库守卫巡检）| push, 定时, 手动 | `0 7 * * 1` |
 | `sync-question-answers.yml` | Sync Question Answers | 定时, 手动 | `20 7 * * *` |
 | `question-autopilot.yml` | Question Autopilot（逐条 open `[Question]`：用**生产检索**判定「语料是否已覆盖」，把同一问题的多条聚簇，刷一条 digest；**只分级、只报告，从不写答复、从不打 `answered`、从不关单** —— `answered` 是「把文本送进 FAQ」的开关，必须来自真正踩过的人。**默认就写**（回执 + 每簇一条 `[Bounty]` 任务 + digest；`post: false` 才是演练）——因为"没人看的报告"就是要清掉的那个积压本身。每次写入都幂等：回执按内容哈希、任务按锚点标记、digest 原地更新）| 定时, 手动 | `40 6 * * *` |
+| `consolidate-question-clusters.yml` | Consolidate Question Clusters（把**同一个问题**的几条未答 `question` 合成一条：最老的那条当锚点、其余关闭并指向它。聚类只按**标题**、直接复用 `question_autopilot` 的 `tokens/distinctive/cluster` —— 实测按正文签名会在同一门槛下把 Proxmox LXC、qBittorrent recheck、`pct exec` 超时混成一簇，而标题在 2026-12-08 的 307 条未答问题里给出 33 簇、46 条可合并。`answered`/`keep`/`decision`/`needs-human-review`/`bounty` 等一律不碰；**手动触发、默认 dry run**，因为无人值守关 46 条正是本仓反复写事故复盘的那种自动化）| 手动 |  |
 | `update-badges.yml` | Update Badge Counts | push, 定时, 手动 | `23 3 * * 1` |
 | `update-lessons.yml` | Update lessons.json（`lessons/**` 合并进来时也跑一遍，别让新课程等一天才有页面）| push, 定时, 手动 | `0 0 * * *` |
 | `nightly-mirror-consistency.yml` | Nightly Mirror Consistency（镜像一致性）| 定时 |  |

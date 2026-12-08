@@ -1,0 +1,65 @@
+name: Consolidate Question Clusters
+
+# One thread per question, not four.
+#
+# The question intake had 488 open `question` issues on 2026-12-08, 307 of them unanswered, and the
+# autopilot's clustering finds the same debugging thread filed several times (the same qBittorrent
+# recheck, the same Home Assistant reload, the same Proxmox boot). `scripts/consolidate_question_clusters.py`
+# keeps the oldest issue in each cluster as the anchor and closes the others with a pointer.
+#
+# **Manual only, and dry run by default.** Closing 46 issues unattended is the kind of automation this
+# repository keeps writing post-mortems about (a green job that produced nothing, a sweep that closed
+# the wrong set). A maintainer reads the plan, then dispatches with `apply`.
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Close the members (leave unchecked to only print the plan)"
+        type: boolean
+        default: false
+      limit:
+        description: "Close at most this many issues in one run (0 = no limit)"
+        required: false
+        type: string
+        default: "40"
+
+concurrency:
+  group: consolidate-question-clusters
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  consolidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # `gh` needs this in its environment; `permissions:` alone does not export it. The PAT when
+      # configured, so the member comments are posted by the maintainer identity the members expect.
+      GH_TOKEN: ${{ secrets.SHELDON_PAT || secrets.GITHUB_TOKEN }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
+        with:
+          python-version: "3.12"
+
+      - name: Consolidate (dry run unless `apply` was checked)
+        env:
+          # Through the environment, never interpolated into the shell: a workflow expression inside
+          # a `run:` body is substituted before bash parses it
+          # (tests/test_workflow_script_injection.py).
+          APPLY: ${{ inputs.apply }}
+          LIMIT: ${{ inputs.limit }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ "$APPLY" = "true" ]; then
+            args+=(--apply --limit "${LIMIT:-40}")
+          fi
+          python3 scripts/consolidate_question_clusters.py "${args[@]}"
