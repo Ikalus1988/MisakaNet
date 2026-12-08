@@ -105,7 +105,10 @@ const SECRETS = {
   'redis auth env': 'REDISCLI_AUTH=redis-token-9f3a redis-cli ping',
   // 值被引号包起来（第八轮审核点名）：`MYSQL_PWD="…"` 与 `PGPASSWORD='…'`。
   'quoted env value': 'MYSQL_PWD="hunter2 with spaces" mysql -u root',
-  'single-quoted env value': "PGPASSWORD='pg s3cr3t value' pg_dump mydb", 
+  'single-quoted env value': "PGPASSWORD='pg s3cr3t value' pg_dump mydb",
+  // 短值（第九轮审核点名）：值只有一个字符、或只有两三个字符并被引号包起来。
+  'short env value': 'MYSQL_PWD=x mysql -u root',
+  'short quoted redis auth': 'REDISCLI_AUTH="ab" redis-cli ping',
 };
 
 // Deliberately **path-free**: `strict` removes paths on purpose (they leave the machine), so a path

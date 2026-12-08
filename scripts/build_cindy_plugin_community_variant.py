@@ -51,28 +51,28 @@ TARGET = REPO / ".cindy-plugin-community"
 #: The community channel's version line. Deliberately offset from the official one (1.6.x) so the
 #: two channels never take the same version slot on the same plugin id. Bump it when the community
 #: package is published; keep it below the official line.
-COMMUNITY_VERSION = "1.5.52"  # 1.5.44 – 1.5.51 连续八次提审被退回（版本号已烧掉）→ 这一版走 1.5.52
+COMMUNITY_VERSION = "1.5.53"  # 1.5.44 – 1.5.52 连续九次提审被退回（版本号已烧掉）→ 这一版走 1.5.53
 
 #: The community channel's own release story. The official package carries the official one.
 COMMUNITY_RELEASE_NOTES = (
-    # 市场在售是 1.5.43。1.5.44 – 1.5.51 提审被退回（版本号已烧），这一版从 1.5.43 起完整覆盖。
-    "**外发只发形状与关键词，两份状态文件里的旧文本一并清掉（相对已上架的 1.5.43）。**\n"
+    # 市场在售是 1.5.43。1.5.44 – 1.5.52 提审被退回（版本号已烧），这一版从 1.5.43 起完整覆盖。
+    "**自由文本先给你看实际载荷，短值与引号凭据补齐，清空在锁内查两份磁盘文件（相对已上架的 1.5.43）。**\n"
     "\n"
-    "① **检索优先发结构化关键词**：能取到工具名 / 错误码 / 错误类名就只发这些；取不到才发脱敏后的原文，而说不清是否安全的原文（一整串既不像路径也不像哈希的字符）**不发**。预检的 `intent` 保留你的原话（同样先脱敏、说不清不发），`context` 按关键词优先。\n"
+    "① **自由文本外发前必须预览**：检索与预检保留原文时，插件先把将要发出的**全部字段**摆成一张卡，你点「确认发送」才发；票据一次性、绑定这一份载荷，改一个字就要重新确认。能取到工具名/错误码/错误类名的检索仍然只发这些关键词，不打扰你。\n"
     "\n"
-    "② **外发字段横着校验一遍**：`detail` / `kind` 是枚举，`domain` 是 slug，`top` 是 1–20 的整数，`intake_id` / `dedup_key` / `lesson_id` / `lesson_path` 各有严格格式；不合格就不发这次请求。\n"
+    "② **外发字段全部按形状校验**：`detail`/`kind` 枚举、`domain` slug、`top` 1–20、`intake_id`/`dedup_key`/`lesson_id`/`lesson_path` 各有严格格式；不合格不发请求。\n"
     "\n"
-    "③ **环境变量赋值型凭据按形状认**（`MYSQL_PWD=` / `PGPASSWORD=` / `REDISCLI_AUTH=`，含值被引号包起来的），并反向确认 `FLASK_ENV=` / `PORT=` / `SSH_AUTH_SOCK=` 不被误吃。\n"
+    "③ **短值与带引号的凭据**：`MYSQL_PWD=x`、`REDISCLI_AUTH=\"ab\"`、`PGPASSWORD='a b'` 都算凭据（前两类单独按变量名收紧到 1 个字符）；`FLASK_ENV=`/`PORT=`/`SSH_AUTH_SOCK=` 仍然原样通过。\n"
     "\n"
-    "④ **本机经验只存结构化字段**：工具名、错误类别、错误标识符、退出码、文件名、改动处数与行数——报错原文、命令原文、改动内容一个都不存。旧格式经验在升级时整份丢弃并计数（`droppedLegacy`）。\n"
+    "④ **公开上报走同一道拦截**：脱敏之后仍有一段说不清是否安全的内容，就整条拒绝提交，不是把那段删掉再发。\n"
     "\n"
-    "⑤ **两份状态文件的旧文本一起清**：`memory/local.json`，以及 `checkpoint.json` 里的 `failures[].text`、`toolUses[].excerpt`、`offer.text`——升级时先取形状、再删原文。零命中草稿只留结构化线索，不再保存或注入查询原文。\n"
+    "⑤ **升级真的删掉旧经验文件**：读到 `version` 不是 2 的经验文件时当场删除并计数（`droppedLegacy`），不再等下一次偶然的写盘。`checkpoint.json` 里的 `failures[].text`、`toolUses[].excerpt`、`offer.text` 在升级时先取形状再删。\n"
     "\n"
-    "⑥ **清空与写盘串行**：清空排在写盘队列里，删完之后**读回确认**经验文件、状态文件与待处理草稿都空了才说「已清空」；没做干净会说失败并安排重试。\n"
+    "⑥ **清空与写盘同一队列**：清空排在写盘锁里，删完在锁内**读回两份磁盘文件**确认都空了才报「已清空」；没干净就报失败并安排重试。\n"
     "\n"
-    "⑦ **回包也过滤**：端点错误、上报回执、维护者答复、缓存回退都先过滤再交给模型。\n"
+    "⑦ **回包全部过滤**：回执、答复、端点错误、缓存回退都过滤后再交给模型；嵌套超过 12 层的内容直接丢弃（不再原样透传）。\n"
     "\n"
-    "⑧ **简介与手册分两栏**：写给 misakanet.org 的、只交给会话所选模型的、两边都不发的，各自列清楚。\n"
+    "⑧ **简介、手册与确认卡分栏写清**：misakanet.org 收到什么、只交给会话所选模型的是什么（经验字段 + 你确认过的那段上报正文）、两边都不发什么。\n"
     "\n"
     "工具、权限、网络目标均未变化。"
 )
