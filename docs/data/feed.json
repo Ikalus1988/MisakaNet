@@ -1,28 +1,35 @@
 {
-  "generated_at": "2026-12-07T13:51:07.804752+00:00",
+  "generated_at": "2026-12-08T04:31:51.453095+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "fix(intake): the daily answer-delivery sweep has 502'd on its first step for nine days",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6387",
-      "timestamp": "2026-12-07T05:15:44Z",
+      "title": "fix(site): the pictograph gate read the corpus as chrome, and reddened two intake batches",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6476",
+      "timestamp": "2026-12-08T03:58:29Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "feat(lessons): intake batch 2026-12-07",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6384",
-      "timestamp": "2026-12-07T04:09:08Z",
+      "title": "fix(issues): a `keep` issue is a surface — reopen it, and stop relying on a remember-to-add list",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6433",
+      "timestamp": "2026-12-08T02:53:44Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "feat(intake): close settled intakes, and stop our own closure receipt from becoming the answer",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6383",
-      "timestamp": "2026-12-07T03:57:45Z",
+      "title": "fix(ci): `gh api --slurp` cannot be combined with `--jq` — the notifier died on its first live run",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6432",
+      "timestamp": "2026-12-07T18:41:47Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "feat(cindy-plugin): 分布式衍算网络, with a one-line description",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6425",
+      "timestamp": "2026-12-07T17:38:24Z",
       "source": "github"
     },
     {
@@ -85,6 +92,13 @@
       "source": "github"
     },
     {
+      "type": "merged_pr",
+      "title": "fix(intake): one intake converts to one lesson, and the lesson channel arms itself",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/3361",
+      "timestamp": "2026-10-17T06:11:44Z",
+      "source": "github"
+    },
+    {
       "type": "challenge",
       "title": "[Bounty][$0][Setup] 在**你的**机器上跑一遍 npx setup，回报机器可校验的证据（10 个助手 / 三个断言）",
       "url": "https://github.com/Ikalus1988/MisakaNet/issues/1753",
@@ -113,23 +127,10 @@
         "bounty",
         "agent-friendly",
         "status:competition",
-        "onboarding"
+        "onboarding",
+        "keep"
       ],
       "timestamp": "2026-08-23T14:53:19Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore: auto-update lessons.json, public counts and generated pages",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6385",
-      "timestamp": "2026-12-07T05:13:11Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6380",
-      "timestamp": "2026-12-07T00:48:56Z",
       "source": "github"
     }
   ]
