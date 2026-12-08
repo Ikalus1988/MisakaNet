@@ -1,6 +1,6 @@
 {
   "name": "Distributed Compute Network",
-  "description": "MisakaNet lessons: check before re-debugging. Four read-only query tools, only misakanet.org; a confirmed misakanet_submit_intake writes a public GitHub issue (masked before sending). What leaves this machine: the query (usually the error text or a command fragment), the intent and context passed to preflight (those fields are sent too), a query id, and client labels (program, version, OS, random client id). The host gives the plugin this session id and workdir, locally only. Local experience is on by default and stores structured fields only — tool name, error kind, error identifiers, exit code, file names, and how many places and lines changed, never the error or command text; those fields may be passed to the cloud model chosen for this session. Turn counts stay on this machine and can be cleared at any time.",
+  "description": "MisakaNet lessons: read-only at misakanet.org; confirmed intakes become public GitHub issues. Sent: query, preflight intent/context, query id, client labels. Local experience keeps structured fields only (tool, kind, ids, exit, files, sizes), never text; those can reach the session's cloud model.",
   "whenToUse": "Use it on an error, CI failure, build failure or tool crash, to check whether a public lesson exists; to look up past failures for a stack or platform; or to find out whether a previous question was answered. Before a risky operation (migration, bulk import), ask me for a read-only risk check.",
   "tools": {
     "misakanet_search": {
