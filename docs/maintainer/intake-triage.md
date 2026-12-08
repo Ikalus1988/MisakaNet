@@ -233,6 +233,7 @@ gh run view <run-id> --log | grep -E "#<N>|upserted|no answer comment"
 | failure_harvest / watcher（#1545/#1597）| 失败事件 → lesson 草稿 | 草稿仍需人工 triage |
 | `intake-salvage-digest.yml` + `scripts/done_but_open.py`（#2040，2026-09-25 接上）| 每天找出「工作已在 `main`、issue 还开着」的 intake，非空时写进 digest 议题 | **只提醒，不代替 §3**：回执与关单仍由人做 |
 | `consolidate-question-clusters.yml` + `scripts/consolidate_question_clusters.py`（2026-12-08）| 把同一问题被拆成 4–5 条的未答 `question` 合成一条：最老者做锚点，其余关闭并指向它，正文保留 | **每天两次（05:50/17:50 UTC），每轮 `--limit 20`**；每轮重写 digest 上同一条滚动记录（关空也记）；只按标题聚簇（正文签名实测会混主题），`answered`/`keep`/`decision`/`needs-human-review`/`bounty` 一律不碰 |
+| `scripts/backfill_answered_labels.py`（写入者）+ `--unlabel`（清理，2026-12-08）| `answered` 标签只在**有写权限的人**答复时才打（判据与 `close_settled_intakes.deliverable_answer` 同一份，导入不复制）；`--unlabel` 反向清理旧标签 | 实测 2026-12-08：**153** 条 open question 的标签来自路人的长回复（#2337 是 `2lll5` 2,122 字符），与 `close_settled_intakes` 的 unverified 完全同一批。清理后 7 天内若被 backfill 重新加回，说明两个判据又分叉了——改 writer，别重跑清理 |
 
 ## 5. 参考
 
