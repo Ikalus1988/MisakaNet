@@ -80,15 +80,17 @@
               "full"
             ],
             "description": "返回详细度：compact 最省上下文（默认）/ summary 追加领域、标签与修法线索 / full 直接返回完整 Markdown（仅在已锁定命中时用）。"
+          },
+          "send_ticket": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "可选。只有当这次要发的是自由文本（不是关键词）时才会用到：插件先把将要发出的全部字段与客户端标签摆成一张预览卡，用户点「确认发送」之后会给你这张一次性票据（15 分钟、绑定这一份载荷、只用于本会话）；带上它，并把工具结果里 will_send 的字段原样再调一次本工具即可。"
           }
         },
         "required": [
           "query"
         ],
-        "additionalProperties": false,
-        "/properties/send_ticket": {
-          "description": "可选。只有当这次要发的是自由文本（不是关键词）时才会用到：插件会先把将要发出的全部字段摆成一张预览卡，用户点「确认发送」之后会给你这张一次性票据（15 分钟、绑定这一份载荷、只用于本会话）；带上它，并把工具结果里 will_send 的字段原样再调一次本工具即可。"
-        }
+        "additionalProperties": false
       }
     },
     {
@@ -126,15 +128,17 @@
             "type": "string",
             "maxLength": 1000,
             "description": "可选环境描述，如“WSL, GPU 8GB”“Windows + PowerShell”。"
+          },
+          "send_ticket": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "可选。只有当这次要发的是自由文本（不是关键词）时才会用到：插件先把将要发出的全部字段与客户端标签摆成一张预览卡，用户点「确认发送」之后会给你这张一次性票据（15 分钟、绑定这一份载荷、只用于本会话）；带上它，并把工具结果里 will_send 的字段原样再调一次本工具即可。"
           }
         },
         "required": [
           "intent"
         ],
-        "additionalProperties": false,
-        "/properties/send_ticket": {
-          "description": "可选。只有当这次要发的是自由文本（不是关键词）时才会用到：插件会先把将要发出的全部字段摆成一张预览卡，用户点「确认发送」之后会给你这张一次性票据（15 分钟、绑定这一份载荷、只用于本会话）；带上它，并把工具结果里 will_send 的字段原样再调一次本工具即可。"
-        }
+        "additionalProperties": false
       }
     },
     {
