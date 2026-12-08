@@ -187,6 +187,67 @@ TEXT_SYMBOLS = set("✓✗✘★☆⚠☰✕✦✧※⌘⌨")
 # caught. The renderer emits no `<div>` of its own, so the first `</div>` closes the region.
 LESSON_BODY_REGION = re.compile(r'<div class="lesson-body">[\s\S]*?</div>')
 
+# The related-lessons list is the same kind of text for a different reason: every entry is **another
+# lesson's title**, written by a contributor and not by the site. #6466 (2026-12-08) is the case that
+# proved it — a lesson about awk quoting `!/❌/` in its title put that pictograph into the related
+# list of an unrelated page, and the batch went red for a title it must not rewrite (a lesson title
+# is corpus content; the CTR experiment running until 2026-12-19 forbids batch title edits).
+#
+# The distinction the gate keeps: chrome is written here (template, nav, tags, summary, footer) and
+# is still read; contributor text is quoted and is not. The `n` span (domain) and the link text are
+# both part of the entry, so the whole section is blanked rather than a sub-element — the `<ul>`
+# holds no `<div>`, so the first `</div>` closes the section.
+LESSON_RELATED_REGION = re.compile(r'<div class="section related">[\s\S]*?</div>')
+
+# The document metadata is the lesson's **title** copied four times: `<title>`, `description`,
+# `og:title`/`og:description`, and the JSON-LD `headline`. Same provenance as the body, different
+# container — and #6466 showed it is the same problem: the title quoted an awk pattern containing a
+# pictograph, so the page was red before a reader could see anything. A browser tab is not a place
+# where the site chose an icon, which is the only thing criterion 13 is about.
+#
+# Narrow on purpose: only these four container shapes, only on generated lesson pages, and the
+# visible chrome after them is still scanned (the control test below).
+LESSON_METADATA_REGIONS = (
+    # `<title>` and `<meta>` are single-line in this renderer, and they must be matched that way:
+    # the values are **unescaped** contributor text and 155 `<meta>` lines in the corpus already
+    # contain a bare `>` (a quoted `<user>`, a `->`), so `[^>]*` would stop at the first `>` and
+    # leave the rest of the title in the scanned text — the same false positive one character later.
+    re.compile(r'<title>[^\n]*</title>'),
+    re.compile(r'<meta\b[^\n]*>'),
+)
+
+# The rest of the lesson text the renderer lifts out of the page's own body: the visible heading, the
+# summary the page repeats under it, the `?q=` link that quotes it, and the related list (other
+# lessons' titles). All of them are the lesson's title/summary, the same bytes as the metadata above
+# — the shape differs, the provenance does not.
+#
+# Line-bounded where the renderer emits one line, and end-tag-anchored (`</ul></div>`) where it does
+# not: the corpus is **not HTML-escaped**, and a summary or related title that quotes markup (e.g.
+# `` `<div>.*</div>` `` in a lesson about regex) would end a `[\s\S]*?</div>` match inside the text
+# and leave the rest of the line unscanned.
+#
+# The list is explicit rather than "everything inside <body>" on purpose: a **new** content shape
+# would then fail loudly (a batch goes red, someone adds the shape with the case that showed it),
+# while "blank the body" would silently stop policing anything a future template adds.
+LESSON_TITLE_REGIONS = (
+    re.compile(r'<h1>[^\n]*</h1>'),
+    re.compile(r'<div class="section">\s*<h2>Summary</h2>\s*<p>[^\n]*</p>'),
+    re.compile(r'<div class="section">\s*<h2>Search</h2>\s*<p>[^\n]*</p>'),
+    re.compile(r'<div class="section related">[\s\S]*?</ul></div>'),
+)
+
+# Topic pages are a second renderer with the same provenance: every block is one lesson's link text
+# and summary. The shell around them (head, nav, footer, the topic heading) stays scanned.
+TOPIC_ENTRY_REGION = re.compile(
+    r'<div class="lesson">\s*<a href="/lessons/[^"]+">[^\n]*</a>\s*'
+    r'<div class="summary">[^\n]*</div>\s*</div>')
+
+# The generator also injects the top-12 lesson titles into two **hand-written** pages
+# (`inject_search_browse_topics` in build_lesson_pages.py, between the `browse-by-topic` markers).
+# That block is corpus text on a page that is otherwise site chrome, so it is blanked everywhere
+# rather than only under `docs/lessons/`.
+BROWSE_LESSONS_REGION = re.compile(r'<ul class="browse-lessons">[\s\S]*?</ul>')
+
 # ── what batch Y owns ──────────────────────────────────────────────────────────────────────────
 # An emoji is a colour bitmap chosen by the platform: the same markup renders three different
 # icons in three browsers, and none of them is the page's accent colour. The site's icons are
@@ -711,8 +772,14 @@ def check(root: Path = REPO) -> list[str]:
         rel = asset.relative_to(root).as_posix()
         allowed = [snippet for snippet, _reason in EMOJI_ALLOWLIST.get(rel, [])]
         text = visible_text(asset)
+        text = BROWSE_LESSONS_REGION.sub(_blank, text)
         if rel.startswith("docs/lessons/"):
             text = LESSON_BODY_REGION.sub(_blank, text)
+            for region in LESSON_METADATA_REGIONS + LESSON_TITLE_REGIONS:
+                text = region.sub(_blank, text)
+            text = _blank_json_ld(text)
+        elif rel.startswith("docs/topics/"):
+            text = TOPIC_ENTRY_REGION.sub(_blank, text)
         for lineno, line, char in emoji_occurrences_in_text(text):
             if any(snippet in line for snippet in allowed):
                 continue
@@ -758,6 +825,34 @@ JS_LINE_COMMENT = re.compile(r"^[ \t]*//[^\n]*$", re.MULTILINE)
 # the same reason the script tags are: a tag filter written as a regular expression is what
 # CodeQL's `py/bad-tag-filter` objects to.
 ICON_OPEN = re.compile(r'<svg\b[^>]*\bclass="ico"[^>]*>')
+
+
+def _blank_json_ld(text: str) -> str:
+    """Blank the JSON-LD block by searching for the literal tags.
+
+    ``<script ...>...</script>`` is the obvious spelling and it is what
+    CodeQL's `py/bad-tag-filter` objects to (the same reason `_script_spans` exists): the rule asks
+    for every spelling of the end tag, and a regex cannot prove it has them all.
+    """
+    out: list[str] = []
+    cursor = 0
+    while True:
+        start = text.find("<script", cursor)
+        if start < 0:
+            break
+        open_end = text.find(">", start)
+        if open_end < 0:
+            break
+        if 'type="application/ld+json"' not in text[start:open_end]:
+            cursor = open_end + 1
+            continue
+        close = text.find("</script", open_end)
+        end = len(text) if close < 0 else text.find(">", close) + 1 or len(text)
+        out.append(text[cursor:start])
+        out.append(re.sub(r"[^\n]", " ", text[start:end]))
+        cursor = end
+    out.append(text[cursor:])
+    return "".join(out)
 
 
 def _script_spans(text: str) -> list[tuple[int, int]]:

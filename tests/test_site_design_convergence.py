@@ -678,6 +678,131 @@ def test_the_same_emoji_in_the_page_chrome_is_still_a_violation(tmp_path):
     assert any("pictograph" in p for p in problems), problems
 
 
+def test_a_related_lesson_title_may_quote_a_pictograph(tmp_path):
+    """#6466 (2026-12-08): the entry is another lesson's **title**, not site chrome.
+
+    A lesson about awk quoting `!/❌/` in its title put that character into the related list of an
+    unrelated page, and the batch went red for text it must not rewrite — a lesson title is corpus
+    content, and the running CTR experiment forbids batch title edits. The chrome *after* the
+    section is still read (the control below), so this is a narrowing, not a deletion.
+    """
+    root = _lesson_page(
+        tmp_path,
+        "<p>plain</p>",
+        chrome='<div class="section related"><h2>Related lessons</h2>'
+               '<ul class="related-list"><li><a href="/lessons/x/">awk 里 `!/❌/` 的这种写法</a>'
+               '<span class="n">development</span></li></ul></div>',
+    )
+    problems = cdc.check(root)
+    assert not [p for p in problems if "pictograph" in p], problems
+
+
+def test_the_lesson_heading_summary_and_search_link_may_quote_a_pictograph(tmp_path):
+    """The same bytes as the metadata: the renderer lifts the lesson's own title into three more
+    places (the visible `<h1>`, the Summary block, and the `?q=` link). #6466's lesson quotes an awk
+    pattern, so all of them carry it — rewriting them would falsify the lesson, and leaving them
+    scanned makes every batch containing such a title unmergeable."""
+    root = _lesson_page(
+        tmp_path,
+        "<p>plain</p>",
+        chrome='<h1>awk 里 `!/❌/` 的写法</h1>'
+               '<div class="section">\n  <h2>Summary</h2>\n  <p>`!/❌/` 直接报错</p>\n</div>'
+               '<div class="section">\n  <h2>Search</h2>\n  <p><a href="/search/?q=❌">find</a></p>\n</div>',
+    )
+    problems = cdc.check(root)
+    assert not [p for p in problems if "pictograph" in p], problems
+
+
+def test_the_lesson_metadata_may_quote_a_pictograph(tmp_path):
+    """`<title>`, `<meta>` and the JSON-LD headline are the lesson title copied four times.
+
+    No test pinned these before the mutation: deleting `LESSON_METADATA_REGIONS` left every case
+    green. The `<meta>` line deliberately contains a bare `>` **before** the pictograph — 155 such
+    lines already exist in the corpus, and a `[^>]*` match stops there and leaves the emoji scanned.
+    """
+    root = _lesson_page(
+        tmp_path,
+        "<p>plain</p>",
+        chrome='<title>awk 里 `!/❌/` 的写法</title>'
+               '<meta name="description" content="Draft: > 这之后才是 `!/❌/`">'
+               '<meta property="og:title" content="同样的 `!/❌/`">'
+               '<script type="application/ld+json">{"headline":"`!/❌/`"}</script>',
+    )
+    problems = cdc.check(root)
+    assert not [p for p in problems if "pictograph" in p], problems
+
+
+def test_a_browse_lessons_block_on_a_hand_written_page_may_quote_a_pictograph(tmp_path):
+    """The generator injects top-12 lesson titles into index/search — corpus text on chrome pages."""
+    page = tmp_path / "docs" / "search" / "index.html"
+    page.parent.mkdir(parents=True, exist_ok=True)
+    page.write_text(
+        '<h1>Search</h1>'
+        '<!-- browse-by-topic:start --><ul class="browse-lessons">'
+        '<li><a href="/lessons/x/">awk 里 `!/❌/`</a></li></ul><!-- browse-by-topic:end -->',
+        encoding="utf-8",
+    )
+    problems = cdc.check(tmp_path)
+    assert not [p for p in problems if "pictograph" in p], problems
+
+
+def test_the_browse_lessons_exclusion_does_not_hide_the_page(tmp_path):
+    page = tmp_path / "docs" / "index.html"
+    page.parent.mkdir(parents=True, exist_ok=True)
+    page.write_text(
+        '<ul class="browse-lessons"><li>plain</li></ul><p>✅ shipped</p>', encoding="utf-8")
+    problems = cdc.check(tmp_path)
+    assert any("pictograph" in p for p in problems), problems
+
+
+def test_a_topic_page_may_list_lesson_titles_with_a_pictograph(tmp_path):
+    """The topic pages are the second renderer, same provenance: one block per lesson title."""
+    page = tmp_path / "docs" / "topics" / "development" / "index.html"
+    page.parent.mkdir(parents=True, exist_ok=True)
+    page.write_text(
+        '<style>.lesson { margin: 8px 0; }</style>'
+        '<h1>development</h1>'
+        '<div class="lesson"><a href="/lessons/x/">awk 里 `!/❌/`</a>'
+        '<div class="summary">`!/❌/` 直接报错</div></div>',
+        encoding="utf-8",
+    )
+    problems = cdc.check(tmp_path)
+    assert not [p for p in problems if "pictograph" in p], problems
+
+
+def test_the_topic_entry_exclusion_does_not_hide_the_topic_shell(tmp_path):
+    """The control: the topic heading **and everything after the list** are still scanned.
+
+    The emoji sits after the entry, not before it: with it in front, a region bug that swallowed the
+    rest of the file stayed green (measured by mutation — `r'<div class="lesson">[\s\S]*'`), so the
+    test could not tell "the entry was blanked" from "the page was blanked".
+    """
+    page = tmp_path / "docs" / "topics" / "development" / "index.html"
+    page.parent.mkdir(parents=True, exist_ok=True)
+    page.write_text(
+        '<style>.lesson { margin: 8px 0; }</style>'
+        '<h1>development</h1>'
+        '<div class="lesson"><a href="/lessons/x/">plain</a>'
+        '<div class="summary">plain</div></div>'
+        '<footer class="footer">✅ shipped</footer>',
+        encoding="utf-8",
+    )
+    problems = cdc.check(tmp_path)
+    assert any("pictograph" in p for p in problems), problems
+
+
+def test_the_related_section_does_not_hide_what_follows_it(tmp_path):
+    """The exclusion is the section, not "the rest of the page"."""
+    root = _lesson_page(
+        tmp_path,
+        "<p>plain</p>",
+        chrome='<div class="section related"><h2>Related lessons</h2>'
+               '<ul class="related-list"></ul></div><p>✅ shipped</p>',
+    )
+    problems = cdc.check(root)
+    assert any("pictograph" in p for p in problems), problems
+
+
 def test_an_issue_number_in_a_lesson_body_is_not_a_palette(tmp_path):
     """`#429` is a pull request, not a violet — the same shape as the emoji, one rule over."""
     root = _lesson_page(tmp_path, "<p>Fixed in #429 and #203.</p>")
