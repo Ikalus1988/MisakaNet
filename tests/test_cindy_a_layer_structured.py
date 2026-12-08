@@ -13,6 +13,7 @@ test run notices when the harness breaks, exits non-zero, or is deleted — the 
 """
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -29,10 +30,20 @@ def test_the_harness_exists():
     assert HARNESS.exists(), f"{HARNESS.name} is gone — the A layer's shape stopped being measured"
 
 
-def test_the_a_layer_keeps_no_collected_text():
+@pytest.mark.parametrize(
+    ("destination", "expected"),
+    [
+        # 默认：写本机一份结构化条目，什么都不上传。
+        ("local", "wrote one structured entry"),
+        # 用户选了「整理后上传公开仓库」：本机**不留**，改由 agent 走确认卡。
+        ("repo", "left nothing on this machine"),
+    ],
+)
+def test_the_a_layer_keeps_no_collected_text(destination: str, expected: str):
     node = shutil.which("node")
     if not node:
         pytest.skip("node is not on PATH here; CI runs this")
+    env = dict(os.environ, MN_KV=f'{{"experienceDestination": "{destination}"}}')
     result = subprocess.run(
         [node, str(HARNESS)],
         cwd=REPO,
@@ -41,6 +52,8 @@ def test_the_a_layer_keeps_no_collected_text():
         encoding="utf-8",
         check=False,
         timeout=180,
+        env=env,
     )
     assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
     assert SENTENCE in result.stdout, result.stdout
+    assert expected in result.stdout, result.stdout

@@ -6,6 +6,8 @@
 const DEFAULTS = {
   injectHook: true,
   localMemory: true,
+  // 个人积累的经验去哪儿：`local` = 只写本机（默认），`repo` = 不写本机、整理成教训经确认卡上传。
+  experienceDestination: 'local',
   defaultDomain: '',
   contributor: '',
   clearLocalMemoryAt: 0,
@@ -22,6 +24,9 @@ function applyConfig(cfg) {
   clearStamp = Number(merged.clearLocalMemoryAt) || 0;
   $('injectHook').checked = merged.injectHook !== false;
   $('localMemory').checked = merged.localMemory !== false;
+  const destination = merged.experienceDestination === 'repo' ? 'repo' : 'local';
+  $('destLocal').checked = destination === 'local';
+  $('destRepo').checked = destination === 'repo';
   $('defaultDomain').value = String(merged.defaultDomain || '');
   $('contributor').value = String(merged.contributor || '');
 }
@@ -30,6 +35,7 @@ function readForm() {
   return {
     injectHook: $('injectHook').checked,
     localMemory: $('localMemory').checked,
+    experienceDestination: $('destRepo').checked ? 'repo' : 'local',
     defaultDomain: $('defaultDomain').value.trim().slice(0, 64),
     contributor: $('contributor').value.trim().slice(0, 200),
     clearLocalMemoryAt: clearStamp,

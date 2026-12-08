@@ -21,7 +21,7 @@ const FETCH_TIMEOUT_MS = 45000;
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.5.53';
+const PLUGIN_VERSION = '1.5.54';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -1074,8 +1074,22 @@ const CARD_ACTION_SEND = 'outbound-send';
  * `fetch('/kv')`（这是宿主保留路径，不是网络访问）。
  * 每个字段都必须有默认值：`{}` = 用内置行为，而不是「把所有开关都关掉」。
  */
-const SETTINGS_DEFAULTS = { injectHook: true, localMemory: true, defaultDomain: '', contributor: '', clearLocalMemoryAt: 0 };
+const SETTINGS_DEFAULTS = {
+  injectHook: true,
+  localMemory: true,
+  // 个人积累的经验去哪儿：`local` = 只写本机私有文件（默认）；`repo` = 不写本机，改成
+  // 「整理成一条教训、经确认卡上传公开仓库」。二选一，默认最保守的那个。
+  experienceDestination: 'local',
+  defaultDomain: '',
+  contributor: '',
+  clearLocalMemoryAt: 0,
+};
 let settingsCache = Object.assign({}, SETTINGS_DEFAULTS);
+
+/** 经验去向只认两个值；任何别的东西都退回最保守的那个（本机）。 */
+function normalizeDestination(value) {
+  return String(value == null ? '' : value) === 'repo' ? 'repo' : 'local';
+}
 
 function normalizeSettings(raw) {
   const value = raw && typeof raw === 'object' ? raw : {};
@@ -1086,6 +1100,7 @@ function normalizeSettings(raw) {
     localMemory: value.localMemory !== false,
     defaultDomain: asString(value.defaultDomain).trim().slice(0, 64),
     contributor: asString(value.contributor).trim().slice(0, 200),
+    experienceDestination: normalizeDestination(value.experienceDestination),
     clearLocalMemoryAt: Number.isFinite(clearAt) && clearAt > 0 ? clearAt : 0,
   };
 }
@@ -3253,7 +3268,7 @@ async function clearLocalEverything(stamp) {
       const state = JSON.parse(read.content);
       for (const session of Object.values((state && state.sessions) || {})) {
         if (!session || typeof session !== 'object') continue;
-        for (const key of ['failures', 'loopWindow', 'offer', 'toolUses', 'offerText', 'lastToolEvent']) {
+        for (const key of ['failures', 'loopWindow', 'offer', 'toolUses', 'offerText', 'lastToolEvent', 'publishCandidate']) {
           if (key in session) ok = false;
         }
       }
@@ -3265,7 +3280,7 @@ async function clearLocalEverything(stamp) {
   const stateNow = checkpointStateCache || { sessions: {} };
   for (const session of Object.values(stateNow.sessions || {})) {
     if (!session) continue;
-    for (const key of ['failures', 'loopWindow', 'offer', 'toolUses', 'offerText', 'lastToolEvent']) {
+    for (const key of ['failures', 'loopWindow', 'offer', 'toolUses', 'offerText', 'lastToolEvent', 'publishCandidate']) {
       if (key in session) ok = false;
     }
   }
@@ -3487,6 +3502,21 @@ async function maybeRecordClosedLoop(session, sessionId) {
   const window = memoryWindow(session);
   const index = window.indexOf(loop.verify);
   if (index !== -1) window.splice(0, index + 1);
+  /*
+   * 经验去向（用户在选择窗口里定的）：
+   *   local（默认）= 写本机私有文件，什么都不上传；
+   *   repo       = **不写本机**，改成记一条结构化候选，由 agent 在下一轮整理成教训、走确认卡上传。
+   * 两条路都不含原文：候选里只有工具族 / 类别 / 标识符，整理用的原文在对话里，不在插件手里。
+   */
+  if (settingsCache.experienceDestination === 'repo') {
+    session.publishCandidate = {
+      tool: (loop.fail && loop.fail.tool) || 'other',
+      kind: (loop.fail && loop.fail.kind) || 'unknown',
+      ids: ((loop.fail && loop.fail.ids) || []).slice(0, 3),
+      at: Date.now(),
+    };
+    return;
+  }
   await recordMemoryEntry(session, loop, sessionId);
 }
 
@@ -3839,7 +3869,7 @@ function handleComposeContext(msg) {
     const checkpoint = checkpointDue(session);
     const wantCheckpoint = checkpoint.due && session.checkpointPending !== checkpoint.turn;
     const memoryText = buildMemoryBlock(session, asString(data.text));
-    if (!wantReminder && !wantOffer && !wantCheckpoint && !memoryText) {
+    if (!wantReminder && !wantOffer && !wantCheckpoint && !memoryText && !publishLines.length) {
       // 钩子跑了、但这一轮确实没有值得注入的东西。**这与「钩子没被调用」是两件事**，
       // 所以原因要落下来；否则下一个人又只能看到 nudgeInjected=false。
       session.hookLastSkip = 'nothing-to-inject';
@@ -3863,6 +3893,7 @@ function handleComposeContext(msg) {
     const blocks = [];
     const lines = [];
     const checkpointLines = [];
+    const publishLines = [];
     if (wantCheckpoint) {
       checkpointLines.push('[MisakaNet 检查点] 这个会话已经走得够长了（第 ' + checkpoint.turn + ' 轮）。');
       checkpointLines.push('现在顺手做一次会话沉淀，但**不要打断用户当前的任务**：');
@@ -3885,6 +3916,25 @@ function handleComposeContext(msg) {
       lines.push('  **用户明确同意之后**再调用 misakanet_submit_intake。不要替用户预置确认标记。');
       lines.push('  （这条零命中只留下了结构化线索，没有留查询原文：' + offerText + '）');
     }
+    /*
+     * 经验去向 = repo：这一段出现过闭环，但要由 agent 把它整理成一条教训、走确认卡上传。
+     * 插件手里没有原文（A 层只存形状），所以这里只给线索与步骤，整理用的材料在对话里。
+     */
+    const candidate = session.publishCandidate || null;
+    if (settingsCache.experienceDestination === 'repo' && candidate) {
+      const clue = [candidate.tool && candidate.tool !== 'other' ? candidate.tool : '']
+        .concat(candidate.ids || [], candidate.kind && candidate.kind !== 'unknown' ? [ERROR_KIND_LABELS[candidate.kind]] : [])
+        .filter(Boolean)
+        .join(' ');
+      publishLines.push('[MisakaNet 沉淀] 这一段出现过一次闭环（' + (clue || '线索不足') + '）。');
+      publishLines.push('你（或用户）把经验去向设成了「整理后上传公开仓库」，所以这条**没有留在本机**：');
+      publishLines.push('  1) 先用 misakanet_search(query=' + JSON.stringify(clue || '') + ') 确认语料里没有同一条；');
+      publishLines.push('  2) 没有的话，把「失败 → 根因 → 修法 → 验证」整理成一句可泛化、带可跑判据的教训，');
+      publishLines.push('     用 misakanet_submit_intake(kind="new_lesson_candidate") 提交；确认卡由用户点；');
+      publishLines.push('  3) 用户不点，这条经验就不留存（这是这个设置的含义，别说成「已记下」）。');
+      // 只提一次：注入过就从内存里清掉，轮末一起落盘。
+      session.publishCandidate = null;
+    }
     const hit = session.hit || null;
     if (hit && hit.id) {
       lines.push('  上一轮已经查到：`' + hit.id + '`' + (hit.title ? '（' + hit.title + '）' : '') +
@@ -3896,6 +3946,7 @@ function handleComposeContext(msg) {
     }
     // A 层：你自己上次的排障经验（本地私有，不上传）。
     if (memoryText) blocks.push({ id: 'misakanet-local-memory', text: wrapInjectedContext(memoryText, MEMORY_INJECT_MAX + 800) });
+    if (publishLines.length) blocks.push({ id: 'misakanet-publish-candidate', text: wrapInjectedContext(publishLines.join('\n')) });
     session.hookInjects = (Number(session.hookInjects) || 0) + 1;
     session.hookLastSkip = null;
     session.hookLastInjectTurn = Number(session.turns) || 0;

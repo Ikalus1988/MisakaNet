@@ -21,7 +21,29 @@
   </div>
   <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
     <input id="localMemory" type="checkbox" style="width:16px;height:16px">
-    启用本地经验记忆
+    启用经验记忆（识别「报错 → 改文件 → 校验通过」这种闭环）
+  </label>
+
+  <div style="font-weight:600;margin-bottom:2px">个人积累的经验去哪儿</div>
+  <div style="color:var(--text-secondary,#6b6b6b);font-size:12px;margin-bottom:6px">
+    二选一。两种方式都<b>不保存报错原文、命令原文或改动内容</b>——插件手里只有工具名、错误类别、
+    错误标识符、退出码、文件名和改动规模。
+  </div>
+  <label style="display:flex;align-items:flex-start;gap:8px;margin-bottom:6px">
+    <input id="destLocal" type="radio" name="experienceDestination" value="local" style="width:16px;height:16px;margin-top:2px">
+    <span><b>只保存在本机</b>（默认）<br>
+      <span style="color:var(--text-secondary,#6b6b6b);font-size:12px">
+      写进插件私有目录，不联网、不进公开语料；下次在这个项目里再遇到同一个坑，下一轮会交回给 agent。
+      </span></span>
+  </label>
+  <label style="display:flex;align-items:flex-start;gap:8px;margin-bottom:4px">
+    <input id="destRepo" type="radio" name="experienceDestination" value="repo" style="width:16px;height:16px;margin-top:2px">
+    <span><b>整理成一条教训，上传公开仓库</b><br>
+      <span style="color:var(--text-secondary,#6b6b6b);font-size:12px">
+      插件<b>不写本机文件</b>：它会提示 agent 先搜一次确认没有重复，再把这次「失败 → 根因 → 修法 → 验证」
+      整理成一条教训（<code>new_lesson_candidate</code>），摆出确认卡由<b>你</b>点「确认提交」才公开。
+      你不点，这条经验就不留存。
+      </span></span>
   </label>
   <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
     <button id="clearMemory" style="padding:5px 12px;border-radius:6px;border:1px solid var(--border-default,#e4e4e0);background:var(--surface,#fff);color:inherit;cursor:pointer">
@@ -56,7 +78,9 @@
       <li>发给端点的只有查询词与自报标签（客户端名、版本、系统、随机客户端 id，用于统计独立客户端）；</li>
       <li>订阅宿主的<b>工具执行</b>事件，用来识别「刚才哪个工具失败了」；按会话的轮次计数只留在本机，不上传；</li>
       <li><b>本机私有目录</b>里会留两份东西：会话计数状态，和（开启时）你自己的修法经验——都不联网，都可在上面清空；</li>
-      <li>只有你在确认卡上点「确认提交」之后，才会把那段文本公开发布到 GitHub（发出后不可撤回）。</li>
+      <li>只有你在确认卡上点「确认提交」之后，才会把那段文本公开发布到 GitHub（发出后不可撤回）；</li>
+      <li>「个人积累的经验去哪儿」选<b>上传公开仓库</b>时，插件不写本机经验文件，改由 agent 整理成一条教训并同样等你点确认；</li>
+      <li>检索/预检要发自由文本时，插件先把<b>将要发出的全部字段</b>摆成一张预览卡，你点了才发。</li>
     </ul>
   </div>
 

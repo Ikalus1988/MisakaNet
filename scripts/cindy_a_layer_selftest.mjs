@@ -19,7 +19,14 @@ const files = new Map();
 const sent = [];
 let handler = null;
 
-globalThis.fetch = async () => ({ ok: true, json: async () => ({}) });
+// The host's `/kv` is where the user's choice about experience destination lives. The harness runs
+// twice (local / repo) so both branches of that choice are measured, not just the default.
+const KV = JSON.parse(process.env.MN_KV || '{}');
+const MODE = KV.experienceDestination === 'repo' ? 'repo' : 'local';
+globalThis.fetch = async (url) => ({
+  ok: true,
+  json: async () => (String(url) === '/kv' ? KV : {}),
+});
 globalThis.cindy = {
   send: async (message) => {
     sent.push(message);
@@ -127,7 +134,18 @@ await tick();
 
 // ── 1. what landed on disk ───────────────────────────────────────────────────────────────────
 const raw = files.get('memory/local.json') || '';
-if (!raw) fail('nothing was written — the closed loop never fired');
+if (MODE === 'repo' && raw) {
+  // 选「上传仓库」时**不写本机**：写了就等于用户没选的那条路还在跑。
+  let stored = null;
+  try {
+    stored = JSON.parse(raw);
+  } catch (error) {
+    /* 空文件也能到这里 */
+  }
+  const entries = Object.values((stored && stored.scopes) || {}).flatMap((bucket) => bucket.entries || []);
+  if (entries.length) fail(`repo mode still wrote ${entries.length} local entr(ies)`);
+}
+if (MODE === 'local' && !raw) fail('nothing was written — the closed loop never fired');
 
 const forbidden = [
   'MYSQL_PWD', 'hunter2', 'No module named', 'test_x.py', 'line 12',
@@ -139,18 +157,23 @@ for (const needle of forbidden) {
 }
 
 let stored = null;
-try {
-  stored = JSON.parse(raw);
-} catch (error) {
-  fail(`memory/local.json is not JSON: ${error.message}`);
+if (raw && raw.trim()) {
+  try {
+    stored = JSON.parse(raw);
+  } catch (error) {
+    fail(`memory/local.json is not JSON: ${error.message}`);
+  }
 }
+if (MODE === 'local' && !stored) fail('local mode wrote no readable experience file');
 if (stored) {
   if (Number(stored.version) !== 2) fail(`the file must declare version 2, got ${stored.version}`);
   if (Number(stored.droppedLegacy) !== 1) {
     fail(`the legacy entry must be counted (droppedLegacy), got ${stored.droppedLegacy}`);
   }
   const entries = Object.values(stored.scopes || {}).flatMap((bucket) => bucket.entries || []);
-  if (entries.length !== 1) fail(`expected exactly one new entry, got ${entries.length}`);
+  if (MODE === 'repo') {
+    if (entries.length) fail(`repo mode must not keep entries, found ${entries.length}`);
+  } else if (entries.length !== 1) fail(`expected exactly one new entry, got ${entries.length}`);
   const allowed = new Set([
     'v', 'id', 'tool', 'kind', 'ids', 'exit', 'verify', 'files', 'edits', 'hits',
     'createdAt', 'updatedAt', 'variants',
@@ -266,7 +289,13 @@ if (!verdict || verdict.action !== 'context') {
   for (const needle of ['MYSQL_PWD', 'hunter2', 'No module named', '/home/someone', 'import yaml']) {
     if (text.includes(needle)) fail(`the injected block still contains ${JSON.stringify(needle)}`);
   }
-  if (!text.includes('conftest.py')) fail('the injected block lost the file name it exists to carry');
+  if (MODE === 'repo') {
+    if (!text.includes('misakanet_submit_intake')) fail('repo mode did not tell the agent to publish the lesson');
+    if (!text.includes('new_lesson_candidate')) fail('repo mode did not name the intake kind');
+    if (!text.includes('没有留在本机')) fail('repo mode must say the entry is not kept locally');
+  } else if (!text.includes('conftest.py')) {
+    fail('the injected block lost the file name it exists to carry');
+  }
   if (!text.includes('ModuleNotFoundError')) fail('the injected block lost the error identifier');
   const query = /misakanet_search\(query="([^"]*)"/.exec(text);
   if (!query) {
@@ -280,4 +309,8 @@ if (FAILS.length) {
   console.error(`\n${FAILS.length} check(s) failed`);
   process.exit(1);
 }
-console.log('A layer end to end: fail → edit → verify wrote one structured entry, and no collected text reached disk, the checkpoint file or the model');
+console.log('A layer end to end (' + MODE + '): fail → edit → verify ' +
+  (MODE === 'repo'
+    ? 'left nothing on this machine and told the agent to publish through the confirmation card'
+    : 'wrote one structured entry') +
+  ', and no collected text reached disk, the checkpoint file or the model');
