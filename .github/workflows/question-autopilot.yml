@@ -29,6 +29,11 @@ permissions:
 
 jobs:
   triage:
+    # The digest's population is the D1 `pending` rows (a closed question must stay in the list), so
+    # this job reads D1. Same environment as the answer sync: branch-restricted to `main`, no
+    # reviewers, because an approval gate on a daily report is a report that arrives when someone
+    # looks. See docs/maintainer/credentials-and-environments.md.
+    environment: automation
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -42,6 +47,10 @@ jobs:
       - name: Triage the open questions
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # D1 read only (the digest population). No write: every write in this job goes through the
+          # GitHub API.
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 6b92325b505f2b76aec49e9fe4195d31
           # an Actions expression inside a `run:` block is substituted *before* bash parses, so a value
           # spelling `$(…)` arrives already expanded into shell code. `inputs.post` is
           # declared `type: boolean`, but the dispatch API takes `inputs` as

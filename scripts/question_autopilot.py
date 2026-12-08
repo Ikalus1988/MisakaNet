@@ -50,6 +50,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+from datetime import datetime, timezone
 import json
 import os
 import pathlib
@@ -748,27 +749,62 @@ def receipt(item: dict) -> str:
     )
 
 
-def digest_body(items: list[dict], groups: list[dict], bounties: list[dict] | None = None) -> str:
+def digest_body(population: list[dict], clusters: list[dict], bounties: list[dict] | None = None,
+                plan: dict | None = None, *, still_open: int | None = None,
+                generated_at: str | None = None) -> str:
+    """Render the digest from **D1 pending rows**, not from the open state.
+
+    `population` is every `pending` row (each with `state`), so a question that was closed still
+    appears — closing is not what deletes a question here, and the list is the only work queue after
+    the issues are closed. `clusters` is the consolidation pass's own plan (one definition), and
+    `plan` is this run's coverage measurement over the *open* questions only.
+    """
+    plan = plan or {"items": []}
+    total = len(population)
+    still_open = total if still_open is None else still_open
+    shown = population[:DIGEST_LIST_LIMIT]
+    omitted = total - len(shown)
+    stamp = generated_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
     lines = [
-        "# Question intake digest — unresolved clusters",
+        "# Question intake digest — what is still unanswered",
         "",
-        f"{len(items)} open question intake(s), of which **{sum(len(g['members']) for g in groups)} "
-        f"form {len(groups)} cluster(s)**. One answer per cluster clears the cluster; answering per "
-        "question is how the pile grows faster than it drains.",
+        f"<sub>rendered {stamp} from the D1 `pending` rows, not from the open list — a closed question"
+        " stays here until it is answered</sub>",
         "",
-        "## Clusters (answer once)",
+        f"**{total}** pending question(s); **{still_open}** of their issues are still open; "
+        f"{len(clusters)} cluster(s); "
+        f"**{sum(len(c['members']) + 1 for c in clusters)}** of them would be merged by the next "
+        "consolidation run.",
         "",
-        "| cluster | questions | shared vocabulary |",
+        "## Every pending question",
+        "",
+        "| question | issue | first line |",
         "|---|---|---|",
     ]
-    if not groups:
+    if not shown:
+        lines.append("| — | — | _nothing pending_ |")
+    for item in shown:
+        lines.append(f"| #{item['number']} | {item['state']} | {item['problem'] or '—'} |")
+    if omitted:
+        lines.append(f"| … | | _{omitted} more, oldest first — the count above is the total_ |")
+    lines += [
+        "",
+        "## Clusters (one answer clears the cluster)",
+        "",
+        "| anchor | questions | shared vocabulary |",
+        "|---|---|---|",
+    ]
+    if not clusters:
         lines.append("| — | — | _none this run_ |")
-    for g in groups:
-        lines.append("| " + " · ".join("@" + "" for _ in [0]) + ", ".join(f"#{n}" for n in g["members"])
-                     + " | " + str(len(g["members"])) + " | `" + "`, `".join(g["shared"]) + "` |")
-    uncovered = [i for i in items if i["coverage"]["ok"] and not i["coverage"]["lessons"]]
-    covered = [i for i in items if i["coverage"]["ok"] and i["coverage"]["lessons"]]
-    unmeasured = [i for i in items if not i["coverage"]["ok"]]
+    for cluster in clusters:
+        members = [cluster["anchor"], *cluster["members"]]
+        lines.append("| #" + str(cluster["anchor"]) + " | "
+                     + ", ".join(f"#{n}" for n in members) + " | `"
+                     + "`, `".join(cluster["shared"][:4]) + "` |")
+
+    uncovered = [i for i in plan["items"] if i["coverage"]["ok"] and not i["coverage"]["lessons"]]
+    covered = [i for i in plan["items"] if i["coverage"]["ok"] and i["coverage"]["lessons"]]
+    unmeasured = [i for i in plan["items"] if not i["coverage"]["ok"]]
     lines += [
         "",
         "## Claimable tasks",
@@ -786,7 +822,7 @@ def digest_body(items: list[dict], groups: list[dict], bounties: list[dict] | No
         lines.append("- _none this run_")
     lines += [
         "",
-        "## By measured coverage",
+        "## By measured coverage (open questions only)",
         "",
         f"- **genuine gaps** (no lesson reaches them): {len(uncovered)}"
         + (": " + ", ".join(f"#{i['number']}" for i in uncovered) if uncovered else ""),
@@ -807,9 +843,84 @@ def digest_body(items: list[dict], groups: list[dict], bounties: list[dict] | No
     return "\n".join(lines)
 
 
+def bounties_from_clusters(clusters: list[dict], plan: dict) -> list[dict]:
+    """One bounty per cluster, anchored at the cluster's own anchor (the same one the digest shows)."""
+    by_number = {item["number"]: item for item in plan.get("items", [])}
+    out = []
+    for cluster in clusters:
+        members = [by_number[n] for n in [cluster["anchor"], *cluster["members"]] if n in by_number]
+        if len(members) < 2:
+            continue
+        out.append({"anchor": cluster["anchor"], "members": members, "shared": cluster["shared"]})
+    return out
+
+
+# ── the digest population: D1 `pending` rows, which nothing closes ─────────────────────────────
+#
+# The digest used to be rendered from `open_issues()`, so its only input was the open state. On
+# 2026-12-08 the owner wanted to close the unanswered questions to reduce the open count, and the
+# measurement said why that could not come first: `build_plan` takes its items from `open_issues()`
+# too (`?state=open`), so closing them would make the digest **honestly report zero** while 251
+# questions still sat in D1 with nothing pointing at them. The ghost had already happened once — the
+# 10:06 manual consolidation left #6411/#6413 in the body after closing them.
+#
+# So the population moves to the thing closure cannot remove: the D1 row. A closed question stays in
+# the list, marked `closed`, because closing is not what deletes a question — answering is.
+DIGEST_LIST_LIMIT = 150
+
+
+def pending_rows() -> list[dict] | None:
+    """Every `pending` row from D1, or **None** when the read failed (which is not an empty list)."""
+    try:  # `python3 scripts/x.py` puts scripts/ first on sys.path; a module import does not
+        from sync_answered_questions import d1_query  # type: ignore
+    except ImportError:  # pragma: no cover - the CI invocation shape
+        from scripts.sync_answered_questions import d1_query  # type: ignore
+    try:
+        res = d1_query("SELECT issue_number, problem FROM questions WHERE status = 'pending'")
+        rows = (res.get("result") or [{}])[0].get("results") or []
+    except Exception as exc:  # noqa: BLE001 — any failure here is "cannot tell"
+        print(f"could not read the pending question rows: {exc}", file=sys.stderr)
+        return None
+    out = []
+    for row in rows:
+        try:
+            out.append({"number": int(row["issue_number"]), "problem": str(row.get("problem") or "")})
+        except (KeyError, TypeError, ValueError):
+            continue
+    return sorted(out, key=lambda r: r["number"])
+
+
+def digest_population(open_numbers: set[int]) -> tuple[list[dict] | None, int, int]:
+    """(items, still_open, total) — every pending row, each marked with the issue's state."""
+    rows = pending_rows()
+    if rows is None:
+        return None, 0, 0
+    items = [{"number": row["number"],
+              "problem": (row["problem"].strip().splitlines() or [""])[0][:120],
+              "state": "open" if row["number"] in open_numbers else "closed"}
+             for row in rows]
+    still_open = sum(1 for item in items if item["state"] == "open")
+    return items, still_open, len(items)
+
+
+def shared_clusters(issues: list[dict]) -> list[dict]:
+    """The clusters the consolidation pass acts on — one definition, imported, not re-derived.
+
+    `scripts/consolidate_question_clusters.py` clusters on the **titles** (it measured that the body
+    signature merges different questions: a stopped Proxmox LXC with a qBittorrent recheck). A digest
+    showing a different set of clusters than the pass that closes them gives the reader two answers
+    to "how many clusters are there".
+    """
+    try:
+        from consolidate_question_clusters import plan as cluster_plan  # type: ignore
+    except ImportError:  # pragma: no cover - the CI invocation shape
+        from scripts.consolidate_question_clusters import plan as cluster_plan  # type: ignore
+    return cluster_plan(issues)["clusters"]
+
+
 # ── plan / post ─────────────────────────────────────────────────────────────
 
-def build_plan(limit: int = 0) -> dict:
+def build_plan(limit: int = 0, issues: list[dict] | None = None) -> dict:
     """The measured plan: one live coverage probe per open question.
 
     `limit` truncates the **measurement**, not the report. Each item costs one search through the
@@ -819,7 +930,13 @@ def build_plan(limit: int = 0) -> dict:
     happens before the probes; clusters are then computed over the sample, which is what a debugging
     run wants anyway.
     """
-    raw = open_questions()
+    if issues is None:
+        raw = open_questions()
+    else:
+        # The caller already read the open issues; using them keeps the plan and the digest
+        # population on one snapshot instead of two reads that can disagree.
+        raw = [i for i in issues if "[Question]" in i["title"]]
+    raw = [i for i in raw if "auto-rejected" not in {l["name"] for l in (i.get("labels") or [])}]
     if limit:
         raw = raw[:limit]
     items = []
@@ -864,7 +981,16 @@ def main(argv: list[str] | None = None) -> int:
                              "dry run prints the bodies)")
     args = parser.parse_args(argv)
 
-    plan = build_plan(args.limit)
+    issues = open_issues()
+    plan = build_plan(args.limit, issues=issues)
+    clusters = shared_clusters(issues)
+    population, still_open, total = digest_population({i["number"] for i in issues})
+    bounties = bounties_from_clusters(clusters, plan)
+    if population is None:
+        # Before anything is printed or written: "cannot tell" must not read as "nothing pending".
+        print("::error::the D1 pending rows could not be read — refusing to publish a digest that "
+              "would show zero while the questions still exist", file=sys.stderr)
+        return 2
     if args.json:
         # `tokens` is a set (the clustering needs set algebra); JSON does not take sets, and the first
         # version of this flag therefore crashed instead of printing a plan.
@@ -872,7 +998,8 @@ def main(argv: list[str] | None = None) -> int:
                          default=lambda o: sorted(o) if isinstance(o, (set, frozenset)) else str(o)))
         return 0
 
-    print(f"{len(plan['items'])} open question(s); {len(plan['groups'])} cluster(s)")
+    print(f"{total if population is not None else '?'} pending in D1 "
+          f"({still_open} still open); {len(clusters)} cluster(s)")
     for item in plan["items"]:
         cov = item["coverage"]
         verdict = ("unmeasured" if not cov["ok"] else
@@ -880,7 +1007,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  #{item['number']:5} {verdict[:44]:44} cluster={item['cluster_with']}")
 
     if args.bounties:
-        for entry in planned_bounties(plan):
+        for entry in bounties:
             print(f"\n--- bounty for anchor #{entry['anchor']} "
                   f"({len(entry['members'])} question(s)) ---")
             print(bounty_body(entry["anchor"], entry["members"], entry["shared"]))
@@ -964,7 +1091,7 @@ def main(argv: list[str] | None = None) -> int:
               f"withheld by the compliance gate, {foreign} hand-filed task(s) left alone "
               f"(no cluster marker: not this script's to close)")
 
-    body = digest_body(plan["items"], plan["groups"], planned_bounties(plan))
+    body = digest_body(population, clusters, bounties, plan, still_open=still_open)
     write_digest(body)
     # A run that could not post every receipt is not a success, even though the digest and the bounty
     # pass completed: the whole point of the receipt is that no question is left in silence, and a
