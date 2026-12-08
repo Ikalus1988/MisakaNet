@@ -64,6 +64,10 @@ REPO = os.environ.get("GITHUB_REPOSITORY") or "Ikalus1988/MisakaNet"
 #: The comment this script leaves, so a second run does not stack one per member.
 MARKER = "<!-- consolidate-question-clusters -->"
 
+#: The one rolling comment it keeps on the digest issue: rewritten in place, so twice a day does not
+#: turn the digest into a log. A reader who opens the digest sees the last run and its links.
+RECORD_MARKER = "<!-- consolidate-question-clusters-record -->"
+
 #: Labels that mean "do not compress this away". Same spirit as
 #: `close_settled_intakes.NEVER_CLOSE`: checked first, so a mislabelled issue stays open.
 EXEMPT_LABELS = frozenset({
@@ -228,6 +232,59 @@ def _label(issue: int, name: str) -> bool:
     return proc.returncode == 0
 
 
+def record_body(result: dict, applied: dict | None) -> str:
+    clusters = result["clusters"]
+    closed = (applied or {}).get("closed", [])
+    lines = [
+        RECORD_MARKER,
+        "### Question-cluster consolidation — last run",
+        "",
+        f"- merged into an anchor: **{len(closed)}** issue(s)",
+        f"- clusters seen this run: {len(clusters)}",
+        f"- pool: {result['examined']} open unanswered question(s)",
+    ]
+    if closed:
+        lines += ["", "Closed with a pointer:", ""]
+        for cluster in clusters:
+            merged = [n for n in cluster["members"] if n in closed]
+            if merged:
+                lines.append(f"- #{cluster['anchor']} ← " + ", ".join(f"#{n}" for n in merged))
+    else:
+        lines += ["", "Nothing to merge: no unanswered questions cluster this run."]
+    lines += ["", "<sub>Twice daily, capped; `scripts/consolidate_question_clusters.py --apply</sub>"]
+    return "\n".join(lines)
+
+
+def _comment_id(issue: int) -> str | None:
+    """Our previous record comment on this issue, if any."""
+    proc = _gh("api", "--paginate", f"repos/{REPO}/issues/{issue}/comments?per_page=100", "--jq", ".[]")
+    if proc.returncode != 0:
+        return None
+    for line in reversed(proc.stdout.splitlines()):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            comment = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if comment.get("user", {}).get("login") in ("github-actions[bot]", "Ikalus1988") \
+                and RECORD_MARKER in (comment.get("body") or ""):
+            return str(comment.get("id"))
+    return None
+
+
+def record(issue: int, result: dict, applied: dict | None) -> bool:
+    """Upsert the rolling comment. One comment, rewritten — not two per day for a year."""
+    body = record_body(result, applied)
+    previous = _comment_id(issue)
+    if previous:
+        proc = _gh("api", "-X", "PATCH", f"repos/{REPO}/issues/comments/{previous}", "-f", f"body={body}")
+    else:
+        proc = _gh("api", "-X", "POST", f"repos/{REPO}/issues/{issue}/comments", "-f", f"body={body}")
+    return proc.returncode == 0
+
+
 def _close(issue: int) -> bool:
     proc = _gh("api", "-X", "PATCH", f"repos/{REPO}/issues/{issue}",
                "-f", "state=closed", "-f", "state_reason=not_planned")
@@ -284,6 +341,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="largest cluster merged automatically; bigger ones are only reported")
     parser.add_argument("--limit", type=int, default=0,
                         help="close at most this many issues in one run (0 = no limit)")
+    parser.add_argument("--record-issue", type=int, default=0,
+                        help="upsert a rolling summary comment on this issue (the digest)")
     args = parser.parse_args(argv)
 
     try:
@@ -295,9 +354,14 @@ def main(argv: list[str] | None = None) -> int:
     result = plan(issues, min_members=args.min_members, max_cluster=args.max_cluster)
     if args.apply and result["would_close"]:
         result["applied"] = apply(result, limit=args.limit)
+    record_failed = False
+    if args.apply and args.record_issue:
+        record_failed = not record(args.record_issue, result, result.get("applied"))
 
     if args.json or args.jsonl:
         print(json.dumps(result, ensure_ascii=False, indent=2))
+        if record_failed:
+            return 2
     else:
         print(format_plan(result))
         if args.apply:
@@ -306,6 +370,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"closed          : {len(applied.get('closed', []))}")
             if applied.get("failed"):
                 print(f"failed          : {applied['failed']}")
+                return 2
+            if record_failed:
+                print("failed          : could not record the run on the digest issue")
                 return 2
         elif result["would_close"]:
             print("")

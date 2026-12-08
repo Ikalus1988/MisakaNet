@@ -1,27 +1,40 @@
 name: Consolidate Question Clusters
 
-# One thread per question, not four.
+# One thread per question, not four — twice a day.
 #
 # The question intake had 488 open `question` issues on 2026-12-08, 307 of them unanswered, and the
 # autopilot's clustering finds the same debugging thread filed several times (the same qBittorrent
 # recheck, the same Home Assistant reload, the same Proxmox boot). `scripts/consolidate_question_clusters.py`
 # keeps the oldest issue in each cluster as the anchor and closes the others with a pointer.
 #
-# **Manual only, and dry run by default.** Closing 46 issues unattended is the kind of automation this
-# repository keeps writing post-mortems about (a green job that produced nothing, a sweep that closed
-# the wrong set). A maintainer reads the plan, then dispatches with `apply`.
+# **Twice a day, capped.** Owner's decision, 2026-12-08. Two rails keep an unattended close honest:
+#
+#   * `--limit` (20) bounds one run. The measured rate is well under it — the first three passes over
+#     the whole backlog closed 40, then 14, then 3 — so the cap is a runaway guard, not the plan.
+#   * every run **rewrites one rolling comment** on the digest issue (`--record-issue`): what it closed,
+#     where, and how big the pool is. One comment per run would be 730 a year; one comment, updated, is
+#     the thing a reader can still find. A run that closes nothing still records itself, which is how
+#     "it ran and had nothing to do" stays distinguishable from "it stopped running".
+#
+# The failure direction is the loud one: a read failure exits 2 and the job goes red — a green run that
+# closed nothing because it could not see the list is the failure mode this repository keeps writing
+# post-mortems about.
 on:
+  schedule:
+    # 05:50 and 17:50 UTC, off the hour: this repository measured a `*/30` cron delivering twice in
+    # fourteen hours, and the data sync (00:00) / heartbeat (00:12) / autopilot (06:40) own the rest.
+    - cron: "50 5,17 * * *"
   workflow_dispatch:
     inputs:
       apply:
-        description: "Close the members (leave unchecked to only print the plan)"
+        description: "Close the members (uncheck to only print the plan)"
         type: boolean
-        default: false
+        default: true
       limit:
         description: "Close at most this many issues in one run (0 = no limit)"
         required: false
         type: string
-        default: "40"
+        default: "20"
 
 concurrency:
   group: consolidate-question-clusters
@@ -49,17 +62,40 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Consolidate (dry run unless `apply` was checked)
+      - name: Find the digest issue the run records itself on
+        id: digest
+        env:
+          APPLY: ${{ inputs.apply }}
+        run: |
+          set -euo pipefail
+          # The scheduled run always records; a manual dry run never writes, including the record.
+          if [ "${APPLY:-true}" = "false" ]; then
+            echo "number=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          number=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&labels=question-digest&per_page=1" \
+                     --jq '.[0].number // empty')
+          if [ -z "$number" ]; then
+            # The record is the only place an unattended close is visible, so its absence is a
+            # failure — not something to silently skip.
+            echo "::error::no open issue labelled question-digest to record this run on"
+            exit 1
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - name: Consolidate
         env:
           # Through the environment, never interpolated into the shell: a workflow expression inside
           # a `run:` body is substituted before bash parses it
           # (tests/test_workflow_script_injection.py).
           APPLY: ${{ inputs.apply }}
           LIMIT: ${{ inputs.limit }}
+          DIGEST: ${{ steps.digest.outputs.number }}
         run: |
           set -euo pipefail
           args=()
-          if [ "$APPLY" = "true" ]; then
-            args+=(--apply --limit "${LIMIT:-40}")
+          if [ "${APPLY:-true}" = "true" ]; then
+            args+=(--apply --limit "${LIMIT:-20}")
+            args+=(--record-issue "$DIGEST")
           fi
           python3 scripts/consolidate_question_clusters.py "${args[@]}"
