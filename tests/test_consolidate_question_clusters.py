@@ -225,17 +225,66 @@ def test_a_missing_jsonl_file_exits_two(tmp_path):
     assert cqc.main(["--jsonl", str(tmp_path / "absent.json")]) == 2
 
 
-def test_the_workflow_is_manual_bounded_and_authenticated():
+# ── the rolling record: the only place an unattended close is visible ───────────────────────────
+
+def test_the_record_names_what_was_closed_and_where():
+    applied = {"closed": [20], "failed": []}
+    body = cqc.record_body(cqc.plan(three_about_qbittorrent()), applied)
+    assert cqc.RECORD_MARKER in body
+    assert "**1**" in body and "#10" in body and "#20" in body
+    assert "#30" not in body, "a member that was not closed (the cap) must not be listed as merged"
+
+
+def test_the_record_says_when_there_was_nothing_to_merge():
+    """A run with nothing to do is a heartbeat; silence and a crash look the same to a reader."""
+    body = cqc.record_body(cqc.plan([]), {"closed": [], "failed": []})
+    assert "Nothing to merge" in body
+    assert cqc.RECORD_MARKER in body
+
+
+def test_the_record_is_rewritten_not_appended(monkeypatch):
+    calls: list[tuple[str, ...]] = []
+
+    def fake_gh(*args):
+        calls.append(tuple(args))
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(cqc, "_gh", fake_gh)
+    root = cqc.plan(three_about_qbittorrent())
+
+    monkeypatch.setattr(cqc, "_comment_id", lambda issue: None)
+    assert cqc.record(900, root, {"closed": [20], "failed": []})
+    assert any("POST" in call for call in calls), calls
+
+    calls.clear()
+    monkeypatch.setattr(cqc, "_comment_id", lambda issue: "4242")
+    assert cqc.record(900, root, {"closed": [20], "failed": []})
+    assert any("PATCH" in call and "comments/4242" in " ".join(call) for call in calls), calls
+
+
+def test_a_dry_run_never_records(tmp_path, monkeypatch):
+    path = tmp_path / "rows.jsonl"
+    path.write_text("\n".join(json.dumps(row) for row in just_qbittorrent()) + "\n", encoding="utf-8")
+    calls = []
+    monkeypatch.setattr(cqc, "_gh", lambda *args: calls.append(args) or SimpleNamespace(
+        returncode=0, stdout="[]", stderr=""))
+    assert cqc.main(["--jsonl", str(path), "--record-issue", "900"]) == 0
+    assert calls == [], "a dry run must not write the record either"
+
+
+def test_the_workflow_runs_twice_a_day_with_a_record_and_a_bound():
     document = __import__("yaml").safe_load(
         (WORKFLOWS / "consolidate-question-clusters.yml").read_text(encoding="utf-8"))
     triggers = document.get("on", document.get(True)) or {}
     assert "workflow_dispatch" in triggers
+    schedule = triggers["schedule"]
+    cron = schedule[0]["cron"] if isinstance(schedule, list) else schedule["cron"]
+    assert cron == "50 5,17 * * *", f"two runs a day, off the hour: {cron}"
     job = document["jobs"]["consolidate"]
     assert job.get("timeout-minutes")
     assert "GH_TOKEN" in (job.get("env") or {})
     text = (WORKFLOWS / "consolidate-question-clusters.yml").read_text(encoding="utf-8")
     assert "consolidate_question_clusters.py" in text
-    # The dry run is the default: a scheduled run that closed 46 issues unattended would be the
-    # automation this repository keeps writing post-mortems about.
-    dispatch = triggers["workflow_dispatch"]
-    assert dispatch["inputs"]["apply"]["default"] is False
+    assert "--record-issue" in text, "an unattended close must leave a visible record"
+    assert "--limit" in text, "an unattended close must be bounded"
+    assert "question-digest" in text
