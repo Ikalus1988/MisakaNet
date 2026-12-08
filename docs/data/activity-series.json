@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08T04:31:53Z",
+  "generated_at": "2026-12-08T18:48:30Z",
   "series": [
     {
       "calls": {
@@ -55,21 +55,21 @@
       "calls": {
         "agent": 49,
         "crawler": 335,
-        "mcp": 11223,
+        "mcp": 11222,
         "pageview": 405
       },
       "date": "2026-12-07",
-      "total": 12012
+      "total": 12011
     },
     {
       "calls": {
-        "agent": 16,
-        "crawler": 49,
-        "mcp": 2201,
-        "pageview": 73
+        "agent": 597,
+        "crawler": 298,
+        "mcp": 11947,
+        "pageview": 295
       },
       "date": "2026-12-08",
-      "total": 2339
+      "total": 13137
     }
   ],
   "source": "https://misakanet.org/api/activity/history",

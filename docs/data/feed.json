@@ -1,74 +1,67 @@
 {
-  "generated_at": "2026-12-08T04:31:51.453095+00:00",
+  "generated_at": "2026-12-08T18:48:28.169980+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "fix(site): the pictograph gate read the corpus as chrome, and reddened two intake batches",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6476",
-      "timestamp": "2026-12-08T03:58:29Z",
+      "title": "fix(intake): `answered` requires an answer from someone with write access — plus a cleanup mode",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6505",
+      "timestamp": "2026-12-08T16:05:13Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "fix(issues): a `keep` issue is a surface — reopen it, and stop relying on a remember-to-add list",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6433",
-      "timestamp": "2026-12-08T02:53:44Z",
+      "title": "fix(autopilot): render the digest from D1 `pending` rows, so closing a question cannot delete it from the list",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6504",
+      "timestamp": "2026-12-08T14:34:56Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "fix(ci): `gh api --slurp` cannot be combined with `--jq` — the notifier died on its first live run",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6432",
-      "timestamp": "2026-12-07T18:41:47Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "feat(cindy-plugin): 分布式衍算网络, with a one-line description",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6425",
-      "timestamp": "2026-12-07T17:38:24Z",
+      "title": "fix(intake): an unreadable digest thread must not become a second record comment",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6501",
+      "timestamp": "2026-12-08T10:45:16Z",
       "source": "github"
     },
     {
       "type": "lesson",
-      "title": "症状：同一仓库同一提交，甲机 pytest 全绿（881 passed），乙机 `python -m pytest tests tools/tests` 72",
-      "url": "lessons/contrib/症状同一仓库同一提交甲机-pytest-全绿881-passed乙机-python-m-pytest-tests.md",
+      "title": "A read-only qBittorrent migration preview held recovered torrents even though th",
+      "url": "lessons/contrib/a-read-only-qbittorrent-migration-preview-held-recovered.md",
+      "timestamp": "2026-12-08",
+      "domain": "mcp",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "A same-filesystem inode census saw one regular-file pathname for files with st_n",
+      "url": "lessons/contrib/a-same-filesystem-inode-census-saw-one-regular-file.md",
+      "timestamp": "2026-12-08",
+      "domain": "windows",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "FANUC MI_FAP tool-change: ChangeTool(2) while holding tool 1 places tool 1 (T_1_",
+      "url": "lessons/contrib/fanuc-mi-fap-tool-change-changetool2-while-holding-tool-1.md",
+      "timestamp": "2026-12-08",
+      "domain": "fanuc",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "爬取某内容站时图片直链下载得到乱码字节（大小正常、无 gzip/br、魔数不是 JPEG/PNG），按常规校验全部判为坏文件丢弃。 Root Cause 站点前",
+      "url": "lessons/contrib/爬取某内容站时图片直链下载得到乱码字节大小正常无-gzipbr魔数不是.md",
+      "timestamp": "2026-12-08",
+      "domain": "dsh",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "A desktop tool's archive import accepted a whole-line backup zip (\"packa",
+      "url": "lessons/contrib/a-desktop-tools-archive-import-accepted-a-whole-line-backup.md",
       "timestamp": "2026-12-07",
-      "domain": "mcp",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "A bytewise guard compared an offline LXC config snapshot with the current stoppe",
-      "url": "lessons/contrib/a-bytewise-guard-compared-an-offline-lxc-config-snapshot.md",
-      "timestamp": "2026-12-06",
-      "domain": "mcp",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "A list-driven rsync copy preserved regular-file modes but created inaccessible i",
-      "url": "lessons/contrib/a-list-driven-rsync-copy-preserved-regular-file-modes-but.md",
-      "timestamp": "2026-12-06",
-      "domain": "mcp",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "A selective rsync copy verifies file sizes and hard links, but the media service",
-      "url": "lessons/contrib/a-selective-rsync-copy-verifies-file-sizes-and-hard-links.md",
-      "timestamp": "2026-12-06",
-      "domain": "mcp",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "A stopped qBittorrent job can be repointed to a migrated payload while its old i",
-      "url": "lessons/contrib/a-stopped-qbittorrent-job-can-be-repointed-to-a-migrated.md",
-      "timestamp": "2026-12-06",
       "domain": "mcp",
       "source": "lessons"
     },
@@ -89,13 +82,6 @@
         "scope:repo"
       ],
       "timestamp": "2026-11-12T13:55:20Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "fix(intake): one intake converts to one lesson, and the lesson channel arms itself",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/3361",
-      "timestamp": "2026-10-17T06:11:44Z",
       "source": "github"
     },
     {
@@ -131,6 +117,20 @@
         "keep"
       ],
       "timestamp": "2026-08-23T14:53:19Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "docs(handoff): vol 59 — the backlog said 251, the label said answered, and one of them was lying",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6506",
+      "timestamp": "2026-12-08T17:28:35Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "chore(plugin): stop publishing plugin releases from this repository — the marketplace is the update channel",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6503",
+      "timestamp": "2026-12-08T13:42:52Z",
       "source": "github"
     }
   ]
