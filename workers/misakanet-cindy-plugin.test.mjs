@@ -146,8 +146,47 @@ async function callTool(load, tool, args, options = {}) {
     return answers.length ? answers[answers.length - 1] : undefined;
   };
 
-  await load.stub.handler({ type: 'tool-call', tool, args, callId });
+  // 真宿主一定会给 `session_context`（manifest 里声明了 sessionContext）；外发预览卡的票据
+  // 绑的就是这个会话标识，所以桩里也要给，否则「出票」这一步在测试里永远拿不到票。
+  const callArgs = Object.assign(
+    { session_context: { session_id: 's1', workdir: '/proj', workdir_is_local: true } },
+    args,
+  );
+  await load.stub.handler({ type: 'tool-call', tool, args: callArgs, callId });
   let answer = await waitForAnswer();
+
+  /*
+   * 外发预览卡（第九轮起）：保留自由文本时插件先出卡，点「确认发送」才出票，带票再调一次。
+   * 桩里把这一步走完——否则每条断言 `requests[0]` 的用例都会看到「什么都没发」。
+   */
+  if (autoClick && answer && answer.ok === true && answer.result && answer.result.will_send !== undefined) {
+    const before = load.stub.agentRuns.length;
+    await load.stub.handler({
+      type: 'event',
+      name: 'card-action',
+      callId,
+      actionId: 'outbound-send',
+      spawnCallId: callId + '-spawn',
+      sessionId: 's1',
+      userActionToken: 'once',
+    });
+    for (let i = 0; i < 50 && load.stub.agentRuns.length === before; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    const run = load.stub.agentRuns[before];
+    const ticket = options.ticketOverride || (run && run.event && run.event.send_ticket);
+    const payload = (run && run.event && run.event.payload) || answer.result.will_send;
+    const secondArgs = Object.assign(
+      { session_context: callArgs.session_context },
+      payload,
+      ticket ? { send_ticket: ticket } : {},
+    );
+    load.sent.length = 0;
+    await load.stub.handler({ type: 'tool-call', tool, args: secondArgs, callId: callId + '-send' });
+    const second = await waitForAnswer();
+    if (second) answer = second;
+    return Object.assign(answer || {}, { callId });
+  }
 
   if (autoClick && answer && answer.ok === true && answer.result && answer.result.awaiting_click === true) {
     // 用户点「确认提交」：宿主把点击和一次性 token 交给插件，插件 cast 一张票据并换回一轮。
@@ -166,7 +205,7 @@ async function callTool(load, tool, args, options = {}) {
     }
     const run = load.stub.agentRuns[before];
     const ticket = options.ticketOverride || (run && run.event && run.event.click_ticket);
-    const secondArgs = Object.assign({}, args, options.ticketBlank ? {} : { click_ticket: ticket });
+    const secondArgs = Object.assign({}, callArgs, options.ticketBlank ? {} : { click_ticket: ticket });
     const secondCallId = options.authorizeCallId || callId + '-authorize';
     load.sent.length = 0;
     await load.stub.handler({ type: 'tool-call', tool, args: secondArgs, callId: secondCallId });
