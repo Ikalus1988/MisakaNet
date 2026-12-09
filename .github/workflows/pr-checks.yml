@@ -367,6 +367,35 @@ jobs:
           # finding block the merge; `--redact` keeps the value out of a public log.
           "$RUNNER_TEMP/gitleaks" dir . --config .gitleaks.toml --exit-code 1 --redact -v
 
+      # ── Field report gate (home path, on the files this PR touched) ──
+      # `field-report-schema.yml` runs the same script, but that workflow is not a required check:
+      # on 2026-12-09 a docs-only PR (#6525) failed it at 03:42Z with `FR3-home-path: unredacted
+      # macos home path /Users/...` and was auto-merged at 04:01Z anyway, so `main` published the
+      # path and a second PR (#6526) had to take it back out. A gate that reports instead of
+      # blocking is the shape this repository keeps writing post-mortems about; the fix is to ride
+      # the *required* `audit` context, the way the node worker suite and `check_page_scripts.py`
+      # do, rather than adding a ruleset entry (a settings change no PR can make).
+      #
+      # `--base` is the whole point: exit 1 means a gating finding in a file this PR changed (plus
+      # FR1, the endpoint-host rule, over the corpus), while pre-existing debt in untouched reports
+      # is printed as `legacy:` and does not gate. `--strict-all` would turn every PR red for debt
+      # it did not create, which is how a gate gets switched off.
+      - name: Field Report Gate (home path in changed published docs)
+        # The base sha arrives through the environment, not through a `${{ }}` substitution inside
+        # `run:`: a substituted value is parsed by bash *after* the template is expanded, and this
+        # repository has already paid once for that shape (vol59 §4 — an expression inside `run:`
+        # arrives already expanded). A sha is not attacker-controlled today; the env form means the
+        # question never has to be asked again.
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BASE_SHA:-}" ]; then
+            echo "No pull_request base — nothing to gate (workflow_dispatch)."
+            exit 0
+          fi
+          python3 scripts/check_field_reports.py --base "$BASE_SHA"
+
       # ── Security Checks (full scope, non-blocking advisory) ──
       - name: Security Advisory Checks
         if: steps.scope.outputs.scope == 'full'
