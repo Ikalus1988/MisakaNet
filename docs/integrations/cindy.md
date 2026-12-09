@@ -143,6 +143,14 @@ node scripts/sign-plugin-package.mjs verify --package misakanet-<版本>.cindy
 `scripts/release_cindy_plugin.py` 也**拒绝**在清单重新出现该字段时继续（决策写进代码，不靠记性）。
 要恢复这条线，先把上面三条实测一起反驳掉，再一起加回来。
 
+**2026-12-09：历史残留也删掉了。** 12-08 那次只删了当天上午凭空发出的 7 条；此前正常发布的 **15 条**
+（`v1.5.25`–`v1.5.44`，11-29 → 12-07）连同 tag 一直留着，于是 Releases 页的 **Latest** 是一条插件构建
+（`v1.5.44`）而不是软件 release——通道关了、可安装的旧包却还在。这 15 条 release 与 tag 已删除
+（commit 保留），`Latest` 回落到 `v3.26.0`；二进制与清单先归档在本机
+`memory/plugin-release-archive/2026-12-09-v1.5.25-v1.5.44/`（15 个 `.cindy` + `manifest.json`，记 sha256/size/原
+release URL），因为这些构建产物没进 git，删了就找不回来。`.cindy-plugin/` 与 `.cindy-plugin-community/`
+（市场投稿用的源码与清单）**没有动**。
+
 签名的取舍没变：私钥仍只在本机（`~/.cindy/publisher-keys/`），进 CI 等于让任何 workflow 及其引用的
 第三方 action 都能签出「看起来来自同一个发布者」的包。发版＝`release_cindy_plugin.py` 构建+签名，
 再走市场提审（脚本会打印 `ghost_contribution_prepare`/`submit` 两个调用）。
