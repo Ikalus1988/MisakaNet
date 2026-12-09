@@ -805,6 +805,21 @@ def test_an_unreadable_d1_is_not_an_empty_population(monkeypatch, capsys):
     assert "refusing to publish" in capsys.readouterr().err
 
 
+def test_the_published_total_is_written_where_the_independent_check_reads_it(monkeypatch, tmp_path):
+    """One hand-off, not a second read: the check compares the number this run published.
+
+    If `verify_question_population.py` read D1 itself to build its own `--expected`, the same
+    wrong WHERE/aggregation could sit in both sides and the comparison would report agreement.
+    """
+    monkeypatch.setattr(qa, "open_issues", lambda: [])
+    monkeypatch.setattr(qa, "build_plan", lambda *a, **k: {"items": [], "groups": []})
+    monkeypatch.setattr(qa, "shared_clusters", lambda issues: [])
+    monkeypatch.setattr(qa, "pending_rows", lambda: [{"number": 5, "problem": "x"}])
+    out = tmp_path / "total.txt"
+    assert qa.main(["--population-out", str(out)]) == 0
+    assert out.read_text(encoding="utf-8").strip() == "1"
+
+
 def test_the_plan_can_share_the_run_issue_read():
     """One read, so the plan and the population cannot disagree about what is open."""
     issues = [

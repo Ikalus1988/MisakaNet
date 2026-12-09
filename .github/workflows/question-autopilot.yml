@@ -69,12 +69,12 @@ jobs:
           # content, bounty tasks by an anchor marker, and the digest is updated in place.
           if [ "$POST" = "false" ]; then
             set +e
-            python3 scripts/question_autopilot.py | tee -a "$GITHUB_STEP_SUMMARY"
+            python3 scripts/question_autopilot.py --population-out "$RUNNER_TEMP/question-population.txt" | tee -a "$GITHUB_STEP_SUMMARY"
             RC=${PIPESTATUS[0]}
             set -e
           else
             set +e
-            python3 scripts/question_autopilot.py --post --bounties | tee -a "$GITHUB_STEP_SUMMARY"
+            python3 scripts/question_autopilot.py --post --bounties --population-out "$RUNNER_TEMP/question-population.txt" | tee -a "$GITHUB_STEP_SUMMARY"
             RC=${PIPESTATUS[0]}
             set -e
           fi
@@ -87,3 +87,18 @@ jobs:
             echo "::error::question_autopilot.py exited $RC — receipts, bounty tasks or the digest may not have been written."
             exit 1
           fi
+
+      # The digest headline is read through one code path (`sync_answered_questions.d1_query`).
+      # This step asks the same D1 for an aggregate over its **own** HTTP POST, so a wrong
+      # WHERE/aggregation in that path cannot reproduce itself here; it is the gate
+      # `docs/maintainer/handoff-2026-12-08-vol59.md` §5 asks for before any batch closing
+      # (the `memory/neon-rulings/2026-12-09-queue-decisions-dsh.md` 题 1 reading of "independent").
+      # `--expected` comes from the file the run above wrote, not from a second D1 read of its own:
+      # comparing two reads this step made would prove nothing about the number that was published.
+      # Missing token exits 2 and a failed call exits 3 — "could not check" is never a pass.
+      - name: Verify the digest population with an independent D1 read
+        env:
+          # Read only, same token/environment as the step above; this script never writes to D1.
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          python3 scripts/verify_question_population.py --expected "$(cat "$RUNNER_TEMP/question-population.txt")"

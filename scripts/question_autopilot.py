@@ -1004,6 +1004,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--bounties", action="store_true",
                         help="also open/refresh one bounty task per cluster (requires --post to write; "
                              "dry run prints the bodies)")
+    parser.add_argument("--population-out", metavar="PATH",
+                        help="write the pending total this run publishes to PATH, so the workflow's "
+                             "independent D1 check compares against this run's number instead of "
+                             "performing a second read of its own")
     args = parser.parse_args(argv)
 
     issues = open_issues()
@@ -1016,6 +1020,18 @@ def main(argv: list[str] | None = None) -> int:
         print("::error::the D1 pending rows could not be read — refusing to publish a digest that "
               "would show zero while the questions still exist", file=sys.stderr)
         return 2
+    if args.population_out:
+        # One number, one source: the independent check (`scripts/verify_question_population.py`)
+        # compares its own aggregate against the total this run publishes, never against a second
+        # read of its own — that would make the comparison circular.
+        try:
+            with open(args.population_out, "w", encoding="utf-8") as fh:
+                fh.write(f"{total}\n")
+        except OSError as exc:
+            print(f"::error::could not write the population total to {args.population_out}: {exc}"
+                  " — the independent check will have nothing to compare against",
+                  file=sys.stderr)
+            return 2
     if args.json:
         # `tokens` is a set (the clustering needs set algebra); JSON does not take sets, and the first
         # version of this flag therefore crashed instead of printing a plan.
