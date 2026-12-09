@@ -138,31 +138,15 @@ jobs:
               --label "salvage-digest"
           fi
 
-      - name: Cleanup old rejected issues
-        run: |
-          # Auto-close rejected issues older than 30 days
-          ISSUES=$(gh issue list --repo ${{ github.repository }} \
-            --label "auto-rejected" \
-            --state open \
-            --json number,createdAt \
-            --limit 100)
-
-          echo "$ISSUES" | python3 -c "
-          import sys, json
-          from datetime import datetime, timedelta
-
-          issues = json.load(sys.stdin)
-          cutoff = datetime.now() - timedelta(days=30)
-
-          for issue in issues:
-              created = datetime.fromisoformat(issue['createdAt'].replace('Z', '+00:00'))
-              if created < cutoff:
-                  print(issue['number'])
-          " | while read ISSUE_NUM; do
-            gh issue close $ISSUE_NUM --repo ${{ github.repository }} \
-              --comment "Auto-closed after 30 days. This issue was auto-rejected and not salvaged." \
-              --reason "not-planned" || true
-          done
+      # No inline "close rejected issues after N days" step here, on purpose. Two mechanisms were
+      # answering the same question with different clocks: this job compared `createdAt` with a
+      # **naive** `datetime.now()`, which raises `TypeError` on every run (2026-12-09: the traceback
+      # was swallowed by the `| while read` pipeline, so the step reported success and closed
+      # nothing for as long as it has existed), and it closed `auto-rejected` issues that
+      # `close_settled_intakes.NEVER_CLOSE` refuses (`needs-salvage`) — so the two disagreed about
+      # what was closeable. The single mechanism is `scripts/close_settled_intakes.py --apply`, run
+      # by `question-autopilot.yml`; it owns the `salvage_expired` window and measures it from the
+      # **label's** timestamp, not the issue's creation time.
 
       # The other half of the same promise. The steps above cover intakes that were rejected and might
       # still be worth saving; this covers the opposite state — the work IS on `main` and the issue is

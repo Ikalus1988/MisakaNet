@@ -100,8 +100,12 @@ NEVER_CLOSE = frozenset({
     # standing call for reports (#6077), a tracking page (#1886). It was missing here, so an
     # `answered` or `auto-rejected` issue carrying it was still closeable — and #6077 itself was
     # closed on 2026-12-05 by a sweep. The label is enforced twice now: this set, and
-    # `.github/workflows/keep-issues-open.yml`, which reopens anything that closed one anyway
-    # (a guarantee that only depends on closers behaving has one failure point per closer).
+    # `.github/workflows/protect-pinned-issues.yml` (every 6 hours, plus on `closed`), which runs
+    # `scripts/keep_issues_open.py --apply` and reopens anything a closer closed anyway — a
+    # guarantee that only depends on closers behaving has one failure point per closer.
+    # (This comment used to name `.github/workflows/keep-issues-open.yml`, which does not exist;
+    # found 2026-12-09 while adding the salvage window. A comment that points at a missing file is
+    # worse than no comment: it reads as an implemented safeguard.)
     "keep",
 })
 
@@ -117,6 +121,18 @@ MARKER = "<!-- close-settled-intakes -->"
 STALE_QUESTION_DAYS = 30
 STALE_QUESTION_TITLE = "[question]"
 
+#: `salvage_expired`'s window, measured from the **label**'s own timestamp — never from the issue's
+#: `created_at`. A rejected intake is created and rejected in the same minute today, but a re-score or
+#: a later batch can put the label on a months-old issue, and then a `created_at` clock closes it the
+#: day the label lands (the mistake that got the `needs-info` timeout deleted before merge, 2026-12-06).
+SALVAGE_LABEL = "needs-salvage"
+SALVAGE_LABEL_DAYS = 30
+
+#: How many label timestamps one run may read. The timeline API is one call per issue and the
+#: candidate set is bounded by the reject queue (39 on 2026-12-09), so this is a backstop rather than
+#: a throttle: at the cap the rows that were not read are reported as unread, never as expired.
+DEFAULT_MAX_SALVAGE_LOOKUPS = 80
+
 #: How many `stale_question` closures one run may do. A cap exists because the failure mode of the
 #: rule is not "closed one wrong issue" but "closed several hundred overnight": the plain
 #: eligibility set (every open `[Question]` older than 30 days) grows by roughly ten a week and had
@@ -125,6 +141,16 @@ STALE_QUESTION_TITLE = "[question]"
 DEFAULT_MAX_STALE = 40
 
 RULES = {
+    "salvage_expired": (
+        "Rejected by the scorer, sat in `needs-salvage` for 30 days, and nobody (including the author) "
+        "added the missing section or commented since. The salvage window is a window, not a queue: "
+        "leaving the label on forever is how a parking lot gets built (`needs-human-review` reached "
+        "221 issues that way).",
+        "Closed as **not salvaged**: this was rejected as a lesson candidate and then sat in "
+        "`needs-salvage` for more than 30 days without anyone improving it. Not a judgement on the "
+        "report — the failure was real. If you can add the missing section (a root cause, or a "
+        "checkable verification), reopen it and it is re-read the same day.",
+    ),
     "auto-rejected": (
         "The converter has already decided this cannot become a lesson, so nothing is pending here.",
         "Closed as **not convertible**: the intake pipeline rejected this as filed. If you can add a "
@@ -179,7 +205,17 @@ def labels_of(issue: dict) -> set[str]:
 def rule_for(issue: dict, *, now: datetime) -> str | None:
     """Which rule closes this issue, or None. The `NEVER_CLOSE` check comes first on purpose."""
     labels = labels_of(issue)
-    if labels & NEVER_CLOSE:
+    # One guard has an expiry, and it is the only one: `needs-salvage` means "this rejected intake
+    # might still be rescued", which is a *window* (`SALVAGE_LABEL_DAYS` from the label's own
+    # timestamp). Every other guard is a permanent statement about the issue and wins over every
+    # rule. `_salvage_label_age_days` is injected by `stamp_salvage_age`; without it the issue stays
+    # guarded, because "we did not read the clock" is not "the window passed".
+    if labels & (NEVER_CLOSE - {SALVAGE_LABEL}):
+        return None
+    if labels & {SALVAGE_LABEL}:
+        age = issue.get("_salvage_label_age_days")
+        if isinstance(age, (int, float)) and age > SALVAGE_LABEL_DAYS:
+            return "salvage_expired"
         return None
     if "auto-rejected" in labels:
         return "auto-rejected"
@@ -259,6 +295,18 @@ def format_plan(result: dict) -> str:
             lines += ["", f"已经有非 bot 回复，不关  ({len(refused)})"
                            "  — 有人接过的提问不归这条规则管，哪怕只是一个旁观者",
                       *[f"  {('#' + str(r['number'])):>6}  {r['title'][:78]}" for r in refused]]
+    salvage = result.get("salvage") or {}
+    if salvage.get("candidates"):
+        lines += ["", f"needs-salvage 窗口（标签时间戳，{SALVAGE_LABEL_DAYS} 天）  "
+                       f"候选 {salvage['candidates']} 条 → 读到标签时间 {salvage['measured']} 条 / "
+                       f"读不到 {salvage['unmeasured']} 条 / 超上限未读 {salvage['over_cap']} 条"
+                       "  — 读不到的一律不关"]
+        overdue = result["close"].get("salvage_expired") or []
+        if overdue:
+            lines += [f"  窗口已过、可关  ({len(overdue)})",
+                      *[f"  {('#' + str(r['number'])):>6}  {r['title'][:78]}" for r in overdue]]
+        else:
+            lines += ["  没有窗口已过的：标签都还在 30 天内，或时间读不到"]
     if result.get("unverified"):
         lines += ["", f"标签挂着但没有人类答复  ({len(result['unverified'])})  — 不能关："
                       "关了就是关掉一个没人答的问题",
@@ -392,6 +440,67 @@ def split_verified(result: dict) -> dict:
     return updated
 
 
+def salvage_label_age(number: int, *, reader=None) -> float | None:
+    """Days since `needs-salvage` was applied to this issue, or None when that is unknown.
+
+    The timeline API is the only source of a **label's** timestamp: the issue object carries
+    `created_at` and `updated_at`, and using `created_at` here is the specific mistake that got the
+    `needs-info` timeout deleted before merge (2026-12-06: a label applied last week to an October
+    issue fires immediately). `updated_at` is wrong the other way — any later comment resets it, so
+    the window would never pass on a thread people argue in.
+
+    None means "not measured", and `rule_for` keeps such an issue guarded. A failed read must not be
+    read as a passed deadline; that direction is the whole reason `--apply` is safe.
+    """
+    rows = (reader or _timeline)(number)
+    if rows is None:
+        return None
+    newest = None
+    for row in rows:
+        if row.get("event") != "labeled":
+            continue
+        label = row.get("label") or {}
+        if str(label.get("name") or "") != SALVAGE_LABEL:
+            continue
+        when = _parse(row.get("created_at"))
+        if when is None:
+            return None
+        if newest is None or when > newest:
+            newest = when
+    if newest is None:
+        # The label is on the issue (that is how it got here) but the timeline does not show it being
+        # added — the issue predates the page window, or a process the events do not record applied
+        # it. Unknown, not "old enough".
+        return None
+    return (_now() - newest).total_seconds() / 86400
+
+
+def stamp_salvage_age(issues: list[dict], *, reader=None,
+                      limit: int = DEFAULT_MAX_SALVAGE_LOOKUPS) -> dict:
+    """Annotate `needs-salvage` issues with their label age. One timeline read per issue, capped.
+
+    Mutates the issue dicts in place (`_salvage_label_age_days`): `plan` takes the issue objects as
+    given and must stay a pure function of them. Rows past the cap are stamped `None` — reported as
+    unmeasured, and an unmeasured issue is never closed.
+    """
+    candidates = [issue for issue in issues
+                  if not issue.get("pull_request") and SALVAGE_LABEL in labels_of(issue)]
+    measured = unmeasured = 0
+    for index, issue in enumerate(candidates):
+        if index >= limit:
+            issue["_salvage_label_age_days"] = None
+            unmeasured += 1
+            continue
+        age = salvage_label_age(int(issue["number"]), reader=reader)
+        issue["_salvage_label_age_days"] = age
+        if age is None:
+            unmeasured += 1
+        else:
+            measured += 1
+    return {"candidates": len(candidates), "measured": measured, "unmeasured": unmeasured,
+            "over_cap": max(0, len(candidates) - limit)}
+
+
 def has_human_comment(number: int, *, reader=None) -> bool | None:
     """Did **any non-bot account** comment on this issue? True / False / None (read failed).
 
@@ -456,6 +565,29 @@ def split_stale(result: dict, *, max_stale: int = DEFAULT_MAX_STALE,
         updated.pop("unreadable", None)
     updated["total"] = sum(len(rows_) for rows_ in updated["close"].values())
     return updated
+
+
+def _timeline(number: int) -> list[dict] | None:
+    """An issue's timeline events, or None when the read failed.
+
+    Two pages of 100. `labels are added` events land early in a thread that is then argued in, so a
+    busy issue's newest pages are comments; a bound that never saw the label event would report the
+    issue as unmeasured (safe) rather than as expired (unsafe), which is the direction this file
+    fails in everywhere else.
+    """
+    rows: list[dict] = []
+    for page in range(1, 3):
+        proc = _gh("api", f"repos/{REPO}/issues/{number}/timeline?per_page=100&page={page}")
+        if proc.returncode != 0:
+            return None
+        try:
+            batch = json.loads(proc.stdout or "[]")
+        except json.JSONDecodeError:
+            return None
+        if not isinstance(batch, list) or not batch:
+            break
+        rows.extend(batch)
+    return rows
 
 
 def _thread_comments(number: int) -> list[dict] | None:
@@ -552,6 +684,9 @@ def main(argv=None) -> int:
         return 2
 
     result = plan(issues)
+    salvage = ({"candidates": 0, "measured": 0, "unmeasured": 0, "over_cap": 0}
+               if args.jsonl else stamp_salvage_age(issues))
+    result["salvage"] = salvage
     if args.jsonl:
         # Offline: no thread reads at all. A `stale_question` candidate is therefore *unreadable*
         # rather than closable — printing it as closable would be a claim this run did not check.
