@@ -29,6 +29,7 @@ qa = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(qa)
 
 from scripts.sync_answered_questions import AUTOMATED_MARKERS, ANSWER_MARKERS, extract_answer  # noqa: E402
+from scripts import consolidate_question_clusters as cqc  # noqa: E402
 
 
 def _item(number: int, text: str, title: str = "") -> dict:
@@ -697,6 +698,61 @@ def test_the_digest_shows_the_same_clusters_the_consolidation_acts_on():
                           {"items": []}, still_open=1)
     assert "| #10 | #10, #20, #30 |" in body.replace("**", "")
     assert "`qbittorrent`, `recheck`" in body
+
+
+def test_the_merge_count_is_the_one_the_consolidation_pass_acts_on():
+    """The digest's "would be merged" number must be `would_close`, not "questions in a cluster".
+
+    Measured 2026-12-08 on the live backlog: the headline said **52** would be merged for 25
+    clusters, and the consolidation pass's own plan for the same clusters said `would_close: 27`.
+    The 25 missing ones were the anchors, which stay open as the thread their cluster points at —
+    so the headline promised a reader 25 merges that were never going to happen. Same input, two
+    definitions: this test pins them to each other.
+    """
+    rows = [
+        {"number": 10, "title": "[Question] qBittorrent force recheck after restart",
+         "created_at": "2026-12-01T00:00:00Z", "labels": [], "body": "## Problem\nx"},
+        {"number": 20, "title": "[Question] qBittorrent force recheck readbacks",
+         "created_at": "2026-12-03T00:00:00Z", "labels": [], "body": "## Problem\ny"},
+        {"number": 30, "title": "[Question] qBittorrent force recheck missingFiles",
+         "created_at": "2026-12-05T00:00:00Z", "labels": [], "body": "## Problem\nz"},
+    ]
+    # `distinctive()` drops a token shared by more than a quarter of the pool, so three same-topic
+    # questions alone share nothing — the pool needs the distractors the real backlog has.
+    rows += [
+        {"number": 500 + i, "title": f"[Question] {subject} under load", "labels": [],
+         "created_at": f"2026-11-{i + 1:02d}T00:00:00Z", "body": "## Problem\nd"}
+        for i, subject in enumerate([
+            "kubernetes pod eviction", "postgres vacuum bloat", "rust borrow checker",
+            "swift package resolve", "nginx upstream timeout", "terraform state lock",
+            "elixir genserver restart", "golang race detector", "redis cluster failover",
+            "kotlin gradle daemon", "php composer autoload", "ruby bundler platform",
+        ])
+    ]
+    plan = cqc.plan(rows)
+    assert len(plan["clusters"]) == 1, f"the fixture must cluster exactly once: {plan['clusters']}"
+    assert plan["would_close"] == 2, "three questions in one cluster = two merged, one anchor kept"
+
+    body = qa.digest_body([], plan["clusters"], None, {"items": []}, still_open=0)
+    assert "covering **3**" in body, "the cluster covers three questions"
+    assert "would merge **2** of those" in body, "only the members are merged"
+    assert "would merge **3**" not in body, "the anchor is not merged; counting it is the bug"
+
+
+def test_the_coverage_count_names_the_questions_it_could_not_list():
+    """Two different populations sit in one digest: D1 rows (the list) and open titles (the probes).
+
+    Measured 2026-12-08 there were 434 measured and 432 listed, the difference being two questions
+    with no D1 row. Both appeared under "genuine gaps" and neither could be found in the list above
+    it, so a reader comparing the two sections finds a number that is not there. The line says it.
+    """
+    population = [{"number": 1, "problem": "listed", "state": "open"}]
+    items = [{"number": 1, "coverage": {"ok": True, "lessons": []}},
+             {"number": 2, "coverage": {"ok": True, "lessons": []}}]
+    body = qa.digest_body(population, [], None, {"items": items}, still_open=1)
+    assert "**2** open question(s)" in body
+    assert "**1** of them have no D1 `pending` row" in body and "#2" in body
+    assert "count below is over the measured set, not the listed one." in body
 
 
 def test_an_unreadable_d1_is_not_an_empty_population(monkeypatch, capsys):

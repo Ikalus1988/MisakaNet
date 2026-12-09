@@ -765,6 +765,14 @@ def digest_body(population: list[dict], clusters: list[dict], bounties: list[dic
     shown = population[:DIGEST_LIST_LIMIT]
     omitted = total - len(shown)
     stamp = generated_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+    # An anchor is the thread a cluster points *at*: the consolidation pass closes the members and
+    # leaves the anchor open (`would_close = sum(len(c["members"]))`). Counting `len(members) + 1`
+    # — every question that sits in a cluster — made the digest promise 25 merges that were never
+    # going to happen (measured 2026-12-08: 25 clusters, the headline said "**52** would be merged",
+    # the pass's own plan said 27). Two facts, two numbers: how many the clusters cover, and how
+    # many of those get merged.
+    clustered = sum(len(c["members"]) + 1 for c in clusters)
+    mergeable = sum(len(c["members"]) for c in clusters)
     lines = [
         "# Question intake digest — what is still unanswered",
         "",
@@ -772,9 +780,9 @@ def digest_body(population: list[dict], clusters: list[dict], bounties: list[dic
         " stays here until it is answered</sub>",
         "",
         f"**{total}** pending question(s); **{still_open}** of their issues are still open; "
-        f"{len(clusters)} cluster(s); "
-        f"**{sum(len(c['members']) + 1 for c in clusters)}** of them would be merged by the next "
-        "consolidation run.",
+        f"{len(clusters)} cluster(s) covering **{clustered}** of them, and the next consolidation "
+        f"run would merge **{mergeable}** of those into their anchors (an anchor stays open — it is "
+        "the thread its cluster points at).",
         "",
         "## Every pending question",
         "",
@@ -805,6 +813,21 @@ def digest_body(population: list[dict], clusters: list[dict], bounties: list[dic
     uncovered = [i for i in plan["items"] if i["coverage"]["ok"] and not i["coverage"]["lessons"]]
     covered = [i for i in plan["items"] if i["coverage"]["ok"] and i["coverage"]["lessons"]]
     unmeasured = [i for i in plan["items"] if not i["coverage"]["ok"]]
+    # The list above is keyed on the D1 rows (the `question` label), the measurement below on open
+    # `[Question]` titles. Measured 2026-12-08 those differed by two: #4704/#4709 were probed and
+    # named under "genuine gaps" but could not be found in the list, because a question with no D1
+    # row has no row to list. A number over a different set than the one it is read next to needs
+    # to say so, or the reader concludes one of the two is wrong.
+    measured_numbers = {item["number"] for item in plan["items"]}
+    listed_numbers = {item["number"] for item in population}
+    unlisted = sorted(measured_numbers - listed_numbers)
+    measured_note = (
+        f"- **measured this run**: **{len(measured_numbers)}** open question(s)"
+        + (f"; **{len(unlisted)}** of them have no D1 `pending` row, so they cannot appear in the "
+           f"list above: {', '.join(f'#{n}' for n in unlisted)}" if unlisted else
+           " — all of them are in the list above")
+        + ". Every count below is over the measured set, not the listed one."
+    )
     lines += [
         "",
         "## Claimable tasks",
@@ -823,6 +846,8 @@ def digest_body(population: list[dict], clusters: list[dict], bounties: list[dic
     lines += [
         "",
         "## By measured coverage (open questions only)",
+        "",
+        measured_note,
         "",
         f"- **genuine gaps** (no lesson reaches them): {len(uncovered)}"
         + (": " + ", ".join(f"#{i['number']}" for i in uncovered) if uncovered else ""),
