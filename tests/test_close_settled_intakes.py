@@ -227,3 +227,170 @@ def test_a_stale_needs_answer_does_not_block_an_answered_issue():
     """
     result = csi.plan([issue(60, "question", "needs-answer", "answered")], now=NOW)
     assert [r["number"] for r in result["close"]["answered"]] == [60]
+
+
+# ── stale questions: closed so the open list means live work, not because they were rejected ──
+#
+# The 2026-12-09 hand sweep closed 29 of these. A rule is what stops the pile refilling: the
+# 30-day boundary promotes ~10 questions a week, so without one the same tidy-up is done again next
+# month and owned by nobody. The safety argument is #6504 — the digest renders from the D1 `pending`
+# rows, so a closed question keeps its row in #2284 until it is answered.
+
+def question(number, days_ago, *labels, title="[Question] how do I X"):
+    return issue(number, *labels, days_ago=days_ago, title=title)
+
+
+def reader(replies=None):
+    """A stand-in for `_thread_comments`: `{}` means every thread is empty, not unreadable."""
+    table = replies or {}
+
+    def read(number):
+        return table.get(number, [])
+
+    return read
+
+
+def comment(login, body="something"):
+    return {"user": {"login": login}, "body": body}
+
+
+def test_a_stale_unanswered_question_is_selected():
+    result = csi.split_stale(csi.plan([question(70, 45)], now=NOW), reader=reader())
+    assert [r["number"] for r in result["close"]["stale_question"]] == [70]
+
+
+def test_a_question_inside_the_window_stays_open():
+    """30 days is the boundary, and an issue created 29 days ago is not the rule's business."""
+    result = csi.split_stale(csi.plan([question(71, 29)], now=NOW), reader=reader())
+    assert result["total"] == 0
+
+
+def test_an_unparseable_creation_time_is_not_a_passed_deadline():
+    row = question(72, 45)
+    row["created_at"] = "not a date"
+    assert csi.plan([row], now=NOW)["total"] == 0
+
+
+def test_the_title_marker_is_matched_case_insensitively():
+    result = csi.plan([question(73, 45, title="[question] lower-case")], now=NOW)
+    assert [r["number"] for r in result["close"]["stale_question"]] == [73]
+
+
+def test_a_non_question_title_is_never_selected():
+    """`[Lesson]` submissions and `[Bug]` reports are not questions and have their own owners."""
+    result = csi.plan([question(74, 45, title="[Lesson] a crash and its fix")], now=NOW)
+    assert result["total"] == 0
+
+
+def test_a_stale_question_someone_replied_to_is_not_closed():
+    """Measured 2026-12-09: all 15 open `[Question]` issues older than 30 days had a human reply."""
+    live = {75: [comment("github-actions[bot]"), comment("zsxh1990", "same problem here")]}
+    result = csi.split_stale(csi.plan([question(75, 45)], now=NOW), reader=reader(live))
+    assert result["total"] == 0
+    assert [r["number"] for r in result["with_replies"]] == [75], (
+        "a bystander's reply is still a reply; the issue must appear as refused, not disappear")
+
+
+def test_bot_comments_are_not_replies():
+    """The autopilot receipts are posted by `github-actions[bot]`; they are not an answer."""
+    bots = {76: [comment("github-actions[bot]"), comment("dependabot[bot]")]}
+    result = csi.split_stale(csi.plan([question(76, 45)], now=NOW), reader=reader(bots))
+    assert [r["number"] for r in result["close"]["stale_question"]] == [76]
+
+
+def test_a_comment_from_a_deleted_account_counts_as_a_reply():
+    """Unknown author is not bot: the refusal direction must not depend on a field being present."""
+    rows = {77: [{"body": "gone", "user": None}]}
+    result = csi.split_stale(csi.plan([question(77, 45)], now=NOW), reader=reader(rows))
+    assert result["total"] == 0
+
+
+def test_an_unreadable_thread_is_neither_closed_nor_called_unanswered():
+    result = csi.split_stale(csi.plan([question(78, 45)], now=NOW),
+                             reader=reader({78: None}))
+    assert result["total"] == 0
+    assert [r["number"] for r in result["stale_unreadable"]] == [78]
+    assert [r["number"] for r in result["unreadable"]] == [78]
+    assert result["with_replies"] == []
+
+
+@pytest.mark.parametrize("guard", sorted(csi.NEVER_CLOSE))
+def test_the_stale_rule_never_overrides_a_guard_label(guard):
+    row = question(79, 99, guard)
+    result = csi.plan([row], now=NOW)
+    assert result["total"] == 0 and result["kept_by_guard"] == 1
+
+
+# ── the daily budget ───────────────────────────────────────────────────────────────────────
+#
+# Closing several hundred issues in one sweep is an unreviewable blast radius, so `--max-stale`
+# (default 40) is the ceiling. The cap is only honest if the plan says *how many* it left behind.
+
+def test_the_cap_takes_the_oldest_questions_and_reports_the_rest():
+    rows = [question(80, 40), question(81, 60), question(82, 50), question(83, 70)]
+    result = csi.split_stale(csi.plan(rows, now=NOW), max_stale=2, reader=reader())
+    assert [r["number"] for r in result["close"]["stale_question"]] == [83, 81], (
+        "the budget must be spent oldest-first, not on whatever the API listed first")
+    assert [r["number"] for r in result["over_cap"]] == [82, 80]
+    assert result["total"] == 2 and result["stale_checked"] == 4
+
+    text = csi.format_plan(result)
+    assert "候选 4 条" in text, "the plan must say how many candidates were examined"
+    assert "这次关 2 条" in text and "超额度跳过 2 条" in text
+    assert "#82" in text and "#80" in text, "rows over the cap are named, not just counted"
+
+
+def test_two_eligible_rows_and_no_cap_hit_say_so_without_naming_a_skip():
+    rows = [question(84, 40), question(85, 60)]
+    result = csi.split_stale(csi.plan(rows, now=NOW), max_stale=40, reader=reader())
+    text = csi.format_plan(result)
+    assert [r["number"] for r in result["close"]["stale_question"]] == [85, 84]
+    assert "超额度跳过 0 条" in text and result["over_cap"] == []
+
+
+def test_max_stale_zero_closes_nothing_and_says_why():
+    result = csi.split_stale(csi.plan([question(86, 45)], now=NOW), max_stale=0, reader=reader())
+    assert result["total"] == 0
+    assert [r["number"] for r in result["over_cap"]] == [86]
+
+
+def test_the_closing_comment_promises_the_digest_still_tracks_it():
+    """The comment is the only thing the reporter reads; it must carry the argument for why this is
+    not a rejection (the D1 `pending` population from #6504, the living digest #2284)."""
+    comment_text = csi.RULES["stale_question"][1]
+    assert "#2284" in comment_text and "#6504" in comment_text
+    assert "not" in comment_text and "answer" in comment_text
+
+
+# ── the CLI: reads on a dry run, writes only with `--apply` ──────────────────────────────────
+
+def test_a_stale_dry_run_reads_threads_and_writes_nothing(monkeypatch, capsys):
+    calls: list[tuple] = []
+
+    class Proc:
+        returncode = 0
+        stdout = "[]"
+        stderr = ""
+
+    monkeypatch.setattr(csi, "fetch_open", lambda: [question(90, 45), question(91, 45)])
+    monkeypatch.setattr(csi, "_gh", lambda *a: calls.append(a) or Proc())
+    assert csi.main([]) == 0
+    out = capsys.readouterr().out
+    assert "would close     : 2" in out
+    assert "dry run" in out
+    writes = [a for a in calls if "-X" in a or "-f" in a]
+    assert writes == [], f"a dry run must never write: {writes}"
+
+
+def test_an_offline_jsonl_run_does_not_claim_a_stale_question_is_closable(tmp_path, capsys):
+    """`--jsonl` reads no threads, so 'no reply' is unknown — not 'nobody replied'."""
+    path = _write(tmp_path, [question(92, 45)])
+    assert csi.main(["--jsonl", str(path), "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["total"] == 0
+    assert [r["number"] for r in payload["unreadable"]] == [92]
+
+
+def test_max_stale_must_be_a_non_negative_integer():
+    with pytest.raises(SystemExit):
+        csi.main(["--max-stale", "-1"])

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Close intake issues that have **no remaining work**, by three named rules.
+"""Close intake issues that have **no remaining work**, by four named rules.
 
 Why this exists (2026-12-06)
 ----------------------------
@@ -15,7 +15,7 @@ reads *closed* issues carrying the `answered` label (its docstring says so, and
 that was never closed is an answer the reporter will **never receive**, even though the maintainer
 already wrote it. Those are not tombstones being tidied for a grade; they are stuck mail.
 
-The three rules, and why each has no judgement left in it
+The four rules, and why each has no judgement left in it
 ---------------------------------------------------------
 1. **`auto-rejected`** — the converter already decided it cannot become a lesson. Nothing is
    pending; the issue records a decision that was made.
@@ -24,6 +24,31 @@ The three rules, and why each has no judgement left in it
    2026-12-06, 9 of the 28 issues carrying it have **no comment from anyone but the triage bot**, so
    closing on the label would deliver nothing and close a question nobody answered. The verify step
    below refuses those and names them, because a label without an answer is its own defect.
+3. **`stale_question`** — an open `[Question]` titled issue, created **more than 30 days** ago, with
+   **no comment from anyone but a bot** (the rule is written as "no non-bot comment at all", so a
+   bystander's remark counts as a reply and blocks it — closing a thread someone engaged with is not
+   this rule's business), and carrying none of `NEVER_CLOSE`. The bound is `--max-stale` (default
+   **40** per run, oldest first): closing several hundred issues in one sweep is an unreviewable
+   blast radius, and an ignored question is not improved by being closed the day the rule ships.
+
+   **Why closing is safe** (this is the whole argument, so it is in the docstring and not in a
+   commit message). Until 2026-12-08 the question digest #2284 drew its population from the **open**
+   issue list, so closing an unanswered question deleted it from the only list tracking it. #6504
+   changed the population to the **D1 `questions` rows with `status='pending'`**, each rendered with
+   its own `open`/`closed` mark. A closed-but-unanswered question therefore keeps its row and keeps
+   appearing in the digest until someone answers it; the close only removes it from the *open* list.
+   Measured on the first live run after #6504: `501 pending in D1 (432 still open)`.
+
+   **Precedent:** on 2026-12-09 this was done by hand for **29** issues (the same criterion, the
+   same closing comment now in `RULES`). Automating it is what keeps that number from
+   re-accumulating at ~10 issues a week — and without a rule, the 30-day boundary refills the pile
+   every day while nobody owns the closing, which is the definition of a three-way-neglected backlog.
+
+   This rule is *not* the `needs-info` timeout that was removed before merge (below): that one keyed
+   off a label whose own timestamp this script cannot see, so a label applied yesterday to an
+   October issue would fire immediately. Here the clock is the issue's **own creation time**, and
+   the condition is "nobody ever replied" — so a maintainer asking for details yesterday is itself
+   a reply, and the issue is refused.
 A fourth rule was drafted and **removed before merge**: close `needs-info` after N days of silence.
 The reason it is not here is that the only clock this script can see is the issue's `created_at`, and
 a label applied last week to an issue opened in October would fire immediately — a 2026-12-06 review
@@ -43,7 +68,13 @@ Usage
     python3 scripts/close_settled_intakes.py                     # dry run (default) — prints the plan
     python3 scripts/close_settled_intakes.py --json              # machine-readable plan
     python3 scripts/close_settled_intakes.py --apply             # close them, with a comment
+    python3 scripts/close_settled_intakes.py --max-stale 10      # spend less of the daily budget
     python3 scripts/close_settled_intakes.py --jsonl rows.json   # offline (tests, review)
+
+The dry-run plan separates three counters that all look like "not closing" but are not the same:
+rows the rule would close, rows the rule selected but the `--max-stale` budget did not reach, and
+rows refused because a human did reply. An offline `--jsonl` run can read no threads, so
+`stale_question` candidates land in "unreadable" rather than being reported as closable.
 
 Exit codes: **0** = a plan was produced (including an empty one); **2** = the issue list could not be
 read. A dry run that cannot list issues must not look like "nothing to close".
@@ -55,7 +86,7 @@ import json
 import os
 import subprocess
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 REPO = os.environ.get("GITHUB_REPOSITORY") or "Ikalus1988/MisakaNet"
 
@@ -81,6 +112,18 @@ PRIVILEGED_ASSOCIATIONS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
 #: Marks the comment this script leaves, so a second run of `--apply` does not stack comments.
 MARKER = "<!-- close-settled-intakes -->"
 
+#: `stale_question`'s two thresholds. The title marker is matched case-insensitively because the
+#: intake bot is the only thing that writes it and it has been observed both ways.
+STALE_QUESTION_DAYS = 30
+STALE_QUESTION_TITLE = "[question]"
+
+#: How many `stale_question` closures one run may do. A cap exists because the failure mode of the
+#: rule is not "closed one wrong issue" but "closed several hundred overnight": the plain
+#: eligibility set (every open `[Question]` older than 30 days) grows by roughly ten a week and had
+#: never been drained, so the first uncapped `--apply` would have been a mass closure nobody
+#: reviewed.
+DEFAULT_MAX_STALE = 40
+
 RULES = {
     "auto-rejected": (
         "The converter has already decided this cannot become a lesson, so nothing is pending here.",
@@ -94,6 +137,23 @@ RULES = {
         "Closed as **answered**. The answer above is now delivered to the reporter through "
         "`misakanet_me_inbox` — that path reads closed issues only, which is why answering alone "
         "was not enough.",
+    ),
+    "stale_question": (
+        "Open `[Question]`, older than 30 days, and nobody — human — has ever replied. "
+        "Closing is safe: the digest renders from the D1 `pending` rows (#6504), not from the open "
+        "state, so the question stays in #2284 until it is answered.",
+        # Near-verbatim the comment used for the 2026-12-09 manual sweep of 29 issues: a reader who
+        # sees this on their own question must not read it as "the maintainers rejected this".
+        "Closing this one so the open list means *live* work again — **not** because the question "
+        "is answered or unwelcome.\n\n"
+        "It stays tracked: the question digest (#2284) is rendered from the D1 `pending` rows, not "
+        "from the open state, so a closed question keeps its row and keeps appearing there until "
+        "someone answers it. That is what #6504 changed, and it is why closing is safe now.\n\n"
+        "If you came here looking for the answer: it is not known yet. If you can answer it, say "
+        "so here and the issue reopens — or answer in #2284.\n\n"
+        "Why close at all: this has been open for over 30 days with no reply from anyone, and an "
+        "open list where unanswered questions sit forever stops telling anyone what is actually "
+        "being worked on.",
     ),
 }
 
@@ -125,7 +185,23 @@ def rule_for(issue: dict, *, now: datetime) -> str | None:
         return "auto-rejected"
     if "answered" in labels:
         return "answered"
+    if _is_stale_question(issue, now=now):
+        # Only a *candidate*: whether anyone ever replied is a fact about the thread, not about the
+        # issue object, so `split_stale` checks that before this row may be closed.
+        return "stale_question"
     return None
+
+
+def _is_stale_question(issue: dict, *, now: datetime) -> bool:
+    """Cheap half of the `stale_question` rule: title + age. Comments are read by `split_stale`."""
+    if STALE_QUESTION_TITLE not in str(issue.get("title") or "").lower():
+        return False
+    created = _parse(issue.get("created_at"))
+    # An unparseable creation time is **not** "old enough": a missing clock must not be read as a
+    # passed deadline. Same direction as every other failure in this file.
+    if created is None:
+        return False
+    return (now - created) > timedelta(days=STALE_QUESTION_DAYS)
 
 
 def plan(issues, *, now: datetime | None = None) -> dict:
@@ -142,7 +218,10 @@ def plan(issues, *, now: datetime | None = None) -> dict:
                 kept_by_guard += 1
             continue
         closed[name].append({"number": int(issue["number"]), "title": str(issue.get("title") or ""),
-                             "body": str(issue.get("body") or "")})
+                             "body": str(issue.get("body") or ""),
+                             # Carried so `split_stale` can order the cap oldest-first without a
+                             # second read; ignored by the other rules.
+                             "created_at": issue.get("created_at")})
     by_rule = {name: sorted(rows, key=lambda r: r["number"]) for name, rows in closed.items() if rows}
     return {
         "examined": sum(1 for issue in issues if not issue.get("pull_request")),
@@ -162,6 +241,24 @@ def format_plan(result: dict) -> str:
         lines += ["", f"{name}  ({len(rows)})  — {RULES[name][0]}"]
         # `#{n:>5}` puts the padding between `#` and the number, which breaks grep-on-a-number.
         lines += [f"  {('#' + str(row['number'])):>6}  {row['title'][:78]}" for row in rows]
+    if result.get("stale_checked"):
+        budget = result.get("max_stale", DEFAULT_MAX_STALE)
+        rows = result["close"].get("stale_question") or []
+        skipped = result.get("over_cap") or []
+        refused = result.get("with_replies") or []
+        unread = result.get("stale_unreadable") or []
+        lines += ["", f"stale_question 候选 {result['stale_checked']} 条 → "
+                       f"这次关 {len(rows)} 条（--max-stale {budget}）/ "
+                       f"超额度跳过 {len(skipped)} 条 / 有非 bot 回复 {len(refused)} 条 / "
+                       f"读不到评论 {len(unread)} 条"]
+        if skipped:
+            lines += ["", f"条件都满足，但这次被 --max-stale {budget} 跳过  ({len(skipped)})"
+                           "  — 按创建时间从老到新排名，剩下这些下次再关",
+                      *[f"  {('#' + str(r['number'])):>6}  {r['title'][:78]}" for r in skipped]]
+        if refused:
+            lines += ["", f"已经有非 bot 回复，不关  ({len(refused)})"
+                           "  — 有人接过的提问不归这条规则管，哪怕只是一个旁观者",
+                      *[f"  {('#' + str(r['number'])):>6}  {r['title'][:78]}" for r in refused]]
     if result.get("unverified"):
         lines += ["", f"标签挂着但没有人类答复  ({len(result['unverified'])})  — 不能关："
                       "关了就是关掉一个没人答的问题",
@@ -172,7 +269,13 @@ def format_plan(result: dict) -> str:
                   *[f"  {('#' + str(r['number'])):>6}  {r['title'][:78]}"
                     for r in result["unreadable"]]]
     if not result["total"]:
-        lines += ["", "没有可关的：三条规则的输入都是空的。这不是失败，是当天没有结清的 issue。"]
+        if result.get("stale_checked"):
+            # The candidate set was *not* empty — saying "no input" here would be the same class of
+            # lie as reporting a failed read as "nobody answered".
+            lines += ["", f"没有可关的：{result['stale_checked']} 条 stale 候选都读过评论，"
+                           "全部有人回过（或读不到），所以一条也不关。"]
+        else:
+            lines += ["", "没有可关的：规则的输入都是空的。这不是失败，是当天没有结清的 issue。"]
     return "\n".join(lines)
 
 
@@ -289,6 +392,72 @@ def split_verified(result: dict) -> dict:
     return updated
 
 
+def has_human_comment(number: int, *, reader=None) -> bool | None:
+    """Did **any non-bot account** comment on this issue? True / False / None (read failed).
+
+    `stale_question` is defined as "no reply from anyone", so this is deliberately wider than
+    `deliverable_answer`'s privileged check: a bystander's "same problem here" is still a reply, and
+    closing a thread somebody engaged with is not what this rule is for. A comment whose author is
+    unknown (deleted account) counts as a human reply for the same reason — the refusal direction.
+
+    The reader is bounded by `_thread_comments` (5 pages), the same bound the delivery path uses. A
+    thread where the first 500 comments are all bot receipts and a human replied after that would be
+    judged reply-free; measured 2026-12-09 the busiest such thread had 55 comments, so this is
+    stated rather than fixed.
+    """
+    rows = (reader or _thread_comments)(number)
+    if rows is None:
+        return None
+    return any(not _is_bot((row.get("user") or {}).get("login")) for row in rows)
+
+
+def split_stale(result: dict, *, max_stale: int = DEFAULT_MAX_STALE,
+                reader=None) -> dict:
+    """Verify `stale_question` candidates against their threads, then spend at most `max_stale`.
+
+    Three ways a candidate leaves the close list, and the plan reports each separately because they
+    look identical from the outside ("nothing was closed"): someone replied (the rule does not
+    apply), the thread could not be read (unknown, not "no reply"), and the daily budget ran out
+    (the rule does apply, this run just did not reach it). Collapsing them into one number is how a
+    script starts reporting a lie.
+    """
+    rows = result["close"].get("stale_question") or []
+    if not rows:
+        return result
+    closable, with_replies, unreadable = [], [], []
+    for row in rows:
+        verdict = has_human_comment(row["number"], reader=reader)
+        if verdict is None:
+            unreadable.append(row)
+        elif verdict:
+            with_replies.append(row)
+        else:
+            closable.append(row)
+    # Oldest first: the cap is a budget, and spending it on the newest questions would leave the
+    # oldest ones — the ones the rule exists for — untouched every run.
+    oldest = datetime.max.replace(tzinfo=UTC)
+    closable.sort(key=lambda r: (_parse(r.get("created_at")) or oldest, r["number"]))
+    selected, over_cap = closable[:max_stale], closable[max_stale:]
+    updated = dict(result)
+    updated["close"] = dict(result["close"])
+    if selected:
+        updated["close"]["stale_question"] = selected
+    else:
+        updated["close"].pop("stale_question", None)
+    updated["over_cap"] = over_cap
+    updated["with_replies"] = with_replies
+    updated["stale_checked"] = len(rows)
+    updated["stale_unreadable"] = unreadable
+    updated["max_stale"] = max_stale
+    # Extend rather than replace: `split_verified` may have already put `answered` rows here, and a
+    # second pass that overwrote them would silently drop a failed read.
+    updated["unreadable"] = list(result.get("unreadable") or []) + unreadable
+    if not updated["unreadable"]:
+        updated.pop("unreadable", None)
+    updated["total"] = sum(len(rows_) for rows_ in updated["close"].values())
+    return updated
+
+
 def _thread_comments(number: int) -> list[dict] | None:
     """Up to 5 pages of an issue's comments — the delivery path's own bound.
 
@@ -347,6 +516,13 @@ def apply_plan(result: dict) -> int:
     return done
 
 
+def _non_negative(value: str) -> int:
+    number = int(value)
+    if number < 0:
+        raise argparse.ArgumentTypeError(f"must be >= 0, got {number}")
+    return number
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         description="Close intake issues that have no remaining work (dry run by default)",
@@ -357,6 +533,9 @@ def main(argv=None) -> int:
     parser.add_argument("--json", action="store_true", help="machine-readable plan")
     parser.add_argument("--jsonl", default=None, metavar="PATH",
                         help="read open issues from a file instead of the API (offline review/tests)")
+    parser.add_argument("--max-stale", type=_non_negative, default=DEFAULT_MAX_STALE, metavar="N",
+                        help="at most N `stale_question` closures per run, oldest first "
+                             f"(default {DEFAULT_MAX_STALE}; 0 closes none)")
     args = parser.parse_args(argv)
 
     try:
@@ -373,11 +552,16 @@ def main(argv=None) -> int:
         return 2
 
     result = plan(issues)
-    if not args.jsonl:
+    if args.jsonl:
+        # Offline: no thread reads at all. A `stale_question` candidate is therefore *unreadable*
+        # rather than closable — printing it as closable would be a claim this run did not check.
+        result = split_stale(result, max_stale=args.max_stale, reader=lambda _n: None)
+    else:
         # Ask the thread, not the label: `extract_answer` is what the delivery path will run, and an
         # `answered` label it cannot answer from is exactly the defect this step surfaces. Reads
         # only — a dry run still writes nothing.
         result = split_verified(result)
+        result = split_stale(result, max_stale=args.max_stale)
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
