@@ -25,6 +25,9 @@ GATE = REPO / ".github" / "workflows" / "issue-quality-gate.yml"
 # point: each contains "ac" in a word, which the old pattern accepted.
 WITH_AC = (
     "## Acceptance Criteria\n- [ ] the export succeeds\n- [ ] the file is not truncated",
+    # `## Acceptance` alone is what a person writes when they are being brief; measured 2026-12-09 on the
+    # 53 open `needs-ac` issues, several carried exactly this heading and the gate called them missing.
+    "## Acceptance\n- [ ] the export succeeds",
     "## 验收标准\n- [ ] 导出成功",
     "## 验收\n- [ ] 通过",
     "## 完成标准\n- [x] 已复核",
@@ -126,7 +129,9 @@ def test_a_report_label_is_exempt_because_it_is_a_report_not_a_spec():
 
     # Every label this repository's own automation opens as a report rather than a spec. Sourced from
     # the workflows that create them, so the list cannot quietly drift from reality.
-    report_labels = {"intake", "mcp-intake", "salvage-digest", "question-digest", "lesson-submission"}
+    report_labels = {"intake", "mcp-intake", "salvage-digest", "question-digest", "lesson-submission",
+                     "dependency-vuln-audit", "architecture", "intake-kind-audit", "heartbeat",
+                     "approval-watch"}
     missing = report_labels - exempt
     assert not missing, (
         f"these report labels are not exempt from `needs-ac`: {sorted(missing)}. A report has no "
@@ -179,3 +184,39 @@ def test_bounty_tasks_are_exempt_because_the_gate_cannot_distinguish_them():
         "`.github/ISSUE_TEMPLATE/ai-bounty-template.md` no longer stamps `bounty`, so this exemption "
         "does not reach the issues it was written for"
     )
+
+
+def test_automation_digests_are_exempt_and_the_broad_labels_are_not():
+    """Scheduled reports are not specs either — but only labels measured to be report-*only*.
+
+    Measured 2026-12-09 on the 53 open `needs-ac` issues: 6 were automation digests (#2416
+    `approval-watch`, #3471 `heartbeat`, #4276/#6095 `architecture`, #5117 `intake-kind-audit`,
+    #6100 `dependency-vuln-audit`) — each one written by a scheduled workflow that closes its own
+    issue when the reading goes green, so no one implements anything and no AC exists to write.
+    Two more were report-shaped but unlabelled (#6516 `[seo-watch]`, #5689 `[d1-cost]`); those
+    workflows open their issue with a title and no label, so a label exemption cannot reach them.
+
+    The two labels that look like they belong in the list are the ones that must not be added:
+    `automated` was on `[Bounty]` #254 and `leaderboard` on the onboarding bounty #646, both real
+    tasks with criteria to write. Exempting either would make the gate silent on work that needs it.
+    """
+    text = GATE.read_text(encoding="utf-8")
+    exempt = _exempt_labels(text)
+
+    digests = {"dependency-vuln-audit", "architecture", "intake-kind-audit", "heartbeat", "approval-watch"}
+    missing = digests - exempt
+    assert not missing, (
+        f"these automation-digest labels are not exempt from `needs-ac`: {sorted(missing)}. A digest "
+        f"is a reading, not a spec: it has no acceptance criteria, and labelling it `needs-ac` fills "
+        f"the tracker with work nobody can do (measured 2026-12-09: 6 of 53 open `needs-ac` issues "
+        f"were digests).\n  currently exempt: {sorted(exempt)}"
+    )
+
+    # `automated` and `leaderboard` are broad: real bounties carried them (#254, #646).
+    for broad_label in ("automated", "leaderboard"):
+        assert broad_label not in exempt, (
+            f"{broad_label!r} is not report-only — `automated` was on `[Bounty]` #254 and "
+            f"`leaderboard` on the onboarding bounty #646 — so exempting it would stop the gate from "
+            f"asking real tasks for acceptance criteria"
+        )
+
