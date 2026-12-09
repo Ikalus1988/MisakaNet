@@ -1073,6 +1073,48 @@ def test_the_workflow_routes_the_payload_decision():
         "issue would be handed back to the human queue the next morning")
 
 
+def test_a_new_intake_is_never_queued_behind_a_human():
+    """2026-12-09 (owner): `needs-human-review` was a parking lot nobody walked.
+
+    The label means "a human must read this". Measured on 2026-12-09, 221 open issues carried it and
+    the owner's ruling was that nobody has the time to process such a queue — intake routing is
+    automated instead, and the stock was cleaned down to the 22 `decision` proposals plus one
+    `auto-approved` lesson candidate that a person genuinely still has to act on.
+
+    Two branches of `Apply labels` therefore had to stop writing it, without changing the policy that
+    a lesson candidate is published by a person:
+
+    * `approve` keeps `auto-approved` (the machine recommendation a maintainer acts on) and stops
+      adding the human queue label;
+    * the fall-through — no decision could be derived from the body — asks the *submitter* for what
+      is missing (`needs-info`) rather than asking a human to read it.
+    """
+    import yaml
+
+    root = Path(__file__).parent.parent
+    workflow = yaml.safe_load(
+        (root / ".github" / "workflows" / "intake-auto-review.yml").read_text(encoding="utf-8"))
+    steps = [step for job in workflow["jobs"].values() for step in job.get("steps", [])]
+    run = next(step for step in steps if step.get("name") == "Apply labels")["run"]
+
+    approve = run.split('if [ "$DECISION" = "approve" ]', 1)[1].split("elif", 1)[0]
+    assert '--add-label "auto-approved"' in approve, (
+        "the extracted block is not the approve path — the test is broken, not the workflow")
+    assert '--add-label "needs-human-review"' not in approve, (
+        "an approved lesson candidate is queued behind a human again; `auto-approved` is the queue a "
+        "maintainer reads, and the policy that a person publishes the lesson is unchanged")
+
+    fall_through = run.rsplit("\nelse", 1)[1]
+    assert '--add-label "needs-info"' in fall_through, (
+        "an unclassified intake is not routed anywhere — extracted the wrong block, or the routing "
+        "was dropped")
+    assert 'gh label create needs-info' in fall_through, (
+        "the label is added without the defensive create: `--add-label` on an unknown label fails "
+        "the step, and this job must not depend on a one-time console action")
+    assert '--add-label "needs-human-review"' not in fall_through, (
+        "the fall-through still parks the issue in the queue nobody walks")
+
+
 # === The completeness floor (2026-11-16) ===
 # A submission can carry all four fields and still score low, because most of the score is shape. Routing
 # it to `reject` means `auto-rejected` + the salvage sweep, which hands it back to `needs-human-review`

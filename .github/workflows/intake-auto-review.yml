@@ -264,10 +264,18 @@ jobs:
           # maintainer must still review the issue body and merge any lesson
           # PR manually. This closes the anonymous issue → published-lesson
           # poisoning chain (issue body is attacker-controlled).
+          #
+          # `auto-approved` alone, no `needs-human-review` (2026-12-09, owner). The latter is this
+          # repository's parking lot for "a human must look at this", and the owner's ruling is that
+          # nobody has the time to walk it; intake routing is automated instead. The policy above is
+          # unchanged — a lesson candidate is still published by a person, and `auto-approved` is the
+          # machine recommendation that a person acts on. Nothing is lost by dropping the second
+          # label: the lesson queue a maintainer actually reads is keyed on `auto-approved`, while
+          # `needs-human-review` only grew a queue nobody processed (221 open on the label audit of
+          # 2026-12-09, 23 after the cleanup).
           if [ "$DECISION" = "approve" ]; then
             gh issue edit $ISSUE_NUMBER --repo ${{ github.repository }} \
-              --add-label "auto-approved" \
-              --add-label "needs-human-review"
+              --add-label "auto-approved"
           elif [ "$DECISION" = "reject" ]; then
             gh issue edit $ISSUE_NUMBER --repo ${{ github.repository }} \
               --add-label "auto-rejected" \
@@ -308,6 +316,19 @@ jobs:
               --remove-label "needs-salvage" \
               --remove-label "auto-rejected" 2>/dev/null || true
           else
+            # No decision could be derived from the body — the honest next step is more information
+            # from the submitter, not a human reading the issue (2026-12-09, owner). `needs-info` has
+            # exactly that meaning here (the submitter owes a Root Cause / an error / a version), and
+            # `scripts/close_settled_intakes.py` carries no rule for it — a `needs-info` timeout was
+            # drafted and removed before merge — so the issue waits for its author rather than in a
+            # queue nobody walks.
+            #
+            # `needs-info` is created defensively for the reason `needs-answer` is: `--add-label` on
+            # an unknown label fails the step, and this job must not depend on a one-time console
+            # action.
+            gh label create needs-info \
+              --description "Waiting for the submitter to supply what the report is missing" \
+              --color "FBCA04" 2>/dev/null || true
             gh issue edit $ISSUE_NUMBER --repo ${{ github.repository }} \
-              --add-label "needs-human-review"
+              --add-label "needs-info"
           fi
