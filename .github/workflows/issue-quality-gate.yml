@@ -73,7 +73,22 @@ jobs:
               // Verification, has no checkbox list, and asks nobody to implement anything — the
               // report, not a spec. Measured 2026-10-13: 28 of 28 open `lesson-submission` issues
               // carried `needs-ac`, which is the phantom-AC failure this array exists to prevent.
-              ['intake', 'mcp-intake', 'salvage-digest', 'question-digest', 'lesson-submission', 'bounty']
+              //
+              // Automation *digests* are the same class: a scheduled workflow writes its finding into
+              // one issue and closes it when the reading goes green, so there is nobody to implement
+              // anything and no acceptance criteria to hold. Measured 2026-12-09: 6 of the 53 open
+              // `needs-ac` issues were these digests (#2416, #3471, #4276, #5117, #6095, #6100).
+              //
+              // The exemption is by label, and only by labels measured to be report-*only*:
+              // `automated` is deliberately absent (`[Bounty]` #254 carries it) and so is
+              // `leaderboard` (#646, a real onboarding bounty, carried it) — exempting either would
+              // stop the gate from ever asking a task for criteria. `[seo-watch]` (#6516) and
+              // `[d1-cost]` (#5689) reports carry no label at all, because `seo-watch.yml` and
+              // `d1-cost.yml` create their issue with a title and nothing else, so they keep
+              // collecting `needs-ac` until those workflows label what they open.
+              ['intake', 'mcp-intake', 'salvage-digest', 'question-digest', 'lesson-submission',
+                'bounty', 'dependency-vuln-audit', 'architecture', 'intake-kind-audit', 'heartbeat',
+                'approval-watch']
                 .includes(typeof l === 'string' ? l : l.name));
             const satisfied = HAS_AC && HAS_CHECKBOX;
             if (isIntake) {
