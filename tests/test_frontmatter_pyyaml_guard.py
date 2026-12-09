@@ -48,6 +48,8 @@ from types import ModuleType
 
 import pytest
 
+from misakanet.lesson_index import EXCLUDED_LESSON_FILES
+
 REPO = Path(__file__).resolve().parent.parent
 WORKFLOWS = sorted((REPO / ".github" / "workflows").glob("*.yml"))
 LESSONS = REPO / "lessons"
@@ -157,23 +159,84 @@ def test_yaml_frontmatter_lesson_parses_to_its_metadata(tmp_path, parse_frontmat
     assert fm["domain"] != lesson.parent.name
 
 
-def test_real_yaml_frontmatter_lesson_parses_to_its_metadata(parse_frontmatter):
-    """Same assertion against a file that actually ships in lessons/."""
-    lesson, raw = _first_yaml_lesson_with_domain()
+def test_escaped_quotes_and_windows_paths_round_trip(parse_frontmatter):
+    """The two scalar shapes `intake_lesson_to_file.yq()` is contracted to produce.
 
-    fm = parse_frontmatter(lesson.read_text(encoding="utf-8", errors="replace"))
+    `scripts/intake_lesson_to_file.py` writes every value through `yq()`, which escapes `\\` and
+    `"`: an unescaped backslash (`verify: "E:\\Deepseek\\..."`) makes YAML read `\\D` as an
+    unknown escape and drops the whole frontmatter, and an unescaped `"` closes the scalar early.
+    Both shapes are in the corpus today (the Windows-path one from a real regression). The
+    parser has to return the *unescaped* text — a quote inside a title is a character in the
+    title, not a delimiter.
+    """
+    body = '''---
+title: "3DEXPERIENCE（CATIA V6）里找不到 \\"点选不了\\" 的元素"
+domain: "mcp"
+verify: "E:\\\\Deepseek\\\\logs"
+tags:
+  - "catia"
+---
 
-    # Read the two scalars out of the block without a YAML parser (a regex on
-    # the frontmatter is deliberately independent of the parser under test).
-    expected_title = re.search(r"^title:[ \t]*(.+)$", raw, re.M).group(1).strip().strip("'\"")
-    expected_domain = re.search(r"^domain:[ \t]*(.+)$", raw, re.M).group(1).strip().strip("'\"")
+## Problem
 
-    assert fm["title"] == expected_title, f"{lesson.name}: title fell back to the slug"
-    assert fm["domain"] == expected_domain, f"{lesson.name}: domain fell back to the directory"
-    assert fm["tags"], f"{lesson.name}: tags were dropped"
-    # The file was chosen precisely because both fallbacks would be visible.
-    assert fm["title"] != lesson.stem
-    assert fm["domain"] != lesson.parent.name
+Something.
+'''
+
+    fm = parse_frontmatter(body)
+
+    assert fm["title"] == '3DEXPERIENCE（CATIA V6）里找不到 "点选不了" 的元素'
+    assert fm["domain"] == "mcp"
+    assert fm["verify"] == "E:\\Deepseek\\logs"
+    assert fm["tags"] == ["catia"]
+
+
+def test_no_yaml_lesson_is_indexed_with_slug_or_dir_metadata(parse_frontmatter):
+    """Every YAML-frontmatter lesson in the corpus, not just one sampled file.
+
+    The previous version asserted exact parsed text against one lesson chosen by scanning — and
+    that sample is platform-dependent, because `sorted(Path.rglob())` compares paths with
+    `PurePath._str_normcase`, which lowercases on Windows and does not on Linux. On 2026-12-09 the
+    2026-12-09 intake batch added a lesson whose title contains an escaped `\\"`: on Windows that
+    file sorted first, the regex reading the scalar kept the backslashes PyYAML had removed, and the
+    test failed; on Linux another file sorted first and the same lesson was never looked at. A gate
+    whose verdict depends on filesystem ordering is not a gate.
+
+    The invariant worth holding over the whole corpus is the bug's actual shape: never indexed with
+    the *fallback* metadata — the file stem as title, the directory as domain. Exact-text
+    comparison stays in the synthetic tests above, where the fixture decides the context instead
+    of the filesystem (and where YAML folding and escaping are the thing under test, not a
+    hand-rolled regex racing a parser).
+    """
+    offenders = []
+    scanned = 0
+
+    for path in sorted(LESSONS.rglob("*.md")):
+        if path.name in EXCLUDED_LESSON_FILES or path.name.startswith("."):
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if not text.startswith("---"):
+            continue
+        end = text.find("\n---", 4)
+        if end == -1:
+            continue
+        raw = text[4:end].strip()
+        if not raw or raw.startswith("{"):
+            continue
+        scanned += 1
+
+        fm = parse_frontmatter(text)
+        if fm.get("title", path.stem) == path.stem:
+            offenders.append(f"{path}: title fell back to the file stem")
+        if fm.get("domain", path.parent.name) == path.parent.name:
+            offenders.append(f"{path}: domain fell back to the directory")
+        if re.search(r"^tags:", raw, re.M) and not fm.get("tags"):
+            offenders.append(f"{path}: tags were dropped")
+
+    # A scan that read nothing reports no offenders, which is the same output as a corpus that is
+    # clean — "/tmp is empty because `find -maxdepth 0` found nothing" is the failure this guard
+    # exists to avoid repeating.
+    assert scanned > 100, f"only {scanned} YAML-frontmatter lessons scanned — this scan is broken"
+    assert not offenders, "lessons indexed with fallback metadata:\n  " + "\n  ".join(offenders)
 
 
 def test_yaml_frontmatter_without_pyyaml_raises(pyyaml_missing, parse_frontmatter):
@@ -197,39 +260,6 @@ def test_no_frontmatter_still_returns_empty_without_pyyaml(pyyaml_missing, parse
     """Unchanged behaviour: no frontmatter block at all is still an empty dict."""
     assert parse_frontmatter("# Just a heading\n\nSome content.\n") == {}
     assert parse_frontmatter("---\nnever closed\n") == {}
-
-
-def _first_yaml_lesson_with_domain() -> tuple[Path, str]:
-    """A YAML-frontmatter lesson whose metadata the fallbacks would visibly break.
-
-    Chosen by scanning rather than hardcoded, so the test survives the lesson
-    being renamed, retitled or deleted — it only requires that *some* lesson
-    still exercises the case (and says so loudly if none does).
-    """
-    from misakanet.lesson_index import EXCLUDED_LESSON_FILES
-
-    for path in sorted(LESSONS.rglob("*.md")):
-        if path.name in EXCLUDED_LESSON_FILES or path.name.startswith("."):
-            continue
-        text = path.read_text(encoding="utf-8", errors="replace")
-        if not text.startswith("---"):
-            continue
-        end = text.find("\n---", 4)
-        if end == -1:
-            continue
-        raw = text[4:end].strip()
-        if not raw or raw.startswith("{"):
-            continue
-        if not re.search(r"^title:", raw, re.M) or not re.search(r"^domain:", raw, re.M):
-            continue
-        if not re.search(r"^tags:", raw, re.M):
-            continue
-        title = re.search(r"^title:[ \t]*(.+)$", raw, re.M).group(1).strip().strip("'\"")
-        domain = re.search(r"^domain:[ \t]*(.+)$", raw, re.M).group(1).strip().strip("'\"")
-        if title != path.stem and domain != path.parent.name:
-            return path, raw
-    pytest.fail("no YAML-frontmatter lesson with title/domain/tags left in lessons/ — "
-                "either the corpus changed format or this scan is broken")
 
 
 # ── 2. the workflows that run those parsers ───────────────────────────────────
