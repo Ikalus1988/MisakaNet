@@ -44,6 +44,21 @@ jobs:
         with:
           python-version: "3.12"
 
+      # The rule the 2026-12-09 backlog account asked for, wired so it is not "nobody's job": closing an
+      # answered question *is* what delivers the answer (`sync_answered_questions` only reads closed
+      # issues), and a `[Question]` older than 30 days with no human reply stays tracked in the digest —
+      # which is rendered from the D1 `pending` rows, not from the open state (#6504). Both are capped at
+      # 40 per run: a few hundred closures in one step is an blast radius nobody can review.
+      #
+      # `--apply` on purpose. Without it the rule reports and the pile refills; the dry run stays available
+      # as a manual invocation, which is also where a human reads what it would do before raising the cap.
+      - name: Close delivered answers and stale questions (capped)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 scripts/close_settled_intakes.py --apply --max-stale 40
+
       - name: Triage the open questions
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
