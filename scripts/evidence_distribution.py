@@ -148,7 +148,12 @@ def main() -> int:
         if after == before:
             print(f"unchanged: {target} already carries the current table")
             return 0
-        target.write_text(after, encoding="utf-8")
+        # Bytes, not text mode: `write_text` translates `\n` to `\r\n` on Windows, so regenerating
+        # the table on that platform rewrote all 165 lines of the file and tripped
+        # `tests/test_tracked_text_files_are_lf.py` — a 330-line diff for a 5-line change
+        # (measured 2026-12-09). The read side is `read_text`, which normalises the other direction,
+        # so `after` is LF already.
+        target.write_bytes(after.encode("utf-8"))
         print(f"wrote: {target}")
         return 0
 
