@@ -94,12 +94,17 @@ jobs:
       # The histogram is the point of this step: "converted 0" alone does not say whether the form is
       # still not asking, or whether the queue is simply empty. It goes into the job summary so the
       # answer is readable without opening a log.
+      # `--label-unconvertible` is the half that was missing until 2026-12-09: the batch reached a
+      # verdict ("105 missing Root Cause"), printed it, and forgot it — the issues stayed open with no
+      # clock and the next run reached the same verdict. The label is the state (`needs-salvage`), and
+      # `close_settled_intakes.salvage_expired` closes it 30 days later if nobody fixes the shape.
+      # No comments: the verdict belongs on the issue, not in 150 notifications.
       - name: Convert what the converter can read
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          python3 scripts/convert_intake_batch.py --write | tee /tmp/batch-report.txt
+          python3 scripts/convert_intake_batch.py --write --label-unconvertible | tee /tmp/batch-report.txt
           {
             echo "### Intake batch"
             echo '```'

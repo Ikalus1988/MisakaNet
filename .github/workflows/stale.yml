@@ -39,9 +39,14 @@ jobs:
           days-before-pr-close: -1
 
           # Issue settings
+          # Two promises, and they must not contradict: being *quiet* never closes an issue (this
+          # workflow only labels), but an issue that **only its reporter can unblock** has a 30-day
+          # window and is then closed by `close_settled_intakes.needs_info_expired` — with a comment
+          # naming what was asked and how to reopen. Owner's ruling, 2026-12-09: a parked issue reads
+          # as "nobody is working on this", which costs more than the reopen does.
           stale-issue-message: |
-            This issue has been inactive for 30 days. It is still open — an issue here is not closed for being
-            quiet, and the backlog is worked through when someone has the context to act on it.
+            This issue has been inactive for 30 days. It is still open — being quiet never closes an issue
+            here. (An issue waiting on *you* is the one exception, and it says so on its own thread.)
           stale-issue-label: stale
           days-before-issue-stale: 30
           days-before-issue-close: -1

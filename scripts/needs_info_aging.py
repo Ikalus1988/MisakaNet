@@ -7,12 +7,15 @@ On 2026-12-09 an intake policy ruling
 (`memory/neon-rulings/2026-12-09-needs-info-timeout-dsh.md`, cited the way the handoffs cite these)
 settled two things:
 
-1. **No automatic timeout.** `needs-info` means "the report is complete as a report and impossible as
-   a lesson until its author adds `## Root Cause`"; the issue waits for its author, and this
-   repository does not close an issue for being quiet — `.github/workflows/stale.yml` says so in
-   words (`days-before-issue-close: -1`, "an issue here is not closed for being quiet"), and
-   `intake-auto-review.yml` records that a `needs-info` timeout was "drafted and removed before
-   merge".
+1. **No automatic timeout — superseded later the same day.** The original ruling was that
+   `needs-info` waits for its author indefinitely: the report is complete as a report and impossible
+   as a lesson until the author adds `## Root Cause`, and this repository does not close an issue for
+   being quiet (`.github/workflows/stale.yml`: `days-before-issue-close: -1`).
+   **On 2026-12-09 the owner reversed that half**: an issue that only its reporter can unblock is not
+   "waiting", it is *parked*, and parked issues are what a visitor reads as a backlog nobody works.
+   `close_settled_intakes.needs_info_expired` now closes it 30 days after the **label** was applied,
+   with a comment that says what was asked and how to reopen. This script keeps its old job — it is
+   still read-only, and it is now the surface that shows the window filling up.
 2. **But the wait must be visible.** At the time of the ruling, 132 open issues carried `needs-info`
    and appeared on **no surface at all**: `scripts/close_settled_intakes.py` matches none of its
    three rules for them and `needs-info` is not in its `NEVER_CLOSE` list either, so `plan()` skips
