@@ -100,8 +100,12 @@ NEVER_CLOSE = frozenset({
     # standing call for reports (#6077), a tracking page (#1886). It was missing here, so an
     # `answered` or `auto-rejected` issue carrying it was still closeable — and #6077 itself was
     # closed on 2026-12-05 by a sweep. The label is enforced twice now: this set, and
-    # `.github/workflows/keep-issues-open.yml`, which reopens anything that closed one anyway
-    # (a guarantee that only depends on closers behaving has one failure point per closer).
+    # `.github/workflows/protect-pinned-issues.yml` (every 6 hours, plus on `closed`), which runs
+    # `scripts/keep_issues_open.py --apply` and reopens anything a closer closed anyway — a
+    # guarantee that only depends on closers behaving has one failure point per closer.
+    # (This comment used to name `.github/workflows/keep-issues-open.yml`, which does not exist;
+    # found 2026-12-09 while adding the salvage window. A comment that points at a missing file is
+    # worse than no comment: it reads as an implemented safeguard.)
     "keep",
 })
 
