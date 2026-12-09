@@ -35,10 +35,23 @@ jobs:
             --json number,title,labels,createdAt \
             --limit 50)
 
-          if [ "$ISSUES" = "[]" ] || [ -z "$ISSUES" ]; then
-            echo "No rejected issues found."
-            exit 0
-          fi
+          # Two labels are written every day and read by nothing else, so they are listed in the
+          # digest rather than left in a dashboard nobody opens: `needs-injection-review` is set by
+          # the intake worker when the injection scan flags an intake, and `ready-to-close` by the
+          # receipt step at the bottom of this job. Both files are read below by
+          # scripts/intake_label_readers.py — and because that script is called unconditionally, an
+          # empty backlog renders `none` instead of making the section vanish.
+          gh issue list --repo ${{ github.repository }} \
+            --label "needs-injection-review" \
+            --state open \
+            --json number,title,createdAt \
+            --limit 100 > /tmp/needs_injection_review.json
+
+          gh issue list --repo ${{ github.repository }} \
+            --label "ready-to-close" \
+            --state open \
+            --json number,title,createdAt \
+            --limit 100 > /tmp/ready_to_close.json
 
           # Generate markdown digest
           DIGEST="# 📋 Intake Salvage Digest\n\n"
@@ -51,8 +64,12 @@ jobs:
           DIGEST+="| Issue | Title | Created | Action |\n"
           DIGEST+="|-------|-------|---------|--------|\n"
 
-          # Parse issues
-          echo "$ISSUES" | python3 -c "
+          # Parse issues. An empty queue is rendered as `none`, not skipped: a digest that posts
+          # nothing on a clean day is indistinguishable from a digest that silently failed.
+          if [ "$ISSUES" = "[]" ] || [ -z "$ISSUES" ]; then
+            DIGEST+='none — no open issue carries `auto-rejected` right now.\n\n'
+          else
+            echo "$ISSUES" | python3 -c "
           import sys, json
           issues = json.load(sys.stdin)
           for issue in issues:
@@ -62,7 +79,15 @@ jobs:
               print(f'| #{num} | {title} | {created} | [Review](https://github.com/Ikalus1988/MisakaNet/issues/{num}) |')
           " >> /tmp/digest_table.txt
 
-          DIGEST+=$(cat /tmp/digest_table.txt)
+            DIGEST+=$(cat /tmp/digest_table.txt)
+            DIGEST+="\n\n"
+          fi
+
+          # The two labels with no other reader. A non-zero exit here (missing input file, bad
+          # JSON) fails the step rather than printing `none` for a listing that never happened.
+          DIGEST+=$(python3 scripts/intake_label_readers.py \
+            --injection-file /tmp/needs_injection_review.json \
+            --ready-file /tmp/ready_to_close.json)
           DIGEST+="\n\n## Salvage Actions\n\n"
           DIGEST+="For each rejected issue, you can:\n"
           DIGEST+="1. **Improve** — Add missing content and re-submit\n"

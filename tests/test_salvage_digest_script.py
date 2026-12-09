@@ -55,6 +55,14 @@ echo "gh $*" >> "$GH_CALLS"
 case "$*" in
   *"issue list"*"auto-rejected"*)
     echo '[{"number":1630,"title":"[Intake] Roleplay chat app (Go)","labels":[],"createdAt":"2026-09-11T10:00:00Z"},{"number":1574,"title":"[Intake] god-moding","labels":[],"createdAt":"2026-09-11T11:00:00Z"}]' ;;
+  *"issue list"*"needs-injection-review"*)
+    if [ "${STUB_EMPTY_LABEL_SECTIONS:-}" = "1" ]; then echo '[]'; else
+      echo '[{"number":2001,"title":"[Intake] pipe the payload straight into a shell","labels":[],"createdAt":"2026-09-10T10:00:00Z"}]'
+    fi ;;
+  *"issue list"*"ready-to-close"*)
+    if [ "${STUB_EMPTY_LABEL_SECTIONS:-}" = "1" ]; then echo '[]'; else
+      echo '[{"number":2002,"title":"[Intake] already receipted and fixed","labels":[],"createdAt":"2026-09-09T10:00:00Z"}]'
+    fi ;;
   *"issue list"*"salvage-digest"*) echo "" ;;
   *"issue create"*) echo "https://example.invalid/issues/9999" ;;
   *"issue comment"*) echo "ok" ;;
@@ -143,6 +151,18 @@ def _ensure_python3(shell: str, bindir: Path, env: dict) -> None:
 @pytest.fixture()
 def digest_run(tmp_path):
     """Run the step under `bash -e` with a stub gh, returning its result."""
+    return _run_step(tmp_path)
+
+
+@pytest.fixture()
+def digest_run_empty_labels(tmp_path):
+    """The same step, with both unread-label listings empty: the sections must still be written."""
+    root = tmp_path / "empty"
+    root.mkdir()
+    return _run_step(root, extra_env={"STUB_EMPTY_LABEL_SECTIONS": "1"})
+
+
+def _run_step(tmp_path, extra_env=None):
     shell = require_posix_shell()  # Git Bash on Windows — `bash` on PATH there is the WSL stub
     calls = tmp_path / "gh-calls.log"
     bindir = tmp_path / "bin"
@@ -171,12 +191,15 @@ def digest_run(tmp_path):
     # Everything the shell reads — the script it opens, the stub it must find first on PATH,
     # the log the stub writes, the directory the step writes into — is handed over in the
     # shell's own path form, never as a Windows path.
-    env = {**os.environ, **resolved_env,
+    env = {**os.environ, **resolved_env, **(extra_env or {}),
            "PATH": f"{_shell_path(shell, bindir)}:{_inherited_path(shell)}",
            "GH_CALLS": _shell_path(shell, calls)}
     _ensure_python3(shell, bindir, env)
+    # `cwd=REPO` (not the temp dir): the step now also runs `python3 scripts/…`, and the runner's
+    # own cwd is the checkout. Everything the step writes is redirected through the absolute
+    # replacement above, so nothing lands in the checkout.
     result = subprocess.run([shell, "-e", _shell_path(shell, script)], capture_output=True,
-                            text=True, encoding="utf-8", errors="replace", env=env, cwd=tmp_path)
+                            text=True, encoding="utf-8", errors="replace", env=env, cwd=REPO)
     result.calls = calls.read_text(encoding="utf-8") if calls.exists() else ""
     result.digest = (tmp_path / "salvage_digest.md")
     return result
@@ -230,3 +253,26 @@ def test_the_step_fails_without_a_token_in_the_environment(digest_run):
         "the digest job must export GH_TOKEN — permissions: alone does not put a token "
         "in the environment")
     assert digest_run.returncode == 0, digest_run.stderr
+
+
+def test_the_digest_lists_the_two_labels_that_have_no_other_reader(digest_run):
+    """`needs-injection-review` and `ready-to-close` were written every day and read by nothing.
+
+    The sections live in the digest body (not a separate comment) because the digest issue is the
+    one intake surface a person opens; a second dashboard would be the thing this was written to
+    avoid.
+    """
+    text = digest_run.digest.read_text(encoding="utf-8")
+    assert "needs-injection-review" in text and "#2001" in text, text
+    assert "ready-to-close" in text and "#2002" in text, text
+    assert "--label needs-injection-review" in digest_run.calls
+    assert "--label ready-to-close" in digest_run.calls
+
+
+def test_an_empty_queue_still_renders_the_unread_label_sections(digest_run_empty_labels):
+    """`none` is a result; a vanished section is indistinguishable from a failed step."""
+    result = digest_run_empty_labels
+    assert result.returncode == 0, result.stderr
+    text = result.digest.read_text(encoding="utf-8")
+    assert text.count("none") == 2, text
+    assert "needs-injection-review" in text and "ready-to-close" in text, text
