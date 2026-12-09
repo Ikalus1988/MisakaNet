@@ -153,6 +153,93 @@
 .footer a { color: var(--accent); text-decoration: none; }
 .footer a:hover { text-decoration: underline; }
 .site-links { margin: 0 0 var(--sp-2); }
+
+/* ── Buttons: three weights, one geometry（美工评审，2026-12-09）──────────────
+   Three actions on the site were drawn three ways — the hero's GitHub link was
+   filled cyan, the footer's Star link was a cyan wash, and the drawer's ☰ 网络 was
+   a bordered chip — with three paddings and two radii. A reader reads that as
+   three different products. The rule is: **one primary action per screen**, and
+   everything else is a ghost. The geometry lives here so a page cannot re-decide
+   the padding, which is exactly how the three spellings appeared. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-4);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+}
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--bg-0); }
+.btn--primary:hover, .btn--primary:focus-visible { background: var(--accent); filter: brightness(1.08); }
+.btn--ghost { background: transparent; border-color: var(--line); color: var(--fg-1); }
+.btn--ghost:hover, .btn--ghost:focus-visible { border-color: var(--line-strong); color: var(--accent); }
+
+/* ── Section shell: a centered column, and the reason it exists ───────────────
+   `.section` had no rule at all, so the "browse by topic" block rendered as bare
+   `<ul>` children of the body: browser-default blue (#0000EE), underlined, hard
+   against the left edge and with each count glued to its name ("Security17
+   entries"). A class that matches nothing fails silently — the block still
+   rendered, just wrong (same failure as `.qs-cmd` in 2026-10-02). */
+.section {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: var(--sp-6) var(--sp-4);
+  box-sizing: border-box;
+}
+
+/* Pills, not a wall of text: the count is a muted badge, never inline prose, so
+   the eye can scan names and stop at the numbers it cares about. */
+.browse-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-2);
+  margin: var(--sp-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.browse-topics li { margin: 0; }
+.browse-topics a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 6px var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--bg-1);
+  color: var(--accent);
+  font-size: var(--fs-2xs);
+  text-decoration: none;
+}
+.browse-topics a:hover, .browse-topics a:focus-visible { background: var(--bg-2); border-color: var(--line-strong); }
+.browse-topics .n { color: var(--fg-3); font-size: var(--fs-3xs); font-variant-numeric: tabular-nums; }
+.browse-more { margin-top: var(--sp-4); }
+.browse-more > summary {
+  cursor: pointer;
+  color: var(--fg-2);
+  font-size: var(--fs-2xs);
+  padding: var(--sp-2) 0;
+}
+.browse-more > summary:hover { color: var(--accent); }
+.browse-lessons { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-4) 0 0; padding: 0; list-style: none; }
+.browse-lessons li { margin: 0; max-width: 100%; }
+.browse-lessons a {
+  display: inline-block;
+  padding: 4px var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+  color: var(--fg-1);
+  font-size: var(--fs-2xs);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.browse-lessons a:hover, .browse-lessons a:focus-visible { color: var(--accent); border-color: var(--line-strong); }
 </style>
 <!-- design-tokens:end -->
 <style>
@@ -282,22 +369,66 @@
        invisible to it). Do not edit between the markers; the generator rewrites them. -->
   <!-- browse-by-topic:start -->
   <section class="section" aria-labelledby="browse-heading">
-    <h2 id="browse-heading" data-i18n="browseByTopic">Browse by topic</h2>
+    <h2 id="browse-heading" data-i18n="browseByTopic">按主题浏览</h2>
     <ul class="browse-topics">
-    <li translate="no"><a href="/topics/security/">Security</a><span class="n">17 entries</span></li>
-    <li translate="no"><a href="/topics/testing/">Testing</a><span class="n">23 entries</span></li>
-    <li translate="no"><a href="/topics/api/">Api</a><span class="n">8 entries</span></li>
-    <li translate="no"><a href="/topics/devops/">Devops</a><span class="n">212 entries</span></li>
-    <li translate="no"><a href="/topics/agent-network/">Agent-Network</a><span class="n">3 entries</span></li>
-    <li translate="no"><a href="/topics/dsh/">Dsh</a><span class="n">93 entries</span></li>
-    <li translate="no"><a href="/topics/fanuc/">FANUC Industrial Robot</a><span class="n">88 entries</span></li>
-    <li translate="no"><a href="/topics/python/">Python</a><span class="n">35 entries</span></li>
-    <li translate="no"><a href="/topics/mcp/">Mcp</a><span class="n">189 entries</span></li>
-    <li translate="no"><a href="/topics/nodejs/">Nodejs</a><span class="n">25 entries</span></li>
-    <li translate="no"><a href="/topics/development/">Development</a><span class="n">77 entries</span></li>
-    <li translate="no"><a href="/topics/cloudflare-worker/">Cloudflare-Worker</a><span class="n">3 entries</span></li>
+    <li translate="no"><a href="/topics/devops/">DevOps</a><span class="n">212</span></li>
+    <li translate="no"><a href="/topics/wsl/">WSL & Windows Issues</a><span class="n">197</span></li>
+    <li translate="no"><a href="/topics/mcp/">MCP</a><span class="n">189</span></li>
+    <li translate="no"><a href="/topics/github-token/">GitHub Token & Authentication</a><span class="n">180</span></li>
+    <li translate="no"><a href="/topics/windows-encoding/">Windows Encoding</a><span class="n">174</span></li>
+    <li translate="no"><a href="/topics/windows/">Windows</a><span class="n">145</span></li>
+    <li translate="no"><a href="/topics/pip-timeout/">pip Install Failures</a><span class="n">128</span></li>
+    <li translate="no"><a href="/topics/dsh/">DSH</a><span class="n">93</span></li>
+    <li translate="no"><a href="/topics/fanuc/">FANUC Industrial Robot</a><span class="n">88</span></li>
+    <li translate="no"><a href="/topics/development/">Development</a><span class="n">77</span></li>
+    <li translate="no"><a href="/topics/python/">Python</a><span class="n">35</span></li>
+    <li translate="no"><a href="/topics/mobile/">Mobile</a><span class="n">31</span></li>
+    <li translate="no"><a href="/topics/feishu/">Feishu / Lark API Issues</a><span class="n">28</span></li>
+    <li translate="no"><a href="/topics/nodejs/">Node.js</a><span class="n">25</span></li>
+    <li translate="no"><a href="/topics/agent/">Agent</a><span class="n">23</span></li>
+    <li translate="no"><a href="/topics/network/">Network</a><span class="n">23</span></li>
+    <li translate="no"><a href="/topics/testing/">Testing</a><span class="n">23</span></li>
+    <li translate="no"><a href="/topics/llm/">LLM</a><span class="n">20</span></li>
+    <li translate="no"><a href="/topics/rag/">RAG</a><span class="n">20</span></li>
+    <li translate="no"><a href="/topics/frontend/">Frontend</a><span class="n">19</span></li>
+    <li translate="no"><a href="/topics/security/">Security</a><span class="n">17</span></li>
+    <li translate="no"><a href="/topics/automation/">Automation</a><span class="n">16</span></li>
+    <li translate="no"><a href="/topics/git/">Git</a><span class="n">16</span></li>
+    <li translate="no"><a href="/topics/meta/">Meta</a><span class="n">16</span></li>
+    <li translate="no"><a href="/topics/data/">Data</a><span class="n">14</span></li>
+    <li translate="no"><a href="/topics/ci/">CI</a><span class="n">13</span></li>
+    <li translate="no"><a href="/topics/dco/">DCO Sign-off Failures</a><span class="n">12</span></li>
+    <li translate="no"><a href="/topics/mcp-setup/">MCP Setup</a><span class="n">10</span></li>
+    <li translate="no"><a href="/topics/github/">GitHub</a><span class="n">9</span></li>
+    <li translate="no"><a href="/topics/api/">API</a><span class="n">8</span></li>
+    <li translate="no"><a href="/topics/video/">Video</a><span class="n">8</span></li>
+    <li translate="no"><a href="/topics/audio/">Audio</a><span class="n">7</span></li>
+    <li translate="no"><a href="/topics/database/">Database</a><span class="n">7</span></li>
+    <li translate="no"><a href="/topics/search/">Search</a><span class="n">7</span></li>
+    <li translate="no"><a href="/topics/android/">Android</a><span class="n">6</span></li>
+    <li translate="no"><a href="/topics/openclaw/">OpenClaw</a><span class="n">6</span></li>
+    <li translate="no"><a href="/topics/roleplay-engine/">Roleplay Engine</a><span class="n">6</span></li>
+    <li translate="no"><a href="/topics/wechat/">WeChat</a><span class="n">6</span></li>
+    <li translate="no"><a href="/topics/crypto-ops/">Crypto Ops</a><span class="n">4</span></li>
+    <li translate="no"><a href="/topics/feishu-mcp/">Feishu MCP Integration</a><span class="n">4</span></li>
+    <li translate="no"><a href="/topics/go/">Go</a><span class="n">4</span></li>
+    <li translate="no"><a href="/topics/java/">Java</a><span class="n">4</span></li>
+    <li translate="no"><a href="/topics/typescript/">TypeScript</a><span class="n">4</span></li>
+    <li translate="no"><a href="/topics/agent-network/">Agent Network</a><span class="n">3</span></li>
+    <li translate="no"><a href="/topics/cloudflare-worker/">Cloudflare Workers</a><span class="n">3</span></li>
+    <li translate="no"><a href="/topics/docker/">Docker</a><span class="n">3</span></li>
+    <li translate="no"><a href="/topics/growth/">Growth</a><span class="n">3</span></li>
+    <li translate="no"><a href="/topics/scraping/">Scraping</a><span class="n">3</span></li>
+    <li translate="no"><a href="/topics/backend/">Backend</a><span class="n">2</span></li>
+    <li translate="no"><a href="/topics/ruby/">Ruby</a><span class="n">2</span></li>
+    <li translate="no"><a href="/topics/ux/">UX</a><span class="n">2</span></li>
+    <li translate="no"><a href="/topics/web3/">Web3</a><span class="n">2</span></li>
+    <li translate="no"><a href="/topics/claude/">Claude</a><span class="n">1</span></li>
+    <li translate="no"><a href="/topics/integrations/">Integrations</a><span class="n">1</span></li>
+    <li translate="no"><a href="/topics/kubernetes/">Kubernetes</a><span class="n">1</span></li>
+    <li translate="no"><a href="/topics/memory/">Memory</a><span class="n">1</span></li>
     </ul>
-    <h2 data-i18n="browseStartWith">Start with these</h2>
+    <h2 data-i18n="browseStartWith">从这里开始</h2>
     <ul class="browse-lessons">
     <li translate="no"><a href="/lessons/alembic-upgrade-fails-after-dependency-update/">Alembic upgrade fails after dependency update</a></li>
     <li translate="no"><a href="/lessons/sse-streaming-returns-no-data-through-reverse-proxy/">SSE streaming returns no data through reverse proxy</a></li>
@@ -324,11 +455,17 @@
        this page had the .footer rules but no footer, so the last thing on it was a GitHub link. -->
   <footer class="footer">
 <!-- site-links:start -->
-<nav class="site-links" aria-label="Site links">
-  <a href="/">Home</a> ·
-  <a href="/search/">Search lessons</a> ·
-  <a href="/install/">Install</a> ·
-  <a href="/start">Start</a>
+<!-- The labels are Chinese because the site's default language is Chinese: the footer row used to
+     switch to English underneath a Chinese header and body ("导航和标题是中文，页脚突然切回英文",
+     design review 2026-12-09). The labels carry **no** `data-i18n` on purpose: this row is copied
+     into every page, and each page carries its own inline dictionary — a key here would have to be
+     duplicated into fourteen of them, which is exactly the drift this single source prevents. The
+     EN toggle translates the rest of the page; the footer row stays Chinese like the header. -->
+<nav class="site-links" aria-label="站内链接">
+  <a href="/">首页</a> ·
+  <a href="/search/">检索课程</a> ·
+  <a href="/install/">安装</a> ·
+  <a href="/start">开始</a>
 </nav>
 <!-- site-links:end --></footer>
 </div>

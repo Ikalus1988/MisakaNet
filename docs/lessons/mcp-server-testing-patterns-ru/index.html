@@ -157,6 +157,93 @@
 .footer a { color: var(--accent); text-decoration: none; }
 .footer a:hover { text-decoration: underline; }
 .site-links { margin: 0 0 var(--sp-2); }
+
+/* ── Buttons: three weights, one geometry（美工评审，2026-12-09）──────────────
+   Three actions on the site were drawn three ways — the hero's GitHub link was
+   filled cyan, the footer's Star link was a cyan wash, and the drawer's ☰ 网络 was
+   a bordered chip — with three paddings and two radii. A reader reads that as
+   three different products. The rule is: **one primary action per screen**, and
+   everything else is a ghost. The geometry lives here so a page cannot re-decide
+   the padding, which is exactly how the three spellings appeared. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-4);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+}
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--bg-0); }
+.btn--primary:hover, .btn--primary:focus-visible { background: var(--accent); filter: brightness(1.08); }
+.btn--ghost { background: transparent; border-color: var(--line); color: var(--fg-1); }
+.btn--ghost:hover, .btn--ghost:focus-visible { border-color: var(--line-strong); color: var(--accent); }
+
+/* ── Section shell: a centered column, and the reason it exists ───────────────
+   `.section` had no rule at all, so the "browse by topic" block rendered as bare
+   `<ul>` children of the body: browser-default blue (#0000EE), underlined, hard
+   against the left edge and with each count glued to its name ("Security17
+   entries"). A class that matches nothing fails silently — the block still
+   rendered, just wrong (same failure as `.qs-cmd` in 2026-10-02). */
+.section {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: var(--sp-6) var(--sp-4);
+  box-sizing: border-box;
+}
+
+/* Pills, not a wall of text: the count is a muted badge, never inline prose, so
+   the eye can scan names and stop at the numbers it cares about. */
+.browse-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-2);
+  margin: var(--sp-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.browse-topics li { margin: 0; }
+.browse-topics a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 6px var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--bg-1);
+  color: var(--accent);
+  font-size: var(--fs-2xs);
+  text-decoration: none;
+}
+.browse-topics a:hover, .browse-topics a:focus-visible { background: var(--bg-2); border-color: var(--line-strong); }
+.browse-topics .n { color: var(--fg-3); font-size: var(--fs-3xs); font-variant-numeric: tabular-nums; }
+.browse-more { margin-top: var(--sp-4); }
+.browse-more > summary {
+  cursor: pointer;
+  color: var(--fg-2);
+  font-size: var(--fs-2xs);
+  padding: var(--sp-2) 0;
+}
+.browse-more > summary:hover { color: var(--accent); }
+.browse-lessons { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-4) 0 0; padding: 0; list-style: none; }
+.browse-lessons li { margin: 0; max-width: 100%; }
+.browse-lessons a {
+  display: inline-block;
+  padding: 4px var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+  color: var(--fg-1);
+  font-size: var(--fs-2xs);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.browse-lessons a:hover, .browse-lessons a:focus-visible { color: var(--accent); border-color: var(--line-strong); }
 </style>
 <!-- design-tokens:end -->
 <style>
@@ -231,11 +318,17 @@ MCP verified</code></pre>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">
 <!-- site-links:start -->
-<nav class="site-links" aria-label="Site links">
-  <a href="/">Home</a> ·
-  <a href="/search/">Search lessons</a> ·
-  <a href="/install/">Install</a> ·
-  <a href="/start">Start</a>
+<!-- The labels are Chinese because the site's default language is Chinese: the footer row used to
+     switch to English underneath a Chinese header and body ("导航和标题是中文，页脚突然切回英文",
+     design review 2026-12-09). The labels carry **no** `data-i18n` on purpose: this row is copied
+     into every page, and each page carries its own inline dictionary — a key here would have to be
+     duplicated into fourteen of them, which is exactly the drift this single source prevents. The
+     EN toggle translates the rest of the page; the footer row stays Chinese like the header. -->
+<nav class="site-links" aria-label="站内链接">
+  <a href="/">首页</a> ·
+  <a href="/search/">检索课程</a> ·
+  <a href="/install/">安装</a> ·
+  <a href="/start">开始</a>
 </nav>
 <!-- site-links:end --></footer>
 </body>

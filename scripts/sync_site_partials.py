@@ -140,7 +140,9 @@ def write(root: Path = REPO) -> list[str]:
     updated = NAV_BLOCK.sub(lambda _: want, page, count=1)
     changed = []
     if updated != page:
-        path.write_text(updated, encoding="utf-8")
+        # `newline="\n"`: without it this rewrites every line of every page on Windows (see the same
+        # fix in sync_design_tokens.py, 2026-12-09).
+        path.write_text(updated, encoding="utf-8", newline="\n")
         changed.append(INDEX.as_posix())
 
     want_row = site_block(root)
@@ -156,7 +158,7 @@ def write(root: Path = REPO) -> list[str]:
             at = footer.end()
             new_text = text[:at] + "\n" + want_row + text[at:]
         if new_text != text:
-            site_page.write_text(new_text, encoding="utf-8")
+            site_page.write_text(new_text, encoding="utf-8", newline="\n")
             changed.append(rel)
     return changed
 

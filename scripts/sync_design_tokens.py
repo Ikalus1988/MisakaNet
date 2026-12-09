@@ -133,7 +133,10 @@ def write(root: Path = REPO) -> list[str]:
             at = style.start()
             new_text = text[:at] + want + "\n" + text[at:]
         if new_text != text:
-            page.write_text(new_text, encoding="utf-8")
+            # `newline="\n"` is load-bearing on Windows: `write_text` translates every `\n` to `\r\n`, so a
+            # one-block change rewrote all 1,172 lines of the page and tripped the repo-wide LF gate
+            # (measured 2026-12-09: 1,363 files changed for a footer row).
+            page.write_text(new_text, encoding="utf-8", newline="\n")
             changed.append(rel)
     return changed
 

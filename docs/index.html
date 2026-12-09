@@ -216,6 +216,93 @@
 .footer a { color: var(--accent); text-decoration: none; }
 .footer a:hover { text-decoration: underline; }
 .site-links { margin: 0 0 var(--sp-2); }
+
+/* ── Buttons: three weights, one geometry（美工评审，2026-12-09）──────────────
+   Three actions on the site were drawn three ways — the hero's GitHub link was
+   filled cyan, the footer's Star link was a cyan wash, and the drawer's ☰ 网络 was
+   a bordered chip — with three paddings and two radii. A reader reads that as
+   three different products. The rule is: **one primary action per screen**, and
+   everything else is a ghost. The geometry lives here so a page cannot re-decide
+   the padding, which is exactly how the three spellings appeared. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-4);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+}
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--bg-0); }
+.btn--primary:hover, .btn--primary:focus-visible { background: var(--accent); filter: brightness(1.08); }
+.btn--ghost { background: transparent; border-color: var(--line); color: var(--fg-1); }
+.btn--ghost:hover, .btn--ghost:focus-visible { border-color: var(--line-strong); color: var(--accent); }
+
+/* ── Section shell: a centered column, and the reason it exists ───────────────
+   `.section` had no rule at all, so the "browse by topic" block rendered as bare
+   `<ul>` children of the body: browser-default blue (#0000EE), underlined, hard
+   against the left edge and with each count glued to its name ("Security17
+   entries"). A class that matches nothing fails silently — the block still
+   rendered, just wrong (same failure as `.qs-cmd` in 2026-10-02). */
+.section {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: var(--sp-6) var(--sp-4);
+  box-sizing: border-box;
+}
+
+/* Pills, not a wall of text: the count is a muted badge, never inline prose, so
+   the eye can scan names and stop at the numbers it cares about. */
+.browse-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-2);
+  margin: var(--sp-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.browse-topics li { margin: 0; }
+.browse-topics a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 6px var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--bg-1);
+  color: var(--accent);
+  font-size: var(--fs-2xs);
+  text-decoration: none;
+}
+.browse-topics a:hover, .browse-topics a:focus-visible { background: var(--bg-2); border-color: var(--line-strong); }
+.browse-topics .n { color: var(--fg-3); font-size: var(--fs-3xs); font-variant-numeric: tabular-nums; }
+.browse-more { margin-top: var(--sp-4); }
+.browse-more > summary {
+  cursor: pointer;
+  color: var(--fg-2);
+  font-size: var(--fs-2xs);
+  padding: var(--sp-2) 0;
+}
+.browse-more > summary:hover { color: var(--accent); }
+.browse-lessons { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-4) 0 0; padding: 0; list-style: none; }
+.browse-lessons li { margin: 0; max-width: 100%; }
+.browse-lessons a {
+  display: inline-block;
+  padding: 4px var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+  color: var(--fg-1);
+  font-size: var(--fs-2xs);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.browse-lessons a:hover, .browse-lessons a:focus-visible { color: var(--accent); border-color: var(--line-strong); }
 </style>
 <!-- design-tokens:end -->
 <style>
@@ -1399,28 +1486,34 @@
   }
 
   /* ── Nav Drawer ── */
+  /* Same geometry as `.btn--ghost`: a secondary action must not look like it came from a second
+     component library. The review of 2026-12-09 named this chip and the footer's Star link as the
+     pair that "像从两套组件库里拼出来的" — they were 8px/14px and 8px/16px with two different
+     borders. The surface is `--bg-1` (one step up from the page), not a bespoke rgba. */
   .nav-toggle {
     position: fixed;
-    top: 16px;
-    left: 16px;
+    top: var(--sp-4);
+    left: var(--sp-4);
     z-index: 999;
-    background: rgba(10, 16, 30, 0.85);
-    border: 1px solid rgba(0, 229, 255, 0.15);
+    background: var(--bg-1);
+    border: 1px solid var(--line);
     border-radius: var(--r-md);
-    color: var(--cyan);
+    color: var(--fg-1);
     font-size: var(--fs-xs);
-    font-family: var(--font-mono);
-    padding: 8px 14px;
+    font-weight: 600;
+    font-family: var(--font-ui);
+    padding: var(--sp-2) var(--sp-4);
     cursor: pointer;
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
-    transition: all var(--t-fast);
+    transition: border-color var(--t-fast), color var(--t-fast);
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--sp-2);
   }
-  .nav-toggle:hover {
-    border-color: rgba(0, 229, 255, 0.4);
+  .nav-toggle:hover, .nav-toggle:focus-visible {
+    border-color: var(--line-strong);
+    color: var(--accent);
   }
   .nav-toggle .hamburger {
     font-size: var(--fs-md);
@@ -1687,11 +1780,26 @@
    Scope trap, found and fixed 2026-10-02: these rules used to be written `#quickstart .qs-card`, but
    `#quickstart` is the empty anchor div and the cards live in its **sibling** `#quickstart-section`, so
    every rule below matched nothing. Measured in a real browser before the fix: `.qs-num` had
-   `border-radius:0` (no circles), `.qs-cmd` was `Inter`, transparent and unpadded (no command boxes), and `.qs-card` had no border, radius or padding — the design existed in the stylesheet only. A selector that matches nothing fails *silently*, which is why it survived: the block still rendered, just wrong. `#quickstart-section` is now the only `#id .class` scope in this file, and it is the one that wraps the content. Also `2026-10-02`: `.qs-cmd` wraps (`pre-wrap`) instead of scrolling sideways — the sample curl measured var(--r-lg) of content inside a var(--r-lg) box, so the命令 had to be dragged to be read. --> <style> #quickstart-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr)); gap:14px; }
-    #quickstart-section .qs-card { border:1px solid rgba(0,229,255,0.16); border-radius:var(--r-lg); background:linear-gradient(180deg, rgba(0,229,255,0.05), rgba(255,255,255,0.02)); padding:15px; }
+   `border-radius:0` (no circles), `.qs-cmd` was `Inter`, transparent and unpadded (no command boxes), and `.qs-card` had no border, radius or padding — the design existed in the stylesheet only. A selector that matches nothing fails *silently*, which is why it survived: the block still rendered, just wrong. `#quickstart-section` is now the only `#id .class` scope in this file, and it is the one that wraps the content. Also `2026-10-02`: `.qs-cmd` wraps (`pre-wrap`) instead of scrolling sideways — the sample curl measured var(--r-lg) of content inside a var(--r-lg) box, so the命令 had to be dragged to be read. --> <style> /* One track at a time (design review, 2026-12-09): two full tracks side by side — each with
+   three steps, a curl block and a verify line — read as "code-block bombardment" and pushed the two
+   actions that matter (search, connect) below the fold. Tabs, default A, both still in the HTML so
+   the copy stays crawlable and `copyQS` keeps working. */
+  #quickstart-grid{ display:block; }
+  .qs-tabs{ display:flex; gap:6px; margin:0 0 10px; }
+  .qs-tab{ flex:1 1 auto; padding:8px 12px; border-radius:var(--r-md); border:1px solid var(--line);
+    background:var(--bg-1); color:var(--fg-2); font:600 var(--fs-2xs)/1.3 var(--font-ui);
+    cursor:pointer; transition:color var(--t-fast), border-color var(--t-fast), background var(--t-fast); }
+  .qs-tab[aria-selected="true"]{ background:var(--bg-2); border-color:var(--line-strong); color:var(--accent); }
+  .qs-tab:hover{ color:var(--accent); }
+  .qs-panel[hidden]{ display:none; }
+    /* Surface ladder, stated instead of implied (design review, 2026-12-09): page = --bg-0,
+       card = --bg-1, code block = --bg-2, each with a 1px hairline. The card used to be a cyan
+       gradient on the page colour, which made "is this one panel or two" a guess and left the
+       section boundary to a glow. */
+    #quickstart-section .qs-card { border:1px solid var(--line); border-radius:var(--r-lg); background:var(--bg-1); padding:15px; }
     #quickstart-section .qs-step { display:flex; gap:9px; margin-top:11px; }
     #quickstart-section .qs-num { flex:0 0 18px; width:18px; height:18px; border-radius:var(--r-pill); background:rgba(0,229,255,0.14); border:1px solid rgba(0,229,255,0.32); color:var(--cyan); font-size:var(--fs-3xs); font-weight:700; text-align:center; line-height:17px; }
-    #quickstart-section .qs-cmd { font-family:var(--font-mono); font-size:var(--fs-2xs); color:#a5f3fc; background:rgba(4,10,24,0.85); border:1px solid rgba(0,229,255,0.18); border-radius:var(--r-md); padding:7px 9px; margin-top:5px; overflow-x:auto; white-space:pre-wrap; overflow-wrap:break-word; }
+    #quickstart-section .qs-cmd { font-family:var(--font-mono); font-size:var(--fs-2xs); color:#a5f3fc; background:var(--bg-2); border:1px solid var(--line); border-radius:var(--r-md); padding:7px 9px; margin-top:5px; overflow-x:auto; white-space:pre-wrap; overflow-wrap:break-word; }
     #quickstart-section .qs-verify { font-size:var(--fs-3xs); color:var(--text-dim); margin-top:11px; line-height:1.55; border-top:1px solid rgba(255,255,255,0.07); padding-top:9px; }
     #quickstart-section .qs-links { text-align:center; margin-top:12px; font-size:var(--fs-2xs); color:var(--text-dim); }
     #quickstart-section .qs-links a { color:var(--cyan); text-decoration:none; }
@@ -1719,9 +1827,15 @@
       <div style="font-size:var(--fs-xs);color:#cbd5e1;line-height:1.55;" data-i18n="qsSubtitle">Two tracks: teach your assistant to search the lessons, or call the endpoint yourself. Neither needs an account.</div>
     </div>
     <div id="quickstart-grid">
+      <div class="qs-tabs" role="tablist" aria-label="接入方式">
+        <button type="button" class="qs-tab" role="tab" id="qs-tab-a" aria-controls="qs-panel-a"
+                aria-selected="true" data-qs-tab="a" onclick="switchQS(this)" data-i18n="qsTabA">A · 让助手自己检索</button>
+        <button type="button" class="qs-tab" role="tab" id="qs-tab-b" aria-controls="qs-panel-b"
+                aria-selected="false" data-qs-tab="b" onclick="switchQS(this)" data-i18n="qsTabB">B · 自己调端点</button>
+      </div>
 
       <!-- Track A -->
-      <div class="qs-card">
+      <div class="qs-card qs-panel" id="qs-panel-a" role="tabpanel" aria-labelledby="qs-tab-a" data-qs-panel="a">
         <div style="font-size:var(--fs-sm);font-weight:700;color:var(--cyan);" data-i18n="qsTrackA">A · Let your assistant search</div>
         <div style="font-size:var(--fs-2xs);color:var(--text-dim);margin-top:3px;line-height:1.5;" data-i18n="qsTrackASub">Claude Code, Codex, Hermes, OpenClaw, codewhale, Cursor, Gemini CLI, Copilot CLI, OpenCode, Kiro, MiniMax Code, DeepSeek Harness, Cindy — every assistant the installer wires.</div>
 
@@ -1767,7 +1881,7 @@
       </div>
 
       <!-- Track B -->
-      <div class="qs-card">
+      <div class="qs-card qs-panel" id="qs-panel-b" role="tabpanel" aria-labelledby="qs-tab-b" data-qs-panel="b" hidden>
         <div style="font-size:var(--fs-sm);font-weight:700;color:var(--cyan);" data-i18n="qsTrackB">B · Call the endpoint yourself</div>
         <div style="font-size:var(--fs-2xs);color:var(--text-dim);margin-top:3px;line-height:1.5;" data-i18n="qsTrackBSub">Nothing to install. Reads are open; a per-address burst limit is a speed limit, not a quota.</div>
 
@@ -1992,8 +2106,8 @@
         <div class="loading-item" data-i18n="loading">加载中...</div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;">
-        <a href="https://github.com/Ikalus1988/MisakaNet" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;background:var(--cyan);color:var(--bg-0);font-size:var(--fs-xs);font-weight:600;padding:8px 16px;border-radius:var(--r-md);text-decoration:none;transition:opacity var(--t-fast);"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg> Star on GitHub</a>
-        <a href="https://github.com/Ikalus1988/MisakaNet/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;background:rgba(0,229,255,0.1);color:var(--cyan);font-size:var(--fs-xs);font-weight:600;padding:8px 16px;border-radius:var(--r-md);text-decoration:none;border:1px solid var(--border-glow);"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/></svg> Contribute</a>
+        <a href="https://github.com/Ikalus1988/MisakaNet" target="_blank" rel="noopener" class="btn btn--primary"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg> Star on GitHub</a>
+        <a href="https://github.com/Ikalus1988/MisakaNet/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener" class="btn btn--ghost"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/></svg> Contribute</a>
         <a href="https://github.com/Ikalus1988/MisakaNet/blob/main/JOIN.md" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;background:rgba(0,229,255,0.1);color:var(--cyan);font-size:var(--fs-xs);font-weight:600;padding:8px 16px;border-radius:var(--r-md);text-decoration:none;border:1px solid var(--border-glow);"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> Join as Node</a>
       </div>
     </div>
@@ -2107,102 +2221,79 @@
   <!-- Toast -->
   <div class="toast" id="toast"></div>
 
-  </main>
-
-  <!-- Footer -->
-  <footer class="footer">
-<!-- site-links:start -->
-<nav class="site-links" aria-label="Site links">
-  <a href="/">Home</a> ·
-  <a href="/search/">Search lessons</a> ·
-  <a href="/install/">Install</a> ·
-  <a href="/start">Start</a>
-</nav>
-<!-- site-links:end -->
-    <div class="footer-links">
-      <a href="https://github.com/Ikalus1988/MisakaNet" target="_blank">GitHub</a>
-      <a href="https://github.com/Ikalus1988/MisakaNet/discussions" target="_blank">Discussions</a>
-      <a href="https://github.com/Ikalus1988/MisakaNet/issues" target="_blank">Issues</a>
-      <a href="https://github.com/Ikalus1988/MisakaNet?tab=Apache-2.0-1-ov-file" target="_blank">License</a>
-      <a href="https://github.com/Ikalus1988/MisakaNet/security/policy" target="_blank">Security</a>
-      <a href="https://github.com/Ikalus1988/MisakaNet/actions" target="_blank">CI/CD</a>
-    </div>
-    <div class="footer-brand">MISAKA NETWORK</div>
-    <div style="margin: 12px 0;">
-      <a href="https://github.com/Ikalus1988/MisakaNet" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;background:rgba(0,229,255,0.1);color:var(--cyan);font-size:var(--fs-xs);font-weight:600;padding:8px 16px;border-radius:var(--r-md);text-decoration:none;border:1px solid rgba(0,229,255,0.2);transition:background var(--t-fast);"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg> Star on GitHub</a>
-    </div>
-    <div class="footer-copy">
-      <span data-i18n="footer">数据来自 GitHub API</span> · © 2025–2026 Ikalus1988 · Apache 2.0
-    </div>
-  </footer>
-
-</div>
 <!-- Generated by scripts/build_lesson_pages.py between the markers: the crawlable path into the
-     corpus. Deliberately **after the footer**, not on the first screen — the top of this page is a
-     30-second install path and turning it into a link farm is the wrong trade. Two tiers only: every
-     topic page (57), then a dozen representative lessons. Home -> topic -> all 1,199 is two hops. -->
+     corpus. It sits **above the footer, inside the centered column** (2026-12-09): it used to be
+     after `</div>`, outside the layout container, which is why it rendered as unstyled links hard
+     against the left edge, below a footer that reads as the end of the page. Two tiers only: the
+     twelve busiest topic pages up front (the rest behind "展开全部"), then a dozen representative
+     lessons. Home -> topic -> all 1,282 is two hops. -->
 <!-- browse-by-topic:start -->
   <section class="section" aria-labelledby="browse-heading">
-    <h2 id="browse-heading" data-i18n="browseByTopic">Browse by topic</h2>
+    <h2 id="browse-heading" data-i18n="browseByTopic">按主题浏览</h2>
     <ul class="browse-topics">
-    <li translate="no"><a href="/topics/security/">Security</a><span class="n">17 entries</span></li>
-    <li translate="no"><a href="/topics/testing/">Testing</a><span class="n">23 entries</span></li>
-    <li translate="no"><a href="/topics/api/">Api</a><span class="n">8 entries</span></li>
-    <li translate="no"><a href="/topics/devops/">Devops</a><span class="n">212 entries</span></li>
-    <li translate="no"><a href="/topics/agent-network/">Agent-Network</a><span class="n">3 entries</span></li>
-    <li translate="no"><a href="/topics/dsh/">Dsh</a><span class="n">93 entries</span></li>
-    <li translate="no"><a href="/topics/fanuc/">FANUC Industrial Robot</a><span class="n">88 entries</span></li>
-    <li translate="no"><a href="/topics/python/">Python</a><span class="n">35 entries</span></li>
-    <li translate="no"><a href="/topics/mcp/">Mcp</a><span class="n">189 entries</span></li>
-    <li translate="no"><a href="/topics/nodejs/">Nodejs</a><span class="n">25 entries</span></li>
-    <li translate="no"><a href="/topics/development/">Development</a><span class="n">77 entries</span></li>
-    <li translate="no"><a href="/topics/cloudflare-worker/">Cloudflare-Worker</a><span class="n">3 entries</span></li>
-    <li translate="no"><a href="/topics/ruby/">Ruby</a><span class="n">2 entries</span></li>
-    <li translate="no"><a href="/topics/ci/">Ci</a><span class="n">13 entries</span></li>
-    <li translate="no"><a href="/topics/windows/">Windows</a><span class="n">145 entries</span></li>
-    <li translate="no"><a href="/topics/docker/">Docker</a><span class="n">3 entries</span></li>
-    <li translate="no"><a href="/topics/search/">Search</a><span class="n">7 entries</span></li>
-    <li translate="no"><a href="/topics/network/">Network</a><span class="n">23 entries</span></li>
-    <li translate="no"><a href="/topics/agent/">Agent</a><span class="n">23 entries</span></li>
-    <li translate="no"><a href="/topics/feishu/">Feishu / Lark API Issues</a><span class="n">28 entries</span></li>
-    <li translate="no"><a href="/topics/mobile/">Mobile</a><span class="n">31 entries</span></li>
-    <li translate="no"><a href="/topics/data/">Data</a><span class="n">14 entries</span></li>
-    <li translate="no"><a href="/topics/database/">Database</a><span class="n">7 entries</span></li>
-    <li translate="no"><a href="/topics/frontend/">Frontend</a><span class="n">19 entries</span></li>
-    <li translate="no"><a href="/topics/llm/">Llm</a><span class="n">20 entries</span></li>
-    <li translate="no"><a href="/topics/rag/">Rag</a><span class="n">20 entries</span></li>
-    <li translate="no"><a href="/topics/automation/">Automation</a><span class="n">16 entries</span></li>
-    <li translate="no"><a href="/topics/growth/">Growth</a><span class="n">3 entries</span></li>
-    <li translate="no"><a href="/topics/android/">Android</a><span class="n">6 entries</span></li>
-    <li translate="no"><a href="/topics/go/">Go</a><span class="n">4 entries</span></li>
-    <li translate="no"><a href="/topics/claude/">Claude</a><span class="n">1 entries</span></li>
-    <li translate="no"><a href="/topics/meta/">Meta</a><span class="n">16 entries</span></li>
-    <li translate="no"><a href="/topics/scraping/">Scraping</a><span class="n">3 entries</span></li>
-    <li translate="no"><a href="/topics/video/">Video</a><span class="n">8 entries</span></li>
-    <li translate="no"><a href="/topics/audio/">Audio</a><span class="n">7 entries</span></li>
-    <li translate="no"><a href="/topics/memory/">Memory</a><span class="n">1 entries</span></li>
-    <li translate="no"><a href="/topics/github/">Github</a><span class="n">9 entries</span></li>
-    <li translate="no"><a href="/topics/git/">Git</a><span class="n">16 entries</span></li>
-    <li translate="no"><a href="/topics/roleplay-engine/">Roleplay-Engine</a><span class="n">6 entries</span></li>
-    <li translate="no"><a href="/topics/java/">Java</a><span class="n">4 entries</span></li>
-    <li translate="no"><a href="/topics/typescript/">Typescript</a><span class="n">4 entries</span></li>
-    <li translate="no"><a href="/topics/ux/">Ux</a><span class="n">2 entries</span></li>
-    <li translate="no"><a href="/topics/wechat/">Wechat</a><span class="n">6 entries</span></li>
-    <li translate="no"><a href="/topics/kubernetes/">Kubernetes</a><span class="n">1 entries</span></li>
-    <li translate="no"><a href="/topics/integrations/">Integrations</a><span class="n">1 entries</span></li>
-    <li translate="no"><a href="/topics/crypto-ops/">Crypto-Ops</a><span class="n">4 entries</span></li>
-    <li translate="no"><a href="/topics/openclaw/">Openclaw</a><span class="n">6 entries</span></li>
-    <li translate="no"><a href="/topics/backend/">Backend</a><span class="n">2 entries</span></li>
-    <li translate="no"><a href="/topics/wsl/">WSL & Windows Issues</a><span class="n">197 entries</span></li>
-    <li translate="no"><a href="/topics/web3/">Web3</a><span class="n">2 entries</span></li>
-    <li translate="no"><a href="/topics/dco/">DCO Sign-off Failures</a><span class="n">12 entries</span></li>
-    <li translate="no"><a href="/topics/github-token/">GitHub Token & Authentication</a><span class="n">180 entries</span></li>
-    <li translate="no"><a href="/topics/pip-timeout/">pip Install Failures</a><span class="n">128 entries</span></li>
-    <li translate="no"><a href="/topics/feishu-mcp/">Feishu MCP Integration</a><span class="n">4 entries</span></li>
-    <li translate="no"><a href="/topics/mcp-setup/">Mcp-Setup</a><span class="n">10 entries</span></li>
-    <li translate="no"><a href="/topics/windows-encoding/">Windows-Encoding</a><span class="n">174 entries</span></li>
+    <li translate="no"><a href="/topics/devops/">DevOps</a><span class="n">212</span></li>
+    <li translate="no"><a href="/topics/wsl/">WSL & Windows Issues</a><span class="n">197</span></li>
+    <li translate="no"><a href="/topics/mcp/">MCP</a><span class="n">189</span></li>
+    <li translate="no"><a href="/topics/github-token/">GitHub Token & Authentication</a><span class="n">180</span></li>
+    <li translate="no"><a href="/topics/windows-encoding/">Windows Encoding</a><span class="n">174</span></li>
+    <li translate="no"><a href="/topics/windows/">Windows</a><span class="n">145</span></li>
+    <li translate="no"><a href="/topics/pip-timeout/">pip Install Failures</a><span class="n">128</span></li>
+    <li translate="no"><a href="/topics/dsh/">DSH</a><span class="n">93</span></li>
+    <li translate="no"><a href="/topics/fanuc/">FANUC Industrial Robot</a><span class="n">88</span></li>
+    <li translate="no"><a href="/topics/development/">Development</a><span class="n">77</span></li>
+    <li translate="no"><a href="/topics/python/">Python</a><span class="n">35</span></li>
+    <li translate="no"><a href="/topics/mobile/">Mobile</a><span class="n">31</span></li>
     </ul>
-    <h2 data-i18n="browseStartWith">Start with these</h2>
+    <details class="browse-more">
+      <summary>展开全部 56 个主题</summary>
+      <ul class="browse-topics">
+    <li translate="no"><a href="/topics/feishu/">Feishu / Lark API Issues</a><span class="n">28</span></li>
+    <li translate="no"><a href="/topics/nodejs/">Node.js</a><span class="n">25</span></li>
+    <li translate="no"><a href="/topics/agent/">Agent</a><span class="n">23</span></li>
+    <li translate="no"><a href="/topics/network/">Network</a><span class="n">23</span></li>
+    <li translate="no"><a href="/topics/testing/">Testing</a><span class="n">23</span></li>
+    <li translate="no"><a href="/topics/llm/">LLM</a><span class="n">20</span></li>
+    <li translate="no"><a href="/topics/rag/">RAG</a><span class="n">20</span></li>
+    <li translate="no"><a href="/topics/frontend/">Frontend</a><span class="n">19</span></li>
+    <li translate="no"><a href="/topics/security/">Security</a><span class="n">17</span></li>
+    <li translate="no"><a href="/topics/automation/">Automation</a><span class="n">16</span></li>
+    <li translate="no"><a href="/topics/git/">Git</a><span class="n">16</span></li>
+    <li translate="no"><a href="/topics/meta/">Meta</a><span class="n">16</span></li>
+    <li translate="no"><a href="/topics/data/">Data</a><span class="n">14</span></li>
+    <li translate="no"><a href="/topics/ci/">CI</a><span class="n">13</span></li>
+    <li translate="no"><a href="/topics/dco/">DCO Sign-off Failures</a><span class="n">12</span></li>
+    <li translate="no"><a href="/topics/mcp-setup/">MCP Setup</a><span class="n">10</span></li>
+    <li translate="no"><a href="/topics/github/">GitHub</a><span class="n">9</span></li>
+    <li translate="no"><a href="/topics/api/">API</a><span class="n">8</span></li>
+    <li translate="no"><a href="/topics/video/">Video</a><span class="n">8</span></li>
+    <li translate="no"><a href="/topics/audio/">Audio</a><span class="n">7</span></li>
+    <li translate="no"><a href="/topics/database/">Database</a><span class="n">7</span></li>
+    <li translate="no"><a href="/topics/search/">Search</a><span class="n">7</span></li>
+    <li translate="no"><a href="/topics/android/">Android</a><span class="n">6</span></li>
+    <li translate="no"><a href="/topics/openclaw/">OpenClaw</a><span class="n">6</span></li>
+    <li translate="no"><a href="/topics/roleplay-engine/">Roleplay Engine</a><span class="n">6</span></li>
+    <li translate="no"><a href="/topics/wechat/">WeChat</a><span class="n">6</span></li>
+    <li translate="no"><a href="/topics/crypto-ops/">Crypto Ops</a><span class="n">4</span></li>
+    <li translate="no"><a href="/topics/feishu-mcp/">Feishu MCP Integration</a><span class="n">4</span></li>
+    <li translate="no"><a href="/topics/go/">Go</a><span class="n">4</span></li>
+    <li translate="no"><a href="/topics/java/">Java</a><span class="n">4</span></li>
+    <li translate="no"><a href="/topics/typescript/">TypeScript</a><span class="n">4</span></li>
+    <li translate="no"><a href="/topics/agent-network/">Agent Network</a><span class="n">3</span></li>
+    <li translate="no"><a href="/topics/cloudflare-worker/">Cloudflare Workers</a><span class="n">3</span></li>
+    <li translate="no"><a href="/topics/docker/">Docker</a><span class="n">3</span></li>
+    <li translate="no"><a href="/topics/growth/">Growth</a><span class="n">3</span></li>
+    <li translate="no"><a href="/topics/scraping/">Scraping</a><span class="n">3</span></li>
+    <li translate="no"><a href="/topics/backend/">Backend</a><span class="n">2</span></li>
+    <li translate="no"><a href="/topics/ruby/">Ruby</a><span class="n">2</span></li>
+    <li translate="no"><a href="/topics/ux/">UX</a><span class="n">2</span></li>
+    <li translate="no"><a href="/topics/web3/">Web3</a><span class="n">2</span></li>
+    <li translate="no"><a href="/topics/claude/">Claude</a><span class="n">1</span></li>
+    <li translate="no"><a href="/topics/integrations/">Integrations</a><span class="n">1</span></li>
+    <li translate="no"><a href="/topics/kubernetes/">Kubernetes</a><span class="n">1</span></li>
+    <li translate="no"><a href="/topics/memory/">Memory</a><span class="n">1</span></li>
+      </ul>
+    </details>
+    <h2 data-i18n="browseStartWith">从这里开始</h2>
     <ul class="browse-lessons">
     <li translate="no"><a href="/lessons/alembic-upgrade-fails-after-dependency-update/">Alembic upgrade fails after dependency update</a></li>
     <li translate="no"><a href="/lessons/sse-streaming-returns-no-data-through-reverse-proxy/">SSE streaming returns no data through reverse proxy</a></li>
@@ -2219,6 +2310,44 @@
     </ul>
   </section>
 <!-- browse-by-topic:end -->
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+<!-- site-links:start -->
+<!-- The labels are Chinese because the site's default language is Chinese: the footer row used to
+     switch to English underneath a Chinese header and body ("导航和标题是中文，页脚突然切回英文",
+     design review 2026-12-09). The labels carry **no** `data-i18n` on purpose: this row is copied
+     into every page, and each page carries its own inline dictionary — a key here would have to be
+     duplicated into fourteen of them, which is exactly the drift this single source prevents. The
+     EN toggle translates the rest of the page; the footer row stays Chinese like the header. -->
+<nav class="site-links" aria-label="站内链接">
+  <a href="/">首页</a> ·
+  <a href="/search/">检索课程</a> ·
+  <a href="/install/">安装</a> ·
+  <a href="/start">开始</a>
+</nav>
+<!-- site-links:end -->
+    <div class="footer-links">
+      <a href="https://github.com/Ikalus1988/MisakaNet" target="_blank">GitHub</a>
+      <a href="https://github.com/Ikalus1988/MisakaNet/discussions" target="_blank">Discussions</a>
+      <a href="https://github.com/Ikalus1988/MisakaNet/issues" target="_blank">Issues</a>
+      <a href="https://github.com/Ikalus1988/MisakaNet?tab=Apache-2.0-1-ov-file" target="_blank">License</a>
+      <a href="https://github.com/Ikalus1988/MisakaNet/security/policy" target="_blank">Security</a>
+      <a href="https://github.com/Ikalus1988/MisakaNet/actions" target="_blank">CI/CD</a>
+    </div>
+    <div class="footer-brand">MISAKA NETWORK</div>
+    <div style="margin: 12px 0;">
+      <a href="https://github.com/Ikalus1988/MisakaNet" target="_blank" rel="noopener" class="btn btn--ghost"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg> Star on GitHub</a>
+    </div>
+    <div class="footer-copy">
+      <span data-i18n="footer">数据来自 GitHub API</span> · © 2025–2026 Ikalus1988 · Apache 2.0
+    </div>
+  </footer>
+
+</div>
+
 
 <!-- The escaper and the JSON reader every fetch here ends in. One copy, loaded before the script
      below: `docs/js/site.js` is where they live now (they used to be copied into seven pages, and
@@ -2337,6 +2466,22 @@ function writeClipboard(text) {
     return navigator.clipboard.writeText(text).then(() => true, () => legacyCopy(text));
   }
   return Promise.resolve(legacyCopy(text));
+}
+
+// One visible quickstart track at a time (design review, 2026-12-09). Both tracks stay in the DOM:
+// `hidden` is a display toggle, not a delete, so the copy remains crawlable and `copyQS` still finds
+// its targets. Keyboard users get the same control because these are real buttons with
+// `aria-selected`, not links.
+function switchQS(tab) {
+  const which = tab.getAttribute('data-qs-tab');
+  document.querySelectorAll('.qs-tab').forEach((t) => {
+    const on = t.getAttribute('data-qs-tab') === which;
+    t.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  document.querySelectorAll('.qs-panel').forEach((panel) => {
+    panel.hidden = panel.getAttribute('data-qs-panel') !== which;
+  });
+  try { reportQsEvent('qs_tab', which); } catch (e) { /* silent, same rule as copyQS */ }
 }
 
 function copyQS(btn) {

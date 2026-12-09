@@ -9,10 +9,16 @@
      shell around it was still decided page by page. The shared token block owns `.site-links`
      now, the same way it owns the icons — so this file carries the *links* and nothing else. -->
 <!-- site-links:start -->
-<nav class="site-links" aria-label="Site links">
-  <a href="/">Home</a> ·
-  <a href="/search/">Search lessons</a> ·
-  <a href="/install/">Install</a> ·
-  <a href="/start">Start</a>
+<!-- The labels are Chinese because the site's default language is Chinese: the footer row used to
+     switch to English underneath a Chinese header and body ("导航和标题是中文，页脚突然切回英文",
+     design review 2026-12-09). The labels carry **no** `data-i18n` on purpose: this row is copied
+     into every page, and each page carries its own inline dictionary — a key here would have to be
+     duplicated into fourteen of them, which is exactly the drift this single source prevents. The
+     EN toggle translates the rest of the page; the footer row stays Chinese like the header. -->
+<nav class="site-links" aria-label="站内链接">
+  <a href="/">首页</a> ·
+  <a href="/search/">检索课程</a> ·
+  <a href="/install/">安装</a> ·
+  <a href="/start">开始</a>
 </nav>
 <!-- site-links:end -->
