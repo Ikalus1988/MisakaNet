@@ -7,6 +7,20 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.28.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.27.0...v3.28.0) (2026-12-09)
+
+
+### Features
+
+* **lessons:** publish the 12 lesson submissions that were waiting on a human ([#6553](https://github.com/Ikalus1988/MisakaNet/issues/6553)) ([75d0bb6](https://github.com/Ikalus1988/MisakaNet/commit/75d0bb6ede251c7bbcd154e0999a425e9582c0a5))
+* **site:** the design review's five fixes — the browse block stops "裸奔", and the page gets a ladder ([#6558](https://github.com/Ikalus1988/MisakaNet/issues/6558)) ([d47eb39](https://github.com/Ikalus1988/MisakaNet/commit/d47eb3989c3c340d465cf1f3c40086c30b715868))
+* **triage:** the open list means "actionable" — two clocks, one read budget, and a verdict that sticks ([#6557](https://github.com/Ikalus1988/MisakaNet/issues/6557)) ([c4556bf](https://github.com/Ikalus1988/MisakaNet/commit/c4556bf2051c37e7ac2d939d1a1a8a7d8c4254dc))
+
+
+### Bug Fixes
+
+* **triage:** give `needs-salvage` a clock, and delete the cleanup step that crashed on every run ([#6554](https://github.com/Ikalus1988/MisakaNet/issues/6554)) ([fa7c130](https://github.com/Ikalus1988/MisakaNet/commit/fa7c130a67a5539a26407601f9d8420e1172374e))
+
 ## [3.27.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.26.0...v3.27.0) (2026-12-09)
 
 
