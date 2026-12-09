@@ -98,11 +98,19 @@ jobs:
             gh issue comment $DIGEST_ISSUE --repo ${{ github.repository }} \
               --body-file /tmp/salvage_digest.md
           else
-            # Create new issue
+            # Create new issue.
+            #
+            # `salvage-digest` only — NOT `needs-human-review` (2026-12-09, owner). That label is
+            # this repository's parking lot for "a human must look at this", and the owner's ruling
+            # is that nobody has the time to walk it; the intake flow routes itself instead. The
+            # digest loses nothing by dropping it: the lookup above finds this issue by
+            # `salvage-digest` alone, and the body already says in the first line what it is. What
+            # it did cost was a fresh human-queue entry every morning the issue was recreated, i.e.
+            # the digest feeding the very queue it was written to drain.
             gh issue create --repo ${{ github.repository }} \
               --title "📋 Intake Salvage Digest - $(date -u +%Y-%m-%d)" \
               --body-file /tmp/salvage_digest.md \
-              --label "salvage-digest,needs-human-review"
+              --label "salvage-digest"
           fi
 
       - name: Cleanup old rejected issues
@@ -172,10 +180,12 @@ jobs:
             gh issue comment "$DIGEST_ISSUE" --repo ${{ github.repository }} \
               --body-file /tmp/done_but_open.md
           else
+            # Same label decision as the salvage issue above: `salvage-digest` only, no
+            # `needs-human-review` (2026-12-09, owner — see the comment there).
             gh issue create --repo ${{ github.repository }} \
               --title "📋 Intake Backlog Digest - $(date -u +%Y-%m-%d)" \
               --body-file /tmp/done_but_open.md \
-              --label "salvage-digest,needs-human-review"
+              --label "salvage-digest"
           fi
 
       # The delivery half of the same promise (#3509). The step above *reports* the done-but-open

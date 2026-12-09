@@ -46,8 +46,15 @@ def test_a_verdict_that_no_longer_rejects_is_planned_as_a_relabel():
 
 
 def test_an_approving_verdict_gets_the_workflows_own_labels():
+    """`auto-approved` alone (2026-12-09, owner).
+
+    The re-score used to add `needs-human-review` alongside it, mirroring what the workflow did —
+    and that label is this repository's parking lot for "a human must look at this", which nobody
+    walks. The workflow's approve branch dropped it; a machine recommendation must not re-open the
+    queue through the re-scan path either.
+    """
     changes = RESCORE.plan([{"number": 7, "title": "t", "body": "b"}], lambda n, t, b: ("approve", 80.0))
-    assert changes[0]["add"] == ["auto-approved", "needs-human-review"]
+    assert changes[0]["add"] == ["auto-approved"]
 
 
 def test_all_four_verdict_labels_are_cleared_before_the_new_one_is_applied():
