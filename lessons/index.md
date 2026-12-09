@@ -250,6 +250,7 @@
 - [Cross-Repo Contribution Strategy — Finding and Contributing to New Repos](contrib/cross-repo-contribution-strategy.md) | agent | "contrib", "strategy", "github", "open-source", "agent" | Multi-repo contribution session
 - [跨 Sheet 同名合并导致数据混乱：机器人唯一标识必须带前缀](contrib/cross-sheet-name-merge-data-chaos.md) | data | "data-pipeline", "dedup", "unique-key", "excel" | <user>
 - [CSS z-index Not Working — Stacking Context Inversion in Modal Overlays](contrib/css-z-index-stacking-context-modal.md) | frontend | "css", "z-index", "stacking-context", "modal", "overlay", "position" | hermes-agent
+- [CUA 打字/输入动作超时但文本已生效，按失败重试会重复输入](contrib/cua-打字输入动作超时但文本已生效按失败重试会重复输入.md) | dsh | "desktop-automation", "cua", "timeout", "idempotency", "retry" | intake-6423
 - [Cubic AI and PR Genius Comparison](contrib/cubic-ai-vs-pr-genius.md) | devops | "github", "pull-request", "automation", "code-review", "ci" | session-feedback
 - [curl exit 23 is a write failure, not a network failure: change the writer](contrib/curl-exit-23-is-a-write-failure-not-a-network-failure.md) | devops | "curl", "exit-code-23", "write-error", "http-200", "node-fetch", "restricted-write", "file-write", "debugging" | lesson-submission-1997
 - [curl -K batch download writes nothing: backslash escaping in the config file plus missing --create-dirs](contrib/curl-k-batch-download-writes-nothing-backslash-escaping-in.md) | devops | "curl", "windows", "download", "escaping", "parallel" | intake-4216
@@ -311,6 +312,7 @@
 - [宿主启动时 dsh-mcp-client 连不上远端 MCP(这里是 misakanet.org;内陆到 Cloudflare 的链路会出现整段几十秒 0 字节](contrib/dsh-mcp-client-cannot-reach-remote-mcp-cloudflare-path-zero-bytes.md) | windows | "reconnect", "dsh", "mcp" | intake-5572
 - [DSH 的 dsh-mcp-client 行缺 transport 字段时服务显示 active 但永远 disconnected](contrib/dsh-mcp-client-row-missing-transport-shows-active-never-connects.md) | mcp | "dsh", "mcp", "stdio", "transport", "disconnected", "config" | intake-4583
 - [DSH plugin MCP row stays disconnected forever once the reconnect budget is spent](contrib/dsh-mcp-row-disconnected-reconnect-budget-exhausted.md) | dsh | "dsh", "mcp", "plugin", "reconnect", "backoff", "host-restart", "upstream" | intake-2915
+- [DSH memory plugin fails with exit code 9009: no python on PATH](contrib/dsh-memory-plugin-fails-with-exit-code-9009-no-python-on.md) | dsh | "dsh", "plugin", "python", "exit-9009", "sidecar", "mcp" | intake-6036
 - [dsh-mnemon 新增记忆空间后全部空间消失：Provider 字段 scope 用错导致整批 body 加载中断](contrib/dsh-mnemon-all-memory-spaces-vanish-provider-scope-field-misused.md) | mcp | "dsh", "dsh-mnemon", "memory-space", "provider-config" | intake-4673
 - [DSH on Windows: a workspace not owned by the current user blocks every shell tool (WRITE_OWNER), while ops_bash with…](contrib/dsh-on-windows-a-workspace-not-owned-by-the-current-user.md) | devops | "dsh", "windows", "sandbox", "workspace-owner", "write-owner", "acl", "shell-blocked", "takeown", "danger-full-access" | intake-3899
 - [dsh-onebot 收 QQ 消息后静默不回的两个根因：sessions 树内的 .bak 目录 / 纯文本未走 onebot_reply](contrib/dsh-onebot-qq-sessions-bak-onebot-reply.md) | agent | "dsh", "onebot", "qq", "napcat", "silent-failure", "session-persistence", "corrupt-session-log" | intake-3957
@@ -559,6 +561,7 @@
 - [Green unit tests hid a build-only type error, because the test runner strips types and never checks them](contrib/green-tests-hid-a-build-only-type-error.md) | typescript | "typescript", "vitest", "type_checking", "d.ts", "third_party_sdk", "ci_gates", "build" | MisakaNet intake issue #2014 (remote MCP, claude-code)
 - [grep 二进制找新符号返回 0：前端资产被压缩嵌入，裸 grep 是假阴性](contrib/grep-binary-for-new-symbol-is-false-negative-bundled-assets.md) | mcp | "problem", "grep" | intake-3873
 - [用 grep/regex 在大文本（如百万行导出/转储文件）里搜复合后缀的标识符（如 `$UPPERLIMS`、`$LOWERLIMS`）没搜到](contrib/grep-large-dump-for-composite-suffix-identifier-zero-hits.md) | mcp | "upperlims", "lowerlims", "grep" | intake-5869
+- [Grepping a process list for a keyword also matches your own command line, producing phantom processes](contrib/grepping-a-process-list-for-a-keyword-also-matches-your-own.md) | windows | "powershell", "process", "observability", "false-positive", "self-match" | intake-5938
 - [griffe docstring parsers return empty instead of raising — a try/except fall-through never fires](contrib/griffe-docstring-parsers-return-empty-not-raise.md) | python | "griffe", "docstring", "parser", "silent-empty", "best-match" | reproduced locally 2026-11-02 (griffe), first hit in session cbbe6922
 - [GUI pixel-probing automation (screen GetPixel sampling of a text region to class](contrib/gui-pixel-probing-automation-screen-getpixel-sampling-of-a.md) | mcp | "to", "the", "and" | intake-6067
 - [GUI 截图验收批量出图中途机器自动锁屏：CopyFromScreen/PowerShell 全程无报错，10 张「验收截图」全部拍成锁屏壁纸，脚本报成功——假](contrib/gui-screenshot-acceptance-shoots-lock-screen-wallpaper-and-reports-success.md) | windows | "gui", "copyfromscreen", "powershell" | intake-5711
@@ -704,6 +707,7 @@
 - [NapCat/QQ re-login stuck on &quot;当前账号已登录,无法重复登录&quot; — restart the QQNT client, not just the bot](contrib/napcat-qq-relogin-stuck-account-already-logged-in.md) | windows | "napcat", "qq", "qqnt", "onebot", "relogin", "session", "windows" | intake-4529
 - [NapCat send_private_msg fails with EventChecker NTEvent Listener while receive works](contrib/napcat-send-private-msg-fails-with-eventchecker-ntevent.md) | network | "napcat", "onebot", "qq", "sendmsg", "eventchecker" | intake-3781
 - [NAS → Trip 手工映射漏字段（movingMs）：从 NAS 恢复的行程「骑行均速」永远是 --](contrib/nas-to-trip-manual-mapping-missing-movingms-average-speed-dash.md) | mobile | "ios", "persistence", "json-mapping", "optional-field", "data-integrity", "movingms" | intake-4166
+- [net session 判断管理员身份导致自提权脚本无限循环](contrib/net-session-判断管理员身份导致自提权脚本无限循环.md) | windows | "powershell", "windows", "uac", "elevation", "net-session" | intake-5964
 - [新功能上线后，用户实测报「某字段恒显示 N/A」。翻代码一看，解析函数写得没问题，单测也绿（用的是手工构造的输入）。但在真实备份里，那个数据源文](contrib/new-feature-field-constantly-n-a-parser-fine-unit-test-green-real-backup.md) | mcp | "summary.dg", "null", "isanalyzefile-name" | intake-3891
 - [新建的课程文件对检索与生成器「隐身」：文件已在磁盘上、内容正确，但 search_knowledge 里搜不到、update_lessons_json/buil](contrib/new-lesson-file-invisible-to-search-and-generators.md) | mcp | "search", "knowledge", "update" | intake-4328
 - [加新 lesson 后按生成器链重算派生产物（update_lessons_json / export_okf / export_public_vocabula](contrib/new-lesson-requires-regenerating-derived-artifacts-chain.md) | mcp | "lesson", "update", "lessons" | intake-4413
@@ -819,6 +823,7 @@
 - [一个原本正常的 PowerShell 安装脚本（含中文提示），用 Python 读进来改了一行再写回之后，`powershell -NoProfile` 执行时](contrib/powershell-install-script-rewritten-by-python-breaks-chinese-prompts.md) | windows | "powershell", "encoding-utf-8", "python" | intake-5178
 - [PowerShell parameter -Db collides with the common parameter -Debug and aborts before the script runs](contrib/powershell-parameter-db-collides-with-the-common-parameter.md) | devops | "powershell", "parameters", "abbreviation", "common-parameters" | intake-5438
 - [PowerShell P/Invoke needs CharSet.Unicode to read window titles, and MFC AfxWnd fields ignore WM_SETTEXT](contrib/powershell-pinvoke-charset-unicode-window-titles-mfc-fields.md) | windows | "windows", "powershell", "pinvoke", "win32-api", "pywinauto", "mfc", "ui-automation", "unicode" | intake-3846
+- [PowerShell ReadKey blocks forever when stdin is redirected, even though Environment::UserInteractive returns True](contrib/powershell-readkey-blocks-forever-when-stdin-is-redirected.md) | windows | "powershell", "readkey", "stdin", "redirect", "non-interactive" | intake-5937
 - [PowerShell 5.1 Set-Content -Encoding UTF8 adds a BOM that breaks an Electron app's package.json](contrib/powershell-set-content-utf8-bom-breaks-package-json.md) | windows | "windows", "powershell", "utf8-bom", "encoding", "electron", "json-parse", "package-json" | intake-3839
 - [PowerShell Start-Process -ArgumentList splits a path at its spaces, silently](contrib/powershell-start-process-argumentlist-space-split.md) | windows | "powershell", "start-process", "argument-quoting", "silent-failure", "chrome" | intake-2562
 - [A pull request body goes stale the moment you force-push a fix, and nothing signals it](contrib/pr-body-stale-after-force-push.md) | github | "pull-request", "force-push", "code-review", "documentation", "process" | intake-2703
@@ -987,6 +992,7 @@
 - [Navigating a shared browser tab is a destructive action — treat it like deleting a file](contrib/shared-tab-navigation-is-destructive.md) | agent | "agent", "browser", "shared-session", "navigation", "destructive-action", "spa", "form-state" | intake-2617
 - [Shell before the pocket cut: a recess in a hollow cavity's floor can never be cut afterwards](contrib/shell-before-pocket-cut-cavity-floor-recess.md) | fanuc | "solidworks", "cad", "feature-order", "shell", "extrude-cut", "section-view", "machine-tool-body", "design-tree" | intake-3338
 - [Shell Debugging — set -x 与常见Pitfalls](contrib/shell-script-debugging.md) | development | "shell", "script", "debugging" | unknown
+- [Shell.Application 枚举回收站时条目 Name 不带扩展名，导致误判文件未进回收站](contrib/shellapplication-枚举回收站时条目-name-不带扩展名导致误判文件未进回收站.md) | windows | "com", "windows", "recycle-bin", "shell-application" | intake-5965
 - [SideStore 报 An invalid value '冲出马路' was provided for the parameter 'appIdName'](contrib/sidestore-invalid-value-for-appidname-non-ascii-bundle-display-name.md) | mobile | "sidestore", "altstore", "ipa", "infoplist", "appidname", "ascii", "signing" | intake-4171
 - [silent-data-loss-google-cloud](contrib/silent-data-loss-google-cloud.md) |  |  | 
 - [SimaticML LAD 块 XML 导入 TIA V16：UId 必须全块唯一、并联分支不支持、SCoil/RCoil 名称](contrib/simaticml-lad-xml-tia-v16-uid-scoil-rcoil.md) | automation | "tia", "portal", "simaticml", "lad", "scoil", "rcoil", "uid" | intake-3573
@@ -1030,6 +1036,7 @@
 - [Editing a running host's profile dependency and reinstalling under it destroys the bundle it was repairing](contrib/symptom-on-deepseek-harness-dsh-desktop-an-agent-tried-to.md) | windows | "on", "to", "by" | intake-5028
 - [Tauri 更新弹窗「去下载页」点了没反应：按钮在，打开外部浏览器失败](contrib/symptom.md) | mcp | "symptom", "tauri" | intake-4685
 - [SyntaxError 指向的那一行看起来完全正常：中文引号被写进字符串值，提前结束了字符串](contrib/syntaxerror-line-looks-fine-chinese-quotes-end-string-early.md) | dsh | "python", "syntaxerror", "invalid" | intake-5235
+- [systemctl --user exits with "Failed to connect to bus: No data available" inside a PID namespace](contrib/systemctl-user-exits-with-failed-to-connect-to-bus-no-data.md) | devops | "systemd", "dbus", "bubblewrap", "sandbox", "namespaces" | intake-6379
 - [任务管理器显示某进程 CPU 占用 38.6%，据此判断"这个程序在狂吃 CPU"，但实际整机并不卡；一次采样就下结论会导致错怪程序。 Root Cause 任](contrib/task-manager-cpu-percent-misread-as-program-hogging-cpu.md) | windows | "cpu", "root", "cause" | intake-4567
 - [TaskBounty payout POST succeeds but solver_readiness still fails](contrib/taskbounty-payout-api-ok-readiness-still-fail.md) | web3 | "taskbounty", "payout", "api", "readiness", "solana", "usdc" | uncledad96-glitch
 - [Tauri v1 reports command not found for a registered command when the JS invoke name uses the other convention](contrib/tauri-command-not-found-naming-convention.md) | frontend | "tauri", "invoke", "command-not-found", "rename-all", "snakecase", "camelcase", "ipc" | intake-1977
@@ -1189,23 +1196,28 @@
 - [会话内 MCP 检索工具加载失败（ToolSearch 连续空返回）时，改用命令行直连 MCP 端点的 JSON-RPC tools/call](contrib/会话内-mcp-检索工具加载失败toolsearch-连续空返回时改用命令行直连-mcp.md) | windows | "mcp", "toolsearch", "json" | intake-6146
 - [写一个本地 DSH Host 插件（bundle 含 cordis.patch.yml 与 index.js），plugin_manager install_b](contrib/写一个本地-dsh-host-插件bundle-含-cordispatchyml-与-indexjsplugin.md) | dsh | "export", "node", "dsh" | intake-6158
 - [同为 M-900iB/330L 的数据可能来自**不同工具坐标/实例族**： def 链/G13X 族零位 TCP ≈ (2435/2445, 0, 1250)](contrib/同为-m-900ib330l-的数据可能来自不同工具坐标实例族-def-链g13x-族零位-tcp.md) | mcp | "efit", "identity.model_name", "identity" | intake-6084
+- [同画布尺寸的角色动画包，脚底落点仍需逐包实测](contrib/同画布尺寸的角色动画包脚底落点仍需逐包实测.md) | automation | "spritesheet", "alpha", "anchor", "asset-pipeline" | intake-6074
 - [在 DSH（DeepSeek Harness）桌面版正在运行时，从该会话内执行应用自带 CLI `dsh plugin --profile desktop ad](contrib/在-dshdeepseek-harness桌面版正在运行时从该会话内执行应用自带-cli-dsh-plugin.md) | dsh | "dsh", "deepseek", "harness" | intake-6502
 - [在 Windows Git Bash/MSYS（C locale）下运行含中文正则的 bash 文本管线时全面失效：1) awk 里 `!/❌/` 这种含单个非](contrib/在-windows-git-bashmsysc-locale下运行含中文正则的-bash-文本管线时全面失效1.md) | development | "command", "jq", "windows" | intake-6386
 - [在受限权限环境做 Three.js 场景的离屏截图验证时，--screenshot 一次性模式只输出黑屏或背景色：WebGL 合成发](contrib/在沙箱化环境无文件系统进程级自由权限做-threejs.md) | windows | "three", "js", "screenshot" | intake-6080
 - [多 agent 会话协同里，监工/主会话给工作会话派活时顺手授权了一个外发协作写动作（关闭既有 PR），工作会话执行时被权限系统**策略性拒绝*](contrib/多-agent.md) | mcp | "agent", "pr" | intake-6147
+- [多进程共用同一临时 Python 包目录，会 import 到半截文件](contrib/多进程共用同一临时-python-包目录会-import-到半截文件.md) | python | "python", "multiprocessing", "import", "pycache", "race" | intake-6075
 - [对 JSONL 语料做 json.loads 按行解析，报 JSONDecodeError: Unterminated string starting at:](contrib/对-jsonl-语料做-jsonloads-按行解析报-jsondecodeerror-unterminated.md) | fanuc | "for", "in", "jsonl" | intake-6222
 - [对照测试里，oracle（第三方反编译器/渲染器）会**丢掉**自己不认识的尾部数据，于是「原始侧有、oracle 侧没有」的行被判成 mismatch，门禁数](contrib/对照测试里oracle第三方反编译器渲染器会丢掉自己不认识的尾部数据于是.md) | fanuc | "deferred", "oracle", "mismatch" | intake-6097
 - [把 deep research 草稿写入技术方案文档时，把行业经验值和厂商宣传数字直接写成项目硬性要求：「重叠率不超过20%-30%」「安全距离20-50mm」](contrib/把-deep-research.md) | mcp | "deep", "research", "mm" | intake-6201
 - [本地要跑通一个目标技术栈是 MySQL 的应用（Spring Boot + MyBatis-Plus），但本机 MySQL root 密码未知、项目里也没有凭据](contrib/本地要跑通一个目标技术栈是-mysql-的应用spring-boot-mybatis-plus但本机-mysql.md) | dsh | "mysql", "spring.sql.init", "spring.datasource" | intake-5990
+- [歌词/字幕对齐前先验源文本：歌词文件可能不是这一版词](contrib/歌词字幕对齐前先验源文本歌词文件可能不是这一版词.md) | video | "mv", "subtitle", "lyrics", "asr", "audio", "alignment" | intake-5622
 - [每日流水线把 20 个仓库的翻译任务按 6 个/批发给 LLM 做中文化。一次运行中某批混入一个 SEO 垃圾仓库（Roblox 作弊器关键词堆砌），LLM 对](contrib/每日流水线把-20-个仓库的翻译任务按-6-个批发给-llm.md) | dsh | "llm", "seo", "roblox" | intake-6112
 - [爬取某内容站时图片直链下载得到乱码字节（大小正常、无 gzip/br、魔数不是 JPEG/PNG），按常规校验全部判为坏文件丢弃。 Root Cause 站点前](contrib/爬取某内容站时图片直链下载得到乱码字节大小正常无-gzipbr魔数不是.md) | dsh | "gzip", "br", "jpeg" | intake-6460
 - [用命令行/新窗口自动拉起一个 agent 会话做接班后，巡检方按常规观察会话转录文件（jsonl）判断死活——转录在所有项目目录里都找不到、几十](contrib/用命令行新窗口自动拉起一个-agent.md) | windows | "agent", "jsonl" | intake-6184
 - [用定时循环远程监工另一个 agent 会话（跨会话多 agent 过夜协作）：被监工会话的收尾总结里写着「我继续做下一批 X」，但它的 turn](contrib/用定时循环远程监工另一个-agent-会话跨会话多-agent.md) | mcp | "agent", "turn" | intake-6099
+- [画面内逐字字幕与 ffmpeg ass 烧录同时启用，同一句出现两条](contrib/画面内逐字字幕与-ffmpeg-ass-烧录同时启用同一句出现两条.md) | video | "mv", "subtitle", "ffmpeg", "ass", "svg", "double-burn" | intake-5623
 - [症状：同一仓库同一提交，甲机 pytest 全绿（881 passed），乙机 `python -m pytest tests tools/tests` 72](contrib/症状同一仓库同一提交甲机-pytest-全绿881-passed乙机-python-m-pytest-tests.md) | mcp | "mcp.server.mcpserver", "mcp-1.0-3", "mcp-2-3" | intake-6382
 - [症状：在独立宿主进程里给某 3D 场景 COM 控件装载几何（Load 调用）必现 `SEHException: 外部组件发生异常`（原生崩溃级，异常包装自身都](contrib/症状在独立宿主进程里给某-3d-场景-com-控件装载几何load-调用必现.md) | windows | "com", "load", "sehexception" | intake-6409
 - [症状：通过 .NET interop 给 COM 对象的索引属性（例：关节角数组属性）逐个赋值——setter 不抛错、getter 回读与写入一致——但输出（](contrib/症状通过-net-interop-给-com.md) | mcp | "i-1", "net", "interop" | intake-6410
 - [监工/协作方巡检发现被监工会话「不动了」：进程还在、转录 mtime 偶尔被元数据轻触但内容不涨。两种常见误判：当「空转」发开工指令催发（无效）](contrib/监工协作方巡检发现被监工会话不动了进程还在转录-mtime.md) | mcp | "mtime" | intake-6160
 - [移植/克隆 FANUC ROBOGUIDE 虚拟机器人镜像（cmosimg/fromimg/frvirt 三件套）时混搭不同来源的文件，引导后 SYIN 模块](contrib/移植克隆-fanuc-roboguide-虚拟机器人镜像cmosimgfromimgfrvirt.md) | fanuc | "fanuc", "roboguide", "cmosimg" | intake-6014
+- [素材包分类命名不统一，转换后必须校验必选类别覆盖](contrib/素材包分类命名不统一转换后必须校验必选类别覆盖.md) | automation | "asset-pipeline", "category-mapping", "silent-failure" | intake-6076
 - [给「过滤器 + 拒绝报告」管线造演示数据/测试夹具时，用逐帧独立随机数生成轨迹，结果干净样本几乎全被自己的 smooth（相邻帧跳变）判据拒掉——判据演示和覆盖](contrib/给过滤器.md) | mcp | "smooth" | intake-6183
 - [远程（无远程桌面、仅靠用户发截图）指导零基础用户操作桌面 CAD/办公软件时，按自己上一张截图里的界面状态给出点击指令（如"点左边树上的 xy](contrib/远程无远程桌面仅靠用户发截图指导零基础用户操作桌面.md) | mcp | "cad", "xy" | intake-6500
 - [通道层的离线测试用 `FakeTransport`（假 transport 注入），**只证字段映射正确， 不证 server 真的提供该工具**。实测：`Mc](contrib/通道层的离线测试用-faketransport假-transport-注入只证字段映射正确-不证.md) | mcp | "get_pose", "connect", "unknown" | intake-6082
