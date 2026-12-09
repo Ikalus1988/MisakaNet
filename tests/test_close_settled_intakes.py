@@ -394,3 +394,89 @@ def test_an_offline_jsonl_run_does_not_claim_a_stale_question_is_closable(tmp_pa
 def test_max_stale_must_be_a_non_negative_integer():
     with pytest.raises(SystemExit):
         csi.main(["--max-stale", "-1"])
+
+
+# ── `salvage_expired`: the one guard with a clock ────────────────────────────────────────────
+#
+# `needs-salvage` means "this rejected intake might still be rescued", which is a window. Leaving it
+# on forever is how `needs-human-review` became a parking lot (221 issues, median 25 days, longest
+# 71). The window is measured from the **label's** timestamp: `created_at` fires immediately on an
+# old issue that was rejected yesterday, and `updated_at` never fires on a thread people comment on.
+
+
+def salvaged(number, age_days, *extra):
+    row = issue(number, "auto-rejected", "needs-salvage", *extra, days_ago=200)
+    row["_salvage_label_age_days"] = age_days
+    return row
+
+
+@pytest.mark.parametrize("age,closes", [(0, False), (29.9, False), (30.0, False), (30.5, True), (90, True)])
+def test_the_salvage_window_is_measured_from_the_label(age, closes):
+    result = csi.plan([salvaged(1, age)], now=NOW)
+    assert ("salvage_expired" in result["close"]) is closes, (
+        f"label age {age}d must {'close' if closes else 'keep'} the issue — the boundary is the "
+        f"label's own timestamp, and {csi.SALVAGE_LABEL_DAYS} days is the window")
+
+
+def test_an_unmeasured_label_age_is_not_a_passed_deadline():
+    """A failed timeline read must keep the issue open: 'unknown' is not 'expired'."""
+    result = csi.plan([salvaged(2, None)], now=NOW)
+    assert result["total"] == 0 and result["kept_by_guard"] == 1
+
+
+@pytest.mark.parametrize("guard", sorted(csi.NEVER_CLOSE - {csi.SALVAGE_LABEL}))
+def test_the_salvage_window_does_not_override_the_other_guards(guard):
+    """Only `needs-salvage` has an expiry. `decision`, `bounty`, `keep` … are permanent statements."""
+    result = csi.plan([salvaged(3, 90, guard)], now=NOW)
+    assert result["total"] == 0, f"{guard} must still win over an expired salvage window"
+
+
+def test_salvage_label_age_uses_the_newest_label_event():
+    labelled = lambda when, name="needs-salvage": {  # noqa: E731
+        "event": "labeled", "label": {"name": name}, "created_at": when}
+    rows = [
+        labelled("2026-11-01T00:00:00Z"),
+        labelled("2026-12-04T12:00:00Z", "auto-rejected"),
+        labelled("2026-11-20T00:00:00Z"),          # re-applied later: the newest wins
+    ]
+    age = csi.salvage_label_age(1, reader=lambda _n: rows)
+    # The clock is the module's own (`_now`), so the expectation is computed the same way rather
+    # than hardcoded — a test that pins the wall clock starts failing on its own.
+    expected = (datetime.now(UTC) - datetime(2026, 11, 20, tzinfo=UTC)).total_seconds() / 86400
+    assert age is not None and abs(age - expected) < 0.01, (
+        f"expected {expected:.2f} days since the newest `needs-salvage` event, got {age}")
+
+
+def test_salvage_label_age_is_unknown_when_the_event_is_missing_or_unreadable():
+    assert csi.salvage_label_age(1, reader=lambda _n: None) is None, "a failed read is unknown"
+    assert csi.salvage_label_age(1, reader=lambda _n: [{"event": "commented"}]) is None, (
+        "the label is on the issue but absent from the timeline — unknown, not old")
+    assert csi.salvage_label_age(1, reader=lambda _n: [
+        {"event": "labeled", "label": {"name": "needs-salvage"}, "created_at": "not a date"}
+    ]) is None
+
+
+def test_stamp_salvage_age_caps_the_lookups_and_reports_what_it_did_not_read():
+    rows = [issue(n, "auto-rejected", "needs-salvage") for n in (10, 11, 12)]
+    reader = lambda _n: []                      # noqa: E731 — every read yields "unknown"
+    report = csi.stamp_salvage_age(rows, reader=reader, limit=2)
+    assert report == {"candidates": 3, "measured": 0, "unmeasured": 3, "over_cap": 1}
+    assert all(row["_salvage_label_age_days"] is None for row in rows)
+
+
+def test_the_plan_says_how_the_salvage_window_was_measured():
+    result = csi.plan([salvaged(4, 40), salvaged(5, 3)], now=NOW)
+    result["salvage"] = {"candidates": 2, "measured": 2, "unmeasured": 0, "over_cap": 0}
+    text = csi.format_plan(result)
+    assert "标签时间戳" in text and "候选 2 条" in text
+    assert "#4" in text and "#5" not in text, "only the expired one belongs in the close list"
+
+
+def test_the_digest_delegates_to_this_script_instead_of_its_own_clock():
+    """Two closers with two clocks disagreed (and one crashed). There is one mechanism now."""
+    workflow = (REPO / ".github" / "workflows" / "intake-salvage-digest.yml").read_text(encoding="utf-8")
+    assert "datetime.now() - timedelta" not in workflow, (
+        "the digest grew its own close-after-30-days step again — that one compared a naive "
+        "`datetime.now()` with an aware `createdAt` and crashed on every run for months")
+    assert "gh issue close" not in workflow, (
+        "closing belongs to close_settled_intakes.py, which carries the guard list and the marker")
