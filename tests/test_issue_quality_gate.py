@@ -25,6 +25,9 @@ GATE = REPO / ".github" / "workflows" / "issue-quality-gate.yml"
 # point: each contains "ac" in a word, which the old pattern accepted.
 WITH_AC = (
     "## Acceptance Criteria\n- [ ] the export succeeds\n- [ ] the file is not truncated",
+    # `## Acceptance` alone is what a person writes when they are being brief; measured 2026-12-09 on the
+    # 53 open `needs-ac` issues, several carried exactly this heading and the gate called them missing.
+    "## Acceptance\n- [ ] the export succeeds",
     "## 验收标准\n- [ ] 导出成功",
     "## 验收\n- [ ] 通过",
     "## 完成标准\n- [x] 已复核",
