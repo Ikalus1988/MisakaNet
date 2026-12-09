@@ -102,6 +102,7 @@ HARD_GATES_DOC = REPO / "docs" / "ci-gates.md"
 DCO_ACTION = REPO / ".github" / "actions" / "dco-audit" / "action.yml"
 CROSS_PLATFORM_WORKFLOW = REPO / ".github" / "workflows" / "ci-cross-platform.yml"
 PR_CHECKS_WORKFLOW = REPO / ".github" / "workflows" / "pr-checks.yml"
+CHECK_FIELD_REPORTS = REPO / "scripts" / "check_field_reports.py"
 
 # Node's test reporter changed with v23.0.0: on a non-TTY stdout the default reporter went from
 # `tap` to `spec`, and the summary lines changed their prefix from `#` to `ℹ` (U+2139). The audit
@@ -510,6 +511,41 @@ def _mutate_audit_published_token(scenario: Path) -> None:
         f"{_fake_node_token()}`.\n")
 
 
+AUDIT_FIELD_REPORT_STEP = "Field Report Gate (home path in changed published docs)"
+
+
+def _prepare_audit_field_reports(run_dir: Path) -> Path:
+    """A checkout with one committed report, so `--base` has a revision to diff against.
+
+    `check_field_reports.py --base` resolves the changed set with `git diff base...HEAD` plus the
+    untracked files, so a scenario without a git history cannot exercise the step at all — it would
+    exit 2 and the audit would be judging a crash.
+    """
+    scenario = _scenario(run_dir)
+    scripts = scenario / "scripts"
+    scripts.mkdir(parents=True, exist_ok=True)
+    if not CHECK_FIELD_REPORTS.is_file():
+        raise AuditError(f"the field-report checker {_rel(CHECK_FIELD_REPORTS)} is missing")
+    shutil.copyfile(CHECK_FIELD_REPORTS, scripts / CHECK_FIELD_REPORTS.name)
+    _write_text(scenario / "docs" / "field-reports" / "clean-report.md",
+                "# A field report\n\nNo host, no path, nothing for the gate to find.\n")
+    env = _git_env(scenario)
+    _git(["init", "-q"], scenario, env)
+    _git(["add", "-A"], scenario, env)
+    _git(["commit", "-q", "--no-gpg-sign", "-m", "base"], scenario, env)
+    return scenario
+
+
+def _mutate_audit_field_report_home_path(scenario: Path) -> None:
+    """Add a report carrying an unredacted home path — the FR3 finding `#6525` published.
+
+    The file is *added*, not edited, because that is how the leak arrived: a new paragraph in a
+    changed document, which `--base` puts in the gating set.
+    """
+    _write_text(scenario / "docs" / "field-reports" / "leaky-report.md",
+                "# A field report\n\nThe run happened under `/Users/leaker` on that machine.\n")
+
+
 WORKER_SUITE_BASELINE = '''import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -869,6 +905,36 @@ def _drive_audit_secret_scan(scenario: Path) -> int:
         f"the `Secret Scan` step exited {proc.returncode} without its verdict sentence")
 
 
+def _drive_audit_field_reports(scenario: Path) -> int:
+    """Execute the audit job's `Field Report Gate` step over a scenario checkout."""
+    if not (scenario / "scripts" / CHECK_FIELD_REPORTS.name).is_file():
+        raise CriterionUnavailable(f"the scenario is missing scripts/{CHECK_FIELD_REPORTS.name}")
+    body = _workflow_step_body(PR_CHECKS_WORKFLOW, "audit", AUDIT_FIELD_REPORT_STEP)
+    # A step that swallows its own red leaves the required `audit` context green for a leaked path,
+    # which is the whole failure this gate was added for. Pin the absence, not just the step.
+    for step in _load_yaml(PR_CHECKS_WORKFLOW)["jobs"]["audit"]["steps"]:
+        if step.get("name") == AUDIT_FIELD_REPORT_STEP and step.get("continue-on-error"):
+            raise CriterionUnavailable(
+                f"the `{AUDIT_FIELD_REPORT_STEP}` step sets continue-on-error: its red would no "
+                f"longer reach the required `audit` context")
+    env_git = _git_env(scenario)
+    base = _git(["rev-parse", "HEAD"], scenario, env_git).stdout.strip()
+    if not base:
+        raise CriterionUnavailable("the scenario has no commit for `--base` to diff against")
+    env = _base_env(scenario)
+    env["BASE_SHA"] = base
+    proc = _bash(body, scenario, env)
+    print(proc.stdout)
+    combined = proc.stdout + proc.stderr
+    if proc.returncode == 0:
+        return 0
+    # Only the checker's own rule id counts as a red; a crash or a missing copy exits non-zero too.
+    if "FR3-home-path" in combined and "Traceback (most recent call last)" not in combined:
+        return 1
+    raise CriterionUnavailable(
+        f"the `{AUDIT_FIELD_REPORT_STEP}` step exited {proc.returncode} without an FR3 finding")
+
+
 def _drive_audit_worker_suite(scenario: Path) -> int:
     """Execute the audit job's `Run Worker Test Suite (node)` step over a scenario tree."""
     if shutil.which("node") is None:
@@ -941,6 +1007,7 @@ _DRIVERS: dict[str, Callable[[Path], int]] = {
     "dco": _drive_dco,
     "pytest-leg": _drive_pytest_leg,
     "audit-secret-scan": _drive_audit_secret_scan,
+    "audit-field-reports": _drive_audit_field_reports,
     "audit-worker-suite": _drive_audit_worker_suite,
     "audit-coverage-floor": _drive_audit_coverage_floor,
 }
@@ -1128,6 +1195,20 @@ GATES: dict[str, Gate] = {
             Mutation("token-in-published-prose",
                      "plant a node-token-shaped string in published prose (`docs/`, #1982)",
                      _mutate_audit_published_token),
+        ),
+    ),
+    "audit-field-reports": Gate(
+        name="audit-field-reports",
+        check="audit",
+        description=("the required `audit` job's field-report gate: `check_field_reports.py --base` "
+                     "over the published docs this change touched, consumed through the step's exit code"),
+        script=PR_CHECKS_WORKFLOW,
+        prepare=_prepare_audit_field_reports,
+        command=_workflow_gate_command("audit-field-reports"),
+        mutations=(
+            Mutation("home-path-in-a-changed-report",
+                     "add a field report carrying an unredacted home path (the #6525 leak)",
+                     _mutate_audit_field_report_home_path),
         ),
     ),
     "audit-worker-suite": Gate(
