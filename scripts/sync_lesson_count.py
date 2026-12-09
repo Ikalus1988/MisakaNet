@@ -490,7 +490,7 @@ def sync_all(count: int, *, root: Path = REPO, sites: tuple[Site, ...] = SITES,
             total += replaced
         if total and text != original:
             if not dry_run:
-                (root / path).write_text(text, encoding="utf-8")
+                (root / path).write_text(text, encoding="utf-8", newline="\n")
             changes.append(f"{path}: {total} site(s) → {count}")
 
     if not write_count_file:

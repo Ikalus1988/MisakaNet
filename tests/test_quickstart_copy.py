@@ -90,6 +90,7 @@ class _Quickstart(HTMLParser):
         self.blocks: dict[str, str] = {}
         self.code_elements: list[dict[str, str | None]] = []
         self.buttons: list[dict[str, str | None]] = []
+        self.tabs: list[dict[str, str | None]] = []
         self.steps: list[dict[str, object]] = []
         self.links: list[str] = []
         self._capture: str | None = None
@@ -111,14 +112,22 @@ class _Quickstart(HTMLParser):
             if self._step is not None:
                 self._step["checks"].append(key)
         if tag == "button":
-            self.buttons.append(
-                {
-                    "type": ad.get("type"),
-                    "aria-label": ad.get("aria-label"),
-                    "data-copy-target": ad.get("data-copy-target"),
-                    "data-i18n": ad.get("data-i18n"),
-                }
-            )
+            # The quickstart gained a second kind of button on 2026-12-09: the A/B track tabs
+            # (`.qs-tab`). They are controls, not copy buttons, and this file's invariant is about
+            # *copy* buttons — counting the tabs here would either fail this gate for no reason or
+            # push the tabs out of `<button>`, which would cost the keyboard.
+            if "qs-tab" in classes:
+                self.tabs.append({"aria-selected": ad.get("aria-selected"),
+                                  "data-qs-tab": ad.get("data-qs-tab")})
+            else:
+                self.buttons.append(
+                    {
+                        "type": ad.get("type"),
+                        "aria-label": ad.get("aria-label"),
+                        "data-copy-target": ad.get("data-copy-target"),
+                        "data-i18n": ad.get("data-i18n"),
+                    }
+                )
         # Every code-looking element: the four `.qs-cmd` commands, the sample response
         # (`.qs-sample`), and the bare <code> example queries.
         is_code = "qs-cmd" in classes or "qs-sample" in classes or tag == "code"
@@ -459,3 +468,38 @@ def _run_node(harness: str) -> dict:
 
 if __name__ == "__main__":  # pragma: no cover
     sys.exit(pytest.main([__file__, "-q"]))
+
+
+# ── the A/B tracks are tabs, and both stay in the DOM (design review, 2026-12-09) ──────────────
+#
+# Two full tracks side by side — three steps, a curl block and a verify line each — read as "code
+# block bombardment" and pushed the two actions that matter below the fold. Now one is visible at a
+# time. The risk this test covers is the cheap version of that fix: *deleting* the other track, which
+# would take the copy out of the HTML that a crawler reads and break `copyQS` for its targets.
+
+
+def test_exactly_one_track_is_visible_by_default_and_both_exist():
+    qs = quickstart()
+    assert len(qs.tabs) == 2, f"expected two track tabs, got {qs.tabs}"
+    selected = [t for t in qs.tabs if t["aria-selected"] == "true"]
+    assert len(selected) == 1, "exactly one track may be selected"
+    assert selected[0]["data-qs-tab"] == "a", "track A (the installer) is the default: it is the one-liner path"
+
+    page = INDEX.read_text(encoding="utf-8")
+    panels = re.findall(r'class="qs-card[^"]*"[^>]*data-qs-panel="([ab])"([^>]*)>', page)
+    assert {name for name, _ in panels} == {"a", "b"}, "both tracks must still be in the document"
+    hidden = [name for name, attrs in panels if "hidden" in attrs]
+    assert hidden == ["b"], f"only track B starts hidden, got {hidden}"
+
+
+def test_the_generator_writes_pills_not_an_unstyled_list():
+    """`Browse by topic` rendered as browser-default blue on the page's left edge.
+
+    The cause was a class with no rule: `.section` and `.browse-topics` existed in the markup and
+    nowhere in the stylesheet, so the browser's own list style took over — blue links, underlined,
+    flush left, with the count glued to the name ("Security17 entries"). A selector that matches
+    nothing fails silently, so this asserts the rules exist where every page can inherit them.
+    """
+    tokens = (REPO / "docs" / "_partials" / "design-tokens.html").read_text(encoding="utf-8")
+    for rule in (".section {", ".browse-topics a {", ".browse-topics .n {", ".browse-lessons a {", ".btn {", ".btn--ghost {"):
+        assert rule in tokens, f"the shared token block has no `{rule[:-2]}` rule"

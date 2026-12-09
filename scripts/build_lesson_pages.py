@@ -188,6 +188,74 @@ INTENT_TOPICS = {
     "feishu-mcp": {"title": "Feishu MCP Integration", "keywords": ["feishu mcp", "feishu-mcp"], "description": "Fix Feishu MCP server setup and configuration."},
 }
 
+#: How a topic is *written*, when `slug.title()` is wrong. This is not cosmetic: `Api`, `Mcp`,
+#: `Ci`, `Llm`, `Rag`, `Ux` were rendered by title-casing the slug, so the one place a visitor sees
+#: the corpus's structure mixed `FANUC Industrial Robot` (curated) with `Mcp` (slug-cased) in the
+#: same list — the design review of 2026-12-09 called it "细节失控". Acronyms get their own case;
+#: compound names get their real spelling.
+TOPIC_DISPLAY = {
+    "agent": "Agent",
+    "agent-network": "Agent Network",
+    "android": "Android",
+    "api": "API",
+    "audio": "Audio",
+    "automation": "Automation",
+    "backend": "Backend",
+    "ci": "CI",
+    "claude": "Claude",
+    "cloudflare-worker": "Cloudflare Workers",
+    "crypto-ops": "Crypto Ops",
+    "data": "Data",
+    "database": "Database",
+    "development": "Development",
+    "devops": "DevOps",
+    "docker": "Docker",
+    "dsh": "DSH",
+    "fanuc": "FANUC",
+    "feishu": "Feishu",
+    "frontend": "Frontend",
+    "git": "Git",
+    "github": "GitHub",
+    "go": "Go",
+    "growth": "Growth",
+    "integrations": "Integrations",
+    "java": "Java",
+    "kubernetes": "Kubernetes",
+    "llm": "LLM",
+    "mcp": "MCP",
+    "mcp-setup": "MCP Setup",
+    "windows-encoding": "Windows Encoding",
+    "memory": "Memory",
+    "meta": "Meta",
+    "mobile": "Mobile",
+    "network": "Network",
+    "nodejs": "Node.js",
+    "openclaw": "OpenClaw",
+    "python": "Python",
+    "rag": "RAG",
+    "roleplay-engine": "Roleplay Engine",
+    "ruby": "Ruby",
+    "scraping": "Scraping",
+    "search": "Search",
+    "security": "Security",
+    "testing": "Testing",
+    "typescript": "TypeScript",
+    "ux": "UX",
+    "video": "Video",
+    "web3": "Web3",
+    "wechat": "WeChat",
+    "windows": "Windows",
+    "wsl": "WSL",
+}
+
+
+def topic_display_title(slug: str) -> str:
+    """The written name for a topic slug: curated intent title, else the acronym map, else title-case."""
+    if slug in INTENT_TOPICS:
+        return INTENT_TOPICS[slug]["title"]
+    return TOPIC_DISPLAY.get(slug) or slug.title()
+
+
 # Live slugs from the previous generation that no current domain/intent entry
 # covers. Matched by their slug tokens; a slug matching nothing is simply not
 # regenerated (and its stale page is pruned).
@@ -853,7 +921,7 @@ SEARCH_BROWSE_END = "<!-- browse-by-topic:end -->"
 
 def inject_search_browse_topics(html: str, entries: list[tuple[str, str, int]],
                                top_lessons: list[tuple[str, str]], limit_domains: int = 12,
-                               limit_lessons: int = 12) -> str:
+                               limit_lessons: int = 12, collapsible: bool = False) -> str:
     """Put a crawlable "browse by topic" block into the hand-written search page.
 
     **Why (2026-11-29).** `/search/` is the site's second-most-linked page and it rendered **zero**
@@ -871,19 +939,35 @@ def inject_search_browse_topics(html: str, entries: list[tuple[str, str, int]],
     if SEARCH_BROWSE_START not in html or SEARCH_BROWSE_END not in html:
         return html
 
-    topics = "".join(
-        f'\n    <li translate="no"><a href="/topics/{slug}/">{title}</a>'
-        f'<span class="n">{count} entries</span></li>'
-        for slug, title, count in entries[:limit_domains])
+    def row(slug: str, title: str, count: int) -> str:
+        # The count is a muted badge, not inline prose: "Security17 entries" was the review's
+        # example of type that has lost its spacing. Numbers only, so the list scans as names.
+        return (f'\n    <li translate="no"><a href="/topics/{slug}/">{title}</a>'
+                f'<span class="n">{count}</span></li>')
+
+    # Busiest first: the twelve a reader is most likely to want, with the rest behind one
+    # disclosure. The home page carried 57 pills and a dozen lesson links below a 30-second install
+    # path — "代码块轰炸" in the design review — and length is what buried the two actions that
+    # matter (search, connect).
+    ranked = sorted(entries, key=lambda e: (-e[2], e[0]))
+    shown = ranked if not collapsible else ranked[:limit_domains]
+    topics = "".join(row(slug, title, count) for slug, title, count in shown)
     lessons = "".join(
         f'\n    <li translate="no"><a href="/lessons/{slug}/">{title}</a></li>'
         for slug, title in top_lessons[:limit_lessons])
 
+    rest = "" if not collapsible else "".join(
+        row(slug, title, count) for slug, title, count in ranked[limit_domains:])
+    more = (f'\n    <details class="browse-more">\n'
+            f'      <summary>展开全部 {len(ranked)} 个主题</summary>\n'
+            f'      <ul class="browse-topics">{rest}\n      </ul>\n'
+            f'    </details>' if rest else "")
+
     block = (f'{SEARCH_BROWSE_START}\n'
              f'  <section class="section" aria-labelledby="browse-heading">\n'
-             f'    <h2 id="browse-heading" data-i18n="browseByTopic">Browse by topic</h2>\n'
-             f'    <ul class="browse-topics">{topics}\n    </ul>\n'
-             f'    <h2 data-i18n="browseStartWith">Start with these</h2>\n'
+             f'    <h2 id="browse-heading" data-i18n="browseByTopic">按主题浏览</h2>\n'
+             f'    <ul class="browse-topics">{topics}\n    </ul>{more}\n'
+             f'    <h2 data-i18n="browseStartWith">从这里开始</h2>\n'
              f'    <ul class="browse-lessons">{lessons}\n    </ul>\n'
              f'  </section>\n'
              f'{SEARCH_BROWSE_END}')
@@ -1204,7 +1288,7 @@ def plan_with_slugs(lessons: list, known_slugs: dict[str, str] | None = None,
             topic_dates[topic_slug] = max(dates)
     index_entries = []
     for slug, (_html, count) in topics.items():
-        title = INTENT_TOPICS[slug]["title"] if slug in INTENT_TOPICS else slug.title()
+        title = topic_display_title(slug)
         index_entries.append((slug, title, count))
 
     files: dict[str, str] = {}
@@ -1274,13 +1358,14 @@ def plan_with_slugs(lessons: list, known_slugs: dict[str, str] | None = None,
     # `/search/` and `/` are hand-written pages; the generator owns only the region between the
     # markers. Without the search one the page's HTML has no lesson link at all (results render
     # client-side), and without the home one a crawler had no path from `/` to any lesson.
-    for page, limits in ((SEARCH_PAGE, (12, 12)), (HOME_PAGE, (99, 12))):
+    for page, limits in ((SEARCH_PAGE, (12, 12)), (HOME_PAGE, (12, 12))):
         target = root / page
         if not target.exists():
             continue
         files[page.as_posix()] = inject_search_browse_topics(
             target.read_text(encoding="utf-8"), index_entries, top,
-            limit_domains=limits[0], limit_lessons=limits[1])
+            limit_domains=limits[0], limit_lessons=limits[1],
+            collapsible=(page == HOME_PAGE))
 
     return files, assigned
 

@@ -177,5 +177,7 @@
   "regOptionWaitHint": "This page and that tool share the same Worker, so when the button cannot reach it the tool usually cannot either. The register issue template is acknowledged and closed without assigning a node id — do not wait there for one.",
   "regFailHint": "Retry shortly — the error came from the Worker, not from your account",
   "browseByTopic": "Browse by topic",
-  "browseStartWith": "Start with these"
+  "browseStartWith": "Start with these",
+  "qsTabA": "A · Let your assistant search",
+  "qsTabB": "B · Call the endpoint yourself"
 }
