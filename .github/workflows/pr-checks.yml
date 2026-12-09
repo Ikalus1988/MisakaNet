@@ -1195,10 +1195,19 @@ jobs:
           echo "Mergeable: $MERGEABLE"
           [ "$MERGEABLE" = "true" ] || { echo "Not mergeable ($MERGEABLE). Skipping."; exit 0; }
 
-          # Security gate (2026-08-30): lessons/ changes must never auto-merge.
-          # Lesson content is executed by agents; auto-merging attacker-authored
-          # lesson files (e.g. from auto-generated intake PRs) is a poisoning
-          # vector. Any PR touching lessons/ requires human merge.
+          # Security gate (2026-08-30): **this** audit path never auto-merges a lessons/ change.
+          # Lesson content is executed by agents, and auto-merging an attacker-authored lesson is a
+          # poisoning vector — so the generic auto-merge this job enables stops here, and a human
+          # merges instead.
+          #
+          # It is NOT a repo-wide ban, and reading it as one is wrong (2026-12-09): lesson PRs are
+          # auto-merged by a separate, explicitly opted-in channel —
+          # `.github/workflows/auto-merge-lessons.yml` squash-merges a PR that carries the
+          # `auto-merge-lesson` label, with `scripts/lesson_pr_mergeable.py` as the whole decision
+          # (lessons-only, single file, frontmatter, gate green, no protected paths). That channel
+          # is documented in `docs/maintainer/auto-merge-lessons.md`; `intake-batch-convert` is what
+          # puts the label on the PRs it opens. Measured on 2026-12-09: that lane had been merging
+          # lesson PRs the entire time this comment said "never".
           # One `gh pr diff` for both rules below — the file list is the only thing they need.
           CHANGED_FILES=$(gh pr diff "$PR_NUM" --repo Ikalus1988/MisakaNet --name-only 2>/dev/null || true)
           CHANGED_LESSONS=$(printf '%s\n' "$CHANGED_FILES" | grep -c "^lessons/" || true)
