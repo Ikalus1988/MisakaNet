@@ -53,7 +53,17 @@ jobs:
             // reporter marks every report as incomplete work and fills the tracker with
             // phantom "missing AC" (found 2026-09-13: five of six needs-ac issues were
             // intakes, including a salvage digest the workflow itself opened). The AC
-            // requirement stays for tasks and bounties, where someone will implement.
+            // requirement stays for ordinary repository tasks, where someone will implement.
+            //
+            // `bounty` is exempt for the opposite reason: the bounty is not this gate's unit of
+            // work. Bounty issues are written with a "验收标准" / MANDATORY ACCEPTANCE CRITERIA
+            // section *and* a `- [ ]` checklist by construction (the template ships the AC part;
+            // the checklist comes with the task), so the rule marked **every** bounty `ready` and
+            // the label stopped carrying information. Who may implement a bounty is decided by
+            // `scripts/bounty_claim.py` + `bounty-claim-guard.yml` (`/try`, one implementation per
+            // issue), not by `ready`. Measured 2026-12-09: 80 open `ready` issues, 65 of them
+            // carrying `bounty` (62 when this fix was scoped — the count moves as bounties open
+            // and close); ~13 are ordinary repository work.
             const isIntake = (issue.labels || []).some((l) =>
               // `question-digest` is opened by scripts/question_autopilot.py: a report of the open
               // question backlog, with no acceptance criteria to hold. Registering it here is the
@@ -63,7 +73,7 @@ jobs:
               // Verification, has no checkbox list, and asks nobody to implement anything — the
               // report, not a spec. Measured 2026-10-13: 28 of 28 open `lesson-submission` issues
               // carried `needs-ac`, which is the phantom-AC failure this array exists to prevent.
-              ['intake', 'mcp-intake', 'salvage-digest', 'question-digest', 'lesson-submission']
+              ['intake', 'mcp-intake', 'salvage-digest', 'question-digest', 'lesson-submission', 'bounty']
                 .includes(typeof l === 'string' ? l : l.name));
             const satisfied = HAS_AC && HAS_CHECKBOX;
             if (isIntake) {

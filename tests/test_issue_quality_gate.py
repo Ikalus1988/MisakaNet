@@ -135,10 +135,47 @@ def test_a_report_label_is_exempt_because_it_is_a_report_not_a_spec():
         f"issues were intakes).\n  currently exempt: {sorted(exempt)}"
     )
 
-    # And the converse must stay true: a label that means "someone will implement this" is exactly
-    # what the AC requirement exists for, so it must never drift into this list.
-    for impl_label in ("bounty", "task"):
+    # And the converse must stay true: a label that means "this is repository work someone will
+    # implement" is exactly what the AC requirement exists for, so it must never drift into this
+    # list. (`bounty` used to sit on this side; it moved to the exempt side on 2026-12-09 — see the
+    # bounty test below — because its template guarantees AC + checkboxes for every issue.)
+    for impl_label in ("scope:repo", "good first issue"):
         assert impl_label not in exempt, (
-            f"{impl_label!r} asks someone to implement the work, so acceptance criteria are the "
-            f"point of the label — it must not be exempt"
+            f"{impl_label!r} marks work to be implemented in this repository, so acceptance criteria "
+            f"are the point of the label — it must not be exempt"
         )
+
+
+def test_bounty_tasks_are_exempt_because_the_gate_cannot_distinguish_them():
+    """Every bounty satisfies the rule by construction, so `ready` on a bounty says nothing.
+
+    `bounty` was on the *opposite* side of this file until 2026-12-09, on the reasoning that a bounty
+    is work someone will implement. The reasoning was right and the effect was still wrong: bounty
+    issues are written with an AC section and a `- [ ]` checklist as boilerplate (measured on
+    #3539 / #4187 / #6077 that day), so the gate labelled **all** of them `ready`. Measured
+    2026-12-09: of 80 open `ready` issues, 65 carried `bounty` — `ready` was describing the template,
+    not the work. Bounties are claimed through `scripts/bounty_claim.py` / `bounty-claim-guard.yml`
+    (`/try`), which is where "may I start" is answered for them.
+    """
+    text = GATE.read_text(encoding="utf-8")
+    exempt = _exempt_labels(text)
+    assert "bounty" in exempt, (
+        "`bounty` is not exempt, so every bounty issue is stamped `ready` the moment it is opened — "
+        "the bounty template's AC section + checklist satisfy this gate by construction. The "
+        "tracker then shows 65 bounty tasks as repository work ready to be picked up."
+    )
+
+    # The premise, driven through the real patterns: a bounty body satisfies both halves, so the
+    # only thing that can keep it out of `ready` is the exemption itself.
+    bounty_body = "## 验收标准\n- [ ] the command is pasted\n- [ ] the output is pasted"
+    assert ac_pattern().search(bounty_body) and CHECKBOXES.search(bounty_body), (
+        "this fixture no longer resembles a bounty issue — look at a current `bounty` issue before "
+        "trusting the exemption's reasoning"
+    )
+
+    # And the template that opens most bounties really does stamp the label we just exempted.
+    template = REPO / ".github" / "ISSUE_TEMPLATE" / "ai-bounty-template.md"
+    assert re.search(r'^labels:\s*\[[^\]]*"bounty"', template.read_text(encoding="utf-8"), re.M), (
+        "`.github/ISSUE_TEMPLATE/ai-bounty-template.md` no longer stamps `bounty`, so this exemption "
+        "does not reach the issues it was written for"
+    )
