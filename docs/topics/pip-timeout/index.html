@@ -172,7 +172,7 @@
 </head>
 <body>
 <h1>pip Install Failures</h1>
-<div class="count">125 lessons in this domain</div>
+<div class="count">128 lessons in this domain</div>
 
 <div class="lesson">
   <a href="/lessons/auto-merge-ci-pipeline/">Auto-Merge CI Pipeline — DCO, Quality Score, Shadow Branch, Dynamic Deps, Auto-Merge</a>
@@ -245,6 +245,10 @@
 <div class="lesson">
   <a href="/lessons/cross-sheet-name-merge-data-chaos/">跨 Sheet 同名合并导致数据混乱：机器人唯一标识必须带前缀</a>
   <div class="summary">不同 Excel Sheet（如区域A/区域B）都有同名机器人（如 `R01`），直接按 `robotName` 字段聚合会把不同工位的机器人合并成一台，导致工序序列混乱、统计数据错误。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/cua-打字输入动作超时但文本已生效按失败重试会重复输入/">CUA 打字/输入动作超时但文本已生效，按失败重试会重复输入</a>
+  <div class="summary">调用桌面自动化工具向输入框输入文本时返回 `pilot: the action did not finish within 20000 ms`，整步被判为失败。若按失败去重试，同一段文本会被再打一遍（或触发第二次提交）。本例中目标输入框其实</div>
 </div>
 <div class="lesson">
   <a href="/lessons/data-pipeline-lessons-json-canonical-generator/">数据管道 lessons.json 必须用规范生成器 update_lessons_json.py</a>
@@ -661,6 +665,14 @@
 <div class="lesson">
   <a href="/lessons/写一个本地-dsh-host-插件bundle-含-cordispatchyml-与-indexjsplugin-manager-install-b/">写一个本地 DSH Host 插件（bundle 含 cordis.patch.yml 与 index.js），plugin_manager install_b</a>
   <div class="summary">写一个本地 DSH Host 插件（bundle 含 cordis.patch.yml 与 index.js），plugin_manager install_bundle 报 warning：`1 entry did not activat</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/同画布尺寸的角色动画包脚底落点仍需逐包实测/">同画布尺寸的角色动画包，脚底落点仍需逐包实测</a>
+  <div class="summary">把一批 640x360 的精灵图角色包转成目标播放器格式（规范要求角色脚底对齐画布 y=330）时，按「画布尺寸一致」直接套统一缩放与偏移，转完抽帧才发现脚底落在 337 / 321 / 324 / 335，四个角色四个值，全部偏离基准；其</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/素材包分类命名不统一转换后必须校验必选类别覆盖/">素材包分类命名不统一，转换后必须校验必选类别覆盖</a>
+  <div class="summary">把第三方角色动作包按 category 映射到目标播放器的固定分类（idle/move/turn/click/drag/random）。其中一个包转完后 click 类为 0 段——它把「点击回应」的五个动作归在了「情绪」分类里，「害羞惊讶</div>
 </div>
 <div class="lesson">
   <a href="/lessons/cap-exponential-backoff-so-jobs-finish/">Cap exponential backoff so jobs finish</a>
