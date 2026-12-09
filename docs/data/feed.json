@@ -1,28 +1,14 @@
 {
-  "generated_at": "2026-12-08T18:48:28.169980+00:00",
+  "generated_at": "2026-12-09T05:55:38.537097+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "fix(intake): `answered` requires an answer from someone with write access — plus a cleanup mode",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6505",
-      "timestamp": "2026-12-08T16:05:13Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "fix(autopilot): render the digest from D1 `pending` rows, so closing a question cannot delete it from the list",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6504",
-      "timestamp": "2026-12-08T14:34:56Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "fix(intake): an unreadable digest thread must not become a second record comment",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6501",
-      "timestamp": "2026-12-08T10:45:16Z",
+      "title": "fix(docs): redact the home path the field-report gate caught in §10",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6526",
+      "timestamp": "2026-12-09T05:19:56Z",
       "source": "github"
     },
     {
@@ -121,16 +107,30 @@
     },
     {
       "type": "merged_pr",
-      "title": "docs(handoff): vol 59 — the backlog said 251, the label said answered, and one of them was lying",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6506",
-      "timestamp": "2026-12-08T17:28:35Z",
+      "title": "docs(handoff): pin which worktree and sha a delegated session must read",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6525",
+      "timestamp": "2026-12-09T04:01:20Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(plugin): stop publishing plugin releases from this repository — the marketplace is the update channel",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6503",
-      "timestamp": "2026-12-08T13:42:52Z",
+      "title": "docs(handoff): vol 59 §5 got \"independent\" and #4709's identity wrong",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6523",
+      "timestamp": "2026-12-09T03:33:00Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "docs(cindy): the plugin release line is not just closed, its leftovers are gone",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6522",
+      "timestamp": "2026-12-09T03:04:34Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "test(autopilot): pin the digest's second criterion as a rendering invariant",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6521",
+      "timestamp": "2026-12-09T02:45:38Z",
       "source": "github"
     }
   ]
