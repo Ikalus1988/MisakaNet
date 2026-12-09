@@ -250,8 +250,9 @@ def reader(replies=None):
     return read
 
 
-def comment(login, body="something"):
-    return {"user": {"login": login}, "body": body}
+def comment(login, body="something", association="NONE"):
+    """A thread comment. `association` is GitHub's `author_association` for the author."""
+    return {"user": {"login": login}, "body": body, "author_association": association}
 
 
 def test_a_stale_unanswered_question_is_selected():
@@ -282,13 +283,27 @@ def test_a_non_question_title_is_never_selected():
     assert result["total"] == 0
 
 
-def test_a_stale_question_someone_replied_to_is_not_closed():
-    """Measured 2026-12-09: all 15 open `[Question]` issues older than 30 days had a human reply."""
-    live = {75: [comment("github-actions[bot]"), comment("zsxh1990", "same problem here")]}
+def test_a_maintainer_reply_keeps_a_stale_question_open():
+    live = {75: [comment("github-actions[bot]"),
+                 comment("Ikalus1988", "looking at this", association="MEMBER")]}
     result = csi.split_stale(csi.plan([question(75, 45)], now=NOW), reader=reader(live))
     assert result["total"] == 0
     assert [r["number"] for r in result["with_replies"]] == [75], (
-        "a bystander's reply is still a reply; the issue must appear as refused, not disappear")
+        "an answer from someone with write access ends this rule's business; the issue must appear "
+        "as refused, not disappear")
+
+
+def test_a_bystander_reply_does_not_keep_a_stale_question_open():
+    """Owner's call, 2026-12-09: an unanswered question is what a visitor sees.
+
+    `me too` is engagement, not an answer — the delivery path would not turn it into one — so it
+    cannot hold a question open on the public list forever. Measured 2026-12-09: the 15 candidates
+    the old rule refused were refused only because *somebody* had commented.
+    """
+    live = {75: [comment("github-actions[bot]"), comment("zsxh1990", "same problem here")]}
+    result = csi.split_stale(csi.plan([question(75, 45)], now=NOW), reader=reader(live))
+    assert [r["number"] for r in result["close"]["stale_question"]] == [75]
+    assert not result.get("with_replies")
 
 
 def test_bot_comments_are_not_replies():
@@ -298,11 +313,15 @@ def test_bot_comments_are_not_replies():
     assert [r["number"] for r in result["close"]["stale_question"]] == [76]
 
 
-def test_a_comment_from_a_deleted_account_counts_as_a_reply():
-    """Unknown author is not bot: the refusal direction must not depend on a field being present."""
+def test_a_comment_from_a_deleted_account_is_not_an_answer():
+    """No author ⇒ no `author_association` ⇒ not someone who can answer here.
+
+    This is the direction change of 2026-12-09: the veto is the delivery path's own ("can this
+    account write here?"), so a comment with no author is a comment that cannot become an answer.
+    """
     rows = {77: [{"body": "gone", "user": None}]}
     result = csi.split_stale(csi.plan([question(77, 45)], now=NOW), reader=reader(rows))
-    assert result["total"] == 0
+    assert [r["number"] for r in result["close"]["stale_question"]] == [77]
 
 
 def test_an_unreadable_thread_is_neither_closed_nor_called_unanswered():
@@ -480,3 +499,91 @@ def test_the_digest_delegates_to_this_script_instead_of_its_own_clock():
         "`datetime.now()` with an aware `createdAt` and crashed on every run for months")
     assert "gh issue close" not in workflow, (
         "closing belongs to close_settled_intakes.py, which carries the guard list and the marker")
+# ── the read budget: 10x the intake must not turn into a silent no-op ────────────────────────────
+#
+# `--max-stale` bounds closures; it never bounded *reads*, and a read is up to 5 API calls. At 10x
+# volume the candidate list would exhaust the token budget mid-run, every remaining read would fail,
+# and the script would print "0 closable" while the workflow stayed green.
+
+
+def test_reads_are_capped_and_the_rest_are_reported_as_unread():
+    rows = [question(90 + i, 45 + i) for i in range(10)]
+    result = csi.split_stale(csi.plan(rows, now=NOW), max_stale=10, max_reads=4, reader=reader())
+    assert len(result["close"]["stale_question"]) == 4
+    assert len(result["stale_unread"]) == 6
+    assert result["stale_checked"] == 10
+    # Oldest first: the run must spend its reads where the rule is aimed, not on whatever arrived last.
+    assert [r["number"] for r in result["close"]["stale_question"]] == [99, 98, 97, 96]
+    text = csi.format_plan(result)
+    assert "没读" in text and "max-reads 4" in text
+
+
+def test_a_systemic_read_failure_makes_the_run_exit_two():
+    """`0 closed` and `could not check` must not look the same to a scheduler.
+
+    Three or more unreadable threads is a credential/quota/outage signal; one is an individual
+    thread (a deleted account, a 500 on one page) and is reported without failing the job.
+    """
+    rows = [question(95 + i, 45) for i in range(4)]
+    result = csi.split_stale(csi.plan(rows, now=NOW), reader=lambda _n: None)
+    assert len(result["unreadable"]) == 4
+    assert csi._read_failure_exit(result) == 2
+
+
+def test_one_unreadable_thread_is_reported_without_failing_the_job():
+    rows = [question(95, 45), question(96, 45)]
+    result = csi.split_stale(csi.plan(rows, now=NOW),
+                             reader=lambda n: None if n == 95 else [])
+    assert len(result["unreadable"]) == 1
+    assert csi._read_failure_exit(result) == 0
+
+
+def test_a_clean_run_exits_zero():
+    rows = [question(96, 45)]
+    result = csi.split_stale(csi.plan(rows, now=NOW), reader=reader())
+    assert csi._read_failure_exit(result) == 0
+
+
+# ── `needs_info_expired`: the same clock, for the other reporter-blocked queue ───────────────────
+#
+# 132 issues were waiting on their reporter on 2026-12-09 and the oldest label was 27 days old, so the
+# queue had no exit and no deadline: it could only grow. "waiting" is not a state a visitor can tell
+# apart from "ignored", which is why this rule exists (owner, 2026-12-09).
+
+
+def waiting(number, age_days, *extra):
+    row = issue(number, NEEDS_INFO, *extra, days_ago=200)
+    row["_needs_info_label_age_days"] = age_days
+    return row
+
+
+NEEDS_INFO = csi.NEEDS_INFO_LABEL
+
+
+@pytest.mark.parametrize("age,closes", [(0, False), (29.9, False), (30.0, False), (30.5, True)])
+def test_the_needs_info_window_is_measured_from_the_label(age, closes):
+    result = csi.plan([waiting(11, age)], now=NOW)
+    assert ("needs_info_expired" in result["close"]) is closes
+
+
+def test_needs_info_with_no_readable_label_time_stays_open():
+    result = csi.plan([waiting(12, None)], now=NOW)
+    assert result["total"] == 0
+
+
+@pytest.mark.parametrize("guard", sorted(csi.NEVER_CLOSE))
+def test_needs_info_expiry_does_not_override_a_guard(guard):
+    row = issue(13, NEEDS_INFO, guard, days_ago=200)
+    row["_needs_info_label_age_days"] = 90
+    assert csi.plan([row], now=NOW)["total"] == 0
+
+
+def test_the_label_age_reader_works_for_any_label():
+    """One clock implementation, two queues — not two copies that can drift."""
+    events = lambda when, name: {"event": "labeled", "label": {"name": name}, "created_at": when}  # noqa: E731
+    rows = [events("2026-11-01T00:00:00Z", "needs-info"),
+            events("2026-11-20T00:00:00Z", "needs-salvage")]
+    assert csi.label_age(1, label="needs-info", reader=lambda _n: rows) is not None
+    assert csi.label_age(1, label="needs-salvage", reader=lambda _n: rows) is not None
+    # A label that is absent from the timeline is unknown, not "old".
+    assert csi.label_age(1, label="decision", reader=lambda _n: rows) is None

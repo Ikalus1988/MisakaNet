@@ -132,12 +132,65 @@ def precheck_skip(issue: dict, record: dict, repo: Path = REPO) -> str | None:
     return None
 
 
+#: Skip reasons that no amount of re-reading can fix: the submission is missing something only the
+#: reporter can supply (a section, a tag, a public name). Everything here is actionable *by the
+#: author*, which is why `needs-salvage` is the right state rather than a silent skip.
+STRUCTURAL_SKIP = (
+    "missing Root Cause",
+    "missing Root Cause/Fix",
+    "missing Fix",
+    "missing Problem",
+    "no tag",
+    "would fail the lesson gate",
+    "would fail the lesson gate (public surface)",
+)
+
+
+def is_structural_skip(reason: str) -> bool:
+    """Can the reporter still rescue this, by editing the submission? Then it is `needs-salvage`."""
+    return reason.strip() in STRUCTURAL_SKIP
+
+
+def label_unconvertible(skipped_numbers: dict[str, list[int]], *, runner=None,
+                        labels: tuple[str, ...] = ("auto-rejected", "needs-salvage")) -> int:
+    """Record the batch's verdict on the issues themselves. Returns how many were labelled.
+
+    This is the half that was missing: the batch said "105 missing Root Cause" in a log line every
+    two hours and the queue kept the issues open forever, because a verdict that is only printed is
+    not a state. Labelling is idempotent (`--add-label` on a labelled issue is a no-op), writes no
+    comment (a hundred comments is noise, and the closing comment 30 days later explains itself),
+    and starts the clock that `close_settled_intakes.salvage_expired` reads.
+
+    Two labels, because they answer two different readers: `auto-rejected` puts the issue on the
+    salvage digest's own list (so it is *visible* while the window runs) and `needs-salvage` is the
+    guard whose clock `close_settled_intakes.salvage_expired` reads.
+
+    Only structural reasons are labelled. "intake already cited by a lesson" is not a defect in the
+    submission and must not start an expiry.
+    """
+    run = runner or (lambda args: subprocess.run(args, capture_output=True, text=True,
+                                                encoding="utf-8", errors="replace"))
+    labelled = 0
+    for reason, numbers in skipped_numbers.items():
+        if not is_structural_skip(reason):
+            continue
+        for number in numbers:
+            proc = run(["gh", "issue", "edit", str(number),
+                        *[flag for label in labels for flag in ("--add-label", label)]])
+            if proc.returncode == 0:
+                labelled += 1
+    return labelled
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--write", action="store_true", help="write the lesson files")
     ap.add_argument("--limit", type=int, default=PAGE_LIMIT,
                     help="page size for the gh call; a full page is refused as possible truncation")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--label-unconvertible", action="store_true",
+                    help="label every structural skip `needs-salvage` so the 30-day window "
+                         "(`close_settled_intakes.salvage_expired`) starts; no comments")
     args = ap.parse_args(argv)
 
     canonical = set(json.loads((REPO / "data" / "domains.json").read_text(encoding="utf-8"))["canonical"])
@@ -145,16 +198,23 @@ def main(argv: list[str] | None = None) -> int:
     overrides: dict[str, dict] = {}
     writable: list[dict] = []
     skips: collections.Counter = collections.Counter()
+    #: reason → issue numbers, so a verdict the machine reached can be *recorded* instead of being
+    #: printed once and forgotten. The label is the state (`needs-salvage`), and its clock is what
+    #: closes the issue 30 days later if nobody fixes the shape.
+    skipped_numbers: dict[str, list[int]] = collections.defaultdict(list)
 
     for issue in issues:
         domain = infer_domain(f"{issue['body']} {issue['title']}")
         record, notes = conv.convert(issue, canonical, {"domain": domain} if domain else None)
         if record is None:
-            skips[notes[0].split("(")[0][:60]] += 1
+            reason = notes[0].split("(")[0][:60]
+            skips[reason] += 1
+            skipped_numbers[reason].append(int(issue["number"]))
             continue
         reason = precheck_skip(issue, record)
         if reason:
             skips[reason] += 1
+            skipped_numbers[reason].append(int(issue["number"]))
             continue
         overrides[str(issue["number"])] = {"domain": record["domain"]}
         writable.append(issue)
@@ -172,13 +232,19 @@ def main(argv: list[str] | None = None) -> int:
         print(result.stdout[-2000:], file=sys.stderr)
         written = result.stdout.count("   ")
 
+    labelled = 0
+    if args.label_unconvertible:
+        labelled = label_unconvertible(skipped_numbers)
+
     report = {
+        "labelled": labelled,
         "scanned": len(issues),
         "converted": len(writable),
         "written": written,
         "skipped": sum(skips.values()),
         "by_reason": dict(skips.most_common()),
         "numbers": [row["number"] for row in writable],
+        "skipped_numbers": {reason: nums for reason, nums in sorted(skipped_numbers.items())},
     }
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=1))

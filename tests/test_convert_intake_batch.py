@@ -231,3 +231,51 @@ def test_an_agent_written_background_section_is_the_problem_section():
                                   {"devops"}, {"domain": "devops"})
     assert record is not None, "the `## 背景` text must be read as the Problem section"
     assert "stray `{{`" in record["content"] or "stray" in record["content"]
+
+
+# ── the batch's verdict must become a state, not a log line ──────────────────────────────────
+#
+# Measured 2026-12-09: 197 open intakes scanned, 0 convertible, and the histogram said
+# "105 missing Root Cause / 47 missing Root Cause+Fix". Every one of those was a verdict the batch
+# reached and forgot: the issue stayed open, no clock started, and the next run reached the same
+# verdict. `--label-unconvertible` writes it down as `needs-salvage`, whose 30-day window
+# (`close_settled_intakes.salvage_expired`) is what actually empties the queue.
+
+
+def test_only_structural_skips_start_the_salvage_clock():
+    assert batch.is_structural_skip("missing Root Cause")
+    assert batch.is_structural_skip("missing Root Cause/Fix")
+    assert batch.is_structural_skip("would fail the lesson gate (public surface)")
+    assert not batch.is_structural_skip("intake already cited by a lesson"), (
+        "a duplicate of a lesson is not a defect in the submission; starting an expiry on it would "
+        "close a report that is already answered")
+
+
+def test_labelling_is_idempotent_and_comment_free():
+    calls = []
+
+    class Proc:
+        returncode = 0
+
+    def runner(args):
+        calls.append(args)
+        return Proc()
+
+    skipped = {
+        "missing Root Cause": [1, 2],
+        "intake already cited by a lesson": [3],
+        "missing Fix": [4],
+    }
+    assert batch.label_unconvertible(skipped, runner=runner) == 3
+    assert all(c.count("--add-label") == 2 for c in calls), (
+        "one label for the digest (visible while the window runs), one for the clock")
+    assert [c[3] for c in calls] == ["1", "2", "4"]
+    assert all("--add-label" in c and "comment" not in c for c in calls), (
+        "the verdict is a label, not a hundred comments")
+
+
+def test_a_failed_label_does_not_count_as_labelled():
+    class Proc:
+        returncode = 1
+
+    assert batch.label_unconvertible({"missing Fix": [9]}, runner=lambda _a: Proc()) == 0

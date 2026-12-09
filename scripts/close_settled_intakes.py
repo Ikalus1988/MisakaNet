@@ -77,7 +77,8 @@ rows refused because a human did reply. An offline `--jsonl` run can read no thr
 `stale_question` candidates land in "unreadable" rather than being reported as closable.
 
 Exit codes: **0** = a plan was produced (including an empty one); **2** = the issue list could not be
-read. A dry run that cannot list issues must not look like "nothing to close".
+read, or one or more threads could not be read (so the verdict for those is unknown, not "unanswered").
+A run that could not check must not look like "nothing to close".
 """
 from __future__ import annotations
 
@@ -132,6 +133,13 @@ SALVAGE_LABEL_DAYS = 30
 #: candidate set is bounded by the reject queue (39 on 2026-12-09), so this is a backstop rather than
 #: a throttle: at the cap the rows that were not read are reported as unread, never as expired.
 DEFAULT_MAX_SALVAGE_LOOKUPS = 80
+#: `needs-info` is the other queue whose only exit is the reporter: we asked a question, and until it
+#: is answered the issue cannot move. Owner's ruling (2026-12-09): an issue that only its reporter can
+#: unblock is not "waiting", it is *parked*, and parked items are what a visitor reads as a backlog
+#: nobody works. The clock starts when the label is applied — never at `created_at`, which would close
+#: a months-old issue the day we finally asked (the mistake that got an earlier timeout deleted).
+NEEDS_INFO_LABEL = "needs-info"
+NEEDS_INFO_LABEL_DAYS = 30
 
 #: How many `stale_question` closures one run may do. A cap exists because the failure mode of the
 #: rule is not "closed one wrong issue" but "closed several hundred overnight": the plain
@@ -139,6 +147,18 @@ DEFAULT_MAX_SALVAGE_LOOKUPS = 80
 #: never been drained, so the first uncapped `--apply` would have been a mass closure nobody
 #: reviewed.
 DEFAULT_MAX_STALE = 40
+
+#: How many threads one run may read. The closure cap above does not bound this, and the read is the
+#: expensive half (`_thread_comments` is up to 5 requests). 400 reads ≈ 900 requests, ~10% under a
+#: GitHub App/GITHUB_TOKEN budget of 1,000 per hour per repository — and the day the window holds
+#: more candidates than that, the run says so instead of being told by a 403 halfway through.
+DEFAULT_MAX_READS = 400
+
+#: How many `labeled` events one run may fetch. The timeline API is one call per issue, and these are
+#: the two queues whose whole point is a label clock (197 + 132 = 329 on 2026-12-09). 400 leaves room
+#: for both to grow by half before the run starts reporting "unmeasured"; unmeasured is never read as
+#: expired, so hitting the cap costs a day's delay, not a wrong closure.
+DEFAULT_MAX_LABEL_LOOKUPS = 400
 
 RULES = {
     "salvage_expired": (
@@ -150,6 +170,16 @@ RULES = {
         "`needs-salvage` for more than 30 days without anyone improving it. Not a judgement on the "
         "report — the failure was real. If you can add the missing section (a root cause, or a "
         "checkable verification), reopen it and it is re-read the same day.",
+    ),
+    "needs_info_expired": (
+        "We asked the reporter for something only they can supply, 30 days passed with no answer, and "
+        "the issue cannot move without it. Closing it is what makes the open list mean *actionable*. "
+        "The clock starts when the label is applied, so a months-old issue we asked about yesterday "
+        "gets 30 more days, not zero.",
+        "Closed as **stale request**: this is waiting on information only you can supply, and the "
+        "request has been open for more than 30 days. Not a rejection — nothing about the report was "
+        "judged. Reply with what was asked (or just say \"still need this\") and it reopens and is "
+        "picked up again.",
     ),
     "auto-rejected": (
         "The converter has already decided this cannot become a lesson, so nothing is pending here.",
@@ -165,7 +195,8 @@ RULES = {
         "was not enough.",
     ),
     "stale_question": (
-        "Open `[Question]`, older than 30 days, and nobody — human — has ever replied. "
+        "Open `[Question]`, older than 30 days, and **no answer** (a reply from an account with "
+        "write access) exists on it. "
         "Closing is safe: the digest renders from the D1 `pending` rows (#6504), not from the open "
         "state, so the question stays in #2284 until it is answered.",
         # Near-verbatim the comment used for the 2026-12-09 manual sweep of 29 issues: a reader who
@@ -177,9 +208,11 @@ RULES = {
         "someone answers it. That is what #6504 changed, and it is why closing is safe now.\n\n"
         "If you came here looking for the answer: it is not known yet. If you can answer it, say "
         "so here and the issue reopens — or answer in #2284.\n\n"
-        "Why close at all: this has been open for over 30 days with no reply from anyone, and an "
-        "open list where unanswered questions sit forever stops telling anyone what is actually "
-        "being worked on.",
+        "Why close at all: this has been open for over 30 days and nobody has answered it, and an "
+        "open list where unanswered questions sit for months is what a visitor reads as a backlog "
+        "nobody is working (owner, 2026-12-09). A `me too` or a follow-up does not change that — "
+        "only an answer does, which is why a reply from a maintainer keeps the thread open.",
+
     ),
 }
 
@@ -221,6 +254,12 @@ def rule_for(issue: dict, *, now: datetime) -> str | None:
         return "auto-rejected"
     if "answered" in labels:
         return "answered"
+    if NEEDS_INFO_LABEL in labels:
+        age = issue.get("_needs_info_label_age_days")
+        if isinstance(age, (int, float)) and age > NEEDS_INFO_LABEL_DAYS:
+            return "needs_info_expired"
+        # Inside the window, or unmeasured: the reporter still has it.
+        return None
     if _is_stale_question(issue, now=now):
         # Only a *candidate*: whether anyone ever replied is a fact about the thread, not about the
         # issue object, so `split_stale` checks that before this row may be closed.
@@ -285,15 +324,20 @@ def format_plan(result: dict) -> str:
         unread = result.get("stale_unreadable") or []
         lines += ["", f"stale_question 候选 {result['stale_checked']} 条 → "
                        f"这次关 {len(rows)} 条（--max-stale {budget}）/ "
-                       f"超额度跳过 {len(skipped)} 条 / 有非 bot 回复 {len(refused)} 条 / "
+                       f"超额度跳过 {len(skipped)} 条 / 有维护者回复 {len(refused)} 条 / "
                        f"读不到评论 {len(unread)} 条"]
         if skipped:
             lines += ["", f"条件都满足，但这次被 --max-stale {budget} 跳过  ({len(skipped)})"
                            "  — 按创建时间从老到新排名，剩下这些下次再关",
                       *[f"  {('#' + str(r['number'])):>6}  {r['title'][:78]}" for r in skipped]]
+        unread_cap = result.get("stale_unread") or []
+        if unread_cap:
+            lines += ["", f"候选超过 --max-reads {result.get('max_reads')}，这次没读  ({len(unread_cap)})"
+                           "  — 读线程是花钱的那一半（每条最多 5 次请求），没读的不算「没人回」",
+                      *[f"  {('#' + str(r['number'])):>6}  {r['title'][:78]}" for r in unread_cap]]
         if refused:
-            lines += ["", f"已经有非 bot 回复，不关  ({len(refused)})"
-                           "  — 有人接过的提问不归这条规则管，哪怕只是一个旁观者",
+            lines += ["", f"已经有维护者回复，不关  ({len(refused)})"
+                           "  — 有人答过的提问不归这条规则管；旁观者的「我也是」不算答案",
                       *[f"  {('#' + str(r['number'])):>6}  {r['title'][:78]}" for r in refused]]
     salvage = result.get("salvage") or {}
     if salvage.get("candidates"):
@@ -307,6 +351,16 @@ def format_plan(result: dict) -> str:
                       *[f"  {('#' + str(r['number'])):>6}  {r['title'][:78]}" for r in overdue]]
         else:
             lines += ["  没有窗口已过的：标签都还在 30 天内，或时间读不到"]
+    needs_info = result.get("needs_info") or {}
+    if needs_info.get("candidates"):
+        rows = result["close"].get("needs_info_expired") or []
+        lines += ["", f"needs-info 窗口（标签时间戳，{NEEDS_INFO_LABEL_DAYS} 天）  "
+                       f"候选 {needs_info['candidates']} 条 → 读到标签时间 {needs_info['measured']} 条 / "
+                       f"读不到 {needs_info['unmeasured']} 条 / 超上限未读 {needs_info['over_cap']} 条"
+                       "  — 读不到的一律不关",
+                  *([f"  窗口已过、可关  ({len(rows)})"] +
+                    [f"  {('#' + str(r['number'])):>6}  {r['title'][:78]}" for r in rows]
+                    if rows else ["  没有窗口已过的：标签都还在 30 天内，或时间读不到"])]
     if result.get("unverified"):
         lines += ["", f"标签挂着但没有人类答复  ({len(result['unverified'])})  — 不能关："
                       "关了就是关掉一个没人答的问题",
@@ -440,14 +494,16 @@ def split_verified(result: dict) -> dict:
     return updated
 
 
-def salvage_label_age(number: int, *, reader=None) -> float | None:
-    """Days since `needs-salvage` was applied to this issue, or None when that is unknown.
+def label_age(number: int, *, label: str, reader=None) -> float | None:
+    """Days since `label` was applied to this issue, or None when that is unknown.
 
     The timeline API is the only source of a **label's** timestamp: the issue object carries
-    `created_at` and `updated_at`, and using `created_at` here is the specific mistake that got the
-    `needs-info` timeout deleted before merge (2026-12-06: a label applied last week to an October
-    issue fires immediately). `updated_at` is wrong the other way — any later comment resets it, so
-    the window would never pass on a thread people argue in.
+    `created_at` and `updated_at`, and using `created_at` here is the specific mistake that got an
+    earlier `needs-info` timeout deleted before merge (2026-12-06: a label applied last week to an
+    October issue fires immediately). `updated_at` is wrong the other way — any later comment resets
+    it, so the window would never pass on a thread people argue in.
+
+    Shared by both reporter-blocked queues (salvage and needs-info) so the two clocks cannot drift.
 
     None means "not measured", and `rule_for` keeps such an issue guarded. A failed read must not be
     read as a passed deadline; that direction is the whole reason `--apply` is safe.
@@ -459,8 +515,8 @@ def salvage_label_age(number: int, *, reader=None) -> float | None:
     for row in rows:
         if row.get("event") != "labeled":
             continue
-        label = row.get("label") or {}
-        if str(label.get("name") or "") != SALVAGE_LABEL:
+        applied = row.get("label") or {}
+        if str(applied.get("name") or "") != label:
             continue
         when = _parse(row.get("created_at"))
         if when is None:
@@ -475,24 +531,29 @@ def salvage_label_age(number: int, *, reader=None) -> float | None:
     return (_now() - newest).total_seconds() / 86400
 
 
-def stamp_salvage_age(issues: list[dict], *, reader=None,
-                      limit: int = DEFAULT_MAX_SALVAGE_LOOKUPS) -> dict:
-    """Annotate `needs-salvage` issues with their label age. One timeline read per issue, capped.
+def salvage_label_age(number: int, *, reader=None) -> float | None:
+    """`label_age` for the salvage window."""
+    return label_age(number, label=SALVAGE_LABEL, reader=reader)
 
-    Mutates the issue dicts in place (`_salvage_label_age_days`): `plan` takes the issue objects as
-    given and must stay a pure function of them. Rows past the cap are stamped `None` — reported as
-    unmeasured, and an unmeasured issue is never closed.
+
+def _stamp_label_age(issues: list[dict], *, label: str, key: str, reader=None,
+                     limit: int) -> dict:
+    """Annotate every issue carrying `label` with its age. One timeline read per issue, capped.
+
+    Mutates the issue dicts in place (the `key` field): `plan` takes the issue objects as given and
+    must stay a pure function of them. Rows past the cap are stamped `None` — reported as unmeasured,
+    and an unmeasured issue is never closed.
     """
     candidates = [issue for issue in issues
-                  if not issue.get("pull_request") and SALVAGE_LABEL in labels_of(issue)]
+                  if not issue.get("pull_request") and label in labels_of(issue)]
     measured = unmeasured = 0
     for index, issue in enumerate(candidates):
         if index >= limit:
-            issue["_salvage_label_age_days"] = None
+            issue[key] = None
             unmeasured += 1
             continue
-        age = salvage_label_age(int(issue["number"]), reader=reader)
-        issue["_salvage_label_age_days"] = age
+        age = label_age(int(issue["number"]), label=label, reader=reader)
+        issue[key] = age
         if age is None:
             unmeasured += 1
         else:
@@ -501,27 +562,51 @@ def stamp_salvage_age(issues: list[dict], *, reader=None,
             "over_cap": max(0, len(candidates) - limit)}
 
 
-def has_human_comment(number: int, *, reader=None) -> bool | None:
-    """Did **any non-bot account** comment on this issue? True / False / None (read failed).
+def stamp_salvage_age(issues: list[dict], *, reader=None,
+                      limit: int = DEFAULT_MAX_LABEL_LOOKUPS) -> dict:
+    return _stamp_label_age(issues, label=SALVAGE_LABEL, key="_salvage_label_age_days",
+                            reader=reader, limit=limit)
 
-    `stale_question` is defined as "no reply from anyone", so this is deliberately wider than
-    `deliverable_answer`'s privileged check: a bystander's "same problem here" is still a reply, and
-    closing a thread somebody engaged with is not what this rule is for. A comment whose author is
-    unknown (deleted account) counts as a human reply for the same reason — the refusal direction.
+
+def stamp_needs_info_age(issues: list[dict], *, reader=None,
+                         limit: int = DEFAULT_MAX_LABEL_LOOKUPS) -> dict:
+    """The same clock for the other reporter-blocked queue."""
+    return _stamp_label_age(issues, label=NEEDS_INFO_LABEL, key="_needs_info_label_age_days",
+                            reader=reader, limit=limit)
+
+
+def has_maintainer_reply(number: int, *, reader=None) -> bool | None:
+    """Did an account **with write access** reply? True / False / None (read failed).
+
+    This used to be "any non-bot account", on the reasoning that a bystander's "same problem here"
+    is engagement. On 2026-12-09 the owner named the cost that reasoning ignores: an *unanswered*
+    question sitting on the open list for months is what a visitor sees, and it reads as a backlog
+    nobody is working. A bystander's remark is not an answer — the delivery path itself would not
+    turn it into one (`extract_answer` requires the marker or the author's write access), so it must
+    not be able to keep a question open forever either.
+
+    So the veto is now the same one `answered` uses: a reply from someone who can write here.
+    Everything else (a "me too", an agent's own diagnostic follow-up, the triage receipt) does not
+    hold the issue open, and the closing comment says so and how to reopen.
 
     The reader is bounded by `_thread_comments` (5 pages), the same bound the delivery path uses. A
-    thread where the first 500 comments are all bot receipts and a human replied after that would be
-    judged reply-free; measured 2026-12-09 the busiest such thread had 55 comments, so this is
-    stated rather than fixed.
+    thread where the first 500 comments are all bot receipts and a maintainer replied after that
+    would be judged reply-free; measured 2026-12-09 the busiest such thread had 55 comments, so this
+    is stated rather than fixed.
     """
     rows = (reader or _thread_comments)(number)
     if rows is None:
         return None
-    return any(not _is_bot((row.get("user") or {}).get("login")) for row in rows)
+    for row in rows:
+        if _is_bot((row.get("user") or {}).get("login")):
+            continue
+        if str(row.get("author_association") or "").upper() in PRIVILEGED_ASSOCIATIONS:
+            return True
+    return False
 
 
 def split_stale(result: dict, *, max_stale: int = DEFAULT_MAX_STALE,
-                reader=None) -> dict:
+                max_reads: int = DEFAULT_MAX_READS, reader=None) -> dict:
     """Verify `stale_question` candidates against their threads, then spend at most `max_stale`.
 
     Three ways a candidate leaves the close list, and the plan reports each separately because they
@@ -533,9 +618,18 @@ def split_stale(result: dict, *, max_stale: int = DEFAULT_MAX_STALE,
     rows = result["close"].get("stale_question") or []
     if not rows:
         return result
+    # Reading is the expensive half and it used to be unbounded: `max_stale` limited how many were
+    # *closed*, not how many threads were read, and each thread is up to 5 API calls. At 10x the
+    # current intake (≈400/day) the 30-day window holds ≈6,000 candidates ≈ 12,000 requests against
+    # a token budget of 1,000/hour — the run would hit 403 halfway, every remaining read would fail,
+    # and the script would report "0 closable, 0 failed" while the workflow stayed green. So the
+    # candidate list is now read oldest-first and capped, and the rest is reported as unread.
+    oldest_first = sorted(rows, key=lambda r: (_parse(r.get("created_at")) or datetime.max.replace(tzinfo=UTC),
+                                               r["number"]))
+    to_read, not_read = oldest_first[:max_reads], oldest_first[max_reads:]
     closable, with_replies, unreadable = [], [], []
-    for row in rows:
-        verdict = has_human_comment(row["number"], reader=reader)
+    for row in to_read:
+        verdict = has_maintainer_reply(row["number"], reader=reader)
         if verdict is None:
             unreadable.append(row)
         elif verdict:
@@ -557,7 +651,9 @@ def split_stale(result: dict, *, max_stale: int = DEFAULT_MAX_STALE,
     updated["with_replies"] = with_replies
     updated["stale_checked"] = len(rows)
     updated["stale_unreadable"] = unreadable
+    updated["stale_unread"] = not_read
     updated["max_stale"] = max_stale
+    updated["max_reads"] = max_reads
     # Extend rather than replace: `split_verified` may have already put `answered` rows here, and a
     # second pass that overwrote them would silently drop a failed read.
     updated["unreadable"] = list(result.get("unreadable") or []) + unreadable
@@ -668,6 +764,9 @@ def main(argv=None) -> int:
     parser.add_argument("--max-stale", type=_non_negative, default=DEFAULT_MAX_STALE, metavar="N",
                         help="at most N `stale_question` closures per run, oldest first "
                              f"(default {DEFAULT_MAX_STALE}; 0 closes none)")
+    parser.add_argument("--max-reads", type=_non_negative, default=DEFAULT_MAX_READS, metavar="N",
+                        help="at most N thread reads per run, oldest candidates first "
+                             f"(default {DEFAULT_MAX_READS}; the rest are reported as unread)")
     args = parser.parse_args(argv)
 
     try:
@@ -686,17 +785,21 @@ def main(argv=None) -> int:
     result = plan(issues)
     salvage = ({"candidates": 0, "measured": 0, "unmeasured": 0, "over_cap": 0}
                if args.jsonl else stamp_salvage_age(issues))
+    needs_info = ({"candidates": 0, "measured": 0, "unmeasured": 0, "over_cap": 0}
+                  if args.jsonl else stamp_needs_info_age(issues))
     result["salvage"] = salvage
+    result["needs_info"] = needs_info
     if args.jsonl:
         # Offline: no thread reads at all. A `stale_question` candidate is therefore *unreadable*
         # rather than closable — printing it as closable would be a claim this run did not check.
-        result = split_stale(result, max_stale=args.max_stale, reader=lambda _n: None)
+        result = split_stale(result, max_stale=args.max_stale, max_reads=args.max_reads,
+                             reader=lambda _n: None)
     else:
         # Ask the thread, not the label: `extract_answer` is what the delivery path will run, and an
         # `answered` label it cannot answer from is exactly the defect this step surfaces. Reads
         # only — a dry run still writes nothing.
         result = split_verified(result)
-        result = split_stale(result, max_stale=args.max_stale)
+        result = split_stale(result, max_stale=args.max_stale, max_reads=args.max_reads)
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
@@ -712,7 +815,32 @@ def main(argv=None) -> int:
 
     closed = apply_plan(result)
     print(f"\nclosed {closed} of {result['total']} planned")
-    return 0
+    return _read_failure_exit(result)
+
+
+def _read_failure_exit(result: dict) -> int:
+    """Exit 2 when any thread read failed — for `--apply` runs too.
+
+    A run where the only thing that happened is "every read failed" currently prints 0 and exits 0,
+    which is the same output as a day with nothing to close. The workflow then reports green and the
+    queue keeps refilling while everyone believes a rule is looking at it. `needs_info_aging.py`
+    made the same call for the same reason; this is the second half of it.
+    """
+    unreadable = len(result.get("unreadable") or [])
+    attempted = unreadable + len(result.get("close", {}).get("stale_question") or []) \
+        + len(result.get("with_replies") or []) + len(result.get("over_cap") or [])
+    if not unreadable:
+        return 0
+    # One or two failures are an individual issue (a deleted account's timeline, a thread that 500s);
+    # three or more is a credential, a quota or an outage, and that must reach a human. The report
+    # always prints the count either way — this only decides whether the *job* goes red.
+    if unreadable < 3 and attempted >= unreadable:
+        print(f"\n{unreadable} 条线程读不到（{attempted} 条里）：按「未判定」跳过，不当成「没人回」。",
+              file=sys.stderr)
+        return 0
+    print(f"\n{unreadable} of {attempted} thread reads failed：这次**没有**检查完，不能当成「没人回」。",
+          file=sys.stderr)
+    return 2
 
 
 if __name__ == "__main__":
