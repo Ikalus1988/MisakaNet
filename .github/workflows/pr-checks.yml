@@ -381,11 +381,13 @@ jobs:
       # is printed as `legacy:` and does not gate. `--strict-all` would turn every PR red for debt
       # it did not create, which is how a gate gets switched off.
       - name: Field Report Gate (home path in changed published docs)
-        # The base sha arrives through the environment, not through a `${{ }}` substitution inside
-        # `run:`: a substituted value is parsed by bash *after* the template is expanded, and this
-        # repository has already paid once for that shape (vol59 §4 — an expression inside `run:`
-        # arrives already expanded). A sha is not attacker-controlled today; the env form means the
-        # question never has to be asked again.
+        # The base sha arrives through the environment, not as an Actions expression inside `run:`:
+        # a substituted value is parsed by bash *after* the template is expanded, and this repository
+        # has already paid once for that shape (vol59 §4 — an expression inside `run:` arrives
+        # already expanded). A sha is not attacker-controlled today; the env form means the question
+        # never has to be asked again. (Written without spelling the token: this file's own gate
+        # forbids an expression token in a comment, and it is right — a comment is not expanded, so a
+        # reader who copies it gets the literal characters.)
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
