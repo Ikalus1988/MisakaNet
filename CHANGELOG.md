@@ -7,6 +7,60 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.27.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.26.0...v3.27.0) (2026-12-09)
+
+
+### Features
+
+* **cindy-plugin:** 分布式衍算网络, with a one-line description ([#6425](https://github.com/Ikalus1988/MisakaNet/issues/6425)) ([93d58a8](https://github.com/Ikalus1988/MisakaNet/commit/93d58a8d8daea8af3a63b9f197cfb334ef38a124))
+* **ci:** publish the shape verdict from an event that runs, and deliver it from a workflow that may write ([#6192](https://github.com/Ikalus1988/MisakaNet/issues/6192)) ([#6427](https://github.com/Ikalus1988/MisakaNet/issues/6427)) ([b1bc063](https://github.com/Ikalus1988/MisakaNet/commit/b1bc06346a2130ff65624d48551abd00809ca3e3))
+* **digest:** give `needs-injection-review` and `ready-to-close` a reader ([#6533](https://github.com/Ikalus1988/MisakaNet/issues/6533)) ([3e5fd9c](https://github.com/Ikalus1988/MisakaNet/commit/3e5fd9c974ddaae37146048303f7baf80348c295))
+* **digest:** measure how long needs-info has been waiting on its author ([#6537](https://github.com/Ikalus1988/MisakaNet/issues/6537)) ([48b5806](https://github.com/Ikalus1988/MisakaNet/commit/48b5806f8c8063c5ed23e7cb5650170e0a894adb))
+* **heartbeat:** give `auto-approved` a reader in panel 4 ([#6534](https://github.com/Ikalus1988/MisakaNet/issues/6534)) ([46ecb25](https://github.com/Ikalus1988/MisakaNet/commit/46ecb258ade9de6d507ba453b106a7e50b56a443))
+* **intake:** close settled intakes, and stop our own closure receipt from becoming the answer ([#6383](https://github.com/Ikalus1988/MisakaNet/issues/6383)) ([b4025d7](https://github.com/Ikalus1988/MisakaNet/commit/b4025d722f39e721f7afd7b47488c83587853a5a))
+* **intake:** consolidate a cluster of unanswered questions into one thread ([#6494](https://github.com/Ikalus1988/MisakaNet/issues/6494)) ([4f8cb95](https://github.com/Ikalus1988/MisakaNet/commit/4f8cb95c16239ad667b05aa5abb441623fd2197e))
+* **intake:** run the question consolidation twice a day, capped, and leave one rolling record ([#6496](https://github.com/Ikalus1988/MisakaNet/issues/6496)) ([c4b945f](https://github.com/Ikalus1988/MisakaNet/commit/c4b945fd184e7cb1221ae1b52785fc2f117aa3c0))
+* **lessons:** intake batch 2026-12-07 ([#6384](https://github.com/Ikalus1988/MisakaNet/issues/6384)) ([210ea8a](https://github.com/Ikalus1988/MisakaNet/commit/210ea8aa63a1245b20ee5467e6f119ea375cf89e))
+* **lessons:** intake batch 2026-12-07 ([#6417](https://github.com/Ikalus1988/MisakaNet/issues/6417)) ([1593d91](https://github.com/Ikalus1988/MisakaNet/commit/1593d91be425d042fe78495b8c3f602a5ad42507))
+* **lessons:** intake batch 2026-12-08 ([#6466](https://github.com/Ikalus1988/MisakaNet/issues/6466)) ([4372f4d](https://github.com/Ikalus1988/MisakaNet/commit/4372f4da75a59648bbd8cb26d9a3003cd32b8307))
+* **triage:** a stale_question rule, wired daily so the pile stops refilling ([#6548](https://github.com/Ikalus1988/MisakaNet/issues/6548)) ([7349dc9](https://github.com/Ikalus1988/MisakaNet/commit/7349dc972c3f44a8a6071f44cf1781c9ccc25701))
+
+
+### Bug Fixes
+
+* **auto-merge:** name a producer that failed to start, instead of "the check is absent" ([#6192](https://github.com/Ikalus1988/MisakaNet/issues/6192)) ([#6483](https://github.com/Ikalus1988/MisakaNet/issues/6483)) ([fdc8918](https://github.com/Ikalus1988/MisakaNet/commit/fdc8918a4fc236a3ec646808496f8c10d3d86954))
+* **auto-merge:** the payload builder compared against a shell variable — every dispatch crashed ([#6491](https://github.com/Ikalus1988/MisakaNet/issues/6491)) ([b23cadb](https://github.com/Ikalus1988/MisakaNet/commit/b23cadb18a284cc310de2188e108e2d7bce03777))
+* **autopilot:** render the digest from D1 `pending` rows, so closing a question cannot delete it from the list ([#6504](https://github.com/Ikalus1988/MisakaNet/issues/6504)) ([1622d06](https://github.com/Ikalus1988/MisakaNet/commit/1622d062057f8d6155a7ce72ab463a76f0c20199))
+* **autopilot:** the digest promised 25 merges that were never going to happen ([#6518](https://github.com/Ikalus1988/MisakaNet/issues/6518)) ([93d4684](https://github.com/Ikalus1988/MisakaNet/commit/93d4684c6f539b67239e19e85ec1e68a67a7bf42))
+* **ci:** `gh api --slurp` cannot be combined with `--jq` — the notifier died on its first live run ([#6432](https://github.com/Ikalus1988/MisakaNet/issues/6432)) ([efffbf9](https://github.com/Ikalus1988/MisakaNet/commit/efffbf9de40efc57859b618dca14b4a5ef78102e))
+* **ci:** a bot merge fires no `push`, so two backstops were missing — and they must not answer to a fork ([#6372](https://github.com/Ikalus1988/MisakaNet/issues/6372)) ([8723087](https://github.com/Ikalus1988/MisakaNet/commit/8723087544db80ce6308c218d2b060e5b9fc363f))
+* **ci:** exempt bounty issues from the `ready` label ([#6535](https://github.com/Ikalus1988/MisakaNet/issues/6535)) ([8a92563](https://github.com/Ikalus1988/MisakaNet/commit/8a92563c0bacdc80ac80c70d96018199b2f1a297))
+* **ci:** make the field-report gate block a merge instead of reporting to nobody ([#6527](https://github.com/Ikalus1988/MisakaNet/issues/6527)) ([6ea9624](https://github.com/Ikalus1988/MisakaNet/commit/6ea9624d36ce874146a660cf277bbb7e7f9e44a4))
+* **ci:** new intakes no longer land in the needs-human-review queue ([#6530](https://github.com/Ikalus1988/MisakaNet/issues/6530)) ([35e640a](https://github.com/Ikalus1988/MisakaNet/commit/35e640a0fb5d67c3f4f3d3e4e51f493d7d68e5d6))
+* **ci:** the salvage digest and the re-score stop refilling needs-human-review ([#6531](https://github.com/Ikalus1988/MisakaNet/issues/6531)) ([045a549](https://github.com/Ikalus1988/MisakaNet/commit/045a549204ed006b24c198186d82103f305b2ae1))
+* **gate:** exempt automation digests from needs-ac, and recognise a bare Acceptance heading ([#6547](https://github.com/Ikalus1988/MisakaNet/issues/6547)) ([43b9993](https://github.com/Ikalus1988/MisakaNet/commit/43b9993501c73671e9cfcf9303b808380716f56b))
+* **intake:** `answered` requires an answer from someone with write access — and a way to clean the ones that do not ([#6505](https://github.com/Ikalus1988/MisakaNet/issues/6505)) ([d172580](https://github.com/Ikalus1988/MisakaNet/commit/d17258095ffabdfca50d35d2e1e33a8ff4c8307f))
+* **intake:** an unreadable digest thread must not become a second record comment ([#6501](https://github.com/Ikalus1988/MisakaNet/issues/6501)) ([855d499](https://github.com/Ikalus1988/MisakaNet/commit/855d49929e901b3cc80f80d01664e7aedd7655e4))
+* **intake:** the daily answer-delivery sweep has failed every day for nine days — 502 on its first step ([#6387](https://github.com/Ikalus1988/MisakaNet/issues/6387)) ([716ad8e](https://github.com/Ikalus1988/MisakaNet/commit/716ad8ea48f9dc18620998adff88f207b59915e5))
+* **intake:** the documented 12-dispatch recovery could only ever run two of them ([#6387](https://github.com/Ikalus1988/MisakaNet/issues/6387)) ([#6428](https://github.com/Ikalus1988/MisakaNet/issues/6428)) ([fbf8b1d](https://github.com/Ikalus1988/MisakaNet/commit/fbf8b1d74992baa804236dff6ea197f0d6473e50))
+* **issues:** a `keep` issue is a surface — reopen it, and stop relying on a remember-to-add list ([#6433](https://github.com/Ikalus1988/MisakaNet/issues/6433)) ([b5643b8](https://github.com/Ikalus1988/MisakaNet/commit/b5643b8ac7172bd6255e28707fbfa2dbef7942ea))
+* **site:** the pictograph gate read the corpus as chrome, and reddened two intake batches ([#6476](https://github.com/Ikalus1988/MisakaNet/issues/6476)) ([8aec42f](https://github.com/Ikalus1988/MisakaNet/commit/8aec42f732687dcb1fad20b9b91ff52da015403a))
+* **triage:** the classifier stops stamping needs-human-review on every intake ([#6532](https://github.com/Ikalus1988/MisakaNet/issues/6532)) ([41f1fb1](https://github.com/Ikalus1988/MisakaNet/commit/41f1fb1c1356ea2ddf863ccae2cd559be6c435dd))
+
+
+### Documentation
+
+* **cindy:** the plugin release line is not just closed, its leftovers are gone ([#6522](https://github.com/Ikalus1988/MisakaNet/issues/6522)) ([3f76573](https://github.com/Ikalus1988/MisakaNet/commit/3f765736ead427f288ab56d630141ac5f3578330))
+* **ci:** the "lessons never auto-merge" line was about one path, and read as a ban ([#6546](https://github.com/Ikalus1988/MisakaNet/issues/6546)) ([a26cf55](https://github.com/Ikalus1988/MisakaNet/commit/a26cf55216298dec4766305aaed985e9f364cf78))
+* **lessons:** carry Harmit3's Android accessibility rewrite onto main ([#6134](https://github.com/Ikalus1988/MisakaNet/issues/6134)) ([#6373](https://github.com/Ikalus1988/MisakaNet/issues/6373)) ([da8b3fc](https://github.com/Ikalus1988/MisakaNet/commit/da8b3fc9add67e43f0dc241be41d761c5ba1d857))
+
+
+### Tests
+
+* **autopilot:** pin the digest's second criterion as a rendering invariant ([#6521](https://github.com/Ikalus1988/MisakaNet/issues/6521)) ([fba5c25](https://github.com/Ikalus1988/MisakaNet/commit/fba5c250c86102c4dc543f79b44de5be48a7d2fb))
+* **autopilot:** verify the digest population with an independent D1 aggregate ([#6536](https://github.com/Ikalus1988/MisakaNet/issues/6536)) ([5a1f6c3](https://github.com/Ikalus1988/MisakaNet/commit/5a1f6c39c476beab574d6b00a0552899d7f7228a))
+* **frontmatter:** scan every lesson, and stop the sample from being platform-dependent ([#6551](https://github.com/Ikalus1988/MisakaNet/issues/6551)) ([5b68d39](https://github.com/Ikalus1988/MisakaNet/commit/5b68d3984f628cb3eb7939c83042b1f9e554af96))
+
 ## [3.26.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.25.0...v3.26.0) (2026-12-06)
 
 
