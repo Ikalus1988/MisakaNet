@@ -739,6 +739,44 @@ def test_the_merge_count_is_the_one_the_consolidation_pass_acts_on():
     assert "would merge **3**" not in body, "the anchor is not merged; counting it is the bug"
 
 
+def test_a_closed_row_may_not_appear_outside_the_population_table():
+    """Criterion 2 of the #6504 account, as a rendering invariant instead of a daily hand-check.
+
+    The digest lists closed-but-unanswered questions on purpose, marked `closed` — that is the whole
+    point of the population change. What must not happen is a closed number leaking into the sections
+    a reader *acts* on (clusters, claimable tasks, measured coverage), because those say "answer this"
+    and answering a closed thread delivers nothing.
+
+    Measured on the live digest before writing this (2026-12-08T19:09Z): 13 closed rows inside the
+    table, 0 closed references in the other three sections — 52 cluster references and 434 coverage
+    references checked, all open. That check was done by hand once; this pins the rendering, and
+    leaves by hand only what a test cannot see (the D1 `open/closed` marks drifting from GitHub).
+
+    Today the invariant holds by construction — clusters and the coverage probe both come from
+    `open_issues()`. It is written down anyway because the population just moved to D1 rows (that is
+    what #6504 did), and the next change that derives a cluster or a task from *those* rows would
+    point a reader at a closed thread with nothing failing. Verified by feeding a cluster whose
+    member is the closed row: the assertion catches it.
+    """
+    population = [
+        {"number": 11, "problem": "answered later", "state": "closed"},
+        {"number": 12, "problem": "still open", "state": "open"},
+    ]
+    clusters = [{"anchor": 12, "members": [13], "shared": ["qbittorrent", "recheck"]}]
+    bounties = [{"anchor": 12, "members": [{"number": 12}, {"number": 13}]}]
+    plan = {"items": [{"number": 12, "coverage": {"ok": True, "lessons": []}},
+                      {"number": 13, "coverage": {"ok": True, "lessons": []}}]}
+    body = qa.digest_body(population, clusters, bounties, plan, still_open=1)
+
+    start = body.index("## Every pending question")
+    end = body.index("## Clusters")
+    table, rest = body[start:end], body[:start] + body[end:]
+    assert "| #11 | closed |" in table, "a closed row belongs in the table, marked closed"
+    assert "| #12 | open |" in table
+    # `rest` is every section a reader acts on, plus the header counts.
+    assert not re.search(r"#11\b", rest), "a closed issue number leaked into an actionable section"
+
+
 def test_the_coverage_count_names_the_questions_it_could_not_list():
     """Two different populations sit in one digest: D1 rows (the list) and open titles (the probes).
 
