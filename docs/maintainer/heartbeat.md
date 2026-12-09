@@ -274,9 +274,24 @@ rendered as one table:
 | `[Lesson]` | new submissions | how many became lessons | open + age |
 | our own issues | new | — (they are the repo's work, not the corpus's) | open + age, never-commented count |
 
-Plus five lines: **issue → lesson** median/p90 days (over lessons created in the last 30 days),
+Plus six lines: **issue → lesson** median/p90 days (over lessons created in the last 30 days),
 **questions answered** (all-time, `answered` label), **auto-rejected salvage** (how many rejected
-reports still became lessons), the **search index** (see below), and the window's own caveat.
+reports still became lessons), **machine-approved, still uncited** (see below), the **search index**
+(see below), and the window's own caveat.
+
+### Panel 4's approved-but-uncited line — added 2026-12-09
+
+`auto-approved` is written by `intake-auto-review.yml`'s approve branch and had **no reader** anywhere
+in the repo: the workflow deliberately stops at the recommendation (it never opens the lesson PR, see
+the 2026-08-30 comment in that file), so a growing queue of "this reads like a publishable lesson"
+issues was invisible. The panel now prints
+`machine-approved, still uncited: N of M open auto-approved issues` — `M` is the open issues carrying
+the label, and `N` is the part of that set **no lesson cites** (same provenance set as `converted`, not
+a second definition of a citation). It is a recommendation queue, not a publication count: a maintainer
+still has to write and merge the lesson. It prints `0 of 0` rather than vanishing, so "the machine
+approved nothing" stays distinguishable from "this line did not run"; when lesson provenance itself is
+unreadable the panel stops at that banner and this line is **absent**, because every approval would
+otherwise look uncited.
 
 ### Panel 4's index line — added 2026-10-31
 

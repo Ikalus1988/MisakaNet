@@ -215,6 +215,15 @@ def summarize(issues: list[dict], lessons: list[dict], today: date | None = None
             latency.append((done - created).days)
     latency.sort()
 
+    # `auto-approved` is the reviewer's recommendation, not a publication: `intake-auto-review.yml`
+    # stops at "this reads like a publishable lesson" and deliberately never opens the lesson PR
+    # (2026-08-30, the anonymous-issue poisoning chain). Until this count existed the label had no
+    # reader at all, so a growing recommendation queue was invisible; questions and proposals have the
+    # label removed by that workflow, so counting the label is counting the approved queue.
+    approved = [i for i in issues if i.get("state") == "open"
+                and "auto-approved" in labels_of(i)]
+    approved_uncited = sum(1 for i in approved if i["number"] not in converted)
+
     return {
         "today": today.isoformat(),
         "window_days": WINDOW_DAYS,
@@ -226,6 +235,8 @@ def summarize(issues: list[dict], lessons: list[dict], today: date | None = None
         },
         "answered_total": answered_total,
         "questions_total": len(questions),
+        "approved": len(approved),
+        "approved_uncited": approved_uncited,
     }
 
 
@@ -279,6 +290,17 @@ def render_lines(summary: dict) -> list[str]:
     total = summary["questions_total"]
     lines.append(f"- **questions answered**: **{answered}/{total}** ({_pct(answered, total)}) — the "
                  f"`answered` label is all this counts; it does not say the answer helped")
+    # Rendered even at 0: "the machine approved nothing this week" and "this line did not run" are
+    # different facts, and the panel's job is to keep them apart. It sits after the provenance guard
+    # above because `uncited` is computed from the same citation set: with the lessons unreadable every
+    # approved issue would look uncited, which is a read failure dressed as a backlog.
+    approved = summary.get("approved")
+    uncited = summary.get("approved_uncited")
+    if approved is not None and uncited is not None:
+        lines.append(f"- **machine-approved, still uncited**: **{uncited}** of **{approved}** open "
+                     f"`auto-approved` issues — the reviewer said the report reads like a publishable "
+                     f"lesson and no lesson cites it yet; a citation is the only thing this panel "
+                     f"calls converted, so this is a recommendation queue, not a publication count")
     rejected = sum(rows[k]["auto_rejected"] for k in KINDS)
     salvaged = sum(rows[k]["auto_rejected_salvaged"] for k in KINDS)
     lines.append(f"- **auto-rejected salvage**: **{salvaged}/{rejected}** became lessons "

@@ -281,3 +281,46 @@ def test_collect_flags_the_missing_parser(monkeypatch):
     summary, reason = ps.collect(token="t", today=TODAY, fetch_index_payload=False)
     assert reason == ""
     assert "PyYAML" in summary["lessons_error"]
+
+
+# ── `auto-approved` finally has a reader (2026-12-09) ──────────────────────
+#
+# `intake-auto-review.yml`'s approve branch writes `auto-approved` + `needs-human-review` and stops
+# there on purpose (it must never open the lesson PR from an anonymous body). Nothing read the label,
+# so the machine's recommendation queue could grow without appearing anywhere. These three tests pin
+# what the new number means: open issues only, and "uncited" comes from the same provenance set as
+# `converted`, not from a second idea of what a citation is.
+
+def test_approved_counts_open_recommendations_and_uncited_uses_provenance():
+    issues = [
+        issue(1, "[Intake] approved, no lesson yet", created_days_ago=3,
+              labels=["auto-approved", "needs-human-review"]),
+        issue(2, "[Intake] approved and then converted", state="closed", created_days_ago=9,
+              closed_days_ago=1, labels=["auto-approved"]),
+        issue(3, "[Intake] rejected", created_days_ago=2, labels=["auto-rejected"]),
+        issue(4, "[Intake] closed approval, never converted", state="closed", created_days_ago=20,
+              closed_days_ago=4, labels=["auto-approved"]),
+    ]
+    lessons = [lesson("lessons/core/b.md", TODAY, [2])]
+    summary = ps.summarize(issues, lessons, TODAY)
+
+    assert summary["approved"] == 1, "only #1 is open; #2 and #4 are closed"
+    assert summary["approved_uncited"] == 1, "#2 is cited by a lesson, #1 is not"
+
+
+def test_the_uncited_line_renders_even_when_the_queue_is_zero():
+    summary = ps.summarize([issue(1, "[Question] q", created_days_ago=1)], [], TODAY)
+    text = "\n".join(ps.render_lines(summary))
+    assert "machine-approved, still uncited" in text
+    assert "**0** of **0** open `auto-approved`" in text, \
+        "zero must be a printed zero, not a missing line"
+
+
+def test_unreadable_provenance_does_not_turn_every_approval_into_uncited():
+    issues = [issue(1, "[Intake] approved", created_days_ago=1, labels=["auto-approved"])]
+    summary = ps.summarize(issues, [], TODAY)
+    summary["lessons_on_disk"] = 705
+    summary["lessons_error"] = "PyYAML is not installed, so lesson frontmatter cannot be parsed"
+    text = "\n".join(ps.render_lines(summary))
+    assert "machine-approved, still uncited" not in text, \
+        "with the citation set unreadable, 'uncited' would be a read failure printed as a backlog"
