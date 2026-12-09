@@ -21,7 +21,6 @@ All notable changes to the Misaka Network project are documented here.
 * **intake:** consolidate a cluster of unanswered questions into one thread ([#6494](https://github.com/Ikalus1988/MisakaNet/issues/6494)) ([4f8cb95](https://github.com/Ikalus1988/MisakaNet/commit/4f8cb95c16239ad667b05aa5abb441623fd2197e))
 * **intake:** run the question consolidation twice a day, capped, and leave one rolling record ([#6496](https://github.com/Ikalus1988/MisakaNet/issues/6496)) ([c4b945f](https://github.com/Ikalus1988/MisakaNet/commit/c4b945fd184e7cb1221ae1b52785fc2f117aa3c0))
 * **lessons:** intake batch 2026-12-07 ([#6384](https://github.com/Ikalus1988/MisakaNet/issues/6384)) ([210ea8a](https://github.com/Ikalus1988/MisakaNet/commit/210ea8aa63a1245b20ee5467e6f119ea375cf89e))
-* **lessons:** intake batch 2026-12-07 ([#6417](https://github.com/Ikalus1988/MisakaNet/issues/6417)) ([1593d91](https://github.com/Ikalus1988/MisakaNet/commit/1593d91be425d042fe78495b8c3f602a5ad42507))
 * **lessons:** intake batch 2026-12-08 ([#6466](https://github.com/Ikalus1988/MisakaNet/issues/6466)) ([4372f4d](https://github.com/Ikalus1988/MisakaNet/commit/4372f4da75a59648bbd8cb26d9a3003cd32b8307))
 * **triage:** a stale_question rule, wired daily so the pile stops refilling ([#6548](https://github.com/Ikalus1988/MisakaNet/issues/6548)) ([7349dc9](https://github.com/Ikalus1988/MisakaNet/commit/7349dc972c3f44a8a6071f44cf1781c9ccc25701))
 
