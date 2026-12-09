@@ -1,9 +1,23 @@
 {
-  "generated_at": "2026-12-09T16:27:29.177567+00:00",
+  "generated_at": "2026-12-09T21:23:35.794087+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
+    {
+      "type": "merged_pr",
+      "title": "feat(site): the design review's five fixes — the browse block stops \"裸奔\", and the page gets a ladder",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6558",
+      "timestamp": "2026-12-09T18:02:53Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "feat(triage): the open list means \"actionable\" — two clocks, one read budget, and a verdict that sticks",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6557",
+      "timestamp": "2026-12-09T17:23:21Z",
+      "source": "github"
+    },
     {
       "type": "merged_pr",
       "title": "feat(lessons): publish the 12 lesson submissions that were waiting on a human",
@@ -16,13 +30,6 @@
       "title": "fix(triage): give `needs-salvage` a clock, and delete the cleanup step that crashed on every run",
       "url": "https://github.com/Ikalus1988/MisakaNet/pull/6554",
       "timestamp": "2026-12-09T16:19:27Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "feat(lessons): intake batch 2026-12-09",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6517",
-      "timestamp": "2026-12-09T15:00:13Z",
       "source": "github"
     },
     {
@@ -119,16 +126,9 @@
     },
     {
       "type": "merged_pr",
-      "title": "docs(handoff): vol 61 — the backlog is not a broken machine, the exit is still human",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6555",
-      "timestamp": "2026-12-09T16:17:56Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(main): release 3.27.0",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6375",
-      "timestamp": "2026-12-09T15:06:40Z",
+      "title": "chore(data): sync lessons.json + refresh feed",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6552",
+      "timestamp": "2026-12-09T16:59:33Z",
       "source": "github"
     }
   ]
