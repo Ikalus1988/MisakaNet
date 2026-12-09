@@ -63,7 +63,11 @@ def label_changes(decision: str) -> tuple[list[str], list[str]]:
     must change with it, and a test pins the shape rather than the prose.
     """
     if decision == "approve":
-        return list(CLEARED_LABELS), ["auto-approved", "needs-human-review"]
+        # `auto-approved` alone, no `needs-human-review` (2026-12-09, owner): the latter is this
+        # repository's parking lot for "a human must look at this", and nobody walks it — the
+        # re-score was handing a *machine* recommendation to a queue nobody processes. This
+        # mirrors the workflow's own approve branch, which dropped the same label.
+        return list(CLEARED_LABELS), ["auto-approved"]
     if decision == "reject":
         return list(CLEARED_LABELS), ["auto-rejected", SALVAGE_LABEL]
     return list(CLEARED_LABELS), ["needs-human-review"]
