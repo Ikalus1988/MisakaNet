@@ -197,3 +197,41 @@ jobs:
             > /tmp/post_receipts.md
           cat /tmp/post_receipts.md
           cat /tmp/post_receipts.md >> "$GITHUB_STEP_SUMMARY"
+
+      # The one intake state this repository deliberately keeps open, and until now never measured
+      # (2026-12-09 ruling, memory/neon-rulings/2026-12-09-needs-info-timeout-dsh.md). `needs-info`
+      # means "waiting on the reporter"; the ruling kept that wait and refused an automatic close,
+      # because `.github/workflows/stale.yml` does not close an issue for being quiet. But the
+      # issues then appeared on no surface: `scripts/close_settled_intakes.py` matches none of its
+      # rules for them and `needs-info` is not in its NEVER_CLOSE list, so they were skipped with a
+      # bare `continue` - not closed, and not counted either.
+      #
+      # It only reads. No comment, no label, no close, and nothing is routed back into
+      # `needs-human-review`: that queue is what the policy just moved these issues out of.
+      #
+      # `set -euo pipefail` on purpose. The counts are built from timeline reads, and a read that
+      # failed must fail the step rather than print a zero: "132 open, 0 waiting 30 days" and "the
+      # timeline API did not answer" are the two states this surface exists to tell apart.
+      - name: Report how long needs-info has been waiting on its author (read-only)
+        run: |
+          set -euo pipefail
+
+          python3 scripts/needs_info_aging.py > /tmp/needs_info_aging.md
+          cat /tmp/needs_info_aging.md
+          cat /tmp/needs_info_aging.md >> "$GITHUB_STEP_SUMMARY"
+
+          DIGEST_ISSUE=$(gh issue list --repo ${{ github.repository }} \
+            --label "salvage-digest" \
+            --state open \
+            --json number \
+            --limit 1 --jq '.[0].number // ""')
+
+          if [ -n "$DIGEST_ISSUE" ]; then
+            gh issue comment "$DIGEST_ISSUE" --repo ${{ github.repository }} \
+              --body-file /tmp/needs_info_aging.md
+          else
+            gh issue create --repo ${{ github.repository }} \
+              --title "Needs-info aging - $(date -u +%Y-%m-%d)" \
+              --body-file /tmp/needs_info_aging.md \
+              --label "salvage-digest"
+          fi
