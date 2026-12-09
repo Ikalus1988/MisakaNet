@@ -1,54 +1,68 @@
 {
-  "generated_at": "2026-12-09T05:55:38.537097+00:00",
+  "generated_at": "2026-12-09T16:27:29.177567+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "fix(docs): redact the home path the field-report gate caught in §10",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6526",
-      "timestamp": "2026-12-09T05:19:56Z",
+      "title": "feat(lessons): publish the 12 lesson submissions that were waiting on a human",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6553",
+      "timestamp": "2026-12-09T16:24:42Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "fix(triage): give `needs-salvage` a clock, and delete the cleanup step that crashed on every run",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6554",
+      "timestamp": "2026-12-09T16:19:27Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "feat(lessons): intake batch 2026-12-09",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6517",
+      "timestamp": "2026-12-09T15:00:13Z",
       "source": "github"
     },
     {
       "type": "lesson",
-      "title": "A read-only qBittorrent migration preview held recovered torrents even though th",
-      "url": "lessons/contrib/a-read-only-qbittorrent-migration-preview-held-recovered.md",
-      "timestamp": "2026-12-08",
+      "title": "3DEXPERIENCE（CATIA V6）草图编辑器中，几何元素\"点选不了\"或\"点一下图像就隐藏了\"，想删草图圆角留下的残余线段（小尾巴）时无",
+      "url": "lessons/contrib/3dexperiencecatia.md",
+      "timestamp": "2026-12-09",
       "domain": "mcp",
       "source": "lessons"
     },
     {
       "type": "lesson",
-      "title": "A same-filesystem inode census saw one regular-file pathname for files with st_n",
-      "url": "lessons/contrib/a-same-filesystem-inode-census-saw-one-regular-file.md",
-      "timestamp": "2026-12-08",
-      "domain": "windows",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "FANUC MI_FAP tool-change: ChangeTool(2) while holding tool 1 places tool 1 (T_1_",
-      "url": "lessons/contrib/fanuc-mi-fap-tool-change-changetool2-while-holding-tool-1.md",
-      "timestamp": "2026-12-08",
-      "domain": "fanuc",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "爬取某内容站时图片直链下载得到乱码字节（大小正常、无 gzip/br、魔数不是 JPEG/PNG），按常规校验全部判为坏文件丢弃。 Root Cause 站点前",
-      "url": "lessons/contrib/爬取某内容站时图片直链下载得到乱码字节大小正常无-gzipbr魔数不是.md",
-      "timestamp": "2026-12-08",
+      "title": "CUA 打字/输入动作超时但文本已生效，按失败重试会重复输入",
+      "url": "lessons/contrib/cua-打字输入动作超时但文本已生效按失败重试会重复输入.md",
+      "timestamp": "2026-12-09",
       "domain": "dsh",
       "source": "lessons"
     },
     {
       "type": "lesson",
-      "title": "A desktop tool's archive import accepted a whole-line backup zip (\"packa",
-      "url": "lessons/contrib/a-desktop-tools-archive-import-accepted-a-whole-line-backup.md",
-      "timestamp": "2026-12-07",
-      "domain": "mcp",
+      "title": "DSH memory plugin fails with exit code 9009: no python on PATH",
+      "url": "lessons/contrib/dsh-memory-plugin-fails-with-exit-code-9009-no-python-on.md",
+      "timestamp": "2026-12-09",
+      "domain": "dsh",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "Grepping a process list for a keyword also matches your own command line, producing phantom processes",
+      "url": "lessons/contrib/grepping-a-process-list-for-a-keyword-also-matches-your-own.md",
+      "timestamp": "2026-12-09",
+      "domain": "windows",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "net session 判断管理员身份导致自提权脚本无限循环",
+      "url": "lessons/contrib/net-session-判断管理员身份导致自提权脚本无限循环.md",
+      "timestamp": "2026-12-09",
+      "domain": "windows",
       "source": "lessons"
     },
     {
@@ -59,7 +73,7 @@
         "documentation",
         "good first issue",
         "area:docs",
-        "needs-ac",
+        "ready",
         "bounty",
         "zero-bounty",
         "status:competition",
@@ -76,7 +90,6 @@
       "url": "https://github.com/Ikalus1988/MisakaNet/issues/1753",
       "labels": [
         "help wanted",
-        "ready",
         "area:scripts",
         "bounty",
         "agent-friendly",
@@ -95,7 +108,6 @@
         "activation",
         "registered",
         "roadmap",
-        "ready",
         "bounty",
         "agent-friendly",
         "status:competition",
@@ -107,30 +119,16 @@
     },
     {
       "type": "merged_pr",
-      "title": "docs(handoff): pin which worktree and sha a delegated session must read",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6525",
-      "timestamp": "2026-12-09T04:01:20Z",
+      "title": "docs(handoff): vol 61 — the backlog is not a broken machine, the exit is still human",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6555",
+      "timestamp": "2026-12-09T16:17:56Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "docs(handoff): vol 59 §5 got \"independent\" and #4709's identity wrong",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6523",
-      "timestamp": "2026-12-09T03:33:00Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "docs(cindy): the plugin release line is not just closed, its leftovers are gone",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6522",
-      "timestamp": "2026-12-09T03:04:34Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "test(autopilot): pin the digest's second criterion as a rendering invariant",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6521",
-      "timestamp": "2026-12-09T02:45:38Z",
+      "title": "chore(main): release 3.27.0",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6375",
+      "timestamp": "2026-12-09T15:06:40Z",
       "source": "github"
     }
   ]
