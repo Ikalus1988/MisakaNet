@@ -24,6 +24,16 @@ decisions it makes — the same shape `tests/test_auto_merge_docs.py` uses for t
 The trigger is deliberately narrow: only an explicit self-declaration routes a submission to
 `proposal`. "Mentions failures" and "reads like a plan" are exactly the keyword guesses that
 produced the wrong labels, so a case below pins that a lesson-shaped report keeps its route.
+
+2026-12-09 — `needs-human-review` is no longer in the default label set
+-----------------------------------------------------------------------
+The owner's ruling is that the label is a parking lot nobody walks (221 open on the 2026-12-09
+audit, 23 after the cleanup). The classifier re-applied it to *every* new intake, while
+`intake-auto-review.yml` removed it from lesson candidates on the same `opened` event: two jobs
+with no ordering between them, so the queue refilled as fast as it was drained. The add set now
+stops at `pending-review`, which is the corpus queue a maintainer actually reads. The cases below
+pin that a lesson candidate does not gain the label and that a question still has it taken off
+(a re-triage can still meet it on an older issue).
 """
 from __future__ import annotations
 
@@ -134,7 +144,9 @@ def _cases() -> list[dict]:
             "expect_classification": "lesson-candidate",
             "expect_type": "unknown",   # a one-line report names no failure class, which is the point
             "expect_removed": [],
-            "expect_not_added": ["needs-ac"],
+            # Since 2026-12-09 a lesson candidate is queued by `pending-review` alone; the classifier
+            # no longer adds `needs-human-review` (see the module docstring).
+            "expect_not_added": ["needs-ac", "needs-human-review"],
         },
         {
             "name": "a failure report, which must keep its route",
@@ -144,7 +156,9 @@ def _cases() -> list[dict]:
             "expect_classification": "lesson-candidate",
             "expect_type": "bug",
             "expect_removed": [],
-            "expect_not_added": [],
+            # The failure report is the shape the retirement is about: it stays in the corpus queue
+            # (`pending-review`) and is *not* handed to the human-review parking lot (2026-12-09).
+            "expect_not_added": ["needs-human-review"],
         },
         {
             # A question is not a lesson awaiting review: the worker applies `pending-review` when
@@ -171,7 +185,7 @@ def _cases() -> list[dict]:
             "expect_classification": "lesson-candidate",
             "expect_type": "bug",
             "expect_removed": [],
-            "expect_not_added": [],
+            "expect_not_added": ["needs-human-review"],
         },
         {
             # Re-triage after a rule change: the labels moved on #4251 but the comment above them

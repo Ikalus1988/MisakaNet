@@ -130,7 +130,15 @@ module.exports = async function classifyIntake({ github, core, context }) {
 
   let classification = 'lesson-candidate';
   let suggestedAction = 'Review manually. Convert to a formal lesson if the failure, fix, and verification are concrete; otherwise ask for details or close.';
-  const labelsToAdd = ['intake', 'mcp-intake', 'pending-review', 'needs-human-review'];
+  // `needs-human-review` is deliberately absent (2026-12-09, owner). It used to be on every new
+  // intake's default set, and `intake-auto-review.yml` removes it from lesson candidates on the
+  // same `opened` event — two jobs with no ordering between them, so a candidate could keep it for
+  // seconds and, when the removal lost the race, permanently: the queue refilled as fast as it was
+  // drained (221 open on the 2026-12-09 audit). The label means "a human must read this before it
+  // becomes a lesson", and the owner's ruling is that nobody has the time to walk that queue;
+  // `pending-review` is the corpus queue a maintainer actually reads. The approve branch of
+  // `intake-auto-review.yml` and `scripts/rescore_rejected_intakes.py` dropped the same label.
+  const labelsToAdd = ['intake', 'mcp-intake', 'pending-review'];
   // Labels the fresh classification contradicts, removed on re-triage. The question
   // branch has always done this; the proposal branch needs it because #4251 already
   // carries `type:bug` and `pending-review` from its first, wrong pass.
@@ -154,11 +162,13 @@ module.exports = async function classifyIntake({ github, core, context }) {
     // `needs-ac` is "the failure report lacks acceptance criteria" — a question is not a report, so
     // the label says nothing about it (and 49 of 50 open questions carried it on 2026-11-04, the
     // same shape as `pending-review` the day before).
-    for (const stale of ['pending-review', 'needs-human-review', 'needs-ac']) {
-      const at = labelsToAdd.indexOf(stale);
-      if (at !== -1) labelsToAdd.splice(at, 1);
-      labelsToRemove.push(stale);
-    }
+    //
+    // All three go on the removal list, but only `pending-review` is still in the add set above
+    // (2026-12-09: `needs-human-review` left it with the owner's decision, and `needs-ac` stopped
+    // being added on 2026-11-14) — a re-triage of an older question can still meet either label.
+    labelsToRemove.push('pending-review', 'needs-human-review', 'needs-ac');
+    const pendingAt = labelsToAdd.indexOf('pending-review');
+    if (pendingAt !== -1) labelsToAdd.splice(pendingAt, 1);
   } else if (isProposal) {
     // A proposal / product request: not lesson material, not a bug, and not waiting to
     // be reviewed as a lesson. Its exit is a decision plus, if accepted, issues that
@@ -172,6 +182,10 @@ module.exports = async function classifyIntake({ github, core, context }) {
     // label happened to pre-exist, which is why the live re-triage looked right.
     labelsToAdd.splice(labelsToAdd.indexOf('pending-review'), 1);
     labelsToRemove.push('pending-review', 'type:bug');
+    // `needs-human-review` left the default set on 2026-12-09 (owner — see the comment beside
+    // `labelsToAdd`). A proposal still gets it at creation (`workers/register-proxy-sw.js`) and
+    // from `intake-auto-review.yml`'s proposal branch, so its decision routing is unchanged; this
+    // branch simply no longer re-adds it on a re-triage.
     // `decision` is what `scripts/decision_queue.py` reads; a proposal's exit is a decision.
     labelsToAdd.push('decision');
   } else if (isTest) {
