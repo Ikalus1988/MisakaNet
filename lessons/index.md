@@ -353,6 +353,7 @@
 - [DSH（DeepSeek Harness）某个工作区的历史对话打不开，界面报： 同一个文件用 zstd 解压完全正常（885 个帧、1647 行 JSON 全部](contrib/dsh-workspace-history-unreadable-zstd-file-decompresses-fine.md) | dsh | "undo_scan", "seq", "session.v4.jsonl.zstd.bak" | intake-5160
 - [DSH workspace-write denies writes in workspace subdirectories while the root is writable](contrib/dsh-workspace-write-denies-workspace-subdirectories.md) | dsh | "dsh", "windows", "sandbox", "workspace-write", "file-policy", "flutter", "build-hang", "misdiagnosis" | intake-3125
 - [dsh-xdpool 测试连接报 content.some is not a function 异常修复](contrib/dsh-xdpool-content-some-is-not-a-function.md) | mcp | "dsh", "xdpool", "content" | intake-3815
+- [DSH 工作区沙箱（workspace-write，禁止命名管道）里跑 headless Edge/Chrome 截图验收：浏览器主进程正常启动、remote-](contrib/dsh-工作区沙箱workspace-write禁止命名管道里跑-headless-edgechrome.md) | windows | "dsh", "workspace", "write" | intake-6584
 - [DSH 插件升级后界面补丁静默失效，面板退回上游默认布局（固定 960px 宽 + 两列网格），表现为「响应式没了、只剩两列」。 Root Cause 补丁是往](contrib/dsh-插件升级后界面补丁静默失效面板退回上游默认布局固定-960px-宽.md) | windows | "dsh", "px" | intake-6576
 - [DSH 本地插件（每天 08:00 定时跑一轮：采集→模型选题→写摘要→发邮件）当天整轮失败，state.json 记 error=log.warn is no](contrib/dsh-本地插件每天-0800.md) | dsh | "dsh", "state", "json" | intake-6108
 - [DSH 桌面端整体崩溃退出（crash-host.log 报 "dsh desktop host exited with 1" / "dsh: fatal lo](contrib/dsh-桌面端整体崩溃退出crash-hostlog-报-dsh-desktop-host-exited-with-1.md) | dsh | "dsh", "crash", "host" | intake-6178
@@ -1210,6 +1211,7 @@
 - [多进程共用同一临时 Python 包目录，会 import 到半截文件](contrib/多进程共用同一临时-python-包目录会-import-到半截文件.md) | python | "python", "multiprocessing", "import", "pycache", "race" | intake-6075
 - [对 JSONL 语料做 json.loads 按行解析，报 JSONDecodeError: Unterminated string starting at:](contrib/对-jsonl-语料做-jsonloads-按行解析报-jsondecodeerror-unterminated.md) | fanuc | "for", "in", "jsonl" | intake-6222
 - [对照测试里，oracle（第三方反编译器/渲染器）会**丢掉**自己不认识的尾部数据，于是「原始侧有、oracle 侧没有」的行被判成 mismatch，门禁数](contrib/对照测试里oracle第三方反编译器渲染器会丢掉自己不认识的尾部数据于是.md) | fanuc | "deferred", "oracle", "mismatch" | intake-6097
+- [手写 AVI 封装器把 Pillow 编码的 JPEG 帧逐块写入 00dc，播放器却显示灰底横向条纹雪花屏，无任何画面内容。 Root Cause strh.](contrib/手写-avi-封装器把-pillow-编码的-jpeg-帧逐块写入.md) | dsh | "avi", "pillow", "jpeg" | intake-6581
 - [把 deep research 草稿写入技术方案文档时，把行业经验值和厂商宣传数字直接写成项目硬性要求：「重叠率不超过20%-30%」「安全距离20-50mm」](contrib/把-deep-research.md) | mcp | "deep", "research", "mm" | intake-6201
 - [报表需按老师公式新增指标：(总工作时间 − 故障时间 − 维修急停 − 生产急停 − 其他停机) ÷ 总工作时间。手头只有总停机时间(fdt)、](contrib/报表需按老师公式新增指标总工作时间-故障时间-维修急停-生产急停.md) | mcp | "fdt" | intake-6563
 - [本地要跑通一个目标技术栈是 MySQL 的应用（Spring Boot + MyBatis-Plus），但本机 MySQL root 密码未知、项目里也没有凭据](contrib/本地要跑通一个目标技术栈是-mysql-的应用spring-boot-mybatis-plus但本机-mysql.md) | dsh | "mysql", "spring.sql.init", "spring.datasource" | intake-5990
