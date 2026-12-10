@@ -1,74 +1,81 @@
 {
-  "generated_at": "2026-12-09T21:23:35.794087+00:00",
+  "generated_at": "2026-12-10T14:36:32.683838+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "feat(site): the design review's five fixes — the browse block stops \"裸奔\", and the page gets a ladder",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6558",
-      "timestamp": "2026-12-09T18:02:53Z",
+      "title": "fix(site): hero — the search box gets the first screen, one type voice, one control cluster",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6578",
+      "timestamp": "2026-12-10T11:28:16Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "feat(triage): the open list means \"actionable\" — two clocks, one read budget, and a verdict that sticks",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6557",
-      "timestamp": "2026-12-09T17:23:21Z",
+      "title": "feat(lessons): intake batch 2026-12-10",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6577",
+      "timestamp": "2026-12-10T10:12:37Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "feat(lessons): publish the 12 lesson submissions that were waiting on a human",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6553",
-      "timestamp": "2026-12-09T16:24:42Z",
+      "title": "feat(lessons): intake batch 2026-12-10",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6572",
+      "timestamp": "2026-12-10T08:08:01Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "fix(triage): give `needs-salvage` a clock, and delete the cleanup step that crashed on every run",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6554",
-      "timestamp": "2026-12-09T16:19:27Z",
+      "title": "feat(lessons): intake batch 2026-12-10",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6567",
+      "timestamp": "2026-12-10T06:11:26Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "fix(triage): the two clocks were never evaluated — stamp before planning, and check the thread first",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6564",
+      "timestamp": "2026-12-10T04:18:20Z",
       "source": "github"
     },
     {
       "type": "lesson",
-      "title": "3DEXPERIENCE（CATIA V6）草图编辑器中，几何元素\"点选不了\"或\"点一下图像就隐藏了\"，想删草图圆角留下的残余线段（小尾巴）时无",
-      "url": "lessons/contrib/3dexperiencecatia.md",
-      "timestamp": "2026-12-09",
+      "title": "3DEXPERIENCE（CATIA V6）草图编辑器的「旋转定义」弹窗中，角度「值」框、「步骤模式」等全部灰色不可点击，无法输入旋转角度；用户",
+      "url": "lessons/contrib/3dexperiencecatia-6573.md",
+      "timestamp": "2026-12-10",
       "domain": "mcp",
       "source": "lessons"
     },
     {
       "type": "lesson",
-      "title": "CUA 打字/输入动作超时但文本已生效，按失败重试会重复输入",
-      "url": "lessons/contrib/cua-打字输入动作超时但文本已生效按失败重试会重复输入.md",
-      "timestamp": "2026-12-09",
-      "domain": "dsh",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "DSH memory plugin fails with exit code 9009: no python on PATH",
-      "url": "lessons/contrib/dsh-memory-plugin-fails-with-exit-code-9009-no-python-on.md",
-      "timestamp": "2026-12-09",
-      "domain": "dsh",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "Grepping a process list for a keyword also matches your own command line, producing phantom processes",
-      "url": "lessons/contrib/grepping-a-process-list-for-a-keyword-also-matches-your-own.md",
-      "timestamp": "2026-12-09",
+      "title": "A Python GUI-automation tool's synthetic clicks (SetCursorPos + mouse_event) lan",
+      "url": "lessons/contrib/a-python-gui-automation-tools-synthetic-clicks-setcursorpos.md",
+      "timestamp": "2026-12-10",
       "domain": "windows",
       "source": "lessons"
     },
     {
       "type": "lesson",
-      "title": "net session 判断管理员身份导致自提权脚本无限循环",
-      "url": "lessons/contrib/net-session-判断管理员身份导致自提权脚本无限循环.md",
-      "timestamp": "2026-12-09",
+      "title": "A screenshot+OCR automation tool's primary capture mode passed all self-checks f",
+      "url": "lessons/contrib/a-screenshotocr-automation-tools-primary-capture-mode.md",
+      "timestamp": "2026-12-10",
+      "domain": "mcp",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "An automation chain used to squash-snapshot a git branch looked like this: `git",
+      "url": "lessons/contrib/an-automation-chain-used-to-squash-snapshot-a-git-branch.md",
+      "timestamp": "2026-12-10",
+      "domain": "mcp",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "DSH 插件升级后界面补丁静默失效，面板退回上游默认布局（固定 960px 宽 + 两列网格），表现为「响应式没了、只剩两列」。 Root Cause 补丁是往",
+      "url": "lessons/contrib/dsh-插件升级后界面补丁静默失效面板退回上游默认布局固定-960px-宽.md",
+      "timestamp": "2026-12-10",
       "domain": "windows",
       "source": "lessons"
     },
@@ -122,13 +129,6 @@
         "keep"
       ],
       "timestamp": "2026-08-23T14:53:19Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6552",
-      "timestamp": "2026-12-09T16:59:33Z",
       "source": "github"
     }
   ]
