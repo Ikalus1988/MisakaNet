@@ -255,7 +255,9 @@
   width: 100%;
   max-width: 1080px;
   margin: 0 auto;
-  padding: var(--sp-6) var(--sp-4);
+  /* Asymmetric on purpose: more air above the block than below it, so the footer's own 1px hairline
+     (`.footer { border-top }`) closes the content area instead of a blank gap doing it. */
+  padding: var(--sp-7) var(--sp-4) var(--sp-4);
   box-sizing: border-box;
 }
 
@@ -273,7 +275,7 @@
 .browse-topics a {
   display: inline-flex;
   align-items: center;
-  gap: var(--sp-2);
+  gap: 6px;
   padding: 6px var(--sp-3);
   border: 1px solid var(--line);
   border-radius: var(--r-pill);
@@ -283,7 +285,17 @@
   text-decoration: none;
 }
 .browse-topics a:hover, .browse-topics a:focus-visible { background: var(--bg-2); border-color: var(--line-strong); }
-.browse-topics .n { color: var(--fg-3); font-size: var(--fs-3xs); font-variant-numeric: tabular-nums; }
+/* The count sits **inside** the pill, behind a hairline divider: as a sibling it floated in the gap
+   between two pills and read as belonging to either neighbour (design review, 2026-12-10). Inside,
+   the pill is one visual unit — name, rule, number — and the eye stops at the number it wants. */
+.browse-topics .n {
+  color: var(--fg-3);
+  font-size: var(--fs-3xs);
+  font-variant-numeric: tabular-nums;
+  padding-left: 6px;
+  border-left: 1px solid var(--line);
+  line-height: 1;
+}
 .browse-more { margin-top: var(--sp-4); }
 .browse-more > summary {
   cursor: pointer;
@@ -292,20 +304,47 @@
   padding: var(--sp-2) 0;
 }
 .browse-more > summary:hover { color: var(--accent); }
-.browse-lessons { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-4) 0 0; padding: 0; list-style: none; }
-.browse-lessons li { margin: 0; max-width: 100%; }
+/* Equal columns, not unequal pills: the lesson titles here are long and of wildly different length,
+   so flex-wrap produced two-per-row on one line and one on the next, with a ragged right edge on
+   every line (design review, 2026-12-10: "像一堵没砌齐的砖墙"). A two-column grid gives every row
+   the same rhythm; the arrow is the scan anchor, the title is the link. One column on narrow
+   viewports, where a two-column grid would put a 30-character Chinese title in a 140px box. */
+.browse-lessons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2) var(--sp-3);
+  margin: var(--sp-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+@media (max-width: 640px) {
+  .browse-lessons { grid-template-columns: 1fr; }
+}
+.browse-lessons li { margin: 0; min-width: 0; }
 .browse-lessons a {
-  display: inline-block;
-  padding: 4px var(--sp-3);
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  height: 100%;
+  padding: var(--sp-2) var(--sp-3);
   border-radius: var(--r-sm);
   background: var(--bg-1);
   border: 1px solid var(--line);
   color: var(--fg-1);
   font-size: var(--fs-2xs);
+  line-height: 1.45;
   text-decoration: none;
-  overflow-wrap: anywhere;
 }
+.browse-lessons .arrow { color: var(--fg-3); flex: none; }
+.browse-lessons .t { min-width: 0; overflow-wrap: anywhere; }
 .browse-lessons a:hover, .browse-lessons a:focus-visible { color: var(--accent); border-color: var(--line-strong); }
+.browse-lessons a:hover .arrow, .browse-lessons a:focus-visible .arrow { color: var(--accent); }
+
+/* Breathing room between the two halves of this block (design review, 2026-12-10): the "start with
+   these" heading sat 8px under the last disclosure row, so the two sections read as one wall, and
+   then left a hole down to the footer. 48px above the heading, and the section's own bottom padding
+   pulled in so the footer's hairline is the boundary rather than a gap. */
+.browse-start { margin-top: var(--sp-8); }
 </style>
 <!-- design-tokens:end -->
 <style>
@@ -2283,82 +2322,82 @@
   <section class="section" aria-labelledby="browse-heading">
     <h2 id="browse-heading" data-i18n="browseByTopic">按主题浏览</h2>
     <ul class="browse-topics">
-    <li translate="no"><a href="/topics/devops/">DevOps</a><span class="n">212</span></li>
-    <li translate="no"><a href="/topics/wsl/">WSL & Windows Issues</a><span class="n">197</span></li>
-    <li translate="no"><a href="/topics/mcp/">MCP</a><span class="n">194</span></li>
-    <li translate="no"><a href="/topics/github-token/">GitHub Token & Authentication</a><span class="n">180</span></li>
-    <li translate="no"><a href="/topics/windows-encoding/">Windows Encoding</a><span class="n">174</span></li>
-    <li translate="no"><a href="/topics/windows/">Windows</a><span class="n">147</span></li>
-    <li translate="no"><a href="/topics/pip-timeout/">pip Install Failures</a><span class="n">128</span></li>
-    <li translate="no"><a href="/topics/dsh/">DSH</a><span class="n">93</span></li>
-    <li translate="no"><a href="/topics/fanuc/">FANUC Industrial Robot</a><span class="n">88</span></li>
-    <li translate="no"><a href="/topics/development/">Development</a><span class="n">77</span></li>
-    <li translate="no"><a href="/topics/python/">Python</a><span class="n">35</span></li>
-    <li translate="no"><a href="/topics/mobile/">Mobile</a><span class="n">31</span></li>
+    <li translate="no"><a href="/topics/devops/">DevOps<span class="n">212</span></a></li>
+    <li translate="no"><a href="/topics/wsl/">WSL & Windows Issues<span class="n">197</span></a></li>
+    <li translate="no"><a href="/topics/mcp/">MCP<span class="n">194</span></a></li>
+    <li translate="no"><a href="/topics/github-token/">GitHub Token & Authentication<span class="n">180</span></a></li>
+    <li translate="no"><a href="/topics/windows-encoding/">Windows Encoding<span class="n">174</span></a></li>
+    <li translate="no"><a href="/topics/windows/">Windows<span class="n">147</span></a></li>
+    <li translate="no"><a href="/topics/pip-timeout/">pip Install Failures<span class="n">128</span></a></li>
+    <li translate="no"><a href="/topics/dsh/">DSH<span class="n">93</span></a></li>
+    <li translate="no"><a href="/topics/fanuc/">FANUC Industrial Robot<span class="n">88</span></a></li>
+    <li translate="no"><a href="/topics/development/">Development<span class="n">77</span></a></li>
+    <li translate="no"><a href="/topics/python/">Python<span class="n">35</span></a></li>
+    <li translate="no"><a href="/topics/mobile/">Mobile<span class="n">31</span></a></li>
     </ul>
     <details class="browse-more">
       <summary>展开全部 56 个主题</summary>
       <ul class="browse-topics">
-    <li translate="no"><a href="/topics/feishu/">Feishu / Lark API Issues</a><span class="n">28</span></li>
-    <li translate="no"><a href="/topics/nodejs/">Node.js</a><span class="n">25</span></li>
-    <li translate="no"><a href="/topics/agent/">Agent</a><span class="n">23</span></li>
-    <li translate="no"><a href="/topics/network/">Network</a><span class="n">23</span></li>
-    <li translate="no"><a href="/topics/testing/">Testing</a><span class="n">23</span></li>
-    <li translate="no"><a href="/topics/llm/">LLM</a><span class="n">20</span></li>
-    <li translate="no"><a href="/topics/rag/">RAG</a><span class="n">20</span></li>
-    <li translate="no"><a href="/topics/frontend/">Frontend</a><span class="n">19</span></li>
-    <li translate="no"><a href="/topics/security/">Security</a><span class="n">17</span></li>
-    <li translate="no"><a href="/topics/automation/">Automation</a><span class="n">16</span></li>
-    <li translate="no"><a href="/topics/git/">Git</a><span class="n">16</span></li>
-    <li translate="no"><a href="/topics/meta/">Meta</a><span class="n">16</span></li>
-    <li translate="no"><a href="/topics/data/">Data</a><span class="n">14</span></li>
-    <li translate="no"><a href="/topics/ci/">CI</a><span class="n">13</span></li>
-    <li translate="no"><a href="/topics/dco/">DCO Sign-off Failures</a><span class="n">12</span></li>
-    <li translate="no"><a href="/topics/mcp-setup/">MCP Setup</a><span class="n">10</span></li>
-    <li translate="no"><a href="/topics/github/">GitHub</a><span class="n">9</span></li>
-    <li translate="no"><a href="/topics/api/">API</a><span class="n">8</span></li>
-    <li translate="no"><a href="/topics/video/">Video</a><span class="n">8</span></li>
-    <li translate="no"><a href="/topics/audio/">Audio</a><span class="n">7</span></li>
-    <li translate="no"><a href="/topics/database/">Database</a><span class="n">7</span></li>
-    <li translate="no"><a href="/topics/search/">Search</a><span class="n">7</span></li>
-    <li translate="no"><a href="/topics/android/">Android</a><span class="n">6</span></li>
-    <li translate="no"><a href="/topics/openclaw/">OpenClaw</a><span class="n">6</span></li>
-    <li translate="no"><a href="/topics/roleplay-engine/">Roleplay Engine</a><span class="n">6</span></li>
-    <li translate="no"><a href="/topics/wechat/">WeChat</a><span class="n">6</span></li>
-    <li translate="no"><a href="/topics/crypto-ops/">Crypto Ops</a><span class="n">4</span></li>
-    <li translate="no"><a href="/topics/feishu-mcp/">Feishu MCP Integration</a><span class="n">4</span></li>
-    <li translate="no"><a href="/topics/go/">Go</a><span class="n">4</span></li>
-    <li translate="no"><a href="/topics/java/">Java</a><span class="n">4</span></li>
-    <li translate="no"><a href="/topics/typescript/">TypeScript</a><span class="n">4</span></li>
-    <li translate="no"><a href="/topics/agent-network/">Agent Network</a><span class="n">3</span></li>
-    <li translate="no"><a href="/topics/cloudflare-worker/">Cloudflare Workers</a><span class="n">3</span></li>
-    <li translate="no"><a href="/topics/docker/">Docker</a><span class="n">3</span></li>
-    <li translate="no"><a href="/topics/growth/">Growth</a><span class="n">3</span></li>
-    <li translate="no"><a href="/topics/scraping/">Scraping</a><span class="n">3</span></li>
-    <li translate="no"><a href="/topics/backend/">Backend</a><span class="n">2</span></li>
-    <li translate="no"><a href="/topics/ruby/">Ruby</a><span class="n">2</span></li>
-    <li translate="no"><a href="/topics/ux/">UX</a><span class="n">2</span></li>
-    <li translate="no"><a href="/topics/web3/">Web3</a><span class="n">2</span></li>
-    <li translate="no"><a href="/topics/claude/">Claude</a><span class="n">1</span></li>
-    <li translate="no"><a href="/topics/integrations/">Integrations</a><span class="n">1</span></li>
-    <li translate="no"><a href="/topics/kubernetes/">Kubernetes</a><span class="n">1</span></li>
-    <li translate="no"><a href="/topics/memory/">Memory</a><span class="n">1</span></li>
+    <li translate="no"><a href="/topics/feishu/">Feishu / Lark API Issues<span class="n">28</span></a></li>
+    <li translate="no"><a href="/topics/nodejs/">Node.js<span class="n">25</span></a></li>
+    <li translate="no"><a href="/topics/agent/">Agent<span class="n">23</span></a></li>
+    <li translate="no"><a href="/topics/network/">Network<span class="n">23</span></a></li>
+    <li translate="no"><a href="/topics/testing/">Testing<span class="n">23</span></a></li>
+    <li translate="no"><a href="/topics/llm/">LLM<span class="n">20</span></a></li>
+    <li translate="no"><a href="/topics/rag/">RAG<span class="n">20</span></a></li>
+    <li translate="no"><a href="/topics/frontend/">Frontend<span class="n">19</span></a></li>
+    <li translate="no"><a href="/topics/security/">Security<span class="n">17</span></a></li>
+    <li translate="no"><a href="/topics/automation/">Automation<span class="n">16</span></a></li>
+    <li translate="no"><a href="/topics/git/">Git<span class="n">16</span></a></li>
+    <li translate="no"><a href="/topics/meta/">Meta<span class="n">16</span></a></li>
+    <li translate="no"><a href="/topics/data/">Data<span class="n">14</span></a></li>
+    <li translate="no"><a href="/topics/ci/">CI<span class="n">13</span></a></li>
+    <li translate="no"><a href="/topics/dco/">DCO Sign-off Failures<span class="n">12</span></a></li>
+    <li translate="no"><a href="/topics/mcp-setup/">MCP Setup<span class="n">10</span></a></li>
+    <li translate="no"><a href="/topics/github/">GitHub<span class="n">9</span></a></li>
+    <li translate="no"><a href="/topics/api/">API<span class="n">8</span></a></li>
+    <li translate="no"><a href="/topics/video/">Video<span class="n">8</span></a></li>
+    <li translate="no"><a href="/topics/audio/">Audio<span class="n">7</span></a></li>
+    <li translate="no"><a href="/topics/database/">Database<span class="n">7</span></a></li>
+    <li translate="no"><a href="/topics/search/">Search<span class="n">7</span></a></li>
+    <li translate="no"><a href="/topics/android/">Android<span class="n">6</span></a></li>
+    <li translate="no"><a href="/topics/openclaw/">OpenClaw<span class="n">6</span></a></li>
+    <li translate="no"><a href="/topics/roleplay-engine/">Roleplay Engine<span class="n">6</span></a></li>
+    <li translate="no"><a href="/topics/wechat/">WeChat<span class="n">6</span></a></li>
+    <li translate="no"><a href="/topics/crypto-ops/">Crypto Ops<span class="n">4</span></a></li>
+    <li translate="no"><a href="/topics/feishu-mcp/">Feishu MCP Integration<span class="n">4</span></a></li>
+    <li translate="no"><a href="/topics/go/">Go<span class="n">4</span></a></li>
+    <li translate="no"><a href="/topics/java/">Java<span class="n">4</span></a></li>
+    <li translate="no"><a href="/topics/typescript/">TypeScript<span class="n">4</span></a></li>
+    <li translate="no"><a href="/topics/agent-network/">Agent Network<span class="n">3</span></a></li>
+    <li translate="no"><a href="/topics/cloudflare-worker/">Cloudflare Workers<span class="n">3</span></a></li>
+    <li translate="no"><a href="/topics/docker/">Docker<span class="n">3</span></a></li>
+    <li translate="no"><a href="/topics/growth/">Growth<span class="n">3</span></a></li>
+    <li translate="no"><a href="/topics/scraping/">Scraping<span class="n">3</span></a></li>
+    <li translate="no"><a href="/topics/backend/">Backend<span class="n">2</span></a></li>
+    <li translate="no"><a href="/topics/ruby/">Ruby<span class="n">2</span></a></li>
+    <li translate="no"><a href="/topics/ux/">UX<span class="n">2</span></a></li>
+    <li translate="no"><a href="/topics/web3/">Web3<span class="n">2</span></a></li>
+    <li translate="no"><a href="/topics/claude/">Claude<span class="n">1</span></a></li>
+    <li translate="no"><a href="/topics/integrations/">Integrations<span class="n">1</span></a></li>
+    <li translate="no"><a href="/topics/kubernetes/">Kubernetes<span class="n">1</span></a></li>
+    <li translate="no"><a href="/topics/memory/">Memory<span class="n">1</span></a></li>
       </ul>
     </details>
-    <h2 data-i18n="browseStartWith">从这里开始</h2>
+    <h2 class="browse-start" data-i18n="browseStartWith">从这里开始</h2>
     <ul class="browse-lessons">
-    <li translate="no"><a href="/lessons/alembic-upgrade-fails-after-dependency-update/">Alembic upgrade fails after dependency update</a></li>
-    <li translate="no"><a href="/lessons/sse-streaming-returns-no-data-through-reverse-proxy/">SSE streaming returns no data through reverse proxy</a></li>
-    <li translate="no"><a href="/lessons/vertex-ai-vs-gemini-model-id-naming-conventions-differ/">Vertex AI vs Gemini model ID naming conventions differ</a></li>
-    <li translate="no"><a href="/lessons/set-fail-fast-false-for-matrix-builds-to-see-all-failures/">Set fail-fast: false for Matrix Builds to See All Failures</a></li>
-    <li translate="no"><a href="/lessons/verify-import-paths-after-refactoring-python-modules/">Verify Import Paths After Refactoring Python Modules</a></li>
-    <li translate="no"><a href="/lessons/alembic-upgrade-head-fails-with-exit-code-255-or-subprocess-error/">alembic upgrade head fails with exit code 255 or subprocess error</a></li>
-    <li translate="no"><a href="/lessons/docker-multi-stage-build-oom-killed-with-exit-code-137-on-github-actions/">Docker multi-stage build OOM-killed with exit code 137 on GitHub Actions</a></li>
-    <li translate="no"><a href="/lessons/llm-god-moding-model-speaks-or-acts-for-the-user-in-roleplay/">LLM god-moding: model speaks or acts for the user in roleplay</a></li>
-    <li translate="no"><a href="/lessons/llm-cost-telemetry-undercounting-wrong-model-label-discarded-retries-invisible/">LLM cost telemetry undercounting: wrong model label + discarded retries invisible</a></li>
-    <li translate="no"><a href="/lessons/mock-attribute-cascade-adding-attribute-access-breaks-existing-tests/">Mock attribute cascade — adding attribute access breaks existing tests</a></li>
-    <li translate="no"><a href="/lessons/npc-dispatch-causes-spatial-bilocation-and-active-speaker-loss/">NPC dispatch causes spatial bilocation and active speaker loss</a></li>
-    <li translate="no"><a href="/lessons/prompt-cache-prefix-invalidation-causes-location-hallucination-in-roleplay/">Prompt cache prefix invalidation causes location hallucination in roleplay</a></li>
+    <li translate="no"><a href="/lessons/alembic-upgrade-fails-after-dependency-update/"><span class="arrow" aria-hidden="true">→</span><span class="t">Alembic upgrade fails after dependency update</span></a></li>
+    <li translate="no"><a href="/lessons/sse-streaming-returns-no-data-through-reverse-proxy/"><span class="arrow" aria-hidden="true">→</span><span class="t">SSE streaming returns no data through reverse proxy</span></a></li>
+    <li translate="no"><a href="/lessons/vertex-ai-vs-gemini-model-id-naming-conventions-differ/"><span class="arrow" aria-hidden="true">→</span><span class="t">Vertex AI vs Gemini model ID naming conventions differ</span></a></li>
+    <li translate="no"><a href="/lessons/set-fail-fast-false-for-matrix-builds-to-see-all-failures/"><span class="arrow" aria-hidden="true">→</span><span class="t">Set fail-fast: false for Matrix Builds to See All Failures</span></a></li>
+    <li translate="no"><a href="/lessons/verify-import-paths-after-refactoring-python-modules/"><span class="arrow" aria-hidden="true">→</span><span class="t">Verify Import Paths After Refactoring Python Modules</span></a></li>
+    <li translate="no"><a href="/lessons/alembic-upgrade-head-fails-with-exit-code-255-or-subprocess-error/"><span class="arrow" aria-hidden="true">→</span><span class="t">alembic upgrade head fails with exit code 255 or subprocess error</span></a></li>
+    <li translate="no"><a href="/lessons/docker-multi-stage-build-oom-killed-with-exit-code-137-on-github-actions/"><span class="arrow" aria-hidden="true">→</span><span class="t">Docker multi-stage build OOM-killed with exit code 137 on GitHub Actions</span></a></li>
+    <li translate="no"><a href="/lessons/llm-god-moding-model-speaks-or-acts-for-the-user-in-roleplay/"><span class="arrow" aria-hidden="true">→</span><span class="t">LLM god-moding: model speaks or acts for the user in roleplay</span></a></li>
+    <li translate="no"><a href="/lessons/llm-cost-telemetry-undercounting-wrong-model-label-discarded-retries-invisible/"><span class="arrow" aria-hidden="true">→</span><span class="t">LLM cost telemetry undercounting: wrong model label + discarded retries invisible</span></a></li>
+    <li translate="no"><a href="/lessons/mock-attribute-cascade-adding-attribute-access-breaks-existing-tests/"><span class="arrow" aria-hidden="true">→</span><span class="t">Mock attribute cascade — adding attribute access breaks existing tests</span></a></li>
+    <li translate="no"><a href="/lessons/npc-dispatch-causes-spatial-bilocation-and-active-speaker-loss/"><span class="arrow" aria-hidden="true">→</span><span class="t">NPC dispatch causes spatial bilocation and active speaker loss</span></a></li>
+    <li translate="no"><a href="/lessons/prompt-cache-prefix-invalidation-causes-location-hallucination-in-roleplay/"><span class="arrow" aria-hidden="true">→</span><span class="t">Prompt cache prefix invalidation causes location hallucination in roleplay</span></a></li>
     </ul>
   </section>
 <!-- browse-by-topic:end -->
