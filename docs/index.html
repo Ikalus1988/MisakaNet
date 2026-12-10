@@ -69,9 +69,9 @@
      the page looks wrong without erroring, and only a pixel comparison catches it (measured: the h1
      goes 693 -> 769 px wide and matches the no-font baseline exactly). Do **not** "fix" that by adding a
      second script to flip the media: `media="print"` is the robust spelling, and the site ships no CSP. -->
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;800;900&family=Ma+Shan+Zheng&family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;800;900&family=Ma+Shan+Zheng&family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&family=JetBrains+Mono:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;800;900&family=Ma+Shan+Zheng&family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&family=JetBrains+Mono:wght@400;600;700&display=swap"></noscript>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;800;900&family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;800;900&family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&family=JetBrains+Mono:wght@400;600;700&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;800;900&family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&family=JetBrains+Mono:wght@400;600;700&display=swap"></noscript>
 <!-- design-tokens:start -->
 <style id="misaka-design-tokens">
 /*
@@ -126,7 +126,10 @@
   --font-ui:      -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
   --font-brand:   'Inter','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;
   --font-display: 'Orbitron', var(--font-brand);      /* 仅品牌层 */
-  --font-cn:      'Ma Shan Zheng','Noto Sans SC',cursive; /* 仅首页副标 */
+  /* `--font-cn` (Ma Shan Zheng, calligraphy) was removed on 2026-12-10: it dressed 御坂网络 while the
+     wordmark above it was a geometric grotesque and the tagline below was monospace — three type
+     personalities in three lines. The brand's Chinese name now uses `--font-brand`, so the same word
+     looks the same in the hero and in the drawer. */
   --font-mono:    'JetBrains Mono',ui-monospace,monospace;
 
   /* ── 字阶：10 档，rem 基准 16 ── */
@@ -379,7 +382,10 @@
   /* ── Header ── */
   .header {
     position: relative;
-    padding: 56px 0 48px;
+    /* Was 56/48 with a 480px-wide portrait (647px tall): on a 1080p or a laptop screen the hero ate
+       the first viewport and the search card sat at the fold (design review, 2026-12-10). The hero is
+       an identity strip, not a landing page — the search box is the first action. */
+    padding: var(--sp-4) 0 var(--sp-3);
   }
 
   .header::before {
@@ -423,13 +429,13 @@
     flex-direction: column;
     align-items: center;
     text-align: center;
-    gap: 20px;
+    gap: var(--sp-3);
   }
 
   .header-avatar {
     flex: 0 0 auto;
-    max-width: 50vw;
-    width: 480px;
+    max-width: 24vw;
+    width: 200px;
     height: auto;
     /* The file is 360x485. Without a ratio the box is 0px tall until the bytes arrive, so the first
        paint is ~647px short and the page jumps (CLS). Pinning the ratio reserves the box up front;
@@ -467,19 +473,21 @@
     letter-spacing: 5px;
     color: #f1f5f9;
     text-shadow: 0 0 60px rgba(0, 229, 255, 0.45), 0 0 120px rgba(0, 229, 255, 0.15);
-    margin-bottom: 12px;
+    margin-bottom: 6px;
   }
 
-  /* Chinese calligraphy style for 御坂网络 */
+  /* 御坂网络 in the same geometric voice as the wordmark (design review, 2026-12-10): the calligraphy
+     face (Ma Shan Zheng) sat between a hard sci-fi grotesque above it and a monospace terminal voice
+     below it — three type personalities in three lines, which reads as decoration rather than system.
+     A modern sans with wide tracking keeps the "stamped label" feel without the brush. */
   .logo-cn {
-    font-family: var(--font-cn);
+    font-family: var(--font-brand);
     font-size: var(--fs-display-sm);
+    font-weight: 800;
     color: var(--cyan);
-    letter-spacing: 14px;
-    margin-bottom: 10px;
-    text-shadow:
-      0 0 30px rgba(0, 229, 255, 0.5),
-      0 0 60px rgba(0, 229, 255, 0.2);
+    letter-spacing: 16px;
+    margin-bottom: 6px;
+    text-shadow: 0 0 24px rgba(0, 229, 255, 0.28);
   }
 
   .logo-tagline {
@@ -505,34 +513,6 @@
   @keyframes blinkCursor {
     0%, 100% { border-right-color: var(--cyan); }
     50% { border-right-color: transparent; }
-  }
-
-  .github-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 16px;
-    padding: 10px 20px;
-    background: rgba(0, 229, 255, 0.06);
-    border: 1px solid rgba(0, 229, 255, 0.2);
-    border-radius: var(--r-md);
-    color: var(--cyan);
-    text-decoration: none;
-    font-size: var(--fs-xs);
-    font-weight: 500;
-    transition: all var(--t-base);
-  }
-
-  .github-btn:hover {
-    background: rgba(0, 229, 255, 0.12);
-    border-color: rgba(0, 229, 255, 0.4);
-    transform: translateY(-2px);
-  }
-
-  .github-btn svg {
-    width: 18px;
-    height: 18px;
-    fill: currentColor;
   }
 
   /* ── Stats Cards ── */
@@ -1397,7 +1377,7 @@
       font-size: var(--fs-2xl);
     }
     /* Touch targets */
-    button, a, .github-btn, .lang-btn-row button {
+    button, a, .btn {
       min-height: 44px;
       min-width: 44px;
     }
@@ -1443,10 +1423,6 @@
     /* Ensure all interactive elements have 44px touch targets */
     button, a, input, select {
       min-height: 44px;
-    }
-    .github-btn {
-      padding: 12px 16px;
-      font-size: var(--fs-xs);
     }
   }
 
@@ -1515,6 +1491,64 @@
     border-color: var(--line-strong);
     color: var(--accent);
   }
+
+  /* The three controls that used to sit in the hero centre, now the mirror of the ☰: same geometry,
+     same surface, one of them carrying the only solid fill in that cluster (the active language). */
+  .top-tools {
+    position: fixed;
+    top: var(--sp-4);
+    right: var(--sp-4);
+    z-index: 999;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .tool-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+    padding: var(--sp-2) var(--sp-3);
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--bg-1);
+    color: var(--fg-2);
+    font: 600 var(--fs-xs)/1.2 var(--font-ui);
+    cursor: pointer;
+    transition: border-color var(--t-fast), color var(--t-fast), background var(--t-fast);
+  }
+  .tool-btn:hover, .tool-btn:focus-visible { border-color: var(--line-strong); color: var(--accent); }
+  .tool-btn[aria-pressed="true"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg-0);
+  }
+  .top-tools .help-btn { min-width: 40px; padding: var(--sp-2); font-weight: 700; }
+
+  /* The two hero entries: same height, radius and border, side by side. */
+  .hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--sp-2);
+    margin-top: var(--sp-3);
+  }
+
+  /* "Try:" chips are secondary: grey text, hairline border, and the accent only on hover. The solid
+     cyan Search button is the one primary action on this screen (design review, 2026-12-10). */
+  .try-chip {
+    display: inline-block;
+    font-size: var(--fs-2xs);
+    color: var(--fg-2);
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    padding: 4px 11px;
+    margin: 2px 3px;
+    text-decoration: none;
+    transition: color var(--t-fast), border-color var(--t-fast);
+  }
+  .try-chip:hover, .try-chip:focus-visible { color: var(--accent); border-color: var(--line-strong); }
   .nav-toggle .hamburger {
     font-size: var(--fs-md);
     line-height: 1;
@@ -1560,7 +1594,8 @@
     letter-spacing: 2px;
   }
   .drawer-brand-cn {
-    font-family: var(--font-cn);
+    font-family: var(--font-brand);
+    font-weight: 700;
     font-size: var(--fs-sm);
     color: var(--cyan);
     letter-spacing: 6px;
@@ -1645,6 +1680,20 @@
   <span class="hamburger">☰</span> <span data-i18n="navNetwork">Network</span>
 </button>
 
+<!-- Language + help, fixed top-right — the mirror of the ☰ at the top-left (design review,
+     2026-12-10: "左上角有一个 ☰ 网络，右上角却完全空着，顶部栏左右失衡"). The active language is a
+     solid fill rather than a border tint, because 中 and EN were visually identical, so a reader could
+     not tell which one was in effect. -->
+<div class="top-tools" role="group" aria-label="语言与帮助 / Language and help">
+  <button type="button" class="tool-btn lang-btn" data-lang="zh" onclick="switchLang('zh')"
+          aria-pressed="false" title="中文">中</button>
+  <button type="button" class="tool-btn lang-btn" data-lang="en" onclick="switchLang('en')"
+          aria-pressed="false" title="English">EN</button>
+  <button class="help-btn tool-btn" onclick="toggleModal()" title="What is MisakaNet?"
+          aria-label="What is MisakaNet?" aria-expanded="false" aria-controls="onboarding-modal"
+          data-i18n-aria="modalWhatTitle" data-i18n-title="modalWhatTitle">?</button>
+</div>
+
 <!-- Nav Drawer -->
 <div class="drawer-overlay" id="drawer-overlay" onclick="closeDrawer()"></div>
 <nav class="drawer" id="drawer" inert aria-hidden="true">
@@ -1723,16 +1772,19 @@
         <h1 class="logo-title" data-i18n="siteTitle">MISAKA NETWORK</h1>
         <div class="logo-cn" data-i18n="titleCn">御坂网络</div>
         <div class="logo-tagline" data-i18n="tagline">Safe. Useful. Runs anywhere Python does.</div>
-        <div class="lang-btn-row" style="margin-top:8px;display:flex;gap:6px;justify-content:center;">
-          <button onclick="switchLang('zh')" style="background:none;border:1px solid #30363d;color:#8b949e;padding:4px 14px;border-radius:var(--r-sm);cursor:pointer;font-size:var(--fs-sm);font-family:inherit;">中</button>
-          <button onclick="switchLang('en')" style="background:none;border:1px solid #30363d;color:#8b949e;padding:4px 14px;border-radius:var(--r-sm);cursor:pointer;font-size:var(--fs-sm);font-family:inherit;">EN</button>
-          <button class="help-btn" onclick="toggleModal()" title="What is MisakaNet?" aria-label="What is MisakaNet?" aria-expanded="false" aria-controls="onboarding-modal" data-i18n-aria="modalWhatTitle" data-i18n-title="modalWhatTitle" style="margin-left:4px;">?</button>
-          <a href="journey/" target="_blank" style="background:none;border:1px solid #238636;color:#3fb950;padding:4px 12px;border-radius:var(--r-sm);cursor:pointer;font-size:var(--fs-xs);font-family:inherit;text-decoration:none;margin-left:4px;"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></svg> Journey</a>
+        <!-- Two entries, one geometry (design review, 2026-12-10). The language toggle and the help
+             button moved to the fixed top-right group; what is left in the hero's centre is the two
+             places a first-time reader can go. -->
+        <div class="hero-actions">
+          <a class="btn btn--ghost" href="https://github.com/Ikalus1988/MisakaNet" target="_blank" rel="noopener">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg>
+            Ikalus1988/MisakaNet
+          </a>
+          <a class="btn btn--ghost" href="journey/" target="_blank">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></svg>
+            Journey
+          </a>
         </div>
-        <a class="github-btn" href="https://github.com/Ikalus1988/MisakaNet" target="_blank">
-          <svg viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
-          Ikalus1988/MisakaNet
-        </a>
       </div>
     </div>
     </div>
@@ -1742,7 +1794,7 @@
   <div class="content-glass">
 
   <!-- Search Section -->
-  <div class="home-search-panel" style="max-width:720px;margin:20px auto 0;padding:18px;border:1px solid rgba(0,229,255,0.18);border-radius:var(--r-lg);background:linear-gradient(180deg, rgba(0,229,255,0.055), rgba(255,255,255,0.025));box-shadow:var(--sh-2);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:border-color var(--t-base) ease;">
+  <div class="home-search-panel" style="max-width:720px;margin:10px auto 0;padding:18px;border:1px solid rgba(0,229,255,0.18);border-radius:var(--r-lg);background:linear-gradient(180deg, rgba(0,229,255,0.055), rgba(255,255,255,0.025));box-shadow:var(--sh-2);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:border-color var(--t-base) ease;">
     <div style="text-align:center;margin-bottom:12px;">
       <div style="font-size:var(--fs-lg);font-weight:700;color:var(--fg-1);margin-bottom:4px;" data-i18n="searchPanelTitle">Search indexed failure-recovery lessons</div>
       <div style="font-size:var(--fs-xs);color:#cbd5e1;line-height:1.55;" data-i18n="searchPanelSubtitle">Find fixes from real AI agent debugging sessions.</div>
@@ -1764,10 +1816,10 @@
     </div>
     <div style="margin:10px auto 0;text-align:center;">
       <span style="font-size:var(--fs-2xs);color:#cbd5e1;margin-right:6px;" data-i18n="searchPanelTry">Try:</span>
-      <a href="/search/?q=DCO" style="display:inline-block;font-size:var(--fs-2xs);color:var(--cyan);background:rgba(0,229,255,0.10);border:1px solid rgba(0,229,255,0.22);border-radius:var(--r-md);padding:4px 11px;margin:2px 3px;text-decoration:none;">DCO</a>
-      <a href="/search/?q=GitHub%20token" style="display:inline-block;font-size:var(--fs-2xs);color:var(--cyan);background:rgba(0,229,255,0.10);border:1px solid rgba(0,229,255,0.22);border-radius:var(--r-md);padding:4px 11px;margin:2px 3px;text-decoration:none;">GitHub token</a>
-      <a href="/search/?q=pip%20timeout" style="display:inline-block;font-size:var(--fs-2xs);color:var(--cyan);background:rgba(0,229,255,0.10);border:1px solid rgba(0,229,255,0.22);border-radius:var(--r-md);padding:4px 11px;margin:2px 3px;text-decoration:none;">pip timeout</a>
-      <a href="/search/?q=database%20locked" style="display:inline-block;font-size:var(--fs-2xs);color:var(--cyan);background:rgba(0,229,255,0.10);border:1px solid rgba(0,229,255,0.22);border-radius:var(--r-md);padding:4px 11px;margin:2px 3px;text-decoration:none;">database locked</a>
+      <a class="try-chip" href="/search/?q=DCO">DCO</a>
+      <a class="try-chip" href="/search/?q=GitHub%20token">GitHub token</a>
+      <a class="try-chip" href="/search/?q=pip%20timeout">pip timeout</a>
+      <a class="try-chip" href="/search/?q=database%20locked">database locked</a>
     </div>
     <div style="text-align:center;margin-top:8px;font-size:var(--fs-3xs);color:var(--fg-2);line-height:1.5;" data-i18n="searchPanelBadge">SAG-Lite · static JSON · stdlib-only</div>
   </div>
@@ -2801,9 +2853,19 @@ async function loadLocale(lang) {
   return _localeCache[lang];
 }
 
+// The active language is a state, not a decoration: 中 and EN looked identical before, so a reader
+// could not tell which one was in effect (design review, 2026-12-10). `aria-pressed` is the same
+// fact for a screen reader, and it is set here rather than in the markup so there is one writer.
+function syncLangButtons(lang) {
+  document.querySelectorAll('.lang-btn').forEach((btn) => {
+    btn.setAttribute('aria-pressed', btn.dataset.lang === lang ? 'true' : 'false');
+  });
+}
+
 async function switchLang(lang) {
   localStorage.setItem('misakanet-lang', lang);
   LANG = lang;
+  syncLangButtons(lang);
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
 
   const locale = await loadLocale(lang);

@@ -503,3 +503,60 @@ def test_the_generator_writes_pills_not_an_unstyled_list():
     tokens = (REPO / "docs" / "_partials" / "design-tokens.html").read_text(encoding="utf-8")
     for rule in (".section {", ".browse-topics a {", ".browse-topics .n {", ".browse-lessons a {", ".btn {", ".btn--ghost {"):
         assert rule in tokens, f"the shared token block has no `{rule[:-2]}` rule"
+
+
+# ── the hero's four findings (design review, 2026-12-10) ───────────────────────────────────────
+#
+# 1. 56/48px of padding plus a 480px portrait pushed the search card to the fold;
+# 2. 御坂网络 was set in calligraphy between a geometric wordmark and a monospace tagline;
+# 3. 中 / EN / ? / Journey / GitHub were three shapes and two palettes, with no visible active
+#    language, and the top bar was left-heavy (☰ on the left, nothing on the right);
+# 4. the "try" chips were as loud as the only primary button on the screen.
+
+
+def test_the_hero_does_not_own_the_first_screen():
+    page = INDEX.read_text(encoding="utf-8")
+    header = re.search(r"\.header \{\s*([\s\S]*?)\}", page).group(1)
+    assert "56px" not in header, "the hero's padding must be tokenised and small (it held the fold)"
+    avatar = re.search(r"\.header-avatar \{([\s\S]*?)\}", page).group(1)
+    width = re.search(r"width: (\d+)px", avatar).group(1)
+    assert int(width) <= 240, f"the portrait is {width}px wide — 480px is 647px tall and eats the viewport"
+
+
+def test_the_chinese_name_is_the_same_type_voice_as_the_wordmark():
+    page = INDEX.read_text(encoding="utf-8")
+    cn = re.search(r"\.logo-cn \{([\s\S]*?)\}", page).group(1)
+    assert "var(--font-brand)" in cn, "御坂网络 must not switch to a calligraphy face"
+    tokens = (REPO / "docs" / "_partials" / "design-tokens.html").read_text(encoding="utf-8")
+    assert "--font-cn:" not in tokens, "the calligraphy token is gone; keeping it is a dead token"
+
+
+def test_language_and_help_sit_opposite_the_drawer_toggle_and_the_active_one_is_solid():
+    page = INDEX.read_text(encoding="utf-8")
+    tools = re.search(r"\.top-tools \{([\s\S]*?)\}", page).group(1)
+    assert "position: fixed" in tools and "right:" in tools, (
+        "the language/help group must mirror the ☰ at the top-left, or the bar stays one-sided")
+    assert 'aria-pressed="true"' not in page or "syncLangButtons" in page, (
+        "the active language must be a state the page maintains, not a static attribute")
+    assert '.tool-btn[aria-pressed="true"]' in page, "the active language needs a distinct fill"
+    assert "lang-btn-row" not in page, "the old mixed row must be gone, not hidden"
+
+
+def test_the_hero_centre_has_exactly_two_entries_with_one_geometry():
+    page = INDEX.read_text(encoding="utf-8")
+    actions = re.search(r'<div class="hero-actions">([\s\S]*?)</div>', page).group(1)
+    assert actions.count("btn btn--ghost") == 2, (
+        "GitHub and Journey are the two entries left in the centre, and they share a geometry")
+    assert "github-btn" not in page, "the old capsule was a third geometry"
+
+
+def test_the_try_chips_are_secondary_until_hovered():
+    page = INDEX.read_text(encoding="utf-8")
+    chips = re.findall(r'<a class="try-chip"[^>]*>', page)
+    assert len(chips) == 4, f"expected the four try chips, found {len(chips)}"
+    assert not re.search(r'class="try-chip"[^>]*style="[^"]*rgba\(0,\s*229,\s*255', page), (
+        "a chip carrying the accent colour competes with the only primary button on the screen")
+    # The chips are homepage-only, so their rules live in this page's style block, not the shared
+    # token vocabulary — the assertion follows the rule to where it is.
+    assert ".try-chip" in page and ".try-chip:hover" in page, (
+        "the chips are grey until hover, and that hover rule has to exist")

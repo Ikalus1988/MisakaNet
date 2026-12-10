@@ -37,7 +37,10 @@ TOKEN_NAMES = [
     "--bg-0", "--bg-1", "--bg-2", "--fg-1", "--fg-2", "--fg-3",
     "--accent", "--accent-2", "--ok", "--warn", "--danger",
     "--line", "--line-strong",
-    "--font-ui", "--font-brand", "--font-display", "--font-cn", "--font-mono",
+    # `--font-cn` (Ma Shan Zheng) was removed on 2026-12-10: the brand's Chinese name used a
+    # calligraphy face between a geometric grotesque (the wordmark) and a monospace tagline. It is
+    # deliberately no longer part of the vocabulary — a token nobody uses is not a token.
+    "--font-ui", "--font-brand", "--font-display", "--font-mono",
     "--fs-3xs", "--fs-2xs", "--fs-xs", "--fs-sm", "--fs-md", "--fs-lg",
     "--fs-xl", "--fs-2xl", "--fs-3xl", "--fs-4xl", "--fs-display", "--fs-display-sm",
     "--fs-display-md", "--fs-tagline",
