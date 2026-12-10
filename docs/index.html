@@ -438,12 +438,20 @@
     width: 200px;
     height: auto;
     /* The file is 360x485. Without a ratio the box is 0px tall until the bytes arrive, so the first
-       paint is ~647px short and the page jumps (CLS). Pinning the ratio reserves the box up front;
-       480px wide still renders 646.67px tall, i.e. the size it already renders at. */
+       paint is ~647px short and the page jumps (CLS). Pinning the ratio reserves the box up front. */
     aspect-ratio: 360 / 485;
     display: block;
-    opacity: 0.65;
-    filter: drop-shadow(0 0 80px rgba(106, 239, 255, 0.50));
+    opacity: 0.7;
+    /* The portrait ships with a solid black plate, so on the glowing grid it read as a sticker whose
+       rectangle was visible on all four sides (design review, 2026-12-10). A radial mask feathers the
+       plate into the background instead of framing it; the drop-shadow stays, because the glow is what
+       ties the portrait to the grid. `mask-image` + `-webkit-mask-image` are the same declaration
+       twice for older WebKit — the mask is decorative, so a browser that ignores it still gets the
+       portrait, just with its edge. */
+    -webkit-mask-image: radial-gradient(ellipse 72% 68% at 50% 42%, #000 58%, transparent 100%);
+    mask-image: radial-gradient(ellipse 72% 68% at 50% 42%, #000 58%, transparent 100%);
+    filter: drop-shadow(0 0 60px rgba(106, 239, 255, 0.45));
+    margin-top: var(--sp-3);
   }
 
   .header-content {
@@ -490,14 +498,17 @@
     text-shadow: 0 0 24px rgba(0, 229, 255, 0.28);
   }
 
+  /* Three lines, three weights of attention (design review, 2026-12-10): the wordmark is the only
+     white, the Chinese name is the only cyan, and the slogan is grey with a cyan cursor — before this
+     the slogan was the same saturated cyan as the name, so the two competed. */
   .logo-tagline {
     font-size: var(--fs-tagline);
-    color: var(--cyan);
+    color: var(--fg-2);
     letter-spacing: 6px;
-    font-weight: 600;
-    opacity: 0.9;
+    font-weight: 500;
+    opacity: 1;
     font-family: var(--font-brand);
-    text-shadow: 0 0 28px rgba(0, 229, 255, 0.30);
+    text-shadow: none;
     border-right: 2px solid var(--cyan);
     white-space: nowrap;
     overflow: hidden;
@@ -1518,12 +1529,45 @@
     transition: border-color var(--t-fast), color var(--t-fast), background var(--t-fast);
   }
   .tool-btn:hover, .tool-btn:focus-visible { border-color: var(--line-strong); color: var(--accent); }
-  .tool-btn[aria-pressed="true"] {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--bg-0);
+
+  /* One control, two positions: the switch owns the border and the radius, the halves own only their
+     fill, so an active language reads as the segment being selected rather than a button being pressed. */
+  .lang-switch {
+    display: inline-flex;
+    align-items: stretch;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--bg-1);
+    overflow: hidden;
   }
-  .top-tools .help-btn { min-width: 40px; padding: var(--sp-2); font-weight: 700; }
+  .lang-switch .lang-btn {
+    min-width: 44px;
+    padding: var(--sp-2) var(--sp-3);
+    border: 0;
+    background: transparent;
+    color: var(--fg-2);
+    font: 600 var(--fs-xs)/1.2 var(--font-ui);
+    cursor: pointer;
+    transition: background var(--t-fast), color var(--t-fast);
+  }
+  /* A hairline between the two halves, drawn as a pseudo-element: `border-left` is read by the design
+     gate as a colour bar down a card's edge (rightly), and a literal `box-shadow` is not a token. The
+     line is decorative, so it disappears under the filled half. */
+  .lang-switch .lang-btn { position: relative; }
+  .lang-switch .lang-btn + .lang-btn::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 20%;
+    bottom: 20%;
+    width: 1px;
+    background: var(--line);
+  }
+  .lang-switch .lang-btn[aria-pressed="true"]::before { background: transparent; }
+  .lang-switch .lang-btn:hover, .lang-switch .lang-btn:focus-visible { color: var(--accent); }
+  .lang-switch .lang-btn[aria-pressed="true"] { background: var(--accent); color: var(--bg-0); }
+  /* The `?` is an action, not a third language: it keeps its own box and gets air. */
+  .top-tools .help-btn { min-width: 40px; padding: var(--sp-2); font-weight: 700; margin-left: var(--sp-2); }
 
   /* The two hero entries: same height, radius and border, side by side. */
   .hero-actions {
@@ -1685,10 +1729,16 @@
      solid fill rather than a border tint, because 中 and EN were visually identical, so a reader could
      not tell which one was in effect. -->
 <div class="top-tools" role="group" aria-label="语言与帮助 / Language and help">
-  <button type="button" class="tool-btn lang-btn" data-lang="zh" onclick="switchLang('zh')"
-          aria-pressed="false" title="中文">中</button>
-  <button type="button" class="tool-btn lang-btn" data-lang="en" onclick="switchLang('en')"
-          aria-pressed="false" title="English">EN</button>
+  <!-- The two languages are one control with two positions, not two buttons (design review,
+       2026-12-10): a segmented switch says "either/or", while two separate squares read as two
+       unrelated actions that happen to sit next to each other. The `?` is a different kind of thing —
+       an action — so it keeps its own box and gets air before it. -->
+  <div class="lang-switch" role="group" aria-label="语言 / Language">
+    <button type="button" class="lang-btn" data-lang="zh" onclick="switchLang('zh')"
+            aria-pressed="false" title="中文">中</button>
+    <button type="button" class="lang-btn" data-lang="en" onclick="switchLang('en')"
+            aria-pressed="false" title="English">EN</button>
+  </div>
   <button class="help-btn tool-btn" onclick="toggleModal()" title="What is MisakaNet?"
           aria-label="What is MisakaNet?" aria-expanded="false" aria-controls="onboarding-modal"
           data-i18n-aria="modalWhatTitle" data-i18n-title="modalWhatTitle">?</button>
@@ -1794,7 +1844,11 @@
   <div class="content-glass">
 
   <!-- Search Section -->
-  <div class="home-search-panel" style="max-width:720px;margin:10px auto 0;padding:18px;border:1px solid rgba(0,229,255,0.18);border-radius:var(--r-lg);background:linear-gradient(180deg, rgba(0,229,255,0.055), rgba(255,255,255,0.025));box-shadow:var(--sh-2);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:border-color var(--t-base) ease;">
+  <!-- One card, not a box inside a box (design review, 2026-12-10): the panel used to carry its own
+     border + gradient + shadow, and the search field inside it carried another — two rounded outlines
+     side by side on every edge. The field is the card now; this wrapper only holds the heading, the
+     suggestions and the badge. -->
+<div class="home-search-panel" style="max-width:720px;margin:10px auto 0;padding:0;">
     <div style="text-align:center;margin-bottom:12px;">
       <div style="font-size:var(--fs-lg);font-weight:700;color:var(--fg-1);margin-bottom:4px;" data-i18n="searchPanelTitle">Search indexed failure-recovery lessons</div>
       <div style="font-size:var(--fs-xs);color:#cbd5e1;line-height:1.55;" data-i18n="searchPanelSubtitle">Find fixes from real AI agent debugging sessions.</div>
@@ -1805,7 +1859,7 @@
       <div id="lesson-count-search" data-i18n="lessonsStatLine" style="font-size:var(--fs-2xs);color:var(--fg-2);margin-top:5px;line-height:1.5;">indexed failure-recovery lessons · GitHub-audited · no database</div>
     </div>
     <div style="position:relative;max-width:720px;margin:0 auto;">
-      <div class="home-search-box" style="position:relative;background:rgba(4,10,24,0.86);border:1px solid rgba(0,229,255,0.30);border-radius:var(--r-lg);transition:border-color var(--t-base) ease;">
+      <div class="home-search-box" style="position:relative;background:var(--bg-1);border:1px solid var(--line-strong);border-radius:var(--r-lg);box-shadow:var(--sh-2);transition:border-color var(--t-base) ease;">
         <label class="sr-only" for="search-input" data-i18n="searchPanelLabel">Search lessons</label>
         <input id="search-input" type="text" data-i18n-placeholder="searchPanelPlaceholder" placeholder="Search DCO, token leak, pip timeout..." style="width:100%;padding:15px 142px 15px 16px;background:transparent;border:0;color:var(--fg-1);font-size:var(--fs-md);font-family:var(--font-brand);outline:none;" oninput="debounceSearch()" onkeydown="handleSearchKeydown(event)" onfocus="this.parentElement.style.borderColor='rgba(0,229,255,0.72)'" onblur="this.parentElement.style.borderColor='rgba(0,229,255,0.30)';setTimeout(()=>{document.getElementById('search-results').style.display='none';document.getElementById('search-status').textContent='';},200)"/>
         <span class="search-hint" style="position:absolute;right:88px;top:50%;transform:translateY(-50%);color:rgba(226,232,240,0.78);background:rgba(255,255,255,0.075);border:1px solid rgba(255,255,255,0.14);border-radius:var(--r-md);padding:3px 7px;font-size:var(--fs-3xs);">⌘K</span>
