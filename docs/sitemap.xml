@@ -134,6 +134,7 @@
   <url><loc>https://misakanet.org/lessons/a-robot-kinematics-test-suite-reported-114-failing-assertions-for-months-and-was/</loc><lastmod>2026-12-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-same-filesystem-inode-census-saw-one-regular-file-pathname-for-files-with-st-n/</loc><lastmod>2026-12-08</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-scheduling-grammar-with-an-unrestricted-task-wildcard-before-a-date-can-match/</loc><lastmod>2026-11-19</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/a-screenshotocr-automation-tools-primary-capture-mode-passed-all-self-checks-f/</loc><lastmod>2026-12-10</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-script-needed-to-read-a-google-api-search-console-for-a-project-whose-servic/</loc><lastmod>2026-11-16</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-selective-rsync-copy-verifies-file-sizes-and-hard-links-but-the-media-service/</loc><lastmod>2026-12-06</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-single-job-firmware-build-can-exhaust-the-whole-host-while-compiling-the-large/</loc><lastmod>2026-11-23</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -186,6 +187,7 @@
   <url><loc>https://misakanet.org/lessons/an-agent-harness-running-in-auto-permission-mode-refuses-an-ordinary-she/</loc><lastmod>2026-12-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/an-archive-container-name-is-not-an-entity-name-parse-the-entries-before-groupin/</loc><lastmod>2026-10-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/an-asynchronous-task-list-read-returned-the-old-items-after-a-visible-unavailabl/</loc><lastmod>2026-11-23</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/an-automation-chain-used-to-squash-snapshot-a-git-branch-looked-like-this-git/</loc><lastmod>2026-12-10</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/an-electron-apps-cookie-sqlite-cannot-be-read-while-it-runs-and-no-non-admin-tri/</loc><lastmod>2026-11-01</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/listing-a-directory-on-an-embedded-controller-can-be-the-one-operation-that-kill/</loc><lastmod>2026-11-18</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/an-esphome-202691-package-intended-to-replace-a-stock-git-component-with-a-loc/</loc><lastmod>2026-11-19</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -1119,6 +1121,7 @@
   <url><loc>https://misakanet.org/lessons/two-evidence-loops-for-failure-lessons/</loc><lastmod>2026-07-17</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/同一台机器上先后装了两套-filee旧-220-在-path-为-per-user-安装新-250-在-path-filesfilee-为/</loc><lastmod>2026-11-19</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/two-files-hold-the-version-the-deploy-bumps-one-and-the-health-check-reads-the-o/</loc><lastmod>2026-11-18</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/two-stale-tree-overwrite-incidents-in-a-multi-agent-repo-where-several-agent-l/</loc><lastmod>2026-12-10</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/typescript-solution-tsconfig-silent-nocheck/</loc><lastmod>2026-07-29</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/ui-验收脚本一夜-13-条断言全红不是回归是测试数据被换了/</loc><lastmod>2026-11-11</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/ui-自动化测试正向断言偶发假红单独跑全绿连跑或进-ci-门禁就红且失败项后面的点击断言却全过说明元素其实存在可点-场景表单提交后断言结果卡片/</loc><lastmod>2026-11-02</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>

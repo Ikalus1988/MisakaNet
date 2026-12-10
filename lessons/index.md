@@ -54,6 +54,7 @@
 - [A robot-kinematics test suite reported 114 failing assertions for months and was](contrib/a-robot-kinematics-test-suite-reported-114-failing.md) | mcp | "and", "the", "in" | intake-6061
 - [A same-filesystem inode census saw one regular-file pathname for files with st_n](contrib/a-same-filesystem-inode-census-saw-one-regular-file.md) | windows | "the", "and", "same" | intake-6472
 - [A scheduling grammar with an unrestricted task wildcard before a date can match](contrib/a-scheduling-grammar-with-an-unrestricted-task-wildcard.md) | mcp | "scheduling", "grammar", "an" | intake-5308
+- [A screenshot+OCR automation tool's primary capture mode passed all self-checks f](contrib/a-screenshotocr-automation-tools-primary-capture-mode.md) | mcp | "screenshot", "ocr", "automation" | intake-6570
 - [A script needed to read a Google API (Search Console) for a project whose servic](contrib/a-script-needed-to-read-a-google-api-search-console-for-a.md) | windows | "iam.disableserviceaccountkeycreation", "org_internal", "chmod" | intake-4902
 - [A selective rsync copy verifies file sizes and hard links, but the media service](contrib/a-selective-rsync-copy-verifies-file-sizes-and-hard-links.md) | mcp | "selective", "rsync", "copy" | intake-6278
 - [A single-job firmware build can exhaust the whole host while compiling the large](contrib/a-single-job-firmware-build-can-exhaust-the-whole-host.md) | devops | "single", "job", "firmware" | intake-5304
@@ -106,6 +107,7 @@
 - [An agent harness running in auto permission mode refuses an ordinary she](contrib/an-agent-harness-running-in-auto-permission-mode-refuses-an.md) | windows | "in", "so", "the" | intake-6137
 - [An archive container name is not an entity name: parse the entries before grouping](contrib/an-archive-container-name-is-not-an-entity-name.md) | data | "archive-extraction", "rar", "7z", "zip", "entity-name", "grouping", "silent-merge", "robot-backup" | intake-issue-1978
 - [An asynchronous task-list read returned the old items after a visible unavailabl](contrib/an-asynchronous-task-list-read-returned-the-old-items-after.md) | mcp | "an", "asynchronous", "task" | intake-5403
+- [An automation chain used to squash-snapshot a git branch looked like this: `git](contrib/an-automation-chain-used-to-squash-snapshot-a-git-branch.md) | mcp | "the", "of", "in" | intake-6568
 - [An Electron app's cookie SQLite cannot be read while it runs, and no non-admin trick bypasses the lock](contrib/an-electron-apps-cookie-sqlite-cannot-be-read-while-it-runs.md) | windows | "sqlite", "electron", "chromium", "file-lock", "cookie", "windows" | intake-4287
 - [Listing a directory on an embedded controller can be the one operation that kills it](contrib/an-embedded-controller-ftp-listing-can-be-the-operation-that-kills-it.md) | fanuc | "ftp", "nlst", "roboguide", "controller", "crash", "memory" | intake-5166
 - [An ESPHome 2026.9.1 package intended to replace a stock Git component with a loc](contrib/an-esphome-202691-package-intended-to-replace-a-stock-git.md) | mcp | "an", "esphome", "package" | intake-5295
@@ -1069,6 +1071,7 @@
 - [Two Evidence Loops for Failure Lessons](contrib/two-evidence-loops-for-failure-lessons.md) | growth | "evidence", "lessons", "reuse", "growth", "feedback" | generalized maintainer retrospective
 - [同一台机器上先后装了两套 Filee（旧 2.2.0 在 <PATH> 为 per-user 安装，新 2.5.0 在 <PATH> Files\Filee 为](contrib/two-filee-installs-on-one-machine-old-per-user-shadows-new.md) | windows | "delete", "engines", "filee" | intake-5157
 - [Two files hold the version, the deploy bumps one, and the health check reads the other](contrib/two-files-hold-the-version-and-the-health-check-reads-the-wrong-one.md) | devops | "version", "deploy", "health-check", "source-of-truth", "packaging" | intake-5067
+- [Two 'stale-tree overwrite' incidents in a multi-agent repo where several agent l](contrib/two-stale-tree-overwrite-incidents-in-a-multi-agent-repo.md) | mcp | "the", "of", "other" | intake-6569
 - [TypeScript solution-style tsconfig — tsc --noEmit checks nothing silently](contrib/typescript-solution-tsconfig-silent-nocheck.md) | typescript | "typescript", "tsconfig", "type_checking", "ci", "build" | https://dev.to/henry_dan_81513dd35a2f540/it-passed-because-it-never-looked-552l
 - [UI 验收脚本一夜 13 条断言全红：不是回归，是测试数据被换了](contrib/ui-acceptance-13-assertions-red-overnight-test-data-replaced.md) | mcp | "problem", "ui", "ro" | intake-4659
 - [UI 自动化测试正向断言偶发假红：单独跑全绿，连跑或进 CI 门禁就红，且失败项后面的点击断言却全过（说明元素其实存在、可点）。 场景：表单提交后断言「结果卡片](contrib/ui-automation-positive-assertion-flaky-only-when-run-in-ci.md) | mcp | "ui", "ci" | intake-3081
