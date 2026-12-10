@@ -77,8 +77,9 @@ rows refused because a human did reply. An offline `--jsonl` run can read no thr
 `stale_question` candidates land in "unreadable" rather than being reported as closable.
 
 Exit codes: **0** = a plan was produced (including an empty one); **2** = the issue list could not be
-read, or one or more threads could not be read (so the verdict for those is unknown, not "unanswered").
-A run that could not check must not look like "nothing to close".
+read, or **three or more** checks could not be made (threads or label timestamps — one or two is an
+individual thread and is reported without failing the job). A run that could not check must not look
+like "nothing to close".
 """
 from __future__ import annotations
 
@@ -129,10 +130,6 @@ STALE_QUESTION_TITLE = "[question]"
 SALVAGE_LABEL = "needs-salvage"
 SALVAGE_LABEL_DAYS = 30
 
-#: How many label timestamps one run may read. The timeline API is one call per issue and the
-#: candidate set is bounded by the reject queue (39 on 2026-12-09), so this is a backstop rather than
-#: a throttle: at the cap the rows that were not read are reported as unread, never as expired.
-DEFAULT_MAX_SALVAGE_LOOKUPS = 80
 #: `needs-info` is the other queue whose only exit is the reporter: we asked a question, and until it
 #: is answered the issue cannot move. Owner's ruling (2026-12-09): an issue that only its reporter can
 #: unblock is not "waiting", it is *parked*, and parked items are what a visitor reads as a backlog
@@ -149,9 +146,13 @@ NEEDS_INFO_LABEL_DAYS = 30
 DEFAULT_MAX_STALE = 40
 
 #: How many threads one run may read. The closure cap above does not bound this, and the read is the
-#: expensive half (`_thread_comments` is up to 5 requests). 400 reads ≈ 900 requests, ~10% under a
-#: GitHub App/GITHUB_TOKEN budget of 1,000 per hour per repository — and the day the window holds
-#: more candidates than that, the run says so instead of being told by a 403 halfway through.
+#: expensive half: `_thread_comments` pages up to **5** times, so the worst case is 5 requests per
+#: read — 400 reads is 2,000 requests, twice a 1,000/hour token budget. The *typical* thread stops on
+#: the first page (measured 2026-12-09: the busiest had 55 comments, one page), which is where the
+#: ~900 figure in earlier notes came from; the cap is set at 400 because the alternative — reading
+#: less — spends the budget on a queue that cannot be closed anyway, and the run reports the rows it
+#: did not read instead of being told by a 403 halfway. Lower it first if the queue ever grows past
+#: the window's appetite; the report says `over_cap` when it does.
 DEFAULT_MAX_READS = 400
 
 #: How many `labeled` events one run may fetch. The timeline API is one call per issue, and these are
@@ -247,7 +248,12 @@ def rule_for(issue: dict, *, now: datetime) -> str | None:
         return None
     if labels & {SALVAGE_LABEL}:
         age = issue.get("_salvage_label_age_days")
-        if isinstance(age, (int, float)) and age > SALVAGE_LABEL_DAYS:
+        # The comment this rule posts says "sat here for 30 days without anyone improving it", so the
+        # rule has to mean that: an author who added the missing section (a body edit) or replied is
+        # *not* closable, and "we could not read the thread" is not either. `stamp_salvage_age` fills
+        # `_salvage_touched` only for rows past the window, so the extra read is paid where it matters.
+        if isinstance(age, (int, float)) and age > SALVAGE_LABEL_DAYS \
+                and issue.get("_salvage_touched") is False:
             return "salvage_expired"
         return None
     if "auto-rejected" in labels:
@@ -256,9 +262,12 @@ def rule_for(issue: dict, *, now: datetime) -> str | None:
         return "answered"
     if NEEDS_INFO_LABEL in labels:
         age = issue.get("_needs_info_label_age_days")
-        if isinstance(age, (int, float)) and age > NEEDS_INFO_LABEL_DAYS:
+        # Same condition as the salvage window, and for the same reason: the comment promises the ask
+        # went unanswered, so an answer (or a body edit) after the label means it is no longer stale.
+        if isinstance(age, (int, float)) and age > NEEDS_INFO_LABEL_DAYS \
+                and issue.get("_needs_info_touched") is False:
             return "needs_info_expired"
-        # Inside the window, or unmeasured: the reporter still has it.
+        # Inside the window, unmeasured, or touched since: the reporter still has it.
         return None
     if _is_stale_question(issue, now=now):
         # Only a *candidate*: whether anyone ever replied is a fact about the thread, not about the
@@ -344,7 +353,8 @@ def format_plan(result: dict) -> str:
         lines += ["", f"needs-salvage 窗口（标签时间戳，{SALVAGE_LABEL_DAYS} 天）  "
                        f"候选 {salvage['candidates']} 条 → 读到标签时间 {salvage['measured']} 条 / "
                        f"读不到 {salvage['unmeasured']} 条 / 超上限未读 {salvage['over_cap']} 条"
-                       "  — 读不到的一律不关"]
+                       f" / 标签后有人动过 {salvage.get('touched', 0)} 条"
+                       "  — 读不到或动过的一律不关"]
         overdue = result["close"].get("salvage_expired") or []
         if overdue:
             lines += [f"  窗口已过、可关  ({len(overdue)})",
@@ -357,7 +367,8 @@ def format_plan(result: dict) -> str:
         lines += ["", f"needs-info 窗口（标签时间戳，{NEEDS_INFO_LABEL_DAYS} 天）  "
                        f"候选 {needs_info['candidates']} 条 → 读到标签时间 {needs_info['measured']} 条 / "
                        f"读不到 {needs_info['unmeasured']} 条 / 超上限未读 {needs_info['over_cap']} 条"
-                       "  — 读不到的一律不关",
+                       f" / 标签后有人动过 {needs_info.get('touched', 0)} 条"
+                       "  — 读不到或动过的一律不关",
                   *([f"  窗口已过、可关  ({len(rows)})"] +
                     [f"  {('#' + str(r['number'])):>6}  {r['title'][:78]}" for r in rows]
                     if rows else ["  没有窗口已过的：标签都还在 30 天内，或时间读不到"])]
@@ -494,8 +505,8 @@ def split_verified(result: dict) -> dict:
     return updated
 
 
-def label_age(number: int, *, label: str, reader=None) -> float | None:
-    """Days since `label` was applied to this issue, or None when that is unknown.
+def label_applied_at(number: int, *, label: str, reader=None) -> datetime | None:
+    """When `label` was (last) applied to this issue, or None when that is unknown.
 
     The timeline API is the only source of a **label's** timestamp: the issue object carries
     `created_at` and `updated_at`, and using `created_at` here is the specific mistake that got an
@@ -504,9 +515,7 @@ def label_age(number: int, *, label: str, reader=None) -> float | None:
     it, so the window would never pass on a thread people argue in.
 
     Shared by both reporter-blocked queues (salvage and needs-info) so the two clocks cannot drift.
-
-    None means "not measured", and `rule_for` keeps such an issue guarded. A failed read must not be
-    read as a passed deadline; that direction is the whole reason `--apply` is safe.
+    None means "not measured", and nothing in this file closes an issue whose clock it could not read.
     """
     rows = (reader or _timeline)(number)
     if rows is None:
@@ -528,7 +537,47 @@ def label_age(number: int, *, label: str, reader=None) -> float | None:
         # added — the issue predates the page window, or a process the events do not record applied
         # it. Unknown, not "old enough".
         return None
-    return (_now() - newest).total_seconds() / 86400
+    return newest
+
+
+def label_age(number: int, *, label: str, reader=None) -> float | None:
+    """Days since `label` was applied, or None."""
+    applied = label_applied_at(number, label=label, reader=reader)
+    if applied is None:
+        return None
+    return (_now() - applied).total_seconds() / 86400
+
+
+def touched_since(issue: dict, applied: datetime, *, reader=None) -> bool | None:
+    """Did anyone change this issue after the label went on? True / False / None (read failed).
+
+    Both clocks close an issue because *nothing happened*: the salvage window's own comment promises
+    "nobody improved it", and the `needs-info` one promises the ask went unanswered. Until 2026-12-09
+    neither checked — they only looked at the label's age — so an author who added the missing
+    `## Root Cause` (a body edit, which does not re-trigger `intake-auto-review`) or who replied in a
+    comment would still be closed on day 31, with a comment asserting nobody had touched it.
+
+    Two signals, both cheap: the issue's own `updated_at` (a body edit or a label change bumps it)
+    and any non-bot comment after `applied`. The two-minute slack on `updated_at` exists because
+    applying the label itself bumps the field, and that write can land a moment after the event's
+    timestamp. None (a failed thread read) is **not** "untouched".
+    """
+    comments = (_thread_comments if reader is None else reader)(int(issue["number"]))
+    if comments is None:
+        return None
+    for row in comments:
+        if _is_bot((row.get("user") or {}).get("login")):
+            continue
+        when = _parse(row.get("created_at"))
+        if when is None:
+            return None
+        if when > applied:
+            return True
+    updated = _parse(issue.get("updated_at"))
+    if updated is None:
+        # No parseable `updated_at` is not evidence of an edit; the comments already answered.
+        return False
+    return (updated - applied) > timedelta(minutes=2)
 
 
 def salvage_label_age(number: int, *, reader=None) -> float | None:
@@ -536,7 +585,8 @@ def salvage_label_age(number: int, *, reader=None) -> float | None:
     return label_age(number, label=SALVAGE_LABEL, reader=reader)
 
 
-def _stamp_label_age(issues: list[dict], *, label: str, key: str, reader=None,
+def _stamp_label_age(issues: list[dict], *, label: str, key: str, window_days: int,
+                     touched_key: str, reader=None, thread_reader=None,
                      limit: int) -> dict:
     """Annotate every issue carrying `label` with its age. One timeline read per issue, capped.
 
@@ -546,33 +596,45 @@ def _stamp_label_age(issues: list[dict], *, label: str, key: str, reader=None,
     """
     candidates = [issue for issue in issues
                   if not issue.get("pull_request") and label in labels_of(issue)]
-    measured = unmeasured = 0
+    measured = unmeasured = touched = 0
     for index, issue in enumerate(candidates):
         if index >= limit:
             issue[key] = None
             unmeasured += 1
             continue
-        age = label_age(int(issue["number"]), label=label, reader=reader)
-        issue[key] = age
-        if age is None:
+        applied = label_applied_at(int(issue["number"]), label=label, reader=reader)
+        if applied is None:
+            issue[key] = None
             unmeasured += 1
-        else:
-            measured += 1
+            continue
+        age = (_now() - applied).total_seconds() / 86400
+        issue[key] = age
+        measured += 1
+        if age > window_days:
+            # Only rows that could actually be closed pay for the thread read.
+            verdict = touched_since(issue, applied, reader=thread_reader)
+            issue[touched_key] = verdict
+            if verdict is None:
+                unmeasured += 1
+            elif verdict:
+                touched += 1
     return {"candidates": len(candidates), "measured": measured, "unmeasured": unmeasured,
-            "over_cap": max(0, len(candidates) - limit)}
+            "touched": touched, "over_cap": max(0, len(candidates) - limit)}
 
 
-def stamp_salvage_age(issues: list[dict], *, reader=None,
+def stamp_salvage_age(issues: list[dict], *, reader=None, thread_reader=None,
                       limit: int = DEFAULT_MAX_LABEL_LOOKUPS) -> dict:
     return _stamp_label_age(issues, label=SALVAGE_LABEL, key="_salvage_label_age_days",
-                            reader=reader, limit=limit)
+                            window_days=SALVAGE_LABEL_DAYS, touched_key="_salvage_touched",
+                            reader=reader, thread_reader=thread_reader, limit=limit)
 
 
-def stamp_needs_info_age(issues: list[dict], *, reader=None,
+def stamp_needs_info_age(issues: list[dict], *, reader=None, thread_reader=None,
                          limit: int = DEFAULT_MAX_LABEL_LOOKUPS) -> dict:
     """The same clock for the other reporter-blocked queue."""
     return _stamp_label_age(issues, label=NEEDS_INFO_LABEL, key="_needs_info_label_age_days",
-                            reader=reader, limit=limit)
+                            window_days=NEEDS_INFO_LABEL_DAYS, touched_key="_needs_info_touched",
+                            reader=reader, thread_reader=thread_reader, limit=limit)
 
 
 def has_maintainer_reply(number: int, *, reader=None) -> bool | None:
@@ -599,6 +661,13 @@ def has_maintainer_reply(number: int, *, reader=None) -> bool | None:
         return None
     for row in rows:
         if _is_bot((row.get("user") or {}).get("login")):
+            continue
+        # The script's own closing comment is posted with the operator's token when it runs from a
+        # workstation (`GH_TOKEN=$(gh auth token) python3 scripts/close_settled_intakes.py`), so its
+        # author association is OWNER. That receipt says "reply here and it reopens" — counting it as
+        # an answer would make every reopened question permanently unclosable, silently. The marker is
+        # already excluded from the answer path (`sync_answered_questions.AUTOMATED_MARKERS`).
+        if MARKER in str(row.get("body") or ""):
             continue
         if str(row.get("author_association") or "").upper() in PRIVILEGED_ASSOCIATIONS:
             return True
@@ -782,11 +851,16 @@ def main(argv=None) -> int:
         print("没有拿到 issue 列表，因此这次**不知道**该关哪些（不是「一条都不用关」）。", file=sys.stderr)
         return 2
 
-    result = plan(issues)
+    # Order is load-bearing: both clocks are read by `rule_for`, which `plan` calls. Stamping after
+    # `plan` (the first version of this change, 2026-12-09) left both fields absent, `isinstance(None,
+    # (int, float))` false, and every window silently unevaluated — the run then printed "0 expired"
+    # for 132 `needs-info` issues whose labels were 27 days old, which reads exactly like a
+    # measurement. `tests/test_close_settled_intakes.py` now drives `main()` end to end for this.
     salvage = ({"candidates": 0, "measured": 0, "unmeasured": 0, "over_cap": 0}
                if args.jsonl else stamp_salvage_age(issues))
     needs_info = ({"candidates": 0, "measured": 0, "unmeasured": 0, "over_cap": 0}
                   if args.jsonl else stamp_needs_info_age(issues))
+    result = plan(issues)
     result["salvage"] = salvage
     result["needs_info"] = needs_info
     if args.jsonl:
@@ -811,7 +885,9 @@ def main(argv=None) -> int:
         if result["total"]:
             stream = sys.stderr if args.json else sys.stdout
             print("（dry run — 加 `--apply` 才会真的评论并关闭）", file=stream)
-        return 0
+        # A dry run that could not read is still a run that cannot be trusted; the same exit code
+        # applies, or the scheduled job would be green exactly when the clock is broken.
+        return _read_failure_exit(result)
 
     closed = apply_plan(result)
     print(f"\nclosed {closed} of {result['total']} planned")
@@ -827,10 +903,21 @@ def _read_failure_exit(result: dict) -> int:
     made the same call for the same reason; this is the second half of it.
     """
     unreadable = len(result.get("unreadable") or [])
+    # Label-clock reads fail first under quota pressure (a 403 hits the timeline before the thread),
+    # and a run where the clocks were never read prints the same "0 expired" as a run where nothing
+    # was due. Both halves have to feed the exit code, or the most likely breakage is the quietest.
+    unmeasured = sum(int((result.get(name) or {}).get("unmeasured") or 0)
+                     for name in ("salvage", "needs_info"))
     attempted = unreadable + len(result.get("close", {}).get("stale_question") or []) \
         + len(result.get("with_replies") or []) + len(result.get("over_cap") or [])
-    if not unreadable:
+    if not unreadable and not unmeasured:
         return 0
+    if unmeasured:
+        print(f"\n{unmeasured} 条标签时间读不到：窗口**没有**判定，不能当成「没到期」。",
+              file=sys.stderr)
+        if unmeasured < 3:
+            return 0
+        return 2
     # One or two failures are an individual issue (a deleted account's timeline, a thread that 500s);
     # three or more is a credential, a quota or an outage, and that must reach a human. The report
     # always prints the count either way — this only decides whether the *job* goes red.

@@ -864,10 +864,15 @@ def build_topic_page(domain: str, lessons: list, description: str = "", root: Pa
                      markup: dict[str, str] | None = None) -> str:
     """Generate HTML for a topic/domain page."""
     blocks = markup if markup is not None else shared_markup(root)
-    title = domain if " " in domain else f"{domain.title()} Lessons"
+    # `domain` is either a slug (`mcp`) or a curated title (`Feishu / Lark API Issues`). The slug case
+    # must go through the same display map the browse list uses, or the directory says `MCP` and the
+    # page it links to says `Mcp Lessons` — the "half a fix" the 2026-12-09 review would have caught
+    # on the very next page.
+    named = domain if " " in domain else topic_display_title(domain)
+    title = domain if " " in domain else f"{named} Lessons"
     if not description:
         # "indexed" (see build_lesson_page) — a scale claim, not a trust claim.
-        description = f"{len(lessons)} indexed failure lessons about {domain}. From MisakaNet — Git-backed failure lesson network."
+        description = f"{len(lessons)} indexed failure lessons about {named}. From MisakaNet — Git-backed failure lesson network."
     slug = domain.lower().replace(" ", "-").replace("/", "-")
     canonical = f"{SITE_URL}/topics/{slug}/"
 
