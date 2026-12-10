@@ -423,9 +423,10 @@ def test_max_stale_must_be_a_non_negative_integer():
 # old issue that was rejected yesterday, and `updated_at` never fires on a thread people comment on.
 
 
-def salvaged(number, age_days, *extra):
+def salvaged(number, age_days, *extra, touched=False):
     row = issue(number, "auto-rejected", "needs-salvage", *extra, days_ago=200)
     row["_salvage_label_age_days"] = age_days
+    row["_salvage_touched"] = touched
     return row
 
 
@@ -479,13 +480,13 @@ def test_stamp_salvage_age_caps_the_lookups_and_reports_what_it_did_not_read():
     rows = [issue(n, "auto-rejected", "needs-salvage") for n in (10, 11, 12)]
     reader = lambda _n: []                      # noqa: E731 — every read yields "unknown"
     report = csi.stamp_salvage_age(rows, reader=reader, limit=2)
-    assert report == {"candidates": 3, "measured": 0, "unmeasured": 3, "over_cap": 1}
+    assert report["candidates"] == 3 and report["unmeasured"] == 3 and report["over_cap"] == 1
     assert all(row["_salvage_label_age_days"] is None for row in rows)
 
 
 def test_the_plan_says_how_the_salvage_window_was_measured():
     result = csi.plan([salvaged(4, 40), salvaged(5, 3)], now=NOW)
-    result["salvage"] = {"candidates": 2, "measured": 2, "unmeasured": 0, "over_cap": 0}
+    result["salvage"] = {"candidates": 2, "measured": 2, "unmeasured": 0, "over_cap": 0, "touched": 0}
     text = csi.format_plan(result)
     assert "标签时间戳" in text and "候选 2 条" in text
     assert "#4" in text and "#5" not in text, "only the expired one belongs in the close list"
@@ -551,9 +552,10 @@ def test_a_clean_run_exits_zero():
 # apart from "ignored", which is why this rule exists (owner, 2026-12-09).
 
 
-def waiting(number, age_days, *extra):
+def waiting(number, age_days, *extra, touched=False):
     row = issue(number, NEEDS_INFO, *extra, days_ago=200)
     row["_needs_info_label_age_days"] = age_days
+    row["_needs_info_touched"] = touched
     return row
 
 
@@ -587,3 +589,110 @@ def test_the_label_age_reader_works_for_any_label():
     assert csi.label_age(1, label="needs-salvage", reader=lambda _n: rows) is not None
     # A label that is absent from the timeline is unknown, not "old".
     assert csi.label_age(1, label="decision", reader=lambda _n: rows) is None
+
+
+# ── the two windows must not fire on a thread somebody touched ──────────────────────────────────
+#
+# Both closing comments promise the same thing — "nobody improved it" / "the ask went unanswered" —
+# and until 2026-12-09 neither rule checked. An author adding `## Root Cause` is a *body edit*, which
+# does not re-trigger `intake-auto-review`, so the label stays on and day 31 closed a report that had
+# been fixed. The window is a window on silence, not on the label.
+
+
+@pytest.mark.parametrize("factory,rule", [(salvaged, "salvage_expired"), (waiting, "needs_info_expired")])
+@pytest.mark.parametrize("touched,closes", [(False, True), (True, False), (None, False)])
+def test_a_touched_or_unreadable_thread_never_closes(factory, rule, touched, closes):
+    row = factory(31, 45, touched=touched)
+    result = csi.plan([row], now=NOW)
+    assert (rule in result["close"]) is closes, (
+        f"{rule} with touched={touched!r} must {'close' if closes else 'stay open'} — the comment it "
+        f"posts asserts nobody touched it, and None means we could not look")
+
+
+def test_touched_since_reads_comments_and_the_body_edit_clock():
+    applied = datetime(2026, 11, 1, tzinfo=UTC)
+    quiet = {"number": 1, "updated_at": "2026-11-01T00:00:10Z"}
+    assert csi.touched_since(quiet, applied, reader=lambda _n: []) is False
+    replied = lambda _n: [comment("someone", association="NONE")]  # noqa: E731
+    # `comment()` carries no created_at; stamp one that is clearly after the label.
+    replied = lambda _n: [{"user": {"login": "someone"}, "body": "fixed it",  # noqa: E731
+                         "created_at": "2026-11-02T00:00:00Z", "author_association": "NONE"}]
+    assert csi.touched_since(quiet, applied, reader=replied) is True
+    edited = {"number": 2, "updated_at": "2026-11-03T00:00:00Z"}
+    assert csi.touched_since(edited, applied, reader=lambda _n: []) is True
+    assert csi.touched_since(quiet, applied, reader=lambda _n: None) is None, (
+        "a failed thread read is not 'untouched'")
+
+
+def test_the_stamp_only_pays_for_thread_reads_past_the_window():
+    """The extra read is proportional to what could actually be closed."""
+    imported = [issue(1, "needs-salvage", days_ago=200), issue(2, "needs-salvage", days_ago=200)]
+    reads = []
+
+    def timeline(number):
+        return [{"event": "labeled", "label": {"name": "needs-salvage"},
+                 "created_at": "2026-10-01T00:00:00Z"}]
+
+    def threads(number):
+        reads.append(number)
+        return []
+
+    report = csi.stamp_salvage_age(imported, reader=timeline, thread_reader=threads)
+    assert report["measured"] == 2 and report["touched"] == 0
+    assert reads == [1, 2], "both rows are past the window, so both must be checked"
+    assert all(row["_salvage_touched"] is False for row in imported)
+
+
+def test_the_script_s_own_receipt_does_not_count_as_a_maintainer_reply():
+    """The close comment invites the asker to reply, and it is posted by an OWNER token locally.
+
+    Without this exclusion, every reopened question carries a write-access comment from the script
+    itself and `stale_question` can never fire on it again — permanently, silently.
+    """
+    own_receipt = {"user": {"login": "Ikalus1988"}, "author_association": "OWNER",
+                   "body": f"{csi.MARKER}\nClosing this one so the open list means live work."}
+    rows = {1: [own_receipt]}
+    assert csi.has_maintainer_reply(1, reader=lambda n: rows[n]) is False
+    real = {"user": {"login": "Ikalus1988"}, "author_association": "OWNER", "body": "answered above"}
+    assert csi.has_maintainer_reply(2, reader=lambda n: [real]) is True
+
+
+# ── main() runs the clocks before it plans (the bug the unit tests could not see) ───────────────
+#
+# `plan()` calls `rule_for`, which reads the stamped fields. The first version stamped *after*
+# planning, so both fields were absent, `isinstance(None, (int, float))` was false, and every window
+# was silently unevaluated — while the plan printed "0 expired", which reads like a measurement.
+
+
+def test_main_stamps_both_clocks_before_planning(monkeypatch, capsys):
+    old = (datetime.now(UTC) - timedelta(days=40)).isoformat().replace("+00:00", "Z")
+    rows = [
+        {"number": 1, "title": "[Intake] a", "created_at": old, "updated_at": old,
+         "labels": [{"name": "auto-rejected"}, {"name": "needs-salvage"}], "body": "", "comments": 0},
+        {"number": 2, "title": "[Intake] b", "created_at": old, "updated_at": old,
+         "labels": [{"name": "needs-info"}], "body": "", "comments": 0},
+    ]
+    monkeypatch.setattr(csi, "fetch_open", lambda: rows)
+    monkeypatch.setattr(csi, "_thread_comments", lambda n: [])
+    monkeypatch.setattr(csi, "_timeline", lambda n: [
+        {"event": "labeled",
+         "label": {"name": "needs-salvage" if n == 1 else "needs-info"},
+         "created_at": old}])
+
+    assert csi.main(["--json"]) == 0
+    plan = json.loads(capsys.readouterr().out)
+    assert [r["number"] for r in plan["close"].get("salvage_expired", [])] == [1]
+    assert [r["number"] for r in plan["close"].get("needs_info_expired", [])] == [2]
+
+
+def test_a_clock_that_could_not_be_read_makes_the_run_exit_two():
+    """The quietest breakage must not be the greenest one.
+
+    Under quota pressure a 403 hits the timeline *before* the thread, so a run whose two windows were
+    never evaluated prints exactly what a run with nothing due prints: "0 expired". Three or more
+    unmeasured clocks is a broken credential or a broken clock, and that has to reach a human.
+    """
+    result = {"salvage": {"unmeasured": 2}, "needs_info": {"unmeasured": 1}}
+    assert csi._read_failure_exit(result) == 2
+    result = {"salvage": {"unmeasured": 1}, "needs_info": {"unmeasured": 0}}
+    assert csi._read_failure_exit(result) == 0, "one unreadable clock is reported, not fatal"
