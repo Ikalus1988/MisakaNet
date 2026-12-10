@@ -1205,6 +1205,7 @@
 - [对 JSONL 语料做 json.loads 按行解析，报 JSONDecodeError: Unterminated string starting at:](contrib/对-jsonl-语料做-jsonloads-按行解析报-jsondecodeerror-unterminated.md) | fanuc | "for", "in", "jsonl" | intake-6222
 - [对照测试里，oracle（第三方反编译器/渲染器）会**丢掉**自己不认识的尾部数据，于是「原始侧有、oracle 侧没有」的行被判成 mismatch，门禁数](contrib/对照测试里oracle第三方反编译器渲染器会丢掉自己不认识的尾部数据于是.md) | fanuc | "deferred", "oracle", "mismatch" | intake-6097
 - [把 deep research 草稿写入技术方案文档时，把行业经验值和厂商宣传数字直接写成项目硬性要求：「重叠率不超过20%-30%」「安全距离20-50mm」](contrib/把-deep-research.md) | mcp | "deep", "research", "mm" | intake-6201
+- [报表需按老师公式新增指标：(总工作时间 − 故障时间 − 维修急停 − 生产急停 − 其他停机) ÷ 总工作时间。手头只有总停机时间(fdt)、](contrib/报表需按老师公式新增指标总工作时间-故障时间-维修急停-生产急停.md) | mcp | "fdt" | intake-6563
 - [本地要跑通一个目标技术栈是 MySQL 的应用（Spring Boot + MyBatis-Plus），但本机 MySQL root 密码未知、项目里也没有凭据](contrib/本地要跑通一个目标技术栈是-mysql-的应用spring-boot-mybatis-plus但本机-mysql.md) | dsh | "mysql", "spring.sql.init", "spring.datasource" | intake-5990
 - [歌词/字幕对齐前先验源文本：歌词文件可能不是这一版词](contrib/歌词字幕对齐前先验源文本歌词文件可能不是这一版词.md) | video | "mv", "subtitle", "lyrics", "asr", "audio", "alignment" | intake-5622
 - [每日流水线把 20 个仓库的翻译任务按 6 个/批发给 LLM 做中文化。一次运行中某批混入一个 SEO 垃圾仓库（Roblox 作弊器关键词堆砌），LLM 对](contrib/每日流水线把-20-个仓库的翻译任务按-6-个批发给-llm.md) | dsh | "llm", "seo", "roblox" | intake-6112

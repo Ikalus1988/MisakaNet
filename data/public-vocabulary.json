@@ -6,7 +6,7 @@
 "exists to prevent — write the lesson generically instead."
 ],
 "generated_from": "data/lessons.json + lessons/**/*.md",
-"corpus_rows": 1282,
+"corpus_rows": 1283,
 "corpus": [
 "a+b+c",
 "a-",
@@ -9849,6 +9849,7 @@
 "fd",
 "fdfe",
 "fds",
+"fdt",
 "fe",
 "fe135r01",
 "fe66",
@@ -14343,6 +14344,7 @@
 "intake-6500",
 "intake-6502",
 "intake-6549",
+"intake-6563",
 "intake-issue-1196",
 "intake-issue-1298",
 "intake-issue-1305",
