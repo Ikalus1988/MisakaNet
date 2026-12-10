@@ -1058,6 +1058,7 @@
 - [The NVIDIA SkillEvaluator 1.0.1 Tier 1 image can report incomplete security chec](contrib/the-nvidia-skillevaluator-101-tier-1-image-can-report.md) | mcp | "nvidia", "skillevaluator", "tier" | intake-5480
 - [推断出来的 13 条链路全部标 inferred，而纪律又不许推断结果判 fail：出口是把推断降级成建议，不是放宽推断](contrib/thirteen-inferred-chains-all-marked-inferred-discipline-forbids-fail.md) | dsh | "if", "stm32cubemx", "ioc" | intake-5233
 - [三个导入入口喂进的文件集合不同，同一份备份判定不同：空输入必须报错](contrib/three-import-entries-feed-different-file-sets-same-backup-different-verdict.md) | development | "entry-parity", "empty-input", "architecture-migration" | intake-3191
+- [three.js 程序化生成的树叶/树枝在最终字符化后处理中变成大块黑色斑块，raw 直出场景里只显示为不显眼的黑色细线。逐像素对比 raw 与字符化图像 +](contrib/threejs-程序化生成的树叶树枝在最终字符化后处理中变成大块黑色斑块raw.md) | dsh | "three", "js", "raw" | intake-6588
 - [TIA Portal Openness API（Projects.Retrieve/Open）打开引用了未安装选件包的工程时抛 MissingProductsE](contrib/tia-openness-open-project-missing-products-exception.md) | fanuc | "simatic", "tia", "portal" | intake-4802
 - [自研工具对接 TIA Portal Openness（V19）第二轮实证：PowerShell 宿主崩溃根因 + 归档/工程两类 API 正确用法 + 检索 P](contrib/tia-openness-v19-second-round-powershell-host-crash-archive-vs-project-api.md) | windows | "new", "tia", "portal" | intake-4736
 - [用 tia-portal-mcp 1.1.0 连本机 TIA Portal V16（装在 <PATH> V16，不在 C 盘）时依次卡三处： 1. connec](contrib/tia-portal-mcp-1-1-0-connect-local-tia-v16-three-blockers.md) | windows | "tia", "portal", "mcp" | intake-4368
