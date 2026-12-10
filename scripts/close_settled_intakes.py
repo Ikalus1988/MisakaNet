@@ -913,7 +913,7 @@ def _read_failure_exit(result: dict) -> int:
     if not unreadable and not unmeasured:
         return 0
     if unmeasured:
-        print(f"\n{unmeasured} 条标签时间读不到：窗口**没有**判定，不能当成「没到期」。",
+        print(f"\n{unmeasured} 条窗口无法判定（标签时间或线程读不到）：不能当成「没到期」。",
               file=sys.stderr)
         if unmeasured < 3:
             return 0
