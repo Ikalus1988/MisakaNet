@@ -560,3 +560,32 @@ def test_the_try_chips_are_secondary_until_hovered():
     # token vocabulary — the assertion follows the rule to where it is.
     assert ".try-chip" in page and ".try-chip:hover" in page, (
         "the chips are grey until hover, and that hover rule has to exist")
+# ── the browse block's three visual findings (design review, 2026-12-10) ────────────────────────
+#
+# 1. the count floated in the 8px gap between two pills, so "212" read as belonging to either
+#    neighbour (proximity);
+# 2. long Chinese lesson titles in flex-wrap pills produced "sometimes two per row, sometimes one",
+#    a ragged right edge on every line;
+# 3. the second heading sat 8px under the last row, then left a hole down to the footer.
+#
+# All three are one-line markup/style decisions, which is exactly why they need a check: nobody
+# notices them coming back.
+
+
+def test_the_topic_count_is_inside_the_pill_not_beside_it():
+    page = INDEX.read_text(encoding="utf-8")
+    inside = re.search(r'<a href="/topics/[^"]+">[^<]+<span class="n">\d+</span></a>', page)
+    assert inside, "the topic count must be inside the link, so one pill is one visual unit"
+    assert not re.search(r"</a>\s*<span class=\"n\">", page), (
+        "a count rendered as a sibling of the link floats in the gap between two pills and reads as "
+        "belonging to either one")
+
+
+def test_the_lesson_links_are_an_equal_two_column_grid_with_a_marker():
+    page = INDEX.read_text(encoding="utf-8")
+    tokens = (REPO / "docs" / "_partials" / "design-tokens.html").read_text(encoding="utf-8")
+    assert 'class="arrow" aria-hidden="true">→</span>' in page, "every lesson row needs its scan anchor"
+    assert "grid-template-columns: repeat(2, minmax(0, 1fr))" in tokens, (
+        "long titles in flex-wrap gave a ragged right edge; equal columns are the point")
+    assert ".browse-start { margin-top: var(--sp-8); }" in tokens, (
+        "the two halves of the browse block need air between them")

@@ -188,7 +188,9 @@
   width: 100%;
   max-width: 1080px;
   margin: 0 auto;
-  padding: var(--sp-6) var(--sp-4);
+  /* Asymmetric on purpose: more air above the block than below it, so the footer's own 1px hairline
+     (`.footer { border-top }`) closes the content area instead of a blank gap doing it. */
+  padding: var(--sp-7) var(--sp-4) var(--sp-4);
   box-sizing: border-box;
 }
 
@@ -216,7 +218,17 @@
   text-decoration: none;
 }
 .browse-topics a:hover, .browse-topics a:focus-visible { background: var(--bg-2); border-color: var(--line-strong); }
-.browse-topics .n { color: var(--fg-3); font-size: var(--fs-3xs); font-variant-numeric: tabular-nums; }
+/* The count sits **inside** the pill, behind a hairline divider: as a sibling it floated in the gap
+   between two pills and read as belonging to either neighbour (design review, 2026-12-10). Inside,
+   the pill is one visual unit — name, rule, number — and the eye stops at the number it wants. */
+.browse-topics .n {
+  color: var(--fg-3);
+  font-size: var(--fs-3xs);
+  font-variant-numeric: tabular-nums;
+  padding-left: var(--sp-2);
+  border-left: 1px solid var(--line);
+  line-height: 1;
+}
 .browse-more { margin-top: var(--sp-4); }
 .browse-more > summary {
   cursor: pointer;
@@ -225,20 +237,47 @@
   padding: var(--sp-2) 0;
 }
 .browse-more > summary:hover { color: var(--accent); }
-.browse-lessons { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-4) 0 0; padding: 0; list-style: none; }
-.browse-lessons li { margin: 0; max-width: 100%; }
+/* Equal columns, not unequal pills: the lesson titles here are long and of wildly different length,
+   so flex-wrap produced two-per-row on one line and one on the next, with a ragged right edge on
+   every line (design review, 2026-12-10: "像一堵没砌齐的砖墙"). A two-column grid gives every row
+   the same rhythm; the arrow is the scan anchor, the title is the link. One column on narrow
+   viewports, where a two-column grid would put a 30-character Chinese title in a 140px box. */
+.browse-lessons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2) var(--sp-3);
+  margin: var(--sp-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+@media (max-width: 640px) {
+  .browse-lessons { grid-template-columns: 1fr; }
+}
+.browse-lessons li { margin: 0; min-width: 0; }
 .browse-lessons a {
-  display: inline-block;
-  padding: 4px var(--sp-3);
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  height: 100%;
+  padding: var(--sp-2) var(--sp-3);
   border-radius: var(--r-sm);
   background: var(--bg-1);
   border: 1px solid var(--line);
   color: var(--fg-1);
   font-size: var(--fs-2xs);
+  line-height: 1.45;
   text-decoration: none;
-  overflow-wrap: anywhere;
 }
+.browse-lessons .arrow { color: var(--fg-3); flex: none; }
+.browse-lessons .t { min-width: 0; overflow-wrap: anywhere; }
 .browse-lessons a:hover, .browse-lessons a:focus-visible { color: var(--accent); border-color: var(--line-strong); }
+.browse-lessons a:hover .arrow, .browse-lessons a:focus-visible .arrow { color: var(--accent); }
+
+/* Breathing room between the two halves of this block (design review, 2026-12-10): the "start with
+   these" heading sat 8px under the last disclosure row, so the two sections read as one wall, and
+   then left a hole down to the footer. 48px above the heading, and the section's own bottom padding
+   pulled in so the footer's hairline is the boundary rather than a gap. */
+.browse-start { margin-top: var(--sp-8); }
 </style>
 <!-- design-tokens:end -->
 <!-- design-tokens:end -->
