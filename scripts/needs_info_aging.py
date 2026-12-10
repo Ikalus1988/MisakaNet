@@ -249,8 +249,10 @@ def render(summary: Summary) -> str:
         "",
         "This is a monitoring surface, not a work queue: it answers whether the "
         "\"wait for the author\" mechanism is alive, and it neither comments, labels, nor closes. "
-        "This repository does not close an issue for being quiet "
-        "(`.github/workflows/stale.yml`).",
+        "Being quiet never closes an issue here (`.github/workflows/stale.yml`), but an issue that "
+        "**only its reporter can unblock** is closed 30 days after the ask "
+        "(`close_settled_intakes.needs_info_expired`) — which is why the buckets above are the "
+        "countdown, not just a reading.",
     ]
     return "\n".join(lines)
 
