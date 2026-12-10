@@ -44,7 +44,9 @@ EXPECTED = {
     # forcing `.modal-title{font-weight:700}` on the old version produced a screenshot identical to the
     # new version's natural render, i.e. the title had silently moved to the 700 face.
     "Orbitron": ["400", "700", "800", "900"],
-    "Ma Shan Zheng": None,          # a single weight, no axis in the URL
+    # `Ma Shan Zheng` was dropped on 2026-12-10 with the `--font-cn` token: the brand's Chinese name
+    # uses `--font-brand` now, so the calligraphy webfont was a request nobody rendered (and a CJK
+    # webfont is the largest thing in a 460 KB stylesheet).
     "Inter": ["400", "500", "600", "700"],
     "Noto Sans SC": ["400", "500", "700"],
     "JetBrains Mono": ["400", "600", "700"],

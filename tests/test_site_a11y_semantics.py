@@ -469,7 +469,10 @@ class TestTheOnboardingModalIsADialog:
         A button's accessible name comes from its content before its `title`, and the content is
         `?` — so the title was decoration and the button read as the glyph.
         """
-        opener = re.search(r"<button class=\"help-btn\"[^>]*>", HOMEPAGE)
+        # Found by what it controls, not by the order of its classes: the button moved to the fixed
+        # top-right group on 2026-12-10 and gained a `tool-btn` class, which is not a change to the
+        # contract this test holds (the opener must have a name).
+        opener = re.search(r"<button[^>]*aria-controls=\"onboarding-modal\"[^>]*>", HOMEPAGE)
         assert opener, "the modal's opener moved; this test reads its opening tag"
         label = re.search(r'aria-label="([^"]*)"', opener.group(0))
         assert label and label.group(1).strip(), (
