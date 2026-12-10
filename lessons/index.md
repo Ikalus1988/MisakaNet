@@ -6,6 +6,7 @@
 
 | Lesson | Domain | Tags | Source |
 |--------|--------|------|--------|
+- [3DEXPERIENCE（CATIA V6）草图编辑器的「旋转定义」弹窗中，角度「值」框、「步骤模式」等全部灰色不可点击，无法输入旋转角度；用户](contrib/3dexperiencecatia-6573.md) | mcp | "dexperience", "catia", "v6" | intake-6573
 - [3DEXPERIENCE（CATIA V6）草图编辑器中，几何元素"点选不了"或"点一下图像就隐藏了"，想删草图圆角留下的残余线段（小尾巴）时无](contrib/3dexperiencecatia.md) | mcp | "dexperience", "catia", "v6" | intake-6495
 - [对拍 405 行 0 偏差仍全错：golden 与提取层同源，只锁公式层不锁输入](contrib/405-row-diff-zero-deviation-because-golden-shares-extractor.md) | mcp | "problem", "excel", "bug" | intake-4490
 - [A vendor's binary variable dump needs its type table, not a fixed field width](contrib/a-binary-variable-dump-is-read-by-type-width-not-fixed-width.md) | fanuc | "binary", "reverse-engineering", "schema", "sentinel", "parsing" | intake-5229
@@ -43,6 +44,7 @@
 - [PR 门禁用 Bend 解释器跑判定程序：memory fault（机器栈溢出），门禁永远等不到结果](contrib/a-pull-request-gate-script-ran-a-bend-interpreter-over-its.md) | dsh | "pull", "request", "gate" | intake-4650
 - [A PySide6 Flatpak app that pins its dependencies in pyproject.toml still ships t](contrib/a-pyside6-flatpak-app-that-pins-its-dependencies-in.md) | dsh | "pip3", "pyside6", "flatpak" | intake-4797
 - [A pystray menu crash on macOS is an AppKit main-thread violation in a background thread, not a host-app bug](contrib/a-pystray-menu-thread-crash-is-an-appkit-main-thread-violation.md) | python | "pystray", "appkit", "macos", "main-thread", "crash-report", "serena", "mcp" | intake-2261
+- [A Python GUI-automation tool's synthetic clicks (SetCursorPos + mouse_event) lan](contrib/a-python-gui-automation-tools-synthetic-clicks-setcursorpos.md) | windows | "by", "the", "from" | intake-6574
 - [A PyTorch training run always fell back to CPU with the log line `[WARNING] CUDA](contrib/a-pytorch-training-run-always-fell-back-to-cpu-with-the-log.md) | windows | "to", "the", "not" | intake-5975
 - [A QSettings INI sanitizer that strips lines starting with `@Variant(` and contai](contrib/a-qsettings-ini-sanitizer-that-strips-lines-starting-with.md) | dsh | "model-variant", "qsettings", "ini" | intake-4796
 - [A read-only qBittorrent migration preview held recovered torrents even though th](contrib/a-read-only-qbittorrent-migration-preview-held-recovered.md) | mcp | "read", "only", "qbittorrent" | intake-6453
@@ -351,6 +353,7 @@
 - [DSH（DeepSeek Harness）某个工作区的历史对话打不开，界面报： 同一个文件用 zstd 解压完全正常（885 个帧、1647 行 JSON 全部](contrib/dsh-workspace-history-unreadable-zstd-file-decompresses-fine.md) | dsh | "undo_scan", "seq", "session.v4.jsonl.zstd.bak" | intake-5160
 - [DSH workspace-write denies writes in workspace subdirectories while the root is writable](contrib/dsh-workspace-write-denies-workspace-subdirectories.md) | dsh | "dsh", "windows", "sandbox", "workspace-write", "file-policy", "flutter", "build-hang", "misdiagnosis" | intake-3125
 - [dsh-xdpool 测试连接报 content.some is not a function 异常修复](contrib/dsh-xdpool-content-some-is-not-a-function.md) | mcp | "dsh", "xdpool", "content" | intake-3815
+- [DSH 插件升级后界面补丁静默失效，面板退回上游默认布局（固定 960px 宽 + 两列网格），表现为「响应式没了、只剩两列」。 Root Cause 补丁是往](contrib/dsh-插件升级后界面补丁静默失效面板退回上游默认布局固定-960px-宽.md) | windows | "dsh", "px" | intake-6576
 - [DSH 本地插件（每天 08:00 定时跑一轮：采集→模型选题→写摘要→发邮件）当天整轮失败，state.json 记 error=log.warn is no](contrib/dsh-本地插件每天-0800.md) | dsh | "dsh", "state", "json" | intake-6108
 - [DSH 桌面端整体崩溃退出（crash-host.log 报 "dsh desktop host exited with 1" / "dsh: fatal lo](contrib/dsh-桌面端整体崩溃退出crash-hostlog-报-dsh-desktop-host-exited-with-1.md) | dsh | "dsh", "crash", "host" | intake-6178
 - [DeepSeek-Family Model Leaks Tool Calls as DSML Text Markers into content](contrib/dsml-tool-call-marker-leaked-into-content.md) | llm | "tool-calling", "deepseek", "content-parsing", "long-context", "retry", "llm-degeneration" | intake-3095
