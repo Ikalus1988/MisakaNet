@@ -538,7 +538,8 @@ def test_language_and_help_sit_opposite_the_drawer_toggle_and_the_active_one_is_
         "the language/help group must mirror the ☰ at the top-left, or the bar stays one-sided")
     assert 'aria-pressed="true"' not in page or "syncLangButtons" in page, (
         "the active language must be a state the page maintains, not a static attribute")
-    assert '.tool-btn[aria-pressed="true"]' in page, "the active language needs a distinct fill"
+    assert '.lang-switch .lang-btn[aria-pressed="true"]' in page, (
+        "the active language needs a distinct fill inside the segmented control")
     assert "lang-btn-row" not in page, "the old mixed row must be gone, not hidden"
 
 
@@ -560,3 +561,48 @@ def test_the_try_chips_are_secondary_until_hovered():
     # token vocabulary — the assertion follows the rule to where it is.
     assert ".try-chip" in page and ".try-chip:hover" in page, (
         "the chips are grey until hover, and that hover rule has to exist")
+
+
+# ── the hero's second pass (design review, 2026-12-10) ─────────────────────────────────────────
+#
+# 1. the portrait ships with a black plate and read as a sticker on the glowing grid;
+# 2. the slogan was the same saturated cyan as the Chinese name, so the two competed;
+# 3. the search field sat inside a bordered panel (a box in a box), and 中/EN were two separate
+#    squares rather than one either/or control.
+
+
+def test_the_portrait_is_feathered_into_the_background():
+    page = INDEX.read_text(encoding="utf-8")
+    avatar = re.search(r"\.header-avatar \{([\s\S]*?)\}", page).group(1)
+    assert "mask-image" in avatar, (
+        "the portrait carries a solid black plate; without a mask its rectangle is visible on all "
+        "four sides")
+    assert "margin-top" in avatar, "it also needs air above it, or it touches the viewport edge"
+
+
+def test_the_slogan_is_grey_and_only_the_cursor_is_cyan():
+    page = INDEX.read_text(encoding="utf-8")
+    tagline = re.search(r"\.logo-tagline \{([\s\S]*?)\}", page).group(1)
+    assert "color: var(--fg-2)" in tagline, "the slogan must not compete with the Chinese name"
+    assert "border-right: 2px solid var(--cyan)" in tagline, "the terminal cursor stays cyan"
+    assert "text-shadow: none" in tagline
+
+
+def test_the_search_is_one_card_not_a_box_inside_a_box():
+    page = INDEX.read_text(encoding="utf-8")
+    panel = re.search(r'<div class="home-search-panel"[^>]*>', page).group(0)
+    assert "border:" not in panel and "background:" not in panel, (
+        "the wrapper's own border and gradient produced two rounded outlines on every edge")
+    field = re.search(r'<div class="home-search-box"[^>]*>', page).group(0)
+    assert "border:" in field and "background:" in field, "the field itself is the card now"
+
+
+def test_the_language_toggle_is_one_segmented_control_and_help_is_separate():
+    page = INDEX.read_text(encoding="utf-8")
+    switch = re.search(r'<div class="lang-switch"[^>]*>([\s\S]*?)</div>', page).group(1)
+    assert switch.count('class="lang-btn"') == 2, "two positions in one control"
+    css = re.search(r"\.lang-switch \{([\s\S]*?)\}", page).group(1)
+    assert "border:" in css and "border-radius" in css, (
+        "the switch owns the frame; the halves own only their fill")
+    assert "margin-left" in re.search(r"\.top-tools \.help-btn \{([\s\S]*?)\}", page).group(1), (
+        "the `?` is an action, not a third language — it needs air between it and the switch")
