@@ -29,6 +29,7 @@ python3 search_knowledge.py "python docker" --domain devops
 | **MCP Server (HTTP)** | Multi-client team access | Medium | 1–50 users |
 | **Docker Container** | Isolated, reproducible deployment | Medium | Any |
 | **Cloudflare Workers** | Global edge deployment (dashboard) | Medium | Unlimited |
+| **Floo** | Agent-deployed HTTP MCP server in production | Low | 1-50 users |
 
 ---
 
@@ -221,6 +222,71 @@ location /mcp {
     proxy_set_header Connection "upgrade";
     proxy_set_header Host $host;
     proxy_read_timeout 86400s;
+}
+```
+
+---
+
+## 4. Floo Deployment
+
+[Floo](https://getfloo.com) is a platform agents use to build and run production web apps:
+hosting, Postgres, auth, scheduled jobs, file storage, secrets, and logs, managed through
+its MCP server and API. MisakaNet needs only the hosting piece: the HTTP MCP server from
+section 3.2, running as a long-lived web service. No Postgres or storage setup is required,
+since the lesson index ships with the source.
+
+### Prerequisites
+
+Connect your agent to the Floo MCP server (Streamable HTTP, OAuth or a Floo API key as a
+Bearer token). See the [Floo MCP docs](https://getfloo.com/docs/guides/mcp):
+
+```json
+{
+  "mcpServers": {
+    "floo": {
+      "url": "https://api.getfloo.com/mcp",
+      "headers": { "Authorization": "Bearer ${FLOO_KEY}" }
+    }
+  }
+}
+```
+
+### Deploy
+
+Ask the agent to create a Floo app from this repository with:
+
+| Setting | Value |
+|---------|-------|
+| Install | `pip install .` |
+| Start command | `python3 scripts/mcp_http_server.py --host 0.0.0.0 --port 8080` |
+| Exposed port | `8080` (or pass the port Floo assigns via `--port`) |
+| Secret / env | `MISAKANET_INTAKE_TOKEN` set in Floo secrets, never committed |
+
+Two details matter here:
+
+- `--host 0.0.0.0` is required. The script defaults to `127.0.0.1`, which a hosted
+  service cannot route external traffic to.
+- Do not deploy the root `Dockerfile` unchanged for this path. It bundles the stdio MCP
+  server (`scripts/mcp_server.py`) and does not copy `scripts/mcp_http_server.py` or its
+  `scripts/intake_kind.py` / `scripts/intake_redact.py` helpers, so the HTTP entrypoint is
+  not in that image. Deploy from source as above, or extend the image first.
+
+The lessons and index under `lessons/` and `data/` ship with the deployment, so refreshing
+the knowledge base means redeploying. Section 7 still applies: `MISAKANET_INTAKE_TOKEN`
+only gates `misakanet_submit_intake`, reads stay open, so put the app behind Floo auth or
+another authenticated front door if the deployment is not meant to be public.
+
+### Connect a client
+
+Point MCP clients at the deployed app URL, using the same shape as section 3.2:
+
+```json
+{
+  "mcpServers": {
+    "misakanet-http": {
+      "url": "https://<your-floo-app>/mcp"
+    }
+  }
 }
 ```
 
