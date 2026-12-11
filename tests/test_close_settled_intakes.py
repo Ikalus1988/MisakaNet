@@ -609,17 +609,29 @@ def test_a_touched_or_unreadable_thread_never_closes(factory, rule, touched, clo
         f"posts asserts nobody touched it, and None means we could not look")
 
 
-def test_touched_since_reads_comments_and_the_body_edit_clock():
+def test_touched_since_reads_a_human_reply_and_nothing_else():
+    """`updated_at` was measured on 2026-12-11 and removed: it reads our own label sweeps.
+
+    The rehearsal of the first `needs-info` expiry found a bulk label write at 2026-12-11T00:54–00:56Z
+    had bumped `updated_at` on **135 of 135** open `needs-info` issues without leaving a single
+    timeline event. Counting that as "someone touched it" made the plan print "touched 87" (which
+    reads like 87 reporters answering) and made both windows close **zero** issues forever.
+    """
     applied = datetime(2026, 11, 1, tzinfo=UTC)
     quiet = {"number": 1, "updated_at": "2026-11-01T00:00:10Z"}
     assert csi.touched_since(quiet, applied, reader=lambda _n: []) is False
-    replied = lambda _n: [comment("someone", association="NONE")]  # noqa: E731
-    # `comment()` carries no created_at; stamp one that is clearly after the label.
+    # A silent label write (the measured shape): `updated_at` moved, the thread did not.
+    bumped = {"number": 2, "updated_at": "2026-12-11T00:56:21Z"}
+    assert csi.touched_since(bumped, applied, reader=lambda _n: []) is False, (
+        "`updated_at` alone is not evidence — a label write that changes nothing still bumps it")
     replied = lambda _n: [{"user": {"login": "someone"}, "body": "fixed it",  # noqa: E731
-                         "created_at": "2026-11-02T00:00:00Z", "author_association": "NONE"}]
+                           "created_at": "2026-11-02T00:00:00Z", "author_association": "NONE"}]
     assert csi.touched_since(quiet, applied, reader=replied) is True
-    edited = {"number": 2, "updated_at": "2026-11-03T00:00:00Z"}
-    assert csi.touched_since(edited, applied, reader=lambda _n: []) is True
+    bot = lambda _n: [{"user": {"login": "github-actions[bot]"}, "body": "receipt",  # noqa: E731
+                       "created_at": "2026-11-02T00:00:00Z"}]
+    assert csi.touched_since(quiet, applied, reader=bot) is False, (
+        "the triage bot comments on every intake minutes after the label; counting it would make the "
+        "window report a 100% reply rate")
     assert csi.touched_since(quiet, applied, reader=lambda _n: None) is None, (
         "a failed thread read is not 'untouched'")
 
@@ -696,3 +708,52 @@ def test_a_clock_that_could_not_be_read_makes_the_run_exit_two():
     assert csi._read_failure_exit(result) == 2
     result = {"salvage": {"unmeasured": 1}, "needs_info": {"unmeasured": 0}}
     assert csi._read_failure_exit(result) == 0, "one unreadable clock is reported, not fatal"
+
+
+# ── the two windows share one budget, because their arrivals are bulk ───────────────────────────
+#
+# Measured 2026-12-11, rehearsing the first `needs-info` expiry: the labels arrived in three bulk
+# writes (87 on 11-12, 30 on 11-21, 12 on 11-28). A per-issue window therefore expires in batches —
+# 87 on the same morning — and the rule that closes them had no cap, while `stale_question` has had
+# one since it shipped for exactly this reason. A cap does not change what is due; it spreads the
+# receipts over a few days so a person can read them.
+
+def _due(number, age, rule="needs_info_expired"):
+    name = "needs_info" if rule == "needs_info_expired" else "salvage"
+    row = waiting(number, age) if name == "needs_info" else salvaged(number, age)
+    result = csi.plan([row], now=NOW)
+    assert rule in result["close"], f"fixture for {rule} must be due"
+    return result
+
+
+def test_the_window_budget_spends_on_the_oldest_labels_and_reports_the_rest():
+    rows = [waiting(1, 31), waiting(2, 45), waiting(3, 60), salvaged(4, 90)]
+    result = csi.plan(rows, now=NOW)
+    capped = csi.cap_windows(result, max_window=2)
+    closed = {row["number"] for rows in capped["close"].values() for row in rows}
+    assert closed == {3, 4}, "the two oldest labels close; the newer two wait for tomorrow"
+    assert [row["number"] for row in capped["window_over_cap"]] == [2, 1]
+    assert capped["total"] == 2, "`total` must follow the cap, or the run reports work it did not do"
+
+
+def test_a_budget_larger_than_the_queue_changes_nothing():
+    result = csi.plan([waiting(1, 31), salvaged(2, 40)], now=NOW)
+    capped = csi.cap_windows(result, max_window=40)
+    assert capped["total"] == result["total"]
+    assert "window_over_cap" not in capped
+
+
+def test_main_passes_the_window_budget_through(monkeypatch, capsys):
+    """End to end: the flag has to reach the same place `plan()`'s rows come out of."""
+    old = (datetime.now(UTC) - timedelta(days=60)).isoformat().replace("+00:00", "Z")
+    rows = [{"number": n, "title": f"[Intake] {n}", "created_at": old, "updated_at": old,
+             "labels": [{"name": "needs-info"}], "body": "", "comments": 0} for n in (1, 2, 3)]
+    monkeypatch.setattr(csi, "fetch_open", lambda: rows)
+    monkeypatch.setattr(csi, "_thread_comments", lambda n: [])
+    monkeypatch.setattr(csi, "_timeline", lambda n: [
+        {"event": "labeled", "label": {"name": "needs-info"}, "created_at": old}])
+
+    assert csi.main(["--json", "--max-window", "1"]) == 0
+    plan = json.loads(capsys.readouterr().out)
+    assert plan["total"] == 1
+    assert len(plan["window_over_cap"]) == 2
