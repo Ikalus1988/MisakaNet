@@ -195,8 +195,10 @@ RULES = {
         "gets 30 more days, not zero.",
         "Closed as **stale request**: this is waiting on information only you can supply, and the "
         "request has been open for more than 30 days. Not a rejection — nothing about the report was "
-        "judged. Reply with what was asked (or just say \"still need this\") and it reopens and is "
-        "picked up again.",
+        "judged. Reply with what was asked (or just say \"still need this\") **and reopen this "
+        "issue**: GitHub lets its author reopen it, and a reopened intake goes back into the "
+        "`needs-info` queue to be read again. A comment on its own does not reopen anything — no "
+        "workflow watches replies on closed issues, and this one says so instead of implying it.",
     ),
     "auto-rejected": (
         "The converter has already decided this cannot become a lesson, so nothing is pending here.",
@@ -223,8 +225,9 @@ RULES = {
         "It stays tracked: the question digest (#2284) is rendered from the D1 `pending` rows, not "
         "from the open state, so a closed question keeps its row and keeps appearing there until "
         "someone answers it. That is what #6504 changed, and it is why closing is safe now.\n\n"
-        "If you came here looking for the answer: it is not known yet. If you can answer it, say "
-        "so here and the issue reopens — or answer in #2284.\n\n"
+        "If you came here looking for the answer: it is not known yet. If you are the author, you "
+        "can reopen this issue (a comment alone does not) — either way, answer in #2284, which is "
+        "where it is tracked and does not depend on this issue being open.\n\n"
         "Why close at all: this has been open for over 30 days and nobody has answered it, and an "
         "open list where unanswered questions sit for months is what a visitor reads as a backlog "
         "nobody is working (owner, 2026-12-09). A `me too` or a follow-up does not change that — "
@@ -724,7 +727,7 @@ def has_maintainer_reply(number: int, *, reader=None) -> bool | None:
             continue
         # The script's own closing comment is posted with the operator's token when it runs from a
         # workstation (`GH_TOKEN=$(gh auth token) python3 scripts/close_settled_intakes.py`), so its
-        # author association is OWNER. That receipt says "reply here and it reopens" — counting it as
+        # author association is OWNER. That receipt says "reply and reopen" — counting it as
         # an answer would make every reopened question permanently unclosable, silently. The marker is
         # already excluded from the answer path (`sync_answered_questions.AUTOMATED_MARKERS`).
         if MARKER in str(row.get("body") or ""):
