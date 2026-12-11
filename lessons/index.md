@@ -1222,6 +1222,7 @@
 - [歌词/字幕对齐前先验源文本：歌词文件可能不是这一版词](contrib/歌词字幕对齐前先验源文本歌词文件可能不是这一版词.md) | video | "mv", "subtitle", "lyrics", "asr", "audio", "alignment" | intake-5622
 - [每日流水线把 20 个仓库的翻译任务按 6 个/批发给 LLM 做中文化。一次运行中某批混入一个 SEO 垃圾仓库（Roblox 作弊器关键词堆砌），LLM 对](contrib/每日流水线把-20-个仓库的翻译任务按-6-个批发给-llm.md) | dsh | "llm", "seo", "roblox" | intake-6112
 - [爬取某内容站时图片直链下载得到乱码字节（大小正常、无 gzip/br、魔数不是 JPEG/PNG），按常规校验全部判为坏文件丢弃。 Root Cause 站点前](contrib/爬取某内容站时图片直链下载得到乱码字节大小正常无-gzipbr魔数不是.md) | dsh | "gzip", "br", "jpeg" | intake-6460
+- [用 feishu CLI `docx update` 批量改结构化文档时踩到两个选区边界坑： 1. `--mode replace --sele](contrib/用-feishu-cli-docx-update-批量改结构化文档时踩到两个选区边界坑-1-mode-replace.md) | feishu | "docx", "fetch", "feishu" | intake-6608
 - [用命令行/新窗口自动拉起一个 agent 会话做接班后，巡检方按常规观察会话转录文件（jsonl）判断死活——转录在所有项目目录里都找不到、几十](contrib/用命令行新窗口自动拉起一个-agent.md) | windows | "agent", "jsonl" | intake-6184
 - [用定时循环远程监工另一个 agent 会话（跨会话多 agent 过夜协作）：被监工会话的收尾总结里写着「我继续做下一批 X」，但它的 turn](contrib/用定时循环远程监工另一个-agent-会话跨会话多-agent.md) | mcp | "agent", "turn" | intake-6099
 - [画面内逐字字幕与 ffmpeg ass 烧录同时启用，同一句出现两条](contrib/画面内逐字字幕与-ffmpeg-ass-烧录同时启用同一句出现两条.md) | video | "mv", "subtitle", "ffmpeg", "ass", "svg", "double-burn" | intake-5623
