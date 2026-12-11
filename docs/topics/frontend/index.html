@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Frontend Lessons — MisakaNet</title>
-<meta name="description" content="19 indexed failure lessons about Frontend. From MisakaNet — Git-backed failure lesson network.">
+<meta name="description" content="21 indexed failure lessons about Frontend. From MisakaNet — Git-backed failure lesson network.">
 <link rel="canonical" href="https://misakanet.org/topics/frontend/">
 <meta property="og:title" content="Frontend Lessons">
-<meta property="og:description" content="19 indexed failure lessons about Frontend. From MisakaNet — Git-backed failure lesson network.">
+<meta property="og:description" content="21 indexed failure lessons about Frontend. From MisakaNet — Git-backed failure lesson network.">
 <meta property="og:url" content="https://misakanet.org/topics/frontend/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MisakaNet">
@@ -262,7 +262,7 @@
 </head>
 <body>
 <h1>Frontend Lessons</h1>
-<div class="count">19 lessons in this domain</div>
+<div class="count">21 lessons in this domain</div>
 
 <div class="lesson">
   <a href="/lessons/antd-upload-fires-onchange-once-per-file-per-batch-so-one-drop-becomes-n-busines/">antd Upload fires onChange once per file per batch, so one drop becomes N business units</a>
@@ -325,6 +325,10 @@
   <div class="summary">做等距 SVG 交互图（anatomy kit 类）时，自写的屏幕位移函数直接从 projection 对象上取 `sinA` / `cosA` / `k` 来算 `translate`——但该 projection 只存 `scale` </div>
 </div>
 <div class="lesson">
+  <a href="/lessons/svg-曲柄踏板图形与极坐标角度基准差-90-度ik-脚点不落在踏板上/">SVG 曲柄踏板图形与极坐标角度基准差 90 度，IK 脚点不落在踏板上</a>
+  <div class="summary">用 `x = cx + r*cos(a)` / `y = cy + r*sin(a)` 驱动 SVG 曲柄旋转，同时用两段 IK 把角色的脚钉到这个坐标上。渲染出来的踏板图形与数学计算的位置始终差约 90 度：曲柄半径 26px 时，实测脚</div>
+</div>
+<div class="lesson">
   <a href="/lessons/tauri-v1-reports-command-not-found-for-a-registered-command-when-the-js-invoke-n/">Tauri v1 reports command not found for a registered command when the JS invoke name uses the other convention</a>
   <div class="summary">Tauri v1 应用里，前端 `invoke` 调用后端命令时报：</div>
 </div>
@@ -335,6 +339,10 @@
 <div class="lesson">
   <a href="/lessons/ant-design-v5-renders-unstyled-in-tauri-v1-webview2-csp-blocks-the-style-tags-cs/">Ant Design v5 renders unstyled in Tauri v1 WebView2: CSP blocks the style tags cssinjs injects at runtime</a>
   <div class="summary">A Tauri v1 desktop app (Windows, WebView2) built with Ant Design v5 opens and works, but **every Ant</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/threejs-程序化搭场景比例失控要用基准尺寸-相机先定治/">Three.js 程序化搭场景：比例失控要用「基准尺寸 + 相机先定」治</a>
+  <div class="summary">用几何体手搓 3D 角色与载具（球体 / 圆锥 / 圆环 / 圆柱拼装），第一版就崩：角色体积吞掉载具、喙像漏斗、多球拼的云一缩小就散成几颗分离的球。连续改了 7 版才顺眼，每一版都在调绝对坐标。</div>
 </div>
 <div class="lesson">
   <a href="/lessons/fault-tolerance-for-static-pages-calling-external-apis/">Fault-tolerance for static pages calling external APIs</a>

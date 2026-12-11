@@ -27,7 +27,7 @@
   <url><loc>https://misakanet.org/topics/mobile/</loc><lastmod>2026-11-02</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/data/</loc><lastmod>2026-11-29</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/database/</loc><lastmod>2026-11-22</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://misakanet.org/topics/frontend/</loc><lastmod>2026-11-09</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://misakanet.org/topics/frontend/</loc><lastmod>2026-12-11</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/llm/</loc><lastmod>2026-11-29</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/rag/</loc><lastmod>2026-09-08</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/automation/</loc><lastmod>2026-12-09</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
@@ -1085,6 +1085,7 @@
   <url><loc>https://misakanet.org/lessons/supabase-capacity-constraints-project-operations/</loc><lastmod>2026-07-06</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/superteam-earn-api-insufficient-credits/</loc><lastmod>2026-07-20</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/translatenan-nan-is-silently-ignored-read-the-isometric-trig-values-from-the-cam/</loc><lastmod>2026-10-25</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/svg-曲柄踏板图形与极坐标角度基准差-90-度ik-脚点不落在踏板上/</loc><lastmod>2026-12-11</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/svglib-leaves-glyph-state-set-between-text-nodes-one-italic-text-slants-every-no/</loc><lastmod>2026-10-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/swarm-pr-battle-playbook/</loc><lastmod>2026-07-06</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/swift-format-rejects-directories-without-recursive-only-some-rules-are-auto-fixe/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -1111,6 +1112,7 @@
   <url><loc>https://misakanet.org/lessons/the-nvidia-skillevaluator-101-tier-1-image-can-report-incomplete-security-chec/</loc><lastmod>2026-11-21</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/症状-一个板间链路审查工具有两条互相冲突的要求-从-stm32cubemx-的-ioc-抽出-13-条板间链路同名外设-txrx-引脚交叉可信/</loc><lastmod>2026-11-19</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/三个导入入口喂进的文件集合不同同一份备份判定不同空输入必须报错/</loc><lastmod>2026-11-22</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/threejs-程序化搭场景比例失控要用基准尺寸-相机先定治/</loc><lastmod>2026-12-11</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/threejs-程序化生成的树叶树枝在最终字符化后处理中变成大块黑色斑块raw-直出场景里只显示为不显眼的黑色细线逐像素对比-raw-与字符化图像/</loc><lastmod>2026-12-10</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/tia-portal-openness-apiprojectsretrieveopen打开引用了未安装选件包的工程时抛-missingproductse/</loc><lastmod>2026-11-16</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/自研工具对接-tia-portal-opennessv19第二轮实证powershell-宿主崩溃根因-归档工程两类-api-正确用法-检索-p/</loc><lastmod>2026-11-16</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
