@@ -188,6 +188,20 @@ registrations read the same counter and take the same number. The job now writes
 that way. The number is allocated by the worker's KV counter, which is where MCP and email
 registration always allocated it.
 
+## A branch name an automation owns is not a workspace
+
+Measured 2026-12-11, PR #6604: the branch name `intake-batch/<date>` belongs to
+`intake-batch-convert.yml`, which **pushes to that ref every time it runs**. A human commit force-pushed
+onto it, the workflow pushed its own batch again between the push and the merge, and the squash landed
+the *workflow's* lessons — two converted submissions that were in the PR body never reached `main`.
+From the outside the PR looked merged and green: the only way to see it was to ask the tree
+(`git ls-tree origin/main | grep <the file>` — zero hits) or the resolver (`lessons_citing(6579)` — `[]`).
+
+So: **a person's branch must not reuse a name a workflow pushes to.** Ones observed in this repository:
+`intake-batch/<date>` (the converter), `bot/<job>` (`land_change.py` writers), `dist` (the site tree),
+`release-please--branches--main` (release-please). `git for-each-ref --format='%(refname)'` before
+naming a branch is cheaper than re-running the CI.
+
 ## Adding a new automated writer
 
 1. Give it a `concurrency:` group. Two runs of the same job must not race on one `bot/` branch.
