@@ -757,3 +757,38 @@ def test_main_passes_the_window_budget_through(monkeypatch, capsys):
     plan = json.loads(capsys.readouterr().out)
     assert plan["total"] == 1
     assert len(plan["window_over_cap"]) == 2
+
+
+# ── the receipts must not promise a reopen that nothing performs ───────────────────────────────
+#
+# Both `needs-info` and `stale_question` used to end with "reply … and it reopens". Nothing reopens
+# on a reply: `intake-auto-review.yml` listens on `opened`/`reopened`, and no workflow reads comments
+# on closed issues. Owner decision 2026-12-11: change the words, not the machinery — so the receipt
+# now tells the author to reopen (GitHub lets them) and says that a comment alone does not.
+
+def test_no_receipt_says_a_reply_reopens_an_issue_by_itself():
+    for name, (_rationale, comment) in csi.RULES.items():
+        assert "and it reopens" not in comment and "issue reopens" not in comment, (
+            f"{name}'s receipt claims a reply reopens the issue; no workflow watches comments on "
+            f"closed issues, so the reader would wait for a reopen that never comes")
+
+
+def test_the_two_author_facing_receipts_say_how_to_actually_reopen():
+    for name in ("needs_info_expired", "stale_question"):
+        comment = csi.RULES[name][1]
+        assert "reopen this issue" in comment, (
+            f"{name}'s receipt must name the action that works (the author can reopen their own "
+            f"issue), not just invite a comment")
+
+
+def test_nothing_in_the_repository_reopens_an_issue_on_a_comment():
+    """The premise of the wording above, kept as a test so the two cannot drift apart silently.
+
+    If a reopen-on-reply listener is ever added, this fails — and the fix is to update the receipts
+    in `RULES` in the same change, not to delete the test.
+    """
+    for path in sorted((REPO / ".github" / "workflows").glob("*.yml")):
+        text = path.read_text(encoding="utf-8")
+        if "issue_comment" in text and "gh issue reopen" in text:
+            pytest.fail(f"{path.name} reopens issues on comments — `RULES` still says a reply does "
+                        f"not reopen anything")
