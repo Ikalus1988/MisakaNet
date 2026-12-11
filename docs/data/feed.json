@@ -1,28 +1,28 @@
 {
-  "generated_at": "2026-12-11T05:35:58.689814+00:00",
+  "generated_at": "2026-12-11T07:45:55.485354+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "feat(lessons): publish the two lesson submissions that were waiting on a human (#6579, #6580)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6604",
-      "timestamp": "2026-12-11T05:35:39Z",
+      "title": "feat(lessons): publish #6579 and #6580 — retry on a branch the automation does not own",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6607",
+      "timestamp": "2026-12-11T07:42:21Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
       "title": "feat(lessons): intake batch 2026-12-11",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6598",
-      "timestamp": "2026-12-11T03:20:51Z",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6609",
+      "timestamp": "2026-12-11T06:41:23Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "fix(triage): both label windows closed nothing — `updated_at` counts our own label writes",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6596",
-      "timestamp": "2026-12-11T02:58:52Z",
+      "title": "feat(lessons): publish the two lesson submissions that were waiting on a human (#6579, #6580)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6604",
+      "timestamp": "2026-12-11T05:35:39Z",
       "source": "github"
     },
     {
@@ -50,26 +50,19 @@
       "source": "lessons"
     },
     {
-      "type": "merged_pr",
-      "title": "feat(lessons): intake batch 2026-12-10",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6590",
-      "timestamp": "2026-12-10T19:22:16Z",
-      "source": "github"
-    },
-    {
       "type": "lesson",
-      "title": "3DEXPERIENCE（CATIA V6）草图编辑器的「旋转定义」弹窗中，角度「值」框、「步骤模式」等全部灰色不可点击，无法输入旋转角度；用户",
-      "url": "lessons/contrib/3dexperiencecatia-6573.md",
-      "timestamp": "2026-12-10",
-      "domain": "mcp",
+      "title": "SVG 曲柄踏板图形与极坐标角度基准差 90 度，IK 脚点不落在踏板上",
+      "url": "lessons/contrib/svg-曲柄踏板图形与极坐标角度基准差-90-度ik-脚点不落在踏板上.md",
+      "timestamp": "2026-12-11",
+      "domain": "frontend",
       "source": "lessons"
     },
     {
       "type": "lesson",
-      "title": "A Python GUI-automation tool's synthetic clicks (SetCursorPos + mouse_event) lan",
-      "url": "lessons/contrib/a-python-gui-automation-tools-synthetic-clicks-setcursorpos.md",
-      "timestamp": "2026-12-10",
-      "domain": "windows",
+      "title": "Three.js 程序化搭场景：比例失控要用「基准尺寸 + 相机先定」治",
+      "url": "lessons/contrib/threejs-程序化搭场景比例失控要用基准尺寸-相机先定治.md",
+      "timestamp": "2026-12-11",
+      "domain": "frontend",
       "source": "lessons"
     },
     {
@@ -122,6 +115,13 @@
         "keep"
       ],
       "timestamp": "2026-08-23T14:53:19Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "chore(data): sync lessons.json + refresh feed",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6606",
+      "timestamp": "2026-12-11T05:58:44Z",
       "source": "github"
     },
     {
