@@ -198,7 +198,7 @@ RULES = {
         "judged. Reply with what was asked (or just say \"still need this\") **and reopen this "
         "issue**: GitHub lets its author reopen it, and a reopened intake goes back into the "
         "`needs-info` queue to be read again. A comment on its own does not reopen anything — no "
-        "workflow watches replies on closed issues, and this one says so instead of implying it.",
+        "automation watches replies on closed issues, so nothing would pick it up.",
     ),
     "auto-rejected": (
         "The converter has already decided this cannot become a lesson, so nothing is pending here.",
