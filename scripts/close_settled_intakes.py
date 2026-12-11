@@ -69,6 +69,7 @@ Usage
     python3 scripts/close_settled_intakes.py --json              # machine-readable plan
     python3 scripts/close_settled_intakes.py --apply             # close them, with a comment
     python3 scripts/close_settled_intakes.py --max-stale 10      # spend less of the daily budget
+    python3 scripts/close_settled_intakes.py --max-window 10     # same, for the two label windows
     python3 scripts/close_settled_intakes.py --jsonl rows.json   # offline (tests, review)
 
 The dry-run plan separates three counters that all look like "not closing" but are not the same:
@@ -161,14 +162,29 @@ DEFAULT_MAX_READS = 400
 #: expired, so hitting the cap costs a day's delay, not a wrong closure.
 DEFAULT_MAX_LABEL_LOOKUPS = 400
 
+#: How many closures one run may spend across the **two label windows** (`salvage_expired` +
+#: `needs_info_expired`), oldest label first. Same argument as `DEFAULT_MAX_STALE`, measured on
+#: 2026-12-11: the `needs-info` labels arrived in bulk (87 issues on 11-12, 30 on 11-21, 12 on
+#: 11-28), so the day a batch crosses the window it crosses **all at once** — the rehearsal of the
+#: first expiry had 87 due on 12-13 in a single run. A cap does not change which issues are due, it
+#: spreads the comments and closures over a few days so a person can read what happened.
+DEFAULT_MAX_WINDOW = 40
+
+#: The rules whose only clock is a label timestamp. They share one budget.
+WINDOW_RULES = ("salvage_expired", "needs_info_expired")
+
+#: Where each window rule's stamped age lives on the issue dict (`_stamp_label_age`).
+WINDOW_AGE_KEYS = {"salvage_expired": "_salvage_label_age_days",
+                   "needs_info_expired": "_needs_info_label_age_days"}
+
 RULES = {
     "salvage_expired": (
-        "Rejected by the scorer, sat in `needs-salvage` for 30 days, and nobody (including the author) "
-        "added the missing section or commented since. The salvage window is a window, not a queue: "
+        "Rejected by the scorer, sat in `needs-salvage` for 30 days, and nobody replied since. The "
+        "salvage window is a window, not a queue: "
         "leaving the label on forever is how a parking lot gets built (`needs-human-review` reached "
         "221 issues that way).",
         "Closed as **not salvaged**: this was rejected as a lesson candidate and then sat in "
-        "`needs-salvage` for more than 30 days without anyone improving it. Not a judgement on the "
+        "`needs-salvage` for more than 30 days without anyone replying. Not a judgement on the "
         "report — the failure was real. If you can add the missing section (a root cause, or a "
         "checkable verification), reopen it and it is re-read the same day.",
     ),
@@ -248,10 +264,11 @@ def rule_for(issue: dict, *, now: datetime) -> str | None:
         return None
     if labels & {SALVAGE_LABEL}:
         age = issue.get("_salvage_label_age_days")
-        # The comment this rule posts says "sat here for 30 days without anyone improving it", so the
-        # rule has to mean that: an author who added the missing section (a body edit) or replied is
-        # *not* closable, and "we could not read the thread" is not either. `stamp_salvage_age` fills
-        # `_salvage_touched` only for rows past the window, so the extra read is paid where it matters.
+        # The comment this rule posts says "sat here for 30 days without anyone replying", so the
+        # rule has to mean that: an author who replied is *not* closable, and "we could not read the
+        # thread" is not either. `stamp_salvage_age` fills `_salvage_touched` only for rows past the
+        # window, so the extra read is paid where it matters. `touched_since` records why a body edit
+        # alone no longer counts (2026-12-11: `updated_at` is written by our own label sweeps).
         if isinstance(age, (int, float)) and age > SALVAGE_LABEL_DAYS \
                 and issue.get("_salvage_touched") is False:
             return "salvage_expired"
@@ -263,7 +280,7 @@ def rule_for(issue: dict, *, now: datetime) -> str | None:
     if NEEDS_INFO_LABEL in labels:
         age = issue.get("_needs_info_label_age_days")
         # Same condition as the salvage window, and for the same reason: the comment promises the ask
-        # went unanswered, so an answer (or a body edit) after the label means it is no longer stale.
+        # went unanswered, so a reply after the label means it is no longer stale.
         if isinstance(age, (int, float)) and age > NEEDS_INFO_LABEL_DAYS \
                 and issue.get("_needs_info_touched") is False:
             return "needs_info_expired"
@@ -305,7 +322,10 @@ def plan(issues, *, now: datetime | None = None) -> dict:
                              "body": str(issue.get("body") or ""),
                              # Carried so `split_stale` can order the cap oldest-first without a
                              # second read; ignored by the other rules.
-                             "created_at": issue.get("created_at")})
+                             "created_at": issue.get("created_at"),
+                             # Carried for the same reason by `cap_windows`: the two window rules
+                             # share a budget and spend it on the oldest labels first.
+                             "label_age_days": issue.get(WINDOW_AGE_KEYS.get(name, ""))})
     by_rule = {name: sorted(rows, key=lambda r: r["number"]) for name, rows in closed.items() if rows}
     return {
         "examined": sum(1 for issue in issues if not issue.get("pull_request")),
@@ -313,6 +333,34 @@ def plan(issues, *, now: datetime | None = None) -> dict:
         "total": sum(len(rows) for rows in by_rule.values()),
         "kept_by_guard": kept_by_guard,
     }
+
+
+def cap_windows(result: dict, *, max_window: int = DEFAULT_MAX_WINDOW) -> dict:
+    """Spend at most `max_window` closures across the two label windows, oldest label first.
+
+    A cap, not a filter: rows it does not reach stay in the plan's `window_over_cap` list and are
+    printed, so "nothing was closed today" can never be confused with "nothing was due". The
+    argument is `DEFAULT_MAX_STALE`'s, applied to a queue whose arrivals are bulkier: `needs-info`
+    labels landed 87 at a time, so without this the day a batch crosses the window it closes in one
+    step — the failure mode being not "one wrong issue" but "eighty at once, nobody read them".
+    """
+    due = [row for name in WINDOW_RULES for row in (result["close"].get(name) or [])]
+    if len(due) <= max_window:
+        return result
+    oldest = sorted(due, key=lambda r: (-(r.get("label_age_days") or 0.0), r["number"]))
+    keep = {row["number"] for row in oldest[:max_window]}
+    updated = dict(result)
+    updated["close"] = dict(result["close"])
+    for name in WINDOW_RULES:
+        rows = [row for row in (result["close"].get(name) or []) if row["number"] in keep]
+        if rows:
+            updated["close"][name] = rows
+        else:
+            updated["close"].pop(name, None)
+    updated["window_over_cap"] = oldest[max_window:]
+    updated["max_window"] = max_window
+    updated["total"] = sum(len(rows) for rows in updated["close"].values())
+    return updated
 
 
 def format_plan(result: dict) -> str:
@@ -353,8 +401,8 @@ def format_plan(result: dict) -> str:
         lines += ["", f"needs-salvage 窗口（标签时间戳，{SALVAGE_LABEL_DAYS} 天）  "
                        f"候选 {salvage['candidates']} 条 → 读到标签时间 {salvage['measured']} 条 / "
                        f"读不到 {salvage['unmeasured']} 条 / 超上限未读 {salvage['over_cap']} 条"
-                       f" / 标签后有人动过 {salvage.get('touched', 0)} 条"
-                       "  — 读不到或动过的一律不关"]
+                       f" / 标签后有人回复 {salvage.get('touched', 0)} 条"
+                       "  — 读不到或有人回复的一律不关"]
         overdue = result["close"].get("salvage_expired") or []
         if overdue:
             lines += [f"  窗口已过、可关  ({len(overdue)})",
@@ -367,11 +415,16 @@ def format_plan(result: dict) -> str:
         lines += ["", f"needs-info 窗口（标签时间戳，{NEEDS_INFO_LABEL_DAYS} 天）  "
                        f"候选 {needs_info['candidates']} 条 → 读到标签时间 {needs_info['measured']} 条 / "
                        f"读不到 {needs_info['unmeasured']} 条 / 超上限未读 {needs_info['over_cap']} 条"
-                       f" / 标签后有人动过 {needs_info.get('touched', 0)} 条"
-                       "  — 读不到或动过的一律不关",
+                       f" / 标签后有人回复 {needs_info.get('touched', 0)} 条"
+                       "  — 读不到或有人回复的一律不关",
                   *([f"  窗口已过、可关  ({len(rows)})"] +
                     [f"  {('#' + str(r['number'])):>6}  {r['title'][:78]}" for r in rows]
                     if rows else ["  没有窗口已过的：标签都还在 30 天内，或时间读不到"])]
+    if result.get("window_over_cap"):
+        skipped = result["window_over_cap"]
+        lines += ["", f"窗口已过，但这次被 --max-window {result.get('max_window')} 跳过  ({len(skipped)})"
+                       "  — 两个窗口共用一个预算，按标签从老到新排名，剩下的下次再关",
+                  *[f"  {('#' + str(r['number'])):>6}  {r['title'][:78]}" for r in skipped]]
     if result.get("unverified"):
         lines += ["", f"标签挂着但没有人类答复  ({len(result['unverified'])})  — 不能关："
                       "关了就是关掉一个没人答的问题",
@@ -549,18 +602,29 @@ def label_age(number: int, *, label: str, reader=None) -> float | None:
 
 
 def touched_since(issue: dict, applied: datetime, *, reader=None) -> bool | None:
-    """Did anyone change this issue after the label went on? True / False / None (read failed).
+    """Did a **person reply** after the label went on? True / False / None (read failed).
 
     Both clocks close an issue because *nothing happened*: the salvage window's own comment promises
-    "nobody improved it", and the `needs-info` one promises the ask went unanswered. Until 2026-12-09
+    "nobody replied", and the `needs-info` one promises the ask went unanswered. Until 2026-12-09
     neither checked — they only looked at the label's age — so an author who added the missing
-    `## Root Cause` (a body edit, which does not re-trigger `intake-auto-review`) or who replied in a
-    comment would still be closed on day 31, with a comment asserting nobody had touched it.
+    `## Root Cause` or who replied in a comment would still be closed on day 31, with a comment
+    asserting nobody had touched it.
 
-    Two signals, both cheap: the issue's own `updated_at` (a body edit or a label change bumps it)
-    and any non-bot comment after `applied`. The two-minute slack on `updated_at` exists because
-    applying the label itself bumps the field, and that write can land a moment after the event's
-    timestamp. None (a failed thread read) is **not** "untouched".
+    **`updated_at` is not evidence, and was removed on 2026-12-11 after it was measured.** The 12-09
+    version of this function also treated an `updated_at` more than two minutes past the label as an
+    edit. Rehearsing the first `needs-info` expiry found that this reads *our own automation*, not
+    the reporter: at 2026-12-11T00:54–00:56Z a bulk label write touched **135 of 135** open
+    `needs-info` issues, two minutes apart per issue, and left **no timeline event at all** (a write
+    that changes nothing still bumps `updated_at`). The plan reported "标签后有人动过 87" on the day
+    the first batch came due — which reads like 87 reporters answering, and was 87 silent label
+    writes. With that signal in place the window could never fire: measured on the same data, the
+    `needs-info` rule would have closed **0** on 12-13, 12-21 and 12-28, forever.
+
+    The cost of dropping it: a body edit that no comment accompanies no longer blocks closing. That
+    is the safe direction — the receipt posted with the close says how to reopen, and a wrong
+    closure is visible and reversible, while a clock that never fires is neither. A non-bot comment
+    after the label is the signal that the reporter actually answered. `None` (a failed thread read)
+    is **not** "untouched".
     """
     comments = (_thread_comments if reader is None else reader)(int(issue["number"]))
     if comments is None:
@@ -573,11 +637,7 @@ def touched_since(issue: dict, applied: datetime, *, reader=None) -> bool | None
             return None
         if when > applied:
             return True
-    updated = _parse(issue.get("updated_at"))
-    if updated is None:
-        # No parseable `updated_at` is not evidence of an edit; the comments already answered.
-        return False
-    return (updated - applied) > timedelta(minutes=2)
+    return False
 
 
 def salvage_label_age(number: int, *, reader=None) -> float | None:
@@ -836,6 +896,9 @@ def main(argv=None) -> int:
     parser.add_argument("--max-reads", type=_non_negative, default=DEFAULT_MAX_READS, metavar="N",
                         help="at most N thread reads per run, oldest candidates first "
                              f"(default {DEFAULT_MAX_READS}; the rest are reported as unread)")
+    parser.add_argument("--max-window", type=_non_negative, default=DEFAULT_MAX_WINDOW, metavar="N",
+                        help="at most N closures per run across the two label windows, oldest label "
+                             f"first (default {DEFAULT_MAX_WINDOW}; the rest are reported as skipped)")
     args = parser.parse_args(argv)
 
     try:
@@ -863,6 +926,9 @@ def main(argv=None) -> int:
     result = plan(issues)
     result["salvage"] = salvage
     result["needs_info"] = needs_info
+    # Before the two verify steps, which only remove rows: a budget spent here cannot be un-spent
+    # by them, and `cap_windows` keeps `total` consistent for both callers.
+    result = cap_windows(result, max_window=args.max_window)
     if args.jsonl:
         # Offline: no thread reads at all. A `stale_question` candidate is therefore *unreadable*
         # rather than closable — printing it as closable would be a claim this run did not check.
