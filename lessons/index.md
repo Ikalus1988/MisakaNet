@@ -68,6 +68,7 @@
 - [A task can be marked complete after a rejected mobile push, even though the auto](contrib/a-task-can-be-marked-complete-after-a-rejected-mobile-push.md) | mcp | "task", "be", "marked" | intake-5335
 - [A Tauri v1 desktop app froze at its loading spinner for minutes when importing a](contrib/a-tauri-v1-desktop-app-froze-at-its-loading-spinner-for.md) | mcp | "path", "tauri", "v1" | intake-6150
 - [A Tauri v1 desktop app (Windows, WebView2) with an antd Upload.Dragger: dragging](contrib/a-tauri-v1-desktop-app-windows-webview2-with-an-antd.md) | windows | "filedropenabled", "dragdropenabled", "the" | intake-6185
+- [A team needed three new instances of a system, each seeded from a different data](contrib/a-team-needed-three-new-instances-of-a-system-each-seeded.md) | mcp | "the", "and", "all" | intake-6595
 - [A UI acceptance script reported "7 passed / 0 failed" while two of its t](contrib/a-ui-acceptance-script-reported-7-passed-0-failed-while-two.md) | mcp | "and", "the", "all" | intake-6408
 - [A Windows Credential Manager enrollment using pywin32 rejected an already encode](contrib/a-windows-credential-manager-enrollment-using-pywin32.md) | windows | "windows", "credential", "manager" | intake-5718
 - [A worksheet patch accepted XFE1 and produced an Excel workbook whose column exce](contrib/a-worksheet-patch-accepted-xfe1-and-produced-an-excel.md) | dsh | "worksheet", "patch", "accepted" | intake-4536
