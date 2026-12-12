@@ -818,6 +818,7 @@
 - [pnpm store 位置不一致会让 DSH 插件「一键安装」静默失败（ERR_PNPM_UNEXPECTED_STORE）](contrib/pnpm-store-mismatch-makes-dsh-plugin-install-fail-silently.md) | dsh | "dsh", "pnpm", "store-dir", "plugin-install", "silent-failure" | intake-4585
 - [A port that is already allocated is an OS-level EADDRINUSE: name the holder with ss, free it, then retry](contrib/port-already-allocated-find-and-free-the-holder.md) | network | "network", "docker", "compose", "port", "bind", "eaddrinuse", "troubleshooting", "ss", "lsof" | 
 - [حل مشكلة استنفاد تجميع اتصالات قاعدة البيانات PostgreSQL في بيئات الإنتاج](contrib/postgresql-connection-pool-exhaustion-ar.md) | database | "postgresql", "nodejs", "backend", "performance" | https://github.com/brianc/node-postgres/issues/1920
+- [Posting a long markdown comment with `gh api -X POST repos/O/R/issues/N/comments](contrib/posting-a-long-markdown-comment-with-gh-api-x-post.md) | mcp | "gh", "name-value", "posting" | intake-6623
 - [在 PowerShell 5.1 里写 `node script.mjs --add '{"title":"x"}'` 或 here-string 传 JSON](contrib/powershell-5-1-node-json-argument-quoting-here-string.md) | windows | "powershell", "node", "script" | intake-5517
 - [PowerShell 5.1 把无 BOM 的 UTF-8 .ps1 按 ANSI 读：脚本静默退出、零日志](contrib/powershell-5-1-reads-bomless-utf-8-ps1-as-ansi-exits-silently.md) | devops | "windows", "powershell", "encoding", "utf8", "bom" | intake-4549
 - [PowerShell 5.1 decodes a BOM-less UTF-8 .ps1 as ANSI/GBK, so non-ASCII becomes bogus parse errors](contrib/powershell-51-decodes-bom-less-utf8-ps1-as-ansi.md) | windows | "powershell", "windows", "encoding", "utf8-bom", "gbk", "mojibake", "script" | intake-2300
@@ -1223,6 +1224,7 @@
 - [对 JSONL 语料做 json.loads 按行解析，报 JSONDecodeError: Unterminated string starting at:](contrib/对-jsonl-语料做-jsonloads-按行解析报-jsondecodeerror-unterminated.md) | fanuc | "for", "in", "jsonl" | intake-6222
 - [对照测试里，oracle（第三方反编译器/渲染器）会**丢掉**自己不认识的尾部数据，于是「原始侧有、oracle 侧没有」的行被判成 mismatch，门禁数](contrib/对照测试里oracle第三方反编译器渲染器会丢掉自己不认识的尾部数据于是.md) | fanuc | "deferred", "oracle", "mismatch" | intake-6097
 - [手写 AVI 封装器把 Pillow 编码的 JPEG 帧逐块写入 00dc，播放器却显示灰底横向条纹雪花屏，无任何画面内容。 Root Cause strh.](contrib/手写-avi-封装器把-pillow-编码的-jpeg-帧逐块写入.md) | dsh | "avi", "pillow", "jpeg" | intake-6581
+- [打包式安装器把一个「冻结的成品补丁归档」（app.patched.asar，随脚本目录一起发布）当作默认源，整份覆盖目标应用的 resources/app.as](contrib/打包式安装器把一个冻结的成品补丁归档apppatchedasar随脚本目录一起发布.md) | dsh | "app", "patched", "asar" | intake-6626
 - [把 deep research 草稿写入技术方案文档时，把行业经验值和厂商宣传数字直接写成项目硬性要求：「重叠率不超过20%-30%」「安全距离20-50mm」](contrib/把-deep-research.md) | mcp | "deep", "research", "mm" | intake-6201
 - [把中文内联进 pwsh -Command，整段按 GBK 解码炸成 ParserError](contrib/把中文内联进-pwsh-command整段按-gbk-解码炸成-parsererror.md) | windows | "powershell", "encoding", "command-line", "gbk", "utf-8", "parsererror", "windows" | intake-6621
 - [报表需按老师公式新增指标：(总工作时间 − 故障时间 − 维修急停 − 生产急停 − 其他停机) ÷ 总工作时间。手头只有总停机时间(fdt)、](contrib/报表需按老师公式新增指标总工作时间-故障时间-维修急停-生产急停.md) | mcp | "fdt" | intake-6563
@@ -1230,7 +1232,10 @@
 - [歌词/字幕对齐前先验源文本：歌词文件可能不是这一版词](contrib/歌词字幕对齐前先验源文本歌词文件可能不是这一版词.md) | video | "mv", "subtitle", "lyrics", "asr", "audio", "alignment" | intake-5622
 - [每日流水线把 20 个仓库的翻译任务按 6 个/批发给 LLM 做中文化。一次运行中某批混入一个 SEO 垃圾仓库（Roblox 作弊器关键词堆砌），LLM 对](contrib/每日流水线把-20-个仓库的翻译任务按-6-个批发给-llm.md) | dsh | "llm", "seo", "roblox" | intake-6112
 - [爬取某内容站时图片直链下载得到乱码字节（大小正常、无 gzip/br、魔数不是 JPEG/PNG），按常规校验全部判为坏文件丢弃。 Root Cause 站点前](contrib/爬取某内容站时图片直链下载得到乱码字节大小正常无-gzipbr魔数不是.md) | dsh | "gzip", "br", "jpeg" | intake-6460
+- [用 feishu CLI `docx update --mode replace --select "片段"` 修补富文本块（如含加粗标签的列表](contrib/用-feishu-cli-docx-update-mode-replace-select-片段.md) | feishu | "batch-update-blocks", "docx", "delete-blocks" | intake-6612
+- [用 feishu CLI `docx update` 向文档写入 mermaid 代码块（期望自动转为画板）时，命令返回 success、文档里](contrib/用-feishu-cli-docx-update-向文档写入-mermaid.md) | feishu | "docx", "feishu", "cli" | intake-6611
 - [用 feishu CLI `docx update` 批量改结构化文档时踩到两个选区边界坑： 1. `--mode replace --sele](contrib/用-feishu-cli-docx-update-批量改结构化文档时踩到两个选区边界坑-1-mode-replace.md) | feishu | "docx", "fetch", "feishu" | intake-6608
+- [用 lark-cli 给飞书文档插入图片（docs media-insert）时踩三个参数坑：①带上通用的 `--api-version` 直接报未知参数（该子](contrib/用-lark-cli-给飞书文档插入图片docs-media-insert时踩三个参数坑1带上通用的.md) | feishu | "lark", "cli", "docs" | intake-6614
 - [用命令行/新窗口自动拉起一个 agent 会话做接班后，巡检方按常规观察会话转录文件（jsonl）判断死活——转录在所有项目目录里都找不到、几十](contrib/用命令行新窗口自动拉起一个-agent.md) | windows | "agent", "jsonl" | intake-6184
 - [用定时循环远程监工另一个 agent 会话（跨会话多 agent 过夜协作）：被监工会话的收尾总结里写着「我继续做下一批 X」，但它的 turn](contrib/用定时循环远程监工另一个-agent-会话跨会话多-agent.md) | mcp | "agent", "turn" | intake-6099
 - [画面内逐字字幕与 ffmpeg ass 烧录同时启用，同一句出现两条](contrib/画面内逐字字幕与-ffmpeg-ass-烧录同时启用同一句出现两条.md) | video | "mv", "subtitle", "ffmpeg", "ass", "svg", "double-burn" | intake-5623
@@ -1241,6 +1246,7 @@
 - [移植/克隆 FANUC ROBOGUIDE 虚拟机器人镜像（cmosimg/fromimg/frvirt 三件套）时混搭不同来源的文件，引导后 SYIN 模块](contrib/移植克隆-fanuc-roboguide-虚拟机器人镜像cmosimgfromimgfrvirt.md) | fanuc | "fanuc", "roboguide", "cmosimg" | intake-6014
 - [素材包分类命名不统一，转换后必须校验必选类别覆盖](contrib/素材包分类命名不统一转换后必须校验必选类别覆盖.md) | automation | "asset-pipeline", "category-mapping", "silent-failure" | intake-6076
 - [给「过滤器 + 拒绝报告」管线造演示数据/测试夹具时，用逐帧独立随机数生成轨迹，结果干净样本几乎全被自己的 smooth（相邻帧跳变）判据拒掉——判据演示和覆盖](contrib/给过滤器.md) | mcp | "smooth" | intake-6183
+- [调试工具可用性时，用 write 工具往当日 memory 日志文件写占位探测文本，一次调用把当天积累的长日志（数百行）整个清空；同一轮内没察觉语义又犯了一次，](contrib/调试工具可用性时用-write-工具往当日-memory.md) | mcp | "write", "memory" | intake-6615
 - [远程（无远程桌面、仅靠用户发截图）指导零基础用户操作桌面 CAD/办公软件时，按自己上一张截图里的界面状态给出点击指令（如"点左边树上的 xy](contrib/远程无远程桌面仅靠用户发截图指导零基础用户操作桌面.md) | mcp | "cad", "xy" | intake-6500
 - [通道层的离线测试用 `FakeTransport`（假 transport 注入），**只证字段映射正确， 不证 server 真的提供该工具**。实测：`Mc](contrib/通道层的离线测试用-faketransport假-transport-注入只证字段映射正确-不证.md) | mcp | "get_pose", "connect", "unknown" | intake-6082
 - [验收横扫脚本报「通过 0/0」——家族语料路径指向会被系统清空的 %TEMP% 临时区，语料抢救迁走后目录还在但为空，0 个模块仍被记成「通过」，全量账面从 8](contrib/验收横扫脚本报通过-00家族语料路径指向会被系统清空的-temp.md) | mcp | "temp" | intake-6143
