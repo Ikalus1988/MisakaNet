@@ -13,13 +13,7 @@ All notable changes to the Misaka Network project are documented here.
 ### Features
 
 * **lessons:** intake batch 2026-12-10 ([#6567](https://github.com/Ikalus1988/MisakaNet/issues/6567)) ([ea60f11](https://github.com/Ikalus1988/MisakaNet/commit/ea60f116c2b281c36b33af2c97213ee9176f1480))
-* **lessons:** intake batch 2026-12-10 ([#6572](https://github.com/Ikalus1988/MisakaNet/issues/6572)) ([588a1b4](https://github.com/Ikalus1988/MisakaNet/commit/588a1b46a10dccea4fb98c67f1fdcf39e3ef2e75))
-* **lessons:** intake batch 2026-12-10 ([#6577](https://github.com/Ikalus1988/MisakaNet/issues/6577)) ([0b98596](https://github.com/Ikalus1988/MisakaNet/commit/0b98596561d852ad82b672e4f02d6fff42255ac4))
-* **lessons:** intake batch 2026-12-10 ([#6583](https://github.com/Ikalus1988/MisakaNet/issues/6583)) ([178f199](https://github.com/Ikalus1988/MisakaNet/commit/178f1995fca0fde75d6542dee2449242c67b9dc0))
-* **lessons:** intake batch 2026-12-10 ([#6590](https://github.com/Ikalus1988/MisakaNet/issues/6590)) ([dcb649b](https://github.com/Ikalus1988/MisakaNet/commit/dcb649befddd44d25d5c3314f284cee96517756e))
 * **lessons:** intake batch 2026-12-11 ([#6598](https://github.com/Ikalus1988/MisakaNet/issues/6598)) ([7d56455](https://github.com/Ikalus1988/MisakaNet/commit/7d56455061f66a350c4a3aa4d4f378708f9edee0))
-* **lessons:** intake batch 2026-12-11 ([#6604](https://github.com/Ikalus1988/MisakaNet/issues/6604)) ([5e3d8b3](https://github.com/Ikalus1988/MisakaNet/commit/5e3d8b3bbee56595bea8ebafa389676e75466409))
-* **lessons:** intake batch 2026-12-11 ([#6609](https://github.com/Ikalus1988/MisakaNet/issues/6609)) ([9079773](https://github.com/Ikalus1988/MisakaNet/commit/90797736e8ab12ced294242ba22577625012a171))
 * **lessons:** intake batch 2026-12-12 ([#6628](https://github.com/Ikalus1988/MisakaNet/issues/6628)) ([8bb667f](https://github.com/Ikalus1988/MisakaNet/commit/8bb667fb7e0acd5a1ae68164f2e0edb1e341c5b4))
 * **lessons:** publish [#6579](https://github.com/Ikalus1988/MisakaNet/issues/6579) and [#6580](https://github.com/Ikalus1988/MisakaNet/issues/6580) — rebuilt on main, on a branch the automation does not own ([#6607](https://github.com/Ikalus1988/MisakaNet/issues/6607)) ([5c5e431](https://github.com/Ikalus1988/MisakaNet/commit/5c5e4319c48581f17c7b4e460ea2a71a3b047d43))
 * **lessons:** publish the five lesson submissions waiting in pending-review ([#6618](https://github.com/Ikalus1988/MisakaNet/issues/6618)-[#6622](https://github.com/Ikalus1988/MisakaNet/issues/6622)) ([#6627](https://github.com/Ikalus1988/MisakaNet/issues/6627)) ([026dbb9](https://github.com/Ikalus1988/MisakaNet/commit/026dbb97950cfe87d765101bba51bd2ced9ff2e8))
