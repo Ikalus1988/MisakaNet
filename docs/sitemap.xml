@@ -3,11 +3,11 @@
   <url><loc>https://misakanet.org/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
   <url><loc>https://misakanet.org/search/</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
   <url><loc>https://misakanet.org/dataset/</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://misakanet.org/topics/</loc><lastmod>2026-12-11</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://misakanet.org/topics/</loc><lastmod>2026-12-12</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/security/</loc><lastmod>2026-10-25</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/testing/</loc><lastmod>2026-11-17</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/api/</loc><lastmod>2026-11-22</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://misakanet.org/topics/devops/</loc><lastmod>2026-12-09</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://misakanet.org/topics/devops/</loc><lastmod>2026-12-12</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/agent-network/</loc><lastmod>2026-06-05</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/dsh/</loc><lastmod>2026-12-10</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/fanuc/</loc><lastmod>2026-12-08</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
@@ -18,7 +18,7 @@
   <url><loc>https://misakanet.org/topics/cloudflare-worker/</loc><lastmod>2026-10-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/ruby/</loc><lastmod>2026-07-28</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/ci/</loc><lastmod>2026-10-27</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://misakanet.org/topics/windows/</loc><lastmod>2026-12-11</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://misakanet.org/topics/windows/</loc><lastmod>2026-12-12</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/docker/</loc><lastmod>2026-11-18</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/search/</loc><lastmod>2026-10-25</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/network/</loc><lastmod>2026-11-22</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
@@ -52,14 +52,14 @@
   <url><loc>https://misakanet.org/topics/crypto-ops/</loc><lastmod>2026-10-02</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/openclaw/</loc><lastmod>2026-08-29</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/backend/</loc><lastmod>2026-09-12</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://misakanet.org/topics/wsl/</loc><lastmod>2026-12-09</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://misakanet.org/topics/wsl/</loc><lastmod>2026-12-12</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/web3/</loc><lastmod>2026-07-20</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/dco/</loc><lastmod>2026-11-16</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://misakanet.org/topics/github-token/</loc><lastmod>2026-12-11</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://misakanet.org/topics/github-token/</loc><lastmod>2026-12-12</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/pip-timeout/</loc><lastmod>2026-12-09</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/feishu-mcp/</loc><lastmod>2026-11-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/mcp-setup/</loc><lastmod>2026-10-31</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://misakanet.org/topics/windows-encoding/</loc><lastmod>2026-12-09</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://misakanet.org/topics/windows-encoding/</loc><lastmod>2026-12-12</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/lessons/a-security-fix-that-turns-tests-red-is-the-fix-working-rewrite-the-test-that-enc/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/agentcap-registry-secret-safe-validation-failure-in-capability-metadata/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/an-allowlist-that-rejects-real-data-is-worse-than-no-validation-test-the-rule-ag/</loc><lastmod>2026-09-25</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -1225,6 +1225,7 @@
   <url><loc>https://misakanet.org/lessons/症状-在-powershell-里用-yt-dlp-bilisearch5关键词-print-titles-抓搜索结果标题里的中/</loc><lastmod>2026-11-16</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/windows-上-flutter-build-apk-release-反复失败两种错误先后出现只修一个不够-症状一构建在-1-秒内失败/</loc><lastmod>2026-12-05</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/windows-上-python-subprocessrunbash-enve-调-bash-脚本时脚本里-rgx-binlib/</loc><lastmod>2026-12-05</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/windows-大目录复制删除前没查-junctioncopy-item-跟进去删目录只删链接/</loc><lastmod>2026-12-12</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/用-winrt-ocr-读小位图字体的界面工业-hmi-示教器软键行这类-812-px-的点阵字时会出现很怪的部分读得出部分读不出同/</loc><lastmod>2026-11-21</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/用-wmi-脱离父子关系的守卫进程仍会随宿主退出被杀别指望等宿主死了再干活/</loc><lastmod>2026-11-08</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/wmi-拉起的进程工作目录是-system32pnpm-报-err-pnpm-no-pkg-manifest/</loc><lastmod>2026-11-08</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -1252,18 +1253,22 @@
   <url><loc>https://misakanet.org/lessons/一条既有经验硬杀-roboguide-虚拟控制器后引导楔死恢复把-workcell-的-robotinit-目录改名挂起被套用到同症状现场后反而加重把/</loc><lastmod>2026-12-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/为用户构建个人文档总目录绩效素材清单时按标题主题线索把两份同主题文档主题名与用户实际工作高度相似owner-元数据也不是路人账号判定为用户名下作品收/</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/会话内-mcp-检索工具加载失败toolsearch-连续空返回时改用命令行直连-mcp-端点的-json-rpc-toolscall/</loc><lastmod>2026-12-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/兼容性检查传了猜的目标版本整片插件全报不兼容全是假警报/</loc><lastmod>2026-12-12</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/写一个本地-dsh-host-插件bundle-含-cordispatchyml-与-indexjsplugin-manager-install-b/</loc><lastmod>2026-12-05</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/同为-m-900ib330l-的数据可能来自不同工具坐标实例族-def-链g13x-族零位-tcp-24352445-0-1250/</loc><lastmod>2026-12-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/同画布尺寸的角色动画包脚底落点仍需逐包实测/</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/在-dshdeepseek-harness桌面版正在运行时从该会话内执行应用自带-cli-dsh-plugin-profile-desktop-ad/</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/在-windows-git-bashmsysc-locale下运行含中文正则的-bash-文本管线时全面失效1-awk-里-这种含单个非/</loc><lastmod>2026-12-07</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/在受限权限环境做-threejs-场景的离屏截图验证时-screenshot-一次性模式只输出黑屏或背景色webgl-合成发/</loc><lastmod>2026-12-02</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/备份文件放进被体检的目录健康检查把它判成安装残骸/</loc><lastmod>2026-12-12</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/多-agent-会话协同里监工主会话给工作会话派活时顺手授权了一个外发协作写动作关闭既有-pr工作会话执行时被权限系统策略性拒绝/</loc><lastmod>2026-12-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/多进程共用同一临时-python-包目录会-import-到半截文件/</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/字符串-replace-没命中时静默返回原串配合改完回显会骗过自己/</loc><lastmod>2026-12-12</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/对-jsonl-语料做-jsonloads-按行解析报-jsondecodeerror-unterminated-string-starting-at/</loc><lastmod>2026-12-05</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/对照测试里oracle第三方反编译器渲染器会丢掉自己不认识的尾部数据于是原始侧有oracle-侧没有的行被判成-mismatch门禁数/</loc><lastmod>2026-12-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/手写-avi-封装器把-pillow-编码的-jpeg-帧逐块写入-00dc播放器却显示灰底横向条纹雪花屏无任何画面内容-root-cause-strh/</loc><lastmod>2026-12-10</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/把-deep-research-草稿写入技术方案文档时把行业经验值和厂商宣传数字直接写成项目硬性要求重叠率不超过20-30安全距离20-50mm/</loc><lastmod>2026-12-05</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/把中文内联进-pwsh-command整段按-gbk-解码炸成-parsererror/</loc><lastmod>2026-12-12</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/报表需按老师公式新增指标总工作时间-故障时间-维修急停-生产急停-其他停机-总工作时间手头只有总停机时间fdt/</loc><lastmod>2026-12-10</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/本地要跑通一个目标技术栈是-mysql-的应用spring-boot-mybatis-plus但本机-mysql-root-密码未知项目里也没有凭据/</loc><lastmod>2026-12-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/歌词字幕对齐前先验源文本歌词文件可能不是这一版词/</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>

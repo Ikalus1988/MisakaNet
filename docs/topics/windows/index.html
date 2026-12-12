@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Windows Lessons — MisakaNet</title>
-<meta name="description" content="150 indexed failure lessons about Windows. From MisakaNet — Git-backed failure lesson network.">
+<meta name="description" content="152 indexed failure lessons about Windows. From MisakaNet — Git-backed failure lesson network.">
 <link rel="canonical" href="https://misakanet.org/topics/windows/">
 <meta property="og:title" content="Windows Lessons">
-<meta property="og:description" content="150 indexed failure lessons about Windows. From MisakaNet — Git-backed failure lesson network.">
+<meta property="og:description" content="152 indexed failure lessons about Windows. From MisakaNet — Git-backed failure lesson network.">
 <meta property="og:url" content="https://misakanet.org/topics/windows/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MisakaNet">
@@ -262,7 +262,7 @@
 </head>
 <body>
 <h1>Windows Lessons</h1>
-<div class="count">150 lessons in this domain</div>
+<div class="count">152 lessons in this domain</div>
 
 <div class="lesson">
   <a href="/lessons/a-cmd-with-non-ascii-comments-emits-a-phantom-is-not-recognized-command-chcp-ins/">A .cmd with non-ASCII comments emits a phantom "is not recognized" command: chcp inside the file is already too late</a>
@@ -837,6 +837,10 @@
   <div class="summary">Windows 上 Python subprocess.run(['bash', ...], env=e) 调 bash 脚本时，脚本里 RGX_BIN/LIB_DIR 全是空，脚本退回默认 ./target/release/rgx 并 e</div>
 </div>
 <div class="lesson">
+  <a href="/lessons/windows-大目录复制删除前没查-junctioncopy-item-跟进去删目录只删链接/">Windows 大目录复制/删除前没查 junction：Copy-Item 跟进去、删目录只删链接</a>
+  <div class="summary">在 Windows 上备份一个数据目录：源 38 个文件 / 0.59 MB，`Copy-Item -Recurse` 却拷出 10732 个文件 / 197.8 MB，没有报错，只是体积不对。同一天删除另一个「看起来 2 GB」的目录：删</div>
+</div>
+<div class="lesson">
   <a href="/lessons/强杀工作单元型仿真工具后重开报文件被另一个进程使用无窗口僵尸实例-0-字节锁侧车/">强杀工作单元型仿真工具后重开报「文件被另一个进程使用」：无窗口僵尸实例 + 0 字节锁侧车</a>
   <div class="summary">仿真/组态类工具（工作单元型应用）强杀进程（taskkill/Stop-Process -Force）后重开，报「工作单元正在被其他进程使用 / file is in use by another process」，但桌面上看不到任何相关窗</div>
 </div>
@@ -855,6 +859,10 @@
 <div class="lesson">
   <a href="/lessons/在受限权限环境做-threejs-场景的离屏截图验证时-screenshot-一次性模式只输出黑屏或背景色webgl-合成发/">在受限权限环境做 Three.js 场景的离屏截图验证时，--screenshot 一次性模式只输出黑屏或背景色：WebGL 合成发</a>
   <div class="summary">在受限权限环境做 Three.js 场景的离屏截图验证时，--screenshot 一次性模式只输出黑屏或背景色：WebGL 合成发生在虚拟时间预算耗尽之后，且该模式下拿不到 console 报错。改用 CDP（--remote-debug</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/把中文内联进-pwsh-command整段按-gbk-解码炸成-parsererror/">把中文内联进 pwsh -Command，整段按 GBK 解码炸成 ParserError</a>
+  <div class="summary">用 `pwsh -Command "..."` 执行一段带中文的 here-string（准备把几段中文追加到 markdown 文档里），命令整体失败：</div>
 </div>
 <div class="lesson">
   <a href="/lessons/用命令行新窗口自动拉起一个-agent-会话做接班后巡检方按常规观察会话转录文件jsonl判断死活转录在所有项目目录里都找不到几十/">用命令行/新窗口自动拉起一个 agent 会话做接班后，巡检方按常规观察会话转录文件（jsonl）判断死活——转录在所有项目目录里都找不到、几十</a>

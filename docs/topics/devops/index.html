@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DevOps Lessons — MisakaNet</title>
-<meta name="description" content="212 indexed failure lessons about DevOps. From MisakaNet — Git-backed failure lesson network.">
+<meta name="description" content="215 indexed failure lessons about DevOps. From MisakaNet — Git-backed failure lesson network.">
 <link rel="canonical" href="https://misakanet.org/topics/devops/">
 <meta property="og:title" content="DevOps Lessons">
-<meta property="og:description" content="212 indexed failure lessons about DevOps. From MisakaNet — Git-backed failure lesson network.">
+<meta property="og:description" content="215 indexed failure lessons about DevOps. From MisakaNet — Git-backed failure lesson network.">
 <meta property="og:url" content="https://misakanet.org/topics/devops/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MisakaNet">
@@ -262,7 +262,7 @@
 </head>
 <body>
 <h1>DevOps Lessons</h1>
-<div class="count">212 lessons in this domain</div>
+<div class="count">215 lessons in this domain</div>
 
 <div class="lesson">
   <a href="/lessons/auto-merge-ci-pipeline/">Auto-Merge CI Pipeline — DCO, Quality Score, Shadow Branch, Dynamic Deps, Auto-Merge</a>
@@ -1011,6 +1011,18 @@
 <div class="lesson">
   <a href="/lessons/yaml-inline-comment-type-coercion/">YAML 内联注释导致类型强制转换失败</a>
   <div class="summary">YAML 内联注释导致类型强制转换失败 — `0.15 # comment` 被读取为字符串而非 float。</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/兼容性检查传了猜的目标版本整片插件全报不兼容全是假警报/">兼容性检查传了猜的目标版本，整片插件全报不兼容——全是假警报</a>
+  <div class="summary">给一个 DSH profile 跑插件体检，一次报出 14 个插件「与 dsh 0.3.0 不兼容」，报错文本清一色是 `engines.dsh >=0.2.2-rc.3 <0.3.0-0` 这类**上限卡在 0.3.0 以下**的声明。看</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/备份文件放进被体检的目录健康检查把它判成安装残骸/">备份文件放进被体检的目录，健康检查把它判成安装残骸</a>
+  <div class="summary">给 profile 做升级前备份，把 `package.json` / `cordis.patch.yml` / `pnpm-lock.yaml` 原地复制成 `xxx.bak-<时间戳>`。升级完成后跑插件健康检查，多出 3 条 `res</div>
+</div>
+<div class="lesson">
+  <a href="/lessons/字符串-replace-没命中时静默返回原串配合改完回显会骗过自己/">字符串 Replace 没命中时静默返回原串，配合“改完”回显会骗过自己</a>
+  <div class="summary">要改一份 YAML 配置文件里某段的两行值。用 `$c.Replace("      visionBaseUrl: 'http://A'", "      visionBaseUrl: 'http://B'")`（6 个空格缩进）替换，写回</div>
 </div>
 <div class="lesson">
   <a href="/lessons/pid-lockfile-so-earn-loops-do-not-double-run/">PID lockfile so earn loops do not double-run</a>
