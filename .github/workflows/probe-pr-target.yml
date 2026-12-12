@@ -1,0 +1,43 @@
+name: Probe Pull Request Target
+
+# Diagnostic only (#6192). Every workflow that declares `pull_request_target` has been
+# startup-failing since 2026-12-03T02:24Z — 418 runs on 2026-12-12 alone, 100% of them, newest
+# 03:58Z — while the three repository settings REST can read are all normal
+# (`allowed_actions: all`, default workflow permissions `write`, repo public / not archived / not a
+# fork) and no workflow file changed between the last success and the first failure.
+#
+# This file separates the two explanations that are left:
+#   * if it *also* startup-fails, the `pull_request_target` event is broken for this repository and
+#     the content of the six files is irrelevant;
+#   * if it runs, the fault is in something the six share that no static reader can see.
+#
+# `workflow_dispatch` is the control: same file, same commit, different trigger path.
+# Remove this workflow once the answer is written down in #6192.
+on:
+  pull_request_target:
+    types: [labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: probe-pr-target-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    # Only the label that asks for it. An ungated probe would add a run to every pull-request event,
+    # and this repository already spends ~400 of those a day on this same failure.
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'probe-pr-target'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Report what the event carries
+        run: |
+          echo "event=$GITHUB_EVENT_NAME"
+          echo "action=${{ github.event.action }}"
+          echo "number=${{ github.event.pull_request.number }}"
+          echo "head=${{ github.event.pull_request.head.sha }}"
+          echo "base=${{ github.event.pull_request.base.sha }}"
+          echo "**The probe started.** event=\`$GITHUB_EVENT_NAME\`" >> "$GITHUB_STEP_SUMMARY"
