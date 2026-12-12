@@ -27251,6 +27251,38 @@
     "contributor": ""
   },
   {
+    "id": "powershell-variable-names-are-case-insensitive-p-and-p-are",
+    "title": "PowerShell variable names are case-insensitive: $P and $p are one variable, and a loop assignment silently overwrites…",
+    "domain": "windows",
+    "tags": [
+      "powershell",
+      "variable",
+      "case-insensitive",
+      "scope",
+      "strictmode"
+    ],
+    "summary": "A validation script stored a directory in $P, then iterated over file names and joined each one onto it:",
+    "preview": "## Problem\n\nA validation script stored a directory in $P, then iterated over file names and joined each one onto it:\n\n```powershell\n# (the first line of this snippet was lost when this issue body was stored; the rest is verbatim)\n  $p = Join-Path $P $f\n  (Get-FileHash $p).Hash\n}\n```\n\nThe second iteration failed with `Could not find a part of the path \"<PATH>\"`. The joined path grows by one segment per iteration. There is no warning, and Set-StrictMode does not catch it. The surface symptom looks like a path-joining bug, so the investigation starts in the wrong place.\n\n## Root Cause\n\nPowerShell variable names are case-insensitive, so $P and $p occupy the same slot. The first loop iteration assigns the joined path to $p, which overwrites $P; the next iteration joins against the already-joined path. This comes from carrying case-sensitive naming habits (uppercase for constants, lowercase for locals) into PowerShell.\n\n## Fix\n\nNever distinguish variables by case in PowerShell. Give paths and constants full names ($profileDir, $toolsRoot, $pkgPath) and loop variables names that cannot collide ($item, $entry). Before shipping, scan the script for one identifier appearing in different cases.\n\n## Verification\n\nPrint the outer variable after the loop; it must still hold the original value. Grepping the script for identifiers that differ only by case must return nothing.",
+    "summary_plain": "A validation script stored a directory in $P, then iterated over file names and joined each one onto it: ```powershell…",
+    "trigger": "PowerShell variable names are case-insensitive: $P and $p are one variable, and a loop assignment silently overwrites…. A validation script stored a directory…",
+    "verify": "Print the outer variable after the loop; it must still hold the original value. Grepping the script for identifiers that differ only by case must return nothing.",
+    "url": "lessons/contrib/powershell-variable-names-are-case-insensitive-p-and-p-are.md",
+    "created": "2026-12-12",
+    "updated": "2026-12-12",
+    "triggers": null,
+    "validity_period_days": 365,
+    "environment_version": "",
+    "confidence": 0.5,
+    "status": "published",
+    "evidence_refs": [],
+    "supersedes": "",
+    "verified": true,
+    "evidence_level": "E1",
+    "evidence_source": "frontmatter",
+    "trust_score": 0.387,
+    "contributor": ""
+  },
+  {
     "id": "pr-body-stale-after-force-push",
     "title": "A pull request body goes stale the moment you force-push a fix, and nothing signals it",
     "domain": "github",
