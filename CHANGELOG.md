@@ -7,6 +7,37 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.29.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.28.0...v3.29.0) (2026-12-12)
+
+
+### Features
+
+* **lessons:** intake batch 2026-12-10 ([#6567](https://github.com/Ikalus1988/MisakaNet/issues/6567)) ([ea60f11](https://github.com/Ikalus1988/MisakaNet/commit/ea60f116c2b281c36b33af2c97213ee9176f1480))
+* **lessons:** intake batch 2026-12-11 ([#6598](https://github.com/Ikalus1988/MisakaNet/issues/6598)) ([7d56455](https://github.com/Ikalus1988/MisakaNet/commit/7d56455061f66a350c4a3aa4d4f378708f9edee0))
+* **lessons:** intake batch 2026-12-12 ([#6628](https://github.com/Ikalus1988/MisakaNet/issues/6628)) ([8bb667f](https://github.com/Ikalus1988/MisakaNet/commit/8bb667fb7e0acd5a1ae68164f2e0edb1e341c5b4))
+* **lessons:** publish [#6579](https://github.com/Ikalus1988/MisakaNet/issues/6579) and [#6580](https://github.com/Ikalus1988/MisakaNet/issues/6580) — rebuilt on main, on a branch the automation does not own ([#6607](https://github.com/Ikalus1988/MisakaNet/issues/6607)) ([5c5e431](https://github.com/Ikalus1988/MisakaNet/commit/5c5e4319c48581f17c7b4e460ea2a71a3b047d43))
+* **lessons:** publish the five lesson submissions waiting in pending-review ([#6618](https://github.com/Ikalus1988/MisakaNet/issues/6618)-[#6622](https://github.com/Ikalus1988/MisakaNet/issues/6622)) ([#6627](https://github.com/Ikalus1988/MisakaNet/issues/6627)) ([026dbb9](https://github.com/Ikalus1988/MisakaNet/commit/026dbb97950cfe87d765101bba51bd2ced9ff2e8))
+
+
+### Bug Fixes
+
+* **site:** hero — the search box gets the first screen, one type voice, one control cluster ([#6578](https://github.com/Ikalus1988/MisakaNet/issues/6578)) ([3d8037b](https://github.com/Ikalus1988/MisakaNet/commit/3d8037b23b6d38269c3f7cb349245de6793d0910))
+* **site:** hero, second pass — feather the portrait, demote the slogan, one card, one language switch ([#6585](https://github.com/Ikalus1988/MisakaNet/issues/6585)) ([df8c9c7](https://github.com/Ikalus1988/MisakaNet/commit/df8c9c7eb3be163321eba167608baa4486116f09))
+* **triage:** both label windows closed nothing — `updated_at` counts our own label writes ([#6596](https://github.com/Ikalus1988/MisakaNet/issues/6596)) ([ccb0f61](https://github.com/Ikalus1988/MisakaNet/commit/ccb0f61025874854a3fcf05eff6b626173c1b83d))
+* **triage:** the `needs-info` clock could never fire — every row also carries `needs-salvage` ([#6637](https://github.com/Ikalus1988/MisakaNet/issues/6637)) ([edabbba](https://github.com/Ikalus1988/MisakaNet/commit/edabbbad0debed1d5267f156142fcb0d3a1f580b))
+* **triage:** the two clocks were never evaluated — stamp before planning, and check the thread first ([#6564](https://github.com/Ikalus1988/MisakaNet/issues/6564)) ([49f1bef](https://github.com/Ikalus1988/MisakaNet/commit/49f1bef995e19205e90f84a8c4b20063ebd0848e))
+
+
+### Documentation
+
+* **handoff:** vol 62 — a misplaced block and a misplaced clock are the same bug ([#6586](https://github.com/Ikalus1988/MisakaNet/issues/6586)) ([c497b43](https://github.com/Ikalus1988/MisakaNet/commit/c497b43da7e04a518e96e93398e7405d8b9ea395))
+* **triage:** the receipt tells the reader to reopen — nothing reopens on a comment ([#6602](https://github.com/Ikalus1988/MisakaNet/issues/6602)) ([4e13e7c](https://github.com/Ikalus1988/MisakaNet/commit/4e13e7c9927c620223183522cc8cec16fbb66ec4))
+
+
+### CI/CD
+
+* a twenty-line probe to separate the two remaining explanations for [#6192](https://github.com/Ikalus1988/MisakaNet/issues/6192) ([#6631](https://github.com/Ikalus1988/MisakaNet/issues/6631)) ([e6b4428](https://github.com/Ikalus1988/MisakaNet/commit/e6b44285b3f6ce092b2186fd094163c89cf2b941))
+
 ## [3.28.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.27.0...v3.28.0) (2026-12-09)
 
 
