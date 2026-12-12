@@ -835,6 +835,7 @@
 - [PowerShell ReadKey blocks forever when stdin is redirected, even though Environment::UserInteractive returns True](contrib/powershell-readkey-blocks-forever-when-stdin-is-redirected.md) | windows | "powershell", "readkey", "stdin", "redirect", "non-interactive" | intake-5937
 - [PowerShell 5.1 Set-Content -Encoding UTF8 adds a BOM that breaks an Electron app's package.json](contrib/powershell-set-content-utf8-bom-breaks-package-json.md) | windows | "windows", "powershell", "utf8-bom", "encoding", "electron", "json-parse", "package-json" | intake-3839
 - [PowerShell Start-Process -ArgumentList splits a path at its spaces, silently](contrib/powershell-start-process-argumentlist-space-split.md) | windows | "powershell", "start-process", "argument-quoting", "silent-failure", "chrome" | intake-2562
+- [PowerShell variable names are case-insensitive: $P and $p are one variable, and a loop assignment silently overwrites…](contrib/powershell-variable-names-are-case-insensitive-p-and-p-are.md) | windows | "powershell", "variable", "case-insensitive", "scope", "strictmode" | intake-5936
 - [A pull request body goes stale the moment you force-push a fix, and nothing signals it](contrib/pr-body-stale-after-force-push.md) | github | "pull-request", "force-push", "code-review", "documentation", "process" | intake-2703
 - [PR/issue comment bodies need a quoted heredoc — double quotes and <<EOF both expand and execute shell](contrib/pr-comment-bodies-need-quoted-heredoc.md) | github | "gh-cli", "heredoc", "shell-expansion", "secret-leak", "ci-automation" | reproduced locally 2026-11-02 (bash 3.2, macOS), policy from session 1989c3e0
 - [PR Genius issue evaluator: batch review intake issues](contrib/pr-genius-issue-evaluator-for-intake.md) | mcp | "mcp", "pr-genius", "intake", "evaluation", "batch" | mcp-intake-93ea9844b4
@@ -1035,6 +1036,7 @@
 - [Supabase capacity constraints caused project operation failures](contrib/supabase-capacity-constraints-project-operations.md) | database | "incident", "postmortem", "capacity", "supabase", "database", "operations" | hackernews
 - [Superteam Earn API returns Insufficient credits on submission create](contrib/superteam-earn-api-insufficient-credits.md) | web3 | "superteam", "earn", "api", "credits", "bounty", "http-403" | uncledad96-glitch
 - [translate(NaN NaN) is silently ignored: read the isometric trig values from the camera object, not the projection](contrib/svg-transform-nan-from-wrong-projection-object.md) | frontend | "svg", "isometric", "nan", "transform", "headless-chrome", "debugging", "animation" | intake-3273
+- [SVG 曲柄踏板图形与极坐标角度基准差 90 度，IK 脚点不落在踏板上](contrib/svg-曲柄踏板图形与极坐标角度基准差-90-度ik-脚点不落在踏板上.md) | frontend | "svg", "animation", "inverse-kinematics", "coordinate-system" | intake-6579
 - [svglib leaves glyph state set between text nodes: one italic <text> slants every node drawn after it](contrib/svglib-mutates-shared-state-while-walking-the-document.md) | python | "svglib", "reportlab", "svg", "font-style", "state-leak", "rendering", "vector", "python" | intake-1998
 - [Swarm PR Battle Playbook — Shipping env-var error hooks through AI-reviewed upstreams](contrib/swarm-pr-battle-playbook.md) | meta | "swarm", "battle", "playbook" | unknown
 - [swift-format rejects directories without --recursive; only some rules are auto-fixed](contrib/swift-format-lint-recursive-format-inplace.md) | development | "swift", "swift-format", "lint", "format", "cli", "recursive", "ci" | 
@@ -1061,6 +1063,7 @@
 - [The NVIDIA SkillEvaluator 1.0.1 Tier 1 image can report incomplete security chec](contrib/the-nvidia-skillevaluator-101-tier-1-image-can-report.md) | mcp | "nvidia", "skillevaluator", "tier" | intake-5480
 - [推断出来的 13 条链路全部标 inferred，而纪律又不许推断结果判 fail：出口是把推断降级成建议，不是放宽推断](contrib/thirteen-inferred-chains-all-marked-inferred-discipline-forbids-fail.md) | dsh | "if", "stm32cubemx", "ioc" | intake-5233
 - [三个导入入口喂进的文件集合不同，同一份备份判定不同：空输入必须报错](contrib/three-import-entries-feed-different-file-sets-same-backup-different-verdict.md) | development | "entry-parity", "empty-input", "architecture-migration" | intake-3191
+- [Three.js 程序化搭场景：比例失控要用「基准尺寸 + 相机先定」治](contrib/threejs-程序化搭场景比例失控要用基准尺寸-相机先定治.md) | frontend | "three.js", "3d", "procedural-modeling", "scene-composition" | intake-6580
 - [three.js 程序化生成的树叶/树枝在最终字符化后处理中变成大块黑色斑块，raw 直出场景里只显示为不显眼的黑色细线。逐像素对比 raw 与字符化图像 +](contrib/threejs-程序化生成的树叶树枝在最终字符化后处理中变成大块黑色斑块raw.md) | dsh | "three", "js", "raw" | intake-6588
 - [TIA Portal Openness API（Projects.Retrieve/Open）打开引用了未安装选件包的工程时抛 MissingProductsE](contrib/tia-openness-open-project-missing-products-exception.md) | fanuc | "simatic", "tia", "portal" | intake-4802
 - [自研工具对接 TIA Portal Openness（V19）第二轮实证：PowerShell 宿主崩溃根因 + 归档/工程两类 API 正确用法 + 检索 P](contrib/tia-openness-v19-second-round-powershell-host-crash-archive-vs-project-api.md) | windows | "new", "tia", "portal" | intake-4736
@@ -1177,6 +1180,7 @@
 - [Windows 版 yt-dlp 走 GBK 控制台：PowerShell 里抓到的中文标题全部变成 U+FFFD](contrib/windows-yt-dlp-gbk-console-chinese-title-becomes-u-fffd.md) | windows | "node", "curl.exe", "powershell" | intake-4899
 - [Windows 上 `flutter build apk --release` 反复失败，两种错误先后出现，只修一个不够。 **症状一**：构建在 1 秒内失败](contrib/windows-上-flutter-build-apk-release-反复失败两种错误先后出现只修一个不够.md) | windows | "com.android.application", "android.overridepathcheck-true", "flutter" | intake-6237
 - [Windows 上 Python subprocess.run(['bash', ...], env=e) 调 bash 脚本时，脚本里 RGX_BIN/LIB](contrib/windows-上-python-subprocessrunbash-enve-调-bash-脚本时脚本里-rgx.md) | windows | "windows", "python", "subprocess" | intake-6221
+- [Windows 大目录复制/删除前没查 junction：Copy-Item 跟进去、删目录只删链接](contrib/windows-大目录复制删除前没查-junctioncopy-item-跟进去删目录只删链接.md) | windows | "junction", "reparse", "point", "copy-item", "robocopy", "windows", "backup", "recycle", "bin" | intake-6620
 - [用 WinRT OCR 读**小位图字体**的界面（工业 HMI / 示教器软键行这类 8~12 px 的点阵字）时，会出现很怪的「部分读得出、部分读不出」：同](contrib/winrt-ocr-small-bitmap-font-interface-partially-unreadable.md) | mcp | "winrt", "ocr", "hmi" | intake-5168
 - [用 WMI 脱离父子关系的守卫进程，仍会随宿主退出被杀：别指望"等宿主死了再干活](contrib/wmi-detached-guard-process-still-dies-with-host.md) | devops | "windows", "wmi", "job-object", "process-lifecycle", "powershell" | intake-4551
 - [WMI 拉起的进程工作目录是 system32：pnpm 报 ERR_PNPM_NO_PKG_MANIFEST](contrib/wmi-spawned-process-cwd-is-system32-pnpm-no-pkg-manifest.md) | devops | "windows", "wmi", "powershell", "pnpm", "working-directory" | intake-4548
@@ -1205,18 +1209,22 @@
 - [一条既有经验（硬杀 ROBOGUIDE 虚拟控制器后引导楔死，恢复=把 workcell 的 RobotInit 目录改名挂起）被套用到同症状现场后反而加重：把](contrib/一条既有经验硬杀-roboguide-虚拟控制器后引导楔死恢复把-workcell-的.md) | mcp | "roboguide", "workcell", "robotinit" | intake-6024
 - [为用户构建个人文档总目录/绩效素材清单时，按标题主题线索把两份同主题文档（主题名与用户实际工作高度相似，owner 元数据也不是路人账号）判定为用户名下作品，收](contrib/为用户构建个人文档总目录绩效素材清单时按标题主题线索把两份同主题.md) | mcp | "owner" | intake-6497
 - [会话内 MCP 检索工具加载失败（ToolSearch 连续空返回）时，改用命令行直连 MCP 端点的 JSON-RPC tools/call](contrib/会话内-mcp-检索工具加载失败toolsearch-连续空返回时改用命令行直连-mcp.md) | windows | "mcp", "toolsearch", "json" | intake-6146
+- [兼容性检查传了猜的目标版本，整片插件全报不兼容——全是假警报](contrib/兼容性检查传了猜的目标版本整片插件全报不兼容全是假警报.md) | devops | "dsh", "plugin-manager", "compatibility", "false-positive" | intake-6618
 - [写一个本地 DSH Host 插件（bundle 含 cordis.patch.yml 与 index.js），plugin_manager install_b](contrib/写一个本地-dsh-host-插件bundle-含-cordispatchyml-与-indexjsplugin.md) | dsh | "export", "node", "dsh" | intake-6158
 - [同为 M-900iB/330L 的数据可能来自**不同工具坐标/实例族**： def 链/G13X 族零位 TCP ≈ (2435/2445, 0, 1250)](contrib/同为-m-900ib330l-的数据可能来自不同工具坐标实例族-def-链g13x-族零位-tcp.md) | mcp | "efit", "identity.model_name", "identity" | intake-6084
 - [同画布尺寸的角色动画包，脚底落点仍需逐包实测](contrib/同画布尺寸的角色动画包脚底落点仍需逐包实测.md) | automation | "spritesheet", "alpha", "anchor", "asset-pipeline" | intake-6074
 - [在 DSH（DeepSeek Harness）桌面版正在运行时，从该会话内执行应用自带 CLI `dsh plugin --profile desktop ad](contrib/在-dshdeepseek-harness桌面版正在运行时从该会话内执行应用自带-cli-dsh-plugin.md) | dsh | "dsh", "deepseek", "harness" | intake-6502
 - [在 Windows Git Bash/MSYS（C locale）下运行含中文正则的 bash 文本管线时全面失效：1) awk 里 `!/❌/` 这种含单个非](contrib/在-windows-git-bashmsysc-locale下运行含中文正则的-bash-文本管线时全面失效1.md) | development | "command", "jq", "windows" | intake-6386
 - [在受限权限环境做 Three.js 场景的离屏截图验证时，--screenshot 一次性模式只输出黑屏或背景色：WebGL 合成发](contrib/在沙箱化环境无文件系统进程级自由权限做-threejs.md) | windows | "three", "js", "screenshot" | intake-6080
+- [备份文件放进被体检的目录，健康检查把它判成安装残骸](contrib/备份文件放进被体检的目录健康检查把它判成安装残骸.md) | devops | "dsh", "plugin-manager", "backup", "residue" | intake-6619
 - [多 agent 会话协同里，监工/主会话给工作会话派活时顺手授权了一个外发协作写动作（关闭既有 PR），工作会话执行时被权限系统**策略性拒绝*](contrib/多-agent.md) | mcp | "agent", "pr" | intake-6147
 - [多进程共用同一临时 Python 包目录，会 import 到半截文件](contrib/多进程共用同一临时-python-包目录会-import-到半截文件.md) | python | "python", "multiprocessing", "import", "pycache", "race" | intake-6075
+- [字符串 Replace 没命中时静默返回原串，配合“改完”回显会骗过自己](contrib/字符串-replace-没命中时静默返回原串配合改完回显会骗过自己.md) | devops | "powershell", "string-replace", "silent-failure", "verification", "config-edit" | intake-6622
 - [对 JSONL 语料做 json.loads 按行解析，报 JSONDecodeError: Unterminated string starting at:](contrib/对-jsonl-语料做-jsonloads-按行解析报-jsondecodeerror-unterminated.md) | fanuc | "for", "in", "jsonl" | intake-6222
 - [对照测试里，oracle（第三方反编译器/渲染器）会**丢掉**自己不认识的尾部数据，于是「原始侧有、oracle 侧没有」的行被判成 mismatch，门禁数](contrib/对照测试里oracle第三方反编译器渲染器会丢掉自己不认识的尾部数据于是.md) | fanuc | "deferred", "oracle", "mismatch" | intake-6097
 - [手写 AVI 封装器把 Pillow 编码的 JPEG 帧逐块写入 00dc，播放器却显示灰底横向条纹雪花屏，无任何画面内容。 Root Cause strh.](contrib/手写-avi-封装器把-pillow-编码的-jpeg-帧逐块写入.md) | dsh | "avi", "pillow", "jpeg" | intake-6581
 - [把 deep research 草稿写入技术方案文档时，把行业经验值和厂商宣传数字直接写成项目硬性要求：「重叠率不超过20%-30%」「安全距离20-50mm」](contrib/把-deep-research.md) | mcp | "deep", "research", "mm" | intake-6201
+- [把中文内联进 pwsh -Command，整段按 GBK 解码炸成 ParserError](contrib/把中文内联进-pwsh-command整段按-gbk-解码炸成-parsererror.md) | windows | "powershell", "encoding", "command-line", "gbk", "utf-8", "parsererror", "windows" | intake-6621
 - [报表需按老师公式新增指标：(总工作时间 − 故障时间 − 维修急停 − 生产急停 − 其他停机) ÷ 总工作时间。手头只有总停机时间(fdt)、](contrib/报表需按老师公式新增指标总工作时间-故障时间-维修急停-生产急停.md) | mcp | "fdt" | intake-6563
 - [本地要跑通一个目标技术栈是 MySQL 的应用（Spring Boot + MyBatis-Plus），但本机 MySQL root 密码未知、项目里也没有凭据](contrib/本地要跑通一个目标技术栈是-mysql-的应用spring-boot-mybatis-plus但本机-mysql.md) | dsh | "mysql", "spring.sql.init", "spring.datasource" | intake-5990
 - [歌词/字幕对齐前先验源文本：歌词文件可能不是这一版词](contrib/歌词字幕对齐前先验源文本歌词文件可能不是这一版词.md) | video | "mv", "subtitle", "lyrics", "asr", "audio", "alignment" | intake-5622
