@@ -86,11 +86,6 @@ def test_the_two_known_pinned_workflows_are_the_only_privileged_ones() -> None:
     and `pr-shape-notify.yml` joined it. The notifier has **no `actions/checkout`**: it downloads one
     JSON artifact and applies it as data, so there is no ref that could be pinned to the wrong
     branch. The verdict itself stayed unprivileged, in `pr-shape.yml` on `pull_request`.
-
-    One on 2026-12-12: `probe-pr-target.yml` joined it — a diagnostic for the same outage, deleted
-    once the answer is recorded. It has **no `actions/checkout`** (one `run:` step echoing event
-    fields), requests only `contents: read`, and its job is gated on the label `probe-pr-target`, so
-    it cannot reach fork content even if a future edit made it want to.
     """
     names = {name for name, _ in _privileged()}
     assert names == {
@@ -108,10 +103,6 @@ def test_the_two_known_pinned_workflows_are_the_only_privileged_ones() -> None:
         # (`tests/test_bot_merges_still_deploy.py`), because a fork's pull request can start the
         # workflow they listen to.
         "publish-dist.yml", "update-lessons.yml",
-        # Joined 2026-12-12 (deleted with #6192): the diagnostic probe for the `pull_request_target`
-        # outage. No `actions/checkout` anywhere in the file, `permissions: contents: read`, and the
-        # job only starts for the label `probe-pr-target`.
-        "probe-pr-target.yml",
     }, (
         f"the set of privileged workflows changed: {sorted(names)} — check each new one against the "
         "rule above, then update this list so the next reader sees the decision was made")
