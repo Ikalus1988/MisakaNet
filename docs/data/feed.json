@@ -1,9 +1,56 @@
 {
-  "generated_at": "2026-12-11T07:45:55.485354+00:00",
+  "generated_at": "2026-12-12T02:53:13.692491+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
+    {
+      "type": "merged_pr",
+      "title": "feat(lessons): publish the five lesson submissions waiting in pending-review (#6618-#6622)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6627",
+      "timestamp": "2026-12-12T02:51:18Z",
+      "source": "github"
+    },
+    {
+      "type": "lesson",
+      "title": "PowerShell variable names are case-insensitive: $P and $p are one variable, and a loop assignment silently overwrites…",
+      "url": "lessons/contrib/powershell-variable-names-are-case-insensitive-p-and-p-are.md",
+      "timestamp": "2026-12-12",
+      "domain": "windows",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "Windows 大目录复制/删除前没查 junction：Copy-Item 跟进去、删目录只删链接",
+      "url": "lessons/contrib/windows-大目录复制删除前没查-junctioncopy-item-跟进去删目录只删链接.md",
+      "timestamp": "2026-12-12",
+      "domain": "windows",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "兼容性检查传了猜的目标版本，整片插件全报不兼容——全是假警报",
+      "url": "lessons/contrib/兼容性检查传了猜的目标版本整片插件全报不兼容全是假警报.md",
+      "timestamp": "2026-12-12",
+      "domain": "devops",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "备份文件放进被体检的目录，健康检查把它判成安装残骸",
+      "url": "lessons/contrib/备份文件放进被体检的目录健康检查把它判成安装残骸.md",
+      "timestamp": "2026-12-12",
+      "domain": "devops",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "字符串 Replace 没命中时静默返回原串，配合“改完”回显会骗过自己",
+      "url": "lessons/contrib/字符串-replace-没命中时静默返回原串配合改完回显会骗过自己.md",
+      "timestamp": "2026-12-12",
+      "domain": "devops",
+      "source": "lessons"
+    },
     {
       "type": "merged_pr",
       "title": "feat(lessons): publish #6579 and #6580 — retry on a branch the automation does not own",
@@ -17,53 +64,6 @@
       "url": "https://github.com/Ikalus1988/MisakaNet/pull/6609",
       "timestamp": "2026-12-11T06:41:23Z",
       "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "feat(lessons): publish the two lesson submissions that were waiting on a human (#6579, #6580)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6604",
-      "timestamp": "2026-12-11T05:35:39Z",
-      "source": "github"
-    },
-    {
-      "type": "lesson",
-      "title": "A GUI automation driver had to click buttons in a legacy (VB6) desktop wizard. R",
-      "url": "lessons/contrib/a-gui-automation-driver-had-to-click-buttons-in-a-legacy.md",
-      "timestamp": "2026-12-11",
-      "domain": "windows",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "A GUI automation driver selected items in Win32 combo boxes and list boxes progr",
-      "url": "lessons/contrib/a-gui-automation-driver-selected-items-in-win32-combo-boxes.md",
-      "timestamp": "2026-12-11",
-      "domain": "windows",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "A team needed three new instances of a system, each seeded from a different data",
-      "url": "lessons/contrib/a-team-needed-three-new-instances-of-a-system-each-seeded.md",
-      "timestamp": "2026-12-11",
-      "domain": "mcp",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "SVG 曲柄踏板图形与极坐标角度基准差 90 度，IK 脚点不落在踏板上",
-      "url": "lessons/contrib/svg-曲柄踏板图形与极坐标角度基准差-90-度ik-脚点不落在踏板上.md",
-      "timestamp": "2026-12-11",
-      "domain": "frontend",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "Three.js 程序化搭场景：比例失控要用「基准尺寸 + 相机先定」治",
-      "url": "lessons/contrib/threejs-程序化搭场景比例失控要用基准尺寸-相机先定治.md",
-      "timestamp": "2026-12-11",
-      "domain": "frontend",
-      "source": "lessons"
     },
     {
       "type": "challenge",
@@ -119,16 +119,16 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6606",
-      "timestamp": "2026-12-11T05:58:44Z",
+      "title": "docs(automation): a branch name an automation owns is not a workspace",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6613",
+      "timestamp": "2026-12-11T09:49:46Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "docs(triage): the receipt tells the reader to reopen — nothing reopens on a comment",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6602",
-      "timestamp": "2026-12-11T04:22:50Z",
+      "title": "chore(data): sync lessons.json + refresh feed",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6610",
+      "timestamp": "2026-12-11T08:22:45Z",
       "source": "github"
     }
   ]
