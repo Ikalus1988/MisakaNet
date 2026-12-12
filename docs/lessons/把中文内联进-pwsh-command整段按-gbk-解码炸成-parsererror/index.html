@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>把中文内联进 pwsh -Command，整段按 GBK 解码炸成 ParserError — MisakaNet</title>
+<meta name="description" content="用 `pwsh -Command "..."` 执行一段带中文的 here-string（准备把几段中文追加到 markdown 文档里），命令整体失败：">
+<link rel="canonical" href="https://misakanet.org/lessons/把中文内联进-pwsh-command整段按-gbk-解码炸成-parsererror/">
+<meta property="og:title" content="把中文内联进 pwsh -Command，整段按 GBK 解码炸成 ParserError">
+<meta property="og:description" content="用 `pwsh -Command "..."` 执行一段带中文的 here-string（准备把几段中文追加到 markdown 文档里），命令整体失败：">
+<meta property="og:url" content="https://misakanet.org/lessons/把中文内联进-pwsh-command整段按-gbk-解码炸成-parsererror/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MisakaNet">
+<meta property="og:image" content="https://misakanet.org/assets/og-card.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<!-- design-tokens:start -->
+<style id="misaka-design-tokens">
+/*
+ * The design system's tokens — ONE source for every hand-written page (#3541, batch V).
+ *
+ * Why this file exists: the site currently holds two products. The homepage has an identity
+ * (Orbitron, a cyan glow, a grid), and the other hand-written pages are GitHub's default dark
+ * theme — copied in from somewhere else. Fourteen pages, fourteen sets of hardcoded colours,
+ * radii, shadows and font stacks. Nothing is *wrong* with them; they are simply not one site,
+ * and every future change has to be made fourteen times.
+ *
+ * This block changes nothing on its own: no page references these names yet. That is deliberate
+ * — batch W is the batch that replaces hardcoded values with these names, and a batch that
+ * changed the rendering as well as the vocabulary would make a visual regression impossible to
+ * attribute. So this file is the vocabulary, and the gate below keeps it the only copy of it.
+ *
+ * Every value below is measured, not chosen for taste: the text colours were picked for their
+ * WCAG contrast ratio against --bg-0 (15.95:1, 7.67:1, 4.14:1), and the two accent colours
+ * for theirs (12.79:1 and 5.21:1). If a value changes here, the ratios change with it, so the
+ * numbers in the comments are part of the contract.
+ *
+ * Maintained by scripts/sync_design_tokens.py — `--check` fails when a page drifts from this
+ * file, the same way the shared nav row is kept honest.
+ */
+:root {
+  /* ── 底与面：3 档（收编 GitHub 习惯色，不再各页自定义）── */
+  --bg-0: #070b15;   /* 页面底 */
+  --bg-1: #0d1424;   /* 卡片 / 面 */
+  --bg-2: #161b22;   /* 浮层 / 代码块 */
+
+  /* ── 文字：3 档（对比度已实测）── */
+  --fg-1: #e2e8f0;   /* 15.95:1 on --bg-0 */
+  --fg-2: #94a3b8;   /*  7.67:1 on --bg-0 */
+  --fg-3: #64748b;   /*  仅限 ≥16px 或非文本装饰（4.14:1，正文禁用）*/
+
+  /* ── 品牌与语义 ── */
+  --accent:   #00e5ff;  /* 12.79:1 — 品牌 / 链接（首页既有 --cyan）*/
+  --accent-2: #ff0080;  /*  5.21:1 — 次级强调，限量使用 */
+  --ok:       #22c55e;  /*  8.63:1 */
+  --warn:     #f0c040;
+  --danger:   #ef4444;  /*  5.23:1 */
+  --line:        rgba(148,163,184,.14);
+  --line-strong: rgba(0,229,255,.28);
+
+  /* ── 字体：4 族（不换字体家族，只把 5 套声明收敛成 token）── */
+  /* `--font-ui` 是**系统栈**，不是 Inter：十三个手写页面今天用的是
+     `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`，而 Inter 只在首页被
+     加载。#3541 的风险第 1 条写着"若 onload 不触发会静默回退……只有像素对比能抓到"，所以
+     **本单不换字体家族**：把 `--font-ui` 写成 Inter 开头，等于让这十三个页面在没加载 Inter
+     的情况下用 CJK 字体渲染拉丁字母——那是一次静默的排版退化。
+     首页的 Inter 因此单列为 `--font-brand`：两个族都是"不动"的，只是各归其位。── */
+  --font-ui:      -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  --font-brand:   'Inter','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;
+  --font-display: 'Orbitron', var(--font-brand);      /* 仅品牌层 */
+  /* `--font-cn` (Ma Shan Zheng, calligraphy) was removed on 2026-12-10: it dressed 御坂网络 while the
+     wordmark above it was a geometric grotesque and the tagline below was monospace — three type
+     personalities in three lines. The brand's Chinese name now uses `--font-brand`, so the same word
+     looks the same in the hero and in the drawer. */
+  --font-mono:    'JetBrains Mono',ui-monospace,monospace;
+
+  /* ── 字阶：10 档，rem 基准 16 ── */
+  --fs-3xs:.6875rem; --fs-2xs:.75rem; --fs-xs:.8125rem; --fs-sm:.875rem;
+  --fs-md:1rem;     --fs-lg:1.125rem; --fs-xl:1.3125rem; --fs-2xl:1.5rem;
+  --fs-3xl:1.875rem;--fs-4xl:2.375rem;
+  /* 品牌层的字号（首页的标识组合）。它们不属于 UI 字阶：按 #3541 的 px 规则向上取整，52px 和
+     48px 恰好不动，但 22px 会变成 24px、36px 会变成 38px——那会把首页的标识撑宽 41px，
+     而首页的头部本来就比视口宽（§118.9 的既有 bug），再撑就没有余地了。
+     #3541 说"首页那套签名不是要改掉的东西，它是资产"，所以这一层保留原尺寸，
+     并由像素对比守住：改这里的数会立刻在 header 的宽度上被看见。── */
+  --fs-display:3.25rem;      /* 52px — .logo-title */
+  --fs-display-sm:3rem;      /* 48px — .logo-cn */
+  --fs-display-md:2.25rem;   /* 36px — 窄屏下的 .logo-title / .logo-cn */
+  --fs-tagline:1.375rem;     /* 22px — .logo-tagline */
+
+  /* ── 间距：4px 基准，8 档 ── */
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px;
+  --sp-5:24px; --sp-6:32px; --sp-7:40px; --sp-8:48px;
+
+  /* ── 圆角：3 档（现状 14 种）── */
+  --r-sm:6px; --r-md:10px; --r-lg:16px;
+  /* 胶囊形不是"圆角档位"，是形状：现状的 50% 与 999px 是同一种东西的两种写法。
+     它单列一个 token，而不是混进三档里——把它塞进 --r-lg 会让胶囊变成圆角矩形。── */
+  --r-pill:999px;
+
+  /* ── 动效：2 档 + 1 个 easing（现状 5 种时长）── */
+  --t-fast:150ms; --t-base:250ms; --ease:cubic-bezier(.2,.8,.2,1);
+
+  /* ── 阴影：2 档（现状 31 处）── */
+  --sh-1:0 1px 2px rgba(0,0,0,.35);
+  --sh-2:0 12px 32px rgba(0,0,0,.45);
+}
+
+/* ── 图标：一套 Lucide 线性图标（Y 批）── */
+/* The icon set is Lucide, inlined as SVG; the *shapes* live in `scripts/site_icons.py` and the
+   *style* lives here, for the same reason the tokens live here and not in each page: one source,
+   copied into every page, gated by a script. An emoji could not do this job — it is a coloured
+   bitmap chosen by the platform, so the same markup renders three different icons in three
+   browsers and none of them is `--accent`.
+
+   `1em` makes an icon the size of the text it sits in, which is exactly what an emoji was.
+   `non-scaling-stroke` keeps the line one hairline wide at every size instead of letting it
+   thicken as the icon grows — a scaled-up drawing looks like a scaled-up drawing, and this is a
+   set of UI glyphs, not artwork. Lucide draws at 24px with a 2px stroke; at the 14px of a drawer
+   row that would be 1.17px, and at the 30px of the register panel 2.5px, so the stroke is set
+   once, here, at 1.5px, and every icon inherits it.
+
+   The markup carries no width/height/stroke attributes at all: the attributes would be forty
+   copies of a decision this block already makes. */
+.ico {
+  width: 1em;
+  height: 1em;
+  display: inline-block;
+  vertical-align: -0.125em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* ── The footer shell（Z 批）────────────────────────────────────────────────
+   The footer is the one navigation every page shares, and until batch Z it was
+   six shells wearing six spellings: `footer {}` on some pages and `.footer {}`
+   on others, a cyan-tinted top border on the homepage and a grey one on the
+   rest, four different `margin-top` values, and six pages with no footer at all
+   — which meant six pages the reader could not leave except with the back
+   button.
+
+   So the shell lives here, beside the icons, for the same reason: one source,
+   copied into every page, and `scripts/sync_design_tokens.py --check` fails when
+   a page drifts from it. A page may still add its *own* footer content (the
+   homepage's link row and wordmark), but the shell around it is not the page's
+   to decide. */
+.footer {
+  margin-top: var(--sp-7);
+  padding: var(--sp-5) 0;
+  border-top: 1px solid var(--line);
+  text-align: center;
+  color: var(--fg-2);
+  font-size: var(--fs-xs);
+  line-height: 1.8;
+}
+.footer a { color: var(--accent); text-decoration: none; }
+.footer a:hover { text-decoration: underline; }
+.site-links { margin: 0 0 var(--sp-2); }
+
+/* ── Buttons: three weights, one geometry（美工评审，2026-12-09）──────────────
+   Three actions on the site were drawn three ways — the hero's GitHub link was
+   filled cyan, the footer's Star link was a cyan wash, and the drawer's ☰ 网络 was
+   a bordered chip — with three paddings and two radii. A reader reads that as
+   three different products. The rule is: **one primary action per screen**, and
+   everything else is a ghost. The geometry lives here so a page cannot re-decide
+   the padding, which is exactly how the three spellings appeared. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-4);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+}
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--bg-0); }
+.btn--primary:hover, .btn--primary:focus-visible { background: var(--accent); filter: brightness(1.08); }
+.btn--ghost { background: transparent; border-color: var(--line); color: var(--fg-1); }
+.btn--ghost:hover, .btn--ghost:focus-visible { border-color: var(--line-strong); color: var(--accent); }
+
+/* ── Section shell: a centered column, and the reason it exists ───────────────
+   `.section` had no rule at all, so the "browse by topic" block rendered as bare
+   `<ul>` children of the body: browser-default blue (#0000EE), underlined, hard
+   against the left edge and with each count glued to its name ("Security17
+   entries"). A class that matches nothing fails silently — the block still
+   rendered, just wrong (same failure as `.qs-cmd` in 2026-10-02). */
+.section {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: var(--sp-6) var(--sp-4);
+  box-sizing: border-box;
+}
+
+/* Pills, not a wall of text: the count is a muted badge, never inline prose, so
+   the eye can scan names and stop at the numbers it cares about. */
+.browse-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-2);
+  margin: var(--sp-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.browse-topics li { margin: 0; }
+.browse-topics a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 6px var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--bg-1);
+  color: var(--accent);
+  font-size: var(--fs-2xs);
+  text-decoration: none;
+}
+.browse-topics a:hover, .browse-topics a:focus-visible { background: var(--bg-2); border-color: var(--line-strong); }
+.browse-topics .n { color: var(--fg-3); font-size: var(--fs-3xs); font-variant-numeric: tabular-nums; }
+.browse-more { margin-top: var(--sp-4); }
+.browse-more > summary {
+  cursor: pointer;
+  color: var(--fg-2);
+  font-size: var(--fs-2xs);
+  padding: var(--sp-2) 0;
+}
+.browse-more > summary:hover { color: var(--accent); }
+.browse-lessons { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-4) 0 0; padding: 0; list-style: none; }
+.browse-lessons li { margin: 0; max-width: 100%; }
+.browse-lessons a {
+  display: inline-block;
+  padding: 4px var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+  color: var(--fg-1);
+  font-size: var(--fs-2xs);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.browse-lessons a:hover, .browse-lessons a:focus-visible { color: var(--accent); border-color: var(--line-strong); }
+</style>
+<!-- design-tokens:end -->
+<style>
+  body { font-family: var(--font-ui); background: var(--bg-0); color: var(--fg-1); max-width: 720px; margin: 0 auto; padding: 40px 20px; line-height: 1.6; }
+  a { color: var(--accent); }
+  h1 { font-size: var(--fs-2xl); margin-bottom: 8px; }
+  .meta { color: #8b949e; font-size: var(--fs-xs); margin-bottom: 24px; }
+  .lesson-body { margin-top: 32px; padding-top: 8px; border-top: 1px solid rgba(0,229,255,0.1); }
+  .lesson-body h2 { font-size: var(--fs-md); color: var(--accent); margin: 24px 0 8px; }
+  .lesson-body h3 { font-size: var(--fs-sm); color: var(--fg-1); margin: 20px 0 6px; }
+  .lesson-body p, .lesson-body li { color: #c9d1d9; font-size: var(--fs-sm); }
+  .lesson-body ul, .lesson-body ol { padding-left: 22px; }
+  .lesson-body pre { background: rgba(0,229,255,0.06); border: 1px solid rgba(0,229,255,0.12); border-radius: var(--r-sm); padding: 12px 14px; overflow-x: auto; }
+  .lesson-body code { font-family: var(--font-mono); font-size: var(--fs-2xs); color: #c9d1d9; }
+  .lesson-body blockquote { margin: 12px 0; padding: 10px 14px; background: rgba(0,229,255,0.06); border-radius: var(--r-sm); color: #8b949e; }
+  .lesson-body table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: var(--fs-xs); }
+  .lesson-body th, .lesson-body td { border: 1px solid rgba(0,229,255,0.12); padding: 6px 8px; text-align: left; color: #c9d1d9; }
+  .lesson-body hr { border: 0; border-top: 1px solid rgba(0,229,255,0.12); margin: 20px 0; }
+  .evidence { background: rgba(0,229,255,0.14); color: var(--accent); border-radius: var(--r-sm); padding: 2px 6px; font-size: var(--fs-2xs); cursor: help; }
+  .section { margin-bottom: 24px; }
+  .section h2 { font-size: var(--fs-md); color: var(--accent); margin-bottom: 8px; }
+  .section p { color: #c9d1d9; font-size: var(--fs-sm); }
+  .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
+  .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
+  .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
+  .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
+  .back { margin-top: 32px; font-size: var(--fs-xs); }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"把中文内联进 pwsh -Command，整段按 GBK 解码炸成 ParserError","description":"用 `pwsh -Command \"...\"` 执行一段带中文的 here-string（准备把几段中文追加到 markdown 文档里），命令整体失败：","url":"https://misakanet.org/lessons/把中文内联进-pwsh-command整段按-gbk-解码炸成-parsererror/","mainEntityOfPage":{"@type":"WebPage","@id":"https://misakanet.org/lessons/把中文内联进-pwsh-command整段按-gbk-解码炸成-parsererror/"},"isPartOf":{"@type":"WebSite","name":"MisakaNet","url":"https://misakanet.org/"},"publisher":{"@type":"Organization","name":"MisakaNet","url":"https://misakanet.org/"},"about":{"@type":"Thing","name":"windows"},"datePublished":"2026-12-12","dateModified":"2026-12-12","keywords":"powershell, encoding, command-line, gbk, utf-8, parsererror, windows"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MisakaNet","item":"https://misakanet.org/"},{"@type":"ListItem","position":2,"name":"windows","item":"https://misakanet.org/topics/windows/"},{"@type":"ListItem","position":3,"name":"把中文内联进 pwsh -Command，整段按 GBK 解码炸成 ParserError","item":"https://misakanet.org/lessons/把中文内联进-pwsh-command整段按-gbk-解码炸成-parsererror/"}]}]}</script>
+</head>
+<body>
+<h1>把中文内联进 pwsh -Command，整段按 GBK 解码炸成 ParserError</h1>
+<div class="meta">Domain: <a href="/topics/windows/">windows</a> · <span class="evidence" title="A maintainer accepted the intake">Evidence E1 — Maintainer reviewed</span></div>
+<div class="tags"><span class="tag">powershell</span><span class="tag">encoding</span><span class="tag">command-line</span><span class="tag">gbk</span><span class="tag">utf-8</span><span class="tag">parsererror</span></div>
+<div class="section">
+  <h2>Summary</h2>
+  <p>用 `pwsh -Command "..."` 执行一段带中文的 here-string（准备把几段中文追加到 markdown 文档里），命令整体失败：</p>
+</div>
+<div class="lesson-body">
+<h2>Problem</h2><p>用 <code>pwsh -Command "..."</code> 执行一段带中文的 here-string（准备把几段中文追加到 markdown 文档里），命令整体失败：</p><pre><code>ParserError:
+Line |
+  21 |  "**���ؼ�Ȩ**��18899 Ҫ�� key �� ...
+     |    ~</code></pre><p>报错里引用的那一行已经是乱码（<code>���ؼ�Ȩ</code>），提示 <code>Unexpected token</code> 之类的解析错误，整条命令一行都没执行。同一段中文如果写成 .ps1 文件再执行、或先落到文件里再拼接，就完全正常。</p><h2>Root Cause</h2><p><code>-Command</code> 的参数不是字节直传：它要经过 Windows 控制台/进程参数这一层，非 ASCII 文本在这里被按当前代码页（简体中文环境是 GBK/CP936）解码，而原文是 UTF-8。于是中文先被破坏成替换字符，再交给 PowerShell 语法分析器，解析器看到的就是非法 token —— 结果是「语法错误」，而不是「编码错误」，误导方向。</p><p>这跟「.ps1 文件缺 UTF-8 BOM 导致 PS 5.1 按 GBK 读文件」是同一类病的另一条入口：那条是<strong>读文件</strong>时猜错编码，这条是<strong>命令行参数</strong>传递时被转码。文件那条可以靠加 BOM 治，命令行这条没有 BOM 可加。</p><p><code>-Command</code> 的参数在 Windows 上要经过代码页转换（简体中文环境为 GBK/CP936），UTF-8 的中文在这一层被打成替换字符，语法分析器拿到的是非法 token，于是报 ParserError 而不是编码错误，排查方向被带偏。</p><h2>Fix</h2><p>含中文（或任何非 ASCII）的正文不要内联进 <code>-Command</code>。分两步：</p><ol><li>用写文件的工具（编辑器 / write 工具 / <code>Set-Content -Encoding utf8</code> 的上一跳）把要追加的中文落到一个临时文件；</li><li>再用一条<strong>纯 ASCII</strong> 的命令做拼接：</li></ol><pre><code class="language-powershell">$dst = '&lt;PATH&gt;'
+$src = Join-Path $env:TEMP 'append.md'
+$body = Get-Content $dst -Raw -Encoding utf8
+$add  = Get-Content $src -Raw -Encoding utf8
+Set-Content -Path $dst -Value ($body.TrimEnd() + "`n" + $add) -Encoding utf8 -NoNewline
+Remove-Item $src -Force</code></pre><p>如果是脚本逻辑本身含中文，写成 <code>.ps1</code> 文件（UTF-8 with BOM）再 <code>pwsh -File</code> 执行，不要塞进 <code>-Command</code>。 含非 ASCII 的正文一律不内联进 <code>-Command</code>：先用文件写入工具落到临时 UTF-8 文件，再用纯 ASCII 命令 <code>Get-Content -Raw -Encoding utf8</code> + <code>Set-Content -Encoding utf8</code> 拼接；脚本逻辑含中文就写成带 BOM 的 .ps1 再 <code>pwsh -File</code> 执行。</p><h2>Verification</h2><p>拼接后 <code>Get-Content -Encoding utf8</code> 读回，中文正常（无 <code>鈥</code>/<code>锟斤拷</code>/替换字符），行数等于 原文件行数 + 追加内容行数。</p>
+</div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/把中文内联进-pwsh-command整段按-gbk-解码炸成-parsererror.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/elevated-powershell-51-script-exits-2-with-no-log-when-it-contains-a-non-ascii-s/">Elevated PowerShell 5.1 script exits 2 with no log when it contains a non-ASCII string literal</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-cmd-批处理内含非-ascii-字符导致命令被截断路径失效/">Windows .cmd 批处理内含非 ASCII 字符导致命令被截断、路径失效</a><span class="n">windows</span></li>
+  <li><a href="/lessons/powershell-51-decodes-a-bom-less-utf-8-ps1-as-ansigbk-so-non-ascii-becomes-bogus/">PowerShell 5.1 decodes a BOM-less UTF-8 .ps1 as ANSI/GBK, so non-ASCII becomes bogus parse errors</a><span class="n">windows</span></li>
+  <li><a href="/lessons/cmd-包装中文文件名-exe-在计划任务里退出码-255批处理要按-gbk-写盘或全用-ascii-名/">.cmd 包装中文文件名 exe 在计划任务里退出码 255：批处理要按 GBK 写盘或全用 ASCII 名</a><span class="n">windows</span></li>
+  <li><a href="/lessons/chinese-powershell-51-script-saved-as-utf-8-without-bom-is-read-as-gbk-and-fails/">Chinese PowerShell 5.1 script saved as UTF-8 without BOM is read as GBK and fails to parse</a><span class="n">windows</span></li></ul></div>
+<div class="section"><h2>Search</h2><p><a href="/search/?q=把中文内联进 pwsh -Command，整段按 GBK 解码炸成 ParserError">Find related lessons →</a></p></div>
+<div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
+<footer class="footer">
+<!-- site-links:start -->
+<!-- The labels are Chinese because the site's default language is Chinese: the footer row used to
+     switch to English underneath a Chinese header and body ("导航和标题是中文，页脚突然切回英文",
+     design review 2026-12-09). The labels carry **no** `data-i18n` on purpose: this row is copied
+     into every page, and each page carries its own inline dictionary — a key here would have to be
+     duplicated into fourteen of them, which is exactly the drift this single source prevents. The
+     EN toggle translates the rest of the page; the footer row stays Chinese like the header. -->
+<nav class="site-links" aria-label="站内链接">
+  <a href="/">首页</a> ·
+  <a href="/search/">检索课程</a> ·
+  <a href="/install/">安装</a> ·
+  <a href="/start">开始</a>
+</nav>
+<!-- site-links:end --></footer>
+</body>
+</html>
