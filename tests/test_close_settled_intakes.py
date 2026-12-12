@@ -573,6 +573,52 @@ def test_needs_info_with_no_readable_label_time_stays_open():
     assert result["total"] == 0
 
 
+# ── both labels on one issue: the earlier clock is the exit ─────────────────────────────────────
+#
+# Measured 2026-12-12: 136 of 136 open `needs-info` issues also carry `needs-salvage`, because the
+# conversion path adds the salvage labels to the same stalls it asked the reporter about. The
+# `needs-salvage` branch returned first, so the clock `docs/maintainer/intake-triage.md` promises
+# could never fire for the whole queue — 87 of those labels were 30 days old and waiting.
+
+
+def dual(number, info_age, salvage_age, *, info_touched=False, salvage_touched=False):
+    row = issue(number, csi.SALVAGE_LABEL, NEEDS_INFO, "auto-rejected", days_ago=200)
+    row["_needs_info_label_age_days"] = info_age
+    row["_needs_info_touched"] = info_touched
+    row["_salvage_label_age_days"] = salvage_age
+    row["_salvage_touched"] = salvage_touched
+    return row
+
+
+def test_the_earlier_label_wins_and_names_its_own_rule():
+    """Both windows mean "nobody came back"; the older label is when it first became their turn."""
+    result = csi.plan([dual(21, 31.5, 3)], now=NOW)
+    assert [r["number"] for r in result["close"].get("needs_info_expired", [])] == [21]
+    assert "salvage_expired" not in result["close"], (
+        "the row must be counted once, under the clock that matured first")
+
+
+def test_a_later_needs_info_label_does_not_hold_an_expired_salvage_row_open():
+    result = csi.plan([dual(22, 5, 31.5)], now=NOW)
+    assert [r["number"] for r in result["close"].get("salvage_expired", [])] == [22]
+    assert "needs_info_expired" not in result["close"]
+
+
+def test_neither_window_due_keeps_the_row_and_it_does_not_fall_through():
+    """An unmatched salvage row must not be swept up by `auto-rejected` or `stale_question`."""
+    result = csi.plan([dual(23, 10, 10)], now=NOW)
+    assert result["total"] == 0
+
+
+def test_a_reply_after_the_needs_info_ask_still_leaves_the_salvage_clock():
+    """A comment between the two labels answers the ask but is not a reply to the salvage comment."""
+    result = csi.plan([dual(24, 40, 31.5, info_touched=True, salvage_touched=False)], now=NOW)
+    assert [r["number"] for r in result["close"].get("salvage_expired", [])] == [24], (
+        "closing it is what `salvage_expired`'s own comment says happens (`no reply since the "
+        "label`); the needs-info receipt would have been false")
+    assert "needs_info_expired" not in result["close"]
+
+
 @pytest.mark.parametrize("guard", sorted(csi.NEVER_CLOSE))
 def test_needs_info_expiry_does_not_override_a_guard(guard):
     row = issue(13, NEEDS_INFO, guard, days_ago=200)

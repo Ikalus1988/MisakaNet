@@ -255,6 +255,43 @@ def labels_of(issue: dict) -> set[str]:
     return {str(label.get("name")) for label in issue.get("labels") or [] if label.get("name")}
 
 
+def _earliest_matured_window(issue: dict, labels: set[str]) -> str | None:
+    """The window rule that matured first, or None.
+
+    Both windows mean the same thing — "nobody came back" — and measure it the same way (30 days
+    from the label, no non-bot comment after it). An issue carrying **both** labels therefore has
+    two exits, and the one that answers is the one whose label is older: that is when this issue
+    first became somebody else's turn, and closing it on the later label would keep it on the open
+    list purely because our own automation wrote a second label.
+
+    Measured 2026-12-12: `rule_for` returned on the `needs-salvage` branch first, so **136 of 136**
+    open `needs-info` issues (all of them also `needs-salvage`, added by the conversion path) were
+    unreachable by the clock `docs/maintainer/intake-triage.md` promises — 87 of them had been
+    waiting on the reporter since 11-12 and would have sat until the salvage window on 2027-01-08.
+    The two closures that looked like proof the needs-info clock worked (#4550, #4637, closed
+    2026-12-11) were `salvage_expired`: their `needs-info` labels were 11-21, twenty days old.
+    """
+    matured: list[tuple[float, str]] = []
+    if labels & {SALVAGE_LABEL}:
+        age = issue.get("_salvage_label_age_days")
+        if isinstance(age, (int, float)) and age > SALVAGE_LABEL_DAYS \
+                and issue.get("_salvage_touched") is False:
+            matured.append((age, "salvage_expired"))
+    if NEEDS_INFO_LABEL in labels:
+        age = issue.get("_needs_info_label_age_days")
+        # Same condition as the salvage window, and for the same reason: the comment promises the ask
+        # went unanswered, so a reply after the label means it is no longer stale.
+        if isinstance(age, (int, float)) and age > NEEDS_INFO_LABEL_DAYS \
+                and issue.get("_needs_info_touched") is False:
+            matured.append((age, "needs_info_expired"))
+    if not matured:
+        return None
+    # A larger age is an older label, i.e. the clock that matured first. The name is the tie-break
+    # so two stamps from the same second still pick one rule deterministically.
+    matured.sort(key=lambda row: (-row[0], row[1]))
+    return matured[0][1]
+
+
 def rule_for(issue: dict, *, now: datetime) -> str | None:
     """Which rule closes this issue, or None. The `NEVER_CLOSE` check comes first on purpose."""
     labels = labels_of(issue)
@@ -265,30 +302,20 @@ def rule_for(issue: dict, *, now: datetime) -> str | None:
     # guarded, because "we did not read the clock" is not "the window passed".
     if labels & (NEVER_CLOSE - {SALVAGE_LABEL}):
         return None
+    # Both windows are read before either is applied: an issue can carry `needs-salvage` **and**
+    # `needs-info`, and the earlier label is its exit (`_earliest_matured_window` records the
+    # measurement). A salvage-labelled row that is not due still leaves here — it must not fall
+    # through to `auto-rejected`/`stale_question`, which would close it on a different clock.
+    window = _earliest_matured_window(issue, labels)
     if labels & {SALVAGE_LABEL}:
-        age = issue.get("_salvage_label_age_days")
-        # The comment this rule posts says "sat here for 30 days without anyone replying", so the
-        # rule has to mean that: an author who replied is *not* closable, and "we could not read the
-        # thread" is not either. `stamp_salvage_age` fills `_salvage_touched` only for rows past the
-        # window, so the extra read is paid where it matters. `touched_since` records why a body edit
-        # alone no longer counts (2026-12-11: `updated_at` is written by our own label sweeps).
-        if isinstance(age, (int, float)) and age > SALVAGE_LABEL_DAYS \
-                and issue.get("_salvage_touched") is False:
-            return "salvage_expired"
-        return None
+        return window
     if "auto-rejected" in labels:
         return "auto-rejected"
     if "answered" in labels:
         return "answered"
     if NEEDS_INFO_LABEL in labels:
-        age = issue.get("_needs_info_label_age_days")
-        # Same condition as the salvage window, and for the same reason: the comment promises the ask
-        # went unanswered, so a reply after the label means it is no longer stale.
-        if isinstance(age, (int, float)) and age > NEEDS_INFO_LABEL_DAYS \
-                and issue.get("_needs_info_touched") is False:
-            return "needs_info_expired"
         # Inside the window, unmeasured, or touched since: the reporter still has it.
-        return None
+        return window
     if _is_stale_question(issue, now=now):
         # Only a *candidate*: whether anyone ever replied is a fact about the thread, not about the
         # issue object, so `split_stale` checks that before this row may be closed.
