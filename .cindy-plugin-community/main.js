@@ -931,7 +931,11 @@ function renderIntakeCard(args) {
     '它会在公开仓库 Ikalus1988/MisakaNet 建一条<b>公开</b> issue，发出后不可撤回。' +
     '下面这段**已经脱敏**，就是将要原样公开的文本；请过一眼，确认没问题再点「确认提交」。' +
     '</div>' +
-    '<div>' + rows + '</div>' +
+    // The fields scroll; the action row does not (#6648). A ~3,500-character report pushed
+    // 确认提交 below the card's fixed 460 px, and from the agent's side "the user never confirmed"
+    // is indistinguishable from "the user changed their mind" — three cards were measured on
+    // 2026-12-02 and the two longer ones could not be submitted at all.
+    '<div style="max-height:220px;overflow-y:auto;overscroll-behavior:contain">' + rows + '</div>' +
     '<div style="display:flex;gap:8px;margin-top:10px">' +
     '<button data-ghost-action="' + CARD_ACTION_CONFIRM + '" data-ghost-primary>确认提交</button>' +
     '<button data-ghost-action="' + CARD_ACTION_CANCEL + '">不提交</button>' +
