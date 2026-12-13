@@ -65,6 +65,13 @@
 
 ## 2. 处置动作
 
+> **先查实现，再做决定（2026-12-13，owner）**：一条几十天前的审计 / 提案 / 缺陷清单，写法都是**当时**的形状。
+> 在它上面做决定（做 / 不做 / 拆开）或据此开新单之前，先 `grep` / `git log -S` 把它说的那件事在当前代码里
+> 找一遍，拿文件名 + 行号做证据。已实现就关单给代码指针（`completed`），**不要开新单、不要写「现在采纳」**。
+> 同一天里这条规则抓出三处：`installCindy()` 早就印 AGENTS.md 那一步、setup 早就在 `<stateDir>/client_id`
+> 固定并复用身份、复发率早在 `scripts/recurrence_report.py` 落地并接进心跳——三张重复单/一个假采纳，
+> 都只能靠事后更正关闭。
+
 - **修复类**：开 PR（引用 issue），合并后 issue 由 `Fixes #N` 自动关——**自动关不等于完成**，见 §3。
   若它还是 intake，分诊后贴 `scope:repo`（见下面的合约）。
 - **lesson 类**：走 lesson-gate（evidence_level + provenance），合入后关 issue；issue → 文件的逐步流程、
