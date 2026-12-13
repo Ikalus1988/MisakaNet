@@ -72,6 +72,11 @@
 - **question 类**：维护者直接在 issue 内答复（**答复即回执**），必要时沉淀进 FAQ/lesson。
   标签是 `needs-answer`（2026-10-17 起，不再是 `needs-human-review`）：问句的出口是"被回答"，
   回答写在 issue 线程里、`answered` 之后由 `sync-question-answers.yml` 进 FAQ——**不需要 PR**。
+  **入口（2026-12-12，#6390 B）**：新提交的 `kind="question"` 不再一题一 issue——它成为当周
+  `Questions — YYYY-Www` digest issue 下的一条评论（一周一条 issue，一题一条评论），id 是 `q-<dedup8>`；
+  **答复写在提问那条评论下**，`misakanet_me_inbox` 接 `q-<dedup8>`。digest 找不到也建不起来时自动退回逐题
+  issue，并在响应的 `routing.digest` 里说明走了哪条路。存量 449 条在途 issue 不迁移，继续按本节逐题处理。
+  （答复侧的读取与回执是后续 PR；这一条记的是**入口**已经变了。）
 - **服务端 auto-rejected 噪音**：保留标签，不占用维护者时间。但要救的时候，三条判据先记住
   （2026-11-04 那张 44 条的救回工作表上的实测，原文件已归档到
   [salvage-worksheet-2026-11-04.md](salvage-worksheet-2026-11-04.md)）：
