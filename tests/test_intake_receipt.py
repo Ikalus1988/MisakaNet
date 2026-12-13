@@ -16,6 +16,9 @@ def load_module():
     spec = importlib.util.spec_from_file_location("emit_intake_receipt", SCRIPT)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    # The thread check shells out to `gh api`; a test must never depend on the network. Every test
+    # starts from "the thread does not carry a receipt" and overrides this where it matters.
+    mod._issue_already_has_receipt = lambda url, contrib_id: False
     return mod
 
 
@@ -185,6 +188,39 @@ def test_one_owed_comment_stays_a_warning(tmp_path, capsys):
     assert mod._load_receipts() == {"4242"}, "the one that posted is recorded, the one that did not is not"
     err = capsys.readouterr().err
     assert "::warning" in err and "::error" not in err
+
+
+def test_a_receipt_already_on_the_thread_is_recorded_not_reposted(tmp_path):
+    """#6588: 2,500 identical receipts, because the ledger was the only witness.
+
+    The two shapes that produced it are both "the ledger says pending, the thread says delivered":
+    a run that posted but could not commit the ledger, and a ledger that was never seeded. The
+    thread is the second witness, and finding the receipt there must record it *and* post nothing.
+    """
+    mod = load_module()
+    mod.RECEIPT_LOG = tmp_path / "intake_receipts.jsonl"
+    mod._scan_published_lessons = lambda: PENDING_LESSON
+    mod._issue_already_has_receipt = lambda url, contrib_id: contrib_id == "4242"
+    posted = []
+    mod._post_issue_comment = lambda url, body: (posted.append(url), (True, ""))[1]
+
+    assert mod.main([]) == 0
+    assert posted == [], "a receipt already on the thread must not be posted again"
+    assert mod._load_receipts() == {"4242"}, "and it must be recorded, or every run asks again"
+
+
+def test_an_unreadable_thread_still_posts(tmp_path, capsys):
+    """`None` is a failed read, not "delivered" — an obligation is not marked done by a 502."""
+    mod = load_module()
+    mod.RECEIPT_LOG = tmp_path / "intake_receipts.jsonl"
+    mod._scan_published_lessons = lambda: PENDING_LESSON
+    mod._issue_already_has_receipt = lambda url, contrib_id: None
+    posted = []
+    mod._post_issue_comment = lambda url, body: (posted.append(url), (True, ""))[1]
+
+    assert mod.main([]) == 0
+    assert posted, "the receipt still has to go out"
+    assert "could not read" in capsys.readouterr().err
 
 
 def test_a_successful_post_is_recorded(tmp_path):
