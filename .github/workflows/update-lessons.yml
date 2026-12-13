@@ -55,9 +55,18 @@ jobs:
     # Written as `event_name != 'workflow_run' || …` because this job also serves `push`, `schedule`
     # and `workflow_dispatch`, whose payloads have no `workflow_run`: a bare comparison would
     # evaluate to false there and silently skip the primary path.
+    #
+    # **A skipped run must not wake this job** (2026-12-13). `workflow_run: completed` fires for a
+    # run that decided to do nothing, and *this job's own push* is what produces the next
+    # `pull_request` event for `Auto-Merge Lessons`. Measured: 1,282 runs of this workflow between
+    # 2026-12-12 and 13, 40 of them inside one 50-minute window every ~75 s, 0 merges — each cycle
+    # was a `skipped` Auto-Merge run completing. `conclusion == 'success'` keeps the legitimate
+    # wake-up (a merge) and drops the self-triggered one; a `push`/`schedule`/`dispatch` payload has
+    # no `workflow_run` at all, and the first branch keeps those paths untouched.
     if: >-
       github.event_name != 'workflow_run'
-      || github.event.workflow_run.head_repository.full_name == github.repository
+      || (github.event.workflow_run.head_repository.full_name == github.repository
+          && github.event.workflow_run.conclusion == 'success')
     permissions:
       contents: write
       pull-requests: write   # the regeneration lands through the auto-merging PR, not a push
