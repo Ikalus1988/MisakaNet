@@ -770,6 +770,46 @@ def test_pulse_line_states_its_window_shape_and_that_today_is_partial():
     assert "partial" in line, line
 
 
+def test_the_pulse_marks_a_drop_of_more_than_half_against_the_window_median():
+    """#4640: `229 rows` with nothing to compare it to read as a number, not as a finding."""
+    analytics = {"daily_requests": [
+        {"day": "2026-10-14", "count": 400},
+        {"day": "2026-10-15", "count": 600},
+        {"day": DAY, "count": 100},
+    ]}
+    line = hr.pulse_line(analytics, DAY, {})[0]
+    assert line.startswith("**pulse** — ▼ "), line
+    assert "-80% vs the window median" in line, line
+
+
+def test_an_ordinary_day_carries_no_marker():
+    analytics = {"daily_requests": [
+        {"day": "2026-10-14", "count": 400},
+        {"day": "2026-10-15", "count": 600},
+        {"day": DAY, "count": 520},
+    ]}
+    line = hr.pulse_line(analytics, DAY, {})[0]
+    assert "▼" not in line, line
+    assert "+4% vs the window median" in line, line
+
+
+def test_the_baseline_excludes_the_partial_day_it_compares_against():
+    """A partial bucket in the denominator would drag the median down every morning."""
+    analytics = {"daily_requests": [
+        {"day": "2026-10-14", "count": 400},
+        {"day": "2026-10-15", "count": 600},
+        {"day": DAY, "count": 10},
+    ]}
+    line = hr.pulse_line(analytics, DAY, {})[0]
+    assert "Window peak **600** · median **500**" in line, line
+
+
+def test_a_window_with_no_complete_day_says_nothing_about_a_baseline():
+    analytics = {"daily_requests": [{"day": DAY, "count": 229}]}
+    line = hr.pulse_line(analytics, DAY, {})[0]
+    assert "Window peak" not in line, line
+
+
 def test_pulse_line_with_no_series_names_the_day_aligned_window():
     line = hr.pulse_line({"daily_requests": []}, DAY, {})[0]
     assert "day-aligned" in line, line

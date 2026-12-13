@@ -508,6 +508,32 @@ def _sorted_top(counts: dict[str, int], limit: int) -> list[tuple[str, int]]:
     return sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))[:limit]
 
 
+def _window_baseline(series: list[dict], day: str) -> tuple[int | None, float | None]:
+    """Peak and median over the **complete** days of the window — the day itself is partial.
+
+    #4640's finding was a display defect, not a data one: the line printed `229 rows` with nothing
+    to compare it to, so a −74% move read as a number instead of as a finding. The denominator has
+    to exclude today (a partial bucket would drag the median down every morning) and it has to be
+    the median rather than the mean (one launch spike must not make every ordinary day look dead).
+    """
+    complete = [int(row.get("count") or 0) for row in series if row.get("day") != day]
+    if not complete:
+        return None, None
+    ordered = sorted(complete)
+    mid = len(ordered) // 2
+    median = (ordered[mid] if len(ordered) % 2
+              else (ordered[mid - 1] + ordered[mid]) / 2)
+    return max(complete), float(median)
+
+
+def _baseline_note(series: list[dict], day: str) -> str:
+    """` · 窗口峰值 X · 中位 Y`, or nothing when the window has no complete day to measure."""
+    peak, median = _window_baseline(series, day)
+    if peak is None or median is None:
+        return ""
+    return f" Window peak **{peak}** · median **{median:g}** over the complete days."
+
+
 def pulse_line(analytics: dict | None, day: str, errors: dict[str, str]) -> list[str]:
     """The one-line trajectory: `lesson_usage` rows per UTC day, plus today's own count."""
     if analytics is None:
@@ -519,13 +545,25 @@ def pulse_line(analytics: dict | None, day: str, errors: dict[str, str]) -> list
                 f"7-day window, so there is no trajectory to draw for {day}."]
     today = next((row for row in series if row.get("day") == day), None)
     history = " · ".join(str(row.get("count")) for row in series)
+    baseline = _baseline_note(series, day)
     if today is None:
         return [f"**pulse** — no `lesson_usage` row for {day} itself; the API's day-aligned window "
                 f"(UTC, oldest day complete) reads {history} rows per day, oldest first (a day with "
-                f"no row is not a day with zero rows)."]
-    return [f"**pulse** — {today.get('count')} `lesson_usage` rows on {day}; the API's day-aligned "
+                f"no row is not a day with zero rows).{baseline}"]
+    # The marker #4640 asked for: more than half below the window median is a shape, not a number.
+    peak, median = _window_baseline(series, day)
+    count = int(today.get("count") or 0)
+    marker = ""
+    if median:
+        if count < median / 2:
+            marker = "▼ "
+        share = round((count - median) / median * 100)
+        vs = f" ({share:+d}% vs the window median)"
+    else:
+        vs = ""
+    return [f"**pulse** — {marker}{count} `lesson_usage` rows on {day}{vs}; the API's day-aligned "
             f"window (UTC) reads {history} rows per day, oldest first — the oldest day is complete "
-            f"and {day} itself is partial."]
+            f"and {day} itself is partial.{baseline}" ]
 
 
 def panel_who(counters, day: str, errors: dict[str, str],
