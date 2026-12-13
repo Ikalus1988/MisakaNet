@@ -499,7 +499,7 @@ const MCP_TOOLS = [
   },
   {
     name: "misakanet_submit_intake",
-    description: "[OPEN TRIAGE / INTAKE] Use misakanet_submit_intake when you only have a partial failure description or want to ask a question; use misakanet_write_lesson (Bearer required) once you already have structured title/domain/problem/root_cause/fix. submit_intake is open, rate-limited, no Bearer — output is a GitHub issue for maintainer triage, NOT a merged lesson — its labels follow the kind: question → `needs-answer`, proposal → `needs-human-review`, a failure report → `pending-review`.\nRouting: if you are ASKING a how-to / knowledge question (not reporting a failure), set kind=\"question\" — it opens a [Question] issue that maintainers answer/FAQ instead of scoring it as a lesson. If kind is omitted, the server auto-detects question-shaped content (no error/fix/verification + question phrasing).\nPull answers later: questions are answered asynchronously (hours to days). Re-call this tool with the SAME problem text later and follow the returned poll_hint — the dedup response returns the maintainer's answer once it exists ({answered:true, answer}), and once your report has become a lesson it returns a conversion receipt ({converted:true, receipt, events}) naming the lesson, its path and its evidence_level; or re-run misakanet_search on the topic for FAQ hits. Every response also carries dedup_key, and poll_hint.recheck_after_seconds says when re-checking is worth it (21600s for questions, 86400s for failure reports).\nReturns: object {submitted: boolean, intake_id, status, dedup_key, poll_hint, redactions_applied, quality_score, receipt, routing:{kind, auto_detected}, follow_up?}; `surface_report` is the intake's **surface check**: command-shaped tokens in your submission that the public corpus has never indexed (`null` = could not check, `[]` = checked and nothing unknown). A token there is not proof it is internal — a new public tool looks the same — but if it names a private product or an internal command, describe it generically in the `problem` before replying: the mechanism is the lesson, the tool name usually is not; duplicates: {submitted: false, duplicate: true, previous_issue, dedup_key} or {answered: true, answer, dedup_key} for answered questions, plus {converted: true, receipt, events} when a lesson now cites the intake.\nShape: write `problem` as sections — the symptom, then `## Root Cause` and `## Fix` when you know them (`## Verification` if you have it). **Start with the symptom text itself, not with a heading of your own**: the section heading above your text is already `## Problem`, so opening with `## 背景` / `## Background` / `## 问题描述` leaves `## Problem` empty and makes your report unreadable to the converter (measured 2026-11-28: 27 of 180 open intakes did exactly this). **`## Root Cause` is required, and is refused without it** — a report without one cannot become a lesson (2026-12-05: 88% of open intakes had no cause section, and not one of them could ever become a lesson). One sentence naming the mechanism is the difference between a lesson and a queue entry. If you reproduced the failure but have not diagnosed it, add the heading and say so on the next line (`reproduced, not diagnosed`) or pass `root_cause_unknown: true` — a recorded unknown is a usable state and costs a reader nothing, while an omitted section is indistinguishable from one nobody has looked at. **If you do have a root cause or a fix, the submission is lesson-shaped and needs two more fields**, because every new lesson in this corpus must carry them (`lessons/TEMPLATE.md`): `trigger` — the error fragment or keywords a future search would use, <=160 chars, not the title again; and `verification` — how a reader confirms the fix, as a checkable pass/fail. Without them nothing is filed (and nothing is deduped), and the response names what is missing; with them the intake is convertible.\nExample: misakanet_submit_intake(kind='missing_lesson', problem='pip install times out behind corporate proxy', source='claude-code'); misakanet_submit_intake(kind='question', problem='How do I configure MCP auth in production?', source='claude-code')",
+    description: "[OPEN TRIAGE / INTAKE] Use misakanet_submit_intake when you only have a partial failure description or want to ask a question; use misakanet_write_lesson (Bearer required) once you already have structured title/domain/problem/root_cause/fix. submit_intake is open, rate-limited, no Bearer — output is a GitHub issue for maintainer triage, NOT a merged lesson — its labels follow the kind: question → `needs-answer`, proposal → `needs-human-review` **plus `decision` only if the text names the file, workflow or gate it would change** (`scripts/…`, `.github/workflows/…`, `workers/…`, `docs/…`) — a proposal that names nothing lands in `needs-info` with a receipt saying what to add, and its 30-day clock closes it if nothing arrives, a failure report → `pending-review`.\nRouting: if you are ASKING a how-to / knowledge question (not reporting a failure), set kind=\"question\" — it opens a [Question] issue that maintainers answer/FAQ instead of scoring it as a lesson. If kind is omitted, the server auto-detects question-shaped content (no error/fix/verification + question phrasing).\nPull answers later: questions are answered asynchronously (hours to days). Re-call this tool with the SAME problem text later and follow the returned poll_hint — the dedup response returns the maintainer's answer once it exists ({answered:true, answer}), and once your report has become a lesson it returns a conversion receipt ({converted:true, receipt, events}) naming the lesson, its path and its evidence_level; or re-run misakanet_search on the topic for FAQ hits. Every response also carries dedup_key, and poll_hint.recheck_after_seconds says when re-checking is worth it (21600s for questions, 86400s for failure reports).\nReturns: object {submitted: boolean, intake_id, status, dedup_key, poll_hint, redactions_applied, quality_score, receipt, routing:{kind, auto_detected}, follow_up?}; `surface_report` is the intake's **surface check**: command-shaped tokens in your submission that the public corpus has never indexed (`null` = could not check, `[]` = checked and nothing unknown). A token there is not proof it is internal — a new public tool looks the same — but if it names a private product or an internal command, describe it generically in the `problem` before replying: the mechanism is the lesson, the tool name usually is not; duplicates: {submitted: false, duplicate: true, previous_issue, dedup_key} or {answered: true, answer, dedup_key} for answered questions, plus {converted: true, receipt, events} when a lesson now cites the intake.\nShape: write `problem` as sections — the symptom, then `## Root Cause` and `## Fix` when you know them (`## Verification` if you have it). **Start with the symptom text itself, not with a heading of your own**: the section heading above your text is already `## Problem`, so opening with `## 背景` / `## Background` / `## 问题描述` leaves `## Problem` empty and makes your report unreadable to the converter (measured 2026-11-28: 27 of 180 open intakes did exactly this). **`## Root Cause` is required, and is refused without it** — a report without one cannot become a lesson (2026-12-05: 88% of open intakes had no cause section, and not one of them could ever become a lesson). One sentence naming the mechanism is the difference between a lesson and a queue entry. If you reproduced the failure but have not diagnosed it, add the heading and say so on the next line (`reproduced, not diagnosed`) or pass `root_cause_unknown: true` — a recorded unknown is a usable state and costs a reader nothing, while an omitted section is indistinguishable from one nobody has looked at. **If you do have a root cause or a fix, the submission is lesson-shaped and needs two more fields**, because every new lesson in this corpus must carry them (`lessons/TEMPLATE.md`): `trigger` — the error fragment or keywords a future search would use, <=160 chars, not the title again; and `verification` — how a reader confirms the fix, as a checkable pass/fail. Without them nothing is filed (and nothing is deduped), and the response names what is missing; with them the intake is convertible.\nExample: misakanet_submit_intake(kind='missing_lesson', problem='pip install times out behind corporate proxy', source='claude-code'); misakanet_submit_intake(kind='question', problem='How do I configure MCP auth in production?', source='claude-code')",
     inputSchema: {
       type: "object",
       properties: {
@@ -4591,6 +4591,25 @@ async function recordActivation(env, token, result) {
   return true;
 }
 
+// ── a proposal has to name something it would change ───────────────────────────────────────
+//
+// `docs/maintainer/intake-triage.md` has said since 2026-11-04 that an accepted proposal is split
+// into issues "naming the file, workflow or gate it changes". Nothing checked that at the inlet, so
+// a one-sentence local-ops request ("copy two directory trees to an NTFS volume with UUID guards")
+// entered the `decision` queue as if a maintainer had something to accept or decline. Measured
+// 2026-12-12: **20 of 30** open `decision` issues were exactly that shape, every one submitted
+// through this tool and naming no path; they were declined in one batch, and this is the inlet
+// half so the next one is asked for the missing line instead of joining the queue.
+//
+// `needs-info`, not a refusal: a real plan can be written before its landing files are known, and
+// that label carries both a receipt saying what to add and a 30-day clock. A refusal would throw
+// the text away.
+const REPO_SURFACE = /(?:\.github\/|scripts\/|workers\/|packages\/|docs\/|tests\/|lessons\/|wrangler\.toml|package\.json|\.pre-commit-config\.yaml|README|ARCHITECTURE|门禁|工作流|\bworkflows?\b|\bgates?\b|\bCI\b)/i;
+
+function namesRepoSurface(...parts) {
+  return REPO_SURFACE.test(parts.filter(Boolean).join("\n"));
+}
+
 async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, identityVerified = false, request = null) {
   const callerBucket = analyticsCallerBucket(request);
   if (toolName === "misakanet_register") {
@@ -5817,6 +5836,11 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     // (single source of truth shared with scripts/intake_redact.py)
 
     const safeProblem = redactIntake(args.problem);
+    // A proposal is a decision only when it can name what it would change. One field, read by the
+    // issue body banner and by the label branch below (see `namesRepoSurface` above).
+    const proposalSurface = kind === "proposal"
+      ? namesRepoSurface(problemText, safeProblem, args.title)
+      : false;
     const safeError = redactIntake(args.error);
     const safeFix = redactIntake(args.fix);
     // Content-based dedup hash (not random) — same kind + problem text submitted
@@ -6020,8 +6044,21 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     const title = kind === "question"
       ? `[Question] ${rawTitle || "help request"}`
       : `[Intake] ${rawTitle || "failure case"}`;
-    const body = assembleSubmittedBody(bodyParts);
+    // A proposal that named no file/workflow/gate gets the ask in the body, next to the surface
+    // check and the injection banner: a label alone does not say what to add.
+    if (kind === "proposal" && !proposalSurface) {
+      bodyParts.unshift(
+        "> [!NOTE]",
+        "> **This proposal names no file, workflow or gate in this repository.**",
+        "> A decision needs something to accept or decline, so this entered `needs-info` rather than",
+        "> the decision queue. Reply with the path(s), workflow or gate it would change — for example",
+        "> `scripts/close_settled_intakes.py` or `.github/workflows/intake-auto-review.yml` — and it",
+        "> moves to `decision`.",
+        "",
+      );
+    }
 
+    const body = assembleSubmittedBody(bodyParts);
     const token = env.REGISTER_TOKEN;
     if (!token) return { error: "REGISTER_TOKEN not configured" };
 
@@ -6033,17 +6070,23 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       // the auto-review workflow each had a question path that never took it off either, so 50 of
       // 50 open questions sat in the corpus queue (#4238/#4239 among them).
       // The label follows the kind the submitter declared. A question's queue is `needs-answer`;
-      // a proposal's is a decision (`needs-human-review`); everything else is a lesson candidate
-      // and enters the corpus queue. Leaving proposals on `pending-review` until the classifier
-      // took it off meant the issue spent its first seconds in a queue that describes the one thing
-      // it is not — the same defect as the question label (#4238/#4239), one branch over.
+      // a proposal's is a decision (`needs-human-review`), **if it names something to change** —
+      // measured 2026-12-12, 20 of 30 open `decision` issues were one-sentence local-ops requests
+      // with no path in them, so the queue was mostly "ideas about the submitter's own machine".
+      // Those enter `needs-info`, whose receipt asks for the missing line and whose clock closes
+      // them if it never arrives. Everything else is a lesson candidate in the corpus queue.
+      // Leaving proposals on `pending-review` until the classifier took it off meant the issue
+      // spent its first seconds in a queue that describes the one thing it is not — the same defect
+      // as the question label (#4238/#4239), one branch over.
       const labels = attention.file
         ? (kind === "question"
           ? ["intake", "mcp-intake", "needs-answer"]
           : kind === "proposal"
             // `decision` is the label the weekly decision digest reads (`scripts/decision_queue.py`).
             // Without it a proposal submitted through MCP never enters the queue that exists for it.
-            ? ["intake", "mcp-intake", "needs-human-review", "decision"]
+            ? (proposalSurface
+              ? ["intake", "mcp-intake", "needs-human-review", "decision"]
+              : ["intake", "mcp-intake", "needs-human-review", "needs-info"])
             : ["intake", "mcp-intake", "pending-review"])
         : attention.labels;
       // L4: surface the flag to triage instead of silently publishing injection text.
@@ -6132,6 +6175,11 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
           intake_id: `issue-${data.number}`,
           issue_url: data.html_url,
         } : undefined,
+        // A proposal that could not name what it would change says so here instead of looking like a
+        // filed decision: one line in the issue body, and this text in the reply.
+        proposal_note: kind === "proposal" && !proposalSurface
+          ? "Filed under `needs-info`, not `decision`: a proposal has to name the file, workflow or gate it would change before there is anything for a maintainer to accept or decline. Reply on the issue with that line (for example `scripts/close_settled_intakes.py` or `.github/workflows/intake-auto-review.yml`) and it moves to `decision`; if nothing arrives in 30 days the needs-info clock closes it with a receipt."
+          : undefined,
         // The machine-readable half of the same pull contract: a caller that keeps only this can
         // re-check without guessing when. Questions get answered sooner than a report becomes a lesson.
         poll_hint: {

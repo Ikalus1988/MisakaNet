@@ -89,7 +89,7 @@ test('submit_intake question kind creates issue with needs-answer label', async 
   }
 });
 
-test('submit_intake proposal kind labels a decision, not a lesson', async () => {
+test('a proposal that names no repo surface lands in needs-info, not the decision queue', async () => {
   const env = createEnv();
   let captured = null;
   const restore = captureGitHubFetch(env, (p) => { captured = p; });
@@ -101,19 +101,45 @@ test('submit_intake proposal kind labels a decision, not a lesson', async () => 
     assert.equal(resp.status, 200);
     const body = await resp.json();
     const result = JSON.parse(body.result.content[0].text);
+    assert.equal(result.submitted, true, 'it is still filed — the text is not thrown away');
+    assert.ok(captured);
+    // Measured 2026-12-12: 20 of 30 open `decision` issues were exactly this shape, and every one was
+    // declined. The inlet now asks for the missing line instead of queueing a non-decision.
+    assert.ok(!captured.labels.includes('decision'),
+      `a proposal with no repo surface must not enter the decision queue: ${JSON.stringify(captured.labels)}`);
+    assert.ok(captured.labels.includes('needs-info'),
+      `it waits for the path it would change: ${JSON.stringify(captured.labels)}`);
+    assert.ok(captured.labels.includes('needs-human-review'));
+    assert.ok(!captured.labels.includes('pending-review'));
+    assert.match(captured.body, /names no file, workflow or gate/);
+    assert.match(result.proposal_note, /needs-info/);
+  } finally {
+    restore();
+  }
+});
+
+test('a proposal that names a file, workflow or gate enters the decision queue', async () => {
+  const env = createEnv();
+  let captured = null;
+  const restore = captureGitHubFetch(env, (p) => { captured = p; });
+  try {
+    const resp = await submitIntake({
+      kind: 'proposal',
+      problem: 'Split the stale-intake sweep out of the daily job: move `scripts/close_settled_intakes.py` to its own workflow so a red sweep cannot fail the answer sync.',
+    }, env);
+    assert.equal(resp.status, 200);
+    const body = await resp.json();
+    const result = JSON.parse(body.result.content[0].text);
     assert.equal(result.submitted, true);
     assert.ok(captured);
-    assert.ok(captured.labels.includes('needs-human-review'),
-      `a proposal is a decision: ${JSON.stringify(captured.labels)}`);
-    // The label the weekly decision digest reads: without it a proposal submitted through MCP is
-    // invisible to the queue that exists for it (scripts/decision_queue.py).
     assert.ok(captured.labels.includes('decision'),
-      `a proposal must enter the decision queue: ${JSON.stringify(captured.labels)}`);
+      `a proposal that names its landing file is a decision: ${JSON.stringify(captured.labels)}`);
+    assert.ok(!captured.labels.includes('needs-info'));
+    assert.ok(captured.labels.includes('needs-human-review'));
+    assert.equal(result.proposal_note, undefined, 'nothing is missing, so there is no ask');
     // Not the corpus queue: the classifier took `pending-review` off a proposal seconds later, but
     // the issue's first label should not describe the one thing a proposal is not (#4251).
-    assert.ok(!captured.labels.includes('pending-review'),
-      `a proposal must not enter the lesson queue: ${JSON.stringify(captured.labels)}`);
-    assert.ok(!captured.labels.includes('needs-answer'));
+    assert.ok(!captured.labels.includes('pending-review'));
     assert.match(captured.title, /^\[Intake\]/);
     assert.match(captured.body, /\*\*Kind:\*\* proposal/);
   } finally {
