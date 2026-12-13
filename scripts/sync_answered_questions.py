@@ -144,6 +144,36 @@ def parse_kind_and_problem(body: str) -> tuple[str, str, str]:
 # having to close an issue and notice a red workflow (#3012).
 MISMATCHES: list[tuple[int | None, str]] = []
 
+# ── The weekly digest (#6390 stage 3: answers, not just questions) ──────────────────────────
+#
+# A question filed on its week's `Questions — YYYY-Www` issue is **one comment**, and the answer to it
+# is **another comment carrying `<!-- answer-for: <dedup8> -->`**. Neither comment is an issue, so the
+# per-issue path above cannot see either of them, and this second pass is what closes the loop the
+# stage-2 worker opened.
+#
+# Two rules decide what an answer is, and both exist because of an observed failure:
+#
+# 1. **The marker, not the position.** A reply under a question without the marker is *not* an answer
+#    to anything. Position-based pairing is the #6383 shape: a closing receipt was the last long
+#    non-bot comment in the thread, `extract_answer`'s fallback took it, and the reporter's `me_inbox`
+#    served the receipt back as the maintainer's reply.
+# 2. **A human, not a body that looks like one.** `author_association` in OWNER/MEMBER/COLLABORATOR
+#    and a login that is not `…[bot]`. The autopilot, the triage receipt and the closure receipt all
+#    write into these threads, and none of them is an answer.
+DIGEST_LABEL = "question-digest"
+# Anchored: a maintainer's reply that *quotes* the digest (the whole body of a question, marker and
+# all) must not register as a new question under a new id.
+DIGEST_QUESTION_RE = re.compile(r"^\s*<!--\s*question:\s*([0-9a-f]{8})\s*-->", re.I)
+# Not anchored: the hint tells a maintainer to put the marker on the first line, but the contract is
+# "the body carries it". A marker that drifted below a salutation still names its question.
+DIGEST_ANSWER_RE = re.compile(r"<!--\s*answer-for:\s*([0-9a-f]{8})\s*-->", re.I)
+HUMAN_ASSOCIATIONS = {"OWNER", "MEMBER", "COLLABORATOR"}
+# Both caps are *reported*, never applied silently — the same honesty the per-issue readers owe their
+# callers (see `fetch_question_issues`, which stops at 10 pages per state).
+DIGEST_PAGE_CAP = 10      # 1000 digest issues (one per ISO week: ~19 years)
+DIGEST_THREAD_PAGE_CAP = 10   # 1000 comments in one week's thread
+MAX_STORED_ANSWER = 20000    # the per-issue path's cap, so both halves of the FAQ are bounded alike
+
 
 def fetch_question_issues(closed: bool) -> list[dict]:
     """Issues with the 'question' label whose body Kind == question."""
@@ -185,6 +215,180 @@ def fetch_issue_comments(issue_number: int) -> list[dict]:
             break
         page += 1
     return out
+
+
+def fetch_comments_paged(issue_number: int, page_cap: int = DIGEST_THREAD_PAGE_CAP
+                         ) -> tuple[list[dict], bool]:
+    """All comments of one thread, and whether the page cap cut it short.
+
+    `True` means "there are more and this reader did not see them", which the caller reports. A
+    digest thread is the one thread that accumulates, so "100 comments, we stopped" with no word said
+    would look exactly like "that week had no more answers".
+    """
+    out: list[dict] = []
+    page = 1
+    while page <= page_cap:
+        d = gh_api(f"/issues/{issue_number}/comments?per_page=100&page={page}")
+        if not isinstance(d, list) or not d:
+            return out, False
+        out.extend(d)
+        if len(d) < 100:
+            return out, False
+        page += 1
+    return out, True
+
+
+def fetch_digest_issues(state: str = "all", page_cap: int = DIGEST_PAGE_CAP
+                        ) -> tuple[list[dict], bool]:
+    """Issues carrying `question-digest` in every state, plus "the cap cut this short".
+
+    `state=all` on purpose: the worker closes each week's digest when the next one opens, and answers
+    keep arriving on closed weeks (the closure comment says so). Reading only open issues would drop
+    every answer given after the week rolled over.
+    """
+    results: list[dict] = []
+    page = 1
+    while page <= page_cap:
+        d = gh_api(f"/issues?state={state}&labels={DIGEST_LABEL}&per_page=100&page={page}")
+        if not isinstance(d, list) or not d:
+            return results, False
+        for issue in d:
+            if "pull_request" in issue:
+                continue
+            results.append(issue)
+        if len(d) < 100:
+            return results, False
+        page += 1
+    return results, True
+
+
+def is_human_comment(comment: dict) -> bool:
+    """A person with write access, as opposed to the automation that also writes in these threads."""
+    login = str((comment.get("user") or {}).get("login") or "")
+    if login.endswith("[bot]"):
+        return False
+    return str(comment.get("author_association") or "").upper() in HUMAN_ASSOCIATIONS
+
+
+def strip_answer_marker(body: str, marker: str) -> str:
+    """The answer text: the body with the routing marker removed.
+
+    The marker is a signal *to this script*, not content — `questions.answer` is served verbatim to
+    agents as an FAQ entry, and the `<!-- misakanet-answer -->` incident (2026-09-25) is what happens
+    when a routing comment is stored as the first line of someone's answer.
+    """
+    kept = [line for line in (body or "").splitlines() if line.strip() != marker.strip()]
+    return "\n".join(kept).replace(marker, "").strip()
+
+
+def pair_digest_answers(comments: list[dict]) -> dict:
+    """Pair answers to questions in one digest thread. Pure data: no D1, no network.
+
+    Returns:
+      ``questions``      dedup8 -> {comment_id, problem, issue_url, created_at} (a real question
+                         comment: body *starts* with `<!-- question:<dedup8> -->`)
+      ``answers``        dedup8 -> {text, comment_id, created_at} (last human answer wins, newest by
+                         ``created_at``; ties broken by comment id so a re-run pairs the same one)
+      ``orphans``        answer markers naming a dedup8 that no question comment in the thread carries
+      ``ambiguous``      answer markers naming two different questions in one body (stored nowhere)
+      ``ignored``        markers whose author is not a human (``[{dedup8, login, association}]``)
+      ``unmarked_human`` human replies in the thread carrying no marker at all — counted, never used
+    """
+    questions: dict[str, dict] = {}
+    for comment in comments:
+        body = comment.get("body") or ""
+        m = DIGEST_QUESTION_RE.match(body)
+        if not m:
+            continue
+        dedup8 = m.group(1).lower()
+        _, problem, _ = parse_kind_and_problem(body)
+        question = {
+            "comment_id": comment.get("id"),
+            "problem": problem,
+            "issue_url": comment.get("html_url") or "",
+            "created_at": comment.get("created_at") or "",
+        }
+        # The earliest comment wins: a later *quote* of the same question must not overwrite the
+        # comment id the row needs — that id is the permalink the reporter was handed.
+        if dedup8 not in questions or (question["created_at"] and
+                                       question["created_at"] < questions[dedup8]["created_at"]):
+            questions[dedup8] = question
+
+    answers: dict[str, dict] = {}
+    orphans: list[str] = []
+    ambiguous: list[str] = []
+    ignored: list[dict] = []
+    unmarked_human = 0
+    for comment in comments:
+        body = comment.get("body") or ""
+        markers = DIGEST_ANSWER_RE.findall(body)
+        if not markers:
+            continue
+        if DIGEST_QUESTION_RE.match(body):
+            # A question comment can carry an `answer-for` only by being quoted; it is not an answer.
+            continue
+        if not is_human_comment(comment):
+            ignored.append({
+                "dedup8": markers[0].lower(),
+                "login": str((comment.get("user") or {}).get("login") or ""),
+                "association": str(comment.get("author_association") or ""),
+            })
+            continue
+        if any(a in body for a in AUTOMATED_MARKERS):
+            # The receipt shape (#6383): automation that happens to have write access is still not an
+            # answer, marker or not. Reported through the same `ignored` list so it stays visible.
+            ignored.append({
+                "dedup8": markers[0].lower(),
+                "login": str((comment.get("user") or {}).get("login") or ""),
+                "association": str(comment.get("author_association") or ""),
+            })
+            continue
+        named = sorted({m.lower() for m in markers})
+        if len(named) > 1:
+            ambiguous.append(",".join(named))
+            continue
+        dedup8 = named[0]
+        marker = DIGEST_ANSWER_RE.search(body).group(0)
+        text = strip_answer_marker(body, marker)
+        if not text:
+            continue
+        if dedup8 not in questions:
+            orphans.append(dedup8)
+            continue
+        candidate = {
+            "text": text[:MAX_STORED_ANSWER],
+            "comment_id": comment.get("id"),
+            "created_at": comment.get("created_at") or "",
+        }
+        current = answers.get(dedup8)
+        if current is None or _newer(candidate, current):
+            answers[dedup8] = candidate
+
+    for comment in comments:
+        body = comment.get("body") or ""
+        if is_human_comment(comment) and not DIGEST_ANSWER_RE.search(body) \
+                and not DIGEST_QUESTION_RE.match(body):
+            unmarked_human += 1
+
+    return {
+        "questions": questions,
+        "answers": answers,
+        "orphans": orphans,
+        "ambiguous": ambiguous,
+        "ignored": ignored,
+        "unmarked_human": unmarked_human,
+    }
+
+
+def _newer(candidate: dict, current: dict) -> bool:
+    """Is `candidate` the later comment? Timestamp first, comment id as the tie-break."""
+    c_at, k_at = str(candidate.get("created_at") or ""), str(current.get("created_at") or "")
+    if c_at != k_at:
+        return c_at > k_at
+    try:
+        return int(candidate.get("comment_id") or 0) > int(current.get("comment_id") or 0)
+    except (TypeError, ValueError):
+        return False
 
 
 def _strip_routing_markers(body: str) -> str:
@@ -238,14 +442,19 @@ def d1_query(sql: str, params: list | None = None) -> dict:
     return _d1_query(sql, params)
 
 
+def _d1_rows(res: dict) -> list[dict]:
+    """The `results` list of a one-statement D1 result, or `[]`. One parser, so both paths read a
+    response the same way."""
+    try:
+        return (res.get("result") or [{}])[0].get("results") or []
+    except Exception:
+        return []
+
+
 def row_exists(issue_number: int) -> bool:
     res = d1_query(
         "SELECT issue_number FROM questions WHERE issue_number = ?1 LIMIT 1", [issue_number])
-    try:
-        rows = (res.get("result") or [{}])[0].get("results") or []
-    except Exception:
-        rows = []
-    return len(rows) > 0
+    return len(_d1_rows(res)) > 0
 
 
 def upsert_pending(issue: dict) -> bool:
@@ -290,9 +499,164 @@ def upsert_answered(issue: dict) -> bool:
     return True
 
 
+def upsert_digest_answer(dedup8: str, digest_issue: int, question: dict, answer: dict) -> str:
+    """Store one paired digest answer. Returns what happened, as a word the report can count.
+
+    * ``inserted`` — the question comment exists but the D1 row the worker wrote at submit time did
+      not (a D1 miss, a row deleted, or a digest filed by an older worker). Everything needed is in
+      the comment: `digest_issue`, `comment_id`, `dedup_hash`, and the comment's `html_url`.
+    * ``updated`` — a newer human answer than the stored one.
+    * ``unchanged`` — the same answer comment this row already carries (the common case: the cron
+      re-reads every digest every day).
+    * ``older`` — the stored answer came from a later comment than the one in GitHub now; kept, because
+      an answer must not move backwards (an edited/deleted comment, or a row written by hand).
+    * ``pending-left`` — no answer paired; a row that exists stays ``pending`` and nothing is written.
+    """
+    rows = _d1_rows(d1_query(
+        "SELECT dedup_hash, status, answer_comment_id, answered_at FROM digest_questions "
+        "WHERE dedup_hash = ?1 LIMIT 1", [dedup8]))
+    if answer is None:
+        return "pending-left" if rows else "no-row-unanswered"
+
+    answered_at = str(answer.get("created_at") or "")
+    existing = rows[0] if rows else None
+    if existing is not None:
+        if existing.get("answer_comment_id") == answer.get("comment_id"):
+            return "unchanged"
+        stored_at = str(existing.get("answered_at") or "")
+        if existing.get("status") == "answered" and stored_at and answered_at \
+                and stored_at > answered_at:
+            return "older"
+        d1_query(
+            "UPDATE digest_questions SET status='answered', answer=?1, answer_comment_id=?2, "
+            "answered_at=?3, updated=datetime('now') WHERE dedup_hash=?4",
+            [answer["text"], answer["comment_id"], answered_at, dedup8])
+        return "updated"
+
+    d1_query(
+        "INSERT INTO digest_questions (dedup_hash, digest_issue, comment_id, problem, source, status, "
+        "answer, answer_comment_id, issue_url, answered_at, created, updated) "
+        "VALUES (?1, ?2, ?3, ?4, 'github', 'answered', ?5, ?6, ?7, ?8, datetime('now'), datetime('now'))",
+        [dedup8, digest_issue, question.get("comment_id"), question.get("problem") or "",
+         answer["text"], answer["comment_id"], question.get("issue_url") or "", answered_at])
+    return "inserted"
+
+
+def sync_digest_answers(dry_run: bool = False,
+                       issues: list[dict] | None = None) -> dict:
+    """The digest half: read every `question-digest` thread, pair, store. Returns the counts.
+
+    Separate from the per-issue sweep because it is a different reader (comments, not issues) and a
+    different table (`digest_questions`, keyed by `dedup_hash`) — and because the `issue_comment`
+    trigger must be able to run *just* this half: the per-issue path pages whole issue lists on every
+    invocation.
+
+    `issues` narrows the pass to issues the caller already fetched (the `--issue N` recovery path).
+    """
+    stats: dict = {
+        "digests": 0, "questions": 0, "paired": 0,
+        "inserted": 0, "updated": 0, "unchanged": 0, "older": 0, "pending_left": 0,
+        "orphans": [], "ambiguous": [], "ignored": [], "unmarked_human": 0,
+        "over_cap_issues": False, "over_cap_threads": [],
+    }
+    if issues is None:
+        issues, over_cap = fetch_digest_issues()
+        stats["over_cap_issues"] = over_cap
+    stats["digests"] = len(issues)
+    for issue in issues:
+        number = issue.get("number")
+        if number is None:
+            continue
+        comments, cut = fetch_comments_paged(int(number))
+        if cut:
+            stats["over_cap_threads"].append(int(number))
+        paired = pair_digest_answers(comments)
+        stats["questions"] += len(paired["questions"])
+        stats["orphans"].extend(paired["orphans"])
+        stats["ambiguous"].extend(paired["ambiguous"])
+        stats["ignored"].extend(paired["ignored"])
+        stats["unmarked_human"] += paired["unmarked_human"]
+        for dedup8, question in paired["questions"].items():
+            answer = paired["answers"].get(dedup8)
+            if answer is not None:
+                stats["paired"] += 1
+            if dry_run:
+                # The dry run still reads D1 (so "would insert" vs "would update" is not a guess).
+                rows = _d1_rows(d1_query(
+                    "SELECT dedup_hash, status, answer_comment_id, answered_at FROM digest_questions "
+                    "WHERE dedup_hash = ?1 LIMIT 1", [dedup8]))
+                if answer is None:
+                    if rows:
+                        stats["pending_left"] += 1
+                    continue
+                if not rows:
+                    stats["inserted"] += 1
+                elif rows[0].get("answer_comment_id") == answer.get("comment_id"):
+                    stats["unchanged"] += 1
+                elif rows[0].get("status") == "answered" \
+                        and str(rows[0].get("answered_at") or "") > str(answer.get("created_at") or ""):
+                    # The dry run has to reach the same verdict as the real one, or "would update"
+                    # is a plan the run would not carry out.
+                    stats["older"] += 1
+                else:
+                    stats["updated"] += 1
+                continue
+            outcome = upsert_digest_answer(dedup8, int(number), question, answer)
+            if outcome == "inserted":
+                stats["inserted"] += 1
+            elif outcome == "updated":
+                stats["updated"] += 1
+            elif outcome == "unchanged":
+                stats["unchanged"] += 1
+            elif outcome == "older":
+                stats["older"] += 1
+            elif outcome == "pending-left":
+                stats["pending_left"] += 1
+    return stats
+
+
+def report_digest(stats: dict, dry_run: bool) -> None:
+    """Print the digest pass's counts, and everything that did not land. Never silent about a gap."""
+    verb = "would upsert" if dry_run else "upserted"
+    print(
+        f"digest: {stats['digests']} issue(s), {stats['questions']} question comment(s), "
+        f"{stats['paired']} answered")
+    print(
+        f"{verb} digest answered: inserted={stats['inserted']} updated={stats['updated']} "
+        f"unchanged={stats['unchanged']} kept-newer={stats['older']} "
+        f"still-pending={stats['pending_left']}")
+    if stats["unmarked_human"]:
+        print(
+            f"  {stats['unmarked_human']} human comment(s) in digest threads carry no "
+            "`<!-- answer-for: <dedup8> -->` marker, so none of them was stored as an answer "
+            "(#6383: a reply is not an answer until it says which question it answers)")
+    for item in stats["ignored"]:
+        print(
+            f"  ignored an `answer-for: {item['dedup8']}` marker from {item['login'] or '?'} "
+            f"({item['association'] or 'no association'}) — not a human answer",
+            file=sys.stderr)
+    if stats["orphans"]:
+        print(
+            f"  {len(stats['orphans'])} answer marker(s) name a dedup8 that no question comment in "
+            f"that thread carries, so they were stored nowhere: {sorted(set(stats['orphans']))}",
+            file=sys.stderr)
+    if stats["ambiguous"]:
+        print(
+            f"  {len(stats['ambiguous'])} answer comment(s) name more than one question and were "
+            f"stored nowhere: {sorted(set(stats['ambiguous']))}", file=sys.stderr)
+    if stats["over_cap_issues"]:
+        print(
+            f"::warning::stopped after {DIGEST_PAGE_CAP} pages of `{DIGEST_LABEL}` issues — "
+            "there are more, and this run did not read them", file=sys.stderr)
+    for number in stats["over_cap_threads"]:
+        print(
+            f"::warning::digest #{number} has more than {DIGEST_THREAD_PAGE_CAP * 100} comments; "
+            "answers below the cut were not read in this run", file=sys.stderr)
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--issue", type=int, help="sync a single issue number (any kind=question state)")
+    ap.add_argument("--digest", action="store_true",
+                    help="run only the digest pass (answers on `question-digest` threads)")
     ap.add_argument("--dry-run", action="store_true", help="report what would change without writing")
     args = ap.parse_args()
 
@@ -305,11 +669,33 @@ def main() -> int:
         except Exception as e:
             print(f"questions table NOT present — apply workers/d1/schema.sql first ({e})")
             return 2
+        # The digest table is a *second* statement on purpose: a deployment between stage 2 and this
+        # change has `questions` and may not have `digest_questions`, and "the other one is fine" is
+        # not a reason to skip the pass without saying so.
+        try:
+            d1_query("SELECT COUNT(*) AS n FROM digest_questions")
+            print("digest_questions table present")
+        except Exception as e:
+            print(f"digest_questions table NOT present — the digest pass would write nothing ({e})")
+
+    if args.digest:
+        # The `issue_comment` trigger's entry point: only this half, so a comment does not page whole
+        # issue lists (the per-issue sweep does, twice).
+        stats = sync_digest_answers(dry_run=args.dry_run)
+        report_digest(stats, args.dry_run)
+        return 0
 
     if args.issue:
         issue = gh_api(f"/issues/{args.issue}")
-        kind, _, _ = parse_kind_and_problem(issue.get("body") or "")
         labels = {l["name"] for l in issue.get("labels", [])}
+        if DIGEST_LABEL in labels:
+            # A digest is not a question intake: one `**Kind:**` line cannot describe N comments, so
+            # the per-issue branch below would answer "nothing to sync" about a thread full of
+            # answers. Read the thread instead — this is the recovery command for one missed run.
+            stats = sync_digest_answers(dry_run=args.dry_run, issues=[issue])
+            report_digest(stats, args.dry_run)
+            return 0
+        kind, _, _ = parse_kind_and_problem(issue.get("body") or "")
         # Only a body that declares a known kind can be hashed the way the worker hashed it; an
         # empty kind (label/body mismatch) keeps the old "nothing to sync" message.
         _SYNCABLE_KINDS = {"missing_lesson", "stale_lesson", "new_lesson_candidate", "proposal"}
@@ -378,6 +764,11 @@ def main() -> int:
         elif upsert_answered(issue):
             answered_n += 1
     print(f"{'would upsert' if args.dry_run else 'upserted'} pending={pending_n} answered={answered_n}")
+
+    # The second pass (#6390 stage 3). It runs here as well as on `--digest` so the daily cron repairs
+    # an answer whose `issue_comment` run was lost or cancelled — a webhook is a hint, the cron is the
+    # one that eventually reads the thread.
+    report_digest(sync_digest_answers(dry_run=args.dry_run), args.dry_run)
     if MISMATCHES:
         # Say it out loud. A skipped issue is the right outcome, but a silent one is how this sat
         # unnoticed while a different code path turned the same data into a red workflow (#3012).

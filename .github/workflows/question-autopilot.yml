@@ -115,5 +115,9 @@ jobs:
         env:
           # Read only, same token/environment as the step above; this script never writes to D1.
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          # `--digest-github` is the second half (#6390 stage 3): it compares the digest answers
+          # visible in GitHub against the `answered` rows in `digest_questions`. Without the token
+          # that half is NOT CHECKED (exit 2), which is why the read-only token is passed here.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python3 scripts/verify_question_population.py --expected "$(cat "$RUNNER_TEMP/question-population.txt")"
+          python3 scripts/verify_question_population.py --digest-github --expected "$(cat "$RUNNER_TEMP/question-population.txt")"
