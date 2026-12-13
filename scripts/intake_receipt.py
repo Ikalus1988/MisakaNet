@@ -30,6 +30,7 @@ conversion from this repository's history, with the receipt it must produce.
 
     python3 scripts/intake_receipt.py --intake 1130            # the receipt, as text
     python3 scripts/intake_receipt.py --intake 1618 --json     # the structured payload
+    python3 scripts/intake_receipt.py --digest q-1a2b3c4d      # a digest question (#6390 stage 4)
     python3 scripts/intake_receipt.py --list-cases             # what the harness covers
 """
 from __future__ import annotations
@@ -126,6 +127,16 @@ def _cites(citations: str, issue: int) -> bool:
     )
 
 
+def _cites_digest(citations: str, dedup8: str) -> bool:
+    """Does this citation text name this **digest question**? (`q-<8 hex>`, #6390 stage 4.)
+
+    A digest question has no issue number — the caller holds `q-<dedup8>`, and that is the only
+    shape it can be cited by. Deliberately not "any 8 hex characters": the same reason `_cites`
+    refuses bare numbers applies here, and a hex run appears in commit shas and hashes.
+    """
+    return bool(re.search(rf"\bq-{re.escape(dedup8)}\b", citations, re.I))
+
+
 def _corpus(lessons_dir: Path | None = None) -> list[tuple[Path, str, dict, str]]:
     """`(path, repo-relative path, frontmatter, citation text)` for every lesson, read **once**.
 
@@ -194,6 +205,26 @@ def lessons_citing(issue: int, lessons_dir: Path | None = None,
     return found
 
 
+def lessons_citing_digest(dedup8: str, lessons_dir: Path | None = None,
+                          *, corpus: list[tuple[Path, str, dict, str]] | None = None) -> list[dict]:
+    """Every lesson that cites this digest question, in path order (the `q-<dedup8>` twin of
+    `lessons_citing`). Same corpus read, same citation fields, one matcher for the shape."""
+    found: list[dict] = []
+    for path, rel, fm, citations in (corpus if corpus is not None else _corpus(lessons_dir)):
+        if not _cites_digest(citations, dedup8):
+            continue
+        found.append({
+            "id": str(fm.get("id") or path.stem),
+            "path": rel,
+            "title": str(fm.get("title") or "").strip(),
+            "evidence_level": str(fm.get("evidence_level") or "").strip(),
+            "status": str(fm.get("status") or "").strip(),
+            "url": f"{BLOB_BASE}/{rel}",
+            "search": f'python3 search_knowledge.py "{path.stem}" --lessons',
+        })
+    return found
+
+
 def compose(issue: int, source: str = "unknown", lessons: list[dict] | None = None) -> dict:
     """The receipt for one conversion. Pure: no I/O beyond the corpus read it is handed."""
     lessons = lessons_citing(issue) if lessons is None else lessons
@@ -227,10 +258,72 @@ def compose(issue: int, source: str = "unknown", lessons: list[dict] | None = No
     }
 
 
+def compose_digest(dedup8: str, source: str = "unknown",
+                   lessons: list[dict] | None = None) -> dict:
+    """The receipt for a digest question that became a lesson (#6390 stage 4).
+
+    Same payload as `compose()`, with two differences that matter to the poster:
+
+    * `intake` is `q-<dedup8>`, not a number — there is no per-question issue;
+    * `receipt_marker` is `<!-- intake-receipt-for: <dedup8> -->`, and the comment it belongs in is
+      **under the question on the week's digest**, not on a container of its own. GitHub comments
+      are flat, so the marker is what pairs the receipt with the question it answers;
+      `scripts/sync_answered_questions.py` uses the same dedup8 to pair the *answer*, and the two
+      must name the same eight characters or a receipt lands against nothing.
+    """
+    lessons = lessons_citing_digest(dedup8) if lessons is None else lessons
+    if not lessons:
+        return {
+            "intake": f"q-{dedup8}",
+            "source": source,
+            "emitted": False,
+            "reason": "no lesson cites this digest question — there is nothing to receipt yet",
+            "lessons": [],
+            "channels": [],
+        }
+    levels = [l["evidence_level"] for l in lessons if l["evidence_level"]]
+    return {
+        "intake": f"q-{dedup8}",
+        "source": source,
+        "emitted": True,
+        "lessons": lessons,
+        "evidence_level": levels[0] if levels else None,
+        "channels": ["github", "mcp"],
+        "receipt_marker": f"<!-- intake-receipt-for: {dedup8} -->",
+        "mcp": {
+            "resolved": True,
+            "issue": f"q-{dedup8}",
+            "lesson": lessons[0]["id"],
+            "lesson_path": lessons[0]["path"],
+            "evidence_level": levels[0] if levels else None,
+        },
+    }
+
+
 def render(receipt: dict) -> str:
     """The comment/answer text. It must be usable by the reporter without cloning anything."""
     if not receipt["emitted"]:
-        return f"（不发送回执）intake #{receipt['intake']}：{receipt['reason']}"
+        what = (str(receipt["intake"]) if str(receipt["intake"]).startswith("q-")
+                else f"#{receipt['intake']}")
+        return f"（不发送回执）intake {what}：{receipt['reason']}"
+    if str(receipt["intake"]).startswith("q-"):
+        # A digest question has no issue of its own, so the marker (not a number) is what pairs this
+        # comment with the question it answers. It must be the **first line**: the digest's readers
+        # and `me_inbox` scan for it, and a marker under three paragraphs of prose is not a marker.
+        lines = [
+            receipt.get("receipt_marker", f"<!-- intake-receipt-for: {str(receipt['intake'])[2:]} -->"),
+            "",
+            f"**回执：你的提问已经有课程答案**（`{receipt['intake']}`，来源 `{receipt['source']}`）",
+            "",
+            "这条提问已经有一条课程回答并合入 main：",
+            "",
+        ]
+        for lesson in receipt["lessons"]:
+            level = lesson["evidence_level"] or "未标注"
+            lines.append(f"- `{lesson['path']}` — {lesson['title']}（{lesson['id']}，evidence_level {level}）")
+        lines += ["", "你可以自己确认一下，不需要 clone：", "", "```bash",
+                  receipt["lessons"][0]["search"], "```"]
+        return "\n".join(lines)
     lines = [
         f"**回执：你的报料已经变成课程**（intake #{receipt['intake']}，来源 `{receipt['source']}`）",
         "",
@@ -314,6 +407,9 @@ def converted_but_open(*, repo: str = REPO_SLUG, open_issues: list[int] | None =
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="intake → lesson conversion receipts (#1528)")
     parser.add_argument("--intake", type=int, help="intake issue number")
+    parser.add_argument("--digest", metavar="DEDUP8",
+                        help="a digest question's id (`q-<8 hex>` or the 8 characters alone) — the "
+                             "receipt is posted on the week's digest and paired by its marker")
     parser.add_argument("--source", default="unknown", help="the reporter's source label, if known")
     parser.add_argument("--json", action="store_true", help="structured payload instead of text")
     parser.add_argument("--list-cases", action="store_true", help="the cases the harness covers")
@@ -351,8 +447,28 @@ def main(argv=None) -> int:
             print(f"  {case['id']:38s} {mark:10s} {case.get('why', '')[:70]}")
         return 0
 
-    if args.intake is None:
-        parser.error("--intake is required (or use --list-cases)")
+    if args.intake is None and args.digest is None:
+        parser.error("--intake or --digest is required (or use --list-cases)")
+
+    if args.digest is not None:
+        dedup8 = args.digest.strip().lower()
+        if dedup8.startswith("q-"):
+            dedup8 = dedup8[2:]
+        if not re.fullmatch(r"[0-9a-f]{8}", dedup8):
+            parser.error(f"--digest takes a q-<8 hex> id; {args.digest!r} is not one")
+        receipt = compose_digest(dedup8, args.source)
+        if args.json:
+            print(json.dumps(receipt, ensure_ascii=False, indent=2))
+        else:
+            print(render(receipt))
+        if args.post:
+            # Deliberately not wired yet: the target is the week's digest thread, and posting needs
+            # the digest issue number. Handing a number in would let a caller put a receipt under
+            # the wrong week's container, which is the failure this marker exists to prevent.
+            print("--post for a digest question is not implemented yet: post the rendered text on "
+                  "the week's digest, under the question it answers.", file=sys.stderr)
+            return 2
+        return 0
 
     receipt = compose(args.intake, args.source)
     if args.json:
