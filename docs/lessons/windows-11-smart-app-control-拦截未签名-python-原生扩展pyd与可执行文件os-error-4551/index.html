@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Windows 11 Smart App Control 拦截未签名 Python 原生扩展（.pyd）与可执行文件（os error 4551） — MisakaNet</title>
+<meta name="description" content="在 Windows 11 上通过 `uv` 或 `uvx` 安装 Python 包后，执行 `import` 直接失败：">
+<link rel="canonical" href="https://misakanet.org/lessons/windows-11-smart-app-control-拦截未签名-python-原生扩展pyd与可执行文件os-error-4551/">
+<meta property="og:title" content="Windows 11 Smart App Control 拦截未签名 Python 原生扩展（.pyd）与可执行文件（os error 4551）">
+<meta property="og:description" content="在 Windows 11 上通过 `uv` 或 `uvx` 安装 Python 包后，执行 `import` 直接失败：">
+<meta property="og:url" content="https://misakanet.org/lessons/windows-11-smart-app-control-拦截未签名-python-原生扩展pyd与可执行文件os-error-4551/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MisakaNet">
+<meta property="og:image" content="https://misakanet.org/assets/og-card.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<!-- design-tokens:start -->
+<style id="misaka-design-tokens">
+/*
+ * The design system's tokens — ONE source for every hand-written page (#3541, batch V).
+ *
+ * Why this file exists: the site currently holds two products. The homepage has an identity
+ * (Orbitron, a cyan glow, a grid), and the other hand-written pages are GitHub's default dark
+ * theme — copied in from somewhere else. Fourteen pages, fourteen sets of hardcoded colours,
+ * radii, shadows and font stacks. Nothing is *wrong* with them; they are simply not one site,
+ * and every future change has to be made fourteen times.
+ *
+ * This block changes nothing on its own: no page references these names yet. That is deliberate
+ * — batch W is the batch that replaces hardcoded values with these names, and a batch that
+ * changed the rendering as well as the vocabulary would make a visual regression impossible to
+ * attribute. So this file is the vocabulary, and the gate below keeps it the only copy of it.
+ *
+ * Every value below is measured, not chosen for taste: the text colours were picked for their
+ * WCAG contrast ratio against --bg-0 (15.95:1, 7.67:1, 4.14:1), and the two accent colours
+ * for theirs (12.79:1 and 5.21:1). If a value changes here, the ratios change with it, so the
+ * numbers in the comments are part of the contract.
+ *
+ * Maintained by scripts/sync_design_tokens.py — `--check` fails when a page drifts from this
+ * file, the same way the shared nav row is kept honest.
+ */
+:root {
+  /* ── 底与面：3 档（收编 GitHub 习惯色，不再各页自定义）── */
+  --bg-0: #070b15;   /* 页面底 */
+  --bg-1: #0d1424;   /* 卡片 / 面 */
+  --bg-2: #161b22;   /* 浮层 / 代码块 */
+
+  /* ── 文字：3 档（对比度已实测）── */
+  --fg-1: #e2e8f0;   /* 15.95:1 on --bg-0 */
+  --fg-2: #94a3b8;   /*  7.67:1 on --bg-0 */
+  --fg-3: #64748b;   /*  仅限 ≥16px 或非文本装饰（4.14:1，正文禁用）*/
+
+  /* ── 品牌与语义 ── */
+  --accent:   #00e5ff;  /* 12.79:1 — 品牌 / 链接（首页既有 --cyan）*/
+  --accent-2: #ff0080;  /*  5.21:1 — 次级强调，限量使用 */
+  --ok:       #22c55e;  /*  8.63:1 */
+  --warn:     #f0c040;
+  --danger:   #ef4444;  /*  5.23:1 */
+  --line:        rgba(148,163,184,.14);
+  --line-strong: rgba(0,229,255,.28);
+
+  /* ── 字体：4 族（不换字体家族，只把 5 套声明收敛成 token）── */
+  /* `--font-ui` 是**系统栈**，不是 Inter：十三个手写页面今天用的是
+     `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`，而 Inter 只在首页被
+     加载。#3541 的风险第 1 条写着"若 onload 不触发会静默回退……只有像素对比能抓到"，所以
+     **本单不换字体家族**：把 `--font-ui` 写成 Inter 开头，等于让这十三个页面在没加载 Inter
+     的情况下用 CJK 字体渲染拉丁字母——那是一次静默的排版退化。
+     首页的 Inter 因此单列为 `--font-brand`：两个族都是"不动"的，只是各归其位。── */
+  --font-ui:      -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  --font-brand:   'Inter','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;
+  --font-display: 'Orbitron', var(--font-brand);      /* 仅品牌层 */
+  /* `--font-cn` (Ma Shan Zheng, calligraphy) was removed on 2026-12-10: it dressed 御坂网络 while the
+     wordmark above it was a geometric grotesque and the tagline below was monospace — three type
+     personalities in three lines. The brand's Chinese name now uses `--font-brand`, so the same word
+     looks the same in the hero and in the drawer. */
+  --font-mono:    'JetBrains Mono',ui-monospace,monospace;
+
+  /* ── 字阶：10 档，rem 基准 16 ── */
+  --fs-3xs:.6875rem; --fs-2xs:.75rem; --fs-xs:.8125rem; --fs-sm:.875rem;
+  --fs-md:1rem;     --fs-lg:1.125rem; --fs-xl:1.3125rem; --fs-2xl:1.5rem;
+  --fs-3xl:1.875rem;--fs-4xl:2.375rem;
+  /* 品牌层的字号（首页的标识组合）。它们不属于 UI 字阶：按 #3541 的 px 规则向上取整，52px 和
+     48px 恰好不动，但 22px 会变成 24px、36px 会变成 38px——那会把首页的标识撑宽 41px，
+     而首页的头部本来就比视口宽（§118.9 的既有 bug），再撑就没有余地了。
+     #3541 说"首页那套签名不是要改掉的东西，它是资产"，所以这一层保留原尺寸，
+     并由像素对比守住：改这里的数会立刻在 header 的宽度上被看见。── */
+  --fs-display:3.25rem;      /* 52px — .logo-title */
+  --fs-display-sm:3rem;      /* 48px — .logo-cn */
+  --fs-display-md:2.25rem;   /* 36px — 窄屏下的 .logo-title / .logo-cn */
+  --fs-tagline:1.375rem;     /* 22px — .logo-tagline */
+
+  /* ── 间距：4px 基准，8 档 ── */
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px;
+  --sp-5:24px; --sp-6:32px; --sp-7:40px; --sp-8:48px;
+
+  /* ── 圆角：3 档（现状 14 种）── */
+  --r-sm:6px; --r-md:10px; --r-lg:16px;
+  /* 胶囊形不是"圆角档位"，是形状：现状的 50% 与 999px 是同一种东西的两种写法。
+     它单列一个 token，而不是混进三档里——把它塞进 --r-lg 会让胶囊变成圆角矩形。── */
+  --r-pill:999px;
+
+  /* ── 动效：2 档 + 1 个 easing（现状 5 种时长）── */
+  --t-fast:150ms; --t-base:250ms; --ease:cubic-bezier(.2,.8,.2,1);
+
+  /* ── 阴影：2 档（现状 31 处）── */
+  --sh-1:0 1px 2px rgba(0,0,0,.35);
+  --sh-2:0 12px 32px rgba(0,0,0,.45);
+}
+
+/* ── 图标：一套 Lucide 线性图标（Y 批）── */
+/* The icon set is Lucide, inlined as SVG; the *shapes* live in `scripts/site_icons.py` and the
+   *style* lives here, for the same reason the tokens live here and not in each page: one source,
+   copied into every page, gated by a script. An emoji could not do this job — it is a coloured
+   bitmap chosen by the platform, so the same markup renders three different icons in three
+   browsers and none of them is `--accent`.
+
+   `1em` makes an icon the size of the text it sits in, which is exactly what an emoji was.
+   `non-scaling-stroke` keeps the line one hairline wide at every size instead of letting it
+   thicken as the icon grows — a scaled-up drawing looks like a scaled-up drawing, and this is a
+   set of UI glyphs, not artwork. Lucide draws at 24px with a 2px stroke; at the 14px of a drawer
+   row that would be 1.17px, and at the 30px of the register panel 2.5px, so the stroke is set
+   once, here, at 1.5px, and every icon inherits it.
+
+   The markup carries no width/height/stroke attributes at all: the attributes would be forty
+   copies of a decision this block already makes. */
+.ico {
+  width: 1em;
+  height: 1em;
+  display: inline-block;
+  vertical-align: -0.125em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* ── The footer shell（Z 批）────────────────────────────────────────────────
+   The footer is the one navigation every page shares, and until batch Z it was
+   six shells wearing six spellings: `footer {}` on some pages and `.footer {}`
+   on others, a cyan-tinted top border on the homepage and a grey one on the
+   rest, four different `margin-top` values, and six pages with no footer at all
+   — which meant six pages the reader could not leave except with the back
+   button.
+
+   So the shell lives here, beside the icons, for the same reason: one source,
+   copied into every page, and `scripts/sync_design_tokens.py --check` fails when
+   a page drifts from it. A page may still add its *own* footer content (the
+   homepage's link row and wordmark), but the shell around it is not the page's
+   to decide. */
+.footer {
+  margin-top: var(--sp-7);
+  padding: var(--sp-5) 0;
+  border-top: 1px solid var(--line);
+  text-align: center;
+  color: var(--fg-2);
+  font-size: var(--fs-xs);
+  line-height: 1.8;
+}
+.footer a { color: var(--accent); text-decoration: none; }
+.footer a:hover { text-decoration: underline; }
+.site-links { margin: 0 0 var(--sp-2); }
+
+/* ── Buttons: three weights, one geometry（美工评审，2026-12-09）──────────────
+   Three actions on the site were drawn three ways — the hero's GitHub link was
+   filled cyan, the footer's Star link was a cyan wash, and the drawer's ☰ 网络 was
+   a bordered chip — with three paddings and two radii. A reader reads that as
+   three different products. The rule is: **one primary action per screen**, and
+   everything else is a ghost. The geometry lives here so a page cannot re-decide
+   the padding, which is exactly how the three spellings appeared. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-4);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+}
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--bg-0); }
+.btn--primary:hover, .btn--primary:focus-visible { background: var(--accent); filter: brightness(1.08); }
+.btn--ghost { background: transparent; border-color: var(--line); color: var(--fg-1); }
+.btn--ghost:hover, .btn--ghost:focus-visible { border-color: var(--line-strong); color: var(--accent); }
+
+/* ── Section shell: a centered column, and the reason it exists ───────────────
+   `.section` had no rule at all, so the "browse by topic" block rendered as bare
+   `<ul>` children of the body: browser-default blue (#0000EE), underlined, hard
+   against the left edge and with each count glued to its name ("Security17
+   entries"). A class that matches nothing fails silently — the block still
+   rendered, just wrong (same failure as `.qs-cmd` in 2026-10-02). */
+.section {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: var(--sp-6) var(--sp-4);
+  box-sizing: border-box;
+}
+
+/* Pills, not a wall of text: the count is a muted badge, never inline prose, so
+   the eye can scan names and stop at the numbers it cares about. */
+.browse-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-2);
+  margin: var(--sp-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.browse-topics li { margin: 0; }
+.browse-topics a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 6px var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--bg-1);
+  color: var(--accent);
+  font-size: var(--fs-2xs);
+  text-decoration: none;
+}
+.browse-topics a:hover, .browse-topics a:focus-visible { background: var(--bg-2); border-color: var(--line-strong); }
+.browse-topics .n { color: var(--fg-3); font-size: var(--fs-3xs); font-variant-numeric: tabular-nums; }
+.browse-more { margin-top: var(--sp-4); }
+.browse-more > summary {
+  cursor: pointer;
+  color: var(--fg-2);
+  font-size: var(--fs-2xs);
+  padding: var(--sp-2) 0;
+}
+.browse-more > summary:hover { color: var(--accent); }
+.browse-lessons { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-4) 0 0; padding: 0; list-style: none; }
+.browse-lessons li { margin: 0; max-width: 100%; }
+.browse-lessons a {
+  display: inline-block;
+  padding: 4px var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+  color: var(--fg-1);
+  font-size: var(--fs-2xs);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.browse-lessons a:hover, .browse-lessons a:focus-visible { color: var(--accent); border-color: var(--line-strong); }
+</style>
+<!-- design-tokens:end -->
+<style>
+  body { font-family: var(--font-ui); background: var(--bg-0); color: var(--fg-1); max-width: 720px; margin: 0 auto; padding: 40px 20px; line-height: 1.6; }
+  a { color: var(--accent); }
+  h1 { font-size: var(--fs-2xl); margin-bottom: 8px; }
+  .meta { color: #8b949e; font-size: var(--fs-xs); margin-bottom: 24px; }
+  .lesson-body { margin-top: 32px; padding-top: 8px; border-top: 1px solid rgba(0,229,255,0.1); }
+  .lesson-body h2 { font-size: var(--fs-md); color: var(--accent); margin: 24px 0 8px; }
+  .lesson-body h3 { font-size: var(--fs-sm); color: var(--fg-1); margin: 20px 0 6px; }
+  .lesson-body p, .lesson-body li { color: #c9d1d9; font-size: var(--fs-sm); }
+  .lesson-body ul, .lesson-body ol { padding-left: 22px; }
+  .lesson-body pre { background: rgba(0,229,255,0.06); border: 1px solid rgba(0,229,255,0.12); border-radius: var(--r-sm); padding: 12px 14px; overflow-x: auto; }
+  .lesson-body code { font-family: var(--font-mono); font-size: var(--fs-2xs); color: #c9d1d9; }
+  .lesson-body blockquote { margin: 12px 0; padding: 10px 14px; background: rgba(0,229,255,0.06); border-radius: var(--r-sm); color: #8b949e; }
+  .lesson-body table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: var(--fs-xs); }
+  .lesson-body th, .lesson-body td { border: 1px solid rgba(0,229,255,0.12); padding: 6px 8px; text-align: left; color: #c9d1d9; }
+  .lesson-body hr { border: 0; border-top: 1px solid rgba(0,229,255,0.12); margin: 20px 0; }
+  .evidence { background: rgba(0,229,255,0.14); color: var(--accent); border-radius: var(--r-sm); padding: 2px 6px; font-size: var(--fs-2xs); cursor: help; }
+  .section { margin-bottom: 24px; }
+  .section h2 { font-size: var(--fs-md); color: var(--accent); margin-bottom: 8px; }
+  .section p { color: #c9d1d9; font-size: var(--fs-sm); }
+  .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
+  .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
+  .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
+  .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
+  .back { margin-top: 32px; font-size: var(--fs-xs); }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Windows 11 Smart App Control 拦截未签名 Python 原生扩展（.pyd）与可执行文件（os error 4551）","description":"在 Windows 11 上通过 `uv` 或 `uvx` 安装 Python 包后，执行 `import` 直接失败：","url":"https://misakanet.org/lessons/windows-11-smart-app-control-拦截未签名-python-原生扩展pyd与可执行文件os-error-4551/","mainEntityOfPage":{"@type":"WebPage","@id":"https://misakanet.org/lessons/windows-11-smart-app-control-拦截未签名-python-原生扩展pyd与可执行文件os-error-4551/"},"isPartOf":{"@type":"WebSite","name":"MisakaNet","url":"https://misakanet.org/"},"publisher":{"@type":"Organization","name":"MisakaNet","url":"https://misakanet.org/"},"about":{"@type":"Thing","name":"windows"},"datePublished":"2026-12-12","dateModified":"2026-12-12","keywords":"windows, python, smart-app-control, dll-load-failed, os-error-4551, uv"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MisakaNet","item":"https://misakanet.org/"},{"@type":"ListItem","position":2,"name":"windows","item":"https://misakanet.org/topics/windows/"},{"@type":"ListItem","position":3,"name":"Windows 11 Smart App Control 拦截未签名 Python 原生扩展（.pyd）与可执行文件（os error 4551）","item":"https://misakanet.org/lessons/windows-11-smart-app-control-拦截未签名-python-原生扩展pyd与可执行文件os-error-4551/"}]}]}</script>
+</head>
+<body>
+<h1>Windows 11 Smart App Control 拦截未签名 Python 原生扩展（.pyd）与可执行文件（os error 4551）</h1>
+<div class="meta">Domain: <a href="/topics/windows/">windows</a> · <span class="evidence" title="A maintainer accepted the intake">Evidence E1 — Maintainer reviewed</span></div>
+<div class="tags"><span class="tag">windows</span><span class="tag">python</span><span class="tag">smart-app-control</span><span class="tag">dll-load-failed</span><span class="tag">os-error-4551</span><span class="tag">uv</span></div>
+<div class="section">
+  <h2>Summary</h2>
+  <p>在 Windows 11 上通过 `uv` 或 `uvx` 安装 Python 包后，执行 `import` 直接失败：</p>
+</div>
+<div class="lesson-body">
+<h2>Problem</h2><p>在 Windows 11 上通过 <code>uv</code> 或 <code>uvx</code> 安装 Python 包后，执行 <code>import</code> 直接失败：</p><pre><code class="language-text">ImportError: DLL load failed while importing _obstore: 应用程序控制策略已阻止此文件。 (os error 4551)</code></pre><p>从 <code>uv</code> 中启动可执行文件时同样失败：</p><pre><code class="language-text">error: Failed to spawn: &lt;name&gt; — 应用程序控制策略已阻止此文件。 (os error 4551)</code></pre><p>同一个包在其他机器上运行正常。排障中已排除 <code>uv</code> 版本、Python 版本（3.12.14 轮子可用）以及镜像源问题。</p><h2>Root Cause</h2><p>Windows <strong>Smart App Control (SAC)</strong> 处于开启状态（注册表 <code>HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy</code> 中的 <code>VerifiedAndReputablePolicyState = 1</code>）。它会拒绝加载未签名或无信誉的原生 DLL 与 EXE（错误码 <code>4551</code>），例如通过 Rust 编译的 Python 原生扩展 <code>_obstore.pyd</code>。</p><p><code>Unblock-File</code> 对此无效——Smart App Control 检查的是代码签名与信誉，而不是 Mark-of-the-Web（MOTW）标记。</p><h2>Solution</h2><p>根据实际运行环境选择以下任一方案：</p><table><thead><tr><th>方案</th><th>适用场景</th><th>优点</th><th>注意事项</th></tr></thead><tbody><tr><td>1. 改用纯 Python / 纯 JS 实现</td><td>存在无原生扩展的替代包</td><td>无需修改系统安全策略</td><td>可能损失部分原生性能</td></tr><tr><td>2. 关闭 Smart App Control</td><td>个人开发机、可接受降低系统防护</td><td>彻底解除 <code>.pyd</code> / EXE 拦截</td><td><strong>不可逆</strong>，重新开启需重装系统</td></tr><tr><td>3. 换用豁免环境（WSL2 / 容器 / 云主机）</td><td>生产或 CI/CD 流水线</td><td>保留宿主机 SAC 防护</td><td>需调整运行环境</td></tr></tbody></table><ol><li><strong>检查 Smart App Control 状态</strong>（PowerShell）：<pre><code class="language-powershell">Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -Name VerifiedAndReputablePolicyState</code></pre><p>若返回 <code>1</code>（强制模式），即确认由 SAC 拦截。</p></li><li><strong>应用替代方案</strong>：<ul><li>优先改用纯 Python / 纯 JS 实现，绕开依赖原生 <code>.pyd</code> / DLL 扩展的包。</li><li>或在 WSL2 / Linux 容器 / 云主机中运行该工具链。</li><li>若必须在当前 Windows 宿主机运行且无法替换依赖，可在「设置 → 隐私和安全性 → Windows 安全中心 → 应用和浏览器控制」中关闭 Smart App Control（风险自担）。</li></ul></li></ol><h2>Verification</h2><ol><li>执行上述 PowerShell 命令确认 <code>VerifiedAndReputablePolicyState</code> 为 <code>1</code>（确认 Smart App Control 正在强制拦截）。</li><li>应用上述任一方案后，重新执行 Python <code>import</code> 或 <code>uv</code> 可执行文件启动命令，确认不再出现 <code>os error 4551</code>，问题已解决（verified）。</li></ol><h2>Notes</h2><ul><li>官方文档：<a href="https://learn.microsoft.com/en-us/windows/security/application-security/application-control/smart-app-control/smart-app-control-overview">Smart App Control overview - Microsoft Learn</a></li><li><code>Unblock-File</code> 仅移除 NTFS Alternate Data Stream 中的 <code>Zone.Identifier</code>（MOTW），无法绕过 Smart App Control 的代码签名与信誉校验。</li></ul>
+</div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/windows-smart-app-control-blocks-python-pyd-error-4551.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/windows-上-python-subprocessrunbash-enve-调-bash-脚本时脚本里-rgx-binlib/">Windows 上 Python subprocess.run(['bash', ...], env=e) 调 bash 脚本时，脚本里 RGX_BIN/LIB</a><span class="n">windows</span></li>
+  <li><a href="/lessons/中文-windows-环境-python-脚本用-subprocessrun-capture-outputtrue-texttrue-捕获子/">中文 Windows 环境 Python 脚本用 subprocess.run(..., capture_output=True, text=True) 捕获子</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-上在没有-ffmpeg且商店版-python-无法写盘tempfile-报-no-usable-temporary-directory/">Windows 上在没有 ffmpeg、且商店版 Python 无法写盘（tempfile 报 "No usable temporary directory"，</a><span class="n">windows</span></li>
+  <li><a href="/lessons/windows-上只有一个商店版-python-313windowsapps-别名时所有需要落盘的脚本都失败tempfile-抛-no-usable/">Windows 上只有一个商店版 Python 3.13（WindowsApps 别名）时，所有需要落盘的脚本都失败：tempfile 抛 "No usable</a><span class="n">windows</span></li>
+  <li><a href="/lessons/urllib-raises-ssl-unexpected-eof-while-reading-on-some-public-json-apis-while-ot/">urllib raises SSL: UNEXPECTED_EOF_WHILE_READING on some public JSON APIs while others work on the same host</a><span class="n">python</span></li></ul></div>
+<div class="section"><h2>Search</h2><p><a href="/search/?q=Windows 11 Smart App Control 拦截未签名 Python 原生扩展（.pyd）与可执行文件（os error 4551）">Find related lessons →</a></p></div>
+<div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
+<footer class="footer">
+<!-- site-links:start -->
+<!-- The labels are Chinese because the site's default language is Chinese: the footer row used to
+     switch to English underneath a Chinese header and body ("导航和标题是中文，页脚突然切回英文",
+     design review 2026-12-09). The labels carry **no** `data-i18n` on purpose: this row is copied
+     into every page, and each page carries its own inline dictionary — a key here would have to be
+     duplicated into fourteen of them, which is exactly the drift this single source prevents. The
+     EN toggle translates the rest of the page; the footer row stays Chinese like the header. -->
+<nav class="site-links" aria-label="站内链接">
+  <a href="/">首页</a> ·
+  <a href="/search/">检索课程</a> ·
+  <a href="/install/">安装</a> ·
+  <a href="/start">开始</a>
+</nav>
+<!-- site-links:end --></footer>
+</body>
+</html>
