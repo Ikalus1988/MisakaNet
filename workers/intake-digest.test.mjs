@@ -119,7 +119,7 @@ function createDigestD1({ questions = [], digestQuestions = [] } = {}) {
 // the response body.
 function createGitHubFake({ open = [], failDigestCreate = false, failDigestSearch = false } = {}) {
   const calls = [];
-  const state = { open: open.map((i) => ({ ...i })), createdIssues: [], commentBodies: [] };
+  const state = { open: open.map((i) => ({ ...i })), createdIssues: [], commentBodies: [], closedIssues: [] };
   const fetchImpl = async (url, init = {}) => {
     const method = (init.method || 'GET').toUpperCase();
     const href = String(url);
@@ -142,6 +142,13 @@ function createGitHubFake({ open = [], failDigestCreate = false, failDigestSearc
         id,
         html_url: `https://github.com/Ikalus1988/MisakaNet/issues/${number}#issuecomment-${id}`,
       }, 201);
+    }
+    // 2b. close an earlier digest (the week rolled over)
+    const patch = href.match(/\/issues\/(\d+)$/);
+    if (method === 'PATCH' && patch) {
+      const number = Number(patch[1]);
+      state.closedIssues.push({ number, body: JSON.parse(init.body) });
+      return json({ number, state: 'closed' }, 200);
     }
     // 3. create an issue (the digest container, or the fallback question)
     if (method === 'POST' && href.endsWith('/issues')) {
@@ -290,8 +297,25 @@ test('the digest issue carries the agreed title and labels, and only one of them
   const created = fake.state.createdIssues.find((p) => String(p.title || '').startsWith('Questions —'));
   assert.ok(created, 'the digest issue was created');
   assert.equal(created.title, DIGEST_TITLE);
-  assert.deepEqual(created.labels, ['intake', 'question-digest', 'question']);
+  // No `intake`: that label is what makes intake-auto-review score a container as a lesson
+  // submission, auto-reject it, and hand it to the 30-day salvage clock.
+  assert.deepEqual(created.labels, ['question-digest', 'question']);
   assert.match(created.body, /one comment per question/i);
+});
+
+test('a new week closes the old digest and leaves the address for the next one', async () => {
+  const env = createEnv();
+  const fake = createGitHubFake({ open: [{ number: 401, title: 'Questions — 2020-W01' }] });
+  await withGitHub(fake, () => submitIntake(
+    { kind: 'question', problem: 'How do I know which digest to read next week?' }, env));
+
+  assert.deepEqual(fake.state.closedIssues, [{ number: 401, body: { state: 'closed', state_reason: 'completed' } }],
+    'last week is closed once this week exists');
+  const pointer = fake.state.commentBodies.find((b) => b.includes('That week is over'));
+  assert.ok(pointer, 'the old digest says where the new one is');
+  assert.match(pointer, /Questions — \d{4}-W\d{2}/);
+  // The new digest is not closed by its own creation.
+  assert.ok(!fake.state.closedIssues.some((c) => c.number !== 401));
 });
 
 test('a stale digest from an earlier week is not reused for this week', async () => {

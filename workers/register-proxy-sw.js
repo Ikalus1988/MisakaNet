@@ -7847,7 +7847,13 @@ async function lookupQuestionByDedup(env, dedupHash) {
 // exactly the per-issue path it used before this change and says which path it took
 // (`routing.digest`), because a silently different id shape is worse than an honest fallback.
 
-const DIGEST_LABELS = ["intake", "question-digest", "question"];
+// `intake` is deliberately **absent**: `intake-auto-review.yml` and `issue-intake-triage.yml` both
+// gate on `contains(labels, 'intake')`, so a container carrying it is scored as a lesson submission
+// — auto-rejected, and 30 days later closed by the salvage window, which would take the week's
+// container away from the questions filed in it. `question-digest` is already in the
+// `issue-quality-gate.yml` intake exemption (the same one `salvage-digest` needed), so the container
+// stays out of `needs-ac` without being visible to either review job.
+const DIGEST_LABELS = ["question-digest", "question"];
 
 /**
  * The ISO week a submission belongs to, as `<YYYY>-W<ww>`.
@@ -7919,7 +7925,42 @@ async function digestIssueForWeek(env, weekLabel, { signal } = {}) {
   });
   if (!createResp.ok) return null;
   const created = await createResp.json();
-  return created && created.number ? created : null;
+  if (!created || !created.number) return null;
+  await closeEarlierDigests(list, created, title, { headers });
+  return created;
+}
+
+/**
+ * Close the previous week's digest(s) once this week's exists. Best-effort: a failure here costs a
+ * stale open container, never a question.
+ *
+ * Without this the repository grows one open issue per week forever — the exact parking lot the
+ * digest exists to avoid — and `stale.yml` would mark them stale with a comment instead. Closed, the
+ * comments are still there, the `q-<dedup8>` rows are unaffected, and the answer ingest reads the
+ * thread rather than the open state.
+ */
+async function closeEarlierDigests(openDigests, created, keepTitle, { headers }) {
+  const earlier = (Array.isArray(openDigests) ? openDigests : []).filter((issue) => issue
+    && !issue.pull_request && issue.number
+    && String(issue.title || "").trim() !== keepTitle);
+  for (const issue of earlier) {
+    try {
+      await fetchWithTimeout(`${GITHUB_API}/repos/${REPO}/issues/${issue.number}`, {
+        method: "PATCH",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ state: "closed", state_reason: "completed" }),
+      });
+      await fetchWithTimeout(`${GITHUB_API}/repos/${REPO}/issues/${issue.number}/comments`, {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          body: `That week is over — new questions are filed on \`${keepTitle}\`. This thread stays `
+            + "readable and answers can still be added; each question keeps its `q-<dedup8>` id and "
+            + "`misakanet_me_inbox` keeps resolving it.",
+        }),
+      });
+    } catch (_) {}
+  }
 }
 
 /**
