@@ -3,14 +3,14 @@
   "label": "onboarding",
   "message": "setup 351/wk · MCP 14.0k/day",
   "color": "blue",
-  "generated_at": "2026-12-13T07:02:47Z",
+  "generated_at": "2026-12-13T07:03:56Z",
   "window": {
     "downloads": "last-week",
     "activity": "2026-12-12",
     "traffic": "14d"
   },
   "downloads": {
-    "misakanet": 1669,
+    "misakanet": 1526,
     "misakanet-setup": 351
   },
   "activity": {
