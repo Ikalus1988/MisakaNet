@@ -214,9 +214,56 @@ def _first_line(text: str, limit: int = 300) -> str:
     return ""
 
 
+def _issue_already_has_receipt(issue_url: str, contrib_id: str) -> bool | None:
+    """Does this issue already carry a receipt for `contrib_id`? True / False / None (unreadable).
+
+    Read from the thread, not from the ledger: the two failures that produced #6588 were "the run
+    posted but could not commit the ledger" and "the ledger was never seeded", and neither is
+    visible in the ledger. Older receipts carry no marker, so the legacy fingerprint (the
+    "published as a lesson" sentence plus `**Source:** intake-<id>`) is matched too — those are the
+    comments this check exists to stop duplicating.
+
+    `None` is a failed read, and the caller posts in that case: a transient `gh` failure must not
+    silently mark an obligation delivered.
+    """
+    match = re.search(r"github\.com/([^/]+/[^/]+)/issues/(\d+)", issue_url or "")
+    if not match:
+        return None
+    repo, number = match.group(1), match.group(2)
+    marker = f"<!-- misakanet-intake-receipt:{contrib_id} -->"
+    legacy = f"**Source:** intake-{contrib_id}"
+    try:
+        # `--paginate` and the page size share a line on purpose:
+        # `tests/test_github_list_reads_paginate.py` recognises `gh api --paginate` on the call's own
+        # line, and comments come back oldest-first — one page here would be the *oldest* 100, the
+        # wrong end for "was a receipt already posted".
+        proc = subprocess.run(
+            ["gh", "api", "--paginate", f"repos/{repo}/issues/{number}/comments?per_page=100", "--jq", ".[].body"],  # noqa: E501
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if proc.returncode != 0:
+        return None
+    for body in (proc.stdout or "").splitlines():
+        if marker in body:
+            return True
+        if "published as a lesson" in body and legacy in body:
+            return True
+    return False
+
+
 def _format_receipt_message(lesson: dict) -> str:
-    """Format the receipt comment body."""
+    """Format the receipt comment body.
+
+    The first line is a hidden marker naming the contribution (#6588, measured 2026-12-14: **2,500**
+    identical receipts on one intake). The ledger is this script's memory, and a ledger is only as
+    good as the last time it was written to disk — a run whose commit never landed re-posted the
+    same receipt on every wake-up. The marker makes the issue thread itself the second witness, so a
+    later run can see what was already posted without trusting the ledger.
+    """
     return (
+        f"<!-- misakanet-intake-receipt:{lesson['contrib_id']} -->\n"
         f"🎉 **Your intake has been published as a lesson!**\n\n"
         f"- **Lesson:** [{lesson['title']}]({lesson['lesson_path']})\n"
         f"- **Domain:** {lesson['domain']}\n"
@@ -287,6 +334,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # Emit receipts
     emitted = 0
+    on_thread = 0
     failed: list[str] = []
     attempted = 0
     first_error = ""
@@ -302,10 +350,20 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"    Issue: {issue_url}")
             continue
 
-        # Post comment if we have an issue URL
+        # Post comment if we have an issue URL — but first ask the thread, not the ledger.
+        # (#6588: 2,500 copies of one receipt, because every wake-up re-read a ledger that the
+        # failed run never wrote.)
         success = False
         reason = ""
         if issue_url:
+            seen = _issue_already_has_receipt(issue_url, contrib_id)
+            if seen:
+                _append_receipt(contrib_id, lesson["lesson_path"], issue_url, lesson["evidence_level"])
+                on_thread += 1
+                continue
+            if seen is None:
+                print(f"::warning::could not read #{contrib_id}'s thread to check for an existing "
+                      f"receipt — posting anyway (the obligation is still outstanding)", file=sys.stderr)
             attempted += 1
             body = _format_receipt_message(lesson)
             success, reason = _post_issue_comment(issue_url, body)
@@ -362,6 +420,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.quiet and not args.dry_run:
         print(f"\n✅ Emitted {emitted} intake receipt(s)")
+        if on_thread:
+            # Named, not folded into "emitted": these were posted by an earlier run whose ledger
+            # write never landed. Seeing the number is how a broken ledger becomes visible instead
+            # of silently duplicating receipts (#6588).
+            print(f"   ℹ️  {on_thread} already on the issue thread — recorded, not re-posted")
 
     return 0
 
