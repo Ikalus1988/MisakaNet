@@ -233,10 +233,13 @@ def _issue_already_has_receipt(issue_url: str, contrib_id: str) -> bool | None:
     marker = f"<!-- misakanet-intake-receipt:{contrib_id} -->"
     legacy = f"**Source:** intake-{contrib_id}"
     try:
+        # `--paginate` and the page size share a line on purpose:
+        # `tests/test_github_list_reads_paginate.py` recognises `gh api --paginate` on the call's own
+        # line, and comments come back oldest-first — one page here would be the *oldest* 100, the
+        # wrong end for "was a receipt already posted".
         proc = subprocess.run(
-            ["gh", "api", "--paginate",
-             f"repos/{repo}/issues/{number}/comments?per_page=100", "--jq", ".[].body"],
-            capture_output=True, text=True, timeout=60,
+            ["gh", "api", "--paginate", f"repos/{repo}/issues/{number}/comments?per_page=100", "--jq", ".[].body"],  # noqa: E501
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
         )
     except (OSError, subprocess.SubprocessError):
         return None
