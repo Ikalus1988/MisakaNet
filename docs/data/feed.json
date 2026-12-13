@@ -1,21 +1,21 @@
 {
-  "generated_at": "2026-12-12T18:33:59.557782+00:00",
+  "generated_at": "2026-12-13T09:10:32.118438+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "fix(triage): the `needs-info` clock could never fire — every row also carries `needs-salvage`",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6637",
-      "timestamp": "2026-12-12T10:09:32Z",
+      "title": "feat(intake): a question becomes one comment on its week's digest, not its own issue (#6390 stage 2)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6643",
+      "timestamp": "2026-12-13T09:07:23Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "revert(ci): the probe answered its question, so it goes back out",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6632",
-      "timestamp": "2026-12-12T05:42:46Z",
+      "title": "fix(triage): the `needs-info` clock could never fire — every row also carries `needs-salvage`",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6637",
+      "timestamp": "2026-12-12T10:09:32Z",
       "source": "github"
     },
     {
@@ -112,6 +112,13 @@
     },
     {
       "type": "merged_pr",
+      "title": "chore(data): sync lessons.json + refresh feed",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6639",
+      "timestamp": "2026-12-12T18:56:59Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
       "title": "docs(handoff): vol 63 §1 counted two salvage closures as the needs-info clock's proof",
       "url": "https://github.com/Ikalus1988/MisakaNet/pull/6638",
       "timestamp": "2026-12-12T10:20:59Z",
@@ -122,13 +129,6 @@
       "title": "docs(handoff): vol 63's §5.2 named a dependency the exporter does not have",
       "url": "https://github.com/Ikalus1988/MisakaNet/pull/6636",
       "timestamp": "2026-12-12T07:34:34Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "docs(handoff): vol 63 — a field your own automation writes measures the automation",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6633",
-      "timestamp": "2026-12-12T06:41:36Z",
       "source": "github"
     }
   ]
