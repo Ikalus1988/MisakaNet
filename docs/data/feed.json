@@ -1,21 +1,21 @@
 {
-  "generated_at": "2026-12-13T09:10:32.118438+00:00",
+  "generated_at": "2026-12-13T20:43:38.985928+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "feat(intake): a question becomes one comment on its week's digest, not its own issue (#6390 stage 2)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6643",
-      "timestamp": "2026-12-13T09:07:23Z",
+      "title": "fix(ci): a `skipped` Auto-Merge run must not wake the lesson regeneration",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6652",
+      "timestamp": "2026-12-13T20:01:46Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "fix(triage): the `needs-info` clock could never fire — every row also carries `needs-salvage`",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6637",
-      "timestamp": "2026-12-12T10:09:32Z",
+      "title": "feat(intake): a digest question can be answered, and the answer reaches search (#6390 stage 3)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6649",
+      "timestamp": "2026-12-13T19:42:57Z",
       "source": "github"
     },
     {
@@ -36,6 +36,14 @@
     },
     {
       "type": "lesson",
+      "title": "Windows 11 Smart App Control 拦截未签名 Python 原生扩展（.pyd）与可执行文件（os error 4551）",
+      "url": "lessons/contrib/windows-smart-app-control-blocks-python-pyd-error-4551.md",
+      "timestamp": "2026-12-12",
+      "domain": "windows",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
       "title": "Windows 大目录复制/删除前没查 junction：Copy-Item 跟进去、删目录只删链接",
       "url": "lessons/contrib/windows-大目录复制删除前没查-junctioncopy-item-跟进去删目录只删链接.md",
       "timestamp": "2026-12-12",
@@ -46,14 +54,6 @@
       "type": "lesson",
       "title": "兼容性检查传了猜的目标版本，整片插件全报不兼容——全是假警报",
       "url": "lessons/contrib/兼容性检查传了猜的目标版本整片插件全报不兼容全是假警报.md",
-      "timestamp": "2026-12-12",
-      "domain": "devops",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "备份文件放进被体检的目录，健康检查把它判成安装残骸",
-      "url": "lessons/contrib/备份文件放进被体检的目录健康检查把它判成安装残骸.md",
       "timestamp": "2026-12-12",
       "domain": "devops",
       "source": "lessons"
@@ -112,23 +112,23 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6639",
-      "timestamp": "2026-12-12T18:56:59Z",
+      "title": "docs(lessons): add Windows Smart App Control Python pyd Error 4551 lesson (#4415)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6640",
+      "timestamp": "2026-12-13T20:43:24Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "docs(handoff): vol 63 §1 counted two salvage closures as the needs-info clock's proof",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6638",
-      "timestamp": "2026-12-12T10:20:59Z",
+      "title": "docs(handoff): vol 64 §6 — the guard is on main and the workflow is active again",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6654",
+      "timestamp": "2026-12-13T20:27:46Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "docs(handoff): vol 63's §5.2 named a dependency the exporter does not have",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6636",
-      "timestamp": "2026-12-12T07:34:34Z",
+      "title": "docs(handoff): vol 64 — a skipped run still wakes the next push",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6653",
+      "timestamp": "2026-12-13T19:38:52Z",
       "source": "github"
     }
   ]
