@@ -65,8 +65,17 @@ jobs:
           # classifier and `auto-rejected` by the scorer minutes later.
           if [ "$KIND" = "question" ] || [ "$KIND" = "proposal" ]; then
             if [ "$KIND" = "proposal" ]; then
-              echo "Proposal intake (#$ISSUE_NUMBER) — skipping lesson auto-review; this is a decision."
-              echo "decision=proposal" >> "$GITHUB_OUTPUT"
+              # A proposal that named no file/workflow/gate was filed under `needs-info` by the worker
+              # (`namesRepoSurface` in workers/register-proxy-sw.js). Adding `decision` here would put
+              # it back in the queue that ask exists to keep it out of, so the inlet's verdict wins.
+              echo "Proposal intake (#$ISSUE_NUMBER) — skipping lesson auto-review."
+              if gh issue view $ISSUE_NUMBER --repo ${{ github.repository }} --json labels \
+                  --jq '.labels[].name' | grep -qx "needs-info"; then
+                echo "  no repo surface named — stays in needs-info"
+                echo "decision=proposal_needs_surface" >> "$GITHUB_OUTPUT"
+              else
+                echo "decision=proposal" >> "$GITHUB_OUTPUT"
+              fi
             else
               echo "Question intake (#$ISSUE_NUMBER) — skipping lesson auto-review."
               echo "decision=question" >> "$GITHUB_OUTPUT"
@@ -120,6 +129,20 @@ jobs:
             Its exit is a decision: **accept** (then split it into issues that each name the file, workflow or gate they change) or **decline** (and say what the proposal assumes the repository does not hold). No lesson is published from it.
 
             _Automated routing only — the decision is a maintainer's._
+          PROPOSAL_SURFACE_COMMENT: |
+            <!-- misakanet-intake-proposal-surface -->
+            ## [PROPOSAL — NEEDS A SURFACE]
+
+            This intake carries Kind: `proposal`, and its text names no file, workflow or gate in this
+            repository — so there is nothing here to accept or decline yet. It is in `needs-info`, not
+            the decision queue.
+
+            Reply with the line that makes it actionable: the path(s) it would change (`scripts/…`,
+            `.github/workflows/…`, `workers/…`, `docs/…`) or the workflow/gate it would add. That reply
+            moves it to `decision`. If nothing arrives, the `needs-info` clock closes this after 30 days,
+            and reopening returns it to this queue with your line in it.
+
+            _Automated routing only — no decision has been made._
           PAYLOAD_COMMENT: |
             <!-- misakanet-intake-payload -->
             ## [PAYLOAD] Security Test Input, Not a Lesson
@@ -158,6 +181,16 @@ jobs:
           DECISION="${{ steps.review.outputs.decision }}"
 
           # Proposals and questions get a routing comment instead of a review verdict.
+          if [ "$DECISION" = "proposal_needs_surface" ]; then
+            if gh issue view $ISSUE_NUMBER --repo ${{ github.repository }} --json comments --jq '.comments[].body' \
+              | grep -q "## \[PROPOSAL — NEEDS A SURFACE\]"; then
+              echo "Proposal surface comment already exists — skipping."
+              exit 0
+            fi
+            gh issue comment $ISSUE_NUMBER --repo ${{ github.repository }} --body "$PROPOSAL_SURFACE_COMMENT"
+            exit 0
+          fi
+
           if [ "$DECISION" = "proposal" ]; then
             if gh issue view $ISSUE_NUMBER --repo ${{ github.repository }} --json comments --jq '.comments[].body' \
               | grep -q "## \[PROPOSAL\]"; then
@@ -237,6 +270,18 @@ jobs:
 
           # A proposal is a decision: it keeps `needs-human-review`, gets `decision` (the label the
           # weekly decision digest reads), and loses the labels that describe a rejected lesson.
+          # The same proposal whose text names no repo surface: it already carries `needs-info` from
+          # the inlet, and gains nothing here. Adding `decision` would be the whole defect back.
+          if [ "$DECISION" = "proposal_needs_surface" ]; then
+            gh issue edit $ISSUE_NUMBER --repo ${{ github.repository }} \
+              --remove-label "auto-approved" \
+              --remove-label "auto-rejected" \
+              --remove-label "needs-salvage" \
+              --remove-label "pending-review" \
+              --remove-label "needs-ac" 2>/dev/null || true
+            exit 0
+          fi
+
           if [ "$DECISION" = "proposal" ]; then
             gh issue edit $ISSUE_NUMBER --repo ${{ github.repository }} \
               --remove-label "auto-approved" \

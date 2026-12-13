@@ -72,6 +72,11 @@
 - **question 类**：维护者直接在 issue 内答复（**答复即回执**），必要时沉淀进 FAQ/lesson。
   标签是 `needs-answer`（2026-10-17 起，不再是 `needs-human-review`）：问句的出口是"被回答"，
   回答写在 issue 线程里、`answered` 之后由 `sync-question-answers.yml` 进 FAQ——**不需要 PR**。
+  **入口（2026-12-12，#6390 B）**：新提交的 `kind="question"` 不再一题一 issue——它成为当周
+  `Questions — YYYY-Www` digest issue 下的一条评论（一周一条 issue，一题一条评论），id 是 `q-<dedup8>`；
+  **答复写在提问那条评论下**，`misakanet_me_inbox` 接 `q-<dedup8>`。digest 找不到也建不起来时自动退回逐题
+  issue，并在响应的 `routing.digest` 里说明走了哪条路。存量 449 条在途 issue 不迁移，继续按本节逐题处理。
+  （答复侧的读取与回执是后续 PR；这一条记的是**入口**已经变了。）
 - **服务端 auto-rejected 噪音**：保留标签，不占用维护者时间。但要救的时候，三条判据先记住
   （2026-11-04 那张 44 条的救回工作表上的实测，原文件已归档到
   [salvage-worksheet-2026-11-04.md](salvage-worksheet-2026-11-04.md)）：
@@ -110,6 +115,11 @@
   lesson 批量落库。出口是**一次决策**：接受的部分各自变成一个 issue，每条点名它会改的文件、工作流或
   门禁，并附上支撑它的那份测量；不接受的部分在 issue 里写明理由（它假设了什么、仓库里不成立）。
   决策本身要按 §3 回执给提交者。
+  **入口（2026-12-12）**：提案必须在正文里点名它要改的文件 / 工作流 / 门禁，否则不进 `decision`——
+  落 `needs-info`，回信问那一行（`misakanet_submit_intake` 的 `namesRepoSurface` 判定，
+  `intake-auto-review.yml` 尊重入口的判决、不再追加 `decision`）。理由是一条测量：当时的 30 条 open
+  `decision` 里有 **20 条**是「在提报者自己机器上复制目录 / 清缓存」一句话提案，全部没有被接受的可能，
+  于是一次批拒了。
 
 > **`scope:repo` 的合约（2026-11-04）**
 >
