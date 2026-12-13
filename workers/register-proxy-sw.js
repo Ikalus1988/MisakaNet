@@ -4361,15 +4361,28 @@ async function deliverAnswerNoticesImpl(env) {
   const d1 = d1Binding(env);
   if (!d1 || !env.EMAIL) return { sent: 0 };
   let rows = [];
+  // A digest answer is an answer to the same person: the `digest_questions` half is unioned in with
+  // the same columns, because the notice is keyed by `dedup_hash` (which is what `notify:<hash>`
+  // holds), not by an issue number. `issue_url` for a digest row is the *question comment's*
+  // permalink, which is where the answer is — the right link for this mail.
+  const noticeScan = (table) => "SELECT dedup_hash, issue_url FROM " + table + " WHERE status = 'answered' "
+    + "AND answered_at IS NOT NULL AND answered_at > datetime('now', '-2 days')";
   try {
     const result = await d1.prepare(
-      "SELECT dedup_hash, issue_url FROM questions WHERE status = 'answered' " +
-      "AND answered_at IS NOT NULL AND answered_at > datetime('now', '-2 days') LIMIT 50",
+      `${noticeScan("questions")} UNION ALL ${noticeScan("digest_questions")} LIMIT 50`,
     ).all();
     rows = (result && result.results) || [];
   } catch (e) {
-    console.error("[notify] answered-row scan failed", e && e.message);
-    return { sent: 0 };
+    // A deployment that has not applied the stage-2 schema has no `digest_questions`; the per-issue
+    // notices must keep going out rather than stop because a sibling table is missing.
+    try {
+      const result = await d1.prepare(`${noticeScan("questions")} LIMIT 50`).all();
+      rows = (result && result.results) || [];
+    } catch (e2) {
+      console.error("[notify] answered-row scan failed", e2 && e2.message);
+      return { sent: 0 };
+    }
+    debugLog(env, 1, "digest answer notices unavailable, per-issue only", String(e && e.message || e));
   }
   let sent = 0;
   for (const row of rows) {
@@ -6127,7 +6140,11 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
           weekLabel: isoWeekLabel(),
           // The marker IS the id: `question:<dedup8>` here, `q-<dedup8>` back to the caller, and
           // `digest_questions.dedup_hash` in D1 are the same 8 characters.
-          body: `<!-- question:${dedupContentHash} -->\n\n${body}`,
+          //
+          // The last line is the answer hint: the maintainer's reply is paired by the `answer-for`
+          // marker it names, so the instruction has to sit next to the question rather than in the
+          // digest body a thousand pixels up.
+          body: `<!-- question:${dedupContentHash} -->\n\n${body}\n\n${answerHintLine(dedupContentHash)}`,
           signal: controller.signal,
         });
         if (digest) {
@@ -7882,12 +7899,27 @@ function digestIssueBody(weekLabel) {
     `Questions submitted through \`misakanet_submit_intake(kind="question")\` during ISO week **${weekLabel}**.`,
     "One comment per question. Each comment opens with `<!-- question:<dedup8> -->`, and that marker "
       + "is the question's id.",
-    "Reply **to the question's comment** to answer it.",
+    "Reply **to the question's comment** to answer it. The reply has to carry the `answer-for` marker "
+      + "naming that comment's `<dedup8>` — an answer is paired by that marker, not by position in the "
+      + "thread, and a reply without one is not stored as anyone's answer.",
     "The reporter pulls the answer with `misakanet_me_inbox(intake_id=\"q-<dedup8>\")`, or by "
       + "re-submitting the same `problem` text.",
     "",
     "<sub>One issue per week, one comment per question (#6390). Opened automatically by the MCP worker.</sub>",
   ].join("\n");
+}
+
+/**
+ * The one line a maintainer reads before answering, appended to every question comment.
+ *
+ * The marker is the **same 8 characters** as the comment's `<!-- question:<dedup8> -->` marker and
+ * the caller's `q-<dedup8>` id: `scripts/sync_answered_questions.py` pairs an answer to a question by
+ * comparing them, so if these three ever drift the answer is stored against nothing (#6383 is the
+ * shape of that failure — a receipt read back as an answer). One line on purpose: the digest body
+ * already explains the weekly shape, and this is the part that has to be next to the question.
+ */
+function answerHintLine(dedupHash) {
+  return `_To answer: reply with \`<!-- answer-for: ${dedupHash} -->\` as the first line, then your answer._`;
 }
 
 /**
@@ -8190,6 +8222,37 @@ function faqMemoMs() {
 /** Test seam: module-scope state must not outlive a test. */
 const resetFaqMemo = () => { faqMemo = null; };
 
+// The FAQ half of search reads **both** answered tables (#6390 stage 3). A digest answer is an
+// answer: it belongs to a question with a `q-<dedup8>` id rather than an `issue-NNN` row, and until
+// this union existed a maintainer's reply on a digest comment was stored, reachable through
+// `me_inbox`, and invisible to search — the two tables disagreed and only one of them was indexed.
+//
+// `issue_number` is **NULL** in the digest half rather than the digest's own issue number: the
+// column names "the issue that holds this question", and a digest issue holds N of them, so reusing
+// it would give two different answers one `faq-issue-<n>` id (see `matchAnsweredQuestions`).
+// Same output columns, so the row shape the memo and the renderer already expect is unchanged.
+const ANSWERED_QUESTIONS_SQL = "SELECT issue_number, dedup_hash, problem, answer, issue_url, answered_at "
+  + "FROM questions WHERE status = 'answered' "
+  + "UNION ALL "
+  + "SELECT NULL AS issue_number, dedup_hash, problem, answer, issue_url, answered_at "
+  + "FROM digest_questions WHERE status = 'answered'";
+
+// Used only when the union fails (a deployment that has not applied the stage-2 schema). The
+// per-issue FAQ must not go empty because a sibling table is missing.
+const ANSWERED_QUESTIONS_SQL_PER_ISSUE = "SELECT issue_number, dedup_hash, problem, answer, issue_url, answered_at "
+  + "FROM questions WHERE status = 'answered'";
+
+async function readAnsweredQuestionRows(env, d1) {
+  try {
+    const res = await d1.prepare(ANSWERED_QUESTIONS_SQL).all();
+    return (res && res.results) || [];
+  } catch (e) {
+    debugLog(env, 1, "digest FAQ union unavailable, per-issue rows only", String((e && e.message) || e));
+    const res = await d1.prepare(ANSWERED_QUESTIONS_SQL_PER_ISSUE).all();
+    return (res && res.results) || [];
+  }
+}
+
 async function fetchAnsweredQuestions(env) {
   const d1 = d1Binding(env);
   if (!d1) return [];
@@ -8198,10 +8261,7 @@ async function fetchAnsweredQuestions(env) {
     return faqMemo.rows || [];
   }
   try {
-    const res = await d1.prepare(
-      "SELECT issue_number, dedup_hash, problem, answer, issue_url, answered_at FROM questions WHERE status = 'answered'"
-    ).all();
-    const rows = (res && res.results) || [];
+    const rows = await readAnsweredQuestionRows(env, d1);
     // A corpus larger than the cap stops being memoised rather than growing an isolate's memory
     // without a ceiling.
     if (window > 0) {
@@ -8248,8 +8308,13 @@ function matchAnsweredQuestions(rows, query, detail = "compact", top = 3, domain
   }
   scored.sort((a, b) => b.score - a.score || (b.row.answered_at || "").localeCompare(a.row.answered_at || ""));
   return scored.slice(0, top).map(({ row, score, desc, answerShown }) => ({
-    id: `faq-issue-${row.issue_number}`,
-    title: String(row.problem || `FAQ #${row.issue_number}`).slice(0, 120),
+    // A digest answer has no per-question issue, so it is named by the id the reporter holds —
+    // `faq-q-<dedup8>` — and never by its week's container number (N questions share that number,
+    // and two hits with one id is a defect the caller cannot work around).
+    id: row.issue_number == null ? `faq-q-${row.dedup_hash || ""}` : `faq-issue-${row.issue_number}`,
+    title: String(row.problem || (row.issue_number == null
+      ? `FAQ q-${row.dedup_hash || ""}`
+      : `FAQ #${row.issue_number}`)).slice(0, 120),
     domain: row.domain || "faq",
     tags: ["faq"],
     path: row.issue_url || "",
@@ -12904,6 +12969,10 @@ export {
   // this one function, and the week boundary (Sunday 23:59 UTC vs Monday 00:00 UTC) is the part a
   // reader will ask about. A test that recomputed the week itself would agree with a wrong formula.
   isoWeekLabel,
+  // Exported for workers/intake-digest.test.mjs: the answer hint is the only thing that tells a
+  // maintainer which marker to type, and it has to name the *same* 8 characters as the question's
+  // marker — `scripts/sync_answered_questions.py` pairs an answer by comparing them.
+  answerHintLine,
 };
 
 /** Test seam: forget the cooldown. */

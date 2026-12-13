@@ -76,7 +76,16 @@
   `Questions — YYYY-Www` digest issue 下的一条评论（一周一条 issue，一题一条评论），id 是 `q-<dedup8>`；
   **答复写在提问那条评论下**，`misakanet_me_inbox` 接 `q-<dedup8>`。digest 找不到也建不起来时自动退回逐题
   issue，并在响应的 `routing.digest` 里说明走了哪条路。存量 449 条在途 issue 不迁移，继续按本节逐题处理。
-  （答复侧的读取与回执是后续 PR；这一条记的是**入口**已经变了。）
+  （回执侧仍是后续 PR；这一条记的是**入口**已经变了。）
+  **答复侧（2026-12-13，#6390 stage 3）**：digest 内的答复**必须带 marker**——在提问那条评论下回复，
+  正文里写 `<!-- answer-for: <dedup8> -->`（也就是该题 `q-<dedup8>` 的 8 位），答复正文就是去掉这行
+  marker 之后的部分。marker 由 `scripts/sync_answered_questions.py --digest` 配对（`issue_comment` 触发，
+  也每天随 cron 重跑一遍兜底），落 `digest_questions` 行的 `status='answered'`；worker 的 FAQ 读取用
+  `UNION ALL` 同时读两张表，所以 digest 内的答复同样能被 `misakanet_search` 当 FAQ 命中。
+  **没有 marker 的人话不会被当成任何一题的答案**（#6383 的形状：回执被读成答案）；marker 里的 8 位若在
+  该线程里没有对应提问，则哪里都不写、只在运行输出里报出来。两条人工判据：**marker 是契约，位置不是**
+  （提示语写“第一行”，但写在别处也认）；**写权限 + 不是 `[bot]`**（OWNER/MEMBER/COLLABORATOR）。
+  粗查两张表是否对得上：`python3 scripts/verify_question_population.py --digest-github --expected N`。
 - **服务端 auto-rejected 噪音**：保留标签，不占用维护者时间。但要救的时候，三条判据先记住
   （2026-11-04 那张 44 条的救回工作表上的实测，原文件已归档到
   [salvage-worksheet-2026-11-04.md](salvage-worksheet-2026-11-04.md)）：

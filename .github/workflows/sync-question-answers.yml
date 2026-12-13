@@ -10,6 +10,12 @@ on:
     - cron: '20 7 * * *'  # Daily 07:20 UTC
   issues:
     types: [labeled, closed]
+  # Answers to digest questions are **comments**, not issues (#6390 stage 3): there is no `closed` or
+  # `labeled` event on the week's container when a maintainer answers one question inside it. The job
+  # gate below runs the digest pass only for a comment on an issue carrying `question-digest`, so this
+  # trigger cannot make the per-issue sweep (which pages whole issue lists) fire on every comment.
+  issue_comment:
+    types: [created]
   workflow_dispatch:
     inputs:
       issue:
@@ -57,11 +63,14 @@ jobs:
     # 2. Manual workflow_dispatch
     # 3. 'labeled' event when label is 'answered'
     # 4. 'closed' event when issue has 'answered' label
+    # 5. 'issue_comment' created on an issue carrying 'question-digest' — the answer path for a
+    #    question filed as a digest comment, where no issue is closed and no label is added
     if: >-
       github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'issues' && github.event.action == 'labeled' && github.event.label.name == 'answered') ||
-      (github.event_name == 'issues' && github.event.action == 'closed' && contains(github.event.issue.labels.*.name, 'answered'))
+      (github.event_name == 'issues' && github.event.action == 'closed' && contains(github.event.issue.labels.*.name, 'answered')) ||
+      (github.event_name == 'issue_comment' && github.event.action == 'created' && contains(github.event.issue.labels.*.name, 'question-digest'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -82,7 +91,9 @@ jobs:
       # noticed. Running the backfill first means the backlog cannot re-form; it uses the sync's own
       # `extract_answer`, so the two cannot disagree about what an answer is.
       - name: Backfill `answered` on closed questions that already have an answer
-        if: github.event_name != 'issues'
+        # Narrowed when `issue_comment` joined the triggers: this used to be "any event that is not
+        # `issues`", which would have re-run the whole label backfill on every comment in the repo.
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -98,3 +109,10 @@ jobs:
       - name: Sync all question answers to D1 (batch/cron)
         if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.issue == '' || inputs.issue == null))
         run: python3 scripts/sync_answered_questions.py
+
+      # The digest half on its own (#6390 stage 3). Gated by the job-level `if` to comments on a
+      # `question-digest` issue; `--digest` is what keeps that to one labelled list read instead of
+      # the per-issue sweep's whole-issue-list paging on every comment in the repository.
+      - name: Sync digest question answers to D1 (answers are comments, not closed issues)
+        if: github.event_name == 'issue_comment'
+        run: python3 scripts/sync_answered_questions.py --digest

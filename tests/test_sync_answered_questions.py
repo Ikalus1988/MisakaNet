@@ -419,3 +419,434 @@ class TestAnsweredNonQuestionIntake:
         assert s.main() == 0
         out = capsys.readouterr().out
         assert "nothing" in out, out[:200]
+
+
+# ── The digest half (#6390 stage 3) ──────────────────────────────────────────────────────────
+#
+# A question filed on its week's digest is **one comment**, its answer is **another comment carrying
+# `<!-- answer-for: <dedup8> -->`**, and its row lives in `digest_questions` keyed by `dedup_hash`
+# instead of `issue_number`. The cases below are the ones that decide whether an answer can be lost:
+# the pairing rules (marker + human), the mismatch shapes (marker naming nothing, two answers to one
+# question, an answer to a question whose row never landed), and the "never store a receipt as an
+# answer" rule that #6383 cost.
+
+
+def _digest_comment(body: str, login: str = "Ikalus1988", association: str = "OWNER",
+                    cid: int = 1, created_at: str = "2026-12-13T00:00:00Z",
+                    html_url: str | None = None) -> dict:
+    return {
+        "body": body,
+        "user": {"login": login},
+        "author_association": association,
+        "id": cid,
+        "created_at": created_at,
+        "html_url": html_url or f"https://github.com/Ikalus1988/MisakaNet/issues/700#issuecomment-{cid}",
+    }
+
+
+QUESTION_BODY = """<!-- question:aaaa1111 -->
+
+**Kind:** question
+**Source:** claude-code
+**Dedup:** `aaaa1111`
+
+## Problem
+How do I rotate the MCP token without losing the node?
+
+---
+
+_Submitted via remote MCP (claude-code). No account required._
+
+_To answer: reply with `<!-- answer-for: aaaa1111 -->` as the first line, then your answer._
+"""
+
+
+def _answer(body: str, dedup: str = "aaaa1111", **kw) -> dict:
+    return _digest_comment(f"<!-- answer-for: {dedup} -->\n{body}", **kw)
+
+
+class TestPairDigestAnswers:
+
+    def test_a_marker_from_a_human_pairs(self):
+        from scripts.sync_answered_questions import pair_digest_answers
+
+        paired = pair_digest_answers([_digest_comment(QUESTION_BODY), _answer("Rotate it with `POST /mcp/pair`.", cid=2)])
+        assert paired["questions"]["aaaa1111"]["comment_id"] == 1
+        assert "rotate the MCP token" in paired["questions"]["aaaa1111"]["problem"]
+        assert paired["answers"]["aaaa1111"]["comment_id"] == 2
+        assert paired["answers"]["aaaa1111"]["text"] == "Rotate it with `POST /mcp/pair`."
+        assert paired["orphans"] == [] and paired["ambiguous"] == []
+
+    def test_the_stored_answer_does_not_carry_the_marker(self):
+        """`digest_questions.answer` is served verbatim to agents as an FAQ entry."""
+        from scripts.sync_answered_questions import pair_digest_answers
+
+        paired = pair_digest_answers([_digest_comment(QUESTION_BODY), _answer("Body.", cid=2)])
+        assert "answer-for" not in paired["answers"]["aaaa1111"]["text"]
+
+    def test_a_marker_from_a_bot_is_not_an_answer(self):
+        from scripts.sync_answered_questions import pair_digest_answers
+
+        paired = pair_digest_answers([
+            _digest_comment(QUESTION_BODY),
+            _answer("Automated receipt.", login="github-actions[bot]", association="NONE", cid=2),
+        ])
+        assert paired["answers"] == {}, "a bot's comment is not someone answering the question"
+        assert len(paired["ignored"]) == 1 and paired["ignored"][0]["login"] == "github-actions[bot]"
+
+    def test_a_marker_from_a_drive_by_account_is_not_an_answer(self):
+        from scripts.sync_answered_questions import pair_digest_answers
+
+        paired = pair_digest_answers([
+            _digest_comment(QUESTION_BODY),
+            _answer("Trust me.", login="random-user", association="NONE", cid=2),
+            _answer("Also me.", login="contributor", association="CONTRIBUTOR", cid=3),
+        ])
+        assert paired["answers"] == {}
+        assert len(paired["ignored"]) == 2
+
+    def test_a_human_reply_without_the_marker_is_not_an_answer(self):
+        """#6383: the last long human comment in a thread is not the answer to anything.
+
+        This is the case that made the per-issue path store a closing receipt as an answer — the
+        reporter then pulled the receipt back as the maintainer's reply. On a digest, position means
+        even less (N questions share one thread), so no marker, no answer.
+        """
+        from scripts.sync_answered_questions import pair_digest_answers
+
+        paired = pair_digest_answers([
+            _digest_comment(QUESTION_BODY),
+            _digest_comment("Closed as answered — see the comment above.", cid=2),
+            _digest_comment("Thanks, that fixed it!", cid=3, association="MEMBER"),
+        ])
+        assert paired["answers"] == {}, "a reply is not an answer until it says which question"
+        assert paired["unmarked_human"] == 2
+
+    def test_an_answer_naming_a_question_that_is_not_there_is_reported_and_stored_nowhere(self):
+        """The marker/dedup8 mismatch: an answer pointed at a dedup8 no question in the thread carries."""
+        from scripts.sync_answered_questions import pair_digest_answers
+
+        paired = pair_digest_answers([
+            _digest_comment(QUESTION_BODY),
+            _answer("Answer to a question that was never filed.", dedup="deadbeef", cid=2),
+        ])
+        assert paired["answers"] == {}
+        assert paired["orphans"] == ["deadbeef"]
+
+    def test_a_quoted_question_is_not_a_second_question(self):
+        """The question marker is anchored: a reply that quotes the digest body must not create a row."""
+        from scripts.sync_answered_questions import pair_digest_answers
+
+        paired = pair_digest_answers([
+            _digest_comment(QUESTION_BODY),
+            _digest_comment("> <!-- question:bbbb2222 -->\n\nThat one is a duplicate.", cid=2),
+        ])
+        assert list(paired["questions"]) == ["aaaa1111"]
+
+    def test_the_newest_human_answer_wins(self):
+        from scripts.sync_answered_questions import pair_digest_answers
+
+        paired = pair_digest_answers([
+            _digest_comment(QUESTION_BODY),
+            _answer("First answer, later corrected.", cid=2, created_at="2026-12-13T10:00:00Z"),
+            _answer("Corrected answer.", cid=3, created_at="2026-12-13T12:00:00Z"),
+        ])
+        assert paired["answers"]["aaaa1111"]["text"] == "Corrected answer."
+        assert paired["answers"]["aaaa1111"]["comment_id"] == 3
+
+    def test_an_older_answer_never_displaces_a_newer_one_in_the_thread(self):
+        from scripts.sync_answered_questions import pair_digest_answers
+
+        # GitHub returns comments oldest-first, but the pairing must not depend on that ordering.
+        paired = pair_digest_answers([
+            _digest_comment(QUESTION_BODY),
+            _answer("Newer.", cid=3, created_at="2026-12-13T12:00:00Z"),
+            _answer("Older.", cid=2, created_at="2026-12-13T10:00:00Z"),
+        ])
+        assert paired["answers"]["aaaa1111"]["text"] == "Newer."
+
+    def test_one_comment_naming_two_questions_is_stored_nowhere(self):
+        from scripts.sync_answered_questions import pair_digest_answers
+
+        paired = pair_digest_answers([
+            _digest_comment(QUESTION_BODY),
+            _digest_comment(QUESTION_BODY.replace("aaaa1111", "bbbb2222")),
+            _digest_comment("<!-- answer-for: aaaa1111 -->\n<!-- answer-for: bbbb2222 -->\nBoth.", cid=3),
+        ])
+        assert paired["answers"] == {}
+        assert paired["ambiguous"] == ["aaaa1111,bbbb2222"]
+
+
+# ── D1 writes for the digest half ────────────────────────────────────────────────────────────
+
+
+class _WriteRecorder:
+    """Patches `d1_query` so the digest pass's SQL is what is asserted, not a live database."""
+
+    def __init__(self, existing: list[dict] | None = None):
+        self.existing = existing or []
+        self.writes: list[tuple[str, list]] = []
+
+    def __call__(self, sql: str, params: list | None = None):
+        norm = " ".join(sql.split())
+        if norm.startswith("SELECT"):
+            return {"result": [{"results": self.existing}]}
+        self.writes.append((norm, list(params or [])))
+        return {"result": [{"results": []}]}
+
+
+def _patch_d1(monkeypatch, recorder):
+    from scripts import sync_answered_questions as s
+    monkeypatch.setattr(s, "d1_query", recorder)
+    return s
+
+
+def _patch_github(monkeypatch, issues, threads):
+    from scripts import sync_answered_questions as s
+
+    def fake(path: str):
+        if "comments" in path:
+            number = int(path.split("/issues/")[1].split("/")[0])
+            return threads.get(number, [])
+        return [i for i in issues if True]
+
+    monkeypatch.setattr(s, "gh_api", fake)
+    return s
+
+
+def _digest_issue(number: int = 700) -> dict:
+    return {"number": number, "title": "Questions — 2026-W50", "state": "closed",
+            "labels": [{"name": "question-digest"}],
+            "html_url": f"https://github.com/Ikalus1988/MisakaNet/issues/{number}"}
+
+
+def test_an_answer_to_a_question_whose_row_never_landed_is_inserted(monkeypatch):
+    """The D1 write at submit time is best-effort by contract, so the row can simply be missing.
+
+    Everything the insert needs is in the comment: `digest_issue`, `comment_id`, `dedup_hash`, and the
+    question comment's `html_url` — which is why the digest reader keeps the comment, not the issue.
+    """
+    recorder = _WriteRecorder(existing=[])
+    s = _patch_d1(monkeypatch, recorder)
+    _patch_github(monkeypatch, [_digest_issue()], {700: [
+        _digest_comment(QUESTION_BODY, cid=1, html_url="https://github.com/x/issues/700#issuecomment-1"),
+        _answer("Rotate it.", cid=2, created_at="2026-12-13T10:00:00Z"),
+    ]})
+
+    stats = s.sync_digest_answers()
+    assert stats["inserted"] == 1, stats
+    sql, params = recorder.writes[-1]
+    assert sql.startswith("INSERT INTO digest_questions")
+    assert params[0] == "aaaa1111", params          # dedup_hash
+    assert params[1] == 700, params                 # digest_issue
+    assert params[2] == 1, params                   # comment_id = the *question* comment
+    assert "rotate the MCP token" in params[3]      # problem, so the FAQ entry has a title
+    assert params[4] == "Rotate it."                # answer
+    assert params[5] == 2, params                   # answer_comment_id
+    assert params[6] == "https://github.com/x/issues/700#issuecomment-1", params
+    assert params[7] == "2026-12-13T10:00:00Z"      # answered_at = the answer comment's created_at
+    assert "'github'" in sql
+
+
+def test_a_question_with_no_answer_keeps_its_pending_row_and_is_not_reinserted(monkeypatch):
+    recorder = _WriteRecorder(existing=[{"dedup_hash": "aaaa1111", "status": "pending"}])
+    s = _patch_d1(monkeypatch, recorder)
+    _patch_github(monkeypatch, [_digest_issue()], {700: [_digest_comment(QUESTION_BODY)]})
+
+    stats = s.sync_digest_answers()
+    assert recorder.writes == [], "an unanswered question must not be written at all"
+    assert stats["inserted"] == stats["updated"] == 0
+    assert stats["pending_left"] == 1
+
+
+def test_a_question_with_no_answer_and_no_row_does_not_create_an_empty_row(monkeypatch):
+    recorder = _WriteRecorder(existing=[])
+    s = _patch_d1(monkeypatch, recorder)
+    _patch_github(monkeypatch, [_digest_issue()], {700: [_digest_comment(QUESTION_BODY)]})
+
+    s.sync_digest_answers()
+    assert recorder.writes == [], "no answer, no row — a digest with nothing in it writes nothing"
+
+
+def test_the_same_answer_on_a_second_run_is_a_noop(monkeypatch):
+    recorder = _WriteRecorder(existing=[
+        {"dedup_hash": "aaaa1111", "status": "answered", "answer_comment_id": 2,
+         "answered_at": "2026-12-13T10:00:00Z"}])
+    s = _patch_d1(monkeypatch, recorder)
+    _patch_github(monkeypatch, [_digest_issue()], {700: [
+        _digest_comment(QUESTION_BODY),
+        _answer("Rotate it.", cid=2, created_at="2026-12-13T10:00:00Z"),
+    ]})
+
+    stats = s.sync_digest_answers()
+    assert recorder.writes == [], "the daily re-read must not rewrite every answered row"
+    assert stats["unchanged"] == 1
+
+
+def test_a_newer_answer_updates_the_row_and_an_older_one_does_not(monkeypatch):
+    recorder = _WriteRecorder(existing=[
+        {"dedup_hash": "aaaa1111", "status": "answered", "answer_comment_id": 2,
+         "answered_at": "2026-12-13T10:00:00Z"}])
+    s = _patch_d1(monkeypatch, recorder)
+    _patch_github(monkeypatch, [_digest_issue()], {700: [
+        _digest_comment(QUESTION_BODY),
+        _answer("Newer answer.", cid=3, created_at="2026-12-14T10:00:00Z"),
+    ]})
+
+    stats = s.sync_digest_answers()
+    assert stats["updated"] == 1
+    sql, params = recorder.writes[-1]
+    assert sql.startswith("UPDATE digest_questions")
+    assert "Newer answer." in params[0]
+
+    # The reverse — the thread's newest human answer is *older* than what the row already holds —
+    # must not move the answer backwards (an edited or deleted comment would otherwise erase it).
+    recorder2 = _WriteRecorder(existing=[
+        {"dedup_hash": "aaaa1111", "status": "answered", "answer_comment_id": 9,
+         "answered_at": "2026-12-20T10:00:00Z"}])
+    s2 = _patch_d1(monkeypatch, recorder2)
+    _patch_github(monkeypatch, [_digest_issue()], {700: [
+        _digest_comment(QUESTION_BODY),
+        _answer("Older answer.", cid=3, created_at="2026-12-14T10:00:00Z"),
+    ]})
+    stats2 = s2.sync_digest_answers()
+    assert recorder2.writes == []
+    assert stats2["older"] == 1
+
+
+def test_a_bot_answer_writes_nothing_at_all(monkeypatch, capsys):
+    recorder = _WriteRecorder(existing=[])
+    s = _patch_d1(monkeypatch, recorder)
+    _patch_github(monkeypatch, [_digest_issue()], {700: [
+        _digest_comment(QUESTION_BODY),
+        _answer("Automated reply.", login="github-actions[bot]", association="NONE", cid=2),
+    ]})
+
+    s.sync_digest_answers()
+    assert recorder.writes == [], "a bot's marker must never become the maintainer's answer"
+
+
+def test_an_orphan_marker_is_reported_in_the_run_output(monkeypatch, capsys):
+    recorder = _WriteRecorder(existing=[])
+    s = _patch_d1(monkeypatch, recorder)
+    _patch_github(monkeypatch, [_digest_issue()], {700: [
+        _digest_comment(QUESTION_BODY),
+        _answer("Answer to nothing.", dedup="deadbeef", cid=2),
+    ]})
+
+    stats = s.sync_digest_answers()
+    s.report_digest(stats, dry_run=False)
+    captured = capsys.readouterr()
+    assert recorder.writes == [], "an answer pointing at no question is stored nowhere"
+    assert "deadbeef" in captured.err, captured.err
+
+
+def test_dry_run_writes_nothing_but_still_reports_the_plan(monkeypatch, capsys):
+    recorder = _WriteRecorder(existing=[])
+    s = _patch_d1(monkeypatch, recorder)
+    _patch_github(monkeypatch, [_digest_issue()], {700: [
+        _digest_comment(QUESTION_BODY),
+        _answer("Rotate it.", cid=2),
+    ]})
+
+    s.report_digest(s.sync_digest_answers(dry_run=True), dry_run=True)
+    out = capsys.readouterr().out
+    assert recorder.writes == []
+    assert "would upsert digest answered: inserted=1" in out, out
+
+
+def test_the_digest_pass_reads_issues_in_every_state(monkeypatch):
+    """The worker closes each week's digest; answers keep arriving on closed weeks."""
+    recorder = _WriteRecorder(existing=[])
+    s = _patch_d1(monkeypatch, recorder)
+    seen: list[str] = []
+    monkeypatch.setattr(s, "gh_api", lambda path: seen.append(path) or [])
+    s.sync_digest_answers()
+    assert seen and "state=all" in seen[0] and "labels=question-digest" in seen[0], seen
+
+
+def test_a_capped_read_says_so(monkeypatch, capsys):
+    """`over_cap` is reported, never silent: "100 issues, we stopped" is not "that is all of them"."""
+    recorder = _WriteRecorder(existing=[])
+    s = _patch_d1(monkeypatch, recorder)
+    monkeypatch.setattr(s, "DIGEST_PAGE_CAP", 2)
+    # Two full pages of 100, then the loop hits the cap.
+    monkeypatch.setattr(s, "gh_api", lambda path: [{"number": n} for n in range(100)]
+                        if "issues?" in path else [])
+    stats = s.sync_digest_answers()
+    assert stats["over_cap_issues"] is True
+    s.report_digest(stats, dry_run=False)
+    assert "did not read them" in capsys.readouterr().err
+
+
+# ── The trigger (#6390 stage 3) ──────────────────────────────────────────────────────────────
+#
+# A digest answer is a *comment*: nothing is closed and no label is added, so the workflow's two
+# existing entry points could never fire for it. The gate matters as much as the trigger — the
+# per-issue sweep pages whole issue lists, and running it on every comment in the repository would be
+# a queue nobody asked for.
+
+
+def _workflow() -> dict:
+    import yaml
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "sync-question-answers.yml"
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def _triggers(workflow: dict) -> dict:
+    # PyYAML reads the `on:` key as the boolean `True` (YAML 1.1). Accept either so the test does not
+    # depend on that quirk of the parser.
+    return workflow.get("on", workflow.get(True)) or {}
+
+
+def _steps(workflow: dict) -> list[dict]:
+    return [step for job in workflow["jobs"].values() for step in job.get("steps", [])]
+
+
+def _job_if(workflow: dict) -> str:
+    return " ".join(str(job.get("if") or "") for job in workflow["jobs"].values())
+
+
+def test_a_comment_can_trigger_the_workflow():
+    workflow = _workflow()
+    trigger = _triggers(workflow).get("issue_comment")
+    assert trigger is not None, "an answer to a digest question is a comment — nothing else fires"
+    types = trigger.get("types") if isinstance(trigger, dict) else None
+    assert types == ["created"], types
+
+
+def test_the_digest_pass_is_gated_on_the_question_digest_label():
+    workflow = _workflow()
+    job_if = _job_if(workflow)
+    assert "issue_comment" in job_if
+    assert "question-digest" in job_if, (
+        "the job must only run the digest pass for a comment on an issue carrying `question-digest`, "
+        "otherwise every comment in the repository starts a workflow run")
+
+    digest_steps = [s for s in _steps(workflow) if "--digest" in str(s.get("run") or "")]
+    assert len(digest_steps) == 1, [s.get("name") for s in digest_steps]
+    digest_step = digest_steps[0]
+    assert "issue_comment" in str(digest_step.get("if") or ""), (
+        "the `--digest` step must be the one the comment event runs")
+
+
+def test_the_per_issue_sweep_does_not_run_on_a_comment():
+    workflow = _workflow()
+    for name in ("Sync single question answer to D1", "Sync all question answers to D1 (batch/cron)"):
+        step = next(s for s in _steps(workflow) if s.get("name") == name)
+        assert "issue_comment" not in str(step.get("if") or ""), (
+            f"{name!r} pages whole issue lists; it must not run on every comment")
+
+
+def test_the_label_backfill_does_not_run_on_a_comment():
+    """It used to be "any event that is not `issues`" — which would have included every comment."""
+    workflow = _workflow()
+    step = next(s for s in _steps(workflow)
+                if s.get("name") == "Backfill `answered` on closed questions that already have an answer")
+    condition = str(step.get("if") or "")
+    assert "issue_comment" not in condition, condition
+    assert "!=" not in condition, (
+        "a negative event condition (`!= 'issues'`) re-runs the whole label backfill on every event "
+        f"this workflow gains, which is how #issue_comment would have smuggled it in: {condition}")
+    assert "schedule" in condition, condition

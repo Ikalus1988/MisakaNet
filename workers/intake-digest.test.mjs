@@ -13,7 +13,7 @@
 // fallback would let the digest silently never be used. Both are below.
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
-import worker, { resetFaqMemo, hashString, isoWeekLabel } from './register-proxy-sw.js';
+import worker, { resetFaqMemo, hashString, isoWeekLabel, answerHintLine } from './register-proxy-sw.js';
 
 // The FAQ memo is module scope, so one test's answered rows would otherwise answer the next test's
 // search. Same reason as workers/intake-kind.test.mjs.
@@ -511,4 +511,161 @@ test('an unknown q- id stays unknown — not found is not the same claim as neve
   assert.equal(result.status, 'unknown');
   assert.equal(result.intake_id, 'q-deadbeef');
   assert.match(result.note, /cannot be determined/i);
+});
+
+// ── Stage 3: the answer hint, and the FAQ read that has to see the answer ───────────────────
+//
+// The digest only halves the problem if the answer can come back out. Two things stand between a
+// maintainer's reply and the reporter: (1) knowing which marker to type, which is why the hint is on
+// every question comment, and (2) the FAQ read seeing the `digest_questions` half, without which the
+// answer sits in D1 reachable by `me_inbox` but invisible to every search.
+
+test('every question comment ends with the one line that says how to answer it', async () => {
+  const problem = 'how do I answer a question that lives in a digest';
+  const env = createEnv();
+  env.MISAKANET_D1 = createDigestD1();
+  const fake = createGitHubFake({ open: [{ number: 500, title: DIGEST_TITLE, html_url: 'https://github.com/Ikalus1988/MisakaNet/issues/500' }] });
+  await withGitHub(fake, () => submitIntake({ kind: 'question', problem, source: 'claude-code' }, env));
+
+  const dedup = dedup8('question', problem);
+  const body = fake.state.commentBodies[0];
+  const lines = body.split('\n').filter((line) => line.trim());
+  const lastLine = lines[lines.length - 1];
+
+  assert.equal(lastLine, answerHintLine(dedup),
+    'the hint must be the last line of the question comment, naming this question\'s dedup8');
+  assert.ok(lastLine.includes(`<!-- answer-for: ${dedup} -->`), lastLine);
+  assert.equal(body.split('answer-for:').length - 1, 1, 'one hint per comment, not one per section');
+  // The marker, the question's own marker and the caller's `q-` id are the same 8 characters: the
+  // ingest pairs an answer by comparing them.
+  assert.ok(body.startsWith(`<!-- question:${dedup} -->`), body.slice(0, 40));
+});
+
+test('search serves a digest answer as an FAQ hit, not only per-issue rows', async () => {
+  resetFaqMemo();
+  const perIssueProblem = 'how to handle GitHub rate limits on shared runners';
+  const digestProblem = 'how does the weekly digest pair an answer marker';
+  const perIssueKey = hashString(`question:${perIssueProblem}:`);
+  const digestKey = hashString(`question:${digestProblem}:`);
+  const reads = [];
+
+  // A stub whose two SELECTs return the two halves separately, so a reader that only queried one
+  // table still runs and still fails, instead of passing because the fake answered everything.
+  const prepare = (sql) => {
+    const stmt = {
+      bind: () => stmt,
+      all: async () => {
+        const text = String(sql);
+        reads.push(text);
+        if (/UNION ALL/i.test(text)) {
+          // The real read is one statement over both tables; the fake composes it the same way so a
+          // reader that dropped either half is visible in the result rather than hidden by the stub.
+          return { results: [
+            { issue_number: 1362, dedup_hash: perIssueKey, problem: perIssueProblem,
+              answer: 'Authenticate every API call to get the 5000/hour budget.',
+              issue_url: 'https://github.com/x/issues/1362', answered_at: '2026-10-01 00:00:00' },
+            { issue_number: null, dedup_hash: digestKey, problem: digestProblem,
+              answer: 'Prefix the reply with the answer-for marker naming that comment\'s dedup8.',
+              issue_url: 'https://github.com/x/issues/500#issuecomment-9001', answered_at: '2026-12-12 00:00:00' },
+          ] };
+        }
+        if (/FROM\s+digest_questions/i.test(text)) {
+          return { results: /status\s*=\s*'answered'/.test(text) ? [{
+            issue_number: null,
+            dedup_hash: digestKey,
+            problem: digestProblem,
+            answer: 'Prefix the reply with the answer-for marker naming that comment\'s dedup8.',
+            issue_url: 'https://github.com/x/issues/500#issuecomment-9001',
+            answered_at: '2026-12-12 00:00:00',
+          }] : [] };
+        }
+        if (/FROM\s+lessons/i.test(text)) {
+          // One unrelated lesson, so `loadLessons` is answered from D1 and never reaches the
+          // data-branch snapshot — a real `fetch` there made this test take 8 s and fail whenever
+          // GitHub was slow, which is a flaky test measuring the network, not the FAQ read.
+          return { results: [{
+            id: 'unrelated-nginx-lesson', title: 'nginx reload keeps the old config',
+            domain: 'devops', status: 'published', tags: '[]', path: 'lessons/unrelated.md',
+            summary: 'Reload the process, not the file.', problem: 'nginx keeps serving old config',
+            root_cause: '', solution: '', verification: '', content_md: '', frontmatter: null,
+            updated: '2026-01-01 00:00:00', created: '2026-01-01 00:00:00',
+          }] };
+        }
+        if (/FROM\s+questions/i.test(text)) {
+          return { results: /status\s*=\s*'answered'/.test(text) ? [{
+            issue_number: 1362,
+            dedup_hash: perIssueKey,
+            problem: perIssueProblem,
+            answer: 'Authenticate every API call to get the 5000/hour budget.',
+            issue_url: 'https://github.com/x/issues/1362',
+            answered_at: '2026-10-01 00:00:00',
+          }] : [] };
+        }
+        if (/FROM\s+kv_store/i.test(text)) return { results: [] };
+        if (/INSERT INTO counters/i.test(text)) return { results: [{ count: 1 }] };
+        return { results: [] };
+      },
+      run: async () => ({ results: [] }),
+      first: async () => ({ results: [] }),
+    };
+    return stmt;
+  };
+  const env = {
+    MISAKANET_D1: { prepare, batch: async () => [] },
+    MISAKANET_OPS_D1: { prepare, batch: async () => [] },
+    EVENTS: { writeDataPoint: () => {} },
+    MISAKANET_KV: null,
+    MISAKANET_LESSONS_MEMO_MS: '30000',
+  };
+
+  const search = async (query) => {
+    const resp = await worker.fetch(new Request('https://misakanet.org/mcp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.44' },
+      body: JSON.stringify({
+        jsonrpc: '2.0', id: 1, method: 'tools/call',
+        params: { name: 'misakanet_search', arguments: { query, top: 3 } },
+      }),
+    }), env);
+    return JSON.parse((await resp.json()).result.content[0].text);
+  };
+
+  // One read covers both halves: the answered-row read is a UNION ALL over the two tables, so a
+  // digest answer cannot be left out by a second statement nobody remembers to add.
+  // No network in this test: a `fetch` here would be `loadLessons` reaching the data-branch
+  // snapshot, i.e. a search result that depends on GitHub being up, which is how this test was flaky
+  // before the stub answered the lessons query.
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error('the FAQ read must not need the network'); };
+  let digestText;
+  let perIssueText;
+  try {
+    digestText = await search('how does the weekly digest pair an answer marker');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+  const answeredRead = reads.find((sql) => /status\s*=\s*'answered'/.test(sql));
+  assert.ok(answeredRead, 'the FAQ read never ran');
+  assert.match(answeredRead, /FROM\s+questions/i, 'the per-issue half must stay in the read');
+  assert.match(answeredRead, /UNION ALL/i, answeredRead);
+  assert.match(answeredRead, /FROM\s+digest_questions/i, answeredRead);
+
+  const digestHit = (digestText.results || []).find((r) => r.type === 'faq');
+  assert.ok(digestHit, `a digest answer must be reachable from search: ${JSON.stringify(digestText)}`);
+  assert.equal(digestHit.id, `faq-q-${digestKey}`,
+    'a digest answer is named by the id the reporter holds, not by its week\'s container number');
+  assert.match(digestHit.answer, /answer-for marker/);
+
+  // …and the per-issue row is rendered exactly as it was before the union (no id change, no
+  // undefined number), which is the half that must not regress.
+  resetFaqMemo();
+  globalThis.fetch = async () => { throw new Error('the FAQ read must not need the network'); };
+  try {
+    perIssueText = await search('how to handle GitHub rate limits on shared runners');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+  const perIssueHit = (perIssueText.results || []).find((r) => r.type === 'faq');
+  assert.ok(perIssueHit, JSON.stringify(perIssueText));
+  assert.equal(perIssueHit.id, 'faq-issue-1362');
 });
