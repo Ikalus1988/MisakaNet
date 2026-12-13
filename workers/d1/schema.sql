@@ -112,6 +112,36 @@ CREATE TABLE IF NOT EXISTS questions (
 CREATE INDEX IF NOT EXISTS idx_questions_status ON questions(status);
 CREATE INDEX IF NOT EXISTS idx_questions_dedup ON questions(dedup_hash);
 
+-- #6390 (stage 2): a `kind="question"` intake is no longer its own issue — it is one comment on
+-- that ISO week's `Questions — YYYY-Www` digest, so several questions share one issue_number and
+-- `questions`' `issue_number INTEGER UNIQUE` would overwrite the first one on every insert.
+--
+-- A sibling table, not a rebuild: this file is create-only and is re-applied to production on
+-- every push to `lessons/**` (and daily), so `ALTER TABLE` is not idempotent and a
+-- copy → drop → rename block would be a data-loss window on a live table, not a migration.
+-- One row per question, keyed by the dedup hash instead of by the issue. The per-issue path
+-- keeps writing `questions`; #6390 §3 says the two coexist and the 449 in-flight issues are not
+-- migrated. If this repository ever grows a migration mechanism, the two tables fold together.
+CREATE TABLE IF NOT EXISTS digest_questions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  dedup_hash TEXT UNIQUE NOT NULL, -- content hash, same scheme as `questions.dedup_hash`
+  digest_issue INTEGER NOT NULL,   -- the week's container issue
+  comment_id INTEGER NOT NULL,     -- the comment carrying `<!-- question:<dedup8> -->`
+  problem TEXT NOT NULL,
+  source TEXT DEFAULT 'mcp',
+  status TEXT DEFAULT 'pending',   -- pending | answered
+  answer TEXT,                     -- maintainer answer markdown (answered only)
+  answer_comment_id INTEGER,       -- GitHub comment id that carries the answer
+  issue_url TEXT,                  -- the comment's permalink, not the digest's URL
+  created TEXT DEFAULT (datetime('now')),
+  answered_at TEXT,
+  updated TEXT DEFAULT (datetime('now'))
+);
+-- The answer sync and the digest population both ask "what is still pending"; `me_inbox` asks
+-- "what week is this question in" (so a re-rendered digest can be rebuilt from rows, not the thread).
+CREATE INDEX IF NOT EXISTS idx_digest_questions_status ON digest_questions(status);
+CREATE INDEX IF NOT EXISTS idx_digest_questions_digest ON digest_questions(digest_issue);
+
 -- ── Counters & telemetry (KV → D1, issues #1647-#1649, 2026-09-12) ──────────
 -- Why this exists: KV's free tier caps *distinct keys written per day* (1,000), and a
 -- same-key rewrite is exempt. So the paths that need a new key per request or per entity

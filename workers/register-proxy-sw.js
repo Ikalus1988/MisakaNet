@@ -499,7 +499,7 @@ const MCP_TOOLS = [
   },
   {
     name: "misakanet_submit_intake",
-    description: "[OPEN TRIAGE / INTAKE] Use misakanet_submit_intake when you only have a partial failure description or want to ask a question; use misakanet_write_lesson (Bearer required) once you already have structured title/domain/problem/root_cause/fix. submit_intake is open, rate-limited, no Bearer — output is a GitHub issue for maintainer triage, NOT a merged lesson — its labels follow the kind: question → `needs-answer`, proposal → `needs-human-review` **plus `decision` only if the text names the file, workflow or gate it would change** (`scripts/…`, `.github/workflows/…`, `workers/…`, `docs/…`) — a proposal that names nothing lands in `needs-info` with a receipt saying what to add, and its 30-day clock closes it if nothing arrives, a failure report → `pending-review`.\nRouting: if you are ASKING a how-to / knowledge question (not reporting a failure), set kind=\"question\" — it opens a [Question] issue that maintainers answer/FAQ instead of scoring it as a lesson. If kind is omitted, the server auto-detects question-shaped content (no error/fix/verification + question phrasing).\nPull answers later: questions are answered asynchronously (hours to days). Re-call this tool with the SAME problem text later and follow the returned poll_hint — the dedup response returns the maintainer's answer once it exists ({answered:true, answer}), and once your report has become a lesson it returns a conversion receipt ({converted:true, receipt, events}) naming the lesson, its path and its evidence_level; or re-run misakanet_search on the topic for FAQ hits. Every response also carries dedup_key, and poll_hint.recheck_after_seconds says when re-checking is worth it (21600s for questions, 86400s for failure reports).\nReturns: object {submitted: boolean, intake_id, status, dedup_key, poll_hint, redactions_applied, quality_score, receipt, routing:{kind, auto_detected}, follow_up?}; `surface_report` is the intake's **surface check**: command-shaped tokens in your submission that the public corpus has never indexed (`null` = could not check, `[]` = checked and nothing unknown). A token there is not proof it is internal — a new public tool looks the same — but if it names a private product or an internal command, describe it generically in the `problem` before replying: the mechanism is the lesson, the tool name usually is not; duplicates: {submitted: false, duplicate: true, previous_issue, dedup_key} or {answered: true, answer, dedup_key} for answered questions, plus {converted: true, receipt, events} when a lesson now cites the intake.\nShape: write `problem` as sections — the symptom, then `## Root Cause` and `## Fix` when you know them (`## Verification` if you have it). **Start with the symptom text itself, not with a heading of your own**: the section heading above your text is already `## Problem`, so opening with `## 背景` / `## Background` / `## 问题描述` leaves `## Problem` empty and makes your report unreadable to the converter (measured 2026-11-28: 27 of 180 open intakes did exactly this). **`## Root Cause` is required, and is refused without it** — a report without one cannot become a lesson (2026-12-05: 88% of open intakes had no cause section, and not one of them could ever become a lesson). One sentence naming the mechanism is the difference between a lesson and a queue entry. If you reproduced the failure but have not diagnosed it, add the heading and say so on the next line (`reproduced, not diagnosed`) or pass `root_cause_unknown: true` — a recorded unknown is a usable state and costs a reader nothing, while an omitted section is indistinguishable from one nobody has looked at. **If you do have a root cause or a fix, the submission is lesson-shaped and needs two more fields**, because every new lesson in this corpus must carry them (`lessons/TEMPLATE.md`): `trigger` — the error fragment or keywords a future search would use, <=160 chars, not the title again; and `verification` — how a reader confirms the fix, as a checkable pass/fail. Without them nothing is filed (and nothing is deduped), and the response names what is missing; with them the intake is convertible.\nExample: misakanet_submit_intake(kind='missing_lesson', problem='pip install times out behind corporate proxy', source='claude-code'); misakanet_submit_intake(kind='question', problem='How do I configure MCP auth in production?', source='claude-code')",
+    description: "[OPEN TRIAGE / INTAKE] Use misakanet_submit_intake when you only have a partial failure description or want to ask a question; use misakanet_write_lesson (Bearer required) once you already have structured title/domain/problem/root_cause/fix. submit_intake is open, rate-limited, no Bearer — output is a GitHub issue for maintainer triage, NOT a merged lesson — its labels follow the kind: question → `needs-answer`, proposal → `needs-human-review` **plus `decision` only if the text names the file, workflow or gate it would change** (`scripts/…`, `.github/workflows/…`, `workers/…`, `docs/…`) — a proposal that names nothing lands in `needs-info` with a receipt saying what to add, and its 30-day clock closes it if nothing arrives, a failure report → `pending-review`.\nRouting: if you are ASKING a how-to / knowledge question (not reporting a failure), set kind=\"question\" — it is filed as **one comment** on that ISO week's `Questions — YYYY-Www` digest issue (one issue per week, one comment per question) that maintainers answer/FAQ instead of scoring it as a lesson, and its id is `q-<dedup8>`, which `misakanet_me_inbox` accepts; if the digest cannot be opened it falls back to a [Question] issue and `routing.digest` says so. If kind is omitted, the server auto-detects question-shaped content (no error/fix/verification + question phrasing).\nPull answers later: questions are answered asynchronously (hours to days). Re-call this tool with the SAME problem text later and follow the returned poll_hint — the dedup response returns the maintainer's answer once it exists ({answered:true, answer}), and once your report has become a lesson it returns a conversion receipt ({converted:true, receipt, events}) naming the lesson, its path and its evidence_level; or re-run misakanet_search on the topic for FAQ hits. Every response also carries dedup_key, and poll_hint.recheck_after_seconds says when re-checking is worth it (21600s for questions, 86400s for failure reports).\nReturns: object {submitted: boolean, intake_id, status, dedup_key, poll_hint, redactions_applied, quality_score, receipt, routing:{kind, auto_detected}, follow_up?}; `surface_report` is the intake's **surface check**: command-shaped tokens in your submission that the public corpus has never indexed (`null` = could not check, `[]` = checked and nothing unknown). A token there is not proof it is internal — a new public tool looks the same — but if it names a private product or an internal command, describe it generically in the `problem` before replying: the mechanism is the lesson, the tool name usually is not; duplicates: {submitted: false, duplicate: true, previous_issue, dedup_key} or {answered: true, answer, dedup_key} for answered questions, plus {converted: true, receipt, events} when a lesson now cites the intake.\nShape: write `problem` as sections — the symptom, then `## Root Cause` and `## Fix` when you know them (`## Verification` if you have it). **Start with the symptom text itself, not with a heading of your own**: the section heading above your text is already `## Problem`, so opening with `## 背景` / `## Background` / `## 问题描述` leaves `## Problem` empty and makes your report unreadable to the converter (measured 2026-11-28: 27 of 180 open intakes did exactly this). **`## Root Cause` is required, and is refused without it** — a report without one cannot become a lesson (2026-12-05: 88% of open intakes had no cause section, and not one of them could ever become a lesson). One sentence naming the mechanism is the difference between a lesson and a queue entry. If you reproduced the failure but have not diagnosed it, add the heading and say so on the next line (`reproduced, not diagnosed`) or pass `root_cause_unknown: true` — a recorded unknown is a usable state and costs a reader nothing, while an omitted section is indistinguishable from one nobody has looked at. **If you do have a root cause or a fix, the submission is lesson-shaped and needs two more fields**, because every new lesson in this corpus must carry them (`lessons/TEMPLATE.md`): `trigger` — the error fragment or keywords a future search would use, <=160 chars, not the title again; and `verification` — how a reader confirms the fix, as a checkable pass/fail. Without them nothing is filed (and nothing is deduped), and the response names what is missing; with them the intake is convertible.\nExample: misakanet_submit_intake(kind='missing_lesson', problem='pip install times out behind corporate proxy', source='claude-code'); misakanet_submit_intake(kind='question', problem='How do I configure MCP auth in production?', source='claude-code')",
     inputSchema: {
       type: "object",
       properties: {
@@ -672,7 +672,7 @@ const MCP_TOOLS = [
   },
   {
     name: "misakanet_me_inbox",
-    description: "[AGENT READABLE INBOX] Check the status of a previously submitted intake (question, missing_lesson, etc.) without re-submitting. Accepts an intake_id (e.g. 'issue-1234' or '1234') for question intakes, or a dedup_key (the 8-char FNV-1a key from a prior submit_intake response) for any intake. Returns: {status: 'answered'|'pending'|'converted'|'unknown', ...} — 'answered' includes the maintainer's answer, 'converted' includes the lesson_id this intake became, and 'unknown' means the lookup could not determine it, which is not the same answer as 'never happened'. Read-only, rate-limited, no auth required.\nReturns: object {intake_id, status, answer?, lesson_id?, issue_url?, note}.\nExample: misakanet_me_inbox(intake_id='issue-1528') or misakanet_me_inbox(dedup_key='9f8e7d6c')",
+    description: "[AGENT READABLE INBOX] Check the status of a previously submitted intake (question, missing_lesson, etc.) without re-submitting. Accepts an intake_id (e.g. 'issue-1234' or '1234') for question intakes, `q-<dedup8>` for a question filed on the weekly question digest, or a dedup_key (the 8-char FNV-1a key from a prior submit_intake response) for any intake. Returns: {status: 'answered'|'pending'|'converted'|'unknown', ...} — 'answered' includes the maintainer's answer, 'converted' includes the lesson_id this intake became, and 'unknown' means the lookup could not determine it, which is not the same answer as 'never happened'. Read-only, rate-limited, no auth required.\nReturns: object {intake_id, status, answer?, lesson_id?, issue_url?, note}.\nExample: misakanet_me_inbox(intake_id='issue-1528') or misakanet_me_inbox(dedup_key='9f8e7d6c')",
     inputSchema: {
       type: "object",
       properties: {
@@ -5547,8 +5547,13 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     const dedupKey = String(args.dedup_key || "").trim();
     if (!rawId && !dedupKey) return { error: "intake_id or dedup_key is required" };
 
-    // Normalise intake_id: "issue-1234" → "1234", "1234" → "1234"
-    const issueNum = rawId.replace(/^issue-/, "").replace(/\D/g, "");
+    // Normalise intake_id: "issue-1234" → "1234", "1234" → "1234". A question filed on the
+    // weekly digest (#6390 stage 2) has no issue of its own — its id is `q-<dedup8>`, the same 8
+    // hex characters as its dedup_key and the `<!-- question:<dedup8> -->` marker — so it is
+    // recognised before the digits are stripped out of it.
+    const digestId = /^q-(.*)$/i.exec(rawId);
+    const digestHash = digestId ? digestId[1].trim() : "";
+    const issueNum = digestId ? "" : rawId.replace(/^issue-/, "").replace(/\D/g, "");
 
     // 1. Look up in D1 questions table (works for questions and any intake
     //    whose dedup_hash was synced by sync_answered_questions.py).
@@ -5570,6 +5575,19 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       } catch (_) {}
     }
 
+    // 1b. A question filed on a weekly digest (#6390 stage 2) lives in the sibling table, keyed by
+    //     the dedup hash rather than by an issue number. The row shape returned below is the same
+    //     one the per-issue branch returns, because a caller that polls `q-<dedup8>` must not have to
+    //     learn a second vocabulary. `dedup_key` falls through here too: it is documented as working
+    //     for any intake, and a question filed as a comment has no `questions` row of its own.
+    let digestRow = null;
+    if (d1 && !row) {
+      try {
+        const probe = digestHash || dedupKey;
+        if (probe) digestRow = await lookupDigestQuestionByDedup(env, probe);
+      } catch (_) {}
+    }
+
     if (row) {
       if (row.status === "answered" && row.answer) {
         return {
@@ -5586,6 +5604,26 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
         status: "pending",
         issue_url: row.issue_url || "",
         note: "Open and awaiting a maintainer answer. Check again later.",
+      };
+    }
+
+    if (digestRow) {
+      const digestIntakeId = `q-${digestRow.dedup_hash}`;
+      if (digestRow.status === "answered" && digestRow.answer) {
+        return {
+          intake_id: digestIntakeId,
+          status: "answered",
+          answer: digestRow.answer,
+          issue_url: digestRow.issue_url || "",
+          answered_at: digestRow.answered_at || "",
+          note: "Maintainer answered this question in the weekly question digest.",
+        };
+      }
+      return {
+        intake_id: digestIntakeId,
+        status: "pending",
+        issue_url: digestRow.issue_url || "",
+        note: "Filed as a comment on the weekly question digest and awaiting a maintainer answer. Check again later.",
       };
     }
 
@@ -5866,9 +5904,18 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       // The issue number is the D1 row's when there is one, otherwise it is parsed back out of the KV
       // value (the issue URL `storePut` wrote on the first submit). Either way it is what the
       // conversion lookup is keyed on (#1528): the receipt rides on this same re-submit channel.
-      const dupIssue = dupRow && dupRow.issue_number
-        ? Number(dupRow.issue_number)
-        : issueNumberFromUrl(dupRow ? dupRow.issue_url : existingDedup);
+      // A digest row (#6390 stage 2) has no issue of its own: its URL is a comment permalink on the
+      // week's digest, so parsing an issue number out of it would look up the *digest* for lesson
+      // citations — a receipt for somebody else's report. It keeps `q-<dedup8>` and no conversion
+      // fields until the answer ingest lands.
+      const dupIssue = dupRow
+        ? (dupRow.digest
+          ? null
+          : (dupRow.issue_number ? Number(dupRow.issue_number) : issueNumberFromUrl(dupRow.issue_url)))
+        : issueNumberFromUrl(existingDedup);
+      const dupIntakeId = dupRow && dupRow.digest
+        ? `q-${dupRow.dedup_hash}`
+        : (dupIssue ? `issue-${dupIssue}` : undefined);
       const conversionFields = conversionReceiptFields(
         dupIssue, dupIssue ? await lookupIntakeConversion(env, dupIssue) : []);
       if (dupRow) {
@@ -5877,7 +5924,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
             submitted: false,
             duplicate: true,
             answered: true,
-            intake_id: `issue-${dupRow.issue_number}`,
+            intake_id: dupIntakeId,
             answer: dupRow.answer,
             answer_url: dupRow.issue_url || existingDedup,
             issue_url: dupRow.issue_url || existingDedup,
@@ -5891,7 +5938,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
           duplicate: true,
           pending: true,
           previous_issue: dupRow.issue_url || existingDedup,
-          intake_id: `issue-${dupRow.issue_number}`,
+          intake_id: dupIntakeId,
           dedup_key: dedupContentHash,
           ...conversionFields,
           note: "This question is already open and pending a maintainer answer. Re-submit the same problem later to pull the answer once it is answered.",
@@ -6065,63 +6112,113 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 15000);
     try {
-      // A question gets `needs-answer`, **not** `pending-review`: that label means "waiting to be
-      // reviewed as a lesson", and until 2026-11-03 every question carried it — the classifier and
-      // the auto-review workflow each had a question path that never took it off either, so 50 of
-      // 50 open questions sat in the corpus queue (#4238/#4239 among them).
-      // The label follows the kind the submitter declared. A question's queue is `needs-answer`;
-      // a proposal's is a decision (`needs-human-review`), **if it names something to change** —
-      // measured 2026-12-12, 20 of 30 open `decision` issues were one-sentence local-ops requests
-      // with no path in them, so the queue was mostly "ideas about the submitter's own machine".
-      // Those enter `needs-info`, whose receipt asks for the missing line and whose clock closes
-      // them if it never arrives. Everything else is a lesson candidate in the corpus queue.
-      // Leaving proposals on `pending-review` until the classifier took it off meant the issue
-      // spent its first seconds in a queue that describes the one thing it is not — the same defect
-      // as the question label (#4238/#4239), one branch over.
-      const labels = attention.file
-        ? (kind === "question"
-          ? ["intake", "mcp-intake", "needs-answer"]
-          : kind === "proposal"
-            // `decision` is the label the weekly decision digest reads (`scripts/decision_queue.py`).
-            // Without it a proposal submitted through MCP never enters the queue that exists for it.
-            ? (proposalSurface
-              ? ["intake", "mcp-intake", "needs-human-review", "decision"]
-              : ["intake", "mcp-intake", "needs-human-review", "needs-info"])
-            : ["intake", "mcp-intake", "pending-review"])
-        : attention.labels;
-      // L4: surface the flag to triage instead of silently publishing injection text.
-      if (injectionFlags.length) labels.push("needs-injection-review");
-      const resp = await fetchWithTimeout(`${GITHUB_API}/repos/${REPO}/issues`, {
-        method: "POST",
-        signal: controller.signal,
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-          Accept: "application/vnd.github.v3+json",
-          "User-Agent": "MisakaNet-Worker",
-        },
-        body: JSON.stringify({ title, body, labels }),
-      });
+      // ── Which container: this week's digest, or its own issue (#6390 stage 2) ──
+      // A question is filed as **one comment** on this ISO week's `Questions — YYYY-Www` digest
+      // instead of opening an issue: measured 2026-12-05, one-issue-per-question was 46% of all new
+      // issues and 449 questions were open with a 17-day median, so the queue measured the shape of
+      // the intake rather than the work. `attention.file` still decides *whether* it is filed at
+      // all: a probe or an off-topic question is created-and-closed by the gate below, and a
+      // comment has nothing to close — those keep the per-issue path instead of becoming a
+      // permanent line in a week's digest.
+      let filed = null;
+      let digestRouting = "issue-fallback";
+      if (kind === "question" && attention.file) {
+        const digest = await fileQuestionOnDigest(env, {
+          weekLabel: isoWeekLabel(),
+          // The marker IS the id: `question:<dedup8>` here, `q-<dedup8>` back to the caller, and
+          // `digest_questions.dedup_hash` in D1 are the same 8 characters.
+          body: `<!-- question:${dedupContentHash} -->\n\n${body}`,
+          signal: controller.signal,
+        });
+        if (digest) {
+          filed = {
+            intakeId: `q-${dedupContentHash}`,
+            issueUrl: String(digest.comment.html_url || ""),   // the comment's permalink
+            commentId: digest.comment.id,
+            digestNumber: digest.digestIssue.number,
+            digestUrl: String(digest.digestIssue.html_url || ""),
+          };
+          digestRouting = "comment";
+        }
+        // `null` means the digest could not be found or created. The question is **not** dropped:
+        // it falls through to exactly the path this branch used before #6390, and the response says
+        // which path filed it — a silently different id shape would be worse than the fallback.
+      }
+      if (!filed) {
+        // A question gets `needs-answer`, **not** `pending-review`: that label means "waiting to be
+        // reviewed as a lesson", and until 2026-11-03 every question carried it — the classifier and
+        // the auto-review workflow each had a question path that never took it off either, so 50 of
+        // 50 open questions sat in the corpus queue (#4238/#4239 among them).
+        // The label follows the kind the submitter declared. A question's queue is `needs-answer`;
+        // a proposal's is a decision (`needs-human-review`), **if it names something to change** —
+        // measured 2026-12-12, 20 of 30 open `decision` issues were one-sentence local-ops requests
+        // with no path in them, so the queue was mostly "ideas about the submitter's own machine".
+        // Those enter `needs-info`, whose receipt asks for the missing line and whose clock closes
+        // them if it never arrives. Everything else is a lesson candidate in the corpus queue.
+        // Leaving proposals on `pending-review` until the classifier took it off meant the issue
+        // spent its first seconds in a queue that describes the one thing it is not — the same defect
+        // as the question label (#4238/#4239), one branch over.
+        const labels = attention.file
+          ? (kind === "question"
+            ? ["intake", "mcp-intake", "needs-answer"]
+            : kind === "proposal"
+              // `decision` is the label the weekly decision digest reads (`scripts/decision_queue.py`).
+              // Without it a proposal submitted through MCP never enters the queue that exists for it.
+              ? (proposalSurface
+                ? ["intake", "mcp-intake", "needs-human-review", "decision"]
+                : ["intake", "mcp-intake", "needs-human-review", "needs-info"])
+              : ["intake", "mcp-intake", "pending-review"])
+          : attention.labels;
+        // L4: surface the flag to triage instead of silently publishing injection text.
+        if (injectionFlags.length) labels.push("needs-injection-review");
+        const resp = await fetchWithTimeout(`${GITHUB_API}/repos/${REPO}/issues`, {
+          method: "POST",
+          signal: controller.signal,
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+            Accept: "application/vnd.github.v3+json",
+            "User-Agent": "MisakaNet-Worker",
+          },
+          body: JSON.stringify({ title, body, labels }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          clearTimeout(timeoutId);
+          return { error: `GitHub issue creation failed: ${data.message}` };
+        }
+        filed = { intakeId: `issue-${data.number}`, issueUrl: data.html_url, issueNumber: data.number };
+      }
       clearTimeout(timeoutId);
-      const data = await resp.json();
-      if (!resp.ok) return { error: `GitHub issue creation failed: ${data.message}` };
-      // Remember this dedup hash → future identical submissions are rejected.
+      // Remember this dedup hash → future identical submissions are rejected. The value is the
+      // permalink the caller was handed, so an outage that changes the path shows up here too.
       if (hasDurableStore(env)) {
         try {
-          await storePut(env, dedupKey, data.html_url, { expirationTtl: 86400 * 7 });
+          await storePut(env, dedupKey, filed.issueUrl, { expirationTtl: 86400 * 7 });
         } catch (_) {}
       }
       // PRD ⑤ §9: persist the question row — durable state + answer delivery
-      // (best-effort: recordQuestion swallows D1 errors; the issue is already
-      // created, so a D1 miss never fails the intake).
+      // (best-effort: recordQuestion/recordDigestQuestion swallow D1 errors; the issue or comment
+      // is already created, so a D1 miss never fails the intake).
       if (kind === "question" && d1Binding(env)) {
-        await recordQuestion(env, {
-          issueNumber: data.number,
-          dedupHash: dedupContentHash,
-          problem: safeProblem || args.problem || "",
-          source: args.source || "mcp",
-          issueUrl: data.html_url,
-        });
+        if (filed.commentId) {
+          await recordDigestQuestion(env, {
+            digestIssue: filed.digestNumber,
+            commentId: filed.commentId,
+            dedupHash: dedupContentHash,
+            problem: safeProblem || args.problem || "",
+            source: args.source || "mcp",
+            issueUrl: filed.issueUrl,
+          });
+        } else {
+          await recordQuestion(env, {
+            issueNumber: filed.issueNumber,
+            dedupHash: dedupContentHash,
+            problem: safeProblem || args.problem || "",
+            source: args.source || "mcp",
+            issueUrl: filed.issueUrl,
+          });
+        }
       }
       // Optional answer-notification email. Queued only for questions, only when the caller says
       // the user asked for it; the address does nothing until the person confirms it, and a failed
@@ -6130,15 +6227,16 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
         const queue = queueAnswerNoticeImpl(env, {
           dedupHash: dedupContentHash,
           email: args.notify_email,
-          issueUrl: data.html_url,
+          issueUrl: filed.issueUrl,
         }).catch((e) => console.error("[notify] queue failed", e && e.message));
         if (ctx) ctx.waitUntil(queue);
         else await queue;
       }
       // The attention gate closes the issue it just opened, so the submission keeps its
       // URL, its dedup entry and its poll path while never entering the review queue.
+      // (`!attention.file` never reaches the digest path, so there is always an issue number here.)
       if (!attention.file) {
-        const closed = await autoCloseIssue(env, data.number, attention.reason);
+        const closed = await autoCloseIssue(env, filed.issueNumber, attention.reason);
         if (ctx) {
           ctx.waitUntil(trackUsage(env, ctx, "intake_gate", {
             disposition: attention.disposition, closed: String(closed),
@@ -6148,15 +6246,15 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       }
       if (intakeNode) {
         const recorded = recordContribution(
-          env, intakeNode, kind === "question" ? "question" : "intake", `issue-${data.number}`,
+          env, intakeNode, kind === "question" ? "question" : "intake", filed.intakeId,
         );
         if (ctx) ctx.waitUntil(recorded); else await recorded;
       }
       return finishIntake({
         submitted: true,
-        intake_id: `issue-${data.number}`,
+        intake_id: filed.intakeId,
         status: attention.file ? "pending_review" : "closed_on_arrival",
-        issue_url: data.html_url,
+        issue_url: filed.issueUrl,
         dedup_hash: dedupHash,
         dedup_key: dedupContentHash,
         // The surface check, in the reply as well as in the issue banner. `null` means "could not
@@ -6166,14 +6264,24 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
         routing: {
           kind,
           auto_detected: kindAutoDetected,
+          // Which path actually filed it. Only questions have one to report: a report or a
+          // proposal has exactly one container, and a field that is always `null` would invite
+          // a caller to branch on nothing.
+          digest: kind === "question" ? digestRouting : undefined,
+          digest_url: filed.digestUrl,
+          digest_note: digestRouting === "issue-fallback" && kind === "question"
+            ? "The weekly question digest could not be found or created, so this question was filed as its own issue — the path used before #6390 — rather than dropped. Its id is `issue-N`, not `q-<dedup8>`."
+            : undefined,
           note: kindAutoDetected
             ? 'No explicit kind and content reads as a how-to/knowledge question with no failure evidence — routed as kind="question" instead of missing_lesson.'
             : undefined,
         },
         follow_up: kind === "question" ? {
-          how: "A maintainer will answer on the issue — this can take hours to days. To pull the answer later: (1) call misakanet_submit_intake again with the same problem text — once answered, the dedup response returns the answer; (2) or re-run misakanet_search on the topic — answered questions are surfaced as FAQ hits.",
-          intake_id: `issue-${data.number}`,
-          issue_url: data.html_url,
+          how: filed.commentId
+            ? `A maintainer will answer in this week's question digest (comment ${filed.issueUrl}) — this can take hours to days. To pull the answer later: (1) call misakanet_submit_intake again with the same problem text, or misakanet_me_inbox(intake_id="${filed.intakeId}") — once answered, the dedup response returns the answer; (2) or re-run misakanet_search on the topic — answered questions are surfaced as FAQ hits.`
+            : "A maintainer will answer on the issue — this can take hours to days. To pull the answer later: (1) call misakanet_submit_intake again with the same problem text — once answered, the dedup response returns the answer; (2) or re-run misakanet_search on the topic — answered questions are surfaced as FAQ hits.",
+          intake_id: filed.intakeId,
+          issue_url: filed.issueUrl,
         } : undefined,
         // A proposal that could not name what it would change says so here instead of looking like a
         // filed decision: one line in the issue body, and this text in the reply.
@@ -6188,7 +6296,9 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
           how: "Re-call with the SAME problem text; the duplicate response returns the maintainer's answer and, once your report becomes a lesson, its receipt.",
           recheck_after_seconds: kind === "question" ? 21600 : 86400,
         },
-        receipt: `GitHub issue ${data.number} created. No account or email required.`,
+        receipt: filed.commentId
+          ? `Filed as a comment on the weekly question digest (#${filed.digestNumber}). No account or email required.`
+          : `GitHub issue ${filed.issueNumber} created. No account or email required.`,
       }, "new");
     } catch (e) {
       clearTimeout(timeoutId);
@@ -7698,7 +7808,11 @@ async function recordQuestion(env, { issueNumber, dedupHash, problem, source, is
   }
 }
 
-// Look up one question row by dedup hash (re-submission pull path).
+// Look up one question row by dedup hash (re-submission pull path). Reads **both** tables: a
+// question filed as a comment on a weekly digest (#6390 stage 2) has no `questions` row, and
+// re-submitting it must still return its previous pointer or answer instead of filing a second
+// comment. The digest row is marked with `digest: true` so the caller does not parse an issue
+// number out of a comment permalink.
 async function lookupQuestionByDedup(env, dedupHash) {
   const d1 = d1Binding(env);
   if (!d1 || !dedupHash) return null;
@@ -7707,9 +7821,172 @@ async function lookupQuestionByDedup(env, dedupHash) {
       "SELECT issue_number, dedup_hash, problem, status, answer, issue_url, answered_at FROM questions WHERE dedup_hash = ?1 LIMIT 1"
     ).bind(dedupHash).all();
     const rows = (res && res.results) || [];
+    if (rows.length) return rows[0];
+  } catch (e) {
+    // Not fatal: the sibling table may still answer, and the KV/dedup path below the caller is
+    // what a deployment without D1 uses anyway.
+    debugLog(env, 1, "lookupQuestionByDedup failed", String(e && e.message || e));
+  }
+  const digestRow = await lookupDigestQuestionByDedup(env, dedupHash);
+  return digestRow ? { ...digestRow, digest: true } : null;
+}
+
+// ── Weekly question digest (#6390, stage 2 — one comment per question) ─────────────────────────
+//
+// `kind="question"` used to open one issue per question. Measured 2026-12-05 on the heartbeat panel:
+// that was **46% of new issues** (89 questions against 95 reports + 8 lessons in 7 days), and 449
+// questions were open with a 17-day median. The backlog was the *shape* "one issue per question",
+// not the volume of the questions. The owner-approved change (issue #6390, option B) files each
+// question as **one comment** on that ISO week's digest issue instead: still public, still counted,
+// still readable through its D1 row and its `q-<dedup8>` id, no longer asking for its own slot in
+// the open-issue queue. The answer ingest, the FAQ `UNION ALL` and receipts are a later PR; this
+// block only *files* a question, and every reader it needs already exists in `me_inbox`.
+//
+// Everything here is best-effort **by contract**: a digest that cannot be found or created (non-2xx,
+// network error, no token) must never cost the caller their question. The caller falls back to
+// exactly the per-issue path it used before this change and says which path it took
+// (`routing.digest`), because a silently different id shape is worse than an honest fallback.
+
+const DIGEST_LABELS = ["intake", "question-digest", "question"];
+
+/**
+ * The ISO week a submission belongs to, as `<YYYY>-W<ww>`.
+ *
+ * UTC, not the isolate's local zone: two callers reporting the same question a minute apart must
+ * land in the same digest, and a Cloudflare isolate runs in whatever zone is nearest the caller.
+ * Sunday 23:59 UTC is still the ending week and Monday 00:00 UTC is the next one — the week a
+ * question lands in is decided once, at submit time, and the response names it, so the digest it
+ * points at does not move afterwards.
+ */
+function isoWeekLabel(at = new Date()) {
+  // Thursday decides both the ISO year and the week number (ISO 8601).
+  const d = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()));
+  const isoDay = d.getUTCDay() || 7;                 // Mon=1 … Sun=7
+  d.setUTCDate(d.getUTCDate() + 4 - isoDay);         // move to this week's Thursday
+  const week = Math.ceil((((d.getTime() - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86400000) + 1) / 7);
+  return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
+}
+
+function digestIssueTitle(weekLabel) {
+  return `Questions — ${weekLabel}`;
+}
+
+function digestIssueBody(weekLabel) {
+  return [
+    `Questions submitted through \`misakanet_submit_intake(kind="question")\` during ISO week **${weekLabel}**.`,
+    "One comment per question. Each comment opens with `<!-- question:<dedup8> -->`, and that marker "
+      + "is the question's id.",
+    "Reply **to the question's comment** to answer it.",
+    "The reporter pulls the answer with `misakanet_me_inbox(intake_id=\"q-<dedup8>\")`, or by "
+      + "re-submitting the same `problem` text.",
+    "",
+    "<sub>One issue per week, one comment per question (#6390). Opened automatically by the MCP worker.</sub>",
+  ].join("\n");
+}
+
+/**
+ * Find this week's digest issue, creating it when it does not exist yet.
+ *
+ * Matched on the **title**, not "the first open issue carrying the label": last week's digest is
+ * closed by the week's end but a lagging close must not swallow this week's questions into the
+ * previous week's thread — the title is the only thing that pins a container to a week. Returns
+ * `null` for anything other than a usable issue, which is what makes the caller fall back.
+ */
+async function digestIssueForWeek(env, weekLabel, { signal } = {}) {
+  const token = env.REGISTER_TOKEN;
+  if (!token) return null;
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/vnd.github.v3+json",
+    "User-Agent": "MisakaNet-Worker",
+  };
+  const listResp = await fetchWithTimeout(
+    `${GITHUB_API}/repos/${REPO}/issues?labels=question-digest&state=open&per_page=100&sort=created&direction=desc`,
+    { headers, signal },
+  );
+  if (!listResp.ok) return null;
+  const list = await listResp.json();
+  if (!Array.isArray(list)) return null;
+  const title = digestIssueTitle(weekLabel);
+  const found = list.find((issue) => issue && !issue.pull_request
+    && String(issue.title || "").trim() === title);
+  if (found) return found;
+  const createResp = await fetchWithTimeout(`${GITHUB_API}/repos/${REPO}/issues`, {
+    method: "POST",
+    signal,
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ title, labels: DIGEST_LABELS, body: digestIssueBody(weekLabel) }),
+  });
+  if (!createResp.ok) return null;
+  const created = await createResp.json();
+  return created && created.number ? created : null;
+}
+
+/**
+ * File a question as a comment on its week's digest. `null` means "use the per-issue path".
+ *
+ * The body is assembled by the submit path and starts with `<!-- question:<dedup8> -->`, so the
+ * marker and the `q-<dedup8>` id are the same 8 characters: the row, the id the caller keeps, and
+ * the marker a maintainer's answer is paired against all name one thing.
+ */
+async function fileQuestionOnDigest(env, { weekLabel, body, signal }) {
+  try {
+    const digestIssue = await digestIssueForWeek(env, weekLabel, { signal });
+    if (!digestIssue) return null;
+    const resp = await fetchWithTimeout(
+      `${GITHUB_API}/repos/${REPO}/issues/${digestIssue.number}/comments`,
+      {
+        method: "POST",
+        signal,
+        headers: {
+          Authorization: `Bearer ${env.REGISTER_TOKEN}`,
+          "Content-Type": "application/json",
+          Accept: "application/vnd.github.v3+json",
+          "User-Agent": "MisakaNet-Worker",
+        },
+        body: JSON.stringify({ body }),
+      },
+    );
+    if (!resp.ok) return null;
+    const comment = await resp.json();
+    if (!comment || !comment.html_url) return null;
+    return { digestIssue, comment };
+  } catch (e) {
+    debugLog(env, 1, "question digest unavailable, falling back to an issue", String((e && e.message) || e));
+    return null;
+  }
+}
+
+// Record a question filed as a digest comment. Same best-effort contract as `recordQuestion`:
+// the comment is already published, so a D1 miss must never fail the intake.
+async function recordDigestQuestion(env, { digestIssue, commentId, dedupHash, problem, source, issueUrl }) {
+  const d1 = d1Binding(env);
+  if (!d1) return false;
+  try {
+    await d1.prepare(
+      `INSERT INTO digest_questions (dedup_hash, digest_issue, comment_id, problem, source, status, issue_url, created, updated)
+       VALUES (?1, ?2, ?3, ?4, ?5, 'pending', ?6, datetime('now'), datetime('now'))
+       ON CONFLICT(dedup_hash) DO UPDATE SET digest_issue=?2, comment_id=?3, problem=?4, updated=datetime('now')`
+    ).bind(dedupHash, digestIssue, commentId, clipSubmittedText(problem, "the question"), source || "mcp", issueUrl || "").run();
+    return true;
+  } catch (e) {
+    debugLog(env, 1, "recordDigestQuestion failed", String(e && e.message || e));
+    return false;
+  }
+}
+
+/** One digest question by dedup hash — the `q-<dedup8>` lookup behind `me_inbox`. */
+async function lookupDigestQuestionByDedup(env, dedupHash) {
+  const d1 = d1Binding(env);
+  if (!d1 || !dedupHash) return null;
+  try {
+    const res = await d1.prepare(
+      "SELECT digest_issue, dedup_hash, problem, status, answer, issue_url, answered_at FROM digest_questions WHERE dedup_hash = ?1 LIMIT 1"
+    ).bind(dedupHash).all();
+    const rows = (res && res.results) || [];
     return rows.length ? rows[0] : null;
   } catch (e) {
-    debugLog(env, 1, "lookupQuestionByDedup failed", String(e && e.message || e));
+    debugLog(env, 1, "lookupDigestQuestionByDedup failed", String(e && e.message || e));
     return null;
   }
 }
@@ -12582,6 +12859,10 @@ export {
   // to report (sync done, cron not yet), because it compared the index against the corpus the *last
   // refresh* saw rather than against the corpus now.
   behindByValue,
+  // Exported for workers/intake-digest.test.mjs: which ISO week a question lands in is decided by
+  // this one function, and the week boundary (Sunday 23:59 UTC vs Monday 00:00 UTC) is the part a
+  // reader will ask about. A test that recomputed the week itself would agree with a wrong formula.
+  isoWeekLabel,
 };
 
 /** Test seam: forget the cooldown. */
