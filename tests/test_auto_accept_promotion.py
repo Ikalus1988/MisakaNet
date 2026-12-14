@@ -287,3 +287,23 @@ def test_cluster_authors_exclude_the_target_issue():
             "html_url": f"https://github.com/Ikalus1988/MisakaNet/issues/{number}",
         })
     assert [row["user"]["login"] for row in authors] == ["user2", "user3"]
+
+
+def test_redirect_to_private_ip_is_dead_and_logged_without_query(capsys):
+    class Opener:
+        def open(self, request, timeout=None):
+            handler = accept._SafeRedirectHandler(
+                lambda host, port, **kwargs: [(0, 0, 0, "", ("8.8.8.8", port))])
+            return handler.redirect_request(
+                request, None, 302, "Found", {},
+                "http://127.0.0.1/secret?token=supersecret")
+
+    result = accept.probe_evidence_url(
+        "https://public.example/log",
+        resolver=lambda host, port, **kwargs: [(0, 0, 0, "", ("8.8.8.8", port))],
+        opener=Opener())
+    assert result["status"] == "dead"
+    err = capsys.readouterr().err
+    assert "redirect denied" in err
+    assert "127.0.0.1" in err
+    assert "supersecret" not in err
