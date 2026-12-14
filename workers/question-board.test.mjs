@@ -822,6 +822,43 @@ test('the endpoint runs on the anonymous path with no token in the request at al
   }
 });
 
+// ── the cache's version suffix (#6705) ───────────────────────────────────────
+
+test('both board keys carry the same version, so a shape change cannot half-invalidate', () => {
+  // The fresh copy is what a reader gets; the 7-day copy is what they get when a rebuild fails.
+  // Invalidating one and not the other leaves the fallback serving a payload the current code no
+  // longer produces — and the durable store's expiry is unreliable today (#6705), so the suffix is
+  // the only thing that retires a row on time.
+  const version = (key) => String(key).split(":").pop();
+  assert.equal(version(QUESTION_BOARD_CACHE_KEY), version(QUESTION_BOARD_LAST_KEY));
+  assert.match(version(QUESTION_BOARD_CACHE_KEY), /^v\d+$/);
+  assert.equal(QUESTION_BOARD_CACHE_KEY.startsWith("question_board:"), true);
+  assert.equal(QUESTION_BOARD_LAST_KEY.startsWith("question_board:last:"), true);
+});
+
+test('a cached payload is served with its new slot intact', async () => {
+  const env = createEnv({ ...denseTail() });
+  await env._d1.kvStore.set(QUESTION_BOARD_CACHE_KEY, {
+    value: JSON.stringify({
+      at: NOW.toISOString(),
+      payload: buildQuestionBoard({
+        ...denseTail(),
+        digestRows: [digestRow('a digest question', { created: '2026-12-14 00:00:00' })],
+        now: NOW,
+      }),
+    }),
+  });
+  const stub = stubGithub();
+  try {
+    const body = await (await handleQuestionBoard(env)).json();
+    assert.equal(body.meta.cache, 'hit');
+    assert.equal(body.new_questions.length, 2, 'the slot survives a cache round trip');
+    assert.equal(body.counts.shown_new, 2);
+  } finally {
+    stub.restore();
+  }
+});
+
 // ── routing ──────────────────────────────────────────────────────────────────
 
 test('GET routes to the handler, and a POST does not', async () => {
