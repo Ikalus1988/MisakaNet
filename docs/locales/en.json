@@ -190,5 +190,7 @@
   "questionBoardEmpty": "Nothing is waiting for an answer right now",
   "questionBoardUnavailable": "The board is temporarily unavailable",
   "questionBoardDegraded": "Built from public issues — one source was unavailable, so the list may be short",
-  "questionBoardUpdated": "updated {date}"
+  "questionBoardUpdated": "updated {date}",
+  "questionBoardNewHeading": "New questions",
+  "questionBoardNoChannel": "No automatic answer channel yet"
 }
