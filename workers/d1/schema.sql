@@ -142,6 +142,60 @@ CREATE TABLE IF NOT EXISTS digest_questions (
 CREATE INDEX IF NOT EXISTS idx_digest_questions_status ON digest_questions(status);
 CREATE INDEX IF NOT EXISTS idx_digest_questions_digest ON digest_questions(digest_issue);
 
+-- B (#6686): zero-human-review answer intake, quarantine first.
+--
+-- The table is deliberately **create-only**. `schema.sql` is re-applied to production on every
+-- lessons push and daily by `sync-d1.yml`, so `ALTER TABLE` here is not a migration path. The
+-- worker's `questions` row stays `pending` until a future promotion path writes the answer; the
+-- quarantine snapshot and its provenance live here so a future run can promote or revoke it
+-- without re-reading a thread that may have changed.
+--
+-- `comment_id` is the idempotency key. `idx_answer_acceptances_active_question` permits at most
+-- one active (quarantined or promoted) candidate per question while keeping revoked rows as an
+-- audit trail. `confirmation_points` is the weighted score from #6686: TRUSTED=2, established
+-- NONE=1, bot/new/author=0, cluster issue authors +1 each (max +2); >=2 is eligible, never a
+-- three-reporter hard gate.
+CREATE TABLE IF NOT EXISTS answer_acceptances (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  surface TEXT NOT NULL CHECK (surface IN ('questions','digest_questions')),
+  question_key TEXT NOT NULL,        -- issue_number decimal string; digest dedup8 reserved
+  issue_number INTEGER,
+  dedup_hash TEXT,
+  comment_id INTEGER NOT NULL UNIQUE,
+  comment_url TEXT NOT NULL,
+  author_login TEXT NOT NULL,
+  author_id INTEGER,
+  author_association TEXT NOT NULL DEFAULT '',
+  answer_created_at TEXT NOT NULL,
+  answered_at TEXT NOT NULL DEFAULT (datetime('now')),
+  accepted_at TEXT NOT NULL DEFAULT (datetime('now')),
+  promotion_path TEXT NOT NULL DEFAULT 'quarantine', -- immediate | quarantine
+  observation_until TEXT NOT NULL,
+  policy_version TEXT NOT NULL,
+  rules_json TEXT NOT NULL,
+  structure_json TEXT NOT NULL DEFAULT '{}',
+  body_sha256 TEXT NOT NULL,
+  answer_snapshot TEXT NOT NULL,
+  confirmation_points INTEGER NOT NULL DEFAULT 0,
+  confirmations_json TEXT NOT NULL DEFAULT '[]',
+  reporters_json TEXT NOT NULL DEFAULT '[]',
+  evidence_urls_json TEXT NOT NULL DEFAULT '[]',
+  negative_reports_json TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL DEFAULT 'quarantined'
+    CHECK (status IN ('quarantined','promoted','revoked')),
+  promoted_at TEXT,
+  revoked_at TEXT,
+  revoked_reason TEXT,
+  last_checked_at TEXT,
+  created TEXT NOT NULL DEFAULT (datetime('now')),
+  updated TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_answer_acceptances_active_question
+  ON answer_acceptances(surface, question_key)
+  WHERE status IN ('quarantined','promoted');
+CREATE INDEX IF NOT EXISTS idx_answer_acceptances_status
+  ON answer_acceptances(status, observation_until);
+
 -- ── Counters & telemetry (KV → D1, issues #1647-#1649, 2026-09-12) ──────────
 -- Why this exists: KV's free tier caps *distinct keys written per day* (1,000), and a
 -- same-key rewrite is exempt. So the paths that need a new key per request or per entity
