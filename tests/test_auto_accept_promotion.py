@@ -199,8 +199,11 @@ def test_promotion_updates_the_existing_question_and_acceptance():
     row = {"id": 1, "question_key": "123", "comment_id": 100}
     result = accept.promote_candidate(candidate(), row, apply=True, query=fake)
     assert result["status"] == "promoted"
-    assert any("UPDATE questions SET status='answered'" in sql for sql, _ in calls)
-    assert any("UPDATE answer_acceptances SET status='promoted'" in sql for sql, _ in calls)
+    acceptance_at = next(i for i, (sql, _) in enumerate(calls)
+                          if "UPDATE answer_acceptances SET status='promoted'" in sql)
+    questions_at = next(i for i, (sql, _) in enumerate(calls)
+                        if "UPDATE questions SET status='answered'" in sql)
+    assert acceptance_at < questions_at
 
 
 def test_revoke_is_status_guarded_and_reverts_only_the_matching_pin():
@@ -232,3 +235,55 @@ def test_digest_is_not_part_of_the_promotion_queries():
     accept.promote_quarantined(apply=False, query=fake)
     assert calls
     assert all("surface='questions'" in sql for sql in calls)
+
+
+def test_a_dead_link_plus_a_reachable_one_does_not_demote():
+    mixed = candidate(evidence=[{"status": "dead"}, {"status": "reachable"}])
+    assert accept.recheck_demotion_reason(
+        mixed, current_body_sha256="abc123", comment_exists=True) is None
+
+
+def test_all_dead_or_empty_evidence_demotes_and_unknown_does_not():
+    all_dead = candidate(evidence=[{"status": "dead"}, {"status": "dead"}])
+    assert accept.recheck_demotion_reason(
+        all_dead, current_body_sha256="abc123", comment_exists=True) == "evidence_dead"
+    assert accept.recheck_demotion_reason(
+        candidate(evidence=[]), current_body_sha256="abc123",
+        comment_exists=True) == "evidence_dead"
+    assert accept.recheck_demotion_reason(
+        candidate(evidence=[{"status": "unknown"}]), current_body_sha256="abc123",
+        comment_exists=True) is None
+
+
+def test_acceptance_update_missed_never_writes_the_question():
+    calls = []
+
+    def fake(sql, params=None):
+        calls.append((sql, params))
+        if "FROM questions" in sql:
+            return d1([{"issue_number": 123, "status": "pending", "answer": None,
+                        "answer_comment_id": None}])
+        if "UPDATE answer_acceptances" in sql:
+            return {"result": [{"results": [], "meta": {"changes": 0}}]}
+        return d1([])
+
+    result = accept.promote_candidate(candidate(), {"id": 1, "question_key": "123",
+                                                    "comment_id": 100},
+                                      apply=True, query=fake)
+    assert result["status"] == "skipped"
+    assert result["reason"] == "acceptance_update_missed"
+    assert not any("UPDATE questions" in sql for sql, _ in calls)
+
+
+def test_cluster_authors_exclude_the_target_issue():
+    bounties = [{
+        "body": ("<!-- misakanet-question-bounty:anchor-1 -->\n"
+                 "- #1 — target\n- #2 — second\n- #3 — third\n"),
+    }]
+    authors = accept.cluster_authors_for_issue(
+        1, bounties=bounties,
+        issue_reader=lambda number: {
+            "user": {"id": number, "login": f"user{number}"},
+            "html_url": f"https://github.com/Ikalus1988/MisakaNet/issues/{number}",
+        })
+    assert [row["user"]["login"] for row in authors] == ["user2", "user3"]

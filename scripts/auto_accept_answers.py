@@ -75,6 +75,9 @@ REPO = os.environ.get("GITHUB_REPOSITORY", "Ikalus1988/MisakaNet")
 API = f"https://api.github.com/repos/{REPO}"
 QUESTION_LABEL = "question"
 DIGEST_LABEL = "question-digest"
+BOUNTY_LABEL = "bounty"
+BOUNTY_ANCHOR_RE = re.compile(r"misakanet-question-bounty:anchor-(\d+)")
+BOUNTY_LINK_RE = re.compile(r"^- #(\d+)(?:\s|$)", re.M)
 POLICY_VERSION = "2026-12-14-b1"
 PROMOTION_CONNECTED = True
 
@@ -592,6 +595,61 @@ def _is_question_issue(issue: dict) -> bool:
     return QUESTION_LABEL in labels or kind == "question"
 
 
+_BOUNTY_CACHE: list[dict] | None = None
+
+
+def fetch_bounties() -> list[dict]:
+    """Open bounty tasks, paginated once per run (the same soft cluster cache A uses)."""
+    global _BOUNTY_CACHE
+    if _BOUNTY_CACHE is not None:
+        return _BOUNTY_CACHE
+    out: list[dict] = []
+    page = 1
+    while page <= 10:
+        batch = gh_api(f"/issues?state=open&labels={BOUNTY_LABEL}&per_page=100&page={page}")
+        if not isinstance(batch, list) or not batch:
+            break
+        out.extend(issue for issue in batch if "pull_request" not in issue)
+        if len(batch) < 100:
+            break
+        page += 1
+    _BOUNTY_CACHE = out
+    return out
+
+
+def cluster_members_for_issue(issue_number: int, bounties: list[dict]) -> list[int]:
+    """The other issue numbers in this question's bounty cluster; empty when there is none."""
+    for bounty in bounties:
+        body = str(bounty.get("body") or "")
+        anchor = BOUNTY_ANCHOR_RE.search(body)
+        if not anchor:
+            continue
+        members = [int(anchor.group(1)), *[int(n) for n in BOUNTY_LINK_RE.findall(body)]]
+        if issue_number in members:
+            # The target issue's author is not "another issue's author" and must not self-confirm.
+            return sorted({n for n in members if n != issue_number})
+    return []
+
+
+def cluster_authors_for_issue(issue_number: int, *, bounties: list[dict] | None = None,
+                              issue_reader=None) -> list[dict]:
+    """Issue authors of *other* cluster members, for the optional +1 each (max +2)."""
+    members = cluster_members_for_issue(issue_number, fetch_bounties()
+                                        if bounties is None else bounties)
+    reader = issue_reader or (lambda number: gh_api(f"/issues/{number}"))
+    out: list[dict] = []
+    for number in members:
+        try:
+            issue = reader(number)
+        except Exception as exc:
+            print(f"! could not read cluster issue #{number}: {exc}", file=sys.stderr)
+            continue
+        user = issue.get("user") if isinstance(issue, dict) else None
+        if isinstance(user, dict) and user.get("login"):
+            out.append({"user": user, "url": issue.get("html_url") or ""})
+    return out
+
+
 def _author_path(*, login: str, association: str, trusted_logins: set[str]) -> str:
     if str(association or "").upper() in set(POLICY["trusted_associations"]):
         return "immediate"
@@ -665,8 +723,16 @@ def recheck_demotion_reason(candidate: dict, *, current_body_sha256: str,
     if int(candidate.get("negative_reports_count") or 0) >= int(
             POLICY["negative_reports_to_revoke"]):
         return "negative_reports"
-    if any(e.get("status") == "dead" for e in (evidence if evidence is not None
-                                                 else candidate.get("evidence") or [])):
+    records = evidence if evidence is not None else candidate.get("evidence") or []
+    if not records:
+        return "evidence_dead"
+    if any(e.get("status") == "reachable" for e in records):
+        return None
+    # Only "no reachable evidence" demotes. A dead + reachable pair stays; an unknown record
+    # stays unknown (never evidence of death), so only an all-dead set is a deterministic failure.
+    if any(e.get("status") == "unknown" for e in records):
+        return None
+    if all(e.get("status") == "dead" for e in records):
         return "evidence_dead"
     return None
 
@@ -847,6 +913,25 @@ def _mark_superseded(rows: list[dict], keep_id, *, apply: bool, query) -> int:
     return count
 
 
+def _d1_changes(result) -> int | None:
+    """Rows affected by a D1 statement, when the transport reports it, else None.
+
+    The REST and mcporter envelopes differ; `changes` is the one field both preserve. `None`
+    means the transport did not tell us, not "zero" — a missing count must not fail a write.
+    """
+    try:
+        first = (result.get("result") or [None])[0] if isinstance(result, dict) \
+            else (result[0] if isinstance(result, list) else None)
+        meta = first.get("meta") if isinstance(first, dict) else None
+        if isinstance(meta, dict):
+            for key in ("changes", "rows_written"):
+                if key in meta:
+                    return int(meta[key])
+    except Exception:
+        pass
+    return None
+
+
 def promote_candidate(candidate: dict, row: dict, *, apply: bool, query) -> dict:
     """Promote one recomputed candidate, or explain why it was not promoted.
 
@@ -874,11 +959,10 @@ def promote_candidate(candidate: dict, row: dict, *, apply: bool, query) -> dict
         return {"status": "would_promote", "question_key": question_key,
                 "comment_id": pin, "confirmation_points": candidate.get("confirmation_points")}
 
-    query(
-        "UPDATE questions SET status='answered', answer=?1, answer_comment_id=?2, "
-        "answered_at=?3, updated=datetime('now') WHERE issue_number=?4",
-        [candidate["answer_snapshot"], pin, candidate["answer_created_at"], int(question_key)])
-    query(
+    # Acceptance first: a promoted audit row with an unchanged question is recoverable and visible;
+    # the reverse (questions.answer written while acceptance stays quarantined) is the half-write
+    # this ordering exists to avoid. Both changes are checked when D1 reports `meta.changes`.
+    acceptance = query(
         "UPDATE answer_acceptances SET status='promoted', promoted_at=datetime('now'), "
         "last_checked_at=datetime('now'), confirmation_points=?1, structure_json=?2, "
         "evidence_urls_json=?3, confirmations_json=?4, reporters_json=?5, "
@@ -891,13 +975,27 @@ def promote_candidate(candidate: dict, row: dict, *, apply: bool, query) -> dict
          json.dumps(candidate["negative_reports"], sort_keys=True),
          json.dumps(candidate["rules"], sort_keys=True), candidate["body_sha256"],
          candidate["answer_snapshot"], candidate["answer_created_at"], row.get("id")])
+    if _d1_changes(acceptance) == 0:
+        return {"status": "skipped", "reason": "acceptance_update_missed",
+                "question_key": question_key}
+    questions = query(
+        "UPDATE questions SET status='answered', answer=?1, answer_comment_id=?2, "
+        "answered_at=?3, updated=datetime('now') WHERE issue_number=?4",
+        [candidate["answer_snapshot"], pin, candidate["answer_created_at"], int(question_key)])
+    if _d1_changes(questions) == 0:
+        # Compensating write: the audit row must not claim a promotion that did not land.
+        query("UPDATE answer_acceptances SET status='quarantined', promoted_at=NULL, "
+              "updated=datetime('now') WHERE id=?1 AND status='promoted'", [row.get("id")])
+        return {"status": "skipped", "reason": "questions_update_missed",
+                "question_key": question_key}
     _mark_superseded(_acceptances(question_key, "quarantined", query), row.get("id"),
                      apply=True, query=query)
     return {"status": "promoted", "question_key": question_key, "comment_id": pin}
 
 
 def _candidate_from_row(row: dict, issue: dict, comments: list[dict],
-                        trusted: set[str], *, now: datetime, probe: bool) -> dict:
+                        trusted: set[str], *, now: datetime, probe: bool,
+                        cluster_authors: list[dict] | None = None) -> dict:
     answer = next((c for c in comments if c.get("id") == row.get("comment_id")), None)
     if answer is None:
         return {"action": "ignore", "reason": "comment_deleted",
@@ -907,7 +1005,7 @@ def _candidate_from_row(row: dict, issue: dict, comments: list[dict],
         answer=answer, comments=comments, trusted_logins=trusted))
     candidate = build_candidate(
         issue=issue, answer=answer, comments=comments, trusted_logins=trusted,
-        account_ages=ages, cluster_authors=[], now=now)
+        account_ages=ages, cluster_authors=cluster_authors or [], now=now)
     candidate["id"] = row.get("id")
     candidate["quarantine_row"] = row
     candidate["observation_until"] = (row.get("observation_until")
@@ -936,6 +1034,13 @@ def promote_quarantined(*, apply: bool, query=None, now: datetime | None = None)
         "WHERE surface='questions' AND status='quarantined' ORDER BY question_key"))]
     stats = {"questions": 0, "promoted": 0, "skipped": 0, "no_eligible": 0, "readings": []}
     trusted = load_trusted_logins()
+    bounties: list[dict] = []
+    if keys:
+        try:
+            bounties = fetch_bounties()
+        except Exception as exc:
+            print(f"! could not read bounty clusters; confirming without cluster authors: {exc}",
+                  file=sys.stderr)
     for key in keys:
         stats["questions"] += 1
         rows = _acceptances(key, "quarantined", query)
@@ -946,7 +1051,9 @@ def promote_quarantined(*, apply: bool, query=None, now: datetime | None = None)
             print(f"! #{key}: could not read thread: {exc}", file=sys.stderr)
             stats["skipped"] += 1
             continue
-        candidates = [_candidate_from_row(row, issue, comments, trusted, now=current, probe=True)
+        cluster = cluster_authors_for_issue(int(key), bounties=bounties)
+        candidates = [_candidate_from_row(row, issue, comments, trusted, now=current, probe=True,
+                                          cluster_authors=cluster)
                       for row in rows]
         stats["readings"].append((key, _candidate_readings(candidates)))
         chosen = choose_candidate(candidates, now=current)
