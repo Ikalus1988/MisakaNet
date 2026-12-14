@@ -415,8 +415,7 @@ def post_digest_receipt(dedup8: str, digest_issue: int, body: str, *,
                        "marker, so nothing would pair it with the question — nothing posted")
 
     run = opener or (lambda args, body=None: _gh(args, body, keep=None))
-    ok, out = run(["api", "--paginate",
-                   f"/repos/{repo}/issues/{digest_issue}/comments?per_page=100",
+    ok, out = run(["api", "--paginate", f"/repos/{repo}/issues/{digest_issue}/comments?per_page=100",
                    "--jq", '.[] | [.id, ((.body // "") | split("\\n")[0])] | @tsv'], None)
     if not ok:
         return False, f"comment read failed: {out}"
