@@ -8939,6 +8939,10 @@ async function handleUnsolvedMap(env) {
 // * **Every pending row is accounted for.** `total_pending == displayed + hidden_merged +
 //   hidden_closed + withheld_redacted`, and each of those is a named reason rather than a subtraction
 //   that silently swallowed a question.
+// * **New questions get their own slot.** `tail` ranks by how long something has waited, so a
+//   question filed yesterday cannot win a tail slot; `new_questions` (cap 2, independent of the tail)
+//   shows the newest pending digest rows, falling back to the newest issue rows the tail's cap left
+//   out. Display only — it promotes nothing and counts nothing.
 // * **A failed read is not an empty board.** `success:true` with `hot:[], tail:[]` means "nobody is
 //   waiting"; a failed D1 read or a failed GitHub read means "cannot tell", and those are different
 //   answers. Only a completed build can produce the former.
@@ -8969,6 +8973,12 @@ const QUESTION_BOARD_LAST_TTL_SECONDS = 7 * 86_400;
 const QUESTION_BOARD_FAIL_TTL_SECONDS = 60;
 const QUESTION_BOARD_HOT_LIMIT = 10;
 const QUESTION_BOARD_TAIL_LIMIT = 20;
+// The "just asked" slot (#6686, 2026-12-15). Two rows, **independent of the tail**: the tail ranks by
+// how long something has waited, so a question filed yesterday can never win a slot there (measured:
+// the three digest rows score ~0.31 against 218 old singletons at 0.31-1.0). Without this slot the
+// newest intake shape would be counted on the board and never shown. It is a *display* budget only —
+// nothing here promotes, quarantines or counts anything.
+const QUESTION_BOARD_NEW_LIMIT = 2;
 // 303 open `question` issues at the measured date: four pages, and the cap says so out loud rather
 // than assuming the backlog fits. 57 open bounties: one page.
 const QUESTION_BOARD_ISSUE_PAGES = 4;
@@ -9105,8 +9115,11 @@ function parseBountyClusters(bountyIssues) {
 }
 
 function stripQuestionBoardScore(row) {
-  const { _score, ...rest } = row;
-  return rest;
+  const out = {};
+  for (const [key, value] of Object.entries(row)) {
+    if (!key.startsWith("_")) out[key] = value;   // `_score`/`_created` are ranking scratch
+  }
+  return out;
 }
 
 /**
@@ -9185,6 +9198,7 @@ function buildQuestionBoard({
       last_seen: meta ? (meta.updated || meta.created) : "",
       url: String(issue.html_url || `${GITHUB_API}/repos/${REPO}/issues/${number}`),
       bounty: null,
+      _created: meta ? String(meta.created || "") : "",
     };
   };
 
@@ -9232,15 +9246,18 @@ function buildQuestionBoard({
 
   // ── tail: open rows outside a displayed cluster, plus every pending digest question ───────
   const tailCandidates = [];
+  const unclusteredRows = [];   // every row the tail *considered* — the new slot's fallback pool
   for (const number of pending.keys()) {
     if (!openBy.has(number) || claimed.has(number)) continue;
     const row = rowForIssue(number);
     if (!row) continue;
     const waiting = Math.min(1, questionBoardDaysSince(row.first_seen, nowMs) / QUESTION_BOARD_TAIL_WAIT_DAYS);
     const active = questionBoardDaysSince(row.last_seen, nowMs) <= QUESTION_BOARD_ACTIVE_DAYS ? 1 : 0;
+    unclusteredRows.push(row);
     tailCandidates.push({ ...row, _score: 0.7 * waiting + 0.3 * active });
   }
   let digestWithheld = 0;
+  const digestBuilt = [];
   for (const row of Array.isArray(digestRows) ? digestRows : []) {
     const title = cleanQuestionBoardText(row && row.problem);
     const url = String((row && row.issue_url) || "");
@@ -9252,7 +9269,7 @@ function buildQuestionBoard({
     const lastSeen = questionBoardDay(row.updated) || firstSeen;
     const waiting = Math.min(1, questionBoardDaysSince(firstSeen, nowMs) / QUESTION_BOARD_TAIL_WAIT_DAYS);
     const active = questionBoardDaysSince(lastSeen, nowMs) <= QUESTION_BOARD_ACTIVE_DAYS ? 1 : 0;
-    tailCandidates.push({
+    const built = {
       id: `d-${String(row.comment_id || row.digest_issue || "").slice(0, 20)}`,
       kind: "digest",
       title,
@@ -9261,13 +9278,41 @@ function buildQuestionBoard({
       last_seen: lastSeen,
       url,
       bounty: null,
+      _created: String((row && row.created) || ""),
       _score: 0.7 * waiting + 0.3 * active,
-    });
+    };
+    digestBuilt.push(built);
+    tailCandidates.push(built);
   }
   withheld += digestWithheld;
   tailCandidates.sort((a, b) => b._score - a._score
     || a.first_seen.localeCompare(b.first_seen) || a.url.localeCompare(b.url));
   const tail = tailCandidates.slice(0, QUESTION_BOARD_TAIL_LIMIT).map(stripQuestionBoardScore);
+
+  // ── new: the slot the tail can never give a question filed yesterday ──────────────────────
+  // Digest questions first (they are the newest intake shape and the tail's "waiting" score pushes
+  // them out), newest first; then the newest issue rows the tail's cap left out. A row already in
+  // `hot` or `tail` is never repeated, and this slot never takes a tail slot away: `shown_tail` stays
+  // as it was.
+  const listed = new Set([...hot, ...tail].map((row) => row.id));
+  const newestFirst = (a, b) => String(b._created || "").localeCompare(String(a._created || ""))
+    || String(b.id).localeCompare(String(a.id));
+  const newQuestions = [];
+  for (const row of [...digestBuilt].sort(newestFirst)) {
+    if (newQuestions.length >= QUESTION_BOARD_NEW_LIMIT) break;
+    if (listed.has(row.id)) continue;
+    newQuestions.push(row);
+    listed.add(row.id);
+  }
+  if (newQuestions.length < QUESTION_BOARD_NEW_LIMIT) {
+    for (const row of [...unclusteredRows].sort(newestFirst)) {
+      if (newQuestions.length >= QUESTION_BOARD_NEW_LIMIT) break;
+      if (listed.has(row.id)) continue;
+      newQuestions.push(row);
+      listed.add(row.id);
+    }
+  }
+  const new_questions = newQuestions.map(stripQuestionBoardScore);
 
   const displayed = (pending.size - hiddenMerged - hiddenClosed - withheldNumbers.size)
     + (Array.isArray(digestRows) ? digestRows.length - digestWithheld : 0);
@@ -9282,6 +9327,7 @@ function buildQuestionBoard({
       pending_digest: Array.isArray(digestRows) ? digestRows.length : 0,
       displayed,
       shown_hot: hot.length,
+      shown_new: new_questions.length,
       shown_tail: tail.length,
       hidden_merged: hiddenMerged,
       hidden_closed: hiddenClosed,
@@ -9290,6 +9336,7 @@ function buildQuestionBoard({
       degraded: 0,
     },
     hot,
+    new_questions,
     tail,
     meta: {
       privacy: "public-issues-only",
@@ -9469,6 +9516,7 @@ function questionBoardUnavailable(reason) {
       pending_digest: 0,
       displayed: 0,
       shown_hot: 0,
+      shown_new: 0,
       shown_tail: 0,
       hidden_merged: 0,
       hidden_closed: 0,
@@ -9477,6 +9525,7 @@ function questionBoardUnavailable(reason) {
       degraded: 1,
     },
     hot: [],
+    new_questions: [],
     tail: [],
     meta: {
       privacy: "public-issues-only", raw_query: false, truncated: false,
