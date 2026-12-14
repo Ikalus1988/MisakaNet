@@ -99,7 +99,14 @@ function d1Stub({ fail = false } = {}) {
           if (sql.includes('SELECT value FROM kv_store')) {
             const row = kv.get(String(stmt._bound[0]));
             if (!row) return { results: [] };
-            if (row.expires_at && row.expires_at <= new Date().toISOString()) return { results: [] };
+            // Parsed, not compared as text: `expires_at` is written in SQLite's datetime format and
+            // this stub used to compare it to an ISO string — a format mismatch that made a same-day
+            // TTL look expired here and unexpired in production (#6705).
+            if (row.expires_at) {
+              const stamp = String(row.expires_at);
+              const millis = Date.parse(stamp.includes("T") ? stamp : `${stamp.replace(" ", "T")}Z`);
+              if (millis <= Date.now()) return { results: [] };
+            }
             return { results: [{ value: row.value }] };
           }
           if (sql.includes('SELECT count FROM counters')) {

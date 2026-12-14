@@ -3772,23 +3772,76 @@ const STORE_STATS = { d1: 0, kv: 0, failures: 0, last_failure_at: "" };
 // re-runs a no-op). Same pattern as ensureSearchSignalsTable below.
 let kvStoreTableReady = false;
 
-async function ensureKvStoreTable(d1) {
-  if (kvStoreTableReady) return;
-  await d1.prepare(
-    `CREATE TABLE IF NOT EXISTS kv_store (
+// One definition of the table, used by the worker **and** by `workers/kv-store-expiry.test.mjs`,
+// which runs these statements against real SQLite. A test that retyped the DDL could stay green
+// against a table shape the worker no longer creates.
+const KV_STORE_DDL = [
+  `CREATE TABLE IF NOT EXISTS kv_store (
        key        TEXT PRIMARY KEY,
        value      TEXT NOT NULL,
        expires_at TEXT,
        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
      )`,
-  ).run();
   // The reclaimer below scans for expired rows; without this index that scan is a full table scan of
   // every cached payload, rate window and intake record the store holds (2026-09-23, #2117).
-  await d1.prepare(
-    `CREATE INDEX IF NOT EXISTS kv_store_expires_at ON kv_store (expires_at)`,
-  ).run();
+  `CREATE INDEX IF NOT EXISTS kv_store_expires_at ON kv_store (expires_at)`,
+];
+
+async function ensureKvStoreTable(d1) {
+  if (kvStoreTableReady) return;
+  for (const statement of KV_STORE_DDL) await d1.prepare(statement).run();
   kvStoreTableReady = true;
 }
+
+/**
+ * `expires_at` in the format SQLite's own `datetime('now')` produces — `YYYY-MM-DD HH:MM:SS`, UTC.
+ *
+ * This used to be `toISOString()` (`2026-12-14T20:40:00.000Z`), and every predicate compared it to
+ * `datetime('now')` as **text**: `'…T…'` (0x54) sorts after `'… …'` (0x20), so a same-day expiry
+ * always read as "not expired" and every TTL under 24 hours silently lasted until 00:00Z (#6705;
+ * measured on the homepage board: a 900-second cache answered `cache: "hit"` with a build 8h50m old).
+ *
+ * Writing the format the comparison expects is the half that keeps the **sweep** indexable: a
+ * `datetime(expires_at)` predicate cannot use `kv_store_expires_at`, and that reclaim would become a
+ * full scan of the table. Rows written by earlier deployments are ISO strings — the readers below
+ * still parse them with `datetime()`, so they expire on time immediately, and the sweep clears what
+ * is left at the next UTC day boundary.
+ */
+function storeExpiresAt(ttlSeconds) {
+  return new Date(Date.now() + ttlSeconds * 1000).toISOString().slice(0, 19).replace("T", " ");
+}
+
+// The read predicates parse `expires_at` instead of comparing it as text, so a row written by an
+// older deployment (ISO) expires on time too. `storeGet` looks up one row by primary key and
+// `storeList` is bounded by `LIMIT`, so the function costs a comparison, not a scan.
+const KV_STORE_GET_SQL = `SELECT value FROM kv_store
+          WHERE key = ?1 AND (expires_at IS NULL OR datetime(expires_at) > datetime('now'))`;
+const KV_STORE_LIST_RANGE_SQL = `SELECT key FROM kv_store
+            WHERE key >= ?1 AND key < ?2
+              AND (expires_at IS NULL OR datetime(expires_at) > datetime('now'))
+            LIMIT ?3`;
+const KV_STORE_LIST_LIKE_SQL = `SELECT key FROM kv_store
+            WHERE key LIKE ?1 ESCAPE '\\'
+              AND (expires_at IS NULL OR datetime(expires_at) > datetime('now'))
+            LIMIT ?2`;
+
+// The reclaim query is the one place that must stay indexable, so it does **not** call
+// `datetime(expires_at)` — that drops `kv_store_expires_at` and turns the sweep into a full scan of
+// every rate window and cached payload on every cron tick. Two plain text ranges instead, and SQLite
+// uses the index for both (`MULTI-INDEX OR`, pinned by the test):
+//
+//   * `expires_at <= datetime('now')` — rows in the format this store now writes;
+//   * `expires_at < strftime('%Y-%m-%d','now')` — anything dated before today, which is how the ISO
+//     rows of earlier deployments are reclaimed (both `'2026-12-13 23:00'` and `'2026-12-13T23:00Z'`
+//     sort below today's `'2026-12-14'` prefix).
+//
+// An ISO row that expired earlier *today* is left to the next day boundary. That is housekeeping,
+// not correctness: `KV_STORE_GET_SQL` already hides it from readers the moment it expires.
+const KV_STORE_SWEEP_SQL = `DELETE FROM kv_store WHERE key IN (
+         SELECT key FROM kv_store
+          WHERE expires_at IS NOT NULL
+            AND (expires_at <= datetime('now') OR expires_at < strftime('%Y-%m-%d', 'now'))
+          LIMIT ?1)`;
 
 /**
  * Reclaim expired rows from the durable store.
@@ -3807,12 +3860,7 @@ async function sweepExpiredStore(env, { limit = 500 } = {}) {
   if (!d1) return 0;
   try {
     await ensureKvStoreTable(d1);
-    const { meta } = await d1.prepare(
-      `DELETE FROM kv_store WHERE key IN (
-         SELECT key FROM kv_store
-          WHERE expires_at IS NOT NULL AND expires_at <= datetime('now')
-          LIMIT ?1)`,
-    ).bind(limit).run();
+    const { meta } = await d1.prepare(KV_STORE_SWEEP_SQL).bind(limit).run();
     return (meta && meta.changes) || 0;
   } catch (error) {
     logInternal("kv_store sweep failed", error);
@@ -3858,9 +3906,7 @@ async function pruneKvWriteKeyDays(env, { days = 30 } = {}) {
 async function claimOnce(env, key, value, options = {}) {
   const d1 = d1Binding(env);
   if (!d1) return false;
-  const expiresAt = options.expirationTtl
-    ? new Date(Date.now() + options.expirationTtl * 1000).toISOString()
-    : null;
+  const expiresAt = options.expirationTtl ? storeExpiresAt(options.expirationTtl) : null;
   try {
     await ensureKvStoreTable(d1);
     const { meta } = await d1.prepare(
@@ -3876,9 +3922,7 @@ async function claimOnce(env, key, value, options = {}) {
 }
 
 async function storePut(env, key, value, options = {}) {
-  const expiresAt = options.expirationTtl
-    ? new Date(Date.now() + options.expirationTtl * 1000).toISOString()
-    : null;
+  const expiresAt = options.expirationTtl ? storeExpiresAt(options.expirationTtl) : null;
   const d1 = d1Binding(env);
   if (d1) {
     try {
@@ -3965,18 +4009,8 @@ async function storeList(env, prefix, { limit = 1000 } = {}) {
       await ensureKvStoreTable(d1);
       const range = prefixRange(prefix);
       const { results } = range
-        ? await d1.prepare(
-          `SELECT key FROM kv_store
-            WHERE key >= ?1 AND key < ?2
-              AND (expires_at IS NULL OR expires_at > datetime('now'))
-            LIMIT ?3`,
-        ).bind(range.lo, range.hi, limit).all()
-        : await d1.prepare(
-          `SELECT key FROM kv_store
-            WHERE key LIKE ?1 ESCAPE '\\'
-              AND (expires_at IS NULL OR expires_at > datetime('now'))
-            LIMIT ?2`,
-        ).bind(`${escapeLike(prefix)}%`, limit).all();
+        ? await d1.prepare(KV_STORE_LIST_RANGE_SQL).bind(range.lo, range.hi, limit).all()
+        : await d1.prepare(KV_STORE_LIST_LIKE_SQL).bind(`${escapeLike(prefix)}%`, limit).all();
       for (const row of results || []) names.add(String(row.key));
     } catch (error) {
       // Deduplication, not consistency: a failed D1 list still leaves the KV list below.
@@ -4003,10 +4037,7 @@ async function storeGet(env, key, type) {
   if (d1) {
     try {
       await ensureKvStoreTable(d1);
-      const { results } = await d1.prepare(
-        `SELECT value FROM kv_store
-          WHERE key = ?1 AND (expires_at IS NULL OR expires_at > datetime('now'))`,
-      ).bind(String(key)).all();
+      const { results } = await d1.prepare(KV_STORE_GET_SQL).bind(String(key)).all();
       const row = results && results[0];
       if (row && typeof row.value === "string") {
         STORE_STATS.d1 += 1;
@@ -8965,10 +8996,10 @@ async function handleUnsolvedMap(env) {
 
 // The version suffix is the cache's upgrade path, and it is load-bearing rather than cosmetic: the
 // stored payload is a *shape*, and a deployment that adds a field cannot patch a row already in the
-// store. `v2` is that bump — the `v1` row was written before `new_questions` existed, and the
-// durable store's expiry cannot retire it on schedule today (#6705: `expires_at > datetime('now')`
-// is a text comparison, so an ISO `expires_at` reads as "not expired" until UTC midnight and the
-// homepage would keep rendering the pre-`new_questions` board for hours after the deploy).
+// store. `v2` is that bump — the `v1` row was written before `new_questions` existed. It was bumped
+// while #6705 was live (a same-day TTL never expired, so the old row would have been served for
+// hours after the deploy); the expiry itself is fixed now, and the version suffix stays as the
+// escape hatch the next shape change needs.
 // Bump **both** keys together: invalidating the fresh copy while the 7-day stale copy still holds the
 // old shape is a fallback that silently serves a payload the current code no longer produces.
 const QUESTION_BOARD_CACHE_KEY = "question_board:v2";
@@ -13391,6 +13422,15 @@ function findCoveringLesson(problemText, errorText, lessons) {
 
 
 export {
+  // Exported for workers/kv-store-expiry.test.mjs (#6705): the TTL bug was invisible because the
+  // stub compared ISO to ISO; the regression runs *these* statements against real SQLite, so it
+  // cannot stay green against SQL the worker no longer runs.
+  KV_STORE_DDL,
+  KV_STORE_GET_SQL,
+  KV_STORE_LIST_RANGE_SQL,
+  KV_STORE_LIST_LIKE_SQL,
+  KV_STORE_SWEEP_SQL,
+  storeExpiresAt,
   // Exported for workers/question-board.test.mjs (#6686): the board's population arithmetic is the one
   // claim a reader acts on, so the builder is driven with literals rather than through a stubbed
   // endpoint; the bounty parser and the text cleaner are exported for the same reason ("the cluster
