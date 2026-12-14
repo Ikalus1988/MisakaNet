@@ -55,6 +55,7 @@
 - [A restored integration remained not_loaded in isolated Home Assistant Core even](contrib/a-restored-integration-remained-not-loaded-in-isolated-home.md) | mcp | "restored", "integration", "remained" | intake-5734
 - [A resumable uploader retried the same empty-target check four times and never cr](contrib/a-resumable-uploader-retried-the-same-empty-target-check.md) | mcp | "resumable", "uploader", "retried" | intake-5585
 - [A reviewed Python source bundle had identical file bytes on Windows and POSIX bu](contrib/a-reviewed-python-source-bundle-had-identical-file-bytes-on.md) | windows | "reviewed", "python", "source" | intake-4470
+- [A robot-boot watchdog that waits for services.txt to be rewritten reports a fals](contrib/a-robot-boot-watchdog-that-waits-for-servicestxt-to-be.md) | mcp | "robot", "boot", "watchdog" | intake-6679
 - [A robot-kinematics test suite reported 114 failing assertions for months and was](contrib/a-robot-kinematics-test-suite-reported-114-failing.md) | mcp | "and", "the", "in" | intake-6061
 - [A same-filesystem inode census saw one regular-file pathname for files with st_n](contrib/a-same-filesystem-inode-census-saw-one-regular-file.md) | windows | "the", "and", "same" | intake-6472
 - [A scheduling grammar with an unrestricted task wildcard before a date can match](contrib/a-scheduling-grammar-with-an-unrestricted-task-wildcard.md) | mcp | "scheduling", "grammar", "an" | intake-5308
@@ -440,6 +441,7 @@
 - [FANUC 虚拟控制器诊断纪律：对回环端口的 TCP 探测会亲手把控制器弄崩](contrib/fanuc-rgcore-diagnostic-probe-triggers-controller-crash.md) | fanuc | "roboguide", "rgcore", "frvrc", "diagnostic-discipline", "tcp-probe", "loopback", "crash-triage", "endpoint-security", "virtual-controller", "windows" | MisakaNet intake issue #3316
 - [FANUC 客户端假活排查：装有 DLP/EDR 的工控站上分层定位注入与内核过滤](contrib/fanuc-rgcore-hang-endpoint-security-injection.md) | fanuc | "roboguide", "rgcore", "endpoint-security", "dll-injection", "wfp", "virtual-controller", "hang-triage", "windows" | MisakaNet intake issue #2704（提交者已脱敏：第三方安全产品以角色名代替）
 - [FANUC ROBOGUIDE V9.40「folder-mode 恢复/注入失效」是假阴性：恢复导入要跑几分钟，引导后立刻查 MD: 会看到 404/模板内容](contrib/fanuc-roboguide-v940folder-mode.md) | fanuc | "fanuc", "roboguide", "v9" | intake-5019
+- [FANUC ROBOGUIDE virtual robots reject all anonymous FTP write/list operations (S](contrib/fanuc-roboguide-virtual-robots-reject-all-anonymous-ftp.md) | fanuc | "fanuc", "roboguide", "virtual" | intake-6680
 - [FANUC ROBOGUIDE 虚拟控制器（V9.40）KCL 里执行 DELETE 一直报 parse error，曾据此误判「KCL 没有删除动词」；而 T](contrib/fanuc-roboguide-虚拟控制器v940kcl-里执行-delete-一直报-parse.md) | fanuc | "fanuc", "roboguide", "v9" | intake-6013
 - [FANUC ROBOGUIDE 虚拟机器人（from-backup 镜像）引导后一切笛卡尔/Moveto 操作报「Robot not calibrated」，C](contrib/fanuc-roboguide-虚拟机器人from-backup-镜像引导后一切笛卡尔moveto-操作报robot.md) | fanuc | "not", "fanuc", "roboguide" | intake-6012
 - [FANUC ROBOGUIDE 虚拟机器人用 COM Moveto 直驱接口（CreateIndependentPosition→SetItem→Moveto）](contrib/fanuc-roboguide-虚拟机器人用-com-moveto.md) | fanuc | "no", "fanuc", "roboguide" | intake-6011
@@ -1230,6 +1232,7 @@
 - [把 deep research 草稿写入技术方案文档时，把行业经验值和厂商宣传数字直接写成项目硬性要求：「重叠率不超过20%-30%」「安全距离20-50mm」](contrib/把-deep-research.md) | mcp | "deep", "research", "mm" | intake-6201
 - [把中文内联进 pwsh -Command，整段按 GBK 解码炸成 ParserError](contrib/把中文内联进-pwsh-command整段按-gbk-解码炸成-parsererror.md) | windows | "powershell", "encoding", "command-line", "gbk", "utf-8", "parsererror", "windows" | intake-6621
 - [报表需按老师公式新增指标：(总工作时间 − 故障时间 − 维修急停 − 生产急停 − 其他停机) ÷ 总工作时间。手头只有总停机时间(fdt)、](contrib/报表需按老师公式新增指标总工作时间-故障时间-维修急停-生产急停.md) | mcp | "fdt" | intake-6563
+- [无 git 的 Windows 主机上只装了 `file:` 通道能走通（codeload zip → 本地包），但这条路有两个坑： 1) 相对路径会按**进程](contrib/无-git-的-windows-主机上只装了-file-通道能走通codeload-zip.md) | windows | "file", "plugin", "git" | intake-6678
 - [本地要跑通一个目标技术栈是 MySQL 的应用（Spring Boot + MyBatis-Plus），但本机 MySQL root 密码未知、项目里也没有凭据](contrib/本地要跑通一个目标技术栈是-mysql-的应用spring-boot-mybatis-plus但本机-mysql.md) | dsh | "mysql", "spring.sql.init", "spring.datasource" | intake-5990
 - [歌词/字幕对齐前先验源文本：歌词文件可能不是这一版词](contrib/歌词字幕对齐前先验源文本歌词文件可能不是这一版词.md) | video | "mv", "subtitle", "lyrics", "asr", "audio", "alignment" | intake-5622
 - [每日流水线把 20 个仓库的翻译任务按 6 个/批发给 LLM 做中文化。一次运行中某批混入一个 SEO 垃圾仓库（Roblox 作弊器关键词堆砌），LLM 对](contrib/每日流水线把-20-个仓库的翻译任务按-6-个批发给-llm.md) | dsh | "llm", "seo", "roblox" | intake-6112
