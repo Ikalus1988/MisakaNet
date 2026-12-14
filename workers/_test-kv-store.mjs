@@ -12,9 +12,25 @@
 //
 //     env.MISAKANET_D1 = withKvStore(createColumnAwareD1(rows));
 //
-// The expiry comparison mirrors the SQL in `storeGet` (`expires_at IS NULL OR expires_at > now`), so a
-// test can drive TTL behaviour without a real database.
-export function withKvStore(d1 = null, { now = () => new Date().toISOString() } = {}) {
+// The expiry comparison mirrors the SQL in `storeGet` (`expires_at IS NULL OR datetime(expires_at) >
+// datetime('now')`), so a test can drive TTL behaviour without a real database — **and it has to
+// compare parsed timestamps, not strings**: the real predicate used to be a text comparison, which
+// made every same-day TTL look unexpired in production while this stub (ISO to ISO) stayed green
+// (#6705). `now()` therefore defaults to the format SQLite's `datetime('now')` produces, and both
+// sides are parsed as UTC: an ISO stamp and a SQLite one are the same instant and must compare equal.
+export const sqliteNow = (date = new Date()) =>
+  date.toISOString().slice(0, 19).replace("T", " ");
+
+/** Parse either stamp this store has ever written (`…T…Z` or `… …`) as UTC millis. */
+export function parseStoreStamp(value) {
+  const text = String(value || "").trim();
+  if (!text) return Number.NaN;
+  return Date.parse(text.includes("T") ? text : `${text.replace(" ", "T")}Z`);
+}
+
+export function withKvStore(d1 = null, { now = () => sqliteNow() } = {}) {
+  /** True when `expires_at` is in the past — the semantics of `datetime(expires_at) > datetime('now')`. */
+  const expired = (row) => Boolean(row && row.expires_at) && parseStoreStamp(row.expires_at) <= parseStoreStamp(now());
   const rows = new Map();
 
   const created = () => ({ run: async () => ({ success: true }) });
@@ -70,7 +86,7 @@ export function withKvStore(d1 = null, { now = () => new Date().toISOString() } 
               let deleted = 0;
               for (const [key, row] of [...rows.entries()]) {
                 if (deleted >= limit) break;
-                if (row.expires_at && row.expires_at <= now()) {
+                if (expired(row)) {
                   rows.delete(key);
                   deleted += 1;
                 }
@@ -90,7 +106,7 @@ export function withKvStore(d1 = null, { now = () => new Date().toISOString() } 
       // prefix" after the form changes — and a test that asserted the *form* would have failed
       // against a stub that quietly kept the old semantics.
       if (/SELECT key FROM kv_store/i.test(text)) {
-        const filtersExpiry = /expires_at\s+IS\s+NULL\s+OR\s+expires_at\s*>\s*datetime\('now'\)/i.test(text);
+        const filtersExpiry = /expires_at\s+IS\s+NULL\s+OR\s+(?:datetime\(\s*)?expires_at\s*\)?\s*>\s*datetime\('now'\)/i.test(text);
         const isRange = /key\s*>=\s*\?1\s+AND\s+key\s*<\s*\?2/i.test(text);
         return {
           bind: (...args) => ({
@@ -110,7 +126,7 @@ export function withKvStore(d1 = null, { now = () => new Date().toISOString() } 
                   const prefix = (raw.endsWith("%") ? raw.slice(0, -1) : raw).replace(/\\([%_\\])/g, "$1");
                   if (!key.startsWith(prefix)) continue;
                 }
-                if (filtersExpiry && row.expires_at && row.expires_at <= now()) continue;
+                if (filtersExpiry && expired(row)) continue;
                 results.push({ key });
               }
               return { results };
@@ -124,13 +140,13 @@ export function withKvStore(d1 = null, { now = () => new Date().toISOString() } 
         // is read out of the SQL. A stub that filters unconditionally would keep answering "expired
         // rows are hidden" after the predicate was deleted from the worker, which is the one bug this
         // whole file exists to catch — a mutation that removed it left the tests green.
-        const filtersExpiry = /expires_at\s+IS\s+NULL\s+OR\s+expires_at\s*>\s*datetime\('now'\)/i.test(text);
+        const filtersExpiry = /expires_at\s+IS\s+NULL\s+OR\s+(?:datetime\(\s*)?expires_at\s*\)?\s*>\s*datetime\('now'\)/i.test(text);
         return {
           bind: (key) => ({
             all: async () => {
               const row = rows.get(String(key));
               if (!row) return { results: [] };
-              if (filtersExpiry && row.expires_at && row.expires_at <= now()) return { results: [] };
+              if (filtersExpiry && expired(row)) return { results: [] };
               return { results: [{ value: row.value }] };
             },
           }),

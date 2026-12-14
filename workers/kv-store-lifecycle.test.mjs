@@ -75,8 +75,16 @@ test('storeGet hides an expired row and returns a live one', async () => {
 
   // Hiding the row is the query's job, and the double reads the predicate out of the SQL rather than
   // assuming it — otherwise deleting the predicate from the worker would leave this green.
-  assert.ok(env.MISAKANET_D1.kvStoreSql.some((sql) => /expires_at\s*>\s*datetime\('now'\)/i.test(sql)),
+  assert.ok(
+    env.MISAKANET_D1.kvStoreSql.some(
+      (sql) => /datetime\(\s*expires_at\s*\)\s*>\s*datetime\('now'\)/i.test(sql)),
     'the read must ask the database to filter expired rows, not filter them in JavaScript');
+  // And it must *parse* the stamp rather than compare it as text: a bare `expires_at > datetime('now')`
+  // reads `2026-12-14T20:40:00Z` as later than `2026-12-14 20:30:00` because 'T' > ' ', which is how
+  // every same-day TTL survived until midnight (#6705).
+  assert.equal(
+    env.MISAKANET_D1.kvStoreSql.some((sql) => /expires_at\s+IS\s+NULL\s+OR\s+expires_at\s*>/i.test(sql)),
+    false, 'the text comparison must not come back');
 });
 
 test('storePut without a TTL has no expiry and is always readable', async () => {

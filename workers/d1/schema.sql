@@ -256,7 +256,10 @@ CREATE INDEX IF NOT EXISTS idx_counters_scope_updated
 CREATE TABLE IF NOT EXISTS kv_store (
   key        TEXT PRIMARY KEY,   -- verbatim KV key: node:<id> | mcp_token:<token> | client:<client_id>
   value      TEXT NOT NULL,      -- the JSON text that used to be the KV value
-  expires_at TEXT,               -- ISO-8601, or NULL for none (mirrors expirationTtl)
+  expires_at TEXT,               -- `datetime('now')` format (YYYY-MM-DD HH:MM:SS, UTC) or NULL for
+                                 -- none (mirrors expirationTtl). Rows written before #6705 are
+                                 -- ISO-8601; readers parse both, the sweep clears the old ones at
+                                 -- the next UTC day boundary.
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
