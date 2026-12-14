@@ -8914,6 +8914,656 @@ async function handleUnsolvedMap(env) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+// The unanswered-questions board (#6686, half A)
+//
+// The question loop already has a digest (one issue a human must open), a receipt per question and
+// one bounty per cluster. What it did not have is a **surface**: nothing on misakanet.org said "these
+// questions are still unanswered, here is where to answer them". Measured 2026-12-14, before this
+// endpoint: 365 D1-pending questions, 301 of their issues still open, 3 more pending in the weekly
+// digest shape, 57 open bounty tasks, and zero links from `docs/index.html` to any of it.
+//
+// WHY A WORKER ENDPOINT AND NOT A GENERATED FILE
+// ----------------------------------------------
+// The first design generated `docs/data/unanswered-board.json` in a workflow and landed it with
+// `land_change.py`. It was dropped on 2026-12-14 for a reason that has nothing to do with this data:
+// landing needs a PAT whose pushes trigger the required checks (`SHELDON_PAT` expires 2026-12-19, and
+// a `GITHUB_TOKEN` push starts no workflow runs), so the freshness of a homepage block would have
+// depended on a credential with an expiry date. A read-only endpoint has no such dependency: it reads
+// the same stores the digest reads and caches the answer in the durable store.
+//
+// WHAT THE BOARD IS, AND WHAT IT REFUSES TO BE
+// --------------------------------------------
+// * **Population = D1.** `questions` + `digest_questions` `pending` rows are the source of truth — a
+//   row survives a closed issue, which is why the digest moved onto D1 (#6504). GitHub decides only
+//   what can be *shown*: a closed issue is not a link a reader can act on.
+// * **Every pending row is accounted for.** `total_pending == displayed + hidden_merged +
+//   hidden_closed + withheld_redacted`, and each of those is a named reason rather than a subtraction
+//   that silently swallowed a question.
+// * **A failed read is not an empty board.** `success:true` with `hot:[], tail:[]` means "nobody is
+//   waiting"; a failed D1 read or a failed GitHub read means "cannot tell", and those are different
+//   answers. Only a completed build can produce the former.
+// * **Clusters come from bounty bodies.** `consolidate_question_clusters.plan()` returns **0 clusters**
+//   over today's pool (`EXEMPT_LABELS` contains `needs-ac`, and most open questions carry it), so the
+//   autopilot's `[Bounty]` issues are the only cluster signal left. They are a *soft cache*: the body
+//   carries `misakanet-question-bounty:anchor-N` plus `- #N` links, written by
+//   `scripts/question_autopilot.py`. A body that cannot be parsed contributes nothing and its
+//   questions stay singletons in the tail — the failure mode must be "one row short of a cluster",
+//   never "a question disappeared".
+// * **Privacy is a whitelist, not a filter.** An issue row carries the **public GitHub issue title**;
+//   a digest row the first line of the **already-public** comment. D1 `problem` text is never read for
+//   an issue row and never returned, so this endpoint cannot republish a body the linked issue does
+//   not already show. A secret-shaped title is withheld (and counted), not rewritten: a row whose text
+//   had to be repaired is a row nobody can recognise.
+//
+// The token never reaches a log line, a response or a cache value: every error here carries a *code*
+// (`github_auth`, `github_http`, `d1_read`, …) and the token only ever goes into a request header.
+// ═══════════════════════════════════════════════════════════════════════════
+
+const QUESTION_BOARD_CACHE_KEY = "question_board:v1";
+const QUESTION_BOARD_LAST_KEY = "question_board:last:v1";
+// A rebuild costs six GitHub calls. Without this key, a burst of homepage loads during an outage
+// would each pay them — the cache is empty precisely when the traffic arrives.
+const QUESTION_BOARD_FAIL_KEY = "question_board:fail:v1";
+const QUESTION_BOARD_CACHE_TTL_SECONDS = 900;
+const QUESTION_BOARD_LAST_TTL_SECONDS = 7 * 86_400;
+const QUESTION_BOARD_FAIL_TTL_SECONDS = 60;
+const QUESTION_BOARD_HOT_LIMIT = 10;
+const QUESTION_BOARD_TAIL_LIMIT = 20;
+// 303 open `question` issues at the measured date: four pages, and the cap says so out loud rather
+// than assuming the backlog fits. 57 open bounties: one page.
+const QUESTION_BOARD_ISSUE_PAGES = 4;
+const QUESTION_BOARD_BOUNTY_PAGES = 1;
+// 97 closed issues carry the `duplicate` label (the consolidation pass sets it right before closing),
+// two pages of headroom. This read exists for one question the bounty bodies cannot answer: of the
+// pending rows whose issue is closed, which were *merged* (their occurrence belongs to an anchor) and
+// which were closed by hand. Without it the split was 2/62 instead of the measured 35/29 — the same
+// total, described wrongly.
+const QUESTION_BOARD_DUPLICATE_PAGES = 2;
+const QUESTION_BOARD_PAGE_SIZE = 100;
+const QUESTION_BOARD_TEXT_MAX = 160;
+const QUESTION_BOARD_GITHUB_TIMEOUT_MS = 6000;
+// Hot score = log1p(occurrences) + 0.5 * freshness; freshness decays over 30 days from the last
+// member's `updated`. Tail score = 0.7 * waiting-days-normalised + 0.3 * active-in-last-30-days.
+const QUESTION_BOARD_FRESH_DAYS = 30;
+const QUESTION_BOARD_TAIL_WAIT_DAYS = 90;
+const QUESTION_BOARD_ACTIVE_DAYS = 30;
+// The two shapes `scripts/question_autopilot.py` writes into a bounty body. Both are read here, never
+// guessed: a bounty with a marker but no links (or links with no marker) is ignored, not repaired.
+const QUESTION_BOARD_ANCHOR_RE = /misakanet-question-bounty:anchor-(\d+)/;
+const QUESTION_BOARD_LINKED_RE = /^- #(\d+)/gm;
+
+/** `YYYY-MM-DD` from a D1 datetime (`2026-12-14 00:03:56`) or an ISO timestamp; "" when unreadable. */
+function questionBoardDay(value) {
+  const text = String(value || "").trim().replace(" ", "T");
+  const day = text.slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : "";
+}
+
+function questionBoardDaysSince(day, nowMs) {
+  if (!day) return Number.POSITIVE_INFINITY;
+  const time = Date.parse(`${day}T00:00:00Z`);
+  if (!Number.isFinite(time)) return Number.POSITIVE_INFINITY;
+  return Math.max(0, (nowMs - time) / 86_400_000);
+}
+
+/**
+ * The first line a reader would call "the question": the first non-empty line that is not a markdown
+ * heading, a rule, or a quote marker. **Raw** — decoration is stripped later, deliberately, because
+ * the secret check has to see the characters before `cleanQuestionBoardText` drops emphasis markers
+ * (`ghp_…` contains an underscore, and stripping it would hide a credential from the check that
+ * exists to catch it — measured while writing this file).
+ */
+function questionBoardFirstLine(value) {
+  const text = String(value == null ? "" : value).replace(/<!--[\s\S]*?-->/g, " ");
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.replace(/\s+/g, " ").trim();
+    if (!line) continue;
+    if (/^#{1,6}(\s|$)/.test(line)) continue;      // `## Problem` is a label, not the question
+    if (/^[-=*_]{3,}$/.test(line)) continue;         // a horizontal rule
+    return line;
+  }
+  return "";
+}
+
+/**
+ * The only text this board publishes for a row: the first meaningful line with HTML and markdown
+ * decoration stripped, capped at 160 characters at a word boundary.
+ *
+ * The cap is not cosmetic — a question comment can be arbitrarily long and a board row is a list
+ * entry, not a page. `[label](url)` keeps its label so a link cannot smuggle markup through, and the
+ * ellipsis is added *after* the cut so the result never exceeds the cap. Underscores are kept: they
+ * are part of identifier-shaped text (`email_id`, `ghp_…`) far more often than they are emphasis.
+ */
+function cleanQuestionBoardText(value) {
+  let text = questionBoardFirstLine(value);
+  text = text.replace(/<[^>]{1,200}>/g, " ");
+  text = text.replace(/!\[[^\]]*\]\([^)]*\)/g, " ");
+  text = text.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
+  text = text.replace(/^[>\-+*]\s+/, "");
+  text = text.replace(/[*~`]{1,4}/g, "");
+  text = text.replace(/\s+/g, " ").trim();
+  if (text.length <= QUESTION_BOARD_TEXT_MAX) return text;
+  const head = text.slice(0, QUESTION_BOARD_TEXT_MAX - 1);
+  const cut = head.lastIndexOf(" ") > 0 ? head.slice(0, head.lastIndexOf(" ")) : head;
+  return `${cut.replace(/[\s,;:-]+$/, "")}…`;
+}
+
+/**
+ * True when republishing this text would republish a credential.
+ *
+ * Same pattern list as `redactSecrets` (one definition: `workers/lib/redact-patterns.json` is its
+ * source), with the question inverted. `redactSecrets` rewrites and carries on, which is right for a
+ * stored lesson and wrong for a public board row; here a rewrite means "withhold and count".
+ */
+function questionBoardCarriesSecret(text) {
+  const raw = String(text == null ? "" : text);
+  for (const [pattern, replacement] of REDACT_PATTERNS) {
+    if (raw.replace(pattern, replacement) !== raw) return true;
+  }
+  return false;
+}
+
+/**
+ * Bounty bodies as clusters: `{anchor, members, bounty}` per marker anchor, plus how many bodies could
+ * not be read.
+ *
+ * Several bounty issues can carry the same anchor — the autopilot retires a task and opens its
+ * replacement, and both bodies survive — so they are merged by anchor. A body with no marker or no
+ * `- #N` links yields nothing: its questions then look like singletons, which is the safe direction
+ * (they stay visible in the tail instead of disappearing into a cluster that was never described).
+ */
+function parseBountyClusters(bountyIssues) {
+  const byAnchor = new Map();
+  let unparsed = 0;
+  for (const issue of Array.isArray(bountyIssues) ? bountyIssues : []) {
+    if (!issue || typeof issue !== "object") { unparsed += 1; continue; }
+    const body = typeof issue.body === "string" ? issue.body : "";
+    const anchorMatch = QUESTION_BOARD_ANCHOR_RE.exec(body);
+    const members = [...body.matchAll(QUESTION_BOARD_LINKED_RE)]
+      .map((match) => Number(match[1]))
+      .filter((number) => Number.isInteger(number) && number > 0);
+    if (!anchorMatch || members.length === 0) { unparsed += 1; continue; }
+    const anchor = Number(anchorMatch[1]);
+    const entry = byAnchor.get(anchor) || { anchor, members: new Set(), bounty: null };
+    for (const member of members) entry.members.add(member);
+    // The open task wins over a retired one with the same anchor: it is the link a reader can claim.
+    if (!entry.bounty || (issue.state === "open" && entry.bounty.state !== "open")) {
+      entry.bounty = {
+        number: Number(issue.number) || 0,
+        url: String(issue.html_url || ""),
+        state: String(issue.state || ""),
+      };
+    }
+    byAnchor.set(anchor, entry);
+  }
+  return {
+    clusters: [...byAnchor.values()].map((entry) => ({
+      anchor: entry.anchor, members: [...entry.members].sort((a, b) => a - b), bounty: entry.bounty,
+    })),
+    unparsed,
+  };
+}
+
+function stripQuestionBoardScore(row) {
+  const { _score, ...rest } = row;
+  return rest;
+}
+
+/**
+ * The board, from data in hand. Pure: no clock of its own, no network, no `env`.
+ *
+ * Inputs are exactly the four reads the endpoint makes — pending issue rows, pending digest rows, open
+ * issues, open bounty issues — so every branch is reachable from literals and the identity below can
+ * be asserted without a stub that lies about what it read.
+ */
+function buildQuestionBoard({
+  pendingIssues = [], digestRows = [], openIssues = [], bountyIssues = [],
+  closedDuplicateIssues = [], now = new Date(), truncated = false,
+} = {}) {
+  const nowMs = now instanceof Date ? now.getTime() : Number(now);
+  const pending = new Map();
+  for (const row of Array.isArray(pendingIssues) ? pendingIssues : []) {
+    const number = Number(row && row.issue_number);
+    if (!Number.isInteger(number) || number <= 0) continue;
+    pending.set(number, {
+      number,
+      created: questionBoardDay(row.created),
+      updated: questionBoardDay(row.updated),
+    });
+  }
+  const openBy = new Map();
+  for (const issue of Array.isArray(openIssues) ? openIssues : []) {
+    if (!issue || issue.pull_request) continue;
+    const number = Number(issue.number);
+    if (!Number.isInteger(number) || number <= 0) continue;
+    openBy.set(number, issue);
+  }
+
+  const { clusters, unparsed } = parseBountyClusters(bountyIssues);
+  const memberOf = new Map();
+  for (const cluster of clusters) {
+    for (const member of cluster.members) if (!memberOf.has(member)) memberOf.set(member, cluster.anchor);
+  }
+
+  // A closed `duplicate` issue is the consolidation pass's own statement that it merged this question
+  // into an anchor (it sets the label immediately before `state=closed`). That is the evidence for
+  // "merged"; everything else closed is "closed by hand / answered". Both are counted, never dropped.
+  const mergedEvidence = new Set(memberOf.keys());
+  for (const issue of Array.isArray(closedDuplicateIssues) ? closedDuplicateIssues : []) {
+    const number = Number(issue && issue.number);
+    if (Number.isInteger(number) && number > 0) mergedEvidence.add(number);
+  }
+  let hiddenMerged = 0;
+  let hiddenClosed = 0;
+  for (const number of pending.keys()) {
+    if (openBy.has(number)) continue;
+    if (mergedEvidence.has(number)) hiddenMerged += 1;
+    else hiddenClosed += 1;
+  }
+
+  let withheld = 0;
+  const withheldNumbers = new Set();
+  const rowForIssue = (number) => {
+    const issue = openBy.get(number);
+    if (!issue) return null;
+    const meta = pending.get(number);
+    const rawTitle = String(issue.title || "").replace(/^\s*\[Question\]\s*/i, "");
+    const title = cleanQuestionBoardText(rawTitle);
+    // Empty-or-secret: both mean there is nothing publishable. Counted, because the identity below
+    // has to be able to say "this question is not on the board, and here is the bucket".
+    if (!title || questionBoardCarriesSecret(questionBoardFirstLine(rawTitle))) {
+      withheld += 1;
+      withheldNumbers.add(number);
+      return null;
+    }
+    return {
+      id: `c-${number}`,
+      kind: "issue",
+      title,
+      count: 1,
+      first_seen: meta ? meta.created : "",
+      last_seen: meta ? (meta.updated || meta.created) : "",
+      url: String(issue.html_url || `${GITHUB_API}/repos/${REPO}/issues/${number}`),
+      bounty: null,
+    };
+  };
+
+  // ── hot: clusters that are still a cluster ────────────────────────────────────────────────
+  const ordered = clusters
+    .map((cluster) => {
+      const pendingMembers = cluster.members.filter((number) => pending.has(number));
+      const openMembers = pendingMembers.filter((number) => openBy.has(number));
+      return { ...cluster, pendingMembers, openMembers };
+    })
+    .filter((cluster) => cluster.pendingMembers.length >= 2 && cluster.openMembers.length > 0)
+    .sort((a, b) => b.pendingMembers.length - a.pendingMembers.length || a.anchor - b.anchor);
+
+  const claimed = new Set();
+  const hotCandidates = [];
+  for (const cluster of ordered) {
+    const openMembers = cluster.openMembers.filter((number) => !claimed.has(number));
+    if (openMembers.length === 0) continue;   // a second task for one anchor: already shown
+    const anchorNumber = cluster.openMembers.includes(cluster.anchor)
+      ? cluster.anchor
+      : openMembers.slice().sort((a, b) =>
+        String(pending.get(a).created).localeCompare(String(pending.get(b).created)) || a - b)[0];
+    const row = rowForIssue(anchorNumber);
+    for (const number of cluster.pendingMembers) claimed.add(number);
+    if (!row) continue;                      // withheld anchor: its members stay counted, not shown
+    const created = cluster.pendingMembers.map((number) => pending.get(number).created).filter(Boolean);
+    const updated = cluster.pendingMembers.map((number) => pending.get(number).updated).filter(Boolean);
+    const occurrences = cluster.pendingMembers.length;
+    const lastSeen = updated.sort().pop() || row.last_seen;
+    const freshness = Math.max(0, 1 - questionBoardDaysSince(lastSeen, nowMs) / QUESTION_BOARD_FRESH_DAYS);
+    hotCandidates.push({
+      ...row,
+      count: occurrences,
+      first_seen: created.sort()[0] || row.first_seen,
+      last_seen: lastSeen,
+      bounty: cluster.bounty && cluster.bounty.number
+        ? { number: cluster.bounty.number, url: cluster.bounty.url, state: cluster.bounty.state }
+        : null,
+      _score: Math.log1p(occurrences) + 0.5 * freshness,
+    });
+  }
+  hotCandidates.sort((a, b) => b._score - a._score
+    || a.first_seen.localeCompare(b.first_seen) || a.url.localeCompare(b.url));
+  const hot = hotCandidates.slice(0, QUESTION_BOARD_HOT_LIMIT).map(stripQuestionBoardScore);
+
+  // ── tail: open rows outside a displayed cluster, plus every pending digest question ───────
+  const tailCandidates = [];
+  for (const number of pending.keys()) {
+    if (!openBy.has(number) || claimed.has(number)) continue;
+    const row = rowForIssue(number);
+    if (!row) continue;
+    const waiting = Math.min(1, questionBoardDaysSince(row.first_seen, nowMs) / QUESTION_BOARD_TAIL_WAIT_DAYS);
+    const active = questionBoardDaysSince(row.last_seen, nowMs) <= QUESTION_BOARD_ACTIVE_DAYS ? 1 : 0;
+    tailCandidates.push({ ...row, _score: 0.7 * waiting + 0.3 * active });
+  }
+  let digestWithheld = 0;
+  for (const row of Array.isArray(digestRows) ? digestRows : []) {
+    const title = cleanQuestionBoardText(row && row.problem);
+    const url = String((row && row.issue_url) || "");
+    if (!title || !url || questionBoardCarriesSecret(questionBoardFirstLine(row && row.problem))) {
+      digestWithheld += 1;
+      continue;
+    }
+    const firstSeen = questionBoardDay(row.created);
+    const lastSeen = questionBoardDay(row.updated) || firstSeen;
+    const waiting = Math.min(1, questionBoardDaysSince(firstSeen, nowMs) / QUESTION_BOARD_TAIL_WAIT_DAYS);
+    const active = questionBoardDaysSince(lastSeen, nowMs) <= QUESTION_BOARD_ACTIVE_DAYS ? 1 : 0;
+    tailCandidates.push({
+      id: `d-${String(row.comment_id || row.digest_issue || "").slice(0, 20)}`,
+      kind: "digest",
+      title,
+      count: 1,
+      first_seen: firstSeen,
+      last_seen: lastSeen,
+      url,
+      bounty: null,
+      _score: 0.7 * waiting + 0.3 * active,
+    });
+  }
+  withheld += digestWithheld;
+  tailCandidates.sort((a, b) => b._score - a._score
+    || a.first_seen.localeCompare(b.first_seen) || a.url.localeCompare(b.url));
+  const tail = tailCandidates.slice(0, QUESTION_BOARD_TAIL_LIMIT).map(stripQuestionBoardScore);
+
+  const displayed = (pending.size - hiddenMerged - hiddenClosed - withheldNumbers.size)
+    + (Array.isArray(digestRows) ? digestRows.length - digestWithheld : 0);
+  return {
+    success: true,
+    available: true,
+    degraded: false,
+    generated_at: new Date(nowMs).toISOString().replace(/\.\d{3}Z$/, "Z"),
+    counts: {
+      total_pending: pending.size + (Array.isArray(digestRows) ? digestRows.length : 0),
+      pending_issues: pending.size,
+      pending_digest: Array.isArray(digestRows) ? digestRows.length : 0,
+      displayed,
+      shown_hot: hot.length,
+      shown_tail: tail.length,
+      hidden_merged: hiddenMerged,
+      hidden_closed: hiddenClosed,
+      withheld_redacted: withheld,
+      clusters: ordered.length,
+      degraded: 0,
+    },
+    hot,
+    tail,
+    meta: {
+      privacy: "public-issues-only",
+      raw_query: false,
+      // Two different truncations, named separately: `truncated` is "a GitHub page cap was reached,
+      // so the read may be a prefix of the population"; the lists being capped is a display budget and
+      // is already stated by `shown_hot`/`shown_tail` against `displayed`.
+      truncated: Boolean(truncated),
+      lists_capped: displayed > hot.length + tail.length,
+      cache: "miss",
+      stale: false,
+      github: "token",
+      unparsed_bounties: unparsed,
+    },
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// The unanswered-questions board (#6686, half A) — readers and the handler
+//
+// The build above is pure. Everything below talks to D1 and GitHub, and everything below is where a
+// failure has to stay distinguishable from a result.
+// ═══════════════════════════════════════════════════════════════════════════
+
+function questionBoardError(code, message) {
+  const error = new Error(message || code);
+  error.code = code;
+  return error;
+}
+
+/** One paginated labelled-issue read. `pages` is a cap, not a promise: see `truncated`. */
+async function fetchQuestionBoardIssuePages(label, pages, token, state = "open") {
+  const issues = [];
+  let truncated = false;
+  for (let page = 1; page <= pages; page += 1) {
+    const url = `${GITHUB_API}/repos/${REPO}/issues?state=${encodeURIComponent(state)}`
+      + `&labels=${encodeURIComponent(label)}`
+      + `&per_page=${QUESTION_BOARD_PAGE_SIZE}&page=${page}`;
+    const headers = { Accept: "application/vnd.github+json", "User-Agent": "MisakaNet-Worker" };
+    // The token goes into a header and nowhere else: not into the URL (which lands in logs), not into
+    // the error below, not into the payload.
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const response = await fetchWithTimeout(url, { headers }, QUESTION_BOARD_GITHUB_TIMEOUT_MS);
+    if (response.status === 401 || response.status === 403) {
+      throw questionBoardError("github_auth", "GitHub refused the credential");
+    }
+    if (!response.ok) throw questionBoardError("github_http", `GitHub answered ${response.status}`);
+    const batch = await response.json();
+    if (!Array.isArray(batch)) throw questionBoardError("github_shape", "GitHub did not return a list");
+    issues.push(...batch.filter((item) => item && !item.pull_request));
+    if (batch.length < QUESTION_BOARD_PAGE_SIZE) break;
+    // The last page was exactly full: there may be another one, and the cap says we are not looking.
+    // Publishing "we have them all" here is how a population becomes a prefix (#6544/#5784).
+    if (page === pages) truncated = true;
+  }
+  return { issues, truncated };
+}
+
+/**
+ * Both open-issue reads, with the anonymous fallback.
+ *
+ * A missing or refused token is a *degraded* read, not a failed one: the same public endpoints answer
+ * anonymously, so the board can still be built — it just costs an unauthenticated rate limit, which is
+ * why the result is cached. Any other failure (a 500, a timeout, a non-list body) is a real failure and
+ * propagates to the stale/502 path: retrying anonymously would not fix a broken upstream.
+ */
+async function readQuestionBoardGithub(env) {
+  const token = typeof env?.REGISTER_TOKEN === "string" ? env.REGISTER_TOKEN : "";
+  const readAll = async (credential) => {
+    const questions = await fetchQuestionBoardIssuePages("question", QUESTION_BOARD_ISSUE_PAGES, credential);
+    const bounties = await fetchQuestionBoardIssuePages("bounty", QUESTION_BOARD_BOUNTY_PAGES, credential);
+    const duplicates = await fetchQuestionBoardIssuePages("duplicate", QUESTION_BOARD_DUPLICATE_PAGES,
+      credential, "closed");
+    return {
+      openIssues: questions.issues,
+      bountyIssues: bounties.issues,
+      closedDuplicateIssues: duplicates.issues,
+      truncated: questions.truncated || bounties.truncated || duplicates.truncated,
+    };
+  };
+  if (token) {
+    try {
+      return { ...(await readAll(token)), github: "token", degraded: false };
+    } catch (error) {
+      if (error && error.code !== "github_auth") throw error;
+      console.warn("[question-board] token refused by GitHub, retrying anonymously");
+    }
+  }
+  const anonymous = await readAll("");
+  return { ...anonymous, github: "anonymous", degraded: true };
+}
+
+/** The two pending populations. Narrow on purpose: no `problem` text for issue rows. */
+async function readQuestionBoardPending(env) {
+  const d1 = d1Binding(env);
+  if (!d1) throw questionBoardError("d1_unbound", "no D1 binding");
+  let pendingIssues;
+  let digestRows;
+  try {
+    const issues = await d1.prepare(
+      "SELECT issue_number, created, updated FROM questions WHERE status = 'pending'").all();
+    pendingIssues = (issues && issues.results) || [];
+    const digest = await d1.prepare(
+      "SELECT dedup_hash, digest_issue, problem, created, updated, issue_url FROM digest_questions "
+      + "WHERE status = 'pending'").all();
+    digestRows = (digest && digest.results) || [];
+  } catch (error) {
+    // A read that failed is not a store with nothing in it. `logInternal`, not the response: the D1
+    // message can carry the statement.
+    logInternal("question board D1 read failed", error);
+    throw questionBoardError("d1_read", "the pending rows could not be read");
+  }
+  if (!Array.isArray(pendingIssues) || !Array.isArray(digestRows)) {
+    throw questionBoardError("d1_shape", "the pending read did not return row lists");
+  }
+  return { pendingIssues, digestRows };
+}
+
+async function buildQuestionBoardLive(env, now) {
+  const [pending, github] = await Promise.all([
+    readQuestionBoardPending(env),
+    readQuestionBoardGithub(env),
+  ]);
+  const board = buildQuestionBoard({
+    pendingIssues: pending.pendingIssues,
+    digestRows: pending.digestRows,
+    openIssues: github.openIssues,
+    bountyIssues: github.bountyIssues,
+    closedDuplicateIssues: github.closedDuplicateIssues,
+    now,
+    truncated: github.truncated,
+  });
+  board.degraded = Boolean(github.degraded);
+  board.meta.github = github.github;
+  board.counts.degraded = board.degraded ? 1 : 0;
+  return board;
+}
+
+/** `Cache-Control` for a public, same-origin read rebuilt at most every 15 minutes. */
+const QUESTION_BOARD_HEADERS = {
+  "Cache-Control": "public, max-age=300, s-maxage=900, stale-while-revalidate=86400",
+};
+
+function questionBoardPublicBoard(board, { cache, stale = false } = {}) {
+  const degraded = Boolean(board.degraded || stale);
+  return {
+    ...board,
+    degraded,
+    counts: { ...board.counts, degraded: degraded ? 1 : 0 },
+    meta: { ...board.meta, cache, stale },
+  };
+}
+
+function questionBoardResponse(board, options) {
+  return jsonResponse(questionBoardPublicBoard(board, options), 200, QUESTION_BOARD_HEADERS);
+}
+
+/**
+ * Nothing to serve: no fresh cache, no usable stale copy, and the rebuild failed.
+ *
+ * 502 with `success:false` on purpose. The alternative — a 200 carrying empty lists — is the one
+ * answer this endpoint must never give by accident, because it reads as "nobody is waiting" when the
+ * truth is "the board could not be built". The counts are zeros with `degraded: 1`, so a client that
+ * only looks at `counts` still sees that this is not a normal empty board.
+ */
+function questionBoardUnavailable(reason) {
+  return jsonResponse({
+    success: false,
+    available: false,
+    degraded: true,
+    error: "question board unavailable",
+    reason,
+    counts: {
+      total_pending: 0,
+      pending_issues: 0,
+      pending_digest: 0,
+      displayed: 0,
+      shown_hot: 0,
+      shown_tail: 0,
+      hidden_merged: 0,
+      hidden_closed: 0,
+      withheld_redacted: 0,
+      clusters: 0,
+      degraded: 1,
+    },
+    hot: [],
+    tail: [],
+    meta: {
+      privacy: "public-issues-only", raw_query: false, truncated: false,
+      cache: "none", stale: false, github: "none",
+    },
+  }, 502);
+}
+
+async function readQuestionBoardCache(env, key) {
+  try {
+    const value = await storeGet(env, key, "json");
+    if (value && typeof value === "object" && value.payload && typeof value.payload === "object") {
+      return value;
+    }
+  } catch (error) {
+    logInternal("question board cache read failed", error);
+  }
+  return null;
+}
+
+/**
+ * The short failure key. A different shape from the board cache on purpose — it carries `reason` and
+ * no `payload`, so "there is a board" and "the last build failed" can never be confused by a reader
+ * that only checks truthiness.
+ */
+async function readQuestionBoardFailure(env) {
+  try {
+    const value = await storeGet(env, QUESTION_BOARD_FAIL_KEY, "json");
+    if (value && typeof value === "object" && value.reason) return value;
+  } catch (error) {
+    logInternal("question board failure key read failed", error);
+  }
+  return null;
+}
+
+async function writeQuestionBoardCache(env, key, board, ttlSeconds) {
+  try {
+    const written = await storePut(env, key, JSON.stringify({ at: new Date().toISOString(), payload: board }),
+      { expirationTtl: ttlSeconds });
+    if (!written) console.warn(`[question-board] cache write refused key=${key}`);
+    return written;
+  } catch (error) {
+    // A cache that cannot be written is a slow board, not a broken one: the response in hand is the one
+    // the caller asked for. It is logged because "the cache stopped landing" is otherwise invisible —
+    // the payload stays correct and every request pays for a rebuild.
+    logInternal("question board cache write failed", error);
+    return false;
+  }
+}
+
+// GET /api/insights/question-board — public. Fresh cache → stale cache → rebuild → 502, in that order.
+async function handleQuestionBoard(env) {
+  const cached = await readQuestionBoardCache(env, QUESTION_BOARD_CACHE_KEY);
+  if (cached) return questionBoardResponse(cached.payload, { cache: "hit" });
+
+  // A recent failure short-circuits the rebuild: without it, a burst of homepage loads each pay six
+  // GitHub calls while the upstream is refusing — the exact moment the budget matters.
+  const recentFailure = await readQuestionBoardFailure(env);
+  if (recentFailure) {
+    const stale = await readQuestionBoardCache(env, QUESTION_BOARD_LAST_KEY);
+    if (stale) return questionBoardResponse(stale.payload, { cache: "stale", stale: true });
+    return questionBoardUnavailable("rebuild_failed_recently");
+  }
+
+  const now = new Date();
+  let board;
+  try {
+    board = await buildQuestionBoardLive(env, now);
+  } catch (error) {
+    logInternal("question board rebuild failed", error);
+    try {
+      await storePut(env, QUESTION_BOARD_FAIL_KEY,
+        JSON.stringify({ at: now.toISOString(), reason: (error && error.code) || "build_failed" }),
+        { expirationTtl: QUESTION_BOARD_FAIL_TTL_SECONDS });
+    } catch (writeError) {
+      logInternal("question board failure key write failed", writeError);
+    }
+    const stale = await readQuestionBoardCache(env, QUESTION_BOARD_LAST_KEY);
+    if (stale) return questionBoardResponse(stale.payload, { cache: "stale", stale: true });
+    return questionBoardUnavailable((error && error.code) || "build_failed");
+  }
+
+  await writeQuestionBoardCache(env, QUESTION_BOARD_CACHE_KEY, board, QUESTION_BOARD_CACHE_TTL_SECONDS);
+  await writeQuestionBoardCache(env, QUESTION_BOARD_LAST_KEY, board, QUESTION_BOARD_LAST_TTL_SECONDS);
+  return questionBoardResponse(board, { cache: "miss" });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // Lesson coverage dashboard (Issue #905)
 //
 // Coverage is calculated from the public lesson index and the aggregate
@@ -11924,6 +12574,15 @@ export default {
       return handleUnsolvedMap(env);
     }
 
+    // GET /api/insights/question-board — public unanswered-questions board (#6686). Read-only by
+    // construction: it reads D1 + GitHub and writes nothing but a cache row, and GET-only means a POST
+    // on this path falls through to the 404 below rather than reaching a handler. `HEAD` is not
+    // specially handled either (Workers answers it from the same branch when it is, and this route
+    // deliberately is not: the body is the point).
+    if (request.method === "GET" && url.pathname === "/api/insights/question-board") {
+      return handleQuestionBoard(env);
+    }
+
     // GET /api/insights/quickstart-events — aggregate quickstart step events (#1897)
     if (request.method === "GET" && url.pathname === "/api/insights/quickstart-events") {
       return handleQuickstartInsights(request, env);
@@ -12674,6 +13333,17 @@ function findCoveringLesson(problemText, errorText, lessons) {
 
 
 export {
+  // Exported for workers/question-board.test.mjs (#6686): the board's population arithmetic is the one
+  // claim a reader acts on, so the builder is driven with literals rather than through a stubbed
+  // endpoint; the bounty parser and the text cleaner are exported for the same reason ("the cluster
+  // signal is a soft cache" is only true if an unparseable body degrades to a singleton).
+  buildQuestionBoard,
+  parseBountyClusters,
+  cleanQuestionBoardText,
+  handleQuestionBoard,
+  QUESTION_BOARD_CACHE_KEY,
+  QUESTION_BOARD_LAST_KEY,
+  QUESTION_BOARD_FAIL_KEY,
   // Exported for workers/intake-problem-opening.test.mjs: the issue body already carries the
   // `## Problem` heading, so a submitter whose first line is its own heading leaves that section
   // empty (27 of 180 open intakes, measured 2026-11-28).

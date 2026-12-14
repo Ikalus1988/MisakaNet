@@ -1,0 +1,665 @@
+// Unit tests for the public unanswered-questions board (#6686, half A).
+//
+// Run: node --test workers/question-board.test.mjs
+//
+// What these tests are for. The endpoint's failure modes are not crashes; they are answers that read
+// like good news:
+//
+//   * a board that publishes **fewer questions than the population it claims** — the counts identity
+//     (`total_pending === displayed + hidden_merged + hidden_closed + withheld_redacted`) is asserted
+//     every time, because a question that falls out of every bucket is invisible;
+//   * a **failed read** rendered as an empty board — "nobody is waiting" and "cannot tell" must not
+//     produce the same 200;
+//   * a **D1 `problem` body** reaching a public row — issue rows may only carry the public GitHub
+//     title, and the D1 statement itself must not select the column;
+//   * a **burst** of requests each paying five GitHub calls because the cache is only written after a
+//     successful build.
+//
+// The board builder is pure and is driven with literals; the handler is driven through the real
+// `storeGet`/`storePut`/`d1Binding` helpers with the repository's KV-in-D1 stub, so the cache tests
+// exercise the same code the worker runs.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import worker, {
+  buildQuestionBoard,
+  cleanQuestionBoardText,
+  handleQuestionBoard,
+  parseBountyClusters,
+  QUESTION_BOARD_CACHE_KEY,
+  QUESTION_BOARD_FAIL_KEY,
+  QUESTION_BOARD_LAST_KEY,
+} from './register-proxy-sw.js';
+import { withKvStore } from './_test-kv-store.mjs';
+
+const NOW = new Date('2026-12-15T07:20:00Z');
+const TOKEN = 'ghp_' + 'x'.repeat(36);
+const COUNT_KEYS = [
+  'total_pending', 'pending_issues', 'pending_digest', 'displayed', 'shown_hot', 'shown_tail',
+  'hidden_merged', 'hidden_closed', 'withheld_redacted', 'clusters', 'degraded',
+];
+const ROW_KEYS = ['bounty', 'count', 'first_seen', 'id', 'kind', 'last_seen', 'title', 'url'];
+
+// ── fixtures ──────────────────────────────────────────────────────────────────
+
+function pendingRow(number, { created = '2026-11-01 00:00:00', updated = created } = {}) {
+  return { issue_number: number, created, updated };
+}
+
+function digestRow(problem, { comment = 900, created = '2026-12-14 00:00:00' } = {}) {
+  return {
+    dedup_hash: 'deadbeef', digest_issue: 666, comment_id: comment, problem,
+    source: 'codex', issue_url: `https://github.com/Ikalus1988/MisakaNet/issues/666#issuecomment-${comment}`,
+    created, updated: created,
+  };
+}
+
+function openIssue(number, title, { id = number, updated = '2026-11-05T00:00:00Z' } = {}) {
+  return {
+    number, title, state: 'open', id,
+    html_url: `https://github.com/Ikalus1988/MisakaNet/issues/${number}`,
+    created_at: '2026-11-01T00:00:00Z', updated_at: updated,
+  };
+}
+
+function bountyIssue(number, anchor, members, { state = 'open' } = {}) {
+  const body = [
+    `<!-- misakanet-question-bounty:anchor-${anchor} -->`,
+    '',
+    '## Context',
+    '',
+    ...members.map((member) => `- #${member} — [Question] something about member ${member}`),
+  ].join('\n');
+  return {
+    number, state, body, title: '[Bounty] `widget` — answer 2 linked question(s)',
+    html_url: `https://github.com/Ikalus1988/MisakaNet/issues/${number}`,
+  };
+}
+
+function board(overrides = {}) {
+  return buildQuestionBoard({
+    pendingIssues: [], digestRows: [], openIssues: [], bountyIssues: [],
+    now: NOW, ...overrides,
+  });
+}
+
+// `hidden_*` are issue-side only (a digest row is always displayable), so the identity is over the
+// whole pending population: every row is either on the board or in one named bucket.
+function identity(counts) {
+  return counts.displayed + counts.hidden_merged + counts.hidden_closed + counts.withheld_redacted;
+}
+
+// A D1 stub that answers the two pending reads and **refuses** a `problem` column on `questions`,
+// which is the privacy rule stated as a fact about the SQL rather than about the response.
+function createBoardD1({ pending = [], digest = [], failOn = null } = {}) {
+  const statements = [];
+  return {
+    statements,
+    prepare(sql) {
+      const text = String(sql);
+      statements.push(text);
+      const stmt = {
+        bind() { return stmt; },
+        async all() {
+          if (failOn && failOn.test(text)) throw new Error('D1_ERROR: no such table: questions');
+          if (/FROM questions/i.test(text)) {
+            if (/\bproblem\b/i.test(text)) {
+              throw new Error('the board must not read `problem` for issue rows');
+            }
+            return { results: pending };
+          }
+          if (/FROM digest_questions/i.test(text)) return { results: digest };
+          return { results: [] };
+        },
+        async run() { return { success: true }; },
+      };
+      return stmt;
+    },
+  };
+}
+
+function createEnv({ pending = [], digest = [], kv = true, token = TOKEN, failOn = null } = {}) {
+  const d1 = withKvStore(createBoardD1({ pending, digest, failOn }));
+  const env = { MISAKANET_D1: d1, _d1: d1 };
+  if (token) env.REGISTER_TOKEN = token;
+  if (kv) env.MISAKANET_KV = null;
+  return env;
+}
+
+/** A `fetch` stand-in that answers GitHub's open-issue lists and records every call. */
+function stubGithub({ questions = [], bounties = [], duplicates = [], status = 200, onCall = null } = {}) {
+  const calls = [];
+  const previous = globalThis.fetch;
+  globalThis.fetch = async (input, init = {}) => {
+    const url = String(input);
+    const headers = init.headers || {};
+    calls.push({ url, authorization: headers.Authorization || null, headers });
+    if (onCall) {
+      const answer = onCall({ url, authorization: headers.Authorization || null, calls });
+      if (answer) return answer;
+    }
+    if (status !== 200) return new Response('{"message":"nope"}', { status });
+    const label = /labels=question/.test(url) ? 'question'
+      : /labels=duplicate/.test(url) ? 'duplicate' : 'bounty';
+    const rows = label === 'question' ? questions : label === 'duplicate' ? duplicates : bounties;
+    const page = Number(/[&?]page=(\d+)/.exec(url)?.[1] || '1');
+    const slice = rows.slice((page - 1) * 100, page * 100);
+    return new Response(JSON.stringify(slice), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  return {
+    calls,
+    restore() { globalThis.fetch = previous; },
+  };
+}
+
+const boardRequest = (init = {}) =>
+  new Request('https://misakanet.org/api/insights/question-board', { method: 'GET', ...init });
+
+// ── the counts identity, and the keys that must always be present ─────────────
+
+test('every count key is present, including the zeros', () => {
+  const counts = board().counts;
+  for (const key of COUNT_KEYS) {
+    assert.ok(Object.hasOwn(counts, key), `counts.${key} is missing — a zero must be explicit`);
+    assert.equal(typeof counts[key], 'number');
+  }
+  assert.equal(counts.total_pending, 0);
+  assert.equal(counts.degraded, 0);
+});
+
+test('the population identity holds: nothing falls out of every bucket', () => {
+  const counts = board({
+    pendingIssues: [pendingRow(1), pendingRow(2), pendingRow(3), pendingRow(4)],
+    openIssues: [openIssue(1, '[Question] one'), openIssue(2, '[Question] two')],
+    digestRows: [digestRow('a digest question')],
+  }).counts;
+  assert.equal(counts.pending_issues, 4);
+  assert.equal(counts.pending_digest, 1);
+  assert.equal(counts.total_pending, 5);
+  assert.equal(counts.displayed, 3);              // 2 open issues + 1 digest row
+  assert.equal(counts.hidden_closed, 2);          // 3 and 4 are pending but closed
+  assert.equal(identity(counts), counts.total_pending);
+});
+
+test('a pending row whose issue is closed is counted, never rendered', () => {
+  // The measured shape (#6686): a D1 row survives the issue. Without this, the board would publish a
+  // link to a thread nobody can comment on.
+  const result = board({
+    pendingIssues: [pendingRow(6524)],
+    openIssues: [],
+  });
+  assert.deepEqual(result.hot, []);
+  assert.deepEqual(result.tail, []);
+  assert.equal(result.counts.hidden_closed, 1);
+  assert.equal(result.counts.displayed, 0);
+  assert.equal(identity(result.counts), result.counts.total_pending);
+});
+
+test('a closed pending row carrying `duplicate` is classified as merged, not as closed by hand', () => {
+  // The split #6686 measured is 35 merged / 29 closed. Only the `duplicate` label can answer "was this
+  // merged?" for a row no open bounty body mentions any more, and the two buckets are not cosmetics:
+  // `hidden_closed` is the answer "somebody closed this", `hidden_merged` is "this is one of three
+  // askers of the question above".
+  const result = board({
+    pendingIssues: [pendingRow(1), pendingRow(2), pendingRow(3)],
+    openIssues: [openIssue(1, '[Question] one')],
+    closedDuplicateIssues: [{ number: 2, state: 'closed', labels: [{ name: 'duplicate' }] }],
+  });
+  assert.equal(result.counts.hidden_merged, 1);
+  assert.equal(result.counts.hidden_closed, 1);
+  assert.equal(identity(result.counts), result.counts.total_pending);
+});
+
+test('a pending row whose issue is open but has no readable title is withheld, not rendered', () => {
+  const result = board({
+    pendingIssues: [pendingRow(7)],
+    openIssues: [openIssue(7, '   ')],
+  });
+  assert.deepEqual(result.tail, []);
+  assert.equal(result.counts.withheld_redacted, 1);
+  assert.equal(identity(result.counts), result.counts.total_pending);
+});
+
+// ── hot: bounty clusters ──────────────────────────────────────────────────────
+
+test('a bounty cluster becomes one hot row with the occurrences the cluster has', () => {
+  const result = board({
+    pendingIssues: [pendingRow(11, { created: '2026-11-01 00:00:00' }),
+      pendingRow(12, { created: '2026-11-03 00:00:00', updated: '2026-12-10 00:00:00' }),
+      pendingRow(13, { created: '2026-11-05 00:00:00' })],
+    openIssues: [openIssue(11, '[Question] sonarr rescan series id'),
+      openIssue(12, '[Question] sonarr rescan series id')],
+    bountyIssues: [bountyIssue(5011, 12, [11, 12, 13])],
+  });
+  assert.equal(result.hot.length, 1);
+  const row = result.hot[0];
+  assert.equal(row.id, 'c-12', 'the anchor is the member the bounty body names');
+  assert.equal(row.count, 3);
+  assert.equal(row.first_seen, '2026-11-01');
+  assert.equal(row.last_seen, '2026-12-10');
+  assert.deepEqual(row.bounty, {
+    number: 5011, url: 'https://github.com/Ikalus1988/MisakaNet/issues/5011', state: 'open',
+  });
+  assert.equal(result.counts.hidden_merged, 1, '#13 is closed, but the cluster still owns it');
+  assert.deepEqual(result.tail, [], 'the cluster is one row, not one per member');
+});
+
+test('an anchor that is closed falls back to the oldest open member', () => {
+  const result = board({
+    pendingIssues: [pendingRow(21, { created: '2026-11-01 00:00:00' }),
+      pendingRow(22, { created: '2026-11-04 00:00:00' }),
+      pendingRow(23, { created: '2026-11-02 00:00:00' })],
+    openIssues: [openIssue(22, '[Question] x'), openIssue(23, '[Question] x')],
+    bountyIssues: [bountyIssue(5021, 21, [21, 22, 23])],
+  });
+  assert.equal(result.hot.length, 1);
+  assert.equal(result.hot[0].id, 'c-23', 'oldest open member, not the marker anchor');
+  assert.equal(result.hot[0].count, 3);
+  assert.equal(result.counts.hidden_merged, 1);
+});
+
+test('a cluster that shrank to one pending member falls back to the tail', () => {
+  const result = board({
+    pendingIssues: [pendingRow(31)],
+    openIssues: [openIssue(31, '[Question] widget will not start')],
+    bountyIssues: [bountyIssue(5031, 31, [31, 99])],   // 99 has no pending row any more: answered
+  });
+  assert.deepEqual(result.hot, []);
+  assert.equal(result.tail.length, 1);
+  assert.equal(result.tail[0].count, 1);
+  assert.equal(result.counts.clusters, 0, 'one pending member is not a cluster');
+});
+
+test('a bounty body that cannot be parsed leaves its questions as singletons', () => {
+  const result = board({
+    pendingIssues: [pendingRow(41), pendingRow(42)],
+    openIssues: [openIssue(41, '[Question] one'), openIssue(42, '[Question] two')],
+    bountyIssues: [{ number: 5041, state: 'open', body: 'not a bounty body at all' },
+      { number: 5042, state: 'open', body: null }],
+  });
+  assert.equal(result.tail.length, 2, 'a parse failure must not drop a question');
+  assert.equal(result.hot.length, 0);
+  assert.equal(result.meta.unparsed_bounties, 2);
+});
+
+test('two bounty issues for one anchor are merged, not counted twice', () => {
+  const { clusters, unparsed } = parseBountyClusters([
+    bountyIssue(5051, 51, [51, 52]),
+    bountyIssue(5052, 51, [52, 53], { state: 'closed' }),
+    bountyIssue(5053, 54, [54, 55]),
+  ]);
+  assert.equal(unparsed, 0);
+  assert.equal(clusters.length, 2);
+  const first = clusters.find((cluster) => cluster.anchor === 51);
+  assert.deepEqual(first.members, [51, 52, 53]);
+  assert.equal(first.bounty.number, 5051);
+  assert.equal(first.bounty.state, 'open');
+});
+
+test('a retired bounty whose replacement is open resolves to the open task', () => {
+  const { clusters } = parseBountyClusters([
+    bountyIssue(5061, 61, [61, 62], { state: 'closed' }),
+    bountyIssue(5062, 61, [61, 62], { state: 'open' }),
+  ]);
+  assert.equal(clusters[0].bounty.number, 5062);
+});
+
+// ── caps and ordering ────────────────────────────────────────────────────────
+
+test('the tail is capped at 20 and ordered by the documented score', () => {
+  const pendingIssues = [];
+  const openIssues = [];
+  for (let index = 0; index < 25; index += 1) {
+    // Oldest first: the tail score rewards waiting time, so the oldest 20 must survive the cap.
+    const month = String(1 + (index % 12)).padStart(2, '0');
+    pendingIssues.push(pendingRow(100 + index, {
+      created: `2026-${month}-01 00:00:00`, updated: `2026-${month}-01 00:00:00`,
+    }));
+    openIssues.push(openIssue(100 + index, `[Question] widget ${index} will not start`));
+  }
+  const result = board({ pendingIssues, openIssues });
+  assert.equal(result.tail.length, 20);
+  assert.equal(result.counts.shown_tail, 20);
+  assert.equal(result.counts.displayed, 25);
+  assert.equal(result.meta.lists_capped, true, 'the display cap must say it is a cap');
+  assert.equal(result.meta.truncated, false, 'no page cap was hit: these are all the questions read');
+  assert.ok(result.tail[0].first_seen <= result.tail[4].first_seen);
+});
+
+test('the hot list is capped at 10', () => {
+  const pendingIssues = [];
+  const openIssues = [];
+  const bountyIssues = [];
+  for (let index = 0; index < 12; index += 1) {
+    const anchor = 200 + index * 2;
+    pendingIssues.push(pendingRow(anchor), pendingRow(anchor + 1));
+    openIssues.push(openIssue(anchor, `[Question] cluster ${index} widget`),
+      openIssue(anchor + 1, `[Question] cluster ${index} widget`));
+    bountyIssues.push(bountyIssue(6000 + index, anchor, [anchor, anchor + 1]));
+  }
+  const result = board({ pendingIssues, openIssues, bountyIssues });
+  assert.equal(result.counts.clusters, 12);
+  assert.equal(result.hot.length, 10);
+  assert.equal(result.counts.shown_hot, 10);
+});
+
+test('a bigger cluster outranks a fresher pair of the same age', () => {
+  const result = board({
+    pendingIssues: [pendingRow(301, { created: '2026-11-01 00:00:00', updated: '2026-11-01 00:00:00' }),
+      pendingRow(302, { created: '2026-11-01 00:00:00', updated: '2026-11-01 00:00:00' }),
+      pendingRow(311, { created: '2026-11-01 00:00:00', updated: '2026-11-01 00:00:00' }),
+      pendingRow(312, { created: '2026-11-01 00:00:00', updated: '2026-11-01 00:00:00' }),
+      pendingRow(313, { created: '2026-11-01 00:00:00', updated: '2026-11-01 00:00:00' })],
+    openIssues: [openIssue(301, '[Question] a'), openIssue(302, '[Question] a'),
+      openIssue(311, '[Question] b'), openIssue(312, '[Question] b'), openIssue(313, '[Question] b')],
+    bountyIssues: [bountyIssue(6101, 301, [301, 302]), bountyIssue(6111, 311, [311, 312, 313])],
+  });
+  assert.equal(result.hot.length, 2);
+  assert.equal(result.hot[0].id, 'c-311', 'with the same freshness, log1p(3) beats log1p(2)');
+});
+
+// ── digest rows ──────────────────────────────────────────────────────────────
+
+test('a digest pending row becomes a tail row from its already-public comment', () => {
+  const result = board({
+    digestRows: [digestRow('## Background\n\n**How** do I [reload MCP](https://example.com) config?')],
+  });
+  assert.equal(result.tail.length, 1);
+  const row = result.tail[0];
+  assert.equal(row.kind, 'digest');
+  assert.equal(row.title, 'How do I reload MCP config?', 'first line, markdown and headings stripped');
+  assert.equal(row.url, 'https://github.com/Ikalus1988/MisakaNet/issues/666#issuecomment-900');
+  assert.equal(row.count, 1);
+  assert.equal(result.counts.pending_digest, 1);
+});
+
+test('a digest title is capped at 160 characters on a word boundary', () => {
+  const long = `widget ${'and '.repeat(80)}will not start`;
+  const title = cleanQuestionBoardText(long);
+  assert.ok(title.length <= 161, title.length);
+  assert.ok(title.endsWith('…'));
+  assert.ok(!title.includes('  '));
+});
+
+test('a digest row with a secret-shaped first line is withheld', () => {
+  const result = board({ digestRows: [digestRow(`my token is ${TOKEN}`)] });
+  assert.deepEqual(result.tail, []);
+  assert.equal(result.counts.withheld_redacted, 1);
+  assert.equal(JSON.stringify(result).includes(TOKEN), false);
+});
+
+// ── privacy: the whitelist and the columns that must never be read ────────────
+
+test('an issue row carries the public GitHub title and never the D1 problem body', () => {
+  const result = board({
+    pendingIssues: [{ issue_number: 77, problem: 'SECRET-BODY-TEXT', created: '2026-11-01 00:00:00' }],
+    openIssues: [openIssue(77, '[Question] sonarr rescan series id')],
+  });
+  assert.equal(result.tail[0].title, 'sonarr rescan series id');
+  assert.equal(JSON.stringify(result).includes('SECRET-BODY-TEXT'), false);
+  assert.equal(JSON.stringify(result).includes('problem'), false, 'no `problem` key may be returned');
+});
+
+test('rows carry exactly the whitelisted fields', () => {
+  const result = board({
+    pendingIssues: [pendingRow(81), pendingRow(82)],
+    openIssues: [openIssue(81, '[Question] a'), openIssue(82, '[Question] b')],
+    bountyIssues: [bountyIssue(5081, 81, [81, 82])],
+    digestRows: [digestRow('a digest question')],
+  });
+  const rows = [...result.hot, ...result.tail];
+  assert.ok(rows.length >= 2);
+  for (const row of rows) {
+    assert.deepEqual(Object.keys(row).sort(), ROW_KEYS, JSON.stringify(row));
+  }
+});
+
+test('a secret-shaped title withholds the row and is counted', () => {
+  const result = board({
+    pendingIssues: [pendingRow(91), pendingRow(92)],
+    openIssues: [openIssue(91, '[Question] fine'), openIssue(92, `[Question] token ${TOKEN}`)],
+  });
+  assert.deepEqual(result.tail.map((row) => row.id), ['c-91']);
+  assert.equal(result.counts.withheld_redacted, 1);
+  assert.equal(identity(result.counts), result.counts.total_pending);
+  assert.equal(JSON.stringify(result).includes(TOKEN), false);
+});
+
+test('the payload declares the privacy contract', () => {
+  const result = board({
+    pendingIssues: [pendingRow(93)],
+    openIssues: [openIssue(93, '[Question] fine')],
+  });
+  assert.deepEqual(result.meta.privacy, 'public-issues-only');
+  assert.equal(result.meta.raw_query, false);
+  for (const forbidden of ['answer', 'dedup_hash', 'author', 'ip', 'user_agent']) {
+    assert.equal(JSON.stringify(result).includes(`"${forbidden}"`), false, forbidden);
+  }
+});
+
+// ── the handler: cache, stale, degraded, 502 ─────────────────────────────────
+
+test('a fresh cache is served without touching GitHub or D1', async () => {
+  const env = createEnv({ pending: [pendingRow(1)], token: null });
+  const cachedBoard = buildQuestionBoard({
+    pendingIssues: [pendingRow(1)], openIssues: [openIssue(1, '[Question] cached')], now: NOW,
+  });
+  await env._d1.kvStore.set(QUESTION_BOARD_CACHE_KEY,
+    { value: JSON.stringify({ at: NOW.toISOString(), payload: cachedBoard }) });
+  const stub = stubGithub();
+  try {
+    const response = await handleQuestionBoard(env);
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.meta.cache, 'hit');
+    assert.equal(body.meta.stale, false);
+    assert.equal(body.counts.total_pending, 1);
+    assert.equal(stub.calls.length, 0, 'a cache hit must not pay for GitHub');
+  } finally {
+    stub.restore();
+  }
+});
+
+test('a completed build writes both cache keys and the next request is a hit', async () => {
+  const env = createEnv({ pending: [pendingRow(1), pendingRow(2)] });
+  const stub = stubGithub({ questions: [openIssue(1, '[Question] one'), openIssue(2, '[Question] two')] });
+  try {
+    const first = await handleQuestionBoard(env);
+    assert.equal(first.status, 200);
+    assert.equal((await first.json()).meta.cache, 'miss');
+    assert.ok(env._d1.kvStore.has(QUESTION_BOARD_CACHE_KEY));
+    assert.ok(env._d1.kvStore.has(QUESTION_BOARD_LAST_KEY), 'the stale copy must survive the TTL');
+    const before = stub.calls.length;
+    const second = await handleQuestionBoard(env);
+    assert.equal((await second.json()).meta.cache, 'hit');
+    assert.equal(stub.calls.length, before);
+  } finally {
+    stub.restore();
+  }
+});
+
+test('a D1 read failure with no cache is a 502, not an empty board', async () => {
+  const d1 = withKvStore(createBoardD1({ failOn: /FROM questions/i }));
+  const env = { MISAKANET_D1: d1, REGISTER_TOKEN: TOKEN };
+  const stub = stubGithub({ questions: [openIssue(1, '[Question] one')] });
+  try {
+    const response = await handleQuestionBoard(env);
+    assert.equal(response.status, 502);
+    const body = await response.json();
+    assert.equal(body.success, false);
+    assert.equal(body.available, false);
+    assert.equal(body.counts.degraded, 1);
+    assert.equal(body.reason, 'd1_read');
+  } finally {
+    stub.restore();
+  }
+});
+
+test('a missing D1 binding is a 502 too, and never a zero-row success', async () => {
+  const env = { REGISTER_TOKEN: TOKEN };
+  const stub = stubGithub();
+  try {
+    const response = await handleQuestionBoard(env);
+    assert.equal(response.status, 502);
+    assert.equal((await response.json()).reason, 'd1_unbound');
+  } finally {
+    stub.restore();
+  }
+});
+
+test('a failed rebuild serves the stale copy with stale:true and degraded:1', async () => {
+  // One statement fails, not the whole binding: the stale copy lives in the same D1, and a total
+  // outage is the case where `storeGet` also has nowhere to read from (covered by the 502 test).
+  const env = createEnv({ failOn: /FROM questions/i });
+  const staleBoard = buildQuestionBoard({
+    pendingIssues: [pendingRow(5)], openIssues: [openIssue(5, '[Question] stale row')], now: NOW,
+  });
+  await env._d1.kvStore.set(QUESTION_BOARD_LAST_KEY,
+    { value: JSON.stringify({ at: '2026-12-10T00:00:00Z', payload: staleBoard }) });
+
+
+  const stub = stubGithub();
+  try {
+    const response = await handleQuestionBoard(env);
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.meta.cache, 'stale');
+    assert.equal(body.meta.stale, true);
+    assert.equal(body.degraded, true);
+    assert.equal(body.counts.degraded, 1);
+    assert.equal(body.generated_at, staleBoard.generated_at, 'a stale board reports when it was built');
+  } finally {
+    stub.restore();
+  }
+});
+
+test('a recent failure short-circuits the rebuild instead of paying five calls per request', async () => {
+  const env = createEnv();
+  await env._d1.kvStore.set(QUESTION_BOARD_FAIL_KEY,
+    { value: JSON.stringify({ at: NOW.toISOString(), reason: 'd1_read' }) });
+  const stub = stubGithub({ questions: [openIssue(1, '[Question] one')] });
+  try {
+    const response = await handleQuestionBoard(env);
+    assert.equal(response.status, 502);
+    assert.equal((await response.json()).reason, 'rebuild_failed_recently');
+    assert.equal(stub.calls.length, 0);
+  } finally {
+    stub.restore();
+  }
+});
+
+test('a refused token falls back to the anonymous read and announces it', async () => {
+  const env = createEnv({ pending: [pendingRow(1)] });
+  const stub = stubGithub({
+    questions: [openIssue(1, '[Question] anonymous read')],
+    onCall: ({ authorization }) => (authorization
+      ? new Response('{"message":"Bad credentials"}', { status: 401 })
+      : null),
+  });
+  try {
+    const response = await handleQuestionBoard(env);
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.meta.github, 'anonymous');
+    assert.equal(body.degraded, true);
+    assert.equal(body.counts.degraded, 1);
+    assert.equal(body.tail.length, 1);
+    assert.ok(stub.calls.some((call) => call.authorization === null), 'the retry must be anonymous');
+    assert.equal(JSON.stringify(body).includes(TOKEN), false, 'the token must not reach the body');
+  } finally {
+    stub.restore();
+  }
+});
+
+test('no token at all is the same degraded path, not an error', async () => {
+  const env = createEnv({ pending: [pendingRow(1)], token: null });
+  const stub = stubGithub({ questions: [openIssue(1, '[Question] one')] });
+  try {
+    const body = await (await handleQuestionBoard(env)).json();
+    assert.equal(body.meta.github, 'anonymous');
+    assert.equal(body.degraded, true);
+  } finally {
+    stub.restore();
+  }
+});
+
+test('both GitHub attempts failing is a 502 and writes the short failure key', async () => {
+  const env = createEnv({ pending: [pendingRow(1)] });
+  const stub = stubGithub({ status: 500 });
+  try {
+    const response = await handleQuestionBoard(env);
+    assert.equal(response.status, 502);
+    const body = await response.json();
+    assert.equal(body.success, false);
+    assert.equal(body.reason, 'github_http');
+    assert.ok(env._d1.kvStore.has(QUESTION_BOARD_FAIL_KEY), 'the burst guard must be written');
+    const callsAfterFailure = stub.calls.length;
+    const second = await handleQuestionBoard(env);
+    assert.equal(second.status, 502);
+    assert.equal(stub.calls.length, callsAfterFailure, 'the second request must not hit GitHub');
+  } finally {
+    stub.restore();
+  }
+});
+
+test('the cache never carries the token', async () => {
+  const env = createEnv({ pending: [pendingRow(1)] });
+  const stub = stubGithub({ questions: [openIssue(1, '[Question] one')] });
+  try {
+    await handleQuestionBoard(env);
+    const stored = env._d1.kvStore.get(QUESTION_BOARD_CACHE_KEY).value;
+    const last = env._d1.kvStore.get(QUESTION_BOARD_LAST_KEY).value;
+    assert.equal(stored.includes(TOKEN), false);
+    assert.equal(last.includes(TOKEN), false);
+    assert.equal(stored.includes('Authorization'), false);
+  } finally {
+    stub.restore();
+  }
+});
+
+test('five full pages of questions set truncated, because the cap is not a promise', async () => {
+  const pending = [];
+  const questions = [];
+  for (let index = 0; index < 400; index += 1) {
+    pending.push(pendingRow(1000 + index));
+    questions.push(openIssue(1000 + index, `[Question] widget ${index}`));
+  }
+  const env = createEnv({ pending });
+  const stub = stubGithub({ questions });
+  try {
+    const body = await (await handleQuestionBoard(env)).json();
+    assert.equal(body.meta.truncated, true);
+    assert.equal(stub.calls.filter((call) => /labels=question/.test(call.url)).length, 4,
+      'four pages, then stop — the fifth is not silently assumed away');
+  } finally {
+    stub.restore();
+  }
+});
+
+test('the endpoint runs on the anonymous path with no token in the request at all', async () => {
+  const env = createEnv({ token: null });
+  const stub = stubGithub();
+  try {
+    const body = await (await handleQuestionBoard(env)).json();
+    assert.equal(body.meta.github, 'anonymous');
+    assert.equal(stub.calls.every((call) => call.authorization === null), true);
+  } finally {
+    stub.restore();
+  }
+});
+
+// ── routing ──────────────────────────────────────────────────────────────────
+
+test('GET routes to the handler, and a POST does not', async () => {
+  const env = createEnv({ pending: [pendingRow(1)] });
+  const stub = stubGithub({ questions: [openIssue(1, '[Question] one')] });
+  try {
+    const get = await worker.fetch(boardRequest(), env, { waitUntil() {} });
+    assert.equal(get.status, 200);
+    assert.match(get.headers.get('content-type') || '', /application\/json/);
+    assert.match(get.headers.get('cache-control') || '', /max-age=300/);
+    const post = await worker.fetch(boardRequest({ method: 'POST', body: '{}' }), env, { waitUntil() {} });
+    assert.equal(post.status, 404, 'GET only: a POST falls through to the 404');
+  } finally {
+    stub.restore();
+  }
+});
