@@ -19,6 +19,7 @@
 // `storeGet`/`storePut`/`d1Binding` helpers with the repository's KV-in-D1 stub, so the cache tests
 // exercise the same code the worker runs.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import worker, {
   buildQuestionBoard,
@@ -370,6 +371,34 @@ test('a digest pending row becomes a tail row from its already-public comment', 
   assert.equal(row.url, 'https://github.com/Ikalus1988/MisakaNet/issues/666#issuecomment-900');
   assert.equal(row.count, 1);
   assert.equal(result.counts.pending_digest, 1);
+});
+
+test('two digest questions in the same week get distinct ids', () => {
+  // Measured 2026-12-15: `id` was `d-${row.comment_id || row.digest_issue}`, but the pending SELECT
+  // never asked for `comment_id` — so every digest row of one week collapsed to `d-<issue>` and the
+  // three rows of #6668 were indistinguishable to anything keyed on `id`.
+  const result = board({
+    digestRows: [
+      digestRow('first question of the week', { comment: 900 }),
+      digestRow('second question of the week', { comment: 901 }),
+    ],
+  });
+  assert.equal(result.tail.length, 2);
+  const ids = result.tail.map((row) => row.id);
+  assert.deepEqual(ids.sort(), ['d-900', 'd-901'], 'the comment id, not the week issue, is the identity');
+  assert.equal(new Set(ids).size, 2, 'two rows in one week must not share an id');
+});
+
+test('the digest read asks for comment_id, because the id is built from it', () => {
+  // The D1 stub above answers with literals, so a column dropped from the SELECT is invisible to the
+  // behavioural test — this one reads the statement instead.
+  const source = readFileSync(new URL('./register-proxy-sw.js', import.meta.url), 'utf8');
+  // There is more than one `FROM digest_questions` statement (the answered/inbox read does not build an
+  // id), so pin the pending one by its own column list rather than by "the first SELECT in the file".
+  assert.ok(
+    source.includes('"SELECT dedup_hash, digest_issue, comment_id, problem, created, updated, issue_url "'),
+    'the pending digest read must ask for comment_id: id is `d-${comment_id}`, and without the column '
+    + 'every row of one week collapses to `d-<week>`');
 });
 
 test('a digest title is capped at 160 characters on a word boundary', () => {
