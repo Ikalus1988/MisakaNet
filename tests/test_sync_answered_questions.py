@@ -13,6 +13,7 @@ import pytest
 from scripts.sync_answered_questions import (
     ANSWER_MARKERS,
     AUTOMATED_MARKERS,
+    _d1_rows,
     extract_answer,
     fnv1a_hex,
     parse_kind_and_problem,
@@ -850,3 +851,42 @@ def test_the_label_backfill_does_not_run_on_a_comment():
         "a negative event condition (`!= 'issues'`) re-runs the whole label backfill on every event "
         f"this workflow gains, which is how #issue_comment would have smuggled it in: {condition}")
     assert "schedule" in condition, condition
+
+
+# ── _d1_rows across transports ───────────────────────────────────────────
+#
+# The same D1 answer arrives in two envelopes: the token path returns the Cloudflare REST envelope,
+# and the mcporter OAuth path returns `r.result` — a bare array. Measured 2026-12-14 against the live
+# `misakanet-db` (read-only): 3 rows in `digest_questions`, and the parser that only knew the envelope
+# answered 0. These tests pin both shapes and the "unreadable means []" rule.
+
+
+class TestD1RowsAcrossTransports:
+
+    ROWS = [{"status": "pending", "n": 3}]
+
+    def test_the_token_api_envelope(self):
+        envelope = {"result": [{"results": self.ROWS, "success": True, "meta": {"rows_read": 3}}],
+                    "success": True, "errors": [], "messages": []}
+        assert _d1_rows(envelope) == self.ROWS
+
+    def test_the_mcporter_oauth_bare_array(self):
+        bare = [{"results": self.ROWS, "success": True, "meta": {"rows_read": 3}}]
+        assert _d1_rows(bare) == self.ROWS
+
+    def test_both_transports_parse_to_the_same_rows(self):
+        rows = [{"dedup_hash": "aaaa1111", "status": "answered"}]
+        envelope = {"result": [{"results": rows}], "success": True}
+        bare = [{"results": rows, "success": True}]
+        assert _d1_rows(envelope) == _d1_rows(bare) == rows
+
+    @pytest.mark.parametrize("bad", [
+        None, {}, {"result": []}, {"result": "nope"}, {"result": [{"results": "nope"}]},
+        [], [None], [{"results": None}], "nope", 42,
+    ])
+    def test_a_shape_this_cannot_read_is_empty(self, bad):
+        assert _d1_rows(bad) == []
+
+    def test_an_empty_results_list_is_empty_on_both_transports(self):
+        assert _d1_rows({"result": [{"results": []}]}) == []
+        assert _d1_rows([{"results": []}]) == []

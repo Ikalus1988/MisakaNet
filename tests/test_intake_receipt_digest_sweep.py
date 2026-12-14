@@ -17,9 +17,10 @@ paid for:
 * **dry run is the default, and the run is idempotent.** `--apply` is the only write path, and the
   second run edits the receipt the first one posted instead of posting another (#6588).
 
-D1 is unreachable from most machines (no `CLOUDFLARE_API_TOKEN`, no mcporter OAuth), so the client
-is injectable and these tests never touch the network. The production read is therefore **not
-verified online** here; the CLI says so.
+The D1 client is injectable and these tests never touch the network. The response shapes are not
+guessed: on 2026-12-14 the mcporter OAuth read was reproduced against the live `misakanet-db`
+(read-only, 3 rows in `digest_questions`) and returned a bare array — the shape one test below pins,
+because `_d1_rows` only knew the token API's envelope and silently answered 0 rows.
 """
 from __future__ import annotations
 
@@ -28,6 +29,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts"))
 
 import intake_receipt  # noqa: E402
@@ -198,3 +200,25 @@ def test_an_unreachable_d1_is_a_clear_refusal(capsys):
     err = capsys.readouterr().err
     assert rc == 2, "no D1 must not look like a clean sweep"
     assert "D1 read failed" in err and "nothing written" in err, err
+
+
+def test_three_pending_rows_in_the_mcporter_shape_are_filtered_not_lost():
+    """The bug that motivated this file's shape test: a bare-array answer read as 0 rows.
+
+    Live `digest_questions` had 3 rows, all `pending`; `_d1_rows` returned [] because it only knew
+    the token API's `{"result": [...]}` envelope. Both facts still produce an empty answer from
+    `answered_digest_questions`, so the assertions have to separate them: the parser must see 3
+    rows first, and the filtered answer is then 0 *because of status*, not because the transport
+    was unreadable.
+    """
+    from scripts.sync_answered_questions import _d1_rows
+
+    rows = [{"dedup_hash": f"{i:08x}", "digest_issue": 6668, "status": "pending"}
+            for i in (1, 2, 3)]
+    response = [{"results": rows, "success": True, "meta": {"rows_read": 3}}]
+
+    parsed = _d1_rows(response)
+    assert len(parsed) == 3, f"the parser lost rows on the mcporter shape: {parsed}"
+    assert {row["status"] for row in parsed} == {"pending"}
+    assert intake_receipt.answered_digest_questions(
+        d1_query=lambda sql, params=None: response) == []
