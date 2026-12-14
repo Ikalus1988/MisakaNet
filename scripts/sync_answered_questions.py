@@ -442,11 +442,32 @@ def d1_query(sql: str, params: list | None = None) -> dict:
     return _d1_query(sql, params)
 
 
-def _d1_rows(res: dict) -> list[dict]:
-    """The `results` list of a one-statement D1 result, or `[]`. One parser, so both paths read a
-    response the same way."""
+def _d1_rows(res) -> list[dict]:
+    """The `results` list of a one-statement D1 answer, or `[]`. One parser for **both** transports.
+
+    Two envelopes reach this function and they are not the same shape:
+
+    * **token path** (`intake_pipeline._d1_query` with `CLOUDFLARE_API_TOKEN`) returns the Cloudflare
+      REST envelope: ``{"result": [{"results": [...], "meta": {...}}], "success": true}``.
+    * **mcporter OAuth path** returns ``r.result`` — the *inner* array — so the identical answer
+      arrives as a bare list: ``[{"results": [...], "meta": {...}}]``.
+
+    Reading only ``res["result"][0]["results"]`` made every mcporter read look empty. Measured
+    2026-12-14: `digest_questions` had 3 rows and this parser answered 0 — the shape of a silent
+    "nothing matched", which is why the fallback is a list and not an error. The token path's
+    behaviour is unchanged; it is still the dict envelope.
+
+    Anything else is ``[]``: an unreadable answer must look empty, never like a row.
+    """
     try:
-        return (res.get("result") or [{}])[0].get("results") or []
+        if isinstance(res, dict):
+            first = (res.get("result") or [None])[0]
+        elif isinstance(res, list):
+            first = res[0] if res else None
+        else:
+            first = None
+        rows = first.get("results") if isinstance(first, dict) else None
+        return rows if isinstance(rows, list) else []
     except Exception:
         return []
 
