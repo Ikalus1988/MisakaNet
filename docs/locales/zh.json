@@ -190,5 +190,7 @@
   "questionBoardEmpty": "现在没有待答问题",
   "questionBoardUnavailable": "榜单暂不可用",
   "questionBoardDegraded": "数据来自公开 issue 汇总 · 部分来源暂不可用，列表可能不全",
-  "questionBoardUpdated": "更新于 {date}"
+  "questionBoardUpdated": "更新于 {date}",
+  "questionBoardNewHeading": "新问题",
+  "questionBoardNoChannel": "暂无自动回答通道"
 }

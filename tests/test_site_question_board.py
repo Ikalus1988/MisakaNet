@@ -44,6 +44,7 @@ BOARD_KEYS = (
     "questionBoardTitle", "questionBoardCta", "questionBoardHot", "questionBoardTail",
     "questionBoardMore", "questionBoardCount", "questionBoardFirstSeen", "questionBoardEmpty",
     "questionBoardUnavailable", "questionBoardDegraded", "questionBoardUpdated",
+    "questionBoardNewHeading", "questionBoardNoChannel",
 )
 #: The four fields a row may read. The payload carries more (`last_seen`, `kind`, `bounty`);
 #: the board shows none of them, and this list is what says so.
@@ -133,10 +134,17 @@ def test_the_board_loader_is_deferred_with_the_other_panels():
 # ── the privacy contract ────────────────────────────────────────────────────────────────────────
 
 def test_a_row_reads_only_the_whitelisted_fields():
-    """Four fields, and the two helpers that make a row safe to print."""
+    """Four fields, and the two helpers that make a row safe to print.
+
+    Every renderer is read, not just the two columns': the new-question slot has its own row
+    function, and a field it reached for would be a field the endpoint does not publish.
+    """
+    fields = set()
+    for name in ("questionBoardRow", "questionBoardNewRow", "questionBoardMeta"):
+        body = function_body(UNCOMMENTED, name)
+        fields |= set(re.findall(r"item\.(\w+)", body))
+    assert fields <= ROW_FIELDS, f"a row reads {sorted(fields - ROW_FIELDS)}"
     body = function_body(UNCOMMENTED, "questionBoardRow")
-    fields = set(re.findall(r"item\.(\w+)", body))
-    assert fields <= ROW_FIELDS, f"the row reads {sorted(fields - ROW_FIELDS)}"
     assert "escapeHTML(" in body, "the row prints a title without escaping it"
     assert "safeHref(" in body, "the row links an issue URL without checking where it points"
 
@@ -212,3 +220,61 @@ def test_the_board_sits_after_the_hero_panel_and_before_the_browse_block():
     assert hero < board < browse, (
         "the board moved: it belongs after the hero panel and before the browse block"
     )
+
+
+# ── the new-question slot (#6686) ───────────────────────────────────────────────────────────────
+
+def test_the_new_slot_adds_no_request():
+    """One endpoint, one fetch — the new slot is a field of the payload, not a new call."""
+    targets = _fanout().request_targets(UNCOMMENTED)
+    board_targets = [t for t in targets if t == "QUESTION_BOARD_URL"]
+    assert len(board_targets) == 1, board_targets
+    assert len(targets) <= 14, f"the request surface grew past what a reviewer can hold: {targets}"
+
+
+def test_the_new_slot_is_capped_and_disappears_when_there_is_none():
+    """Two rows at most, and no heading over an empty list."""
+    body = function_body(UNCOMMENTED, "loadQuestionBoard")
+    assert "const QUESTION_BOARD_NEW_LIMIT = 2;" in UNCOMMENTED, (
+        "the new slot's cap is gone or is not two"
+    )
+    assert ".slice(0, QUESTION_BOARD_NEW_LIMIT)" in body, "the payload is not capped"
+    assert "board.new_questions" in body, "the new slot does not read the payload's field"
+    assert "newBlock.hidden = !newRows.length" in body, (
+        "an empty new slot would leave its heading over nothing"
+    )
+
+
+def test_the_new_slot_has_its_own_path_and_borrows_no_column_slot():
+    """The two columns render their own rows; the new slot renders its own."""
+    body = function_body(UNCOMMENTED, "loadQuestionBoard")
+    assert "hot.innerHTML = hotRows.map(questionBoardRow).join('')" in body
+    assert "tail.innerHTML = tailRows.map(questionBoardRow).join('')" in body
+    assert "newList.innerHTML = newRows.map(questionBoardNewRow).join('')" in body, (
+        "the new slot does not have its own renderer"
+    )
+    for line in body.splitlines():
+        if "hot.innerHTML" in line or "tail.innerHTML" in line:
+            assert "new_questions" not in line, (
+                "a new row leaked into one of the two columns: " + line.strip()
+            )
+
+
+def test_the_new_slot_is_marked_up_inside_the_board_section():
+    """A heading and a list, both inside the block, and the list starts hidden."""
+    section = re.search(
+        r'<section class="section" aria-labelledby="question-board-heading">(.*?)</section>',
+        HOMEPAGE, re.S)
+    assert section, "the board section is gone"
+    block = section.group(1)
+    assert 'data-i18n="questionBoardNewHeading"' in block, "the new slot has no heading"
+    assert 'id="question-board-new-list"' in block, "the new slot has no list"
+    assert re.search(r'<div class="question-board-new" id="question-board-new" hidden>', block), (
+        "the new slot does not start hidden — an empty slot would show its heading"
+    )
+
+
+def test_the_board_carries_thirteen_keys():
+    """Eleven from the first round, two from the new slot — and no more."""
+    assert len(BOARD_KEYS) == 13, BOARD_KEYS
+    assert len(set(BOARD_KEYS)) == 13, "a key is listed twice"

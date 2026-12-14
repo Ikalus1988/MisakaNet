@@ -1796,6 +1796,14 @@
     flex-direction: column;
     gap: var(--sp-2);
   }
+  .question-board-new {
+    margin-top: var(--sp-5);
+  }
+  .question-board-hint {
+    flex-basis: 100%;
+    font-size: var(--fs-3xs);
+    color: var(--text-dim);
+  }
   .question-board-item {
     display: flex;
     align-items: baseline;
@@ -1853,7 +1861,8 @@
      states the loader switches between are pinned here rather than hoped for. */
   .question-board-grid[hidden],
   .question-board-state[hidden],
-  .question-board-note[hidden] { display: none; }
+  .question-board-note[hidden],
+  .question-board-new[hidden] { display: none; }
   @media (max-width: 640px) {
     .question-board-grid { grid-template-columns: 1fr; }
   }
@@ -2462,6 +2471,14 @@
           <li class="loading-item" data-i18n="loading">加载中...</li>
         </ul>
       </div>
+    </div>
+    <!-- The new-question slot (#6686): up to two questions nobody has answered yet, which the
+         tail can never give a slot of its own (the tail ranks by how long something has waited).
+         Independent of the two columns: it takes no slot from either, and it disappears when the
+         endpoint has none. -->
+    <div class="question-board-new" id="question-board-new" hidden>
+      <h3 class="question-board-col-title" data-i18n="questionBoardNewHeading">新问题</h3>
+      <ul class="question-board-list" id="question-board-new-list"></ul>
     </div>
     <p class="question-board-state" id="question-board-state" hidden></p>
     <p class="question-board-note" id="question-board-note" hidden></p>
@@ -3995,18 +4012,38 @@ async function loadLatestUpdates() {
 // here would only spend a request to say the same thing.
 const QUESTION_BOARD_URL = "/api/insights/question-board";
 
-// One row, and four fields: `title` (the public issue title), `url` (the issue),
-// `count` (how often it was asked) and `first_seen` (when it first showed up). The payload
-// also carries `last_seen`, `kind` and `bounty`; this board shows none of them, and the
-// question body, the answer and the reporter are not in the payload at all — the endpoint's
+// The new-question slot's own cap. The endpoint caps it at two as well; this is the page's side
+// of the same contract, so a payload that grows cannot quietly widen the block.
+const QUESTION_BOARD_NEW_LIMIT = 2;
+
+// The rows' metadata line: how often it was asked, and when it first showed up. One function, so
+// the two columns and the new-question slot cannot drift apart on what a row says.
+function questionBoardMeta(item) {
+  const count = Number(item.count);
+  return formatText(t('questionBoardCount'), { n: Number.isFinite(count) ? count : 0 })
+    + ' · ' + formatText(t('questionBoardFirstSeen'), { date: String(item.first_seen || '').slice(0, 10) });
+}
+
+// One row of the two columns, and four fields: `title` (the public issue title),
+// `url` (the issue), `count` (how often it was asked) and `first_seen` (when it first showed up).
+// The payload also carries `last_seen`, `kind` and `bounty`; this board shows none of them, and
+// the question body, the answer and the reporter are not in the payload at all — the endpoint's
 // own privacy contract is `public-issues-only`.
 function questionBoardRow(item) {
-  const count = Number(item.count);
-  const meta = formatText(t('questionBoardCount'), { n: Number.isFinite(count) ? count : 0 })
-    + ' · ' + formatText(t('questionBoardFirstSeen'), { date: String(item.first_seen || '').slice(0, 10) });
   return `<li class="question-board-item">
       <a class="question-board-link" href="${safeHref(item.url)}" target="_blank" rel="noopener">${escapeHTML(item.title)}</a>
-      <span class="question-board-meta">${escapeHTML(meta)}</span>
+      <span class="question-board-meta">${escapeHTML(questionBoardMeta(item))}</span>
+    </li>`;
+}
+
+// One row of the new-question slot: the same shape, plus the line a reader needs to know why it
+// is still unanswered — there is no automatic answer channel yet, so a human is
+// the only way this row leaves the board.
+function questionBoardNewRow(item) {
+  return `<li class="question-board-item">
+      <a class="question-board-link" href="${safeHref(item.url)}" target="_blank" rel="noopener">${escapeHTML(item.title)}</a>
+      <span class="question-board-meta">${escapeHTML(questionBoardMeta(item))}</span>
+      <span class="question-board-hint" data-i18n="questionBoardNoChannel">${t('questionBoardNoChannel')}</span>
     </li>`;
 }
 
@@ -4025,7 +4062,14 @@ async function loadQuestionBoard() {
   const state = document.getElementById('question-board-state');
   const note = document.getElementById('question-board-note');
   const updated = document.getElementById('question-board-updated');
+  const newBlock = document.getElementById('question-board-new');
+  const newList = document.getElementById('question-board-new-list');
   if (!hot || !tail || !grid || !state) return;
+
+  // Start from "no new questions": the slot is revealed only by a payload that carries some, so
+  // a later call that fails cannot leave the previous rows standing on the page.
+  if (newBlock) newBlock.hidden = true;
+  if (newList) newList.innerHTML = '';
 
   let board;
   try {
@@ -4062,6 +4106,16 @@ async function loadQuestionBoard() {
 
   hot.innerHTML = hotRows.map(questionBoardRow).join('');
   tail.innerHTML = tailRows.map(questionBoardRow).join('');
+
+  // The new-question slot. These rows are in neither column and take no slot from either: the
+  // tail ranks by how long something has waited, so a question filed yesterday can never win
+  // one of its twenty slots. With no new questions the whole sub-section disappears — an
+  // empty heading would claim a category that does not exist.
+  const newRows = (Array.isArray(board.new_questions) ? board.new_questions : [])
+    .slice(0, QUESTION_BOARD_NEW_LIMIT);
+  if (newList) newList.innerHTML = newRows.map(questionBoardNewRow).join('');
+  if (newBlock) newBlock.hidden = !newRows.length;
+
   grid.hidden = false;
   state.hidden = true;
   state.textContent = '';
