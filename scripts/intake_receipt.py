@@ -23,14 +23,17 @@ could never learn that. For them the receipt travels on the channel they already
 the same problem text, which already returns the maintainer's answer for questions — so `compose()`
 also produces the `mcp` payload `{resolved, issue, lesson, evidence_level}`.
 
-This file is deliberately offline and read-only: it composes and prints. Posting is a separate,
-explicit act (`--post` is not implemented yet; wiring it is the remaining half of #1528), and the
-cases under `tests/intake_receipt_cases/` are what make that wiring judgeable — each one is a real
-conversion from this repository's history, with the receipt it must produce.
+Reading this file is offline and read-only: it composes and prints. Posting is a separate,
+explicit act (`--post`), and the cases under `tests/intake_receipt_cases/` are what make that
+wiring judgeable — each one is a real conversion from this repository's history, with the receipt
+it must produce. A per-intake receipt is a comment that also closes the intake; a **digest**
+question has no issue of its own (it is one comment on the week's `Questions — YYYY-Www` thread),
+so its `--post` additionally needs `--digest-issue` and never closes the container.
 
     python3 scripts/intake_receipt.py --intake 1130            # the receipt, as text
     python3 scripts/intake_receipt.py --intake 1618 --json     # the structured payload
     python3 scripts/intake_receipt.py --digest q-1a2b3c4d      # a digest question (#6390 stage 4)
+    python3 scripts/intake_receipt.py --digest q-1a2b3c4d --digest-issue 6668 --post
     python3 scripts/intake_receipt.py --list-cases             # what the harness covers
 """
 from __future__ import annotations
@@ -125,6 +128,14 @@ def _cites(citations: str, issue: int) -> bool:
         or re.search(rf"\bintake[-_ ](?:issue[-_ ])?{num}(?!\d)", citations, re.I)
         or re.search(rf"github\.com/Ikalus1988/MisakaNet/issues/{num}(?!\d)", citations, re.I)
     )
+
+
+# The digest question comment's first line (`<!-- question:<dedup8> -->`). The owner of this shape
+# is `scripts/sync_answered_questions.py` (`DIGEST_QUESTION_RE`), which pairs answers to that same
+# comment; a receipt posted into a thread whose question marker does not match binds to nothing,
+# which is #6383's shape. A second copy of the pattern is a drift risk, so
+# `tests/test_intake_receipt_posting.py` pins both copies to the same accept/reject decisions.
+DIGEST_QUESTION_RE = re.compile(r"^\s*<!--\s*question:\s*([0-9a-f]{8})\s*-->", re.I)
 
 
 def _cites_digest(citations: str, dedup8: str) -> bool:
@@ -373,6 +384,73 @@ def post_receipt(issue: int, body: str, *, repo: str = REPO_SLUG, opener=None) -
     return True, "receipt posted, intake closed"
 
 
+def post_digest_receipt(dedup8: str, digest_issue: int, body: str, *,
+                        repo: str = REPO_SLUG, opener=None) -> tuple[bool, str]:
+    """Post (or update) the receipt for a **digest** question on the week's container (#6390
+    stage 4). Returns (ok, detail).
+
+    Three gates, each one an observed failure rather than a hypothetical:
+
+    * **the body must carry the matching marker** — `<!-- intake-receipt-for: <dedup8> -->` is what
+      readers (and `misakanet_me_inbox`) pair the receipt by; prose without it names nothing.
+    * **the question must be in this thread** — a digest question is a comment whose first line is
+      `<!-- question:<dedup8> -->` (the shape `sync_answered_questions` pairs answers to). The only
+      input is an issue number, so this is what turns "the caller passed the wrong week" into an
+      error instead of a comment on an unrelated thread.
+    * **one receipt per question** — an existing marker is *edited* in place, never appended.
+      #6588's 2,500 duplicate receipts came from a poster that trusted a ledger the loop never
+      wrote; the thread itself is the ledger, and a re-run has to leave exactly one.
+
+    It never closes the container: the week's digest is closed when the next week's opens, and
+    answers (and receipts) keep arriving on closed weeks.
+    """
+    dedup8 = dedup8.strip().lower()
+    if dedup8.startswith("q-"):
+        dedup8 = dedup8[2:]
+    if not re.fullmatch(r"[0-9a-f]{8}", dedup8):
+        return False, f"refused: {dedup8!r} is not a `q-<8 hex>` question id"
+    marker = re.compile(rf"<!--\s*intake-receipt-for:\s*{re.escape(dedup8)}\s*-->", re.I)
+    if not marker.search(body):
+        return False, (f"refused: the body carries no `<!-- intake-receipt-for: {dedup8} -->` "
+                       "marker, so nothing would pair it with the question — nothing posted")
+
+    run = opener or (lambda args, body=None: _gh(args, body, keep=None))
+    ok, out = run(["api", "--paginate", f"/repos/{repo}/issues/{digest_issue}/comments?per_page=100",
+                   "--jq", '.[] | [.id, ((.body // "") | split("\\n")[0])] | @tsv'], None)
+    if not ok:
+        return False, f"comment read failed: {out}"
+
+    question_here = False
+    existing: int | None = None
+    for line in out.splitlines():
+        comment_id, tab, first = line.partition("\t")
+        if not tab or not comment_id.strip().isdigit():
+            continue
+        match = DIGEST_QUESTION_RE.match(first)
+        if match and match.group(1).lower() == dedup8:
+            question_here = True
+        if marker.fullmatch(first.strip()):
+            existing = int(comment_id)
+
+    if existing is not None:
+        ok, out = run(["api", "-X", "PATCH", f"/repos/{repo}/issues/comments/{existing}",
+                       "--input", "-"], json.dumps({"body": body}))
+        if not ok:
+            return False, f"comment update failed: {out}"
+        return True, f"receipt updated on digest #{digest_issue} (comment {existing})"
+
+    if not question_here:
+        return False, (f"refused: digest #{digest_issue} carries no question q-{dedup8} — nothing "
+                       "posted (wrong week's container?)")
+
+    ok, out = run(["issue", "comment", str(digest_issue), "--repo", repo,
+                   "--body-file", "-"], body)
+    if not ok:
+        return False, f"comment failed: {out}"
+    return True, (f"receipt posted on digest #{digest_issue} for q-{dedup8} "
+                  "(container left open: the next week's digest closes it)")
+
+
 def _gh(args: list[str], body: str | None = None, *, keep: int | None = 200) -> tuple[bool, str]:
     """`gh` with the body on stdin, so no temporary file and no shell quoting of prose.
 
@@ -414,7 +492,12 @@ def main(argv=None) -> int:
     parser.add_argument("--json", action="store_true", help="structured payload instead of text")
     parser.add_argument("--list-cases", action="store_true", help="the cases the harness covers")
     parser.add_argument("--post", action="store_true",
-                        help="post the receipt as a comment and close the intake (a write; off by default)")
+                        help="post the receipt as a comment (a write; off by default). A per-intake "
+                             "receipt also closes the intake; a digest receipt needs --digest-issue "
+                             "and leaves the container open")
+    parser.add_argument("--digest-issue", type=int, metavar="NUMBER",
+                        help="the week's `Questions — YYYY-Www` issue that carries the question "
+                             "comment; required with --digest --post")
     parser.add_argument("--sweep", action="store_true",
                         help="list every open intake whose lesson already exists")
     parser.add_argument("--apply", action="store_true", help="with --sweep: post and close them")
@@ -450,6 +533,9 @@ def main(argv=None) -> int:
     if args.intake is None and args.digest is None:
         parser.error("--intake or --digest is required (or use --list-cases)")
 
+    if args.digest_issue is not None and args.digest is None:
+        parser.error("--digest-issue is only meaningful with --digest")
+
     if args.digest is not None:
         dedup8 = args.digest.strip().lower()
         if dedup8.startswith("q-"):
@@ -462,12 +548,18 @@ def main(argv=None) -> int:
         else:
             print(render(receipt))
         if args.post:
-            # Deliberately not wired yet: the target is the week's digest thread, and posting needs
-            # the digest issue number. Handing a number in would let a caller put a receipt under
-            # the wrong week's container, which is the failure this marker exists to prevent.
-            print("--post for a digest question is not implemented yet: post the rendered text on "
-                  "the week's digest, under the question it answers.", file=sys.stderr)
-            return 2
+            if args.digest_issue is None:
+                print("--post for a digest question needs --digest-issue <number>, the week's "
+                      "`Questions — YYYY-Www` issue: the question is a comment, not an issue, so "
+                      "there is no other place to post it.", file=sys.stderr)
+                return 2
+            if not receipt["emitted"]:
+                print("nothing to post: no lesson cites this digest question", file=sys.stderr)
+                return 2
+            ok, detail = post_digest_receipt(dedup8, args.digest_issue, render(receipt),
+                                             repo=args.repo)
+            print(detail)
+            return 0 if ok else 1
         return 0
 
     receipt = compose(args.intake, args.source)
