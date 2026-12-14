@@ -34,6 +34,7 @@ so its `--post` additionally needs `--digest-issue` and never closes the contain
     python3 scripts/intake_receipt.py --intake 1618 --json     # the structured payload
     python3 scripts/intake_receipt.py --digest q-1a2b3c4d      # a digest question (#6390 stage 4)
     python3 scripts/intake_receipt.py --digest q-1a2b3c4d --digest-issue 6668 --post
+    python3 scripts/intake_receipt.py --sweep-digest              # dry run: answered + lesson merged
     python3 scripts/intake_receipt.py --list-cases             # what the harness covers
 """
 from __future__ import annotations
@@ -385,7 +386,8 @@ def post_receipt(issue: int, body: str, *, repo: str = REPO_SLUG, opener=None) -
 
 
 def post_digest_receipt(dedup8: str, digest_issue: int, body: str, *,
-                        repo: str = REPO_SLUG, opener=None) -> tuple[bool, str]:
+                        repo: str = REPO_SLUG, opener=None,
+                        dry_run: bool = False) -> tuple[bool, str]:
     """Post (or update) the receipt for a **digest** question on the week's container (#6390
     stage 4). Returns (ok, detail).
 
@@ -400,6 +402,9 @@ def post_digest_receipt(dedup8: str, digest_issue: int, body: str, *,
     * **one receipt per question** — an existing marker is *edited* in place, never appended.
       #6588's 2,500 duplicate receipts came from a poster that trusted a ledger the loop never
       wrote; the thread itself is the ledger, and a re-run has to leave exactly one.
+
+    `dry_run` reads the thread and runs every gate, then reports what it would write instead of
+    writing it. It is the sweeper's default: the write is a public comment on someone's question.
 
     It never closes the container: the week's digest is closed when the next week's opens, and
     answers (and receipts) keep arriving on closed weeks.
@@ -433,6 +438,9 @@ def post_digest_receipt(dedup8: str, digest_issue: int, body: str, *,
             existing = int(comment_id)
 
     if existing is not None:
+        if dry_run:
+            return True, (f"would update the existing receipt on digest #{digest_issue} "
+                           f"(comment {existing})")
         ok, out = run(["api", "-X", "PATCH", f"/repos/{repo}/issues/comments/{existing}",
                        "--input", "-"], json.dumps({"body": body}))
         if not ok:
@@ -442,6 +450,9 @@ def post_digest_receipt(dedup8: str, digest_issue: int, body: str, *,
     if not question_here:
         return False, (f"refused: digest #{digest_issue} carries no question q-{dedup8} — nothing "
                        "posted (wrong week's container?)")
+
+    if dry_run:
+        return True, f"would post a receipt on digest #{digest_issue} for q-{dedup8}"
 
     ok, out = run(["issue", "comment", str(digest_issue), "--repo", repo,
                    "--body-file", "-"], body)
@@ -482,6 +493,137 @@ def converted_but_open(*, repo: str = REPO_SLUG, open_issues: list[int] | None =
     return [n for n in open_issues if lessons_citing(n, corpus=corpus)]
 
 
+def _digest_rows_from_d1(d1_query=None) -> list[dict]:
+    """The `status='answered'` rows of `digest_questions`, through the client the answer sync uses.
+
+    The imports are local on purpose: this module is read offline by most of its callers, and only a
+    sweep needs D1 at all. The row parser is `sync_answered_questions._d1_rows` — one parser for
+    the response shape, not a third copy of it.
+    """
+    sys.path.insert(0, str(REPO))
+    from scripts.intake_pipeline import _d1_query
+    from scripts.sync_answered_questions import _d1_rows
+
+    res = (d1_query or _d1_query)(
+        "SELECT dedup_hash, digest_issue, problem, status, answered_at "
+        "FROM digest_questions WHERE status = 'answered'")
+    return _d1_rows(res)
+
+
+def answered_digest_questions(*, rows: list[dict] | None = None,
+                              d1_query=None) -> list[dict]:
+    """The digest questions a receipt may exist for: `status='answered'`, never `pending`.
+
+    `pending` is deliberately not a candidate even when a lesson already cites it: a question
+    without a stored answer is not a conversion yet, and a receipt that says "your question became
+    a lesson" over an unanswered question is a claim the reader cannot act on (the same reason
+    `me_inbox` requires `answered` before serving one).
+
+    Each row carries `digest_issue` — the week's container, written when the question comment was
+    created (`workers/register-proxy-sw.js:recordDigestQuestion`). That column is the only mapping
+    this script uses; it does not infer a week from a title or a date.
+
+    `rows`/`d1_query` are injectable so the tests need neither Cloudflare nor a network.
+    """
+    rows = _digest_rows_from_d1(d1_query) if rows is None else rows
+    return [row for row in rows
+            if str(row.get("status") or "").strip().lower() == "answered"]
+
+
+def converted_digest_questions(*, rows: list[dict] | None = None,
+                               corpus: list[tuple[Path, str, dict, str]] | None = None,
+                               d1_query=None) -> list[dict]:
+    """Answered digest questions whose lesson is already on main, each with its lessons attached.
+
+    The digest twin of `converted_but_open`, and the same difference-set rule: one corpus read for
+    the whole population (the 2026-11-22 lesson: a read per candidate collapsed a 20-minute job),
+    and the single matcher `lessons_citing_digest` — a second scanner would be the drift this
+    repository keeps paying for.
+
+    A row whose `digest_issue` is missing is kept, not dropped: the caller has to be able to report
+    it, and a silent drop here is a week that never gets a receipt. Nothing in this function looks
+    at the digest thread.
+    """
+    corpus = _corpus() if corpus is None else corpus
+    found: list[dict] = []
+    for row in answered_digest_questions(rows=rows, d1_query=d1_query):
+        dedup8 = str(row.get("dedup_hash") or "").strip().lower()
+        lessons = lessons_citing_digest(dedup8, corpus=corpus) if dedup8 else []
+        if lessons:
+            found.append({**row, "lessons": lessons})
+    return found
+
+
+def _issue_number(value) -> int | None:
+    """A positive issue number, or None. A container is data; it is never guessed."""
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return None
+    return number if number > 0 else None
+
+
+def sweep_digest_receipts(apply: bool = False, *, rows: list[dict] | None = None,
+                          corpus: list[tuple[Path, str, dict, str]] | None = None,
+                          repo: str = REPO_SLUG, opener=None, d1_query=None) -> int:
+    """Receipt every answered digest question whose lesson is on main. Dry run unless `apply`.
+
+    The candidate set is `converted_digest_questions`; the write is `post_digest_receipt`, so the
+    three gates (body marker, question marker in that thread, edit-in-place) all run before
+    anything is written. This function only finds the question and its container.
+
+    A row without `digest_questions.digest_issue` is reported and skipped — the one thing this
+    script will not invent is which week a question belongs to. One failing row never abandons the
+    rest; the summary and the exit code are the contract.
+    """
+    try:
+        population = answered_digest_questions(rows=rows, d1_query=d1_query)
+    except Exception as exc:  # no D1 here (no token, no mcporter) is a refusal, not a traceback
+        print(f"D1 read failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+        print("(nothing written; set CLOUDFLARE_API_TOKEN, or run where the mcporter OAuth "
+              "path is configured)", file=sys.stderr)
+        return 2
+    candidates = converted_digest_questions(rows=population, corpus=corpus)
+    if not candidates:
+        print("ok: no answered digest question already has a lesson")
+        return 0
+
+    print(f"{len(candidates)} answered digest question(s) already have a lesson:")
+    counts = {"written": 0, "would": 0, "unmapped": 0, "failed": 0}
+    for entry in candidates:
+        dedup8 = str(entry.get("dedup_hash") or "").strip().lower()
+        container = _issue_number(entry.get("digest_issue"))
+        if container is None:
+            counts["unmapped"] += 1
+            print(f"  q-{dedup8}: skipped — `digest_questions.digest_issue` is missing, and a "
+                  "week is not guessed")
+            continue
+        try:
+            receipt = compose_digest(dedup8, "digest-sweep", lessons=entry["lessons"])
+            ok, detail = post_digest_receipt(dedup8, container, render(receipt), repo=repo,
+                                             opener=opener, dry_run=not apply)
+        except Exception as exc:  # one bad row must not abandon the rest
+            counts["failed"] += 1
+            print(f"  q-{dedup8}: failed — {exc}")
+            continue
+        print(f"  q-{dedup8} (digest #{container}): {detail}")
+        if not ok:
+            counts["failed"] += 1
+        elif apply:
+            counts["written"] += 1
+        else:
+            counts["would"] += 1
+
+    if apply:
+        print(f"\n{counts['written']} receipt(s) posted/updated, "
+              f"{counts['unmapped']} skipped (no container), {counts['failed']} failed.")
+    else:
+        print(f"\n{counts['would']} receipt(s) would be posted/updated, "
+              f"{counts['unmapped']} skipped (no container), {counts['failed']} would fail.")
+        print("(dry run — nothing written. Re-run with --apply to write.)")
+    return 1 if counts["failed"] else 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="intake → lesson conversion receipts (#1528)")
     parser.add_argument("--intake", type=int, help="intake issue number")
@@ -500,7 +642,11 @@ def main(argv=None) -> int:
                              "comment; required with --digest --post")
     parser.add_argument("--sweep", action="store_true",
                         help="list every open intake whose lesson already exists")
-    parser.add_argument("--apply", action="store_true", help="with --sweep: post and close them")
+    parser.add_argument("--sweep-digest", action="store_true",
+                        help="list every answered digest question whose lesson already exists "
+                             "(dry run unless --apply); the container is `digest_issue`")
+    parser.add_argument("--apply", action="store_true",
+                        help="with --sweep / --sweep-digest: actually write (otherwise a dry run)")
     parser.add_argument("--repo", default=REPO_SLUG, help="owner/name, for the sweep")
     args = parser.parse_args(argv)
 
@@ -522,6 +668,9 @@ def main(argv=None) -> int:
             print(f"  #{n}: {'ok' if ok else detail}")
             failed += 0 if ok else 1
         return 1 if failed else 0
+
+    if args.sweep_digest:
+        return sweep_digest_receipts(apply=args.apply, repo=args.repo)
 
     if args.list_cases:
         for case in load_cases():

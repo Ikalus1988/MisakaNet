@@ -83,7 +83,10 @@
   `Questions — YYYY-Www` digest issue 下的一条评论（一周一条 issue，一题一条评论），id 是 `q-<dedup8>`；
   **答复写在提问那条评论下**，`misakanet_me_inbox` 接 `q-<dedup8>`。digest 找不到也建不起来时自动退回逐题
   issue，并在响应的 `routing.digest` 里说明走了哪条路。存量 449 条在途 issue 不迁移，继续按本节逐题处理。
-  （回执侧仍是后续 PR；这一条记的是**入口**已经变了。）
+  **回执侧（2026-12-14）**：`scripts/intake_receipt.py --digest-issue N --post` 把回执贴到当周 digest
+  （写前三道闸：body marker、同线程的 `question:<dedup8>`、已有 receipt 则原地 PATCH）；
+  `--sweep-digest --apply` 以 `digest_questions.digest_issue` 为周容器映射，找出 `status='answered'`
+  且课程已合入的题逐条回执（默认 dry-run；D1 读不到就返回 2，不猜容器、不把 `pending` 当已答）。
   **答复侧（2026-12-13，#6390 stage 3）**：digest 内的答复**必须带 marker**——在提问那条评论下回复，
   正文里写 `<!-- answer-for: <dedup8> -->`（也就是该题 `q-<dedup8>` 的 8 位），答复正文就是去掉这行
   marker 之后的部分。marker 由 `scripts/sync_answered_questions.py --digest` 配对（`issue_comment` 触发，
