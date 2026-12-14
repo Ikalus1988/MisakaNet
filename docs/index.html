@@ -317,9 +317,6 @@
   padding: 0;
   list-style: none;
 }
-@media (max-width: 640px) {
-  .browse-lessons { grid-template-columns: 1fr; }
-}
 .browse-lessons li { margin: 0; min-width: 0; }
 .browse-lessons a {
   display: flex;
@@ -349,6 +346,14 @@
 <!-- design-tokens:end -->
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  /* Phone: the two columns in the browse block collapse. Kept in this page's own styles, not in the
+     shared token block, because `.browse-lessons` only exists here — a page-specific narrow rule in
+     the shared block also becomes the first `@media (max-width: 640px)` every other page embeds,
+     which is exactly what made `tests/test_install_client_matrix.py` read the wrong block. */
+  @media (max-width: 640px) {
+    .browse-lessons { grid-template-columns: 1fr; }
+  }
 
   :root {
     --cyan: var(--accent);
