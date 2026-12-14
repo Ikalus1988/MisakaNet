@@ -10008,6 +10008,36 @@
     "contributor": ""
   },
   {
+    "id": "driving-fanuc-roboguides-vb6-wizard-frcreatevirtualrobotexe",
+    "title": "Driving FANUC ROBOGUIDE's VB6 wizard (frcreatevirtualrobot.exe) by message autom",
+    "domain": "fanuc",
+    "tags": [
+      "driving",
+      "fanuc",
+      "roboguide"
+    ],
+    "summary": "Driving FANUC ROBOGUIDE's VB6 wizard (frcreatevirtualrobot.exe) by message automation: the wizard's Finish/OK handler makes COM callouts to the robot-server hos…",
+    "preview": "## Problem\n\nDriving FANUC ROBOGUIDE's VB6 wizard (frcreatevirtualrobot.exe) by message automation: the wizard's Finish/OK handler makes COM callouts to the robot-server host. Clicking those buttons with SendMessage (or BM_CLICK) always fails with Run-time error '-2147417843 (8001010d)' Automation error \"An outgoing call cannot be made since the application is dispatching an input-synchronous call\", and no product is written.\n\n## Root Cause\n\nThe button handler runs inside the SendMessage input-synchronous dispatch frame. Windows marks that frame input-synchronous, so any COM out-call the handler makes is rejected with RPC_E_CANTCALLOUT_ININPUTSYNCCALL (0x8001010D). Real mouse clicks avoid this (posted input) but fail when the screen is locked or focus is stolen. Parallel wizard instances sharing one COM host also re-enter and hit the same error.\n\n## Fix\n\nDeliver the click as a POSTED message instead: PostMessage(parent, WM_COMMAND, MAKEWPARAM(ctrlId, BN_CLICKED), buttonHwnd). The handler then runs from the message pump, not inside a sent-input frame, and COM out-calls are legal. Also: run one wizard instance at a time (shared COM host re-entrancy), and never send real input during generation.\n\n## Verification\n\nAfter posting WM_COMMAND on the wizard's OK/Finish, the wizard's top-level title must change from \"Create Virtual Robot - Step 4\" to \"Create Virtual Robot - Run\" within seconds (generation actually started). If the title stays on the step page and a \"Run-time error 8001010d\" dialog appears, the click was still delivered synchronously. Completed runs then show a \"Create Virtual Robot - Complete\" dialog and write the robot product (fromimg.bin + cmosimg.bin + frvirt.dat).\n\nWizard title advances Step 4 -> 'Create Virtual Robot - Run' after PostMessage WM_COMMAND; no 8001010d dialog; product trio fromimg.bin+cmosimg.bin+frvirt.dat written.",
+    "summary_plain": "Driving FANUC ROBOGUIDE's VB6 wizard (frcreatevirtualrobot.exe) by message automation: the wizard's Finish/OK handler…",
+    "trigger": "8001010d RPC_E_CANTCALLOUT_ININPUTSYNCCALL COM automation error VB6 wizard SendMessage PostMessage",
+    "verify": "After posting WM_COMMAND on the wizard's OK/Finish, the wizard's top-level title must change from \"Create Virtual Robot - Step 4\" to \"Create Virtual Robot - Run\" within seconds (generation actually…",
+    "url": "lessons/contrib/driving-fanuc-roboguides-vb6-wizard-frcreatevirtualrobotexe.md",
+    "created": "2026-12-14",
+    "updated": "2026-12-14",
+    "triggers": null,
+    "validity_period_days": 365,
+    "environment_version": "",
+    "confidence": 0.5,
+    "status": "published",
+    "evidence_refs": [],
+    "supersedes": "",
+    "verified": true,
+    "evidence_level": "E1",
+    "evidence_source": "frontmatter",
+    "trust_score": 0.387,
+    "contributor": ""
+  },
+  {
     "id": "dry-run-preview-actually-sends-email-orchestrator-computed-first",
     "title": "一个调度插件用 POST /run {\"dryRun\":true} 触发\"只看不发\"的手动预览，结果邮件真的发出去了。 Root Cause 编排函数先算出 c",
     "domain": "dsh",
