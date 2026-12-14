@@ -270,7 +270,7 @@ jobs:
       # commit — a shorter changelog, with nothing saying so. Without the floor, the same day
       # makes release-please fail loudly instead, and `tests/test_setup_release_automation.py`
       # says which half of the condition is missing.
-      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7  # v5
+      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a  # v5
         id: release
         with:
           # The PAT (or GITHUB_TOKEN) here only maintains the release PR; Release
