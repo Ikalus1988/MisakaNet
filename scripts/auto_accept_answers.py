@@ -425,6 +425,23 @@ _DENY_NETWORKS = tuple(ipaddress.ip_network(cidr) for cidr in (
 _DENY_HOSTS = {"localhost", "localhost.localdomain", "metadata", "metadata.google.internal"}
 
 
+def _safe_url_for_log(url: str) -> str:
+    """A URL safe to put in a warning: no credentials, query, fragment, or token-shaped query."""
+    try:
+        parsed = urllib.parse.urlsplit(str(url or ""))
+        host = parsed.hostname or ""
+        port = f":{parsed.port}" if parsed.port else ""
+        path = parsed.path or ""
+        return f"{parsed.scheme or '?'}://{host}{port}{path}"[:240]
+    except Exception:
+        return "<unprintable-url>"
+
+
+def _log_deny(reason: str, url: str) -> None:
+    print(f"::warning::answer-evidence denied: {reason}; url={_safe_url_for_log(url)}",
+          file=sys.stderr)
+
+
 def _is_public_ip(value) -> bool:
     """True only for a globally routable address (and not one of the explicit SSRF ranges)."""
     try:
@@ -497,8 +514,13 @@ class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         self.hops += 1
         if self.hops > int(POLICY["evidence_max_redirects"]):
+            _log_deny("too many redirects", newurl)
             raise ValueError("too many redirects")
-        validate_public_url(newurl, resolver=self.resolver)
+        try:
+            validate_public_url(newurl, resolver=self.resolver)
+        except ValueError as exc:
+            _log_deny(f"redirect denied: {exc}", newurl)
+            raise
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -530,6 +552,7 @@ def probe_evidence_url(url: str, *, resolver=socket.getaddrinfo, opener=None) ->
     try:
         safe_url = validate_public_url(url, resolver=resolver)
     except ValueError as exc:
+        _log_deny(f"initial URL denied: {exc}", url)
         return {"url": url, "status": "dead", "reason": str(exc), "checked_at": checked_at}
     request = urllib.request.Request(safe_url, headers={
         "User-Agent": "MisakaNet-answer-evidence/1.0",
@@ -542,19 +565,28 @@ def probe_evidence_url(url: str, *, resolver=socket.getaddrinfo, opener=None) ->
         try:
             peer = _peer_ip(response)
             if peer is None:
+                _log_deny("peer address unreadable", url)
                 return {"url": url, "status": "unknown", "reason": "peer address unreadable",
                         "checked_at": checked_at}
             if not _is_public_ip(peer):
+                _log_deny(f"non-public peer: {peer}", url)
                 return {"url": url, "status": "dead", "reason": f"non-public peer: {peer}",
                         "checked_at": checked_at}
             final_url = response.geturl()
-            validate_public_url(final_url, resolver=resolver)
+            try:
+                validate_public_url(final_url, resolver=resolver)
+            except ValueError as exc:
+                _log_deny(f"final URL denied: {exc}", final_url)
+                return {"url": url, "status": "dead", "reason": str(exc),
+                        "checked_at": checked_at}
             payload = response.read(int(POLICY["evidence_max_bytes"]) + 1)
             peer_after = _peer_ip(response)
             if peer_after is not None and peer_after != peer:
+                _log_deny("peer changed during read", url)
                 return {"url": url, "status": "dead", "reason": "peer changed during read",
                         "checked_at": checked_at}
             if len(payload) > int(POLICY["evidence_max_bytes"]):
+                _log_deny("response too large", url)
                 return {"url": url, "status": "dead", "reason": "response too large",
                         "checked_at": checked_at}
             return {"url": url, "status": "reachable",
@@ -577,6 +609,7 @@ def probe_evidence_url(url: str, *, resolver=socket.getaddrinfo, opener=None) ->
         return {"url": url, "status": "unknown", "reason": f"network: {exc}",
                 "checked_at": checked_at}
     except ValueError as exc:
+        _log_deny(f"request refused: {exc}", url)
         return {"url": url, "status": "dead", "reason": str(exc), "checked_at": checked_at}
     except Exception as exc:  # noqa: BLE001 — an unreadable response must not become a pass
         return {"url": url, "status": "unknown", "reason": f"unreadable: {exc}",
