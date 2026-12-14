@@ -42,7 +42,8 @@ DELETED = ("loadRecentRegistrations", "collectNodeNumbers", "NODE_LOOKUP_CONCURR
            "displayIssues", "comments_url", "labels=registration", "recent-list")
 
 # The panels that must all be started from the one deferral.
-DEFERRED_LOADERS = ("loadContributors()", "loadLatestUpdates()", "loadActivity()")
+DEFERRED_LOADERS = ("loadContributors()", "loadLatestUpdates()", "loadActivity()",
+                    "loadQuestionBoard()")
 
 
 def uncommented(page: str) -> str:
