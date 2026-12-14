@@ -81,6 +81,7 @@ CF_ACCOUNT = "6b92325b505f2b76aec49e9fe4195d31"
 #: in `rules_json` with each acceptance so an audit can explain what the row was judged by.
 POLICY: dict = {
     "observation_hours": 72,
+    "min_answer_chars": 200,
     "trusted_associations": ("OWNER", "MEMBER", "COLLABORATOR"),
     "min_account_age_days": 30,
     "cluster_author_points": 1,
@@ -599,6 +600,8 @@ def build_candidate(*, issue: dict, answer: dict, comments: list[dict],
         return {"action": "ignore", "reason": "bot_author"}
     if _is_automated(body):
         return {"action": "ignore", "reason": "automated_receipt"}
+    if len(body.strip()) < int(POLICY["min_answer_chars"]):
+        return {"action": "ignore", "reason": "too_short_for_answer"}
     rejected = hard_reject(body)
     if rejected:
         return {"action": "hard_reject", "reason": rejected}
@@ -651,7 +654,11 @@ def build_candidate(*, issue: dict, answer: dict, comments: list[dict],
 
 
 def write_quarantine(candidate: dict, query=None) -> str:
-    """Insert/update one quarantine row. Returns `inserted`, `updated`, or `already-active`.
+    """Insert/update one quarantine row. Returns `inserted` or `updated`.
+
+    A question may hold **many** quarantined candidates: the first weak reply must not block a
+    later real answer from entering the table. `comment_id` is the idempotency key; PR2 chooses
+    the best candidate to promote, and the partial unique index only reserves one promoted row.
 
     `query` is injectable so the policy tests never touch D1. The caller must have run
     `table_ready()` first; this function does not silently create a table.
@@ -659,8 +666,7 @@ def write_quarantine(candidate: dict, query=None) -> str:
     query = query or d1_query
     rows = _rows(query(
         "SELECT id, comment_id, status FROM answer_acceptances "
-        "WHERE surface=?1 AND question_key=?2 AND status IN ('quarantined','promoted') LIMIT 1",
-        [candidate["surface"], candidate["question_key"]]))
+        "WHERE comment_id=?1 LIMIT 1", [candidate["comment_id"]]))
     fields = (
         "surface", "question_key", "issue_number", "dedup_hash", "comment_id", "comment_url",
         "author_login", "author_id", "author_association", "answer_created_at", "answered_at",
@@ -683,16 +689,12 @@ def write_quarantine(candidate: dict, query=None) -> str:
         json.dumps(candidate["negative_reports"], sort_keys=True),
     ]
     if rows:
-        existing = rows[0]
-        if existing.get("comment_id") == candidate["comment_id"]:
-            assignments = ", ".join(f"{field}=?{i + 1}" for i, field in enumerate(fields))
-            query(
-                f"UPDATE answer_acceptances SET {assignments}, updated=datetime('now') "
-                f"WHERE id=?{len(fields) + 1}",
-                [*values, existing.get("id")])
-            return "updated"
-        # One active candidate per question: the first wins until PR2/revoke replaces it.
-        return "already-active"
+        assignments = ", ".join(f"{field}=?{i + 1}" for i, field in enumerate(fields))
+        query(
+            f"UPDATE answer_acceptances SET {assignments}, updated=datetime('now') "
+            f"WHERE id=?{len(fields) + 1}",
+            [*values, rows[0].get("id")])
+        return "updated"
     placeholders = ", ".join(f"?{i + 1}" for i in range(len(fields)))
     query(
         f"INSERT INTO answer_acceptances ({', '.join(fields)}) VALUES ({placeholders})",
@@ -715,9 +717,53 @@ def _print_decision(decision: dict, *, as_json: bool) -> None:
         f"promotion_ready={decision['promotion_ready']}")
 
 
-def _account_ages(logins: set[str]) -> dict[str, int]:
-    ages: dict[str, int] = {}
+_ACCOUNT_AGE_CACHE: dict[str, int] = {}
+
+
+def age_lookup_logins(*, answer: dict, comments: list[dict],
+                      trusted_logins: set[str]) -> set[str]:
+    """Only the accounts whose age can change this answer's score.
+
+    A 500-comment thread must not cause 500 `/users/{login}` calls. Only a **positive** intent
+    comment created after the answer, by a non-bot account that is not already TRUSTED, needs an
+    age lookup. Negative reports never need one; a bot/new author's age would not add points.
+    """
+    answer_user = answer.get("user") or {}
+    answer_author_id = answer_user.get("id")
+    answer_author_login = str(answer_user.get("login") or "").lower()
+    answer_at = str(answer.get("created_at") or "")
+    trusted = {str(x).lower() for x in trusted_logins}
+    needed: set[str] = set()
+    seen: set[str] = set()
+    for comment in comments:
+        user = comment.get("user") or {}
+        login = str(user.get("login") or "")
+        user_id = user.get("id")
+        if not login or is_bot(user):
+            continue
+        if comment.get("id") == answer.get("id") or user_id == answer_author_id \
+                or login.lower() == answer_author_login:
+            continue
+        if answer_at and str(comment.get("created_at") or "") <= answer_at:
+            continue
+        body = str(comment.get("body") or "")
+        if _is_automated(body) or intent_of(body) != "positive":
+            continue
+        association = str(comment.get("author_association") or "").upper()
+        if association in set(POLICY["trusted_associations"]) or login.lower() in trusted:
+            continue
+        if login.lower() in seen:
+            continue
+        seen.add(login.lower())
+        needed.add(login.lower())
+    return needed
+
+
+def _account_ages(logins: set[str], cache: dict[str, int] | None = None) -> dict[str, int]:
+    ages = cache if cache is not None else _ACCOUNT_AGE_CACHE
     for login in sorted(logins):
+        if login.lower() in ages:
+            continue
         try:
             user = gh_api(f"/users/{urllib.parse.quote(login)}")
         except Exception as exc:  # fail closed: unknown age is 0 points, not a free point
@@ -761,9 +807,8 @@ def _process(issue: dict, comment: dict, *, apply: bool, as_json: bool,
              query=d1_query) -> dict:
     comments = _sync.fetch_issue_comments(int(issue["number"]))
     trusted = load_trusted_logins()
-    logins = {str((c.get("user") or {}).get("login") or "").lower()
-              for c in comments if (c.get("user") or {}).get("login")}
-    ages = _account_ages(logins)
+    ages = _account_ages(age_lookup_logins(
+        answer=comment, comments=comments, trusted_logins=trusted))
     candidate = build_candidate(
         issue=issue, answer=comment, comments=comments, trusted_logins=trusted,
         account_ages=ages,

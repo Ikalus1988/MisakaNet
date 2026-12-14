@@ -7,6 +7,7 @@ with them without a network.
 """
 from __future__ import annotations
 
+import re
 import urllib.error
 
 import pytest
@@ -14,7 +15,7 @@ import pytest
 from scripts import auto_accept_answers as accept
 
 BODY = """\
-Reproduced on Python 3.12.
+Reproduced on Python 3.12. The failure is deterministic and the full log is attached below.
 
 Steps to reproduce:
 1. install the package
@@ -180,11 +181,22 @@ def test_structure_requires_all_five_fields():
 def test_no_evidence_and_no_reproduction_is_a_hard_reject():
     candidate = accept.build_candidate(
         issue=issue(),
-        answer=comment(100, "reporter", "Have you tried restarting it?", "2026-12-01T10:00:00Z"),
+        answer=comment(100, "reporter", "Have you tried restarting it? " * 10,
+                       "2026-12-01T10:00:00Z"),
         comments=[],
     )
     assert candidate["action"] == "hard_reject"
     assert candidate["reason"] == "no_evidence_and_not_reproducible"
+
+
+def test_a_short_comment_is_ignored_before_it_can_quarantine():
+    candidate = accept.build_candidate(
+        issue=issue(),
+        answer=comment(100, "reporter", "Thanks, that fixed it.", "2026-12-01T10:00:00Z"),
+        comments=[],
+    )
+    assert candidate["action"] == "ignore"
+    assert candidate["reason"] == "too_short_for_answer"
 
 
 def test_bot_authors_and_digest_threads_are_ignored():
@@ -233,6 +245,35 @@ def test_trusted_author_uses_immediate_path_but_is_still_quarantined_in_pr1():
     assert candidate["promotion_path"] == "immediate"
     assert candidate["observation_until"] == "2026-12-01T12:00:00Z"
     assert candidate["promotion_ready"] is False  # evidence not actually probed yet
+
+
+def test_age_lookup_only_asks_for_positive_none_accounts_after_the_answer():
+    candidate = answer()
+    comments = [
+        comment(1, "owner", "works for me", "2026-12-01T11:00:00Z", association="OWNER"),
+        comment(2, "needs-age", "confirmed", "2026-12-01T11:10:00Z"),
+        comment(3, "negative", "still broken", "2026-12-01T11:20:00Z"),
+        comment(4, "before", "works for me", "2026-12-01T09:00:00Z"),
+        comment(5, "ci[bot]", "works for me", "2026-12-01T11:30:00Z", user_type="Bot"),
+    ]
+    assert accept.age_lookup_logins(
+        answer=candidate, comments=comments, trusted_logins={"owner"}) == {"needs-age"}
+
+    calls = []
+    accept._ACCOUNT_AGE_CACHE.clear()
+
+    def fake_gh(path, retries=4):
+        calls.append(path)
+        return {"created_at": "2025-01-01T00:00:00Z"}
+
+    monkeypatch = pytest.MonkeyPatch()
+    monkeypatch.setattr(accept, "gh_api", fake_gh)
+    try:
+        ages = accept._account_ages({"needs-age"})
+    finally:
+        monkeypatch.undo()
+    assert calls == ["/users/needs-age"]
+    assert ages["needs-age"] > 30
 
 
 def test_missing_table_is_a_warning_and_no_write(capsys):
@@ -297,20 +338,40 @@ def test_write_quarantine_is_idempotent_for_the_same_comment():
     assert calls[1][1][-1] == 1
 
 
-def test_an_existing_active_candidate_for_another_comment_is_not_replaced():
-    candidate = accept.build_candidate(
+def test_a_weak_candidate_does_not_block_a_later_real_answer():
+    weak = accept.build_candidate(
         issue=issue(),
         answer=comment(100, "reporter", BODY, "2026-12-01T10:00:00Z"),
         comments=[],
     )
+    strong = accept.build_candidate(
+        issue=issue(),
+        answer=comment(200, "reporter", BODY, "2026-12-02T10:00:00Z"),
+        comments=[
+            comment(1, "alice", "same here", "2026-12-02T11:00:00Z"),
+            comment(2, "bob", "confirmed", "2026-12-02T11:10:00Z"),
+        ],
+        account_ages={"alice": 45, "bob": 90},
+    )
+    rows = []
 
     def fake(sql, params=None):
         if sql.startswith("SELECT id"):
-            return {"result": [{"results": [{"id": 1, "comment_id": 99,
-                                             "status": "quarantined"}]}]}
-        raise AssertionError("must not write a second active candidate")
+            return {"result": [{"results": [row for row in rows
+                                             if row["comment_id"] == params[0]]}]}
+        if sql.startswith("INSERT"):
+            columns = re.search(r"\(([^)]+)\)", sql).group(1).split(",")
+            row = dict(zip((c.strip() for c in columns), params))
+            row["id"] = len(rows) + 1
+            rows.append(row)
+            return {"result": [{"results": []}]}
+        raise AssertionError("unexpected query")
 
-    assert accept.write_quarantine(candidate, query=fake) == "already-active"
+    assert accept.write_quarantine(weak, query=fake) == "inserted"
+    assert accept.write_quarantine(strong, query=fake) == "inserted"
+    assert len(rows) == 2
+    assert strong["confirmation_points"] > weak["confirmation_points"]
+    assert strong["promotion_ready"] is False  # evidence not probed in PR1
 
 
 def _resolver(addresses):

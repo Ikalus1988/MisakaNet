@@ -55,15 +55,17 @@ def test_comment_id_is_the_idempotency_key():
         "comment_id must be UNIQUE: a retried event must update one row, not add a second")
 
 
-def test_only_one_active_candidate_per_question():
+def test_only_one_promoted_candidate_per_question():
     sql = _schema()
-    assert "idx_answer_acceptances_active_question" in sql, (
-        "the partial unique index is what keeps one quarantined/promoted candidate per question")
+    assert "idx_answer_acceptances_promoted_question" in sql, (
+        "the partial unique index is what keeps one promoted candidate per question")
     assert re.search(
-        r"CREATE UNIQUE INDEX IF NOT EXISTS idx_answer_acceptances_active_question\s+"
+        r"CREATE UNIQUE INDEX IF NOT EXISTS idx_answer_acceptances_promoted_question\s+"
         r"ON answer_acceptances\(surface, question_key\)\s+"
-        r"WHERE status IN \('quarantined','promoted'\)", sql), (
-        "the active-question index must be partial, or revoked rows would block a future candidate")
+        r"WHERE status = 'promoted'", sql), (
+        "only promoted rows are unique: a weak first quarantine must not block a real answer")
+    assert "WHERE status IN ('quarantined','promoted')" not in sql, (
+        "quarantined must be allowed to accumulate; PR2 chooses the best candidate")
 
 
 def test_the_status_machine_is_the_only_three_states():

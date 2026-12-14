@@ -150,11 +150,11 @@ CREATE INDEX IF NOT EXISTS idx_digest_questions_digest ON digest_questions(diges
 -- quarantine snapshot and its provenance live here so a future run can promote or revoke it
 -- without re-reading a thread that may have changed.
 --
--- `comment_id` is the idempotency key. `idx_answer_acceptances_active_question` permits at most
--- one active (quarantined or promoted) candidate per question while keeping revoked rows as an
--- audit trail. `confirmation_points` is the weighted score from #6686: TRUSTED=2, established
--- NONE=1, bot/new/author=0, cluster issue authors +1 each (max +2); >=2 is eligible, never a
--- three-reporter hard gate.
+-- `comment_id` is the idempotency key. `idx_answer_acceptances_promoted_question` permits at most
+-- one **promoted** candidate per question; quarantined candidates may accumulate, because a first
+-- weak reply must not permanently block a later real answer from entering the table. `confirmation_points`
+-- is the weighted score from #6686: TRUSTED=2, established NONE=1, bot/new/author=0, cluster issue
+-- authors +1 each (max +2); >=2 is eligible, never a three-reporter hard gate.
 CREATE TABLE IF NOT EXISTS answer_acceptances (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   surface TEXT NOT NULL CHECK (surface IN ('questions','digest_questions')),
@@ -190,9 +190,9 @@ CREATE TABLE IF NOT EXISTS answer_acceptances (
   created TEXT NOT NULL DEFAULT (datetime('now')),
   updated TEXT NOT NULL DEFAULT (datetime('now'))
 );
-CREATE UNIQUE INDEX IF NOT EXISTS idx_answer_acceptances_active_question
+CREATE UNIQUE INDEX IF NOT EXISTS idx_answer_acceptances_promoted_question
   ON answer_acceptances(surface, question_key)
-  WHERE status IN ('quarantined','promoted');
+  WHERE status = 'promoted';
 CREATE INDEX IF NOT EXISTS idx_answer_acceptances_status
   ON answer_acceptances(status, observation_until);
 
