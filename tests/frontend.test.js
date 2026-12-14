@@ -386,8 +386,13 @@ test('🧹 the new-question slot takes no slot from the two columns', async () =
 test('🧹 a new row prints four fields and not the rest of the payload', async () => {
   const els = await renderBoard(boardPayload());
   const html = els.get('question-board-new-list').innerHTML;
+  // The hrefs are compared whole, one attribute at a time. A substring search for a URL inside
+  // the markup would be the weaker assertion anyway: it passes when the URL appears as part of
+  // some other URL, and it is what CodeQL reads as an unsound check (alert #415).
+  const hrefs = Array.from(html.matchAll(/href="([^"]+)"/g)).map((match) => match[1]);
+  assert.deepEqual(hrefs, ['https://github.com/Ikalus1988/MisakaNet/issues/n1',
+                           'https://github.com/Ikalus1988/MisakaNet/issues/n2']);
   assert.ok(html.includes('Brand new question'));
-  assert.ok(html.includes('https://github.com/Ikalus1988/MisakaNet/issues/n1'));
   assert.ok(!html.includes('last_seen'));
   assert.ok(!html.includes('bounty'));
   assert.ok(!html.includes('6511'), 'the bounty issue must not reach the page');
