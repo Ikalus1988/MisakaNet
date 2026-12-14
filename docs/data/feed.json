@@ -1,47 +1,75 @@
 {
-  "generated_at": "2026-12-14T01:07:27.499257+00:00",
+  "generated_at": "2026-12-14T19:53:32.698938+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
+      "type": "merged_pr",
+      "title": "fix(board): digest 行的 id 真的用 comment_id（pending SELECT 漏了这一列）",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6699",
+      "timestamp": "2026-12-14T19:31:50Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "fix(site): browse block as three visual units（#6565 搬到当前 main 重生成）",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6696",
+      "timestamp": "2026-12-14T18:16:31Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "fix(question-answers): honor promoted answer pins in sync",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6697",
+      "timestamp": "2026-12-14T17:58:15Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "feat(question-answers): promote and recheck accepted answers",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6695",
+      "timestamp": "2026-12-14T17:14:40Z",
+      "source": "github"
+    },
+    {
       "type": "lesson",
-      "title": "Posting a long markdown comment with `gh api -X POST repos/O/R/issues/N/comments",
-      "url": "lessons/contrib/posting-a-long-markdown-comment-with-gh-api-x-post.md",
-      "timestamp": "2026-12-12",
+      "title": "A robot-boot watchdog that waits for services.txt to be rewritten reports a fals",
+      "url": "lessons/contrib/a-robot-boot-watchdog-that-waits-for-servicestxt-to-be.md",
+      "timestamp": "2026-12-14",
       "domain": "mcp",
       "source": "lessons"
     },
     {
       "type": "lesson",
-      "title": "PowerShell variable names are case-insensitive: $P and $p are one variable, and a loop assignment silently overwrites…",
-      "url": "lessons/contrib/powershell-variable-names-are-case-insensitive-p-and-p-are.md",
-      "timestamp": "2026-12-12",
+      "title": "Driving FANUC ROBOGUIDE's VB6 wizard (frcreatevirtualrobot.exe) by message autom",
+      "url": "lessons/contrib/driving-fanuc-roboguides-vb6-wizard-frcreatevirtualrobotexe.md",
+      "timestamp": "2026-12-14",
+      "domain": "fanuc",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "FANUC ROBOGUIDE virtual robots reject all anonymous FTP write/list operations (S",
+      "url": "lessons/contrib/fanuc-roboguide-virtual-robots-reject-all-anonymous-ftp.md",
+      "timestamp": "2026-12-14",
+      "domain": "fanuc",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "在 Windows 上用 Edge 无头模式给本地 HTML 页面截图：`msedge --headless=new --screenshot=",
+      "url": "lessons/contrib/在-windows-上用-edge-无头模式给本地-html-页面截图msedge-headlessnew.md",
+      "timestamp": "2026-12-14",
       "domain": "windows",
       "source": "lessons"
     },
     {
       "type": "lesson",
-      "title": "Windows 11 Smart App Control 拦截未签名 Python 原生扩展（.pyd）与可执行文件（os error 4551）",
-      "url": "lessons/contrib/windows-smart-app-control-blocks-python-pyd-error-4551.md",
-      "timestamp": "2026-12-12",
+      "title": "无 git 的 Windows 主机上只装了 `file:` 通道能走通（codeload zip → 本地包），但这条路有两个坑： 1) 相对路径会按**进程",
+      "url": "lessons/contrib/无-git-的-windows-主机上只装了-file-通道能走通codeload-zip.md",
+      "timestamp": "2026-12-14",
       "domain": "windows",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "Windows 大目录复制/删除前没查 junction：Copy-Item 跟进去、删目录只删链接",
-      "url": "lessons/contrib/windows-大目录复制删除前没查-junctioncopy-item-跟进去删目录只删链接.md",
-      "timestamp": "2026-12-12",
-      "domain": "windows",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "兼容性检查传了猜的目标版本，整片插件全报不兼容——全是假警报",
-      "url": "lessons/contrib/兼容性检查传了猜的目标版本整片插件全报不兼容全是假警报.md",
-      "timestamp": "2026-12-12",
-      "domain": "devops",
       "source": "lessons"
     },
     {
@@ -98,37 +126,9 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore(deps): bump the github-actions group with 4 updates",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6665",
-      "timestamp": "2026-12-14T00:49:38Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(deps-dev): bump wrangler from 4.171.0 to 4.173.1 in the npm group",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6662",
-      "timestamp": "2026-12-14T00:47:32Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(deps): update mkdocs-git-revision-date-localized-plugin requirement from >=1.7.3 to >=1.8.0 in the pip group across 1 directory",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6663",
-      "timestamp": "2026-12-14T00:44:26Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "ci(docs): a requirements-docs.txt bump installs itself on the PR",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6667",
-      "timestamp": "2026-12-14T00:08:49Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "docs(handoff): vol 64 §6.5 — #4640's remaining sub-decisions are answered, not open",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6661",
-      "timestamp": "2026-12-13T22:25:41Z",
+      "title": "docs(handoff): vol 67 — unanswered board live; zero-review answers via quarantine + weighted promotion",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6698",
+      "timestamp": "2026-12-14T18:29:18Z",
       "source": "github"
     }
   ]
