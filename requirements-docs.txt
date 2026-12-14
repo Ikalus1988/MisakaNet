@@ -3,3 +3,4 @@ mkdocs-material>=9.8.2
 mkdocs-git-revision-date-localized-plugin>=1.7.3
 mkdocs-git-committers-plugin-2>=2.5.0
 pymdown-extensions>=13.1.2
+# probe (#6666): this file is installed only by .github/workflows/docs.yml; touching it alone must run that job on a PR.
