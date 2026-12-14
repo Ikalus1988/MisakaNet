@@ -465,6 +465,152 @@ test('the payload declares the privacy contract', () => {
   }
 });
 
+// ── the new-question slot (#6686, 2026-12-15) ────────────────────────────────
+// 24 old single questions: the tail is full, so a *new* row cannot appear in it. That is the
+// production shape (218 tail candidates for 20 slots) and the only state in which the new slot has
+// anything to do — with a half-empty tail every row is already visible there.
+function denseTail({ count = 24, prefix = 500 } = {}) {
+  const pendingIssues = [];
+  const openIssues = [];
+  for (let index = 0; index < count; index += 1) {
+    const day = String(1 + (index % 28)).padStart(2, '0');
+    pendingIssues.push(pendingRow(prefix + index, {
+      created: `2026-09-${day} 00:00:00`, updated: `2026-09-${day} 00:00:00`,
+    }));
+    openIssues.push(openIssue(prefix + index, `[Question] old widget ${index} will not start`));
+  }
+  return { pendingIssues, openIssues };
+}
+
+
+test('three pending digest questions fill the slot with the two newest', () => {
+  // The reason this slot exists: `tail` scores by waiting time, so these three never win a tail slot
+  // while the tail is full — which it is on production data.
+  const result = board({
+    ...denseTail(),
+    digestRows: [
+      digestRow('digest question old', { comment: 900, created: '2026-12-01 00:00:00' }),
+      digestRow('digest question newest', { comment: 902, created: '2026-12-14 00:00:00' }),
+      digestRow('digest question middle', { comment: 901, created: '2026-12-10 00:00:00' }),
+    ],
+  });
+  assert.deepEqual(result.new_questions.map((row) => row.id), ['d-902', 'd-901']);
+  assert.equal(result.counts.shown_new, 2);
+  assert.equal(result.counts.pending_digest, 3);
+  assert.equal(result.tail.length, 20);
+  assert.equal(result.tail.some((row) => row.kind === 'digest'), false,
+    'the three digest rows are not in the tail, so the new slot is not a duplicate of it');
+});
+
+test('when the digest population is short the slot is filled from the newest unshown issues', () => {
+  // 22 issue rows: the tail keeps its 20 oldest, so the two newest are exactly what the tail cannot
+  // show — and one digest row takes the first new slot.
+  const pendingIssues = [];
+  const openIssues = [];
+  for (let index = 0; index < 22; index += 1) {
+    const day = String(1 + index).padStart(2, '0');
+    pendingIssues.push(pendingRow(200 + index, {
+      created: `2026-10-${day} 00:00:00`, updated: `2026-10-${day} 00:00:00`,
+    }));
+    openIssues.push(openIssue(200 + index, `[Question] widget ${index} will not start`));
+  }
+  const result = board({
+    pendingIssues,
+    openIssues,
+    digestRows: [digestRow('a digest question', { created: '2026-12-14 00:00:00' })],
+  });
+  assert.equal(result.tail.length, 20, 'the new slot must not take a tail slot away');
+  assert.equal(result.counts.shown_tail, 20);
+  assert.equal(result.new_questions.length, 2);
+  assert.equal(result.new_questions[0].kind, 'digest');
+  assert.equal(result.new_questions[1].id, 'c-221', 'the newest issue row the tail cap left out');
+  const tailIds = new Set(result.tail.map((row) => row.id));
+  assert.equal(new Set([...result.new_questions.map((row) => row.id), ...tailIds]).size,
+    result.new_questions.length + tailIds.size, 'no row may appear twice');
+});
+
+test('a row already shown in hot or tail is never repeated in the new slot', () => {
+  const shared = '[Question] sonarr rescan series id fails';
+  const result = board({
+    pendingIssues: [pendingRow(1, { created: '2026-11-01 00:00:00' }),
+      pendingRow(2, { created: '2026-11-02 00:00:00' })],
+    openIssues: [openIssue(1, shared), openIssue(2, shared)],
+    bountyIssues: [bountyIssue(7001, 1, [1, 2])],
+    // A very old digest row lands in the tail; the new slot must not re-list it.
+    digestRows: [digestRow('an old digest question', { created: '2026-01-01 00:00:00' })],
+  });
+  assert.equal(result.hot.length, 1);
+  const shown = new Set([...result.hot, ...result.tail].map((row) => row.id));
+  const digestId = result.tail.find((row) => row.kind === 'digest')?.id;
+  if (digestId) assert.equal(result.new_questions.some((row) => row.id === digestId), false);
+  for (const row of result.new_questions) assert.equal(shown.has(row.id), false);
+});
+
+test('a cluster member is not offered as a separate new question', () => {
+  const result = board({
+    pendingIssues: [pendingRow(11), pendingRow(12)],
+    openIssues: [openIssue(11, '[Question] a'), openIssue(12, '[Question] a')],
+    bountyIssues: [bountyIssue(7011, 11, [11, 12])],
+  });
+  assert.equal(result.hot.length, 1);
+  assert.deepEqual(result.new_questions, []);
+});
+
+test('no digest rows and nothing new left over means an empty slot, not a padded one', () => {
+  const result = board({
+    pendingIssues: [pendingRow(21)],
+    openIssues: [openIssue(21, '[Question] the only one')],
+  });
+  assert.deepEqual(result.new_questions, []);
+  assert.equal(result.counts.shown_new, 0);
+  assert.equal(result.tail.length, 1, 'the question is shown in the tail instead');
+});
+
+test('a withheld digest row is not offered in the new slot either', () => {
+  const token = 'ghp_' + 'y'.repeat(36);
+  const result = board({
+    ...denseTail(),
+    digestRows: [digestRow(`token ${token}`, { created: '2026-12-14 00:00:00' }),
+      digestRow('a clean question', { comment: 902, created: '2026-12-13 00:00:00' })],
+  });
+  const ids = result.new_questions.map((row) => row.id);
+  assert.equal(ids[0], 'd-902', 'the clean digest row keeps the digest priority');
+  assert.equal(ids.includes('d-901'), false, 'the withheld row is not a candidate');
+  assert.equal(ids.length, 2, 'a withheld digest row leaves the slot to be filled elsewhere');
+  assert.equal(result.counts.withheld_redacted, 1, 'the withheld row is counted once, not twice');
+  assert.equal(JSON.stringify(result).includes(token), false);
+});
+
+test('new rows carry the same whitelisted fields and no problem text', () => {
+  const dense = denseTail();
+  const result = board({
+    pendingIssues: [...dense.pendingIssues, pendingRow(31, { created: '2026-12-14 00:00:00' })],
+    openIssues: [...dense.openIssues, openIssue(31, '[Question] an issue question about widgets')],
+    digestRows: [digestRow('a digest question about widgets', { created: '2026-12-14 00:00:00' })],
+  });
+  const rows = result.new_questions;
+  assert.equal(rows.length, 2);
+  for (const row of rows) {
+    assert.deepEqual(Object.keys(row).sort(), ROW_KEYS, JSON.stringify(row));
+  }
+  assert.equal(JSON.stringify(result).includes('"problem"'), false);
+  assert.equal(result.new_questions.every((row) => row.count === 1), true);
+});
+
+test('the 502 body has the new slot as an empty list, not a missing key', async () => {
+  const env = { REGISTER_TOKEN: TOKEN };
+  const stub = stubGithub();
+  try {
+    const response = await handleQuestionBoard(env);
+    assert.equal(response.status, 502);
+    const body = await response.json();
+    assert.deepEqual(body.new_questions, []);
+    assert.equal(body.counts.shown_new, 0);
+  } finally {
+    stub.restore();
+  }
+});
+
 // ── the handler: cache, stale, degraded, 502 ─────────────────────────────────
 
 test('a fresh cache is served without touching GitHub or D1', async () => {
