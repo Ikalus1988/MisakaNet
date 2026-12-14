@@ -1,23 +1,9 @@
 {
-  "generated_at": "2026-12-13T20:43:38.985928+00:00",
+  "generated_at": "2026-12-14T01:07:27.499257+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
-    {
-      "type": "merged_pr",
-      "title": "fix(ci): a `skipped` Auto-Merge run must not wake the lesson regeneration",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6652",
-      "timestamp": "2026-12-13T20:01:46Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "feat(intake): a digest question can be answered, and the answer reaches search (#6390 stage 3)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6649",
-      "timestamp": "2026-12-13T19:42:57Z",
-      "source": "github"
-    },
     {
       "type": "lesson",
       "title": "Posting a long markdown comment with `gh api -X POST repos/O/R/issues/N/comments",
@@ -112,23 +98,37 @@
     },
     {
       "type": "merged_pr",
-      "title": "docs(lessons): add Windows Smart App Control Python pyd Error 4551 lesson (#4415)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6640",
-      "timestamp": "2026-12-13T20:43:24Z",
+      "title": "chore(deps): bump the github-actions group with 4 updates",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6665",
+      "timestamp": "2026-12-14T00:49:38Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "docs(handoff): vol 64 §6 — the guard is on main and the workflow is active again",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6654",
-      "timestamp": "2026-12-13T20:27:46Z",
+      "title": "chore(deps-dev): bump wrangler from 4.171.0 to 4.173.1 in the npm group",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6662",
+      "timestamp": "2026-12-14T00:47:32Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "docs(handoff): vol 64 — a skipped run still wakes the next push",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6653",
-      "timestamp": "2026-12-13T19:38:52Z",
+      "title": "chore(deps): update mkdocs-git-revision-date-localized-plugin requirement from >=1.7.3 to >=1.8.0 in the pip group across 1 directory",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6663",
+      "timestamp": "2026-12-14T00:44:26Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "ci(docs): a requirements-docs.txt bump installs itself on the PR",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6667",
+      "timestamp": "2026-12-14T00:08:49Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "docs(handoff): vol 64 §6.5 — #4640's remaining sub-decisions are answered, not open",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6661",
+      "timestamp": "2026-12-13T22:25:41Z",
       "source": "github"
     }
   ]
