@@ -8,12 +8,20 @@ on:
       - 'docs/**'
       - 'mkdocs.yml'
       - '.github/workflows/docs.yml'
+      # A bump to this file is installed by the step below (`pip install -r
+      # requirements-docs.txt`) and by nothing else in this repository: without the path, a
+      # Dependabot PR that changes only the pin runs **no** job that installs it and comes back
+      # green having proven only that nothing else broke (#6666, #6663). The first real install
+      # would otherwise be the next push that happens to touch `docs/**`.
+      - 'requirements-docs.txt'
   pull_request:
     branches:
       - main
     paths:
       - 'docs/**'
       - 'mkdocs.yml'
+      # Same reason on the pull-request side: the PR is where the pin has to be proven installable.
+      - 'requirements-docs.txt'
 
 permissions:
   contents: write
