@@ -39429,6 +39429,36 @@
     "contributor": ""
   },
   {
+    "id": "在-windows-上用-edge-无头模式给本地-html-页面截图msedge-headlessnew",
+    "title": "在 Windows 上用 Edge 无头模式给本地 HTML 页面截图：`msedge --headless=new --screenshot=",
+    "domain": "windows",
+    "tags": [
+      "windows",
+      "edge",
+      "html"
+    ],
+    "summary": "**Problem**",
+    "preview": "## Problem\n\n**Problem**\n在 Windows 上用 Edge 无头模式给本地 HTML 页面截图：`msedge --headless=new --screenshot=out.png --window-size=... file:///...` 静默退出、不生成任何文件且无报错；同一页面改用经典 `--headless` 加 `--virtual-time-budget` 参数即可正常出图。\n\n## Root Cause\n\n`--headless=new` 在该 Edge 版本下 --screenshot 一次性模式不可靠：进程立即退出、不落盘、无错误输出；经典 headless 的 screenshot 流程配合 `--virtual-time-budget` 可等待页面 JS 渲染完成后再截图。\n\n## Fix\n\nWindows 上 Edge/Chromium 系统一用：`msedge --headless --disable-gpu --hide-scrollbars --virtual-time-budget=8000 --screenshot=<out.png> --window-size=<w,h> <url>`；截图后必须检查输出文件是否存在及大小（Test-Path / stat），不要信任退出码。\n\n## Verification\n\n同一 JS 渲染的单文件 HTML 仪表盘（约 270KB）实测：`--headless=new` 连续两次均无输出文件；改经典 `--headless` + `--virtual-time-budget=8000` 一次出图（约 180~200KB PNG），预览可见完整表格与图表内容。\n\n--headless=new 截图后输出文件不存在为失败；经典 --headless + virtual-time-budget 出图且预览可见完整页面内容为通过。",
+    "summary_plain": "**Problem** 在 Windows 上用 Edge 无头模式给本地 HTML 页面截图：`msedge --headless=new --screenshot=out.png --window-size=...",
+    "trigger": "Edge headless --headless=new --screenshot 不生成文件 无报错",
+    "verify": "同一 JS 渲染的单文件 HTML 仪表盘（约 270KB）实测：`--headless=new` 连续两次均无输出文件；改经典 `--headless` + `--virtual-time-budget=8000` 一次出图（约 180~200KB PNG），预览可见完整表格与图表内容。 --headless=new 截图后输出文件不存在为失败；经典 --headless +…",
+    "url": "lessons/contrib/在-windows-上用-edge-无头模式给本地-html-页面截图msedge-headlessnew.md",
+    "created": "2026-12-14",
+    "updated": "2026-12-14",
+    "triggers": null,
+    "validity_period_days": 365,
+    "environment_version": "",
+    "confidence": 0.5,
+    "status": "published",
+    "evidence_refs": [],
+    "supersedes": "",
+    "verified": true,
+    "evidence_level": "E1",
+    "evidence_source": "frontmatter",
+    "trust_score": 0.387,
+    "contributor": ""
+  },
+  {
     "id": "在沙箱化环境无文件系统进程级自由权限做-threejs",
     "title": "在受限权限环境做 Three.js 场景的离屏截图验证时，--screenshot 一次性模式只输出黑屏或背景色：WebGL 合成发",
     "domain": "windows",

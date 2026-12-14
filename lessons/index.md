@@ -1220,6 +1220,7 @@
 - [同画布尺寸的角色动画包，脚底落点仍需逐包实测](contrib/同画布尺寸的角色动画包脚底落点仍需逐包实测.md) | automation | "spritesheet", "alpha", "anchor", "asset-pipeline" | intake-6074
 - [在 DSH（DeepSeek Harness）桌面版正在运行时，从该会话内执行应用自带 CLI `dsh plugin --profile desktop ad](contrib/在-dshdeepseek-harness桌面版正在运行时从该会话内执行应用自带-cli-dsh-plugin.md) | dsh | "dsh", "deepseek", "harness" | intake-6502
 - [在 Windows Git Bash/MSYS（C locale）下运行含中文正则的 bash 文本管线时全面失效：1) awk 里 `!/❌/` 这种含单个非](contrib/在-windows-git-bashmsysc-locale下运行含中文正则的-bash-文本管线时全面失效1.md) | development | "command", "jq", "windows" | intake-6386
+- [在 Windows 上用 Edge 无头模式给本地 HTML 页面截图：`msedge --headless=new --screenshot=](contrib/在-windows-上用-edge-无头模式给本地-html-页面截图msedge-headlessnew.md) | windows | "windows", "edge", "html" | intake-6685
 - [在受限权限环境做 Three.js 场景的离屏截图验证时，--screenshot 一次性模式只输出黑屏或背景色：WebGL 合成发](contrib/在沙箱化环境无文件系统进程级自由权限做-threejs.md) | windows | "three", "js", "screenshot" | intake-6080
 - [备份文件放进被体检的目录，健康检查把它判成安装残骸](contrib/备份文件放进被体检的目录健康检查把它判成安装残骸.md) | devops | "dsh", "plugin-manager", "backup", "residue" | intake-6619
 - [多 agent 会话协同里，监工/主会话给工作会话派活时顺手授权了一个外发协作写动作（关闭既有 PR），工作会话执行时被权限系统**策略性拒绝*](contrib/多-agent.md) | mcp | "agent", "pr" | intake-6147
