@@ -2,7 +2,7 @@
 
 > 审计 2026-09-05（T2.3）：`.github/workflows/` 当时共 **53 个** workflow，本页为其完整
 > 索引，之后新增的门禁按同一格式补录（最近一次：`indexnow.yml`，2026-11-15；
-> 目录现为 94 个文件，`tests/test_workflow_inventory.py` 会使本页与目录逐条对齐）。
+> 目录现为 98 个文件，`tests/test_workflow_inventory.py` 会使本页与目录逐条对齐）。
 > 触发条件建议以各
 > workflow 文件内的 `on:` 为准；分类是维护性归类，非强制。
 >
@@ -44,7 +44,7 @@
 | `dco-context-watch.yml` | DCO Missing Context Watch（监控：head commit 上**根本没有** `DCO / Signed-off-by` check run 的开放 PR 超过 1 小时 → 摘要 + 注解 + 一个跟踪 issue。**不再补发**——补发路径已失效：dispatch 出来的 job 的 check run 落在 dispatch 的 ref 上，补不到 PR 的 head）| 定时, 手动, run后+types | `17,47 * * * *` —— 旧的 `reconcile-dco.yml` 是「每 30 分钟补发一次」，实测它 8–22 小时才跑一次且会整段丢窗口，而且它补的是症状不是根因；现在它只负责**看见**缺报 |
 | `shadow-branch.yml` | Shadow Branch - External Agent Isolation | PR |  |
 
-## 数据/索引（29）
+## 数据/索引（30）
 
 | workflow | 用途 | 触发 | 定时 |
 |---|---|---|---|
@@ -72,6 +72,7 @@
 | `cf-diagnostics.yml` | CF diagnostics（只读运维视图：#2126 的 504/522 归因 + 区级 route 表与 KV namespace 清单 + D1 Time Travel 资格与 bookmark + durable store 健康）| 手动 |  |
 | `guarded-repository.yml` | Guarded Repository（仓库守卫巡检）| push, 定时, 手动 | `0 7 * * 1` |
 | `sync-question-answers.yml` | Sync Question Answers | 定时, 手动 | `20 7 * * *` |
+| `auto-accept-answers.yml` | Auto-accept answer quarantine（#6686 B 的 PR1：问题 issue 下的非 bot 评论按**加权确认**评分后只进 `answer_acceptances` 隔离区；TRUSTED=2、30 天以上 NONE=1、bot/新号/答案作者=0，同簇 issue 作者最多 +2，≥2 分才是将来的晋升门槛；本 PR 不写 `questions.answer`、不贴 `answered`。证据 URL 先记录不探测，晋升/下架留给 PR2；表由 `sync-d1.yml`/`apply-d1-schema.yml` 创建，缺失时脚本只打 `::warning::` 并 exit 0。GitHub 权限只读；D1 写入走 `automation`）| issue_comment, 定时, 手动 | `17 8 * * *` |
 | `question-autopilot.yml` | Question Autopilot（**digest 的人口是 D1 `pending` 行**，不是 open 列表 —— 关闭一条问题不会把它从清单里删掉，这正是 12-08 决定「先关 251 条」之前必须先改的东西；聚类直接用 `consolidate_question_clusters` 的 title 版，不再自己定义第二套；逐条 open `[Question]`：用**生产检索**判定「语料是否已覆盖」，把同一问题的多条聚簇，刷一条 digest；**只分级、只报告，从不写答复、从不打 `answered`、从不关单** —— `answered` 是「把文本送进 FAQ」的开关，必须来自真正踩过的人；且**作者必须有写权限**（2026-12-08 起与 `close_settled_intakes` 同一判据），否则标签会被 `--unlabel` 清掉。**默认就写**（回执 + 每簇一条 `[Bounty]` 任务 + digest；`post: false` 才是演练）——因为"没人看的报告"就是要清掉的那个积压本身。每次写入都幂等：回执按内容哈希、任务按锚点标记、digest 原地更新）| 定时, 手动 | `40 6 * * *` |
 | `consolidate-question-clusters.yml` | Consolidate Question Clusters（把**同一个问题**的几条未答 `question` 合成一条：最老的那条当锚点、其余关闭并指向它。聚类只按**标题**、直接复用 `question_autopilot` 的 `tokens/distinctive/cluster` —— 实测按正文签名会在同一门槛下把 Proxmox LXC、qBittorrent recheck、`pct exec` 超时混成一簇，而标题在 2026-12-08 的 307 条未答问题里给出 33 簇、46 条可合并。`answered`/`keep`/`decision`/`needs-human-review`/`bounty` 等一律不碰；**手动触发、默认 dry run**，因为无人值守关 46 条正是本仓反复写事故复盘的那种自动化）| 定时, 手动 | `50 5,17 * * *` —— 每天两次（05:50 / 17:50 UTC，避开整点与 00:00 数据同步 / 00:12 heartbeat / 06:40 autopilot）。每次 `--limit 20` 封顶；**每轮重写 digest 上同一条滚动评论**（关了什么、指向哪、池子多大），关空也记一笔——这样「跑了但没事」和「不跑了」分得开 |
 | `update-badges.yml` | Update Badge Counts | push, 定时, 手动 | `23 3 * * 1` |

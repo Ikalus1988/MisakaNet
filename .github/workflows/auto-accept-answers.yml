@@ -1,0 +1,99 @@
+name: Auto-accept answer quarantine
+
+# B (#6686): a non-maintainer answer enters **quarantine** here; it never reaches
+# `questions.answer`, FAQ, search, or `me_inbox` content in this PR.
+#
+# The table this job writes is created by `sync-d1.yml` (a lessons push or the daily 03:00Z run) or
+# by the manual `apply-d1-schema.yml`, not by merging `schema.sql`. `auto_accept_answers.py` checks
+# `sqlite_master` before writing; when the table is not there it prints one warning and exits 0,
+# so an `issue_comment` run during that ordering gap is not a red job every day.
+#
+# Permissions are read-only on GitHub on purpose:
+#   * no `issues: write` means no label, no comment, no review mutation;
+#   * `test_workflow_author_association.py` only governs `issue_comment` workflows that hold a
+#     write scope or a model key, so this job does not weaken that gate;
+#   * the only write is D1, through the `automation` environment's existing D1 token.
+#
+# Confirmation source: comments, not reactions. A comment carries `author_association`, text and
+# `created_at`; a reaction carries none of those, and GitHub Actions has no `reaction` event.
+
+on:
+  issue_comment:
+    types: [created, edited]
+  schedule:
+    - cron: '17 8 * * *'  # daily catch-up; the comment event is the fast path
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: "Question issue number (empty = run a bounded scan)"
+        required: false
+        type: string
+      comment_id:
+        description: "Answer comment id (empty = newest candidate)"
+        required: false
+        type: string
+      apply:
+        description: "Write quarantine rows (false = report only)"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  issues: read
+
+concurrency:
+  # One run per issue; `all` for the daily scan. A dispatch for one issue must not cancel the scan
+  # or another issue's quarantine run.
+  group: auto-accept-answers-${{ github.event.issue.number || inputs.issue || 'all' }}
+  cancel-in-progress: false
+
+jobs:
+  quarantine:
+    # The event still creates a run for every comment, so the job guard is what keeps this to
+    # question issues. The script independently re-checks the body's `Kind: question`; on a
+    # digest thread it exits without writing (digest binding is deliberately out of PR1).
+    if: >-
+      github.event_name != 'issue_comment' ||
+      contains(github.event.issue.labels.*.name, 'question')
+    environment: automation
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: 6b92325b505f2b76aec49e9fe4195d31
+      ISSUE: ${{ github.event.issue.number || inputs.issue }}
+      COMMENT_ID: ${{ github.event.comment.id || inputs.comment_id }}
+      EVENT_NAME: ${{ github.event_name }}
+      APPLY_INPUT: ${{ inputs.apply }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
+        with:
+          python-version: "3.12"
+
+      - name: Quarantine the candidate answer
+        run: |
+          set -euo pipefail
+          # issue_comment/schedule always write quarantine rows; a manual dispatch can turn that
+          # off. A boolean dispatch input is serialized as the string "false", so it must be
+          # compared, never used as an expression's truthy operand (an `&&` chain would turn a
+          # deliberate false into its `||` fallback).
+          if [ "${EVENT_NAME:-}" = "workflow_dispatch" ]; then
+            if [ "${APPLY_INPUT:-false}" = "true" ]; then apply_flag="--apply"; else apply_flag=""; fi
+          else
+            apply_flag="--apply"
+          fi
+          if [ -n "${ISSUE:-}" ]; then
+            if [ -n "${COMMENT_ID:-}" ]; then
+              python3 scripts/auto_accept_answers.py --issue "$ISSUE" \
+                --comment-id "$COMMENT_ID" $apply_flag
+            else
+              python3 scripts/auto_accept_answers.py --issue "$ISSUE" $apply_flag
+            fi
+          else
+            python3 scripts/auto_accept_answers.py --scan --limit 20 $apply_flag
+          fi
