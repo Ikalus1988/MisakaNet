@@ -409,6 +409,7 @@ def test_ssrf_accepts_a_public_address():
 def test_evidence_probe_marks_404_dead_and_timeout_unknown():
     class Response:
         status = 200
+        peer_ip = "8.8.8.8"
 
         def geturl(self):
             return "https://example.com/log"

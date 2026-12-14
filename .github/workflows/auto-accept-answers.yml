@@ -1,7 +1,10 @@
 name: Auto-accept answer quarantine
 
-# B (#6686): a non-maintainer answer enters **quarantine** here; it never reaches
-# `questions.answer`, FAQ, search, or `me_inbox` content in this PR.
+# B (#6686): an answer enters **quarantine** on a comment event, and the daily schedule promotes
+# the best eligible candidate or demotes a failed one. An `issue_comment` run never promotes: a
+# reply on a young thread must not bypass the 72h observation window. Promotion only writes the
+# existing `questions` row; it never synthesizes a problem, adds the `answered` label, or touches
+# digest questions.
 #
 # The table this job writes is created by `sync-d1.yml` (a lessons push or the daily 03:00Z run) or
 # by the manual `apply-d1-schema.yml`, not by merging `schema.sql`. `auto_accept_answers.py` checks
@@ -97,3 +100,13 @@ jobs:
           else
             python3 scripts/auto_accept_answers.py --scan --limit 20 $apply_flag
           fi
+
+      # Promotion/demotion is **schedule-only**. An issue_comment run must never promote: someone
+      # replying on a young thread would bypass the 72h observation window. The quarantine step
+      # above still runs on the comment event; this step is the daily recomputation from current
+      # thread state, not from the quarantine snapshot.
+      - name: Promote and recheck answers (schedule only)
+        if: github.event_name == 'schedule'
+        run: |
+          set -euo pipefail
+          python3 scripts/auto_accept_answers.py --promote --recheck --apply
