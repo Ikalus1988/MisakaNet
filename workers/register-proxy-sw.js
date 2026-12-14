@@ -8963,8 +8963,16 @@ async function handleUnsolvedMap(env) {
 // (`github_auth`, `github_http`, `d1_read`, …) and the token only ever goes into a request header.
 // ═══════════════════════════════════════════════════════════════════════════
 
-const QUESTION_BOARD_CACHE_KEY = "question_board:v1";
-const QUESTION_BOARD_LAST_KEY = "question_board:last:v1";
+// The version suffix is the cache's upgrade path, and it is load-bearing rather than cosmetic: the
+// stored payload is a *shape*, and a deployment that adds a field cannot patch a row already in the
+// store. `v2` is that bump — the `v1` row was written before `new_questions` existed, and the
+// durable store's expiry cannot retire it on schedule today (#6705: `expires_at > datetime('now')`
+// is a text comparison, so an ISO `expires_at` reads as "not expired" until UTC midnight and the
+// homepage would keep rendering the pre-`new_questions` board for hours after the deploy).
+// Bump **both** keys together: invalidating the fresh copy while the 7-day stale copy still holds the
+// old shape is a fallback that silently serves a payload the current code no longer produces.
+const QUESTION_BOARD_CACHE_KEY = "question_board:v2";
+const QUESTION_BOARD_LAST_KEY = "question_board:last:v2";
 // A rebuild costs six GitHub calls. Without this key, a burst of homepage loads during an outage
 // would each pay them — the cache is empty precisely when the traffic arrives.
 const QUESTION_BOARD_FAIL_KEY = "question_board:fail:v1";
