@@ -496,11 +496,62 @@ def upsert_pending(issue: dict) -> bool:
     return False
 
 
+def promoted_pin(issue_number: int, query=None) -> dict | None:
+    """The promoted acceptance pin for one question, or None.
+
+    This is the only read of the new table in the delivery path. A deployment that has not applied
+    `answer_acceptances` yet must behave exactly as before, so an unreadable table is a logged
+    fallback to the positional extractor, not an exception that stops the sync.
+    """
+    query = query or d1_query
+    try:
+        rows = _d1_rows(query(
+            "SELECT comment_id, answer_snapshot, answer_created_at FROM answer_acceptances "
+            "WHERE surface='questions' AND question_key=?1 AND status='promoted' LIMIT 1",
+            [str(issue_number)]))
+    except Exception as exc:
+        print(f"! #{issue_number}: answer_acceptances pin unavailable ({exc}); "
+              "falling back to extract_answer", file=sys.stderr)
+        return None
+    return rows[0] if rows else None
+
+
+def current_answer_pin(issue_number: int, query=None) -> object | None:
+    query = query or d1_query
+    rows = _d1_rows(query(
+        "SELECT answer_comment_id FROM questions WHERE issue_number=?1 LIMIT 1",
+        [issue_number]))
+    return rows[0].get("answer_comment_id") if rows else None
+
+
 def upsert_answered(issue: dict) -> bool:
     body = issue.get("body") or ""
     kind, problem, error = parse_kind_and_problem(body)
     dedup = fnv1a_hex(f"{kind}:{problem}:".strip())
-    answer, answered_at, comment_id = extract_answer(fetch_issue_comments(issue["number"]))
+    comments = fetch_issue_comments(issue["number"])
+    pin = promoted_pin(issue["number"])
+    if pin:
+        current = current_answer_pin(issue["number"])
+        if current not in (None, "") and str(current) != str(pin.get("comment_id")):
+            # A manual answer replaced the pin after promotion. The sync must not undo that edit.
+            print(f"#{issue['number']}: kept existing answer_comment_id {current} over promoted "
+                  f"pin {pin.get('comment_id')}", file=sys.stderr)
+            return False
+        if not any(c.get("id") == pin.get("comment_id") for c in comments):
+            # The pin comment is gone. Keeping the current row is safer than writing a snapshot
+            # back over an answer a human may have changed; the audit row remains in D1.
+            print(f"#{issue['number']}: promoted pin comment {pin.get('comment_id')} is missing; "
+                  "leaving the current answer unchanged", file=sys.stderr)
+            return False
+        answer = str(pin.get("answer_snapshot") or "")
+        answered_at = str(pin.get("answer_created_at") or "")
+        comment_id = pin.get("comment_id")
+        if not answer:
+            print(f"#{issue['number']}: promoted pin has no snapshot; leaving the current answer "
+                  "unchanged", file=sys.stderr)
+            return False
+    else:
+        answer, answered_at, comment_id = extract_answer(comments)
     if not answer:
         return False
     issue_url = issue.get("html_url") or ""
@@ -521,7 +572,13 @@ def upsert_answered(issue: dict) -> bool:
 
 
 def upsert_digest_answer(dedup8: str, digest_issue: int, question: dict, answer: dict) -> str:
-    """Store one paired digest answer. Returns what happened, as a word the report can count.
+    """Store one paired digest answer.
+
+    Digest v1 deliberately does not read `answer_acceptances`: a promoted pin is per-issue only,
+    and the digest reader keeps its marker/pairing rule. A future digest pin must be added here,
+    not inferred from the issue path.
+
+    Returns what happened, as a word the report can count.
 
     * ``inserted`` — the question comment exists but the D1 row the worker wrote at submit time did
       not (a D1 miss, a row deleted, or a digest filed by an older worker). Everything needed is in
