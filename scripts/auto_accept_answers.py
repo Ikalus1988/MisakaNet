@@ -14,12 +14,17 @@ weighted signal:
 Two points are enough. A single trusted confirmation, or two independent established `NONE`
 accounts, promotes a singleton.
 
-PR1 scope
----------
-This file only **quarantines**. It never writes `questions.answer`, never adds the `answered`
-label, and never calls a promotion path. `PROMOTION_CONNECTED` is False and `promotion_ready()`
-is a pure preview used by tests; the workflow cannot promote until PR2 wires it. The answer stays
-in `answer_acceptances` (and the GitHub thread), not in FAQ/search/`me_inbox` content.
+PR1/PR2 scope
+-------------
+`--issue` / `--scan` quarantine a candidate. `--promote` recomputes every quarantined candidate
+from the current thread (confirmation score, structure, evidence URL probe), selects the best one
+per question, and promotes it into an existing `questions` row. `--recheck` revalidates promoted
+answers and demotes only deterministic failures (dead evidence, missing comment, changed body
+hash, three distinct negative reports). `--promote`/`--recheck` are schedule-only in the workflow;
+an `issue_comment` run never promotes, so the 72h observation is not bypassed by replying.
+
+Promotion still never adds the `answered` label and never generates an answer. It writes only
+`questions` for the matching issue and the acceptance audit row.
 
 The table is created by `sync-d1.yml` / `apply-d1-schema.yml`, not by merging `schema.sql`.
 `table_ready()` is a preflight: when the table is missing this command prints one `::warning::`
@@ -38,6 +43,8 @@ Usage:
     python3 scripts/auto_accept_answers.py --issue 123 --comment-id 456          # dry run
     python3 scripts/auto_accept_answers.py --issue 123 --comment-id 456 --apply  # quarantine row
     python3 scripts/auto_accept_answers.py --apply --scan --limit 20             # bounded catch-up
+    python3 scripts/auto_accept_answers.py --promote --recheck                  # daily dry run
+    python3 scripts/auto_accept_answers.py --promote --recheck --apply          # daily write
     python3 scripts/auto_accept_answers.py --audit                               # quarantine rows
 
 Auth:
@@ -69,7 +76,7 @@ API = f"https://api.github.com/repos/{REPO}"
 QUESTION_LABEL = "question"
 DIGEST_LABEL = "question-digest"
 POLICY_VERSION = "2026-12-14-b1"
-PROMOTION_CONNECTED = False
+PROMOTION_CONNECTED = True
 
 #: D1 names. `answer_acceptances` lives in `misakanet-db` beside `questions`; the trust ledger is
 #: `lesson_authors` in `misakanet-ops` (workers/wrangler.toml:169-172).
@@ -415,6 +422,18 @@ _DENY_NETWORKS = tuple(ipaddress.ip_network(cidr) for cidr in (
 _DENY_HOSTS = {"localhost", "localhost.localdomain", "metadata", "metadata.google.internal"}
 
 
+def _is_public_ip(value) -> bool:
+    """True only for a globally routable address (and not one of the explicit SSRF ranges)."""
+    try:
+        address = ipaddress.ip_address(str(value))
+    except ValueError:
+        return False
+    mapped = getattr(address, "ipv4_mapped", None)
+    if mapped is not None:
+        address = mapped
+    return address.is_global and not any(address in net for net in _DENY_NETWORKS)
+
+
 def validate_public_url(url: str, resolver=socket.getaddrinfo) -> str:
     """Return a normalized URL or raise ValueError. No DNS is trusted until every answer is public.
 
@@ -456,7 +475,7 @@ def validate_public_url(url: str, resolver=socket.getaddrinfo) -> str:
         mapped = getattr(address, "ipv4_mapped", None)
         if mapped is not None:
             address = mapped
-        if not address.is_global or any(address in net for net in _DENY_NETWORKS):
+        if not _is_public_ip(address):
             raise ValueError(f"private/reserved address: {address}")
         addresses.append(address)
     if not addresses:
@@ -480,6 +499,23 @@ class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+def _peer_ip(response) -> str | None:
+    """The address the socket actually connected to, or None when it cannot be read.
+
+    `geturl()` validates what DNS said; this validates what the OS connected to. The gap between
+    those two is the DNS-rebinding/TOCTOU window PR2 must close. A test response may expose a
+    `peer_ip` attribute; a real urllib response exposes the socket under `fp.raw._sock`.
+    """
+    explicit = getattr(response, "peer_ip", None)
+    if explicit:
+        return str(explicit)
+    try:
+        sock = response.fp.raw._sock  # type: ignore[attr-defined]
+        return str(sock.getpeername()[0])
+    except Exception:
+        return None
+
+
 def probe_evidence_url(url: str, *, resolver=socket.getaddrinfo, opener=None) -> dict:
     """One SSRF-safe evidence read: `reachable`, `dead`, or `unknown`.
 
@@ -501,15 +537,27 @@ def probe_evidence_url(url: str, *, resolver=socket.getaddrinfo, opener=None) ->
     try:
         response = client.open(request, timeout=float(POLICY["evidence_timeout_seconds"]))
         try:
+            peer = _peer_ip(response)
+            if peer is None:
+                return {"url": url, "status": "unknown", "reason": "peer address unreadable",
+                        "checked_at": checked_at}
+            if not _is_public_ip(peer):
+                return {"url": url, "status": "dead", "reason": f"non-public peer: {peer}",
+                        "checked_at": checked_at}
             final_url = response.geturl()
             validate_public_url(final_url, resolver=resolver)
             payload = response.read(int(POLICY["evidence_max_bytes"]) + 1)
+            peer_after = _peer_ip(response)
+            if peer_after is not None and peer_after != peer:
+                return {"url": url, "status": "dead", "reason": "peer changed during read",
+                        "checked_at": checked_at}
             if len(payload) > int(POLICY["evidence_max_bytes"]):
                 return {"url": url, "status": "dead", "reason": "response too large",
                         "checked_at": checked_at}
             return {"url": url, "status": "reachable",
                     "http_status": getattr(response, "status", 200),
-                    "final_url": final_url, "bytes": len(payload), "checked_at": checked_at}
+                    "final_url": final_url, "peer_ip": peer,
+                    "bytes": len(payload), "checked_at": checked_at}
         finally:
             response.close()
     except urllib.error.HTTPError as exc:
@@ -550,30 +598,77 @@ def _author_path(*, login: str, association: str, trusted_logins: set[str]) -> s
     return "immediate" if login.lower() in trusted_logins else "quarantine"
 
 
-def promotion_ready(candidate: dict, *, now: datetime | None = None) -> bool:
-    """Pure preview of PR2's promotion gate. It is **not** called by the CLI.
+def structure_point_count(candidate: dict) -> int:
+    """How many of the five required structure fields are present."""
+    return sum(1 for value in (candidate.get("structure") or {}).values() if value)
 
-    Hard gates from #6686: 72h observation, at least one reachable evidence URL, complete
-    structure, no unresolved negative feedback, and >=2 confirmation points. Immediate authors
-    skip observation/confirmation but not structure/evidence. PR1 deliberately leaves this
-    disconnected (`PROMOTION_CONNECTED=False`).
-    """
+
+def promotion_blockers(candidate: dict, *, now: datetime | None = None) -> list[str]:
+    """Every reason a candidate cannot be promoted, recomputed from the current thread."""
     current = now or _utcnow()
-    evidence = candidate.get("evidence") or []
-    if not any(e.get("status") == "reachable" for e in evidence):
-        return False
-    structure = candidate.get("structure") or {}
-    if not all(structure.values()):
-        return False
+    reasons: list[str] = []
+    if int(candidate.get("negative_reports_count") or 0) > 0:
+        reasons.append("negative_feedback")
+    if not all((candidate.get("structure") or {}).values()):
+        reasons.append("structure_incomplete")
+    if not any(e.get("status") == "reachable" for e in candidate.get("evidence") or []):
+        reasons.append("evidence_unreachable")
+    if candidate.get("promotion_path") != "immediate":
+        if int(candidate.get("confirmation_points") or 0) < int(POLICY["promotion_score"]):
+            reasons.append("insufficient_confirmations")
+        observation_until = candidate.get("observation_until")
+        if observation_until and str(observation_until) > _iso(current):
+            reasons.append("observation_pending")
+    return reasons
+
+
+def promotion_ready(candidate: dict, *, now: datetime | None = None) -> bool:
+    """Pure promotion gate. PR2 wires this into `--promote`; PR1 called it as a preview.
+
+    Hard gates: at least one reachable evidence URL, complete structure, no negative feedback,
+    and either immediate trust or 72h + >=2 confirmation points. Any negative report blocks
+    promotion; three distinct reports are the recheck demotion threshold.
+    """
+    return not promotion_blockers(candidate, now=now)
+
+
+def rank_candidates(candidates: list[dict]) -> list[dict]:
+    """Best first: confirmation points, then structure completeness, then newest answer."""
+    return sorted(
+        candidates,
+        key=lambda candidate: (
+            int(candidate.get("confirmation_points") or 0),
+            structure_point_count(candidate),
+            str(candidate.get("answer_created_at") or ""),
+            int(candidate.get("comment_id") or 0),
+        ),
+        reverse=True,
+    )
+
+
+def choose_candidate(candidates: list[dict], *, now: datetime | None = None) -> dict | None:
+    """The highest-ranked candidate that actually passes every promotion gate."""
+    eligible = [c for c in candidates if promotion_ready(c, now=now)]
+    return rank_candidates(eligible)[0] if eligible else None
+
+
+def recheck_demotion_reason(candidate: dict, *, current_body_sha256: str,
+                            comment_exists: bool, evidence: list[dict] | None = None,
+                            stored_body_sha256: str | None = None) -> str | None:
+    """Why a promoted answer must be revoked, or None. `unknown` evidence never demotes."""
+    if not comment_exists:
+        return "comment_deleted"
+    stored_hash = str(stored_body_sha256 if stored_body_sha256 is not None
+                      else candidate.get("body_sha256") or "")
+    if current_body_sha256 != stored_hash:
+        return "body_changed"
     if int(candidate.get("negative_reports_count") or 0) >= int(
             POLICY["negative_reports_to_revoke"]):
-        return False
-    if candidate.get("promotion_path") == "immediate":
-        return True
-    observation_until = candidate.get("observation_until")
-    if observation_until and str(observation_until) > _iso(current):
-        return False
-    return int(candidate.get("confirmation_points") or 0) >= int(POLICY["promotion_score"])
+        return "negative_reports"
+    if any(e.get("status") == "dead" for e in (evidence if evidence is not None
+                                                 else candidate.get("evidence") or [])):
+        return "evidence_dead"
+    return None
 
 
 def build_candidate(*, issue: dict, answer: dict, comments: list[dict],
@@ -702,6 +797,212 @@ def write_quarantine(candidate: dict, query=None) -> str:
     return "inserted"
 
 
+def _question_row(question_key: str, query) -> dict | None:
+    rows = _rows(query(
+        "SELECT issue_number, status, answer, answer_comment_id FROM questions "
+        "WHERE issue_number=?1 LIMIT 1", [int(question_key)]))
+    return rows[0] if rows else None
+
+
+def _acceptances(question_key: str, status: str, query) -> list[dict]:
+    return _rows(query(
+        "SELECT id, surface, question_key, issue_number, comment_id, comment_url, "
+        "answer_created_at, promotion_path, observation_until, body_sha256, "
+        "confirmation_points, structure_json, evidence_urls_json, negative_reports_json "
+        "FROM answer_acceptances WHERE surface='questions' AND question_key=?1 "
+        "AND status=?2 ORDER BY id", [question_key, status]))
+
+
+def revoke_acceptance(row: dict, reason: str, *, apply: bool, query,
+                      expected_status: str = "promoted", revert_question: bool = False) -> str:
+    """Revoke one acceptance row and, only for a matching pin, undo the D1 answer.
+
+    The acceptance row is the audit trail and is never deleted. `questions` is reverted only
+    when its `answer_comment_id` still equals this pin; a newer manual answer is never clobbered.
+    The `WHERE status=...` clause makes a second recheck a no-op (revoke idempotence).
+    """
+    if not apply:
+        return "would_revoke"
+    query(
+        "UPDATE answer_acceptances SET status='revoked', revoked_at=datetime('now'), "
+        "revoked_reason=?1, last_checked_at=datetime('now'), updated=datetime('now') "
+        "WHERE id=?2 AND status=?3", [reason, row.get("id"), expected_status])
+    if revert_question:
+        query(
+            "UPDATE questions SET status='pending', answer=NULL, answer_comment_id=NULL, "
+            "answered_at=NULL, updated=datetime('now') "
+            "WHERE issue_number=?1 AND answer_comment_id=?2",
+            [int(row.get("question_key") or 0), row.get("comment_id")])
+    return "revoked"
+
+
+def _mark_superseded(rows: list[dict], keep_id, *, apply: bool, query) -> int:
+    count = 0
+    for row in rows:
+        if row.get("id") == keep_id:
+            continue
+        revoke_acceptance(row, "superseded", apply=apply, query=query,
+                          expected_status="quarantined", revert_question=False)
+        count += 1
+    return count
+
+
+def promote_candidate(candidate: dict, row: dict, *, apply: bool, query) -> dict:
+    """Promote one recomputed candidate, or explain why it was not promoted.
+
+    Conflict rule: an existing non-empty `questions.answer`, or an `answered` row whose
+    `answer_comment_id` is another pin, is never overwritten. The candidate is marked
+    `revoked(lost_race_to_manual_answer)` so a later daily run does not keep trying it.
+    """
+    question_key = str(candidate.get("question_key") or row.get("question_key") or "")
+    pin = candidate.get("comment_id")
+    qrow = _question_row(question_key, query) if question_key else None
+    if qrow is None:
+        return {"status": "skipped", "reason": "missing_questions_row",
+                "question_key": question_key}
+    existing_answer = str(qrow.get("answer") or "")
+    existing_pin = qrow.get("answer_comment_id")
+    answered = str(qrow.get("status") or "") == "answered"
+    if (existing_answer and str(existing_pin) != str(pin)) or \
+            (answered and str(existing_pin) != str(pin)):
+        if apply:
+            revoke_acceptance(row, "lost_race_to_manual_answer", apply=True, query=query,
+                              expected_status="quarantined", revert_question=False)
+        return {"status": "skipped", "reason": "already_answered",
+                "question_key": question_key, "candidate_disposition": "revoked"}
+    if not apply:
+        return {"status": "would_promote", "question_key": question_key,
+                "comment_id": pin, "confirmation_points": candidate.get("confirmation_points")}
+
+    query(
+        "UPDATE questions SET status='answered', answer=?1, answer_comment_id=?2, "
+        "answered_at=?3, updated=datetime('now') WHERE issue_number=?4",
+        [candidate["answer_snapshot"], pin, candidate["answer_created_at"], int(question_key)])
+    query(
+        "UPDATE answer_acceptances SET status='promoted', promoted_at=datetime('now'), "
+        "last_checked_at=datetime('now'), confirmation_points=?1, structure_json=?2, "
+        "evidence_urls_json=?3, confirmations_json=?4, reporters_json=?5, "
+        "negative_reports_json=?6, rules_json=?7, body_sha256=?8, answer_snapshot=?9, "
+        "answer_created_at=?10, updated=datetime('now') WHERE id=?11 AND status='quarantined'",
+        [candidate["confirmation_points"], json.dumps(candidate["structure"], sort_keys=True),
+         json.dumps(candidate["evidence"], sort_keys=True),
+         json.dumps(candidate["confirmations"], sort_keys=True),
+         json.dumps(candidate["reporters"], sort_keys=True),
+         json.dumps(candidate["negative_reports"], sort_keys=True),
+         json.dumps(candidate["rules"], sort_keys=True), candidate["body_sha256"],
+         candidate["answer_snapshot"], candidate["answer_created_at"], row.get("id")])
+    _mark_superseded(_acceptances(question_key, "quarantined", query), row.get("id"),
+                     apply=True, query=query)
+    return {"status": "promoted", "question_key": question_key, "comment_id": pin}
+
+
+def _candidate_from_row(row: dict, issue: dict, comments: list[dict],
+                        trusted: set[str], *, now: datetime, probe: bool) -> dict:
+    answer = next((c for c in comments if c.get("id") == row.get("comment_id")), None)
+    if answer is None:
+        return {"action": "ignore", "reason": "comment_deleted",
+                "comment_id": row.get("comment_id"),
+                "question_key": str(row.get("question_key")), "body_sha256": ""}
+    ages = _account_ages(age_lookup_logins(
+        answer=answer, comments=comments, trusted_logins=trusted))
+    candidate = build_candidate(
+        issue=issue, answer=answer, comments=comments, trusted_logins=trusted,
+        account_ages=ages, cluster_authors=[], now=now)
+    candidate["id"] = row.get("id")
+    candidate["quarantine_row"] = row
+    candidate["observation_until"] = (row.get("observation_until")
+                                       or candidate.get("observation_until"))
+    candidate["promotion_path"] = row.get("promotion_path") or candidate.get("promotion_path")
+    if probe:
+        candidate["evidence"] = [probe_evidence_url(url)
+                                 for url in candidate.get("evidence_urls") or []]
+    candidate["promotion_ready"] = promotion_ready(candidate, now=now)
+    return candidate
+
+
+def _candidate_readings(candidates: list[dict]) -> str:
+    return "; ".join(
+        f"{c.get('comment_id')}:{c.get('confirmation_points', 0)}pt/"
+        f"{structure_point_count(c)}struct/{c.get('answer_created_at', '')}"
+        for c in rank_candidates(candidates))
+
+
+def promote_quarantined(*, apply: bool, query=None, now: datetime | None = None) -> dict:
+    """Promote at most one best candidate per question, leaving the rest auditable."""
+    query = query or d1_query
+    current = now or _utcnow()
+    keys = [str(row.get("question_key")) for row in _rows(query(
+        "SELECT DISTINCT question_key FROM answer_acceptances "
+        "WHERE surface='questions' AND status='quarantined' ORDER BY question_key"))]
+    stats = {"questions": 0, "promoted": 0, "skipped": 0, "no_eligible": 0, "readings": []}
+    trusted = load_trusted_logins()
+    for key in keys:
+        stats["questions"] += 1
+        rows = _acceptances(key, "quarantined", query)
+        try:
+            issue = gh_api(f"/issues/{key}")
+            comments = _sync.fetch_issue_comments(int(key))
+        except Exception as exc:
+            print(f"! #{key}: could not read thread: {exc}", file=sys.stderr)
+            stats["skipped"] += 1
+            continue
+        candidates = [_candidate_from_row(row, issue, comments, trusted, now=current, probe=True)
+                      for row in rows]
+        stats["readings"].append((key, _candidate_readings(candidates)))
+        chosen = choose_candidate(candidates, now=current)
+        if chosen is None:
+            stats["no_eligible"] += 1
+            continue
+        result = promote_candidate(chosen, chosen["quarantine_row"], apply=apply, query=query)
+        if result["status"] == "promoted" or result["status"] == "would_promote":
+            stats["promoted"] += 1
+        else:
+            stats["skipped"] += 1
+    return stats
+
+
+def recheck_promoted(*, apply: bool, query=None, now: datetime | None = None) -> dict:
+    """Daily revalidation of promoted answers; only deterministic failures demote."""
+    query = query or d1_query
+    current = now or _utcnow()
+    rows = _rows(query(
+        "SELECT id, surface, question_key, comment_id, answer_created_at, body_sha256, "
+        "observation_until, promotion_path FROM answer_acceptances "
+        "WHERE surface='questions' AND status='promoted' ORDER BY id"))
+    stats = {"checked": 0, "revoked": 0, "kept": 0, "readings": []}
+    trusted = load_trusted_logins()
+    for row in rows:
+        stats["checked"] += 1
+        key = str(row.get("question_key") or "")
+        try:
+            issue = gh_api(f"/issues/{key}")
+            comments = _sync.fetch_issue_comments(int(key))
+        except Exception as exc:
+            print(f"! #{key}: could not read thread: {exc}", file=sys.stderr)
+            stats["kept"] += 1
+            continue
+        candidate = _candidate_from_row(row, issue, comments, trusted, now=current, probe=True)
+        answer = next((c for c in comments if c.get("id") == row.get("comment_id")), None)
+        reason = recheck_demotion_reason(
+            candidate,
+            current_body_sha256=str(candidate.get("body_sha256") or ""),
+            comment_exists=answer is not None,
+            evidence=candidate.get("evidence"),
+            stored_body_sha256=str(row.get("body_sha256") or ""),
+        )
+        stats["readings"].append((key, reason or "kept"))
+        if reason:
+            revoke_acceptance(row, reason, apply=apply, query=query,
+                              expected_status="promoted", revert_question=True)
+            stats["revoked"] += 1
+        else:
+            if apply:
+                query("UPDATE answer_acceptances SET last_checked_at=datetime('now'), "
+                      "updated=datetime('now') WHERE id=?1 AND status='promoted'", [row.get("id")])
+            stats["kept"] += 1
+    return stats
+
+
 def _print_decision(decision: dict, *, as_json: bool) -> None:
     if as_json:
         print(json.dumps(decision, ensure_ascii=False, indent=2, sort_keys=True))
@@ -826,14 +1127,34 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--issue", type=int, help="question issue number")
     parser.add_argument("--comment-id", type=int, help="answer comment id (default: newest)")
     parser.add_argument("--scan", action="store_true", help="scan open question issues")
+    parser.add_argument("--promote", action="store_true",
+                        help="promote the best eligible candidate per question")
+    parser.add_argument("--recheck", action="store_true",
+                        help="revalidate promoted answers and demote deterministic failures")
     parser.add_argument("--limit", type=int, default=20, help="scan cap (default 20)")
     parser.add_argument("--apply", action="store_true",
-                        help="write quarantine rows; default is a dry run")
+                        help="write D1 rows; default is a dry run")
     parser.add_argument("--audit", action="store_true", help="print quarantine rows")
     parser.add_argument("--json", action="store_true", help="machine-readable decision")
     args = parser.parse_args(argv)
 
-    if args.apply and not table_ready():
+    if (args.apply or args.promote or args.recheck) and not table_ready():
+        return 0
+
+    if args.promote or args.recheck:
+        results = {}
+        if args.promote:
+            results["promote"] = promote_quarantined(apply=args.apply)
+        if args.recheck:
+            results["recheck"] = recheck_promoted(apply=args.apply)
+        if args.json:
+            print(json.dumps(results, ensure_ascii=False, indent=2, sort_keys=True))
+        else:
+            for mode, stats in results.items():
+                summary = {k: v for k, v in stats.items() if k != "readings"}
+                print(f"{mode}: {json.dumps(summary, sort_keys=True)}")
+                for key, reading in stats.get("readings", []):
+                    print(f"  #{key}: {reading}")
         return 0
 
     if args.audit:
