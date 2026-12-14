@@ -945,10 +945,12 @@ def inject_search_browse_topics(html: str, entries: list[tuple[str, str, int]],
         return html
 
     def row(slug: str, title: str, count: int) -> str:
-        # The count is a muted badge, not inline prose: "Security17 entries" was the review's
-        # example of type that has lost its spacing. Numbers only, so the list scans as names.
-        return (f'\n    <li translate="no"><a href="/topics/{slug}/">{title}</a>'
-                f'<span class="n">{count}</span></li>')
+        # The count is a muted badge *inside* the pill: "Security17 entries" was the first review's
+        # example of type that lost its spacing, and the second found the opposite failure — with the
+        # span as a sibling it floated in the 8px gap between two pills, so "212" read as belonging
+        # to either neighbour (proximity). One pill = one visual unit = one link.
+        return (f'\n    <li translate="no"><a href="/topics/{slug}/">{title}'
+                f'<span class="n">{count}</span></a></li>')
 
     # Busiest first: the twelve a reader is most likely to want, with the rest behind one
     # disclosure. The home page carried 57 pills and a dozen lesson links below a 30-second install
@@ -957,8 +959,13 @@ def inject_search_browse_topics(html: str, entries: list[tuple[str, str, int]],
     ranked = sorted(entries, key=lambda e: (-e[2], e[0]))
     shown = ranked if not collapsible else ranked[:limit_domains]
     topics = "".join(row(slug, title, count) for slug, title, count in shown)
+    # Long Chinese titles in flex-wrap pills produced "sometimes two per row, sometimes one", with a
+    # ragged right edge on every line (design review, 2026-12-10: 砖墙没砌齐). A two-column grid with
+    # a leading arrow gives every row the same rhythm; the icon is decorative, the title is the link.
     lessons = "".join(
-        f'\n    <li translate="no"><a href="/lessons/{slug}/">{title}</a></li>'
+        f'\n    <li translate="no"><a href="/lessons/{slug}/">'
+        f'<span class="arrow" aria-hidden="true">→</span>'
+        f'<span class="t">{title}</span></a></li>'
         for slug, title in top_lessons[:limit_lessons])
 
     rest = "" if not collapsible else "".join(
@@ -972,7 +979,7 @@ def inject_search_browse_topics(html: str, entries: list[tuple[str, str, int]],
              f'  <section class="section" aria-labelledby="browse-heading">\n'
              f'    <h2 id="browse-heading" data-i18n="browseByTopic">按主题浏览</h2>\n'
              f'    <ul class="browse-topics">{topics}\n    </ul>{more}\n'
-             f'    <h2 data-i18n="browseStartWith">从这里开始</h2>\n'
+             f'    <h2 class="browse-start" data-i18n="browseStartWith">从这里开始</h2>\n'
              f'    <ul class="browse-lessons">{lessons}\n    </ul>\n'
              f'  </section>\n'
              f'{SEARCH_BROWSE_END}')
