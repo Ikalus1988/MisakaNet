@@ -17,6 +17,10 @@ on:
 permissions:
   contents: read
   pull-requests: write
+  # Sticky 评论走 `POST /issues/{n}/comments`，这个端点要的是 Issues 写权限；只给
+  # `pull-requests: write` 时实测 403（2026-12-14T06:43Z，PR #6645，"Resource not accessible
+  # by integration"），而这一步是 continue-on-error，job 仍报 success，于是一条 marker 都没发出来。
+  issues: write
 
 jobs:
   gate:

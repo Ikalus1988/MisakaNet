@@ -26,6 +26,9 @@ on:
 permissions:
   contents: read
   pull-requests: write
+  # Sticky 评论走 `POST /issues/{n}/comments`，需要 Issues 写权限；只给 `pull-requests: write`
+  # 时实测 403（2026-12-14T06:42Z，PR #6645），continue-on-error 把失败吞成了 success。
+  issues: write
 
 jobs:
   provenance:
