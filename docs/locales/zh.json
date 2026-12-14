@@ -179,5 +179,16 @@
   "browseByTopic": "按主题浏览",
   "browseStartWith": "从这里开始",
   "qsTabA": "A · 让助手自己检索",
-  "qsTabB": "B · 自己调端点"
+  "qsTabB": "B · 自己调端点",
+  "questionBoardTitle": "还没有人回答的问题",
+  "questionBoardCta": "这里需要你回答，欢迎贡献本清单问题",
+  "questionBoardHot": "多人反复问",
+  "questionBoardTail": "冷门但一直没人管",
+  "questionBoardMore": "看完整未解地图 →",
+  "questionBoardCount": "被问 {n} 次",
+  "questionBoardFirstSeen": "首次 {date}",
+  "questionBoardEmpty": "现在没有待答问题",
+  "questionBoardUnavailable": "榜单暂不可用",
+  "questionBoardDegraded": "数据来自公开 issue 汇总 · 部分来源暂不可用，列表可能不全",
+  "questionBoardUpdated": "更新于 {date}"
 }

@@ -179,5 +179,16 @@
   "browseByTopic": "Browse by topic",
   "browseStartWith": "Start with these",
   "qsTabA": "A · Let your assistant search",
-  "qsTabB": "B · Call the endpoint yourself"
+  "qsTabB": "B · Call the endpoint yourself",
+  "questionBoardTitle": "Questions nobody has answered yet",
+  "questionBoardCta": "These need an answer — pick one and contribute it",
+  "questionBoardHot": "Asked again and again",
+  "questionBoardTail": "One-off, waiting longest",
+  "questionBoardMore": "See the full unsolved map →",
+  "questionBoardCount": "asked {n} times",
+  "questionBoardFirstSeen": "first seen {date}",
+  "questionBoardEmpty": "Nothing is waiting for an answer right now",
+  "questionBoardUnavailable": "The board is temporarily unavailable",
+  "questionBoardDegraded": "Built from public issues — one source was unavailable, so the list may be short",
+  "questionBoardUpdated": "updated {date}"
 }

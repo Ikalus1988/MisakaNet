@@ -1715,6 +1715,104 @@
       scroll-behavior: auto !important;
     }
   }
+
+  /* ── Unanswered questions board (#6686) ────────────────────────────────────────
+     The rows borrow `.latest-item`'s shape (title on the left, metadata on the right)
+     and the block borrows `.section`'s width, so the two lists read as one family with
+     the latest-feed list above them. Every value here is a token: no new colour, no new
+     px, and the shared token block is not touched. */
+  .question-board-title {
+    font-size: var(--fs-md);
+    font-weight: 600;
+    letter-spacing: 1px;
+    color: var(--fg-1);
+    margin: 0 0 var(--sp-2);
+  }
+  .question-board-cta {
+    font-size: var(--fs-2xs);
+    color: var(--text-dim);
+    margin: 0 0 var(--sp-4);
+  }
+  .question-board-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-4);
+  }
+  .question-board-col-title {
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: var(--fg-2);
+    margin: 0 0 var(--sp-2);
+  }
+  .question-board-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+  }
+  .question-board-item {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    padding: var(--sp-2) var(--sp-3);
+    border-radius: var(--r-md);
+    border: 1px solid var(--border-glow);
+    background: var(--bg-1);
+  }
+  .question-board-link {
+    color: var(--fg-1);
+    font-size: var(--fs-xs);
+    line-height: 1.5;
+    text-decoration: none;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .question-board-link:hover, .question-board-link:focus-visible { color: var(--accent); }
+  .question-board-meta {
+    flex: none;
+    color: var(--text-dim);
+    font-size: var(--fs-3xs);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .question-board-state {
+    font-size: var(--fs-2xs);
+    color: var(--text-dim);
+    margin: 0 0 var(--sp-3);
+  }
+  .question-board-note {
+    font-size: var(--fs-3xs);
+    color: var(--text-dim);
+    margin: 0 0 var(--sp-3);
+  }
+  .question-board-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--sp-3);
+    margin: var(--sp-4) 0 0;
+    font-size: var(--fs-2xs);
+  }
+  .question-board-foot a { color: var(--accent); text-decoration: none; }
+  .question-board-foot a:hover, .question-board-foot a:focus-visible { text-decoration: underline; }
+  .question-board-updated {
+    color: var(--text-dim);
+    font-size: var(--fs-3xs);
+    font-family: var(--font-mono);
+  }
+  /* `hidden` is a UA rule, and a class rule that sets `display` beats it — so the two
+     states the loader switches between are pinned here rather than hoped for. */
+  .question-board-grid[hidden],
+  .question-board-state[hidden],
+  .question-board-note[hidden] { display: none; }
+  @media (max-width: 640px) {
+    .question-board-grid { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
@@ -2298,6 +2396,36 @@
   </p>
 
   </div> <!-- /.content-glass -->
+
+  <!-- The unanswered questions board (#6686). The worker publishes it at
+       GET /api/insights/question-board: the questions nobody has answered yet, split into
+       the ones people keep asking (hot) and the ones that have waited longest (tail).
+       A row is a public issue title, a count and a first-seen date — the question body,
+       the answer and the reporter never reach this page. -->
+  <section class="section" aria-labelledby="question-board-heading">
+    <h2 id="question-board-heading" class="question-board-title" data-i18n="questionBoardTitle">还没有人回答的问题</h2>
+    <p class="question-board-cta" data-i18n="questionBoardCta">这里需要你回答，欢迎贡献本清单问题</p>
+    <div class="question-board-grid" id="question-board-grid">
+      <div class="question-board-col">
+        <h3 class="question-board-col-title" data-i18n="questionBoardHot">多人反复问</h3>
+        <ul class="question-board-list" id="question-board-hot">
+          <li class="loading-item" data-i18n="loading">加载中...</li>
+        </ul>
+      </div>
+      <div class="question-board-col">
+        <h3 class="question-board-col-title" data-i18n="questionBoardTail">冷门但一直没人管</h3>
+        <ul class="question-board-list" id="question-board-tail">
+          <li class="loading-item" data-i18n="loading">加载中...</li>
+        </ul>
+      </div>
+    </div>
+    <p class="question-board-state" id="question-board-state" hidden></p>
+    <p class="question-board-note" id="question-board-note" hidden></p>
+    <p class="question-board-foot">
+      <a href="/insights/unsolved-map.html" data-i18n="questionBoardMore">看完整未解地图 →</a>
+      <span class="question-board-updated" id="question-board-updated"></span>
+    </p>
+  </section>
 
   <!-- Onboarding Modal -->
   <div class="modal-overlay" id="onboarding-modal" onclick="if(event.target===this)toggleModal()">
@@ -3659,6 +3787,7 @@ async function loadStats() {
     loadContributors();
     loadLatestUpdates();
     loadActivity();
+    loadQuestionBoard();
   }, PANEL_DEFER_MS);
 }
 
@@ -3811,6 +3940,96 @@ async function loadLatestUpdates() {
       </a>`).join("");
   } catch (e) {
     list.innerHTML = `<div class="loading-item">${t('latestUnavailable')}</div>`;
+  }
+}
+
+// ── Unanswered questions board (#6686) ─────────────────────────────────────────────────────────
+// The public board the worker publishes at GET /api/insights/question-board: the questions
+// nobody has answered yet, split into the ones people keep asking (hot) and the ones that have
+// waited longest (tail). One request, deferred with the other panels, and no second source —
+// the endpoint already answers with its last good board when a rebuild fails, so a fallback
+// here would only spend a request to say the same thing.
+const QUESTION_BOARD_URL = "/api/insights/question-board";
+
+// One row, and four fields: `title` (the public issue title), `url` (the issue),
+// `count` (how often it was asked) and `first_seen` (when it first showed up). The payload
+// also carries `last_seen`, `kind` and `bounty`; this board shows none of them, and the
+// question body, the answer and the reporter are not in the payload at all — the endpoint's
+// own privacy contract is `public-issues-only`.
+function questionBoardRow(item) {
+  const count = Number(item.count);
+  const meta = formatText(t('questionBoardCount'), { n: Number.isFinite(count) ? count : 0 })
+    + ' · ' + formatText(t('questionBoardFirstSeen'), { date: String(item.first_seen || '').slice(0, 10) });
+  return `<li class="question-board-item">
+      <a class="question-board-link" href="${safeHref(item.url)}" target="_blank" rel="noopener">${escapeHTML(item.title)}</a>
+      <span class="question-board-meta">${escapeHTML(meta)}</span>
+    </li>`;
+}
+
+// The board could not be read. Said out loud, because an empty list would read as "nothing is
+// waiting for an answer" — a claim about the questions that the failed request never made.
+function questionBoardUnavailable(state, grid) {
+  grid.hidden = true;
+  state.hidden = false;
+  state.textContent = t('questionBoardUnavailable');
+}
+
+async function loadQuestionBoard() {
+  const hot = document.getElementById('question-board-hot');
+  const tail = document.getElementById('question-board-tail');
+  const grid = document.getElementById('question-board-grid');
+  const state = document.getElementById('question-board-state');
+  const note = document.getElementById('question-board-note');
+  const updated = document.getElementById('question-board-updated');
+  if (!hot || !tail || !grid || !state) return;
+
+  let board;
+  try {
+    board = await fetchJSON(QUESTION_BOARD_URL);
+  } catch (e) {
+    diag('warn', `MisakaNet: the question board is unavailable — ${e.message}`);
+    questionBoardUnavailable(state, grid);
+    return;
+  }
+
+  // The order of these two checks is the whole point. An unavailable board answers 502 with
+  // `total_pending: 0`, so the empty state must not be decided first — otherwise a failure
+  // is drawn as an empty board, which is the one thing this block must not do.
+  if (!board || board.success === false || board.available === false) {
+    questionBoardUnavailable(state, grid);
+    return;
+  }
+  const counts = board.counts || {};
+  const total = Number(counts.total_pending);
+  const hotRows = Array.isArray(board.hot) ? board.hot : [];
+  const tailRows = Array.isArray(board.tail) ? board.tail : [];
+  if (Number.isFinite(total) && total === 0) {
+    grid.hidden = true;
+    state.hidden = false;
+    state.textContent = t('questionBoardEmpty');
+    return;
+  }
+  if (!hotRows.length && !tailRows.length) {
+    // Questions are pending, but none of them may be published (all withheld, all merged, or
+    // the lists capped to nothing). That is a board we cannot show, not an empty one.
+    questionBoardUnavailable(state, grid);
+    return;
+  }
+
+  hot.innerHTML = hotRows.map(questionBoardRow).join('');
+  tail.innerHTML = tailRows.map(questionBoardRow).join('');
+  grid.hidden = false;
+  state.hidden = true;
+  state.textContent = '';
+
+  if (note) {
+    const degraded = board.degraded === true || !!(board.meta && board.meta.stale === true);
+    note.hidden = !degraded;
+    note.textContent = degraded ? t('questionBoardDegraded') : '';
+  }
+  if (updated) {
+    const day = String(board.generated_at || '').slice(0, 10);
+    updated.textContent = day ? formatText(t('questionBoardUpdated'), { date: escapeHTML(day) }) : '';
   }
 }
 
