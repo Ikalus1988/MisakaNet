@@ -465,6 +465,75 @@ test('the payload declares the privacy contract', () => {
   }
 });
 
+// ── the title cap is counted in characters, not UTF-16 units (#6711) ──────────
+
+/** The lone surrogates in a string: `[...text]` iterates code points, so a half pair is one entry. */
+function loneSurrogates(value) {
+  return [...String(value)].filter((character) => {
+    const code = character.codePointAt(0);
+    return code >= 0xd800 && code <= 0xdfff;
+  });
+}
+
+// The cap is 160 characters; the old code cut 159 **UTF-16 units**, so a pair starting at unit 158
+// was split and `JSON.stringify` emitted `\ud83d` — which a browser renders as `�`.
+function cutAcrossAnEmoji() {
+  return `${'a'.repeat(158)}😀tail`;
+}
+
+test('a cut that lands on an emoji does not leave half a character', () => {
+  const title = cleanQuestionBoardText(cutAcrossAnEmoji());
+  assert.deepEqual(loneSurrogates(title), [], 'no lone surrogate may reach the payload');
+  assert.equal([...title].length, 160, 'the cap counts characters a reader sees');
+  assert.equal(title.endsWith('…'), true);
+  // 158 'a' + the emoji (one character) + the ellipsis: 160 characters, 161 UTF-16 units.
+  assert.equal(title.length, 161);
+  assert.equal([...title].slice(-2).join(''), '😀…');
+});
+
+test('a cut with a space still prefers the word boundary and stays on code points', () => {
+  const title = cleanQuestionBoardText(`${'a'.repeat(140)} ${'b'.repeat(17)}😀tail`);
+  assert.deepEqual(loneSurrogates(title), []);
+  assert.equal(title, `${'a'.repeat(140)}…`, 'the word boundary wins, and the emoji is not split');
+  assert.equal(title.endsWith('…'), true);
+});
+
+test('the JSON of such a title has no surrogate escape and parses back clean', () => {
+  const title = cleanQuestionBoardText(cutAcrossAnEmoji());
+  const blob = JSON.stringify({ title });
+  assert.equal(/\\u[dD][89abAB][0-9a-fA-F]{2}/.test(blob), false, blob.slice(-40));
+  const parsed = JSON.parse(blob);
+  assert.deepEqual(loneSurrogates(parsed.title), []);
+  assert.equal(parsed.title, title);
+});
+
+test('a lone surrogate that arrived in the source is dropped, not republished', () => {
+  // A truncated upstream write can hand the board half a pair; slicing by code points cannot repair
+  // that, so the filter removes it before the text is measured or cut.
+  const title = cleanQuestionBoardText('abc\udca6def');
+  assert.equal(title, 'abcdef');
+  assert.deepEqual(loneSurrogates(title), []);
+});
+
+test('a title under the cap is returned unchanged, emoji included', () => {
+  const source = 'How do I stop 😀 from appearing twice?';
+  const title = cleanQuestionBoardText(source);
+  assert.equal(title, source);
+  assert.deepEqual(loneSurrogates(title), []);
+});
+
+test('the board payload carries no lone surrogate anywhere', () => {
+  const result = board({
+    digestRows: [digestRow(cutAcrossAnEmoji(), { created: '2026-12-14 00:00:00' })],
+  });
+  const blob = JSON.stringify(result);
+  assert.equal(/\\u[dD][89abAB][0-9a-fA-F]{2}/.test(blob), false,
+    'a lone surrogate is exactly what JSON.stringify escapes as \\udXXX');
+  for (const row of [...result.hot, ...result.tail, ...result.new_questions]) {
+    assert.deepEqual(loneSurrogates(row.title), [], `${row.id}: ${row.title}`);
+  }
+});
+
 // ── the new-question slot (#6686, 2026-12-15) ────────────────────────────────
 // 24 old single questions: the tail is full, so a *new* row cannot appear in it. That is the
 // production shape (218 tail candidates for 20 slots) and the only state in which the new slot has

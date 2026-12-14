@@ -9075,13 +9075,35 @@ function questionBoardFirstLine(value) {
 }
 
 /**
+ * The code points of `text` — **not** its UTF-16 code units.
+ *
+ * `String.prototype.slice` counts code units, and an emoji or any other astral character is two of
+ * them, so a cut at a fixed index can land *inside* one and leave half a character: a lone surrogate,
+ * which `JSON.stringify` writes out as `\ud83d`/`\udca6` and a browser renders as `�`. A question
+ * whose 160th character is an emoji therefore published a broken row (#6711).
+ *
+ * Lone surrogates are also dropped from the input: a string can already carry one (a truncated
+ * upstream write), and slicing by code points cannot repair what was broken before it arrived.
+ */
+function questionBoardCodePoints(text) {
+  return Array.from(String(text == null ? "" : text)).filter((character) => {
+    const code = character.codePointAt(0);
+    return !(code >= 0xd800 && code <= 0xdfff);
+  });
+}
+
+/**
  * The only text this board publishes for a row: the first meaningful line with HTML and markdown
- * decoration stripped, capped at 160 characters at a word boundary.
+ * decoration stripped, capped at 160 **characters** (code points) at a word boundary.
  *
  * The cap is not cosmetic — a question comment can be arbitrarily long and a board row is a list
  * entry, not a page. `[label](url)` keeps its label so a link cannot smuggle markup through, and the
  * ellipsis is added *after* the cut so the result never exceeds the cap. Underscores are kept: they
  * are part of identifier-shaped text (`email_id`, `ghp_…`) far more often than they are emphasis.
+ *
+ * Both lengths and the cut work on code points (see `questionBoardCodePoints`): the bound is "160
+ * characters a reader sees", and cutting the joined string at a unit offset is what produced the lone
+ * surrogate in the first place.
  */
 function cleanQuestionBoardText(value) {
   let text = questionBoardFirstLine(value);
@@ -9091,10 +9113,12 @@ function cleanQuestionBoardText(value) {
   text = text.replace(/^[>\-+*]\s+/, "");
   text = text.replace(/[*~`]{1,4}/g, "");
   text = text.replace(/\s+/g, " ").trim();
-  if (text.length <= QUESTION_BOARD_TEXT_MAX) return text;
-  const head = text.slice(0, QUESTION_BOARD_TEXT_MAX - 1);
-  const cut = head.lastIndexOf(" ") > 0 ? head.slice(0, head.lastIndexOf(" ")) : head;
-  return `${cut.replace(/[\s,;:-]+$/, "")}…`;
+  const characters = questionBoardCodePoints(text);
+  if (characters.length <= QUESTION_BOARD_TEXT_MAX) return characters.join("");
+  const head = characters.slice(0, QUESTION_BOARD_TEXT_MAX - 1);
+  const space = head.lastIndexOf(" ");          // lastIndexOf on the array compares whole characters
+  const cut = space > 0 ? head.slice(0, space) : head;
+  return `${cut.join("").replace(/[\s,;:-]+$/, "")}…`;
 }
 
 /**
@@ -9309,6 +9333,7 @@ function buildQuestionBoard({
     const waiting = Math.min(1, questionBoardDaysSince(firstSeen, nowMs) / QUESTION_BOARD_TAIL_WAIT_DAYS);
     const active = questionBoardDaysSince(lastSeen, nowMs) <= QUESTION_BOARD_ACTIVE_DAYS ? 1 : 0;
     const built = {
+      // Digits only (a comment or issue number), so the 20-character bound cannot split a character.
       id: `d-${String(row.comment_id || row.digest_issue || "").slice(0, 20)}`,
       kind: "digest",
       title,
