@@ -9393,7 +9393,8 @@ async function readQuestionBoardPending(env) {
       "SELECT issue_number, created, updated FROM questions WHERE status = 'pending'").all();
     pendingIssues = (issues && issues.results) || [];
     const digest = await d1.prepare(
-      "SELECT dedup_hash, digest_issue, problem, created, updated, issue_url FROM digest_questions "
+      "SELECT dedup_hash, digest_issue, comment_id, problem, created, updated, issue_url "
+      + "FROM digest_questions "
       + "WHERE status = 'pending'").all();
     digestRows = (digest && digest.results) || [];
   } catch (error) {
