@@ -17,6 +17,7 @@ from scripts.sync_answered_questions import (
     extract_answer,
     fnv1a_hex,
     parse_kind_and_problem,
+    upsert_answered,
 )
 
 
@@ -890,3 +891,124 @@ class TestD1RowsAcrossTransports:
     def test_an_empty_results_list_is_empty_on_both_transports(self):
         assert _d1_rows({"result": [{"results": []}]}) == []
         assert _d1_rows([{"results": []}]) == []
+
+
+# ── promoted acceptance pin (PR3) ────────────────────────────────────────────────────────────
+
+
+def _pin(comment_id: int = 99, answer: str = "Pinned answer",
+         created: str = "2026-12-01T10:00:00Z") -> dict:
+    return {"comment_id": comment_id, "answer_snapshot": answer, "answer_created_at": created}
+
+
+def _thread_comment(cid: int, body: str, login: str = "someone") -> dict:
+    return {
+        "id": cid,
+        "body": body,
+        "user": {"login": login},
+        "created_at": "2026-12-01T10:00:00Z",
+        "html_url": f"https://github.com/Ikalus1988/MisakaNet/issues/1#issuecomment-{cid}",
+    }
+
+
+def _issue() -> dict:
+    return {
+        "number": 1,
+        "body": "**Kind:** question\n\n## Problem\nHow do I fix it?",
+        "html_url": "https://github.com/Ikalus1988/MisakaNet/issues/1",
+        "closed_at": "2026-12-01T12:00:00Z",
+    }
+
+
+class _PinRecorder:
+    def __init__(self, *, pin: list[dict], current=None, exists: bool = True):
+        self.pin = pin
+        self.current = current
+        self.exists = exists
+        self.writes: list[tuple[str, list]] = []
+
+    def __call__(self, sql, params=None):
+        norm = " ".join(sql.split())
+        if "answer_acceptances" in norm:
+            return {"result": [{"results": self.pin}]}
+        if "SELECT answer_comment_id FROM questions" in norm:
+            rows = [] if self.current is None else [{"answer_comment_id": self.current}]
+            return {"result": [{"results": rows}]}
+        if "SELECT issue_number FROM questions" in norm:
+            rows = [{"issue_number": 1}] if self.exists else []
+            return {"result": [{"results": rows}]}
+        self.writes.append((norm, list(params or [])))
+        return {"result": [{"results": []}]}
+
+
+def test_a_promoted_pin_wins_over_the_positional_extractor(monkeypatch):
+    from scripts import sync_answered_questions as s
+
+    pin = _pin()
+    recorder = _PinRecorder(pin=[pin], current=None)
+    monkeypatch.setattr(s, "d1_query", recorder)
+    monkeypatch.setattr(s, "fetch_issue_comments", lambda _n: [
+        _thread_comment(99, "Pinned answer"),
+        _thread_comment(100, "Last long non-bot comment " * 8),
+    ])
+    assert upsert_answered(_issue()) is True
+    update = next((sql, params) for sql, params in recorder.writes
+                  if sql.startswith("UPDATE questions"))
+    assert update[1][0] == "Pinned answer"
+    assert update[1][1] == 99
+
+
+def test_no_pin_keeps_the_old_positional_extractor(monkeypatch):
+    from scripts import sync_answered_questions as s
+
+    recorder = _PinRecorder(pin=[], current=None)
+    monkeypatch.setattr(s, "d1_query", recorder)
+    monkeypatch.setattr(s, "fetch_issue_comments", lambda _n: [
+        _thread_comment(100, "Last long non-bot comment " * 8),
+    ])
+    assert upsert_answered(_issue()) is True
+    update = next((sql, params) for sql, params in recorder.writes
+                  if sql.startswith("UPDATE questions"))
+    assert update[1][1] == 100
+
+
+def test_a_manual_answer_pin_is_not_overwritten(monkeypatch, capsys):
+    from scripts import sync_answered_questions as s
+
+    recorder = _PinRecorder(pin=[_pin()], current=777)
+    monkeypatch.setattr(s, "d1_query", recorder)
+    monkeypatch.setattr(s, "fetch_issue_comments", lambda _n: [
+        _thread_comment(99, "Pinned answer"),
+    ])
+    assert upsert_answered(_issue()) is False
+    assert recorder.writes == []
+    assert "kept existing answer_comment_id 777" in capsys.readouterr().err
+
+
+def test_a_deleted_pin_comment_keeps_the_current_answer(monkeypatch, capsys):
+    from scripts import sync_answered_questions as s
+
+    recorder = _PinRecorder(pin=[_pin()], current=None)
+    monkeypatch.setattr(s, "d1_query", recorder)
+    monkeypatch.setattr(s, "fetch_issue_comments", lambda _n: [
+        _thread_comment(100, "Last long non-bot comment " * 8),
+    ])
+    assert upsert_answered(_issue()) is False
+    assert recorder.writes == []
+    assert "pin comment 99 is missing" in capsys.readouterr().err
+
+
+def test_an_unreadable_pin_table_falls_back_to_the_extractor(monkeypatch, capsys):
+    from scripts import sync_answered_questions as s
+
+    def fake(sql, params=None):
+        if "answer_acceptances" in sql:
+            raise RuntimeError("no such table: answer_acceptances")
+        return _PinRecorder(pin=[], current=None)(sql, params)
+
+    monkeypatch.setattr(s, "d1_query", fake)
+    monkeypatch.setattr(s, "fetch_issue_comments", lambda _n: [
+        _thread_comment(100, "Last long non-bot comment " * 8),
+    ])
+    assert upsert_answered(_issue()) is True
+    assert "falling back to extract_answer" in capsys.readouterr().err
