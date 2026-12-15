@@ -66,6 +66,35 @@ def test_repo_pages_match_the_index():
     assert manifest["pages"] == sorted(files), "the manifest lists a different page set"
 
 
+def test_lesson_titles_are_escaped_in_html_positions(tmp_path):
+    """A title is frontmatter text, not HTML: `<PATH>` must become `&lt;PATH&gt;` in the page."""
+    import re
+
+    page = blp.build_lesson_page({
+        "id": "probe", "title": 'A <PATH> & "quoted"', "domain": "ops",
+        "summary": "ok", "tags": [], "url": "lessons/ops/probe.md",
+    })
+    title = re.search(r"<title>(.*?)</title>", page, re.S).group(1)
+    assert title == 'A &lt;PATH&gt; &amp; "quoted" — MisakaNet'
+    assert '<h1>A &lt;PATH&gt; &amp; "quoted"</h1>' in page
+    assert 'property="og:title" content="A &lt;PATH&gt; &amp; &quot;quoted&quot;"' in page
+    # JSON-LD keeps the original text (it is JSON, not HTML entities).
+    assert 'A <PATH> & \\"quoted\\"' in page
+
+
+def test_no_generated_lesson_title_contains_raw_markup():
+    """The corpus has titles mentioning `<PATH>` / `<pkg>`; none may break `<title>`."""
+    import re
+
+    bad = []
+    for page in sorted((REPO / "docs" / "lessons").glob("*/index.html")):
+        text = page.read_text(encoding="utf-8")
+        match = re.search(r"<title>(.*?)</title>", text, re.S)
+        if not match or "<" in match.group(1) or ">" in match.group(1):
+            bad.append(str(page.relative_to(REPO)))
+    assert not bad, f"generated lesson titles with raw HTML markup: {bad[:10]}"
+
+
 def test_generation_is_idempotent(tmp_path):
     files = blp.plan(json.loads(json.dumps(LESSONS)))
     first = blp.sync(files, root=tmp_path)

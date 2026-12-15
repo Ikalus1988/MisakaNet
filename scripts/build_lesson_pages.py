@@ -110,6 +110,7 @@ A topic page is generated for:
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import re
 import sys
@@ -276,7 +277,7 @@ HTML_TEMPLATE = """\
 <title>{title} — MisakaNet</title>
 <meta name="description" content="{description}">
 <link rel="canonical" href="{canonical}">
-{robots}<meta property="og:title" content="{title}">
+{robots}<meta property="og:title" content="{title_attr}">
 <meta property="og:description" content="{description}">
 <meta property="og:url" content="{canonical}">
 <meta property="og:type" content="article">
@@ -332,7 +333,7 @@ TOPIC_TEMPLATE = """\
 <title>{title} — MisakaNet</title>
 <meta name="description" content="{description}">
 <link rel="canonical" href="{canonical}">
-<meta property="og:title" content="{title}">
+<meta property="og:title" content="{title_attr}">
 <meta property="og:description" content="{description}">
 <meta property="og:url" content="{canonical}">
 <meta property="og:type" content="website">
@@ -740,6 +741,21 @@ def related_lessons(lesson: dict, lessons: list, limit: int = RELATED_COUNT) -> 
     return [row[3] for row in scored[:limit]]
 
 
+def _html_text(value) -> str:
+    """Escape authored plain text for an HTML text position (`<title>`, `<h1>`, link text).
+
+    Lesson titles are frontmatter text, not HTML: a lesson about `<PATH>` or `python -m pip
+    install <pkg>` must still produce valid HTML. Raw `<` inside `<title>`/`<h1>` broke the
+    `seo_probe.py` title check on 20 generated lesson pages on 2026-12-15.
+    """
+    return html.escape(str(value), quote=False)
+
+
+def _html_attr(value) -> str:
+    """Escape plain text for a double-quoted HTML attribute (the quote delimiter included)."""
+    return _html_text(value).replace('"', "&quot;")
+
+
 def build_lesson_page(lesson: dict, root: Path = REPO,
                       markup: dict[str, str] | None = None,
                       resolve: "Callable[[str], str | None] | None" = None,
@@ -752,6 +768,8 @@ def build_lesson_page(lesson: dict, root: Path = REPO,
     """
     blocks = markup if markup is not None else shared_markup(root)
     title = lesson.get("title", "Untitled")
+    title_html = _html_text(title)
+    title_attr = _html_attr(title)
     domain = lesson.get("domain", "general")
     summary = lesson.get("summary", "")
     tags = lesson.get("tags", [])
@@ -811,7 +829,7 @@ def build_lesson_page(lesson: dict, root: Path = REPO,
         f'Evidence {evidence["evidence_level"]} — {evidence["label"]}</span>'
     )
 
-    body = f"""<h1>{title}</h1>
+    body = f"""<h1>{title_html}</h1>
 <div class="meta">Domain: <a href="/topics/{domain}/">{domain}</a> · {evidence_html}</div>
 <div class="tags">{tags_html}</div>
 <div class="section">
@@ -836,13 +854,13 @@ def build_lesson_page(lesson: dict, root: Path = REPO,
         # This block is the fix for the ~573 pages that had no in-site inbound link at all; see
         # `related_lessons` for the measurement and the ranking.
         items = "".join(
-            f'\n  <li><a href="/lessons/{other["_slug"]}/">{other.get("title", "Untitled")}</a>'
-            f'<span class="n">{other.get("domain", "")}</span></li>'
+            f'\n  <li><a href="/lessons/{other["_slug"]}/">{_html_text(other.get("title", "Untitled"))}</a>'
+            f'<span class="n">{_html_text(other.get("domain", ""))}</span></li>'
             for other in related)
         body += (f'\n<div class="section related"><h2>Related lessons</h2>'
                  f'<ul class="related-list">{items}</ul></div>')
 
-    body += f'\n<div class="section"><h2>Search</h2><p><a href="/search/?q={title}">Find related lessons →</a></p></div>'
+    body += f'\n<div class="section"><h2>Search</h2><p><a href="/search/?q={_html_attr(title)}">Find related lessons →</a></p></div>'
 
     # A draft is not a search result. The sitemap has never listed one (2026-10-04), but sitemap
     # omission is a request, not a control: Google reached
@@ -851,7 +869,8 @@ def build_lesson_page(lesson: dict, root: Path = REPO,
     # stays on: the page's links are still worth crawling, and a draft that gets finished later is
     # reachable through them.
     robots = "" if is_published else '<meta name="robots" content="noindex, follow">\n'
-    return HTML_TEMPLATE.format(title=title, description=description, canonical=canonical,
+    return HTML_TEMPLATE.format(title=title_html, title_attr=title_attr,
+                                 description=description, canonical=canonical,
                                  robots=robots, body=body,
                                  json_ld=lesson_json_ld(
                                      title=title, description=description, canonical=canonical,
@@ -870,6 +889,8 @@ def build_topic_page(domain: str, lessons: list, description: str = "", root: Pa
     # on the very next page.
     named = domain if " " in domain else topic_display_title(domain)
     title = domain if " " in domain else f"{named} Lessons"
+    title_html = _html_text(title)
+    title_attr = _html_attr(title)
     if not description:
         # "indexed" (see build_lesson_page) — a scale claim, not a trust claim.
         description = f"{len(lessons)} indexed failure lessons about {named}. From MisakaNet — Git-backed failure lesson network."
@@ -879,7 +900,7 @@ def build_topic_page(domain: str, lessons: list, description: str = "", root: Pa
     lessons_html = ""
     for l in lessons:
         lesson_slug = l.get("_slug", slugify(l.get("title", "")))
-        lesson_title = l.get("title", "Untitled")
+        lesson_title = _html_text(l.get("title", "Untitled"))
         summary = l.get("summary", "")[:120]
         lessons_html += f"""
 <div class="lesson">
@@ -888,7 +909,8 @@ def build_topic_page(domain: str, lessons: list, description: str = "", root: Pa
 </div>"""
 
     return TOPIC_TEMPLATE.format(
-        title=title,
+        title=title_html,
+        title_attr=title_attr,
         description=description,
         canonical=canonical,
         count=len(lessons),
@@ -906,10 +928,10 @@ def build_topics_index(entries: list[tuple[str, str, int]], total: int, root: Pa
     """
     blocks = markup if markup is not None else shared_markup(root)
     items = "\n".join(
-        f'  <li><a href="/topics/{slug}/">{title}</a><span class="n">{count} lessons</span></li>'
+        f'  <li><a href="/topics/{slug}/">{_html_text(title)}</a><span class="n">{count} lessons</span></li>'
         for slug, title, count in sorted(entries, key=lambda e: (-e[2], e[0]))
     )
-    topics = ", ".join(title for _, title, _ in entries[:6])
+    topics = _html_attr(", ".join(title for _, title, _ in entries[:6]))
     return TOPICS_INDEX_TEMPLATE.format(
         total=total,
         topic_count=len(entries),
@@ -949,7 +971,7 @@ def inject_search_browse_topics(html: str, entries: list[tuple[str, str, int]],
         # example of type that lost its spacing, and the second found the opposite failure — with the
         # span as a sibling it floated in the 8px gap between two pills, so "212" read as belonging
         # to either neighbour (proximity). One pill = one visual unit = one link.
-        return (f'\n    <li translate="no"><a href="/topics/{slug}/">{title}'
+        return (f'\n    <li translate="no"><a href="/topics/{slug}/">{_html_text(title)}'
                 f'<span class="n">{count}</span></a></li>')
 
     # Busiest first: the twelve a reader is most likely to want, with the rest behind one
@@ -965,7 +987,7 @@ def inject_search_browse_topics(html: str, entries: list[tuple[str, str, int]],
     lessons = "".join(
         f'\n    <li translate="no"><a href="/lessons/{slug}/">'
         f'<span class="arrow" aria-hidden="true">→</span>'
-        f'<span class="t">{title}</span></a></li>'
+        f'<span class="t">{_html_text(title)}</span></a></li>'
         for slug, title in top_lessons[:limit_lessons])
 
     rest = "" if not collapsible else "".join(

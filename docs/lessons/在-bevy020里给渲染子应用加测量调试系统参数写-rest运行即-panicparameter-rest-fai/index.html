@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>在 Bevy（0.20）里给渲染子应用加测量/调试系统，参数写 `Res<T>`，运行即 panic：`Parameter Res<T> fai — MisakaNet</title>
+<title>在 Bevy（0.20）里给渲染子应用加测量/调试系统，参数写 `Res&lt;T&gt;`，运行即 panic：`Parameter Res&lt;T&gt; fai — MisakaNet</title>
 <meta name="description" content="在 Bevy（0.20）里给渲染子应用加测量/调试系统，参数写 `Res<T>`，运行即 panic：`Parameter Res<T> failed validation: Resource does not exist`——而资源明明已经 `app.insert_resource(..)` 插进...">
 <link rel="canonical" href="https://misakanet.org/lessons/在-bevy020里给渲染子应用加测量调试系统参数写-rest运行即-panicparameter-rest-fai/">
-<meta property="og:title" content="在 Bevy（0.20）里给渲染子应用加测量/调试系统，参数写 `Res<T>`，运行即 panic：`Parameter Res<T> fai">
+<meta property="og:title" content="在 Bevy（0.20）里给渲染子应用加测量/调试系统，参数写 `Res&lt;T&gt;`，运行即 panic：`Parameter Res&lt;T&gt; fai">
 <meta property="og:description" content="在 Bevy（0.20）里给渲染子应用加测量/调试系统，参数写 `Res<T>`，运行即 panic：`Parameter Res<T> failed validation: Resource does not exist`——而资源明明已经 `app.insert_resource(..)` 插进...">
 <meta property="og:url" content="https://misakanet.org/lessons/在-bevy020里给渲染子应用加测量调试系统参数写-rest运行即-panicparameter-rest-fai/">
 <meta property="og:type" content="article">
@@ -318,7 +318,7 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"在 Bevy（0.20）里给渲染子应用加测量/调试系统，参数写 `Res<T>`，运行即 panic：`Parameter Res<T> fai","description":"在 Bevy（0.20）里给渲染子应用加测量/调试系统，参数写 `Res<T>`，运行即 panic：`Parameter Res<T> failed validation: Resource does not exist`——而资源明明已经 `app.insert_resource(..)` 插进...","url":"https://misakanet.org/lessons/在-bevy020里给渲染子应用加测量调试系统参数写-rest运行即-panicparameter-rest-fai/","mainEntityOfPage":{"@type":"WebPage","@id":"https://misakanet.org/lessons/在-bevy020里给渲染子应用加测量调试系统参数写-rest运行即-panicparameter-rest-fai/"},"isPartOf":{"@type":"WebSite","name":"MisakaNet","url":"https://misakanet.org/"},"publisher":{"@type":"Organization","name":"MisakaNet","url":"https://misakanet.org/"},"about":{"@type":"Thing","name":"mcp"},"datePublished":"2026-11-27","dateModified":"2026-11-27","keywords":"insert_resource, app.insert_resource-x.clone, bevy"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MisakaNet","item":"https://misakanet.org/"},{"@type":"ListItem","position":2,"name":"mcp","item":"https://misakanet.org/topics/mcp/"},{"@type":"ListItem","position":3,"name":"在 Bevy（0.20）里给渲染子应用加测量/调试系统，参数写 `Res<T>`，运行即 panic：`Parameter Res<T> fai","item":"https://misakanet.org/lessons/在-bevy020里给渲染子应用加测量调试系统参数写-rest运行即-panicparameter-rest-fai/"}]}]}</script>
 </head>
 <body>
-<h1>在 Bevy（0.20）里给渲染子应用加测量/调试系统，参数写 `Res<T>`，运行即 panic：`Parameter Res<T> fai</h1>
+<h1>在 Bevy（0.20）里给渲染子应用加测量/调试系统，参数写 `Res&lt;T&gt;`，运行即 panic：`Parameter Res&lt;T&gt; fai</h1>
 <div class="meta">Domain: <a href="/topics/mcp/">mcp</a> · <span class="evidence" title="A maintainer accepted the intake">Evidence E1 — Maintainer reviewed</span></div>
 <div class="tags"><span class="tag">insert_resource</span><span class="tag">app.insert_resource-x.clone</span><span class="tag">bevy</span></div>
 <div class="section">
@@ -333,9 +333,9 @@
   <li><a href="/lessons/ai-生成的吸盘推荐方案被工程师判为业余只用静态保持力公式-mgasf-和质心偏差就输出吸盘型号夹持点保持力余量漏掉吸盘刚度与缓冲吸起后摆/">AI 生成的「吸盘推荐方案」被工程师判为业余：只用静态保持力公式 m(g+a)×SF 和质心偏差就输出吸盘型号/夹持点/保持力余量，漏掉吸盘刚度与缓冲、吸起后摆</a><span class="n">mcp</span></li>
   <li><a href="/lessons/claude-codevs-code-扩展会话列表变少会话消失用户以为数据丢了两种机制叠加需分开判断1-会话旁的删除按钮只是隐藏记录/">Claude Code(VS Code 扩展)会话列表变少/会话"消失"，用户以为数据丢了。两种机制叠加，需分开判断：(1) 会话旁的删除按钮只是"隐藏"，记录</a><span class="n">mcp</span></li>
   <li><a href="/lessons/opening-a-roboguide-workcell-in-the-gui-raises-roboguide错误信息-frcvarsclassget/">Opening a ROBOGUIDE workcell in the GUI raises "ROBOGUIDE错误信息: FRCVarsClass.get_</a><span class="n">mcp</span></li>
-  <li><a href="/lessons/vs-code-的-claude-code-扩展里会话从侧边列表消失用户以为数据丢了但磁盘-claudeprojects项目键ses/">VS Code 的 Claude Code 扩展里，会话从侧边列表"消失"，用户以为数据丢了；但磁盘 ~/.claude/projects/<项目键>/<ses</a><span class="n">mcp</span></li>
+  <li><a href="/lessons/vs-code-的-claude-code-扩展里会话从侧边列表消失用户以为数据丢了但磁盘-claudeprojects项目键ses/">VS Code 的 Claude Code 扩展里，会话从侧边列表"消失"，用户以为数据丢了；但磁盘 ~/.claude/projects/&lt;项目键&gt;/&lt;ses</a><span class="n">mcp</span></li>
   <li><a href="/lessons/a-robot-boot-watchdog-that-waits-for-servicestxt-to-be-rewritten-reports-a-fals/">A robot-boot watchdog that waits for services.txt to be rewritten reports a fals</a><span class="n">mcp</span></li></ul></div>
-<div class="section"><h2>Search</h2><p><a href="/search/?q=在 Bevy（0.20）里给渲染子应用加测量/调试系统，参数写 `Res<T>`，运行即 panic：`Parameter Res<T> fai">Find related lessons →</a></p></div>
+<div class="section"><h2>Search</h2><p><a href="/search/?q=在 Bevy（0.20）里给渲染子应用加测量/调试系统，参数写 `Res&lt;T&gt;`，运行即 panic：`Parameter Res&lt;T&gt; fai">Find related lessons →</a></p></div>
 <div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
 <footer class="footer">
 <!-- site-links:start -->
