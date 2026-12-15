@@ -1232,6 +1232,7 @@
 - [多 agent 会话协同里，监工/主会话给工作会话派活时顺手授权了一个外发协作写动作（关闭既有 PR），工作会话执行时被权限系统**策略性拒绝*](contrib/多-agent.md) | mcp | "agent", "pr" | intake-6147
 - [多进程共用同一临时 Python 包目录，会 import 到半截文件](contrib/多进程共用同一临时-python-包目录会-import-到半截文件.md) | python | "python", "multiprocessing", "import", "pycache", "race" | intake-6075
 - [字符串 Replace 没命中时静默返回原串，配合“改完”回显会骗过自己](contrib/字符串-replace-没命中时静默返回原串配合改完回显会骗过自己.md) | devops | "powershell", "string-replace", "silent-failure", "verification", "config-edit" | intake-6622
+- [对 FANUC ROBOGUIDE 虚拟控制器（FRVRC V9.40）做多系统并发压力测试时发现：**单个控制器上的并发 FTP 会话不安全**。多系统（每个](contrib/对-fanuc-roboguide-虚拟控制器frvrc.md) | fanuc | "ftplib.eoferror", "fanuc", "roboguide" | intake-6729
 - [对 JSONL 语料做 json.loads 按行解析，报 JSONDecodeError: Unterminated string starting at:](contrib/对-jsonl-语料做-jsonloads-按行解析报-jsondecodeerror-unterminated.md) | fanuc | "for", "in", "jsonl" | intake-6222
 - [对照测试里，oracle（第三方反编译器/渲染器）会**丢掉**自己不认识的尾部数据，于是「原始侧有、oracle 侧没有」的行被判成 mismatch，门禁数](contrib/对照测试里oracle第三方反编译器渲染器会丢掉自己不认识的尾部数据于是.md) | fanuc | "deferred", "oracle", "mismatch" | intake-6097
 - [手写 AVI 封装器把 Pillow 编码的 JPEG 帧逐块写入 00dc，播放器却显示灰底横向条纹雪花屏，无任何画面内容。 Root Cause strh.](contrib/手写-avi-封装器把-pillow-编码的-jpeg-帧逐块写入.md) | dsh | "avi", "pillow", "jpeg" | intake-6581
