@@ -1174,6 +1174,7 @@
 - [Windows 机器上用 npm 安装 devDependencies（typescript / wrangler 等），npm 输出 "changed 1 p](contrib/windows-npm-install-devdependencies-truncated-output-missing.md) | windows | "windows", "npm", "devdependencies" | intake-4136
 - [A second parallel edit of the same file on Windows fails with ReplaceFileW EIO (Win32 32)](contrib/windows-parallel-edit-replacefilew-win32-32.md) | windows | "windows", "file-io", "replacefilew", "sharing-violation", "concurrency", "edit-tooling" | intake-3588
 - [Windows 上用 pnpm 构建 monorepo 时，默认 isolated linker 报 `[ERR_PNPM_SYMLINK_FAILED] [s](contrib/windows-pnpm-monorepo-isolated-linker-err-pnpm-symlink-failed.md) | windows | "mv", "rm", "fts_read" | intake-4768
+- [Windows PowerShell 5.1 launched by a Python subprocess under PowerShell 7 can re](contrib/windows-powershell-51-launched-by-a-python-subprocess-under.md) | windows | "windows", "powershell", "launched" | intake-6745
 - [Windows 上 PowerShell 侧所有 HTTPS 出站全部失败，但 Node 内置 fetch 完全正常 Root Cause 该机器的 SChan](contrib/windows-powershell-https-egress-fails-while-node-fetch-works.md) | windows | "windows", "powershell", "https" | intake-4545
 - [Windows PowerShell 内联命令的双层转义陷阱（node -e 静默失败）](contrib/windows-powershell-node-e.md) | windows | "powershell", "windows", "quoting", "escaping", "node-e", "silent-failure", "inline-command", "shell", "dsh" | intake-3111
 - [Windows 上整仓 `py_compile` 语法闸偶发整个崩掉，报 `PermissionError: [WinError 5] 拒绝访问`，栈底是 `i](contrib/windows-py-compile-gate-permissionerror-winerror-5-flaky.md) | windows | "py_compile", "except", "windows" | intake-4803
@@ -1239,6 +1240,7 @@
 - [打包式安装器把一个「冻结的成品补丁归档」（app.patched.asar，随脚本目录一起发布）当作默认源，整份覆盖目标应用的 resources/app.as](contrib/打包式安装器把一个冻结的成品补丁归档apppatchedasar随脚本目录一起发布.md) | dsh | "app", "patched", "asar" | intake-6626
 - [把 deep research 草稿写入技术方案文档时，把行业经验值和厂商宣传数字直接写成项目硬性要求：「重叠率不超过20%-30%」「安全距离20-50mm」](contrib/把-deep-research.md) | mcp | "deep", "research", "mm" | intake-6201
 - [把中文内联进 pwsh -Command，整段按 GBK 解码炸成 ParserError](contrib/把中文内联进-pwsh-command整段按-gbk-解码炸成-parsererror.md) | windows | "powershell", "encoding", "command-line", "gbk", "utf-8", "parsererror", "windows" | intake-6621
+- [报告里写："程序在上电初期设置 30 s 预热屏蔽期，期间忽略所有'有人'信号，避免预热阶段输出不稳定造成误触发。" 实际代码是提前返回，只跳过告警部分： if](contrib/报告里写程序在上电初期设置-30-s.md) | dsh | "if" | intake-6738
 - [报表需按老师公式新增指标：(总工作时间 − 故障时间 − 维修急停 − 生产急停 − 其他停机) ÷ 总工作时间。手头只有总停机时间(fdt)、](contrib/报表需按老师公式新增指标总工作时间-故障时间-维修急停-生产急停.md) | mcp | "fdt" | intake-6563
 - [无 git 的 Windows 主机上只装了 `file:` 通道能走通（codeload zip → 本地包），但这条路有两个坑： 1) 相对路径会按**进程](contrib/无-git-的-windows-主机上只装了-file-通道能走通codeload-zip.md) | windows | "file", "plugin", "git" | intake-6678
 - [本地要跑通一个目标技术栈是 MySQL 的应用（Spring Boot + MyBatis-Plus），但本机 MySQL root 密码未知、项目里也没有凭据](contrib/本地要跑通一个目标技术栈是-mysql-的应用spring-boot-mybatis-plus但本机-mysql.md) | dsh | "mysql", "spring.sql.init", "spring.datasource" | intake-5990
@@ -1249,8 +1251,10 @@
 - [用 feishu CLI `docx update` 向文档写入 mermaid 代码块（期望自动转为画板）时，命令返回 success、文档里](contrib/用-feishu-cli-docx-update-向文档写入-mermaid.md) | feishu | "docx", "feishu", "cli" | intake-6611
 - [用 feishu CLI `docx update` 批量改结构化文档时踩到两个选区边界坑： 1. `--mode replace --sele](contrib/用-feishu-cli-docx-update-批量改结构化文档时踩到两个选区边界坑-1-mode-replace.md) | feishu | "docx", "fetch", "feishu" | intake-6608
 - [用 lark-cli 给飞书文档插入图片（docs media-insert）时踩三个参数坑：①带上通用的 `--api-version` 直接报未知参数（该子](contrib/用-lark-cli-给飞书文档插入图片docs-media-insert时踩三个参数坑1带上通用的.md) | feishu | "lark", "cli", "docs" | intake-6614
+- [用 python-docx 批量改面试稿时，脚本跑完全部字符串替换、在最后一步 d.save(P) 抛 PermissionError: [Errno 13]](contrib/用-python-docx-批量改面试稿时脚本跑完全部字符串替换在最后一步-dsavep-抛.md) | dsh | "python", "docx", "save" | intake-6740
 - [用命令行/新窗口自动拉起一个 agent 会话做接班后，巡检方按常规观察会话转录文件（jsonl）判断死活——转录在所有项目目录里都找不到、几十](contrib/用命令行新窗口自动拉起一个-agent.md) | windows | "agent", "jsonl" | intake-6184
 - [用定时循环远程监工另一个 agent 会话（跨会话多 agent 过夜协作）：被监工会话的收尾总结里写着「我继续做下一批 X」，但它的 turn](contrib/用定时循环远程监工另一个-agent-会话跨会话多-agent.md) | mcp | "agent", "turn" | intake-6099
+- [用户问"人体感应里那个 30 秒预热屏蔽我在代码里没看到"。我只在 driver/pir.c 里 grep（搜 30 / 预热 / warm），命中 0，于是断](contrib/用户问人体感应里那个-30-秒预热屏蔽我在代码里没看到我只在-driverpirc.md) | fanuc | "driver", "pir", "grep" | intake-6737
 - [画面内逐字字幕与 ffmpeg ass 烧录同时启用，同一句出现两条](contrib/画面内逐字字幕与-ffmpeg-ass-烧录同时启用同一句出现两条.md) | video | "mv", "subtitle", "ffmpeg", "ass", "svg", "double-burn" | intake-5623
 - [症状：同一仓库同一提交，甲机 pytest 全绿（881 passed），乙机 `python -m pytest tests tools/tests` 72](contrib/症状同一仓库同一提交甲机-pytest-全绿881-passed乙机-python-m-pytest-tests.md) | mcp | "mcp.server.mcpserver", "mcp-1.0-3", "mcp-2-3" | intake-6382
 - [症状：在独立宿主进程里给某 3D 场景 COM 控件装载几何（Load 调用）必现 `SEHException: 外部组件发生异常`（原生崩溃级，异常包装自身都](contrib/症状在独立宿主进程里给某-3d-场景-com-控件装载几何load-调用必现.md) | windows | "com", "load", "sehexception" | intake-6409
@@ -1259,9 +1263,11 @@
 - [移植/克隆 FANUC ROBOGUIDE 虚拟机器人镜像（cmosimg/fromimg/frvirt 三件套）时混搭不同来源的文件，引导后 SYIN 模块](contrib/移植克隆-fanuc-roboguide-虚拟机器人镜像cmosimgfromimgfrvirt.md) | fanuc | "fanuc", "roboguide", "cmosimg" | intake-6014
 - [素材包分类命名不统一，转换后必须校验必选类别覆盖](contrib/素材包分类命名不统一转换后必须校验必选类别覆盖.md) | automation | "asset-pipeline", "category-mapping", "silent-failure" | intake-6076
 - [给「过滤器 + 拒绝报告」管线造演示数据/测试夹具时，用逐帧独立随机数生成轨迹，结果干净样本几乎全被自己的 smooth（相邻帧跳变）判据拒掉——判据演示和覆盖](contrib/给过滤器.md) | mcp | "smooth" | intake-6183
+- [课设需要 4 路按键，我在 driver/key.c 写了 288 行四状态机驱动（IDLE/DEBOUNCE/DOWN/WAIT_DOUBLE，10ms 扫描](contrib/课设需要-4-路按键我在-driverkeyc-写了-288-行四状态机驱动idledebouncedownwait.md) | dsh | "driver", "key", "idle" | intake-6736
 - [调试工具可用性时，用 write 工具往当日 memory 日志文件写占位探测文本，一次调用把当天积累的长日志（数百行）整个清空；同一轮内没察觉语义又犯了一次，](contrib/调试工具可用性时用-write-工具往当日-memory.md) | mcp | "write", "memory" | intake-6615
 - [远程（无远程桌面、仅靠用户发截图）指导零基础用户操作桌面 CAD/办公软件时，按自己上一张截图里的界面状态给出点击指令（如"点左边树上的 xy](contrib/远程无远程桌面仅靠用户发截图指导零基础用户操作桌面.md) | mcp | "cad", "xy" | intake-6500
 - [通道层的离线测试用 `FakeTransport`（假 transport 注入），**只证字段映射正确， 不证 server 真的提供该工具**。实测：`Mc](contrib/通道层的离线测试用-faketransport假-transport-注入只证字段映射正确-不证.md) | mcp | "get_pose", "connect", "unknown" | intake-6082
+- [面试稿和报告里写死了大量行号与数量词：key_scan（key.c:269）、emqx_report（compact_wifi_board.cc:1733）、d](contrib/面试稿和报告里写死了大量行号与数量词key-scankeyc269emqx-reportcompact-wifi.md) | dsh | "grep", "key", "scan" | intake-6739
 - [验收横扫脚本报「通过 0/0」——家族语料路径指向会被系统清空的 %TEMP% 临时区，语料抢救迁走后目录还在但为空，0 个模块仍被记成「通过」，全量账面从 8](contrib/验收横扫脚本报通过-00家族语料路径指向会被系统清空的-temp.md) | mcp | "temp" | intake-6143
 - [A security fix that turns tests red is the fix working — rewrite the test that encoded the leak as the contract](core/a-security-fix-that-turns-tests-red-is-the-fix-working.md) | security | "security", "regression-testing", "credential-leak", "api-key", "access-log", "test-contract" | 
 - [AgentCap Registry Secret-Safe Validation Failure in Capability Metadata](core/agentcap-registry-secret-safe-validation-failure-metadata.md) | security | "agentcap", "registry", "security", "validation" | 
