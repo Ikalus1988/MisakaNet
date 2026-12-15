@@ -19,6 +19,8 @@ from pathlib import Path
 
 import yaml
 
+from posix_shell import require_posix_shell
+
 REPO = Path(__file__).resolve().parent.parent
 WORKFLOW = REPO / ".github" / "workflows" / "auto-accept-answers.yml"
 SPEC = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
@@ -33,7 +35,7 @@ def _run(step_name: str, tmp_path: Path, **env: str) -> list[str]:
     record = tmp_path / f"{step_name.replace(' ', '_')}.argv"
     stub = bin_dir / "python3"
     stub.write_text(
-        "#!/usr/bin/env bash\nprintf '%s\\n' \"$@\" > \"$RECORD\"\n",
+        "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$RECORD\"\n",
         encoding="utf-8",
     )
     stub.chmod(0o755)
@@ -49,11 +51,13 @@ def _run(step_name: str, tmp_path: Path, **env: str) -> list[str]:
         **env,
     }
     proc = subprocess.run(
-        ["bash", "-c", STEPS[step_name]["run"]],
+        [require_posix_shell(), "-c", STEPS[step_name]["run"]],
         cwd=tmp_path,
         env=step_env,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=30,
     )
     assert proc.returncode == 0, proc.stderr
@@ -123,15 +127,15 @@ def test_manual_quarantine_keeps_its_apply_switch(tmp_path):
 
 def test_unknown_dispatch_mode_fails_closed(tmp_path):
     proc = subprocess.run(
-        ["bash", "-c", STEPS["Validate dispatch mode"]["run"]],
+        [require_posix_shell(), "-c", STEPS["Validate dispatch mode"]["run"]],
         env={"PATH": os.environ.get("PATH", ""), "MODE": "bogus"},
-        capture_output=True, text=True, timeout=30,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
     )
     assert proc.returncode != 0
     assert "unknown dispatch mode" in proc.stderr
     ok = subprocess.run(
-        ["bash", "-c", STEPS["Validate dispatch mode"]["run"]],
+        [require_posix_shell(), "-c", STEPS["Validate dispatch mode"]["run"]],
         env={"PATH": os.environ.get("PATH", ""), "MODE": "promote_recheck"},
-        capture_output=True, text=True, timeout=30,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
     )
     assert ok.returncode == 0, ok.stderr
