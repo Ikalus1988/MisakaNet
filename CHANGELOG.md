@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.30.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.29.0...v3.30.0) (2026-12-15)
+
+
+### Features
+
+* **question-answers:** manual promote/recheck dispatch modes ([#6686](https://github.com/Ikalus1988/MisakaNet/issues/6686)) ([#6719](https://github.com/Ikalus1988/MisakaNet/issues/6719)) ([cf2f6af](https://github.com/Ikalus1988/MisakaNet/commit/cf2f6af789699d628b5d4b1cb74a7b4257b32893))
+
 ## [3.29.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.28.0...v3.29.0) (2026-12-14)
 
 
