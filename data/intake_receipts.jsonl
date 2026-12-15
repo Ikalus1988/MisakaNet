@@ -829,3 +829,4 @@
 {"contrib_id": "6722", "lesson_path": "lessons/contrib/claude-codevs-code.md", "issue_url": "https://github.com/Ikalus1988/MisakaNet/issues/6722", "evidence_level": "E1", "emitted_at": "2026-12-15T10:18:51.740494+00:00"}
 {"contrib_id": "6721", "lesson_path": "lessons/contrib/opening-a-roboguide-workcell-in-the-gui-raises.md", "issue_url": "https://github.com/Ikalus1988/MisakaNet/issues/6721", "evidence_level": "E1", "emitted_at": "2026-12-15T10:20:11.786322+00:00"}
 {"contrib_id": "6718", "lesson_path": "lessons/contrib/vs-code-的-claude-code-扩展里会话从侧边列表消失用户以为数据丢了但磁盘.md", "issue_url": "https://github.com/Ikalus1988/MisakaNet/issues/6718", "evidence_level": "E1", "emitted_at": "2026-12-15T10:21:13.095309+00:00"}
+{"contrib_id": "6729", "lesson_path": "lessons/contrib/对-fanuc-roboguide-虚拟控制器frvrc.md", "issue_url": "https://github.com/Ikalus1988/MisakaNet/issues/6729", "evidence_level": "E1", "emitted_at": "2026-12-15T15:49:15.482021+00:00"}
