@@ -10,15 +10,11 @@ mcp-name: io.github.Ikalus1988/misakanet
 
 > **El mismo fallo, pagado dos veces.**
 >
-> Un `pip install` expira detrás de un proxy corporativo. Un agente encuentra la solución. Días
-> después, la misma expiración aparece en otra máquina, bajo otro modelo — y se depura desde cero,
-> porque la solución nunca se escribió en ningún lugar donde el siguiente agente la buscara.
+> Un `pip install` expira detrás de un proxy corporativo. Un agente encuentra la solución. Días después, la misma expiración aparece en otra máquina, bajo otro modelo, y se depura desde cero porque la solución nunca se escribió donde el siguiente agente pudiera encontrarla.
 >
-> MisakaNet es ese lugar: una **memoria de fallos** respaldada por git. Cada lección es un archivo
-> Markdown en este repositorio — clasificada por evidencia, revisada como código, recuperada por un
-> agente en lugar de adivinada. Tú fallas una vez; el siguiente agente no.
+> MisakaNet guarda esas soluciones en un solo lugar: una **memoria de fallos** respaldada por git. Cada lección es un archivo Markdown en este repositorio, clasificada por evidencia y revisada como código. Un agente la recupera en lugar de adivinar.
 
-Endpoint MCP alojado: **8 herramientas** en `https://misakanet.org/mcp`. El servidor stdio local incluye 11; la tabla de ambos está en [docs/mcp.md](docs/mcp.md).
+El endpoint MCP alojado ofrece **8 herramientas** en `https://misakanet.org/mcp`; el servidor stdio local incluye 11. La tabla de ambos está en [docs/mcp.md](docs/mcp.md).
 
 <p align="center">
 <picture>
@@ -28,7 +24,7 @@ Endpoint MCP alojado: **8 herramientas** en `https://misakanet.org/mcp`. El serv
 </picture>
 </p>
 
-<sub>Grabado a partir de una llamada real por `scripts/record_hero_snapshot.py` y verificado en CI. No es una afirmación de ahorro: aquí no se mide lo que habría costado sin consultarlo.</sub>
+<sub>Es una llamada real grabada por `scripts/record_hero_snapshot.py` y comprobada en CI. No afirma ningún ahorro de tiempo; aquí no se mide lo que habría costado sin consultarlo.</sub>
 
 <p align="center">
   <em>Núcleo</em>
@@ -62,9 +58,9 @@ Endpoint MCP alojado: **8 herramientas** en `https://misakanet.org/mcp`. El serv
 
 ## ¿Qué es MisakaNet?
 
-**Memoria de fallos respaldada por git, para agentes de código con IA.** Aparece un error → el agente busca → aplica un arreglo que alguien ya verificó → si no encuentra nada, ese fallo se convierte en un intake, y el intake se convierte en una lección para el siguiente agente.
+MisakaNet es una memoria de fallos respaldada por git para agentes de código con IA. Cuando aparece un error, el agente busca, aplica una solución que alguien ya verificó y sigue trabajando. Si no encuentra nada, el fallo se convierte en un intake, y ese intake puede llegar a ser una lección para el siguiente agente.
 
-Cada lección es un archivo Markdown: se revisa como código, se clasifica por evidencia y se recupera con BM25 sobre la biblioteca estándar de Python. El endpoint MCP alojado añade un **respaldo semántico opcional** (bge-m3 + Vectorize) solo cuando BM25 no devuelve nada; `MISAKANET_SEMANTIC=0` lo desactiva. No hace falta una base de datos vectorial en local, ni un servidor, salvo que lo quieras.
+Cada lección es un archivo Markdown de este repositorio, revisado como código y clasificado por evidencia. La recuperación usa BM25 sobre la biblioteca estándar de Python. El endpoint MCP alojado añade un **respaldo semántico opcional** (bge-m3 + Vectorize) solo cuando BM25 no devuelve coincidencias; `MISAKANET_SEMANTIC=0` lo desactiva. No hace falta una base de datos vectorial en local, ni un servidor salvo que lo quieras.
 
 | | |
 |---|---|
@@ -76,16 +72,15 @@ Cada lección es un archivo Markdown: se revisa como código, se clasifica por e
 |---|---|
 | ❌ un sistema de memoria genérico | ✅ una capa de conocimiento para recuperarse de fallos |
 | ❌ un runtime de agentes | ✅ una base de lecciones consultable |
-| ❌ una base vectorial / pila RAG obligatoria | ✅ BM25 primero; respaldo semántico opcional y desactivable |
+| ❌ una base vectorial / pila RAG obligatoria | ✅ BM25 primero; respaldo semántico opcional y desactivable en el endpoint alojado |
 | ❌ un mercado de skills | ✅ conocimiento de depuración salido de sesiones reales |
-| ❌ una plataforma de benchmark genérica | ✅ un corpus clasificado por evidencia; hay una corrida de 267 consultas publicada |
+| ❌ una plataforma de benchmark genérica | ✅ un corpus clasificado por evidencia; hay una corrida de 267 consultas publicada y el benchmark de recitación anterior está pausado |
 
 ## Instalación (30 segundos)
 
-El objetivo de una instalación es una primera **búsqueda exitosa**, no la instalación. Nada de esto
-requiere una cuenta ni un token.
+Una instalación solo sirve cuando la primera búsqueda funciona. Nada de esto necesita una cuenta ni un token.
 
-**Un solo comando cubre todos los entornos gestionados por el instalador:** `npx @misaka-net/misakanet-setup`.
+`npx @misaka-net/misakanet-setup` cubre todos los entornos gestionados por el instalador:
 
 | Tu entorno | Comando |
 |---|---|
@@ -96,19 +91,13 @@ requiere una cuenta ni un token.
 | **Cualquier otro cliente MCP** | apúntalo a `https://misakanet.org/mcp` — endpoint público, lecturas anónimas |
 | **Tu propio código** | `pip install misakanet-core` (biblioteca) · `pip install misakanet` (servidor stdio) |
 
-La fila «gestionado por el instalador» es lo que escribe `npx @misaka-net/misakanet-setup` en la
-configuración de cada entorno. En el caso de DeepSeek Harness es **solo la mitad de las reglas**
-(`$DSH_HOME/AGENTS.md`): sus herramientas vienen del plugin de la fila anterior, que el instalador
-muestra como el único paso manual.
+En DeepSeek Harness, el instalador escribe solo el archivo de reglas (`$DSH_HOME/AGENTS.md`). Las herramientas vienen del plugin de la tabla de arriba; el instalador lo muestra como el único paso manual.
 
-Actualizaciones: `dsh plugin --profile web update misakanet@latest`.
-Actualizaciones del instalador: `npx @misaka-net/misakanet-setup@latest`.
-Prerrequisitos completos y la trampa de los dos paquetes: [Cómo se usa](#cómo-se-usa).
+Actualiza el plugin con `dsh plugin --profile web update misakanet@latest`, o el instalador con `npx @misaka-net/misakanet-setup@latest`. Los prerrequisitos y la trampa de los dos paquetes están en [Cómo se usa](#cómo-se-usa).
 
 ## Tus primeros cinco minutos
 
-**1. Pregúntale algo que hayas roto de verdad.** ¿No tienes ningún cliente instalado? Este `curl` es
-toda la interfaz:
+**1. Pregúntale algo que hayas roto de verdad.** ¿No tienes ningún cliente instalado? Este `curl` es toda la interfaz:
 
 ```bash
 curl -sS https://misakanet.org/mcp \
@@ -118,253 +107,74 @@ curl -sS https://misakanet.org/mcp \
        "params":{"name":"misakanet_search","arguments":{"query":"database is locked","top":3}}}'
 ```
 
-**2. Lee lo que devuelve.** Un acierto devuelve la lección, su `evidence_level` y su ruta — abre el
-archivo y lee la solución antes de ejecutar cualquier comando que contenga. Un fallo devuelve
-`no_match` más un intake listo para llamar: el corpus diciendo que todavía no conoce ese fallo.
+**2. Lee lo que devuelve.** Un acierto devuelve la lección, su `evidence_level` y su ruta. Abre el archivo y lee la solución antes de ejecutar cualquier comando que contenga. Un fallo devuelve `no_match` más un intake listo para llamar: el corpus dice que todavía no conoce ese fallo.
 
-**3. Mira la señal de confianza, no el tono.** `E0`–`E3` indican hasta dónde se verificó una lección;
-`E4` es el que nadie puede escribir ni votar.
+**3. Mira el nivel de evidencia.** `E0`–`E3` indican hasta dónde se verificó una lección. `E4` exige que dos o más clientes distintos recuperen la lección en producción, así que ningún archivo de lección puede reclamarlo y los votos no lo consiguen.
 
-## ¿Qué es MisakaNet?
+### Qué responde y qué no
 
-**Memoria de fallos para agentes de código, respaldada por git.** Aparece un error → el agente
-busca → aplica una solución que alguien ya verificó → si nada coincide, el fallo se convierte en un
-intake, y el intake se convierte en una lección para el siguiente agente.
+![Cómic de cuatro viñetas: un agente pregunta por un fallo y recibe una lección indexada; si no hay coincidencia, recibe no_match y un formulario de intake listo para llamar](promotional/misakanet-scope-comic.webp)
 
-Cada lección es un archivo Markdown: revisada como código, clasificada por evidencia, recuperada con
-BM25 sobre la biblioteca estándar de Python. El endpoint MCP alojado añade un **fallback semántico
-opcional** (bge-m3 + Vectorize) solo cuando BM25 no devuelve coincidencias;
-`MISAKANET_SEMANTIC=0` lo desactiva. No se necesita ninguna base de datos vectorial en local, ni
-ningún servidor salvo que lo quieras.
-
-| | |
-|---|---|
-| **Lecciones** | base de conocimiento de recuperación de fallos, abierta y auditable bajo `lessons/` |
-| **Dominios** | rag · devops · fanuc · docker · feishu · mcp · network · ci · wsl · windows … |
-| **Evidencia** | E0 intake → E1 revisada → E2 reproducida → E3 verificada por CI → **E4 reutilización observada por dos o más clientes distintos** |
-
-| No es | Sí es |
-|---|---|
-| ❌ un sistema de memoria general | ✅ una capa de conocimiento de recuperación de fallos |
-| ❌ un runtime de agentes | ✅ una base de datos de lecciones searchable |
-| ❌ una base de datos vectorial / stack RAG obligatorio | ✅ BM25 primero; fallback semántico opcional y desactivable en el endpoint alojado |
-| ❌ un marketplace de skills | ✅ conocimiento de depuración de sesiones reales |
-| ❌ una plataforma de benchmark multipropósito | ✅ un corpus clasificado por evidencia; hay publicada una ejecución de recuperación con 267 consultas, y el benchmark de recitación anterior está pausado |
-
-### Qué responde — y qué no
-
-![Cómic de cuatro viñetas: un agente pregunta por un fallo, recibe una lección indexada, o recibe "no_match" y un formulario de intake listo para llamar](promotional/misakanet-scope-comic.webp)
-
-MisakaNet responde por los fallos que ha indexado, y solo por esos. Cuando nada coincide, la
-respuesta es `no_match` más un `intake` listo para llamar — el corpus diciendo «este todavía no», no
-un callejón sin salida.
+MisakaNet solo responde por los fallos que tiene indexados. Si nada coincide, devuelve `no_match` y un `intake` listo para llamar, así que el fallo igual tiene una vía para reportarse.
 
 ### Lesson frente a Skill
 
-Una **skill** enseña a un agente a hacer algo; una **lesson** registra qué salió mal antes y cómo no
-volver a fallar. MisakaNet es solo lo segundo. → [FAQ](FAQ.md)
+Una **skill** enseña a un agente a hacer una tarea. Una **lesson** registra qué salió mal antes y cómo evitarlo. MisakaNet guarda lessons, no skills. → [FAQ](FAQ.md)
 
 ## Dónde está hoy
 
-- **Los números que se mueven son badges**, a propósito: el badge de lecciones renderiza
-  `data/badges/lessons.json`, regenerado por `update-badges.yml`, así que puede ir con retraso sobre
-  una ejecución, pero nunca es un total escrito a mano.
-- **La cima de la escalera de evidencia se observa, no se declara.** `E4` necesita una observación —
-  dos clientes distintos recuperando de verdad una lección — así que ningún archivo de lección puede
-  llevarlo: el corpus declara ninguno ([distribución declarada](docs/trust-semantics.md), regenerada y
-  comprobada por CI), y el número que existe es la lectura diaria del worker de `search_signals`,
-  publicada en el [heartbeat](https://github.com/Ikalus1988/MisakaNet/issues/3471).
-- **La búsqueda es BM25 primero; el endpoint alojado puede caer a embeddings.** Lo local/sin conexión
-  sigue siendo BM25 de la biblioteca estándar; el fallback solo se ejecuta cuando BM25 no devuelve
-  coincidencias, y `MISAKANET_SEMANTIC=0` lo apaga. Un hueco del corpus sigue siendo un fallo: la
-  respuesta es `no_match` más un intake, no una página vacía.
-- **Los huecos reportados llegan más rápido de lo que se triajean.** La cola de intakes es el
-  cuello de botella honesto.
-- **El corpus es descargable y citable.** `data.misakanet.org` publica un bundle versionado — el
-  corpus completo, el conjunto de consultas del benchmark y cada artefacto de ejecución — con un
-  SHA-256 por archivo y una licencia explícita por archivo ([DATASET.md](DATASET.md)). Los recuentos
-  viven en el `manifest.json` de cada versión, no en la prosa.
+- El badge de lecciones lee `data/badges/lessons.json`, que regenera `update-badges.yml`. Puede ir una ejecución por detrás, pero nadie escribe el total a mano.
+- `E4` exige que dos clientes distintos recuperen de verdad una lección, así que ningún archivo de lección puede llevarlo. El corpus no declara ninguna ([distribución declarada](docs/trust-semantics.md), regenerada y comprobada por CI). El número real sale de la lectura diaria del worker sobre `search_signals`, publicada en el [heartbeat](https://github.com/Ikalus1988/MisakaNet/issues/3471).
+- Llegan más reportes de huecos de los que podemos triar; la cola de intakes es el cuello de botella.
+- El corpus se puede descargar y citar. `data.misakanet.org` publica un bundle versionado con el corpus completo, el conjunto de consultas del benchmark y cada artefacto de ejecución, además de un SHA-256 por archivo y una licencia explícita para cada uno ([DATASET.md](DATASET.md)). Los recuentos viven en el `manifest.json` de cada versión, no en la prosa.
 
-## Benchmark de recuperación: 267 consultas, BM25 frente a fallback semántico
+## Benchmarks
 
-El 2026-10-27 se evaluó la ruta de recuperación del endpoint alojado sobre **267 consultas, una por
-lección**, generadas por Workers AI 70B. Ambos brazos usaron el mismo worker de evaluación y el
-mismo corpus; solo cambió `MISAKANET_SEMANTIC`.
+Cada benchmark publica su artefacto:
 
-| brazo | R@1 | R@5 | no_match |
-|---|---|---|---|
-| BM25 | 0.210 | 0.225 | 0.712 |
-| fallback semántico | **0.446** | **0.472** | **0.453** |
+- Recuperación: 267 consultas contra el endpoint alojado el 2026-10-27, BM25 frente al respaldo semántico. No alcanzó el objetivo de R@1 (`0.446 < 0.46`); `no_match` sí lo alcanzó. → [informe](docs/benchmarks/retrieval-l1-267-2026-10-27.md)
+- Recuperación, repetida el 2026-12-02: las mismas 267 consultas contra el despliegue de hoy dieron R@1 0.667 y `no_match` 0.041, con el objetivo cumplido. No lo compares con el 0.446 de arriba. Aquella ejecución tenía dos brazos sobre un corpus de evaluación de 300 lecciones; esta tiene un solo brazo sobre 1200 filas, y el ranking cambió tres veces mientras tanto. El brazo solo BM25 medido en local da R@1 0.356 / `no_match` 0.506, así que la diferencia viene de las rutas vectoriales. → [informe](docs/benchmarks/retrieval-l1-267-2026-12-02.md)
+- Recitación: `lesson_hit_rate` es la proporción de comandos de la lección inyectada que se reproducen en la respuesta. Mide la mitad de recitación del RAG, que es necesaria para que MisakaNet ayude, pero no demuestra que la búsqueda encuentre algo: no hay llamadas de recuperación y no se comprueba la corrección. La ejecución está pausada; el último snapshot está en [`docs/benchmarks/latest.json`](docs/benchmarks/latest.json). → [tendencia](docs/benchmarks/recitation-trend.md)
 
-El fallback mejora R@1 en **23,6 puntos** y recorta `no_match` en **25,9 puntos**. **No** alcanza la
-mitad de R@1 del objetivo (`0.446 < 0.46`); `no_match` está dentro del objetivo
-(`0.453 ≤ 0.50`). Un subconjunto de 113 consultas llega a 0.460/0.460, mientras que 250 llega a
-0.404/0.504: la muestra es suficientemente grande para mostrar que el fallback funciona, no lo
-suficiente para declarar resuelto R@1.
-
-Son 267 consultas del pool de 300 entradas, no de las 650 completas; 33 entradas del pool no
-produjeron consulta, 2 peticiones semánticas fallaron, y el corpus de evaluación no se refrescó.
-→ [informe completo](docs/benchmarks/retrieval-l1-267-2026-10-27.md)
-
-### Repetición 2026-12-02: las mismas 267 consultas contra el despliegue de hoy
-
-| brazo | qué es | R@1 | R@3 | R@5 | no_match |
-|---|---|---|---|---|---|
-| **Endpoint en vivo** | el `https://misakanet.org/mcp` actual: BM25 + fallback semántico + fusión CJK, corpus de 1200 filas | **0.667** | **0.734** | **0.749** | **0.041** |
-| **Léxico local** | el mismo handler sobre el corpus local, solo BM25 (sin Vectorize offline) | 0.356 | 0.382 | 0.393 | 0.506 |
-
-Contra el mismo objetivo (`R@1 ≥ 0.46` **o** `no_match ≤ 0.50`): el endpoint en vivo **cumple ambos**;
-el léxico local **no cumple ninguno**.
-
-**Ese 0.667 no se puede comparar con el 0.446 de arriba.** Cambiaron tres cosas a la vez: (1) el corpus
-pasa de un pool de evaluación de 300 entradas a 1200 filas; (2) el informe anterior tenía dos brazos
-(alternaba `MISAKANET_SEMANTIC` porque controlaba un worker `misakanet-eval` que **nunca se commiteó**,
-y en el worker en vivo esos dos interruptores son **de despliegue**, sin conmutador por petición, así
-que solo se puede medir un brazo); (3) el ranking cambió tres veces (de `b` 0.75 a 0.5, las lecciones
-sustituidas ya no superan a las vigentes, y llegó la fusión CJK).
-
-Lo que sí dice: **el 2026-12-02, el endpoint desplegado acertó la lección correcta en el puesto 1 para
-0.667 de estas 267 consultas, y no devolvió nada para el 4.1%.**
-Lo que no dice: cuánto mejoró la búsqueda desde octubre. Para eso hay que reconstruir primero la forma
-«dos brazos + un corpus + un interruptor». → [informe de la repetición](docs/benchmarks/retrieval-l1-267-2026-12-02.md)
-
-### Qué cambió desde entonces: la compuerta, no el modelo
-
-La tabla anterior mide una configuración que producción ya no usa. Hasta el 2026-10-28 la ruta
-semántica se ejecutaba **solo cuando BM25 no devolvía nada**, así que un acierto léxico
-seguro-pero-equivocado la suprimía — 13 de los 20 fallos registrados eran exactamente eso. Para
-consultas con caracteres CJK, las dos listas ordenadas ahora se **fusionan** (reciprocal-rank) en
-vez de que una compuertee a la otra.
-
-Medido en el endpoint en vivo, 64 consultas en chino, 0 fallos de transporte:
-
-| bucket | n | antes | después |
-|---|---|---|---|
-| zh → zh | 31 | 0.710 | **0.774** |
-| **zh → en** | 33 | 0.455 | **0.697** |
-| zh → en, baja intersección | 14 | 0.214 | **0.500** |
-
-Como referencia de escala: el coseno puro de `bge-m3` ya llegaba a 0.636 en el bucket
-multilingüe, y un embedding de `gemini` a 0.727 — así que la mayor parte del hueco estaba en la
-decisión de consultar la ruta vectorial, no en el modelo. Las consultas en inglés no se tocan (la
-fusión se compuerta sobre caracteres CJK) y se quedan en 15/20 frente a un suelo de 16, que es
-donde estaban antes de este cambio. → [informe completo](docs/benchmarks/cjk-fusion-2026-10-28.md)
-
-## Benchmark de recitación: qué medía, y por qué está pausado
-
-Una pregunta estrecha: **cuando le das una lección a un modelo, ¿cuánto de esa lección vuelve?** La
-métrica es `lesson_hit_rate` — la proporción de los comandos de la lección inyectada que se
-reproducen en la respuesta. Lee la configuración antes que el número: el escenario de este benchmark
-es el propio título de cada lección, la lección inyectada es *esa misma lección*, no se hace ninguna
-llamada de recuperación, y no se comprueba la corrección. Mide la mitad de **recitación** del RAG:
-necesaria para que MisakaNet ayude, y **no es evidencia de que la búsqueda encuentre nada**.
-
-La ejecución está **pausada**. Dos ejecuciones independientes de ≈500 escenarios cada una el
-2026-09-22: **46,1%** con la lección pegada, **23,3%** sin ella. Lo que queda es el último snapshot
-con su registro fechado —
-[`docs/benchmarks/latest.json`](docs/benchmarks/latest.json).
-
-La tabla de abajo la genera [`scripts/update_readme_benchmark.py`](scripts/update_readme_benchmark.py);
-no la edites a mano.
-
-<!-- BEGIN generated: benchmark-trend -->
-
-| Date | with_lesson hit rate | plain hit rate | n |
-|---|---|---|---|
-| 2026-08-30 | 46.4% | 23.9% | 358 |
-| 2026-08-31 | 49.1% | 25.1% | 398 |
-| 2026-09-06 | 48.3% | 24.1% | 455 |
-| 2026-09-14 | 46.6% | 23.4% | 494 |
-| 2026-09-21 | 46.1% | 23.3% | 512 |
-| 2026-10-12 | 43.8% | 26.1% | 34 |
-
-_1155 run(s) in `latest.json` carry no `run_at` and are excluded; they predate the stamp added alongside this generator._
-
-```
-with_lesson hit rate (per run date)
-43.8% │ ▁
-46.1% │ ▄
-46.6% │ ▄
-48.3% │ ▆
-49.1% │ █
-      └──────────────────
-       08  09  09  09  10
-       31  06  14  21  12
-```
-
-<!-- END generated: benchmark-trend -->
-
-Archivos por ejecución: [`docs/benchmarks/`](docs/benchmarks/) · definición de la métrica:
-`METRIC_DEFINITION` en [`scripts/benchmark_workers_ai.py`](scripts/benchmark_workers_ai.py).
+La definición de la métrica está en `METRIC_DEFINITION` ([`scripts/benchmark_workers_ai.py`](scripts/benchmark_workers_ai.py)) y la tabla de tendencia la genera [`scripts/update_readme_benchmark.py`](scripts/update_readme_benchmark.py). El informe de fusión CJK de 2026-10-28 está en [docs/benchmarks/cjk-fusion-2026-10-28.md](docs/benchmarks/cjk-fusion-2026-10-28.md).
 
 ## Participa
 
-**1. Reporta un fallo que el corpus no tenga.** Busca primero, luego llama a
-`misakanet_submit_intake` — sin cuenta, sin email, sin token, basta un reporte de cinco líneas. Se
-convierte en un issue rastreado.
+**1. Reporta un fallo que el corpus no tenga.** Busca primero y luego llama a `misakanet_submit_intake`. No hace falta cuenta, email ni token; con cinco líneas basta. Se convierte en un issue rastreado.
 
-**2. Reutiliza una lección y deja el rastro.** Un voto de «esto ayudó» se registra como una pista
-`E3`, no como prueba. La prueba es más silenciosa: tu recuperación cuenta, de forma anónima, como un
-cliente distinto más.
+**2. Reutiliza una lección y deja el rastro.** Un voto de «esto ayudó» es una pista `E3`, no una prueba. La prueba viene de las recuperaciones reales: cuando usas una lección, tu recuperación cuenta de forma anónima como un cliente distinto más.
 
-**3. Traduce esta página.** El README se publica en cuatro idiomas (English, 日本語, 简体中文, Español);
-un quinto está a un PR mergeado de distancia — las [tareas i18n](https://github.com/Ikalus1988/MisakaNet/issues?q=is%3Aissue+is%3Aopen+label%3Ai18n)
-abiertas llevan los criterios de aceptación exactos.
+**3. Traduce esta página.** El README se publica en cuatro idiomas (English, 日本語, 简体中文, Español). Añadir un quinto es un PR mergeado; las [tareas i18n](https://github.com/Ikalus1988/MisakaNet/issues?q=is%3Aissue+is%3Aopen+label%3Ai18n) abiertas llevan los criterios de aceptación.
 
-**4. Cuéntanos dónde te dolió la última versión.** [El issue de prueba fijado](https://github.com/Ikalus1988/MisakaNet/issues/6077)
-no tiene recompensa y siempre está al día: una pasada por cualquiera de las tres vías de arriba, el paso
-en que se volvió lento o incorrecto, y la salida en bruto. El listón es una sola frase — *un
-mantenedor puede reproducirlo* — y todo reporte que cumpla recibe un recibo que dice qué le pasó.
+**4. Cuéntanos dónde te dolió la última versión.** [El issue de prueba fijado](https://github.com/Ikalus1988/MisakaNet/issues/6077) no tiene recompensa y siempre está al día. Recorre cualquiera de las vías de arriba, anota el paso que se volvió lento o incorrecto y pega la salida en bruto. El listón es una frase: un mantenedor puede reproducirlo. Todo reporte que cumpla recibe un recibo que dice qué pasó con él.
 
-**Lo que recibes a cambio: atribución.** Una lección cita el intake que la produjo (`source:`,
-`provenance.issue:`), y el pipeline puede emitir un recibo que nombra la lección y su nivel de
-evidencia.
-
-Nada de esto es una recompensa: este repositorio no paga nada ni promete nada. Algunos issues
-llevan banners de recompensa de terceros añadidos por nuestra propia automatización; no los
-administramos — ver [Contribuir](#contribuir).
+Recibes atribución: una lección cita el intake que la produjo (`source:`, `provenance.issue:`), y el pipeline puede emitir un recibo que nombra la lección y su nivel de evidencia. Sobre las recompensas, ver [Contribuir](#contribuir).
 
 ## Cómo se usa
 
-`npx @misaka-net/misakanet-setup` instala MisakaNet en la propia configuración de tu asistente — el
-mismo comando para cada cliente. Los diez clientes soportados, y lo que recibe cada uno, están en
-[la página de instalación](https://misakanet.org/install/). Verifica una instalación con
-`npx @misaka-net/misakanet-setup --verify`; deshazla con `--uninstall`.
-Las lecturas son anónimas e ilimitadas; el registro es para escribir
-([por qué](AGENTS.md#33-注册与配额)).
-Node ≥ 18 para el instalador, Python ≥ 3.11 para la biblioteca y el servidor stdio. Python 3.10
-llegó a fin de vida el 2026-10-01, así que esta versión necesita 3.11 o superior — actualiza el
-intérprete antes de actualizar el paquete.
+`npx @misaka-net/misakanet-setup` instala MisakaNet en la configuración de tu asistente. Es el mismo comando para todos los clientes; [la página de instalación](https://misakanet.org/install/) muestra qué recibe cada uno. Comprueba la instalación con `npx @misaka-net/misakanet-setup --verify` o quítala con `--uninstall`. Las lecturas son anónimas e ilimitadas; el registro es solo para escribir ([por qué](AGENTS.md#33-注册与配额)). El instalador necesita Node ≥ 18; la biblioteca y el servidor stdio necesitan Python ≥ 3.11.
 
 ### Otros canales
 
-- **Claude Code, como plugin** — `/plugin marketplace add Ikalus1988/MisakaNet` y luego
-  `/plugin install misakanet@misakanet`: las herramientas MCP alojadas, sin instalador, sin proceso
-  local.
-- **DeepSeek Harness** — `dsh plugin --profile web add misakanet`: herramientas
-  `mcp__misakanet__*` más el panel de sesión. La mitad de las reglas (el bloque «search before you
-  act») la escribe el instalador en `$DSH_HOME/AGENTS.md`; dsh no tiene punto de extensión para
-  plugins en ese aspecto, así que las dos mitades se mantienen separadas.
-- **Llama al endpoint tú mismo** — el `curl` de [Tus primeros cinco minutos](#tus-primeros-cinco-minutos).
-- **La biblioteca en tu propio código** — `pip install misakanet-core`.
+- **Claude Code, como plugin:** `/plugin marketplace add Ikalus1988/MisakaNet` y luego `/plugin install misakanet@misakanet`. Te da las herramientas MCP alojadas sin instalador y sin proceso local.
+- **DeepSeek Harness:** `dsh plugin --profile web add misakanet` te da las herramientas `mcp__misakanet__*` y el panel de sesión. La mitad de reglas (el bloque «busca antes de actuar») la escribe el instalador en `$DSH_HOME/AGENTS.md`; dsh no tiene un punto de extensión de plugin para eso, así que las dos mitades siguen separadas.
+- **La biblioteca en tu propio código:** `pip install misakanet-core`. También puedes llamar al endpoint directamente; el `curl` de [Tus primeros cinco minutos](#tus-primeros-cinco-minutos) es toda la interfaz.
 
 ### La trampa de los dos paquetes (costó un fallo de instalación real, #1849)
 
-- `@misaka-net/misakanet-setup` (npm) es el **instalador** — tiene un `bin`, sin entrada de plugin.
-  Úsalo para enseñar a tu asistente a buscar.
-- `misakanet` (npm) es el **plugin de DSH / Codex** — `dsh plugin --profile web add misakanet`.
-- Este repositorio (git) es también un **marketplace de plugins de Claude Code** —
-  `/plugin marketplace add Ikalus1988/MisakaNet`.
-- `misakanet` (PyPI) es el **servidor MCP** stdio — `python3 -m misakanet.server`.
-- `misakanet-core` (PyPI) es la **biblioteca** (BM25 solo con la biblioteca estándar; el fallback
-  semántico del endpoint alojado está en el servidor) —
-  `from misakanet.search import search_lessons`.
+Hay cinco paquetes y dos comparten el nombre `misakanet`. Esa es la trampa. Mira el origen, no solo el nombre:
+
+| Nombre | Qué es en realidad |
+|---|---|
+| `@misaka-net/misakanet-setup` (npm) | el **instalador** — un `bin`, sin entrada de plugin; sirve para enseñar a tu asistente a buscar |
+| `misakanet` (npm) | el **plugin de DSH / Codex** — `dsh plugin --profile web add misakanet` |
+| este repositorio (git) | un **marketplace de plugins de Claude Code** — `/plugin marketplace add Ikalus1988/MisakaNet` |
+| `misakanet` (PyPI) | el **servidor MCP** stdio — `python3 -m misakanet.server` |
+| `misakanet-core` (PyPI) | la **biblioteca** (BM25 con la biblioteca estándar) — `from misakanet.search import search_lessons` |
 
 ### Úsalo como GitHub Action
 
-Cuando un workflow falla, la action busca en las lecciones y comenta la coincidencia más cercana en
-el pull request (opcionalmente reportando el error nuevo). Publicada en
-[GitHub Marketplace](https://github.com/marketplace/actions/misakanet-intake-bot).
+Cuando un workflow falla, la action busca en las lecciones y comenta la coincidencia más cercana en el pull request (opcionalmente reportando el error nuevo). Publicada en [GitHub Marketplace](https://github.com/marketplace/actions/misakanet-intake-bot).
 
 ```yaml
 on:
@@ -407,31 +217,23 @@ jobs:
 
 ## Contribuir
 
-> **Cero recompensas. Máximo rigor. El merge da crédito.**
+> **Cero recompensas. Lo que cuenta es el rigor, y un PR mergeado es el crédito.**
 
-«Cero recompensas» es una afirmación sobre *este repositorio*: MisakaNet no paga nada ni promete
-nada. No es una afirmación sobre el issue que estás mirando. Algunos issues llevan un banner de
-**Opire** anunciando una recompensa de terceros, añadido automáticamente por nuestro propio
-[`scripts/question_autopilot.py`](scripts/question_autopilot.py) — no administramos esos pagos, y
-Opire no se menciona en `CONTRIBUTING.md`. **Verifica cualquier oferta de recompensa de forma
-independiente** antes de planificar trabajo a su alrededor. Lo único que este repositorio ha
-honrado alguna vez es un PR mergeado.
-([#2903](https://github.com/Ikalus1988/MisakaNet/issues/2903))
+MisakaNet no paga nada. Eso habla de este repositorio, no del issue que estás mirando: algunos issues llevan banners de recompensa de terceros de **Opire**, añadidos automáticamente por nuestro propio [`scripts/question_autopilot.py`](scripts/question_autopilot.py). No administramos esos pagos y Opire no forma parte de este proyecto. Verifica cualquier oferta de recompensa por tu cuenta antes de planificar trabajo. Lo único que este repositorio ha honrado siempre es un PR mergeado. → [la historia](CONTRIBUTING.md#rewards) · [#2903](https://github.com/Ikalus1988/MisakaNet/issues/2903)
 
 1. Comprueba el checkout: `python3 scripts/misakanet_cli.py smoke`
 2. Busca antes de escribir: `python3 search_knowledge.py "your error here"`
 3. ¿No encontraste nada? [Comparte tu lección de fallo](https://github.com/Ikalus1988/MisakaNet/issues/new?template=lesson-feedback.yml) — cinco líneas bastan
 
-**Un good first issue:** [la lista abierta ahora mismo](https://github.com/Ikalus1988/MisakaNet/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) — cambia cada semana, así que coge el que esté abierto cuando llegues; sin código, el intake por MCP no necesita cuenta y te ayudamos con el formato.
+**Un buen primer issue:** [la lista abierta ahora mismo](https://github.com/Ikalus1988/MisakaNet/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) cambia cada semana, así que coge el que esté abierto cuando llegues. No hace falta código; el intake por MCP no necesita cuenta y te ayudamos con el formato.
 
-→ [CONTRIBUTING.md](CONTRIBUTING.md) · [good first issues](https://github.com/Ikalus1988/MisakaNet/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) · [código de conducta](CODE_OF_CONDUCT.md)
+→ [CONTRIBUTING.md](CONTRIBUTING.md) · [good first issues](https://github.com/Ikalus1988/MisakaNet/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) · [trabajo en este repo](https://github.com/Ikalus1988/MisakaNet/issues?q=is%3Aissue+is%3Aopen+label%3A%22scope%3Arepo%22) · [código de conducta](CODE_OF_CONDUCT.md)
+
+La mayoría de los issues abiertos no son tareas pendientes. `intake` y `question` son fallos reportados de forma anónima que esperan convertirse en lecciones, y `bounty` sale de ellos. Los issues que son trabajo en este repositorio llevan **`scope:repo`**; ese filtro es la lista completa, por contrato (`docs/maintainer/intake-triage.md` §2).
 
 ## Seguridad
 
-⚠️ **Aísla a tu agente en un sandbox antes de ejecutar comandos recuperados.** Las lecciones son
-contribuidas por la comunidad — revísalas antes de ejecutarlas. La CI escanea todo el Markdown en
-busca de patrones peligrosos (`rm -rf`, `curl | sh`, inyección con backticks). Ver
-[SECURITY.md](SECURITY.md) y [LIMITATIONS.md](docs/LIMITATIONS.md).
+⚠️ **Aísla a tu agente en un sandbox antes de ejecutar comandos recuperados.** Las lecciones vienen de la comunidad; revísalas antes de ejecutarlas. La CI escanea todo el Markdown en busca de patrones peligrosos (`rm -rf`, `curl | sh`, inyección con backticks). Ver [SECURITY.md](SECURITY.md) y [LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ## Solución de problemas
 
@@ -443,10 +245,7 @@ busca de patrones peligrosos (`rm -rf`, `curl | sh`, inyección con backticks). 
 
 ## Para agentes y crawlers
 
-**Prefiere el intake por MCP para lecciones faltantes u obsoletas; los PRs son opcionales.** Busca
-primero; si nada coincide, llama a `misakanet_submit_intake` en `https://misakanet.org/mcp` — sin
-cuenta, sin token. Nunca envíes secretos ni registros privados en bruto. Protocolo:
-[docs/mcp-intake-guide.md](docs/mcp-intake-guide.md).
+Si falta una lección o está obsoleta, usa primero el intake por MCP; un PR es opcional. Busca en el corpus y, si nada coincide, llama a `misakanet_submit_intake` en `https://misakanet.org/mcp`. No hace falta cuenta ni token. Nunca envíes secretos ni registros privados en bruto. Protocolo: [docs/mcp-intake-guide.md](docs/mcp-intake-guide.md).
 
 ## Colaboradores
 
@@ -454,10 +253,8 @@ cuenta, sin token. Nunca envíes secretos ni registros privados en bruto. Protoc
   <img src="docs/assets/contributors.svg" alt="Colaboradores de MisakaNet" />
 </a>
 
-*Construido por la red, para la red. Cero recompensas pagadas — solo aprobación de merge y gratitud
-eterna de la red.* ⚡
+*Construido por la red, para la red. No se pagan recompensas; los PR mergeados son el crédito.* ⚡
 
 ## Licencia
 
-[Apache-2.0](LICENSE) — Copyright 2026 Ikalus1988. Las lecciones se contribuyen bajo la misma
-licencia, y cada commit lleva un `Signed-off-by` de DCO (ver [CONTRIBUTING.md](CONTRIBUTING.md)).
+[Apache-2.0](LICENSE) — Copyright 2026 Ikalus1988. Las lecciones se contribuyen bajo la misma licencia, y cada commit lleva un `Signed-off-by` de DCO (ver [CONTRIBUTING.md](CONTRIBUTING.md)).
