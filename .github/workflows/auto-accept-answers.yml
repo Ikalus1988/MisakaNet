@@ -4,7 +4,9 @@ name: Auto-accept answer quarantine
 # the best eligible candidate or demotes a failed one. An `issue_comment` run never promotes: a
 # reply on a young thread must not bypass the 72h observation window. Promotion only writes the
 # existing `questions` row; it never synthesizes a problem, adds the `answered` label, or touches
-# digest questions.
+# digest questions. A manual dispatch can select `mode=promote` / `recheck` / `promote_recheck` to
+# dry-run the daily pass against live rows (`promote_apply=true` writes); `issue_comment` still
+# never reaches that step.
 #
 # The table this job writes is created by `sync-d1.yml` (a lessons push or the daily 03:00Z run) or
 # by the manual `apply-d1-schema.yml`, not by merging `schema.sql`. `auto_accept_answers.py` checks
@@ -27,6 +29,16 @@ on:
     - cron: '17 8 * * *'  # daily catch-up; the comment event is the fast path
   workflow_dispatch:
     inputs:
+      mode:
+        description: "What to run: quarantine | promote | recheck | promote_recheck"
+        required: false
+        type: choice
+        options:
+          - quarantine
+          - promote
+          - recheck
+          - promote_recheck
+        default: quarantine
       issue:
         description: "Question issue number (empty = run a bounded scan)"
         required: false
@@ -40,6 +52,11 @@ on:
         required: false
         type: boolean
         default: true
+      promote_apply:
+        description: "Write promote/recheck changes (false = dry run)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -47,8 +64,9 @@ permissions:
 
 concurrency:
   # One run per issue; `all` for the daily scan. A dispatch for one issue must not cancel the scan
-  # or another issue's quarantine run.
-  group: auto-accept-answers-${{ github.event.issue.number || inputs.issue || 'all' }}
+  # or another issue's quarantine run. A promote/recheck dispatch always shares `all` so it cannot
+  # run in parallel with the daily scan or another promotion pass.
+  group: auto-accept-answers-${{ (github.event_name == 'workflow_dispatch' && (inputs.mode == 'promote' || inputs.mode == 'recheck' || inputs.mode == 'promote_recheck') && 'all') || github.event.issue.number || inputs.issue || 'all' }}
   cancel-in-progress: false
 
 jobs:
@@ -78,7 +96,21 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Validate dispatch mode
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          case "${MODE:-quarantine}" in
+            quarantine|promote|recheck|promote_recheck) ;;
+            *) echo "unknown dispatch mode: ${MODE:-}" >&2; exit 1 ;;
+          esac
+
       - name: Quarantine the candidate answer
+        if: >-
+          github.event_name != 'workflow_dispatch' ||
+          inputs.mode == 'quarantine'
         run: |
           set -euo pipefail
           # issue_comment/schedule always write quarantine rows; a manual dispatch can turn that
@@ -101,12 +133,33 @@ jobs:
             python3 scripts/auto_accept_answers.py --scan --limit 20 $apply_flag
           fi
 
-      # Promotion/demotion is **schedule-only**. An issue_comment run must never promote: someone
-      # replying on a young thread would bypass the 72h observation window. The quarantine step
-      # above still runs on the comment event; this step is the daily recomputation from current
-      # thread state, not from the quarantine snapshot.
-      - name: Promote and recheck answers (schedule only)
-        if: github.event_name == 'schedule'
+      # Promotion/demotion is **schedule or manual dispatch** — never issue_comment. An issue_comment
+      # run must never promote: someone replying on a young thread would bypass the 72h observation
+      # window. The quarantine step above still runs on the comment event; this step is the daily
+      # recomputation from current thread state, not from the quarantine snapshot. A manual dispatch
+      # is dry-run unless `promote_apply=true`; the schedule keeps its unconditional `--apply`.
+      - name: Promote and recheck answers (schedule or manual dispatch)
+        if: >-
+          github.event_name == 'schedule' ||
+          (github.event_name == 'workflow_dispatch' &&
+           (inputs.mode == 'promote' || inputs.mode == 'recheck' ||
+            inputs.mode == 'promote_recheck'))
+        env:
+          MODE: ${{ inputs.mode }}
+          PROMOTE_APPLY: ${{ inputs.promote_apply }}
         run: |
           set -euo pipefail
-          python3 scripts/auto_accept_answers.py --promote --recheck --apply
+          if [ "${EVENT_NAME:-}" = "schedule" ]; then
+            python3 scripts/auto_accept_answers.py --promote --recheck --apply
+            exit 0
+          fi
+          case "${MODE:-}" in
+            promote) set -- --promote ;;
+            recheck) set -- --recheck ;;
+            promote_recheck) set -- --promote --recheck ;;
+            *) echo "unknown dispatch mode: ${MODE:-}" >&2; exit 1 ;;
+          esac
+          if [ "${PROMOTE_APPLY:-false}" = "true" ]; then
+            set -- "$@" --apply
+          fi
+          python3 scripts/auto_accept_answers.py "$@"
