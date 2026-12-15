@@ -77,6 +77,32 @@ def test_the_robots_rule_notices_a_reopened_group():
         "the `*` group is not this rule's business — it is where the rule comes from")
 
 
+def ai_groups_missing_static_disallow(text: str) -> list[str]:
+    """Named crawler groups that allow `/` but may still pull `/js/` static assets."""
+    offenders = []
+    for agent, directives in robots_groups(text):
+        if agent == "*":
+            continue
+        if "allow: /" in directives and "disallow: /js/" not in directives:
+            offenders.append(agent)
+    return offenders
+
+
+def test_named_ai_crawler_groups_disallow_static_js():
+    offenders = ai_groups_missing_static_disallow(ROBOTS.read_text(encoding="utf-8"))
+    assert not offenders, (
+        "these robots.txt groups allow `/` for a named AI crawler without Disallow: /js/; "
+        "/js/site.js is static UI code with no answer content and was the most-fetched asset: "
+        f"{offenders}")
+
+
+def test_the_static_js_rule_notices_a_group_without_the_disallow():
+    broken = "User-agent: *\nAllow: /\nDisallow: /api/\n\nUser-agent: Applebot\nAllow: /\nDisallow: /api/\n"
+    assert ai_groups_missing_static_disallow(broken) == ["Applebot"]
+    fixed = "User-agent: Applebot\nAllow: /\nDisallow: /api/\nDisallow: /js/\n"
+    assert ai_groups_missing_static_disallow(fixed) == []
+
+
 def test_the_agent_card_lists_every_anonymously_readable_tool():
     """The card is what a client reads to decide whether it needs a token."""
     card = json.loads(CARD.read_text(encoding="utf-8"))

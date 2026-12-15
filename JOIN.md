@@ -206,7 +206,7 @@ Each bounty is a chance to contribute and get recognized. Fork the repo, complet
 ## Version Info
 
 ```
-MisakaNet — server version: MCP `initialize` → `serverInfo.version` (https://misakanet.org/mcp)
+MisakaNet — server version: MCP `initialize` → `serverInfo.version` (`https://misakanet.org/mcp`)
 Protocol: Apache 2.0
 Lessons: https://misakanet.org/llms.txt
 IO: https://misakanet.org

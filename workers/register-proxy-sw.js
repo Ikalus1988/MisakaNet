@@ -11642,12 +11642,43 @@ async function describePluginVersion(env, args) {
   return described;
 }
 
+// `/mcp` is the one endpoint AI clients and people paste into configs. A trailing punctuation
+// mark copied from prose (`https://misakanet.org/mcp）`, `/mcp,`) or a stray slash otherwise
+// becomes a 404 and looks like the service is broken. Normalise those spellings to `/mcp` at the
+// edge before classification; the valid `/mcp/connect` and `/mcp/pair` routes are left alone.
+const MCP_TRAILING_PUNCTUATION = new Set([
+  ",", ".", ";", ":", "!", "?", ")", "]", "}",
+  "，", "。", "、", "；", "：", "！", "？", "）", "】", "》", "」", "』",
+]);
+
+function canonicalMcpPath(pathname) {
+  if (typeof pathname !== "string" || pathname === "/mcp") return null;
+  let decoded;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    return null;
+  }
+  if (!decoded.startsWith("/mcp")) return null;
+  const suffix = decoded.slice(4);
+  if (!suffix) return null;
+  if (suffix === "/" || MCP_TRAILING_PUNCTUATION.has(suffix[0])) return "/mcp";
+  return null;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     if (request.method === "OPTIONS") {
       return new Response(null, { headers: CORS_HEADERS });
+    }
+
+    const canonicalMcp = canonicalMcpPath(url.pathname);
+    if (canonicalMcp) {
+      const target = new URL(url);
+      target.pathname = canonicalMcp;
+      return Response.redirect(target.toString(), 308);
     }
 
     // Classify and log request (Issue #1347)
@@ -13447,6 +13478,7 @@ function findCoveringLesson(problemText, errorText, lessons) {
 
 
 export {
+  canonicalMcpPath,
   // Exported for workers/kv-store-expiry.test.mjs (#6705): the TTL bug was invisible because the
   // stub compared ISO to ISO; the regression runs *these* statements against real SQLite, so it
   // cannot stay green against SQL the worker no longer runs.
