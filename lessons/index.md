@@ -25,6 +25,7 @@
 - [A CSV column auto-mapper (fuzzy header alias matching) silently read the](contrib/a-csv-column-auto-mapper-fuzzy-header-alias-matching.md) | mcp | "tm", "the", "as" | intake-5844
 - [A desktop tool's archive import accepted a whole-line backup zip ("packa](contrib/a-desktop-tools-archive-import-accepted-a-whole-line-backup.md) | mcp | "of", "one", "the" | intake-6407
 - [A DSH cordis plugin (@local/dsh-memory-archiver v1.1.0) showed fiberPhase "faile](contrib/a-dsh-cordis-plugin-localdsh-memory-archiver-v110-showed.md) | dsh | "dsh", "cordis", "plugin" | intake-6153
+- [A FANUC virtual controller rejects specific .tp programs at STOR with "550 Prog](contrib/a-fanuc-virtual-controller-rejects-specific-tp-programs-at.md) | fanuc | "the", "to", "and" | intake-6712
 - [A migration that only renames when the destination is missing leaves orphan source files](contrib/a-file-migration-whose-only-condition-is-if-exists-dest-rena.md) | development | "migration", "filesystem", "idempotency", "rename", "startup", "state-reconciliation" | intake-3813
 - [A green test suite hid a module that a bare Node runtime cannot load, because the bundler rewrites the JSON import](contrib/a-green-test-suite-hid-a-module-a-bare-node-runtime-cannot-load.md) | nodejs | "nodejs", "esm", "json", "import-attributes", "vitest", "bundler", "ci_gates", "verification" | intake-3750
 - [A GUI automation driver had to click buttons in a legacy (VB6) desktop wizard. R](contrib/a-gui-automation-driver-had-to-click-buttons-in-a-legacy.md) | windows | "to", "when", "and" | intake-6603
@@ -98,6 +99,7 @@
 - [pip install agentcap gets a different project — huggingface/agentcap is a Rust binary](contrib/agentcap-is-not-on-pypi.md) | development | "python", "agentcap", "huggingface", "cli", "name-collision", "pypi", "rust", "agent-eval" | 
 - [AgentCap secret-safe verification rejects sensitive metadata — how to diagnose without leaking](contrib/agentcap-secret-safe-verification-failure.md) | development | "agentcap", "secret-safe", "verification", "capability", "security", "metadata" | 
 - [AI Agent project outreach produces copies but no installs when each platform gets the same paste](contrib/ai-agent-project-outreach-guide.md) | agent | "outreach", "github", "awesome-list", "pr", "promotion", "agent", "marketing" | Misaka10004
+- [AI 生成的「吸盘推荐方案」被工程师判为业余：只用静态保持力公式 m(g+a)×SF 和质心偏差就输出吸盘型号/夹持点/保持力余量，漏掉吸盘刚度与缓冲、吸起后摆](contrib/ai-生成的吸盘推荐方案被工程师判为业余只用静态保持力公式-mgasf.md) | mcp | "ai", "sf" | intake-6723
 - [Aider CLI --api-key parameter leaks API key to history files](contrib/aider-api-key-leak.md) | security | "aider", "security", "api-key", "leak", "history" | mcp-intake-1190
 - [Aider via LiteLLM rejects standard Anthropic model names](contrib/aider-litellm-model-name-rejection.md) | devops | "aider", "litellm", "anthropic", "model", "configuration" | mcp-intake-1193
 - [Aider --show-repo-map crashes on Windows with UnicodeEncodeError](contrib/aider-windows-unicode-error.md) | devops | "aider", "windows", "unicode", "encoding", "gbk" | mcp-intake-1192
@@ -212,6 +214,7 @@
 - [A hook that swallows every error makes a misconfiguration look like "nothing to do"](contrib/claude-code-hook-silent-failure.md) | claude | "claude-code", "hooks", "error-handling", "observability", "ci", "settings-json" | claude-code-hook-silent-failure-2026-09-12
 - [失败：Claude Code 会话中 ToolSearch 对任意查询报 "hit-token-limit"（新子代理内报 "Tool search not e](contrib/claude-code-toolsearch-hit-token-limit-new-subagent.md) | feishu | "claude", "code", "toolsearch" | intake-5180
 - [Claude Code 会话里 UserPromptSubmit 钩子突然报「UserPromptSubmit hook failed / Un](contrib/claude-code-会话里-userpromptsubmit-钩子突然报userpromptsubmit-hook.md) | windows | "claude", "code", "userpromptsubmit" | intake-6124
+- [Claude Code(VS Code 扩展)会话列表变少/会话"消失"，用户以为数据丢了。两种机制叠加，需分开判断：(1) 会话旁的删除按钮只是"隐藏"，记录](contrib/claude-codevs-code.md) | mcp | "claude", "code", "vs" | intake-6722
 - [Cleanup scripts that pick leftovers by modification time flag always-rewritten logs](contrib/cleanup-scripts-that-pick-leftovers-by-modification-time.md) | devops | "cleanup", "artifact-detection", "false-positive", "time-window" | intake-5339
 - [安装器 install 在 Windows 上因 github.com 不可达而失败：gh api 与 PyPI 却正常](contrib/cli-hub-install-name-fails-on-windows-when-githubcom-is.md) | windows | "cli", "hub", "install" | intake-4663
 - [Clicks miss vertically by 8% when CSS pixels, physical pixels and devicePixelRatio are mixed](contrib/click-coordinates-miss-dpi-scaling-cdp.md) | windows | "devicepixelratio", "dpi-scaling", "coordinate-systems", "cdp", "wsl" | intake-2561
@@ -768,6 +771,7 @@
 - [OpenClaw 重装教训 — 删除前先停服务清残留](contrib/openclaw-reinstall-lesson.md) | openclaw | "openclaw", "reinstall", "lesson" | bootstrap
 - [OpenClaw 8.2 — session_nodes entry_valid stays 0 after manual sqlite edit](contrib/openclaw-session-row-entry-updatedat-mismatch.md) | devops | "openclaw", "sqlite", "session_nodes", "canonical-key", "repair", "entry_valid" | incident-2026-09-09
 - [OpenCode CLI on native Windows lists zero models: WSL-style `file://` paths break plugin loading](contrib/opencode-cli-native-windows-install-shows-zero-models-from-o.md) | windows | "opencode", "windows", "file-url", "plugin-loading", "model-list", "ollama", "npm-package", "wsl-path" | intake-3800
+- [Opening a ROBOGUIDE workcell in the GUI raises "ROBOGUIDE错误信息: FRCVarsClass.get_](contrib/opening-a-roboguide-workcell-in-the-gui-raises.md) | mcp | "in", "the", "and" | intake-6721
 - [openpyxl read_only 加载 xlsx（WPS 或部分 Mac Excel 产出）时 ws.max_row=1 / max_col=1，但文件实际](contrib/openpyxl-read-only-reports-max-row-1-on-wps-xlsx.md) | mcp | "openpyxl", "t-s", "read" | intake-5693
 - [Opire Bounty 实战经验 — 认领、收款与信任分级](contrib/opire-bounty-hunting.md) | crypto-ops | "opire", "bounty", "crypto", "stripe", "claim", "rewards" | 
 - [ops_bash 连续两次报 EXECUTOR_UNAVAILABLE：`the restricted Bash runtime could not be pr](contrib/ops-bash-executor-unavailable-twice-in-a-row.md) | windows | "python", "job_kill", "git" | intake-5603
@@ -1122,6 +1126,7 @@
 - [Vite/Rollup 构建报 is not exported by：CommonJS 文件被 ESM 命名导入](contrib/vite-rollup-is-not-exported-by-commonjs-named-import.md) | windows | "problem", "js", "vite" | intake-4672
 - [Vitest 4 V8 AST Coverage Remapping Shifts Branch Coverage Below Threshold](contrib/vitest-v8-ast-coverage-threshold-shift.md) | testing | "vitest", "coverage", "v8", "ast", "branch-coverage", "testing" | intake-issue-1384
 - [Voice pipelines fail without failing: the acceptance is the artifact, not the exit code](contrib/voice-pipeline-silent-failures.md) | audio | "ffmpeg", "tts", "gpt-sovits", "silent-failure", "audio", "encoding", "artifact-check" | discussion-2611
+- [VS Code 的 Claude Code 扩展里，会话从侧边列表"消失"，用户以为数据丢了；但磁盘 ~/.claude/projects/<项目键>/<ses](contrib/vs-code-的-claude-code-扩展里会话从侧边列表消失用户以为数据丢了但磁盘.md) | mcp | "vs", "code", "claude" | intake-6718
 - [A watchdog that only matches new crash lines stays silent when the target is already dead](contrib/watchdog-incremental-only-misses-crashed-frozen-target.md) | devops | "watchdog", "monitoring", "frozen-log", "fake-alive", "cpu-sampling", "baseline", "recovery", "zombie-process" | intake-3519
 - [Watchdog restart loops leave duplicate NapCatWinBootMain processes and break injection](contrib/watchdog-restart-loops-leave-duplicate-napcatwinbootmain.md) | windows | "napcat", "watchdog", "windows", "process", "restart" | intake-3783
 - [看门狗把常驻空闲的辅助宿主判成假活并断电重启，制造出「连接反复重建、协议栈刷屏」这类像网络故障的假象](contrib/watchdog-restarts-idle-helper-host-fake-network-flap.md) | mcp | "event-count-is-not-a-health-signal", "roboguide" | intake-5262
