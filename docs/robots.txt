@@ -6,38 +6,68 @@ Disallow: /api/
 User-agent: GPTBot
 Allow: /
 Disallow: /api/   # named groups must not re-open what `*` closes
+Disallow: /js/    # static JS has no answer content for AI crawlers
 
 User-agent: ClaudeBot
 Allow: /
 Disallow: /api/   # named groups must not re-open what `*` closes
+Disallow: /js/    # static JS has no answer content for AI crawlers
 
 User-agent: anthropic-ai
 Allow: /
 Disallow: /api/   # named groups must not re-open what `*` closes
+Disallow: /js/    # static JS has no answer content for AI crawlers
 
 User-agent: PerplexityBot
 Allow: /
 Disallow: /api/   # named groups must not re-open what `*` closes
+Disallow: /js/    # static JS has no answer content for AI crawlers
 
 User-agent: OAI-SearchBot
 Allow: /
 Disallow: /api/   # named groups must not re-open what `*` closes
+Disallow: /js/    # static JS has no answer content for AI crawlers
 
 User-agent: Google-Extended
 Allow: /
 Disallow: /api/   # named groups must not re-open what `*` closes
+Disallow: /js/    # static JS has no answer content for AI crawlers
 
 User-agent: Bytespider
 Allow: /
 Disallow: /api/   # named groups must not re-open what `*` closes
+Disallow: /js/    # static JS has no answer content for AI crawlers
 
 User-agent: CCBot
 Allow: /
 Disallow: /api/   # named groups must not re-open what `*` closes
+Disallow: /js/    # static JS has no answer content for AI crawlers
 
 User-agent: Meta-ExternalAgent
 Allow: /
 Disallow: /api/   # named groups must not re-open what `*` closes
+Disallow: /js/    # static JS has no answer content for AI crawlers
+
+
+User-agent: Applebot
+Allow: /
+Disallow: /api/
+Disallow: /js/
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /api/
+Disallow: /js/
+
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /api/
+Disallow: /js/
+
+User-agent: MistralAI
+Allow: /
+Disallow: /api/
+Disallow: /js/
 
 Sitemap: https://misakanet.org/sitemap.xml
 

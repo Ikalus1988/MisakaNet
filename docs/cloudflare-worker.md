@@ -175,6 +175,15 @@ In Cloudflare Dashboard > Workers & Pages:
 4. Add route: `misakanet.org/open/*`
 5. Add route: `misakanet.org/docs/*`
 
+### MCP path fallback
+
+`/mcp` is often pasted with Chinese punctuation or a trailing comma glued to it
+(`https://misakanet.org/mcp）`, `/mcp,`). The worker canonicalises those spellings to `/mcp` with a
+308 redirect before routing, leaving `/mcp/connect` and `/mcp/pair` alone. That only works if the
+request actually reaches the worker: the zone routes must include a suffix wildcard such as
+`misakanet.org/mcp*` → `misakanet-register-proxy`. With only the exact `/mcp` route plus `/mcp/*`,
+a path like `/mcp,` falls through to the static site and returns 404.
+
 ### 5. Test
 ```bash
 # Test AI agent detection

@@ -1,7 +1,7 @@
 /*
  * 分布式衍算网络 · Cindy 插件电子脑
  *
- * 只做一件事：把 MisakaNet 托管的公开 MCP 端点（https://misakanet.org/mcp）
+ * 只做一件事：把 MisakaNet 托管的公开 MCP 端点（`https://misakanet.org/mcp`）
  * 包装成 Cindy 的工具，让 Agent 在重新排查一个故障之前，先查一遍别人已经写好的教训。
  *
  * 运行边界：
@@ -551,7 +551,7 @@ async function callHostedTool(toolName, args, callId, options) {
     // 宿主代发抛异常：请求可能已经发出去了。外发工具在这里只能按最坏情况处理。
     const err = new Error(asString(error && error.message) || '网络调用失败');
     err.code = 'MISAKANET_NETWORK';
-    err.hint = '无法连接 MisakaNet 托管端点（https://misakanet.org/mcp）：' + err.message;
+    err.hint = '无法连接 MisakaNet 托管端点：' + err.message + '。端点地址：https://misakanet.org/mcp';
     if (irreversible) {
       err.delivery = DELIVERY_UNCERTAIN;
       err.hint = deliveryHint(err.delivery) + err.hint;
@@ -568,7 +568,7 @@ async function callHostedTool(toolName, args, callId, options) {
       err.hint = deliveryHint(err.delivery) + '网络层错误：' + reason;
     } else {
       err.hint =
-        '无法连接 MisakaNet 托管端点（https://misakanet.org/mcp）。可能是网络不通或端点暂时不可用；可稍后重试，或让用户改用官方 MCP 客户端（claude mcp add --transport http misakanet https://misakanet.org/mcp）。';
+        '无法连接 MisakaNet 托管端点。可能是网络不通或端点暂时不可用；可稍后重试，或让用户改用官方 MCP 客户端：claude mcp add --transport http misakanet https://misakanet.org/mcp';
     }
     throw err;
   }
