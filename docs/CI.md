@@ -98,7 +98,7 @@
 | `publish-mcp-registry.yml` | Publish to MCP Registry（等 PyPI 落地后发布）| 手动 |  |
 | `publish-dataset.yml` | Publish dataset to R2（把 `data/okf/lessons.jsonl` + benchmark 产物打成带 manifest 的版本，推到 `misakanet-dataset`，`v<日期>/` 不可变、`latest.json` 可变；上传后回读远端 manifest 与本地比对才算成功。用 `automation` 环境（无审批，凭据 = `misakanet-automation-d1` + R2 写；此前在 `release`，每次都要人点一下，2026-11-15 改为每日 cron）| 每日 cron, 手动 | `20 5 * * *` |
 
-## 社区/机器人（14）
+## 社区/机器人（13）
 
 | workflow | 用途 | 触发 | 定时 |
 |---|---|---|---|
@@ -112,7 +112,6 @@
 | `pr-welcome.yml` | PR Welcome | PR(目标) |  |
 | `register.yml` | 御坂网络注册 | issues, 手动 |  |
 | `stale.yml` | Stale PR / Issue Manager | 定时, 手动 | `0 6 * * *` |
-| `star-request.yml` | Star Request | PR |  |
 | `adopt-pr.yml` | Adopt Fork PR（维护者评论 `/adopt`）| 评论 |  |
 | `protect-pinned-issues.yml` | Protect long-running issues（**长期开放 issue 的守护**：带 `keep` 标签的 issue 只要被关闭就重开，并留一条说明「这是长期表面，不是待办」。名单从写死的编号改成标签 —— #6077 就是没被想起来的那个：它自己的 §7 写着「本条长期置顶」，2026-12-05 被一次清扫以 `state_reason: completed` 关掉。**`issues` 事件由 GITHUB_TOKEN 触发时不会启动工作流**，所以自动关闭对事件那一半是不可见的；定时那一半才是兜底。要永久关闭一个就摘掉 `keep`）| issues, 定时, 手动 | `23 */6 * * *` |
 | `pr-audit-watch.yml` | PR Audit Watch（PR 审查巡检）| 定时, 手动 | `17 */2 * * *` |

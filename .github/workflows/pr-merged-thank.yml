@@ -41,6 +41,7 @@ jobs:
           **${TITLE}** (+${ADDITIONS} lines, ${FILES} files)
 
           Thanks for contributing to MisakaNet. Your work is now part of the knowledge base.
+          If you'd like to follow along, you're welcome to Star or Watch the repository for updates.
 
           Quick question — did any MisakaNet lesson, doc, or search result help you while working on this PR?
           If yes, we'd love to know which one. If not, we'd love to know what would help.
@@ -52,6 +53,8 @@ jobs:
             BODY="✅ **Merged!** Thanks again, @${AUTHOR}.
 
           **${TITLE}** (+${ADDITIONS} lines, ${FILES} files)
+
+          If you'd like to follow along, you're welcome to Star or Watch the repository for updates.
 
           Quick question — did any MisakaNet lesson help you this time?
           → [Share feedback](https://github.com/Ikalus1988/MisakaNet/issues/new?template=lesson-feedback.yml)
