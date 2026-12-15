@@ -7,6 +7,65 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.29.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.28.0...v3.29.0) (2026-12-14)
+
+
+### Features
+
+* **board:** a new-question slot the tail can never give ([#6686](https://github.com/Ikalus1988/MisakaNet/issues/6686)) ([#6703](https://github.com/Ikalus1988/MisakaNet/issues/6703)) ([0485a26](https://github.com/Ikalus1988/MisakaNet/commit/0485a269656f8dc40665fad88b4a71df9ec2006c))
+* **digest:** the pulse line carries a baseline, so a drop reads as a shape ([#6650](https://github.com/Ikalus1988/MisakaNet/issues/6650)) ([e925aec](https://github.com/Ikalus1988/MisakaNet/commit/e925aecf540fc96bcd59024af72d3785ec8ea639)), closes [#4640](https://github.com/Ikalus1988/MisakaNet/issues/4640)
+* **intake:** a digest question can be answered, and the answer reaches search ([#6649](https://github.com/Ikalus1988/MisakaNet/issues/6649)) ([2287949](https://github.com/Ikalus1988/MisakaNet/commit/228794949c47a6fae574696c4ad675fa60533035))
+* **intake:** a digest question gets a receipt, paired by its own marker ([#6659](https://github.com/Ikalus1988/MisakaNet/issues/6659)) ([d297a13](https://github.com/Ikalus1988/MisakaNet/commit/d297a13460fa600d5a12fbab828edac1a966893b))
+* **intake:** a proposal must name what it changes; a question becomes one comment on its week's digest ([#6642](https://github.com/Ikalus1988/MisakaNet/issues/6642)) ([6d15344](https://github.com/Ikalus1988/MisakaNet/commit/6d15344c6924da0c8a6bc8daf65fd27886f1b341))
+* **intake:** sweep answered digest questions whose lesson landed, then receipt them ([#6390](https://github.com/Ikalus1988/MisakaNet/issues/6390)) ([#6676](https://github.com/Ikalus1988/MisakaNet/issues/6676)) ([b83b719](https://github.com/Ikalus1988/MisakaNet/commit/b83b7199251c1ffffb05525a5c5833708ee3b8de))
+* **lessons:** intake batch 2026-12-10 ([#6567](https://github.com/Ikalus1988/MisakaNet/issues/6567)) ([ea60f11](https://github.com/Ikalus1988/MisakaNet/commit/ea60f116c2b281c36b33af2c97213ee9176f1480))
+* **lessons:** intake batch 2026-12-11 ([#6598](https://github.com/Ikalus1988/MisakaNet/issues/6598)) ([7d56455](https://github.com/Ikalus1988/MisakaNet/commit/7d56455061f66a350c4a3aa4d4f378708f9edee0))
+* **lessons:** intake batch 2026-12-12 ([#6628](https://github.com/Ikalus1988/MisakaNet/issues/6628)) ([8bb667f](https://github.com/Ikalus1988/MisakaNet/commit/8bb667fb7e0acd5a1ae68164f2e0edb1e341c5b4))
+* **lessons:** intake batch 2026-12-14 ([#6677](https://github.com/Ikalus1988/MisakaNet/issues/6677)) ([d8c7ce9](https://github.com/Ikalus1988/MisakaNet/commit/d8c7ce94ad2f638cc1ea7ff0596ec5d603b69104))
+* **lessons:** publish [#6579](https://github.com/Ikalus1988/MisakaNet/issues/6579) and [#6580](https://github.com/Ikalus1988/MisakaNet/issues/6580) — rebuilt on main, on a branch the automation does not own ([#6607](https://github.com/Ikalus1988/MisakaNet/issues/6607)) ([5c5e431](https://github.com/Ikalus1988/MisakaNet/commit/5c5e4319c48581f17c7b4e460ea2a71a3b047d43))
+* **lessons:** publish the five lesson submissions waiting in pending-review ([#6618](https://github.com/Ikalus1988/MisakaNet/issues/6618)-[#6622](https://github.com/Ikalus1988/MisakaNet/issues/6622)) ([#6627](https://github.com/Ikalus1988/MisakaNet/issues/6627)) ([026dbb9](https://github.com/Ikalus1988/MisakaNet/commit/026dbb97950cfe87d765101bba51bd2ced9ff2e8))
+* **question-answers:** promote verified external answers, revoke on failure ([#6686](https://github.com/Ikalus1988/MisakaNet/issues/6686)) ([#6695](https://github.com/Ikalus1988/MisakaNet/issues/6695)) ([b1a4867](https://github.com/Ikalus1988/MisakaNet/commit/b1a4867667b3d597f498a4f7715c8d32f7cd1ec9))
+* **question-answers:** quarantine accepted answers (schema, policy, workflow) ([#6692](https://github.com/Ikalus1988/MisakaNet/issues/6692)) ([2a07041](https://github.com/Ikalus1988/MisakaNet/commit/2a070411b6d463fda3777363b49547850c901afa))
+* **site:** the new-question slot on the board ([#6686](https://github.com/Ikalus1988/MisakaNet/issues/6686)) ([#6707](https://github.com/Ikalus1988/MisakaNet/issues/6707)) ([759619b](https://github.com/Ikalus1988/MisakaNet/commit/759619bb625deaced747d58b3811c74722348d88))
+* **site:** the unanswered-questions board on the homepage ([#6686](https://github.com/Ikalus1988/MisakaNet/issues/6686)) ([#6690](https://github.com/Ikalus1988/MisakaNet/issues/6690)) ([75df4e6](https://github.com/Ikalus1988/MisakaNet/commit/75df4e6b71d6c23909ea462a9afc4b135f33a0af))
+* **worker:** GET /api/insights/question-board — the unanswered-questions board ([#6686](https://github.com/Ikalus1988/MisakaNet/issues/6686)) ([#6689](https://github.com/Ikalus1988/MisakaNet/issues/6689)) ([bada60b](https://github.com/Ikalus1988/MisakaNet/commit/bada60beb84d402a1118563139b9191da5a59079))
+
+
+### Bug Fixes
+
+* **board:** bump the board cache to v2 so the new slot reaches the homepage ([#6705](https://github.com/Ikalus1988/MisakaNet/issues/6705)) ([#6706](https://github.com/Ikalus1988/MisakaNet/issues/6706)) ([c6ffd7c](https://github.com/Ikalus1988/MisakaNet/commit/c6ffd7c708d8f928649bf70cbfc9848a7ef2abe2)), closes [#6686](https://github.com/Ikalus1988/MisakaNet/issues/6686)
+* **board:** cut row titles on code points, not UTF-16 units ([#6710](https://github.com/Ikalus1988/MisakaNet/issues/6710)) ([ce984ee](https://github.com/Ikalus1988/MisakaNet/commit/ce984ee2a10df8b7e91041cb1bac0c0798332170)), closes [#6686](https://github.com/Ikalus1988/MisakaNet/issues/6686)
+* **board:** digest 行的 id 真的用 comment_id（pending SELECT 漏了这一列） ([#6699](https://github.com/Ikalus1988/MisakaNet/issues/6699)) ([3d9f76d](https://github.com/Ikalus1988/MisakaNet/commit/3d9f76dc70615fb5b55648d510fcf67774c4300e))
+* **ci:** a `skipped` Auto-Merge run must not wake the lesson regeneration ([#6652](https://github.com/Ikalus1988/MisakaNet/issues/6652)) ([6fae84c](https://github.com/Ikalus1988/MisakaNet/commit/6fae84c56762a9552ce1d58f1cd88f8e39d80b38))
+* **ci:** a receipt already on the thread is recorded, never posted twice ([#6658](https://github.com/Ikalus1988/MisakaNet/issues/6658)) ([a9983c7](https://github.com/Ikalus1988/MisakaNet/commit/a9983c78c98c50b639df4105ffea5d26ee78e8f6))
+* **ci:** gate verdicts update one comment instead of stacking ([#6657](https://github.com/Ikalus1988/MisakaNet/issues/6657)) ([fe423c5](https://github.com/Ikalus1988/MisakaNet/commit/fe423c577ad5fdbf9dbeab131680ee0c76268a17))
+* **ci:** gate 的 sticky 评论补 issues: write（只有 pull-requests: write 时 403 被吞） ([#6694](https://github.com/Ikalus1988/MisakaNet/issues/6694)) ([6926899](https://github.com/Ikalus1988/MisakaNet/commit/69268994e421733a18eaafb122cd059e05b1d75c))
+* **d1:** read both transport shapes in _d1_rows — the mcporter path answers a bare list ([#6682](https://github.com/Ikalus1988/MisakaNet/issues/6682)) ([de3a38a](https://github.com/Ikalus1988/MisakaNet/commit/de3a38ad9db4a3c46ca527a4503a8b5d2ee2910e)), closes [#6390](https://github.com/Ikalus1988/MisakaNet/issues/6390)
+* **intake:** post a digest receipt on the week's thread, one per question ([#6390](https://github.com/Ikalus1988/MisakaNet/issues/6390)) ([#6673](https://github.com/Ikalus1988/MisakaNet/issues/6673)) ([e24e862](https://github.com/Ikalus1988/MisakaNet/commit/e24e8626ea70eb16965e0938a94734f47afbcac2))
+* **plugin:** the intake card's fields scroll, so 确认提交 cannot be pushed off it ([#6651](https://github.com/Ikalus1988/MisakaNet/issues/6651)) ([6821847](https://github.com/Ikalus1988/MisakaNet/commit/68218471b86dec6af804bd8ae5045e4eb7cdef43)), closes [#6648](https://github.com/Ikalus1988/MisakaNet/issues/6648)
+* **question-answers:** honor promoted answer pins in sync ([#6697](https://github.com/Ikalus1988/MisakaNet/issues/6697)) ([5352938](https://github.com/Ikalus1988/MisakaNet/commit/5352938d8ebed83e897c871995a2efae61c3fd6b))
+* **question-answers:** log evidence denials without leaking URLs ([#6702](https://github.com/Ikalus1988/MisakaNet/issues/6702)) ([e81cd33](https://github.com/Ikalus1988/MisakaNet/commit/e81cd33feb598cb4c41230a94cbd2918af071224))
+* **site:** browse block as three visual units（[#6565](https://github.com/Ikalus1988/MisakaNet/issues/6565) 搬到当前 main 重生成） ([#6696](https://github.com/Ikalus1988/MisakaNet/issues/6696)) ([af96868](https://github.com/Ikalus1988/MisakaNet/commit/af96868c3d9246071fc20703cece87d28b5af80d))
+* **site:** hero — the search box gets the first screen, one type voice, one control cluster ([#6578](https://github.com/Ikalus1988/MisakaNet/issues/6578)) ([3d8037b](https://github.com/Ikalus1988/MisakaNet/commit/3d8037b23b6d38269c3f7cb349245de6793d0910))
+* **site:** hero, second pass — feather the portrait, demote the slogan, one card, one language switch ([#6585](https://github.com/Ikalus1988/MisakaNet/issues/6585)) ([df8c9c7](https://github.com/Ikalus1988/MisakaNet/commit/df8c9c7eb3be163321eba167608baa4486116f09))
+* **store:** expire kv_store rows on time — write SQLite's datetime format, parse on read ([#6705](https://github.com/Ikalus1988/MisakaNet/issues/6705)) ([#6709](https://github.com/Ikalus1988/MisakaNet/issues/6709)) ([0983679](https://github.com/Ikalus1988/MisakaNet/commit/0983679f0240d922a161d0fa39c0dba579b09834))
+* **triage:** both label windows closed nothing — `updated_at` counts our own label writes ([#6596](https://github.com/Ikalus1988/MisakaNet/issues/6596)) ([ccb0f61](https://github.com/Ikalus1988/MisakaNet/commit/ccb0f61025874854a3fcf05eff6b626173c1b83d))
+* **triage:** the `needs-info` clock could never fire — every row also carries `needs-salvage` ([#6637](https://github.com/Ikalus1988/MisakaNet/issues/6637)) ([edabbba](https://github.com/Ikalus1988/MisakaNet/commit/edabbbad0debed1d5267f156142fcb0d3a1f580b))
+* **triage:** the two clocks were never evaluated — stamp before planning, and check the thread first ([#6564](https://github.com/Ikalus1988/MisakaNet/issues/6564)) ([49f1bef](https://github.com/Ikalus1988/MisakaNet/commit/49f1bef995e19205e90f84a8c4b20063ebd0848e))
+
+
+### Documentation
+
+* **handoff:** vol 62 — a misplaced block and a misplaced clock are the same bug ([#6586](https://github.com/Ikalus1988/MisakaNet/issues/6586)) ([c497b43](https://github.com/Ikalus1988/MisakaNet/commit/c497b43da7e04a518e96e93398e7405d8b9ea395))
+* **lessons:** add Windows Smart App Control Python pyd Error 4551 lesson ([#4415](https://github.com/Ikalus1988/MisakaNet/issues/4415)) ([#6640](https://github.com/Ikalus1988/MisakaNet/issues/6640)) ([c51d166](https://github.com/Ikalus1988/MisakaNet/commit/c51d1660db0a7d39bf02ab4ca3748f9b1de2ea55))
+* **triage:** the receipt tells the reader to reopen — nothing reopens on a comment ([#6602](https://github.com/Ikalus1988/MisakaNet/issues/6602)) ([4e13e7c](https://github.com/Ikalus1988/MisakaNet/commit/4e13e7c9927c620223183522cc8cec16fbb66ec4))
+
+
+### CI/CD
+
+* a twenty-line probe to separate the two remaining explanations for [#6192](https://github.com/Ikalus1988/MisakaNet/issues/6192) ([#6631](https://github.com/Ikalus1988/MisakaNet/issues/6631)) ([e6b4428](https://github.com/Ikalus1988/MisakaNet/commit/e6b44285b3f6ce092b2186fd094163c89cf2b941))
+* **docs:** a requirements-docs.txt bump installs itself on the PR ([#6667](https://github.com/Ikalus1988/MisakaNet/issues/6667)) ([61b9c67](https://github.com/Ikalus1988/MisakaNet/commit/61b9c673b1a54d574410fff154f732761ec578e7))
+
 ## [3.28.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.27.0...v3.28.0) (2026-12-09)
 
 
