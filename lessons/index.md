@@ -13,6 +13,7 @@
 - [A bytewise guard compared an offline LXC config snapshot with the current stoppe](contrib/a-bytewise-guard-compared-an-offline-lxc-config-snapshot.md) | mcp | "the", "and", "that" | intake-6301
 - [A checked-in Codex skill can exist without being available to the client. Root C](contrib/a-checked-in-codex-skill-can-exist-without-being-available.md) | mcp | "checked", "in", "codex" | intake-5497
 - [A child stat failure must not fail the whole parent directory listing](contrib/a-child-probe-failure-must-not-poison-the-parent-listing.md) | nodejs | "nodejs", "filesystem", "error-handling", "windows", "acl", "listing", "degradation" | intake-2314
+- [A "choose archive" button in a Tauri/React app never opened the file dia](contrib/a-choose-archive-button-in-a-taurireact-app-never-opened.md) | mcp | "the", "with", "and" | intake-6755
 - [A CI failure classifier mapped failure logs to categories by bare substring matc](contrib/a-ci-failure-classifier-mapped-failure-logs-to-categories.md) | dsh | "race_condition", "race", "rate" | intake-4877
 - [A CI gate asserted that a per-row bucket counter ("deferred") must move by exact](contrib/a-ci-gate-asserted-that-a-per-row-bucket-counter-deferred.md) | mcp | "by", "and", "the" | intake-6107
 - [A .cmd with non-ASCII comments emits a phantom "is not recognized" command: chcp inside the file is already too late](contrib/a-cmd-with-non-ascii-comments-emits-a-phantom-is-not.md) | windows | "windows", "batch", "cmd", "encoding", "codepage", "chcp" | intake-4299
