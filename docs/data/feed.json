@@ -1,21 +1,21 @@
 {
-  "generated_at": "2026-12-16T08:43:53.164371+00:00",
+  "generated_at": "2026-12-16T19:31:01.209942+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "fix(seo): add intent-matching meta for docker-compose-basics",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6761",
-      "timestamp": "2026-12-16T07:52:57Z",
+      "title": "fix(search-index): shard the published index before D1's row cap",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6776",
+      "timestamp": "2026-12-16T15:33:13Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
       "title": "feat(lessons): intake batch 2026-12-16",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6759",
-      "timestamp": "2026-12-16T06:34:06Z",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6774",
+      "timestamp": "2026-12-16T10:37:17Z",
       "source": "github"
     },
     {
@@ -44,18 +44,18 @@
     },
     {
       "type": "lesson",
-      "title": "Windows 上一个「查某端口谁在监听」的小函数把整机查询拖成分钟级：`running_state`（查一个仿真工位在不在跑）单次 6.2s，",
-      "url": "lessons/contrib/windows-上一个查某端口谁在监听的小函数把整机查询拖成分钟级running.md",
+      "title": "Importing a large real-world backup zip (76MB, 31k entries, hundreds of",
+      "url": "lessons/contrib/importing-a-large-real-world-backup-zip-76mb-31k-entries.md",
       "timestamp": "2026-12-16",
-      "domain": "windows",
+      "domain": "mcp",
       "source": "lessons"
     },
     {
       "type": "lesson",
-      "title": "A FANUC virtual controller rejects specific .tp programs at STOR with \"550 Prog",
-      "url": "lessons/contrib/a-fanuc-virtual-controller-rejects-specific-tp-programs-at.md",
-      "timestamp": "2026-12-15",
-      "domain": "fanuc",
+      "title": "Mirroring a release to a self-hosted GitLab via API: uploading assets wi",
+      "url": "lessons/contrib/mirroring-a-release-to-a-self-hosted-gitlab-via-api.md",
+      "timestamp": "2026-12-16",
+      "domain": "mcp",
       "source": "lessons"
     },
     {
@@ -112,23 +112,23 @@
     },
     {
       "type": "merged_pr",
-      "title": "docs(handoff): vol 69 — 2026-12-16",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6764",
-      "timestamp": "2026-12-16T08:22:53Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6763",
-      "timestamp": "2026-12-16T08:20:00Z",
+      "title": "chore: auto-update lessons.json, public counts and generated pages",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6775",
+      "timestamp": "2026-12-16T11:47:58Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
       "title": "chore: auto-update lessons.json, public counts and generated pages",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6760",
-      "timestamp": "2026-12-16T06:33:56Z",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6773",
+      "timestamp": "2026-12-16T10:43:23Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "docs(lessons): document the opt-in seo_title / seo_description overrides",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6769",
+      "timestamp": "2026-12-16T09:54:31Z",
       "source": "github"
     }
   ]
