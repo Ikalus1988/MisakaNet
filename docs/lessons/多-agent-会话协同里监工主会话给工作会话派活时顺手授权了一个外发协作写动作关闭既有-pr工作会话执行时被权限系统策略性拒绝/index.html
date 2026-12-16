@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>多 agent 会话协同里，监工/主会话给工作会话派活时顺手授权了一个外发协作写动作（关闭既有 PR），工作会话执行时被权限系统**策略性拒绝* — MisakaNet</title>
-<meta name="description" content="**Problem**">
+<meta name="description" content="多 agent 会话协同里，监工/主会话给工作会话派活时顺手授权了一个外发协作写动作（关闭既有 PR），工作会话执行时被权限系统**策略性拒绝**（非瞬时错误）：「关闭既有 PR… — mcp failure-recovery lesson on MisakaNet: symptom, root cause, fix…">
 <link rel="canonical" href="https://misakanet.org/lessons/多-agent-会话协同里监工主会话给工作会话派活时顺手授权了一个外发协作写动作关闭既有-pr工作会话执行时被权限系统策略性拒绝/">
 <meta property="og:title" content="多 agent 会话协同里，监工/主会话给工作会话派活时顺手授权了一个外发协作写动作（关闭既有 PR），工作会话执行时被权限系统**策略性拒绝*">
-<meta property="og:description" content="**Problem**">
+<meta property="og:description" content="多 agent 会话协同里，监工/主会话给工作会话派活时顺手授权了一个外发协作写动作（关闭既有 PR），工作会话执行时被权限系统**策略性拒绝**（非瞬时错误）：「关闭既有 PR… — mcp failure-recovery lesson on MisakaNet: symptom, root cause, fix…">
 <meta property="og:url" content="https://misakanet.org/lessons/多-agent-会话协同里监工主会话给工作会话派活时顺手授权了一个外发协作写动作关闭既有-pr工作会话执行时被权限系统策略性拒绝/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="MisakaNet">
@@ -315,7 +315,7 @@
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"多 agent 会话协同里，监工/主会话给工作会话派活时顺手授权了一个外发协作写动作（关闭既有 PR），工作会话执行时被权限系统**策略性拒绝*","description":"**Problem**","url":"https://misakanet.org/lessons/多-agent-会话协同里监工主会话给工作会话派活时顺手授权了一个外发协作写动作关闭既有-pr工作会话执行时被权限系统策略性拒绝/","mainEntityOfPage":{"@type":"WebPage","@id":"https://misakanet.org/lessons/多-agent-会话协同里监工主会话给工作会话派活时顺手授权了一个外发协作写动作关闭既有-pr工作会话执行时被权限系统策略性拒绝/"},"isPartOf":{"@type":"WebSite","name":"MisakaNet","url":"https://misakanet.org/"},"publisher":{"@type":"Organization","name":"MisakaNet","url":"https://misakanet.org/"},"about":{"@type":"Thing","name":"mcp"},"datePublished":"2026-12-03","dateModified":"2026-12-03","keywords":"agent, pr"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MisakaNet","item":"https://misakanet.org/"},{"@type":"ListItem","position":2,"name":"mcp","item":"https://misakanet.org/topics/mcp/"},{"@type":"ListItem","position":3,"name":"多 agent 会话协同里，监工/主会话给工作会话派活时顺手授权了一个外发协作写动作（关闭既有 PR），工作会话执行时被权限系统**策略性拒绝*","item":"https://misakanet.org/lessons/多-agent-会话协同里监工主会话给工作会话派活时顺手授权了一个外发协作写动作关闭既有-pr工作会话执行时被权限系统策略性拒绝/"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"多 agent 会话协同里，监工/主会话给工作会话派活时顺手授权了一个外发协作写动作（关闭既有 PR），工作会话执行时被权限系统**策略性拒绝*","description":"多 agent 会话协同里，监工/主会话给工作会话派活时顺手授权了一个外发协作写动作（关闭既有 PR），工作会话执行时被权限系统**策略性拒绝**（非瞬时错误）：「关闭既有 PR… — mcp failure-recovery lesson on MisakaNet: symptom, root cause, fix…","url":"https://misakanet.org/lessons/多-agent-会话协同里监工主会话给工作会话派活时顺手授权了一个外发协作写动作关闭既有-pr工作会话执行时被权限系统策略性拒绝/","mainEntityOfPage":{"@type":"WebPage","@id":"https://misakanet.org/lessons/多-agent-会话协同里监工主会话给工作会话派活时顺手授权了一个外发协作写动作关闭既有-pr工作会话执行时被权限系统策略性拒绝/"},"isPartOf":{"@type":"WebSite","name":"MisakaNet","url":"https://misakanet.org/"},"publisher":{"@type":"Organization","name":"MisakaNet","url":"https://misakanet.org/"},"about":{"@type":"Thing","name":"mcp"},"datePublished":"2026-12-03","dateModified":"2026-12-03","keywords":"agent, pr"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MisakaNet","item":"https://misakanet.org/"},{"@type":"ListItem","position":2,"name":"mcp","item":"https://misakanet.org/topics/mcp/"},{"@type":"ListItem","position":3,"name":"多 agent 会话协同里，监工/主会话给工作会话派活时顺手授权了一个外发协作写动作（关闭既有 PR），工作会话执行时被权限系统**策略性拒绝*","item":"https://misakanet.org/lessons/多-agent-会话协同里监工主会话给工作会话派活时顺手授权了一个外发协作写动作关闭既有-pr工作会话执行时被权限系统策略性拒绝/"}]}]}</script>
 </head>
 <body>
 <h1>多 agent 会话协同里，监工/主会话给工作会话派活时顺手授权了一个外发协作写动作（关闭既有 PR），工作会话执行时被权限系统**策略性拒绝*</h1>

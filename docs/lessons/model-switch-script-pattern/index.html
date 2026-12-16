@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>多模型Switch脚本模式 — 双 Agent 模型管理 — MisakaNet</title>
-<meta name="description" content="> Domain: devops | Tags: model-switching, proxy, config-management">
+<meta name="description" content="不同 AI Agent 使用不同的配置文件/代理通道，各自需要独立的模型管理方案。手动改配置容易出错（改错文件、两侧不一致）。 — llm failure-recovery lesson on MisakaNet: symptom, root cause, fix and verification.">
 <link rel="canonical" href="https://misakanet.org/lessons/model-switch-script-pattern/">
 <meta property="og:title" content="多模型Switch脚本模式 — 双 Agent 模型管理">
-<meta property="og:description" content="> Domain: devops | Tags: model-switching, proxy, config-management">
+<meta property="og:description" content="不同 AI Agent 使用不同的配置文件/代理通道，各自需要独立的模型管理方案。手动改配置容易出错（改错文件、两侧不一致）。 — llm failure-recovery lesson on MisakaNet: symptom, root cause, fix and verification.">
 <meta property="og:url" content="https://misakanet.org/lessons/model-switch-script-pattern/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="MisakaNet">
@@ -315,7 +315,7 @@
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"多模型Switch脚本模式 — 双 Agent 模型管理","description":"> Domain: devops | Tags: model-switching, proxy, config-management","url":"https://misakanet.org/lessons/model-switch-script-pattern/","mainEntityOfPage":{"@type":"WebPage","@id":"https://misakanet.org/lessons/model-switch-script-pattern/"},"isPartOf":{"@type":"WebSite","name":"MisakaNet","url":"https://misakanet.org/"},"publisher":{"@type":"Organization","name":"MisakaNet","url":"https://misakanet.org/"},"about":{"@type":"Thing","name":"llm"},"datePublished":"2026-07-06","keywords":"model, switch, script, pattern"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MisakaNet","item":"https://misakanet.org/"},{"@type":"ListItem","position":2,"name":"llm","item":"https://misakanet.org/topics/llm/"},{"@type":"ListItem","position":3,"name":"多模型Switch脚本模式 — 双 Agent 模型管理","item":"https://misakanet.org/lessons/model-switch-script-pattern/"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"多模型Switch脚本模式 — 双 Agent 模型管理","description":"不同 AI Agent 使用不同的配置文件/代理通道，各自需要独立的模型管理方案。手动改配置容易出错（改错文件、两侧不一致）。 — llm failure-recovery lesson on MisakaNet: symptom, root cause, fix and verification.","url":"https://misakanet.org/lessons/model-switch-script-pattern/","mainEntityOfPage":{"@type":"WebPage","@id":"https://misakanet.org/lessons/model-switch-script-pattern/"},"isPartOf":{"@type":"WebSite","name":"MisakaNet","url":"https://misakanet.org/"},"publisher":{"@type":"Organization","name":"MisakaNet","url":"https://misakanet.org/"},"about":{"@type":"Thing","name":"llm"},"datePublished":"2026-07-06","keywords":"model, switch, script, pattern"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MisakaNet","item":"https://misakanet.org/"},{"@type":"ListItem","position":2,"name":"llm","item":"https://misakanet.org/topics/llm/"},{"@type":"ListItem","position":3,"name":"多模型Switch脚本模式 — 双 Agent 模型管理","item":"https://misakanet.org/lessons/model-switch-script-pattern/"}]}]}</script>
 </head>
 <body>
 <h1>多模型Switch脚本模式 — 双 Agent 模型管理</h1>

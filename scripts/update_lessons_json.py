@@ -83,6 +83,11 @@ EXCLUDED = {"README.md", "index.md", "TEMPLATE.md", "CONTRIBUTING.md"}
 # documented this gap; this closes it.
 PLAIN_FIELD_KEYS = ("summary_plain", "trigger", "verify")
 
+# Optional SEO overrides authored in frontmatter (`seo_title` is the full <title>, `seo_description`
+# is the meta/og description). They stay top-level on the index entry so build_lesson_pages can
+# read them without re-opening lesson files; absent fields emit nothing, so existing rows do not change.
+SEO_FIELD_KEYS = ("seo_title", "seo_description")
+
 
 # ── writing the corpus ────────────────────────────────────────────────────────
 #
@@ -231,6 +236,20 @@ def plain_fields(meta: dict) -> dict:
     """
     out = {}
     for key in PLAIN_FIELD_KEYS:
+        value = meta.get(key)
+        if isinstance(value, str) and value.strip():
+            out[key] = value.strip()
+    return out
+
+
+def seo_fields(meta: dict) -> dict:
+    """Optional top-level SEO overrides (`seo_title`, `seo_description`) from frontmatter.
+
+    Same usable-string rule as `plain_fields`: absent/blank/non-string values emit nothing, so a
+    corpus without these keys serializes byte-for-byte as before.
+    """
+    out = {}
+    for key in SEO_FIELD_KEYS:
         value = meta.get(key)
         if isinstance(value, str) and value.strip():
             out[key] = value.strip()
@@ -565,6 +584,7 @@ def main():
             # plural `triggers` below is a different, older field (the structured
             # intent object from schemas/lesson.json); do not conflate them.
             **plain_fields(meta),
+            **seo_fields(meta),
             "url": f"lessons/{rel_path}",
             "created": meta.get("created", ""),
             "updated": meta.get("updated", ""),

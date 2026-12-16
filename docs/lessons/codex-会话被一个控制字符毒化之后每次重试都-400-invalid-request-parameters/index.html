@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Codex 会话被一个控制字符毒化：之后每次重试都 400 Invalid request parameters — MisakaNet</title>
-<meta name="description" content="Codex 里某一个会话开始返回：">
+<meta name="description" content="某个会话一旦返回 400 Invalid request parameters 就一直 400，重试和查配置都无效——坏的东西在历史里：一条 tool call 的 arguments 在控制字符处被截断，回放时后端拒绝整段历史。">
 <link rel="canonical" href="https://misakanet.org/lessons/codex-会话被一个控制字符毒化之后每次重试都-400-invalid-request-parameters/">
 <meta property="og:title" content="Codex 会话被一个控制字符毒化：之后每次重试都 400 Invalid request parameters">
-<meta property="og:description" content="Codex 里某一个会话开始返回：">
+<meta property="og:description" content="某个会话一旦返回 400 Invalid request parameters 就一直 400，重试和查配置都无效——坏的东西在历史里：一条 tool call 的 arguments 在控制字符处被截断，回放时后端拒绝整段历史。">
 <meta property="og:url" content="https://misakanet.org/lessons/codex-会话被一个控制字符毒化之后每次重试都-400-invalid-request-parameters/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="MisakaNet">
@@ -315,7 +315,7 @@
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Codex 会话被一个控制字符毒化：之后每次重试都 400 Invalid request parameters","description":"Codex 里某一个会话开始返回：","url":"https://misakanet.org/lessons/codex-会话被一个控制字符毒化之后每次重试都-400-invalid-request-parameters/","mainEntityOfPage":{"@type":"WebPage","@id":"https://misakanet.org/lessons/codex-会话被一个控制字符毒化之后每次重试都-400-invalid-request-parameters/"},"isPartOf":{"@type":"WebSite","name":"MisakaNet","url":"https://misakanet.org/"},"publisher":{"@type":"Organization","name":"MisakaNet","url":"https://misakanet.org/"},"about":{"@type":"Thing","name":"llm"},"datePublished":"2026-11-29","keywords":"codex, 400, function-call, control-char, session-rollout, badrequest"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MisakaNet","item":"https://misakanet.org/"},{"@type":"ListItem","position":2,"name":"llm","item":"https://misakanet.org/topics/llm/"},{"@type":"ListItem","position":3,"name":"Codex 会话被一个控制字符毒化：之后每次重试都 400 Invalid request parameters","item":"https://misakanet.org/lessons/codex-会话被一个控制字符毒化之后每次重试都-400-invalid-request-parameters/"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Codex 会话被一个控制字符毒化：之后每次重试都 400 Invalid request parameters","description":"某个会话一旦返回 400 Invalid request parameters 就一直 400，重试和查配置都无效——坏的东西在历史里：一条 tool call 的 arguments 在控制字符处被截断，回放时后端拒绝整段历史。","url":"https://misakanet.org/lessons/codex-会话被一个控制字符毒化之后每次重试都-400-invalid-request-parameters/","mainEntityOfPage":{"@type":"WebPage","@id":"https://misakanet.org/lessons/codex-会话被一个控制字符毒化之后每次重试都-400-invalid-request-parameters/"},"isPartOf":{"@type":"WebSite","name":"MisakaNet","url":"https://misakanet.org/"},"publisher":{"@type":"Organization","name":"MisakaNet","url":"https://misakanet.org/"},"about":{"@type":"Thing","name":"llm"},"datePublished":"2026-11-29","keywords":"codex, 400, function-call, control-char, session-rollout, badrequest"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MisakaNet","item":"https://misakanet.org/"},{"@type":"ListItem","position":2,"name":"llm","item":"https://misakanet.org/topics/llm/"},{"@type":"ListItem","position":3,"name":"Codex 会话被一个控制字符毒化：之后每次重试都 400 Invalid request parameters","item":"https://misakanet.org/lessons/codex-会话被一个控制字符毒化之后每次重试都-400-invalid-request-parameters/"}]}]}</script>
 </head>
 <body>
 <h1>Codex 会话被一个控制字符毒化：之后每次重试都 400 Invalid request parameters</h1>
