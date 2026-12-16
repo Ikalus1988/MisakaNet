@@ -1,29 +1,68 @@
 {
-  "generated_at": "2026-12-15T15:28:57.099812+00:00",
+  "generated_at": "2026-12-16T07:53:10.033469+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "feat(lessons): intake batch 2026-12-15",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6732",
-      "timestamp": "2026-12-15T10:26:08Z",
+      "title": "fix(seo): add intent-matching meta for docker-compose-basics",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6761",
+      "timestamp": "2026-12-16T07:52:57Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "fix(ci): adjust thank-you copy and spam-lock gate",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6731",
-      "timestamp": "2026-12-15T09:54:39Z",
+      "title": "feat(lessons): intake batch 2026-12-16",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6759",
+      "timestamp": "2026-12-16T06:34:06Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "feat(lessons): intake batch 2026-12-15",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6724",
-      "timestamp": "2026-12-15T08:17:51Z",
+      "title": "fix(seo): record 2026-12-11 Search Console baseline and accept OAuth GSC credentials",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6757",
+      "timestamp": "2026-12-16T06:02:59Z",
       "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "feat(lessons): intake batch 2026-12-16",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6753",
+      "timestamp": "2026-12-16T04:22:06Z",
+      "source": "github"
+    },
+    {
+      "type": "lesson",
+      "title": "A \"choose archive\" button in a Tauri/React app never opened the file dia",
+      "url": "lessons/contrib/a-choose-archive-button-in-a-taurireact-app-never-opened.md",
+      "timestamp": "2026-12-16",
+      "domain": "mcp",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "A recursive PowerShell cleanup for a disposable test directory was rejected as b",
+      "url": "lessons/contrib/a-recursive-powershell-cleanup-for-a-disposable-test.md",
+      "timestamp": "2026-12-16",
+      "domain": "windows",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "An explicit per-server MCP preference disappeared from one Desktop-managed regis",
+      "url": "lessons/contrib/an-explicit-per-server-mcp-preference-disappeared-from-one.md",
+      "timestamp": "2026-12-16",
+      "domain": "windows",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "Windows 上一个「查某端口谁在监听」的小函数把整机查询拖成分钟级：`running_state`（查一个仿真工位在不在跑）单次 6.2s，",
+      "url": "lessons/contrib/windows-上一个查某端口谁在监听的小函数把整机查询拖成分钟级running.md",
+      "timestamp": "2026-12-16",
+      "domain": "windows",
+      "source": "lessons"
     },
     {
       "type": "lesson",
@@ -31,38 +70,6 @@
       "url": "lessons/contrib/a-fanuc-virtual-controller-rejects-specific-tp-programs-at.md",
       "timestamp": "2026-12-15",
       "domain": "fanuc",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "AI 生成的「吸盘推荐方案」被工程师判为业余：只用静态保持力公式 m(g+a)×SF 和质心偏差就输出吸盘型号/夹持点/保持力余量，漏掉吸盘刚度与缓冲、吸起后摆",
-      "url": "lessons/contrib/ai-生成的吸盘推荐方案被工程师判为业余只用静态保持力公式-mgasf.md",
-      "timestamp": "2026-12-15",
-      "domain": "mcp",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "Claude Code(VS Code 扩展)会话列表变少/会话\"消失\"，用户以为数据丢了。两种机制叠加，需分开判断：(1) 会话旁的删除按钮只是\"隐藏\"，记录",
-      "url": "lessons/contrib/claude-codevs-code.md",
-      "timestamp": "2026-12-15",
-      "domain": "mcp",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "Opening a ROBOGUIDE workcell in the GUI raises \"ROBOGUIDE错误信息: FRCVarsClass.get_",
-      "url": "lessons/contrib/opening-a-roboguide-workcell-in-the-gui-raises.md",
-      "timestamp": "2026-12-15",
-      "domain": "mcp",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "VS Code 的 Claude Code 扩展里，会话从侧边列表\"消失\"，用户以为数据丢了；但磁盘 ~/.claude/projects/<项目键>/<ses",
-      "url": "lessons/contrib/vs-code-的-claude-code-扩展里会话从侧边列表消失用户以为数据丢了但磁盘.md",
-      "timestamp": "2026-12-15",
-      "domain": "mcp",
       "source": "lessons"
     },
     {
@@ -120,15 +127,8 @@
     {
       "type": "merged_pr",
       "title": "chore: auto-update lessons.json, public counts and generated pages",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6733",
-      "timestamp": "2026-12-15T10:42:41Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore: auto-update lessons.json, public counts and generated pages",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6726",
-      "timestamp": "2026-12-15T08:34:00Z",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6760",
+      "timestamp": "2026-12-16T06:33:56Z",
       "source": "github"
     }
   ]
