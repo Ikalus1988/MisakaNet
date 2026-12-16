@@ -259,6 +259,30 @@ def test_the_two_stores_agreeing_passes(monkeypatch, capsys):
     assert "PASS digest answers: GitHub=1 == answered rows=1" in capsys.readouterr().out
 
 
+def test_a_question_comments_instruction_footer_is_not_an_answer(monkeypatch, capsys):
+    """The digest question comment embeds the reply template in its footer.
+
+    Its body starts with `<!-- question: aaaa1111 -->` and ends with
+    `_To answer: reply with `<!-- answer-for: aaaa1111 -->` as the first line…_`.
+    The question itself is posted by a human (OWNER), so scanning every human comment for the
+    answer marker counted all 16 unanswered questions in #6668 as answered and turned the daily
+    Question Autopilot verification red for two days (2026-12-15/16).
+    """
+    monkeypatch.setenv("GH_TOKEN", "gh-test")
+    question_body = (
+        "<!-- question:aaaa1111 -->\n\n**Kind:** question\n\n## Problem\nq\n\n---\n"
+        "_To answer: reply with `<!-- answer-for: aaaa1111 -->` as the first line, then your answer._"
+    )
+    monkeypatch.setattr(urllib.request, "urlopen", _both(
+        (_fake_d1(501, 501, digest_pending=1, digest_answered=0, answered_hashes=[]),
+         "https://api.cloudflare.com"),
+        (_fake_github({700: [_human(question_body, cid=1)]}), "https://api.github.com"),
+    ))
+    assert vqp.main(["--expected", "501", "--digest-github"]) == 0
+    out = capsys.readouterr().out
+    assert "PASS digest answers: GitHub=0 == answered rows=0" in out, out
+
+
 def test_a_bots_answer_marker_is_not_an_answer_in_github_either(monkeypatch, capsys):
     """Otherwise the closure receipt (`github-actions[bot]`, `<!-- answer-for: … -->` quoted from the
     digest body) would report a permanent, permanent-looking mismatch."""

@@ -89,6 +89,10 @@ DIGEST_ANSWERED_HASHES_SQL = "SELECT dedup_hash FROM digest_questions WHERE stat
 GH_API = "https://api.github.com/repos/Ikalus1988/MisakaNet"
 DIGEST_LABEL = "question-digest"
 ANSWER_FOR_RE = re.compile(r"<!--\s*answer-for:\s*([0-9a-f]{8})\s*-->", re.I)
+# A digest question comment ends with the reply template `<!-- answer-for: <dedup8> -->`, so scanning
+# every human comment for the answer marker counted the question itself as its answer (16/16 in
+# #6668, 2026-12-15/16). The sync half already skips question comments; this check must too.
+QUESTION_RE = re.compile(r"^\s*<!--\s*question:\s*([0-9a-f]{8})\s*-->", re.I)
 HUMAN_ASSOCIATIONS = {"OWNER", "MEMBER", "COLLABORATOR"}
 PAGE_CAP = 10
 
@@ -294,7 +298,12 @@ def github_digest_answers(token: str, urlopen=None) -> set[str]:
                     continue
                 if str(comment.get("author_association") or "").upper() not in HUMAN_ASSOCIATIONS:
                     continue
-                for dedup8 in ANSWER_FOR_RE.findall(comment.get("body") or ""):
+                body = comment.get("body") or ""
+                if QUESTION_RE.match(body):
+                    # The question comment's footer shows the answer-markup example; it is not an
+                    # answer (mirrors `sync_answered_questions.pair_digest_answers`).
+                    continue
+                for dedup8 in ANSWER_FOR_RE.findall(body):
                     found.add(dedup8.lower())
             if len(comments) < 100:
                 break
