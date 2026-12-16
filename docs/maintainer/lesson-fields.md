@@ -1,4 +1,4 @@
-# 课程结构化字段：`summary_plain` / `trigger` / `verify`（#1783）
+# 课程结构化字段：`summary_plain` / `trigger` / `verify`（#1783）与 SEO 覆盖（`seo_title` / `seo_description`）
 
 > 面向维护者。三个字段**都是可选的**，但**新增**课程必须写齐——门禁对新增严格、对存量劝告
 > （#1506 的分档）。存量回填**不是必须**，也不允许阻塞任何 PR。
@@ -125,7 +125,30 @@ python3 scripts/lesson_gate.py --existing $FILES   # 期望：不再有 structur
 3. **`trigger` 抄错误原文的片段，不要发明新词**：写不出来的就留空（存量课程允许缺），
   为了凑字段编一个没人会搜的 trigger 反而会污染索引。
 
-## 5. 相关
+## 5. SEO 覆盖字段：`seo_title` / `seo_description`（可选，逐页 opt-in）
+
+两个**可选** frontmatter 字段，只覆盖课程页 `<head>` 里的标题/描述，用于**单页的搜索意图实验**；
+绝大多数课程**不写**，让生成器用默认标题与描述即可。**不批量铺开**——先完成单页实验再决定。
+
+| 字段 | 覆盖什么 | 不覆盖什么 | 限制 |
+|---|---|---|---|
+| `seo_title` | `<title>` 与 `og:title`（是**完整的 `<title>` 文本**，不自动拼 `— MisakaNet`） | 课程 frontmatter `title`、页面 `<h1>`、JSON-LD `headline`、slug/URL、正文 | 单行；换行/连续空白会折叠成一个空格 |
+| `seo_description` | `<meta name="description">`、`og:description` 与 JSON-LD `description` | 正文、`summary_plain` | 超长按 160 字符截断；未发布（draft/superseded）课程仍会被加上 `Draft (not published): ` 前缀 |
+
+```yaml
+seo_title: "Docker Compose networks & depends_on: app crashes on startup"
+seo_description: "Failure lesson, not a tutorial: containers crash before Postgres accepts TCP; compose service hostnames don't resolve. Fix: custom network + healthchecks."
+```
+
+规则：
+
+- 只有**已有搜索数据指向标题/snippet 意图错配**的页才改；改了标题就不要顺手改 H1、slug 或正文追查询。
+- 空串、纯空白或非字符串值会被忽略（`scripts/update_lessons_json.py` 的 `seo_fields`）。
+- 两个字段会经 `update_lessons_json.py` 写进 `data/lessons.json`，再由 `build_lesson_pages.py` 产出页面；
+  改完必须按仓库生成链重跑（含 WSL/Linux 下的 `scripts/gen_ranking_snapshot.py`）。
+- 门禁/测试：`tests/test_lesson_seo_metadata.py`（覆盖不改变 H1、属性转义、空值忽略）。
+
+## 6. 相关
 
 - 模板与正反例：`lessons/TEMPLATE.md`
 - 门禁实现与分档：`scripts/lesson_gate.py`（`structured_field_tier` / `validate_structured_fields`）

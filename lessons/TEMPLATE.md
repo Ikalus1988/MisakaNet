@@ -57,6 +57,7 @@ verify: "<checkable pass/fail criterion, <= 200 chars>"       # required for NEW
 | **Section order** | Problem → Root Cause → Solution → Verification | Consistency |
 | **Intake link** | `provenance.issue: "#123"` — or `provenance.issues: ["#123", "#124"]` when one lesson converts several reports of the same failure. Each intake may be claimed by exactly one lesson; the receipt names the lesson for every number listed | The receipt, and "is this intake done?" |
 | **Structured fields** | `summary_plain`, `trigger`, `verify` — required for **new** lessons (#1783) | Answerable in plain language + retrievable by fragment |
+| **SEO overrides** | `seo_title`, `seo_description` — opt-in, per page; not required and not for batch use | Override `<title>` / meta description only for a page with a measured search-intent mismatch |
 | **Code blocks** | Language-specified fenced blocks | Syntax highlighting |
 | **Paths** | `<placeholder>` not `/home/user/...` | Portability |
 
@@ -114,3 +115,23 @@ verify: "注意编码问题"
 
 Full definitions, why `trigger` matters for retrieval, and the optional corpus
 backfill: `docs/maintainer/lesson-fields.md`.
+
+---
+
+### Optional SEO Overrides (`seo_title` / `seo_description`)
+
+Two **optional** frontmatter fields, intentionally opt-in and per page. They only
+change the lesson page's `<head>` — `title`, `og:title`, `meta description` and
+`og:description` — and **never** the frontmatter `title`, page `<h1>`, slug or body.
+Leave them out unless a page has a measured search-intent mismatch worth testing.
+
+```yaml
+seo_title: "Docker Compose networks & depends_on: app crashes on startup"
+seo_description: "Failure lesson, not a tutorial: containers crash before Postgres accepts TCP; compose service hostnames don't resolve. Fix: custom network + healthchecks."
+```
+
+- `seo_title` is the **full** `<title>` (no automatic `— MisakaNet` suffix); collapsed to one line.
+- `seo_description` is clipped to 160 chars; drafts still get a `Draft (not published): ` prefix.
+- Changing them requires the normal generated-file chain (`update_lessons_json.py` →
+  `build_lesson_pages.py` → `export_public_vocabulary.py`, plus `gen_ranking_snapshot.py` under WSL).
+  Details: `docs/maintainer/lesson-fields.md` §5.
