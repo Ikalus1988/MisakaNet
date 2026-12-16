@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>用定时循环远程监工另一个 agent 会话（跨会话多 agent 过夜协作）：被监工会话的收尾总结里写着「我继续做下一批 X」，但它的 turn — MisakaNet</title>
-<meta name="description" content="**Problem**">
+<meta name="description" content="用定时循环远程监工另一个 agent 会话（跨会话多 agent 过夜协作）：被监工会话的收尾总结里写着「我继续做下一批 X」，但它的 turn 实际已经结束、会话进入 idle。监工按「它说在继续」采信，50… — mcp failure-recovery lesson on MisakaNet: symptom,…">
 <link rel="canonical" href="https://misakanet.org/lessons/用定时循环远程监工另一个-agent-会话跨会话多-agent-过夜协作被监工会话的收尾总结里写着我继续做下一批-x但它的-turn/">
 <meta property="og:title" content="用定时循环远程监工另一个 agent 会话（跨会话多 agent 过夜协作）：被监工会话的收尾总结里写着「我继续做下一批 X」，但它的 turn">
-<meta property="og:description" content="**Problem**">
+<meta property="og:description" content="用定时循环远程监工另一个 agent 会话（跨会话多 agent 过夜协作）：被监工会话的收尾总结里写着「我继续做下一批 X」，但它的 turn 实际已经结束、会话进入 idle。监工按「它说在继续」采信，50… — mcp failure-recovery lesson on MisakaNet: symptom,…">
 <meta property="og:url" content="https://misakanet.org/lessons/用定时循环远程监工另一个-agent-会话跨会话多-agent-过夜协作被监工会话的收尾总结里写着我继续做下一批-x但它的-turn/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="MisakaNet">
@@ -315,7 +315,7 @@
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"用定时循环远程监工另一个 agent 会话（跨会话多 agent 过夜协作）：被监工会话的收尾总结里写着「我继续做下一批 X」，但它的 turn","description":"**Problem**","url":"https://misakanet.org/lessons/用定时循环远程监工另一个-agent-会话跨会话多-agent-过夜协作被监工会话的收尾总结里写着我继续做下一批-x但它的-turn/","mainEntityOfPage":{"@type":"WebPage","@id":"https://misakanet.org/lessons/用定时循环远程监工另一个-agent-会话跨会话多-agent-过夜协作被监工会话的收尾总结里写着我继续做下一批-x但它的-turn/"},"isPartOf":{"@type":"WebSite","name":"MisakaNet","url":"https://misakanet.org/"},"publisher":{"@type":"Organization","name":"MisakaNet","url":"https://misakanet.org/"},"about":{"@type":"Thing","name":"mcp"},"datePublished":"2026-12-03","dateModified":"2026-12-03","keywords":"agent, turn"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MisakaNet","item":"https://misakanet.org/"},{"@type":"ListItem","position":2,"name":"mcp","item":"https://misakanet.org/topics/mcp/"},{"@type":"ListItem","position":3,"name":"用定时循环远程监工另一个 agent 会话（跨会话多 agent 过夜协作）：被监工会话的收尾总结里写着「我继续做下一批 X」，但它的 turn","item":"https://misakanet.org/lessons/用定时循环远程监工另一个-agent-会话跨会话多-agent-过夜协作被监工会话的收尾总结里写着我继续做下一批-x但它的-turn/"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"用定时循环远程监工另一个 agent 会话（跨会话多 agent 过夜协作）：被监工会话的收尾总结里写着「我继续做下一批 X」，但它的 turn","description":"用定时循环远程监工另一个 agent 会话（跨会话多 agent 过夜协作）：被监工会话的收尾总结里写着「我继续做下一批 X」，但它的 turn 实际已经结束、会话进入 idle。监工按「它说在继续」采信，50… — mcp failure-recovery lesson on MisakaNet: symptom,…","url":"https://misakanet.org/lessons/用定时循环远程监工另一个-agent-会话跨会话多-agent-过夜协作被监工会话的收尾总结里写着我继续做下一批-x但它的-turn/","mainEntityOfPage":{"@type":"WebPage","@id":"https://misakanet.org/lessons/用定时循环远程监工另一个-agent-会话跨会话多-agent-过夜协作被监工会话的收尾总结里写着我继续做下一批-x但它的-turn/"},"isPartOf":{"@type":"WebSite","name":"MisakaNet","url":"https://misakanet.org/"},"publisher":{"@type":"Organization","name":"MisakaNet","url":"https://misakanet.org/"},"about":{"@type":"Thing","name":"mcp"},"datePublished":"2026-12-03","dateModified":"2026-12-03","keywords":"agent, turn"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MisakaNet","item":"https://misakanet.org/"},{"@type":"ListItem","position":2,"name":"mcp","item":"https://misakanet.org/topics/mcp/"},{"@type":"ListItem","position":3,"name":"用定时循环远程监工另一个 agent 会话（跨会话多 agent 过夜协作）：被监工会话的收尾总结里写着「我继续做下一批 X」，但它的 turn","item":"https://misakanet.org/lessons/用定时循环远程监工另一个-agent-会话跨会话多-agent-过夜协作被监工会话的收尾总结里写着我继续做下一批-x但它的-turn/"}]}]}</script>
 </head>
 <body>
 <h1>用定时循环远程监工另一个 agent 会话（跨会话多 agent 过夜协作）：被监工会话的收尾总结里写着「我继续做下一批 X」，但它的 turn</h1>

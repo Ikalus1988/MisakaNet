@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ccswitch-hermes-switch 踩坑Notes — MisakaNet</title>
-<meta name="description" content="> Domain: devops | Tags: ccswitch, hermes-switch, model, switching, proxy, deepseek, InternalGateway | Source: hermes_wsl">
+<meta name="description" content="Claude Code (cc) 和 Hermes Agent 使用不同的配置文件/代理通道，各自需要独立的模型管理方案。手动改配置容易出错（改错文件、两侧不一致）。 — devops failure-recovery lesson on MisakaNet: symptom, root cause, fix and…">
 <link rel="canonical" href="https://misakanet.org/lessons/hermes-model-switch-ccswitch/">
 <meta property="og:title" content="ccswitch-hermes-switch 踩坑Notes">
-<meta property="og:description" content="> Domain: devops | Tags: ccswitch, hermes-switch, model, switching, proxy, deepseek, InternalGateway | Source: hermes_wsl">
+<meta property="og:description" content="Claude Code (cc) 和 Hermes Agent 使用不同的配置文件/代理通道，各自需要独立的模型管理方案。手动改配置容易出错（改错文件、两侧不一致）。 — devops failure-recovery lesson on MisakaNet: symptom, root cause, fix and…">
 <meta property="og:url" content="https://misakanet.org/lessons/hermes-model-switch-ccswitch/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="MisakaNet">
@@ -315,7 +315,7 @@
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"ccswitch-hermes-switch 踩坑Notes","description":"> Domain: devops | Tags: ccswitch, hermes-switch, model, switching, proxy, deepseek, InternalGateway | Source: hermes_wsl","url":"https://misakanet.org/lessons/hermes-model-switch-ccswitch/","mainEntityOfPage":{"@type":"WebPage","@id":"https://misakanet.org/lessons/hermes-model-switch-ccswitch/"},"isPartOf":{"@type":"WebSite","name":"MisakaNet","url":"https://misakanet.org/"},"publisher":{"@type":"Organization","name":"MisakaNet","url":"https://misakanet.org/"},"about":{"@type":"Thing","name":"devops"},"datePublished":"2026-07-06","keywords":"devops, hermes, model, switch, ccswitch"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MisakaNet","item":"https://misakanet.org/"},{"@type":"ListItem","position":2,"name":"devops","item":"https://misakanet.org/topics/devops/"},{"@type":"ListItem","position":3,"name":"ccswitch-hermes-switch 踩坑Notes","item":"https://misakanet.org/lessons/hermes-model-switch-ccswitch/"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"ccswitch-hermes-switch 踩坑Notes","description":"Claude Code (cc) 和 Hermes Agent 使用不同的配置文件/代理通道，各自需要独立的模型管理方案。手动改配置容易出错（改错文件、两侧不一致）。 — devops failure-recovery lesson on MisakaNet: symptom, root cause, fix and…","url":"https://misakanet.org/lessons/hermes-model-switch-ccswitch/","mainEntityOfPage":{"@type":"WebPage","@id":"https://misakanet.org/lessons/hermes-model-switch-ccswitch/"},"isPartOf":{"@type":"WebSite","name":"MisakaNet","url":"https://misakanet.org/"},"publisher":{"@type":"Organization","name":"MisakaNet","url":"https://misakanet.org/"},"about":{"@type":"Thing","name":"devops"},"datePublished":"2026-07-06","keywords":"devops, hermes, model, switch, ccswitch"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MisakaNet","item":"https://misakanet.org/"},{"@type":"ListItem","position":2,"name":"devops","item":"https://misakanet.org/topics/devops/"},{"@type":"ListItem","position":3,"name":"ccswitch-hermes-switch 踩坑Notes","item":"https://misakanet.org/lessons/hermes-model-switch-ccswitch/"}]}]}</script>
 </head>
 <body>
 <h1>ccswitch-hermes-switch 踩坑Notes</h1>

@@ -274,7 +274,7 @@ HTML_TEMPLATE = """\
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{title} — MisakaNet</title>
+<title>{page_title}</title>
 <meta name="description" content="{description}">
 <link rel="canonical" href="{canonical}">
 {robots}<meta property="og:title" content="{title_attr}">
@@ -756,6 +756,110 @@ def _html_attr(value) -> str:
     return _html_text(value).replace('"', "&quot;")
 
 
+_BAD_SUMMARY_START = re.compile(
+    r"^(?:\*\*Problem\*\*\s*|```|>\s*(?:\*\*)?(?:Author|Domain|Tags|Cross-project SOP|"
+    r"Correction notice|keep-draft|Superseded)\b|Suggested lesson title:)",
+    re.IGNORECASE,
+)
+
+
+def _clean_meta_text(value: object) -> str:
+    """Usable one-line prose from a summary-like field, or '' when it is only scaffolding."""
+    if not isinstance(value, str):
+        return ""
+    text = value.strip()
+    if not text:
+        return ""
+    text = re.sub(r"^(?:\*\*Problem\*\*|Problem)\s*[:：-]?\s*", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"^\s*>\s*", "", text)
+    text = re.sub(r"^Suggested lesson title:\s*", "", text, flags=re.IGNORECASE)
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in {'"', "'"}:
+        text = text[1:-1].strip()
+    if re.match(
+        r"^(?:\*\*)?(?:Author|Domain|Tags|Cross-project SOP|Correction notice|keep-draft|Superseded)\b",
+        text,
+        re.IGNORECASE,
+    ):
+        return ""
+    text = re.sub(r"^```[\w-]*\s*", "", text)
+    text = text.replace("```", " ")
+    text = re.sub(r"<!--.*?-->", " ", text, flags=re.DOTALL)
+    text = re.sub(r"\s+", " ", text).strip()
+    if len(text) < 20 or not re.search(r"[A-Za-z\u4e00-\u9fff]", text):
+        return ""
+    return text
+
+
+def _clip_meta(text: str, limit: int = 160) -> str:
+    if len(text) <= limit:
+        return text
+    return text[: limit - 1].rstrip() + "…"
+
+
+def _fallback_meta_description(lesson: dict) -> str:
+    title = re.sub(r"\s+", " ", str(lesson.get("title") or "Untitled")).strip()
+    title = re.sub(r"^Suggested lesson title:\s*", "", title, flags=re.IGNORECASE)
+    if len(title) >= 2 and title[0] == title[-1] and title[0] in {'"', "'"}:
+        title = title[1:-1].strip()
+    domain = str(lesson.get("domain") or "general").strip() or "general"
+    if len(title) > 72:
+        title = title[:71].rstrip() + "…"
+    text = (
+        f"{title} — {domain} failure-recovery lesson on MisakaNet. "
+        "Symptom, root cause, fix and verification from a real debugging session."
+    )
+    if len(text) < 110:
+        text += " Evidence-rated troubleshooting notes for AI coding agents."
+    return _clip_meta(text, 160)
+
+
+def seo_description_for(lesson: dict, *, is_published: bool = True) -> str:
+    """Meta description for a lesson page.
+
+    An explicit frontmatter `seo_description` wins. Otherwise keep an authored prose `summary`;
+    imported lessons whose summary is only `**Problem**`, a code fence or an attribution line fall
+    back to cleaned `summary_plain`, then to a title/domain description. Non-published pages keep
+    the "Draft (not published):" prefix that the meta tag and page both disclose.
+    """
+    override = _clean_meta_text(lesson.get("seo_description"))
+    if override:
+        description = _clip_meta(override, 160)
+    else:
+        raw_summary = lesson.get("summary")
+        description = ""
+        if isinstance(raw_summary, str):
+            text = raw_summary.strip()
+            if (text and len(text) >= 20 and not text.startswith(">")
+                    and not _BAD_SUMMARY_START.match(text)):
+                # Preserve existing good prose and its historical 150-char truncation.
+                description = f"{text[:150]}..." if len(text) > 150 else text
+        if not description:
+            cleaned = _clean_meta_text(lesson.get("summary_plain"))
+            if cleaned:
+                if len(cleaned) < 110:
+                    domain = str(lesson.get("domain") or "general").strip() or "general"
+                    cleaned = _clip_meta(
+                        cleaned + f" — {domain} failure-recovery lesson on MisakaNet: "
+                        "symptom, root cause, fix and verification.",
+                        160,
+                    )
+                description = _clip_meta(cleaned, 160)
+        if not description:
+            description = _fallback_meta_description(lesson)
+    if not is_published:
+        prefix = "Draft (not published): "
+        description = prefix + _clip_meta(description, 160 - len(prefix))
+    return description
+
+
+def seo_title_for(lesson: dict, title: str) -> str:
+    """Optional frontmatter `seo_title` (the full <title>) normalised to one line, else default."""
+    override = lesson.get("seo_title")
+    if isinstance(override, str) and override.strip():
+        return re.sub(r"\s+", " ", override).strip()
+    return f"{title} — MisakaNet"
+
+
 def build_lesson_page(lesson: dict, root: Path = REPO,
                       markup: dict[str, str] | None = None,
                       resolve: "Callable[[str], str | None] | None" = None,
@@ -792,15 +896,15 @@ def build_lesson_page(lesson: dict, root: Path = REPO,
     status = (lesson.get("status") or "published").strip().lower()
     is_published = is_published_status(status)
 
-    description = f"{summary[:150]}..." if len(summary) > 150 else summary
-    if not description:
-        # "indexed", not "verified": docs/trust-semantics.md reserves "verified"
-        # for lessons fact-checked against source material.
-        description = f"Indexed failure lesson: {title}. From MisakaNet — Git-backed failure lesson network."
-    if not is_published:
-        # A search snippet built from the description is exactly where an unfinished lesson is most
-        # likely to be mistaken for a settled one, so the state has to survive into the meta tag too.
-        description = f"Draft (not published): {description}"
+    description = seo_description_for(lesson, is_published=is_published)
+    seo_title_override = lesson.get("seo_title")
+    if isinstance(seo_title_override, str) and seo_title_override.strip():
+        seo_title_override = re.sub(r"\s+", " ", seo_title_override).strip()
+        page_title_html = _html_text(seo_title_override)
+        og_title_attr = _html_attr(seo_title_override)
+    else:
+        page_title_html = _html_text(f"{title} — MisakaNet")
+        og_title_attr = title_attr
 
     tags_html = "".join(f'<span class="tag">{t}</span>' for t in tags[:6])
 
@@ -869,8 +973,8 @@ def build_lesson_page(lesson: dict, root: Path = REPO,
     # stays on: the page's links are still worth crawling, and a draft that gets finished later is
     # reachable through them.
     robots = "" if is_published else '<meta name="robots" content="noindex, follow">\n'
-    return HTML_TEMPLATE.format(title=title_html, title_attr=title_attr,
-                                 description=description, canonical=canonical,
+    return HTML_TEMPLATE.format(page_title=page_title_html, title_attr=og_title_attr,
+                                 description=_html_attr(description), canonical=canonical,
                                  robots=robots, body=body,
                                  json_ld=lesson_json_ld(
                                      title=title, description=description, canonical=canonical,

@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>GitHub Connectivity — 4 Fallbacks (从最常踩的坑到最激进方案) — MisakaNet</title>
-<meta name="description" content="> 4 个方案**按推荐度排序**,前 3 个不动 sudo,第 4 个最激进。">
+<meta name="description" content="git 操作卡住但裸 curl 能通，多半是仓库本地 .git/config 里的死代理；按代理→alias→hosts→直连四级排查。 — devops failure-recovery lesson on MisakaNet: symptom, root cause, fix and verification.">
 <link rel="canonical" href="https://misakanet.org/lessons/github-connectivity-4-fallbacks-从最常踩的坑到最激进方案/">
 <meta property="og:title" content="GitHub Connectivity — 4 Fallbacks (从最常踩的坑到最激进方案)">
-<meta property="og:description" content="> 4 个方案**按推荐度排序**,前 3 个不动 sudo,第 4 个最激进。">
+<meta property="og:description" content="git 操作卡住但裸 curl 能通，多半是仓库本地 .git/config 里的死代理；按代理→alias→hosts→直连四级排查。 — devops failure-recovery lesson on MisakaNet: symptom, root cause, fix and verification.">
 <meta property="og:url" content="https://misakanet.org/lessons/github-connectivity-4-fallbacks-从最常踩的坑到最激进方案/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="MisakaNet">
@@ -315,7 +315,7 @@
   .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
   .back { margin-top: 32px; font-size: var(--fs-xs); }
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"GitHub Connectivity — 4 Fallbacks (从最常踩的坑到最激进方案)","description":"> 4 个方案**按推荐度排序**,前 3 个不动 sudo,第 4 个最激进。","url":"https://misakanet.org/lessons/github-connectivity-4-fallbacks-从最常踩的坑到最激进方案/","mainEntityOfPage":{"@type":"WebPage","@id":"https://misakanet.org/lessons/github-connectivity-4-fallbacks-从最常踩的坑到最激进方案/"},"isPartOf":{"@type":"WebSite","name":"MisakaNet","url":"https://misakanet.org/"},"publisher":{"@type":"Organization","name":"MisakaNet","url":"https://misakanet.org/"},"about":{"@type":"Thing","name":"devops"},"datePublished":"2026-08-01","dateModified":"2026-08-01","keywords":"git, github, network, WSL, GFW, fallback, connectivity, DNS"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MisakaNet","item":"https://misakanet.org/"},{"@type":"ListItem","position":2,"name":"devops","item":"https://misakanet.org/topics/devops/"},{"@type":"ListItem","position":3,"name":"GitHub Connectivity — 4 Fallbacks (从最常踩的坑到最激进方案)","item":"https://misakanet.org/lessons/github-connectivity-4-fallbacks-从最常踩的坑到最激进方案/"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"GitHub Connectivity — 4 Fallbacks (从最常踩的坑到最激进方案)","description":"git 操作卡住但裸 curl 能通，多半是仓库本地 .git/config 里的死代理；按代理→alias→hosts→直连四级排查。 — devops failure-recovery lesson on MisakaNet: symptom, root cause, fix and verification.","url":"https://misakanet.org/lessons/github-connectivity-4-fallbacks-从最常踩的坑到最激进方案/","mainEntityOfPage":{"@type":"WebPage","@id":"https://misakanet.org/lessons/github-connectivity-4-fallbacks-从最常踩的坑到最激进方案/"},"isPartOf":{"@type":"WebSite","name":"MisakaNet","url":"https://misakanet.org/"},"publisher":{"@type":"Organization","name":"MisakaNet","url":"https://misakanet.org/"},"about":{"@type":"Thing","name":"devops"},"datePublished":"2026-08-01","dateModified":"2026-08-01","keywords":"git, github, network, WSL, GFW, fallback, connectivity, DNS"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MisakaNet","item":"https://misakanet.org/"},{"@type":"ListItem","position":2,"name":"devops","item":"https://misakanet.org/topics/devops/"},{"@type":"ListItem","position":3,"name":"GitHub Connectivity — 4 Fallbacks (从最常踩的坑到最激进方案)","item":"https://misakanet.org/lessons/github-connectivity-4-fallbacks-从最常踩的坑到最激进方案/"}]}]}</script>
 </head>
 <body>
 <h1>GitHub Connectivity — 4 Fallbacks (从最常踩的坑到最激进方案)</h1>

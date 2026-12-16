@@ -174,8 +174,8 @@ _COUNT = r"(?P<n>\d{2,4})"
 # uses it now — the search page, mcp-quickstart and the issue templates point at the count instead
 # (2026-09-28). The optional "+" is normalised away: the number is exact, and "N+" made two files
 # disagree about the same claim.
-_META = rf"{_COUNT}\+? indexed failure-recovery lessons"
-_META_REPL = "{n} indexed failure-recovery lessons"
+_META = rf"{_COUNT}\+? (?:indexed|public) failure-recovery lessons"
+_META_REPL = "{n} public failure-recovery lessons"
 # "205+ verified failure lessons": the `\+?`/`(?:…)?` groups make the pattern
 # match its own output ("378 indexed failure lessons"), which is what keeps the
 # refresh idempotent. `tests/test_lesson_count_ssot.py` asserts that property for
