@@ -1,5 +1,7 @@
 ---
 title: "App containers crash on start because the database accepts no TCP yet, and service hostnames do not resolve"
+seo_title: "Docker Compose networks & depends_on: app crashes on startup"
+seo_description: "Failure lesson, not a tutorial: containers crash before Postgres accepts TCP; compose service hostnames don't resolve. Fix: custom network + healthchecks."
 domain: devops
 tags:
   - docker
