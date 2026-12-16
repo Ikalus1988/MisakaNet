@@ -1967,6 +1967,16 @@ const INDEX_ENCODING_KEY = "__indexEncoding";
 // (`getWithCache`, :5172).
 const D1_ROW_LIMIT_BYTES = 2_000_000;
 const INDEX_ROW_LIMIT_BYTES = D1_ROW_LIMIT_BYTES;
+// Shared by the search index and the corpus cache: both payloads grow with the corpus and both are
+// finished by D1's row cap. A payload over the single-row budget is split into UTF-8-byte chunks
+// under the chunk budget (75% of the cap), written first, with a small manifest naming one unique
+// generation written last.
+const SHARD_SINGLE_ROW_BYTES = 1_900_000;
+const SHARD_CHUNK_BYTES = 1_500_000;
+const SHARD_CHUNK_MARK = ":chunk:";
+const INDEX_SINGLE_ROW_BYTES = SHARD_SINGLE_ROW_BYTES;
+const INDEX_CHUNK_BYTES = SHARD_CHUNK_BYTES;
+const INDEX_CHUNK_MARK = SHARD_CHUNK_MARK;
 
 /**
  * Why this index must not be published, or `null` when it is complete enough to answer with.
@@ -2547,9 +2557,117 @@ async function decodeIndexFromStorage(raw) {
   return parsed;
 }
 
-/** Read the stored index whatever encoding it is in. The one place that knows the key. */
+// Index keys whose D1 fallback could not remove the older D1 row. `storeGet` is D1-first (correct
+// for every other key), so for this one key only a newer KV copy must win over that stale D1 row.
+const STALE_D1_INDEX_KEYS = new Set();
+
+function parseStoredIndexObject(raw) {
+  if (!raw) return null;
+  if (typeof raw === "object") return raw;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The raw stored index text, preferring KV only when this isolate knows an old D1 row survived a
+ * KV fallback for this key. This is deliberately scoped to `BM25_INDEX_KEY`, not to `storeGet`.
+ */
+async function readIndexRawText(env) {
+  if (STALE_D1_INDEX_KEYS.has(BM25_INDEX_KEY) && env && env.MISAKANET_KV) {
+    try {
+      const fromKv = await env.MISAKANET_KV.get(BM25_INDEX_KEY, "text");
+      if (fromKv !== null && fromKv !== undefined && fromKv !== "") {
+        return typeof fromKv === "string" ? fromKv : JSON.stringify(fromKv);
+      }
+    } catch (error) {
+      debugLog(env, 1, "search index KV read failed", { error: error.message });
+    }
+  }
+  const raw = await storeGet(env, BM25_INDEX_KEY, "text");
+  if (raw === null || raw === undefined || raw === "") return null;
+  return typeof raw === "string" ? raw : JSON.stringify(raw);
+}
+
+/**
+ * Read the index and the storage shape it was published in. The manifest is a pointer to a unique
+ * generation of chunks; a missing chunk is a miss (never a half index), and the miss is logged.
+ */
+async function readStoredIndexWithMeta(env) {
+  const raw = await readIndexRawText(env);
+  if (!raw) {
+    return { index: null, meta: { storedBytes: 0, sharded: false, chunks: 0, overRowLimit: false } };
+  }
+  const parsed = parseStoredIndexObject(raw);
+  if (parsed && typeof parsed === "object" && parsed.sharded === true && typeof parsed.gen === "string") {
+    const chunks = Number(parsed.chunks) || 0;
+    const bytes = Number(parsed.bytes) || utf8Bytes(raw);
+    const meta = { storedBytes: bytes, sharded: true, chunks,
+                   overRowLimit: Number.isFinite(bytes) && bytes > D1_ROW_LIMIT_BYTES };
+    const joined = await readShardedText(env, BM25_INDEX_KEY, parsed);
+    if (joined === null) {
+      return { index: null, meta: { ...meta, missReason: "incomplete shard set" } };
+    }
+    const index = await decodeIndexFromStorage(joined);
+    return { index, meta: index ? meta : { ...meta, missReason: "unreadable index" } };
+  }
+  const bytes = utf8Bytes(raw);
+  const index = await decodeIndexFromStorage(raw);
+  return {
+    index,
+    meta: { storedBytes: bytes, sharded: false, chunks: 1, overRowLimit: bytes > D1_ROW_LIMIT_BYTES },
+  };
+}
+
+/** Read the stored index whatever encoding or storage shape it is in. */
 async function readStoredIndex(env) {
-  return await decodeIndexFromStorage(await storeGet(env, BM25_INDEX_KEY, "json"));
+  return (await readStoredIndexWithMeta(env)).index;
+}
+
+/** The previous sharded generation (if any) at a key, read before overwriting it. */
+async function previousShardManifest(env, key) {
+  try {
+    const raw = key === BM25_INDEX_KEY ? await readIndexRawText(env) : await storeGet(env, key, "text");
+    const parsed = parseStoredIndexObject(raw);
+    if (parsed && typeof parsed === "object" && parsed.sharded === true &&
+        typeof parsed.gen === "string" && parsed.gen) {
+      return { gen: parsed.gen, chunks: Number(parsed.chunks) || 0 };
+    }
+  } catch (error) {
+    debugLog(env, 1, "previous shard manifest read failed", { key, error: error.message });
+  }
+  return null;
+}
+
+/**
+ * Publish the encoded index. <= 1.9 MB stays the historical single-row shape; larger payloads are
+ * split into <= 1.5 MB chunks with the manifest written last. Either way `storedBytes` is the full
+ * encoded payload size and `overRowLimit` compares it to D1's documented 2,000,000-byte cap — not
+ * the 1.9 MB sharding threshold.
+ */
+async function writeStoredIndex(env, encoded, options = {}) {
+  const text = String(encoded);
+  const bytes = utf8Bytes(text);
+  const shardOptions = { expirationTtl: BM25_INDEX_TTL_SECONDS, ...options };
+  const overRowLimit = bytes > D1_ROW_LIMIT_BYTES;
+  if (bytes <= INDEX_SINGLE_ROW_BYTES) {
+    const previous = await previousShardManifest(env, BM25_INDEX_KEY);
+    const written = await putIndexKey(env, BM25_INDEX_KEY, text, shardOptions);
+    if (written && previous) {
+      await pruneShardGeneration(env, BM25_INDEX_KEY, previous.gen, previous.chunks);
+    }
+    return { written, bytes, chunks: 1, sharded: false, overRowLimit };
+  }
+  const stored = await writeShardedText(env, BM25_INDEX_KEY, text, {
+    chunkBytes: INDEX_CHUNK_BYTES,
+    options: shardOptions,
+    manifest: { at: new Date().toISOString() },
+    putChunk: storePut,
+    putManifest: putIndexKey,
+  });
+  return { written: stored.written, bytes, chunks: stored.chunks, sharded: true, overRowLimit };
 }
 
 /** Record the outcome of a refresh attempt. Never throws: it runs on failure paths too. */
@@ -2623,7 +2741,8 @@ async function refreshSearchIndex(env) {
     }
     const textMode = detectTextMode(lessons);
     const syncStamp = await fetchD1SyncStamp(env);
-    const existing = await readStoredIndex(env);
+    const existingRecord = await readStoredIndexWithMeta(env);
+    const existing = existingRecord.index;
     if (existing && existing.version === 1 && existing.built_at) {
       const age = Date.now() - Date.parse(existing.built_at);
       // docCount mismatch means the corpus changed (or the previous build ran
@@ -2646,7 +2765,8 @@ async function refreshSearchIndex(env) {
         const fresh = { refreshed: false, reason: "fresh", docCount: existing.docCount,
                         corpusCount: lessons.length, textMode: existing.textMode || "lean",
                         textVersion: existing.textVersion || 0,
-                        cjkChannel: cjkChannelShape(existing) };
+                        cjkChannel: cjkChannelShape(existing),
+                        ...existingRecord.meta };
         await recordIndexHealth(env, fresh);
         return fresh;
       }
@@ -2670,18 +2790,19 @@ async function refreshSearchIndex(env) {
       await recordIndexHealth(env, refused);
       return refused;
     }
-    // `storePut`, not `kvPut`: D1 first, KV as the fallback. The index is one key, so it costs
-    // almost nothing either way — what it costs is *freshness*. While the KV budget is spent this
-    // write is refused, the rebuild is reported as failed, and search keeps serving the previous
-    // build: that is why `evidence_level` stayed empty on the live path long after the D1 side was
-    // fixed (#2080, #2104).
+    // `writeStoredIndex`, not `kvPut`: D1 first, KV as the fallback, and above 1.9 MB the payload is
+    // split into chunks under D1's 2 MB row cap so publishing never hits the single-row cliff. The
+    // manifest is written last; old-generation chunks are removed after it lands.
     const plain = JSON.stringify(index);
     const stored = await encodeIndexForStorage(plain);
-    const sizes = { plainBytes: plain.length, storedBytes: stored.length,
-                    encoding: stored.length === plain.length ? "plain" : INDEX_ENCODING };
-    const written = await storePut(env, BM25_INDEX_KEY, stored, {
+    const storage = await writeStoredIndex(env, stored, {
       expirationTtl: BM25_INDEX_TTL_SECONDS,
     });
+    const written = storage.written;
+    const sizes = { plainBytes: utf8Bytes(plain), storedBytes: storage.bytes,
+                    encoding: stored.length === plain.length ? "plain" : INDEX_ENCODING,
+                    sharded: storage.sharded, chunks: storage.chunks,
+                    overRowLimit: storage.overRowLimit };
     // Drop the in-isolate memo: without this, the isolate that just rebuilt the
     // index keeps answering from the previous one for up to _BM25_MEMO_TTL_MS.
     // Invisible while rebuilds only happened at a >20h age, but wrong as soon as
@@ -2696,7 +2817,7 @@ async function refreshSearchIndex(env) {
                        corpusCount: lessons.length,
                        termCount: Object.keys(index.terms).length, textMode: index.textMode || "lean",
                        cjkChannel: cjkChannelShape(index),
-                       ...sizes, overRowLimit: sizes.storedBytes > INDEX_ROW_LIMIT_BYTES };
+                       ...sizes };
       await recordIndexHealth(env, failed);
       return failed;
     }
@@ -3921,9 +4042,10 @@ async function claimOnce(env, key, value, options = {}) {
   }
 }
 
-async function storePut(env, key, value, options = {}) {
+async function storePutDetailed(env, key, value, options = {}) {
   const expiresAt = options.expirationTtl ? storeExpiresAt(options.expirationTtl) : null;
   const d1 = d1Binding(env);
+  let d1Failed = false;
   if (d1) {
     try {
       await ensureKvStoreTable(d1);
@@ -3933,8 +4055,9 @@ async function storePut(env, key, value, options = {}) {
          ON CONFLICT(key) DO UPDATE SET value = ?2, expires_at = ?3, updated_at = datetime('now')`,
       ).bind(String(key), String(value), expiresAt).run();
       STORE_STATS.d1 += 1;
-      return true;
+      return { written: true, backend: "d1", d1Failed: false };
     } catch (error) {
+      d1Failed = true;
       STORE_STATS.failures += 1;
       STORE_STATS.last_failure_at = new Date().toISOString();
       logInternal("store put failed, falling back to KV", error);
@@ -3942,7 +4065,65 @@ async function storePut(env, key, value, options = {}) {
   }
   const written = await kvPut(env, key, value, options);
   if (written) STORE_STATS.kv += 1;
-  return written;
+  return { written, backend: written ? "kv" : null, d1Failed };
+}
+
+async function storePut(env, key, value, options = {}) {
+  return (await storePutDetailed(env, key, value, options)).written;
+}
+
+/** Delete a key from D1 only (never from KV) — for removing a stale D1 row after a KV fallback. */
+async function storeDeleteD1Row(env, key) {
+  const d1 = d1Binding(env);
+  if (!d1) return { ok: true, removed: false };
+  try {
+    await ensureKvStoreTable(d1);
+    const { meta } = await d1.prepare(`DELETE FROM kv_store WHERE key = ?1`).bind(String(key)).run();
+    return { ok: true, removed: ((meta && meta.changes) || 0) > 0 };
+  } catch (error) {
+    return { ok: false, removed: false, error };
+  }
+}
+
+/** Does D1 still hold a row for this key? Used to verify a stale-row deletion actually landed. */
+async function d1StoreRowExists(env, key) {
+  const d1 = d1Binding(env);
+  if (!d1) return false;
+  try {
+    await ensureKvStoreTable(d1);
+    const { results } = await d1.prepare(KV_STORE_GET_SQL).bind(String(key)).all();
+    const row = results && results[0];
+    return !!(row && typeof row.value === "string");
+  } catch {
+    // If the post-delete check cannot run, assume the old row may still exist; the read path will
+    // prefer the newer KV copy for this key.
+    return true;
+  }
+}
+
+/**
+ * Write the search index key with its D1->KV fallback, and make sure a *stale D1 row* cannot shadow
+ * a newer KV value for this one key. Deleting the D1 row is scoped to the exact key passed here;
+ * if the delete cannot be confirmed, the read path for the index key prefers KV.
+ */
+async function putIndexKey(env, key, value, options = {}) {
+  const result = await storePutDetailed(env, key, value, options);
+  const name = String(key);
+  if (result.written && result.backend === "kv" && result.d1Failed) {
+    const removed = await storeDeleteD1Row(env, name);
+    if (!removed.ok) {
+      STALE_D1_INDEX_KEYS.add(name);
+      logInternal("search index D1 delete failed after KV fallback", removed.error);
+    } else if (await d1StoreRowExists(env, name)) {
+      STALE_D1_INDEX_KEYS.add(name);
+      debugLog(env, 1, "stale D1 row remained after search index KV fallback", { key: name });
+    } else {
+      STALE_D1_INDEX_KEYS.delete(name);
+    }
+  } else if (result.written && result.backend === "d1") {
+    STALE_D1_INDEX_KEYS.delete(name);
+  }
+  return result.written;
 }
 
 // `LIKE` treats `%` and `_` as wildcards, and a lesson id or a query can contain either. Escaping is
@@ -8394,11 +8575,11 @@ function matchAnsweredQuestions(rows, query, detail = "compact", top = 3, domain
 // Compression was the other candidate (it is what #2327 does for the index). It keeps one row but
 // only moves the cliff, and it charges gunzip CPU on every read of the hottest cache in the worker;
 // this cache's payload is the corpus itself and the corpus has no ceiling.
-const CACHE_SINGLE_ROW_BYTES = 1_900_000;
+const CACHE_SINGLE_ROW_BYTES = SHARD_SINGLE_ROW_BYTES;
 // Chunk size in **bytes**, never `String.length`: D1 counts UTF-8 bytes, and 1.5 M code units of this
 // multilingual corpus can be several times that. 1.5 MB leaves a chunk at 75% of the cap.
-const CACHE_CHUNK_BYTES = 1_500_000;
-const CACHE_CHUNK_MARK = ":chunk:";
+const CACHE_CHUNK_BYTES = SHARD_CHUNK_BYTES;
+const CACHE_CHUNK_MARK = SHARD_CHUNK_MARK;
 // A per-isolate salt, so two isolates writing the same key in the same millisecond cannot interleave
 // their chunks: a manifest names exactly one generation, and a reader only ever reads that one.
 const CACHE_WRITE_SALT = Math.random().toString(36).slice(2, 8);
@@ -8432,6 +8613,96 @@ function splitByUtf8Bytes(text, limit) {
   return parts;
 }
 
+function newShardGen() {
+  return `${Date.now().toString(36)}-${CACHE_WRITE_SALT}-${(cacheWriteSeq += 1).toString(36)}`;
+}
+
+function shardChunkKey(key, gen, index) {
+  return `${key}${SHARD_CHUNK_MARK}${gen}:${index}`;
+}
+
+/** Best-effort removal of one generation's chunk keys from both stores. */
+async function pruneShardGeneration(env, key, gen, chunks) {
+  if (!gen || !Number.isFinite(chunks) || chunks < 1) return;
+  for (let i = 0; i < chunks; i += 1) {
+    try {
+      await storeDelete(env, shardChunkKey(key, gen, i));
+    } catch (error) {
+      debugLog(env, 1, "shard cleanup failed", { key, gen, index: i, error: error.message });
+    }
+  }
+}
+
+/**
+ * Write `text` sharded: chunk rows first, then a manifest naming the unique generation. The previous
+ * generation's chunks are removed only after the new manifest lands; a reader that raced with that
+ * cleanup still sees either the old complete set (before deletion) or a missing chunk -> miss.
+ */
+async function writeShardedText(env, key, text, {
+  chunkBytes = SHARD_CHUNK_BYTES,
+  options = {},
+  manifest = {},
+  putChunk = storePut,
+  putManifest = storePut,
+} = {}) {
+  const bytes = utf8Bytes(text);
+  const previous = await previousShardManifest(env, key);
+  const parts = splitByUtf8Bytes(text, chunkBytes);
+  const gen = newShardGen();
+  const storedChunks = [];
+  let written = true;
+  for (let i = 0; i < parts.length; i += 1) {
+    const chunkKey = shardChunkKey(key, gen, i);
+    if (await putChunk(env, chunkKey, parts[i], options)) {
+      storedChunks.push(chunkKey);
+    } else {
+      written = false;
+    }
+  }
+  if (written) {
+    const manifestRow = { ...(manifest || {}), sharded: true, gen, chunks: parts.length, bytes };
+    written = await putManifest(env, key, JSON.stringify(manifestRow), options);
+  }
+  if (!written) {
+    // A failed publish must leave the previous manifest (and its chunks) in place; clean up any
+    // chunks this attempt did store so they do not accumulate as an unreferenced generation.
+    for (const chunkKey of storedChunks) {
+      try {
+        await storeDelete(env, chunkKey);
+      } catch (error) {
+        debugLog(env, 1, "failed shard cleanup", { key: chunkKey, error: error.message });
+      }
+    }
+    return { written: false, chunks: parts.length, gen, bytes };
+  }
+  if (previous && previous.gen !== gen) {
+    await pruneShardGeneration(env, key, previous.gen, previous.chunks);
+  }
+  return { written: true, chunks: parts.length, gen, bytes };
+}
+
+/** Read and join a sharded value. Any missing chunk is a logged miss, never a partial value. */
+async function readShardedText(env, key, manifest) {
+  const chunks = Number(manifest && manifest.chunks) || 0;
+  if (!manifest || !manifest.gen || chunks < 1) {
+    console.warn(`[shard] invalid manifest key=${key}: ${JSON.stringify(manifest)}`);
+    return null;
+  }
+  // Independent point reads, so a sharded hit costs one round trip for the manifest plus one for the
+  // chunks — the price of keeping the stored value byte-identical for every reader.
+  const parts = await Promise.all(Array.from({ length: chunks }, (_, i) =>
+    storeGet(env, shardChunkKey(key, manifest.gen, i), "text")));
+  if (parts.some((part) => typeof part !== "string")) {
+    // Half a payload would silently answer as if the missing half did not exist, so an incomplete
+    // shard set is a *miss* — and it says so, because "no index/cache" and "a payload that never
+    // lands" are indistinguishable from outside otherwise.
+    console.warn(`[shard] incomplete shard set key=${key} gen=${manifest.gen} ` +
+                 `have=${parts.filter((part) => typeof part === "string").length}/${chunks}`);
+    return null;
+  }
+  return parts.join("");
+}
+
 /**
  * Write a cache payload, sharding it when one row would cross `CACHE_SINGLE_ROW_BYTES`.
  *
@@ -8449,20 +8720,13 @@ async function storeCachePayload(env, cacheKey, payload, options = {}) {
     return { written: await storePut(env, cacheKey, plain, options), bytes, chunks: 1, sharded: false,
              overRowLimit: bytes > D1_ROW_LIMIT_BYTES };
   }
-  const parts = splitByUtf8Bytes(plain, CACHE_CHUNK_BYTES);
-  const gen = `${Date.now().toString(36)}-${CACHE_WRITE_SALT}-${(cacheWriteSeq += 1).toString(36)}`;
-  // Chunks first, manifest last: a reader only ever sees a manifest whose chunks are already stored,
-  // so a write that dies halfway is a cache miss (the previous value, or nothing) — never a torn one.
-  let written = true;
-  for (let i = 0; i < parts.length; i += 1) {
-    if (!(await storePut(env, `${cacheKey}${CACHE_CHUNK_MARK}${gen}:${i}`, parts[i], options))) written = false;
-  }
-  if (written) {
-    written = await storePut(env, cacheKey,
-      JSON.stringify({ ts: payload && payload.ts, sharded: true, gen, chunks: parts.length, bytes }),
-      options);
-  }
-  return { written, bytes, chunks: parts.length, sharded: true, overRowLimit: bytes > D1_ROW_LIMIT_BYTES };
+  const stored = await writeShardedText(env, cacheKey, plain, {
+    chunkBytes: CACHE_CHUNK_BYTES,
+    options,
+    manifest: { ts: payload && payload.ts },
+  });
+  return { written: stored.written, bytes, chunks: stored.chunks, sharded: true,
+           overRowLimit: bytes > D1_ROW_LIMIT_BYTES };
 }
 
 /** Read back what `storeCachePayload` wrote: a plain `{ts, data}` row, or a manifest plus its chunks. */
@@ -8470,21 +8734,9 @@ async function readCachePayload(env, cacheKey) {
   const manifest = await storeGet(env, cacheKey, "json");
   if (!manifest || typeof manifest !== "object") return null;
   if (!manifest.sharded) return manifest;
-  const chunks = Number(manifest.chunks) || 0;
-  if (!manifest.gen || chunks < 1) return null;
-  // Independent point reads, so a sharded hit costs one round trip for the manifest plus one for the
-  // chunks — the price of keeping the cached value byte-identical for every reader.
-  const parts = await Promise.all(Array.from({ length: chunks }, (_, i) =>
-    storeGet(env, `${cacheKey}${CACHE_CHUNK_MARK}${manifest.gen}:${i}`, "text")));
-  if (parts.some((part) => typeof part !== "string")) {
-    // Half a corpus would rank as if the missing lessons did not exist, so an incomplete shard set is
-    // a *miss* that the next fetch refills — and it says so, because "no cache" and "a cache that
-    // never lands" are indistinguishable from outside otherwise.
-    console.warn(`[cache] incomplete shard set key=${cacheKey} gen=${manifest.gen} ` +
-                 `have=${parts.filter((part) => typeof part === "string").length}/${chunks}`);
-    return null;
-  }
-  return JSON.parse(parts.join(""));
+  const joined = await readShardedText(env, cacheKey, manifest);
+  if (joined === null) return null;
+  return JSON.parse(joined);
 }
 
 // ── KV cache wrapper ──
@@ -12569,13 +12821,20 @@ export default {
         if (!body.version || !body.terms || !body.docs) {
           return jsonResponse({ error: "Invalid index format" }, 400);
         }
-        await storePut(env, BM25_INDEX_KEY, await encodeIndexForStorage(JSON.stringify(body)), {
+        const stored = await writeStoredIndex(env, await encodeIndexForStorage(JSON.stringify(body)), {
           expirationTtl: 86400 * 7, // 7 days
         });
+        if (!stored.written) {
+          return jsonResponse({ error: "search index storage write failed" }, 500);
+        }
         return jsonResponse({
           success: true,
           docCount: body.docCount,
           termCount: Object.keys(body.terms).length,
+          storedBytes: stored.bytes,
+          sharded: stored.sharded,
+          chunks: stored.chunks,
+          overRowLimit: stored.overRowLimit,
         });
       } catch (e) {
         return errorResponse("bad request body", "invalid_request", 400, e);
@@ -12586,21 +12845,37 @@ export default {
     if (request.method === "GET" && url.pathname === "/api/search-index") {
       if (!hasDurableStore(env)) return jsonResponse({ available: false });
       try {
-        const index = await readStoredIndex(env);
+        const { index, meta } = await readStoredIndexWithMeta(env);
         // Read unconditionally: the health row is what explains an *empty* or frozen index, so it has
         // to be reported in exactly the states where the index itself cannot be read.
         const health = await storeGet(env, BM25_INDEX_HEALTH_KEY, "json").catch(() => null);
+        const refresh = health || null;
+        const storedBytes = Number.isFinite(refresh?.storedBytes) ? refresh.storedBytes
+          : (Number.isFinite(meta?.storedBytes) ? meta.storedBytes : null);
+        const overRowLimit = typeof refresh?.overRowLimit === "boolean" ? refresh.overRowLimit
+          : (typeof meta?.overRowLimit === "boolean" ? meta.overRowLimit
+            : (storedBytes !== null && storedBytes > D1_ROW_LIMIT_BYTES));
+        const sharded = typeof refresh?.sharded === "boolean" ? refresh.sharded : Boolean(meta?.sharded);
+        const chunks = Number.isFinite(refresh?.chunks) ? refresh.chunks : (Number(meta?.chunks) || 0);
+        // `reason` is omitted on success (same contract as lastRefresh.reason); a failed refresh or a
+        // missing shard set is visible at the top level without digging into lastRefresh.
+        const reason = meta?.missReason || refresh?.reason || undefined;
+        const storageReport = {
+          storedBytes, overRowLimit, sharded, chunks,
+          ...(reason ? { reason } : {}),
+        };
         // The live count, so `behindBy` answers "is the index the size of the corpus" rather than "did
         // the last refresh agree with itself". `null` when D1 cannot answer — never 0 by default.
         const liveCount = await liveLessonCount(env);
         if (!index) {
-          return jsonResponse({ available: false, lastRefresh: health || null,
+          return jsonResponse({ available: false, ...storageReport, lastRefresh: refresh,
             corpusHint: "no index row: the cron has never published one, or the row was swept" });
         }
         const cjkChannel = cjkChannelShape(index);
         const textVersion = index.textVersion || 0;
         return jsonResponse({
           available: true,
+          ...storageReport,
           docCount: index.docCount,
           termCount: Object.keys(index.terms).length,
           avgDocLen: index.avgDocLen,
@@ -12635,7 +12910,7 @@ export default {
           // Which implementation answered today's searches (#2121): `{bm25: N, fallback: M}`. Empty
           // without a D1 binding, for the same reason `mcpClients` is.
           servedBy: await readSearchBackendCounts(env, new Date().toISOString().slice(0, 10)),
-          lastRefresh: health || null,
+          lastRefresh: refresh,
           corpusHint: "behindBy uses liveCorpusCount (D1 now) − docCount; a frozen builtAt means the "
                     + "cron could not write, and `lastRefresh.reason` says what it decided",
           channelHint: cjkChannel
@@ -13703,6 +13978,11 @@ export {
   encodeIndexForStorage,
   decodeIndexFromStorage,
   readStoredIndex,
+  readStoredIndexWithMeta,
+  writeStoredIndex,
+  INDEX_SINGLE_ROW_BYTES,
+  INDEX_CHUNK_BYTES,
+  INDEX_CHUNK_MARK,
   recordStaleLesson,
   recordUnsolvedSearch,
   // Exported for workers/unsolved-map.test.mjs: the map is the last KV *enumeration* in the worker, so
