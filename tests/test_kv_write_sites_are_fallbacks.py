@@ -33,8 +33,9 @@ WORKER = REPO / "workers" / "register-proxy-sw.js"
 
 # function -> why it is allowed to own a KV write. Order is documentation, not significance.
 ALLOWED = {
-    "storePut": "the generic durable writer: D1 first, KV only when the statement failed or the "
-                "binding is absent. Every family that migrated goes through this one.",
+    "storePutDetailed": "the generic durable writer: D1 first, KV only when the statement failed "
+                         "or the binding is absent; `storePut` is its thin boolean wrapper. Every "
+                         "family that migrated goes through this one.",
     "bumpCounter": "counters: a row in the `counters` table first; KV is the fallback when D1 "
                    "rejects the statement, and the count of those falls is exported to /api/health.",
     "nextNodeCounter": "`node_counter` is a single fixed key, and it already has its D1 path — the "
