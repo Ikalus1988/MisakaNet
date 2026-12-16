@@ -709,6 +709,7 @@
 - [Minecraft 1.21.1(NeoForge) 资源搬到 1.20.1(Forge)：名字对、模型贴图错](contrib/minecraft-neoforge-1211-assets-on-forge-1201.md) | java | "javap", "render_type", "face.texture" | intake-5900
 - [一个 Minecraft 移植工程有两个 Gradle 工程：外观层 `ncpb-1.20.1`（产物 **127 KB**）与移植组装层 `ncpb-asse](contrib/minecraft-port-gradle-appearance-layer-vs-assembly-layer-output-size.md) | dsh | "ncpb-1.20.1", "ncpb-assembled", "check_reobf" | intake-5899
 - [Minecraft 1.21 → 1.20.1 移植：手持设备（Pad/MP4）的**离屏 GUI"交互正常、画面全黑"** —— 连背景填充色都看不见。 上一](contrib/minecraft-port-handheld-offscreen-gui-black-screen.md) | dsh | "g.fill", "end", "drawwithshader" | intake-5898
+- [Mirroring a release to a self-hosted GitLab via API: uploading assets wi](contrib/mirroring-a-release-to-a-self-hosted-gitlab-via-api.md) | mcp | "with", "and", "the" | intake-6762
 - [MisakaNet --heal Engine Bootstrap Workflow](contrib/misakanet-heal-engine-bootstrap-workflow.md) | meta | "misakanet", "heal", "engine", "bootstrap", "workflow" | unknown
 - [MisakaNet --heal UX Gap — Suggested queue_lesson.py Command Uses Wrong Flag](contrib/misakanet-heal-ux-gap-queue-lesson-flag-mismatch.md) | meta | "misakanet", "heal", "queue", "lesson", "flag", "mismatch" | unknown
 - [misakanet refactor v2 review](contrib/misakanet-refactor-v2-review.md) | meta | "misakanet", "refactor", "review" | unknown

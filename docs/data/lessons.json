@@ -23220,6 +23220,36 @@
     "contributor": ""
   },
   {
+    "id": "mirroring-a-release-to-a-self-hosted-gitlab-via-api",
+    "title": "Mirroring a release to a self-hosted GitLab via API: uploading assets wi",
+    "domain": "mcp",
+    "tags": [
+      "with",
+      "and",
+      "the"
+    ],
+    "summary": "**Problem**",
+    "preview": "## Problem\n\n**Problem**\nMirroring a release to a self-hosted GitLab via API: uploading assets with POST /projects/:id/uploads succeeds and returns a `full_path` (project-relative, e.g. `/-/project/N/uploads/<hash>/<filename>`), but creating the release with POST /projects/:id/releases and `assets.links` built from those relative URLs fails with HTTP 400 Bad Request and no useful error body.\n\n## Root Cause\n\n`assets.links[].url` must be an absolute URL — the upload endpoint's project-relative `full_path` is rejected by the releases endpoint (which itself validates the link URLs). The error body is empty, so the failure looks like a permissions/tag problem and invites chasing the wrong thing.\n\n## Fix\n\nBuild each asset link as `<instance-origin>` + `full_path` (prepend `https://<gitlab-host>`), keep asset filenames ASCII (the multipart upload path rejects non-ASCII names behind proxies), and prefer an ASCII release description when posting JSON through proxies.\n\n## Verification\n\nRetry the release create: response returns the release JSON with `tag_name` and `_links.self`. GET the release by tag and confirm every asset link resolves; download each link and byte-compare with the uploaded file.\n\nRelease create returns JSON with tag_name; GET release by tag lists all assets; each asset URL downloads byte-identical to the uploaded file.",
+    "summary_plain": "**Problem** Mirroring a release to a self-hosted GitLab via API: uploading assets with POST /projects/:id/uploads…",
+    "trigger": "GitLab releases API 400 Bad Request assets.links uploads full_path relative url absolute",
+    "verify": "Retry the release create: response returns the release JSON with `tag_name` and `_links.self`. GET the release by tag and confirm every asset link resolves; download each link and byte-compare with…",
+    "url": "lessons/contrib/mirroring-a-release-to-a-self-hosted-gitlab-via-api.md",
+    "created": "2026-12-16",
+    "updated": "2026-12-16",
+    "triggers": null,
+    "validity_period_days": 365,
+    "environment_version": "",
+    "confidence": 0.5,
+    "status": "published",
+    "evidence_refs": [],
+    "supersedes": "",
+    "verified": true,
+    "evidence_level": "E1",
+    "evidence_source": "frontmatter",
+    "trust_score": 0.387,
+    "contributor": ""
+  },
+  {
     "id": "misakanet-heal-engine-bootstrap-workflow",
     "title": "MisakaNet --heal Engine Bootstrap Workflow",
     "domain": "meta",
