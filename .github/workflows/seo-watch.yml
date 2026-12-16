@@ -100,12 +100,18 @@ jobs:
             echo "pulled=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # The secret is a service-account key as JSON. Written to `$RUNNER_TEMP`, never the
-          # workspace, so it cannot be swept up by a later `git add`.
+          # The secret is either a service-account key or an OAuth refresh-token JSON (the
+          # compliant path when org policy disables service-account key creation). Written to
+          # `$RUNNER_TEMP`, never the workspace, so it cannot be swept up by a later `git add`.
           printf '%s' "$GSC_CREDENTIALS" > "$RUNNER_TEMP/gsc.json"
           chmod 600 "$RUNNER_TEMP/gsc.json"
+          if python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1], encoding="utf-8")).get("refresh_token") else 1)' "$RUNNER_TEMP/gsc.json" 2>/dev/null; then
+            CRED_FLAG="--oauth-credentials"
+          else
+            CRED_FLAG="--credentials"
+          fi
           PYTHONIOENCODING=utf-8 python3 scripts/gsc_pull.py \
-            --credentials "$RUNNER_TEMP/gsc.json" --days 28 --dimension query \
+            "$CRED_FLAG" "$RUNNER_TEMP/gsc.json" --days 28 --dimension query \
             --out "$RUNNER_TEMP/gsc" > gsc-queries.txt 2>&1
           STATUS=$?
           rm -f "$RUNNER_TEMP/gsc.json"
