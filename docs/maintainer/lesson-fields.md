@@ -133,7 +133,7 @@ python3 scripts/lesson_gate.py --existing $FILES   # 期望：不再有 structur
 | 字段 | 覆盖什么 | 不覆盖什么 | 限制 |
 |---|---|---|---|
 | `seo_title` | `<title>` 与 `og:title`（是**完整的 `<title>` 文本**，不自动拼 `— MisakaNet`） | 课程 frontmatter `title`、页面 `<h1>`、JSON-LD `headline`、slug/URL、正文 | 单行；换行/连续空白会折叠成一个空格 |
-| `seo_description` | `<meta name="description">` 与 `og:description` | 正文、`summary_plain` | 超长按 160 字符截断；未发布（draft/superseded）课程仍会被加上 `Draft (not published): ` 前缀 |
+| `seo_description` | `<meta name="description">`、`og:description` 与 JSON-LD `description` | 正文、`summary_plain` | 超长按 160 字符截断；未发布（draft/superseded）课程仍会被加上 `Draft (not published): ` 前缀 |
 
 ```yaml
 seo_title: "Docker Compose networks & depends_on: app crashes on startup"
