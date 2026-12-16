@@ -52,6 +52,7 @@
 - [A QSettings INI sanitizer that strips lines starting with `@Variant(` and contai](contrib/a-qsettings-ini-sanitizer-that-strips-lines-starting-with.md) | dsh | "model-variant", "qsettings", "ini" | intake-4796
 - [A read-only qBittorrent migration preview held recovered torrents even though th](contrib/a-read-only-qbittorrent-migration-preview-held-recovered.md) | mcp | "read", "only", "qbittorrent" | intake-6453
 - [A recovery control rejected document retrieval evidence with "a successful verif](contrib/a-recovery-control-rejected-document-retrieval-evidence.md) | mcp | "recovery", "control", "rejected" | intake-5259
+- [A recursive PowerShell cleanup for a disposable test directory was rejected as b](contrib/a-recursive-powershell-cleanup-for-a-disposable-test.md) | windows | "recursive", "powershell", "cleanup" | intake-6751
 - [A repository staleness sweep flagged several directories and pages as "no refere](contrib/a-repository-staleness-sweep-flagged-several-directories.md) | dsh | "git", "glob-.json", "iterdir" | intake-4869
 - [A restored integration remained not_loaded in isolated Home Assistant Core even](contrib/a-restored-integration-remained-not-loaded-in-isolated-home.md) | mcp | "restored", "integration", "remained" | intake-5734
 - [A resumable uploader retried the same empty-target check four times and never cr](contrib/a-resumable-uploader-retried-the-same-empty-target-check.md) | mcp | "resumable", "uploader", "retried" | intake-5585
@@ -119,6 +120,7 @@
 - [An Electron app's cookie SQLite cannot be read while it runs, and no non-admin trick bypasses the lock](contrib/an-electron-apps-cookie-sqlite-cannot-be-read-while-it-runs.md) | windows | "sqlite", "electron", "chromium", "file-lock", "cookie", "windows" | intake-4287
 - [Listing a directory on an embedded controller can be the one operation that kills it](contrib/an-embedded-controller-ftp-listing-can-be-the-operation-that-kills-it.md) | fanuc | "ftp", "nlst", "roboguide", "controller", "crash", "memory" | intake-5166
 - [An ESPHome 2026.9.1 package intended to replace a stock Git component with a loc](contrib/an-esphome-202691-package-intended-to-replace-a-stock-git.md) | mcp | "an", "esphome", "package" | intake-5295
+- [An explicit per-server MCP preference disappeared from one Desktop-managed regis](contrib/an-explicit-per-server-mcp-preference-disappeared-from-one.md) | windows | "an", "explicit", "per" | intake-6749
 - [An instruction-policy installer succeeds in writing a merged file but its immedi](contrib/an-instruction-policy-installer-succeeds-in-writing-a.md) | mcp | "an", "instruction", "policy" | intake-4475
 - [An intent gate classified a request for an explicitly named response-only route,](contrib/an-intent-gate-classified-a-request-for-an-explicitly-named.md) | mcp | "an", "intent", "gate" | intake-5283
 - [An offline Home Assistant Apple TV player can still list apps. Using that list a](contrib/an-offline-home-assistant-apple-tv-player-can-still-list.md) | mcp | "an", "offline", "home" | intake-5409
@@ -1192,6 +1194,7 @@
 - [Windows 版 yt-dlp 走 GBK 控制台：PowerShell 里抓到的中文标题全部变成 U+FFFD](contrib/windows-yt-dlp-gbk-console-chinese-title-becomes-u-fffd.md) | windows | "node", "curl.exe", "powershell" | intake-4899
 - [Windows 上 `flutter build apk --release` 反复失败，两种错误先后出现，只修一个不够。 **症状一**：构建在 1 秒内失败](contrib/windows-上-flutter-build-apk-release-反复失败两种错误先后出现只修一个不够.md) | windows | "com.android.application", "android.overridepathcheck-true", "flutter" | intake-6237
 - [Windows 上 Python subprocess.run(['bash', ...], env=e) 调 bash 脚本时，脚本里 RGX_BIN/LIB](contrib/windows-上-python-subprocessrunbash-enve-调-bash-脚本时脚本里-rgx.md) | windows | "windows", "python", "subprocess" | intake-6221
+- [Windows 上一个「查某端口谁在监听」的小函数把整机查询拖成分钟级：`running_state`（查一个仿真工位在不在跑）单次 6.2s，](contrib/windows-上一个查某端口谁在监听的小函数把整机查询拖成分钟级running.md) | windows | "running_state", "netstat", "windows" | intake-6754
 - [Windows 大目录复制/删除前没查 junction：Copy-Item 跟进去、删目录只删链接](contrib/windows-大目录复制删除前没查-junctioncopy-item-跟进去删目录只删链接.md) | windows | "junction", "reparse", "point", "copy-item", "robocopy", "windows", "backup", "recycle", "bin" | intake-6620
 - [用 WinRT OCR 读**小位图字体**的界面（工业 HMI / 示教器软键行这类 8~12 px 的点阵字）时，会出现很怪的「部分读得出、部分读不出」：同](contrib/winrt-ocr-small-bitmap-font-interface-partially-unreadable.md) | mcp | "winrt", "ocr", "hmi" | intake-5168
 - [用 WMI 脱离父子关系的守卫进程，仍会随宿主退出被杀：别指望"等宿主死了再干活](contrib/wmi-detached-guard-process-still-dies-with-host.md) | devops | "windows", "wmi", "job-object", "process-lifecycle", "powershell" | intake-4551
