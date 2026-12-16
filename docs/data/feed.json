@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-16T07:53:10.033469+00:00",
+  "generated_at": "2026-12-16T08:43:53.164371+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
@@ -16,20 +16,6 @@
       "title": "feat(lessons): intake batch 2026-12-16",
       "url": "https://github.com/Ikalus1988/MisakaNet/pull/6759",
       "timestamp": "2026-12-16T06:34:06Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "fix(seo): record 2026-12-11 Search Console baseline and accept OAuth GSC credentials",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6757",
-      "timestamp": "2026-12-16T06:02:59Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "feat(lessons): intake batch 2026-12-16",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6753",
-      "timestamp": "2026-12-16T04:22:06Z",
       "source": "github"
     },
     {
@@ -122,6 +108,20 @@
         "keep"
       ],
       "timestamp": "2026-08-23T14:53:19Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "docs(handoff): vol 69 — 2026-12-16",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6764",
+      "timestamp": "2026-12-16T08:22:53Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "chore(data): sync lessons.json + refresh feed",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6763",
+      "timestamp": "2026-12-16T08:20:00Z",
       "source": "github"
     },
     {
