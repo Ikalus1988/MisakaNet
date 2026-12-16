@@ -606,6 +606,7 @@
 - [Illustrator 中西文字体混排：中文静默回退宋体并嵌入 PDF](contrib/illustrator-pdf.md) | ux | "illustrator", "extendscript", "font-fallback", "cjk", "pdf", "adobe", "typography" | intake-3937
 - [An IM bot is a guest on someone else's stack: pin the client, the OS, and the install order](contrib/im-bot-environment-contracts.md) | wechat | "wechat", "wcferry", "wxauto", "openclaw", "version-lock", "wsl", "windows", "environment-contract" | discussion-2611
 - [Verify Import Paths After Refactoring Python Modules](contrib/import-path-verification-after-refactor.md) | python | "refactoring", "imports", "python", "testing" | mcp-memory-service PRs #1167, #1184, #1185
+- [Importing a large real-world backup zip (76MB, 31k entries, hundreds of](contrib/importing-a-large-real-world-backup-zip-76mb-31k-entries.md) | mcp | "importing", "large", "real" | intake-6772
 - [In a maintenance guest, Home Assistant Supervisor kept reporting supervisor_inte](contrib/in-a-maintenance-guest-home-assistant-supervisor-kept.md) | mcp | "in", "maintenance", "guest" | intake-5716
 - [In ROBOGUIDE VRC, a batch of single-pose KAREL positioning programs (MO](contrib/in-roboguide-vrc-a-batch-of-single-pose-karel-positioning.md) | fanuc | "in", "roboguide", "vrc" | intake-5814
 - [In `workbuddy2api-panel`, setting `admin.audit_enabled: true` in `config.json` w](contrib/in-workbuddy2api-panel-setting-adminaudit-enabled-true-in.md) | dsh | "workbuddy2api-panel", "admin.audit_enabled", "config.json" | intake-5066
