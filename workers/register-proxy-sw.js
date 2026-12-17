@@ -9968,7 +9968,16 @@ const QUESTION_BOARD_BOUNTY_PAGES = 1;
 const QUESTION_BOARD_DUPLICATE_PAGES = 2;
 // `!attention.file` intakes are auto-closed on arrival with `auto-attention-gate`; they may still
 // have an older D1 `pending` row, and must not resurface on the public board from D1.
-const QUESTION_BOARD_ATTENTION_PAGES = 1;
+// The gate can close a batch, so one page (100) is not a bound on the population; two pages
+// (200) leave headroom while keeping the rebuild bounded. Hitting the cap still marks the
+// board truncated/degraded, and closed rows stay fail-closed when their metadata is unverified.
+const QUESTION_BOARD_ATTENTION_PAGES = 2;
+// D1 pending reads are bounded too. Measured 2026-12-15: 365 pending questions + 3 digest rows;
+// 1,000 leaves headroom while a runaway table can never pull an unbounded body into the Worker.
+// LIMIT+1 is the probe: seeing the extra row means the population may be a prefix, and the board
+// says so (`truncated`/`degraded`) instead of publishing a count as if it were complete.
+const QUESTION_BOARD_PENDING_ISSUE_LIMIT = 1000;
+const QUESTION_BOARD_PENDING_DIGEST_LIMIT = 1000;
 // Closed question issues whose `closed_by`/labels decide whether a closed D1 pending row was
 // closed by an automated window (keep the #6784 D1-render behaviour) or by a human (hide it,
 // e.g. withdrawal/junk closures like #6499). Measured 438 closed question issues on 2026-12-18,
@@ -10421,10 +10430,11 @@ function buildQuestionBoard({
 
   const displayed = (pending.size - hiddenMerged - hiddenClosed - withheldNumbers.size)
     + (Array.isArray(digestRows) ? digestRows.length - digestWithheld : 0);
+  const degraded = Boolean(closedQuestionsDegraded || truncated);
   return {
     success: true,
     available: true,
-    degraded: Boolean(closedQuestionsDegraded),
+    degraded,
     generated_at: new Date(nowMs).toISOString().replace(/\.\d{3}Z$/, "Z"),
     counts: {
       total_pending: pending.size + (Array.isArray(digestRows) ? digestRows.length : 0),
@@ -10438,7 +10448,7 @@ function buildQuestionBoard({
       hidden_closed: hiddenClosed,
       withheld_redacted: withheld,
       clusters: ordered.length,
-      degraded: closedQuestionsDegraded ? 1 : 0,
+      degraded: degraded ? 1 : 0,
     },
     hot,
     new_questions,
@@ -10446,8 +10456,8 @@ function buildQuestionBoard({
     meta: {
       privacy: "public-issues-and-pending-d1",
       raw_query: false,
-      // Two different truncations, named separately: `truncated` is "a GitHub page cap was reached,
-      // so the read may be a prefix of the population"; the lists being capped is a display budget and
+      // `truncated` means a capped read was reached (a GitHub page cap or a D1 LIMIT+1 probe), so
+      // the read may be a prefix of the population. The lists being capped is a display budget and
       // is already stated by `shown_hot`/`shown_tail` against `displayed`.
       truncated: Boolean(truncated),
       lists_capped: displayed > hot.length + tail.length,
@@ -10558,15 +10568,33 @@ async function readQuestionBoardPending(env) {
   if (!d1) throw questionBoardError("d1_unbound", "no D1 binding");
   let pendingIssues;
   let digestRows;
+  let truncated = false;
   try {
+    // ORDER BY makes the capped prefix deterministic; LIMIT+1 is the overflow probe. Both reads are
+    // bounded so a growing table cannot turn a public board refresh into an unbounded D1 read.
     const issues = await d1.prepare(
-      "SELECT issue_number, problem, issue_url, created, updated FROM questions WHERE status = 'pending'").all();
-    pendingIssues = (issues && issues.results) || [];
+      "SELECT issue_number, problem, issue_url, created, updated FROM questions "
+      + "WHERE status = 'pending' ORDER BY issue_number ASC "
+      + `LIMIT ${QUESTION_BOARD_PENDING_ISSUE_LIMIT + 1}`).all();
+    const issueRows = (issues && issues.results) || [];
+    if (issueRows.length > QUESTION_BOARD_PENDING_ISSUE_LIMIT) {
+      truncated = true;
+      pendingIssues = issueRows.slice(0, QUESTION_BOARD_PENDING_ISSUE_LIMIT);
+    } else {
+      pendingIssues = issueRows;
+    }
     const digest = await d1.prepare(
       "SELECT dedup_hash, digest_issue, comment_id, problem, created, updated, issue_url "
       + "FROM digest_questions "
-      + "WHERE status = 'pending'").all();
-    digestRows = (digest && digest.results) || [];
+      + "WHERE status = 'pending' ORDER BY created DESC, dedup_hash ASC "
+      + `LIMIT ${QUESTION_BOARD_PENDING_DIGEST_LIMIT + 1}`).all();
+    const digestRead = (digest && digest.results) || [];
+    if (digestRead.length > QUESTION_BOARD_PENDING_DIGEST_LIMIT) {
+      truncated = true;
+      digestRows = digestRead.slice(0, QUESTION_BOARD_PENDING_DIGEST_LIMIT);
+    } else {
+      digestRows = digestRead;
+    }
   } catch (error) {
     // A read that failed is not a store with nothing in it. `logInternal`, not the response: the D1
     // message can carry the statement.
@@ -10576,7 +10604,7 @@ async function readQuestionBoardPending(env) {
   if (!Array.isArray(pendingIssues) || !Array.isArray(digestRows)) {
     throw questionBoardError("d1_shape", "the pending read did not return row lists");
   }
-  return { pendingIssues, digestRows };
+  return { pendingIssues, digestRows, truncated };
 }
 
 async function buildQuestionBoardLive(env, now) {
@@ -10594,9 +10622,9 @@ async function buildQuestionBoardLive(env, now) {
     closedQuestionIssues: github.closedQuestionIssues,
     closedQuestionsDegraded: github.closedQuestionsDegraded,
     now,
-    truncated: github.truncated,
+    truncated: Boolean(github.truncated || pending.truncated),
   });
-  board.degraded = Boolean(github.degraded || github.closedQuestionsDegraded);
+  board.degraded = Boolean(github.degraded || board.degraded);
   board.meta.github = github.github;
   board.counts.degraded = board.degraded ? 1 : 0;
   return board;
@@ -13026,22 +13054,30 @@ export default {
           // the relevance floor keeps judging what the user typed.
           const scoringQuery = scoringQueryFor(qSearch, env);
           const statusNorm = qStatus ? qStatus.slice(0, 20).toLowerCase() : null;
-          const formatRows = (hits) => (Array.isArray(hits) ? hits : []).map(r => ({
-            id: r.id, title: r.title, domain: r.domain, status: r.status,
-            path: r.path, tags: lessonTags(r.tags),
-            // Compat names from the deleted FTS5 rows (`description` 400ch, `rank`), plus the
-            // union of both old paths' fields (#2121): the enriched record is where
-            // `evidence_level`/`fix`/`root_cause` live, and serving them here is what makes
-            // "the fix is deployed" and "the user sees it" the same statement again (#2080).
-            description: String(r.summary || r.problem || "").slice(0, 400),
-            problem: String(r.problem || r.description || r.summary || "").slice(0, 400),
-            fix: String(r.fix || r.solution || "").slice(0, 400),
-            root_cause: String(r.root_cause || "").slice(0, 400),
-            evidence_level: r.evidence_level || "",
-            updated: r.updated, created: r.created,
-            score: r.score,
-            rank: r.score,
-          }));
+          const formatRows = (hits) => {
+            const rows = (Array.isArray(hits) ? hits : []).map(r => ({
+              id: r.id, title: r.title, domain: r.domain, status: r.status,
+              path: r.path, tags: lessonTags(r.tags),
+              // Compat names from the deleted FTS5 rows (`description` 400ch, `rank`), plus the
+              // union of both old paths' fields (#2121): the enriched record is where
+              // `evidence_level`/`fix`/`root_cause` live, and serving them here is what makes
+              // "the fix is deployed" and "the user sees it" the same statement again (#2080).
+              description: String(r.summary || r.problem || "").slice(0, 400),
+              problem: String(r.problem || r.description || r.summary || "").slice(0, 400),
+              fix: String(r.fix || r.solution || "").slice(0, 400),
+              root_cause: String(r.root_cause || "").slice(0, 400),
+              evidence_level: r.evidence_level || "",
+              updated: r.updated, created: r.created,
+              score: r.score,
+              rank: r.score,
+            }));
+            // #6768 parity with the hosted MCP search: append `evidence_label` + the E2+ `auto_apply`
+            // guardrail when the row carries an evidence_level. Empty/legacy rows stay untouched.
+            // Applied in formatRows so both the on-mode term-postings path and the legacy path
+            // answer with the same evidence metadata.
+            for (const row of rows) annotateHostedEvidence(row);
+            return rows;
+          };
           const respondSearch = (data, source) => {
             // `?status=` narrowed the old SQL before `LIMIT`; it now narrows inside the
             // ranker before the top-N slice (see the note there). No post-hoc filter here —
@@ -14643,6 +14679,9 @@ export {
   QUESTION_BOARD_CACHE_KEY,
   QUESTION_BOARD_LAST_KEY,
   QUESTION_BOARD_FAIL_KEY,
+  QUESTION_BOARD_ATTENTION_PAGES,
+  QUESTION_BOARD_PENDING_ISSUE_LIMIT,
+  QUESTION_BOARD_PENDING_DIGEST_LIMIT,
   // Exported for workers/intake-problem-opening.test.mjs: the issue body already carries the
   // `## Problem` heading, so a submitter whose first line is its own heading leaves that section
   // empty (27 of 180 open intakes, measured 2026-11-28).

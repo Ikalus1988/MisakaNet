@@ -1,211 +1,192 @@
 # Worker BM25 Search
 
-This document describes the pre-computed BM25 search index for the MisakaNet Worker.
+How the MisakaNet Worker ranks search results today — for both MCP `misakanet_search` and HTTP
+`GET /api/lessons?q=...` — and where the index lives.
 
 ## Overview
 
-The Worker search was previously using naive keyword matching:
+The single production ranking path is the Worker's own BM25 scorer (`searchLessonsBM25`), with a
+naive token matcher (`searchLessons`) as the fallback when no index is available:
 
-```javascript
-if (text.includes(q)) score += 10;      // exact phrase
-for (const w of qWords) {
-  if (text.includes(w)) score += 2;     // word match
-  if (title.includes(w)) score += 1;    // title boost
-}
-```
+- **Two lexical channels**:
+  - English/alphanumeric tokens (`bm25Tokenize`), with stopwords and hyphen-joined compounds;
+  - CJK character bigrams (`cjkBigrams`) in their own channel (`index.cjk`), never mixed into
+    `index.terms`, with their own IDF and document lengths.
+- **BM25 parameters**: `k1 = 1.5`, `b = 0.5`. The index records `k1`/`b`; a parameter change is a
+  freshness-gate trigger and forces a rebuild.
+- **Query alias expansion** (`scoringQueryFor`, table from `data/query-aliases.json`, revision
+  `QUERY_ALIAS_VERSION = 2`): expands the query before scoring; `MISAKANET_QUERY_ALIASES=0` turns
+  it off. Expansion changes the query only — it does not bump `INDEX_TEXT_VERSION`.
+- **Relevance floor** (`relevanceFloor`, `RELEVANCE_MIN_COVERAGE = 0.55`): a hit must have at least
+  `max(1, min(2, pairable))` matched floor terms, at least one informative term whose document
+  frequency is ≤ 30% of `max(docCount, 20)`, and IDF-weighted coverage ≥ 0.55 of the user's typed
+  terms. A clean miss returns `no_match` rather than the least-bad unrelated lesson.
+- **Channel fusion**: when a query matches both channels, the English ranking and CJK bigram ranking
+  are fused with Reciprocal Rank Fusion (`k = 60`).
+- **Status handling**: `superseded` lessons are ranked below live ones (`liveBeforeSuperseded`), and
+  `?status=`/`statusFilter` narrows the candidate pool before the top-N slice.
+- **Progressive enrichment**: BM25 hits are projected from the index and then re-attached to their
+  loaded lesson records (`enrichSearchHits`) so callers get `problem`/`fix`/`tags`/`evidence_level`
+  without a second lookup. Answered questions from D1 are appended as `type: "faq"` hits on the MCP
+  path when their text matches.
 
-Now it uses proper BM25 scoring with:
-- **IDF weighting**: Rare terms score higher than common terms
-- **Document length normalization**: Short documents aren't penalized
-- **Pre-computed inverted index**: O(1) term lookups instead of O(n) full scans
+`GET /api/lessons?q=` uses the same matchers (`worker-bm25`, or `worker-search` when the index is
+unavailable). The old `lessons_fts` / `d1-fts5` path and `buildFtsMatch` were deleted in #2121.
+HTTP rows keep the old compat fields (`description`, `rank`) and now also carry `problem`, `fix`,
+`root_cause`, `evidence_level`, and — when `evidence_level` is present — the hosted
+`evidence_label` + `auto_apply` guardrail from #6768 (labels E0–E4; only E2/E3/E4 allow
+`auto_apply: true`; rows without an evidence level keep their legacy shape).
 
-## Architecture
+## Index Build and Publish
 
-```
-┌─────────────────┐     ┌──────────────────┐     ┌─────────────────┐
-│  Build Index    │────▶│  Sync to KV      │────▶│  Worker Search  │
-│  (Python)       │     │  (POST endpoint) │     │  (BM25 scoring) │
-└─────────────────┘     └──────────────────┘     └─────────────────┘
-```
+**The Worker builds and refreshes the index itself.** The historical
+`scripts/build_worker_index.py` + `POST /api/search-index` sync flow is still available as a manual
+endpoint, but no workflow runs it and it is not how production is populated.
 
-### 1. Build Index
+- `refreshSearchIndex(env)` runs from the Worker cron (`workers/wrangler.toml`: `*/15 * * * *` plus
+  the daily entry). It rebuilds when the stored index is missing or:
+  - older than `BM25_INDEX_MAX_AGE_MS` (20 hours),
+  - `docCount` no longer matches the corpus,
+  - `textMode` changed (`rich` vs `lean`),
+  - `textVersion` changed (current `INDEX_TEXT_VERSION = 5`),
+  - `k1`/`b` differ from the current constants, or
+  - D1's `MAX(synced_at)` (`syncStamp`) moved.
+- A *fresh* tick does not rebuild the main index, but when `MISAKANET_TERM_POSTINGS` is not `off`
+  it still backfills the term-postings sidecar if its meta is missing or stale.
+- Source data comes from D1 (`loadLessonsFresh`, rich projection with lesson bodies). A snapshot
+  fallback is accepted only when it carries body text (`detectTextMode === "rich"`), because an
+  index built from summaries alone loses body-only queries. `indexShapeProblem` refuses to publish
+  such a build and records the reason in the health row instead.
+- Searchable text per lesson comes from `lessonIndexText`: title/name, `indexText`, description,
+  summary, problem, root_cause, solution, preview, tags, and domain, capped at 6,000 characters.
 
-```bash
-python scripts/build_worker_index.py \
-  --lessons lessons/ \
-  --output data/worker-index.json \
-  --optimize \
-  --stats
-```
-
-Output (sample — `<N>` is whatever `data/lessons.json` holds when you run it):
-```
-Loaded <N> lessons
-Building BM25 index...
-Index written to data/worker-index.json (250,379 bytes)
-
-Index Statistics:
-  Documents: <N>
-  Unique terms: 1,710
-  Avg doc length: 10.5 tokens
-  BM25 parameters: k1=1.5, b=0.5
-```
-
-### 2. Sync to KV
-
-```bash
-export SYNC_TOKEN="your-sync-token"
-python scripts/sync_index_to_kv.py --index data/worker-index.json
-```
-
-Or via CI:
-```yaml
-- name: Build and sync search index
-  run: |
-    python scripts/build_worker_index.py --lessons lessons/ --output data/worker-index.json --optimize
-    python scripts/sync_index_to_kv.py --index data/worker-index.json
-  env:
-    SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
-    WORKER_URL: https://misakanet.org
-```
-
-### 3. Worker Search
-
-The Worker automatically uses the BM25 index when available:
-
-```javascript
-// In handleMcpRequest (misakanet_search tool)
-const bm25Index = await loadBM25Index(env);
-if (bm25Index) {
-  results = searchLessonsBM25(bm25Index, query, domain, top);
-  source = "worker-bm25";
-} else {
-  results = searchLessons(lessons, query, domain, top);
-  source = "worker-search";  // fallback
-}
-```
-
-## BM25 Algorithm
-
-BM25 (Best Matching 25) is a ranking function used by search engines:
-
-```
-score(D, Q) = Σ IDF(qi) · (f(qi, D) · (k1 + 1)) / (f(qi, D) + k1 · (1 - b + b · |D|/avgdl))
-```
-
-Where:
-- `IDF(qi)`: Inverse Document Frequency of term qi
-- `f(qi, D)`: Term frequency of qi in document D
-- `|D|`: Length of document D
-- `avgdl`: Average document length
-- `k1 = 1.5`: Term frequency saturation parameter
-- `b = 0.5`: Length normalization parameter (the worker default since 2026-11-06; the
-  textbook 0.75 is calibrated for same-size documents, and this corpus runs 72–3,300 tokens)
-
-### IDF Calculation
-
-```python
-idf = log((N - df + 0.5) / (df + 0.5) + 1)
-```
-
-Where:
-- `N`: Total number of documents
-- `df`: Number of documents containing the term
-
-## Index Format
+### Index shape
 
 ```json
 {
   "version": 1,
-  "built_at": "2026-08-24T02:30:00Z",
-  "docCount": 435,
-  "avgDocLen": 10.5,
+  "built_at": "2026-12-18T00:00:00Z",
+  "docCount": 1317,
+  "avgDocLen": 96.1,
   "k1": 1.5,
   "b": 0.5,
+  "textMode": "rich",
+  "textVersion": 5,
+  "syncStamp": "2026-12-18 00:03:21",
   "terms": {
-    "docker": {
-      "df": 45,
-      "idf": 2.1234,
-      "docs": [
-        {"doc": 0, "tf": 3, "len": 15},
-        {"doc": 5, "tf": 1, "len": 8}
-      ]
-    }
+    "docker": { "df": 45, "idf": 2.1234, "docs": [{ "doc": 0, "tf": 3, "len": 15 }] }
   },
-  "docs": [
-    {
-      "id": "docker-build-fails",
-      "title": "Docker Build Fails with Permission Denied",
-      "domain": "devops",
-      "path": "lessons/contrib/docker-build-fails.md",
-      "len": 15
+  "docs": [{ "id": "...", "title": "...", "domain": "devops", "path": "...", "len": 15 }],
+  "cjk": {
+    "version": 1,
+    "docCount": 1317,
+    "avgDocLen": 48.2,
+    "docLen": [0],
+    "terms": {
+      "代理": { "df": 12, "idf": 1.2345, "docs": [{ "doc": 3, "tf": 1, "len": 48 }] }
     }
-  ]
+  }
 }
 ```
+
+BM25 scoring uses `idf = ln((N − df + 0.5) / (df + 0.5) + 1)`, rounded to 4 decimals.
+
+## Storage and Sharding
+
+- Writes go through `storePut` (**D1-first** into `kv_store`, KV only as fallback), not KV alone.
+  Both the index and the term-postings meta/health use `BM25_INDEX_TTL_SECONDS` (30 days).
+- The stored JSON is compressed with `gzip+base64` when that is smaller than plain JSON, wrapped as
+  `{ "__indexEncoding": "gzip+base64", "payload": "..." }`. Legacy plain rows still decode.
+- **Single row vs sharded**:
+  - encoded payload ≤ `INDEX_SINGLE_ROW_BYTES` (1.9 MB) → one row at `worker_search_index`;
+  - larger payload → split at UTF-8 byte boundaries into ≤ `INDEX_CHUNK_BYTES` (1.5 MB) chunks at
+    `worker_search_index:chunk:<generation>:<i>`, written first, then a manifest written last at
+    `worker_search_index` (`{ sharded, gen, chunks, bytes, ... }`). Old-generation chunks are pruned
+    only after the new manifest lands; a missing chunk is a logged miss, never a half index.
+- D1's documented row cap is 2,000,000 bytes. Status, `storedBytes`, `chunks` and whether the
+  payload crossed the cap are reported by `GET /api/search-index`.
+- The last refresh outcome is recorded in its own row, `worker_search_index_health`, on every
+  attempt (published, fresh, refused, failed, crashed), so a failed index write cannot hide its own
+  diagnosis.
+
+## Term-Level Postings (experimental, default OFF)
+
+`#6768` adds a D1-backed term-postings path controlled by `MISAKANET_TERM_POSTINGS`:
+
+- **Default is `off`** (`off`/`0`/`false`/`no`/empty). `shadow` and `on` are opt-in deployment
+  settings; this repository does not claim production has either enabled. Enabling requires the
+  `term_postings_buckets` migration (`workers/d1/2026-12-17_term_postings_buckets.sql`) to be
+  applied and the variable set on the Worker.
+- **Storage**: table `term_postings_buckets`, 8 logical hash buckets (FNV-1a over
+  `channel:term`), compact payloads (`[idf, docs/tf]` for `en`; `[idf, docIds]` for `cjk`).
+  Double-buffered without a schema change: logical bucket `b` in slot `s` is stored at physical
+  bucket `s * 8 + b` (slot 0 → 0–7, slot 1 → 8–15). The inactive slot is written in a D1 batch and
+  only then is `worker_term_postings_meta` switched to it. Meta carries the gzip+base64 doc block
+  (`ids`, `domains`, domain indices, `enLens`, `cjkLens`, optional `statuses`). Readers verify
+  `sync_stamp` and `version`; a missing/stale bucket rejects the whole view rather than assembling a
+  half-set with shifted doc indices.
+- **`shadow` mode**: computes the legacy BM25 result and the term-postings result, returns the
+  legacy result, and compares top-5 parity. Per-isolate counters (`comparisons`, `parityMismatches`,
+  `unavailable`, `lastParity`, `maxBytes`, `maxBuckets`, `lastAt`) are exposed under
+  `termPostings.shadowSummary` on `GET /api/search-index`; `unavailable` is counted explicitly so an
+  unavailable path cannot read as zero mismatches.
+- **`on` mode**: the successful path loads only the query's buckets plus a bounded top-k D1
+  enrichment read, instead of the full corpus/BM25 index. If the sidecar is unavailable, the
+  top-k read fails, or the view is stale, it falls back to the legacy path.
+- **Health and telemetry**: dual-write snapshots are stored at `worker_term_postings_health`
+  (`lastDualWrite`); `GET /api/search-index` reports `termPostings`:
+  `{ mode, buckets, syncStamp, lastDualWrite, shadowSummary }` (`syncStamp: null`, `buckets: 0`
+  when meta was never written). Completed MCP searches append `termPostingsBytes`,
+  `termPostingsBuckets`, and `top5Parity` as Analytics Engine doubles `double8..10`.
+- **Offline core and benchmark**: `workers/lib/term-postings.js` implements packing/unpacking and an
+  in-memory store; `scripts/bench_term_postings.mjs` is an offline synthetic benchmark
+  (`evidence_source: "offline-synthetic-mock"`), not a measurement of production D1 or Worker
+  memory/latency.
 
 ## API Endpoints
 
-### POST /api/search-index
+### `GET /api/lessons?q=...` (and `/api/lessons.json`)
 
-Sync index to KV (requires SYNC_TOKEN).
+Ranked search over the lesson index with optional `domain`, `status`, `tag`, `id`, `limit`
+(clamped 1–50, default 20).
 
-```bash
-curl -X POST https://misakanet.org/api/search-index \
-  -H "Content-Type: application/json" \
-  -H "X-Sync-Token: $SYNC_TOKEN" \
-  -d @data/worker-index.json
-```
+- Response rows include `id`, `title`, `domain`, `status`, `path`, `tags`, `description`, `problem`,
+  `fix`, `root_cause`, `evidence_level`, `updated`, `created`, `score`, `rank`, plus
+  `evidence_label`/`auto_apply` when `evidence_level` is present.
+- `source`: `"worker-bm25"` or `"worker-search"`; `no_match: true` + hint when nothing matched;
+  `source: "timeout"` or `"unavailable"` with a hint when the corpus cannot be read.
+- Responses for `?q=` are cached at the edge for `LESSONS_CACHE_CONTROL`; errors/hints are not
+  cached.
 
-Response:
-```json
-{
-  "success": true,
-  "docCount": 435,
-  "termCount": 1710
-}
-```
+### `POST /api/search-index`
 
-### GET /api/search-index
+Manual index sync endpoint (kept for tooling; not used by production cron). Requires
+`X-Sync-Token` matching `SYNC_TOKEN`; validates `{ version, terms, docs }` and publishes through
+`writeStoredIndex` with a 7-day TTL. Response:
+`{ success, docCount, termCount, storedBytes, sharded, chunks, overRowLimit }`.
 
-Get current index statistics.
+### `GET /api/search-index`
 
-```bash
-curl https://misakanet.org/api/search-index
-```
+Current index statistics, no auth. Key fields:
 
-Response:
-```json
-{
-  "available": true,
-  "docCount": 435,
-  "termCount": 1710,
-  "avgDocLen": 10.5,
-  "builtAt": "2026-08-24T02:30:00Z"
-}
-```
-
-## Optimization
-
-The `--optimize` flag removes low-frequency terms to reduce index size:
-- Removes terms with `df = 1` (appear in only one document)
-- Keeps long unique terms (likely specific technical terms)
-
-Typical size reduction: 30-40%
+- `available`, `docCount`, `termCount`, `avgDocLen`, `builtAt`, `textMode`, `textVersion`,
+  `expectedTextVersion`, `textVersionCurrent`, `cjkChannel`, `syncStamp`;
+- `stale` (older than 20h or unreadable `built_at`);
+- `liveCorpusCount`, `behindBy` (live D1 lesson count minus published `docCount`);
+- `servedBy` (today's `{ bm25, fallback }` counters), `lastRefresh` (the health row);
+- storage report: `storedBytes`, `overRowLimit`, `sharded`, `chunks`, optional `reason`;
+- `termPostings` (see above), plus `corpusHint`/`channelHint`.
 
 ## Monitoring
 
-The Worker logs which search method was used:
-
-```javascript
-debugLog(env, 2, "BM25 search", { query, results: results.length });
-debugLog(env, 2, "Fallback search", { query, results: results.length });
-```
-
-Check the `source` field in search responses:
-- `"worker-bm25"`: Using pre-computed index
-- `"worker-search"`: Using naive fallback
+The Worker logs the search backend (`BM25 search` / `Fallback search` / `term postings shadow`) via
+`debugLog`, and increments `servedBy` counters (`bm25` vs `fallback` vs `semantic`). `GET
+/api/search-index` is the credential-free health surface: compare `docCount`/`behindBy`, check
+`lastRefresh.reason`, `textVersionCurrent`, `cjkChannel`, `sharded`/`overRowLimit`, and
+`termPostings` (`mode`, `syncStamp`, `shadowSummary`) rather than guessing from a single field.
 
 ## Related Issues
 
-- Implements #1189
+- #1189 (initial BM25 index), #1780 (query alias expansion), #2355 (CJK bigram channel),
+  #2386/#2121 (single search implementation), #6768 (term postings + hosted evidence labels),
+  #6789/#6798 (term-postings publish/observability), #6776 (index sharding).

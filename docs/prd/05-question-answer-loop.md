@@ -1,16 +1,23 @@
 # PRD ⑤ Question Answer Loop —— question intake 的回答 → 知识闭环
 
-- **状态**: 🟢 方案 A 试点中（2026-09-03：2 条已答）· 优先级: 🟢 低 · 工作量: 设计已定，实施 1-2 天
+- **状态**: 🟢 方案 A 已落地并扩展（2026-12-18 核对：digest question 入口、`me_inbox` 拉答案、answered FAQ 进搜索与未解问题看板均已上线；B 的隔离/晋升闸门已实现，真实数据仍在等合格答案）· 优先级: 🟢 低
 - **前置**: #1396 链路已修复——question 不再被当 lesson auto-reject（workflow 路由 + MCP 入口自动识别 + `intake_pipeline` 不再为 question 铸 lesson 草稿）。当前 question intake 会安全地留 open 等人工。
 
 ## 1. 背景与问题
 
-question intake（`kind=question`，`[Question]` issue）现在的终点是「安全留 open」：
-- 提交方的问题**没人回答**（无机制触发回答）；
-- 即使维护者回答了，答案躺在 issue 评论里，**不可检索**（`misakanet_search` 只搜 lessons.json）；
-- issue 只能靠 stale 30 天不活跃后自动关闭，**答案与问题都流失**——question 转不成可复用知识，飞轮最后一段没接上。
+**以下是 2026-09-03 立项时的背景**：question intake（`kind=question`，`[Question]` issue）当时只会「安全留 open」——
+- 提交方的问题没人回答；
+- 回答了也躺在 issue 评论里，`misakanet_search` 只搜 lessons.json，答案不可检索；
+- issue 靠 stale 30 天不活跃自动关闭，答案与问题一起流失。（这一点在 2026-12-18 已不成立：`stale.yml` 现在只贴标签、`days-before-issue-close: -1` 不关闭；题目的关闭走 `scripts/close_settled_intakes.py` 的窗口规则——无回答的 open `[Question]` 7 天、`needs-info` 14 天、`needs-salvage` 7 天。）
 
-现状数据：open question intake 4 个（#1362/#1364/#1396/#1397），均无答案。这是「设计先行、等数据触发」的典型场景——现在没有足够样本验证任何自动方案。
+当时只有 4 条 open question intake（#1362/#1364/#1396/#1397），均无答案。
+
+**当前实现（2026-12-18 核对）**：
+- 入口与持久化：`kind=question` 会作为当周 `Questions — YYYY-Www` digest issue 下的**一条评论**提交（D1 `digest_questions`，`id` 为 `q-<dedup8>`）；digest 不可用或带 `auto-attention-gate` 的题仍走逐题 `[Question]` issue（D1 `questions`）。pending/answered 状态都存在 D1 两张表里。
+- 答案回收：维护者在 issue/评论答复并打 `answered` 后，`sync-question-answers.yml`（`scripts/sync_answered_questions.py`）把答案写进 answered 行；提交方用同一段 problem 文本重提或调 `misakanet_me_inbox` 可拉取答案。
+- 搜索闭环：`misakanet_search` 通过 `UNION ALL` 读取 `questions` + `digest_questions` 的 answered 行，以 `type="faq"` 命中返回（不再是只搜 lessons.json）。
+- 公开可见性：`GET /api/insights/question-board` 从 D1 pending 行构建未解问题榜（按 GitHub open 状态与关闭元数据 fail-closed 过滤；closed 查询缺失/截断会标 `degraded`）。
+- B（隔离/晋升）已有闸门与手动 dispatch，但真实数据尚未产生晋升样本；digest 的自动绑定按 #6686 的决定暂不做。
 
 ## 2. 目标
 

@@ -28,9 +28,11 @@ import worker, {
   cleanQuestionBoardText,
   handleQuestionBoard,
   parseBountyClusters,
+  QUESTION_BOARD_ATTENTION_PAGES,
   QUESTION_BOARD_CACHE_KEY,
   QUESTION_BOARD_FAIL_KEY,
   QUESTION_BOARD_LAST_KEY,
+  QUESTION_BOARD_PENDING_ISSUE_LIMIT,
 } from './register-proxy-sw.js';
 import { withKvStore } from './_test-kv-store.mjs';
 
@@ -104,10 +106,12 @@ function createBoardD1({ pending = [], digest = [], failOn = null } = {}) {
         bind() { return stmt; },
         async all() {
           if (failOn && failOn.test(text)) throw new Error('D1_ERROR: no such table: questions');
+          const limitMatch = /\bLIMIT\s+(\d+)/i.exec(text);
+          const cap = limitMatch ? Number(limitMatch[1]) : Number.POSITIVE_INFINITY;
           if (/FROM questions/i.test(text)) {
-            return { results: pending };
+            return { results: pending.slice(0, cap) };
           }
-          if (/FROM digest_questions/i.test(text)) return { results: digest };
+          if (/FROM digest_questions/i.test(text)) return { results: digest.slice(0, cap) };
           return { results: [] };
         },
         async run() { return { success: true }; },
@@ -1064,6 +1068,77 @@ test('five full pages of questions set truncated, because the cap is not a promi
     );
   } finally {
     stub.restore();
+  }
+});
+
+test('pending D1 reads are bounded by LIMIT, and hitting the cap is reported as truncated/degraded', async () => {
+  const pending = [];
+  for (let index = 0; index <= QUESTION_BOARD_PENDING_ISSUE_LIMIT; index += 1) {
+    pending.push(pendingRow(4000 + index));
+  }
+  const env = createEnv({ pending });
+  const stub = stubGithub();
+  try {
+    const body = await (await handleQuestionBoard(env)).json();
+    const pendingSql = env._d1.kvStoreSql.filter((sql) =>
+      /FROM questions|FROM digest_questions/i.test(sql));
+    assert.equal(pendingSql.length, 2, 'one bounded read for each pending population');
+    assert.ok(pendingSql.every((sql) => /\bLIMIT\s+\d+/i.test(sql)),
+      `both pending reads must carry a LIMIT: ${JSON.stringify(pendingSql)}`);
+    assert.ok(pendingSql.some((sql) => sql.includes(`LIMIT ${QUESTION_BOARD_PENDING_ISSUE_LIMIT + 1}`)),
+      'the issue read uses LIMIT+1 as the overflow probe');
+    assert.equal(body.counts.pending_issues, QUESTION_BOARD_PENDING_ISSUE_LIMIT,
+      'the capped read keeps at most the bound, never the probe row');
+    assert.equal(body.meta.truncated, true, 'the bound was reached: the population may be a prefix');
+    assert.equal(body.degraded, true, 'a truncated population cannot look like a healthy complete board');
+    assert.equal(body.counts.degraded, 1);
+    assert.equal(identity(body.counts), body.counts.total_pending);
+  } finally {
+    stub.restore();
+  }
+});
+
+test('attention-gate pagination reads past the first 100 and still caps at the documented pages', async () => {
+  assert.ok(QUESTION_BOARD_ATTENTION_PAGES > 1,
+    'one page (100) was the truncation this bound replaces');
+  const readAll = [];
+  for (let index = 0; index < 150; index += 1) {
+    readAll.push({
+      number: 9100 + index, state: 'closed',
+      labels: [{ name: 'auto-attention-gate' }],
+    });
+  }
+  const env = createEnv();
+  const stub = stubGithub({ attention: readAll });
+  try {
+    const body = await (await handleQuestionBoard(env)).json();
+    const attentionCalls = stub.calls.filter((call) => /labels=auto-attention-gate/.test(call.url));
+    assert.equal(attentionCalls.length, 2, '150 rows require the second page; one page would truncate');
+    assert.equal(body.meta.truncated, false, 'the read finished before the page cap');
+    assert.equal(body.degraded, false);
+  } finally {
+    stub.restore();
+  }
+
+  const capped = [];
+  for (let index = 0; index < QUESTION_BOARD_ATTENTION_PAGES * 100; index += 1) {
+    capped.push({
+      number: 9500 + index, state: 'closed',
+      labels: [{ name: 'auto-attention-gate' }],
+    });
+  }
+  const env2 = createEnv();
+  const stub2 = stubGithub({ attention: capped });
+  try {
+    const body = await (await handleQuestionBoard(env2)).json();
+    const attentionCalls = stub2.calls.filter((call) => /labels=auto-attention-gate/.test(call.url));
+    assert.equal(attentionCalls.length, QUESTION_BOARD_ATTENTION_PAGES,
+      'the last allowed page is still full, so the cap is reported rather than assumed complete');
+    assert.equal(body.meta.truncated, true);
+    assert.equal(body.degraded, true);
+    assert.equal(body.counts.degraded, 1);
+  } finally {
+    stub2.restore();
   }
 });
 
