@@ -24,6 +24,7 @@ import worker, {
   writeTermPostingsSidecar,
   TERM_POSTINGS_BUCKET_COUNT,
   TERM_POSTINGS_META_KEY,
+  TERM_POSTINGS_HEALTH_KEY,
   TERM_POSTINGS_TABLE,
   packTermPostings,
   unpackTermPostingsMeta,
@@ -33,6 +34,7 @@ import worker, {
   loadTermPostingsIndexFromStore,
   enrichTopKHits,
   searchLessonsWithTermPostings,
+  resetTermPostingsShadowStats,
 } from './register-proxy-sw.js';
 import { withKvStore } from './_test-kv-store.mjs';
 import { testToken } from './_test-token.mjs';
@@ -588,4 +590,77 @@ test('default off performs zero term-postings D1 reads or writes', async () => {
   assert.equal(
     d1.statements.slice(afterRefresh).filter((sql) => /term_postings/i.test(sql)).length, 0,
   );
+});
+
+async function searchIndexStatus(env) {
+  const response = await worker.fetch(new Request('https://misakanet.org/api/search-index'), env);
+  assert.equal(response.status, 200);
+  return await response.json();
+}
+
+test('GET /api/search-index reports termPostings off with zero term-postings storage reads', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  resetTermPostingsShadowStats();
+  const d1 = createClosureD1();
+  const { env, wrapped } = makeClosureEnv(d1, '0');
+  const refreshed = await refreshSearchIndex(env);
+  assert.equal(refreshed.refreshed, true, JSON.stringify(refreshed));
+  const beforeStatements = d1.statements.length;
+  const status = await searchIndexStatus(env);
+  assert.equal(status.available, true, JSON.stringify(status).slice(0, 200));
+  assert.deepEqual(status.termPostings, {
+    mode: 'off', buckets: 0, syncStamp: null, lastDualWrite: null, shadowSummary: null,
+  });
+  assert.equal(
+    d1.statements.slice(beforeStatements).filter((sql) => /term_postings/i.test(sql)).length, 0,
+  );
+  assert.equal(wrapped.kvStore.has(TERM_POSTINGS_META_KEY), false);
+  assert.equal(wrapped.kvStore.has(TERM_POSTINGS_HEALTH_KEY), false);
+});
+
+test('GET /api/search-index reports shadow health, last dual-write and shadowSummary', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  resetTermPostingsShadowStats();
+  const d1 = createClosureD1();
+  const { env, wrapped } = makeClosureEnv(d1, 'shadow');
+  const refreshed = await refreshSearchIndex(env);
+  assert.equal(refreshed.refreshed, true, JSON.stringify(refreshed));
+  await closureSearch(env, 'pip install timeout');
+  const status = await searchIndexStatus(env);
+  const block = status.termPostings;
+  assert.equal(block.mode, 'shadow');
+  assert.equal(block.buckets, 8);
+  assert.equal(block.syncStamp, E2E_SYNC);
+  assert.equal(block.lastDualWrite.written, true, JSON.stringify(block.lastDualWrite));
+  assert.equal(block.lastDualWrite.buckets, 8);
+  assert.equal(block.lastDualWrite.syncStamp, E2E_SYNC);
+  assert.ok(block.shadowSummary.comparisons >= 1, JSON.stringify(block.shadowSummary));
+  assert.equal(block.shadowSummary.parityMismatches, 0, JSON.stringify(block.shadowSummary));
+  assert.equal(block.shadowSummary.lastParity, true);
+  assert.ok(block.shadowSummary.maxBytes > 0);
+  assert.ok(block.shadowSummary.maxBuckets > 0);
+  assert.ok(block.shadowSummary.lastAt);
+  assert.ok(wrapped.kvStore.has(TERM_POSTINGS_HEALTH_KEY));
+});
+
+test('GET /api/search-index reports on mode and no shadow comparisons', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  resetTermPostingsShadowStats();
+  const d1 = createClosureD1();
+  const { env } = makeClosureEnv(d1, '1');
+  const refreshed = await refreshSearchIndex(env);
+  assert.equal(refreshed.refreshed, true, JSON.stringify(refreshed));
+  const payload = await closureSearch(env, 'pip install timeout');
+  assert.ok(payload.results.length > 0, JSON.stringify(payload));
+  const status = await searchIndexStatus(env);
+  const block = status.termPostings;
+  assert.equal(block.mode, 'on');
+  assert.equal(block.buckets, 8);
+  assert.equal(block.syncStamp, E2E_SYNC);
+  assert.equal(block.lastDualWrite.written, true, JSON.stringify(block.lastDualWrite));
+  assert.equal(block.shadowSummary.comparisons, 0);
+  assert.equal(block.shadowSummary.lastParity, null);
 });
