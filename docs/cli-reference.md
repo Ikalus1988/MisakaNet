@@ -14,6 +14,9 @@ python3 search_knowledge.py <query> [options]
 | `--top=<N>` | Pagination | Show top N results (default: 10) | `--top=3` |
 | `--titles` | Display | Show titles only | `--titles` |
 | `--json` | Display | Emit a JSON array with `title`, `domain`, `tags`, `score`, `path`, and `preview`; each result also carries `freshness` (`{score, tier, badge}`) when the freshness computation succeeds; errors are JSON objects | `"pip timeout" --json \| jq '.[0]'` |
+| `--format=hook` | Display | Emit one compact read-only JSON object for hook/error lookup (evidence levels and `auto_apply` guardrails; see below) | `--format hook` |
+| `--min-evidence=<level>` | Guardrail | Minimum evidence level for `auto_apply`: `E0`–`E4` (default: `E2`; unknown values fall back to `E2`). Results below it stay visible with `auto_apply: false`; E0/E1 never auto-apply | `--min-evidence E2` |
+| `--no-fts` | Search | Disable the local SQLite FTS5 index and use the pure-Python BM25 fallback | `--no-fts` |
 | `--broad` | Matching | Broader keyword matching | `--broad` |
 | `--suggest` | Mode | List matching titles (≥2 chars) | `--suggest` |
 | `--semantic` | Mode | Use sentence-transformers _(optional dep)_ | `--semantic` |
@@ -22,7 +25,7 @@ python3 search_knowledge.py <query> [options]
 | `--explain` | Search | Show BM25/Meta/Base score breakdown | `--explain` |
 | `--verbose` | Search | Alias for `--explain`; JSON output includes `score_breakdown` | `--verbose --json` |
 | `--env=<env>` | Filter | Filter by environment tag (wsl2, docker, ...) | `--env=wsl2` |
-| `--domain=<d>` | Filter | Filter by domain (devops, rag, ...) | `--domain=devops` |
+| `--domain=<d>` | Filter | Filter by domain (devops, rag, ...), case-insensitive; applies in normal and hook modes | `--domain=devops` |
 | `--lang=<lang>` | Filter | Filter by language | `--lang=zh` |
 | `--heal` | Mode | Diagnose error logs from file/stdin | `--heal error.log` |
 | `--harvest --from-file=<f>` | Mode | Parse log for errors → draft lesson | `--harvest --from-file=crash.log` |
@@ -51,6 +54,43 @@ tools such as `jq`:
 python3 search_knowledge.py "database locked" --json --top=3 | jq '.[].path'
 ```
 
+### Local SQLite FTS5 index and `--format hook`
+
+`--format hook` is a read-only lookup mode for agents and error hooks. It prints one compact JSON
+object to stdout (no prose):
+
+```bash
+python3 search_knowledge.py "ASBN-082" --domain fanuc --min-evidence E2 --format hook
+```
+
+On the local path, `--format hook` uses an incremental SQLite FTS5 index stored in
+`.cache/search_cache.db` (override the cache directory with `MISAKANET_CACHE_DIR`). The first run
+builds the index; later runs sync it by lesson file mtime/size, re-reading only added or changed
+files and removing deleted ones. The FTS table stores a CJK bigram column alongside title/body so
+Chinese queries match, and it is rebuilt automatically if empty. The same cache database also holds
+the existing L2 file cache. Normal text and `--json` searches keep the in-memory BM25 path; the FTS
+index is used by `--format hook` and the Python helpers in `misakanet/search/engine.py`
+(`build_local_fts_index`, `search_local_fts`, `local_fts_hook_search`).
+
+The payload contains `query`, `domain`, `min_evidence`, `backend`, `count`, `results`,
+`auto_apply_allowed`, `evidence_levels`/`evidence_scale`, `guardrail`, and `elapsed_ms`. `backend` is
+`local-fts5` on the FTS path and `local-bm25` on the fallback path. Each result carries
+`evidence_level` (E0–E4), `evidence_label`, `evidence_how`, `evidence_weight`, `min_evidence`,
+`meets_min_evidence`, `auto_apply`, `score`, and `preview` (FTS results also include `fts_score`).
+`--min-evidence` defaults to `E2`; results below the requested level stay visible with
+`meets_min_evidence: false` and `auto_apply: false`. E0 and E1 are always `auto_apply: false`, even
+with `--min-evidence E0`; `guardrail.low_evidence_auto_apply` is always `false` and
+`guardrail.note` states the rule.
+
+Rollback to the pure-Python BM25 path with `--no-fts` or environment variables:
+`MISAKANET_NO_FTS=1` / `MISAKANET_FTS_DISABLE=1` (any non-empty value other than
+`0`/`false`/`no`/`off`) or `MISAKANET_FTS=0`/`false`/`no`/`off`. If SQLite lacks FTS5 support, the
+CLI falls back automatically.
+
+Test acceptance budgets on the canonical corpus are <1 s for the first build, <500 ms for an
+unchanged incremental load, and <2 ms median for a warm query (cached <0.5 ms). These are test
+thresholds, not a guarantee for every filesystem or machine.
+
 ## Other CLI Tools
 
 | Command | Description |
@@ -71,4 +111,8 @@ python3 search_knowledge.py "database locked" --json --top=3 | jq '.[].path'
 |----------|---------|-------------|
 | `MISAKANET_HOME` | `~/.misakanet` | Data directory (cache, telemetry DB) |
 | `MISAKANET_TELEMETRY` | `$MISAKANET_HOME/langchain_telemetry.db` | Telemetry database path |
+| `MISAKANET_CACHE_DIR` | `<repo>/.cache` | Cache directory holding `search_cache.db` (L2 file cache + local FTS5 tables) |
+| `MISAKANET_NO_FTS` | unset | Non-empty value other than `0`/`false`/`no`/`off` disables local FTS5 |
+| `MISAKANET_FTS_DISABLE` | unset | Same as `MISAKANET_NO_FTS` |
+| `MISAKANET_FTS` | unset | Set to `0`/`false`/`no`/`off` to disable local FTS5 |
 

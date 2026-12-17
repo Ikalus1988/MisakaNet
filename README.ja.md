@@ -172,6 +172,16 @@ MisakaNet が答えるのは、索引済みの失敗だけです。一致が無�
 | `misakanet`（PyPI） | stdio の **MCP サーバー**：`python3 -m misakanet.server` |
 | `misakanet-core`（PyPI） | **ライブラリ**（標準ライブラリのみの BM25）：`from misakanet.search import search_lessons` |
 
+### ローカル検索キャッシュと hook モード
+
+低レイテンシのエラー検索には `python3 search_knowledge.py "…" --format hook` を使います。stdout に人間向けの文章ではなく単一の JSON オブジェクトを出力します。ローカル経路では `.cache/search_cache.db` の増分 SQLite FTS5 インデックスを使い（`MISAKANET_CACHE_DIR` でキャッシュ先を変更可能）、初回構築後はレッスンファイルの mtime/size で差分同期します。中国語クエリ用の CJK バイグラム列を持ち、テーブルが空なら自動で再構築します。通常のテキスト／`--json` 検索は従来の BM25 経路のままです。
+
+```bash
+python3 search_knowledge.py "ASBN-082" --domain fanuc --min-evidence E2 --format hook
+```
+
+各結果には `evidence_level`（E0–E4）、`meets_min_evidence`、`auto_apply` が付きます。`--min-evidence` の既定値は `E2` で、基準未満の結果も表示されますが `auto_apply: false` になります。`--min-evidence E0` を渡しても E0/E1 は決して auto_apply されません（`guardrail.low_evidence_auto_apply: false`）。`--no-fts`、`MISAKANET_NO_FTS=1`、`MISAKANET_FTS_DISABLE=1`、`MISAKANET_FTS=0` で FTS5 を無効化でき、FTS5 非対応の SQLite では標準ライブラリのみの BM25 経路へ自動フォールバックします。テストの受け入れ目安は規範コーパスで初回構築 <1 秒、変更なしの増分読み込み <500 ミリ秒、ウォームクエリ中央値 <2 ミリ秒ですが、マシン間の保証ではありません。
+
 ### GitHub Action として使う
 
 ワークフローが失敗すると、action がレッスンを検索し、最も近いものを PR にコメントします（新しいエラーの報告も任意で）。[GitHub Marketplace](https://github.com/marketplace/actions/misakanet-intake-bot) で公開しています。
