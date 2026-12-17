@@ -3301,7 +3301,15 @@ function restoreEmptiedFiles() {
   for (const file of jsonFiles) {
     const data = readJson(file, null);
     if (!data || typeof data !== 'object') continue;
-    const next = `${JSON.stringify(pruneEmptyContainers(data), null, 2)}\n`;
+    // Nothing of ours was in this file: do not re-serialize it (or take a backup) just to change
+    // its whitespace. Measured 2026-12-17: `--uninstall` on a home that had never been installed
+    // rewrote every JSON config and left `.misakanet.bak` copies behind, so the command that
+    // promises to hand the machine back was not a no-op on an untouched one. `pruneEmptyContainers`
+    // mutates in place, so keep what the parsed tree looked like before calling it.
+    const before = JSON.stringify(data);
+    const pruned = pruneEmptyContainers(data);
+    if (JSON.stringify(pruned) === before) continue;
+    const next = `${JSON.stringify(pruned, null, 2)}\n`;
     if (next === readText(file)) continue;
     backup(file);
     writeText(file, next);

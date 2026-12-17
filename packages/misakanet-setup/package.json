@@ -14,7 +14,7 @@
   ],
   "scripts": {
     "prepack": "node scripts/copy-hook.mjs",
-    "test": "node --test ../../workers/misakanet-setup.test.mjs"
+    "test": "node --test ../../workers/misakanet-setup.test.mjs test/verify-offline.test.mjs"
   },
   "engines": {
     "node": ">=18"
