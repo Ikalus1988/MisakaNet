@@ -1,6 +1,21 @@
 // Term postings offline core for #6768. Switch MISAKANET_TERM_POSTINGS defaults OFF.
 export const TERM_POSTINGS_VERSION = 1;
 export const TERM_POSTINGS_BUCKET_COUNT = 8;
+// Physical bucket stride per slot. The slot formula used to be `slot * bucketCount + bucket`,
+// which threatens the active slot as soon as the logical bucket count grows (slot 1 at 8 buckets
+// owns rows 8..15; expanding to 16 buckets makes slot 0 write rows 0..15 and overwrite it). A fixed
+// stride keeps two slots disjoint regardless of bucketCount. Old metadata without `slotStride`
+// falls back to `meta.bucketCount` so existing rows remain readable.
+export const TERM_POSTINGS_SLOT_STRIDE = 1024;
+
+export function termPostingsSlotStride(meta, fallback = TERM_POSTINGS_BUCKET_COUNT) {
+  const stride = Number(meta && meta.slotStride);
+  if (Number.isInteger(stride) && stride > 0) return stride;
+  const legacy = Number(meta && meta.bucketCount);
+  if (Number.isInteger(legacy) && legacy > 0) return legacy;
+  const supplied = Number(fallback);
+  return Number.isInteger(supplied) && supplied > 0 ? supplied : TERM_POSTINGS_SLOT_STRIDE;
+}
 export const TERM_POSTINGS_META_KEY = "worker_term_postings_meta";
 export const TERM_POSTINGS_HEALTH_KEY = "worker_term_postings_health";
 export const TERM_POSTINGS_TABLE = "term_postings_buckets";
@@ -106,6 +121,7 @@ export function termPostingStorageKey(channel, term) {
 export async function packTermPostings(index, options = {}) {
   const bucketCount = Math.max(1, Number(options.bucketCount) || TERM_POSTINGS_BUCKET_COUNT);
   const slot = Math.max(0, Number(options.slot) || 0);
+  const slotStride = Math.max(1, Number(options.slotStride) || TERM_POSTINGS_SLOT_STRIDE);
   if (!index || !index.terms || !index.docs) throw new Error("packTermPostings needs an index");
   const domains = [];
   const domainIndex = new Map();
@@ -133,6 +149,7 @@ export async function packTermPostings(index, options = {}) {
   const meta = {
     version: TERM_POSTINGS_VERSION,
     slot,
+    slotStride,
     bucketCount,
     docCount: index.docCount || index.docs.length,
     avgDocLen: index.avgDocLen || 0,
@@ -170,6 +187,7 @@ export async function packTermPostings(index, options = {}) {
   return {
     version: TERM_POSTINGS_VERSION,
     slot,
+    slotStride,
     bucketCount,
     metaText,
     metaBytes: utf8Bytes(metaText),
@@ -187,6 +205,7 @@ export async function unpackTermPostingsMeta(metaText) {
   return {
     version: raw.version,
     slot: Number.isInteger(raw.slot) && raw.slot >= 0 ? raw.slot : 0,
+    slotStride: termPostingsSlotStride(raw),
     bucketCount: raw.bucketCount || TERM_POSTINGS_BUCKET_COUNT,
     docCount: raw.docCount || 0,
     avgDocLen: raw.avgDocLen || 0,

@@ -20,9 +20,14 @@ import worker, {
   termPostingsEnabled,
   termPostingsMode,
   searchTermPostingsDetailed,
+  publishTermPostingsSlot,
+  clampSearchTop,
+  SEARCH_TOP_MAX,
   top5Parity,
   writeTermPostingsSidecar,
   TERM_POSTINGS_BUCKET_COUNT,
+  TERM_POSTINGS_SLOT_STRIDE,
+  termPostingsSlotStride,
   TERM_POSTINGS_META_KEY,
   TERM_POSTINGS_HEALTH_KEY,
   TERM_POSTINGS_TABLE,
@@ -592,7 +597,7 @@ async function apiLessonsSearch(env, query, extra = '') {
   ), env);
 }
 
-async function closureSearch(env, query, ctx = undefined) {
+async function closureSearch(env, query, ctx = undefined, top = 5) {
   const response = await worker.fetch(new Request('https://misakanet.org/mcp', {
     method: 'POST',
     headers: {
@@ -602,7 +607,7 @@ async function closureSearch(env, query, ctx = undefined) {
     },
     body: JSON.stringify({
       jsonrpc: '2.0', id: 1, method: 'tools/call',
-      params: { name: 'misakanet_search', arguments: { query, top: 5 } },
+      params: { name: 'misakanet_search', arguments: { query, top } },
     }),
   }), env, ctx);
   const body = await response.json();
@@ -998,7 +1003,7 @@ test('HTTP /api/lessons?q= on mode falls back to legacy when term postings meta 
 
 // ── P0-2: double-buffer slot publish + strong read validation ─────────────────
 
-test('consecutive publishes alternate slots 0 (buckets 0..7) and 1 (buckets 8..15)', async () => {
+test('consecutive publishes alternate slots at the fixed stride (0..7 then 1024..1031)', async () => {
   resetLessonsReadState();
   resetReadBurstMemo();
   resetTermPostingsShadowStats();
@@ -1007,10 +1012,12 @@ test('consecutive publishes alternate slots 0 (buckets 0..7) and 1 (buckets 8..1
   const first = await refreshSearchIndex(env);
   assert.equal(first.termPostings.written, true, JSON.stringify(first.termPostings));
   assert.equal(first.termPostings.slot, 0);
+  assert.equal(first.termPostings.slotStride, TERM_POSTINGS_SLOT_STRIDE);
   assert.deepEqual([...d1.buckets.keys()].sort((a, b) => a - b), [0, 1, 2, 3, 4, 5, 6, 7]);
   const meta0Text = wrapped.kvStore.get(TERM_POSTINGS_META_KEY).value;
   const meta0 = await unpackTermPostingsMeta(meta0Text);
   assert.equal(meta0.slot, 0);
+  assert.equal(meta0.slotStride, TERM_POSTINGS_SLOT_STRIDE);
   assert.equal(meta0.syncStamp, E2E_SYNC);
   assert.equal(meta0.docs.statuses.length, E2E_LESSONS.length);
   assert.ok(meta0.docs.statuses.includes('superseded'));
@@ -1021,15 +1028,18 @@ test('consecutive publishes alternate slots 0 (buckets 0..7) and 1 (buckets 8..1
   });
   assert.equal(second.written, true, JSON.stringify(second));
   assert.equal(second.slot, 1);
+  assert.equal(second.slotStride, TERM_POSTINGS_SLOT_STRIDE);
   assert.equal(second.syncStamp, '2026-12-17 02:03:04');
-  for (let bucket = 8; bucket <= 15; bucket += 1) {
-    assert.equal(d1.buckets.get(bucket).sync_stamp, '2026-12-17 02:03:04');
+  for (let bucket = 0; bucket < TERM_POSTINGS_BUCKET_COUNT; bucket += 1) {
+    const physical = TERM_POSTINGS_SLOT_STRIDE + bucket;
+    assert.equal(d1.buckets.get(physical).sync_stamp, '2026-12-17 02:03:04');
   }
-  for (let bucket = 0; bucket <= 7; bucket += 1) {
+  for (let bucket = 0; bucket < TERM_POSTINGS_BUCKET_COUNT; bucket += 1) {
     assert.equal(d1.buckets.get(bucket).sync_stamp, E2E_SYNC, 'old slot rows must stay untouched');
   }
   const meta1 = await unpackTermPostingsMeta(wrapped.kvStore.get(TERM_POSTINGS_META_KEY).value);
   assert.equal(meta1.slot, 1);
+  assert.equal(meta1.slotStride, TERM_POSTINGS_SLOT_STRIDE);
   assert.equal(meta1.syncStamp, '2026-12-17 02:03:04');
 
   // Reading follows the newly published slot 1.
@@ -1049,6 +1059,193 @@ test('consecutive publishes alternate slots 0 (buckets 0..7) and 1 (buckets 8..1
   assert.ok(rolledBack, 'old meta should remain readable after a newer generation exists');
   assert.equal(rolledBack.meta.slot, 0);
   assert.equal(rolledBack.meta.syncStamp, E2E_SYNC);
+});
+
+test('expanding buckets 8 -> 16 writes the inactive slot without overwriting the active slot', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  const d1 = createClosureD1();
+  const { env, wrapped } = makeClosureEnv(d1, '1');
+  const index = buildBM25Index(E2E_LESSONS);
+  const first = await writeTermPostingsSidecar(env, index, {
+    lessons: E2E_LESSONS, syncStamp: '2026-12-17 01:00:00',
+  });
+  const active = await writeTermPostingsSidecar(env, index, {
+    lessons: E2E_LESSONS, syncStamp: '2026-12-17 02:00:00',
+  });
+  assert.equal(first.slot, 0);
+  assert.equal(active.slot, 1);
+  assert.equal(active.slotStride, TERM_POSTINGS_SLOT_STRIDE);
+  const activeRows = [...Array(TERM_POSTINGS_BUCKET_COUNT)].map((_, bucket) => ({
+    ...d1.buckets.get(TERM_POSTINGS_SLOT_STRIDE + bucket),
+  }));
+
+  const expanded = await publishTermPostingsSlot(env, wrapped, index, 0, '2026-12-17 03:00:00', {
+    lessons: E2E_LESSONS,
+    bucketCount: 16,
+  });
+  assert.equal(expanded.written, true, JSON.stringify(expanded));
+  assert.equal(expanded.buckets, 16);
+  assert.equal(expanded.slotStride, TERM_POSTINGS_SLOT_STRIDE);
+  for (let bucket = 0; bucket < 16; bucket += 1) {
+    assert.equal(d1.buckets.get(bucket).sync_stamp, '2026-12-17 03:00:00');
+  }
+  for (let bucket = 0; bucket < TERM_POSTINGS_BUCKET_COUNT; bucket += 1) {
+    assert.deepEqual(
+      d1.buckets.get(TERM_POSTINGS_SLOT_STRIDE + bucket),
+      activeRows[bucket],
+      `active slot row ${bucket} must survive the expanded inactive-slot write`,
+    );
+  }
+  const meta = await unpackTermPostingsMeta(wrapped.kvStore.get(TERM_POSTINGS_META_KEY).value);
+  assert.equal(meta.slot, 0);
+  assert.equal(meta.bucketCount, 16);
+  assert.equal(meta.slotStride, TERM_POSTINGS_SLOT_STRIDE);
+  assert.equal(meta.syncStamp, '2026-12-17 03:00:00');
+});
+
+test('legacy meta without slotStride reads slot 1 at the old bucketCount stride', async () => {
+  const d1 = createClosureD1();
+  const { env, wrapped } = makeClosureEnv(d1, '1');
+  const small = buildBM25Index(E2E_LESSONS);
+  const packed = await packTermPostings(small, {
+    bucketCount: 8, slot: 1, syncStamp: 'legacy-sync',
+  });
+  const legacyMeta = JSON.parse(packed.metaText);
+  delete legacyMeta.slotStride;
+  for (const bucket of packed.buckets) {
+    const physical = 8 + bucket.bucket;
+    d1.buckets.set(physical, {
+      bucket: physical, payload: bucket.text, version: 1, sync_stamp: 'legacy-sync',
+    });
+  }
+  wrapped.kvStore.set(TERM_POSTINGS_META_KEY, {
+    value: JSON.stringify(legacyMeta), expires_at: null,
+  });
+  const terms = termsFor(scoringQueryFor('pip install timeout', {}), 'pip install timeout');
+  const loaded = await loadTermPostingsIndexFromStore(
+    createD1TermPostingsStore(env), terms.enTerms, terms.cjkTerms,
+  );
+  assert.ok(loaded, 'legacy meta without slotStride must stay readable');
+  assert.equal(loaded.meta.slot, 1);
+  assert.equal(loaded.meta.slotStride, 8, 'legacy fallback is meta.bucketCount');
+  assert.equal(termPostingsSlotStride(loaded.meta), 8);
+  assert.deepEqual(loaded.index.terms.timeout, small.terms.timeout);
+});
+
+test('a legacy meta without slotStride migrates into the new-stride slot without overwriting old rows', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  const d1 = createClosureD1();
+  const { env, wrapped } = makeClosureEnv(d1, '1');
+  const small = buildBM25Index(E2E_LESSONS);
+  const packed = await packTermPostings(small, {
+    bucketCount: 8, slot: 1, syncStamp: 'legacy-sync',
+  });
+  const legacyMeta = JSON.parse(packed.metaText);
+  delete legacyMeta.slotStride;
+  for (const bucket of packed.buckets) {
+    const physical = 8 + bucket.bucket;
+    d1.buckets.set(physical, {
+      bucket: physical, payload: bucket.text, version: 1, sync_stamp: 'legacy-sync',
+    });
+  }
+  const oldRows = [...Array(8)].map((_, bucket) => ({ ...d1.buckets.get(8 + bucket) }));
+  wrapped.kvStore.set(TERM_POSTINGS_META_KEY, {
+    value: JSON.stringify(legacyMeta), expires_at: null,
+  });
+  const migrated = await writeTermPostingsSidecar(env, small, {
+    lessons: E2E_LESSONS, syncStamp: 'new-sync',
+  });
+  assert.equal(migrated.written, true, JSON.stringify(migrated));
+  assert.equal(migrated.slot, 1);
+  assert.equal(migrated.slotStride, TERM_POSTINGS_SLOT_STRIDE);
+  for (let bucket = 0; bucket < 8; bucket += 1) {
+    assert.deepEqual(d1.buckets.get(8 + bucket), oldRows[bucket],
+      `legacy slot row ${bucket} must stay untouched while its meta is still readable`);
+    assert.equal(d1.buckets.get(TERM_POSTINGS_SLOT_STRIDE + bucket).sync_stamp, 'new-sync');
+  }
+  const meta = await unpackTermPostingsMeta(wrapped.kvStore.get(TERM_POSTINGS_META_KEY).value);
+  assert.equal(meta.slot, 1);
+  assert.equal(meta.slotStride, TERM_POSTINGS_SLOT_STRIDE);
+  assert.equal(meta.syncStamp, 'new-sync');
+});
+
+test('sidecar statuses map lessons by doc id when backfill rows arrive out of order', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  const lessons = [
+    { id: 'status-a', title: 'status alpha widget', domain: 'x', status: 'published',
+      tags: ['a'], path: 'lessons/a.md', summary: 'alpha', preview: 'alpha widget body' },
+    { id: 'status-b', title: 'status beta widget', domain: 'x', status: 'superseded',
+      tags: ['b'], path: 'lessons/b.md', summary: 'beta', preview: 'beta widget body' },
+    { id: 'status-c', title: 'status gamma widget', domain: 'x', status: 'draft',
+      tags: ['c'], path: 'lessons/c.md', summary: 'gamma', preview: 'gamma widget body' },
+  ];
+  const shuffled = [lessons[2], lessons[0], lessons[1]];
+  const index = buildBM25Index(lessons);
+  const d1 = createClosureD1();
+  const { env, wrapped } = makeClosureEnv(d1, '1');
+  const outcome = await writeTermPostingsSidecar(env, index, {
+    lessons: shuffled, syncStamp: 'status-sync',
+  });
+  assert.equal(outcome.written, true, JSON.stringify(outcome));
+  const meta = await unpackTermPostingsMeta(wrapped.kvStore.get(TERM_POSTINGS_META_KEY).value);
+  assert.deepEqual(meta.docs.ids, index.docs.map((doc) => doc.id));
+  assert.deepEqual(
+    meta.docs.statuses,
+    index.docs.map((doc) => lessons.find((lesson) => lesson.id === doc.id).status),
+  );
+  assert.notDeepEqual(meta.docs.statuses, shuffled.map((lesson) => lesson.status),
+    'positional statuses would silently mislabel a reordered backfill');
+});
+
+test('MCP top=50 is clamped to 40 and every returned row keeps its top-k enrichment', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  resetTermPostingsShadowStats();
+  assert.equal(SEARCH_TOP_MAX, 40);
+  assert.equal(clampSearchTop(50), 40);
+  assert.equal(clampSearchTop(0), 1);
+  assert.equal(clampSearchTop(-9), 1);
+  assert.equal(clampSearchTop(undefined), 5);
+  assert.equal(clampSearchTop('not-a-number'), 5);
+
+  // 100 docs with 45 matching the query (three informative terms, each df 30/100 = the 30% ceiling;
+  // every matching doc carries 2 of 3 terms = 0.67 IDF coverage, passing the 0.55 floor). That is
+  // enough matches to see whether top=50 is clamped or returns 50 rows with an unenriched tail.
+  const pairTerms = [['alpha', 'bravo'], ['alpha', 'charlie'], ['bravo', 'charlie']];
+  const many = Array.from({ length: 100 }, (_, i) => {
+    const pair = i < 45 ? pairTerms[Math.floor(i / 15)] : [];
+    const body = pair.length ? `${pair.join(' ')} widget body ${i}` : `unrelated filler widget ${i}`;
+    return {
+      id: `bulk-${i}`, title: `bulk case ${i}`, domain: 'python',
+      status: 'published', tags: ['bulk'], path: `lessons/contrib/bulk-${i}.md`,
+      summary: body, problem: body, root_cause: 'filler cause', solution: 'filler fix',
+      content_md: body, updated: `2026-12-${String((i % 28) + 1).padStart(2, '0')}`,
+      created: '2026-12-01',
+    };
+  });
+  const d1 = createClosureD1({ lessons: many });
+  const { env } = makeClosureEnv(d1, 'on');
+  const refreshed = await refreshSearchIndex(env);
+  assert.equal(refreshed.refreshed, true, JSON.stringify(refreshed));
+  resetReadBurstMemo();
+  resetLessonsReadState();
+  d1.statements.length = 0;
+  const payload = await closureSearch(env, 'alpha bravo charlie', undefined, 50);
+  assert.equal(payload.source, 'worker-bm25');
+  assert.equal(payload.results.length, SEARCH_TOP_MAX,
+    'top=50 must clamp at the bounded enrichment window, not return unenriched tail rows');
+  const enriched = payload.results.filter((row) =>
+    row && typeof row.problem === 'string' && row.problem.length > 0);
+  assert.equal(enriched.length, SEARCH_TOP_MAX, 'every returned row must carry enriched problem text');
+  const topkStatements = d1.statements.filter(
+    (sql) => /FROM lessons/i.test(sql) && /WHERE\s+id\s+IN\s*\(/i.test(sql),
+  );
+  assert.ok(topkStatements.length >= 1);
+  assert.ok(topkStatements.every((sql) => /LIMIT\s+[1-9]\d*\b/i.test(sql)),
+    'top-k enrichment stays bounded');
 });
 
 test('a midway slot write failure leaves the active meta/slot readable', async () => {
