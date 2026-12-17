@@ -100,6 +100,78 @@ def _print_json_error(message: str) -> None:
     print(json.dumps({"error": message}, ensure_ascii=False))
 
 
+def _hook_result_from_doc(score, doc, query: str, min_level: str, min_rank: int) -> dict:
+    from misakanet.evidence import EVIDENCE_LEVELS, describe, normalize_evidence_level
+    from misakanet.search.engine import REPO, _get_preview
+
+    level = normalize_evidence_level(getattr(doc, "evidence_level", "") or "E0")
+    rank = EVIDENCE_LEVELS.index(level)
+    meets = rank >= min_rank
+    info = describe(level)
+    try:
+        rel_path = doc.filepath.relative_to(REPO).as_posix()
+    except (ValueError, AttributeError):
+        rel_path = doc.filepath.as_posix()
+    return {
+        "id": Path(rel_path).stem,
+        "title": getattr(doc, "title", ""),
+        "path": rel_path,
+        "domain": getattr(doc, "domain", ""),
+        "status": getattr(doc, "status", ""),
+        "tags": list(getattr(doc, "tags", []) or []),
+        "evidence_level": level,
+        "evidence_label": info["label"],
+        "evidence_how": info["how_to_achieve"],
+        "evidence_weight": info["weight"],
+        "min_evidence": min_level,
+        "meets_min_evidence": meets,
+        "auto_apply": bool(meets and level in ("E2", "E3", "E4")),
+        "score": round(float(score), 6),
+        "preview": _get_preview(getattr(doc, "content", ""), max_chars=240),
+    }
+
+
+def _run_hook_search(query, scoring_query, *, domain, min_evidence, top_k,
+                     status_filter, lang, tags_filter, no_fts, remote):
+    from misakanet.evidence import EVIDENCE_LEVELS
+    from misakanet.search import engine
+
+    min_level = engine._normalize_min_evidence(min_evidence)
+    min_rank = EVIDENCE_LEVELS.index(min_level)
+    t0 = time.perf_counter()
+    if not remote and engine.local_fts_enabled(no_fts):
+        engine.build_local_fts_index()
+        results = engine.search_local_fts(
+            scoring_query, domain=domain, min_evidence=min_level, top=top_k,
+            status=status_filter, language=lang, tags_filter=tags_filter or None,
+        )
+        payload = engine.build_hook_payload(
+            query, results, domain=domain, min_evidence=min_level,
+            backend="local-fts5", elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+        )
+        return payload
+
+    docs = _load_docs_anywhere(remote)
+    if domain:
+        docs = [d for d in docs if d.domain and d.domain.lower() == domain]
+    if lang:
+        docs = [d for d in docs if d.language == lang]
+    if status_filter:
+        docs = [d for d in docs if d.status and d.status.lower() == status_filter]
+    if tags_filter:
+        docs = [d for d in docs if d.tags and all(t.lower() in [x.lower() for x in d.tags] for t in tags_filter)]
+    ranked = _rank_docs(scoring_query, docs, titles_only=False, broad_only=False)
+    results = []
+    for score, doc in ranked[:max(int(top_k), 0)]:
+        if score < 0.1:
+            continue
+        results.append(_hook_result_from_doc(score, doc, query, min_level, min_rank))
+    return engine.build_hook_payload(
+        query, results, domain=domain, min_evidence=min_level,
+        backend="local-bm25", elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+
+
 def _scoring_query(query: str) -> str:
     """The string handed to the ranker (#1780).
 
@@ -257,14 +329,29 @@ def main():
         print(__doc__)
         sys.exit(1)
     json_output = "--json" in args
-    positional_args = [arg for arg in args if arg != "--json"]
-    if not positional_args or positional_args[0].startswith("--"):
+    value_flags = {"--top", "--lang", "--domain", "--status", "--tags", "--env", "--format",
+                   "--min-evidence", "--from-file", "--heal"}
+    query = None
+    skip_value = False
+    for _idx, _arg in enumerate(args):
+        if skip_value:
+            skip_value = False
+            continue
+        if _arg == "--json":
+            continue
+        if _arg in value_flags:
+            skip_value = True
+            continue
+        if _arg.startswith("--"):
+            continue
+        query = _arg
+        break
+    if not query:
         if json_output:
             _print_json_error("a search query is required")
         else:
             print(__doc__)
         sys.exit(1)
-    query = positional_args[0]
     # #1780: what the ranker scores (alias-expanded, switchable) vs what the user asked
     # (`query`, kept for display/highlighting/gap logs). See `_scoring_query`.
     scoring_query = _scoring_query(query)
@@ -286,7 +373,10 @@ def main():
     domain: Optional[str] = None
     status_filter: Optional[str] = None
     tags_filter: list[str] = []
-    search_args = positional_args[1:]
+    format_mode = "json" if json_output else "text"
+    min_evidence = "E2"
+    no_fts = False
+    search_args = [arg for arg in args if arg != query and arg != "--json"]
     for i, arg in enumerate(search_args):
         if arg == "--ref":
             mode = "ref"
@@ -343,6 +433,26 @@ def main():
             env_filter = arg.split("=", 1)[1].lower()
         elif arg == "--env" and i + 1 < len(search_args):
             env_filter = search_args[i + 1].lower()
+        elif arg.startswith("--format="):
+            format_mode = arg.split("=", 1)[1].strip().lower()
+        elif arg == "--format" and i + 1 < len(search_args):
+            format_mode = search_args[i + 1].strip().lower()
+        elif arg.startswith("--min-evidence="):
+            min_evidence = arg.split("=", 1)[1].strip()
+        elif arg == "--min-evidence" and i + 1 < len(search_args):
+            min_evidence = search_args[i + 1].strip()
+        elif arg == "--no-fts":
+            no_fts = True
+    if format_mode == "json":
+        json_output = True
+    if format_mode == "hook":
+        payload = _run_hook_search(
+            query, scoring_query, domain=domain, min_evidence=min_evidence, top_k=top_k,
+            status_filter=status_filter, lang=lang, tags_filter=tags_filter,
+            no_fts=no_fts, remote=remote,
+        )
+        print(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
+        return
     t0 = time.time()
     found_any = False
     # Result ids shown this run (for --feedback jsonl). Filenames only, no PII.
