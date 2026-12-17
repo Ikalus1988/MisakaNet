@@ -29,6 +29,8 @@ const {
   TERM_POSTINGS_BUCKET_COUNT,
   TERM_POSTINGS_META_KEY,
   TERM_POSTINGS_TABLE,
+  TERM_POSTINGS_FLAG,
+  termPostingsMode,
   termPostingsEnabled,
   termPostingsBucket,
   termPostingStorageKey,
@@ -1997,7 +1999,7 @@ function createD1TermPostingsStore(env) {
   };
 }
 
-async function searchLessonsWithTermPostings(env, opts = {}) {
+async function searchTermPostingsDetailed(env, opts = {}) {
   if (!termPostingsEnabled(env)) return null;
   try {
     const { query, floorQuery = null, domain = null, top = 5, statusFilter = null,
@@ -2011,7 +2013,9 @@ async function searchLessonsWithTermPostings(env, opts = {}) {
     const store = createD1TermPostingsStore(env);
     const loaded = await loadTermPostingsIndexFromStore(store, enTerms, cjkTerms);
     if (!loaded) return null;
-    let results = searchLessonsBM25(loaded.index, query, domain, top, floorQuery, statusFilter, lessonStatuses);
+    let results = searchLessonsBM25(
+      loaded.index, query, domain, top, floorQuery, statusFilter, lessonStatuses,
+    );
     const topKCount = results.length;
     if (Array.isArray(lessons) && lessons.length) results = enrichTopKHits(results, lessons);
     const metrics = {
@@ -2020,12 +2024,69 @@ async function searchLessonsWithTermPostings(env, opts = {}) {
       reads_search: (loaded.metrics.rows_read || 0) + topKCount,
     };
     debugLog(env, 2, "term postings search", metrics);
-    return results;
+    return { results, metrics };
   } catch (error) {
     debugLog(env, 2, "term postings unavailable, falling back", {
       error: String((error && error.message) || error),
     });
     return null;
+  }
+}
+
+async function searchLessonsWithTermPostings(env, opts = {}) {
+  const detailed = await searchTermPostingsDetailed(env, opts);
+  return detailed ? detailed.results : null;
+}
+
+function top5Parity(oldResults, newResults) {
+  const oldTop = (Array.isArray(oldResults) ? oldResults : []).slice(0, 5);
+  const newTop = (Array.isArray(newResults) ? newResults : []).slice(0, 5);
+  return JSON.stringify(oldTop) === JSON.stringify(newTop);
+}
+
+const TERM_POSTINGS_UPSERT_SQL =
+  `INSERT INTO ${TERM_POSTINGS_TABLE} (bucket, payload, version, sync_stamp, updated_at)
+   VALUES (?1, ?2, ?3, ?4, datetime('now'))
+   ON CONFLICT(bucket) DO UPDATE SET
+     payload = ?2, version = ?3, sync_stamp = ?4, updated_at = datetime('now')`;
+
+/**
+ * Best-effort sidecar write for the term postings index. Runs only when the switch is not off;
+ * the main BM25 index is already published before this is called, and every failure here is
+ * logged and returned as `{written:false}` — it must never turn a healthy index refresh into a
+ * failed one.
+ */
+async function writeTermPostingsSidecar(env, index) {
+  if (!termPostingsEnabled(env)) return { enabled: false, skipped: true };
+  try {
+    const d1 = d1Binding(env);
+    if (!d1) throw new Error("D1 binding unavailable for term postings");
+    const packed = await packTermPostings(index, { bucketCount: TERM_POSTINGS_BUCKET_COUNT });
+    const syncStamp = index.syncStamp || "";
+    for (const bucket of packed.buckets) {
+      await d1.prepare(TERM_POSTINGS_UPSERT_SQL)
+        .bind(bucket.bucket, bucket.text, TERM_POSTINGS_VERSION, syncStamp)
+        .run();
+    }
+    const metaWritten = await storePut(env, TERM_POSTINGS_META_KEY, packed.metaText, {
+      expirationTtl: BM25_INDEX_TTL_SECONDS,
+    });
+    if (!metaWritten) throw new Error("term postings meta write failed");
+    const outcome = {
+      enabled: true,
+      written: true,
+      buckets: packed.bucketCount,
+      bytes: packed.totalBytes,
+      metaBytes: packed.metaBytes,
+      syncStamp,
+    };
+    debugLog(env, 2, "term postings dual-write", outcome);
+    return outcome;
+  } catch (error) {
+    const message = String((error && error.message) || error);
+    debugLog(env, 1, "term postings dual-write failed", { error: message });
+    logInternal("term postings dual-write failed; main BM25 index unaffected", error);
+    return { enabled: true, written: false, error: message };
   }
 }
 
@@ -2926,6 +2987,7 @@ async function refreshSearchIndex(env) {
       await recordIndexHealth(env, failed);
       return failed;
     }
+    const termPostings = await writeTermPostingsSidecar(env, index);
     const published = { refreshed: true, docCount: index.docCount, corpusCount: lessons.length,
                         termCount: Object.keys(index.terms).length,
                         // Reported so the rich-text path can be verified from outside: a lean
@@ -2934,7 +2996,7 @@ async function refreshSearchIndex(env) {
                         // …and the same for the bigram channel: a cron line that says how many
                         // bigrams it just published is the evidence that CJK ranking is live.
                         textVersion: index.textVersion || 0,
-                        cjkChannel: cjkChannelShape(index), ...sizes };
+                        cjkChannel: cjkChannelShape(index), termPostings, ...sizes };
     await recordIndexHealth(env, published);
     return published;
   } catch (error) {
@@ -5263,6 +5325,12 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     // outside. Recording them costs three clock reads and rides the analytics point that
     // already exists; guessing which one it is has already cost one round.
     const phaseMs = { lessons: 0, index: 0, score: 0, semantic: 0 };
+    const shadowMode = termPostingsMode(env) === "shadow";
+    if (shadowMode) {
+      phaseMs.termPostingsBytes = 0;
+      phaseMs.termPostingsBuckets = 0;
+      phaseMs.top5Parity = null;
+    }
 
     // #3692: the query is the one thing that carries the caller's machine into our storage.
     // Today the raw text reached five places — `search_signals.query` (80 chars), `lesson_usage.query`
@@ -5334,17 +5402,43 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       // docs carry no status, so it comes from the records already loaded here.
       const scoreT0 = Date.now();
       const statuses = lessonStatusMap(lessons);
-      // Off by default (#6768). When on, read only the query's term buckets + light metadata
-      // and top-k enrich; any storage/table absence falls back to the whole-index scorer.
-      const termResults = termPostingsEnabled(env)
-        ? await searchLessonsWithTermPostings(env, {
-            query: scoringQuery, floorQuery: args.query, domain: args.domain,
-            top: args.top || 5, statusFilter: null, lessonStatuses: statuses, lessons,
-          })
-        : null;
-      results = Array.isArray(termResults)
-        ? termResults
-        : searchLessonsBM25(bm25Index, scoringQuery, args.domain, args.top || 5, args.query, null, statuses);
+      const legacySearch = () => searchLessonsBM25(
+        bm25Index, scoringQuery, args.domain, args.top || 5, args.query, null, statuses,
+      );
+      const termMode = termPostingsMode(env);
+      if (termMode === "shadow") {
+        const oldResults = legacySearch();
+        const detailed = await searchTermPostingsDetailed(env, {
+          query: scoringQuery, floorQuery: args.query, domain: args.domain,
+          top: args.top || 5, statusFilter: null, lessonStatuses: statuses, lessons,
+        });
+        if (detailed) {
+          phaseMs.termPostingsBytes = detailed.metrics.bytes_search;
+          phaseMs.termPostingsBuckets = detailed.metrics.buckets_read;
+          phaseMs.top5Parity = top5Parity(oldResults, detailed.results);
+        }
+        debugLog(env, 2, "term postings shadow", {
+          query: scoringQuery, available: !!detailed,
+          termPostingsBytes: phaseMs.termPostingsBytes,
+          termPostingsBuckets: phaseMs.termPostingsBuckets,
+          top5Parity: phaseMs.top5Parity,
+        });
+        results = oldResults;
+      } else if (termMode === "on") {
+        const detailed = await searchTermPostingsDetailed(env, {
+          query: scoringQuery, floorQuery: args.query, domain: args.domain,
+          top: args.top || 5, statusFilter: null, lessonStatuses: statuses, lessons,
+        });
+        if (detailed) {
+          phaseMs.termPostingsBytes = detailed.metrics.bytes_search;
+          phaseMs.termPostingsBuckets = detailed.metrics.buckets_read;
+          results = detailed.results;
+        } else {
+          results = legacySearch();
+        }
+      } else {
+        results = legacySearch();
+      }
       phaseMs.score = Date.now() - scoreT0;
       source = "worker-bm25";
       noteSearchBackend(env, "bm25");
@@ -5608,6 +5702,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
         identity: aura,
         trust_notice: TRUST_NOTICE,
         ...pluginVersionEnvelope,
+        ...(shadowMode ? { phaseMs } : {}),
       };
     }
     // #1779: the hit half of the same table. Exactly one of these two calls runs
@@ -5646,6 +5741,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     return { results, source, detail, kind, query: args.query, ...searchDegraded(source),
              identity: aura, trust_notice: TRUST_NOTICE,
              ...pluginVersionEnvelope,
+             ...(shadowMode ? { phaseMs } : {}),
              voice: results.length ? "lesson-found" : "failure-warning" };
   }
 
@@ -14272,9 +14368,14 @@ export {
   TERM_POSTINGS_BUCKET_COUNT,
   TERM_POSTINGS_META_KEY,
   TERM_POSTINGS_TABLE,
+  TERM_POSTINGS_FLAG,
+  termPostingsMode,
   termPostingsEnabled,
   createD1TermPostingsStore,
   searchLessonsWithTermPostings,
+  searchTermPostingsDetailed,
+  writeTermPostingsSidecar,
+  top5Parity,
   packTermPostings,
   unpackTermPostingsMeta,
   assembleTermPostingsIndex,

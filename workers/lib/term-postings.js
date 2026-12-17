@@ -6,10 +6,16 @@ export const TERM_POSTINGS_TABLE = "term_postings_buckets";
 export const TERM_POSTINGS_FLAG = "MISAKANET_TERM_POSTINGS";
 const OFF_VALUES = new Set(["0", "false", "off", "no", ""]);
 
-export function termPostingsEnabled(env) {
+export function termPostingsMode(env) {
   const raw = env && env[TERM_POSTINGS_FLAG];
-  if (raw === undefined || raw === null) return false;
-  return !OFF_VALUES.has(String(raw).trim().toLowerCase());
+  if (raw === undefined || raw === null) return "off";
+  const value = String(raw).trim().toLowerCase();
+  if (value === "shadow") return "shadow";
+  return OFF_VALUES.has(value) ? "off" : "on";
+}
+
+export function termPostingsEnabled(env) {
+  return termPostingsMode(env) !== "off";
 }
 
 export function utf8Bytes(text) {
