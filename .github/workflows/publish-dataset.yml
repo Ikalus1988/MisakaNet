@@ -171,18 +171,22 @@ jobs:
               -d "{\"domain\":\"$PUBLIC_HOST\",\"zoneId\":\"$ZONE\",\"enabled\":true}")
             echo "custom domain: HTTP $code $(head -c 300 /tmp/domain.json)"
           fi
-          # r2.dev is enabled as well, as a fallback URL that works before the certificate is issued.
-          curl -sS -o /tmp/managed.json -X PUT \
+          # r2.dev is Cloudflare's development-only public host (rate-limited, no cache control).
+          # The custom domain is production, so make sure the managed r2.dev endpoint stays off:
+          # otherwise an older workflow run or dashboard toggle can silently expose it again.
+          code=$(curl -sS -o /tmp/managed.json -w '%{http_code}' -X PUT \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
             "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/r2/buckets/$BUCKET/domains/managed" \
-            -d '{"enabled":true}' || true
-          FALLBACK=$(python3 -c "import json;print(json.load(open('/tmp/managed.json')).get('result',{}).get('domain',''))" 2>/dev/null || true)
-          echo "fallback=$FALLBACK" >> "$GITHUB_OUTPUT"
+            -d '{"enabled":false}')
+          if [ "$code" = "200" ]; then
+            echo "r2.dev managed domain disabled"
+          else
+            echo "::warning::could not disable r2.dev managed domain (HTTP $code): $(head -c 300 /tmp/managed.json)"
+          fi
 
       - name: Verify the published bytes
         env:
           VERSION: ${{ steps.bundle.outputs.version }}
-          FALLBACK: ${{ steps.host.outputs.fallback }}
         run: |
           set -euo pipefail
           # A custom domain attached seconds ago is not serving yet — measured 2026-10-27: the first
@@ -203,12 +207,8 @@ jobs:
           }
           BASE="https://$PUBLIC_HOST"
           if ! fetch_manifest "$BASE"; then
-            if [ -n "$FALLBACK" ] && fetch_manifest "https://$FALLBACK"; then
-              BASE="https://$FALLBACK"
-            else
-              echo "::error::neither $PUBLIC_HOST nor the r2.dev host served the manifest after ~3 minutes"
-              exit 1
-            fi
+            echo "::error::$PUBLIC_HOST did not serve the manifest after ~3 minutes"
+            exit 1
           fi
           python3 - <<'PY'
           import hashlib, json
