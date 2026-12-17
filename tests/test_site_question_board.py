@@ -10,8 +10,8 @@ The answer is a public list of GitHub issues, so the risks are the ordinary ones
   asked to hold in their head, and `tests/test_site_request_fanout.py` keeps it under 14. One
   endpoint, one fetch, no fallback;
 * **a row quoting something the endpoint does not publish** — the endpoint's own contract is
-  `public-issues-only`, and the question body, the maintainer's answer and the reporter are not
-  in the payload at all. A row may read four fields and no more;
+  `public-issues-and-pending-d1`, and the maintainer's answer and the reporter are not in the
+  payload at all. A row may read four fields and no more;
 * **a failure drawn as an empty board** — an unavailable board answers 502 with
   `total_pending: 0`, so an empty state decided *before* the availability check turns "we could
   not ask" into "nothing is waiting", which is a claim the request never made;

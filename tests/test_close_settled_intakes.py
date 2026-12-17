@@ -232,7 +232,7 @@ def test_a_stale_needs_answer_does_not_block_an_answered_issue():
 # ── stale questions: closed so the open list means live work, not because they were rejected ──
 #
 # The 2026-12-09 hand sweep closed 29 of these. A rule is what stops the pile refilling: the
-# 30-day boundary promotes ~10 questions a week, so without one the same tidy-up is done again next
+# 7-day boundary promotes ~10 questions a week, so without one the same tidy-up is done again next
 # month and owned by nobody. The safety argument is #6504 — the digest renders from the D1 `pending`
 # rows, so a closed question keeps its row in #2284 until it is answered.
 
@@ -503,7 +503,7 @@ def test_the_digest_delegates_to_this_script_instead_of_its_own_clock():
     """Two closers with two clocks disagreed (and one crashed). There is one mechanism now."""
     workflow = (REPO / ".github" / "workflows" / "intake-salvage-digest.yml").read_text(encoding="utf-8")
     assert "datetime.now() - timedelta" not in workflow, (
-        "the digest grew its own close-after-30-days step again — that one compared a naive "
+        "the digest grew its own close-after-window step again — that one compared a naive "
         "`datetime.now()` with an aware `createdAt` and crashed on every run for months")
     assert "gh issue close" not in workflow, (
         "closing belongs to close_settled_intakes.py, which carries the guard list and the marker")
@@ -610,10 +610,10 @@ def test_the_earlier_label_wins_and_names_its_own_rule():
         "the row must be counted once, under the clock that matured first")
 
 
-def test_a_later_needs_info_label_does_not_hold_an_expired_salvage_row_open():
-    result = csi.plan([dual(22, 5, 31.5)], now=NOW)
-    assert [r["number"] for r in result["close"].get("salvage_expired", [])] == [22]
-    assert "needs_info_expired" not in result["close"]
+def test_a_needs_info_promise_is_not_truncated_by_the_shorter_salvage_window():
+    result = csi.plan([dual(22, csi.NEEDS_INFO_LABEL_DAYS - 1, 31.5)], now=NOW)
+    assert result["total"] == 0
+    assert "salvage_expired" not in result["close"] and "needs_info_expired" not in result["close"]
 
 
 def test_neither_window_due_keeps_the_row_and_it_does_not_fall_through():

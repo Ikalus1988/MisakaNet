@@ -158,7 +158,7 @@ def label_unconvertible(skipped_numbers: dict[str, list[int]], *, runner=None,
     This is the half that was missing: the batch said "105 missing Root Cause" in a log line every
     two hours and the queue kept the issues open forever, because a verdict that is only printed is
     not a state. Labelling is idempotent (`--add-label` on a labelled issue is a no-op), writes no
-    comment (a hundred comments is noise, and the closing comment 30 days later explains itself),
+    comment (a hundred comments is noise, and the closing comment 7 days later explains itself),
     and starts the clock that `close_settled_intakes.salvage_expired` reads.
 
     Two labels, because they answer two different readers: `auto-rejected` puts the issue on the
@@ -189,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="page size for the gh call; a full page is refused as possible truncation")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--label-unconvertible", action="store_true",
-                    help="label every structural skip `needs-salvage` so the 30-day window "
+                    help="label every structural skip `needs-salvage` so the 7-day window "
                          "(`close_settled_intakes.salvage_expired`) starts; no comments")
     args = ap.parse_args(argv)
 
@@ -200,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
     skips: collections.Counter = collections.Counter()
     #: reason → issue numbers, so a verdict the machine reached can be *recorded* instead of being
     #: printed once and forgotten. The label is the state (`needs-salvage`), and its clock is what
-    #: closes the issue 30 days later if nobody fixes the shape.
+    #: closes the issue 7 days later if nobody fixes the shape.
     skipped_numbers: dict[str, list[int]] = collections.defaultdict(list)
 
     for issue in issues:

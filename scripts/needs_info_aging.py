@@ -134,7 +134,7 @@ class Aged:
 class Summary:
     total_open: int                   # every open `needs-info` issue the API returned
     analysed: int                     # how many had their timeline read
-    at_least: dict                    # {30: n, 45: n, 60: n}, cumulative
+    at_least: dict                    # {14: n, 30: n, 60: n}, cumulative
     replied: int                      # among `analysed`
     unlabeled: int                    # among `analysed`: no `labeled` event found
     oldest_days: int | None = None    # the oldest applied label among `analysed`

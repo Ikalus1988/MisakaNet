@@ -6638,7 +6638,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       // PRD ⑤ §9: persist the question row — durable state + answer delivery
       // (best-effort: recordQuestion/recordDigestQuestion swallow D1 errors; the issue or comment
       // is already created, so a D1 miss never fails the intake).
-      if (kind === "question" && d1Binding(env)) {
+      if (kind === "question" && attention.file && d1Binding(env)) {
         if (filed.commentId) {
           await recordDigestQuestion(env, {
             digestIssue: filed.digestNumber,
@@ -9501,8 +9501,9 @@ async function handleUnsolvedMap(env) {
 // WHAT THE BOARD IS, AND WHAT IT REFUSES TO BE
 // --------------------------------------------
 // * **Population = D1.** `questions` + `digest_questions` `pending` rows are the source of truth — a
-//   row survives a closed issue, which is why the digest moved onto D1 (#6504). GitHub decides only
-//   what can be *shown*: a closed issue is not a link a reader can act on.
+//   row survives a closed issue, which is why the digest moved onto D1 (#6504). Closed pending issue
+//   rows stay visible from their D1 pending text/url (owner accepted 2026-12-17), so draining open
+//   GitHub issues does not empty the board.
 // * **Every pending row is accounted for.** `total_pending == displayed + hidden_merged +
 //   hidden_closed + withheld_redacted`, and each of those is a named reason rather than a subtraction
 //   that silently swallowed a question.
@@ -9520,11 +9521,11 @@ async function handleUnsolvedMap(env) {
 //   `scripts/question_autopilot.py`. A body that cannot be parsed contributes nothing and its
 //   questions stay singletons in the tail — the failure mode must be "one row short of a cluster",
 //   never "a question disappeared".
-// * **Privacy is a whitelist, not a filter.** An issue row carries the **public GitHub issue title**;
-//   a digest row the first line of the **already-public** comment. D1 `problem` text is never read for
-//   an issue row and never returned, so this endpoint cannot republish a body the linked issue does
-//   not already show. A secret-shaped title is withheld (and counted), not rewritten: a row whose text
-//   had to be repaired is a row nobody can recognise.
+// * **Privacy is a whitelist, not a filter.** An open issue row carries the **public GitHub issue
+//   title**; a closed pending issue row and a digest row carry only the cleaned first line of their
+//   already-public submitted problem/comment, after the secret check. A secret-shaped first line is
+//   withheld (and counted), not rewritten: a row whose text had to be repaired is a row nobody can
+//   recognise.
 //
 // The token never reaches a log line, a response or a cache value: every error here carries a *code*
 // (`github_auth`, `github_http`, `d1_read`, …) and the token only ever goes into a request header.
@@ -9564,6 +9565,9 @@ const QUESTION_BOARD_BOUNTY_PAGES = 1;
 // which were closed by hand. Without it the split was 2/62 instead of the measured 35/29 — the same
 // total, described wrongly.
 const QUESTION_BOARD_DUPLICATE_PAGES = 2;
+// `!attention.file` intakes are auto-closed on arrival with `auto-attention-gate`; they may still
+// have an older D1 `pending` row, and must not resurface on the public board from D1.
+const QUESTION_BOARD_ATTENTION_PAGES = 1;
 const QUESTION_BOARD_PAGE_SIZE = 100;
 const QUESTION_BOARD_TEXT_MAX = 160;
 const QUESTION_BOARD_GITHUB_TIMEOUT_MS = 6000;
@@ -9730,7 +9734,7 @@ function stripQuestionBoardScore(row) {
  */
 function buildQuestionBoard({
   pendingIssues = [], digestRows = [], openIssues = [], bountyIssues = [],
-  closedDuplicateIssues = [], now = new Date(), truncated = false,
+  closedDuplicateIssues = [], attentionIssues = [], now = new Date(), truncated = false,
 } = {}) {
   const nowMs = now instanceof Date ? now.getTime() : Number(now);
   const pending = new Map();
@@ -9754,18 +9758,19 @@ function buildQuestionBoard({
   }
 
   const { clusters, unparsed } = parseBountyClusters(bountyIssues);
-  const memberOf = new Map();
-  for (const cluster of clusters) {
-    for (const member of cluster.members) if (!memberOf.has(member)) memberOf.set(member, cluster.anchor);
-  }
 
   // A closed `duplicate` issue is the consolidation pass's own statement that it merged this question
-  // into an anchor (it sets the label immediately before `state=closed`). That is the evidence for
-  // "merged"; everything else closed is "closed by hand / answered". Both are counted, never dropped.
-  const mergedEvidence = new Set(memberOf.keys());
+  // into an anchor (it sets the label immediately before `state=closed`). A closed pending row that
+  // was merely closed by a window is not merged: it stays visible through its D1 pending row.
+  const mergedEvidence = new Set();
   for (const issue of Array.isArray(closedDuplicateIssues) ? closedDuplicateIssues : []) {
     const number = Number(issue && issue.number);
     if (Number.isInteger(number) && number > 0) mergedEvidence.add(number);
+  }
+  const attentionNumbers = new Set();
+  for (const issue of Array.isArray(attentionIssues) ? attentionIssues : []) {
+    const number = Number(issue && issue.number);
+    if (Number.isInteger(number) && number > 0) attentionNumbers.add(number);
   }
   const hiddenMergedNumbers = new Set();
   let hiddenClosed = 0;
@@ -9773,6 +9778,8 @@ function buildQuestionBoard({
     if (openBy.has(number)) continue;
     if (mergedEvidence.has(number)) {
       hiddenMergedNumbers.add(number);
+    } else if (attentionNumbers.has(number)) {
+      hiddenClosed += 1;
     } else {
       const meta = pending.get(number);
       if (!meta.problem || !meta.issueUrl) hiddenClosed += 1;
@@ -9783,7 +9790,7 @@ function buildQuestionBoard({
   let withheld = 0;
   const withheldNumbers = new Set();
   const rowForIssue = (number) => {
-    if (hiddenMergedNumbers.has(number)) return null;
+    if (hiddenMergedNumbers.has(number) || attentionNumbers.has(number)) return null;
     const issue = openBy.get(number);
     const meta = pending.get(number);
     let rawTitle;
@@ -9822,7 +9829,7 @@ function buildQuestionBoard({
 
   // ── hot: clusters that are still a cluster ────────────────────────────────────────────────
   const isRenderablePending = (number) => {
-    if (hiddenMergedNumbers.has(number)) return false;
+    if (hiddenMergedNumbers.has(number) || attentionNumbers.has(number)) return false;
     if (openBy.has(number)) return true;
     const meta = pending.get(number);
     return Boolean(meta && meta.problem && meta.issueUrl);
@@ -9876,7 +9883,7 @@ function buildQuestionBoard({
   const tailCandidates = [];
   const unclusteredRows = [];   // every row the tail *considered* — the new slot's fallback pool
   for (const number of pending.keys()) {
-    if (claimed.has(number) || hiddenMergedNumbers.has(number)) continue;
+    if (claimed.has(number) || hiddenMergedNumbers.has(number) || attentionNumbers.has(number)) continue;
     const row = rowForIssue(number);
     if (!row) continue;
     const waiting = Math.min(1, questionBoardDaysSince(row.first_seen, nowMs) / QUESTION_BOARD_TAIL_WAIT_DAYS);
@@ -10039,11 +10046,15 @@ async function readQuestionBoardGithub(env) {
     const bounties = await fetchQuestionBoardIssuePages("bounty", QUESTION_BOARD_BOUNTY_PAGES, credential);
     const duplicates = await fetchQuestionBoardIssuePages("duplicate", QUESTION_BOARD_DUPLICATE_PAGES,
       credential, "closed");
+    const attention = await fetchQuestionBoardIssuePages("auto-attention-gate",
+      QUESTION_BOARD_ATTENTION_PAGES, credential, "closed");
     return {
       openIssues: questions.issues,
       bountyIssues: bounties.issues,
       closedDuplicateIssues: duplicates.issues,
-      truncated: questions.truncated || bounties.truncated || duplicates.truncated,
+      attentionIssues: attention.issues,
+      truncated: questions.truncated || bounties.truncated || duplicates.truncated
+        || attention.truncated,
     };
   };
   if (token) {
@@ -10096,6 +10107,7 @@ async function buildQuestionBoardLive(env, now) {
     openIssues: github.openIssues,
     bountyIssues: github.bountyIssues,
     closedDuplicateIssues: github.closedDuplicateIssues,
+    attentionIssues: github.attentionIssues,
     now,
     truncated: github.truncated,
   });
@@ -10157,7 +10169,7 @@ function questionBoardUnavailable(reason) {
     new_questions: [],
     tail: [],
     meta: {
-      privacy: "public-issues-only", raw_query: false, truncated: false,
+      privacy: "public-issues-and-pending-d1", raw_query: false, truncated: false,
       cache: "none", stale: false, github: "none",
     },
   }, 502);

@@ -41,7 +41,7 @@ The four rules, and why each has no judgement left in it
 
    **Precedent:** on 2026-12-09 this was done by hand for **29** issues (the same criterion, the
    same closing comment now in `RULES`). Automating it is what keeps that number from
-   re-accumulating at ~10 issues a week — and without a rule, the 30-day boundary refills the pile
+   re-accumulating at ~10 issues a week — and without a rule, the 7-day boundary refills the pile
    every day while nobody owns the closing, which is the definition of a three-way-neglected backlog.
 
    This rule is *not* the `needs-info` timeout that was removed before merge (below): that one keyed
@@ -115,6 +115,7 @@ NEVER_CLOSE = frozenset({
 #: `author_association` values that mean "this account can write to the repository". Anything else
 #: (CONTRIBUTOR, NONE, FIRST_TIME_CONTRIBUTOR) is a bystander answering another person's question.
 PRIVILEGED_ASSOCIATIONS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
+ASK_MARKERS = ("<!-- needs-root-cause -->", "<!-- misakanet-intake-triage -->")
 
 #: Marks the comment this script leaves, so a second run of `--apply` does not stack comments.
 MARKER = "<!-- close-settled-intakes -->"
@@ -256,40 +257,27 @@ def labels_of(issue: dict) -> set[str]:
 
 
 def _earliest_matured_window(issue: dict, labels: set[str]) -> str | None:
-    """The window rule that matured first, or None.
+    """The window rule that matured, or None.
 
-    Both windows mean the same thing — "nobody came back" — and measure it the same way (their window
-    from the label, no non-bot comment after it). An issue carrying **both** labels therefore has
-    two exits, and the one that answers is the one whose label is older: that is when this issue
-    first became somebody else's turn, and closing it on the later label would keep it on the open
-    list purely because our own automation wrote a second label.
-
-    Measured 2026-12-12: `rule_for` returned on the `needs-salvage` branch first, so **136 of 136**
-    open `needs-info` issues (all of them also `needs-salvage`, added by the conversion path) were
-    unreachable by the clock `docs/maintainer/intake-triage.md` promises — 87 of them had been
-    waiting on the reporter since 11-12 and would have sat until the salvage window on 2027-01-08.
-    The two closures that looked like proof the needs-info clock worked (#4550, #4637, closed
-    2026-12-11) were `salvage_expired`: their `needs-info` labels were 11-21, twenty days old.
+    A `needs-info` issue keeps its full 14-day promise even though it also carries `needs-salvage`
+    (whose standalone window is 7 days): closing it on day 8 as "not salvaged" would truncate the
+    14-day window the receipt promised the reporter. Once a human has answered the `needs-info` ask
+    (`_needs_info_touched is True`), the salvage clock is no longer blocked by that promise.
     """
-    matured: list[tuple[float, str]] = []
-    if labels & {SALVAGE_LABEL}:
+    info_present = NEEDS_INFO_LABEL in labels
+    info_age = issue.get("_needs_info_label_age_days")
+    info_touched = issue.get("_needs_info_touched")
+    info_matured = (info_present and isinstance(info_age, (int, float))
+                    and info_age > NEEDS_INFO_LABEL_DAYS and info_touched is False)
+    if info_matured:
+        return "needs_info_expired"
+    salvage_allowed = not info_present or info_touched is True
+    if salvage_allowed and labels & {SALVAGE_LABEL}:
         age = issue.get("_salvage_label_age_days")
         if isinstance(age, (int, float)) and age > SALVAGE_LABEL_DAYS \
                 and issue.get("_salvage_touched") is False:
-            matured.append((age, "salvage_expired"))
-    if NEEDS_INFO_LABEL in labels:
-        age = issue.get("_needs_info_label_age_days")
-        # Same condition as the salvage window, and for the same reason: the comment promises the ask
-        # went unanswered, so a reply after the label means it is no longer stale.
-        if isinstance(age, (int, float)) and age > NEEDS_INFO_LABEL_DAYS \
-                and issue.get("_needs_info_touched") is False:
-            matured.append((age, "needs_info_expired"))
-    if not matured:
-        return None
-    # A larger age is an older label, i.e. the clock that matured first. The name is the tie-break
-    # so two stamps from the same second still pick one rule deterministically.
-    matured.sort(key=lambda row: (-row[0], row[1]))
-    return matured[0][1]
+            return "salvage_expired"
+    return None
 
 
 def rule_for(issue: dict, *, now: datetime) -> str | None:
@@ -662,6 +650,11 @@ def touched_since(issue: dict, applied: datetime, *, reader=None) -> bool | None
     for row in comments:
         if _is_bot((row.get("user") or {}).get("login")):
             continue
+        body = str(row.get("body") or "")
+        if any(marker in body for marker in ASK_MARKERS):
+            continue
+        if str(row.get("author_association") or "").upper() in PRIVILEGED_ASSOCIATIONS:
+            continue
         when = _parse(row.get("created_at"))
         if when is None:
             return None
@@ -779,7 +772,7 @@ def split_stale(result: dict, *, max_stale: int = DEFAULT_MAX_STALE,
         return result
     # Reading is the expensive half and it used to be unbounded: `max_stale` limited how many were
     # *closed*, not how many threads were read, and each thread is up to 5 API calls. At 10x the
-    # current intake (≈400/day) the 30-day window holds ≈6,000 candidates ≈ 12,000 requests against
+    # current intake (≈400/day) the 7-day window holds ≈1,400 candidates ≈ 12,000 requests against
     # a token budget of 1,000/hour — the run would hit 403 halfway, every remaining read would fail,
     # and the script would report "0 closable, 0 failed" while the workflow stayed green. So the
     # candidate list is now read oldest-first and capped, and the rest is reported as unread.

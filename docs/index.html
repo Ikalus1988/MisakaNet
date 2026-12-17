@@ -4028,7 +4028,8 @@ function questionBoardMeta(item) {
 // `url` (the issue), `count` (how often it was asked) and `first_seen` (when it first showed up).
 // The payload also carries `last_seen`, `kind` and `bounty`; this board shows none of them, and
 // the question body, the answer and the reporter are not in the payload at all — the endpoint's
-// own privacy contract is `public-issues-only`.
+// own privacy contract is `public-issues-and-pending-d1` (open issues use GitHub titles;
+// closed pending rows use the cleaned first line of their submitted D1 text).
 function questionBoardRow(item) {
   return `<li class="question-board-item">
       <a class="question-board-link" href="${safeHref(item.url)}" target="_blank" rel="noopener">${escapeHTML(item.title)}</a>

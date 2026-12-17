@@ -312,7 +312,7 @@ function boardPayload(overrides) {
     tail: Array.from({ length: 20 }, (_, i) => boardRow('t' + i, 'Tail question ' + i, 1, '2026-10-01')),
     new_questions: [boardRow('n1', 'Brand new question', 1, '2026-12-15'),
                     boardRow('n2', 'Another brand new question', 1, '2026-12-15')],
-    meta: { privacy: 'public-issues-only', raw_query: false, cache: 'hit', stale: false },
+    meta: { privacy: 'public-issues-and-pending-d1', raw_query: false, cache: 'hit', stale: false },
   }, overrides || {});
 }
 
