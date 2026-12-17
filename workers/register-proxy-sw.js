@@ -2194,18 +2194,17 @@ async function termPostingsHealthReport(env, index, refresh) {
   if (metaText) {
     try { meta = JSON.parse(metaText); } catch { meta = null; }
   }
+  const refreshTermPostings = refresh && refresh.termPostings && refresh.termPostings.enabled
+    ? refresh.termPostings : null;
   const lastDualWrite = (healthRecord && healthRecord.lastDualWrite)
-    || (refresh && refresh.termPostings)
+    || refreshTermPostings
     || null;
   return {
     mode,
-    buckets: Number(meta && meta.bucketCount)
-      || Number(lastDualWrite && lastDualWrite.buckets)
-      || 0,
-    syncStamp: (meta && meta.syncStamp)
-      || (lastDualWrite && lastDualWrite.syncStamp)
-      || (index && index.syncStamp)
-      || "",
+    buckets: meta ? (Number(meta.bucketCount) || 0) : 0,
+    // No published meta means the buckets for this index were never built: do not mask that
+    // with the main BM25 index's syncStamp (the caller reads this to tell "not built yet").
+    syncStamp: meta ? (meta.syncStamp != null ? meta.syncStamp : "") : null,
     lastDualWrite,
     shadowSummary: termPostingsShadowSummary(),
   };
@@ -3130,10 +3129,31 @@ async function refreshSearchIndex(env) {
       if (Number.isFinite(age) && age < BM25_INDEX_MAX_AGE_MS &&
           existing.docCount === lessons.length && !modeChanged && !textChanged &&
           !paramsChanged && !corpusChanged) {
+        let termPostings = null;
+        if (termPostingsMode(env) !== "off") {
+          // The main index can be fresh for up to 20h while switching from off to shadow/on (or
+          // after a failed sidecar write). Check the published term meta against this index and
+          // backfill the sidecar without rebuilding the main BM25 index.
+          const termMetaText = await storeGet(env, TERM_POSTINGS_META_KEY, "text").catch(() => null);
+          let termMeta = null;
+          if (termMetaText) {
+            try { termMeta = JSON.parse(termMetaText); } catch { termMeta = null; }
+          }
+          const expectedStamp = termPostingsBuildStamp(existing, syncStamp);
+          const termMetaCurrent = Boolean(termMeta)
+            && Number(termMeta.version) === TERM_POSTINGS_VERSION
+            && Number(termMeta.bucketCount) === TERM_POSTINGS_BUCKET_COUNT
+            && Number(termMeta.docCount) === Number(existing.docCount)
+            && String(termMeta.syncStamp != null ? termMeta.syncStamp : "") === String(expectedStamp);
+          if (!termMetaCurrent) {
+            termPostings = await writeTermPostingsSidecar(env, existing, { lessons });
+          }
+        }
         const fresh = { refreshed: false, reason: "fresh", docCount: existing.docCount,
                         corpusCount: lessons.length, textMode: existing.textMode || "lean",
                         textVersion: existing.textVersion || 0,
                         cjkChannel: cjkChannelShape(existing),
+                        ...(termPostings ? { termPostings } : {}),
                         ...existingRecord.meta };
         await recordIndexHealth(env, fresh);
         return fresh;
@@ -5024,6 +5044,9 @@ async function deliverAnswerNoticesImpl(env) {
 //                         `double2 > 0` over new intakes is what decides whether a submit-side gate
 //                         is worth building (see the note on `measureIntakeCoverage`)
 //   double3 miss_flag     1 = no_match / lesson miss / intake dedup, 0 otherwise
+//   double4..7           search phase ms (lessons/index/score/semantic), 0 when not run
+//   double8..10          term-postings telemetry: bytes/search, buckets read, top5Parity
+//                        encoded 1=match, 0=mismatch, -1=unknown/not-run (search only)
 //
 // The raw query is deliberately absent. SHA-256 is one-way and stable across deploys, so the
 // dataset can still group "the same query missed again" without ever storing the words — the
@@ -5086,13 +5109,19 @@ async function recordSearchAnalytics(env, { query, resultCount, noMatch, latency
   if (!queryHash) return false;
   // double1 total, double2 results, double3 miss flag, then the four phases that the outside
   // cannot separate: the memoised corpus read, the KV BM25 index, scoring, and the semantic
-  // fallback (0 when it did not run). Read them with `scripts/ae_query.py`.
+  // fallback (0 when it did not run). double8..10 carry term-postings observability:
+  // bytes/search, buckets read, and top5Parity encoded 1=match, 0=mismatch, -1=unknown/not-run.
   const phases = phaseMs || {};
+  const parity = phases.top5Parity === true ? 1
+    : phases.top5Parity === false ? 0 : -1;
   return writeAnalyticsPoint(
     env,
     [AE_SEARCH, bucket, queryHash, noMatch ? "miss" : "hit", "", ""],
     [latencyMs, resultCount, noMatch ? 1 : 0,
-     phases.lessons || 0, phases.index || 0, phases.score || 0, phases.semantic || 0],
+     phases.lessons || 0, phases.index || 0, phases.score || 0, phases.semantic || 0,
+     Number(phases.termPostingsBytes) || 0,
+     Number(phases.termPostingsBuckets) || 0,
+     parity],
   );
 }
 
@@ -5976,7 +6005,6 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
         identity: aura,
         trust_notice: TRUST_NOTICE,
         ...pluginVersionEnvelope,
-        ...(shadowMode ? { phaseMs } : {}),
       };
     }
     // #1779: the hit half of the same table. Exactly one of these two calls runs
@@ -6015,7 +6043,6 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     return { results, source, detail, kind, query: args.query, ...searchDegraded(source),
              identity: aura, trust_notice: TRUST_NOTICE,
              ...pluginVersionEnvelope,
-             ...(shadowMode ? { phaseMs } : {}),
              voice: results.length ? "lesson-found" : "failure-warning" };
   }
 
@@ -9858,8 +9885,12 @@ async function handleUnsolvedMap(env) {
 // --------------------------------------------
 // * **Population = D1.** `questions` + `digest_questions` `pending` rows are the source of truth — a
 //   row survives a closed issue, which is why the digest moved onto D1 (#6504). Closed pending issue
-//   rows stay visible from their D1 pending text/url (owner accepted 2026-12-17), so draining open
-//   GitHub issues does not empty the board.
+//   rows stay visible from their D1 pending text/url ONLY when GitHub proves an automated window
+//   close (`closed_by` bot + no excluded label), preserving the owner-accepted #6784 behaviour while
+//   draining open GitHub issues does not empty the board. Manually closed rows (e.g. #6499-style
+//   withdrawal/junk requests) and rows whose close metadata is missing/unverified are fail-closed and
+//   counted in `hidden_closed`. Tradeoff: the 2026-12-09 hand-run window sweep used the owner account
+//   and is indistinguishable from a manual close, so those old rows are hidden too.
 // * **Every pending row is accounted for.** `total_pending == displayed + hidden_merged +
 //   hidden_closed + withheld_redacted`, and each of those is a named reason rather than a subtraction
 //   that silently swallowed a question.
@@ -9895,10 +9926,13 @@ async function handleUnsolvedMap(env) {
 // escape hatch the next shape change needs.
 // Bump **both** keys together: invalidating the fresh copy while the 7-day stale copy still holds the
 // old shape is a fallback that silently serves a payload the current code no longer produces.
-const QUESTION_BOARD_CACHE_KEY = "question_board:v3";
-const QUESTION_BOARD_LAST_KEY = "question_board:last:v3";
-// A rebuild costs up to eight GitHub requests (question 4 + duplicate 2 + bounty 1 + attention 1). Without this key, a burst of homepage loads during an outage
-// would each pay them — the cache is empty precisely when the traffic arrives.
+const QUESTION_BOARD_CACHE_KEY = "question_board:v4";
+const QUESTION_BOARD_LAST_KEY = "question_board:last:v4";
+// A rebuild costs up to thirteen GitHub requests (open question 4 + closed question 5 + duplicate 2
+// + bounty 1 + attention 1). A failed/truncated closed-question lookup does not fail the whole board:
+// unverified closed rows are hidden fail-closed and the board is marked degraded. Without this key,
+// a burst of homepage loads during an outage would each pay them — the cache is empty precisely when
+// the traffic arrives.
 const QUESTION_BOARD_FAIL_KEY = "question_board:fail:v1";
 const QUESTION_BOARD_CACHE_TTL_SECONDS = 900;
 const QUESTION_BOARD_LAST_TTL_SECONDS = 7 * 86_400;
@@ -9924,6 +9958,15 @@ const QUESTION_BOARD_DUPLICATE_PAGES = 2;
 // `!attention.file` intakes are auto-closed on arrival with `auto-attention-gate`; they may still
 // have an older D1 `pending` row, and must not resurface on the public board from D1.
 const QUESTION_BOARD_ATTENTION_PAGES = 1;
+// Closed question issues whose `closed_by`/labels decide whether a closed D1 pending row was
+// closed by an automated window (keep the #6784 D1-render behaviour) or by a human (hide it,
+// e.g. withdrawal/junk closures like #6499). Measured 438 closed question issues on 2026-12-18,
+// so five pages of 100 covers the population; hitting the cap is fail-closed for unverified rows.
+const QUESTION_BOARD_CLOSED_QUESTION_PAGES = 5;
+const QUESTION_BOARD_EXCLUDED_CLOSED_LABELS = new Set([
+  "duplicate", "auto-attention-gate", "answered", "auto-rejected", "not-a-lesson",
+  "invalid", "spam", "wontfix",
+]);
 const QUESTION_BOARD_PAGE_SIZE = 100;
 const QUESTION_BOARD_TEXT_MAX = 160;
 const QUESTION_BOARD_GITHUB_TIMEOUT_MS = 6000;
@@ -10081,6 +10124,41 @@ function stripQuestionBoardScore(row) {
   return out;
 }
 
+function questionBoardClosedLabels(issue) {
+  const out = new Set();
+  for (const label of Array.isArray(issue && issue.labels) ? issue.labels : []) {
+    const name = typeof label === "string" ? label : label && label.name;
+    if (name) out.add(String(name).toLowerCase());
+  }
+  return out;
+}
+
+/**
+ * Was this closed issue closed by an automated workflow (the 7d/14d window closers run under
+ * `github-actions[bot]`)? Human closes (`Ikalus1988`), missing/unreadable `closed_by`, and excluded
+ * labels are fail-closed: the public board hides them. Hand-run window sweeps by the owner are
+ * indistinguishable from manual closes and therefore hidden too — that is the deliberate tradeoff.
+ */
+function questionBoardClosedByAutomation(issue) {
+  if (!issue) return false;
+  const closedBy = issue.closed_by || issue.closedBy || null;
+  if (!closedBy) return false;
+  if (typeof closedBy === "object" && String(closedBy.type || "").toLowerCase() === "bot") {
+    return true;
+  }
+  const login = typeof closedBy === "string" ? closedBy : String(closedBy.login || "");
+  return login === "github-actions[bot]";
+}
+
+function questionBoardClosedRowIsSystemWindow(issue) {
+  if (!issue || !questionBoardClosedByAutomation(issue)) return false;
+  const labels = questionBoardClosedLabels(issue);
+  for (const label of QUESTION_BOARD_EXCLUDED_CLOSED_LABELS) {
+    if (labels.has(label)) return false;
+  }
+  return true;
+}
+
 /**
  * The board, from data in hand. Pure: no clock of its own, no network, no `env`.
  *
@@ -10090,7 +10168,8 @@ function stripQuestionBoardScore(row) {
  */
 function buildQuestionBoard({
   pendingIssues = [], digestRows = [], openIssues = [], bountyIssues = [],
-  closedDuplicateIssues = [], attentionIssues = [], now = new Date(), truncated = false,
+  closedDuplicateIssues = [], attentionIssues = [], closedQuestionIssues = [],
+  closedQuestionsDegraded = false, now = new Date(), truncated = false,
 } = {}) {
   const nowMs = now instanceof Date ? now.getTime() : Number(now);
   const pending = new Map();
@@ -10116,8 +10195,10 @@ function buildQuestionBoard({
   const { clusters, unparsed } = parseBountyClusters(bountyIssues);
 
   // A closed `duplicate` issue is the consolidation pass's own statement that it merged this question
-  // into an anchor (it sets the label immediately before `state=closed`). A closed pending row that
-  // was merely closed by a window is not merged: it stays visible through its D1 pending row.
+  // into an anchor (it sets the label immediately before `state=closed`). Other closed pending rows
+  // stay visible through their D1 pending row ONLY when the closed-question lookup proves an
+  // automated window close (closed_by bot + none of the excluded labels). Manual closes (e.g. #6499
+  // withdrawal/junk requests) and unverifiable/missing metadata are fail-closed and hidden.
   const mergedEvidence = new Set();
   for (const issue of Array.isArray(closedDuplicateIssues) ? closedDuplicateIssues : []) {
     const number = Number(issue && issue.number);
@@ -10128,7 +10209,19 @@ function buildQuestionBoard({
     const number = Number(issue && issue.number);
     if (Number.isInteger(number) && number > 0) attentionNumbers.add(number);
   }
+  const closedQuestionByNumber = new Map();
+  for (const issue of Array.isArray(closedQuestionIssues) ? closedQuestionIssues : []) {
+    if (!issue || issue.pull_request) continue;
+    if (issue.state && String(issue.state).toLowerCase() !== "closed") continue;
+    const number = Number(issue.number);
+    if (!Number.isInteger(number) || number <= 0) continue;
+    closedQuestionByNumber.set(number, issue);
+    const labels = questionBoardClosedLabels(issue);
+    if (labels.has("duplicate")) mergedEvidence.add(number);
+    if (labels.has("auto-attention-gate")) attentionNumbers.add(number);
+  }
   const hiddenMergedNumbers = new Set();
+  const manuallyClosedNumbers = new Set();
   let hiddenClosed = 0;
   for (const number of pending.keys()) {
     if (openBy.has(number)) continue;
@@ -10138,7 +10231,13 @@ function buildQuestionBoard({
       hiddenClosed += 1;
     } else {
       const meta = pending.get(number);
-      if (!meta.problem || !meta.issueUrl) hiddenClosed += 1;
+      const closedIssue = closedQuestionByNumber.get(number);
+      if (closedIssue && questionBoardClosedRowIsSystemWindow(closedIssue)) {
+        if (!meta.problem || !meta.issueUrl) hiddenClosed += 1;
+      } else {
+        manuallyClosedNumbers.add(number);
+        hiddenClosed += 1;
+      }
     }
   }
   const hiddenMerged = hiddenMergedNumbers.size;
@@ -10146,7 +10245,8 @@ function buildQuestionBoard({
   let withheld = 0;
   const withheldNumbers = new Set();
   const rowForIssue = (number) => {
-    if (hiddenMergedNumbers.has(number) || attentionNumbers.has(number)) return null;
+    if (hiddenMergedNumbers.has(number) || attentionNumbers.has(number)
+        || manuallyClosedNumbers.has(number)) return null;
     const issue = openBy.get(number);
     const meta = pending.get(number);
     let rawTitle;
@@ -10185,7 +10285,8 @@ function buildQuestionBoard({
 
   // ── hot: clusters that are still a cluster ────────────────────────────────────────────────
   const isRenderablePending = (number) => {
-    if (hiddenMergedNumbers.has(number) || attentionNumbers.has(number)) return false;
+    if (hiddenMergedNumbers.has(number) || attentionNumbers.has(number)
+        || manuallyClosedNumbers.has(number)) return false;
     if (openBy.has(number)) return true;
     const meta = pending.get(number);
     return Boolean(meta && meta.problem && meta.issueUrl);
@@ -10239,7 +10340,8 @@ function buildQuestionBoard({
   const tailCandidates = [];
   const unclusteredRows = [];   // every row the tail *considered* — the new slot's fallback pool
   for (const number of pending.keys()) {
-    if (claimed.has(number) || hiddenMergedNumbers.has(number) || attentionNumbers.has(number)) continue;
+    if (claimed.has(number) || hiddenMergedNumbers.has(number) || attentionNumbers.has(number)
+        || manuallyClosedNumbers.has(number)) continue;
     const row = rowForIssue(number);
     if (!row) continue;
     const waiting = Math.min(1, questionBoardDaysSince(row.first_seen, nowMs) / QUESTION_BOARD_TAIL_WAIT_DAYS);
@@ -10311,7 +10413,7 @@ function buildQuestionBoard({
   return {
     success: true,
     available: true,
-    degraded: false,
+    degraded: Boolean(closedQuestionsDegraded),
     generated_at: new Date(nowMs).toISOString().replace(/\.\d{3}Z$/, "Z"),
     counts: {
       total_pending: pending.size + (Array.isArray(digestRows) ? digestRows.length : 0),
@@ -10325,7 +10427,7 @@ function buildQuestionBoard({
       hidden_closed: hiddenClosed,
       withheld_redacted: withheld,
       clusters: ordered.length,
-      degraded: 0,
+      degraded: closedQuestionsDegraded ? 1 : 0,
     },
     hot,
     new_questions,
@@ -10338,6 +10440,7 @@ function buildQuestionBoard({
       // is already stated by `shown_hot`/`shown_tail` against `displayed`.
       truncated: Boolean(truncated),
       lists_capped: displayed > hot.length + tail.length,
+      closed_questions: closedQuestionsDegraded ? "incomplete" : "checked",
       cache: "miss",
       stale: false,
       github: "token",
@@ -10404,13 +10507,26 @@ async function readQuestionBoardGithub(env) {
       credential, "closed");
     const attention = await fetchQuestionBoardIssuePages("auto-attention-gate",
       QUESTION_BOARD_ATTENTION_PAGES, credential, "closed");
+    // Failure of the closed-question lookup must not take down the whole board: fail-closed hides
+    // unverified closed pending rows and marks the result degraded instead of rendering them.
+    let closedQuestions;
+    try {
+      closedQuestions = await fetchQuestionBoardIssuePages("question",
+        QUESTION_BOARD_CLOSED_QUESTION_PAGES, credential, "closed");
+    } catch (error) {
+      if (error && error.code === "github_auth") throw error;
+      closedQuestions = { issues: [], truncated: false, failed: true };
+    }
+    const closedQuestionsDegraded = Boolean(closedQuestions.failed || closedQuestions.truncated);
     return {
       openIssues: questions.issues,
       bountyIssues: bounties.issues,
       closedDuplicateIssues: duplicates.issues,
       attentionIssues: attention.issues,
+      closedQuestionIssues: closedQuestions.issues,
+      closedQuestionsDegraded,
       truncated: questions.truncated || bounties.truncated || duplicates.truncated
-        || attention.truncated,
+        || attention.truncated || closedQuestions.truncated,
     };
   };
   if (token) {
@@ -10464,10 +10580,12 @@ async function buildQuestionBoardLive(env, now) {
     bountyIssues: github.bountyIssues,
     closedDuplicateIssues: github.closedDuplicateIssues,
     attentionIssues: github.attentionIssues,
+    closedQuestionIssues: github.closedQuestionIssues,
+    closedQuestionsDegraded: github.closedQuestionsDegraded,
     now,
     truncated: github.truncated,
   });
-  board.degraded = Boolean(github.degraded);
+  board.degraded = Boolean(github.degraded || github.closedQuestionsDegraded);
   board.meta.github = github.github;
   board.counts.degraded = board.degraded ? 1 : 0;
   return board;
