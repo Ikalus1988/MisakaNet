@@ -299,6 +299,13 @@ def test_chinese_query_uses_cjk_bigram_column_and_finds_lesson():
     results = engine.search_local_fts("中文乱码怎么解决", top=5)
     assert results, "Chinese query returned nothing"
     assert any(r["path"].endswith("python-gbk-encoding-error.md") for r in results), results
+    # Audit P0 regressions: CJK floor must not count single chars (cjk column is bigrams) as
+    # max-IDF unknowns; these production-shaped Chinese queries must keep hits.
+    for query in ("公司代理导致 SSL 证书校验失败", "git 推送被拒", "wsl2 无法连接网络"):
+        hits = engine.search_local_fts(query, min_evidence="E2", top=5)
+        assert hits, f"CJK query zeroed by relevance floor: {query!r}"
+    # ... while a common word + unknown term still fails the floor.
+    assert engine.search_local_fts("timeout zzznonsenseword", min_evidence="E2", top=5) == []
     # The CJK column is fed to unicode61 with spaced bigrams.
     assert engine._cjk_bigram_column("中文乱码") == "中文 文乱 乱码"
 
@@ -526,6 +533,77 @@ def test_cli_format_hook_empty_and_leading_dash_query_stay_json(tmp_path):
     assert dash_payload["query"] == "--not-a-flag", dash_payload
     assert dash_payload["backend"] == "local-fts5", dash_payload
 
+
+
+def test_cli_format_hook_terminator_ignores_later_mode_flags(tmp_path):
+    env = {"MISAKANET_CACHE_DIR": str(tmp_path / "cache"), **os.environ}
+    cli = REPO / "search_knowledge.py"
+    for flag in ("--json", "--heal"):
+        proc = subprocess.run(
+            [sys.executable, str(cli), "--format", "hook", "--", flag],
+            cwd=str(REPO), env=env, capture_output=True, text=True, encoding="utf-8",
+            errors="replace", timeout=120,
+        )
+        assert proc.returncode == 0, proc.stderr
+        payload = json.loads(proc.stdout)
+        assert payload["query"] == flag, payload
+        assert payload["backend"] == "local-fts5", payload
+
+
+
+def test_cli_hook_does_not_double_expand_query(tmp_path):
+    env = {"MISAKANET_CACHE_DIR": str(tmp_path / "cache"), **os.environ}
+    cli = REPO / "search_knowledge.py"
+    proc = subprocess.run(
+        [sys.executable, str(cli), "pip install timeout", "--min-evidence", "E2",
+         "--format", "hook", "--top", "200"],
+        cwd=str(REPO), env=env, capture_output=True, text=True, encoding="utf-8",
+        errors="replace", timeout=120,
+    )
+    assert proc.returncode == 0, proc.stderr
+    payload = json.loads(proc.stdout)
+    assert payload["backend"] == "local-fts5", payload
+    direct = engine.search_local_fts("pip install timeout", min_evidence="E2", top=200)
+    assert payload["count"] == len(direct), (payload["count"], len(direct))
+    assert payload["count"] > 0, payload
+
+
+def test_local_fts_uses_canonical_lessons(monkeypatch, tmp_path):
+    import misakanet.lesson_index as lesson_index
+
+    lessons_dir = tmp_path / "lessons"
+    _write_lesson(lessons_dir / "core" / "same.md", "Core copy", "ops", "canonicaltoken core")
+    _write_lesson(lessons_dir / "en" / "same.md", "Mirror copy", "ops", "canonicaltoken mirror")
+    only = lessons_dir / "core" / "same.md"
+    calls = []
+    monkeypatch.setattr(lesson_index, "canonical_lessons",
+                        lambda root: calls.append(root) or [only])
+    built = engine.build_local_fts_index(lessons_dir)
+    assert calls and calls[0] == lessons_dir, calls
+    assert built["docs"] == 1, built
+    rows = engine.search_local_fts("canonicaltoken", top=5)
+    assert [r["path"].rsplit("/", 1)[-1] for r in rows] == ["same.md"], rows
+    assert rows[0]["title"] == "Core copy", rows[0]
+
+
+def test_local_fts_falls_back_to_memory_when_cache_dir_unwritable(tmp_path, monkeypatch):
+    blocker = tmp_path / "cache_is_a_file"
+    blocker.write_text("not a directory", encoding="utf-8")
+    monkeypatch.setattr(engine, "_CACHE_DIR", blocker)
+    monkeypatch.setattr(engine, "_CACHE_DB", blocker / "search_cache.db")
+    monkeypatch.setattr(engine, "_L2_CONN", None)
+    monkeypatch.setattr(engine, "_L2_CONN_PATH", None)
+    monkeypatch.setattr(engine, "_LOCAL_FTS_READY_PATHS", set())
+
+    lessons_dir = tmp_path / "lessons"
+    _write_lesson(lessons_dir / "contrib" / "fallback.md", "Readonly fallback", "ops",
+                  "readonlytoken fallback fix", evidence_level="E3")
+    built = engine.build_local_fts_index(lessons_dir)
+    assert built["docs"] == 1, built
+    rows = engine.search_local_fts("readonlytoken", min_evidence="E2", top=5)
+    assert rows and rows[0]["path"].endswith("fallback.md"), rows
+    assert rows[0]["auto_apply"] is True, rows[0]
+    assert not (blocker / "search_cache.db").exists(), "an unwritable cache must stay untouched"
 
 
 def test_cli_no_fts_format_hook_twice_preserves_evidence_levels(tmp_path):

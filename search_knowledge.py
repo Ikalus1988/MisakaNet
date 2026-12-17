@@ -141,8 +141,11 @@ def _run_hook_search(query, scoring_query, *, domain, min_evidence, top_k,
     t0 = time.perf_counter()
     if not remote and engine.local_fts_enabled(no_fts):
         engine.build_local_fts_index()
+        # `query`, not `scoring_query`: search_local_fts expands the query via the alias table
+        # itself; passing the already-expanded string expanded it a second time and cut the hit
+        # set (measured: pip install timeout 64 -> 23 docs).
         results = engine.search_local_fts(
-            scoring_query, domain=domain, min_evidence=min_level, top=top_k,
+            query, domain=domain, min_evidence=min_level, top=top_k,
             status=status_filter, language=lang, tags_filter=tags_filter or None,
         )
         payload = engine.build_hook_payload(
@@ -279,45 +282,49 @@ def _collect_feedback(query: str, result_ids: list) -> None:
 def main():
     _ensure_utf8_stdout()
     args = sys.argv[1:]
+    # Options after `--` are positional text, not flags: a query can legitimately start with
+    # `--`, and mode flags placed after the terminator must not hijack it.
+    terminator_idx = args.index("--") if "--" in args else None
+    option_args = args[:terminator_idx] if terminator_idx is not None else args
     # ── Harvest mode: log → lesson draft prototype ──
-    if "--harvest" in args or args[:1] == ["harvest"]:
+    if "--harvest" in option_args or args[:1] == ["harvest"]:
         from misakanet.cli.harvest import run_harvest
         run_harvest(args)
         return
     # ── GraphQL mode: interactive query playground ──
-    if "--graphql" in args:
+    if "--graphql" in option_args:
         from misakanet.cli.graphql_repl import run_graphql_repl
         run_graphql_repl(args)
         return
     # ── Heal mode: diagnose error logs ──
-    use_heal = "--heal" in args
+    use_heal = "--heal" in option_args
     heal_source = ""
-    for i, arg in enumerate(args):
-        if arg == "--heal" and i + 1 < len(args) and not args[i + 1].startswith("--"):
-            heal_source = args[i + 1]
+    for i, arg in enumerate(option_args):
+        if arg == "--heal" and i + 1 < len(option_args) and not option_args[i + 1].startswith("--"):
+            heal_source = option_args[i + 1]
         elif arg.startswith("--from-file="):
             heal_source = arg.split("=", 1)[1]
-        elif arg == "--from-file" and i + 1 < len(args):
-            heal_source = args[i + 1]
+        elif arg == "--from-file" and i + 1 < len(option_args):
+            heal_source = option_args[i + 1]
 
     if use_heal:
-        write_fixtures = "--write" in args  # audit 2026-09-05 QW5: fixtures opt-in
+        write_fixtures = "--write" in option_args  # audit 2026-09-05 QW5: fixtures opt-in
         log = _read_log(heal_source)
         heal(log, write_fixtures=write_fixtures)
         return
 
-    if "--score" in args:
+    if "--score" in option_args:
         top_k = None
         telemetry_path = DEFAULT_TELEMETRY
-        for i, arg in enumerate(args):
+        for i, arg in enumerate(option_args):
             if arg.startswith("--top="):
                 try:
                     top_k = int(arg.split("=", 1)[1])
                 except ValueError:
                     pass
-            elif arg == "--top" and i + 1 < len(args):
+            elif arg == "--top" and i + 1 < len(option_args):
                 try:
-                    top_k = int(args[i + 1])
+                    top_k = int(option_args[i + 1])
                 except ValueError:
                     pass
             elif arg.startswith("--telemetry="):
@@ -328,7 +335,7 @@ def main():
     if len(sys.argv) < 2:
         print(__doc__)
         sys.exit(1)
-    json_output = "--json" in args
+    json_output = "--json" in option_args
     value_flags = {"--top", "--lang", "--domain", "--status", "--tags", "--env", "--format",
                    "--min-evidence", "--from-file", "--heal"}
     query = None
@@ -350,7 +357,8 @@ def main():
         if _arg == "--json":
             continue
         if _arg in value_flags:
-            skip_value = True
+            if _idx + 1 < len(args) and not args[_idx + 1].startswith("--"):
+                skip_value = True
             continue
         if _arg.startswith("--"):
             continue
@@ -369,7 +377,7 @@ def main():
     agent_mode = False
     strict = False
     use_feedback = False
-    remote = "--remote" in args
+    remote = "--remote" in option_args
     env_filter: Optional[str] = None
     lang: Optional[str] = None
     domain: Optional[str] = None
@@ -378,7 +386,9 @@ def main():
     format_mode = "json" if json_output else "text"
     min_evidence = "E2"
     no_fts = False
-    search_args = [arg for _i, arg in enumerate(args) if _i != query_idx and arg != "--json"]
+    _search_arg_limit = terminator_idx if terminator_idx is not None else len(args)
+    search_args = [arg for _i, arg in enumerate(args)
+                   if _i != query_idx and _i < _search_arg_limit and arg != "--json"]
     for i, arg in enumerate(search_args):
         if arg == "--ref":
             mode = "ref"

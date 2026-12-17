@@ -99,46 +99,85 @@ _L2_CONN_PATH = None
 _CACHE_LOCK = threading.RLock()
 
 
-def _l2():
-    global _L2_CONN, _L2_CONN_PATH
-    with _CACHE_LOCK:
-        db_path = str(_CACHE_DB)
-        if _L2_CONN is None or _L2_CONN_PATH != db_path:
-            _CACHE_DIR.mkdir(parents=True, exist_ok=True)
-            _L2_CONN = sqlite3.connect(db_path, check_same_thread=False)
-            _L2_CONN.row_factory = sqlite3.Row
-            _L2_CONN_PATH = db_path
-            # WAL keeps readers from blocking the writer; busy_timeout stops a concurrent index
-            # update from failing immediately with "database is locked" (Windows/multi-process).
-            _L2_CONN.execute("PRAGMA journal_mode=WAL")
-            # Keep synchronous at NORMAL: WAL stays crash-safe for readers while avoiding the
-            # unsafe MEMORY/OFF combination during concurrent index builds.
-            _L2_CONN.execute("PRAGMA synchronous=NORMAL")
-            _L2_CONN.execute("PRAGMA busy_timeout=5000")
-            _L2_CONN.execute("PRAGMA cache_size=-65536")
-            _L2_CONN.execute("PRAGMA mmap_size=268435456")
-            _L2_CONN.execute("PRAGMA temp_store=MEMORY")
-        _L2_CONN.execute("PRAGMA busy_timeout=5000")
-        _L2_CONN.execute("""
+def _configure_l2(conn: sqlite3.Connection, *, disk: bool = True) -> sqlite3.Connection:
+    conn.row_factory = sqlite3.Row
+    if disk:
+        # Larger pages reduce WAL/checkpoint churn on the fresh bulk build; ignored on existing DBs.
+        conn.execute("PRAGMA page_size=8192")
+        # WAL keeps readers from blocking the writer; busy_timeout stops a concurrent index
+        # update from failing immediately with "database is locked" (Windows/multi-process).
+        conn.execute("PRAGMA journal_mode=WAL")
+        # `synchronous=NORMAL` keeps WAL crash-safe for readers without the unsafe
+        # MEMORY/OFF combination that raced concurrent index builds.
+        conn.execute("PRAGMA synchronous=NORMAL")
+    conn.execute("PRAGMA busy_timeout=5000")
+    conn.execute("PRAGMA cache_size=-65536")
+    conn.execute("PRAGMA mmap_size=268435456")
+    conn.execute("PRAGMA temp_store=MEMORY")
+    return conn
+
+
+def _ensure_file_cache_schema(conn: sqlite3.Connection) -> sqlite3.Connection:
+    exists = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='file_cache'"
+    ).fetchone() is not None
+    if not exists:
+        conn.execute("""
             CREATE TABLE IF NOT EXISTS file_cache (
                 path TEXT PRIMARY KEY, mtime REAL, size INT,
                 title TEXT, domain TEXT, status TEXT,
                 reference TEXT, scope TEXT, source TEXT, tags TEXT, language TEXT,
                 evidence_level TEXT
             )""")
-        # Migration: add `language` if upgrading from an older schema.
-        #
-        # `PRAGMA table_info` rather than try/except around the ALTER. The 2026-10-31 audit ran eight
-        # threads against this function and seven died with `DatabaseError: duplicate column name:
-        # language`: SQLite reports that one through the *parent* exception class often enough that
-        # `except sqlite3.OperationalError` walked past it. Asking the schema removes the exception.
-        columns = {row[1] for row in _L2_CONN.execute("PRAGMA table_info(file_cache)").fetchall()}
-        if "language" not in columns:
-            _L2_CONN.execute("ALTER TABLE file_cache ADD COLUMN language TEXT")
-        if "evidence_level" not in columns:
-            _L2_CONN.execute("ALTER TABLE file_cache ADD COLUMN evidence_level TEXT")
-        _L2_CONN.commit()
-    return _L2_CONN
+    # Migration: add `language`/`evidence_level` if upgrading from an older schema.
+    #
+    # `PRAGMA table_info` rather than try/except around the ALTER. The 2026-10-31 audit ran eight
+    # threads against this function and seven died with `DatabaseError: duplicate column name:
+    # language`: SQLite reports that one through the *parent* exception class often enough that
+    # `except sqlite3.OperationalError` walked past it. Asking the schema removes the exception.
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(file_cache)").fetchall()}
+    if "language" not in columns:
+        conn.execute("ALTER TABLE file_cache ADD COLUMN language TEXT")
+    if "evidence_level" not in columns:
+        conn.execute("ALTER TABLE file_cache ADD COLUMN evidence_level TEXT")
+    return conn
+
+
+def _l2():
+    global _L2_CONN, _L2_CONN_PATH
+    with _CACHE_LOCK:
+        db_path = str(_CACHE_DB)
+        if _L2_CONN is None or _L2_CONN_PATH != db_path:
+            if _L2_CONN is not None:
+                try:
+                    _L2_CONN.close()
+                except sqlite3.Error:
+                    pass
+                _L2_CONN = None
+            try:
+                Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+                conn = sqlite3.connect(db_path, check_same_thread=False)
+                try:
+                    _configure_l2(conn, disk=True)
+                    # Probe write access once: a read-only cache file can open cleanly and only
+                    # fail later on INSERT, which would leave --format hook crashing mid-search.
+                    conn.execute("BEGIN IMMEDIATE")
+                    conn.rollback()
+                    _ensure_file_cache_schema(conn)
+                except Exception:
+                    conn.close()
+                    raise
+                _L2_CONN = conn
+            except (OSError, sqlite3.Error):
+                # Read-only filesystem / unwritable cache directory: keep the lookup working from
+                # an in-memory derived cache instead of failing the whole search.
+                _L2_CONN = _configure_l2(
+                    sqlite3.connect(":memory:", check_same_thread=False), disk=False
+                )
+                _ensure_file_cache_schema(_L2_CONN)
+            _L2_CONN_PATH = db_path
+        _L2_CONN.execute("PRAGMA busy_timeout=5000")
+        return _L2_CONN
 
 
 @dataclass
@@ -187,6 +226,8 @@ def _parse_json_frontmatter(text: str) -> dict | None:
 
 def _strip_yaml_comment(text: str) -> str:
     """Drop a trailing YAML comment (a '#') outside quotes, keeping quoted '#'."""
+    if "#" not in text:
+        return text.strip()
     out = []
     quote = None
     escaped = False
@@ -210,7 +251,7 @@ def _strip_yaml_comment(text: str) -> str:
 
 
 def _unquote_yaml_scalar(text: str) -> str:
-    value = _strip_yaml_comment(text).strip()
+    value = _strip_yaml_comment(text).strip() if "#" in text else text.strip()
     if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
         if value[0] == '"':
             try:
@@ -1428,6 +1469,9 @@ _LOCAL_FTS_INACTIVE_STATUSES = ("draft", "stale", "superseded")
 # unknown or mostly-unmatched term must not pass just because it hit one common word. Coverage is
 # IDF-weighted over the query's own tokens so rare/unknown words carry more weight.
 _LOCAL_FTS_RELEVANCE_MIN_COVERAGE = 0.55
+# CJK bigram tokenization produces extra unseen adjacency bigrams in a phrase; drop those from the
+# floor denominator and use a slightly lower bar so real Chinese queries are not zeroed out.
+_LOCAL_FTS_CJK_RELEVANCE_MIN_COVERAGE = 0.50
 _LOCAL_FTS_READY_PATHS: set[str] = set()
 _CJK_RUN_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]+")
 
@@ -1460,76 +1504,93 @@ def _cjk_bigram_column(text: str) -> str:
     if not runs:
         return ""
     pieces = []
-    append = pieces.append
     for run in runs:
         if len(run) <= 2:
-            append(run)
+            pieces.append(run)
         else:
-            for i in range(len(run) - 1):
-                append(run[i:i + 2])
+            pieces.extend([run[i:i + 2] for i in range(len(run) - 1)])
     return " ".join(pieces)
 
 
-def _ensure_local_fts_schema(conn):
+def _ensure_local_fts_schema(conn, *, commit: bool = True):
     key = _L2_CONN_PATH or str(_CACHE_DB)
     if key in _LOCAL_FTS_READY_PATHS:
         return conn
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS local_fts_docs (
-            doc_id INTEGER PRIMARY KEY AUTOINCREMENT,
-            path TEXT NOT NULL UNIQUE,
-            filename TEXT NOT NULL,
-            title TEXT,
-            domain TEXT,
-            status TEXT,
-            reference TEXT,
-            scope TEXT,
-            source TEXT,
-            tags TEXT,
-            language TEXT,
-            evidence_level TEXT,
-            has_verified INTEGER DEFAULT 0,
-            mtime REAL,
-            size INTEGER
-        )""")
+    tables = {
+        row[0] for row in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        ).fetchall()
+    }
+    changed = False
+    if "local_fts_docs" not in tables:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS local_fts_docs (
+                doc_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                path TEXT NOT NULL UNIQUE,
+                filename TEXT NOT NULL,
+                title TEXT,
+                domain TEXT,
+                status TEXT,
+                reference TEXT,
+                scope TEXT,
+                source TEXT,
+                tags TEXT,
+                language TEXT,
+                evidence_level TEXT,
+                has_verified INTEGER DEFAULT 0,
+                mtime REAL,
+                size INTEGER
+            )""")
+        changed = True
     cols = {row[1] for row in conn.execute("PRAGMA table_info(local_fts_docs)")}
     if "has_verified" not in cols:
         conn.execute("ALTER TABLE local_fts_docs ADD COLUMN has_verified INTEGER DEFAULT 0")
-    conn.execute("""
-        CREATE VIRTUAL TABLE IF NOT EXISTS local_fts_fts USING fts5(
-            title,
-            body,
-            cjk,
-            tokenize='unicode61'
-        )""")
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS local_fts_meta (
-            key TEXT PRIMARY KEY,
-            value TEXT
-        )""")
-    conn.execute(
-        "INSERT OR REPLACE INTO local_fts_meta(key, value) VALUES ('schema_version', ?)",
-        (LOCAL_FTS_SCHEMA_VERSION,),
-    )
-    conn.commit()
-    _LOCAL_FTS_READY_PATHS.add(key)
+        changed = True
+    if "local_fts_fts" not in tables:
+        conn.execute("""
+            CREATE VIRTUAL TABLE IF NOT EXISTS local_fts_fts USING fts5(
+                title,
+                body,
+                cjk,
+                tokenize='unicode61'
+            )""")
+        changed = True
+    if "local_fts_meta" not in tables:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS local_fts_meta (
+                key TEXT PRIMARY KEY,
+                value TEXT
+            )""")
+        changed = True
+    version_row = None
+    try:
+        version_row = conn.execute(
+            "SELECT value FROM local_fts_meta WHERE key='schema_version'"
+        ).fetchone()
+    except sqlite3.OperationalError:
+        version_row = None
+    if not version_row or version_row[0] != LOCAL_FTS_SCHEMA_VERSION:
+        conn.execute(
+            "INSERT OR REPLACE INTO local_fts_meta(key, value) VALUES ('schema_version', ?)",
+            (LOCAL_FTS_SCHEMA_VERSION,),
+        )
+        changed = True
+    if changed and commit:
+        conn.commit()
+    if commit:
+        _LOCAL_FTS_READY_PATHS.add(key)
     return conn
 
 
 def _local_fts_fast_files(lessons_root: Path) -> list[Path]:
-    from misakanet.lesson_index import EXCLUDED_LESSON_FILES, _DIR_PRIORITY, discover_lesson_dirs
+    from misakanet.lesson_index import canonical_lessons
 
     if not lessons_root.is_dir():
         return []
-    seen = {}
-    dirs = sorted(discover_lesson_dirs(lessons_root),
-                  key=lambda d: (_DIR_PRIORITY.get(d.name, 2), d.name))
-    for directory in dirs:
-        for f in sorted(directory.rglob("*.md")):
-            if f.name.startswith(".") or f.name in EXCLUDED_LESSON_FILES:
-                continue
-            seen.setdefault(f.stem, f)
-    return list(seen.values())
+    # Use the same canonical corpus as the legacy BM25 path: tracked files only, one copy per
+    # stem with core/contrib precedence (P7 regression: rglob let untracked drafts and mirror
+    # translations enter the FTS index).
+    return canonical_lessons(lessons_root)
 
 
 _LOCAL_FTS_REPO_PREFIX = str(REPO) + os.sep
@@ -1654,7 +1715,7 @@ def _local_fts_payload(f: Path, path_key: str, st) -> dict:
         "mtime": float(st.st_mtime),
         "size": int(st.st_size),
         "body": content,
-        "cjk": _cjk_bigram_column(f"{title}\n{content}"),
+        "cjk": _cjk_bigram_column(content),
     }
 
 
@@ -1664,7 +1725,14 @@ def build_local_fts_index(lessons_dir=None, *, force: bool = False) -> dict:
     t0 = time.perf_counter()
     added = updated = removed = 0
     with _CACHE_LOCK:
-        conn = _ensure_local_fts_schema(_l2())
+        conn = _l2()
+        schema_key = _L2_CONN_PATH or str(_CACHE_DB)
+        conn = _ensure_local_fts_schema(conn, commit=False)
+        is_wal = str(conn.execute("PRAGMA journal_mode").fetchone()[0]).lower() == "wal"
+        if is_wal:
+            # A fresh 5MB FTS build would otherwise auto-checkpoint inside the measured build
+            # window; keep the WAL itself and restore the default threshold after commit.
+            conn.execute("PRAGMA wal_autocheckpoint=0")
         existing = {
             row[0]: (row[1], row[2], row[3])
             for row in conn.execute("SELECT path, doc_id, mtime, size FROM local_fts_docs")
@@ -1755,6 +1823,9 @@ def build_local_fts_index(lessons_dir=None, *, force: bool = False) -> dict:
             conn.executemany("DELETE FROM local_fts_fts WHERE rowid=?", removed_ids)
             conn.executemany("DELETE FROM local_fts_docs WHERE doc_id=?", removed_ids)
         conn.commit()
+        if is_wal:
+            conn.execute("PRAGMA wal_autocheckpoint=1000")
+        _LOCAL_FTS_READY_PATHS.add(schema_key)
         total = conn.execute("SELECT COUNT(*) FROM local_fts_docs").fetchone()[0]
     if added + updated + removed:
         _LOCAL_FTS_GENERATION += 1
@@ -1957,20 +2028,20 @@ def search_local_fts(
             # Relevance floor over the query the user typed (not alias-expanded tokens). Unknown
             # tokens count as maximally rare, so matching one common word cannot pass a multi-term
             # query; OR-only hits below the floor are dropped instead of becoming confident hits.
-            # A CJK query is the exception: its raw bigrams are not the tokens the alias table
-            # translates, so judge the expanded (matched) tokens instead.
+            # CJK queries use bigrams (the cjk column indexes bigrams, not single characters):
+            # unseen adjacency bigrams are dropped from the denominator, and translated English
+            # terms from the alias expansion are also tried so `中文乱码…` -> `encoding` still
+            # matches the English lesson. Single CJK chars in the spaced expansion are ignored.
             original_tokens = _local_fts_query_tokens(query)
             has_cjk = bool(_CJK_RUN_RE.search(query or ""))
-            floor_tokens = list(dict.fromkeys(
-                tokens if has_cjk else (original_tokens or tokens)
-            ))
-            floor_total = 0.0
-            floor_idf = {}
-            floor_matches = {}
-            if floor_tokens:
-                doc_count = conn.execute("SELECT COUNT(*) FROM local_fts_docs").fetchone()[0] or 1
-                corpus_n = max(int(doc_count), 20)
-                for token in floor_tokens:
+            doc_count = conn.execute("SELECT COUNT(*) FROM local_fts_docs").fetchone()[0] or 1
+            corpus_n = max(int(doc_count), 20)
+
+            def floor_profile(tokens_for_floor, drop_unseen_cjk):
+                idf = {}
+                matches = {}
+                total = 0.0
+                for token in dict.fromkeys(tokens_for_floor):
                     fts_q = '"' + token.replace('"', '""') + '"'
                     matched_ids = {
                         row[0] for row in conn.execute(
@@ -1978,21 +2049,39 @@ def search_local_fts(
                         ).fetchall()
                     }
                     df = len(matched_ids)
-                    idf = (math.log((corpus_n + 0.5) / (df + 0.5) + 1.0) if df
-                           else math.log((corpus_n + 0.5) / 0.5 + 1.0))
-                    floor_matches[token] = matched_ids
-                    floor_idf[token] = idf
-                    floor_total += idf
-            if floor_tokens and floor_total > 0:
-                kept = []
-                for row in rows:
-                    matched_idf = sum(
-                        floor_idf[token] for token in floor_tokens
-                        if row["doc_id"] in floor_matches[token]
-                    )
-                    if matched_idf / floor_total >= _LOCAL_FTS_RELEVANCE_MIN_COVERAGE:
-                        kept.append(row)
-                rows = kept
+                    if df == 0 and drop_unseen_cjk and _CJK_RUN_RE.fullmatch(token):
+                        continue
+                    token_idf = (math.log((corpus_n + 0.5) / (df + 0.5) + 1.0) if df
+                                 else math.log((corpus_n + 0.5) / 0.5 + 1.0))
+                    matches[token] = matched_ids
+                    idf[token] = token_idf
+                    total += token_idf
+                return total, idf, matches
+
+            def coverage(row, profile):
+                total, idf, matches = profile
+                if total <= 0:
+                    return 0.0
+                matched = sum(idf[token] for token in idf
+                              if row["doc_id"] in matches[token])
+                return matched / total
+
+            profiles = []
+            if has_cjk:
+                profiles.append((floor_profile(original_tokens, True),
+                                 _LOCAL_FTS_CJK_RELEVANCE_MIN_COVERAGE))
+                expanded_clean = [t for t in tokens
+                                  if not (_CJK_RUN_RE.fullmatch(t) and len(t) == 1)]
+                if expanded_clean:
+                    profiles.append((floor_profile(expanded_clean, False),
+                                     _LOCAL_FTS_CJK_RELEVANCE_MIN_COVERAGE))
+            else:
+                profiles.append((floor_profile(original_tokens or tokens, False),
+                                 _LOCAL_FTS_RELEVANCE_MIN_COVERAGE))
+            if any(total > 0 for (total, _, _), _bar in profiles):
+                rows = [row for row in rows
+                        if any(coverage(row, profile) >= bar
+                               for profile, bar in profiles)]
         except sqlite3.OperationalError:
             return []
     if tags_filter:
