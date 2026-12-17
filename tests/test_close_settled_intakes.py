@@ -261,8 +261,9 @@ def test_a_stale_unanswered_question_is_selected():
 
 
 def test_a_question_inside_the_window_stays_open():
-    """30 days is the boundary, and an issue created 29 days ago is not the rule's business."""
-    result = csi.split_stale(csi.plan([question(71, 29)], now=NOW), reader=reader())
+    """The configured window is the boundary; one day inside it is not the rule's business."""
+    result = csi.split_stale(
+        csi.plan([question(71, max(1, csi.STALE_QUESTION_DAYS - 1))], now=NOW), reader=reader())
     assert result["total"] == 0
 
 
@@ -430,7 +431,13 @@ def salvaged(number, age_days, *extra, touched=False):
     return row
 
 
-@pytest.mark.parametrize("age,closes", [(0, False), (29.9, False), (30.0, False), (30.5, True), (90, True)])
+@pytest.mark.parametrize("age,closes", [
+    (0, False),
+    (csi.SALVAGE_LABEL_DAYS - 0.1, False),
+    (float(csi.SALVAGE_LABEL_DAYS), False),
+    (csi.SALVAGE_LABEL_DAYS + 0.5, True),
+    (90, True),
+])
 def test_the_salvage_window_is_measured_from_the_label(age, closes):
     result = csi.plan([salvaged(1, age)], now=NOW)
     assert ("salvage_expired" in result["close"]) is closes, (
@@ -562,7 +569,12 @@ def waiting(number, age_days, *extra, touched=False):
 NEEDS_INFO = csi.NEEDS_INFO_LABEL
 
 
-@pytest.mark.parametrize("age,closes", [(0, False), (29.9, False), (30.0, False), (30.5, True)])
+@pytest.mark.parametrize("age,closes", [
+    (0, False),
+    (csi.NEEDS_INFO_LABEL_DAYS - 0.1, False),
+    (float(csi.NEEDS_INFO_LABEL_DAYS), False),
+    (csi.NEEDS_INFO_LABEL_DAYS + 0.5, True),
+])
 def test_the_needs_info_window_is_measured_from_the_label(age, closes):
     result = csi.plan([waiting(11, age)], now=NOW)
     assert ("needs_info_expired" in result["close"]) is closes
@@ -606,7 +618,8 @@ def test_a_later_needs_info_label_does_not_hold_an_expired_salvage_row_open():
 
 def test_neither_window_due_keeps_the_row_and_it_does_not_fall_through():
     """An unmatched salvage row must not be swept up by `auto-rejected` or `stale_question`."""
-    result = csi.plan([dual(23, 10, 10)], now=NOW)
+    row = dual(23, csi.NEEDS_INFO_LABEL_DAYS - 1, csi.SALVAGE_LABEL_DAYS - 1)
+    result = csi.plan([row], now=NOW)
     assert result["total"] == 0
 
 

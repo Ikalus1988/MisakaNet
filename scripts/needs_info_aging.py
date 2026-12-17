@@ -13,7 +13,7 @@ settled two things:
    being quiet (`.github/workflows/stale.yml`: `days-before-issue-close: -1`).
    **On 2026-12-09 the owner reversed that half**: an issue that only its reporter can unblock is not
    "waiting", it is *parked*, and parked issues are what a visitor reads as a backlog nobody works.
-   `close_settled_intakes.needs_info_expired` now closes it 30 days after the **label** was applied,
+   `close_settled_intakes.needs_info_expired` now closes it 14 days after the **label** was applied,
    with a comment that says what was asked and how to reopen. This script keeps its old job — it is
    still read-only, and it is now the surface that shows the window filling up.
 2. **But the wait must be visible.** At the time of the ruling, 132 open issues carried `needs-info`
@@ -23,7 +23,7 @@ settled two things:
    "Waiting for the author" and "nobody knows this exists" rendered identically.
 
 So this script produces the number the ruling asked for: the open `needs-info` count bucketed by
-**time since the label was applied** (30 / 45 / 60+ days), plus how many of those have had a
+**time since the label was applied** (14 / 30 / 60+ days), plus how many of those have had a
 non-bot reply since the label went on. The clock is the label's own timestamp, never `created_at` —
 `close_settled_intakes.py` records why (a label applied last week to an issue opened in October
 would otherwise look months old).
@@ -81,7 +81,7 @@ REPO = os.environ.get("GITHUB_REPOSITORY") or "Ikalus1988/MisakaNet"
 LABEL = "needs-info"
 
 #: The buckets the ruling asked for, in days. Cumulative: an issue at 70 days is in all three.
-BUCKETS = (30, 45, 60)
+BUCKETS = (14, 30, 60)
 
 #: One timeline read per issue, so the run is bounded. 100 is two pages of the issue list and the
 #: number the ruling quotes; the remainder is reported as `capped at … of N`, never dropped quietly.
@@ -233,7 +233,7 @@ def render(summary: Summary) -> str:
     ]
     if s.oldest_days is not None:
         # A wall of zeros is indistinguishable from a step that never ran, so the clock is stated:
-        # the band's labels are weeks old, and the first bucket starts at 30 days.
+        # the window is measured from the label, and the first bucket starts at 14 days.
         lines.append(f"- the oldest applied label in that set is {s.oldest_days}d old")
     if s.analysed < s.total_open:
         # Never silent: a partial measurement that reads as a total is the defect this whole
@@ -250,7 +250,7 @@ def render(summary: Summary) -> str:
         "This is a monitoring surface, not a work queue: it answers whether the "
         "\"wait for the author\" mechanism is alive, and it neither comments, labels, nor closes. "
         "Being quiet never closes an issue here (`.github/workflows/stale.yml`), but an issue that "
-        "**only its reporter can unblock** is closed 30 days after the ask "
+        "**only its reporter can unblock** is closed 14 days after the ask "
         "(`close_settled_intakes.needs_info_expired`) — which is why the buckets above are the "
         "countdown, not just a reading.",
     ]

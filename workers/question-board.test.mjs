@@ -103,9 +103,6 @@ function createBoardD1({ pending = [], digest = [], failOn = null } = {}) {
         async all() {
           if (failOn && failOn.test(text)) throw new Error('D1_ERROR: no such table: questions');
           if (/FROM questions/i.test(text)) {
-            if (/\bproblem\b/i.test(text)) {
-              throw new Error('the board must not read `problem` for issue rows');
-            }
             return { results: pending };
           }
           if (/FROM digest_questions/i.test(text)) return { results: digest };
@@ -192,6 +189,25 @@ test('a pending row whose issue is closed is counted, never rendered', () => {
   assert.deepEqual(result.tail, []);
   assert.equal(result.counts.hidden_closed, 1);
   assert.equal(result.counts.displayed, 0);
+  assert.equal(identity(result.counts), result.counts.total_pending);
+});
+
+test('a closed pending row with readable D1 text renders from D1 instead of vanishing', () => {
+  const result = board({
+    pendingIssues: [{
+      issue_number: 88, problem: '## Problem\n\nHow do I reload MCP config after a restart?',
+      issue_url: 'https://github.com/Ikalus1988/MisakaNet/issues/88',
+      created: '2026-11-01 00:00:00', updated: '2026-11-02 00:00:00',
+    }],
+    openIssues: [],
+  });
+  assert.equal(result.counts.pending_issues, 1);
+  assert.equal(result.counts.displayed, 1);
+  assert.equal(result.counts.hidden_closed, 0);
+  assert.equal(result.tail.length, 1);
+  assert.equal(result.tail[0].id, 'c-88');
+  assert.equal(result.tail[0].title, 'How do I reload MCP config after a restart?');
+  assert.equal(result.tail[0].url, 'https://github.com/Ikalus1988/MisakaNet/issues/88');
   assert.equal(identity(result.counts), result.counts.total_pending);
 });
 
@@ -458,7 +474,7 @@ test('the payload declares the privacy contract', () => {
     pendingIssues: [pendingRow(93)],
     openIssues: [openIssue(93, '[Question] fine')],
   });
-  assert.deepEqual(result.meta.privacy, 'public-issues-only');
+  assert.deepEqual(result.meta.privacy, 'public-issues-and-pending-d1');
   assert.equal(result.meta.raw_query, false);
   for (const forbidden of ['answer', 'dedup_hash', 'author', 'ip', 'user_agent']) {
     assert.equal(JSON.stringify(result).includes(`"${forbidden}"`), false, forbidden);
