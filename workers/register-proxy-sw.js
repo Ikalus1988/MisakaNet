@@ -28,6 +28,7 @@ const {
   TERM_POSTINGS_VERSION,
   TERM_POSTINGS_BUCKET_COUNT,
   TERM_POSTINGS_META_KEY,
+  TERM_POSTINGS_HEALTH_KEY,
   TERM_POSTINGS_TABLE,
   TERM_POSTINGS_FLAG,
   termPostingsMode,
@@ -1070,6 +1071,33 @@ function isLessonResult(r) {
 const EVIDENCE_RANK = { e0: 0, e1: 1, e2: 2, e3: 3, e4: 4 };
 const EVIDENCE_MIN_RANK = 2;
 
+// Same labels and guardrail wording as #6780's local search (`misakanet/evidence.py`). The hosted
+// search response appends `evidence_label` + `auto_apply` only when a result already carries an
+// evidence_level, so legacy rows without one keep their exact legacy shape (#1783 contract).
+const HOSTED_EVIDENCE_LABELS = Object.freeze({
+  E0: "Contributor self-reported",
+  E1: "Maintainer reviewed",
+  E2: "Local smoke reproduced",
+  E3: "Sandbox / CI verified recovery",
+  E4: "Reused by distinct clients (observed)",
+});
+const HOSTED_AUTO_APPLY_LEVELS = new Set(["E2", "E3", "E4"]);
+
+function hostedEvidenceLevel(value) {
+  if (value === undefined || value === null) return null;
+  const text = String(value).trim();
+  if (!text) return null;
+  const upper = text.toUpperCase();
+  return Object.prototype.hasOwnProperty.call(HOSTED_EVIDENCE_LABELS, upper) ? upper : "E0";
+}
+
+function annotateHostedEvidence(result) {
+  const level = hostedEvidenceLevel(result && result.evidence_level);
+  if (!level) return;
+  result.evidence_label = HOSTED_EVIDENCE_LABELS[level];
+  result.auto_apply = HOSTED_AUTO_APPLY_LEVELS.has(level);
+}
+
 function isEvidenceResult(r) {
   if (r.evidence_refs) return true;
   const ev = String(r.evidence_level || "").trim().toLowerCase();
@@ -2044,6 +2072,85 @@ function top5Parity(oldResults, newResults) {
   return JSON.stringify(oldTop) === JSON.stringify(newTop);
 }
 
+// Per-isolate shadow comparison summary exposed by GET /api/search-index. Counters live in memory so
+// shadow mode adds no per-request writes; the next dual-write refresh still owns the durable state.
+const _termPostingsShadowStats = {
+  comparisons: 0,
+  parityMismatches: 0,
+  lastParity: null,
+  maxBytes: 0,
+  maxBuckets: 0,
+  lastAt: null,
+};
+
+function recordTermPostingsShadow(metrics, parity) {
+  _termPostingsShadowStats.comparisons += 1;
+  if (parity === false) _termPostingsShadowStats.parityMismatches += 1;
+  _termPostingsShadowStats.lastParity = parity === null || parity === undefined ? null : Boolean(parity);
+  const bytes = Number(metrics && metrics.bytes_search);
+  if (Number.isFinite(bytes)) _termPostingsShadowStats.maxBytes = Math.max(_termPostingsShadowStats.maxBytes, bytes);
+  const buckets = Number(metrics && metrics.buckets_read);
+  if (Number.isFinite(buckets)) _termPostingsShadowStats.maxBuckets = Math.max(_termPostingsShadowStats.maxBuckets, buckets);
+  _termPostingsShadowStats.lastAt = new Date().toISOString();
+}
+
+function termPostingsShadowSummary() {
+  return { ..._termPostingsShadowStats };
+}
+
+function resetTermPostingsShadowStats() {
+  _termPostingsShadowStats.comparisons = 0;
+  _termPostingsShadowStats.parityMismatches = 0;
+  _termPostingsShadowStats.lastParity = null;
+  _termPostingsShadowStats.maxBytes = 0;
+  _termPostingsShadowStats.maxBuckets = 0;
+  _termPostingsShadowStats.lastAt = null;
+}
+
+async function recordTermPostingsHealthSnapshot(env, lastDualWrite) {
+  try {
+    await storePut(env, TERM_POSTINGS_HEALTH_KEY, JSON.stringify({
+      at: new Date().toISOString(),
+      lastDualWrite,
+    }), { expirationTtl: BM25_INDEX_TTL_SECONDS });
+  } catch (error) {
+    debugLog(env, 1, "term postings health write failed", {
+      error: String((error && error.message) || error),
+    });
+  }
+}
+
+async function termPostingsHealthReport(env, index, refresh) {
+  const mode = termPostingsMode(env);
+  // OFF is the default: expose the block with nulls without touching meta/health storage.
+  if (mode === "off") {
+    return { mode, buckets: 0, syncStamp: null, lastDualWrite: null, shadowSummary: null };
+  }
+  const [metaText, healthRecord] = await Promise.all([
+    storeGet(env, TERM_POSTINGS_META_KEY, "text").catch(() => null),
+    storeGet(env, TERM_POSTINGS_HEALTH_KEY, "json").catch(() => null),
+  ]);
+  let meta = null;
+  if (metaText) {
+    try { meta = JSON.parse(metaText); } catch { meta = null; }
+  }
+  const lastDualWrite = (healthRecord && healthRecord.lastDualWrite)
+    || (refresh && refresh.termPostings)
+    || null;
+  return {
+    mode,
+    buckets: Number(meta && meta.bucketCount)
+      || Number(lastDualWrite && lastDualWrite.buckets)
+      || 0,
+    syncStamp: (meta && meta.syncStamp)
+      || (lastDualWrite && lastDualWrite.syncStamp)
+      || (index && index.syncStamp)
+      || "",
+    lastDualWrite,
+    shadowSummary: termPostingsShadowSummary(),
+  };
+}
+
 const TERM_POSTINGS_UPSERT_SQL =
   `INSERT INTO ${TERM_POSTINGS_TABLE} (bucket, payload, version, sync_stamp, updated_at)
    VALUES (?1, ?2, ?3, ?4, datetime('now'))
@@ -2080,13 +2187,16 @@ async function writeTermPostingsSidecar(env, index) {
       metaBytes: packed.metaBytes,
       syncStamp,
     };
+    await recordTermPostingsHealthSnapshot(env, outcome);
     debugLog(env, 2, "term postings dual-write", outcome);
     return outcome;
   } catch (error) {
     const message = String((error && error.message) || error);
+    const outcome = { enabled: true, written: false, error: message };
+    await recordTermPostingsHealthSnapshot(env, outcome);
     debugLog(env, 1, "term postings dual-write failed", { error: message });
     logInternal("term postings dual-write failed; main BM25 index unaffected", error);
-    return { enabled: true, written: false, error: message };
+    return outcome;
   }
 }
 
@@ -5416,6 +5526,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
           phaseMs.termPostingsBytes = detailed.metrics.bytes_search;
           phaseMs.termPostingsBuckets = detailed.metrics.buckets_read;
           phaseMs.top5Parity = top5Parity(oldResults, detailed.results);
+          recordTermPostingsShadow(detailed.metrics, phaseMs.top5Parity);
         }
         debugLog(env, 2, "term postings shadow", {
           query: scoringQuery, available: !!detailed,
@@ -5593,6 +5704,9 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
         r.suspicious_rules = flags;
       }
     }
+    // #6768: append the hosted evidence label + E0/E1 no-auto-apply guardrail, matching #6780.
+    // Appended after the legacy keys; absent evidence_level stays absent (no invented metadata).
+    for (const r of results) annotateHostedEvidence(r);
 
     // PRD ①: no-match closed loop — embed intake guidance so the agent can
     // submit the gap in the same request chain instead of dropping it.
@@ -13192,8 +13306,10 @@ export default {
         // The live count, so `behindBy` answers "is the index the size of the corpus" rather than "did
         // the last refresh agree with itself". `null` when D1 cannot answer — never 0 by default.
         const liveCount = await liveLessonCount(env);
+        const termPostings = await termPostingsHealthReport(env, index, refresh);
         if (!index) {
           return jsonResponse({ available: false, ...storageReport, lastRefresh: refresh,
+            termPostings,
             corpusHint: "no index row: the cron has never published one, or the row was swept" });
         }
         const cjkChannel = cjkChannelShape(index);
@@ -13236,6 +13352,7 @@ export default {
           // without a D1 binding, for the same reason `mcpClients` is.
           servedBy: await readSearchBackendCounts(env, new Date().toISOString().slice(0, 10)),
           lastRefresh: refresh,
+          termPostings,
           corpusHint: "behindBy uses liveCorpusCount (D1 now) − docCount; a frozen builtAt means the "
                     + "cron could not write, and `lastRefresh.reason` says what it decided",
           channelHint: cjkChannel
@@ -14408,6 +14525,7 @@ export {
   TERM_POSTINGS_VERSION,
   TERM_POSTINGS_BUCKET_COUNT,
   TERM_POSTINGS_META_KEY,
+  TERM_POSTINGS_HEALTH_KEY,
   TERM_POSTINGS_TABLE,
   TERM_POSTINGS_FLAG,
   termPostingsMode,
@@ -14417,6 +14535,7 @@ export {
   searchTermPostingsDetailed,
   writeTermPostingsSidecar,
   top5Parity,
+  resetTermPostingsShadowStats,
   packTermPostings,
   unpackTermPostingsMeta,
   assembleTermPostingsIndex,

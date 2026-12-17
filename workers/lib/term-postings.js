@@ -2,6 +2,7 @@
 export const TERM_POSTINGS_VERSION = 1;
 export const TERM_POSTINGS_BUCKET_COUNT = 8;
 export const TERM_POSTINGS_META_KEY = "worker_term_postings_meta";
+export const TERM_POSTINGS_HEALTH_KEY = "worker_term_postings_health";
 export const TERM_POSTINGS_TABLE = "term_postings_buckets";
 export const TERM_POSTINGS_FLAG = "MISAKANET_TERM_POSTINGS";
 const OFF_VALUES = new Set(["0", "false", "off", "no", ""]);

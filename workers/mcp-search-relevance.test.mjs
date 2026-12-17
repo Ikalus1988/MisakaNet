@@ -459,3 +459,73 @@ test('misakanet_search does not return domain-mismatched FAQ entries (#1743)', a
   const foundInFaq = (withFaq.results || []).find((r) => r.id === 'faq-issue-1362');
   assert.ok(foundInFaq, 'FAQ hit should be returned when domain=faq matches');
 });
+
+// ── hosted evidence_label + E0/E1 auto_apply guardrail (#6768, aligned with #6780) ──
+// The hosted response appends `evidence_label` and `auto_apply` to results that carry an evidence
+// level, using the same labels and E2 floor as the local FTS5/hook payloads. Existing fields stay
+// untouched and a row without an evidence level keeps the exact legacy shape above.
+
+test('hosted search appends evidence_label and auto_apply:false for E0/E1 (#6768)', async () => {
+  const cases = [
+    ['E0', 'Contributor self-reported', false],
+    ['E1', 'Maintainer reviewed', false],
+    ['e2', 'Local smoke reproduced', true],
+    ['E3', 'Sandbox / CI verified recovery', true],
+    ['E4', 'Reused by distinct clients (observed)', true],
+    ['bogus', 'Contributor self-reported', false],
+  ];
+  const legacy = await searchIn(createEnv(), 'pip install timeout', { detail: 'compact' });
+  for (const [level, label, autoApply] of cases) {
+    const result = await searchIn(createEnv({ evidence_level: level }), 'pip install timeout', {
+      detail: 'compact',
+    });
+    const hit = result.results[0];
+    assert.equal(hit.evidence_level, level, 'the existing evidence_level field must stay untouched');
+    assert.equal(hit.evidence_label, label, level);
+    assert.equal(hit.auto_apply, autoApply, level);
+    assert.deepEqual(Object.keys(hit), [
+      'id', 'title', 'problem', 'freshness', 'evidence_level', 'score', 'kind',
+      'evidence_label', 'auto_apply',
+    ]);
+    // The pre-existing fields keep their values byte-for-byte; only the two new keys are appended.
+    // `evidence_level` itself is the input fixture's declared level, and `kind` is the existing
+    // evidence-intent classifier's output (`E2`+ routes to `evidence`, `E0`/`E1` to `lessons`).
+    for (const key of ['id', 'title', 'problem', 'freshness', 'score']) {
+      assert.equal(hit[key], legacy.results[0][key], `${level} changed legacy field ${key}`);
+    }
+    assert.equal(hit.kind, autoApply ? 'evidence' : 'lessons', `${level} kind`);
+  }
+  assert.equal(
+    JSON.stringify((await searchIn(createEnv(), 'pip install timeout', { detail: 'summary' })).results[0]),
+    JSON.stringify({
+      id: 'pip-timeout-mirror',
+      title: 'pip install timeout',
+      problem: 'pip install times out behind a corporate proxy before the package is fetched',
+      freshness: 'recent',
+      evidence_level: '',
+      score: 4.52,
+      domain: 'python',
+      tags: ['pip', 'network'],
+      fix: 'Raise --default-timeout or use a mirror',
+      kind: 'related',
+    }),
+    'a row with no evidence level keeps the exact legacy projection',
+  );
+});
+
+test('hosted search evidence fields survive summary, full and the D1 path (#6768)', async () => {
+  for (const detail of ['summary', 'full']) {
+    const result = await searchIn(createEnv({ evidence_level: 'E1' }), 'pip install timeout', { detail });
+    const hit = result.results[0];
+    assert.equal(hit.evidence_label, 'Maintainer reviewed', detail);
+    assert.equal(hit.auto_apply, false, detail);
+  }
+  const d1 = await searchIn(createD1Env({ evidence_level: 'E2' }), 'pip install timeout', {
+    detail: 'summary',
+  });
+  const d1Hit = d1.results.find((r) => r.id === 'pip-timeout-mirror');
+  assert.ok(d1Hit, 'pip lesson missing from the D1 path');
+  assert.equal(d1Hit.evidence_level, 'E2');
+  assert.equal(d1Hit.evidence_label, 'Local smoke reproduced');
+  assert.equal(d1Hit.auto_apply, true);
+});
