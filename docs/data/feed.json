@@ -1,21 +1,35 @@
 {
-  "generated_at": "2026-12-17T01:49:32.053909+00:00",
+  "generated_at": "2026-12-17T10:08:09.489428+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "fix(search-index): shard the published index before D1's row cap",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6776",
-      "timestamp": "2026-12-16T15:33:13Z",
+      "title": "feat(triage): shorten intake windows and render pending questions from D1",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6784",
+      "timestamp": "2026-12-17T09:22:23Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "feat(lessons): intake batch 2026-12-16",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6774",
-      "timestamp": "2026-12-16T10:37:17Z",
+      "title": "perf(search): term postings D1 dual-write and shadow parity (#6768)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6782",
+      "timestamp": "2026-12-17T07:05:10Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "perf(search): offline term postings core and bucket verification (#6768)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6781",
+      "timestamp": "2026-12-17T04:26:56Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "feat(search): incremental local SQLite FTS5 index, fanuc hook entry, and Windows test fixes",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6780",
+      "timestamp": "2026-12-17T03:06:53Z",
       "source": "github"
     },
     {
@@ -112,23 +126,9 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6778",
-      "timestamp": "2026-12-16T19:58:16Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore: auto-update lessons.json, public counts and generated pages",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6775",
-      "timestamp": "2026-12-16T11:47:58Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore: auto-update lessons.json, public counts and generated pages",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6773",
-      "timestamp": "2026-12-16T10:43:23Z",
+      "title": "docs(cli): document local FTS5 index and hook mode",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6783",
+      "timestamp": "2026-12-17T07:27:23Z",
       "source": "github"
     }
   ]
