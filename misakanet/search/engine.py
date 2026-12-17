@@ -257,75 +257,26 @@ def _parse_yaml_flow_list(raw: str) -> list[str]:
     return [value for value in values if value]
 
 
-def _parse_frontmatter_head(head: str) -> dict:
-    """Parse the frontmatter body (between the `---` fences).
-
-    Kept fast and dependency-free on purpose: the local FTS build reads 1,300+ lessons and must
-    stay under 1s, whereas ``yaml.safe_load`` on the whole corpus costs ~1.1s here.
-    """
-    stripped = head.strip()
-    if not stripped:
-        return {}
-    if stripped.startswith("{"):
-        try:
-            parsed, _ = json.JSONDecoder().raw_decode(stripped)
-            if isinstance(parsed, dict):
-                return parsed
-        except json.JSONDecodeError:
-            pass
-    meta = {}
-    lines = head.split("\n")
-    i = 0
-    while i < len(lines):
-        raw = lines[i]
-        i += 1
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        # Only top-level keys; nested mappings (provenance etc.) are not fields we store.
-        if raw[:1] in (" ", "\t") or ":" not in raw:
-            continue
-        key, _, val = raw.partition(":")
-        key = key.strip()
-        val = val.strip()
-        if key == "tags":
-            inline = _strip_yaml_comment(val).strip()
-            if inline.startswith("["):
-                meta[key] = _parse_yaml_flow_list(inline)
-            elif inline:
-                scalar = _unquote_yaml_scalar(inline)
-                meta[key] = [scalar] if scalar else []
-            else:
-                # Standard YAML block sequence:
-                #   tags:\n  - foo\n  - "bar"   # comment
-                # Also accepts column-0 dash lists (`- foo`) used by older lessons.
-                items = []
-                while i < len(lines):
-                    nxt = lines[i]
-                    next_line = nxt.strip()
-                    if not next_line or next_line.startswith("#"):
-                        i += 1
-                        continue
-                    if next_line == "-" or next_line.startswith("- "):
-                        item = _unquote_yaml_scalar(next_line[1:].strip())
-                        if item:
-                            items.append(item)
-                        i += 1
-                        continue
-                    break
-                meta[key] = items
-        elif val.startswith("[") and val.endswith("]"):
-            meta[key] = _parse_yaml_flow_list(val)
-        else:
-            meta[key] = _unquote_yaml_scalar(val)
-    return meta
-
-
 def _parse_yaml_frontmatter(text: str) -> dict:
+    meta = {}
     m = re.match(r"^---\s*\n(.*?)\n---", text, re.DOTALL)
     if not m:
-        return {}
-    return _parse_frontmatter_head(m.group(1))
+        return meta
+    for line in m.group(1).split("\n"):
+        line = line.strip()
+        if ":" not in line:
+            continue
+        key, _, val = line.partition(":")
+        key = key.strip()
+        val = val.strip().strip('"').strip("'")
+        if val.startswith("[") and val.endswith("]"):
+            try:
+                meta[key] = json.loads(val.replace("'", '"'))
+            except json.JSONDecodeError:
+                meta[key] = [v.strip().strip('"').strip("'") for v in val[1:-1].split(",")]
+        else:
+            meta[key] = val
+    return meta
 
 
 def _load_docs_cached(directory: Path, is_lesson: bool = True) -> list[CachedDoc]:
@@ -1604,21 +1555,53 @@ def _local_fts_meta_from_content(content: str) -> dict:
     end = content.find("\n---", nl)
     if end == -1:
         return {}
-    head = content[nl + 1:end]
-    if not head.strip():
+    head = content[nl + 1:end].strip()
+    if not head:
         return {}
-    parsed = _parse_frontmatter_head(head)
-    if not isinstance(parsed, dict):
-        return {}
-    meta = {key: parsed[key] for key in _LOCAL_FTS_META_KEYS if key in parsed}
-    if "tags" in parsed:
-        tags = parsed["tags"]
-        if isinstance(tags, list):
-            meta["tags"] = [str(tag) for tag in tags if tag is not None and str(tag)]
-        elif isinstance(tags, str) and tags.strip():
-            meta["tags"] = [tags.strip()]
-        else:
-            meta["tags"] = []
+    if head.startswith("{"):
+        try:
+            parsed, _ = json.JSONDecoder().raw_decode(head)
+            return parsed if isinstance(parsed, dict) else {}
+        except json.JSONDecodeError:
+            return {}
+    meta = {}
+    lines = head.split("\n")
+    i = 0
+    while i < len(lines):
+        line = lines[i].strip()
+        i += 1
+        if ":" not in line:
+            continue
+        key, _, val = line.partition(":")
+        key = key.strip()
+        val = val.strip()
+        if key in _LOCAL_FTS_META_KEYS:
+            meta[key] = _unquote_yaml_scalar(val)
+        elif key == "tags":
+            inline = _strip_yaml_comment(val).strip()
+            if inline.startswith("["):
+                meta[key] = _parse_yaml_flow_list(inline)
+            elif inline:
+                scalar = _unquote_yaml_scalar(inline)
+                meta[key] = [scalar] if scalar else []
+            else:
+                # Standard YAML block sequence:
+                #   tags:\n  - foo\n  - "bar"   # comment
+                # Also accepts column-0 dash lists (`- foo`) used by older lessons.
+                items = []
+                while i < len(lines):
+                    next_line = lines[i].strip()
+                    if not next_line or next_line.startswith("#"):
+                        i += 1
+                        continue
+                    if next_line == "-" or next_line.startswith("- "):
+                        item = _unquote_yaml_scalar(next_line[1:].strip())
+                        if item:
+                            items.append(item)
+                        i += 1
+                        continue
+                    break
+                meta[key] = items
     return meta
 
 
