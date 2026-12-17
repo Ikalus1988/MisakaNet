@@ -102,6 +102,7 @@ thresholds, not a guarantee for every filesystem or machine.
 | `python3 scripts/contribute.py --wizard` | 7-step interactive lesson creation wizard |
 | `python3 scripts/check_worker_secrets.py` | Scan workers/ for hardcoded secrets |
 | `python3 scripts/site_health_check.py [--write] [--strict]` | Public site + Worker health snapshot (read-only probes) |
+| `python3 scripts/screen_bounties.py <issue-url|number>... [--json]` | Read-only question-bounty funding/claim/ambiguity screening (GitHub GET or offline `--input`) |
 | `python3 search_knowledge.py --score` | Telemetry-based lesson ranking |
 | `python3 -m misakanet.tools.dashboard` | Launch telemetry dashboard (stdlib HTTP server) |
 
