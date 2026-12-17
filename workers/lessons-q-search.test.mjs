@@ -52,6 +52,18 @@ const LESSONS = [
     updated: '2026-09-03', created: '2026-08-03',
     frontmatter: JSON.stringify({ evidence_level: 'E1' }),
   },
+  {
+    id: 'legacy-widget', title: 'Legacy widget migration note', domain: 'misc',
+    status: 'published', tags: JSON.stringify(['widget']),
+    path: 'lessons/core/legacy-widget.md',
+    problem: 'legacywidget migration leaves an old row behind',
+    root_cause: 'the old record was not pruned',
+    solution: 'prune the old record',
+    summary: 'legacywidget migration leaves an old row behind',
+    updated: '2026-09-04', created: '2026-08-04',
+    // No evidence_level: legacy rows must keep their exact legacy shape (no invented metadata).
+    frontmatter: JSON.stringify({ title: 'Legacy widget migration note' }),
+  },
 ];
 
 // One index for the file: `loadBM25Index` memoizes per isolate for 5 minutes, so a second,
@@ -108,6 +120,37 @@ test('the rows carry the union of both old paths\' fields (#2080 drift)', async 
   assert.ok(row.fix.includes('mirror'));
   assert.ok(row.root_cause.includes('TLS'));
   assert.deepEqual(row.tags, ['pip', 'ssl'], 'tags must be an array on both surfaces');
+});
+
+test('?q= carries the hosted evidence label and E2+ auto_apply guardrail (#6768)', async () => {
+  const env = createEnv();
+  const pip = (await (await apiSearch('pip install timeout', env)).json()).results[0];
+  assert.equal(pip.evidence_level, 'E3');
+  assert.equal(pip.evidence_label, 'Sandbox / CI verified recovery');
+  assert.equal(pip.auto_apply, true, 'E3 is evidence-backed: auto_apply is allowed');
+
+  const dco = (await (await apiSearch('DCO sign-off failed', env)).json()).results
+    .find((r) => r.id === 'dco-signoff');
+  assert.equal(dco.evidence_level, 'E4');
+  assert.equal(dco.evidence_label, 'Reused by distinct clients (observed)');
+  assert.equal(dco.auto_apply, true);
+
+  const compose = (await (await apiSearch('docker compose port already allocated', env)).json()).results
+    .find((r) => r.id === 'compose-port');
+  assert.equal(compose.evidence_level, 'E1');
+  assert.equal(compose.evidence_label, 'Maintainer reviewed');
+  assert.equal(compose.auto_apply, false, 'E0/E1 must keep the no-auto-apply guardrail');
+});
+
+test('?q= leaves rows without evidence_level in their legacy shape (no invented metadata)', async () => {
+  const resp = await apiSearch('legacywidget migration', createEnv());
+  assert.equal(resp.status, 200);
+  const data = await resp.json();
+  const row = data.results.find((r) => r.id === 'legacy-widget');
+  assert.ok(row, JSON.stringify(data));
+  assert.equal(row.evidence_level, '');
+  assert.equal('evidence_label' in row, false);
+  assert.equal('auto_apply' in row, false);
 });
 
 test('?q= combines with the domain filter', async () => {
