@@ -181,6 +181,82 @@ def _parse_json_frontmatter(text: str) -> dict | None:
     return None
 
 
+def _strip_yaml_comment(text: str) -> str:
+    """Drop a trailing YAML comment (a '#') outside quotes, keeping quoted '#'."""
+    out = []
+    quote = None
+    escaped = False
+    for index, ch in enumerate(text):
+        if quote:
+            out.append(ch)
+            if escaped:
+                escaped = False
+            elif ch == "\\" and quote == '"':
+                escaped = True
+            elif ch == quote:
+                quote = None
+        elif ch in ('"', "'"):
+            quote = ch
+            out.append(ch)
+        elif ch == "#" and (index == 0 or text[index - 1].isspace()):
+            break
+        else:
+            out.append(ch)
+    return "".join(out).strip()
+
+
+def _unquote_yaml_scalar(text: str) -> str:
+    value = _strip_yaml_comment(text).strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
+        if value[0] == '"':
+            try:
+                decoded = json.loads(value)
+                return decoded if isinstance(decoded, str) else value[1:-1]
+            except json.JSONDecodeError:
+                return value[1:-1]
+        return value[1:-1].replace("''", "'")
+    return value
+
+
+def _parse_yaml_flow_list(raw: str) -> list[str]:
+    """Parse an inline YAML list (`[a, "b", 'c']`) without turning apostrophes into quotes."""
+    text = _strip_yaml_comment(raw).strip()
+    if not (text.startswith("[") and text.endswith("]")):
+        return []
+    items = []
+    buf = []
+    quote = None
+    escaped = False
+    depth = 0
+    for ch in text[1:-1]:
+        if quote:
+            buf.append(ch)
+            if escaped:
+                escaped = False
+            elif ch == "\\" and quote == '"':
+                escaped = True
+            elif ch == quote:
+                quote = None
+        elif ch in ('"', "'"):
+            quote = ch
+            buf.append(ch)
+        elif ch == "[":
+            depth += 1
+            buf.append(ch)
+        elif ch == "]":
+            depth = max(0, depth - 1)
+            buf.append(ch)
+        elif ch == "," and depth == 0:
+            items.append("".join(buf))
+            buf = []
+        else:
+            buf.append(ch)
+    if buf or items:
+        items.append("".join(buf))
+    values = [_unquote_yaml_scalar(item) for item in items]
+    return [value for value in values if value]
+
+
 def _parse_yaml_frontmatter(text: str) -> dict:
     meta = {}
     m = re.match(r"^---\s*\n(.*?)\n---", text, re.DOTALL)
@@ -1464,7 +1540,13 @@ _LOCAL_FTS_META_KEYS = {
 
 
 def _local_fts_meta_from_content(content: str) -> dict:
-    """Fast frontmatter read for the fields the FTS table stores."""
+    """Fast frontmatter read for the fields the FTS table stores.
+
+    Handles standard block-sequence tags (`tags:\n  - foo\n  - "bar"   # comment`), inline
+    arrays, column-0 lists, trailing comments, and JSON frontmatter (including pretty-printed
+    JSON followed by extra YAML lines). Previously only single-line `tags: [...]` parsed, which
+    left 1,282/1,335 canonical lessons with `tags = []` in `local_fts_docs`.
+    """
     if not content.startswith("---"):
         return {}
     nl = content.find("\n")
@@ -1478,28 +1560,48 @@ def _local_fts_meta_from_content(content: str) -> dict:
         return {}
     if head.startswith("{"):
         try:
-            parsed = json.loads(head)
+            parsed, _ = json.JSONDecoder().raw_decode(head)
             return parsed if isinstance(parsed, dict) else {}
         except json.JSONDecodeError:
             return {}
     meta = {}
-    for line in head.split("\n"):
-        line = line.strip()
+    lines = head.split("\n")
+    i = 0
+    while i < len(lines):
+        line = lines[i].strip()
+        i += 1
         if ":" not in line:
             continue
         key, _, val = line.partition(":")
         key = key.strip()
-        val = val.strip().strip('"').strip("'")
+        val = val.strip()
         if key in _LOCAL_FTS_META_KEYS:
-            meta[key] = val
+            meta[key] = _unquote_yaml_scalar(val)
         elif key == "tags":
-            if val.startswith("[") and val.endswith("]"):
-                try:
-                    meta[key] = json.loads(val.replace("'", '"'))
-                except json.JSONDecodeError:
-                    meta[key] = [v.strip().strip('"').strip("'") for v in val[1:-1].split(",")]
-            elif val:
-                meta[key] = [val]
+            inline = _strip_yaml_comment(val).strip()
+            if inline.startswith("["):
+                meta[key] = _parse_yaml_flow_list(inline)
+            elif inline:
+                scalar = _unquote_yaml_scalar(inline)
+                meta[key] = [scalar] if scalar else []
+            else:
+                # Standard YAML block sequence:
+                #   tags:\n  - foo\n  - "bar"   # comment
+                # Also accepts column-0 dash lists (`- foo`) used by older lessons.
+                items = []
+                while i < len(lines):
+                    next_line = lines[i].strip()
+                    if not next_line or next_line.startswith("#"):
+                        i += 1
+                        continue
+                    if next_line == "-" or next_line.startswith("- "):
+                        item = _unquote_yaml_scalar(next_line[1:].strip())
+                        if item:
+                            items.append(item)
+                        i += 1
+                        continue
+                    break
+                meta[key] = items
     return meta
 
 

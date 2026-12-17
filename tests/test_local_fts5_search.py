@@ -48,10 +48,15 @@ def isolated_fts_cache(tmp_path, monkeypatch):
 
 
 def _write_lesson(path: Path, title: str, domain: str, body: str,
-                  evidence_level: str = "E2", tags=None) -> None:
+                  evidence_level: str = "E2", tags=None, tags_style: str = "inline") -> None:
     tags_line = ""
     if tags:
-        tags_line = f"tags: {json.dumps(tags)}\n"
+        if tags_style == "multiline":
+            tags_line = "tags:\n" + "".join(f"  - {json.dumps(t)}\n" for t in tags)
+        elif tags_style == "multiline_zero_indent":
+            tags_line = "tags:\n" + "".join(f"- {t}\n" for t in tags)
+        else:
+            tags_line = f"tags: {json.dumps(tags)}\n"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         "---\n"
@@ -67,19 +72,23 @@ def _write_lesson(path: Path, title: str, domain: str, body: str,
 
 
 def test_first_build_and_incremental_second_load_on_canonical_corpus():
+    from misakanet.lesson_index import canonical_lessons
+
+    expected_docs = len(canonical_lessons(engine.LESSONS))
+    assert expected_docs > 0, "canonical corpus resolved to zero lessons"
     t0 = time.perf_counter()
     first = engine.build_local_fts_index()
     elapsed_first_ms = (time.perf_counter() - t0) * 1000.0
-    assert first["docs"] == 1335, first
-    assert first["added"] == 1335, first
-    assert first["changed"] == 1335, first
-    # Acceptance target: first build < 1s on the 1335 canonical lessons.
+    assert first["docs"] == expected_docs, (first, expected_docs)
+    assert first["added"] == expected_docs, (first, expected_docs)
+    assert first["changed"] == expected_docs, (first, expected_docs)
+    # Acceptance target: first build < 1s on the canonical corpus.
     assert elapsed_first_ms < 1000, f"first build took {elapsed_first_ms:.0f} ms"
 
     t1 = time.perf_counter()
     second = engine.build_local_fts_index()
     elapsed_second_ms = (time.perf_counter() - t1) * 1000.0
-    assert second["docs"] == 1335, second
+    assert second["docs"] == expected_docs, (second, expected_docs)
     assert second["changed"] == 0, second
     assert elapsed_second_ms < 500, f"incremental second load took {elapsed_second_ms:.0f} ms"
 
@@ -90,6 +99,166 @@ def test_first_build_and_incremental_second_load_on_canonical_corpus():
         "SELECT sql FROM sqlite_master WHERE name = 'local_fts_fts'"
     ).fetchone()[0]
     assert "fts5" in ddl.lower() and "cjk" in ddl.lower() and "unicode61" in ddl.lower(), ddl
+
+
+def test_local_fts_meta_parses_multiline_yaml_tags_shapes():
+    content = (
+        "---\n"
+        'title: "Quoted title"\n'
+        "domain: ops\n"
+        "tags:   # REQUIRED comment after the key\n"
+        '  - "alpha"\n'
+        "  - 'beta'   # trailing comment\n"
+        "  - project:hermes-agent\n"
+        '  - "a # b"\n'
+        "  - plain value # note\n"
+        "status: published\n"
+        "---\n\nbody\n"
+    )
+    meta = engine._local_fts_meta_from_content(content)
+    assert meta["title"] == "Quoted title"
+    assert meta["status"] == "published"
+    assert meta["tags"] == [
+        "alpha", "beta", "project:hermes-agent", "a # b", "plain value"
+    ], meta
+
+    # Column-0 dash lists used by older lessons, and a following top-level key must stop the list.
+    zero_indent = (
+        "---\n"
+        "title: Zero indent\n"
+        "domain: agent-network\n"
+        "tags:\n"
+        "- node:zka\n"
+        "- project:hermes-agent\n"
+        "- severity:critical\n"
+        "status: published\n"
+        "---\n"
+    )
+    assert engine._local_fts_meta_from_content(zero_indent)["tags"] == [
+        "node:zka", "project:hermes-agent", "severity:critical"
+    ]
+
+    # Inline flow array (single quotes must not be turned into double quotes) still works.
+    inline = (
+        "---\n"
+        "title: Inline\n"
+        "tags: [quality, 'lesson-lifecycle', \"ci\"]\n"
+        "---\n"
+    )
+    assert engine._local_fts_meta_from_content(inline)["tags"] == [
+        "quality", "lesson-lifecycle", "ci"
+    ]
+
+    # Pretty-printed JSON frontmatter followed by extra YAML lines (real lessons have this).
+    pretty_json = (
+        "---\n"
+        "{\n"
+        '  "title": "JSON title",\n'
+        '  "domain": "devops",\n'
+        '  "tags": ["lock", "pid", "cron"],\n'
+        '  "status": "published"\n'
+        "}\n"
+        "provenance:\n"
+        '  source: "external"\n'
+        "---\n"
+    )
+    meta_json = engine._local_fts_meta_from_content(pretty_json)
+    assert meta_json["title"] == "JSON title"
+    assert meta_json["tags"] == ["lock", "pid", "cron"]
+
+
+
+def test_multiline_tags_are_stored_filterable_and_sorted(tmp_path):
+    lessons_dir = tmp_path / "lessons"
+    _write_lesson(
+        lessons_dir / "contrib" / "alpha.md", "Zebratag root cause", "ops",
+        "zebratag timeout fix alpha", evidence_level="E2",
+        tags=["alpha", "beta"], tags_style="multiline",
+    )
+    _write_lesson(
+        lessons_dir / "contrib" / "gamma.md", "Zebratag deeper", "ops",
+        "zebratag zebratag zebratag timeout gamma", evidence_level="E2",
+        tags=["beta", "gamma"], tags_style="multiline_zero_indent",
+    )
+    _write_lesson(
+        lessons_dir / "contrib" / "upper.md", "Zebratag upper tags", "ops",
+        "zebratag timeout upper", evidence_level="E2",
+        tags=["ALPHA", "Beta"], tags_style="inline",
+    )
+    engine.build_local_fts_index(lessons_dir)
+
+    conn = engine._l2()
+    stored = {
+        row[0].replace("\\", "/").rsplit("/", 1)[-1]: json.loads(row[1] or "[]")
+        for row in conn.execute("SELECT path, tags FROM local_fts_docs").fetchall()
+    }
+    assert stored["alpha.md"] == ["alpha", "beta"], stored
+    assert stored["gamma.md"] == ["beta", "gamma"], stored
+    assert stored["upper.md"] == ["ALPHA", "Beta"], stored
+
+    # Case-insensitive tag filter, AND semantics across multiple tags.
+    alphabeta = engine.search_local_fts(
+        "zebratag", min_evidence="E2", top=10, tags_filter=["alpha", "beta"]
+    )
+    assert {r["path"].rsplit("/", 1)[-1] for r in alphabeta} == {"alpha.md", "upper.md"}, alphabeta
+    assert all("alpha" in [t.lower() for t in r["tags"]] for r in alphabeta)
+    assert all("beta" in [t.lower() for t in r["tags"]] for r in alphabeta)
+
+    # Filtering happens before top truncation: the only gamma-tagged doc returns even with top=1.
+    gamma = engine.search_local_fts(
+        "zebratag", min_evidence="E2", top=1, tags_filter=["gamma"]
+    )
+    assert len(gamma) == 1 and gamma[0]["path"].endswith("gamma.md"), gamma
+    assert gamma[0]["tags"] == ["beta", "gamma"], gamma
+
+    # Ordering contract after filtering: composite score descends.
+    all_hits = engine.search_local_fts("zebratag", min_evidence="E2", top=10)
+    scores = [r["score"] for r in all_hits]
+    assert scores == sorted(scores, reverse=True), all_hits
+    filtered_scores = [r["score"] for r in alphabeta]
+    assert filtered_scores == sorted(filtered_scores, reverse=True), alphabeta
+
+
+def test_canonical_corpus_tags_are_populated_not_dropped():
+    engine.build_local_fts_index()
+    rows = engine._l2().execute("SELECT tags FROM local_fts_docs").fetchall()
+    assert rows
+    parsed = [json.loads(row[0] or "[]") for row in rows]
+    tagged = sum(1 for tags in parsed if tags)
+    # Regression guard for the multiline-YAML drop: only a tiny fraction of canonical lessons
+    # have no tags; before the fix ~96% of rows came back with [] (1,284/1,335).
+    assert tagged >= int(len(rows) * 0.9), (
+        f"only {tagged}/{len(rows)} local_fts_docs carry parsed tags — multiline YAML tags dropped"
+    )
+    assert any("project:hermes-agent" in tags for tags in parsed), (
+        "a known multiline tag (project:hermes-agent) is missing from local_fts_docs"
+    )
+
+
+def test_cli_format_hook_tags_filter_uses_multiline_tags(tmp_path):
+    env = {"MISAKANET_CACHE_DIR": str(tmp_path / "cache"), **{
+        k: v for k, v in __import__("os").environ.items()
+    }}
+    cli = REPO / "search_knowledge.py"
+    cmd = [sys.executable, str(cli), "cronjob duplicate execution",
+           "--tags", "project:hermes-agent", "--min-evidence", "E2",
+           "--format", "hook", "--top", "5"]
+    proc = subprocess.run(cmd, cwd=str(REPO), env=env, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", timeout=120)
+    assert proc.returncode == 0, proc.stderr
+    payload = json.loads(proc.stdout)
+    assert payload["backend"] == "local-fts5", payload
+    assert payload["results"], payload
+    assert all(
+        "project:hermes-agent" in [str(t).lower() for t in row["tags"]]
+        for row in payload["results"]
+    ), payload["results"]
+    assert any(
+        row["path"] == "lessons/core/cronjob-one-shot-race-condition-duplicate-execution.md"
+        for row in payload["results"]
+    ), payload["results"]
+    scores = [row["score"] for row in payload["results"]]
+    assert scores == sorted(scores, reverse=True), payload["results"]
 
 
 def test_incremental_update_add_and_keep_cjk_bigram_column(tmp_path):
