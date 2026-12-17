@@ -5779,17 +5779,19 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
         const semanticHits = await semanticFallbackHits(env, args.query, searchTop);
         phaseMs.semantic = Date.now() - semanticT0;
         if (semanticHits.length) {
+          // Vectorize metadata can outlive a deleted lesson row. Drop hits with no record behind
+          // them instead of surfacing empty shells, matching the top-k term-postings path (#6803).
           if (lessons) {
-            results = enrichSearchHits(semanticHits, lessons);
+            results = enrichSearchHits(semanticHits, lessons, { dropMissing: true });
           } else {
             const topk = await fetchLessonsByIdsForSearch(env,
               semanticHits.map((hit) => hit && (hit.id || hit.path)).filter(Boolean));
             if (topk.ok) {
-              results = enrichSearchHits(semanticHits, topk.rows);
+              results = enrichSearchHits(semanticHits, topk.rows, { dropMissing: true });
             } else {
               const prepared = await ensureLegacySearchData();
               if (prepared.error) throw new Error(prepared.error);
-              results = enrichSearchHits(semanticHits, lessons);
+              results = enrichSearchHits(semanticHits, lessons, { dropMissing: true });
             }
           }
           source = (bm25Index || usedTermPostings) ? "worker-bm25+semantic" : "semantic";
@@ -5814,17 +5816,19 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
         const vectorHits = await semanticFallbackHits(env, args.query, Math.max(searchTop, 10), 0.45);
         if (vectorHits.length) {
           let enrichedVectorHits = vectorHits;
+          // Same stale-vector-metadata boundary as the semantic fallback above: a deleted lesson
+          // must not enter the RRF list as an empty shell.
           if (lessons) {
-            enrichedVectorHits = enrichSearchHits(vectorHits, lessons);
+            enrichedVectorHits = enrichSearchHits(vectorHits, lessons, { dropMissing: true });
           } else {
             const topk = await fetchLessonsByIdsForSearch(env,
               vectorHits.map((hit) => hit && (hit.id || hit.path)).filter(Boolean));
             if (topk.ok) {
-              enrichedVectorHits = enrichSearchHits(vectorHits, topk.rows);
+              enrichedVectorHits = enrichSearchHits(vectorHits, topk.rows, { dropMissing: true });
             } else {
               const prepared = await ensureLegacySearchData();
               if (prepared.error) throw new Error(prepared.error);
-              enrichedVectorHits = enrichSearchHits(vectorHits, lessons);
+              enrichedVectorHits = enrichSearchHits(vectorHits, lessons, { dropMissing: true });
             }
           }
           const fused = rrfFuse(results, enrichedVectorHits, searchTop);

@@ -29,6 +29,13 @@ naive token matcher (`searchLessons`) as the fallback when no index is available
   loaded lesson records (`enrichSearchHits`) so callers get `problem`/`fix`/`tags`/`evidence_level`
   without a second lookup. Answered questions from D1 are appended as `type: "faq"` hits on the MCP
   path when their text matches.
+- **Vector fallback and CJK fusion stay bounded to live rows**: when BM25 returns nothing, the
+  Vectorize semantic fallback (`semanticFallbackHits`) runs; for CJK queries the vector list is
+  fused with the lexical ranking by `rrfFuse`. Both paths enrich hits with
+  `enrichSearchHits(..., { dropMissing: true })`, so a Vectorize id whose lesson row was deleted
+  is dropped instead of being served as an empty shell — the same contract as the on-mode
+  term-postings top-k read. If every semantic-fallback candidate was deleted, the result is an
+  honest `no_match`; fusion simply keeps the lexical answer.
 
 `GET /api/lessons?q=` uses the same matchers (`worker-bm25`, or `worker-search` when the index is
 unavailable). The old `lessons_fts` / `d1-fts5` path and `buildFtsMatch` were deleted in #2121.
@@ -94,7 +101,8 @@ BM25 scoring uses `idf = ln((N − df + 0.5) / (df + 0.5) + 1)`, rounded to 4 de
 ## Storage and Sharding
 
 - Writes go through `storePut` (**D1-first** into `kv_store`, KV only as fallback), not KV alone.
-  Both the index and the term-postings meta/health use `BM25_INDEX_TTL_SECONDS` (30 days).
+  Both the index and the term-postings meta/health use `BM25_INDEX_TTL_SECONDS` (30-day storage
+  expiry); freshness is decided separately by `BM25_INDEX_MAX_AGE_MS` (20 hours) on the cron.
 - The stored JSON is compressed with `gzip+base64` when that is smaller than plain JSON, wrapped as
   `{ "__indexEncoding": "gzip+base64", "payload": "..." }`. Legacy plain rows still decode.
 - **Single row vs sharded**:
