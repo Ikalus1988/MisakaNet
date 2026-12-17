@@ -1521,7 +1521,28 @@ def _ensure_local_fts_schema(conn, *, commit: bool = True):
             "SELECT name FROM sqlite_master WHERE type='table'"
         ).fetchall()
     }
+    version_row = None
+    if "local_fts_meta" in tables:
+        try:
+            version_row = conn.execute(
+                "SELECT value FROM local_fts_meta WHERE key='schema_version'"
+            ).fetchone()
+        except sqlite3.OperationalError:
+            version_row = None
+    # A derived-cache schema bump must rebuild the tables rather than stamping the new version
+    # over rows shaped for the old one. Missing version on a DB that already has FTS tables is a
+    # mismatch too (a pre-version cache); a brand-new DB has neither table and simply creates them.
+    had_fts_tables = "local_fts_docs" in tables or "local_fts_fts" in tables
+    schema_stale = had_fts_tables and (
+        version_row is None or version_row[0] != LOCAL_FTS_SCHEMA_VERSION
+    )
     changed = False
+    if schema_stale:
+        conn.execute("DROP TABLE IF EXISTS local_fts_fts")
+        conn.execute("DROP TABLE IF EXISTS local_fts_docs")
+        tables.discard("local_fts_fts")
+        tables.discard("local_fts_docs")
+        changed = True
     if "local_fts_docs" not in tables:
         conn.execute("""
             CREATE TABLE IF NOT EXISTS local_fts_docs (
@@ -1562,14 +1583,7 @@ def _ensure_local_fts_schema(conn, *, commit: bool = True):
                 value TEXT
             )""")
         changed = True
-    version_row = None
-    try:
-        version_row = conn.execute(
-            "SELECT value FROM local_fts_meta WHERE key='schema_version'"
-        ).fetchone()
-    except sqlite3.OperationalError:
-        version_row = None
-    if not version_row or version_row[0] != LOCAL_FTS_SCHEMA_VERSION:
+    if schema_stale or not version_row or version_row[0] != LOCAL_FTS_SCHEMA_VERSION:
         conn.execute(
             "INSERT OR REPLACE INTO local_fts_meta(key, value) VALUES ('schema_version', ?)",
             (LOCAL_FTS_SCHEMA_VERSION,),
@@ -1980,6 +1994,7 @@ def search_local_fts(
     cache_key = (
         _LOCAL_FTS_GENERATION, str(_CACHE_DB), query, domain, min_level, int(top),
         status, language, tuple(tags_filter or ()), bool(auto_build),
+        os.environ.get("MISAKANET_QUERY_ALIASES"),
     )
     cached = _LOCAL_FTS_RESULT_CACHE.get(cache_key)
     if cached is not None:

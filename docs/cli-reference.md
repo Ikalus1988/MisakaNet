@@ -14,7 +14,7 @@ python3 search_knowledge.py <query> [options]
 | `--top=<N>` | Pagination | Show top N results (default: 10) | `--top=3` |
 | `--titles` | Display | Show titles only | `--titles` |
 | `--json` | Display | Emit a JSON array with `title`, `domain`, `tags`, `score`, `path`, and `preview`; each result also carries `freshness` (`{score, tier, badge}`) when the freshness computation succeeds; errors are JSON objects | `"pip timeout" --json \| jq '.[0]'` |
-| `--format=hook` | Display | Emit one compact read-only JSON object for hook/error lookup (evidence levels and `auto_apply` guardrails; see below) | `--format hook` |
+| `--format=hook` | Display | Emit one compact JSON object for hook/error lookup (evidence levels and `auto_apply` guardrails; see below) | `--format hook` |
 | `--min-evidence=<level>` | Guardrail | Minimum evidence level for `auto_apply`: `E0`–`E4` (default: `E2`; unknown values fall back to `E2`). Results below it stay visible with `auto_apply: false`; E0/E1 never auto-apply | `--min-evidence E2` |
 | `--no-fts` | Search | Disable the local SQLite FTS5 index and use the pure-Python BM25 fallback | `--no-fts` |
 | `--broad` | Matching | Broader keyword matching | `--broad` |
@@ -56,8 +56,10 @@ python3 search_knowledge.py "database locked" --json --top=3 | jq '.[].path'
 
 ### Local SQLite FTS5 index and `--format hook`
 
-`--format hook` is a read-only lookup mode for agents and error hooks. It prints one compact JSON
-object to stdout (no prose):
+`--format hook` is a compact local lookup mode for agents and error hooks. It prints one compact
+JSON object to stdout (no prose) and never modifies the corpus or contacts the network on the local
+path; it may populate/update the derived local index cache below (falling back to an in-memory
+cache when that cache directory is not writable):
 
 ```bash
 python3 search_knowledge.py "ASBN-082" --domain fanuc --min-evidence E2 --format hook

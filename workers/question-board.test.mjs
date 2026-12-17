@@ -619,6 +619,18 @@ test('an issue row carries the public GitHub title and never the D1 problem body
   assert.equal(JSON.stringify(result).includes('problem'), false, 'no `problem` key may be returned');
 });
 
+test('an issue row without html_url falls back to the public GitHub URL, not the API URL', () => {
+  const issue = openIssue(78, '[Question] fallback url row');
+  delete issue.html_url;
+  const result = board({
+    pendingIssues: [pendingRow(78)],
+    openIssues: [issue],
+  });
+  assert.equal(result.tail.length, 1);
+  assert.equal(result.tail[0].url, 'https://github.com/Ikalus1988/MisakaNet/issues/78');
+  assert.equal(result.tail[0].url.includes('api.github.com'), false);
+});
+
 test('rows carry exactly the whitelisted fields', () => {
   const result = board({
     pendingIssues: [pendingRow(81), pendingRow(82)],
