@@ -10307,7 +10307,7 @@ function buildQuestionBoard({
     let url;
     if (issue) {
       rawTitle = String(issue.title || "").replace(/^\s*\[Question\]\s*/i, "");
-      url = String(issue.html_url || `${GITHUB_API}/repos/${REPO}/issues/${number}`);
+      url = String(issue.html_url || `https://github.com/${REPO}/issues/${number}`);
     } else {
       // Closed/archived pending rows keep their question visible from the D1 pending row, so the
       // open-issue drain (owner accepted 2026-12-17) does not empty the board. Missing D1 text/url

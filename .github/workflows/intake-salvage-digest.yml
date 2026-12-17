@@ -229,7 +229,7 @@ jobs:
       # `needs-human-review`: that queue is what the policy just moved these issues out of.
       #
       # `set -euo pipefail` on purpose. The counts are built from timeline reads, and a read that
-      # failed must fail the step rather than print a zero: "132 open, 0 waiting 30 days" and "the
+      # failed must fail the step rather than print a zero: "132 open, 0 waiting 14 days" and "the
       # timeline API did not answer" are the two states this surface exists to tell apart.
       - name: Report how long needs-info has been waiting on its author (read-only)
         run: |

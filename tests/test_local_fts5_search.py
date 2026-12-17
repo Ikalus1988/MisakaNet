@@ -651,3 +651,40 @@ def test_cli_format_hook_and_rollback_no_fts(tmp_path):
     for row in fallback["results"]:
         if row["evidence_level"] in ("E0", "E1"):
             assert row["auto_apply"] is False, row
+
+
+def test_local_fts_result_cache_respects_query_alias_switch(monkeypatch):
+    engine.build_local_fts_index()
+    monkeypatch.delenv("MISAKANET_QUERY_ALIASES", raising=False)
+    engine._LOCAL_FTS_RESULT_CACHE.clear()
+    on = engine.search_local_fts("中文乱码", min_evidence="E2", top=5)
+    assert on, "sanity: expanded query should return hits"
+    monkeypatch.setenv("MISAKANET_QUERY_ALIASES", "0")
+    off = engine.search_local_fts("中文乱码", min_evidence="E2", top=5)
+    assert [r["id"] for r in off] != [r["id"] for r in on], (
+        "the result cache key must include MISAKANET_QUERY_ALIASES; otherwise toggling the switch "
+        "in-process is served the cached results from the other expansion mode"
+    )
+
+
+def test_local_fts_schema_version_mismatch_rebuilds_tables(tmp_path):
+    lessons_dir = tmp_path / "lessons"
+    _write_lesson(lessons_dir / "contrib" / "schema.md", "Schema row", "ops",
+                  "schema-version-token fix", evidence_level="E3")
+    first = engine.build_local_fts_index(lessons_dir)
+    assert first["docs"] == 1, first
+    conn = engine._l2()
+    conn.execute("UPDATE local_fts_meta SET value='0' WHERE key='schema_version'")
+    conn.commit()
+    # Simulate a fresh process: the per-path ready cache is process-local.
+    engine._LOCAL_FTS_READY_PATHS.clear()
+    engine._ensure_local_fts_schema(conn)
+    version = conn.execute(
+        "SELECT value FROM local_fts_meta WHERE key='schema_version'"
+    ).fetchone()[0]
+    assert version == engine.LOCAL_FTS_SCHEMA_VERSION
+    assert conn.execute("SELECT COUNT(*) FROM local_fts_docs").fetchone()[0] == 0, (
+        "a schema version mismatch must drop/rebuild the derived FTS tables, not keep old rows"
+    )
+    rebuilt = engine.build_local_fts_index(lessons_dir)
+    assert rebuilt["docs"] == 1 and rebuilt["added"] == 1, rebuilt
