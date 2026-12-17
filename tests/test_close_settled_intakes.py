@@ -232,7 +232,7 @@ def test_a_stale_needs_answer_does_not_block_an_answered_issue():
 # ── stale questions: closed so the open list means live work, not because they were rejected ──
 #
 # The 2026-12-09 hand sweep closed 29 of these. A rule is what stops the pile refilling: the
-# 30-day boundary promotes ~10 questions a week, so without one the same tidy-up is done again next
+# 7-day boundary promotes ~10 questions a week, so without one the same tidy-up is done again next
 # month and owned by nobody. The safety argument is #6504 — the digest renders from the D1 `pending`
 # rows, so a closed question keeps its row in #2284 until it is answered.
 
@@ -261,8 +261,9 @@ def test_a_stale_unanswered_question_is_selected():
 
 
 def test_a_question_inside_the_window_stays_open():
-    """30 days is the boundary, and an issue created 29 days ago is not the rule's business."""
-    result = csi.split_stale(csi.plan([question(71, 29)], now=NOW), reader=reader())
+    """The configured window is the boundary; one day inside it is not the rule's business."""
+    result = csi.split_stale(
+        csi.plan([question(71, max(1, csi.STALE_QUESTION_DAYS - 1))], now=NOW), reader=reader())
     assert result["total"] == 0
 
 
@@ -430,7 +431,13 @@ def salvaged(number, age_days, *extra, touched=False):
     return row
 
 
-@pytest.mark.parametrize("age,closes", [(0, False), (29.9, False), (30.0, False), (30.5, True), (90, True)])
+@pytest.mark.parametrize("age,closes", [
+    (0, False),
+    (csi.SALVAGE_LABEL_DAYS - 0.1, False),
+    (float(csi.SALVAGE_LABEL_DAYS), False),
+    (csi.SALVAGE_LABEL_DAYS + 0.5, True),
+    (90, True),
+])
 def test_the_salvage_window_is_measured_from_the_label(age, closes):
     result = csi.plan([salvaged(1, age)], now=NOW)
     assert ("salvage_expired" in result["close"]) is closes, (
@@ -496,7 +503,7 @@ def test_the_digest_delegates_to_this_script_instead_of_its_own_clock():
     """Two closers with two clocks disagreed (and one crashed). There is one mechanism now."""
     workflow = (REPO / ".github" / "workflows" / "intake-salvage-digest.yml").read_text(encoding="utf-8")
     assert "datetime.now() - timedelta" not in workflow, (
-        "the digest grew its own close-after-30-days step again — that one compared a naive "
+        "the digest grew its own close-after-window step again — that one compared a naive "
         "`datetime.now()` with an aware `createdAt` and crashed on every run for months")
     assert "gh issue close" not in workflow, (
         "closing belongs to close_settled_intakes.py, which carries the guard list and the marker")
@@ -562,7 +569,12 @@ def waiting(number, age_days, *extra, touched=False):
 NEEDS_INFO = csi.NEEDS_INFO_LABEL
 
 
-@pytest.mark.parametrize("age,closes", [(0, False), (29.9, False), (30.0, False), (30.5, True)])
+@pytest.mark.parametrize("age,closes", [
+    (0, False),
+    (csi.NEEDS_INFO_LABEL_DAYS - 0.1, False),
+    (float(csi.NEEDS_INFO_LABEL_DAYS), False),
+    (csi.NEEDS_INFO_LABEL_DAYS + 0.5, True),
+])
 def test_the_needs_info_window_is_measured_from_the_label(age, closes):
     result = csi.plan([waiting(11, age)], now=NOW)
     assert ("needs_info_expired" in result["close"]) is closes
@@ -573,12 +585,13 @@ def test_needs_info_with_no_readable_label_time_stays_open():
     assert result["total"] == 0
 
 
-# ── both labels on one issue: the earlier clock is the exit ─────────────────────────────────────
+# ── both labels on one issue: needs-info's 14-day promise is honored first ───────────────────────
 #
 # Measured 2026-12-12: 136 of 136 open `needs-info` issues also carry `needs-salvage`, because the
 # conversion path adds the salvage labels to the same stalls it asked the reporter about. The
 # `needs-salvage` branch returned first, so the clock `docs/maintainer/intake-triage.md` promises
-# could never fire for the whole queue — 87 of those labels were 30 days old and waiting.
+# could never fire for the whole queue. After the 2026-12-17 shrink, unresolved needs-info must wait
+# its full 14-day clock instead of being closed early by the 7-day salvage window.
 
 
 def dual(number, info_age, salvage_age, *, info_touched=False, salvage_touched=False):
@@ -590,28 +603,29 @@ def dual(number, info_age, salvage_age, *, info_touched=False, salvage_touched=F
     return row
 
 
-def test_the_earlier_label_wins_and_names_its_own_rule():
-    """Both windows mean "nobody came back"; the older label is when it first became their turn."""
+def test_needs_info_expiry_names_its_own_rule():
+    """When needs-info matures it closes as needs_info_expired, not as a salvage rejection."""
     result = csi.plan([dual(21, 31.5, 3)], now=NOW)
     assert [r["number"] for r in result["close"].get("needs_info_expired", [])] == [21]
     assert "salvage_expired" not in result["close"], (
         "the row must be counted once, under the clock that matured first")
 
 
-def test_a_later_needs_info_label_does_not_hold_an_expired_salvage_row_open():
-    result = csi.plan([dual(22, 5, 31.5)], now=NOW)
-    assert [r["number"] for r in result["close"].get("salvage_expired", [])] == [22]
-    assert "needs_info_expired" not in result["close"]
+def test_a_needs_info_promise_is_not_truncated_by_the_shorter_salvage_window():
+    result = csi.plan([dual(22, csi.NEEDS_INFO_LABEL_DAYS - 1, 31.5)], now=NOW)
+    assert result["total"] == 0
+    assert "salvage_expired" not in result["close"] and "needs_info_expired" not in result["close"]
 
 
 def test_neither_window_due_keeps_the_row_and_it_does_not_fall_through():
     """An unmatched salvage row must not be swept up by `auto-rejected` or `stale_question`."""
-    result = csi.plan([dual(23, 10, 10)], now=NOW)
+    row = dual(23, csi.NEEDS_INFO_LABEL_DAYS - 1, csi.SALVAGE_LABEL_DAYS - 1)
+    result = csi.plan([row], now=NOW)
     assert result["total"] == 0
 
 
-def test_a_reply_after_the_needs_info_ask_still_leaves_the_salvage_clock():
-    """A comment between the two labels answers the ask but is not a reply to the salvage comment."""
+def test_after_the_needs_info_ask_is_answered_the_salvage_clock_can_act():
+    """Once a human answers the needs-info ask, the 14-day promise no longer blocks salvage."""
     result = csi.plan([dual(24, 40, 31.5, info_touched=True, salvage_touched=False)], now=NOW)
     assert [r["number"] for r in result["close"].get("salvage_expired", [])] == [24], (
         "closing it is what `salvage_expired`'s own comment says happens (`no reply since the "
@@ -680,6 +694,24 @@ def test_touched_since_reads_a_human_reply_and_nothing_else():
         "window report a 100% reply rate")
     assert csi.touched_since(quiet, applied, reader=lambda _n: None) is None, (
         "a failed thread read is not 'untouched'")
+
+
+@pytest.mark.parametrize("association", ["OWNER", "MEMBER", "COLLABORATOR"])
+def test_touched_since_ignores_maintainer_side_comments(association):
+    applied = datetime(2026, 11, 1, tzinfo=UTC)
+    row = {"number": 1}
+    rows = [{"user": {"login": "Ikalus1988"}, "author_association": association,
+             "body": "please add the root cause", "created_at": "2026-11-02T00:00:00Z"}]
+    assert csi.touched_since(row, applied, reader=lambda _n: rows) is False
+
+
+@pytest.mark.parametrize("marker", ["<!-- needs-root-cause -->", "<!-- misakanet-intake-triage -->"])
+def test_touched_since_ignores_the_ask_template_markers(marker):
+    applied = datetime(2026, 11, 1, tzinfo=UTC)
+    row = {"number": 1}
+    rows = [{"user": {"login": "reporter"}, "author_association": "NONE",
+             "body": f"{marker}\nAdd a `## Root Cause`.", "created_at": "2026-11-02T00:00:00Z"}]
+    assert csi.touched_since(row, applied, reader=lambda _n: rows) is False
 
 
 def test_the_stamp_only_pays_for_thread_reads_past_the_window():

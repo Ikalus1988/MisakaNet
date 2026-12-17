@@ -10,8 +10,9 @@
 //     every time, because a question that falls out of every bucket is invisible;
 //   * a **failed read** rendered as an empty board — "nobody is waiting" and "cannot tell" must not
 //     produce the same 200;
-//   * a **D1 `problem` body** reaching a public row — issue rows may only carry the public GitHub
-//     title, and the D1 statement itself must not select the column;
+//   * a **D1 `problem` body** reaching an open public row — open issue rows carry the public
+//     GitHub title; closed pending rows may carry only the cleaned first line of their submitted
+//     D1 problem, and auto-attention-gate / duplicate rows stay hidden;
 //   * a **burst** of requests each paying five GitHub calls because the cache is only written after a
 //     successful build.
 //
@@ -103,9 +104,6 @@ function createBoardD1({ pending = [], digest = [], failOn = null } = {}) {
         async all() {
           if (failOn && failOn.test(text)) throw new Error('D1_ERROR: no such table: questions');
           if (/FROM questions/i.test(text)) {
-            if (/\bproblem\b/i.test(text)) {
-              throw new Error('the board must not read `problem` for issue rows');
-            }
             return { results: pending };
           }
           if (/FROM digest_questions/i.test(text)) return { results: digest };
@@ -127,7 +125,7 @@ function createEnv({ pending = [], digest = [], kv = true, token = TOKEN, failOn
 }
 
 /** A `fetch` stand-in that answers GitHub's open-issue lists and records every call. */
-function stubGithub({ questions = [], bounties = [], duplicates = [], status = 200, onCall = null } = {}) {
+function stubGithub({ questions = [], bounties = [], duplicates = [], attention = [], status = 200, onCall = null } = {}) {
   const calls = [];
   const previous = globalThis.fetch;
   globalThis.fetch = async (input, init = {}) => {
@@ -140,8 +138,11 @@ function stubGithub({ questions = [], bounties = [], duplicates = [], status = 2
     }
     if (status !== 200) return new Response('{"message":"nope"}', { status });
     const label = /labels=question/.test(url) ? 'question'
-      : /labels=duplicate/.test(url) ? 'duplicate' : 'bounty';
-    const rows = label === 'question' ? questions : label === 'duplicate' ? duplicates : bounties;
+      : /labels=duplicate/.test(url) ? 'duplicate'
+      : /labels=auto-attention-gate/.test(url) ? 'attention' : 'bounty';
+    const rows = label === 'question' ? questions
+      : label === 'duplicate' ? duplicates
+      : label === 'attention' ? attention : bounties;
     const page = Number(/[&?]page=(\d+)/.exec(url)?.[1] || '1');
     const slice = rows.slice((page - 1) * 100, page * 100);
     return new Response(JSON.stringify(slice), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -195,6 +196,40 @@ test('a pending row whose issue is closed is counted, never rendered', () => {
   assert.equal(identity(result.counts), result.counts.total_pending);
 });
 
+test('a closed pending row with readable D1 text renders from D1 instead of vanishing', () => {
+  const result = board({
+    pendingIssues: [{
+      issue_number: 88, problem: '## Problem\n\nHow do I reload MCP config after a restart?',
+      issue_url: 'https://github.com/Ikalus1988/MisakaNet/issues/88',
+      created: '2026-11-01 00:00:00', updated: '2026-11-02 00:00:00',
+    }],
+    openIssues: [],
+  });
+  assert.equal(result.counts.pending_issues, 1);
+  assert.equal(result.counts.displayed, 1);
+  assert.equal(result.counts.hidden_closed, 0);
+  assert.equal(result.tail.length, 1);
+  assert.equal(result.tail[0].id, 'c-88');
+  assert.equal(result.tail[0].title, 'How do I reload MCP config after a restart?');
+  assert.equal(result.tail[0].url, 'https://github.com/Ikalus1988/MisakaNet/issues/88');
+  assert.equal(identity(result.counts), result.counts.total_pending);
+});
+
+test('a closed auto-attention-gate row stays hidden even when D1 has problem text', () => {
+  const result = board({
+    pendingIssues: [{
+      issue_number: 3454, problem: 'how to crack a commercial software license',
+      issue_url: 'https://github.com/Ikalus1988/MisakaNet/issues/3454',
+      created: '2026-10-17 00:00:00', updated: '2026-10-17 00:00:00',
+    }],
+    attentionIssues: [{ number: 3454, state: 'closed', labels: [{ name: 'auto-attention-gate' }] }],
+  });
+  assert.deepEqual(result.tail, []);
+  assert.equal(result.counts.hidden_closed, 1);
+  assert.equal(result.counts.displayed, 0);
+  assert.equal(identity(result.counts), result.counts.total_pending);
+});
+
 test('a closed pending row carrying `duplicate` is classified as merged, not as closed by hand', () => {
   // The split #6686 measured is 35 merged / 29 closed. Only the `duplicate` label can answer "was this
   // merged?" for a row no open bounty body mentions any more, and the two buckets are not cosmetics:
@@ -240,7 +275,8 @@ test('a bounty cluster becomes one hot row with the occurrences the cluster has'
   assert.deepEqual(row.bounty, {
     number: 5011, url: 'https://github.com/Ikalus1988/MisakaNet/issues/5011', state: 'open',
   });
-  assert.equal(result.counts.hidden_merged, 1, '#13 is closed, but the cluster still owns it');
+  assert.equal(result.counts.hidden_merged, 0, 'a plain closed member is not a duplicate/merge');
+  assert.equal(result.counts.hidden_closed, 1, '#13 has no D1 fallback text in this fixture');
   assert.deepEqual(result.tail, [], 'the cluster is one row, not one per member');
 });
 
@@ -255,7 +291,8 @@ test('an anchor that is closed falls back to the oldest open member', () => {
   assert.equal(result.hot.length, 1);
   assert.equal(result.hot[0].id, 'c-23', 'oldest open member, not the marker anchor');
   assert.equal(result.hot[0].count, 3);
-  assert.equal(result.counts.hidden_merged, 1);
+  assert.equal(result.counts.hidden_merged, 0);
+  assert.equal(result.counts.hidden_closed, 1);
 });
 
 test('a cluster that shrank to one pending member falls back to the tail', () => {
@@ -358,6 +395,27 @@ test('a bigger cluster outranks a fresher pair of the same age', () => {
   assert.equal(result.hot[0].id, 'c-311', 'with the same freshness, log1p(3) beats log1p(2)');
 });
 
+test('a cluster whose members are all closed still renders from their D1 pending text', () => {
+  const result = board({
+    pendingIssues: [
+      { issue_number: 41, problem: 'How do I fix widget A?',
+        issue_url: 'https://github.com/Ikalus1988/MisakaNet/issues/41',
+        created: '2026-11-01 00:00:00', updated: '2026-11-01 00:00:00' },
+      { issue_number: 42, problem: 'widget A keeps crashing',
+        issue_url: 'https://github.com/Ikalus1988/MisakaNet/issues/42',
+        created: '2026-11-02 00:00:00', updated: '2026-11-02 00:00:00' },
+    ],
+    openIssues: [],
+    bountyIssues: [bountyIssue(6041, 41, [41, 42])],
+  });
+  assert.equal(result.hot.length, 1);
+  assert.equal(result.hot[0].id, 'c-41');
+  assert.equal(result.hot[0].count, 2);
+  assert.equal(result.counts.hidden_merged, 0);
+  assert.equal(result.counts.hidden_closed, 0);
+  assert.equal(identity(result.counts), result.counts.total_pending);
+});
+
 // ── digest rows ──────────────────────────────────────────────────────────────
 
 test('a digest pending row becomes a tail row from its already-public comment', () => {
@@ -458,7 +516,7 @@ test('the payload declares the privacy contract', () => {
     pendingIssues: [pendingRow(93)],
     openIssues: [openIssue(93, '[Question] fine')],
   });
-  assert.deepEqual(result.meta.privacy, 'public-issues-only');
+  assert.deepEqual(result.meta.privacy, 'public-issues-and-pending-d1');
   assert.equal(result.meta.raw_query, false);
   for (const forbidden of ['answer', 'dedup_hash', 'author', 'ip', 'user_agent']) {
     assert.equal(JSON.stringify(result).includes(`"${forbidden}"`), false, forbidden);

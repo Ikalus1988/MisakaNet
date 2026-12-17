@@ -40,7 +40,7 @@ jobs:
 
           # Issue settings
           # Two promises, and they must not contradict: being *quiet* never closes an issue (this
-          # workflow only labels), but an issue that **only its reporter can unblock** has a 30-day
+          # workflow only labels), but an issue that **only its reporter can unblock** has a 14-day
           # window and is then closed by `close_settled_intakes.needs_info_expired` — with a comment
           # naming what was asked and how to reopen. Owner's ruling, 2026-12-09: a parked issue reads
           # as "nobody is working on this", which costs more than the reopen does.

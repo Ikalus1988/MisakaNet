@@ -139,7 +139,7 @@ jobs:
 
             Reply with the line that makes it actionable: the path(s) it would change (`scripts/…`,
             `.github/workflows/…`, `workers/…`, `docs/…`) or the workflow/gate it would add. That reply
-            moves it to `decision`. If nothing arrives, the `needs-info` clock closes this after 30 days,
+            moves it to `decision`. If nothing arrives, the `needs-info` clock closes this after 14 days,
             and reopening returns it to this queue with your line in it.
 
             _Automated routing only — no decision has been made._

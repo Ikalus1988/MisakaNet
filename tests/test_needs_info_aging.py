@@ -58,18 +58,18 @@ def test_no_labeled_event_is_unknown_not_zero_days():
 def test_buckets_are_cumulative_and_measured_from_the_label():
     rows = [
         aging.Aged(1, 5),      # too young for any bucket
-        aging.Aged(2, 30),     # 30d+
-        aging.Aged(3, 44),     # 30d+ only
-        aging.Aged(4, 45),     # 30d+ and 45d+
+        aging.Aged(2, 30),     # 14d+ and 30d+
+        aging.Aged(3, 44),     # 14d+ and 30d+
+        aging.Aged(4, 45),     # 14d+ and 30d+
         aging.Aged(5, 61),     # all three
     ]
     summary = aging.summarize(rows, total_open=5)
-    assert summary.at_least == {30: 4, 45: 2, 60: 1}
+    assert summary.at_least == {14: 4, 30: 4, 60: 1}
 
 
 def test_bucket_boundaries_are_inclusive():
-    assert aging.summarize([aging.Aged(1, 30)], total_open=1).at_least[30] == 1
-    assert aging.summarize([aging.Aged(1, 29)], total_open=1).at_least[30] == 0
+    assert aging.summarize([aging.Aged(1, 14)], total_open=1).at_least[14] == 1
+    assert aging.summarize([aging.Aged(1, 13)], total_open=1).at_least[14] == 0
 
 
 def test_issue_opened_long_ago_but_labelled_today_is_not_old():
@@ -77,7 +77,7 @@ def test_issue_opened_long_ago_but_labelled_today_is_not_old():
     events = [_labeled(1)]
     row = aging.analyse(_issue(1), events, NOW)
     assert row.labeled_days == 1
-    assert aging.summarize([row], total_open=1).at_least[30] == 0
+    assert aging.summarize([row], total_open=1).at_least[14] == 0
 
 
 # --- ②③ the reply count, and bots are not replies ------------------------------------------
@@ -141,10 +141,10 @@ def test_no_cap_text_when_everything_was_measured():
 
 
 def test_the_clock_is_stated_so_all_zeros_cannot_look_like_a_dead_step():
-    summary = aging.summarize([aging.Aged(1, 27), aging.Aged(2, 11)], total_open=2)
+    summary = aging.summarize([aging.Aged(1, 11), aging.Aged(2, 10)], total_open=2)
     out = aging.render(summary)
-    assert summary.at_least == {30: 0, 45: 0, 60: 0}
-    assert "- the oldest applied label in that set is 27d old" in out
+    assert summary.at_least == {14: 0, 30: 0, 60: 0}
+    assert "- the oldest applied label in that set is 11d old" in out
 
 
 def test_collect_reads_only_the_cap_and_reports_the_true_total(monkeypatch):
@@ -164,7 +164,7 @@ def test_render_carries_the_two_numbers_and_the_read_only_boundary():
                                        total_open=132))
     first, second = out.splitlines()[2], out.splitlines()[3]
     assert first.startswith("- 132 open · by time since the label was applied: ")
-    assert "30d+ **2**" in first and "45d+ **1**" in first and "60d+ **1**" in first
+    assert "14d+ **2**" in first and "30d+ **2**" in first and "60d+ **1**" in first
     assert second.startswith("- of those, **1** have had a non-bot reply")
     assert "the band's own ask does not count" in second
     assert "nothing here closes an issue" in out

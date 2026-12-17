@@ -520,7 +520,7 @@ const MCP_TOOLS = [
   },
   {
     name: "misakanet_submit_intake",
-    description: "[OPEN TRIAGE / INTAKE] Use misakanet_submit_intake when you only have a partial failure description or want to ask a question; use misakanet_write_lesson (Bearer required) once you already have structured title/domain/problem/root_cause/fix. submit_intake is open, rate-limited, no Bearer — output is a GitHub issue for maintainer triage, NOT a merged lesson — its labels follow the kind: question → `needs-answer`, proposal → `needs-human-review` **plus `decision` only if the text names the file, workflow or gate it would change** (`scripts/…`, `.github/workflows/…`, `workers/…`, `docs/…`) — a proposal that names nothing lands in `needs-info` with a receipt saying what to add, and its 30-day clock closes it if nothing arrives, a failure report → `pending-review`.\nRouting: if you are ASKING a how-to / knowledge question (not reporting a failure), set kind=\"question\" — it is filed as **one comment** on that ISO week's `Questions — YYYY-Www` digest issue (one issue per week, one comment per question) that maintainers answer/FAQ instead of scoring it as a lesson, and its id is `q-<dedup8>`, which `misakanet_me_inbox` accepts; if the digest cannot be opened it falls back to a [Question] issue and `routing.digest` says so. If kind is omitted, the server auto-detects question-shaped content (no error/fix/verification + question phrasing).\nPull answers later: questions are answered asynchronously (hours to days). Re-call this tool with the SAME problem text later and follow the returned poll_hint — the dedup response returns the maintainer's answer once it exists ({answered:true, answer}), and once your report has become a lesson it returns a conversion receipt ({converted:true, receipt, events}) naming the lesson, its path and its evidence_level; or re-run misakanet_search on the topic for FAQ hits. Every response also carries dedup_key, and poll_hint.recheck_after_seconds says when re-checking is worth it (21600s for questions, 86400s for failure reports).\nReturns: object {submitted: boolean, intake_id, status, dedup_key, poll_hint, redactions_applied, quality_score, receipt, routing:{kind, auto_detected}, follow_up?}; `surface_report` is the intake's **surface check**: command-shaped tokens in your submission that the public corpus has never indexed (`null` = could not check, `[]` = checked and nothing unknown). A token there is not proof it is internal — a new public tool looks the same — but if it names a private product or an internal command, describe it generically in the `problem` before replying: the mechanism is the lesson, the tool name usually is not; duplicates: {submitted: false, duplicate: true, previous_issue, dedup_key} or {answered: true, answer, dedup_key} for answered questions, plus {converted: true, receipt, events} when a lesson now cites the intake.\nShape: write `problem` as sections — the symptom, then `## Root Cause` and `## Fix` when you know them (`## Verification` if you have it). **Start with the symptom text itself, not with a heading of your own**: the section heading above your text is already `## Problem`, so opening with `## 背景` / `## Background` / `## 问题描述` leaves `## Problem` empty and makes your report unreadable to the converter (measured 2026-11-28: 27 of 180 open intakes did exactly this). **`## Root Cause` is required, and is refused without it** — a report without one cannot become a lesson (2026-12-05: 88% of open intakes had no cause section, and not one of them could ever become a lesson). One sentence naming the mechanism is the difference between a lesson and a queue entry. If you reproduced the failure but have not diagnosed it, add the heading and say so on the next line (`reproduced, not diagnosed`) or pass `root_cause_unknown: true` — a recorded unknown is a usable state and costs a reader nothing, while an omitted section is indistinguishable from one nobody has looked at. **If you do have a root cause or a fix, the submission is lesson-shaped and needs two more fields**, because every new lesson in this corpus must carry them (`lessons/TEMPLATE.md`): `trigger` — the error fragment or keywords a future search would use, <=160 chars, not the title again; and `verification` — how a reader confirms the fix, as a checkable pass/fail. Without them nothing is filed (and nothing is deduped), and the response names what is missing; with them the intake is convertible.\nExample: misakanet_submit_intake(kind='missing_lesson', problem='pip install times out behind corporate proxy', source='claude-code'); misakanet_submit_intake(kind='question', problem='How do I configure MCP auth in production?', source='claude-code')",
+    description: "[OPEN TRIAGE / INTAKE] Use misakanet_submit_intake when you only have a partial failure description or want to ask a question; use misakanet_write_lesson (Bearer required) once you already have structured title/domain/problem/root_cause/fix. submit_intake is open, rate-limited, no Bearer — output is a GitHub issue for maintainer triage, NOT a merged lesson — its labels follow the kind: question → `needs-answer`, proposal → `needs-human-review` **plus `decision` only if the text names the file, workflow or gate it would change** (`scripts/…`, `.github/workflows/…`, `workers/…`, `docs/…`) — a proposal that names nothing lands in `needs-info` with a receipt saying what to add, and its 14-day clock closes it if nothing arrives, a failure report → `pending-review`.\nRouting: if you are ASKING a how-to / knowledge question (not reporting a failure), set kind=\"question\" — it is filed as **one comment** on that ISO week's `Questions — YYYY-Www` digest issue (one issue per week, one comment per question) that maintainers answer/FAQ instead of scoring it as a lesson, and its id is `q-<dedup8>`, which `misakanet_me_inbox` accepts; if the digest cannot be opened it falls back to a [Question] issue and `routing.digest` says so. If kind is omitted, the server auto-detects question-shaped content (no error/fix/verification + question phrasing).\nPull answers later: questions are answered asynchronously (hours to days). Re-call this tool with the SAME problem text later and follow the returned poll_hint — the dedup response returns the maintainer's answer once it exists ({answered:true, answer}), and once your report has become a lesson it returns a conversion receipt ({converted:true, receipt, events}) naming the lesson, its path and its evidence_level; or re-run misakanet_search on the topic for FAQ hits. Every response also carries dedup_key, and poll_hint.recheck_after_seconds says when re-checking is worth it (21600s for questions, 86400s for failure reports).\nReturns: object {submitted: boolean, intake_id, status, dedup_key, poll_hint, redactions_applied, quality_score, receipt, routing:{kind, auto_detected}, follow_up?}; `surface_report` is the intake's **surface check**: command-shaped tokens in your submission that the public corpus has never indexed (`null` = could not check, `[]` = checked and nothing unknown). A token there is not proof it is internal — a new public tool looks the same — but if it names a private product or an internal command, describe it generically in the `problem` before replying: the mechanism is the lesson, the tool name usually is not; duplicates: {submitted: false, duplicate: true, previous_issue, dedup_key} or {answered: true, answer, dedup_key} for answered questions, plus {converted: true, receipt, events} when a lesson now cites the intake.\nShape: write `problem` as sections — the symptom, then `## Root Cause` and `## Fix` when you know them (`## Verification` if you have it). **Start with the symptom text itself, not with a heading of your own**: the section heading above your text is already `## Problem`, so opening with `## 背景` / `## Background` / `## 问题描述` leaves `## Problem` empty and makes your report unreadable to the converter (measured 2026-11-28: 27 of 180 open intakes did exactly this). **`## Root Cause` is required, and is refused without it** — a report without one cannot become a lesson (2026-12-05: 88% of open intakes had no cause section, and not one of them could ever become a lesson). One sentence naming the mechanism is the difference between a lesson and a queue entry. If you reproduced the failure but have not diagnosed it, add the heading and say so on the next line (`reproduced, not diagnosed`) or pass `root_cause_unknown: true` — a recorded unknown is a usable state and costs a reader nothing, while an omitted section is indistinguishable from one nobody has looked at. **If you do have a root cause or a fix, the submission is lesson-shaped and needs two more fields**, because every new lesson in this corpus must carry them (`lessons/TEMPLATE.md`): `trigger` — the error fragment or keywords a future search would use, <=160 chars, not the title again; and `verification` — how a reader confirms the fix, as a checkable pass/fail. Without them nothing is filed (and nothing is deduped), and the response names what is missing; with them the intake is convertible.\nExample: misakanet_submit_intake(kind='missing_lesson', problem='pip install times out behind corporate proxy', source='claude-code'); misakanet_submit_intake(kind='question', problem='How do I configure MCP auth in production?', source='claude-code')",
     inputSchema: {
       type: "object",
       properties: {
@@ -4994,7 +4994,7 @@ async function recordActivation(env, token, result) {
 // half so the next one is asked for the missing line instead of joining the queue.
 //
 // `needs-info`, not a refusal: a real plan can be written before its landing files are known, and
-// that label carries both a receipt saying what to add and a 30-day clock. A refusal would throw
+// that label carries both a receipt saying what to add and a 14-day clock. A refusal would throw
 // the text away.
 const REPO_SURFACE = /(?:\.github\/|scripts\/|workers\/|packages\/|docs\/|tests\/|lessons\/|wrangler\.toml|package\.json|\.pre-commit-config\.yaml|README|ARCHITECTURE|门禁|工作流|\bworkflows?\b|\bgates?\b|\bCI\b)/i;
 
@@ -6638,7 +6638,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       // PRD ⑤ §9: persist the question row — durable state + answer delivery
       // (best-effort: recordQuestion/recordDigestQuestion swallow D1 errors; the issue or comment
       // is already created, so a D1 miss never fails the intake).
-      if (kind === "question" && d1Binding(env)) {
+      if (kind === "question" && attention.file && d1Binding(env)) {
         if (filed.commentId) {
           await recordDigestQuestion(env, {
             digestIssue: filed.digestNumber,
@@ -6724,7 +6724,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
         // A proposal that could not name what it would change says so here instead of looking like a
         // filed decision: one line in the issue body, and this text in the reply.
         proposal_note: kind === "proposal" && !proposalSurface
-          ? "Filed under `needs-info`, not `decision`: a proposal has to name the file, workflow or gate it would change before there is anything for a maintainer to accept or decline. Reply on the issue with that line (for example `scripts/close_settled_intakes.py` or `.github/workflows/intake-auto-review.yml`) and it moves to `decision`; if nothing arrives in 30 days the needs-info clock closes it with a receipt."
+          ? "Filed under `needs-info`, not `decision`: a proposal has to name the file, workflow or gate it would change before there is anything for a maintainer to accept or decline. Reply on the issue with that line (for example `scripts/close_settled_intakes.py` or `.github/workflows/intake-auto-review.yml`) and it moves to `decision`; if nothing arrives in 14 days the needs-info clock closes it with a receipt."
           : undefined,
         // The machine-readable half of the same pull contract: a caller that keeps only this can
         // re-check without guessing when. Questions get answered sooner than a report becomes a lesson.
@@ -8287,7 +8287,7 @@ async function lookupQuestionByDedup(env, dedupHash) {
 
 // `intake` is deliberately **absent**: `intake-auto-review.yml` and `issue-intake-triage.yml` both
 // gate on `contains(labels, 'intake')`, so a container carrying it is scored as a lesson submission
-// — auto-rejected, and 30 days later closed by the salvage window, which would take the week's
+// — auto-rejected, and 7 days later closed by the salvage window, which would take the week's
 // container away from the questions filed in it. `question-digest` is already in the
 // `issue-quality-gate.yml` intake exemption (the same one `salvage-digest` needed), so the container
 // stays out of `needs-ac` without being visible to either review job.
@@ -9501,8 +9501,9 @@ async function handleUnsolvedMap(env) {
 // WHAT THE BOARD IS, AND WHAT IT REFUSES TO BE
 // --------------------------------------------
 // * **Population = D1.** `questions` + `digest_questions` `pending` rows are the source of truth — a
-//   row survives a closed issue, which is why the digest moved onto D1 (#6504). GitHub decides only
-//   what can be *shown*: a closed issue is not a link a reader can act on.
+//   row survives a closed issue, which is why the digest moved onto D1 (#6504). Closed pending issue
+//   rows stay visible from their D1 pending text/url (owner accepted 2026-12-17), so draining open
+//   GitHub issues does not empty the board.
 // * **Every pending row is accounted for.** `total_pending == displayed + hidden_merged +
 //   hidden_closed + withheld_redacted`, and each of those is a named reason rather than a subtraction
 //   that silently swallowed a question.
@@ -9520,11 +9521,11 @@ async function handleUnsolvedMap(env) {
 //   `scripts/question_autopilot.py`. A body that cannot be parsed contributes nothing and its
 //   questions stay singletons in the tail — the failure mode must be "one row short of a cluster",
 //   never "a question disappeared".
-// * **Privacy is a whitelist, not a filter.** An issue row carries the **public GitHub issue title**;
-//   a digest row the first line of the **already-public** comment. D1 `problem` text is never read for
-//   an issue row and never returned, so this endpoint cannot republish a body the linked issue does
-//   not already show. A secret-shaped title is withheld (and counted), not rewritten: a row whose text
-//   had to be repaired is a row nobody can recognise.
+// * **Privacy is a whitelist, not a filter.** An open issue row carries the **public GitHub issue
+//   title**; a closed pending issue row and a digest row carry only the cleaned first line of their
+//   already-public submitted problem/comment, after the secret check. A secret-shaped first line is
+//   withheld (and counted), not rewritten: a row whose text had to be repaired is a row nobody can
+//   recognise.
 //
 // The token never reaches a log line, a response or a cache value: every error here carries a *code*
 // (`github_auth`, `github_http`, `d1_read`, …) and the token only ever goes into a request header.
@@ -9538,9 +9539,9 @@ async function handleUnsolvedMap(env) {
 // escape hatch the next shape change needs.
 // Bump **both** keys together: invalidating the fresh copy while the 7-day stale copy still holds the
 // old shape is a fallback that silently serves a payload the current code no longer produces.
-const QUESTION_BOARD_CACHE_KEY = "question_board:v2";
-const QUESTION_BOARD_LAST_KEY = "question_board:last:v2";
-// A rebuild costs six GitHub calls. Without this key, a burst of homepage loads during an outage
+const QUESTION_BOARD_CACHE_KEY = "question_board:v3";
+const QUESTION_BOARD_LAST_KEY = "question_board:last:v3";
+// A rebuild costs up to eight GitHub requests (question 4 + duplicate 2 + bounty 1 + attention 1). Without this key, a burst of homepage loads during an outage
 // would each pay them — the cache is empty precisely when the traffic arrives.
 const QUESTION_BOARD_FAIL_KEY = "question_board:fail:v1";
 const QUESTION_BOARD_CACHE_TTL_SECONDS = 900;
@@ -9564,6 +9565,9 @@ const QUESTION_BOARD_BOUNTY_PAGES = 1;
 // which were closed by hand. Without it the split was 2/62 instead of the measured 35/29 — the same
 // total, described wrongly.
 const QUESTION_BOARD_DUPLICATE_PAGES = 2;
+// `!attention.file` intakes are auto-closed on arrival with `auto-attention-gate`; they may still
+// have an older D1 `pending` row, and must not resurface on the public board from D1.
+const QUESTION_BOARD_ATTENTION_PAGES = 1;
 const QUESTION_BOARD_PAGE_SIZE = 100;
 const QUESTION_BOARD_TEXT_MAX = 160;
 const QUESTION_BOARD_GITHUB_TIMEOUT_MS = 6000;
@@ -9730,7 +9734,7 @@ function stripQuestionBoardScore(row) {
  */
 function buildQuestionBoard({
   pendingIssues = [], digestRows = [], openIssues = [], bountyIssues = [],
-  closedDuplicateIssues = [], now = new Date(), truncated = false,
+  closedDuplicateIssues = [], attentionIssues = [], now = new Date(), truncated = false,
 } = {}) {
   const nowMs = now instanceof Date ? now.getTime() : Number(now);
   const pending = new Map();
@@ -9741,6 +9745,8 @@ function buildQuestionBoard({
       number,
       created: questionBoardDay(row.created),
       updated: questionBoardDay(row.updated),
+      problem: String(row.problem || ""),
+      issueUrl: String(row.issue_url || ""),
     });
   }
   const openBy = new Map();
@@ -9752,34 +9758,54 @@ function buildQuestionBoard({
   }
 
   const { clusters, unparsed } = parseBountyClusters(bountyIssues);
-  const memberOf = new Map();
-  for (const cluster of clusters) {
-    for (const member of cluster.members) if (!memberOf.has(member)) memberOf.set(member, cluster.anchor);
-  }
 
   // A closed `duplicate` issue is the consolidation pass's own statement that it merged this question
-  // into an anchor (it sets the label immediately before `state=closed`). That is the evidence for
-  // "merged"; everything else closed is "closed by hand / answered". Both are counted, never dropped.
-  const mergedEvidence = new Set(memberOf.keys());
+  // into an anchor (it sets the label immediately before `state=closed`). A closed pending row that
+  // was merely closed by a window is not merged: it stays visible through its D1 pending row.
+  const mergedEvidence = new Set();
   for (const issue of Array.isArray(closedDuplicateIssues) ? closedDuplicateIssues : []) {
     const number = Number(issue && issue.number);
     if (Number.isInteger(number) && number > 0) mergedEvidence.add(number);
   }
-  let hiddenMerged = 0;
+  const attentionNumbers = new Set();
+  for (const issue of Array.isArray(attentionIssues) ? attentionIssues : []) {
+    const number = Number(issue && issue.number);
+    if (Number.isInteger(number) && number > 0) attentionNumbers.add(number);
+  }
+  const hiddenMergedNumbers = new Set();
   let hiddenClosed = 0;
   for (const number of pending.keys()) {
     if (openBy.has(number)) continue;
-    if (mergedEvidence.has(number)) hiddenMerged += 1;
-    else hiddenClosed += 1;
+    if (mergedEvidence.has(number)) {
+      hiddenMergedNumbers.add(number);
+    } else if (attentionNumbers.has(number)) {
+      hiddenClosed += 1;
+    } else {
+      const meta = pending.get(number);
+      if (!meta.problem || !meta.issueUrl) hiddenClosed += 1;
+    }
   }
+  const hiddenMerged = hiddenMergedNumbers.size;
 
   let withheld = 0;
   const withheldNumbers = new Set();
   const rowForIssue = (number) => {
+    if (hiddenMergedNumbers.has(number) || attentionNumbers.has(number)) return null;
     const issue = openBy.get(number);
-    if (!issue) return null;
     const meta = pending.get(number);
-    const rawTitle = String(issue.title || "").replace(/^\s*\[Question\]\s*/i, "");
+    let rawTitle;
+    let url;
+    if (issue) {
+      rawTitle = String(issue.title || "").replace(/^\s*\[Question\]\s*/i, "");
+      url = String(issue.html_url || `${GITHUB_API}/repos/${REPO}/issues/${number}`);
+    } else {
+      // Closed/archived pending rows keep their question visible from the D1 pending row, so the
+      // open-issue drain (owner accepted 2026-12-17) does not empty the board. Missing D1 text/url
+      // stays counted as hidden_closed rather than dropped.
+      if (!meta || !meta.problem || !meta.issueUrl) return null;
+      rawTitle = meta.problem;
+      url = meta.issueUrl;
+    }
     const title = cleanQuestionBoardText(rawTitle);
     // Empty-or-secret: both mean there is nothing publishable. Counted, because the identity below
     // has to be able to say "this question is not on the board, and here is the bucket".
@@ -9795,30 +9821,40 @@ function buildQuestionBoard({
       count: 1,
       first_seen: meta ? meta.created : "",
       last_seen: meta ? (meta.updated || meta.created) : "",
-      url: String(issue.html_url || `${GITHUB_API}/repos/${REPO}/issues/${number}`),
+      url,
       bounty: null,
       _created: meta ? String(meta.created || "") : "",
     };
   };
 
   // ── hot: clusters that are still a cluster ────────────────────────────────────────────────
+  const isRenderablePending = (number) => {
+    if (hiddenMergedNumbers.has(number) || attentionNumbers.has(number)) return false;
+    if (openBy.has(number)) return true;
+    const meta = pending.get(number);
+    return Boolean(meta && meta.problem && meta.issueUrl);
+  };
   const ordered = clusters
     .map((cluster) => {
       const pendingMembers = cluster.members.filter((number) => pending.has(number));
       const openMembers = pendingMembers.filter((number) => openBy.has(number));
       return { ...cluster, pendingMembers, openMembers };
     })
-    .filter((cluster) => cluster.pendingMembers.length >= 2 && cluster.openMembers.length > 0)
+    .filter((cluster) => cluster.pendingMembers.length >= 2
+      && cluster.pendingMembers.some(isRenderablePending))
     .sort((a, b) => b.pendingMembers.length - a.pendingMembers.length || a.anchor - b.anchor);
 
   const claimed = new Set();
   const hotCandidates = [];
   for (const cluster of ordered) {
-    const openMembers = cluster.openMembers.filter((number) => !claimed.has(number));
-    if (openMembers.length === 0) continue;   // a second task for one anchor: already shown
-    const anchorNumber = cluster.openMembers.includes(cluster.anchor)
+    const available = cluster.pendingMembers.filter((number) =>
+      !claimed.has(number) && isRenderablePending(number));
+    if (available.length === 0) continue;   // a second task for one anchor: already shown
+    const openAvailable = available.filter((number) => openBy.has(number));
+    const anchorPool = openAvailable.length ? openAvailable : available;
+    const anchorNumber = anchorPool.includes(cluster.anchor)
       ? cluster.anchor
-      : openMembers.slice().sort((a, b) =>
+      : anchorPool.slice().sort((a, b) =>
         String(pending.get(a).created).localeCompare(String(pending.get(b).created)) || a - b)[0];
     const row = rowForIssue(anchorNumber);
     for (const number of cluster.pendingMembers) claimed.add(number);
@@ -9847,7 +9883,7 @@ function buildQuestionBoard({
   const tailCandidates = [];
   const unclusteredRows = [];   // every row the tail *considered* — the new slot's fallback pool
   for (const number of pending.keys()) {
-    if (!openBy.has(number) || claimed.has(number)) continue;
+    if (claimed.has(number) || hiddenMergedNumbers.has(number) || attentionNumbers.has(number)) continue;
     const row = rowForIssue(number);
     if (!row) continue;
     const waiting = Math.min(1, questionBoardDaysSince(row.first_seen, nowMs) / QUESTION_BOARD_TAIL_WAIT_DAYS);
@@ -9939,7 +9975,7 @@ function buildQuestionBoard({
     new_questions,
     tail,
     meta: {
-      privacy: "public-issues-only",
+      privacy: "public-issues-and-pending-d1",
       raw_query: false,
       // Two different truncations, named separately: `truncated` is "a GitHub page cap was reached,
       // so the read may be a prefix of the population"; the lists being capped is a display budget and
@@ -10010,11 +10046,15 @@ async function readQuestionBoardGithub(env) {
     const bounties = await fetchQuestionBoardIssuePages("bounty", QUESTION_BOARD_BOUNTY_PAGES, credential);
     const duplicates = await fetchQuestionBoardIssuePages("duplicate", QUESTION_BOARD_DUPLICATE_PAGES,
       credential, "closed");
+    const attention = await fetchQuestionBoardIssuePages("auto-attention-gate",
+      QUESTION_BOARD_ATTENTION_PAGES, credential, "closed");
     return {
       openIssues: questions.issues,
       bountyIssues: bounties.issues,
       closedDuplicateIssues: duplicates.issues,
-      truncated: questions.truncated || bounties.truncated || duplicates.truncated,
+      attentionIssues: attention.issues,
+      truncated: questions.truncated || bounties.truncated || duplicates.truncated
+        || attention.truncated,
     };
   };
   if (token) {
@@ -10029,7 +10069,7 @@ async function readQuestionBoardGithub(env) {
   return { ...anonymous, github: "anonymous", degraded: true };
 }
 
-/** The two pending populations. Narrow on purpose: no `problem` text for issue rows. */
+/** The two pending populations: digest rows and issue rows (closed rows use D1 first-line text). */
 async function readQuestionBoardPending(env) {
   const d1 = d1Binding(env);
   if (!d1) throw questionBoardError("d1_unbound", "no D1 binding");
@@ -10037,7 +10077,7 @@ async function readQuestionBoardPending(env) {
   let digestRows;
   try {
     const issues = await d1.prepare(
-      "SELECT issue_number, created, updated FROM questions WHERE status = 'pending'").all();
+      "SELECT issue_number, problem, issue_url, created, updated FROM questions WHERE status = 'pending'").all();
     pendingIssues = (issues && issues.results) || [];
     const digest = await d1.prepare(
       "SELECT dedup_hash, digest_issue, comment_id, problem, created, updated, issue_url "
@@ -10067,6 +10107,7 @@ async function buildQuestionBoardLive(env, now) {
     openIssues: github.openIssues,
     bountyIssues: github.bountyIssues,
     closedDuplicateIssues: github.closedDuplicateIssues,
+    attentionIssues: github.attentionIssues,
     now,
     truncated: github.truncated,
   });
@@ -10128,7 +10169,7 @@ function questionBoardUnavailable(reason) {
     new_questions: [],
     tail: [],
     meta: {
-      privacy: "public-issues-only", raw_query: false, truncated: false,
+      privacy: "public-issues-and-pending-d1", raw_query: false, truncated: false,
       cache: "none", stale: false, github: "none",
     },
   }, 502);
