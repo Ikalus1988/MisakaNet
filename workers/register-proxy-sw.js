@@ -27,6 +27,7 @@ const _termPostings = await import("./lib/term-postings.js");
 const {
   TERM_POSTINGS_VERSION,
   TERM_POSTINGS_BUCKET_COUNT,
+  TERM_POSTINGS_SLOT_STRIDE,
   TERM_POSTINGS_META_KEY,
   TERM_POSTINGS_HEALTH_KEY,
   TERM_POSTINGS_TABLE,
@@ -34,6 +35,7 @@ const {
   termPostingsMode,
   termPostingsEnabled,
   termPostingsBucket,
+  termPostingsSlotStride,
   termPostingStorageKey,
   utf8Bytes: termPostingsUtf8Bytes,
   packTermPostings,
@@ -1283,6 +1285,19 @@ function lessonStatusMap(lessons) {
     .map((l) => [String(l.id || l.name || ""), String(l.status || "")]));
 }
 
+// MCP `top` is bounded to the same 40-row window as a top-k enrichment page (D1 batches of 40).
+// A caller asking for top=50 gets at most 40 fully enriched rows instead of 50 where the last 10
+// silently lose their enrichment fields. HTTP `?limit=` keeps its separate 1..50 contract, which
+// fetchLessonsByIdsForSearch pages in 40-id chunks.
+const SEARCH_TOP_MAX = 40;
+
+function clampSearchTop(value, fallback = 5) {
+  if (value === undefined || value === null || value === "") return fallback;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(Math.max(Math.trunc(parsed), 1), SEARCH_TOP_MAX);
+}
+
 // Simple keyword-based lesson search (runs in Worker, no BM25)
 function searchLessons(lessons, query, domain, top = 5, floorQuery = null, statusFilter = null) {
   if (!Array.isArray(lessons) || !query) return [];
@@ -2016,6 +2031,9 @@ function createD1TermPostingsStore(env) {
     async readTerms(enTerms, cjkTerms, bucketCount = TERM_POSTINGS_BUCKET_COUNT, meta = null) {
       if (!d1) throw new Error("term postings need D1");
       const slot = Number.isInteger(meta && meta.slot) && meta.slot >= 0 ? meta.slot : 0;
+      // New meta carries a fixed slot stride; old meta without it falls back to bucketCount so the
+      // rows written under the legacy formula stay readable.
+      const slotStride = termPostingsSlotStride(meta, bucketCount);
       const expectedSync = String(meta && meta.syncStamp != null ? meta.syncStamp : "").trim();
       const expectedVersion = Number(meta && meta.version) || TERM_POSTINGS_VERSION;
       // A meta without a sync stamp names no generation, so rows cannot be validated against it.
@@ -2033,7 +2051,7 @@ function createD1TermPostingsStore(env) {
       const plans = [];
       for (const bucket of [...groups.keys()].sort((a, b) => a - b)) {
         const items = groups.get(bucket);
-        const storageBucket = slot * bucketCount + bucket;
+        const storageBucket = slot * slotStride + bucket;
         for (let start = 0; start < items.length; start += 40) {
           const slice = items.slice(start, start + 40);
           const select = ["sync_stamp", "version", ...slice.map((_, i) => `json_extract(payload, ?${i + 1}) AS v${i}`)].join(", ");
@@ -2227,22 +2245,27 @@ const TERM_POSTINGS_UPSERT_SQL =
  * failed one.
  *
  * Publishing is double-buffered without a schema change: logical bucket 0..7 lives at
- * `slot * bucketCount + bucket`, so slot 0 is rows 0..7 and slot 1 is rows 8..15. The inactive
- * slot is written in full (D1 batch when available) and only then does the meta key switch to
- * that slot. A mid-write failure or a concurrent reader only ever sees the complete previous
- * slot because the old meta still points there.
+ * `slot * TERM_POSTINGS_SLOT_STRIDE + bucket`, so slots stay disjoint no matter how the logical
+ * bucket count grows (fixed stride 1024). The inactive slot is written in full (D1 batch when
+ * available) and only then does the meta key switch to that slot. A mid-write failure or a
+ * concurrent reader only ever sees the complete previous slot because the old meta still points
+ * there.
  */
 async function publishTermPostingsSlot(env, d1, index, slot, syncStamp, options = {}) {
+  // Production uses TERM_POSTINGS_BUCKET_COUNT; the override exists for the 8→16 expansion test.
+  const bucketCount = Math.max(1, Number(options.bucketCount) || TERM_POSTINGS_BUCKET_COUNT);
   const packed = await packTermPostings(index, {
-    bucketCount: TERM_POSTINGS_BUCKET_COUNT,
+    bucketCount,
+    slotStride: TERM_POSTINGS_SLOT_STRIDE,
     slot,
     syncStamp,
-    statuses: Array.isArray(options.lessons)
-      ? options.lessons.map((lesson) => String((lesson && lesson.status) || ""))
-      : undefined,
+    // Statuses must follow the index's doc ids, not the caller's array order: a backfill can pass
+    // the fresh lesson rows in a different order than the stored index's `docs`.
+    statuses: Array.isArray(options.lessons) ? lessonStatusMap(options.lessons) : undefined,
   });
+  const slotStride = Number(packed.slotStride) || TERM_POSTINGS_SLOT_STRIDE;
   const statements = packed.buckets.map((bucket) => d1.prepare(TERM_POSTINGS_UPSERT_SQL)
-    .bind(slot * packed.bucketCount + bucket.bucket, bucket.text, TERM_POSTINGS_VERSION, syncStamp));
+    .bind(slot * slotStride + bucket.bucket, bucket.text, TERM_POSTINGS_VERSION, syncStamp));
   const writeResults = await runD1Statements(d1, statements, "run");
   for (const result of writeResults || []) {
     if (result && result.success === false) throw new Error("term postings bucket write failed");
@@ -2255,6 +2278,7 @@ async function publishTermPostingsSlot(env, d1, index, slot, syncStamp, options 
     enabled: true,
     written: true,
     buckets: packed.bucketCount,
+    slotStride,
     bytes: packed.totalBytes,
     metaBytes: packed.metaBytes,
     syncStamp,
@@ -2272,17 +2296,21 @@ async function writeTermPostingsSidecar(env, index, options = {}) {
     if (!d1) throw new Error("D1 binding unavailable for term postings");
     const existingText = await storeGet(env, TERM_POSTINGS_META_KEY, "text");
     let activeSlot = 0;
+    let legacyLayout = false;
     if (existingText) {
       try {
         const existingMeta = JSON.parse(existingText);
         if (existingMeta && Number.isInteger(existingMeta.slot) && existingMeta.slot >= 0) {
           activeSlot = existingMeta.slot;
         }
-      } catch { activeSlot = 0; }
+        legacyLayout = !(Number(existingMeta && existingMeta.slotStride) > 0);
+      } catch { activeSlot = 0; legacyLayout = true; }
     }
     // First publish uses slot 0 (rows 0..7, matching #6782); later publishes alternate slots so
-    // the active generation is never overwritten before the new meta is committed.
-    const nextSlot = existingText ? (activeSlot === 0 ? 1 : 0) : 0;
+    // the active generation is never overwritten before the new meta is committed. Legacy meta
+    // (no slotStride) always writes the new-stride slot 1, whose rows start at 1024 and cannot
+    // overlap an old slot 1 at rows 8..15 while its meta is still active.
+    const nextSlot = !existingText ? 0 : (legacyLayout ? 1 : (activeSlot === 0 ? 1 : 0));
     const syncStamp = termPostingsBuildStamp(index, options.syncStamp);
     return await publishTermPostingsSlot(env, d1, index, nextSlot, syncStamp, options);
   } catch (error) {
@@ -3146,6 +3174,7 @@ async function refreshSearchIndex(env) {
           const expectedStamp = termPostingsBuildStamp(existing, syncStamp);
           const termMetaCurrent = Boolean(termMeta)
             && Number(termMeta.version) === TERM_POSTINGS_VERSION
+            && Number(termMeta.slotStride) === TERM_POSTINGS_SLOT_STRIDE
             && Number(termMeta.bucketCount) === TERM_POSTINGS_BUCKET_COUNT
             && Number(termMeta.docCount) === Number(existing.docCount)
             && String(termMeta.syncStamp != null ? termMeta.syncStamp : "") === String(expectedStamp);
@@ -5641,6 +5670,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
         query: args.query, scored: scoringQuery, aliasVersion: QUERY_ALIAS_VERSION,
       });
     }
+    const searchTop = clampSearchTop(args.top, 5);
     const termMode = termPostingsMode(env);
     if (termMode === "on") {
       // P0-1: on mode is the term-postings-only path. Do NOT load the whole corpus or the
@@ -5648,7 +5678,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       const scoreT0 = Date.now();
       const detailed = await searchTermPostingsDetailed(env, {
         query: scoringQuery, floorQuery: args.query, domain: args.domain,
-        top: args.top || 5, statusFilter: null, lessonStatuses: null, lessons: null,
+        top: searchTop, statusFilter: null, lessonStatuses: null, lessons: null,
       });
       if (detailed) {
         const ids = detailed.results.map((hit) => hit && (hit.id || hit.path)).filter(Boolean);
@@ -5687,13 +5717,13 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
         const scoreT0 = Date.now();
         const statuses = lessonStatusMap(lessons);
         const legacySearch = () => searchLessonsBM25(
-          bm25Index, scoringQuery, args.domain, args.top || 5, args.query, null, statuses,
+          bm25Index, scoringQuery, args.domain, searchTop, args.query, null, statuses,
         );
         if (termMode === "shadow") {
           const oldResults = legacySearch();
           const detailed = await searchTermPostingsDetailed(env, {
             query: scoringQuery, floorQuery: args.query, domain: args.domain,
-            top: args.top || 5, statusFilter: null, lessonStatuses: statuses, lessons,
+            top: searchTop, statusFilter: null, lessonStatuses: statuses, lessons,
           });
           if (detailed) {
             phaseMs.termPostingsBytes = detailed.metrics.bytes_search;
@@ -5722,7 +5752,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
         debugLog(env, 2, "BM25 search", { query: scoringQuery, results: results.length });
       } else {
         const scoreT0 = Date.now();
-        results = searchLessons(lessons, scoringQuery, args.domain, args.top || 5, args.query);
+        results = searchLessons(lessons, scoringQuery, args.domain, searchTop, args.query);
         phaseMs.score = Date.now() - scoreT0;
         noteSearchBackend(env, "fallback");
         debugLog(env, 2, "Fallback search", { query: scoringQuery, results: results.length });
@@ -5744,7 +5774,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     if ((!results || results.length === 0) && env.MISAKANET_SEMANTIC !== "0") {
       try {
         const semanticT0 = Date.now();
-        const semanticHits = await semanticFallbackHits(env, args.query, args.top || 5);
+        const semanticHits = await semanticFallbackHits(env, args.query, searchTop);
         phaseMs.semantic = Date.now() - semanticT0;
         if (semanticHits.length) {
           if (lessons) {
@@ -5779,7 +5809,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       try {
         // 0.45 rather than the 0.62 no_match floor: fusion asks "is this plausibly the same
         // subject", where a near-miss is still useful as a second opinion, not "is this the answer".
-        const vectorHits = await semanticFallbackHits(env, args.query, Math.max(args.top || 5, 10), 0.45);
+        const vectorHits = await semanticFallbackHits(env, args.query, Math.max(searchTop, 10), 0.45);
         if (vectorHits.length) {
           let enrichedVectorHits = vectorHits;
           if (lessons) {
@@ -5795,7 +5825,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
               enrichedVectorHits = enrichSearchHits(vectorHits, lessons);
             }
           }
-          const fused = rrfFuse(results, enrichedVectorHits, args.top || 5);
+          const fused = rrfFuse(results, enrichedVectorHits, searchTop);
           if (fused.length) {
             results = fused;
             source = "worker-bm25+cjk-fuse";
@@ -9939,8 +9969,8 @@ async function handleUnsolvedMap(env) {
 // old shape is a fallback that silently serves a payload the current code no longer produces.
 const QUESTION_BOARD_CACHE_KEY = "question_board:v4";
 const QUESTION_BOARD_LAST_KEY = "question_board:last:v4";
-// A rebuild costs up to thirteen GitHub requests (open question 4 + closed question 5 + duplicate 2
-// + bounty 1 + attention 1). A failed/truncated closed-question lookup does not fail the whole board:
+// A rebuild costs up to seventeen GitHub requests (open question 4 + closed question 8 + duplicate 2
+// + bounty 1 + attention 2). A failed/truncated closed-question lookup does not fail the whole board:
 // unverified closed rows are hidden fail-closed and the board is marked degraded. Without this key,
 // a burst of homepage loads during an outage would each pay them — the cache is empty precisely when
 // the traffic arrives.
@@ -9980,9 +10010,13 @@ const QUESTION_BOARD_PENDING_ISSUE_LIMIT = 1000;
 const QUESTION_BOARD_PENDING_DIGEST_LIMIT = 1000;
 // Closed question issues whose `closed_by`/labels decide whether a closed D1 pending row was
 // closed by an automated window (keep the #6784 D1-render behaviour) or by a human (hide it,
-// e.g. withdrawal/junk closures like #6499). Measured 438 closed question issues on 2026-12-18,
-// so five pages of 100 covers the population; hitting the cap is fail-closed for unverified rows.
-const QUESTION_BOARD_CLOSED_QUESTION_PAGES = 5;
+// e.g. withdrawal/junk closures like #6499). Measured 438 closed question issues on 2026-12-18;
+// five pages (500) sat too close to the population, so eight pages (800) leave headroom. Hitting
+// the cap still marks the board truncated/degraded and stays fail-closed for unverified rows.
+const QUESTION_BOARD_CLOSED_QUESTION_PAGES = 8;
+// The board only publishes the first line capped at 160 characters; pulling a full 20k submitted
+// body for every pending row made the bounded read large for no visible benefit.
+const QUESTION_BOARD_PROBLEM_SUBSTR = 2000;
 const QUESTION_BOARD_EXCLUDED_CLOSED_LABELS = new Set([
   "duplicate", "auto-attention-gate", "answered", "auto-rejected", "not-a-lesson",
   "invalid", "spam", "wontfix",
@@ -10573,7 +10607,8 @@ async function readQuestionBoardPending(env) {
     // ORDER BY makes the capped prefix deterministic; LIMIT+1 is the overflow probe. Both reads are
     // bounded so a growing table cannot turn a public board refresh into an unbounded D1 read.
     const issues = await d1.prepare(
-      "SELECT issue_number, problem, issue_url, created, updated FROM questions "
+      "SELECT issue_number, SUBSTR(problem, 1, "
+      + `${QUESTION_BOARD_PROBLEM_SUBSTR}) AS problem, issue_url, created, updated FROM questions `
       + "WHERE status = 'pending' ORDER BY issue_number ASC "
       + `LIMIT ${QUESTION_BOARD_PENDING_ISSUE_LIMIT + 1}`).all();
     const issueRows = (issues && issues.results) || [];
@@ -10584,7 +10619,8 @@ async function readQuestionBoardPending(env) {
       pendingIssues = issueRows;
     }
     const digest = await d1.prepare(
-      "SELECT dedup_hash, digest_issue, comment_id, problem, created, updated, issue_url "
+      "SELECT dedup_hash, digest_issue, comment_id, SUBSTR(problem, 1, "
+      + `${QUESTION_BOARD_PROBLEM_SUBSTR}) AS problem, created, updated, issue_url `
       + "FROM digest_questions "
       + "WHERE status = 'pending' ORDER BY created DESC, dedup_hash ASC "
       + `LIMIT ${QUESTION_BOARD_PENDING_DIGEST_LIMIT + 1}`).all();
@@ -14682,6 +14718,10 @@ export {
   QUESTION_BOARD_ATTENTION_PAGES,
   QUESTION_BOARD_PENDING_ISSUE_LIMIT,
   QUESTION_BOARD_PENDING_DIGEST_LIMIT,
+  QUESTION_BOARD_CLOSED_QUESTION_PAGES,
+  QUESTION_BOARD_PROBLEM_SUBSTR,
+  SEARCH_TOP_MAX,
+  clampSearchTop,
   // Exported for workers/intake-problem-opening.test.mjs: the issue body already carries the
   // `## Problem` heading, so a submitter whose first line is its own heading leaves that section
   // empty (27 of 180 open intakes, measured 2026-11-28).
@@ -14990,6 +15030,8 @@ export {
   // Exported for workers/search-term-postings.test.mjs (#6768).
   TERM_POSTINGS_VERSION,
   TERM_POSTINGS_BUCKET_COUNT,
+  TERM_POSTINGS_SLOT_STRIDE,
+  termPostingsSlotStride,
   TERM_POSTINGS_META_KEY,
   TERM_POSTINGS_HEALTH_KEY,
   TERM_POSTINGS_TABLE,
@@ -14999,6 +15041,7 @@ export {
   createD1TermPostingsStore,
   searchLessonsWithTermPostings,
   searchTermPostingsDetailed,
+  publishTermPostingsSlot,
   writeTermPostingsSidecar,
   top5Parity,
   resetTermPostingsShadowStats,

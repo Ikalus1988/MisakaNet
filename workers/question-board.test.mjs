@@ -30,9 +30,11 @@ import worker, {
   parseBountyClusters,
   QUESTION_BOARD_ATTENTION_PAGES,
   QUESTION_BOARD_CACHE_KEY,
+  QUESTION_BOARD_CLOSED_QUESTION_PAGES,
   QUESTION_BOARD_FAIL_KEY,
   QUESTION_BOARD_LAST_KEY,
   QUESTION_BOARD_PENDING_ISSUE_LIMIT,
+  QUESTION_BOARD_PROBLEM_SUBSTR,
 } from './register-proxy-sw.js';
 import { withKvStore } from './_test-kv-store.mjs';
 
@@ -585,7 +587,7 @@ test('the digest read asks for comment_id, because the id is built from it', () 
   // There is more than one `FROM digest_questions` statement (the answered/inbox read does not build an
   // id), so pin the pending one by its own column list rather than by "the first SELECT in the file".
   assert.ok(
-    source.includes('"SELECT dedup_hash, digest_issue, comment_id, problem, created, updated, issue_url "'),
+    source.includes('"SELECT dedup_hash, digest_issue, comment_id, SUBSTR(problem, 1, "'),
     'the pending digest read must ask for comment_id: id is `d-${comment_id}`, and without the column '
     + 'every row of one week collapses to `d-<week>`');
 });
@@ -1087,6 +1089,9 @@ test('pending D1 reads are bounded by LIMIT, and hitting the cap is reported as 
       `both pending reads must carry a LIMIT: ${JSON.stringify(pendingSql)}`);
     assert.ok(pendingSql.some((sql) => sql.includes(`LIMIT ${QUESTION_BOARD_PENDING_ISSUE_LIMIT + 1}`)),
       'the issue read uses LIMIT+1 as the overflow probe');
+    assert.ok(pendingSql.every((sql) =>
+      sql.includes(`SUBSTR(problem, 1, ${QUESTION_BOARD_PROBLEM_SUBSTR}) AS problem`)),
+    `both pending reads must bound the problem body with SUBSTR: ${JSON.stringify(pendingSql)}`);
     assert.equal(body.counts.pending_issues, QUESTION_BOARD_PENDING_ISSUE_LIMIT,
       'the capped read keeps at most the bound, never the probe row');
     assert.equal(body.meta.truncated, true, 'the bound was reached: the population may be a prefix');
@@ -1240,10 +1245,40 @@ test('a failed closed-question lookup degrades the board and hides unverified cl
   }
 });
 
-test('the closed question read is capped at five pages and truncation degrades the board', async () => {
+test('closed-question pagination covers the measured population with headroom', async () => {
+  assert.ok(QUESTION_BOARD_CLOSED_QUESTION_PAGES > 5,
+    'five pages (500) sat too close to the measured 438 closed question issues');
   const pending = [pendingRow(6501)];
   const closedQuestions = [];
-  for (let index = 0; index < 500; index += 1) {
+  for (let index = 0; index < 438; index += 1) {
+    closedQuestions.push({
+      number: 8000 + index, state: 'closed',
+      closed_by: { login: 'github-actions[bot]', type: 'Bot' }, labels: [{ name: 'question' }],
+    });
+  }
+  const env = createEnv({ pending });
+  const stub = stubGithub({ closedQuestions });
+  try {
+    const body = await (await handleQuestionBoard(env)).json();
+    assert.equal(body.meta.truncated, false, 'the measured population fits under the page cap');
+    assert.equal(body.degraded, false);
+    assert.equal(body.meta.closed_questions, 'checked');
+    assert.equal(
+      stub.calls.filter((call) => /state=closed/.test(call.url) && /labels=question/.test(call.url)).length,
+      5,
+      '438 rows need five pages, which remain within the widened cap',
+    );
+    assert.deepEqual(body.tail, []);
+    assert.equal(body.counts.hidden_closed, 1);
+  } finally {
+    stub.restore();
+  }
+});
+
+test('the closed question read stops at the documented page cap and degrades the board', async () => {
+  const pending = [pendingRow(6501)];
+  const closedQuestions = [];
+  for (let index = 0; index < QUESTION_BOARD_CLOSED_QUESTION_PAGES * 100; index += 1) {
     closedQuestions.push({
       number: 8000 + index, state: 'closed',
       closed_by: { login: 'github-actions[bot]', type: 'Bot' }, labels: [{ name: 'question' }],
@@ -1258,8 +1293,8 @@ test('the closed question read is capped at five pages and truncation degrades t
     assert.equal(body.meta.closed_questions, 'incomplete');
     assert.equal(
       stub.calls.filter((call) => /state=closed/.test(call.url) && /labels=question/.test(call.url)).length,
-      5,
-      'five pages, then stop; unverified closed rows stay hidden',
+      QUESTION_BOARD_CLOSED_QUESTION_PAGES,
+      'the documented number of pages, then stop; unverified closed rows stay hidden',
     );
     assert.deepEqual(body.tail, []);
     assert.equal(body.counts.hidden_closed, 1);
