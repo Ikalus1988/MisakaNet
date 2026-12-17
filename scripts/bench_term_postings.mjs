@@ -35,6 +35,8 @@ if (SCALE_RAW !== null && (!Number.isInteger(SCALE) || SCALE <= 0)) {
 }
 const D1_ROW_LIMIT_BYTES = 2_000_000;
 const BUCKET_CANDIDATES = [8, 16, 32, 64, 128, 256];
+// Heaps' Law exponent for the synthetic vocabulary: V(N) = V0 * (N / N0)^beta.
+const HEAPS_BETA = 0.55;
 
 const REPO = new URL('../', import.meta.url);
 const RAW = JSON.parse(readFileSync(new URL('data/lessons.json', REPO), 'utf8'));
@@ -45,20 +47,58 @@ const BASE_CORPUS = RAW.map((raw) => ({
   indexText: `${raw.summary || ''} ${raw.preview || ''}`.slice(0, 6000),
 }));
 
+function heapsVocabularyAt(baseVocab, baseDocs, docs) {
+  if (!baseDocs || docs <= 0) return 0;
+  return Math.round(baseVocab * Math.pow(docs / baseDocs, HEAPS_BETA));
+}
+
 function synthesizeCorpus(base, target) {
-  const out = [];
-  for (let i = 0; i < target; i += 1) {
+  if (target <= base.length) {
+    return {
+      corpus: base.slice(0, target).map((row) => ({ ...row })),
+      meta: {
+        method: "base-slice", heaps_beta: null, base_docs: base.length,
+        base_vocab_terms: null, target_vocab_terms: null, injected_terms: 0,
+      },
+    };
+  }
+  const baseVocab = Object.keys(buildBM25Index(base).terms).length;
+  const targetVocab = heapsVocabularyAt(baseVocab, base.length, target);
+  const out = base.map((row) => ({ ...row }));
+  let injected = 0;
+  for (let i = base.length; i < target; i += 1) {
     const source = base[i % base.length];
+    const wanted = Math.max(0, heapsVocabularyAt(baseVocab, base.length, i + 1) - baseVocab);
+    const novel = [];
+    while (injected < wanted) {
+      novel.push(`zzsyn${injected.toString(36).padStart(6, "0")}`);
+      injected += 1;
+    }
     out.push({
       ...source,
       id: `${source.id}~scale-${i}`,
       path: source.path ? `${source.path.replace(/\.md$/, '')}~scale-${i}.md` : `lessons/scale/${i}.md`,
+      indexText: novel.length ? `${source.indexText} ${novel.join(' ')}` : source.indexText,
     });
   }
-  return out;
+  return {
+    corpus: out,
+    meta: {
+      method: "heaps-law", heaps_beta: HEAPS_BETA, base_docs: base.length,
+      base_vocab_terms: baseVocab, target_vocab_terms: targetVocab, injected_terms: injected,
+    },
+  };
 }
 
-const CORPUS = SCALE > 0 ? synthesizeCorpus(BASE_CORPUS, SCALE) : BASE_CORPUS;
+const SYNTHESIZED = SCALE > 0
+  ? synthesizeCorpus(BASE_CORPUS, SCALE)
+  : {
+      corpus: BASE_CORPUS,
+      meta: { method: "real-corpus", heaps_beta: null, base_docs: BASE_CORPUS.length,
+        base_vocab_terms: null, target_vocab_terms: null, injected_terms: 0 },
+    };
+const CORPUS = SYNTHESIZED.corpus;
+const CORPUS_META = SYNTHESIZED.meta;
 const STATUS_BY_ID = new Map(CORPUS.map(row => [String(row.id), String(row.status || '')]));
 const QUERIES = readFileSync(new URL('docs/benchmarks/retrieval-l1-267-queries.jsonl', REPO), 'utf8')
   .split('\n').filter(line => line.trim()).map(line => JSON.parse(line));
@@ -150,6 +190,7 @@ async function runOne(row, { parityOnly = false } = {}) {
     topk_bytes: topkBytes,
     bytes_search: loaded.metrics.bytes_search + topkBytes,
     index_bytes: loaded.metrics.bytes_search,
+    bucket_scan_bytes: loaded.metrics.bucket_scan_bytes || 0,
     reads_search: d1Rows,
     buckets_read: loaded.metrics.buckets_read,
   };
@@ -204,13 +245,39 @@ for (const row of FLOOR_QUERIES) {
 
 const bytes = rows.map(r => r.bytes_search).sort((a, b) => a - b);
 const indexBytes = rows.map(r => r.index_bytes).sort((a, b) => a - b);
+const bucketScanBytes = rows.map(r => r.bucket_scan_bytes).sort((a, b) => a - b);
 const buckets = rows.map(r => r.buckets_read).sort((a, b) => a - b);
 const reads = rows.map(r => r.reads_search).sort((a, b) => a - b);
 const bucketSizes = packed.buckets.map(b => ({ bucket: b.bucket, bytes: b.bytes, entries: b.entries }));
+const bucketByteValues = packed.buckets.map(b => b.bytes).sort((a, b) => a - b);
+const bucketBytesStats = {
+  p50: percentile(bucketByteValues, 0.5),
+  p95: percentile(bucketByteValues, 0.95),
+  max: bucketByteValues[bucketByteValues.length - 1] || 0,
+  min: bucketByteValues[0] || 0,
+  limit_bytes: D1_ROW_LIMIT_BYTES,
+  p50_ratio_of_limit: Number((percentile(bucketByteValues, 0.5) / D1_ROW_LIMIT_BYTES).toFixed(4)),
+  p95_ratio_of_limit: Number((percentile(bucketByteValues, 0.95) / D1_ROW_LIMIT_BYTES).toFixed(4)),
+  max_ratio_of_limit: Number((capacity.max_bucket_bytes / D1_ROW_LIMIT_BYTES).toFixed(4)),
+  max_percent_of_limit: Number((capacity.max_bucket_bytes / D1_ROW_LIMIT_BYTES * 100).toFixed(2)),
+};
 const fullJsonBytes = utf8Bytes(JSON.stringify(fullIndex));
+const enVocabTerms = Object.keys(fullIndex.terms || {}).length;
+const cjkVocabTerms = Object.keys((fullIndex.cjk && fullIndex.cjk.terms) || {}).length;
 const summary = {
+  evidence_source: "offline-synthetic-mock",
+  evidence_note: "Pure Node in-memory clone of term_postings_buckets; no SQLite/json_extract, D1 network, Wrangler, or Worker CPU/memory limits are exercised.",
   scale: SCALE > 0 ? SCALE : null,
   corpus_rows: CORPUS.length,
+  corpus: {
+    real_docs: BASE_CORPUS.length,
+    rows: CORPUS.length,
+    synthetic: SCALE > 0,
+    ...CORPUS_META,
+    en_vocab_terms: enVocabTerms,
+    cjk_vocab_terms: cjkVocabTerms,
+  },
+  vocabulary: { en_terms: enVocabTerms, cjk_terms: cjkVocabTerms },
   query_count: rows.length,
   floor_query_count: FLOOR_QUERIES.length,
   bucket_count: TERM_POSTINGS_BUCKET_COUNT,
@@ -218,15 +285,23 @@ const summary = {
   bucket_rows_bytes: packed.buckets.reduce((s, b) => s + b.bytes, 0),
   bucket_max_bytes: capacity.max_bucket_bytes,
   bucket_limit_bytes: D1_ROW_LIMIT_BYTES,
+  bucket_bytes: bucketBytesStats,
   total_index_bytes: packed.totalBytes,
   full_index_json_bytes: fullJsonBytes,
-  capacity,
+  capacity: { ...capacity, bucket_bytes: bucketBytesStats },
   bytes_per_search: {
     p50: percentile(bytes, 0.5),
     p95: percentile(bytes, 0.95),
     max: bytes[bytes.length - 1] || 0,
     index_only_p50: percentile(indexBytes, 0.5),
     index_only_p95: percentile(indexBytes, 0.95),
+    basis: "meta + json_extract posting payloads + top-k rows",
+  },
+  bucket_scan_bytes_per_search: {
+    p50: percentile(bucketScanBytes, 0.5),
+    p95: percentile(bucketScanBytes, 0.95),
+    max: bucketScanBytes[bucketScanBytes.length - 1] || 0,
+    basis: "full bucket row bytes scanned by json_extract (excludes meta/top-k)",
   },
   buckets_read: {
     p50: percentile(buckets, 0.5),
@@ -251,26 +326,20 @@ const summary = {
   mismatches: mismatches.slice(0, 5),
 };
 
-const thresholds = SCALE > 0
-  ? {
-      parity_exact: summary.parity.mismatches === 0
-        && summary.parity.domain_mismatches === 0
-        && summary.parity.floor_mismatches === 0,
-      reads_below_baseline: summary.reads_per_search.max < summary.reads_per_search.baseline_cold_rows,
-      bytes_search_reported: summary.bytes_per_search.p50 > 0
-        && summary.bytes_per_search.p95 >= summary.bytes_per_search.p50,
-      bucket_capacity_assessed: capacity.max_bucket_bytes > 0
-        && Number.isFinite(capacity.estimated_max_docs_at_current_buckets),
-      capacity_recommendation_fits: capacity.recommended_max_bucket_bytes <= D1_ROW_LIMIT_BYTES,
-    }
-  : {
-      bytes_p50_lt_80k: summary.bytes_per_search.p50 < 80 * 1024,
-      bytes_p95_lt_120k: summary.bytes_per_search.p95 < 120 * 1024,
-      buckets_le_8: summary.buckets_read.max <= 8,
-      parity_exact: summary.parity.mismatches === 0,
-      reads_below_baseline: summary.reads_per_search.max < summary.reads_per_search.baseline_cold_rows,
-      bucket_max_under_limit: !capacity.bucket_over_limit,
-    };
+const thresholds = {
+  bytes_p50_lt_80k: summary.bytes_per_search.p50 < 80 * 1024,
+  bytes_p95_lt_120k: summary.bytes_per_search.p95 < 120 * 1024,
+  buckets_le_8: summary.buckets_read.max <= 8,
+  parity_exact: summary.parity.mismatches === 0
+    && summary.parity.domain_mismatches === 0
+    && summary.parity.floor_mismatches === 0,
+  reads_below_baseline: summary.reads_per_search.max < summary.reads_per_search.baseline_cold_rows,
+  bucket_max_under_limit: !capacity.bucket_over_limit,
+  bucket_scan_bytes_reported: summary.bucket_scan_bytes_per_search.p50 > 0
+    && summary.bucket_scan_bytes_per_search.p95 >= summary.bucket_scan_bytes_per_search.p50
+    && summary.bucket_scan_bytes_per_search.p50 >= summary.bytes_per_search.index_only_p50,
+  capacity_recommendation_fits: capacity.recommended_max_bucket_bytes <= D1_ROW_LIMIT_BYTES,
+};
 const ok = Object.values(thresholds).every(Boolean);
 summary.thresholds = thresholds;
 summary.ok = ok;
@@ -279,10 +348,13 @@ if (JSON_OUT) {
   console.log(JSON.stringify(summary, null, 2));
 } else {
   console.log(`term postings bench${SCALE > 0 ? ` (--scale ${SCALE})` : ''} - ${CORPUS.length} docs, ${rows.length} + ${FLOOR_QUERIES.length} floor queries`);
+  console.log(`  evidence_source: ${summary.evidence_source} (${summary.evidence_note})`);
+  console.log(`  corpus: source ${CORPUS_META.method}, real ${BASE_CORPUS.length} -> ${CORPUS.length} docs, en vocab ${enVocabTerms}, cjk vocab ${cjkVocabTerms}${CORPUS_META.heaps_beta ? `, heaps beta ${CORPUS_META.heaps_beta}` : ''}`);
   console.log(`  storage: meta ${summary.meta_bytes} B, buckets ${summary.bucket_rows_bytes} B, full index ${fullJsonBytes} B`);
-  console.log(`  bucket max ${capacity.max_bucket_bytes} B (${(capacity.utilization * 100).toFixed(1)}% of ${D1_ROW_LIMIT_BYTES} B D1 row cap${capacity.bucket_over_limit ? ', OVER LIMIT' : ''})`);
-  console.log(`  bytes/search p50 ${summary.bytes_per_search.p50} B, p95 ${summary.bytes_per_search.p95} B, max ${summary.bytes_per_search.max} B`);
+  console.log(`  bucket bytes p50 ${bucketBytesStats.p50} B, p95 ${bucketBytesStats.p95} B, max ${bucketBytesStats.max} B (${bucketBytesStats.max_percent_of_limit.toFixed(1)}% of ${D1_ROW_LIMIT_BYTES} B D1 row cap${capacity.bucket_over_limit ? ', OVER LIMIT' : ''})`);
+  console.log(`  bytes/search (json_extract+topk) p50 ${summary.bytes_per_search.p50} B, p95 ${summary.bytes_per_search.p95} B, max ${summary.bytes_per_search.max} B`);
   console.log(`  index-only bytes/search p50 ${summary.bytes_per_search.index_only_p50} B, p95 ${summary.bytes_per_search.index_only_p95} B`);
+  console.log(`  bucket scan bytes/search (full rows) p50 ${summary.bucket_scan_bytes_per_search.p50} B, p95 ${summary.bucket_scan_bytes_per_search.p95} B, max ${summary.bucket_scan_bytes_per_search.max} B`);
   console.log(`  baseline ref: 7.6 MB / 12.4 MB -> reduction p50 ${(7.6 * 1024 * 1024 / Math.max(1, summary.bytes_per_search.p50)).toFixed(0)}x, p95 ${(12.4 * 1024 * 1024 / Math.max(1, summary.bytes_per_search.p95)).toFixed(0)}x`);
   console.log(`  capacity: ${capacity.current_buckets} buckets -> recommended ${capacity.recommended_bucket_count} buckets (max ${capacity.recommended_max_bucket_bytes} B); expansion threshold ~${capacity.estimated_max_docs_at_current_buckets} docs at ${capacity.current_buckets} buckets`);
   console.log(`  D1 buckets read p50 ${summary.buckets_read.p50}, p95 ${summary.buckets_read.p95}, max ${summary.buckets_read.max} (cap ${summary.buckets_read.cap})`);
