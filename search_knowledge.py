@@ -197,149 +197,6 @@ def _scoring_query(query: str) -> str:
     return expanded or query
 
 
-_SEARCH_VALUE_FLAGS = {
-    "--top", "--lang", "--domain", "--status", "--tags", "--env", "--format",
-    "--min-evidence",
-}
-
-
-def _parse_search_args(args):
-    """Parse search CLI arguments in one pass without losing flag values.
-
-    The old two-pass parser removed every token equal to the query string from the flag list, so
-    `search_knowledge.py fanuc --domain fanuc --format hook` deleted the value of `--domain`; an
-    empty or `--`-prefixed query also printed human help instead of a hook JSON error/empty payload.
-    """
-    parsed = {
-        "query": None,
-        "json_output": False,
-        "mode": "all",
-        "titles_only": False,
-        "broad_only": False,
-        "top_k": 10,
-        "use_semantic": False,
-        "use_rerank": False,
-        "suggest": False,
-        "explain": False,
-        "verbose": False,
-        "agent_mode": False,
-        "strict": False,
-        "use_feedback": False,
-        "remote": False,
-        "env_filter": None,
-        "lang": None,
-        "domain": None,
-        "status_filter": None,
-        "tags_filter": [],
-        "format_mode": None,
-        "min_evidence": "E2",
-        "no_fts": False,
-    }
-
-    def parse_tags(raw):
-        return [t.strip().lower() for t in str(raw).split(",") if t.strip()]
-
-    i = 0
-    after_terminator = False
-    while i < len(args):
-        arg = args[i]
-        i += 1
-        if after_terminator:
-            if parsed["query"] is None:
-                parsed["query"] = arg
-            continue
-        if arg == "--":
-            after_terminator = True
-            continue
-        if arg == "--json":
-            parsed["json_output"] = True
-        elif arg == "--ref":
-            parsed["mode"] = "ref"
-        elif arg == "--lessons":
-            parsed["mode"] = "lessons"
-        elif arg == "--titles":
-            parsed["titles_only"] = True
-        elif arg == "--broad":
-            parsed["broad_only"] = True
-        elif arg == "--suggest":
-            parsed["suggest"] = True
-        elif arg == "--semantic":
-            parsed["use_semantic"] = True
-        elif arg == "--rerank":
-            parsed["use_rerank"] = True
-        elif arg == "--explain":
-            parsed["explain"] = True
-        elif arg == "--verbose":
-            parsed["verbose"] = True
-            parsed["explain"] = True
-        elif arg == "--agent":
-            parsed["agent_mode"] = True
-        elif arg == "--strict":
-            parsed["strict"] = True
-        elif arg == "--feedback":
-            parsed["use_feedback"] = True
-        elif arg == "--no-fts":
-            parsed["no_fts"] = True
-        elif arg == "--remote":
-            parsed["remote"] = True
-        elif arg.startswith("--top="):
-            try:
-                parsed["top_k"] = int(arg.split("=", 1)[1])
-            except ValueError:
-                pass
-        elif arg.startswith("--lang="):
-            parsed["lang"] = arg.split("=", 1)[1]
-        elif arg.startswith("--domain="):
-            parsed["domain"] = arg.split("=", 1)[1].lower()
-        elif arg.startswith("--status="):
-            parsed["status_filter"] = arg.split("=", 1)[1].lower()
-        elif arg.startswith("--tags="):
-            parsed["tags_filter"] = parse_tags(arg.split("=", 1)[1])
-        elif arg.startswith("--env="):
-            parsed["env_filter"] = arg.split("=", 1)[1].lower()
-        elif arg.startswith("--format="):
-            parsed["format_mode"] = arg.split("=", 1)[1].strip().lower()
-        elif arg.startswith("--min-evidence="):
-            parsed["min_evidence"] = arg.split("=", 1)[1].strip()
-        elif arg in _SEARCH_VALUE_FLAGS:
-            if i >= len(args) or args[i].startswith("--"):
-                # Missing value: leave the next token for its own flag handling instead of
-                # swallowing a flag name as the value.
-                continue
-            value = args[i]
-            i += 1
-            if arg == "--top":
-                try:
-                    parsed["top_k"] = int(value)
-                except ValueError:
-                    pass
-            elif arg == "--lang":
-                parsed["lang"] = value
-            elif arg == "--domain":
-                parsed["domain"] = value.lower()
-            elif arg == "--status":
-                parsed["status_filter"] = value.lower()
-            elif arg == "--tags":
-                parsed["tags_filter"] = parse_tags(value)
-            elif arg == "--env":
-                parsed["env_filter"] = value.lower()
-            elif arg == "--format":
-                parsed["format_mode"] = value.strip().lower()
-            elif arg == "--min-evidence":
-                parsed["min_evidence"] = value.strip()
-        elif arg.startswith("--"):
-            # Unknown flags are ignored, matching the previous parser's tolerance.
-            continue
-        elif parsed["query"] is None:
-            parsed["query"] = arg
-
-    if parsed["format_mode"] is None:
-        parsed["format_mode"] = "json" if parsed["json_output"] else "text"
-    if parsed["format_mode"] == "json":
-        parsed["json_output"] = True
-    return parsed
-
-
 def _ensure_utf8_stdout():
     """Write UTF-8 on **both** streams, whatever codec the host console advertises.
 
@@ -471,34 +328,126 @@ def main():
     if len(sys.argv) < 2:
         print(__doc__)
         sys.exit(1)
-    parsed = _parse_search_args(args)
-    query = parsed["query"]
-    json_output = parsed["json_output"]
-    mode = parsed["mode"]
-    titles_only = parsed["titles_only"]
-    broad_only = parsed["broad_only"]
-    top_k = parsed["top_k"]
-    use_semantic = parsed["use_semantic"]
-    use_rerank = parsed["use_rerank"]
-    suggest = parsed["suggest"]
-    explain = parsed["explain"]
-    verbose = parsed["verbose"]
-    agent_mode = parsed["agent_mode"]
-    strict = parsed["strict"]
-    use_feedback = parsed["use_feedback"]
-    remote = parsed["remote"]
-    env_filter = parsed["env_filter"]
-    lang = parsed["lang"]
-    domain = parsed["domain"]
-    status_filter = parsed["status_filter"]
-    tags_filter = parsed["tags_filter"]
-    format_mode = parsed["format_mode"]
-    min_evidence = parsed["min_evidence"]
-    no_fts = parsed["no_fts"]
+    json_output = "--json" in args
+    value_flags = {"--top", "--lang", "--domain", "--status", "--tags", "--env", "--format",
+                   "--min-evidence", "--from-file", "--heal"}
+    query = None
+    query_idx = None
+    skip_value = False
+    after_terminator = False
+    for _idx, _arg in enumerate(args):
+        if after_terminator:
+            if query is None:
+                query = _arg
+                query_idx = _idx
+            break
+        if skip_value:
+            skip_value = False
+            continue
+        if _arg == "--":
+            after_terminator = True
+            continue
+        if _arg == "--json":
+            continue
+        if _arg in value_flags:
+            skip_value = True
+            continue
+        if _arg.startswith("--"):
+            continue
+        query = _arg
+        query_idx = _idx
+        break
+    mode = "all"
+    titles_only = False
+    broad_only = False
+    top_k = 10
+    use_semantic = False
+    use_rerank = False
+    suggest = False
+    explain = False
+    verbose = False
+    agent_mode = False
+    strict = False
+    use_feedback = False
+    remote = "--remote" in args
+    env_filter: Optional[str] = None
+    lang: Optional[str] = None
+    domain: Optional[str] = None
+    status_filter: Optional[str] = None
+    tags_filter: list[str] = []
+    format_mode = "json" if json_output else "text"
+    min_evidence = "E2"
+    no_fts = False
+    search_args = [arg for _i, arg in enumerate(args) if _i != query_idx and arg != "--json"]
+    for i, arg in enumerate(search_args):
+        if arg == "--ref":
+            mode = "ref"
+        elif arg == "--lessons":
+            mode = "lessons"
+        elif arg == "--titles":
+            titles_only = True
+        elif arg == "--broad":
+            broad_only = True
+        elif arg == "--suggest":
+            suggest = True
+        elif arg.startswith("--top="):
+            try:
+                top_k = int(arg.split("=")[1])
+            except ValueError:
+                pass
+        elif arg == "--top" and i + 1 < len(search_args):
+            try:
+                top_k = int(search_args[i + 1])
+            except ValueError:
+                pass
+        elif arg.startswith("--lang="):
+            lang = arg.split("=", 1)[1]
+        elif arg == "--lang" and i + 1 < len(search_args):
+            lang = search_args[i + 1]
+        elif arg == "--semantic":
+            use_semantic = True
+        elif arg == "--rerank":
+            use_rerank = True
+        elif arg.startswith("--domain="):
+            domain = arg.split("=", 1)[1].lower()
+        elif arg == "--domain" and i + 1 < len(search_args):
+            domain = search_args[i + 1].lower()
+        elif arg.startswith("--status="):
+            status_filter = arg.split("=", 1)[1].lower()
+        elif arg == "--status" and i + 1 < len(search_args):
+            status_filter = search_args[i + 1].lower()
+        elif arg.startswith("--tags="):
+            tags_filter = [t.strip().lower() for t in arg.split("=", 1)[1].split(",")]
+        elif arg == "--tags" and i + 1 < len(search_args):
+            tags_filter = [t.strip().lower() for t in search_args[i + 1].split(",")]
+        elif arg == "--explain":
+            explain = True
+        elif arg == "--verbose":
+            verbose = True
+            explain = True
+        elif arg == "--agent":
+            agent_mode = True
+        elif arg == "--strict":
+            strict = True
+        elif arg == "--feedback":
+            use_feedback = True
+        elif arg.startswith("--env="):
+            env_filter = arg.split("=", 1)[1].lower()
+        elif arg == "--env" and i + 1 < len(search_args):
+            env_filter = search_args[i + 1].lower()
+        elif arg.startswith("--format="):
+            format_mode = arg.split("=", 1)[1].strip().lower()
+        elif arg == "--format" and i + 1 < len(search_args):
+            format_mode = search_args[i + 1].strip().lower()
+        elif arg.startswith("--min-evidence="):
+            min_evidence = arg.split("=", 1)[1].strip()
+        elif arg == "--min-evidence" and i + 1 < len(search_args):
+            min_evidence = search_args[i + 1].strip()
+        elif arg == "--no-fts":
+            no_fts = True
     if not query:
         if format_mode == "hook":
-            # Keep the hook JSON contract even when the hook had no error text: a complete empty
-            # payload is readable; printing the human docstring broke every JSON consumer.
+            # Keep the hook JSON contract even when the hook had no error text.
             from misakanet.search import engine
             backend = ("local-fts5"
                        if not remote and engine.local_fts_enabled(no_fts)
@@ -517,6 +466,8 @@ def main():
     # #1780: what the ranker scores (alias-expanded, switchable) vs what the user asked
     # (`query`, kept for display/highlighting/gap logs). See `_scoring_query`.
     scoring_query = _scoring_query(query)
+    if format_mode == "json":
+        json_output = True
     if format_mode == "hook":
         payload = _run_hook_search(
             query, scoring_query, domain=domain, min_evidence=min_evidence, top_k=top_k,
