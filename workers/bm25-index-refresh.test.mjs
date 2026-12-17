@@ -18,6 +18,10 @@ import worker, {
   BM25_INDEX_KEY,
   storeGet,
   readStoredIndex,
+  TERM_POSTINGS_META_KEY,
+  createD1TermPostingsStore,
+  loadTermPostingsIndexFromStore,
+  unpackTermPostingsMeta,
 } from './register-proxy-sw.js';
 import { withKvStore } from './_test-kv-store.mjs';
 import { testToken } from './_test-token.mjs';
@@ -584,4 +588,111 @@ test('the cron rebuilds the index with no KV binding at all', async () => {
   const index = await storedIndex(env);
   assert.ok(index, 'the cron published nothing in a D1-only deployment');
   assert.equal(index.docCount, RICH.length, JSON.stringify(index.docCount));
+});
+
+// ── #6768 N3: term postings dual-write sidecar (default off) ─────────────────────────────────────
+function createTermAwareD1(rows, { failTermWrites = false } = {}) {
+  const buckets = new Map();
+  const statements = [];
+  const withSync = rows.map((row) => ({ ...row, synced_at: '2026-12-17 01:02:03' }));
+  const baseRows = createColumnAwareD1(withSync);
+  return {
+    buckets,
+    statements,
+    prepare(sql) {
+      const text = String(sql);
+      statements.push(text);
+      if (/INSERT INTO term_postings_buckets/i.test(text)) {
+        const stmt = {
+          bind(...args) { stmt.args = args; return stmt; },
+          async run() {
+            if (failTermWrites) throw new Error('D1_ERROR: no such table: term_postings_buckets');
+            const [bucket, payload, version, sync] = stmt.args;
+            buckets.set(Number(bucket), { payload, version, sync_stamp: sync });
+            return { success: true, meta: { rows_read: 1, rows_written: 1 } };
+          },
+        };
+        return stmt;
+      }
+      if (/FROM term_postings_buckets/i.test(text)) {
+        const columns = (text.match(/AS v\d+/g) || []).length;
+        const stmt = {
+          bind(...args) { stmt.args = args; return stmt; },
+          async all() {
+            const bucket = Number(stmt.args[columns]);
+            const data = buckets.get(bucket);
+            const map = data ? JSON.parse(data.payload) : {};
+            const row = {};
+            for (let i = 0; i < columns; i += 1) {
+              const path = String(stmt.args[i]);
+              const key = path.slice(3, -1).replace(/\\(["\\])/g, '$1');
+              row[`v${i}`] = Object.prototype.hasOwnProperty.call(map, key)
+                ? JSON.stringify(map[key]) : null;
+            }
+            return { results: [row], meta: { rows_read: 1 } };
+          },
+        };
+        return stmt;
+      }
+      return baseRows.prepare(text);
+    },
+  };
+}
+
+test('term postings sidecar is off by default and performs no D1 sidecar writes', async () => {
+  const d1 = createTermAwareD1(RICH);
+  const env = createD1Env(RICH, d1);
+  const result = await refreshSearchIndex(env);
+  assert.equal(result.refreshed, true, JSON.stringify(result));
+  assert.equal(result.termPostings.enabled, false);
+  assert.equal(result.termPostings.skipped, true);
+  assert.equal(d1.buckets.size, 0);
+  assert.equal(d1.statements.filter((sql) => /term_postings_buckets/i.test(sql)).length, 0);
+  assert.equal(await storeGet(env, TERM_POSTINGS_META_KEY, 'text'), null);
+});
+
+test('MISAKANET_TERM_POSTINGS on dual-writes 8 buckets, compressed meta and syncStamp', async () => {
+  const d1 = createTermAwareD1(RICH);
+  const env = createD1Env(RICH, d1);
+  env.MISAKANET_TERM_POSTINGS = '1';
+  const result = await refreshSearchIndex(env);
+  assert.equal(result.refreshed, true, JSON.stringify(result));
+  assert.equal(result.termPostings.written, true, JSON.stringify(result.termPostings));
+  assert.equal(result.termPostings.buckets, 8);
+  assert.equal(result.termPostings.syncStamp, '2026-12-17 01:02:03');
+  assert.equal(d1.buckets.size, 8);
+  for (const row of d1.buckets.values()) {
+    assert.equal(row.version, 1);
+    assert.equal(row.sync_stamp, '2026-12-17 01:02:03');
+  }
+  const metaText = await storeGet(env, TERM_POSTINGS_META_KEY, 'text');
+  assert.ok(metaText);
+  const meta = await unpackTermPostingsMeta(metaText);
+  assert.equal(meta.syncStamp, '2026-12-17 01:02:03');
+  assert.equal(meta.bucketCount, 8);
+
+  const stored = await storedIndex(env);
+  const terms = Object.keys(stored.terms).filter((term) => term.length >= 4).slice(0, 3);
+  assert.ok(terms.length > 0);
+  const loaded = await loadTermPostingsIndexFromStore(createD1TermPostingsStore(env), terms, []);
+  assert.ok(loaded);
+  assert.ok(loaded.metrics.buckets_read <= 8);
+  assert.ok(loaded.metrics.bytes_search < 80 * 1024);
+  for (const term of terms) assert.deepEqual(loaded.index.terms[term], stored.terms[term], term);
+});
+
+test('a failing term-postings sidecar write leaves the main BM25 publish and search healthy', async () => {
+  const d1 = createTermAwareD1(RICH, { failTermWrites: true });
+  const env = createD1Env(RICH, d1);
+  env.MISAKANET_TERM_POSTINGS = '1';
+  const result = await refreshSearchIndex(env);
+  assert.equal(result.refreshed, true, JSON.stringify(result));
+  assert.equal(result.termPostings.written, false);
+  assert.match(result.termPostings.error, /no such table: term_postings_buckets/);
+  const stored = await storedIndex(env);
+  assert.equal(stored.docCount, RICH.length);
+
+  const hit = await search(env, 'OOMKilled memory limit too low');
+  assert.equal(hit.source, 'worker-bm25');
+  assert.ok(hit.results.some((row) => row.id === 'rich-k8s'), JSON.stringify(hit.results));
 });

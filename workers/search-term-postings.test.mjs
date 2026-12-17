@@ -3,8 +3,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import {
+import worker, {
   buildBM25Index,
+  refreshSearchIndex,
+  readStoredIndex,
+  BM25_INDEX_KEY,
+  resetLessonsReadState,
+  resetReadBurstMemo,
   bm25Tokenize,
   cjkBigrams,
   searchLessonsBM25,
@@ -13,6 +18,10 @@ import {
   matchAnsweredQuestionsIndexed,
   buildAnsweredQuestionsIndex,
   termPostingsEnabled,
+  termPostingsMode,
+  searchTermPostingsDetailed,
+  top5Parity,
+  writeTermPostingsSidecar,
   TERM_POSTINGS_BUCKET_COUNT,
   TERM_POSTINGS_META_KEY,
   TERM_POSTINGS_TABLE,
@@ -26,6 +35,7 @@ import {
   searchLessonsWithTermPostings,
 } from './register-proxy-sw.js';
 import { withKvStore } from './_test-kv-store.mjs';
+import { testToken } from './_test-token.mjs';
 
 const ROOT = new URL('../', import.meta.url);
 const RAW = JSON.parse(readFileSync(new URL('data/lessons.json', ROOT), 'utf8'));
@@ -69,7 +79,31 @@ test('the MISAKANET_TERM_POSTINGS switch is off by default', () => {
   }
   for (const on of ['1', 'true', 'on', 'yes']) {
     assert.equal(termPostingsEnabled({ MISAKANET_TERM_POSTINGS: on }), true, on);
+    assert.equal(termPostingsMode({ MISAKANET_TERM_POSTINGS: on }), 'on', on);
   }
+  assert.equal(termPostingsMode({}), 'off');
+  assert.equal(termPostingsMode({ MISAKANET_TERM_POSTINGS: 'shadow' }), 'shadow');
+  assert.equal(termPostingsEnabled({ MISAKANET_TERM_POSTINGS: 'shadow' }), true);
+});
+
+test('the D1 migration and schema declare term_postings_buckets idempotently', () => {
+  const migration = readFileSync(
+    new URL('../migrations/2026-12-17_term_postings_buckets.sql', import.meta.url), 'utf8',
+  );
+  const schema = readFileSync(new URL('../workers/d1/schema.sql', import.meta.url), 'utf8');
+  for (const [name, sql] of [['migration', migration], ['schema', schema]]) {
+    assert.match(sql, /CREATE TABLE IF NOT EXISTS term_postings_buckets\s*\(/, name);
+    assert.match(sql, /bucket\s+INTEGER PRIMARY KEY/, name);
+    assert.match(sql, /payload\s+TEXT NOT NULL/, name);
+    assert.match(sql, /sync_stamp\s+TEXT/, name);
+    assert.match(sql, /CREATE INDEX IF NOT EXISTS idx_term_postings_buckets_sync_stamp\s+ON term_postings_buckets\(sync_stamp\)/, name);
+    if (name === 'migration') {
+      assert.ok(!/\bDROP\s+TABLE\b/i.test(sql), 'migration must not drop');
+      assert.ok(!/\bALTER\s+TABLE\b/i.test(sql), 'migration must be create-only');
+    }
+  }
+  const block = migration.slice(migration.indexOf('CREATE TABLE'));
+  assert.ok(!/\bDROP\s+TABLE\b/i.test(block) && !/\bALTER\s+TABLE\b/i.test(block));
 });
 
 test('fixed hash buckets + light metadata round-trip the BM25 index exactly', async () => {
@@ -293,4 +327,265 @@ test('FAQ term index matches matchAnsweredQuestions across domains/details/top-k
       }
     }
   }
+});
+
+// ── end-to-end: refreshSearchIndex sidecar -> D1 table -> shadow compare ────────────────────────
+const E2E_TOKEN = testToken('term-postings-e2e');
+const E2E_SYNC = '2026-12-17 01:02:03';
+const E2E_LESSONS = [
+  {
+    id: 'pip-proxy', title: 'pip install timeout behind corporate proxy', domain: 'python',
+    status: 'published', tags: ['pip', 'proxy'], path: 'lessons/core/pip-proxy.md',
+    summary: 'pip install times out behind a corporate proxy',
+    problem: 'pip install timeout', root_cause: 'corporate proxy intercepts the TLS connection',
+    solution: 'set HTTPS_PROXY and use an internal mirror', verification: 'pip install completes',
+    content_md: 'pip install timeout behind corporate proxy. Set HTTPS_PROXY and use an internal mirror. ssl certificate verify failed',
+    updated: '2026-12-16', created: '2026-12-01',
+  },
+  {
+    id: 'dco-signoff', title: 'DCO sign-off missing trailer', domain: 'git',
+    status: 'published', tags: ['git', 'dco'], path: 'lessons/core/dco-signoff.md',
+    summary: 'DCO check fails without Signed-off-by', problem: 'missing Signed-off-by',
+    root_cause: 'commit amended without signoff', solution: 're-commit with -s',
+    verification: 'DCO check passes',
+    content_md: 'DCO sign-off failed because the Signed-off-by trailer is missing; re-commit with signoff',
+    updated: '2026-12-15', created: '2026-12-01',
+  },
+  {
+    id: 'k8s-137', title: 'Kubernetes CrashLoopBackOff exit code 137', domain: 'ops',
+    status: 'published', tags: ['k8s', 'oom'], path: 'lessons/contrib/k8s-137.md',
+    summary: 'container killed with exit code 137', problem: 'pod keeps crashing',
+    root_cause: 'OOMKilled memory limit too low', solution: 'raise memory limit',
+    verification: 'pod stays running',
+    content_md: 'kubectl describe pod shows OOMKilled exit code 137; raise resources memory limit',
+    updated: '2026-12-14', created: '2026-12-01',
+  },
+  {
+    id: 'superseded-old', title: 'old pip proxy timeout workaround', domain: 'python',
+    status: 'superseded', tags: ['pip'], path: 'lessons/contrib/superseded-old.md',
+    summary: 'old workaround', problem: 'old', root_cause: 'old', solution: 'use the new lesson',
+    verification: 'n/a',
+    content_md: 'pip install timeout corporate proxy old workaround ssl certificate',
+    updated: '2026-12-13', created: '2026-12-01',
+  },
+];
+
+const E2E_CORPUS = E2E_LESSONS.map((row) => ({
+  id: row.id, title: row.title, domain: row.domain, status: row.status,
+  tags: row.tags, path: row.path, description: row.summary,
+  problem: row.problem, fix: row.solution, updated: row.updated, created: row.created,
+}));
+
+function createClosureD1({ lessons = E2E_LESSONS, syncStamp = E2E_SYNC, failMode = '' } = {}) {
+  const buckets = new Map();
+  const statements = [];
+  const ordered = [...lessons].sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')));
+  const d1 = {
+    buckets,
+    statements,
+    prepare(sql) {
+      const text = String(sql);
+      statements.push(text);
+      if (/SELECT MAX\(synced_at\) AS last FROM lessons/i.test(text)) {
+        return {
+          bind() { return this; },
+          async all() { return { results: [{ last: syncStamp }], meta: { rows_read: 1 } }; },
+        };
+      }
+      if (/FROM lessons/i.test(text) && /ORDER BY updated DESC/i.test(text)) {
+        const selected = (/^SELECT\s+(.+?)\s+FROM/s.exec(text)?.[1] || '')
+          .split(',').map((part) => part.trim()).filter(Boolean);
+        const rows = ordered.map((lesson) => {
+          const out = {};
+          for (const col of selected) {
+            let value = lesson[col];
+            if (col === 'tags') value = JSON.stringify(lesson.tags || []);
+            if (col === 'frontmatter') value = lesson.frontmatter || '{}';
+            out[col] = value == null ? '' : value;
+          }
+          return out;
+        });
+        return {
+          bind() { return this; },
+          async all() { return { results: rows, meta: { rows_read: rows.length } }; },
+        };
+      }
+      if (/INSERT INTO term_postings_buckets/i.test(text)) {
+        const stmt = {
+          bind(...args) { stmt.args = args; return stmt; },
+          async run() {
+            if (failMode === 'missing') {
+              throw new Error('D1_ERROR: no such table: term_postings_buckets');
+            }
+            if (failMode === 'write') throw new Error('D1_ERROR: simulated write failure');
+            const [bucket, payload, version, sync] = stmt.args;
+            buckets.set(Number(bucket), { bucket: Number(bucket), payload, version, sync_stamp: sync });
+            return { success: true, meta: { rows_read: 1, rows_written: 1 } };
+          },
+        };
+        return stmt;
+      }
+      if (/FROM term_postings_buckets/i.test(text)) {
+        const columns = (text.match(/AS v\d+/g) || []).length;
+        const stmt = {
+          bind(...args) { stmt.args = args; return stmt; },
+          async all() {
+            if (failMode === 'missing') {
+              throw new Error('D1_ERROR: no such table: term_postings_buckets');
+            }
+            const bucket = Number(stmt.args[columns]);
+            const data = buckets.get(bucket);
+            const map = data ? JSON.parse(data.payload) : {};
+            const row = {};
+            for (let i = 0; i < columns; i += 1) {
+              const path = String(stmt.args[i]);
+              const key = path.slice(3, -1).replace(/\\(["\\])/g, '$1');
+              row[`v${i}`] = Object.prototype.hasOwnProperty.call(map, key)
+                ? JSON.stringify(map[key])
+                : null;
+            }
+            return { results: [row], meta: { rows_read: 1 } };
+          },
+        };
+        return stmt;
+      }
+      return {
+        bind() { return this; },
+        async all() { return { results: [], meta: { rows_read: 0 } }; },
+        async first() { return null; },
+        async run() { return { success: true, meta: { changes: 0 } }; },
+      };
+    },
+  };
+  return d1;
+}
+
+function makeClosureEnv(d1, flag) {
+  const kvRows = new Map([
+    ['corpus:v1', JSON.stringify({ ts: Date.now(), rows: E2E_CORPUS })],
+  ]);
+  const wrapped = withKvStore(d1);
+  const env = {
+    MCP_TOKEN: E2E_TOKEN,
+    MISAKANET_D1: wrapped,
+    MISAKANET_TERM_POSTINGS: flag,
+    MISAKANET_SEMANTIC: '0',
+    MISAKANET_KV: {
+      async get(key, type) {
+        if (!kvRows.has(key)) return null;
+        const raw = kvRows.get(key);
+        return type === 'json' ? JSON.parse(raw) : raw;
+      },
+      async put(key, value) { kvRows.set(String(key), String(value)); },
+      async delete(key) { kvRows.delete(String(key)); },
+    },
+  };
+  return { env, wrapped, kvRows };
+}
+
+async function closureSearch(env, query) {
+  const response = await worker.fetch(new Request('https://misakanet.org/mcp', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${E2E_TOKEN}`, 'Content-Type': 'application/json',
+      'MCP-Protocol-Version': '2025-06-18', 'Origin': 'https://misakanet.org',
+      'CF-Connecting-IP': '198.51.100.77',
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0', id: 1, method: 'tools/call',
+      params: { name: 'misakanet_search', arguments: { query, top: 5 } },
+    }),
+  }), env);
+  const body = await response.json();
+  assert.equal(body.error, undefined, JSON.stringify(body.error));
+  return JSON.parse(body.result.content[0].text);
+}
+
+test('refreshSearchIndex dual-write -> mock D1 -> readback -> shadow top5Parity', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  const d1 = createClosureD1();
+  const { env, wrapped } = makeClosureEnv(d1, 'shadow');
+  const refreshed = await refreshSearchIndex(env);
+  assert.equal(refreshed.refreshed, true, JSON.stringify(refreshed));
+  assert.equal(refreshed.termPostings.written, true, JSON.stringify(refreshed.termPostings));
+  assert.equal(refreshed.termPostings.buckets, 8);
+  assert.equal(refreshed.termPostings.syncStamp, E2E_SYNC);
+  assert.equal(d1.buckets.size, 8);
+  for (const row of d1.buckets.values()) {
+    assert.equal(row.version, 1);
+    assert.equal(row.sync_stamp, E2E_SYNC);
+    assert.ok(typeof row.payload === 'string' && row.payload.length > 0);
+  }
+  assert.ok(wrapped.kvStore.has(TERM_POSTINGS_META_KEY));
+  const meta = await unpackTermPostingsMeta(wrapped.kvStore.get(TERM_POSTINGS_META_KEY).value);
+  assert.equal(meta.syncStamp, E2E_SYNC);
+  assert.equal(meta.bucketCount, 8);
+  assert.equal(meta.docCount, E2E_LESSONS.length);
+
+  const scoring = scoringQueryFor('pip install timeout', {});
+  const terms = termsFor(scoring, 'pip install timeout');
+  const loaded = await loadTermPostingsIndexFromStore(
+    createD1TermPostingsStore(env), terms.enTerms, terms.cjkTerms,
+  );
+  assert.ok(loaded);
+  assert.ok(loaded.metrics.buckets_read <= 8);
+  assert.ok(loaded.metrics.bytes_search < 80 * 1024);
+
+  const shadow = await closureSearch(env, 'pip install timeout');
+  assert.equal(shadow.source, 'worker-bm25');
+  assert.ok(shadow.results.length > 0, JSON.stringify(shadow));
+  assert.equal(shadow.phaseMs.top5Parity, true, JSON.stringify(shadow.phaseMs));
+  assert.ok(shadow.phaseMs.termPostingsBytes < 80 * 1024, JSON.stringify(shadow.phaseMs));
+  assert.ok(shadow.phaseMs.termPostingsBuckets <= 8, JSON.stringify(shadow.phaseMs));
+
+  const off = await closureSearch({ ...env, MISAKANET_TERM_POSTINGS: '0' }, 'pip install timeout');
+  assert.deepEqual(shadow.results, off.results);
+  assert.equal('phaseMs' in off, false, 'off mode keeps the public response unchanged');
+});
+
+for (const failMode of ['missing', 'write']) {
+  test(`refresh sidecar ${failMode} failure never blocks main index or search`, async () => {
+    resetLessonsReadState();
+    resetReadBurstMemo();
+    const d1 = createClosureD1({ failMode });
+    const { env, wrapped } = makeClosureEnv(d1, '1');
+    const refreshed = await refreshSearchIndex(env);
+    assert.equal(refreshed.refreshed, true, JSON.stringify(refreshed));
+    assert.equal(refreshed.termPostings.written, false, JSON.stringify(refreshed.termPostings));
+    assert.match(refreshed.termPostings.error, /no such table|simulated write failure/);
+    assert.ok(wrapped.kvStore.has(BM25_INDEX_KEY));
+    assert.equal(wrapped.kvStore.has(TERM_POSTINGS_META_KEY), false);
+    const stored = await readStoredIndex(env);
+    assert.equal(stored.docCount, E2E_LESSONS.length);
+
+    env.MISAKANET_TERM_POSTINGS = 'shadow';
+    const payload = await closureSearch(env, 'pip install timeout');
+    assert.equal(payload.source, 'worker-bm25');
+    assert.ok(payload.results.length > 0, JSON.stringify(payload));
+    assert.equal(payload.phaseMs.top5Parity, null);
+    assert.equal(payload.phaseMs.termPostingsBytes, 0);
+    assert.equal(payload.phaseMs.termPostingsBuckets, 0);
+  });
+}
+
+test('default off performs zero term-postings D1 reads or writes', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  const d1 = createClosureD1();
+  const { env, wrapped } = makeClosureEnv(d1, '0');
+  const refreshed = await refreshSearchIndex(env);
+  assert.equal(refreshed.refreshed, true, JSON.stringify(refreshed));
+  assert.equal(refreshed.termPostings.enabled, false);
+  assert.equal(refreshed.termPostings.skipped, true);
+  assert.equal(d1.statements.filter((sql) => /term_postings/i.test(sql)).length, 0);
+  assert.equal(wrapped.kvStore.has(TERM_POSTINGS_META_KEY), false);
+  assert.equal(d1.buckets.size, 0);
+  const afterRefresh = d1.statements.length;
+  const payload = await closureSearch(env, 'pip install timeout');
+  assert.ok(payload.results.length > 0);
+  assert.equal('phaseMs' in payload, false);
+  assert.equal(
+    d1.statements.slice(afterRefresh).filter((sql) => /term_postings/i.test(sql)).length, 0,
+  );
 });
