@@ -55,9 +55,15 @@ CLAIM_RE = re.compile(r"(?<![\w/])/claim(?:\s*#(\d+))?\b", re.I)
 
 _FENCE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})(.*)$")
 _COMMENT = re.compile(r"<!--.*?-->", re.S)
-_DETAILS = re.compile(r"<details\b.*?</details\s*>", re.I | re.S)
+# End tags may carry ignored attributes / whitespace under the HTML parser (for example
+# ``</script\t\n bar>``); ``\b[^>]*>`` on the closing half matches those instead of only \s*>.
+_DETAILS = re.compile(r"<details\b[^>]*>.*?</details\b[^>]*>", re.I | re.S)
 _CODE_BLOCK_TAGS = re.compile(
-    r"<(?:code|pre|script|style)\b[^>]*>.*?</(?:code|pre|script|style)\s*>", re.I | re.S
+    r"<code\b[^>]*>.*?</code\b[^>]*>"
+    r"|<pre\b[^>]*>.*?</pre\b[^>]*>"
+    r"|<script\b[^>]*>.*?</script\b[^>]*>"
+    r"|<style\b[^>]*>.*?</style\b[^>]*>",
+    re.I | re.S,
 )
 _INLINE_CODE = re.compile(r"(`+)(?:.+?)\1", re.S)
 _HTML_TAG = re.compile(r"<[^>]{1,200}>")

@@ -215,6 +215,26 @@ def test_visible_text_handles_unclosed_fence_and_html_tags():
     assert "/reward" not in closed and "/claim" not in closed
 
 
+def test_visible_text_hides_script_and_details_with_parser_end_tag_shapes():
+    # HTML end tags can carry ignored whitespace/attributes; the scrubber must still close them.
+    weird_script = (
+        "<script type=\"text/javascript\">/reward 999 /try</script\t\n bar>"
+        "<details open><summary>Opire</summary><code>/claim #6562</code></details\t\n junk>"
+        "visible /try"
+    )
+    text = sb.visible_text(weird_script)
+    assert "/reward" not in text
+    assert "/claim" not in text
+    assert "/try" not in text.split("visible", 1)[0]
+    assert "visible" in text
+    assert sb.extract_evidence(
+        "<script>/try</script\t\n bar>\n/reward 5", author="alice", ref="comment #1"
+    ) == [{
+        "kind": "reward", "author": "alice", "amount_usd": 5.0, "target_issue": None,
+        "source": "comment #1", "comment_id": None, "url": None, "excerpt": "/reward 5",
+    }]
+
+
 def test_evidence_points_at_the_comment_that_supplied_it():
     raw = issue(
         body=OPIRE_BANNER,
