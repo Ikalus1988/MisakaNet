@@ -105,6 +105,7 @@ export function termPostingStorageKey(channel, term) {
 
 export async function packTermPostings(index, options = {}) {
   const bucketCount = Math.max(1, Number(options.bucketCount) || TERM_POSTINGS_BUCKET_COUNT);
+  const slot = Math.max(0, Number(options.slot) || 0);
   if (!index || !index.terms || !index.docs) throw new Error("packTermPostings needs an index");
   const domains = [];
   const domainIndex = new Map();
@@ -112,16 +113,26 @@ export async function packTermPostings(index, options = {}) {
     const domain = doc.domain || "";
     if (!domainIndex.has(domain)) { domainIndex.set(domain, domains.length); domains.push(domain); }
   }
+  // Status is needed by the on-mode ranker (superseded demotion) without loading the
+  // whole lesson corpus. It is tiny, gzip-compressed with the rest of the doc block.
+  let statuses = index.docs.map((doc) => String(doc.status || ""));
+  if (options.statuses instanceof Map) {
+    statuses = index.docs.map((doc) => String(options.statuses.get(String(doc.id || "")) || ""));
+  } else if (Array.isArray(options.statuses)) {
+    statuses = index.docs.map((_, i) => String(options.statuses[i] == null ? "" : options.statuses[i]));
+  }
   const docBlock = JSON.stringify({
     ids: index.docs.map((doc) => doc.id || ""),
     domains,
     domainIdx: index.docs.map((doc) => domainIndex.get(doc.domain || "")),
     enLens: index.docs.map((doc) => Number(doc.len) || 0),
     cjkLens: ((index.cjk && index.cjk.docLen) || []).map((n) => Number(n) || 0),
+    ...(statuses.some(Boolean) ? { statuses } : {}),
   });
   const encodedDocs = await gzipBlock(docBlock);
   const meta = {
     version: TERM_POSTINGS_VERSION,
+    slot,
     bucketCount,
     docCount: index.docCount || index.docs.length,
     avgDocLen: index.avgDocLen || 0,
@@ -130,7 +141,7 @@ export async function packTermPostings(index, options = {}) {
     textVersion: index.textVersion,
     built_at: index.built_at,
     textMode: index.textMode,
-    syncStamp: index.syncStamp,
+    syncStamp: options.syncStamp !== undefined ? options.syncStamp : index.syncStamp,
     cjk: {
       version: index.cjk && index.cjk.version,
       docCount: index.cjk && index.cjk.docCount,
@@ -158,6 +169,7 @@ export async function packTermPostings(index, options = {}) {
   });
   return {
     version: TERM_POSTINGS_VERSION,
+    slot,
     bucketCount,
     metaText,
     metaBytes: utf8Bytes(metaText),
@@ -174,6 +186,7 @@ export async function unpackTermPostingsMeta(metaText) {
   const block = JSON.parse(blockText);
   return {
     version: raw.version,
+    slot: Number.isInteger(raw.slot) && raw.slot >= 0 ? raw.slot : 0,
     bucketCount: raw.bucketCount || TERM_POSTINGS_BUCKET_COUNT,
     docCount: raw.docCount || 0,
     avgDocLen: raw.avgDocLen || 0,
@@ -190,6 +203,7 @@ export async function unpackTermPostingsMeta(metaText) {
       domainIdx: block.domainIdx || [],
       enLens: block.enLens || [],
       cjkLens: block.cjkLens || [],
+      statuses: block.statuses || [],
     },
   };
 }
@@ -211,6 +225,7 @@ export function assembleTermPostingsIndex(meta, rows) {
     domain: meta.docs.domains[meta.docs.domainIdx[i]] || "",
     path: "",
     len: meta.docs.enLens[i] || 0,
+    status: (meta.docs.statuses && meta.docs.statuses[i]) || "",
   }));
   return {
     version: 1,
@@ -240,7 +255,7 @@ export function createTermPostingsStore(packed) {
     async readMeta() {
       return { text: packed.metaText, bytes: utf8Bytes(packed.metaText), rowsRead: 1 };
     },
-    async readTerms(enTerms, cjkTerms, bucketCount = packed.bucketCount) {
+    async readTerms(enTerms, cjkTerms, bucketCount = packed.bucketCount, _meta = null) {
       const wanted = new Map();
       const add = (channel, term) => {
                const bucket = termPostingsBucket(channel, term, bucketCount);
@@ -281,8 +296,11 @@ export async function loadTermPostingsIndexFromStore(store, enTerms, cjkTerms) {
   if (!metaRead || !metaRead.text) return null;
   const meta = await unpackTermPostingsMeta(metaRead.text);
   const termRead = await store.readTerms(
-    enTerms || [], cjkTerms || [], meta.bucketCount || store.bucketCount,
+    enTerms || [], cjkTerms || [], meta.bucketCount || store.bucketCount, meta,
   );
+  // A missing/stale bucket means the meta and buckets are from different generations;
+  // reject the whole view rather than assemble a half-set with shifted doc indices.
+  if (!termRead) return null;
   const index = assembleTermPostingsIndex(meta, termRead.rows);
   const metaBytes = metaRead.bytes || utf8Bytes(metaRead.text);
   const postingBytes = termRead.postingBytes || 0;
@@ -293,6 +311,7 @@ export async function loadTermPostingsIndexFromStore(store, enTerms, cjkTerms) {
       bytes_search: metaBytes + postingBytes,
       meta_bytes: metaBytes,
       posting_bytes: postingBytes,
+      slot: meta.slot || 0,
       buckets_read: termRead.bucketsRead || 0,
       bucket_queries: termRead.bucketQueries || 0,
       rows_read: (metaRead.rowsRead || 1) + (termRead.rowsRead || 0),

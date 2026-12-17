@@ -36,6 +36,7 @@ import worker, {
   searchLessonsWithTermPostings,
   resetTermPostingsShadowStats,
 } from './register-proxy-sw.js';
+import { termPostingsBucket } from './lib/term-postings.js';
 import { withKvStore } from './_test-kv-store.mjs';
 import { testToken } from './_test-token.mjs';
 
@@ -202,7 +203,10 @@ function d1TermEnv(packed, { flag = '1' } = {}) {
           const map = maps[bucket] || {};
           return {
             async all() {
-              const row = {};
+              const row = {
+                sync_stamp: args[columns + 1],
+                version: args[columns + 2],
+              };
               for (let i = 0; i < columns; i += 1) {
                 const path = String(args[i]);
                 const key = path.slice(3, -1).replace(/\\(["\\])/g, '$1');
@@ -385,6 +389,18 @@ function createClosureD1({ lessons = E2E_LESSONS, syncStamp = E2E_SYNC, failMode
   const d1 = {
     buckets,
     statements,
+    batchCalls: 0,
+    writeCount: 0,
+    failAtWrite: null,
+    failIdQuery: false,
+    async batch(stmts) {
+      d1.batchCalls += 1;
+      const out = [];
+      for (const stmt of stmts) {
+        out.push(stmt._isWrite ? await stmt.run() : await stmt.all());
+      }
+      return out;
+    },
     prepare(sql) {
       const text = String(sql);
       statements.push(text);
@@ -397,29 +413,51 @@ function createClosureD1({ lessons = E2E_LESSONS, syncStamp = E2E_SYNC, failMode
       if (/FROM lessons/i.test(text) && /ORDER BY updated DESC/i.test(text)) {
         const selected = (/^SELECT\s+(.+?)\s+FROM/s.exec(text)?.[1] || '')
           .split(',').map((part) => part.trim()).filter(Boolean);
-        const rows = ordered.map((lesson) => {
-          const out = {};
-          for (const col of selected) {
-            let value = lesson[col];
-            if (col === 'tags') value = JSON.stringify(lesson.tags || []);
-            if (col === 'frontmatter') value = lesson.frontmatter || '{}';
-            out[col] = value == null ? '' : value;
+        const idInMatch = /WHERE\s+id\s+IN\s*\(([^)]*)\)/i.exec(text);
+        const buildRows = (args) => {
+          let chosen = ordered;
+          if (idInMatch) {
+            const count = idInMatch[1].split(',').map((x) => x.trim()).filter(Boolean).length;
+            const ids = new Set((args || []).slice(0, count).map(String));
+            chosen = ordered.filter((lesson) => ids.has(String(lesson.id)));
           }
-          return out;
-        });
-        return {
-          bind() { return this; },
-          async all() { return { results: rows, meta: { rows_read: rows.length } }; },
+          return chosen.map((lesson) => {
+            const out = {};
+            for (const col of selected) {
+              let value = lesson[col];
+              if (col === 'tags') value = JSON.stringify(lesson.tags || []);
+              if (col === 'frontmatter') value = lesson.frontmatter || '{}';
+              out[col] = value == null ? '' : value;
+            }
+            return out;
+          });
         };
+        const stmt = {
+          _args: [],
+          bind(...args) { stmt._args = args; return stmt; },
+          async all() {
+            if (idInMatch && d1.failIdQuery) {
+              throw new Error('D1_ERROR: simulated top-k id lookup failure');
+            }
+            const rows = buildRows(stmt._args);
+            return { results: rows, meta: { rows_read: rows.length } };
+          },
+        };
+        return stmt;
       }
       if (/INSERT INTO term_postings_buckets/i.test(text)) {
         const stmt = {
+          _isWrite: true,
           bind(...args) { stmt.args = args; return stmt; },
           async run() {
             if (failMode === 'missing') {
               throw new Error('D1_ERROR: no such table: term_postings_buckets');
             }
             if (failMode === 'write') throw new Error('D1_ERROR: simulated write failure');
+            d1.writeCount += 1;
+            if (d1.failAtWrite !== null && d1.writeCount === d1.failAtWrite) {
+              throw new Error('D1_ERROR: simulated midway write failure');
+            }
             const [bucket, payload, version, sync] = stmt.args;
             buckets.set(Number(bucket), { bucket: Number(bucket), payload, version, sync_stamp: sync });
             return { success: true, meta: { rows_read: 1, rows_written: 1 } };
@@ -437,8 +475,14 @@ function createClosureD1({ lessons = E2E_LESSONS, syncStamp = E2E_SYNC, failMode
             }
             const bucket = Number(stmt.args[columns]);
             const data = buckets.get(bucket);
-            const map = data ? JSON.parse(data.payload) : {};
-            const row = {};
+            const expectedSync = String(stmt.args[columns + 1] ?? '');
+            const expectedVersion = Number(stmt.args[columns + 2] ?? 1);
+            if (!data || String(data.sync_stamp ?? '') !== expectedSync
+                || Number(data.version) !== expectedVersion) {
+              return { results: [], meta: { rows_read: 0 } };
+            }
+            const map = JSON.parse(data.payload);
+            const row = { sync_stamp: data.sync_stamp, version: data.version };
             for (let i = 0; i < columns; i += 1) {
               const path = String(stmt.args[i]);
               const key = path.slice(3, -1).replace(/\\(["\\])/g, '$1');
@@ -663,4 +707,364 @@ test('GET /api/search-index reports on mode and no shadow comparisons', async ()
   assert.equal(block.lastDualWrite.written, true, JSON.stringify(block.lastDualWrite));
   assert.equal(block.shadowSummary.comparisons, 0);
   assert.equal(block.shadowSummary.lastParity, null);
+});
+
+
+// ── P0-1: on mode skips whole-corpus/BM25 reads and enriches only top-k ───────
+
+test('on mode answers from term postings + top-k D1 rows without full loads', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  resetTermPostingsShadowStats();
+  const d1 = createClosureD1();
+  const { env, wrapped, kvRows } = makeClosureEnv(d1, 'on');
+  const refreshed = await refreshSearchIndex(env);
+  assert.equal(refreshed.refreshed, true, JSON.stringify(refreshed));
+  assert.equal(d1.batchCalls >= 1, true, 'sidecar publish should use d1.batch when available');
+
+  // Baseline legacy answer (off mode) for equivalence.
+  resetReadBurstMemo();
+  const off = await closureSearch({ ...env, MISAKANET_TERM_POSTINGS: '0' }, 'pip install timeout');
+  assert.ok(off.results.length > 0, JSON.stringify(off));
+
+  // Now measure a cold on-mode search without the lazy legacy fallback.
+  resetReadBurstMemo();
+  resetLessonsReadState();
+  d1.statements.length = 0;
+  d1.batchCalls = 0;
+  const invokedKvKeys = [];
+  const originalGet = env.MISAKANET_KV.get;
+  env.MISAKANET_KV.get = async (key, type) => {
+    invokedKvKeys.push(key);
+    return originalGet(key, type);
+  };
+  // Keep the KV corpus available so a fallback would be observable.
+  assert.ok(kvRows.has('corpus:v1'));
+
+  const on = await closureSearch(env, 'pip install timeout');
+  assert.equal(on.source, 'worker-bm25');
+  assert.equal('phaseMs' in on, false, 'on mode must not leak internal phaseMs');
+  assert.deepEqual(on.results, off.results, 'on mode result shape/content should match legacy');
+
+  assert.equal(invokedKvKeys.includes('corpus:v1'), false,
+    'on mode must not call loadLessons/readKvCorpus for the whole corpus');
+  const fullLessonStatements = d1.statements.filter(
+    (sql) => /FROM lessons/i.test(sql) && !/WHERE\s+id\s+IN\s*\(/i.test(sql),
+  );
+  assert.equal(fullLessonStatements.length, 0,
+    `on mode performed a full lessons read: ${JSON.stringify(fullLessonStatements)}`);
+  const topkStatements = d1.statements.filter(
+    (sql) => /FROM lessons/i.test(sql) && /WHERE\s+id\s+IN\s*\(/i.test(sql),
+  );
+  assert.ok(topkStatements.length >= 1, 'on mode must enrich top-k through WHERE id IN');
+  assert.match(topkStatements[0], /LIMIT\s+[1-5]\b/i, 'top-k query must be bounded by result count');
+
+  const live = on.results.findIndex((r) => r.id === 'pip-proxy');
+  const retired = on.results.findIndex((r) => r.id === 'superseded-old');
+  assert.ok(live >= 0 && retired >= 0,
+    `both live and superseded fixture rows should be present: ${JSON.stringify(on.results.map((r) => r.id))}`);
+  assert.ok(live < retired, 'superseded lesson must rank below live lesson in on mode');
+  assert.ok(on.results[0].problem && on.results[0].freshness !== 'unknown',
+    `top-k enrichment did not attach public fields: ${JSON.stringify(on.results[0])}`);
+});
+
+test('on mode lazily falls back to legacy when term postings are missing or stale', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  const d1 = createClosureD1();
+  const { env, wrapped } = makeClosureEnv(d1, 'on');
+  const refreshed = await refreshSearchIndex(env);
+  assert.equal(refreshed.refreshed, true, JSON.stringify(refreshed));
+  resetReadBurstMemo();
+
+  // Control answer via legacy off path.
+  const off = await closureSearch({ ...env, MISAKANET_TERM_POSTINGS: '0' }, 'pip install timeout');
+  assert.ok(off.results.length > 0);
+
+  // 1) Missing meta => term postings unavailable.
+  resetReadBurstMemo();
+  resetLessonsReadState();
+  const savedMeta = wrapped.kvStore.get(TERM_POSTINGS_META_KEY).value;
+  wrapped.kvStore.delete(TERM_POSTINGS_META_KEY);
+  const legacyFromMissing = await closureSearch(env, 'pip install timeout');
+  assert.equal(legacyFromMissing.source, 'worker-bm25');
+  assert.deepEqual(legacyFromMissing.results, off.results,
+    'missing term-postings meta should fall back to the legacy index result');
+  assert.ok(env.MISAKANET_KV._store ? true : true, 'sanity');
+
+  // 2) Stale bucket => readTerms rejects the whole view, then legacy fallback.
+  resetReadBurstMemo();
+  resetLessonsReadState();
+  wrapped.kvStore.set(TERM_POSTINGS_META_KEY, { value: savedMeta, expires_at: null });
+  const oldBucket = d1.buckets.get(0);
+  d1.buckets.set(0, { ...oldBucket, sync_stamp: 'stale-generation' });
+  const legacyFromStale = await closureSearch(env, 'pip install timeout');
+  assert.equal(legacyFromStale.source, 'worker-bm25');
+  assert.deepEqual(legacyFromStale.results, off.results,
+    'stale bucket must be rejected and answered by legacy, never half-assembled');
+  d1.buckets.set(0, oldBucket);
+});
+
+test('on mode falls back to legacy when the top-k D1 lookup fails', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  const d1 = createClosureD1();
+  const { env } = makeClosureEnv(d1, 'on');
+  const refreshed = await refreshSearchIndex(env);
+  assert.equal(refreshed.refreshed, true, JSON.stringify(refreshed));
+  resetReadBurstMemo();
+
+  const baseline = await closureSearch(env, 'pip install timeout');
+  assert.ok(baseline.results.length > 0);
+  resetReadBurstMemo();
+  resetLessonsReadState();
+  d1.failIdQuery = true;
+  try {
+    const fallback = await closureSearch(env, 'pip install timeout');
+    assert.equal(fallback.source, 'worker-bm25');
+    assert.deepEqual(fallback.results, baseline.results,
+      'top-k enrich failure should fall back to legacy and return the same results');
+  } finally {
+    d1.failIdQuery = false;
+  }
+});
+
+// ── P0-2: double-buffer slot publish + strong read validation ─────────────────
+
+test('consecutive publishes alternate slots 0 (buckets 0..7) and 1 (buckets 8..15)', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  resetTermPostingsShadowStats();
+  const d1 = createClosureD1();
+  const { env, wrapped } = makeClosureEnv(d1, '1');
+  const first = await refreshSearchIndex(env);
+  assert.equal(first.termPostings.written, true, JSON.stringify(first.termPostings));
+  assert.equal(first.termPostings.slot, 0);
+  assert.deepEqual([...d1.buckets.keys()].sort((a, b) => a - b), [0, 1, 2, 3, 4, 5, 6, 7]);
+  const meta0Text = wrapped.kvStore.get(TERM_POSTINGS_META_KEY).value;
+  const meta0 = await unpackTermPostingsMeta(meta0Text);
+  assert.equal(meta0.slot, 0);
+  assert.equal(meta0.syncStamp, E2E_SYNC);
+  assert.equal(meta0.docs.statuses.length, E2E_LESSONS.length);
+  assert.ok(meta0.docs.statuses.includes('superseded'));
+
+  const index2 = buildBM25Index(E2E_LESSONS);
+  const second = await writeTermPostingsSidecar(env, index2, {
+    lessons: E2E_LESSONS, syncStamp: '2026-12-17 02:03:04',
+  });
+  assert.equal(second.written, true, JSON.stringify(second));
+  assert.equal(second.slot, 1);
+  assert.equal(second.syncStamp, '2026-12-17 02:03:04');
+  for (let bucket = 8; bucket <= 15; bucket += 1) {
+    assert.equal(d1.buckets.get(bucket).sync_stamp, '2026-12-17 02:03:04');
+  }
+  for (let bucket = 0; bucket <= 7; bucket += 1) {
+    assert.equal(d1.buckets.get(bucket).sync_stamp, E2E_SYNC, 'old slot rows must stay untouched');
+  }
+  const meta1 = await unpackTermPostingsMeta(wrapped.kvStore.get(TERM_POSTINGS_META_KEY).value);
+  assert.equal(meta1.slot, 1);
+  assert.equal(meta1.syncStamp, '2026-12-17 02:03:04');
+
+  // Reading follows the newly published slot 1.
+  const terms = termsFor(scoringQueryFor('pip install timeout', {}), 'pip install timeout');
+  const loaded = await loadTermPostingsIndexFromStore(
+    createD1TermPostingsStore(env), terms.enTerms, terms.cjkTerms,
+  );
+  assert.ok(loaded);
+  assert.equal(loaded.meta.slot, 1);
+  assert.equal(loaded.metrics.slot, 1);
+
+  // Rollback: restoring the old meta still reads the untouched slot 0 view.
+  wrapped.kvStore.set(TERM_POSTINGS_META_KEY, { value: meta0Text, expires_at: null });
+  const rolledBack = await loadTermPostingsIndexFromStore(
+    createD1TermPostingsStore(env), terms.enTerms, terms.cjkTerms,
+  );
+  assert.ok(rolledBack, 'old meta should remain readable after a newer generation exists');
+  assert.equal(rolledBack.meta.slot, 0);
+  assert.equal(rolledBack.meta.syncStamp, E2E_SYNC);
+});
+
+test('a midway slot write failure leaves the active meta/slot readable', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  resetTermPostingsShadowStats();
+  const d1 = createClosureD1();
+  const { env, wrapped } = makeClosureEnv(d1, '1');
+  const first = await refreshSearchIndex(env);
+  assert.equal(first.termPostings.written, true);
+  const metaBefore = wrapped.kvStore.get(TERM_POSTINGS_META_KEY).value;
+  const slot0Before = [0, 1, 2, 3, 4, 5, 6, 7].map((b) => ({ ...d1.buckets.get(b) }));
+  const terms = termsFor(scoringQueryFor('pip install timeout', {}), 'pip install timeout');
+
+  const index2 = buildBM25Index(E2E_LESSONS);
+  d1.failAtWrite = d1.writeCount + 4;
+  const failed = await writeTermPostingsSidecar(env, index2, {
+    lessons: E2E_LESSONS, syncStamp: '2026-12-17 02:03:04',
+  });
+  assert.equal(failed.written, false, JSON.stringify(failed));
+  assert.match(failed.error, /midway write failure/);
+  assert.equal(wrapped.kvStore.get(TERM_POSTINGS_META_KEY).value, metaBefore,
+    'failed sidecar must not switch meta');
+  assert.deepEqual(
+    [0, 1, 2, 3, 4, 5, 6, 7].map((b) => d1.buckets.get(b)),
+    slot0Before,
+    'active slot rows must be untouched by a failed inactive-slot write',
+  );
+  const loaded = await loadTermPostingsIndexFromStore(
+    createD1TermPostingsStore(env), terms.enTerms, terms.cjkTerms,
+  );
+  assert.ok(loaded);
+  assert.equal(loaded.meta.slot, 0);
+  assert.equal(loaded.meta.syncStamp, E2E_SYNC);
+  const loadedMeta = await unpackTermPostingsMeta(metaBefore);
+  assert.equal(loadedMeta.slot, 0);
+});
+
+test('concurrent reader during an inactive-slot write always sees the old consistent view', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  resetTermPostingsShadowStats();
+  const d1 = createClosureD1();
+  const { env, wrapped } = makeClosureEnv(d1, '1');
+  const first = await refreshSearchIndex(env);
+  assert.equal(first.termPostings.written, true);
+  const terms = termsFor(scoringQueryFor('pip install timeout', {}), 'pip install timeout');
+  const oldLoaded = await loadTermPostingsIndexFromStore(
+    createD1TermPostingsStore(env), terms.enTerms, terms.cjkTerms,
+  );
+  assert.ok(oldLoaded);
+
+  const originalBatch = wrapped.batch;
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  let paused;
+  const started = new Promise((resolve) => { paused = resolve; });
+  wrapped.batch = async (stmts) => {
+    if (stmts[0] && stmts[0]._isWrite) {
+      const out = [];
+      for (let i = 0; i < stmts.length; i += 1) {
+        out.push(await stmts[i].run());
+        if (i === 3) { paused(); await gate; }
+      }
+      return out;
+    }
+    return await originalBatch(stmts);
+  };
+
+  const index2 = buildBM25Index(E2E_LESSONS);
+  const pendingWrite = writeTermPostingsSidecar(env, index2, {
+    lessons: E2E_LESSONS, syncStamp: '2026-12-17 02:03:04',
+  });
+  await started;
+  const duringWrite = await loadTermPostingsIndexFromStore(
+    createD1TermPostingsStore(env), terms.enTerms, terms.cjkTerms,
+  );
+  assert.ok(duringWrite, 'reader must see the old slot while the new slot is mid-write');
+  assert.equal(duringWrite.meta.slot, 0);
+  assert.equal(duringWrite.meta.syncStamp, E2E_SYNC);
+  assert.deepEqual(duringWrite.index.terms.timeout, oldLoaded.index.terms.timeout);
+  release();
+  const outcome = await pendingWrite;
+  assert.equal(outcome.written, true, JSON.stringify(outcome));
+  const afterWrite = await loadTermPostingsIndexFromStore(
+    createD1TermPostingsStore(env), terms.enTerms, terms.cjkTerms,
+  );
+  assert.ok(afterWrite);
+  assert.equal(afterWrite.meta.slot, 1);
+  assert.equal(afterWrite.meta.syncStamp, '2026-12-17 02:03:04');
+  assert.equal(wrapped.kvStore.get(TERM_POSTINGS_META_KEY) !== null, true);
+  wrapped.batch = originalBatch;
+});
+
+test('any bucket with missing row or mismatched sync_stamp/version rejects the whole view', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  const d1 = createClosureD1();
+  const { env } = makeClosureEnv(d1, '1');
+  const first = await refreshSearchIndex(env);
+  assert.equal(first.termPostings.written, true);
+  const probeTerm = 'timeout';
+  const bucket = termPostingsBucket('en', probeTerm, TERM_POSTINGS_BUCKET_COUNT);
+  const original = { ...d1.buckets.get(bucket) };
+  const store = () => createD1TermPostingsStore(env);
+  const loadProbe = () => loadTermPostingsIndexFromStore(store(), [probeTerm], []);
+  assert.ok(await loadProbe(), 'sanity: intact generation loads');
+
+  d1.buckets.delete(bucket);
+  assert.equal(await loadProbe(), null, 'a missing queried bucket must reject the view');
+  d1.buckets.set(bucket, original);
+
+  d1.buckets.set(bucket, { ...original, sync_stamp: 'old-sync' });
+  assert.equal(await loadProbe(), null, 'sync_stamp mismatch must reject the view');
+  d1.buckets.set(bucket, original);
+
+  d1.buckets.set(bucket, { ...original, version: 99 });
+  assert.equal(await loadProbe(), null, 'version mismatch must reject the view');
+  d1.buckets.set(bucket, original);
+  assert.ok(await loadProbe(), 'restored bucket loads again');
+});
+
+test('shadow unavailability is counted instead of looking like zero mismatches', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  resetTermPostingsShadowStats();
+  const d1 = createClosureD1({ failMode: 'missing' });
+  const { env } = makeClosureEnv(d1, '1');
+  const refreshed = await refreshSearchIndex(env);
+  assert.equal(refreshed.refreshed, true);
+  assert.equal(refreshed.termPostings.written, false);
+
+  env.MISAKANET_TERM_POSTINGS = 'shadow';
+  resetReadBurstMemo();
+  const result = await closureSearch(env, 'pip install timeout');
+  assert.equal(result.source, 'worker-bm25');
+  assert.ok(result.results.length > 0);
+
+  const response = await worker.fetch(new Request('https://misakanet.org/api/search-index'), env);
+  const status = await response.json();
+  assert.equal(status.termPostings.mode, 'shadow');
+  assert.ok(status.termPostings.shadowSummary.unavailable >= 1,
+    `unavailable shadow comparisons must be visible: ${JSON.stringify(status.termPostings.shadowSummary)}`);
+  assert.ok(status.termPostings.shadowSummary.comparisons >= 1);
+  assert.equal(status.termPostings.shadowSummary.lastParity, null);
+});
+
+
+test('an empty syncStamp gets a stable non-empty build stamp persisted to meta and buckets', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  const d1 = createClosureD1();
+  const { env, wrapped } = makeClosureEnv(d1, '1');
+  const index = buildBM25Index(E2E_LESSONS);
+  index.syncStamp = '';
+  const outcome = await writeTermPostingsSidecar(env, index, { lessons: E2E_LESSONS });
+  assert.equal(outcome.written, true, JSON.stringify(outcome));
+  assert.match(outcome.syncStamp, /^built:/);
+  const meta = await unpackTermPostingsMeta(wrapped.kvStore.get(TERM_POSTINGS_META_KEY).value);
+  assert.equal(meta.syncStamp, outcome.syncStamp);
+  assert.equal(meta.slot, 0);
+  for (let bucket = 0; bucket < 8; bucket += 1) {
+    assert.equal(d1.buckets.get(bucket).sync_stamp, outcome.syncStamp);
+  }
+  const terms = termsFor(scoringQueryFor('pip install timeout', {}), 'pip install timeout');
+  const loaded = await loadTermPostingsIndexFromStore(
+    createD1TermPostingsStore(env), terms.enTerms, terms.cjkTerms,
+  );
+  assert.ok(loaded);
+  assert.equal(loaded.meta.syncStamp, outcome.syncStamp);
+});
+
+test('an empty syncStamp with no built_at still uses a stable hash fallback', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  const d1 = createClosureD1();
+  const { env, wrapped } = makeClosureEnv(d1, '1');
+  const index = buildBM25Index(E2E_LESSONS);
+  index.syncStamp = '';
+  index.built_at = '';
+  const outcome = await writeTermPostingsSidecar(env, index, { lessons: E2E_LESSONS });
+  assert.equal(outcome.written, true, JSON.stringify(outcome));
+  assert.match(outcome.syncStamp, /^build:[0-9a-f]{8}$/);
+  const meta = await unpackTermPostingsMeta(wrapped.kvStore.get(TERM_POSTINGS_META_KEY).value);
+  assert.equal(meta.syncStamp, outcome.syncStamp);
 });

@@ -621,8 +621,14 @@ function createTermAwareD1(rows, { failTermWrites = false } = {}) {
           async all() {
             const bucket = Number(stmt.args[columns]);
             const data = buckets.get(bucket);
-            const map = data ? JSON.parse(data.payload) : {};
-            const row = {};
+            const expectedSync = String(stmt.args[columns + 1] ?? '');
+            const expectedVersion = Number(stmt.args[columns + 2] ?? 1);
+            if (!data || String(data.sync_stamp ?? '') !== expectedSync
+                || Number(data.version) !== expectedVersion) {
+              return { results: [], meta: { rows_read: 0 } };
+            }
+            const map = JSON.parse(data.payload);
+            const row = { sync_stamp: data.sync_stamp, version: data.version };
             for (let i = 0; i < columns; i += 1) {
               const path = String(stmt.args[i]);
               const key = path.slice(3, -1).replace(/\\(["\\])/g, '$1');

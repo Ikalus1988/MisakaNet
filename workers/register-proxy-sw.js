@@ -1978,6 +1978,33 @@ function termPostingsJsonPath(key) {
   return `$."${String(key).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
+/** Prefer D1 batch for both read and write, falling back to the legacy per-statement path. */
+async function runD1Statements(d1, statements, mode = "run") {
+  if (d1 && typeof d1.batch === "function") {
+    return await d1.batch(statements);
+  }
+  const results = [];
+  for (const stmt of statements) {
+    if (mode === "all") results.push(await stmt.all());
+    else results.push(await stmt.run());
+  }
+  return results;
+}
+
+function termPostingsBuildStamp(index, fallback = "") {
+  const sync = String((index && index.syncStamp) || fallback || "").trim();
+  if (sync) return sync;
+  const built = String((index && index.built_at) || "").trim();
+  if (built) return `built:${built}`;
+  // Synthetic in-memory indexes without a timestamp still get a stable non-empty stamp
+  // so rows can never accidentally match an older empty-stamp generation.
+  return `build:${hashString(JSON.stringify({
+    docCount: index && index.docCount,
+    terms: Object.keys((index && index.terms) || {}).length,
+    docs: ((index && index.docs) || []).length,
+  }))}`;
+}
+
 function createD1TermPostingsStore(env) {
   const d1 = d1Binding(env);
   return {
@@ -1986,8 +2013,11 @@ function createD1TermPostingsStore(env) {
       if (!text) return null;
       return { text, bytes: termPostingsUtf8Bytes(text), rowsRead: 1 };
     },
-    async readTerms(enTerms, cjkTerms, bucketCount = TERM_POSTINGS_BUCKET_COUNT) {
+    async readTerms(enTerms, cjkTerms, bucketCount = TERM_POSTINGS_BUCKET_COUNT, meta = null) {
       if (!d1) throw new Error("term postings need D1");
+      const slot = Number.isInteger(meta && meta.slot) && meta.slot >= 0 ? meta.slot : 0;
+      const expectedSync = String(meta && meta.syncStamp != null ? meta.syncStamp : "");
+      const expectedVersion = Number(meta && meta.version) || TERM_POSTINGS_VERSION;
       const groups = new Map();
       const push = (channel, term) => {
         const bucket = termPostingsBucket(channel, term, bucketCount);
@@ -1996,33 +2026,50 @@ function createD1TermPostingsStore(env) {
       };
       for (const term of enTerms || []) push("en", term);
       for (const term of cjkTerms || []) push("cjk", term);
+      const statements = [];
+      const plans = [];
+      for (const bucket of [...groups.keys()].sort((a, b) => a - b)) {
+        const items = groups.get(bucket);
+        const storageBucket = slot * bucketCount + bucket;
+        for (let start = 0; start < items.length; start += 40) {
+          const slice = items.slice(start, start + 40);
+          const select = ["sync_stamp", "version", ...slice.map((_, i) => `json_extract(payload, ?${i + 1}) AS v${i}`)].join(", ");
+          const sql = `SELECT ${select} FROM ${TERM_POSTINGS_TABLE} WHERE bucket = ?${slice.length + 1} AND sync_stamp = ?${slice.length + 2} AND version = ?${slice.length + 3}`;
+          const binds = slice.map((item) => termPostingsJsonPath(item.key));
+          binds.push(storageBucket, expectedSync, expectedVersion);
+          statements.push(d1.prepare(sql).bind(...binds));
+          plans.push({ bucket, slice });
+        }
+      }
+      if (!statements.length) {
+        return { rows: [], bucketsRead: 0, bucketQueries: 0, rowsRead: 0, postingBytes: 0 };
+      }
+      const results = await runD1Statements(d1, statements, "all");
       const rows = [];
       let bucketsRead = 0;
       let rowsRead = 0;
       let postingBytes = 0;
-      for (const bucket of [...groups.keys()].sort((a, b) => a - b)) {
-        const items = groups.get(bucket);
-        for (let start = 0; start < items.length; start += 40) {
-          const slice = items.slice(start, start + 40);
-          const select = slice.map((_, i) => `json_extract(payload, ?${i + 1}) AS v${i}`).join(", ");
-          const sql = `SELECT ${select} FROM ${TERM_POSTINGS_TABLE} WHERE bucket = ?${slice.length + 1}`;
-          const binds = slice.map((item) => termPostingsJsonPath(item.key));
-          binds.push(bucket);
-          const res = await d1.prepare(sql).bind(...binds).all();
-          bucketsRead += 1;
-          rowsRead += (res && res.meta && Number(res.meta.rows_read)) || 1;
-          const row = res && res.results && res.results[0];
-          if (!row) continue;
-          slice.forEach((item, i) => {
-            const val = row[`v${i}`];
-            if (val === null || val === undefined) return;
-            const payload = typeof val === "string" ? val : JSON.stringify(val);
-            rows.push({ channel: item.channel, term: item.term, payload, bucket });
-            postingBytes += termPostingsUtf8Bytes(payload);
-          });
-        }
+      for (let idx = 0; idx < plans.length; idx += 1) {
+        const { bucket, slice } = plans[idx];
+        const res = results && results[idx];
+        const row = res && res.results && res.results[0];
+        // Missing bucket or stale row from another generation => reject the entire view.
+        if (!row) return null;
+        if (String(row.sync_stamp != null ? row.sync_stamp : "") !== expectedSync) return null;
+        if (Number(row.version) !== expectedVersion) return null;
+        bucketsRead += 1;
+        rowsRead += (res && res.meta && Number(res.meta.rows_read)) || 1;
+        slice.forEach((item, i) => {
+          const val = row[`v${i}`];
+          if (val === null || val === undefined) return;
+          const payload = typeof val === "string" ? val : JSON.stringify(val);
+          rows.push({ channel: item.channel, term: item.term, payload, bucket });
+          postingBytes += termPostingsUtf8Bytes(payload);
+        });
       }
-      return { rows, bucketsRead, bucketQueries: bucketsRead, rowsRead, postingBytes };
+      return {
+        rows, bucketsRead, bucketQueries: bucketsRead, rowsRead, postingBytes, slot,
+      };
     },
   };
 }
@@ -2041,8 +2088,12 @@ async function searchTermPostingsDetailed(env, opts = {}) {
     const store = createD1TermPostingsStore(env);
     const loaded = await loadTermPostingsIndexFromStore(store, enTerms, cjkTerms);
     if (!loaded) return null;
+    const derivedStatuses = new Map(
+      (loaded.index.docs || []).map((doc) => [String(doc.id || ""), String(doc.status || "")]),
+    );
+    const statusMap = lessonStatuses instanceof Map ? lessonStatuses : derivedStatuses;
     let results = searchLessonsBM25(
-      loaded.index, query, domain, top, floorQuery, statusFilter, lessonStatuses,
+      loaded.index, query, domain, top, floorQuery, statusFilter, statusMap,
     );
     const topKCount = results.length;
     if (Array.isArray(lessons) && lessons.length) results = enrichTopKHits(results, lessons);
@@ -2077,6 +2128,7 @@ function top5Parity(oldResults, newResults) {
 const _termPostingsShadowStats = {
   comparisons: 0,
   parityMismatches: 0,
+  unavailable: 0,
   lastParity: null,
   maxBytes: 0,
   maxBuckets: 0,
@@ -2094,6 +2146,13 @@ function recordTermPostingsShadow(metrics, parity) {
   _termPostingsShadowStats.lastAt = new Date().toISOString();
 }
 
+function recordTermPostingsShadowUnavailable() {
+  _termPostingsShadowStats.comparisons += 1;
+  _termPostingsShadowStats.unavailable += 1;
+  _termPostingsShadowStats.lastParity = null;
+  _termPostingsShadowStats.lastAt = new Date().toISOString();
+}
+
 function termPostingsShadowSummary() {
   return { ..._termPostingsShadowStats };
 }
@@ -2101,6 +2160,7 @@ function termPostingsShadowSummary() {
 function resetTermPostingsShadowStats() {
   _termPostingsShadowStats.comparisons = 0;
   _termPostingsShadowStats.parityMismatches = 0;
+  _termPostingsShadowStats.unavailable = 0;
   _termPostingsShadowStats.lastParity = null;
   _termPostingsShadowStats.maxBytes = 0;
   _termPostingsShadowStats.maxBuckets = 0;
@@ -2162,34 +2222,66 @@ const TERM_POSTINGS_UPSERT_SQL =
  * the main BM25 index is already published before this is called, and every failure here is
  * logged and returned as `{written:false}` — it must never turn a healthy index refresh into a
  * failed one.
+ *
+ * Publishing is double-buffered without a schema change: logical bucket 0..7 lives at
+ * `slot * bucketCount + bucket`, so slot 0 is rows 0..7 and slot 1 is rows 8..15. The inactive
+ * slot is written in full (D1 batch when available) and only then does the meta key switch to
+ * that slot. A mid-write failure or a concurrent reader only ever sees the complete previous
+ * slot because the old meta still points there.
  */
-async function writeTermPostingsSidecar(env, index) {
+async function publishTermPostingsSlot(env, d1, index, slot, syncStamp, options = {}) {
+  const packed = await packTermPostings(index, {
+    bucketCount: TERM_POSTINGS_BUCKET_COUNT,
+    slot,
+    syncStamp,
+    statuses: Array.isArray(options.lessons)
+      ? options.lessons.map((lesson) => String((lesson && lesson.status) || ""))
+      : undefined,
+  });
+  const statements = packed.buckets.map((bucket) => d1.prepare(TERM_POSTINGS_UPSERT_SQL)
+    .bind(slot * packed.bucketCount + bucket.bucket, bucket.text, TERM_POSTINGS_VERSION, syncStamp));
+  const writeResults = await runD1Statements(d1, statements, "run");
+  for (const result of writeResults || []) {
+    if (result && result.success === false) throw new Error("term postings bucket write failed");
+  }
+  const metaWritten = await storePut(env, TERM_POSTINGS_META_KEY, packed.metaText, {
+    expirationTtl: BM25_INDEX_TTL_SECONDS,
+  });
+  if (!metaWritten) throw new Error("term postings meta write failed");
+  const outcome = {
+    enabled: true,
+    written: true,
+    buckets: packed.bucketCount,
+    bytes: packed.totalBytes,
+    metaBytes: packed.metaBytes,
+    syncStamp,
+    slot,
+  };
+  await recordTermPostingsHealthSnapshot(env, outcome);
+  debugLog(env, 2, "term postings dual-write", outcome);
+  return outcome;
+}
+
+async function writeTermPostingsSidecar(env, index, options = {}) {
   if (!termPostingsEnabled(env)) return { enabled: false, skipped: true };
   try {
     const d1 = d1Binding(env);
     if (!d1) throw new Error("D1 binding unavailable for term postings");
-    const packed = await packTermPostings(index, { bucketCount: TERM_POSTINGS_BUCKET_COUNT });
-    const syncStamp = index.syncStamp || "";
-    for (const bucket of packed.buckets) {
-      await d1.prepare(TERM_POSTINGS_UPSERT_SQL)
-        .bind(bucket.bucket, bucket.text, TERM_POSTINGS_VERSION, syncStamp)
-        .run();
+    const existingText = await storeGet(env, TERM_POSTINGS_META_KEY, "text");
+    let activeSlot = 0;
+    if (existingText) {
+      try {
+        const existingMeta = JSON.parse(existingText);
+        if (existingMeta && Number.isInteger(existingMeta.slot) && existingMeta.slot >= 0) {
+          activeSlot = existingMeta.slot;
+        }
+      } catch { activeSlot = 0; }
     }
-    const metaWritten = await storePut(env, TERM_POSTINGS_META_KEY, packed.metaText, {
-      expirationTtl: BM25_INDEX_TTL_SECONDS,
-    });
-    if (!metaWritten) throw new Error("term postings meta write failed");
-    const outcome = {
-      enabled: true,
-      written: true,
-      buckets: packed.bucketCount,
-      bytes: packed.totalBytes,
-      metaBytes: packed.metaBytes,
-      syncStamp,
-    };
-    await recordTermPostingsHealthSnapshot(env, outcome);
-    debugLog(env, 2, "term postings dual-write", outcome);
-    return outcome;
+    // First publish uses slot 0 (rows 0..7, matching #6782); later publishes alternate slots so
+    // the active generation is never overwritten before the new meta is committed.
+    const nextSlot = existingText ? (activeSlot === 0 ? 1 : 0) : 0;
+    const syncStamp = termPostingsBuildStamp(index, options.syncStamp);
+    return await publishTermPostingsSlot(env, d1, index, nextSlot, syncStamp, options);
   } catch (error) {
     const message = String((error && error.message) || error);
     const outcome = { enabled: true, written: false, error: message };
@@ -3097,7 +3189,7 @@ async function refreshSearchIndex(env) {
       await recordIndexHealth(env, failed);
       return failed;
     }
-    const termPostings = await writeTermPostingsSidecar(env, index);
+    const termPostings = await writeTermPostingsSidecar(env, index, { lessons });
     const published = { refreshed: true, docCount: index.docCount, corpusCount: lessons.length,
                         termCount: Object.keys(index.terms).length,
                         // Reported so the rich-text path can be verified from outside: a lean
@@ -5478,19 +5570,33 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       if (refusal) return { ...refusal, voice: "failure-warning" };
     }
 
-    let lessons;
-    const lessonsT0 = Date.now();
-    try {
-      lessons = await loadLessons(env);
-    } catch (e) {
-      return { error: `Failed to load lessons: ${e.message}` };
-    } finally {
-      phaseMs.lessons = Date.now() - lessonsT0;
-    }
+    let lessons = null;
+    let bm25Index = null;
+    let bm25Loaded = false;
+    const ensureLegacySearchData = async () => {
+      if (!lessons) {
+        const lessonsT0 = Date.now();
+        try {
+          lessons = await loadLessons(env);
+        } catch (e) {
+          return { error: `Failed to load lessons: ${e.message}` };
+        } finally {
+          phaseMs.lessons = Date.now() - lessonsT0;
+        }
+      }
+      if (!bm25Loaded) {
+        const indexT0 = Date.now();
+        bm25Index = await loadBM25Index(env);
+        bm25Loaded = true;
+        phaseMs.index = Date.now() - indexT0;
+      }
+      return { ok: true };
+    };
 
     // Try BM25 search first (if index available), fall back to naive search
     let results;
     let source = "worker-search";
+    let usedTermPostings = false;
     // Alias expansion (issue #1780) happens here — on the query, before any scoring —
     // and only on this path: the gap-cleanup cron scores raw gap strings through
     // `searchLessonsBM25` directly. `args.query` stays the query of record for the gap
@@ -5502,64 +5608,92 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
         query: args.query, scored: scoringQuery, aliasVersion: QUERY_ALIAS_VERSION,
       });
     }
-    const indexT0 = Date.now();
-    const bm25Index = await loadBM25Index(env);
-    phaseMs.index = Date.now() - indexT0;
-    if (bm25Index) {
-      // `args.query` is also passed as the floor query: the expansion may add score, but
-      // the relevance floor keeps judging what the user typed (see searchLessonsBM25).
-      // The status map is what keeps a superseded lesson below every live one — the index
-      // docs carry no status, so it comes from the records already loaded here.
+    const termMode = termPostingsMode(env);
+    if (termMode === "on") {
+      // P0-1: on mode is the term-postings-only path. Do NOT load the whole corpus or the
+      // whole BM25 index here; fetch only the query's buckets + top-k public rows.
       const scoreT0 = Date.now();
-      const statuses = lessonStatusMap(lessons);
-      const legacySearch = () => searchLessonsBM25(
-        bm25Index, scoringQuery, args.domain, args.top || 5, args.query, null, statuses,
-      );
-      const termMode = termPostingsMode(env);
-      if (termMode === "shadow") {
-        const oldResults = legacySearch();
-        const detailed = await searchTermPostingsDetailed(env, {
-          query: scoringQuery, floorQuery: args.query, domain: args.domain,
-          top: args.top || 5, statusFilter: null, lessonStatuses: statuses, lessons,
-        });
-        if (detailed) {
+      const detailed = await searchTermPostingsDetailed(env, {
+        query: scoringQuery, floorQuery: args.query, domain: args.domain,
+        top: args.top || 5, statusFilter: null, lessonStatuses: null, lessons: null,
+      });
+      if (detailed) {
+        const ids = detailed.results.map((hit) => hit && (hit.id || hit.path)).filter(Boolean);
+        const topk = await fetchLessonsByIdsForSearch(env, ids);
+        if (topk.ok) {
+          phaseMs.score = Date.now() - scoreT0;
           phaseMs.termPostingsBytes = detailed.metrics.bytes_search;
           phaseMs.termPostingsBuckets = detailed.metrics.buckets_read;
-          phaseMs.top5Parity = top5Parity(oldResults, detailed.results);
-          recordTermPostingsShadow(detailed.metrics, phaseMs.top5Parity);
-        }
-        debugLog(env, 2, "term postings shadow", {
-          query: scoringQuery, available: !!detailed,
-          termPostingsBytes: phaseMs.termPostingsBytes,
-          termPostingsBuckets: phaseMs.termPostingsBuckets,
-          top5Parity: phaseMs.top5Parity,
-        });
-        results = oldResults;
-      } else if (termMode === "on") {
-        const detailed = await searchTermPostingsDetailed(env, {
-          query: scoringQuery, floorQuery: args.query, domain: args.domain,
-          top: args.top || 5, statusFilter: null, lessonStatuses: statuses, lessons,
-        });
-        if (detailed) {
-          phaseMs.termPostingsBytes = detailed.metrics.bytes_search;
-          phaseMs.termPostingsBuckets = detailed.metrics.buckets_read;
-          results = detailed.results;
+          results = enrichSearchHits(detailed.results, topk.rows);
+          source = "worker-bm25";
+          usedTermPostings = true;
+          noteSearchBackend(env, "bm25");
+          debugLog(env, 2, "term postings search", {
+            query: scoringQuery, mode: "on", results: results.length,
+            topkRows: topk.rows.length, metrics: detailed.metrics,
+          });
         } else {
-          results = legacySearch();
+          debugLog(env, 1, "term postings top-k enrich failed; falling back to legacy", {
+            query: scoringQuery,
+          });
         }
       } else {
-        results = legacySearch();
+        debugLog(env, 1, "term postings unavailable in on mode; falling back to legacy", {
+          query: scoringQuery,
+        });
       }
-      phaseMs.score = Date.now() - scoreT0;
-      source = "worker-bm25";
-      noteSearchBackend(env, "bm25");
-      debugLog(env, 2, "BM25 search", { query: scoringQuery, results: results.length });
-    } else {
-      const scoreT0 = Date.now();
-      results = searchLessons(lessons, scoringQuery, args.domain, args.top || 5, args.query);
-      phaseMs.score = Date.now() - scoreT0;
-      noteSearchBackend(env, "fallback");
-      debugLog(env, 2, "Fallback search", { query: scoringQuery, results: results.length });
+    }
+    if (!usedTermPostings) {
+      const prepared = await ensureLegacySearchData();
+      if (prepared.error) return { error: prepared.error };
+      if (bm25Index) {
+        // `args.query` is also passed as the floor query: the expansion may add score, but
+        // the relevance floor keeps judging what the user typed (see searchLessonsBM25).
+        // The status map is what keeps a superseded lesson below every live one — the index
+        // docs carry no status, so it comes from the records already loaded here.
+        const scoreT0 = Date.now();
+        const statuses = lessonStatusMap(lessons);
+        const legacySearch = () => searchLessonsBM25(
+          bm25Index, scoringQuery, args.domain, args.top || 5, args.query, null, statuses,
+        );
+        if (termMode === "shadow") {
+          const oldResults = legacySearch();
+          const detailed = await searchTermPostingsDetailed(env, {
+            query: scoringQuery, floorQuery: args.query, domain: args.domain,
+            top: args.top || 5, statusFilter: null, lessonStatuses: statuses, lessons,
+          });
+          if (detailed) {
+            phaseMs.termPostingsBytes = detailed.metrics.bytes_search;
+            phaseMs.termPostingsBuckets = detailed.metrics.buckets_read;
+            phaseMs.top5Parity = top5Parity(oldResults, detailed.results);
+            recordTermPostingsShadow(detailed.metrics, phaseMs.top5Parity);
+          } else {
+            // Missing table / stale bucket / bad meta must not look like "0 mismatches".
+            recordTermPostingsShadowUnavailable();
+            debugLog(env, 1, "term postings shadow unavailable", { query: scoringQuery });
+          }
+          debugLog(env, 2, "term postings shadow", {
+            query: scoringQuery, available: !!detailed,
+            termPostingsBytes: phaseMs.termPostingsBytes,
+            termPostingsBuckets: phaseMs.termPostingsBuckets,
+            top5Parity: phaseMs.top5Parity,
+          });
+          results = oldResults;
+        } else {
+          // off, or on-mode fallback when term postings/rejected/top-k enrichment failed.
+          results = legacySearch();
+        }
+        phaseMs.score = Date.now() - scoreT0;
+        source = "worker-bm25";
+        noteSearchBackend(env, "bm25");
+        debugLog(env, 2, "BM25 search", { query: scoringQuery, results: results.length });
+      } else {
+        const scoreT0 = Date.now();
+        results = searchLessons(lessons, scoringQuery, args.domain, args.top || 5, args.query);
+        phaseMs.score = Date.now() - scoreT0;
+        noteSearchBackend(env, "fallback");
+        debugLog(env, 2, "Fallback search", { query: scoringQuery, results: results.length });
+      }
     }
 
     // Both matchers project a narrow shape (BM25 from the index, the naive one from
@@ -5567,8 +5701,8 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     // below then sees real bodies instead of a title, and the progressive-disclosure
     // formatters get `problem`/`fix`/`tags`/`freshness` instead of empty strings
     // (issue #1675).
-    results = enrichSearchHits(results, lessons);
-
+    if (lessons) results = enrichSearchHits(results, lessons);
+    // On-mode term hits are already enriched from a bounded top-k D1 read.
 
     // Semantic fallback (2026-10-26): BM25's floor returns no_match on paraphrases that name the
     // symptom instead of the error text. Only an empty BM25 result reaches this branch; a hit is
@@ -5580,8 +5714,20 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
         const semanticHits = await semanticFallbackHits(env, args.query, args.top || 5);
         phaseMs.semantic = Date.now() - semanticT0;
         if (semanticHits.length) {
-          results = enrichSearchHits(semanticHits, lessons);
-          source = bm25Index ? "worker-bm25+semantic" : "semantic";
+          if (lessons) {
+            results = enrichSearchHits(semanticHits, lessons);
+          } else {
+            const topk = await fetchLessonsByIdsForSearch(env,
+              semanticHits.map((hit) => hit && (hit.id || hit.path)).filter(Boolean));
+            if (topk.ok) {
+              results = enrichSearchHits(semanticHits, topk.rows);
+            } else {
+              const prepared = await ensureLegacySearchData();
+              if (prepared.error) throw new Error(prepared.error);
+              results = enrichSearchHits(semanticHits, lessons);
+            }
+          }
+          source = (bm25Index || usedTermPostings) ? "worker-bm25+semantic" : "semantic";
           noteSearchBackend(env, "semantic");
         }
       } catch (e) {
@@ -5602,7 +5748,21 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
         // subject", where a near-miss is still useful as a second opinion, not "is this the answer".
         const vectorHits = await semanticFallbackHits(env, args.query, Math.max(args.top || 5, 10), 0.45);
         if (vectorHits.length) {
-          const fused = rrfFuse(results, enrichSearchHits(vectorHits, lessons), args.top || 5);
+          let enrichedVectorHits = vectorHits;
+          if (lessons) {
+            enrichedVectorHits = enrichSearchHits(vectorHits, lessons);
+          } else {
+            const topk = await fetchLessonsByIdsForSearch(env,
+              vectorHits.map((hit) => hit && (hit.id || hit.path)).filter(Boolean));
+            if (topk.ok) {
+              enrichedVectorHits = enrichSearchHits(vectorHits, topk.rows);
+            } else {
+              const prepared = await ensureLegacySearchData();
+              if (prepared.error) throw new Error(prepared.error);
+              enrichedVectorHits = enrichSearchHits(vectorHits, lessons);
+            }
+          }
+          const fused = rrfFuse(results, enrichedVectorHits, args.top || 5);
           if (fused.length) {
             results = fused;
             source = "worker-bm25+cjk-fuse";
@@ -7752,7 +7912,15 @@ async function fetchLessonsFromD1(env, filters = {}) {
     where.push("id = ?" + (bind.length + 1));
     bind.push(filters.id);
   }
-  const limit = Math.min(Math.max(parseInt(filters.limit, 10) || 100, 1), 5000);
+  let topkIds = null;
+  if (Array.isArray(filters.ids)) {
+    topkIds = [...new Set(filters.ids.map((id) => String(id || "")).filter(Boolean))].slice(0, 40);
+    if (!topkIds.length) return [];
+    where.push(`id IN (${topkIds.map((_, i) => "?" + (bind.length + i + 1)).join(", ")})`);
+    bind.push(...topkIds);
+  }
+  const requestedLimit = topkIds ? topkIds.length : filters.limit;
+  const limit = Math.min(Math.max(parseInt(requestedLimit, 10) || 100, 1), 5000);
   // `rich` is for internal callers that index or rank the corpus (loadLessons →
   // BM25 build, naive matcher). The lean projection truncated the lesson text to
   // the first 400 chars of `summary`, and D1's `summary` is non-empty for almost
@@ -7789,7 +7957,24 @@ async function fetchLessonsFromD1(env, filters = {}) {
   };
   let results;
   let richApplied = false;
-  if (filters.rich) {
+  if (filters.rich === "public") {
+    // Small-batch top-k enrichment for term-postings on mode: public fields only, no body
+    // (`content_md`), and never the full corpus. Degrades column group by group like the full path.
+    let chosen = false;
+    for (const [cols, tier, isRich] of [[richColsWithFrontmatter, "frontmatter", true],
+                                         [richCols, "sections", true],
+                                         [leanCols, "lean", false]]) {
+      try {
+        results = await run(cols);
+        richApplied = isRich;
+        chosen = true;
+        break;
+      } catch (error) {
+        debugLog(env, 1, `public top-k projection unavailable (${tier}), trying the next tier`, { error: error.message });
+      }
+    }
+    if (!chosen) results = await run(leanCols);
+  } else if (filters.rich) {
     // A D1 deployment that predates one of these column sets must not break search: try the widest
     // projection first and drop one column group at a time (body+frontmatter → body → frontmatter →
     // sections → lean). Every step down is logged, so "which projection answered" is answerable from
@@ -7952,6 +8137,25 @@ async function loadLessonsFresh(env) {
   } catch (error) {
     debugLog(env, 1, "uncached lesson read failed", { error: error.message });
     return null;
+  }
+}
+
+/**
+ * Top-k public rows for the on-mode term postings path. One bounded `WHERE id IN (...)` D1 read
+ * instead of the whole corpus; `ok:false` lets the caller fall back to legacy when D1 fails.
+ */
+async function fetchLessonsByIdsForSearch(env, ids) {
+  const uniqueIds = [...new Set((Array.isArray(ids) ? ids : [])
+    .map((id) => String(id || "")).filter(Boolean))].slice(0, 40);
+  if (!uniqueIds.length) return { ok: true, rows: [] };
+  try {
+    const rows = await fetchLessonsFromD1(env, {
+      ids: uniqueIds, limit: uniqueIds.length, rich: "public",
+    });
+    return { ok: true, rows: Array.isArray(rows) ? rows : [] };
+  } catch (error) {
+    debugLog(env, 1, "top-k lesson enrich failed", { error: String((error && error.message) || error) });
+    return { ok: false, rows: [] };
   }
 }
 
