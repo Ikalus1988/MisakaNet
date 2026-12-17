@@ -174,6 +174,16 @@ MisakaNet 只回答已经索引过的失败。没有匹配时，返回的是 `no
 | `misakanet`（PyPI） | stdio **MCP server**：`python3 -m misakanet.server` |
 | `misakanet-core`（PyPI） | **库**（纯标准库 BM25）：`from misakanet.search import search_lessons` |
 
+### 本地检索缓存与 hook 模式
+
+要做低延迟的错误码查询，用 `python3 search_knowledge.py "…" --format hook` 在 stdout 输出单个只读 JSON 对象，而不是人类可读文本。本地路径使用 `.cache/search_cache.db` 里的增量 SQLite FTS5 索引（可用 `MISAKANET_CACHE_DIR` 改缓存目录）。首次构建后按 lesson 文件的 mtime/size 增量同步，带一列中文二元组以支持中文查询，表为空时会自动重建；普通文本和 `--json` 检索仍走原来的 BM25 路径。
+
+```bash
+python3 search_knowledge.py "ASBN-082" --domain fanuc --min-evidence E2 --format hook
+```
+
+每条结果带 `evidence_level`（E0–E4）、`meets_min_evidence` 和 `auto_apply`。`--min-evidence` 默认 `E2`；低于门槛的结果仍会返回，但 `auto_apply: false`，而且即使传 `--min-evidence E0`，E0/E1 也永远不会 auto_apply（`guardrail.low_evidence_auto_apply: false`）。用 `--no-fts`、`MISAKANET_NO_FTS=1`、`MISAKANET_FTS_DISABLE=1` 或 `MISAKANET_FTS=0` 可关闭 FTS5；SQLite 不支持 FTS5 时会自动回退到纯 Python BM25 路径。测试在规范语料上的验收预算是首次构建 <1 秒、无变化增量加载 <500 毫秒、热查询中位数 <2 毫秒；这些是测试阈值，不是跨机器承诺。
+
 ### 作为 GitHub Action 使用
 
 工作流失败时，action 会检索课程，把最接近的一条评论到 PR 上（也可以顺便上报新错误）。已发布到 [GitHub Marketplace](https://github.com/marketplace/actions/misakanet-intake-bot)。

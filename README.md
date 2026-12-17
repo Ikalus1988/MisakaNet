@@ -232,6 +232,26 @@ not just the name:
 | `misakanet` (PyPI) | the stdio **MCP server** — `python3 -m misakanet.server` |
 | `misakanet-core` (PyPI) | the **library** (stdlib BM25) — `from misakanet.search import search_lessons` |
 
+### Local search cache and hook mode
+
+For low-latency error lookups, `python3 search_knowledge.py "…" --format hook` emits a single
+read-only JSON object on stdout instead of prose. On the local path it uses an incremental SQLite
+FTS5 index in `.cache/search_cache.db` (set `MISAKANET_CACHE_DIR` to move the cache). After the
+first build it syncs by lesson file mtime/size, keeps a CJK bigram column for Chinese queries, and
+rebuilds automatically when empty; normal text and `--json` searches keep the existing BM25 path.
+
+```bash
+python3 search_knowledge.py "ASBN-082" --domain fanuc --min-evidence E2 --format hook
+```
+
+Each result carries `evidence_level` (E0–E4), `meets_min_evidence`, and `auto_apply`.
+`--min-evidence` defaults to `E2`; results below it stay visible with `auto_apply: false`, and E0/E1
+never auto-apply even with `--min-evidence E0` (`guardrail.low_evidence_auto_apply: false`). Disable
+FTS5 with `--no-fts`, `MISAKANET_NO_FTS=1`, `MISAKANET_FTS_DISABLE=1`, or `MISAKANET_FTS=0`;
+without FTS5 support it falls back to the pure-Python BM25 path automatically. Tests set acceptance
+budgets on the canonical corpus of <1 s for the first build, <500 ms for an unchanged incremental
+load, and <2 ms median for a warm query; these are test thresholds, not a cross-machine guarantee.
+
 ### Use it as a GitHub Action
 
 When a workflow fails, the action searches the lessons and comments the closest match on the pull

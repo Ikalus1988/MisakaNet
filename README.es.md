@@ -172,6 +172,16 @@ Hay cinco paquetes y dos comparten el nombre `misakanet`. Esa es la trampa. Mira
 | `misakanet` (PyPI) | el **servidor MCP** stdio — `python3 -m misakanet.server` |
 | `misakanet-core` (PyPI) | la **biblioteca** (BM25 con la biblioteca estándar) — `from misakanet.search import search_lessons` |
 
+### Caché de búsqueda local y modo hook
+
+Para consultas de errores de baja latencia, `python3 search_knowledge.py "…" --format hook` imprime un único objeto JSON de solo lectura en stdout en lugar de texto para humanos. En la ruta local usa un índice SQLite FTS5 incremental en `.cache/search_cache.db` (cambia la carpeta de caché con `MISAKANET_CACHE_DIR`). Tras la primera construcción se sincroniza por mtime/tamaño del archivo de lección, incluye una columna de bigramas CJK para consultas en chino y se reconstruye automáticamente si la tabla está vacía; las búsquedas normales de texto/`--json` siguen usando la ruta BM25 existente.
+
+```bash
+python3 search_knowledge.py "ASBN-082" --domain fanuc --min-evidence E2 --format hook
+```
+
+Cada resultado incluye `evidence_level` (E0–E4), `meets_min_evidence` y `auto_apply`. `--min-evidence` vale `E2` por defecto; los resultados por debajo siguen visibles con `auto_apply: false`, y E0/E1 nunca aplican automáticamente aunque se pase `--min-evidence E0` (`guardrail.low_evidence_auto_apply: false`). Desactiva FTS5 con `--no-fts`, `MISAKANET_NO_FTS=1`, `MISAKANET_FTS_DISABLE=1` o `MISAKANET_FTS=0`; si SQLite no soporta FTS5, vuelve automáticamente a la ruta BM25 de solo biblioteca estándar. Los presupuestos de aceptación en los tests sobre el corpus canónico son <1 s para la primera construcción, <500 ms para una carga incremental sin cambios y <2 ms de mediana en consulta en caliente; son umbrales de test, no una garantía entre máquinas.
+
 ### Úsalo como GitHub Action
 
 Cuando un workflow falla, la action busca en las lecciones y comenta la coincidencia más cercana en el pull request (opcionalmente reportando el error nuevo). Publicada en [GitHub Marketplace](https://github.com/marketplace/actions/misakanet-intake-bot).
