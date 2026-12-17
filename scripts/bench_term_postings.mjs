@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Offline benchmark + parity check for Issue #6768 term-level postings.
 //
-// Usage: node scripts/bench_term_postings.mjs [--json] [--scale 10000]
+// Usage: node scripts/bench_term_postings.mjs [--json] [--scale 10000] [--buckets N]
 import { readFileSync } from 'node:fs';
 import {
   buildBM25Index,
@@ -33,6 +33,12 @@ if (SCALE_RAW !== null && (!Number.isInteger(SCALE) || SCALE <= 0)) {
   console.error(`--scale expects a positive integer, got ${JSON.stringify(SCALE_RAW)}`);
   process.exit(2);
 }
+const BUCKETS_RAW = argValue('--buckets');
+const BUCKET_COUNT = BUCKETS_RAW === null ? TERM_POSTINGS_BUCKET_COUNT : Number(BUCKETS_RAW);
+if (BUCKETS_RAW !== null && (!Number.isInteger(BUCKET_COUNT) || BUCKET_COUNT <= 0)) {
+  console.error(`--buckets expects a positive integer, got ${JSON.stringify(BUCKETS_RAW)}`);
+  process.exit(2);
+}
 const D1_ROW_LIMIT_BYTES = 2_000_000;
 const BUCKET_CANDIDATES = [8, 16, 32, 64, 128, 256];
 // Heaps' Law exponent for the synthetic vocabulary: V(N) = V0 * (N / N0)^beta.
@@ -59,13 +65,33 @@ function synthesizeCorpus(base, target) {
       meta: {
         method: "base-slice", heaps_beta: null, base_docs: base.length,
         base_vocab_terms: null, target_vocab_terms: null, injected_terms: 0,
+        base_cjk_vocab_terms: null, target_cjk_vocab_terms: null, injected_cjk_terms: 0,
       },
     };
   }
-  const baseVocab = Object.keys(buildBM25Index(base).terms).length;
+  const baseIndex = buildBM25Index(base);
+  const baseVocab = Object.keys(baseIndex.terms || {}).length;
+  const baseCjkTerms = Object.keys((baseIndex.cjk && baseIndex.cjk.terms) || {});
+  const baseCjkVocab = baseCjkTerms.length;
+  const baseCjkSet = new Set(baseCjkTerms);
   const targetVocab = heapsVocabularyAt(baseVocab, base.length, target);
+  const targetCjkVocab = heapsVocabularyAt(baseCjkVocab, base.length, target);
   const out = base.map((row) => ({ ...row }));
   let injected = 0;
+  let injectedCjk = 0;
+  let cjkCandidate = 0;
+  const nextCjkBigram = () => {
+    while (true) {
+      const low = cjkCandidate % 20900;
+      const high = Math.floor(cjkCandidate / 20900);
+      cjkCandidate += 1;
+      if (high >= 20900) throw new Error("CJK synthetic vocabulary exhausted");
+      // Two CJK chars form exactly one bigram; pairs are separated by spaces so no cross-pair
+      // bigram appears. Skip pairs already present in the real corpus so new vocab is truly new.
+      const pair = String.fromCharCode(0x4E00 + low) + String.fromCharCode(0x4E00 + high);
+      if (!baseCjkSet.has(pair)) return pair;
+    }
+  };
   for (let i = base.length; i < target; i += 1) {
     const source = base[i % base.length];
     const wanted = Math.max(0, heapsVocabularyAt(baseVocab, base.length, i + 1) - baseVocab);
@@ -74,11 +100,20 @@ function synthesizeCorpus(base, target) {
       novel.push(`zzsyn${injected.toString(36).padStart(6, "0")}`);
       injected += 1;
     }
+    const wantedCjk = Math.max(0, heapsVocabularyAt(baseCjkVocab, base.length, i + 1) - baseCjkVocab);
+    const novelCjk = [];
+    while (injectedCjk < wantedCjk) {
+      novelCjk.push(nextCjkBigram());
+      injectedCjk += 1;
+    }
+    const parts = [source.indexText];
+    if (novel.length) parts.push(novel.join(' '));
+    if (novelCjk.length) parts.push(novelCjk.join(' '));
     out.push({
       ...source,
       id: `${source.id}~scale-${i}`,
       path: source.path ? `${source.path.replace(/\.md$/, '')}~scale-${i}.md` : `lessons/scale/${i}.md`,
-      indexText: novel.length ? `${source.indexText} ${novel.join(' ')}` : source.indexText,
+      indexText: parts.join(' '),
     });
   }
   return {
@@ -86,6 +121,8 @@ function synthesizeCorpus(base, target) {
     meta: {
       method: "heaps-law", heaps_beta: HEAPS_BETA, base_docs: base.length,
       base_vocab_terms: baseVocab, target_vocab_terms: targetVocab, injected_terms: injected,
+      base_cjk_vocab_terms: baseCjkVocab, target_cjk_vocab_terms: targetCjkVocab,
+      injected_cjk_terms: injectedCjk,
     },
   };
 }
@@ -95,7 +132,8 @@ const SYNTHESIZED = SCALE > 0
   : {
       corpus: BASE_CORPUS,
       meta: { method: "real-corpus", heaps_beta: null, base_docs: BASE_CORPUS.length,
-        base_vocab_terms: null, target_vocab_terms: null, injected_terms: 0 },
+        base_vocab_terms: null, target_vocab_terms: null, injected_terms: 0,
+        base_cjk_vocab_terms: null, target_cjk_vocab_terms: null, injected_cjk_terms: 0 },
     };
 const CORPUS = SYNTHESIZED.corpus;
 const CORPUS_META = SYNTHESIZED.meta;
@@ -122,7 +160,7 @@ function percentile(sorted, q) {
 }
 
 const fullIndex = buildBM25Index(CORPUS);
-const packed = await packTermPostings(fullIndex);
+const packed = await packTermPostings(fullIndex, { bucketCount: BUCKET_COUNT });
 const store = createTermPostingsStore(packed);
 const ENV = {};
 const TOP = 5;
@@ -280,7 +318,7 @@ const summary = {
   vocabulary: { en_terms: enVocabTerms, cjk_terms: cjkVocabTerms },
   query_count: rows.length,
   floor_query_count: FLOOR_QUERIES.length,
-  bucket_count: TERM_POSTINGS_BUCKET_COUNT,
+  bucket_count: BUCKET_COUNT,
   meta_bytes: packed.metaBytes,
   bucket_rows_bytes: packed.buckets.reduce((s, b) => s + b.bytes, 0),
   bucket_max_bytes: capacity.max_bucket_bytes,
@@ -307,7 +345,7 @@ const summary = {
     p50: percentile(buckets, 0.5),
     p95: percentile(buckets, 0.95),
     max: buckets[buckets.length - 1] || 0,
-    cap: TERM_POSTINGS_BUCKET_COUNT,
+    cap: BUCKET_COUNT,
   },
   reads_per_search: {
     p50: percentile(reads, 0.5),
@@ -329,7 +367,8 @@ const summary = {
 const thresholds = {
   bytes_p50_lt_80k: summary.bytes_per_search.p50 < 80 * 1024,
   bytes_p95_lt_120k: summary.bytes_per_search.p95 < 120 * 1024,
-  buckets_le_8: summary.buckets_read.max <= 8,
+  buckets_le_configured: summary.buckets_read.max <= BUCKET_COUNT,
+  ...(BUCKET_COUNT === 8 ? { buckets_le_8: summary.buckets_read.max <= 8 } : {}),
   parity_exact: summary.parity.mismatches === 0
     && summary.parity.domain_mismatches === 0
     && summary.parity.floor_mismatches === 0,
@@ -347,9 +386,9 @@ summary.ok = ok;
 if (JSON_OUT) {
   console.log(JSON.stringify(summary, null, 2));
 } else {
-  console.log(`term postings bench${SCALE > 0 ? ` (--scale ${SCALE})` : ''} - ${CORPUS.length} docs, ${rows.length} + ${FLOOR_QUERIES.length} floor queries`);
+  console.log(`term postings bench${SCALE > 0 ? ` (--scale ${SCALE})` : ''}${BUCKET_COUNT !== TERM_POSTINGS_BUCKET_COUNT ? ` (--buckets ${BUCKET_COUNT})` : ''} - ${CORPUS.length} docs, ${rows.length} + ${FLOOR_QUERIES.length} floor queries`);
   console.log(`  evidence_source: ${summary.evidence_source} (${summary.evidence_note})`);
-  console.log(`  corpus: source ${CORPUS_META.method}, real ${BASE_CORPUS.length} -> ${CORPUS.length} docs, en vocab ${enVocabTerms}, cjk vocab ${cjkVocabTerms}${CORPUS_META.heaps_beta ? `, heaps beta ${CORPUS_META.heaps_beta}` : ''}`);
+  console.log(`  corpus: source ${CORPUS_META.method}, real ${BASE_CORPUS.length} -> ${CORPUS.length} docs, en vocab ${enVocabTerms} (injected ${CORPUS_META.injected_terms ?? 0}), cjk vocab ${cjkVocabTerms} (injected ${CORPUS_META.injected_cjk_terms ?? 0})${CORPUS_META.heaps_beta ? `, heaps beta ${CORPUS_META.heaps_beta}` : ''}`);
   console.log(`  storage: meta ${summary.meta_bytes} B, buckets ${summary.bucket_rows_bytes} B, full index ${fullJsonBytes} B`);
   console.log(`  bucket bytes p50 ${bucketBytesStats.p50} B, p95 ${bucketBytesStats.p95} B, max ${bucketBytesStats.max} B (${bucketBytesStats.max_percent_of_limit.toFixed(1)}% of ${D1_ROW_LIMIT_BYTES} B D1 row cap${capacity.bucket_over_limit ? ', OVER LIMIT' : ''})`);
   console.log(`  bytes/search (json_extract+topk) p50 ${summary.bytes_per_search.p50} B, p95 ${summary.bytes_per_search.p95} B, max ${summary.bytes_per_search.max} B`);

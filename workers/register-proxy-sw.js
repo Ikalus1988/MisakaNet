@@ -2524,8 +2524,9 @@ function publicLessonRow({ indexText, textMode, frontmatter, ...rest }) {
 // Re-attach the loaded record by id (path as the fallback) and keep the ranking
 // score. `publicLessonRow` strips the internal searchable body, so enriching
 // cannot leak `indexText`/`textMode` into a response.
-function enrichSearchHits(results, lessons) {
+function enrichSearchHits(results, lessons, options = {}) {
   if (!Array.isArray(results) || results.length === 0) return results;
+  const dropMissing = Boolean(options && options.dropMissing);
   const byId = new Map();
   const byPath = new Map();
   for (const lesson of Array.isArray(lessons) ? lessons : []) {
@@ -2534,11 +2535,12 @@ function enrichSearchHits(results, lessons) {
     const key = lesson.path || lesson.url;
     if (key) byPath.set(String(key), lesson);
   }
-  return results.map((hit) => {
+  const enriched = results.map((hit) => {
     const record = byId.get(String(hit.id || "")) || byPath.get(String(hit.path || ""));
-    if (!record) return hit; // unknown id — keep whatever the matcher produced
+    if (!record) return dropMissing ? null : hit; // unknown id — keep, unless caller drops deleted rows
     return { ...publicLessonRow(record), score: hit.score };
   });
+  return dropMissing ? enriched.filter(Boolean) : enriched;
 }
 
 
@@ -5687,7 +5689,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
           phaseMs.score = Date.now() - scoreT0;
           phaseMs.termPostingsBytes = detailed.metrics.bytes_search;
           phaseMs.termPostingsBuckets = detailed.metrics.buckets_read;
-          results = enrichSearchHits(detailed.results, topk.rows);
+          results = enrichSearchHits(detailed.results, topk.rows, { dropMissing: true });
           source = "worker-bm25";
           usedTermPostings = true;
           noteSearchBackend(env, "bm25");
@@ -13141,7 +13143,10 @@ export default {
               const ids = detailed.results.map((hit) => hit && (hit.id || hit.path)).filter(Boolean);
               const topk = await fetchLessonsByIdsForSearch(env, ids);
               if (topk.ok) {
-                return respondSearch(formatRows(enrichSearchHits(detailed.results, topk.rows)), "worker-bm25");
+                return respondSearch(
+                  formatRows(enrichSearchHits(detailed.results, topk.rows, { dropMissing: true })),
+                  "worker-bm25",
+                );
               }
               debugLog(env, 1, "HTTP term postings top-k enrich failed; falling back to legacy", { query: scoringQuery });
             } else {
