@@ -714,6 +714,98 @@ def test_touched_since_ignores_the_ask_template_markers(marker):
     assert csi.touched_since(row, applied, reader=lambda _n: rows) is False
 
 
+# ── the issue's own author is not a maintainer-side reply ──────────────────────────────────────
+#
+# MCP intakes are filed by Ikalus1988 (OWNER), so the old blanket skip for PRIVILEGED_ASSOCIATIONS
+# ignored the owner's own supplementary reply. That made touched_since return False and the 7d/14d
+# shrinking windows closed the intake while its author was still supplying information. Only the
+# author's own login is exempt; a maintainer answering somebody else's question stays ignored here
+# (has_maintainer_reply answers that separate question for stale_question).
+
+
+def owner_intake():
+    return {"number": 6728, "user": {"login": "Ikalus1988"},
+            "author_association": "OWNER"}
+
+
+def test_touched_since_counts_owner_supplement_on_owner_filed_mcp_intake():
+    applied = datetime(2026, 11, 1, tzinfo=UTC)
+    rows = [{"user": {"login": "Ikalus1988"}, "author_association": "OWNER",
+             "body": "补充：复现环境是 Windows + Python 3.12",
+             "created_at": "2026-11-02T00:00:00Z"}]
+    assert csi.touched_since(owner_intake(), applied, reader=lambda _n: rows) is True
+
+
+@pytest.mark.parametrize("created_at,expected", [
+    ("2026-10-31T23:59:59Z", False),
+    ("2026-11-01T00:00:00Z", False),
+    ("2026-11-01T00:00:01Z", True),
+])
+def test_touched_since_owner_followup_respects_the_applied_boundary(created_at, expected):
+    applied = datetime(2026, 11, 1, tzinfo=UTC)
+    rows = [{"user": {"login": "Ikalus1988"}, "author_association": "OWNER",
+             "body": "补充信息", "created_at": created_at}]
+    assert csi.touched_since(owner_intake(), applied, reader=lambda _n: rows) is expected
+
+
+def test_touched_since_ignores_owner_answering_someone_elses_issue():
+    """The owner as maintainer-answerer on a reporter's issue must not count as reporter touched."""
+    applied = datetime(2026, 11, 1, tzinfo=UTC)
+    reporter_issue = {"number": 6730, "user": {"login": "zsxh1990"},
+                      "author_association": "NONE"}
+    rows = [{"user": {"login": "Ikalus1988"}, "author_association": "OWNER",
+             "body": "please add the root cause", "created_at": "2026-11-02T00:00:00Z"}]
+    assert csi.touched_since(reporter_issue, applied, reader=lambda _n: rows) is False
+
+
+@pytest.mark.parametrize("association", ["MEMBER", "COLLABORATOR"])
+def test_touched_since_ignores_member_or_collaborator_on_someone_elses_issue(association):
+    applied = datetime(2026, 11, 1, tzinfo=UTC)
+    reporter_issue = {"number": 6731, "user": {"login": "zsxh1990"},
+                      "author_association": "NONE"}
+    rows = [{"user": {"login": "maintainer"}, "author_association": association,
+             "body": "a maintainer note", "created_at": "2026-11-02T00:00:00Z"}]
+    assert csi.touched_since(reporter_issue, applied, reader=lambda _n: rows) is False
+
+
+@pytest.mark.parametrize("association", ["OWNER", "MEMBER", "COLLABORATOR"])
+def test_touched_since_counts_a_privileged_author_on_their_own_issue(association):
+    applied = datetime(2026, 11, 1, tzinfo=UTC)
+    own_issue = {"number": 6732, "user": {"login": "author-login"}}
+    rows = [{"user": {"login": "author-login"}, "author_association": association,
+             "body": "my own follow-up", "created_at": "2026-11-02T00:00:00Z"}]
+    assert csi.touched_since(own_issue, applied, reader=lambda _n: rows) is True
+
+
+def test_touched_since_owner_issue_still_ignores_bots_ask_markers_and_unreadable_threads():
+    applied = datetime(2026, 11, 1, tzinfo=UTC)
+    bot_rows = [{"user": {"login": "github-actions[bot]"}, "author_association": "NONE",
+                 "body": "automated receipt", "created_at": "2026-11-02T00:00:00Z"}]
+    assert csi.touched_since(owner_intake(), applied, reader=lambda _n: bot_rows) is False
+    ask_rows = [{"user": {"login": "Ikalus1988"}, "author_association": "OWNER",
+                 "body": "<!-- misakanet-intake-triage -->\nAdd a root cause",
+                 "created_at": "2026-11-02T00:00:00Z"}]
+    assert csi.touched_since(owner_intake(), applied, reader=lambda _n: ask_rows) is False
+    assert csi.touched_since(owner_intake(), applied, reader=lambda _n: None) is None
+
+
+def test_owner_filed_needs_info_intake_survives_owner_supplement_end_to_end():
+    """The reported bug: an OWNER-filed MCP intake with an OWNER supplement must not close."""
+    applied = datetime.now(UTC) - timedelta(days=40)
+    applied_text = applied.isoformat().replace("+00:00", "Z")
+    row = issue(6728, "needs-info", days_ago=40)
+    row["user"] = {"login": "Ikalus1988"}
+    timeline = lambda _n: [{"event": "labeled", "label": {"name": "needs-info"},  # noqa: E731
+                           "created_at": applied_text}]
+    thread = lambda _n: [  # noqa: E731
+        {"user": {"login": "Ikalus1988"}, "author_association": "OWNER",
+         "body": "补充复现环境", "created_at": datetime.now(UTC).isoformat()}]
+    report = csi.stamp_needs_info_age([row], reader=timeline, thread_reader=thread)
+    assert report["touched"] == 1
+    assert row["_needs_info_touched"] is True
+    assert csi.plan([row])["total"] == 0, "the owner's supplement keeps the intake out of closure"
+
+
 def test_the_stamp_only_pays_for_thread_reads_past_the_window():
     """The extra read is proportional to what could actually be closed."""
     imported = [issue(1, "needs-salvage", days_ago=200), issue(2, "needs-salvage", days_ago=200)]
