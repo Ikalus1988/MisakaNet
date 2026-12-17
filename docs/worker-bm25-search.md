@@ -120,11 +120,15 @@ BM25 scoring uses `idf = ln((N − df + 0.5) / (df + 0.5) + 1)`, rounded to 4 de
 - **Storage**: table `term_postings_buckets`, 8 logical hash buckets (FNV-1a over
   `channel:term`), compact payloads (`[idf, docs/tf]` for `en`; `[idf, docIds]` for `cjk`).
   Double-buffered without a schema change: logical bucket `b` in slot `s` is stored at physical
-  bucket `s * 8 + b` (slot 0 → 0–7, slot 1 → 8–15). The inactive slot is written in a D1 batch and
-  only then is `worker_term_postings_meta` switched to it. Meta carries the gzip+base64 doc block
-  (`ids`, `domains`, domain indices, `enLens`, `cjkLens`, optional `statuses`). Readers verify
-  `sync_stamp` and `version`; a missing/stale bucket rejects the whole view rather than assembling a
-  half-set with shifted doc indices.
+  bucket `s * TERM_POSTINGS_SLOT_STRIDE + b`, where `TERM_POSTINGS_SLOT_STRIDE = 1024` (slot 0 uses
+  rows 0–1023, slot 1 uses 1024–2047). The fixed stride keeps the slots disjoint when the logical
+  bucket count grows (8 → 16/32); legacy metadata without `slotStride` falls back to
+  `meta.bucketCount` (the old `s * bucketCount + b` layout) so old rows stay readable and migrate on
+  the next publish without overwriting rows still referenced by the old meta. The inactive slot is
+  written in a D1 batch and only then is `worker_term_postings_meta` switched to it. Meta carries the
+  gzip+base64 doc block (`ids`, `domains`, domain indices, `enLens`, `cjkLens`, optional `statuses`).
+  Readers verify `sync_stamp` and `version`; a missing/stale bucket rejects the whole view rather
+  than assembling a half-set with shifted doc indices.
 - **`shadow` mode**: computes the legacy BM25 result and the term-postings result, returns the
   legacy result, and compares top-5 parity. Per-isolate counters (`comparisons`, `parityMismatches`,
   `unavailable`, `lastParity`, `maxBytes`, `maxBuckets`, `lastAt`) are exposed under

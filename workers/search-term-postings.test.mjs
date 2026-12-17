@@ -455,6 +455,7 @@ function createClosureD1({ lessons = E2E_LESSONS, syncStamp = E2E_SYNC, failMode
     writeCount: 0,
     failAtWrite: null,
     failIdQuery: false,
+    hiddenIds: new Set(),
     async batch(stmts) {
       d1.batchCalls += 1;
       const out = [];
@@ -477,11 +478,11 @@ function createClosureD1({ lessons = E2E_LESSONS, syncStamp = E2E_SYNC, failMode
           .split(',').map((part) => part.trim()).filter(Boolean);
         const idInMatch = /WHERE\s+id\s+IN\s*\(([^)]*)\)/i.exec(text);
         const buildRows = (args) => {
-          let chosen = ordered;
+          let chosen = ordered.filter((lesson) => !d1.hiddenIds.has(String(lesson.id)));
           if (idInMatch) {
             const count = idInMatch[1].split(',').map((x) => x.trim()).filter(Boolean).length;
             const ids = new Set((args || []).slice(0, count).map(String));
-            chosen = ordered.filter((lesson) => ids.has(String(lesson.id)));
+            chosen = chosen.filter((lesson) => ids.has(String(lesson.id)));
           }
           return chosen.map((lesson) => {
             const out = {};
@@ -879,6 +880,89 @@ test('on mode lazily falls back to legacy when term postings are missing or stal
   assert.deepEqual(legacyFromStale.results, off.results,
     'stale bucket must be rejected and answered by legacy, never half-assembled');
   d1.buckets.set(0, oldBucket);
+});
+
+test('MCP on mode filters documents deleted from D1 instead of returning empty shells', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  resetTermPostingsShadowStats();
+  const d1 = createClosureD1();
+  const { env } = makeClosureEnv(d1, 'on');
+  const refreshed = await refreshSearchIndex(env);
+  assert.equal(refreshed.refreshed, true, JSON.stringify(refreshed));
+
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  const baseline = await closureSearch(env, 'pip install timeout');
+  assert.equal(baseline.source, 'worker-bm25');
+  assert.ok(baseline.results.some((r) => r.id === 'pip-proxy'), JSON.stringify(baseline.results));
+  assert.ok(baseline.results.some((r) => r.id === 'superseded-old'), JSON.stringify(baseline.results));
+
+  // One matched document deleted after the sidecar was published: drop its zombie shell.
+  d1.hiddenIds.add('superseded-old');
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  const partial = await closureSearch(env, 'pip install timeout');
+  assert.equal(partial.source, 'worker-bm25');
+  assert.ok(partial.results.length > 0, JSON.stringify(partial));
+  assert.ok(!partial.results.some((r) => r.id === 'superseded-old'),
+    `deleted doc leaked as a result: ${JSON.stringify(partial.results)}`);
+  for (const row of partial.results) {
+    assert.ok(row.id && row.title,
+      `enrichment returned an empty shell: ${JSON.stringify(row)}`);
+  }
+
+  // Every matched document deleted: turn the empty set into an honest no_match.
+  d1.hiddenIds.add('pip-proxy');
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  const empty = await closureSearch(env, 'pip install timeout');
+  assert.equal(empty.no_match, true, JSON.stringify(empty));
+  assert.deepEqual(empty.results, []);
+});
+
+test('HTTP /api/lessons?q= on mode filters documents deleted from D1 instead of returning empty shells', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  resetTermPostingsShadowStats();
+  const d1 = createClosureD1();
+  const { env, wrapped, kvRows } = makeClosureEnv(d1, 'on');
+  const refreshed = await refreshSearchIndex(env);
+  assert.equal(refreshed.refreshed, true, JSON.stringify(refreshed));
+
+  kvRows.delete('corpus:v1');
+  for (const key of ['corpus:v1', 'proxy:lessons:d1']) wrapped.kvStore.delete(key);
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  const baselineRes = await apiLessonsSearch(env, 'pip install timeout');
+  assert.equal(baselineRes.status, 200);
+  const baseline = await baselineRes.json();
+  assert.ok(baseline.results.some((r) => r.id === 'pip-proxy'), JSON.stringify(baseline.results));
+  assert.ok(baseline.results.some((r) => r.id === 'superseded-old'), JSON.stringify(baseline.results));
+
+  d1.hiddenIds.add('superseded-old');
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  const partialRes = await apiLessonsSearch(env, 'pip install timeout');
+  assert.equal(partialRes.status, 200);
+  const partial = await partialRes.json();
+  assert.equal(partial.source, 'worker-bm25');
+  assert.ok(partial.results.length > 0, JSON.stringify(partial));
+  assert.ok(!partial.results.some((r) => r.id === 'superseded-old'),
+    `deleted doc leaked as a result: ${JSON.stringify(partial.results)}`);
+  for (const row of partial.results) {
+    assert.ok(row.id && row.title && row.path,
+      `enrichment returned an empty shell: ${JSON.stringify(row)}`);
+  }
+
+  d1.hiddenIds.add('pip-proxy');
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  const emptyRes = await apiLessonsSearch(env, 'pip install timeout');
+  assert.equal(emptyRes.status, 200);
+  const empty = await emptyRes.json();
+  assert.equal(empty.no_match, true, JSON.stringify(empty));
+  assert.deepEqual(empty.results, []);
 });
 
 test('on mode falls back to legacy when the top-k D1 lookup fails', async () => {
