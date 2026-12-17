@@ -22,6 +22,25 @@ const { GITHUB_API, REPO, PUBLIC_DATA_BASE } = _handlers;
 const _leaderboard = await import("./lib/contributor-leaderboard.js");
 const { scoreBoard, boardMoved, shouldNotifyTopChange, isAutomationLogin } = _leaderboard;
 
+// Term-level postings offline core (#6768). Default-off switch lives in the helper.
+const _termPostings = await import("./lib/term-postings.js");
+const {
+  TERM_POSTINGS_VERSION,
+  TERM_POSTINGS_BUCKET_COUNT,
+  TERM_POSTINGS_META_KEY,
+  TERM_POSTINGS_TABLE,
+  termPostingsEnabled,
+  termPostingsBucket,
+  termPostingStorageKey,
+  utf8Bytes: termPostingsUtf8Bytes,
+  packTermPostings,
+  unpackTermPostingsMeta,
+  assembleTermPostingsIndex,
+  createTermPostingsStore,
+  loadTermPostingsIndexFromStore,
+  enrichTopKHits,
+} = _termPostings;
+
 // The sidebar's contribution ladder: four counters, three windows, one self-hit cap. Pure — the
 // cron, this endpoint and the panel share it so none of them can disagree about a score.
 const _ladder = await import("./lib/contribution-ladder.js");
@@ -1922,6 +1941,92 @@ function searchLessonsBM25(index, query, domain, top = 5, floorQuery = null, sta
     path: doc.path || "",
     score: Math.round(score * 100) / 100,
   }));
+}
+
+// -- Term-level postings path (#6768, switch MISAKANET_TERM_POSTINGS default OFF) ----
+function termPostingsJsonPath(key) {
+  return `$."${String(key).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+}
+
+function createD1TermPostingsStore(env) {
+  const d1 = d1Binding(env);
+  return {
+    async readMeta() {
+      const text = await storeGet(env, TERM_POSTINGS_META_KEY, "text");
+      if (!text) return null;
+      return { text, bytes: termPostingsUtf8Bytes(text), rowsRead: 1 };
+    },
+    async readTerms(enTerms, cjkTerms, bucketCount = TERM_POSTINGS_BUCKET_COUNT) {
+      if (!d1) throw new Error("term postings need D1");
+      const groups = new Map();
+      const push = (channel, term) => {
+        const bucket = termPostingsBucket(channel, term, bucketCount);
+        if (!groups.has(bucket)) groups.set(bucket, []);
+        groups.get(bucket).push({ channel, term, key: termPostingStorageKey(channel, term) });
+      };
+      for (const term of enTerms || []) push("en", term);
+      for (const term of cjkTerms || []) push("cjk", term);
+      const rows = [];
+      let bucketsRead = 0;
+      let rowsRead = 0;
+      let postingBytes = 0;
+      for (const bucket of [...groups.keys()].sort((a, b) => a - b)) {
+        const items = groups.get(bucket);
+        for (let start = 0; start < items.length; start += 40) {
+          const slice = items.slice(start, start + 40);
+          const select = slice.map((_, i) => `json_extract(payload, ?${i + 1}) AS v${i}`).join(", ");
+          const sql = `SELECT ${select} FROM ${TERM_POSTINGS_TABLE} WHERE bucket = ?${slice.length + 1}`;
+          const binds = slice.map((item) => termPostingsJsonPath(item.key));
+          binds.push(bucket);
+          const res = await d1.prepare(sql).bind(...binds).all();
+          bucketsRead += 1;
+          rowsRead += (res && res.meta && Number(res.meta.rows_read)) || 1;
+          const row = res && res.results && res.results[0];
+          if (!row) continue;
+          slice.forEach((item, i) => {
+            const val = row[`v${i}`];
+            if (val === null || val === undefined) return;
+            const payload = typeof val === "string" ? val : JSON.stringify(val);
+            rows.push({ channel: item.channel, term: item.term, payload, bucket });
+            postingBytes += termPostingsUtf8Bytes(payload);
+          });
+        }
+      }
+      return { rows, bucketsRead, bucketQueries: bucketsRead, rowsRead, postingBytes };
+    },
+  };
+}
+
+async function searchLessonsWithTermPostings(env, opts = {}) {
+  if (!termPostingsEnabled(env)) return null;
+  try {
+    const { query, floorQuery = null, domain = null, top = 5, statusFilter = null,
+            lessonStatuses = null, lessons = null } = opts;
+    if (!query) return null;
+    const queryTerms = bm25Tokenize(query);
+    const originalItems = floorQuery ? bm25Tokenize(floorQuery) : queryTerms;
+    const floorTerms = originalItems.length ? originalItems : queryTerms;
+    const enTerms = [...new Set([...queryTerms, ...floorTerms])];
+    const cjkTerms = cjkBigrams(floorQuery || query);
+    const store = createD1TermPostingsStore(env);
+    const loaded = await loadTermPostingsIndexFromStore(store, enTerms, cjkTerms);
+    if (!loaded) return null;
+    let results = searchLessonsBM25(loaded.index, query, domain, top, floorQuery, statusFilter, lessonStatuses);
+    const topKCount = results.length;
+    if (Array.isArray(lessons) && lessons.length) results = enrichTopKHits(results, lessons);
+    const metrics = {
+      ...loaded.metrics,
+      top_k_rows_read: topKCount,
+      reads_search: (loaded.metrics.rows_read || 0) + topKCount,
+    };
+    debugLog(env, 2, "term postings search", metrics);
+    return results;
+  } catch (error) {
+    debugLog(env, 2, "term postings unavailable, falling back", {
+      error: String((error && error.message) || error),
+    });
+    return null;
+  }
 }
 
 // ── BM25 index, built by the worker itself ─────────────────────────────────
@@ -5228,10 +5333,18 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       // The status map is what keeps a superseded lesson below every live one — the index
       // docs carry no status, so it comes from the records already loaded here.
       const scoreT0 = Date.now();
-      results = searchLessonsBM25(
-        bm25Index, scoringQuery, args.domain, args.top || 5, args.query, null,
-        lessonStatusMap(lessons),
-      );
+      const statuses = lessonStatusMap(lessons);
+      // Off by default (#6768). When on, read only the query's term buckets + light metadata
+      // and top-k enrich; any storage/table absence falls back to the whole-index scorer.
+      const termResults = termPostingsEnabled(env)
+        ? await searchLessonsWithTermPostings(env, {
+            query: scoringQuery, floorQuery: args.query, domain: args.domain,
+            top: args.top || 5, statusFilter: null, lessonStatuses: statuses, lessons,
+          })
+        : null;
+      results = Array.isArray(termResults)
+        ? termResults
+        : searchLessonsBM25(bm25Index, scoringQuery, args.domain, args.top || 5, args.query, null, statuses);
       phaseMs.score = Date.now() - scoreT0;
       source = "worker-bm25";
       noteSearchBackend(env, "bm25");
@@ -8493,6 +8606,26 @@ async function fetchAnsweredQuestions(env) {
 // compact/summary get a capped snippet + issue_url so results stay token-cheap
 // (answers can be up to 20k chars — carrying them in every hit would blow the
 // compact budget).
+function faqHitFromRow(row, score, fullDetail) {
+  const answer = String(row.answer || "");
+  const desc = answer.replace(/\s+/g, " ").trim().slice(0, 300);
+  const answerShown = fullDetail ? answer : `${answer.slice(0, 800)}${answer.length > 800 ? "\n… (full answer: see issue_url or re-run with detail='full')" : ""}`;
+  return {
+    id: row.issue_number == null ? `faq-q-${row.dedup_hash || ""}` : `faq-issue-${row.issue_number}`,
+    title: String(row.problem || (row.issue_number == null
+      ? `FAQ q-${row.dedup_hash || ""}`
+      : `FAQ #${row.issue_number}`)).slice(0, 120),
+    domain: row.domain || "faq",
+    tags: ["faq"],
+    path: row.issue_url || "",
+    description: desc,
+    score: Math.round(score * 20),
+    type: "faq",
+    answer: answerShown,
+    issue_url: row.issue_url || "",
+  };
+}
+
 function matchAnsweredQuestions(rows, query, detail = "compact", top = 3, domain = null) {
   const tokens = matchTokens(query);
   if (!tokens.length) return [];
@@ -8540,6 +8673,61 @@ function matchAnsweredQuestions(rows, query, detail = "compact", top = 3, domain
     answer: answerShown,
     issue_url: row.issue_url || "",
   }));
+}
+
+function buildAnsweredQuestionsIndex(rows) {
+  const terms = {};
+  const lightRows = [];
+  const list = Array.isArray(rows) ? rows : [];
+  list.forEach((row, idx) => {
+    const hayTokens = new Set(matchTokens(`${row.problem || ""} ${row.answer || ""}`));
+    for (const token of hayTokens) {
+      if (!terms[token]) terms[token] = [];
+      terms[token].push(idx);
+    }
+    lightRows.push({
+      issue_number: row.issue_number == null ? null : row.issue_number,
+      dedup_hash: row.dedup_hash || "",
+      domain: row.domain || "faq",
+      answered_at: row.answered_at || "",
+    });
+  });
+  return { version: 1, docCount: list.length, terms, rows: lightRows };
+}
+
+function matchAnsweredQuestionsIndexed(index, query, detail = "compact", top = 3, domain = null, loadRows = null) {
+  const tokens = matchTokens(query);
+  if (!tokens.length || !index || !index.terms) return [];
+  const requiredOverlap = Math.min(2, tokens.length);
+  const overlaps = new Map();
+  for (const token of tokens) {
+    for (const idx of index.terms[token] || []) {
+      overlaps.set(idx, (overlaps.get(idx) || 0) + 1);
+    }
+  }
+  const scored = [];
+  for (const [idx, overlap] of overlaps) {
+    if (overlap < requiredOverlap) continue;
+    const meta = index.rows[idx];
+    if (!meta) continue;
+    const rowDomain = String(meta.domain || "faq").toLowerCase();
+    if (domain && rowDomain !== domain.toLowerCase()) continue;
+    scored.push({ idx, meta, score: overlap / tokens.length });
+  }
+  scored.sort((a, b) => (b.score - a.score)
+    || String(b.meta.answered_at || "").localeCompare(String(a.meta.answered_at || ""))
+    || (a.idx - b.idx));
+  const selected = scored.slice(0, top);
+  if (!selected.length) return [];
+  const loaded = typeof loadRows === "function"
+    ? loadRows(selected.map((item) => item.idx))
+    : null;
+  const fullDetail = detail === "full";
+  return selected.map((item, i) => {
+    const row = loaded && (Array.isArray(loaded) ? loaded[i] : loaded[item.idx]);
+    if (!row) return null;
+    return faqHitFromRow(row, item.score, fullDetail);
+  }).filter(Boolean);
 }
 
 // ── KV cache wrapper, and why one of its payloads had to stop being one row ──
@@ -13940,6 +14128,7 @@ export {
   handleUnsolvedMap,
   handlePrGeniusStats,
   buildBM25Index,
+  searchLessonsBM25,
   indexShapeProblem,
   // Exported so the tests assert `textVersion === INDEX_TEXT_VERSION` rather than a literal: pinning
   // the current number made a *correct* bump look like a broken test (it is how the body-indexing
@@ -14078,6 +14267,22 @@ export {
   // maintainer which marker to type, and it has to name the *same* 8 characters as the question's
   // marker — `scripts/sync_answered_questions.py` pairs an answer by comparing them.
   answerHintLine,
+  // Exported for workers/search-term-postings.test.mjs (#6768).
+  TERM_POSTINGS_VERSION,
+  TERM_POSTINGS_BUCKET_COUNT,
+  TERM_POSTINGS_META_KEY,
+  TERM_POSTINGS_TABLE,
+  termPostingsEnabled,
+  createD1TermPostingsStore,
+  searchLessonsWithTermPostings,
+  packTermPostings,
+  unpackTermPostingsMeta,
+  assembleTermPostingsIndex,
+  createTermPostingsStore,
+  loadTermPostingsIndexFromStore,
+  enrichTopKHits,
+  buildAnsweredQuestionsIndex,
+  matchAnsweredQuestionsIndexed,
 };
 
 /** Test seam: forget the cooldown. */
