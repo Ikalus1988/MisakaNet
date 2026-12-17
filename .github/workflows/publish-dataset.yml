@@ -123,8 +123,11 @@ jobs:
           npx wrangler --version
           upload() {  # path-in-bundle, content-type
             local src="dist/dataset/$1" key="v$VERSION/$1"
+            # Every path under v<version>/ is immutable by contract (DATASET.md), so it may be
+            # cached for a year. latest.json is the only moving pointer and gets a short TTL below.
             npx wrangler r2 object put "$BUCKET/$key" \
-              --file "$src" --content-type "$2" --remote
+              --file "$src" --content-type "$2" \
+              --cache-control "public, max-age=31536000, immutable" --remote
           }
           upload lessons.jsonl application/x-ndjson
           upload lessons.json application/json
@@ -153,7 +156,8 @@ jobs:
               json.dumps(manifest, ensure_ascii=False, indent=1) + "\n")
           PY
           npx wrangler r2 object put "$BUCKET/latest.json" \
-            --file dist/dataset/latest.json --content-type application/json --remote
+            --file dist/dataset/latest.json --content-type application/json \
+            --cache-control "public, max-age=60, s-maxage=300" --remote
 
       - name: Serve it on the public host
         id: host
