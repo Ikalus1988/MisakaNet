@@ -302,6 +302,8 @@ export async function loadTermPostingsIndexFromStore(store, enTerms, cjkTerms) {
   const metaRead = await store.readMeta();
   if (!metaRead || !metaRead.text) return null;
   const meta = await unpackTermPostingsMeta(metaRead.text);
+  // A payload from another format version cannot be decoded by this reader: fail closed.
+  if (Number(meta.version) !== TERM_POSTINGS_VERSION) return null;
   const termRead = await store.readTerms(
     enTerms || [], cjkTerms || [], meta.bucketCount || store.bucketCount, meta,
   );

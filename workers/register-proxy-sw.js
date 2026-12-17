@@ -2016,8 +2016,11 @@ function createD1TermPostingsStore(env) {
     async readTerms(enTerms, cjkTerms, bucketCount = TERM_POSTINGS_BUCKET_COUNT, meta = null) {
       if (!d1) throw new Error("term postings need D1");
       const slot = Number.isInteger(meta && meta.slot) && meta.slot >= 0 ? meta.slot : 0;
-      const expectedSync = String(meta && meta.syncStamp != null ? meta.syncStamp : "");
+      const expectedSync = String(meta && meta.syncStamp != null ? meta.syncStamp : "").trim();
       const expectedVersion = Number(meta && meta.version) || TERM_POSTINGS_VERSION;
+      // A meta without a sync stamp names no generation, so rows cannot be validated against it.
+      // Fail closed (caller falls back to the main BM25 path) instead of querying sync_stamp = ''.
+      if (!expectedSync) return null;
       const groups = new Map();
       const push = (channel, term) => {
         const bucket = termPostingsBucket(channel, term, bucketCount);
@@ -2046,7 +2049,7 @@ function createD1TermPostingsStore(env) {
       }
       const results = await runD1Statements(d1, statements, "all");
       const rows = [];
-      let bucketsRead = 0;
+      const bucketsRead = new Set();
       let rowsRead = 0;
       let postingBytes = 0;
       for (let idx = 0; idx < plans.length; idx += 1) {
@@ -2057,7 +2060,8 @@ function createD1TermPostingsStore(env) {
         if (!row) return null;
         if (String(row.sync_stamp != null ? row.sync_stamp : "") !== expectedSync) return null;
         if (Number(row.version) !== expectedVersion) return null;
-        bucketsRead += 1;
+        // One bucket can span several 40-bind statements; it is still one read bucket.
+        bucketsRead.add(bucket);
         rowsRead += (res && res.meta && Number(res.meta.rows_read)) || 1;
         slice.forEach((item, i) => {
           const val = row[`v${i}`];
@@ -2068,7 +2072,7 @@ function createD1TermPostingsStore(env) {
         });
       }
       return {
-        rows, bucketsRead, bucketQueries: bucketsRead, rowsRead, postingBytes, slot,
+        rows, bucketsRead: bucketsRead.size, bucketQueries: groups.size, rowsRead, postingBytes, slot,
       };
     },
   };
@@ -8173,13 +8177,20 @@ async function loadLessonsFresh(env) {
  */
 async function fetchLessonsByIdsForSearch(env, ids) {
   const uniqueIds = [...new Set((Array.isArray(ids) ? ids : [])
-    .map((id) => String(id || "")).filter(Boolean))].slice(0, 40);
+    .map((id) => String(id || "")).filter(Boolean))].slice(0, 50);
   if (!uniqueIds.length) return { ok: true, rows: [] };
   try {
-    const rows = await fetchLessonsFromD1(env, {
-      ids: uniqueIds, limit: uniqueIds.length, rich: "public",
-    });
-    return { ok: true, rows: Array.isArray(rows) ? rows : [] };
+    const rows = [];
+    // Keep each statement inside D1's 100-bind limit (40 ids + LIMIT): HTTP ?q= can ask for up to
+    // 50 rows, so page by 40 instead of silently dropping ids 41..50 from the enrichment.
+    for (let start = 0; start < uniqueIds.length; start += 40) {
+      const chunk = uniqueIds.slice(start, start + 40);
+      const part = await fetchLessonsFromD1(env, {
+        ids: chunk, limit: chunk.length, rich: "public",
+      });
+      if (Array.isArray(part)) rows.push(...part);
+    }
+    return { ok: true, rows };
   } catch (error) {
     debugLog(env, 1, "top-k lesson enrich failed", { error: String((error && error.message) || error) });
     return { ok: false, rows: [] };
@@ -13009,6 +13020,62 @@ export default {
         // docs/search/index.html's `toLocalShape` needs no change.
         if (qSearch) {
           const limit = Math.min(Math.max(parseInt(qLimit, 10) || 20, 1), 50);
+          // Same two matchers the MCP tool uses, in the same order: the BM25 index when it is
+          // there, the naive matcher when it is not. `args.query`'s twin (`qSearch`) is the floor
+          // query for the same reason as on the MCP path — the alias expansion may add score, but
+          // the relevance floor keeps judging what the user typed.
+          const scoringQuery = scoringQueryFor(qSearch, env);
+          const statusNorm = qStatus ? qStatus.slice(0, 20).toLowerCase() : null;
+          const formatRows = (hits) => (Array.isArray(hits) ? hits : []).map(r => ({
+            id: r.id, title: r.title, domain: r.domain, status: r.status,
+            path: r.path, tags: lessonTags(r.tags),
+            // Compat names from the deleted FTS5 rows (`description` 400ch, `rank`), plus the
+            // union of both old paths' fields (#2121): the enriched record is where
+            // `evidence_level`/`fix`/`root_cause` live, and serving them here is what makes
+            // "the fix is deployed" and "the user sees it" the same statement again (#2080).
+            description: String(r.summary || r.problem || "").slice(0, 400),
+            problem: String(r.problem || r.description || r.summary || "").slice(0, 400),
+            fix: String(r.fix || r.solution || "").slice(0, 400),
+            root_cause: String(r.root_cause || "").slice(0, 400),
+            evidence_level: r.evidence_level || "",
+            updated: r.updated, created: r.created,
+            score: r.score,
+            rank: r.score,
+          }));
+          const respondSearch = (data, source) => {
+            // `?status=` narrowed the old SQL before `LIMIT`; it now narrows inside the
+            // ranker before the top-N slice (see the note there). No post-hoc filter here —
+            // one after the slice is what answered "no match" for lessons that exist.
+            // An empty result is an *answer*, not a failure (2026-09-29): a search box that shows "service
+            // error" because a query matched nothing teaches its user the wrong thing. The MCP tools call
+            // this `no_match` and point at intake; the HTTP surface says the same thing.
+            if (data.length === 0) {
+              return answerWith(jsonResponse({ query: qSearch, results: [], source, no_match: true,
+                                    hint: "No lesson matched. `misakanet_submit_intake` (MCP) accepts a gap report." },
+                                    200, { "Cache-Control": LESSONS_CACHE_CONTROL }));
+            }
+            return answerWith(jsonResponse({ query: qSearch, results: data, source },
+                                  200, { "Cache-Control": LESSONS_CACHE_CONTROL }));
+          };
+          if (termPostingsMode(env) === "on") {
+            // P0-1: the HTTP ?q= surface also takes the cold path in on mode — term postings plus
+            // one bounded D1 top-k read, never the whole corpus or the whole BM25 index. Any
+            // unavailability/failure falls through to the legacy block below, unchanged.
+            const detailed = await searchTermPostingsDetailed(env, {
+              query: scoringQuery, floorQuery: qSearch, domain: qDomain, top: limit,
+              statusFilter: statusNorm, lessonStatuses: null, lessons: null,
+            });
+            if (detailed) {
+              const ids = detailed.results.map((hit) => hit && (hit.id || hit.path)).filter(Boolean);
+              const topk = await fetchLessonsByIdsForSearch(env, ids);
+              if (topk.ok) {
+                return respondSearch(formatRows(enrichSearchHits(detailed.results, topk.rows)), "worker-bm25");
+              }
+              debugLog(env, 1, "HTTP term postings top-k enrich failed; falling back to legacy", { query: scoringQuery });
+            } else {
+              debugLog(env, 1, "HTTP term postings unavailable in on mode; falling back to legacy", { query: scoringQuery });
+            }
+          }
           let lessons;
           try {
             const outcome = await readLessonsWithinBudget(env);
@@ -13034,47 +13101,13 @@ export default {
               hint: "Full-text ?q= search requires the lesson index; no D1 binding, lesson cache or network is available in this environment.",
             });
           }
-          // Same two matchers the MCP tool uses, in the same order: the BM25 index when it is
-          // there, the naive matcher when it is not. `args.query`'s twin (`qSearch`) is the floor
-          // query for the same reason as on the MCP path — the alias expansion may add score, but
-          // the relevance floor keeps judging what the user typed.
-          const scoringQuery = scoringQueryFor(qSearch, env);
-          const statusNorm = qStatus ? qStatus.slice(0, 20).toLowerCase() : null;
           const index = await loadBM25Index(env);
           const hits = index
             ? searchLessonsBM25(index, scoringQuery, qDomain, limit, qSearch, statusNorm,
                 lessonStatusMap(lessons))
             : searchLessons(lessons, scoringQuery, qDomain, limit, qSearch, statusNorm);
           const source = index ? "worker-bm25" : "worker-search";
-          let data = enrichSearchHits(hits, lessons).map(r => ({
-            id: r.id, title: r.title, domain: r.domain, status: r.status,
-            path: r.path, tags: lessonTags(r.tags),
-            // Compat names from the deleted FTS5 rows (`description` 400ch, `rank`), plus the
-            // union of both old paths' fields (#2121): the enriched record is where
-            // `evidence_level`/`fix`/`root_cause` live, and serving them here is what makes
-            // "the fix is deployed" and "the user sees it" the same statement again (#2080).
-            description: String(r.summary || r.problem || "").slice(0, 400),
-            problem: String(r.problem || r.description || r.summary || "").slice(0, 400),
-            fix: String(r.fix || r.solution || "").slice(0, 400),
-            root_cause: String(r.root_cause || "").slice(0, 400),
-            evidence_level: r.evidence_level || "",
-            updated: r.updated, created: r.created,
-            score: r.score,
-            rank: r.score,
-          }));
-          // `?status=` narrowed the old SQL before `LIMIT`; it now narrows inside the
-          // ranker before the top-N slice (see the note there). No post-hoc filter here —
-          // one after the slice is what answered "no match" for lessons that exist.
-          // An empty result is an *answer*, not a failure (2026-09-29): a search box that shows "service
-          // error" because a query matched nothing teaches its user the wrong thing. The MCP tools call
-          // this `no_match` and point at intake; the HTTP surface says the same thing.
-          if (data.length === 0) {
-            return answerWith(jsonResponse({ query: qSearch, results: [], source, no_match: true,
-                                  hint: "No lesson matched. `misakanet_submit_intake` (MCP) accepts a gap report." },
-                                  200, { "Cache-Control": LESSONS_CACHE_CONTROL }));
-          }
-          return answerWith(jsonResponse({ query: qSearch, results: data, source },
-                                200, { "Cache-Control": LESSONS_CACHE_CONTROL }));
+          return respondSearch(formatRows(enrichSearchHits(hits, lessons)), source);
         }
 
         if (hasFilters && !d1Binding(env)) {
