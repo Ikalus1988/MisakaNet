@@ -32,6 +32,7 @@ import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { bm25Tokenize, buildBM25Index, cjkBigrams, encodeIndexForStorage, INDEX_TEXT_VERSION, matchTokens } from './register-proxy-sw.js';
 
@@ -125,7 +126,7 @@ test('the English index is byte-identical with and without the channel', () => {
     terms: index.terms,
     docs: index.docs,
   });
-  return import(scratchWorkerThatIgnoresCjk()).then((mod) => {
+  return import(pathToFileURL(scratchWorkerThatIgnoresCjk()).href).then((mod) => {
     const without = mod.buildBM25Index(CORPUS);
     assert.equal(english(without), english(INDEX),
       'the CJK channel moved the English posting list or avgDocLen — that is the dilution the design '

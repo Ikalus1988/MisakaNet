@@ -53,6 +53,7 @@ import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { testToken } from './_test-token.mjs';
 
@@ -112,7 +113,7 @@ async function sweep(threshold, scratch) {
   const file = path.join(scratch, `worker-${tag}.js`);
   writeFileSync(file, SOURCE.replace(ANCHOR[0], `const RELEVANCE_MIN_COVERAGE = ${threshold};`), 'utf8');
 
-  const mod = await import(file);
+  const mod = await import(pathToFileURL(file).href);
   const worker = mod.default;
   const store = new Map([
     [mod.BM25_INDEX_KEY, JSON.stringify(mod.buildBM25Index(CORPUS))],

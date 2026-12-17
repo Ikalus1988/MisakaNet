@@ -27,6 +27,7 @@ import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { testToken } from './_test-token.mjs';
 import { fuseRankings } from './register-proxy-sw.js';
@@ -124,7 +125,7 @@ async function search(worker, env, query, top = 3) {
 // The two builds: the real worker, and a copy whose `cjkBigrams` returns nothing (the pre-#2356 code
 // path). Both expose the same API, so a test can drive either one through the same handler.
 const withChannelModule = await import(WORKER.href);
-const withoutChannelModule = await import(scratchWorkerWithoutTheChannel());
+const withoutChannelModule = await import(pathToFileURL(scratchWorkerWithoutTheChannel()).href);
 const withChannel = withChannelModule.default;
 const withoutChannel = withoutChannelModule.default;
 

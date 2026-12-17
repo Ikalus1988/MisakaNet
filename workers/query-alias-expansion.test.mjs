@@ -291,7 +291,7 @@ test('an unseen English query still returns no_match (the floor is not filled by
 // production. These queries are compared value by value.
 function pythonExpansion(query) {
   const res = spawnSync('python3', [path.join(REPO, 'scripts', 'expand_query.py'), '--json', '-q', query],
-                        { cwd: REPO, encoding: 'utf8' });
+                        { cwd: REPO, encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
   if (res.error && res.error.code === 'ENOENT') return null;      // no interpreter here
   assert.equal(res.status, 0, res.stderr);
   return JSON.parse(res.stdout);
@@ -323,7 +323,7 @@ test('the JS and Python tokenizers agree on the alias tokenization', (t) => {
   const res = spawnSync('python3', ['-c',
     'import sys, json; sys.path.insert(0, "scripts"); import expand_query as e;'
     + 'print(json.dumps(e.tokenize(sys.argv[1]), ensure_ascii=False))', query],
-    { cwd: REPO, encoding: 'utf8' });
+    { cwd: REPO, encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
   if (res.error && res.error.code === 'ENOENT') {
     t.skip('python3 is not available in this environment — tokenizer parity not verified');
     return;

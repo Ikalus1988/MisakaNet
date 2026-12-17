@@ -95,16 +95,29 @@ def invalidate_docs_cache() -> None:
     """Drop the in-memory corpus so the next load re-reads the tree."""
     _DOCS_CACHE.clear()
 _L2_CONN = None
+_L2_CONN_PATH = None
 _CACHE_LOCK = threading.RLock()
 
 
 def _l2():
-    global _L2_CONN
+    global _L2_CONN, _L2_CONN_PATH
     with _CACHE_LOCK:
-        if _L2_CONN is None:
+        db_path = str(_CACHE_DB)
+        if _L2_CONN is None or _L2_CONN_PATH != db_path:
             _CACHE_DIR.mkdir(parents=True, exist_ok=True)
-            _L2_CONN = sqlite3.connect(str(_CACHE_DB), check_same_thread=False)
+            _L2_CONN = sqlite3.connect(db_path, check_same_thread=False)
+            _L2_CONN.row_factory = sqlite3.Row
+            _L2_CONN_PATH = db_path
+            # WAL keeps readers from blocking the writer; busy_timeout stops a concurrent index
+            # update from failing immediately with "database is locked" (Windows/multi-process).
             _L2_CONN.execute("PRAGMA journal_mode=WAL")
+            # The cache is a derived artifact; OFF avoids per-commit fsync spikes on Windows.
+            _L2_CONN.execute("PRAGMA synchronous=OFF")
+            _L2_CONN.execute("PRAGMA busy_timeout=5000")
+            _L2_CONN.execute("PRAGMA cache_size=-65536")
+            _L2_CONN.execute("PRAGMA mmap_size=268435456")
+            _L2_CONN.execute("PRAGMA temp_store=MEMORY")
+        _L2_CONN.execute("PRAGMA busy_timeout=5000")
         _L2_CONN.execute("""
             CREATE TABLE IF NOT EXISTS file_cache (
                 path TEXT PRIMARY KEY, mtime REAL, size INT,
@@ -139,6 +152,7 @@ class CachedDoc:
     language: str = ""
     mtime: float = 0.0
     is_lesson: bool = True
+    evidence_level: str = ""
 
     @property
     def is_draft(self) -> bool:
@@ -290,6 +304,8 @@ def _load_docs_cached_locked(directory: Path, is_lesson: bool = True) -> list[Ca
         doc.language = meta.get("language", "")
         raw_tags = meta.get("tags", "")
         doc.tags = raw_tags if isinstance(raw_tags, list) else []
+        ev = meta.get("evidence_level", "")
+        doc.evidence_level = str(ev) if ev else ""
         docs.append(doc)
         conn.execute(
             "INSERT OR REPLACE INTO file_cache "
@@ -1189,6 +1205,19 @@ __all__ = [
     "_expand_query",
     "_SYNONYM_MAP",
     "MisakaNetSearchEngine",
+    "LOCAL_FTS_SCHEMA_VERSION",
+    "LOCAL_FTS_MIN_EVIDENCE",
+    "local_fts_enabled",
+    "build_local_fts_index",
+    "ensure_local_fts_index",
+    "rebuild_local_fts_index",
+    "search_local_fts",
+    "local_fts_search",
+    "local_fts_query",
+    "local_fts_hook_search",
+    "build_hook_payload",
+    "LocalFTSIndex",
+    "_cjk_bigram_column",
 ]
 
 
@@ -1303,3 +1332,678 @@ class MisakaNetSearchEngine:
                 body = body[end + 4:]
         return " ".join(body.split())[:max_chars]
 
+
+# Incremental local SQLite FTS5 index + hook search.
+# Rollback: --no-fts or MISAKANET_NO_FTS=1 / MISAKANET_FTS=0 uses the old pure-Python path.
+
+LOCAL_FTS_SCHEMA_VERSION = "1"
+LOCAL_FTS_MIN_EVIDENCE = "E2"
+_LOCAL_FTS_READY_PATHS: set[str] = set()
+_CJK_RUN_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]+")
+
+
+def local_fts_enabled(no_fts: bool = False) -> bool:
+    if no_fts:
+        return False
+    for key in ("MISAKANET_NO_FTS", "MISAKANET_FTS_DISABLE"):
+        val = os.environ.get(key)
+        if val is not None and val.strip().lower() not in ("", "0", "false", "no", "off"):
+            return False
+    val = os.environ.get("MISAKANET_FTS")
+    if val is not None and val.strip().lower() in ("0", "false", "no", "off"):
+        return False
+    return _local_fts5_supported()
+
+
+def _local_fts5_supported() -> bool:
+    try:
+        conn = sqlite3.connect(":memory:")
+        conn.execute("CREATE VIRTUAL TABLE _fts_probe USING fts5(x, tokenize='unicode61')")
+        conn.close()
+        return True
+    except sqlite3.Error:
+        return False
+
+
+def _cjk_bigram_column(text: str) -> str:
+    runs = _CJK_RUN_RE.findall(text or "")
+    if not runs:
+        return ""
+    pieces = []
+    append = pieces.append
+    for run in runs:
+        if len(run) <= 2:
+            append(run)
+        else:
+            for i in range(len(run) - 1):
+                append(run[i:i + 2])
+    return " ".join(pieces)
+
+
+def _ensure_local_fts_schema(conn):
+    key = _L2_CONN_PATH or str(_CACHE_DB)
+    if key in _LOCAL_FTS_READY_PATHS:
+        return conn
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS local_fts_docs (
+            doc_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            path TEXT NOT NULL UNIQUE,
+            filename TEXT NOT NULL,
+            title TEXT,
+            domain TEXT,
+            status TEXT,
+            reference TEXT,
+            scope TEXT,
+            source TEXT,
+            tags TEXT,
+            language TEXT,
+            evidence_level TEXT,
+            has_verified INTEGER DEFAULT 0,
+            mtime REAL,
+            size INTEGER
+        )""")
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(local_fts_docs)")}
+    if "has_verified" not in cols:
+        conn.execute("ALTER TABLE local_fts_docs ADD COLUMN has_verified INTEGER DEFAULT 0")
+    conn.execute("""
+        CREATE VIRTUAL TABLE IF NOT EXISTS local_fts_fts USING fts5(
+            title,
+            body,
+            cjk,
+            tokenize='unicode61'
+        )""")
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS local_fts_meta (
+            key TEXT PRIMARY KEY,
+            value TEXT
+        )""")
+    conn.execute(
+        "INSERT OR REPLACE INTO local_fts_meta(key, value) VALUES ('schema_version', ?)",
+        (LOCAL_FTS_SCHEMA_VERSION,),
+    )
+    conn.commit()
+    _LOCAL_FTS_READY_PATHS.add(key)
+    return conn
+
+
+def _local_fts_fast_files(lessons_root: Path) -> list[Path]:
+    from misakanet.lesson_index import EXCLUDED_LESSON_FILES, _DIR_PRIORITY, discover_lesson_dirs
+
+    if not lessons_root.is_dir():
+        return []
+    seen = {}
+    dirs = sorted(discover_lesson_dirs(lessons_root),
+                  key=lambda d: (_DIR_PRIORITY.get(d.name, 2), d.name))
+    for directory in dirs:
+        for f in sorted(directory.rglob("*.md")):
+            if f.name.startswith(".") or f.name in EXCLUDED_LESSON_FILES:
+                continue
+            seen.setdefault(f.stem, f)
+    return list(seen.values())
+
+
+_LOCAL_FTS_REPO_PREFIX = str(REPO) + os.sep
+
+
+def _local_fts_path_key(f: Path) -> str:
+    text = str(f)
+    if text.startswith(_LOCAL_FTS_REPO_PREFIX):
+        return text[len(_LOCAL_FTS_REPO_PREFIX):].replace(os.sep, "/")
+    return f.as_posix()
+
+
+def _local_fts_filepath(path_key: str) -> Path:
+    p = Path(path_key)
+    return p if p.is_absolute() else (REPO / p)
+
+
+_LOCAL_FTS_META_KEYS = {
+    "title", "domain", "status", "reference", "scope", "source",
+    "language", "evidence_level",
+}
+
+
+def _local_fts_meta_from_content(content: str) -> dict:
+    """Fast frontmatter read for the fields the FTS table stores."""
+    if not content.startswith("---"):
+        return {}
+    nl = content.find("\n")
+    if nl == -1:
+        return {}
+    end = content.find("\n---", nl)
+    if end == -1:
+        return {}
+    head = content[nl + 1:end].strip()
+    if not head:
+        return {}
+    if head.startswith("{"):
+        try:
+            parsed = json.loads(head)
+            return parsed if isinstance(parsed, dict) else {}
+        except json.JSONDecodeError:
+            return {}
+    meta = {}
+    for line in head.split("\n"):
+        line = line.strip()
+        if ":" not in line:
+            continue
+        key, _, val = line.partition(":")
+        key = key.strip()
+        val = val.strip().strip('"').strip("'")
+        if key in _LOCAL_FTS_META_KEYS:
+            meta[key] = val
+        elif key == "tags":
+            if val.startswith("[") and val.endswith("]"):
+                try:
+                    meta[key] = json.loads(val.replace("'", '"'))
+                except json.JSONDecodeError:
+                    meta[key] = [v.strip().strip('"').strip("'") for v in val[1:-1].split(",")]
+            elif val:
+                meta[key] = [val]
+    return meta
+
+
+_LOCAL_FTS_NORMALIZE_EVIDENCE = None
+
+
+def _local_fts_payload(f: Path, path_key: str, st) -> dict:
+    global _LOCAL_FTS_NORMALIZE_EVIDENCE
+    if _LOCAL_FTS_NORMALIZE_EVIDENCE is None:
+        from misakanet.evidence import normalize_evidence_level
+        _LOCAL_FTS_NORMALIZE_EVIDENCE = normalize_evidence_level
+    normalize_evidence_level = _LOCAL_FTS_NORMALIZE_EVIDENCE
+    with open(f, encoding="utf-8", errors="replace") as fh:
+        content = fh.read()
+    meta = _local_fts_meta_from_content(content)
+    title = meta.get("title", f.stem)
+    domain = meta.get("domain", "")
+    if isinstance(domain, list):
+        domain = domain[0] if domain else ""
+    raw_tags = meta.get("tags", "")
+    tags = raw_tags if isinstance(raw_tags, list) else []
+    return {
+        "path": path_key,
+        "filename": f.name,
+        "title": str(title or f.stem),
+        "domain": str(domain or ""),
+        "status": str(meta.get("status", "") or ""),
+        "reference": str(meta.get("reference", "") or ""),
+        "scope": str(meta.get("scope", "") or ""),
+        "source": str(meta.get("source", "") or ""),
+        "tags": json.dumps(tags, ensure_ascii=False),
+        "language": str(meta.get("language", "") or ""),
+        "evidence_level": normalize_evidence_level(meta.get("evidence_level")),
+        "has_verified": int(("## Verif" in content) or ("## verif" in content)
+                            or ("##Verify" in content) or ("##verify" in content)),
+        "mtime": float(st.st_mtime),
+        "size": int(st.st_size),
+        "body": content,
+        "cjk": _cjk_bigram_column(f"{title}\n{content}"),
+    }
+
+
+def build_local_fts_index(lessons_dir=None, *, force: bool = False) -> dict:
+    global _LOCAL_FTS_GENERATION
+    lessons_dir = Path(lessons_dir) if lessons_dir is not None else LESSONS
+    t0 = time.perf_counter()
+    added = updated = removed = 0
+    with _CACHE_LOCK:
+        conn = _ensure_local_fts_schema(_l2())
+        existing = {
+            row[0]: (row[1], row[2], row[3])
+            for row in conn.execute("SELECT path, doc_id, mtime, size FROM local_fts_docs")
+        }
+        if force:
+            conn.execute("DELETE FROM local_fts_fts")
+            conn.execute("DELETE FROM local_fts_docs")
+            existing = {}
+        files = _local_fts_fast_files(lessons_dir)
+        current_paths = set()
+        new_rows = []
+        update_rows = []
+        update_ids = []
+        next_id = max((item[0] for item in existing.values()), default=0) + 1
+        for f in files:
+            try:
+                st = f.stat()
+            except OSError:
+                continue
+            key = _local_fts_path_key(f)
+            current_paths.add(key)
+            previous = existing.get(key)
+            if (not force and previous is not None
+                    and previous[1] == st.st_mtime and previous[2] == st.st_size):
+                continue
+            payload = _local_fts_payload(f, key, st)
+            if not payload["body"].strip():
+                current_paths.discard(key)
+                continue
+            if previous is not None:
+                doc_id = previous[0]
+                update_ids.append((doc_id,))
+                update_rows.append((
+                    payload["filename"], payload["title"], payload["domain"],
+                    payload["status"], payload["reference"], payload["scope"],
+                    payload["source"], payload["tags"], payload["language"],
+                    payload["evidence_level"], payload["has_verified"],
+                    payload["mtime"], payload["size"], doc_id,
+                ))
+                new_rows.append((doc_id, payload))
+                updated += 1
+            else:
+                doc_id = next_id
+                next_id += 1
+                new_rows.append((doc_id, payload))
+                added += 1
+        removed_ids = []
+        for path_key, (doc_id, _mtime, _size) in existing.items():
+            if path_key not in current_paths:
+                removed_ids.append((doc_id,))
+                removed += 1
+        if update_rows:
+            conn.executemany(
+                "UPDATE local_fts_docs SET filename=?, title=?, domain=?, status=?, "
+                "reference=?, scope=?, source=?, tags=?, language=?, evidence_level=?, "
+                "has_verified=?, mtime=?, size=? WHERE doc_id=?",
+                update_rows,
+            )
+        if update_ids:
+            conn.executemany("DELETE FROM local_fts_fts WHERE rowid=?", update_ids)
+        # Separate new inserts from updated FTS replacements.
+        update_set = {doc_id for doc_id, in update_ids}
+        insert_rows = []
+        for doc_id, payload in new_rows:
+            if doc_id in update_set:
+                continue
+            insert_rows.append((
+                doc_id, payload["path"], payload["filename"], payload["title"],
+                payload["domain"], payload["status"], payload["reference"], payload["scope"],
+                payload["source"], payload["tags"], payload["language"],
+                payload["evidence_level"], payload["has_verified"], payload["mtime"],
+                payload["size"],
+            ))
+        if insert_rows:
+            conn.executemany(
+                "INSERT INTO local_fts_docs(doc_id, path, filename, title, domain, status, "
+                "reference, scope, source, tags, language, evidence_level, has_verified, "
+                "mtime, size) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                insert_rows,
+            )
+        fts_rows = [(doc_id, p["title"], p["body"], p["cjk"]) for doc_id, p in new_rows]
+        if fts_rows:
+            conn.executemany(
+                "INSERT INTO local_fts_fts(rowid, title, body, cjk) VALUES (?,?,?,?)",
+                fts_rows,
+            )
+        if removed_ids:
+            conn.executemany("DELETE FROM local_fts_fts WHERE rowid=?", removed_ids)
+            conn.executemany("DELETE FROM local_fts_docs WHERE doc_id=?", removed_ids)
+        conn.commit()
+        total = conn.execute("SELECT COUNT(*) FROM local_fts_docs").fetchone()[0]
+    if added + updated + removed:
+        _LOCAL_FTS_GENERATION += 1
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    return {
+        "docs": int(total),
+        "added": added,
+        "updated": updated,
+        "removed": removed,
+        "changed": added + updated + removed,
+        "force": bool(force),
+        "schema_version": LOCAL_FTS_SCHEMA_VERSION,
+        "elapsed_ms": round(elapsed_ms, 3),
+        "db": str(_CACHE_DB),
+    }
+
+ensure_local_fts_index = build_local_fts_index
+rebuild_local_fts_index = lambda lessons_dir=None: build_local_fts_index(lessons_dir, force=True)
+
+
+def _local_fts_query_tokens(query: str):
+    tokens = []
+    seen = set()
+    pattern = r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]+|[^\W_]+"
+    for match in re.finditer(pattern, query or ""):
+        seg = match.group(0)
+        if _CJK_RUN_RE.fullmatch(seg):
+            if len(seg) <= 2:
+                candidates = [seg]
+            else:
+                candidates = [seg[i:i + 2] for i in range(len(seg) - 1)]
+        else:
+            candidates = [seg.lower().strip("_")]
+        for token in candidates:
+            if token and token not in seen:
+                seen.add(token)
+                tokens.append(token)
+    return tokens[:96]
+
+
+def _normalize_min_evidence(min_evidence):
+    from misakanet.evidence import EVIDENCE_LEVELS
+
+    if min_evidence is None or str(min_evidence).strip() == "":
+        return LOCAL_FTS_MIN_EVIDENCE
+    candidate = str(min_evidence).strip().upper()
+    return candidate if candidate in EVIDENCE_LEVELS else LOCAL_FTS_MIN_EVIDENCE
+
+
+def _local_fts_row_doc(row) -> CachedDoc:
+    tags = []
+    try:
+        parsed = json.loads(row["tags"] or "[]")
+        if isinstance(parsed, list):
+            tags = parsed
+    except (TypeError, ValueError):
+        pass
+    path = _local_fts_filepath(row["path"])
+    return CachedDoc(
+        filename=row["filename"] or path.name,
+        filepath=path,
+        content=row["body"] or "",
+        title=row["title"] or "",
+        domain=row["domain"] or "",
+        status=row["status"] or "",
+        reference=row["reference"] or "",
+        scope=row["scope"] or "",
+        source=row["source"] or "",
+        tags=tags,
+        language=row["language"] or "",
+        mtime=float(row["mtime"] or 0.0),
+        evidence_level=row["evidence_level"] or "E0",
+        is_lesson=True,
+    )
+
+
+_LOCAL_FTS_EXPAND_CACHE = {}
+_LOCAL_FTS_RESULT_CACHE = {}
+_LOCAL_FTS_GENERATION = 0
+
+
+def _local_fts_expand_query(query: str) -> str:
+    flag = os.environ.get("MISAKANET_QUERY_ALIASES")
+    key = (flag, query)
+    cache = _LOCAL_FTS_EXPAND_CACHE
+    if key in cache:
+        return cache[key]
+    value = _expand_query(query)
+    if len(cache) > 512:
+        cache.clear()
+    cache[key] = value
+    return value
+
+
+def _local_fts_is_core(path_text: str) -> bool:
+    parts = [p.lower() for p in path_text.replace("\\", "/").split("/")]
+    for i in range(len(parts) - 1):
+        if parts[i] == "lessons" and parts[i + 1] == "core":
+            return True
+    return False
+
+
+def _local_fts_meta_bonus(query: str, title: str, domain: str, status: str,
+                          reference: str, source: str) -> float:
+    bonus = 0.0
+    q = query.lower()
+    t = title.lower()
+    if domain and domain.lower() in q:
+        bonus += WEIGHT_DOMAIN_MATCH
+    if t == q:
+        bonus += WEIGHT_TITLE_EXACT
+    elif q in t or any(word in t for word in q.split()):
+        bonus += WEIGHT_TITLE_PARTIAL
+    bonus += WEIGHT_STATUS.get(status, 0.0)
+    if reference:
+        bonus += WEIGHT_HAS_REF
+    if source and source != "bootstrap":
+        bonus += 0.05
+    return min(bonus, MAX_METADATA)
+
+
+def search_local_fts(
+    query: str,
+    *,
+    domain=None,
+    min_evidence: str = LOCAL_FTS_MIN_EVIDENCE,
+    top: int = 10,
+    status=None,
+    language=None,
+    tags_filter=None,
+    auto_build: bool = True,
+) -> list[dict]:
+    from misakanet.evidence import EVIDENCE_LEVELS, describe, normalize_evidence_level
+
+    min_level = _normalize_min_evidence(min_evidence)
+    min_rank = EVIDENCE_LEVELS.index(min_level)
+    expanded = _local_fts_expand_query(query)
+    search_text = expanded or query
+    tokens = _local_fts_query_tokens(search_text)
+    if not tokens:
+        return []
+    quoted = ['"' + t.replace('"', '""') + '"' for t in tokens]
+    expr_and = " AND ".join(quoted)
+    expr_or = " OR ".join(quoted)
+
+    with _CACHE_LOCK:
+        conn = _ensure_local_fts_schema(_l2())
+        has_rows = conn.execute("SELECT 1 FROM local_fts_docs LIMIT 1").fetchone() is not None
+    if auto_build and not has_rows:
+        build_local_fts_index()
+
+    cache_key = (
+        _LOCAL_FTS_GENERATION, str(_CACHE_DB), query, domain, min_level, int(top),
+        status, language, tuple(tags_filter or ()), bool(auto_build),
+    )
+    cached = _LOCAL_FTS_RESULT_CACHE.get(cache_key)
+    if cached is not None:
+        return [{**item, "tags": list(item.get("tags") or [])} for item in cached]
+
+    sql = """
+        SELECT d.doc_id, d.path, d.filename, d.title, d.domain, d.status, d.reference,
+               d.scope, d.source, d.tags, d.language, d.evidence_level, d.has_verified,
+               d.mtime, d.size, bm25(local_fts_fts, 3.0, 1.0, 2.0) AS rank_value
+          FROM local_fts_fts
+          JOIN local_fts_docs d ON d.doc_id = local_fts_fts.rowid
+         WHERE local_fts_fts MATCH ?
+    """
+    filters = ""
+    filter_params = []
+    if domain:
+        filters += " AND d.domain = ? COLLATE NOCASE"
+        filter_params.append(domain.lower())
+    if status:
+        filters += " AND lower(d.status) = ?"
+        filter_params.append(status.lower())
+    if language:
+        filters += " AND lower(d.language) = ?"
+        filter_params.append(language.lower())
+    candidate_limit = max(int(top) * 5, 25)
+    tail = filters + " ORDER BY rank_value ASC LIMIT ?"
+    with _CACHE_LOCK:
+        conn = _ensure_local_fts_schema(_l2())
+        try:
+            rows = conn.execute(sql + tail, [expr_and] + filter_params + [candidate_limit]).fetchall()
+            if len(rows) < max(int(top), 1) and len(tokens) > 1:
+                rows = conn.execute(sql + tail, [expr_or] + filter_params + [candidate_limit]).fetchall()
+        except sqlite3.OperationalError:
+            return []
+    if tags_filter:
+        wanted = [str(t).lower() for t in tags_filter]
+        filtered = []
+        for row in rows:
+            try:
+                row_tags = {str(t).lower() for t in json.loads(row["tags"] or "[]")}
+            except (TypeError, ValueError):
+                row_tags = set()
+            if all(tag in row_tags for tag in wanted):
+                filtered.append(row)
+        rows = filtered
+
+    if not rows:
+        return []
+    raw_scores = []
+    for row in rows:
+        rv = row["rank_value"]
+        raw_scores.append(-float(rv) if rv is not None else 0.0)
+    normalized = _normalize(raw_scores)
+    from scripts.search_config import get_cached_config
+    cfg = get_cached_config()
+    import datetime
+    now_ts = datetime.datetime.now().timestamp()
+    scored = []
+    for i, row in enumerate(rows):
+        title = row["title"] or ""
+        domain_val = row["domain"] or ""
+        status_val = row["status"] or ""
+        reference_val = row["reference"] or ""
+        source_val = row["source"] or ""
+        metadata_bonus = _local_fts_meta_bonus(
+            query, title, domain_val, status_val, reference_val, source_val)
+        boost = 0.0
+        if _local_fts_is_core(row["path"] or ""):
+            boost += BOOST_CORE
+        if row["has_verified"]:
+            boost += BOOST_VERIFIED
+        mtime_val = float(row["mtime"] or 0.0)
+        if mtime_val and ((now_ts - mtime_val) / 86400) <= BOOST_RECENT_DAYS:
+            boost += BOOST_RECENT
+        if status_val == "draft":
+            boost += BOOST_DRAFT
+        baseline = 0.0 if status_val == "draft" else 0.1
+        composite = (cfg.bm25_weight * normalized[i]
+                     + cfg.metadata_weight * metadata_bonus
+                     + cfg.baseline_weight * baseline
+                     + boost)
+        scored.append((composite, row, raw_scores[i]))
+    scored.sort(key=lambda item: -item[0])
+    top_items = scored[:max(int(top), 0)]
+    body_by_id = {}
+    if top_items:
+        doc_ids = [item[1]["doc_id"] for item in top_items]
+        marks = ",".join("?" for _ in doc_ids)
+        with _CACHE_LOCK:
+            conn = _ensure_local_fts_schema(_l2())
+            for body_row in conn.execute(
+                    f"SELECT rowid, body FROM local_fts_fts WHERE rowid IN ({marks})", doc_ids):
+                body_by_id[body_row[0]] = body_row[1] or ""
+
+    results = []
+    for composite, row, raw_fts in top_items:
+        level = normalize_evidence_level(row["evidence_level"] or "E0")
+        rank = EVIDENCE_LEVELS.index(level)
+        meets = rank >= min_rank
+        auto_apply = bool(meets and level in ("E2", "E3", "E4"))
+        info = describe(level)
+        path_text = row["path"] or ""
+        try:
+            rel_path = _local_fts_filepath(path_text).relative_to(REPO).as_posix()
+        except ValueError:
+            rel_path = _local_fts_filepath(path_text).as_posix()
+        try:
+            tags = json.loads(row["tags"] or "[]")
+            if not isinstance(tags, list):
+                tags = []
+        except (TypeError, ValueError):
+            tags = []
+        results.append({
+            "id": Path(rel_path).stem,
+            "title": row["title"] or "",
+            "path": rel_path,
+            "domain": row["domain"] or "",
+            "status": row["status"] or "",
+            "tags": tags,
+            "evidence_level": level,
+            "evidence_label": info["label"],
+            "evidence_how": info["how_to_achieve"],
+            "evidence_weight": info["weight"],
+            "min_evidence": min_level,
+            "meets_min_evidence": meets,
+            "auto_apply": auto_apply,
+            "score": round(float(composite), 6),
+            "fts_score": round(float(raw_fts), 6),
+            "preview": _get_preview(body_by_id.get(row["doc_id"], ""), max_chars=240),
+        })
+    if len(_LOCAL_FTS_RESULT_CACHE) > 512:
+        _LOCAL_FTS_RESULT_CACHE.clear()
+    _LOCAL_FTS_RESULT_CACHE[cache_key] = results
+    return results
+
+local_fts_search = search_local_fts
+local_fts_query = search_local_fts
+
+
+def build_hook_payload(
+    query: str,
+    results: list[dict],
+    *,
+    domain=None,
+    min_evidence: str = LOCAL_FTS_MIN_EVIDENCE,
+    backend: str = "local-fts5",
+    elapsed_ms=None,
+) -> dict:
+    from misakanet.evidence import EVIDENCE_LEVELS, EVIDENCE_SEMANTICS
+
+    min_level = _normalize_min_evidence(min_evidence)
+    scale = {}
+    for level in EVIDENCE_LEVELS:
+        label, how, weight = EVIDENCE_SEMANTICS[level]
+        scale[level] = {"label": label, "how_to_achieve": how, "weight": weight}
+    payload = {
+        "query": query,
+        "domain": domain,
+        "min_evidence": min_level,
+        "backend": backend,
+        "count": len(results),
+        "results": results,
+        "auto_apply_allowed": any(bool(r.get("auto_apply")) for r in results),
+        "evidence_levels": scale,
+        "evidence_scale": scale,
+        "guardrail": {
+            "low_evidence_auto_apply": False,
+            "min_evidence_for_auto_apply": min_level,
+            "note": "E0/E1 never auto-apply; results below min_evidence stay visible but auto_apply:false",
+        },
+    }
+    if elapsed_ms is not None:
+        payload["elapsed_ms"] = round(float(elapsed_ms), 3)
+    return payload
+
+
+def local_fts_hook_search(
+    query: str,
+    *,
+    domain=None,
+    min_evidence: str = LOCAL_FTS_MIN_EVIDENCE,
+    top: int = 10,
+    status=None,
+    language=None,
+    tags_filter=None,
+    sync: bool = True,
+    display_query=None,
+) -> dict:
+    t0 = time.perf_counter()
+    if sync:
+        build_local_fts_index()
+    results = search_local_fts(
+        query, domain=domain, min_evidence=min_evidence, top=top,
+        status=status, language=language, tags_filter=tags_filter,
+    )
+    return build_hook_payload(
+        display_query if display_query is not None else query,
+        results, domain=domain, min_evidence=min_evidence,
+        elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+
+
+class LocalFTSIndex:
+    def __init__(self, lessons_dir=None):
+        self.lessons_dir = Path(lessons_dir) if lessons_dir is not None else LESSONS
+
+    def refresh(self, *, force: bool = False) -> dict:
+        return build_local_fts_index(self.lessons_dir, force=force)
+
+    def search(self, query: str, **kwargs) -> list[dict]:
+        return search_local_fts(query, **kwargs)
+
+    def hook(self, query: str, **kwargs) -> dict:
+        return local_fts_hook_search(query, **kwargs)
