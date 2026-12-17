@@ -8629,7 +8629,11 @@ function faqHitFromRow(row, score, fullDetail) {
 function matchAnsweredQuestions(rows, query, detail = "compact", top = 3, domain = null) {
   const tokens = matchTokens(query);
   if (!tokens.length) return [];
+  // Same bar as the lesson search: one overlapping word is not a match. A single
+  // shared token ("code", "error") used to pull any FAQ in — "docker exit code 137"
+  // returned faq-issue-1364 for that reason (2026-09-12).
   const requiredOverlap = Math.min(2, tokens.length);
+  const fullDetail = detail === "full";
   const scored = [];
   for (const row of rows) {
     const rowDomain = (row.domain || "faq").toLowerCase();
@@ -8637,10 +8641,38 @@ function matchAnsweredQuestions(rows, query, detail = "compact", top = 3, domain
     const hayTokens = new Set(matchTokens(`${row.problem || ""} ${row.answer || ""}`));
     let overlap = 0;
     for (const t of tokens) if (hayTokens.has(t)) overlap += 1;
-    if (overlap >= requiredOverlap) scored.push({ row, score: overlap / tokens.length });
+    if (overlap >= requiredOverlap) {
+      const answer = String(row.answer || "");
+      scored.push({
+        row,
+        score: overlap / tokens.length,
+        desc: answer.replace(/\s+/g, " ").trim().slice(0, 300),
+        answerShown: fullDetail ? answer : `${answer.slice(0, 800)}${answer.length > 800 ? "\n… (full answer: see issue_url or re-run with detail='full')" : ""}`,
+      });
+    }
   }
   scored.sort((a, b) => b.score - a.score || (b.row.answered_at || "").localeCompare(a.row.answered_at || ""));
-  return scored.slice(0, top).map(({ row, score }) => faqHitFromRow(row, score, detail === "full"));
+  return scored.slice(0, top).map(({ row, score, desc, answerShown }) => ({
+    // A digest answer has no per-question issue, so it is named by the id the reporter holds —
+    // `faq-q-<dedup8>` — and never by its week's container number (N questions share that number,
+    // and two hits with one id is a defect the caller cannot work around).
+    id: row.issue_number == null ? `faq-q-${row.dedup_hash || ""}` : `faq-issue-${row.issue_number}`,
+    title: String(row.problem || (row.issue_number == null
+      ? `FAQ q-${row.dedup_hash || ""}`
+      : `FAQ #${row.issue_number}`)).slice(0, 120),
+    domain: row.domain || "faq",
+    tags: ["faq"],
+    path: row.issue_url || "",
+    description: desc,
+    // FAQ scores are a 0..1 token-overlap ratio, while lesson scores are BM25
+    // scores in a much smaller range. Scaling by 100 made an FAQ (40-60) outrank
+    // every lesson on a client that sorts by score; the 80-sample audit measured
+    // exactly that. Keep FAQ visible but in the lesson band: 0..20.
+    score: Math.round(score * 20),
+    type: "faq",
+    answer: answerShown,
+    issue_url: row.issue_url || "",
+  }));
 }
 
 function buildAnsweredQuestionsIndex(rows) {
