@@ -1,35 +1,42 @@
 {
-  "generated_at": "2026-12-17T17:58:57.302177+00:00",
+  "generated_at": "2026-12-17T22:15:54.099823+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "perf(dataset): set immutable cache metadata for published R2 objects",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6794",
-      "timestamp": "2026-12-17T17:53:50Z",
+      "title": "fix(search): close residual local-fts cache and board URL gaps",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6804",
+      "timestamp": "2026-12-17T22:10:17Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "fix(dataset): keep r2.dev managed domain disabled",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6792",
-      "timestamp": "2026-12-17T17:19:41Z",
+      "title": "fix(worker): harden term-postings slots, status mapping and search top bounds",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6803",
+      "timestamp": "2026-12-17T21:19:08Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "perf(worker): cache and parallelize lesson coverage; drop duplicate HSTS header",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6790",
-      "timestamp": "2026-12-17T16:51:35Z",
+      "title": "fix(worker): align hosted evidence labels and bound question board reads",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6802",
+      "timestamp": "2026-12-17T20:41:58Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "fix(search): atomic term-postings publish and term-only on path (#6768)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6789",
-      "timestamp": "2026-12-17T16:36:51Z",
+      "title": "fix(search): harden local FTS quality and CLI hook contract",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6800",
+      "timestamp": "2026-12-17T20:28:46Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "fix(search): close remaining term-postings P0 gaps on HTTP cold path and D1 reads (#6768)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6801",
+      "timestamp": "2026-12-17T20:05:29Z",
       "source": "github"
     },
     {
@@ -122,13 +129,6 @@
         "keep"
       ],
       "timestamp": "2026-08-23T14:53:19Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "test(setup): cover offline --verify states and refresh repo state",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6791",
-      "timestamp": "2026-12-17T17:00:01Z",
       "source": "github"
     }
   ]
