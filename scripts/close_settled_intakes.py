@@ -619,6 +619,16 @@ def label_age(number: int, *, label: str, reader=None) -> float | None:
     return (_now() - applied).total_seconds() / 86400
 
 
+def _login_of(obj: dict | None) -> str:
+    """The login on an issue/comment `user` object, or an empty string when absent."""
+    if not isinstance(obj, dict):
+        return ""
+    user = obj.get("user")
+    if isinstance(user, dict):
+        return str(user.get("login") or "").strip()
+    return str(user or "").strip()
+
+
 def touched_since(issue: dict, applied: datetime, *, reader=None) -> bool | None:
     """Did a **person reply** after the label went on? True / False / None (read failed).
 
@@ -643,18 +653,28 @@ def touched_since(issue: dict, applied: datetime, *, reader=None) -> bool | None
     closure is visible and reversible, while a clock that never fires is neither. A non-bot comment
     after the label is the signal that the reporter actually answered. `None` (a failed thread read)
     is **not** "untouched".
+
+    A privileged association (`OWNER` / `MEMBER` / `COLLABORATOR`) is normally a maintainer-side
+    comment — asking for the missing root cause does not mean the reporter answered. The exception
+    is the issue's own author: MCP intake is filed by `Ikalus1988` (`OWNER`), and their
+    supplementary reply on their own intake is exactly the reporter answering, so it counts.
+    Comparing the comment login to the issue author's login keeps both sides: owner-authored intake
+    replies are touched, while a maintainer answering someone else's question is still ignored here.
     """
     comments = (_thread_comments if reader is None else reader)(int(issue["number"]))
     if comments is None:
         return None
+    issue_author = _login_of(issue).casefold()
     for row in comments:
-        if _is_bot((row.get("user") or {}).get("login")):
+        login = _login_of(row)
+        if _is_bot(login):
             continue
         body = str(row.get("body") or "")
         if any(marker in body for marker in ASK_MARKERS):
             continue
         if str(row.get("author_association") or "").upper() in PRIVILEGED_ASSOCIATIONS:
-            continue
+            if not issue_author or login.casefold() != issue_author:
+                continue
         when = _parse(row.get("created_at"))
         if when is None:
             return None
