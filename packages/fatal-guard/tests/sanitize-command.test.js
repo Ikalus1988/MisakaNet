@@ -28,6 +28,21 @@ test('shell metacharacters are rejected', () => {
   assert.equal(sanitizeCommand('a`b`'), null);
 });
 
+test('NUL and Windows ComSpec metacharacters are rejected', () => {
+  // NUL cannot survive a native command line.
+  assert.equal(sanitizeCommand('logger\0evil'), null);
+  // cmd.exe expands %VAR% and treats ^ as an escape even inside the
+  // ComSpec wrapper that routes .cmd/.bat files.
+  assert.equal(sanitizeCommand('C:\\Users\\test\\100%.cmd'), null);
+  assert.equal(sanitizeCommand('%COMSPEC% /c evil'), null);
+  assert.equal(sanitizeCommand('C:\\Users\\test\\handler^&calc.cmd'), null);
+  assert.equal(sanitizeCommand('a^b'), null);
+  const spec = buildSpawnSpec('C:\\Users\\test\\100%.cmd', ['arg']);
+  assert.equal(spec.rejected, true);
+  assert.equal(spec.command, '');
+  assert.deepEqual(spec.args, []);
+});
+
 test('shell interpreters with arguments are rejected', () => {
   // `cmd /c evil`, `sh -c evil` etc. would execute arbitrary commands even
   // with no metacharacters — they must be refused.
