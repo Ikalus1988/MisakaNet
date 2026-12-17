@@ -111,8 +111,9 @@ def _l2():
             # WAL keeps readers from blocking the writer; busy_timeout stops a concurrent index
             # update from failing immediately with "database is locked" (Windows/multi-process).
             _L2_CONN.execute("PRAGMA journal_mode=WAL")
-            # The cache is a derived artifact; OFF avoids per-commit fsync spikes on Windows.
-            _L2_CONN.execute("PRAGMA synchronous=OFF")
+            # Keep synchronous at NORMAL: WAL stays crash-safe for readers while avoiding the
+            # unsafe MEMORY/OFF combination during concurrent index builds.
+            _L2_CONN.execute("PRAGMA synchronous=NORMAL")
             _L2_CONN.execute("PRAGMA busy_timeout=5000")
             _L2_CONN.execute("PRAGMA cache_size=-65536")
             _L2_CONN.execute("PRAGMA mmap_size=268435456")
@@ -122,7 +123,8 @@ def _l2():
             CREATE TABLE IF NOT EXISTS file_cache (
                 path TEXT PRIMARY KEY, mtime REAL, size INT,
                 title TEXT, domain TEXT, status TEXT,
-                reference TEXT, scope TEXT, source TEXT, tags TEXT, language TEXT
+                reference TEXT, scope TEXT, source TEXT, tags TEXT, language TEXT,
+                evidence_level TEXT
             )""")
         # Migration: add `language` if upgrading from an older schema.
         #
@@ -133,6 +135,8 @@ def _l2():
         columns = {row[1] for row in _L2_CONN.execute("PRAGMA table_info(file_cache)").fetchall()}
         if "language" not in columns:
             _L2_CONN.execute("ALTER TABLE file_cache ADD COLUMN language TEXT")
+        if "evidence_level" not in columns:
+            _L2_CONN.execute("ALTER TABLE file_cache ADD COLUMN evidence_level TEXT")
         _L2_CONN.commit()
     return _L2_CONN
 
@@ -335,11 +339,14 @@ def _load_docs_cached_locked(directory: Path, is_lesson: bool = True) -> list[Ca
         cached = known.get(rel)
         if cached and cached[0] == st.st_mtime and cached[1] == st.st_size:
             row = conn.execute(
-                "SELECT title,domain,status,reference,scope,source,tags,language "
+                "SELECT title,domain,status,reference,scope,source,tags,language,evidence_level "
                 "FROM file_cache WHERE path=?",
                 (rel,),
             ).fetchone()
-            if row:
+            # Rows migrated from the schema before `evidence_level` have NULL there; force a
+            # re-read instead of servicing the hook path with an empty field (which normalized
+            # to E0 on every second `--no-fts` lookup).
+            if row and row[8] is not None:
                 tags = json.loads(row[6]) if row[6] else []
                 doc = CachedDoc(
                     filename=f.name,
@@ -355,6 +362,7 @@ def _load_docs_cached_locked(directory: Path, is_lesson: bool = True) -> list[Ca
                     source=row[5] or "",
                     tags=tags,
                     language=row[7] or "",
+                    evidence_level=row[8] or "",
                 )
                 doc.content = f.read_text(encoding="utf-8", errors="replace")
                 docs.append(doc)
@@ -385,8 +393,8 @@ def _load_docs_cached_locked(directory: Path, is_lesson: bool = True) -> list[Ca
         docs.append(doc)
         conn.execute(
             "INSERT OR REPLACE INTO file_cache "
-            "(path,mtime,size,title,domain,status,reference,scope,source,tags,language) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            "(path,mtime,size,title,domain,status,reference,scope,source,tags,language,evidence_level) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 rel,
                 st.st_mtime,
@@ -399,6 +407,7 @@ def _load_docs_cached_locked(directory: Path, is_lesson: bool = True) -> list[Ca
                 doc.source,
                 json.dumps(doc.tags, ensure_ascii=False),
                 doc.language,
+                doc.evidence_level,
             ),
         )
         changed += 1
@@ -1414,6 +1423,11 @@ class MisakaNetSearchEngine:
 
 LOCAL_FTS_SCHEMA_VERSION = "1"
 LOCAL_FTS_MIN_EVIDENCE = "E2"
+_LOCAL_FTS_INACTIVE_STATUSES = ("draft", "stale", "superseded")
+# Same intent as the Worker's relevance floor (workers/register-proxy-sw.js): a query with an
+# unknown or mostly-unmatched term must not pass just because it hit one common word. Coverage is
+# IDF-weighted over the query's own tokens so rare/unknown words carry more weight.
+_LOCAL_FTS_RELEVANCE_MIN_COVERAGE = 0.55
 _LOCAL_FTS_READY_PATHS: set[str] = set()
 _CJK_RUN_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]+")
 
@@ -1655,11 +1669,6 @@ def build_local_fts_index(lessons_dir=None, *, force: bool = False) -> dict:
             row[0]: (row[1], row[2], row[3])
             for row in conn.execute("SELECT path, doc_id, mtime, size FROM local_fts_docs")
         }
-        bulk_journal = existing == {}
-        if bulk_journal:
-            # Initial bulk fill: keep the journal in memory and switch back to WAL before
-            # returning; WAL+busy_timeout is the steady-state mode checked by callers.
-            conn.execute("PRAGMA journal_mode=MEMORY")
         if force:
             conn.execute("DELETE FROM local_fts_fts")
             conn.execute("DELETE FROM local_fts_docs")
@@ -1746,8 +1755,6 @@ def build_local_fts_index(lessons_dir=None, *, force: bool = False) -> dict:
             conn.executemany("DELETE FROM local_fts_fts WHERE rowid=?", removed_ids)
             conn.executemany("DELETE FROM local_fts_docs WHERE doc_id=?", removed_ids)
         conn.commit()
-        if bulk_journal:
-            conn.execute("PRAGMA journal_mode=WAL")
         total = conn.execute("SELECT COUNT(*) FROM local_fts_docs").fetchone()[0]
     if added + updated + removed:
         _LOCAL_FTS_GENERATION += 1
@@ -1923,6 +1930,10 @@ def search_local_fts(
     if status:
         filters += " AND lower(d.status) = ?"
         filter_params.append(status.lower())
+    else:
+        # Mirror `_rank_docs`: draft/stale/superseded lessons are not visible by default. An
+        # explicit --status draft can still inspect them, but they never become auto_apply.
+        filters += " AND lower(coalesce(d.status, '')) NOT IN ('draft','stale','superseded')"
     if language:
         filters += " AND lower(d.language) = ?"
         filter_params.append(language.lower())
@@ -1932,8 +1943,56 @@ def search_local_fts(
         conn = _ensure_local_fts_schema(_l2())
         try:
             rows = conn.execute(sql + tail, [expr_and] + filter_params + [candidate_limit]).fetchall()
+            or_fallback_ids = set()
             if len(rows) < max(int(top), 1) and len(tokens) > 1:
-                rows = conn.execute(sql + tail, [expr_or] + filter_params + [candidate_limit]).fetchall()
+                # Supplement the AND hits with OR hits, never replace them. OR-only rows can keep
+                # their visible score but must never claim auto_apply:true.
+                seen_ids = {row["doc_id"] for row in rows}
+                extra = [row for row in conn.execute(
+                    sql + tail, [expr_or] + filter_params + [candidate_limit]
+                ).fetchall() if row["doc_id"] not in seen_ids]
+                or_fallback_ids = {row["doc_id"] for row in extra}
+                rows = list(rows) + extra
+
+            # Relevance floor over the query the user typed (not alias-expanded tokens). Unknown
+            # tokens count as maximally rare, so matching one common word cannot pass a multi-term
+            # query; OR-only hits below the floor are dropped instead of becoming confident hits.
+            # A CJK query is the exception: its raw bigrams are not the tokens the alias table
+            # translates, so judge the expanded (matched) tokens instead.
+            original_tokens = _local_fts_query_tokens(query)
+            has_cjk = bool(_CJK_RUN_RE.search(query or ""))
+            floor_tokens = list(dict.fromkeys(
+                tokens if has_cjk else (original_tokens or tokens)
+            ))
+            floor_total = 0.0
+            floor_idf = {}
+            floor_matches = {}
+            if floor_tokens:
+                doc_count = conn.execute("SELECT COUNT(*) FROM local_fts_docs").fetchone()[0] or 1
+                corpus_n = max(int(doc_count), 20)
+                for token in floor_tokens:
+                    fts_q = '"' + token.replace('"', '""') + '"'
+                    matched_ids = {
+                        row[0] for row in conn.execute(
+                            "SELECT rowid FROM local_fts_fts WHERE local_fts_fts MATCH ?", [fts_q]
+                        ).fetchall()
+                    }
+                    df = len(matched_ids)
+                    idf = (math.log((corpus_n + 0.5) / (df + 0.5) + 1.0) if df
+                           else math.log((corpus_n + 0.5) / 0.5 + 1.0))
+                    floor_matches[token] = matched_ids
+                    floor_idf[token] = idf
+                    floor_total += idf
+            if floor_tokens and floor_total > 0:
+                kept = []
+                for row in rows:
+                    matched_idf = sum(
+                        floor_idf[token] for token in floor_tokens
+                        if row["doc_id"] in floor_matches[token]
+                    )
+                    if matched_idf / floor_total >= _LOCAL_FTS_RELEVANCE_MIN_COVERAGE:
+                        kept.append(row)
+                rows = kept
         except sqlite3.OperationalError:
             return []
     if tags_filter:
@@ -2001,7 +2060,12 @@ def search_local_fts(
         level = normalize_evidence_level(row["evidence_level"] or "E0")
         rank = EVIDENCE_LEVELS.index(level)
         meets = rank >= min_rank
-        auto_apply = bool(meets and level in ("E2", "E3", "E4"))
+        status_val = str(row["status"] or "").lower()
+        auto_apply = bool(
+            meets and level in ("E2", "E3", "E4")
+            and status_val not in _LOCAL_FTS_INACTIVE_STATUSES
+            and row["doc_id"] not in or_fallback_ids
+        )
         info = describe(level)
         path_text = row["path"] or ""
         try:

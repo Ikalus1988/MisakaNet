@@ -7,6 +7,8 @@ switch (--no-fts / MISAKANET_NO_FTS).
 from __future__ import annotations
 
 import json
+import os
+import sqlite3
 import statistics
 import subprocess
 import sys
@@ -48,7 +50,8 @@ def isolated_fts_cache(tmp_path, monkeypatch):
 
 
 def _write_lesson(path: Path, title: str, domain: str, body: str,
-                  evidence_level: str = "E2", tags=None, tags_style: str = "inline") -> None:
+                  evidence_level: str = "E2", tags=None, tags_style: str = "inline",
+                  status: str = "published") -> None:
     tags_line = ""
     if tags:
         if tags_style == "multiline":
@@ -62,7 +65,7 @@ def _write_lesson(path: Path, title: str, domain: str, body: str,
         "---\n"
         f"title: {json.dumps(title, ensure_ascii=False)}\n"
         f"domain: {domain}\n"
-        f"status: published\n"
+        f"status: {status}\n"
         f"evidence_level: {evidence_level}\n"
         f"{tags_line}"
         "---\n\n"
@@ -384,6 +387,163 @@ def test_top5_recall_does_not_regress_against_old_local_bm25():
             f"recall regressed for {query!r}: old={old_top}, new={new_top}, expected={expected}"
         )
     assert new_hits == old_hits and new_hits > 0, (old_hits, new_hits)
+
+
+def test_search_local_fts_excludes_inactive_statuses_and_never_auto_applies(tmp_path):
+    lessons_dir = tmp_path / "lessons"
+    token = "zebrastatus"
+    _write_lesson(lessons_dir / "contrib" / "published.md", "Status published", "ops",
+                  f"{token} fix published", evidence_level="E3", status="published")
+    _write_lesson(lessons_dir / "contrib" / "draft.md", "Status draft", "ops",
+                  f"{token} fix draft", evidence_level="E3", status="draft")
+    _write_lesson(lessons_dir / "contrib" / "stale.md", "Status stale", "ops",
+                  f"{token} fix stale", evidence_level="E3", status="stale")
+    _write_lesson(lessons_dir / "contrib" / "superseded.md", "Status superseded", "ops",
+                  f"{token} fix superseded", evidence_level="E3", status="superseded")
+    engine.build_local_fts_index(lessons_dir)
+
+    visible = engine.search_local_fts(token, min_evidence="E2", top=10)
+    assert [r["path"].rsplit("/", 1)[-1] for r in visible] == ["published.md"], visible
+    assert visible[0]["auto_apply"] is True, visible[0]
+
+    # An explicit --status can still inspect an inactive lesson, but never auto-applies it.
+    for status in ("draft", "stale", "superseded"):
+        rows = engine.search_local_fts(token, min_evidence="E2", top=10, status=status)
+        assert len(rows) == 1, (status, rows)
+        assert rows[0]["path"].endswith(f"/{status}.md"), rows[0]
+        assert rows[0]["meets_min_evidence"] is True, rows[0]
+        assert rows[0]["auto_apply"] is False, rows[0]
+
+
+def test_search_local_fts_relevance_floor_and_or_fallback_never_auto_apply(tmp_path):
+    lessons_dir = tmp_path / "lessons"
+    _write_lesson(lessons_dir / "contrib" / "both.md", "Both words", "ops",
+                  "alphaword betaword gammaword timeout fix", evidence_level="E3")
+    _write_lesson(lessons_dir / "contrib" / "partial.md", "Partial words", "ops",
+                  "alphaword betaword timeout fix", evidence_level="E3")
+    _write_lesson(lessons_dir / "contrib" / "noise.md", "Only timeout", "ops",
+                  "timeout retry fix", evidence_level="E3")
+    engine.build_local_fts_index(lessons_dir)
+
+    # AND hit (all query terms) keeps auto_apply; the OR supplement is visible but never auto-applies.
+    rows = engine.search_local_fts("alphaword betaword gammaword", min_evidence="E2", top=10)
+    by_name = {r["path"].rsplit("/", 1)[-1]: r for r in rows}
+    assert "both.md" in by_name, rows
+    assert by_name["both.md"]["auto_apply"] is True, by_name["both.md"]
+    if "partial.md" in by_name:
+        assert by_name["partial.md"]["auto_apply"] is False, by_name["partial.md"]
+    assert "noise.md" not in by_name, rows
+
+    # An unknown word plus a common word must not pass the relevance floor just because "timeout"
+    # matched: the unknown term carries max IDF, so coverage is below the floor -> no results.
+    noise = engine.search_local_fts("timeout zzznonsenseword", min_evidence="E2", top=10)
+    assert noise == [], noise
+
+
+def test_local_fts_build_keeps_wal_and_never_uses_memory_or_synchronous_off():
+    conn = engine._l2()
+    statements = []
+    conn.set_trace_callback(statements.append)
+    try:
+        engine.build_local_fts_index()
+    finally:
+        conn.set_trace_callback(None)
+    joined = "\n".join(statements).lower()
+    assert "journal_mode=memory" not in joined.replace(" ", ""), joined[-2000:]
+    assert "synchronous=off" not in joined.replace(" ", ""), joined[-2000:]
+    assert str(conn.execute("PRAGMA journal_mode").fetchone()[0]).lower() == "wal"
+    assert int(conn.execute("PRAGMA synchronous").fetchone()[0]) == 1  # NORMAL, not OFF (0)
+
+
+def test_file_cache_preserves_evidence_level_and_migrates_old_schema(tmp_path, monkeypatch):
+    old_db = tmp_path / "old_cache.db"
+    old = sqlite3.connect(old_db)
+    old.execute(
+        "CREATE TABLE file_cache (path TEXT PRIMARY KEY, mtime REAL, size INT, title TEXT, "
+        "domain TEXT, status TEXT, reference TEXT, scope TEXT, source TEXT, tags TEXT)"
+    )
+    old.commit()
+    old.close()
+    monkeypatch.setattr(engine, "_CACHE_DB", old_db)
+    monkeypatch.setattr(engine, "REPO", tmp_path)
+    monkeypatch.setattr(engine, "_L2_CONN", None)
+    monkeypatch.setattr(engine, "_L2_CONN_PATH", None)
+    conn = engine._l2()
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(file_cache)")}
+    assert {"language", "evidence_level"} <= cols, cols
+
+    lessons_dir = tmp_path / "fixture_lessons"
+    _write_lesson(lessons_dir / "contrib" / "e3.md", "Evidence cached", "ops",
+                  "cached evidence token", evidence_level="E3", status="published")
+    first = engine._load_docs_cached(lessons_dir, is_lesson=False)
+    assert [d.evidence_level for d in first] == ["E3"]
+    second = engine._load_docs_cached(lessons_dir, is_lesson=False)
+    assert [d.evidence_level for d in second] == ["E3"], (
+        "the second lookup served file_cache without evidence_level and downgraded to E0"
+    )
+
+
+def test_cli_format_hook_keeps_domain_when_flag_value_equals_query(tmp_path):
+    env = {"MISAKANET_CACHE_DIR": str(tmp_path / "cache"), **os.environ}
+    cli = REPO / "search_knowledge.py"
+    proc = subprocess.run(
+        [sys.executable, str(cli), "fanuc", "--domain", "fanuc", "--format", "hook"],
+        cwd=str(REPO), env=env, capture_output=True, text=True, encoding="utf-8",
+        errors="replace", timeout=120,
+    )
+    assert proc.returncode == 0, proc.stderr
+    payload = json.loads(proc.stdout)
+    assert payload["query"] == "fanuc", payload
+    assert payload["domain"] == "fanuc", payload
+    assert payload["results"], payload
+    assert all(str(r.get("domain", "")).lower() == "fanuc" for r in payload["results"]), (
+        payload["results"]
+    )
+
+
+def test_cli_format_hook_empty_and_leading_dash_query_stay_json(tmp_path):
+    env = {"MISAKANET_CACHE_DIR": str(tmp_path / "cache"), **os.environ}
+    cli = REPO / "search_knowledge.py"
+    empty = subprocess.run(
+        [sys.executable, str(cli), "--format", "hook"],
+        cwd=str(REPO), env=env, capture_output=True, text=True, encoding="utf-8",
+        errors="replace", timeout=120,
+    )
+    assert empty.returncode == 0, empty.stderr
+    payload = json.loads(empty.stdout)
+    assert payload["query"] == "" and payload["results"] == [], payload
+    assert payload["count"] == 0 and payload["auto_apply_allowed"] is False, payload
+    assert payload["guardrail"]["low_evidence_auto_apply"] is False, payload
+    assert set(payload["evidence_levels"]) == {"E0", "E1", "E2", "E3", "E4"}, payload
+
+    dash = subprocess.run(
+        [sys.executable, str(cli), "--format", "hook", "--", "--not-a-flag"],
+        cwd=str(REPO), env=env, capture_output=True, text=True, encoding="utf-8",
+        errors="replace", timeout=120,
+    )
+    assert dash.returncode == 0, dash.stderr
+    dash_payload = json.loads(dash.stdout)
+    assert dash_payload["query"] == "--not-a-flag", dash_payload
+    assert dash_payload["backend"] == "local-fts5", dash_payload
+
+
+
+def test_cli_no_fts_format_hook_twice_preserves_evidence_levels(tmp_path):
+    env = {"MISAKANET_CACHE_DIR": str(tmp_path / "cache"), **os.environ}
+    cli = REPO / "search_knowledge.py"
+    cmd = [sys.executable, str(cli), "alembic upgrade head fails",
+           "--min-evidence", "E2", "--format", "hook", "--no-fts"]
+    runs = []
+    for _ in range(2):
+        proc = subprocess.run(cmd, cwd=str(REPO), env=env, capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=120)
+        assert proc.returncode == 0, proc.stderr
+        payload = json.loads(proc.stdout)
+        assert payload["backend"] == "local-bm25", payload
+        runs.append([(r["path"], r["evidence_level"], r["auto_apply"])
+                     for r in payload["results"]])
+    assert runs[0] == runs[1], (runs[0], runs[1])
+    assert any(level == "E3" and auto for _, level, auto in runs[0]), runs[0]
 
 
 def test_cli_format_hook_and_rollback_no_fts(tmp_path):
