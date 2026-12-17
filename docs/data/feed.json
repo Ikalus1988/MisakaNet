@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-16T19:31:01.209942+00:00",
+  "generated_at": "2026-12-17T01:49:32.053909+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
@@ -112,6 +112,13 @@
     },
     {
       "type": "merged_pr",
+      "title": "chore(data): sync lessons.json + refresh feed",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6778",
+      "timestamp": "2026-12-16T19:58:16Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
       "title": "chore: auto-update lessons.json, public counts and generated pages",
       "url": "https://github.com/Ikalus1988/MisakaNet/pull/6775",
       "timestamp": "2026-12-16T11:47:58Z",
@@ -122,13 +129,6 @@
       "title": "chore: auto-update lessons.json, public counts and generated pages",
       "url": "https://github.com/Ikalus1988/MisakaNet/pull/6773",
       "timestamp": "2026-12-16T10:43:23Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "docs(lessons): document the opt-in seo_title / seo_description overrides",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6769",
-      "timestamp": "2026-12-16T09:54:31Z",
       "source": "github"
     }
   ]
