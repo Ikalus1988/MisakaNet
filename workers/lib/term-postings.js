@@ -249,6 +249,9 @@ export function createTermPostingsStore(packed) {
   const maps = packed.buckets.map((bucket) => {
     try { return JSON.parse(bucket.text); } catch { return {}; }
   });
+  const bucketBytes = packed.buckets.map((bucket) => (
+    typeof bucket.bytes === "number" ? bucket.bytes : utf8Bytes(bucket.text)
+  ));
   return {
     bucketCount: packed.bucketCount,
     metaText: packed.metaText,
@@ -269,9 +272,12 @@ export function createTermPostingsStore(packed) {
       const bucketsRead = new Set();
       let rowsRead = 0;
       let postingBytes = 0;
+      let bucketScanBytes = 0;
       for (const bucket of [...wanted.keys()].sort((a, b) => a - b)) {
         bucketsRead.add(bucket);
         rowsRead += 1;
+        // D1's json_extract(payload, ...) still reads the whole bucket row; keep that cost visible.
+        bucketScanBytes += bucketBytes[bucket] || 0;
         const map = maps[bucket] || {};
         for (const item of wanted.get(bucket)) {
           if (!(item.key in map)) continue;
@@ -286,6 +292,7 @@ export function createTermPostingsStore(packed) {
         bucketQueries: wanted.size,
         rowsRead,
         postingBytes,
+        bucketScanBytes,
       };
     },
   };
@@ -304,6 +311,7 @@ export async function loadTermPostingsIndexFromStore(store, enTerms, cjkTerms) {
   const index = assembleTermPostingsIndex(meta, termRead.rows);
   const metaBytes = metaRead.bytes || utf8Bytes(metaRead.text);
   const postingBytes = termRead.postingBytes || 0;
+  const bucketScanBytes = termRead.bucketScanBytes || 0;
   return {
     index,
     meta,
@@ -311,6 +319,7 @@ export async function loadTermPostingsIndexFromStore(store, enTerms, cjkTerms) {
       bytes_search: metaBytes + postingBytes,
       meta_bytes: metaBytes,
       posting_bytes: postingBytes,
+      bucket_scan_bytes: bucketScanBytes,
       slot: meta.slot || 0,
       buckets_read: termRead.bucketsRead || 0,
       bucket_queries: termRead.bucketQueries || 0,

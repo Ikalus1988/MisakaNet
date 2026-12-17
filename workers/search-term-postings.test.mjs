@@ -143,6 +143,22 @@ test('fixed hash buckets + light metadata round-trip the BM25 index exactly', as
   }
 });
 
+test('the in-memory store reports full bucket scan bytes alongside json_extract payload bytes', async () => {
+  const enTerms = ['timeout', 'proxy', 'kubernetes'];
+  const cjkTerms = ['代理', '超时'];
+  const loaded = await loadTermPostingsIndexFromStore(STORE, enTerms, cjkTerms);
+  assert.ok(loaded);
+  const readBuckets = new Set([
+    ...enTerms.map((term) => termPostingsBucket('en', term, TERM_POSTINGS_BUCKET_COUNT)),
+    ...cjkTerms.map((term) => termPostingsBucket('cjk', term, TERM_POSTINGS_BUCKET_COUNT)),
+  ]);
+  const expectedScanBytes = [...readBuckets]
+    .reduce((sum, bucket) => sum + PACKED.buckets[bucket].bytes, 0);
+  assert.equal(loaded.metrics.bucket_scan_bytes, expectedScanBytes);
+  assert.ok(loaded.metrics.bucket_scan_bytes > loaded.metrics.posting_bytes,
+    `full bucket scan ${loaded.metrics.bucket_scan_bytes} must exceed extracted payload ${loaded.metrics.posting_bytes}`);
+});
+
 test('267 queries + relevance-floor queries are Top-5 identical to searchLessonsBM25', async () => {
   const bytes = [];
   const buckets = [];
