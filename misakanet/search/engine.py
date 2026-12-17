@@ -252,14 +252,21 @@ def _strip_yaml_comment(text: str) -> str:
 
 def _unquote_yaml_scalar(text: str) -> str:
     value = _strip_yaml_comment(text).strip() if "#" in text else text.strip()
-    if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
-        if value[0] == '"':
+    if len(value) >= 2 and value[0] == value[-1]:
+        quote = value[0]
+        if quote == "'":
+            return value[1:-1].replace("''", "'")
+        if quote == '"':
+            inner = value[1:-1]
+            # Most frontmatter/tags are plain quoted strings; JSON decoding is only needed for
+            # escape sequences. Avoid ~10k json.loads calls on the 1,335-lesson build.
+            if "\\" not in inner:
+                return inner
             try:
                 decoded = json.loads(value)
-                return decoded if isinstance(decoded, str) else value[1:-1]
+                return decoded if isinstance(decoded, str) else inner
             except json.JSONDecodeError:
-                return value[1:-1]
-        return value[1:-1].replace("''", "'")
+                return inner
     return value
 
 
@@ -1500,7 +1507,9 @@ def _local_fts5_supported() -> bool:
 
 
 def _cjk_bigram_column(text: str) -> str:
-    runs = _CJK_RUN_RE.findall(text or "")
+    if not text or text.isascii():
+        return ""
+    runs = _CJK_RUN_RE.findall(text)
     if not runs:
         return ""
     pieces = []
@@ -1596,6 +1605,32 @@ def _ensure_local_fts_schema(conn, *, commit: bool = True):
     return conn
 
 
+_LOCAL_FTS_FILELIST_CACHE: dict[tuple[str, object], tuple[tuple, list[Path]]] = {}
+
+
+def _local_fts_tree_signature(lessons_root: Path) -> tuple:
+    """Cheap directory-structure signature for reusing `canonical_lessons` output.
+
+    The file *list* changes only when a directory entry is added or removed; content edits are
+    still detected by the per-file stat in `build_local_fts_index`. On Windows `canonical_lessons`
+    costs a recursive walk + `git ls-files` + one `is_file` stat per tracked path (~200 ms in the
+    1,335-lesson checkout). Reusing the list when the directory mtimes/counts are unchanged avoids
+    paying that duplicate filesystem work on every incremental build while keeping added/removed
+    lessons immediately visible.
+    """
+    entries = []
+    if not lessons_root.is_dir():
+        return ()
+    for dirpath, dirnames, filenames in os.walk(lessons_root):
+        dirnames.sort()
+        try:
+            mtime_ns = os.stat(dirpath).st_mtime_ns
+        except OSError:
+            mtime_ns = None
+        entries.append((dirpath, mtime_ns, len(filenames)))
+    return tuple(entries)
+
+
 def _local_fts_fast_files(lessons_root: Path) -> list[Path]:
     from misakanet.lesson_index import canonical_lessons
 
@@ -1604,7 +1639,16 @@ def _local_fts_fast_files(lessons_root: Path) -> list[Path]:
     # Use the same canonical corpus as the legacy BM25 path: tracked files only, one copy per
     # stem with core/contrib precedence (P7 regression: rglob let untracked drafts and mirror
     # translations enter the FTS index).
-    return canonical_lessons(lessons_root)
+    key = (str(lessons_root), canonical_lessons)
+    signature = _local_fts_tree_signature(lessons_root)
+    cached = _LOCAL_FTS_FILELIST_CACHE.get(key)
+    if cached is not None and cached[0] == signature:
+        return list(cached[1])
+    files = canonical_lessons(lessons_root)
+    if len(_LOCAL_FTS_FILELIST_CACHE) > 16:
+        _LOCAL_FTS_FILELIST_CACHE.clear()
+    _LOCAL_FTS_FILELIST_CACHE[key] = (signature, list(files))
+    return list(files)
 
 
 _LOCAL_FTS_REPO_PREFIX = str(REPO) + os.sep
@@ -1697,14 +1741,20 @@ def _local_fts_meta_from_content(content: str) -> dict:
 _LOCAL_FTS_NORMALIZE_EVIDENCE = None
 
 
-def _local_fts_payload(f: Path, path_key: str, st) -> dict:
+def _local_fts_payload(f: Path, path_key: str, st, timings: dict | None = None) -> dict:
     global _LOCAL_FTS_NORMALIZE_EVIDENCE
     if _LOCAL_FTS_NORMALIZE_EVIDENCE is None:
         from misakanet.evidence import normalize_evidence_level
         _LOCAL_FTS_NORMALIZE_EVIDENCE = normalize_evidence_level
     normalize_evidence_level = _LOCAL_FTS_NORMALIZE_EVIDENCE
+    read_started = time.perf_counter()
     with open(f, encoding="utf-8", errors="replace") as fh:
         content = fh.read()
+    if timings is not None:
+        timings["read_ms"] = (
+            timings.get("read_ms", 0.0) + (time.perf_counter() - read_started) * 1000.0
+        )
+    parse_started = time.perf_counter()
     meta = _local_fts_meta_from_content(content)
     title = meta.get("title", f.stem)
     domain = meta.get("domain", "")
@@ -1712,7 +1762,7 @@ def _local_fts_payload(f: Path, path_key: str, st) -> dict:
         domain = domain[0] if domain else ""
     raw_tags = meta.get("tags", "")
     tags = raw_tags if isinstance(raw_tags, list) else []
-    return {
+    payload = {
         "path": path_key,
         "filename": f.name,
         "title": str(title or f.stem),
@@ -1729,16 +1779,23 @@ def _local_fts_payload(f: Path, path_key: str, st) -> dict:
         "mtime": float(st.st_mtime),
         "size": int(st.st_size),
         "body": content,
-        "cjk": _cjk_bigram_column(content),
+        "cjk": "" if content.isascii() else _cjk_bigram_column(content),
     }
+    if timings is not None:
+        timings["parse_ms"] = (
+            timings.get("parse_ms", 0.0) + (time.perf_counter() - parse_started) * 1000.0
+        )
+    return payload
 
 
 def build_local_fts_index(lessons_dir=None, *, force: bool = False) -> dict:
     global _LOCAL_FTS_GENERATION
     lessons_dir = Path(lessons_dir) if lessons_dir is not None else LESSONS
     t0 = time.perf_counter()
+    timings = {"list_ms": 0.0, "stat_ms": 0.0, "read_ms": 0.0, "parse_ms": 0.0, "sqlite_ms": 0.0}
     added = updated = removed = 0
     with _CACHE_LOCK:
+        sqlite_started = time.perf_counter()
         conn = _l2()
         schema_key = _L2_CONN_PATH or str(_CACHE_DB)
         conn = _ensure_local_fts_schema(conn, commit=False)
@@ -1755,24 +1812,32 @@ def build_local_fts_index(lessons_dir=None, *, force: bool = False) -> dict:
             conn.execute("DELETE FROM local_fts_fts")
             conn.execute("DELETE FROM local_fts_docs")
             existing = {}
+        timings["sqlite_ms"] += (time.perf_counter() - sqlite_started) * 1000.0
+        list_started = time.perf_counter()
         files = _local_fts_fast_files(lessons_dir)
+        timings["list_ms"] += (time.perf_counter() - list_started) * 1000.0
         current_paths = set()
         new_rows = []
         update_rows = []
         update_ids = []
         next_id = max((item[0] for item in existing.values()), default=0) + 1
+        stat_started = time.perf_counter()
+        entries = []
         for f in files:
             try:
                 st = f.stat()
             except OSError:
                 continue
+            entries.append((f, st))
+        timings["stat_ms"] += (time.perf_counter() - stat_started) * 1000.0
+        for f, st in entries:
             key = _local_fts_path_key(f)
             current_paths.add(key)
             previous = existing.get(key)
             if (not force and previous is not None
                     and previous[1] == st.st_mtime and previous[2] == st.st_size):
                 continue
-            payload = _local_fts_payload(f, key, st)
+            payload = _local_fts_payload(f, key, st, timings)
             if not payload["body"].strip():
                 current_paths.discard(key)
                 continue
@@ -1798,6 +1863,7 @@ def build_local_fts_index(lessons_dir=None, *, force: bool = False) -> dict:
             if path_key not in current_paths:
                 removed_ids.append((doc_id,))
                 removed += 1
+        sqlite_write_started = time.perf_counter()
         if update_rows:
             conn.executemany(
                 "UPDATE local_fts_docs SET filename=?, title=?, domain=?, status=?, "
@@ -1841,6 +1907,7 @@ def build_local_fts_index(lessons_dir=None, *, force: bool = False) -> dict:
             conn.execute("PRAGMA wal_autocheckpoint=1000")
         _LOCAL_FTS_READY_PATHS.add(schema_key)
         total = conn.execute("SELECT COUNT(*) FROM local_fts_docs").fetchone()[0]
+        timings["sqlite_ms"] += (time.perf_counter() - sqlite_write_started) * 1000.0
     if added + updated + removed:
         _LOCAL_FTS_GENERATION += 1
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
@@ -1853,6 +1920,7 @@ def build_local_fts_index(lessons_dir=None, *, force: bool = False) -> dict:
         "force": bool(force),
         "schema_version": LOCAL_FTS_SCHEMA_VERSION,
         "elapsed_ms": round(elapsed_ms, 3),
+        "phase_ms": {key: round(value, 3) for key, value in timings.items()},
         "db": str(_CACHE_DB),
     }
 
