@@ -1553,6 +1553,11 @@ def build_local_fts_index(lessons_dir=None, *, force: bool = False) -> dict:
             row[0]: (row[1], row[2], row[3])
             for row in conn.execute("SELECT path, doc_id, mtime, size FROM local_fts_docs")
         }
+        bulk_journal = existing == {}
+        if bulk_journal:
+            # Initial bulk fill: keep the journal in memory and switch back to WAL before
+            # returning; WAL+busy_timeout is the steady-state mode checked by callers.
+            conn.execute("PRAGMA journal_mode=MEMORY")
         if force:
             conn.execute("DELETE FROM local_fts_fts")
             conn.execute("DELETE FROM local_fts_docs")
@@ -1639,6 +1644,8 @@ def build_local_fts_index(lessons_dir=None, *, force: bool = False) -> dict:
             conn.executemany("DELETE FROM local_fts_fts WHERE rowid=?", removed_ids)
             conn.executemany("DELETE FROM local_fts_docs WHERE doc_id=?", removed_ids)
         conn.commit()
+        if bulk_journal:
+            conn.execute("PRAGMA journal_mode=WAL")
         total = conn.execute("SELECT COUNT(*) FROM local_fts_docs").fetchone()[0]
     if added + updated + removed:
         _LOCAL_FTS_GENERATION += 1

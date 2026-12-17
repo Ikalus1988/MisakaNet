@@ -73,9 +73,8 @@ def test_first_build_and_incremental_second_load_on_canonical_corpus():
     assert first["docs"] == 1335, first
     assert first["added"] == 1335, first
     assert first["changed"] == 1335, first
-    # Acceptance target: first build < 1s on the 1335 canonical lessons. Keep a
-    # little host-jitter tolerance while failing a real full-corpus rescan/rebuild.
-    assert elapsed_first_ms < 1500, f"first build took {elapsed_first_ms:.0f} ms"
+    # Acceptance target: first build < 1s on the 1335 canonical lessons.
+    assert elapsed_first_ms < 1000, f"first build took {elapsed_first_ms:.0f} ms"
 
     t1 = time.perf_counter()
     second = engine.build_local_fts_index()
