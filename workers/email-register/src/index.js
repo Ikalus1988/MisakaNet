@@ -31,33 +31,109 @@ const TEMP_EMAIL_DOMAINS = new Set([
 // ── Turnstile 密钥 ──
 // 从 env.TURNSTILE_SECRET 读取，不得硬编码在源码中
 
+// Rate-limit namespaces are deliberately separate: the email intake path stores a daily integer
+// counter while the web registration path stores a millisecond timestamp. Sharing `rate:email:*`
+// made a web registration (13-digit timestamp) look like a count >= 5 and block email for 24h, and
+// an email count `"1"` look like a timestamp from 1970 and disable the web 24h limit.
+const EMAIL_INTAKE_RATE_PREFIX = 'rate:email-intake:';
+const WEB_EMAIL_RATE_PREFIX = 'rate:web-email:';
+const LEGACY_EMAIL_RATE_PREFIX = 'rate:email:';
+const IP_RATE_PREFIX = 'rate:ip:';
+const MAX_EMAILS_PER_DAY = 5;
+const MAX_NAME_LENGTH = 100;
+const EMAIL_RE = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/;
+
+function normalizeEmail(value) {
+  return String(value || '').trim().toLowerCase();
+}
+
+export function isValidEmail(email) {
+  return typeof email === 'string' && email.length <= 254 && EMAIL_RE.test(email);
+}
+
+// The old shared `rate:email:*` key held two different value shapes. Read it only as a one-time
+// compatibility fallback when the new namespaced key is absent, and only accept the shape that
+// belongs to this channel: a small integer is an old email count; a 13+ digit number is an old web
+// timestamp. Anything else is ignored. Old keys expire within 24h and are never written again.
+function parseLegacyEmailCount(value) {
+  const raw = String(value ?? '').trim();
+  if (!/^\d+$/.test(raw)) return null;
+  const count = Number.parseInt(raw, 10);
+  if (!Number.isFinite(count) || count < 0 || count >= 1000000) return null;
+  return count;
+}
+
+function parseLegacyWebTimestamp(value) {
+  const raw = String(value ?? '').trim();
+  if (!/^\d{13,}$/.test(raw)) return null;
+  const timestamp = Number.parseInt(raw, 10);
+  if (!Number.isFinite(timestamp) || timestamp < 1000000000000) return null;
+  return timestamp;
+}
+
+function parseTimestampMs(value) {
+  const raw = String(value ?? '').trim();
+  if (!/^\d{13,}$/.test(raw)) return null;
+  const timestamp = Number.parseInt(raw, 10);
+  return Number.isFinite(timestamp) ? timestamp : null;
+}
+
+async function readEmailIntakeCount(env, email) {
+  const current = await env.MISAKANET_KV.get(`${EMAIL_INTAKE_RATE_PREFIX}${email}`, 'text');
+  if (current !== null && current !== undefined) {
+    return Number.parseInt(current, 10) || 0;
+  }
+  const legacy = await env.MISAKANET_KV.get(`${LEGACY_EMAIL_RATE_PREFIX}${email}`, 'text');
+  return parseLegacyEmailCount(legacy) || 0;
+}
+
+async function readWebEmailLastRegistration(env, email) {
+  const current = await env.MISAKANET_KV.get(`${WEB_EMAIL_RATE_PREFIX}${email}`, 'text');
+  if (current !== null && current !== undefined) {
+    return parseTimestampMs(current);
+  }
+  const legacy = await env.MISAKANET_KV.get(`${LEGACY_EMAIL_RATE_PREFIX}${email}`, 'text');
+  return parseLegacyWebTimestamp(legacy);
+}
+
+function htmlResponse(html, status = 200) {
+  return new Response(html, {
+    status,
+    headers: {
+      'Content-Type': 'text/html;charset=utf-8',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
+
 export default {
   async email(message, env, ctx) {
-    const sender = message.from;
+    const sender = normalizeEmail(message.from);
     const recipient = message.to;
     const subject = (message.headers.get('subject') || '').replace(/[\r\n]/g, ' ').trim();
     const messageId = (message.headers.get('message-id') || '').replace(/[\r\n]/g, ' ').trim();
-    const domain = sender.split('@')[1]?.toLowerCase() || '';
+    const domain = sender.split('@')[1] || '';
 
     if (TEMP_EMAIL_DOMAINS.has(domain)) {
       console.log(`Blocked temp email: ${sender}`);
       return;
     }
 
-    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-    if (!emailRegex.test(sender)) {
+    if (!isValidEmail(sender)) {
       console.log(`Invalid email format: ${sender}`);
       return;
     }
 
-    const MAX_EMAILS_PER_DAY = 5;
-    const rateCount = await env.MISAKANET_KV.get(`rate:email:${sender}`, 'text');
-    const currentCount = parseInt(rateCount) || 0;
+    const currentCount = await readEmailIntakeCount(env, sender);
     if (currentCount >= MAX_EMAILS_PER_DAY) {
       console.log(`Rate limited email (${currentCount}/${MAX_EMAILS_PER_DAY}): ${sender}`);
       return;
     }
-    await env.MISAKANET_KV.put(`rate:email:${sender}`, String(currentCount + 1), { expirationTtl: 86400 });
+    await env.MISAKANET_KV.put(
+      `${EMAIL_INTAKE_RATE_PREFIX}${sender}`,
+      String(currentCount + 1),
+      { expirationTtl: 86400 },
+    );
 
     // Idempotency: Email Routing can retry a delivery when a downstream action (forward/reply)
     // throws. Without this, one message produced two intake rows 22s apart in the 2026-10-26
@@ -195,69 +271,72 @@ export default {
 
   async fetch(request, env) {
     const url = new URL(request.url);
-    const clientIP = request.headers.get('CF-Connecting-IP') || '';
+    const clientIP = (request.headers.get('CF-Connecting-IP') || '').trim() || 'unknown';
 
     // ── POST /register — handle form submission ──
     if (url.pathname === '/register' && request.method === 'POST') {
       const form = await request.formData();
-      const email = (form.get('email') || '').trim();
-      const name = (form.get('name') || '').trim();
-      const turnstileToken = (form.get('cf-turnstile-response') || '').trim();
-      const domain = email.split('@')[1]?.toLowerCase() || '';
+      const email = normalizeEmail(form.get('email'));
+      const name = String(form.get('name') || '').trim().slice(0, MAX_NAME_LENGTH);
+      const turnstileToken = String(form.get('cf-turnstile-response') || '').trim();
+      const domain = email.split('@')[1] || '';
 
       // 防御 1: Turnstile 验证
       if (turnstileToken) {
         if (!env.TURNSTILE_SECRET) {
-          return new Response(renderPage('error', 'Server configuration error: Turnstile secret not configured.'), {
-            status: 500, headers: { 'Content-Type': 'text/html;charset=utf-8' }
-          });
+          return htmlResponse(renderPage('error', 'Server configuration error: Turnstile secret not configured.'), 500);
         }
-        const verify = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-          method: 'POST',
-          body: `secret=${env.TURNSTILE_SECRET}&response=${turnstileToken}`,
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+        const verifyBody = new URLSearchParams({
+          secret: env.TURNSTILE_SECRET,
+          response: turnstileToken,
         });
-        const outcome = await verify.json();
-        if (!outcome.success) {
-          return new Response(renderPage('error', 'Verification failed. Please try again.'), {
-            status: 400, headers: { 'Content-Type': 'text/html;charset=utf-8' }
+        let outcome;
+        try {
+          const verify = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+            method: 'POST',
+            body: verifyBody.toString(),
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           });
+          if (!verify.ok) {
+            console.error(`Turnstile siteverify HTTP ${verify.status}`);
+            return htmlResponse(renderPage('error', 'Verification service unavailable. Please try again later.'), 502);
+          }
+          outcome = await verify.json();
+        } catch (error) {
+          console.error(`Turnstile siteverify failed: ${error.message}`);
+          return htmlResponse(renderPage('error', 'Verification service unavailable. Please try again later.'), 502);
+        }
+        if (!outcome || outcome.success !== true) {
+          return htmlResponse(renderPage('error', 'Verification failed. Please try again.'), 400);
         }
       } else {
         // 防御: 缺 Turnstile token → IP 限频（宽松）
-        const ipCount = await env.MISAKANET_KV.get(`rate:ip:${clientIP}`, 'text');
-        if (ipCount && (Date.now() - parseInt(ipCount)) < 3600000) {
-          return new Response(renderPage('error', 'Too many registrations from this IP. Try again later.'), {
-            status: 429, headers: { 'Content-Type': 'text/html;charset=utf-8' }
-          });
+        const ipCount = await env.MISAKANET_KV.get(`${IP_RATE_PREFIX}${clientIP}`, 'text');
+        const ipTimestamp = parseTimestampMs(ipCount);
+        if (ipTimestamp !== null && (Date.now() - ipTimestamp) < 3600000) {
+          return htmlResponse(renderPage('error', 'Too many registrations from this IP. Try again later.'), 429);
         }
       }
 
       // 防御 2: 邮箱校验
-      if (!email || !email.includes('@')) {
-        return new Response(renderPage('error', 'Please enter a valid email address.'), {
-          status: 400, headers: { 'Content-Type': 'text/html;charset=utf-8' }
-        });
+      if (!isValidEmail(email)) {
+        return htmlResponse(renderPage('error', 'Please enter a valid email address.'), 400);
       }
 
       // 防御 3: 临时邮箱拦截
       if (TEMP_EMAIL_DOMAINS.has(domain)) {
-        return new Response(renderPage('error', 'Temporary email addresses are not allowed.'), {
-          status: 400, headers: { 'Content-Type': 'text/html;charset=utf-8' }
-        });
+        return htmlResponse(renderPage('error', 'Temporary email addresses are not allowed.'), 400);
       }
 
       // 防御 4: 每邮箱 24h 限频
-      const lastReg = await env.MISAKANET_KV.get(`rate:email:${email}`, 'text');
-      if (lastReg && (Date.now() - parseInt(lastReg)) < 86400000) {
-        return new Response(renderPage('error', 'This email was already registered recently.'), {
-          status: 429, headers: { 'Content-Type': 'text/html;charset=utf-8' }
-        });
+      const lastReg = await readWebEmailLastRegistration(env, email);
+      if (lastReg !== null && (Date.now() - lastReg) < 86400000) {
+        return htmlResponse(renderPage('error', 'This email was already registered recently.'), 429);
       }
 
       // ── 注册 ──
-      await env.MISAKANET_KV.put(`rate:ip:${clientIP}`, String(Date.now()), { expirationTtl: 3600 });
-      await env.MISAKANET_KV.put(`rate:email:${email}`, String(Date.now()), { expirationTtl: 86400 });
+      await env.MISAKANET_KV.put(`${IP_RATE_PREFIX}${clientIP}`, String(Date.now()), { expirationTtl: 3600 });
+      await env.MISAKANET_KV.put(`${WEB_EMAIL_RATE_PREFIX}${email}`, String(Date.now()), { expirationTtl: 86400 });
 
       const counter = await env.MISAKANET_KV.get('node_counter', 'text');
       const nextNum = (parseInt(counter) || 10052) + 1;
@@ -271,16 +350,11 @@ export default {
         source: 'web', trustLevel: webTier
       }));
 
-      return new Response(renderPage('success', { nodeId, email, name }), {
-        status: 200, headers: { 'Content-Type': 'text/html;charset=utf-8' }
-      });
+      return htmlResponse(renderPage('success', { nodeId, email, name }), 200);
     }
 
     // ── GET / — registration form ──
-    return new Response(renderPage('form'), {
-      status: 200,
-      headers: { 'Content-Type': 'text/html;charset=utf-8' }
-    });
+    return htmlResponse(renderPage('form'), 200);
   }
 };
 
@@ -381,7 +455,7 @@ async function createAuditIssue(env, intake) {
   return (await response.json()).html_url;
 }
 
-function renderPage(view, data) {
+export function renderPage(view, data) {
   const style = `
     * { margin:0; padding:0; box-sizing:border-box; }
     body { font-family:-apple-system,BlinkMacSystemFont,sans-serif; background:#0d1117; color:#c9d1d9; display:flex; align-items:center; justify-content:center; min-height:100vh; }
@@ -442,7 +516,7 @@ function renderPage(view, data) {
     return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Error — MisakaNet</title><style>${style}</style></head><body>
       <div class="card">
         <h1>Registration failed</h1>
-        <div class="error">${data}</div>
+        <div class="error">${escapeHtml(data)}</div>
         <p><a href="/" style="color:#58a6ff">← Try again</a></p>
       </div>
     </body></html>`;
