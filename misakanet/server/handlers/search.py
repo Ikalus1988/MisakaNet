@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 from datetime import datetime, timezone
@@ -20,12 +21,49 @@ _EVIDENCE_INTENT_RE = re.compile(
 )
 
 
+#: Mirrors the hosted worker's `SEARCH_TOP_MAX`: MCP `top` is bounded to the
+#: same 40-row window as a top-k enrichment page (D1 batches of 40).
+MAX_SEARCH_TOP = 40
+DEFAULT_SEARCH_TOP = 5
+
+
+def _normalize_top(raw) -> int:
+    """Coerce `top` into a safe integer in ``[1, MAX_SEARCH_TOP]``.
+
+    ``True``/``False`` are rejected explicitly because ``bool`` is an ``int``
+    subclass in Python. Non-integers (and non-numeric strings) fall back to the
+    default, matching the hosted worker's ``clampSearchTop`` semantics.
+    """
+    if raw is None or isinstance(raw, bool):
+        return DEFAULT_SEARCH_TOP
+    if isinstance(raw, (int, float)):
+        if isinstance(raw, float) and not math.isfinite(raw):
+            return DEFAULT_SEARCH_TOP
+        value = int(raw)
+    elif isinstance(raw, str):
+        text = raw.strip()
+        if not text:
+            return DEFAULT_SEARCH_TOP
+        try:
+            parsed = float(text)
+        except ValueError:
+            return DEFAULT_SEARCH_TOP
+        if not math.isfinite(parsed):
+            return DEFAULT_SEARCH_TOP
+        value = int(parsed)
+    else:
+        return DEFAULT_SEARCH_TOP
+    return max(1, min(value, MAX_SEARCH_TOP))
+
+
 def _detect_kind(query: str, explicit_kind: str | None = None) -> str:
     """Detect search kind from query intent or explicit parameter.
 
     Priority: explicit > auto-detected > 'all'.
     """
-    if explicit_kind and explicit_kind != "all":
+    if not isinstance(query, str):
+        query = ""
+    if isinstance(explicit_kind, str) and explicit_kind and explicit_kind != "all":
         return explicit_kind
     if _LESSON_INTENT_RE.search(query):
         return "lessons"
@@ -370,12 +408,16 @@ def handle_search(args: dict, search_state=None) -> dict:
         search_state = _get_search_state()
     HAS_SAG, SAG_DB, HAS_BM25, sag_search = search_state  # noqa: N806
 
-    query = args.get("query", "")
+    raw_query = args.get("query", "")
+    query = raw_query.strip() if isinstance(raw_query, str) else ""
     domain = args.get("domain")
-    top = args.get("top", 5)
+    top = _normalize_top(args.get("top", DEFAULT_SEARCH_TOP))
     explain = bool(args.get("explain", False))
     detail = args.get("detail", "compact")  # compact | summary | full
-    kind = _detect_kind(query, args.get("kind"))
+    if detail not in ("compact", "summary", "full"):
+        detail = "compact"
+    explicit_kind = args.get("kind")
+    kind = _detect_kind(query, explicit_kind if isinstance(explicit_kind, str) else None)
     include_stale = bool(args.get("include_stale", False))
 
     # Per-request weight overrides (Issue #1001)
@@ -407,10 +449,10 @@ def handle_search(args: dict, search_state=None) -> dict:
     source = ""
     results = []
 
-    # Drafts are excluded below (docs/mcp.md search scope), but the backends
-    # apply LIMIT before we can filter. Over-fetch so a draft cannot consume a
-    # slot the caller asked for; truncate back to `top` once filtering is done.
-    fetch_n = top * 3 if isinstance(top, int) and top > 0 else top
+    # Drafts and kind filters are applied below, but the backends apply LIMIT
+    # before we can filter. Over-fetch so a draft or wrong-kind hit cannot
+    # consume a slot the caller asked for; truncate back to `top` last.
+    fetch_n = top * 3
 
     if HAS_SAG and not explain:
         results = sag_search(SAG_DB, query, domain=domain, top=fetch_n)
@@ -475,16 +517,19 @@ def handle_search(args: dict, search_state=None) -> dict:
 
     # ── Draft exclusion (docs/mcp.md search scope) ──
     # Applied before kind/detail transforms so every detail level and every
-    # backend honours the same published-only contract. Truncate back to the
-    # requested count afterwards, since the backends were asked for extra.
+    # backend honours the same published-only contract. Kind filtering must
+    # happen *before* the top slice: filtering after truncation starves recall
+    # whenever the first `top` hits belong to another kind (Issue: handler
+    # bounds review). The backends were asked for `top * 3`, so truncate last.
     if results:
         results = _exclude_drafts(results)
-        if isinstance(top, int) and top > 0:
-            results = results[:top]
 
     # ── Kind filtering (Issue #1441) ──
     if results and kind != "all":
         results = _filter_by_kind(results, kind)
+
+    if results:
+        results = results[:top]
 
     # ── Progressive disclosure: transform by detail level ──
 
