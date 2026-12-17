@@ -14,7 +14,7 @@
 
 const fs = require('node:fs');
 
-const SHELL_METACHARS = /[;&|<>$`(){}]|\r|\n/;
+const SHELL_METACHARS = /[;&|<>$`(){}%^]|\x00|\r|\n/;
 // A shell interpreter invoked with arguments (spaces) is itself a shell sink:
 // `cmd /c evil`, `sh -c evil`, `bash -c evil` would execute arbitrary commands
 // even though they contain no metacharacters. Reject those too.
