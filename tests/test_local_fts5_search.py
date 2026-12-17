@@ -391,24 +391,24 @@ def test_top5_recall_does_not_regress_against_old_local_bm25():
 
 def test_search_local_fts_excludes_inactive_statuses_and_never_auto_applies(tmp_path):
     lessons_dir = tmp_path / "lessons"
-    token = "zebrastatus"
+    marker = "zebrastatus"
     _write_lesson(lessons_dir / "contrib" / "published.md", "Status published", "ops",
-                  f"{token} fix published", evidence_level="E3", status="published")
+                  f"{marker} fix published", evidence_level="E3", status="published")
     _write_lesson(lessons_dir / "contrib" / "draft.md", "Status draft", "ops",
-                  f"{token} fix draft", evidence_level="E3", status="draft")
+                  f"{marker} fix draft", evidence_level="E3", status="draft")
     _write_lesson(lessons_dir / "contrib" / "stale.md", "Status stale", "ops",
-                  f"{token} fix stale", evidence_level="E3", status="stale")
+                  f"{marker} fix stale", evidence_level="E3", status="stale")
     _write_lesson(lessons_dir / "contrib" / "superseded.md", "Status superseded", "ops",
-                  f"{token} fix superseded", evidence_level="E3", status="superseded")
+                  f"{marker} fix superseded", evidence_level="E3", status="superseded")
     engine.build_local_fts_index(lessons_dir)
 
-    visible = engine.search_local_fts(token, min_evidence="E2", top=10)
+    visible = engine.search_local_fts(marker, min_evidence="E2", top=10)
     assert [r["path"].rsplit("/", 1)[-1] for r in visible] == ["published.md"], visible
     assert visible[0]["auto_apply"] is True, visible[0]
 
     # An explicit --status can still inspect an inactive lesson, but never auto-applies it.
     for status in ("draft", "stale", "superseded"):
-        rows = engine.search_local_fts(token, min_evidence="E2", top=10, status=status)
+        rows = engine.search_local_fts(marker, min_evidence="E2", top=10, status=status)
         assert len(rows) == 1, (status, rows)
         assert rows[0]["path"].endswith(f"/{status}.md"), rows[0]
         assert rows[0]["meets_min_evidence"] is True, rows[0]
