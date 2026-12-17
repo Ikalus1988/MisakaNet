@@ -25,6 +25,7 @@ false* claim from "the evidence could not be read".
 from __future__ import annotations
 
 from misakanet import remote
+from misakanet.mcp_reply import McpReplyUnreadable, McpRpcError
 
 # The hosted read is a couple of KV lookups plus one JSON fetch; 30s is the CLI default for a full
 # search. Keep the proxy short so a black-holed connection fails this call, not the session.
@@ -33,16 +34,60 @@ _TIMEOUT_SECONDS = 15.0
 _TOOL = "misakanet_me_events"
 
 
+def _invalid_reference(field: str) -> dict:
+    return {
+        "error": f"{field} must be a string",
+        "code": "invalid_lesson_reference",
+        "hint": (
+            "Pass lesson_id (the filename stem, e.g. 'dco-auto-fix-workflow') or lesson_path "
+            "(e.g. 'lessons/core/dco-auto-fix-workflow.md') as a string, not a number or object."
+        ),
+    }
+
+
+def _hosted_unavailable(exc: BaseException) -> dict:
+    # Honest offline answer. There is deliberately no local fallback: this evidence is aggregated
+    # server-side, so "could not read it" must not look like "there is none".
+    detail = str(exc) or type(exc).__name__
+    return {
+        "error": detail,
+        "code": "hosted_endpoint_unavailable",
+        "tool": _TOOL,
+        "hint": (
+            f"{_TOOL} reads reuse evidence from the hosted endpoint ({remote.endpoint()}); a "
+            "local stdio install has no local copy of it. Retry when the network is available."
+        ),
+    }
+
+
 def handle_me_events(args: dict) -> dict:
     """Proxy `misakanet_me_events` to the hosted endpoint.
 
     Argument validation mirrors the worker's definition (the `oneOf` branch set): at least one of
     `lesson_id` / `lesson_path`, the latter accepted because the endpoint derives the id from the
     path the same way. An empty reference is refused before spending a network round-trip — and the
-    hosted server would answer the same error anyway.
+    hosted server would answer the same error anyway. Non-string references are refused rather
+    than coerced with `str()` (which would send a meaningless lookup or crash on a list).
     """
-    lesson_id = str(args.get("lesson_id") or "").strip()
-    lesson_path = str(args.get("lesson_path") or "").strip()
+    if not isinstance(args, dict):
+        return {
+            "error": "arguments must be an object",
+            "code": "invalid_lesson_reference",
+            "hint": "Pass a JSON object with lesson_id or lesson_path as a string.",
+        }
+
+    references: dict[str, str] = {}
+    for field in ("lesson_id", "lesson_path"):
+        raw = args.get(field)
+        if raw is None:
+            references[field] = ""
+        elif isinstance(raw, str):
+            references[field] = raw.strip()
+        else:
+            return _invalid_reference(field)
+
+    lesson_id = references["lesson_id"]
+    lesson_path = references["lesson_path"]
     if not lesson_id and not lesson_path:
         return {
             "error": "lesson_id or lesson_path is required",
@@ -60,16 +105,17 @@ def handle_me_events(args: dict) -> dict:
         payload["lesson_path"] = lesson_path
 
     try:
-        return remote.call(_TOOL, payload, timeout=_TIMEOUT_SECONDS)
-    except remote.RemoteError as exc:
-        # Honest offline answer. There is deliberately no local fallback: this evidence is
-        # aggregated server-side, so "could not read it" must not look like "there is none".
+        result = remote.call(_TOOL, payload, timeout=_TIMEOUT_SECONDS)
+    except (remote.RemoteError, McpReplyUnreadable, McpRpcError, OSError) as exc:
+        return _hosted_unavailable(exc)
+    except Exception as exc:  # noqa: BLE001 - a read failure must never become a protocol crash
+        return _hosted_unavailable(exc)
+
+    if not isinstance(result, dict):
         return {
-            "error": str(exc),
+            "error": "hosted endpoint answered with something that is not a tool payload",
             "code": "hosted_endpoint_unavailable",
             "tool": _TOOL,
-            "hint": (
-                f"{_TOOL} reads reuse evidence from the hosted endpoint ({remote.endpoint()}); a "
-                "local stdio install has no local copy of it. Retry when the network is available."
-            ),
+            "hint": "Retry when the network is available.",
         }
+    return result

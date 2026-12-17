@@ -18,7 +18,8 @@ def _post_json(base: str, path: str, payload: dict) -> tuple[int, dict]:
     )
     with _url_request.urlopen(req, timeout=10) as resp:
         body = resp.read() or b"{}"
-        return resp.status, _json.loads(body.decode("utf-8", errors="replace"))
+        parsed = _json.loads(body.decode("utf-8", errors="replace"))
+        return resp.status, parsed if isinstance(parsed, dict) else {}
 
 
 def handle_submit_usage(args: dict) -> dict:
@@ -38,10 +39,25 @@ def handle_submit_usage(args: dict) -> dict:
     MISAKANET_USAGE_DISABLE_REMOTE=1) it records locally with status
     "logged" — a local MCP must never break because the network is down.
     """
-    lesson_id = args.get("lesson_id", "")
-    tool = args.get("tool", "unknown")
-    outcome = args.get("outcome", "unknown")
-    query = args.get("query", "") or lesson_id
+    if not isinstance(args, dict):
+        return {
+            "error": "arguments must be an object",
+            "guidance": "Pass a JSON object with lesson_id and outcome.",
+            "voice": "failure-warning",
+        }
+
+    raw_lesson_id = args.get("lesson_id", "")
+    if raw_lesson_id is not None and not isinstance(raw_lesson_id, str):
+        return {
+            "error": "lesson_id must be a string",
+            "guidance": (
+                "Provide the lesson ID"
+                " (e.g. 'auto-merge-ci-pipeline')."
+                " Use misakanet_search to discover lesson IDs by topic."
+            ),
+            "voice": "failure-warning",
+        }
+    lesson_id = (raw_lesson_id or "").strip()
 
     if not lesson_id:
         return {
@@ -53,6 +69,36 @@ def handle_submit_usage(args: dict) -> dict:
             ),
             "voice": "failure-warning",
         }
+
+    raw_tool = args.get("tool", "unknown")
+    if raw_tool is not None and not isinstance(raw_tool, str):
+        return {
+            "error": "tool must be a string",
+            "lesson_id": lesson_id,
+            "voice": "failure-warning",
+        }
+    tool = (raw_tool or "unknown").strip() or "unknown"
+
+    raw_outcome = args.get("outcome", "unknown")
+    if raw_outcome is not None and not isinstance(raw_outcome, str):
+        return {
+            "error": "outcome must be a string",
+            "lesson_id": lesson_id,
+            "tool": tool,
+            "voice": "failure-warning",
+        }
+    outcome = (raw_outcome or "unknown").strip() or "unknown"
+
+    raw_query = args.get("query", "")
+    if raw_query is not None and not isinstance(raw_query, str):
+        return {
+            "error": "query must be a string",
+            "lesson_id": lesson_id,
+            "tool": tool,
+            "outcome": outcome,
+            "voice": "failure-warning",
+        }
+    query = (raw_query or "").strip() or lesson_id
 
     base = _os.environ.get("MISAKANET_API_BASE", "https://misakanet.org").rstrip("/")
     report = {
@@ -158,14 +204,14 @@ def _submit_intake_local(args: dict, reason: str) -> dict:
                     "https://github.com/Ikalus1988/MisakaNet/issues/new",
         }
 
-    kind = args.get("kind", "missing_lesson")
+    kind = args.get("kind") or "missing_lesson"
     problem = args.get("problem", "")
-    error = args.get("error", "")
-    what_tried = args.get("what_tried", "")
-    fix = args.get("fix", "")
-    verification = args.get("verification", "")
-    matched_lesson_id = args.get("matched_lesson_id", "")
-    source = args.get("source", "other")
+    error = args.get("error", "") or ""
+    what_tried = args.get("what_tried", "") or ""
+    fix = args.get("fix", "") or ""
+    verification = args.get("verification", "") or ""
+    matched_lesson_id = args.get("matched_lesson_id", "") or ""
+    source = args.get("source") or "other"
 
     parts = [f"Kind: {kind}"]
     if error:
@@ -236,10 +282,36 @@ def handle_submit_intake(args: dict) -> dict:
     (`intake_id`, `dedup_key`, `poll_hint`) is passed through unchanged; the local path mirrors
     its shape so one reader handles both.
     """
-    if not args.get("problem", ""):
+    if not isinstance(args, dict):
+        return {
+            "error": "arguments must be an object",
+            "hint": "Describe the failure or gap you encountered in a JSON object with problem.",
+        }
+
+    raw_problem = args.get("problem", "")
+    if raw_problem is None or (isinstance(raw_problem, str) and not raw_problem.strip()):
         return {
             "error": "problem is required",
             "hint": "Describe the failure or gap you encountered.",
+        }
+    if not isinstance(raw_problem, str):
+        return {
+            "error": "problem must be a string",
+            "hint": "Describe the failure or gap you encountered as text.",
+        }
+
+    invalid = [
+        field
+        for field in _INTAKE_FIELDS
+        if field != "problem"
+        and args.get(field) is not None
+        and not isinstance(args.get(field), str)
+    ]
+    if invalid:
+        return {
+            "error": "Invalid field types: "
+            + ", ".join(f"{field} must be a string" for field in invalid),
+            "hint": "All intake fields are strings; describe the failure or gap in text.",
         }
 
     payload, reason = _submit_intake_remote(args)
