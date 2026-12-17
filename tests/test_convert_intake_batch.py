@@ -238,7 +238,7 @@ def test_an_agent_written_background_section_is_the_problem_section():
 # Measured 2026-12-09: 197 open intakes scanned, 0 convertible, and the histogram said
 # "105 missing Root Cause / 47 missing Root Cause+Fix". Every one of those was a verdict the batch
 # reached and forgot: the issue stayed open, no clock started, and the next run reached the same
-# verdict. `--label-unconvertible` writes it down as `needs-salvage`, whose 30-day window
+# verdict. `--label-unconvertible` writes it down as `needs-salvage`, whose 7-day window
 # (`close_settled_intakes.salvage_expired`) is what actually empties the queue.
 
 

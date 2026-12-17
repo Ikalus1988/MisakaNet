@@ -298,7 +298,7 @@ test('the digest issue carries the agreed title and labels, and only one of them
   assert.ok(created, 'the digest issue was created');
   assert.equal(created.title, DIGEST_TITLE);
   // No `intake`: that label is what makes intake-auto-review score a container as a lesson
-  // submission, auto-reject it, and hand it to the 30-day salvage clock.
+  // submission, auto-reject it, and hand it to the 7-day salvage clock.
   assert.deepEqual(created.labels, ['question-digest', 'question']);
   assert.match(created.body, /one comment per question/i);
 });

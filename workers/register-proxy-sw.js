@@ -9541,7 +9541,7 @@ async function handleUnsolvedMap(env) {
 // old shape is a fallback that silently serves a payload the current code no longer produces.
 const QUESTION_BOARD_CACHE_KEY = "question_board:v3";
 const QUESTION_BOARD_LAST_KEY = "question_board:last:v3";
-// A rebuild costs six GitHub calls. Without this key, a burst of homepage loads during an outage
+// A rebuild costs up to eight GitHub requests (question 4 + duplicate 2 + bounty 1 + attention 1). Without this key, a burst of homepage loads during an outage
 // would each pay them — the cache is empty precisely when the traffic arrives.
 const QUESTION_BOARD_FAIL_KEY = "question_board:fail:v1";
 const QUESTION_BOARD_CACHE_TTL_SECONDS = 900;

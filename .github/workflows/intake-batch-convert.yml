@@ -97,7 +97,7 @@ jobs:
       # `--label-unconvertible` is the half that was missing until 2026-12-09: the batch reached a
       # verdict ("105 missing Root Cause"), printed it, and forgot it — the issues stayed open with no
       # clock and the next run reached the same verdict. The label is the state (`needs-salvage`), and
-      # `close_settled_intakes.salvage_expired` closes it 30 days later if nobody fixes the shape.
+      # `close_settled_intakes.salvage_expired` closes it 7 days later if nobody fixes the shape.
       # No comments: the verdict belongs on the issue, not in 150 notifications.
       - name: Convert what the converter can read
         env:
