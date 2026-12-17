@@ -1,0 +1,318 @@
+// Term postings offline core for #6768. Switch MISAKANET_TERM_POSTINGS defaults OFF.
+export const TERM_POSTINGS_VERSION = 1;
+export const TERM_POSTINGS_BUCKET_COUNT = 8;
+export const TERM_POSTINGS_META_KEY = "worker_term_postings_meta";
+export const TERM_POSTINGS_TABLE = "term_postings_buckets";
+export const TERM_POSTINGS_FLAG = "MISAKANET_TERM_POSTINGS";
+const OFF_VALUES = new Set(["0", "false", "off", "no", ""]);
+
+export function termPostingsEnabled(env) {
+  const raw = env && env[TERM_POSTINGS_FLAG];
+  if (raw === undefined || raw === null) return false;
+  return !OFF_VALUES.has(String(raw).trim().toLowerCase());
+}
+
+export function utf8Bytes(text) {
+  return new TextEncoder().encode(String(text)).length;
+}
+
+export function termPostingsBucket(channel, term, bucketCount = TERM_POSTINGS_BUCKET_COUNT) {
+  const input = `${channel}:${term}`;
+  let hash = 2166136261 >>> 0;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % Math.max(1, bucketCount | 0);
+}
+
+function base64Encode(bytes) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
+function base64Decode(text) {
+  const binary = atob(String(text || ""));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+async function gzipBlock(text) {
+  if (typeof CompressionStream !== "function" || typeof btoa !== "function") {
+    return { encoding: "plain", payload: text };
+  }
+  try {
+    const bytes = new Uint8Array(await new Response(
+      new Blob([text]).stream().pipeThrough(new CompressionStream("gzip")),
+    ).arrayBuffer());
+    return { encoding: "gzip+base64", payload: base64Encode(bytes) };
+  } catch {
+    return { encoding: "plain", payload: text };
+  }
+}
+
+async function gunzipBlock(block) {
+  if (!block || typeof block !== "object") return "";
+  if (block.encoding !== "gzip+base64") return String(block.payload || "");
+  const bytes = base64Decode(block.payload);
+  return await new Response(
+    new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")),
+  ).text();
+}
+
+export function compactTermPayload(channel, entry) {
+  if (channel === "en") {
+    const flat = [];
+    for (const posting of entry.docs || []) flat.push(posting.doc, posting.tf);
+    return [entry.idf, flat];
+  }
+  return [entry.idf, (entry.docs || []).map((posting) => posting.doc)];
+}
+
+export function decodeTermPosting(channel, payload, enLens = [], cjkLens = []) {
+  const parsed = typeof payload === "string" ? JSON.parse(payload) : payload;
+  if (!Array.isArray(parsed)) throw new Error("bad term posting payload");
+  const idf = parsed[0];
+  if (channel === "en") {
+    const flat = Array.isArray(parsed[1]) ? parsed[1] : [];
+    const docs = [];
+    for (let i = 0; i + 1 < flat.length; i += 2) {
+      const doc = flat[i];
+      const tf = flat[i + 1];
+      docs.push({ doc, tf, len: enLens[doc] || 0 });
+    }
+    return { df: docs.length, idf, docs };
+  }
+  const ids = Array.isArray(parsed[1]) ? parsed[1] : [];
+  const docs = ids.map((doc) => ({ doc, tf: 1, len: cjkLens[doc] || 0 }));
+  return { df: docs.length, idf, docs };
+}
+
+export function termPostingStorageKey(channel, term) {
+  return `${channel}:${term}`;
+}
+
+export async function packTermPostings(index, options = {}) {
+  const bucketCount = Math.max(1, Number(options.bucketCount) || TERM_POSTINGS_BUCKET_COUNT);
+  if (!index || !index.terms || !index.docs) throw new Error("packTermPostings needs an index");
+  const domains = [];
+  const domainIndex = new Map();
+  for (const doc of index.docs) {
+    const domain = doc.domain || "";
+    if (!domainIndex.has(domain)) { domainIndex.set(domain, domains.length); domains.push(domain); }
+  }
+  const docBlock = JSON.stringify({
+    ids: index.docs.map((doc) => doc.id || ""),
+    domains,
+    domainIdx: index.docs.map((doc) => domainIndex.get(doc.domain || "")),
+    enLens: index.docs.map((doc) => Number(doc.len) || 0),
+    cjkLens: ((index.cjk && index.cjk.docLen) || []).map((n) => Number(n) || 0),
+  });
+  const encodedDocs = await gzipBlock(docBlock);
+  const meta = {
+    version: TERM_POSTINGS_VERSION,
+    bucketCount,
+    docCount: index.docCount || index.docs.length,
+    avgDocLen: index.avgDocLen || 0,
+    k1: index.k1,
+    b: index.b,
+    textVersion: index.textVersion,
+    built_at: index.built_at,
+    textMode: index.textMode,
+    syncStamp: index.syncStamp,
+    cjk: {
+      version: index.cjk && index.cjk.version,
+      docCount: index.cjk && index.cjk.docCount,
+      avgDocLen: index.cjk && index.cjk.avgDocLen,
+    },
+    docs: encodedDocs,
+  };
+  const metaText = JSON.stringify(meta);
+  const maps = Array.from({ length: bucketCount }, () => ({}));
+  let postingCount = 0;
+  for (const [term, entry] of Object.entries(index.terms)) {
+    const bucket = termPostingsBucket("en", term, bucketCount);
+    maps[bucket][termPostingStorageKey("en", term)] = compactTermPayload("en", entry);
+    postingCount += 1;
+  }
+  const cjkTerms = (index.cjk && index.cjk.terms) || {};
+  for (const [term, entry] of Object.entries(cjkTerms)) {
+    const bucket = termPostingsBucket("cjk", term, bucketCount);
+    maps[bucket][termPostingStorageKey("cjk", term)] = compactTermPayload("cjk", entry);
+    postingCount += 1;
+  }
+  const buckets = maps.map((map, bucket) => {
+    const text = JSON.stringify(map);
+    return { bucket, entries: Object.keys(map).length, text, bytes: utf8Bytes(text) };
+  });
+  return {
+    version: TERM_POSTINGS_VERSION,
+    bucketCount,
+    metaText,
+    metaBytes: utf8Bytes(metaText),
+    buckets,
+    postingCount,
+    totalBytes: utf8Bytes(metaText) + buckets.reduce((sum, b) => sum + b.bytes, 0),
+  };
+}
+
+export async function unpackTermPostingsMeta(metaText) {
+  const raw = typeof metaText === "string" ? JSON.parse(metaText) : metaText;
+  if (!raw || typeof raw !== "object") throw new Error("bad term postings meta");
+  const blockText = await gunzipBlock(raw.docs);
+  const block = JSON.parse(blockText);
+  return {
+    version: raw.version,
+    bucketCount: raw.bucketCount || TERM_POSTINGS_BUCKET_COUNT,
+    docCount: raw.docCount || 0,
+    avgDocLen: raw.avgDocLen || 0,
+    k1: raw.k1,
+    b: raw.b,
+    textVersion: raw.textVersion,
+    built_at: raw.built_at,
+    textMode: raw.textMode,
+    syncStamp: raw.syncStamp,
+    cjk: raw.cjk || {},
+    docs: {
+      ids: block.ids || [],
+      domains: block.domains || [],
+      domainIdx: block.domainIdx || [],
+      enLens: block.enLens || [],
+      cjkLens: block.cjkLens || [],
+    },
+  };
+}
+
+export function assembleTermPostingsIndex(meta, rows) {
+  const terms = {};
+  const cjkTerms = {};
+  for (const row of rows || []) {
+    if (!row || !row.term) continue;
+    if (row.channel === "en") {
+      terms[row.term] = decodeTermPosting("en", row.payload, meta.docs.enLens, []);
+    } else if (row.channel === "cjk") {
+      cjkTerms[row.term] = decodeTermPosting("cjk", row.payload, [], meta.docs.cjkLens);
+    }
+  }
+  const docs = meta.docs.ids.map((id, i) => ({
+    id,
+    title: "",
+    domain: meta.docs.domains[meta.docs.domainIdx[i]] || "",
+    path: "",
+    len: meta.docs.enLens[i] || 0,
+  }));
+  return {
+    version: 1,
+    docCount: meta.docCount,
+    avgDocLen: meta.avgDocLen,
+    k1: meta.k1,
+    b: meta.b,
+    terms,
+    docs,
+    cjk: {
+      version: (meta.cjk && meta.cjk.version) || 1,
+      docCount: meta.cjk && meta.cjk.docCount,
+      avgDocLen: meta.cjk && meta.cjk.avgDocLen,
+      docLen: meta.docs.cjkLens,
+      terms: cjkTerms,
+    },
+  };
+}
+
+export function createTermPostingsStore(packed) {
+  const maps = packed.buckets.map((bucket) => {
+    try { return JSON.parse(bucket.text); } catch { return {}; }
+  });
+  return {
+    bucketCount: packed.bucketCount,
+    metaText: packed.metaText,
+    async readMeta() {
+      return { text: packed.metaText, bytes: utf8Bytes(packed.metaText), rowsRead: 1 };
+    },
+    async readTerms(enTerms, cjkTerms, bucketCount = packed.bucketCount) {
+      const wanted = new Map();
+      const add = (channel, term) => {
+               const bucket = termPostingsBucket(channel, term, bucketCount);
+        const key = termPostingStorageKey(channel, term);
+        if (!wanted.has(bucket)) wanted.set(bucket, []);
+        wanted.get(bucket).push({ channel, term, key });
+      };
+      for (const term of enTerms || []) add("en", term);
+      for (const term of cjkTerms || []) add("cjk", term);
+      const rows = [];
+      const bucketsRead = new Set();
+      let rowsRead = 0;
+      let postingBytes = 0;
+      for (const bucket of [...wanted.keys()].sort((a, b) => a - b)) {
+        bucketsRead.add(bucket);
+        rowsRead += 1;
+        const map = maps[bucket] || {};
+        for (const item of wanted.get(bucket)) {
+          if (!(item.key in map)) continue;
+          const payload = JSON.stringify(map[item.key]);
+          rows.push({ channel: item.channel, term: item.term, payload, bucket });
+          postingBytes += utf8Bytes(payload);
+        }
+      }
+      return {
+        rows,
+        bucketsRead: bucketsRead.size,
+        bucketQueries: wanted.size,
+        rowsRead,
+        postingBytes,
+      };
+    },
+  };
+}
+
+export async function loadTermPostingsIndexFromStore(store, enTerms, cjkTerms) {
+  const metaRead = await store.readMeta();
+  if (!metaRead || !metaRead.text) return null;
+  const meta = await unpackTermPostingsMeta(metaRead.text);
+  const termRead = await store.readTerms(
+    enTerms || [], cjkTerms || [], meta.bucketCount || store.bucketCount,
+  );
+  const index = assembleTermPostingsIndex(meta, termRead.rows);
+  const metaBytes = metaRead.bytes || utf8Bytes(metaRead.text);
+  const postingBytes = termRead.postingBytes || 0;
+  return {
+    index,
+    meta,
+    metrics: {
+      bytes_search: metaBytes + postingBytes,
+      meta_bytes: metaBytes,
+      posting_bytes: postingBytes,
+      buckets_read: termRead.bucketsRead || 0,
+      bucket_queries: termRead.bucketQueries || 0,
+      rows_read: (metaRead.rowsRead || 1) + (termRead.rowsRead || 0),
+      term_rows: (termRead.rows || []).length,
+      term_count: (enTerms || []).length + (cjkTerms || []).length,
+    },
+  };
+}
+
+export function enrichTopKHits(results, records) {
+  const byId = new Map();
+  const byPath = new Map();
+  for (const record of Array.isArray(records) ? records : []) {
+    if (!record) continue;
+    if (record.id) byId.set(String(record.id), record);
+    if (record.path) byPath.set(String(record.path), record);
+    if (record.url) byPath.set(String(record.url), record);
+  }
+  return (results || []).map((hit) => {
+    const record = byId.get(String(hit.id || "")) || byPath.get(String(hit.path || ""));
+    if (!record) return hit;
+    return {
+      id: hit.id,
+      title: record.title || record.name || "",
+      domain: record.domain || "",
+      path: record.url || record.path || "",
+      score: hit.score,
+    };
+  });
+}
