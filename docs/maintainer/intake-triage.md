@@ -128,7 +128,7 @@
   老到新；`stale_question` 窗口 7 天、`needs-salvage` 窗口 7 天、`needs-info` 窗口 14 天），因为标签是批量打的：2026-12-11 演练量到 87 条在 11-12 同一天被打上，同一天到期。
   **同一条 issue 同时带 `needs-salvage` 时，`needs-info` 的 14 天承诺优先**（2026-12-17 缩窗后）：
   未回应的 `needs-info` 必须等满自己的 14 天时钟，不能被 7 天的 `salvage_expired` 提前以
-  「not salvaged」关掉；只有维护者在 `needs-info` 标签之后已回应（`_needs_info_touched is True`），
+  「not salvaged」关掉；只有提报人（非维护者）在 `needs-info` 标签之后已回应（`_needs_info_touched is True`），
   才允许 `salvage_expired` 按其 7 天窗口生效。实测 open `needs-info` 全部同时带 `needs-salvage`
   （转换路径给同一批停滞件补的），所以这个优先级是承诺是否兑现的关键。
 - **提案类**：不走 lesson-gate（提案没有可复现的失败，写不成 Problem/Root Cause/Fix），也不进
