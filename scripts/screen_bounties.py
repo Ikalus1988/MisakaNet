@@ -422,10 +422,14 @@ def _get_json(url: str, timeout: float) -> tuple[Any, dict[str, str]]:
         raise ScreenError(f"GitHub GET {url} returned invalid JSON: {exc}") from None
 
 
-def _get_list(url: str, timeout: float, limit: int | None = None) -> list[dict[str, Any]]:
+def _get_list(url: str, timeout: float, limit: int | None = None,
+              page: int = 1) -> list[dict[str, Any]]:
     """Follow GitHub's Link rel=next pages; every request remains a GET."""
     items: list[dict[str, Any]] = []
-    next_url: str | None = url
+    sep = "&" if "?" in url else "?"
+    next_url: str | None = (
+        url if re.search(r"[?&]page=", url) else f"{url}{sep}page={page}"
+    )
     seen: set[str] = set()
     while next_url and next_url not in seen:
         seen.add(next_url)
@@ -445,7 +449,7 @@ def fetch_issue(owner: str, repo: str, number: int, timeout: float) -> dict[str,
     issue, _headers = _get_json(base, timeout)
     if not isinstance(issue, dict):
         raise ScreenError(f"GitHub GET {base} did not return an issue object")
-    comments = _get_list(f"{base}/comments?per_page=100", timeout)
+    comments = _get_list(f"{base}/comments?per_page=100", timeout, page=1)
     merged = dict(issue)
     merged["comments"] = comments
     merged.setdefault("repo", f"{owner}/{repo}")
@@ -465,9 +469,10 @@ def fetch_labelled_issues(owner: str, repo: str, label: str, state: str, timeout
         # The list endpoint omits comments; fetch the thread for the same issue object.
         issue = dict(issue)
         issue["repo"] = f"{owner}/{repo}"
-        issue["comments"] = _get_list(
-            f"{API}/repos/{owner}/{repo}/issues/{number}/comments?per_page=100", timeout
+        comments_url = (
+            f"{API}/repos/{owner}/{repo}/issues/{number}/comments?per_page=100&page=1"
         )
+        issue["comments"] = _get_list(comments_url, timeout)
         out.append(issue)
     return out
 
