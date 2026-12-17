@@ -4,6 +4,7 @@ import test from 'node:test';
 
 import worker, {
   buildLessonCoverage,
+  buildUnsolvedMap,
   handleLessonCoverage,
 } from './register-proxy-sw.js';
 
@@ -58,4 +59,98 @@ test('public worker route works without REGISTER_TOKEN or KV', async () => {
     { LESSON_DATA: LESSONS, UNSOLVED_DATA: SIGNALS },
   );
   assert.equal(response.status, 200);
+});
+
+
+/**
+ * `caches.default` does not exist under `node --test`; install the two methods the route uses so
+ * the edge-cache half can be asserted.
+ */
+function withFakeCache(run) {
+  const store = new Map();
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'caches');
+  globalThis.caches = {
+    default: {
+      async match(key) {
+        const hit = store.get(key.url);
+        return hit ? hit.clone() : undefined;
+      },
+      async put(key, response) { store.set(key.url, response.clone()); },
+    },
+  };
+  return Promise.resolve().then(run).finally(() => {
+    if (before) Object.defineProperty(globalThis, 'caches', before);
+    else delete globalThis.caches;
+  });
+}
+
+function createFakeKV(seed = {}) {
+  const store = new Map(Object.entries(seed));
+  const state = { lists: 0, maxConcurrentGets: 0, activeGets: 0 };
+  return {
+    state,
+    async get(key, type) {
+      state.activeGets += 1;
+      state.maxConcurrentGets = Math.max(state.maxConcurrentGets, state.activeGets);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      state.activeGets -= 1;
+      if (!store.has(key)) return null;
+      const raw = store.get(key);
+      return type === 'json' ? JSON.parse(raw) : raw;
+    },
+    async put(key, value) { store.set(key, value); },
+    async delete(key) { store.delete(key); },
+    async list({ prefix = '' } = {}) {
+      state.lists += 1;
+      const keys = [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name }));
+      return { keys, list_complete: true, cursor: null };
+    },
+  };
+}
+
+test('handler serves the coverage payload with shared cache headers and edge cache', async () => {
+  await withFakeCache(async () => {
+    const env = { LESSON_DATA: LESSONS, UNSOLVED_DATA: SIGNALS };
+    const first = await handleLessonCoverage(env);
+    assert.equal(first.status, 200);
+    assert.match(first.headers.get('cache-control') || '', /public, max-age=60, s-maxage=600/);
+    const firstBody = await first.json();
+
+    // A different env on the same URL is served from the edge entry: the second response does
+    // not recompute, which is the point of the shared cache.
+    const second = await handleLessonCoverage({
+      LESSON_DATA: LESSONS.slice(0, 1),
+      UNSOLVED_DATA: SIGNALS,
+    });
+    assert.equal(second.status, 200);
+    const secondBody = await second.json();
+    assert.equal(secondBody.metrics.totalLessons, firstBody.metrics.totalLessons);
+  });
+});
+
+test('handler caches the computed coverage in the durable store instead of rereading KV', async () => {
+  const kv = createFakeKV({
+    'unsolved:family:python-env': JSON.stringify({
+      days: { [new Date().toISOString().slice(0, 10)]: { reasons: { no_match: 2 } } },
+    }),
+  });
+  const env = { LESSON_DATA: LESSONS, MISAKANET_KV: kv };
+  const first = await handleLessonCoverage(env);
+  assert.equal(first.status, 200);
+  const listsAfterFirst = kv.state.lists;
+  assert.equal(listsAfterFirst, 1);
+
+  const second = await handleLessonCoverage(env);
+  assert.equal(second.status, 200);
+  assert.equal(kv.state.lists, listsAfterFirst,
+    'the cached entry should answer before buildUnsolvedMap lists KV again');
+  const body = await second.json();
+  assert.equal(body.families.find((f) => f.taskFamily === 'python-env').unsolved30d, 2);
+});
+
+test('buildUnsolvedMap reads families concurrently', async () => {
+  const kv = createFakeKV();
+  await buildUnsolvedMap({ MISAKANET_KV: kv });
+  assert.ok(kv.state.maxConcurrentGets > 1,
+    'family reads are still serial — a cold miss pays one round trip per family');
 });

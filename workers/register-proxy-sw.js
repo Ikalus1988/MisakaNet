@@ -9756,28 +9756,66 @@ function sumUnsolvedDays(days, windowDays) {
   return { total, reasons, lastSeen };
 }
 
-async function buildUnsolvedMap(env) {
-  const families = [];
-  for (const family of UNSOLVED_FAMILY_WHITELIST) {
-    const record = await storeGet(env, `${UNSOLVED_KV_PREFIX}${family}`, "json");
-    if (!record || !record.days) continue;
-    const { total: unsolved30d, reasons, lastSeen } = sumUnsolvedDays(record.days, UNSOLVED_WINDOW_DAYS);
-    if (unsolved30d <= 0) continue;
-    const { total: unsolved7d } = sumUnsolvedDays(record.days, 7);
-    families.push({ taskFamily: family, unsolved7d, unsolved30d, reasons, lastSeen });
-  }
-  families.sort((a, b) => b.unsolved30d - a.unsolved30d || a.taskFamily.localeCompare(b.taskFamily));
+// The unsolved map used to read every family and every stale lesson one after another: ~13
+// family reads + one KV list + one read per stale lesson, all serial. On a cold request that
+// added up to the multi-second latency that made `/api/insights/lesson-coverage` time out
+// (measured 2026-12-17: 5.4 s per request). Reads are now bounded-parallel; the handler still
+// caches the assembled map so steady-state requests do not pay KV/D1 at all.
+const UNSOLVED_READ_CONCURRENCY = 8;
 
-  const staleLessons = [];
+async function mapWithConcurrency(items, limit, fn) {
+  const list = Array.isArray(items) ? items : [];
+  const out = new Array(list.length);
+  let next = 0;
+  const workers = Array.from(
+    { length: Math.min(list.length, Math.max(1, limit)) },
+    async () => {
+      while (next < list.length) {
+        const index = next++;
+        out[index] = await fn(list[index], index);
+      }
+    },
+  );
+  await Promise.all(workers);
+  return out;
+}
+
+async function buildUnsolvedMap(env) {
+  const familyEntries = await mapWithConcurrency(
+    UNSOLVED_FAMILY_WHITELIST,
+    UNSOLVED_READ_CONCURRENCY,
+    async (family) => {
+      const record = await storeGet(env, `${UNSOLVED_KV_PREFIX}${family}`, "json");
+      if (!record || !record.days) return null;
+      const { total: unsolved30d, reasons, lastSeen } = sumUnsolvedDays(record.days, UNSOLVED_WINDOW_DAYS);
+      if (unsolved30d <= 0) return null;
+      const { total: unsolved7d } = sumUnsolvedDays(record.days, 7);
+      return { taskFamily: family, unsolved7d, unsolved30d, reasons, lastSeen };
+    },
+  );
+  const families = familyEntries
+    .filter(Boolean)
+    .sort((a, b) => b.unsolved30d - a.unsolved30d || a.taskFamily.localeCompare(b.taskFamily));
+
   const listed = await storeList(env, UNSOLVED_STALE_PREFIX);
-  for (const key of listed.keys || []) {
-    const record = await storeGet(env, key.name, "json");
-    if (!record || !record.days) continue;
-    const { total: notHelpful30d, lastSeen } = sumUnsolvedDays(record.days, UNSOLVED_WINDOW_DAYS);
-    if (notHelpful30d <= 0) continue;
-    staleLessons.push({ lessonId: key.name.slice(UNSOLVED_STALE_PREFIX.length), notHelpful30d, lastSeen });
-  }
-  staleLessons.sort((a, b) => b.notHelpful30d - a.notHelpful30d || a.lessonId.localeCompare(b.lessonId));
+  const staleEntries = await mapWithConcurrency(
+    listed.keys || [],
+    UNSOLVED_READ_CONCURRENCY,
+    async (key) => {
+      const record = await storeGet(env, key.name, "json");
+      if (!record || !record.days) return null;
+      const { total: notHelpful30d, lastSeen } = sumUnsolvedDays(record.days, UNSOLVED_WINDOW_DAYS);
+      if (notHelpful30d <= 0) return null;
+      return {
+        lessonId: key.name.slice(UNSOLVED_STALE_PREFIX.length),
+        notHelpful30d,
+        lastSeen,
+      };
+    },
+  );
+  const staleLessons = staleEntries
+    .filter(Boolean)
+    .sort((a, b) => b.notHelpful30d - a.notHelpful30d || a.lessonId.localeCompare(b.lessonId));
 
   return { families, staleLessons: staleLessons.slice(0, UNSOLVED_MAX_STALE_LESSONS) };
 }
@@ -10639,36 +10677,70 @@ function buildLessonCoverage(lessons, unsolved = { families: [], staleLessons: [
   };
 }
 
-async function handleLessonCoverage(env) {
+// The coverage dashboard is a rolling aggregate over public metadata and aggregate signals; a
+// 10-minute shared cache turns a multi-second cold computation into one edge/durable read per
+// colo. Keep the browser copy short (60 s) so a refreshed dashboard is not stale for long.
+const LESSON_COVERAGE_TTL_SECONDS = 600;
+const LESSON_COVERAGE_CACHE_CONTROL =
+  "public, max-age=60, s-maxage=600, stale-while-revalidate=86400";
+
+async function handleLessonCoverage(env, request = null, ctx = null) {
+  const coverageCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
+  const cacheKey = new Request(
+    request && request.url ? request.url : "https://misakanet.org/api/insights/lesson-coverage",
+    { method: "GET" },
+  );
   try {
-    let lessons = env.LESSON_DATA;
-    if (typeof lessons === "string") lessons = JSON.parse(lessons);
-    if (!Array.isArray(lessons)) {
-      lessons = await getWithCache(env, "insights:lesson-index", () => fetchPublicJson("lessons.json"));
+    if (coverageCache) {
+      const hit = await coverageCache.match(cacheKey);
+      if (hit) return hit;
     }
 
-    let unsolved = env.UNSOLVED_DATA;
-    if (typeof unsolved === "string") unsolved = JSON.parse(unsolved);
-    if (!unsolved || typeof unsolved !== "object") {
-      unsolved = env.MISAKANET_KV
-        ? await buildUnsolvedMap(env)
-        : { families: [], staleLessons: [] };
-    }
+    const payload = await getWithCache(env, "insights:lesson-coverage:v1", async () => {
+      let lessons = env.LESSON_DATA;
+      if (typeof lessons === "string") lessons = JSON.parse(lessons);
+      if (!Array.isArray(lessons)) {
+        lessons = await getWithCache(env, "insights:lesson-index", () => fetchPublicJson("lessons.json"));
+      }
 
-    return jsonResponse({
-      success: true,
-      available: true,
-      signalsAvailable: !!env.MISAKANET_KV || !!env.UNSOLVED_DATA,
-      generatedAt: new Date().toISOString(),
-      ...buildLessonCoverage(lessons, unsolved),
-      meta: {
-        lessonSource: "data/lessons.json",
-        signalSource: "/api/insights/unsolved-map",
-        privacy: "public-metadata-and-aggregate-signals",
-        raw_query: false,
-        pii: false,
-      },
+      let unsolved = env.UNSOLVED_DATA;
+      if (typeof unsolved === "string") unsolved = JSON.parse(unsolved);
+      if (!unsolved || typeof unsolved !== "object") {
+        unsolved = env.MISAKANET_KV
+          ? await buildUnsolvedMap(env)
+          : { families: [], staleLessons: [] };
+      }
+
+      return {
+        success: true,
+        available: true,
+        signalsAvailable: !!env.MISAKANET_KV || !!env.UNSOLVED_DATA,
+        generatedAt: new Date().toISOString(),
+        ...buildLessonCoverage(lessons, unsolved),
+        meta: {
+          lessonSource: "data/lessons.json",
+          signalSource: "/api/insights/unsolved-map",
+          privacy: "public-metadata-and-aggregate-signals",
+          raw_query: false,
+          pii: false,
+        },
+      };
+    }, { maxAgeMs: LESSON_COVERAGE_TTL_SECONDS * 1000 });
+
+    const response = jsonResponse(payload, 200, {
+      "Cache-Control": LESSON_COVERAGE_CACHE_CONTROL,
     });
+    if (coverageCache) {
+      try {
+        const putting = coverageCache.put(cacheKey, response.clone()).catch((error) =>
+          console.error("[coverage] cache put failed", error && error.message));
+        if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(putting);
+        else await putting;
+      } catch (error) {
+        console.error("[coverage] cache put failed", error && error.message);
+      }
+    }
+    return response;
   } catch (error) {
     console.error("[coverage] source unavailable", error && error.message);
     return jsonResponse({ success: false, error: "Coverage data unavailable" }, 502);
@@ -13661,7 +13733,7 @@ export default {
 
         // GET /api/insights/lesson-coverage — public lesson coverage dashboard (#905)
     if (request.method === "GET" && url.pathname === "/api/insights/lesson-coverage") {
-      return handleLessonCoverage(env);
+      return handleLessonCoverage(env, request, ctx);
     }
     // GET /api/insights/query-cost — which D1 statement this isolate has paid for (2026-11-24).
     // Maintainer-only: the payload is our own SQL, but a public list of our query shapes is a map of
