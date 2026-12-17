@@ -70,7 +70,7 @@ function pct(values, q) {
 }
 
 const FULL_INDEX = buildBM25Index(CORPUS);
-const PACKED = await packTermPostings(FULL_INDEX);
+const PACKED = await packTermPostings(FULL_INDEX, { syncStamp: 'test-sync' });
 const STORE = createTermPostingsStore(PACKED);
 const ENV = {};
 
@@ -207,7 +207,9 @@ test('267 queries + relevance-floor queries are Top-5 identical to searchLessons
 
 function d1TermEnv(packed, { flag = '1' } = {}) {
   const maps = packed.buckets.map((bucket) => JSON.parse(bucket.text));
+  const bindSizes = [];
   const termStub = {
+    bindSizes,
     prepare(sql) {
       if (!new RegExp(`FROM ${TERM_POSTINGS_TABLE}`, 'i').test(sql)) {
         throw new Error(`unexpected D1 statement: ${sql}`);
@@ -215,6 +217,7 @@ function d1TermEnv(packed, { flag = '1' } = {}) {
       const columns = (sql.match(/AS v\d+/g) || []).length;
       return {
         bind(...args) {
+          bindSizes.push(args.length);
           const bucket = Number(args[columns]);
           const map = maps[bucket] || {};
           return {
@@ -258,6 +261,44 @@ test('D1 bucket projection reads <=8 bucket rows and returns only matching terms
   offStore.readTerms = () => { throw new Error('default-off must not read buckets'); };
   const off = await searchLessonsWithTermPostings(offEnv, { query: 'pip install timeout' });
   assert.equal(off, null);
+});
+
+test('D1 term postings fail closed when meta lacks syncStamp or has an unsupported version', async () => {
+  const env = d1TermEnv(PACKED);
+  const store = createD1TermPostingsStore(env);
+  assert.ok(await loadTermPostingsIndexFromStore(store, ['timeout'], []), 'sanity: valid meta loads');
+  const original = env.MISAKANET_D1.kvStore.get(TERM_POSTINGS_META_KEY).value;
+  for (const [label, mutate] of [
+    ['missing syncStamp', (m) => { delete m.syncStamp; }],
+    ['empty syncStamp', (m) => { m.syncStamp = ''; }],
+    ['unsupported version', (m) => { m.version = 99; }],
+  ]) {
+    const meta = JSON.parse(original);
+    mutate(meta);
+    env.MISAKANET_D1.kvStore.set(TERM_POSTINGS_META_KEY, {
+      value: JSON.stringify(meta), expires_at: null,
+    });
+    assert.equal(await loadTermPostingsIndexFromStore(store, ['timeout'], []), null, label);
+  }
+});
+
+test('D1 readTerms counts one bucket once even when a query needs multiple 40-bind statements', async () => {
+  const env = d1TermEnv(PACKED);
+  const meta = await unpackTermPostingsMeta(PACKED.metaText);
+  const terms = [];
+  for (let i = 0; terms.length < 45; i += 1) {
+    const term = `zzsplit${i}`;
+    if (termPostingsBucket('en', term, meta.bucketCount) === 0) terms.push(term);
+  }
+  const read = await createD1TermPostingsStore(env).readTerms(terms, [], meta.bucketCount, meta);
+  assert.ok(read);
+  assert.equal(read.bucketsRead, 1,
+    `one bucket split across statements must count once: ${JSON.stringify(read)}`);
+  assert.equal(read.bucketQueries, 1);
+  assert.equal(read.rowsRead, 2, '45 terms at 40 per statement is two statements on one bucket');
+  assert.equal(env.MISAKANET_D1.bindSizes.length, 2);
+  assert.ok(env.MISAKANET_D1.bindSizes.every((n) => n <= 100),
+    `every statement stays under D1's 100-bind cap: ${JSON.stringify(env.MISAKANET_D1.bindSizes)}`);
 });
 
 test('searchLessonsWithTermPostings matches the old scorer through the D1 adapter', async () => {
@@ -543,6 +584,12 @@ function makeClosureEnv(d1, flag) {
     },
   };
   return { env, wrapped, kvRows };
+}
+
+async function apiLessonsSearch(env, query, extra = '') {
+  return await worker.fetch(new Request(
+    `https://misakanet.org/api/lessons?q=${encodeURIComponent(query)}${extra}`,
+  ), env);
 }
 
 async function closureSearch(env, query, ctx = undefined) {
@@ -851,6 +898,102 @@ test('on mode falls back to legacy when the top-k D1 lookup fails', async () => 
   } finally {
     d1.failIdQuery = false;
   }
+});
+
+test('HTTP /api/lessons?q= on mode answers from term postings + top-k D1 rows without full loads', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  resetTermPostingsShadowStats();
+  const d1 = createClosureD1();
+  const { env, wrapped, kvRows } = makeClosureEnv(d1, 'on');
+  const refreshed = await refreshSearchIndex(env);
+  assert.equal(refreshed.refreshed, true, JSON.stringify(refreshed));
+
+  // Keep caches out of the comparison so both arms read D1.
+  kvRows.delete('corpus:v1');
+  for (const key of ['corpus:v1', 'proxy:lessons:d1']) wrapped.kvStore.delete(key);
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  const offRes = await apiLessonsSearch({ ...env, MISAKANET_TERM_POSTINGS: '0' }, 'pip install timeout');
+  assert.equal(offRes.status, 200);
+  const off = await offRes.json();
+  assert.equal(off.source, 'worker-bm25');
+  assert.ok(off.results.length > 0, JSON.stringify(off));
+
+  // The legacy arm warmed the corpus cache; clear it so an on-mode fallback would be visible.
+  kvRows.delete('corpus:v1');
+  for (const key of ['corpus:v1', 'proxy:lessons:d1']) wrapped.kvStore.delete(key);
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  d1.statements.length = 0;
+  d1.batchCalls = 0;
+
+  const onRes = await apiLessonsSearch(env, 'pip install timeout');
+  assert.equal(onRes.status, 200);
+  const on = await onRes.json();
+  assert.equal(on.source, 'worker-bm25');
+  assert.deepEqual(on.results, off.results, 'on-mode HTTP rows must equal the legacy rows');
+
+  const fullLessonStatements = d1.statements.filter(
+    (sql) => /FROM lessons/i.test(sql) && !/WHERE\s+id\s+IN\s*\(/i.test(sql),
+  );
+  assert.equal(fullLessonStatements.length, 0,
+    `on-mode HTTP search performed a full lessons read: ${JSON.stringify(fullLessonStatements)}`);
+  const topkStatements = d1.statements.filter(
+    (sql) => /FROM lessons/i.test(sql) && /WHERE\s+id\s+IN\s*\(/i.test(sql),
+  );
+  assert.ok(topkStatements.length >= 1, 'on-mode HTTP search must enrich top-k through WHERE id IN');
+  assert.ok(d1.statements.some((sql) => /FROM term_postings_buckets/i.test(sql)),
+    'on-mode HTTP search must read term postings buckets');
+  assert.equal(wrapped.kvStore.has(TERM_POSTINGS_META_KEY), true);
+
+  // Domain/status filters keep legacy semantics on the cold path (statuses come from the
+  // term-postings meta written alongside the main index).
+  for (const extra of ['&domain=python', '&status=superseded']) {
+    resetLessonsReadState();
+    resetReadBurstMemo();
+    const offFilteredRes = await apiLessonsSearch(
+      { ...env, MISAKANET_TERM_POSTINGS: '0' }, 'pip install timeout', extra,
+    );
+    const offFiltered = await offFilteredRes.json();
+    resetLessonsReadState();
+    resetReadBurstMemo();
+    const onFilteredRes = await apiLessonsSearch(env, 'pip install timeout', extra);
+    assert.equal(onFilteredRes.status, 200);
+    const onFiltered = await onFilteredRes.json();
+    assert.equal(onFiltered.source, 'worker-bm25');
+    assert.deepEqual(onFiltered.results, offFiltered.results, `filter ${extra}`);
+  }
+});
+
+test('HTTP /api/lessons?q= on mode falls back to legacy when term postings meta is missing', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  const d1 = createClosureD1();
+  const { env, wrapped, kvRows } = makeClosureEnv(d1, 'on');
+  const refreshed = await refreshSearchIndex(env);
+  assert.equal(refreshed.refreshed, true, JSON.stringify(refreshed));
+  kvRows.delete('corpus:v1');
+  for (const key of ['corpus:v1', 'proxy:lessons:d1']) wrapped.kvStore.delete(key);
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  const offRes = await apiLessonsSearch({ ...env, MISAKANET_TERM_POSTINGS: '0' }, 'pip install timeout');
+  const off = await offRes.json();
+  assert.ok(off.results.length > 0, JSON.stringify(off));
+
+  wrapped.kvStore.delete(TERM_POSTINGS_META_KEY);
+  kvRows.delete('corpus:v1');
+  for (const key of ['corpus:v1', 'proxy:lessons:d1']) wrapped.kvStore.delete(key);
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  d1.statements.length = 0;
+  const onRes = await apiLessonsSearch(env, 'pip install timeout');
+  assert.equal(onRes.status, 200);
+  const on = await onRes.json();
+  assert.equal(on.source, 'worker-bm25');
+  assert.deepEqual(on.results, off.results);
+  assert.ok(d1.statements.some((sql) => /FROM lessons/i.test(sql) && !/WHERE\s+id\s+IN\s*\(/i.test(sql)),
+    'missing term postings must take the legacy full-read path');
 });
 
 // ── P0-2: double-buffer slot publish + strong read validation ─────────────────
