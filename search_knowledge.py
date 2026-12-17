@@ -102,11 +102,12 @@ def _print_json_error(message: str) -> None:
 
 def _hook_result_from_doc(score, doc, query: str, min_level: str, min_rank: int) -> dict:
     from misakanet.evidence import EVIDENCE_LEVELS, describe, normalize_evidence_level
-    from misakanet.search.engine import REPO, _get_preview
+    from misakanet.search.engine import REPO, _LOCAL_FTS_INACTIVE_STATUSES, _get_preview
 
     level = normalize_evidence_level(getattr(doc, "evidence_level", "") or "E0")
     rank = EVIDENCE_LEVELS.index(level)
     meets = rank >= min_rank
+    status_val = str(getattr(doc, "status", "") or "").lower()
     info = describe(level)
     try:
         rel_path = doc.filepath.relative_to(REPO).as_posix()
@@ -125,7 +126,10 @@ def _hook_result_from_doc(score, doc, query: str, min_level: str, min_rank: int)
         "evidence_weight": info["weight"],
         "min_evidence": min_level,
         "meets_min_evidence": meets,
-        "auto_apply": bool(meets and level in ("E2", "E3", "E4")),
+        "auto_apply": bool(
+            meets and level in ("E2", "E3", "E4")
+            and status_val not in _LOCAL_FTS_INACTIVE_STATUSES
+        ),
         "score": round(float(score), 6),
         "preview": _get_preview(getattr(doc, "content", ""), max_chars=240),
     }
