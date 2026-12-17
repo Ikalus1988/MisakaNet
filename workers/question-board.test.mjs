@@ -628,7 +628,7 @@ test('an issue row without html_url falls back to the public GitHub URL, not the
   });
   assert.equal(result.tail.length, 1);
   assert.equal(result.tail[0].url, 'https://github.com/Ikalus1988/MisakaNet/issues/78');
-  assert.equal(result.tail[0].url.includes('api.github.com'), false);
+  assert.equal(new URL(result.tail[0].url).hostname, 'github.com');
 });
 
 test('rows carry exactly the whitelisted fields', () => {
