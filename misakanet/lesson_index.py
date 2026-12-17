@@ -168,10 +168,27 @@ def canonical_lessons(lessons_root: Path) -> list[Path]:
         key=lambda d: (_DIR_PRIORITY.get(d.name, 2), d.name),
     )
     tracked = tracked_lesson_files(lessons_root)
+    by_dir: dict[Path, list[Path]] = {d: [] for d in dirs}
+    if tracked is not None:
+        # One relative_to per file instead of `is_relative_to` against every directory (which was
+        # O(files x dirs) pathlib work — measured ~12k pathlib calls for 1,335 lessons).
+        for p in tracked:
+            try:
+                parts = p.relative_to(lessons_root).parts
+            except ValueError:
+                try:
+                    parts = p.resolve().relative_to(lessons_root.resolve()).parts
+                except (OSError, ValueError):
+                    continue
+            if len(parts) < 2:
+                continue
+            parent = lessons_root / parts[0]
+            if parent in by_dir:
+                by_dir[parent].append(p)
     for d in dirs:
-        candidates = ([p for p in tracked if p.is_relative_to(d)] if tracked is not None
-                      else list(d.rglob("*.md")))
-        for f in sorted(candidates):
+        candidates = (sorted(by_dir[d]) if tracked is not None
+                      else sorted(d.rglob("*.md")))
+        for f in candidates:
             if f.name.startswith(".") or f.name in EXCLUDED_LESSON_FILES:
                 continue
             seen.setdefault(f.stem, f)
