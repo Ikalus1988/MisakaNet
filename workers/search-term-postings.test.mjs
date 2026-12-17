@@ -545,7 +545,7 @@ function makeClosureEnv(d1, flag) {
   return { env, wrapped, kvRows };
 }
 
-async function closureSearch(env, query) {
+async function closureSearch(env, query, ctx = undefined) {
   const response = await worker.fetch(new Request('https://misakanet.org/mcp', {
     method: 'POST',
     headers: {
@@ -557,7 +557,7 @@ async function closureSearch(env, query) {
       jsonrpc: '2.0', id: 1, method: 'tools/call',
       params: { name: 'misakanet_search', arguments: { query, top: 5 } },
     }),
-  }), env);
+  }), env, ctx);
   const body = await response.json();
   assert.equal(body.error, undefined, JSON.stringify(body.error));
   return JSON.parse(body.result.content[0].text);
@@ -594,12 +594,16 @@ test('refreshSearchIndex dual-write -> mock D1 -> readback -> shadow top5Parity'
   assert.ok(loaded.metrics.buckets_read <= 8);
   assert.ok(loaded.metrics.bytes_search < 80 * 1024);
 
+  resetTermPostingsShadowStats();
   const shadow = await closureSearch(env, 'pip install timeout');
   assert.equal(shadow.source, 'worker-bm25');
   assert.ok(shadow.results.length > 0, JSON.stringify(shadow));
-  assert.equal(shadow.phaseMs.top5Parity, true, JSON.stringify(shadow.phaseMs));
-  assert.ok(shadow.phaseMs.termPostingsBytes < 80 * 1024, JSON.stringify(shadow.phaseMs));
-  assert.ok(shadow.phaseMs.termPostingsBuckets <= 8, JSON.stringify(shadow.phaseMs));
+  assert.equal('phaseMs' in shadow, false, 'shadow mode must not expose internal phaseMs publicly');
+  const shadowStatus = await searchIndexStatus(env);
+  const summary = shadowStatus.termPostings.shadowSummary;
+  assert.equal(summary.lastParity, true, JSON.stringify(summary));
+  assert.ok(summary.maxBytes > 0 && summary.maxBytes < 80 * 1024, JSON.stringify(summary));
+  assert.ok(summary.maxBuckets > 0 && summary.maxBuckets <= 8, JSON.stringify(summary));
 
   const off = await closureSearch({ ...env, MISAKANET_TERM_POSTINGS: '0' }, 'pip install timeout');
   assert.deepEqual(shadow.results, off.results);
@@ -621,13 +625,17 @@ for (const failMode of ['missing', 'write']) {
     const stored = await readStoredIndex(env);
     assert.equal(stored.docCount, E2E_LESSONS.length);
 
+    resetTermPostingsShadowStats();
     env.MISAKANET_TERM_POSTINGS = 'shadow';
     const payload = await closureSearch(env, 'pip install timeout');
     assert.equal(payload.source, 'worker-bm25');
     assert.ok(payload.results.length > 0, JSON.stringify(payload));
-    assert.equal(payload.phaseMs.top5Parity, null);
-    assert.equal(payload.phaseMs.termPostingsBytes, 0);
-    assert.equal(payload.phaseMs.termPostingsBuckets, 0);
+    assert.equal('phaseMs' in payload, false, 'shadow mode must not expose internal phaseMs');
+    const status = await searchIndexStatus(env);
+    const summary = status.termPostings.shadowSummary;
+    assert.equal(summary.lastParity, null);
+    assert.ok(summary.unavailable >= 1, JSON.stringify(summary));
+    assert.equal(summary.parityMismatches, 0);
   });
 }
 
@@ -1035,6 +1043,7 @@ test('shadow unavailability is counted instead of looking like zero mismatches',
   const result = await closureSearch(env, 'pip install timeout');
   assert.equal(result.source, 'worker-bm25');
   assert.ok(result.results.length > 0);
+  assert.equal('phaseMs' in result, false, 'shadow unavailability must not expose phaseMs');
 
   const response = await worker.fetch(new Request('https://misakanet.org/api/search-index'), env);
   const status = await response.json();
@@ -1083,4 +1092,114 @@ test('an empty syncStamp with no built_at still uses a stable hash fallback', as
   assert.match(outcome.syncStamp, /^build:[0-9a-f]{8}$/);
   const meta = await unpackTermPostingsMeta(wrapped.kvStore.get(TERM_POSTINGS_META_KEY).value);
   assert.equal(meta.syncStamp, outcome.syncStamp);
+});
+
+
+// ── MN-P1-2: fresh-path sidecar backfill, health truth, AE telemetry ──────────
+
+test('fresh main index backfills missing term postings when shadow/on turns on', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  const d1 = createClosureD1();
+  const { env, wrapped } = makeClosureEnv(d1, '0');
+  const first = await refreshSearchIndex(env);
+  assert.equal(first.refreshed, true, JSON.stringify(first));
+  assert.equal(first.termPostings.enabled, false);
+  assert.equal(wrapped.kvStore.has(TERM_POSTINGS_META_KEY), false);
+  assert.equal(d1.buckets.size, 0);
+
+  env.MISAKANET_TERM_POSTINGS = 'on';
+  const backfilled = await refreshSearchIndex(env);
+  assert.equal(backfilled.refreshed, false, 'main index is still fresh');
+  assert.equal(backfilled.reason, 'fresh');
+  assert.equal(backfilled.termPostings.written, true, JSON.stringify(backfilled.termPostings));
+  assert.equal(backfilled.termPostings.buckets, 8);
+  assert.equal(backfilled.termPostings.syncStamp, E2E_SYNC);
+  assert.equal(d1.buckets.size, 8);
+  assert.ok(wrapped.kvStore.has(TERM_POSTINGS_META_KEY));
+
+  // A second fresh call sees current term meta and skips another write.
+  const writesBefore = d1.writeCount;
+  const again = await refreshSearchIndex(env);
+  assert.equal(again.refreshed, false);
+  assert.equal(again.reason, 'fresh');
+  assert.equal(again.termPostings, undefined);
+  assert.equal(d1.writeCount, writesBefore, 'current term meta must not rewrite buckets every tick');
+
+  // A stale term meta stamp is also repaired on the fresh path (slot rotates 0 -> 1).
+  const meta = JSON.parse(wrapped.kvStore.get(TERM_POSTINGS_META_KEY).value);
+  meta.syncStamp = 'stale-stamp';
+  wrapped.kvStore.set(TERM_POSTINGS_META_KEY, { value: JSON.stringify(meta), expires_at: null });
+  const repaired = await refreshSearchIndex(env);
+  assert.equal(repaired.refreshed, false);
+  assert.equal(repaired.reason, 'fresh');
+  assert.equal(repaired.termPostings.written, true, JSON.stringify(repaired.termPostings));
+  assert.equal(repaired.termPostings.slot, 1);
+});
+
+test('health does not borrow the main BM25 syncStamp when term postings meta is missing', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  resetTermPostingsShadowStats();
+  const d1 = createClosureD1();
+  const { env, wrapped } = makeClosureEnv(d1, '0');
+  const refreshed = await refreshSearchIndex(env);
+  assert.equal(refreshed.refreshed, true);
+  env.MISAKANET_TERM_POSTINGS = 'shadow';
+  const status = await searchIndexStatus(env);
+  assert.equal(wrapped.kvStore.has(TERM_POSTINGS_META_KEY), false);
+  assert.equal(status.termPostings.mode, 'shadow');
+  assert.equal(status.termPostings.buckets, 0);
+  assert.equal(status.termPostings.syncStamp, null,
+    'missing term meta must not fall back to the main BM25 syncStamp');
+  assert.equal(status.termPostings.lastDualWrite, null);
+});
+
+test('shadow and on searches write term-postings bytes/buckets/parity to Analytics Engine', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  resetTermPostingsShadowStats();
+  const d1 = createClosureD1();
+  const { env } = makeClosureEnv(d1, 'shadow');
+  const refreshed = await refreshSearchIndex(env);
+  assert.equal(refreshed.refreshed, true);
+  const points = [];
+  env.EVENTS = { writeDataPoint(point) { points.push(point); } };
+
+  const pending = [];
+  const ctx = { waitUntil(promise) { pending.push(Promise.resolve(promise)); } };
+  const shadow = await closureSearch(env, 'pip install timeout', ctx);
+  await Promise.all(pending);
+  assert.equal('phaseMs' in shadow, false);
+  const shadowPoint = points.find((p) => p.blobs[0] === 'misakanet_search');
+  assert.ok(shadowPoint, `no analytics point written: ${JSON.stringify(points)}`);
+  assert.ok(shadowPoint.doubles[7] > 0, `double8 termPostingsBytes: ${JSON.stringify(shadowPoint.doubles)}`);
+  assert.ok(shadowPoint.doubles[8] > 0, `double9 termPostingsBuckets: ${JSON.stringify(shadowPoint.doubles)}`);
+  assert.equal(shadowPoint.doubles[9], 1, `double10 top5Parity: ${JSON.stringify(shadowPoint.doubles)}`);
+  assert.ok(Number.isInteger(shadowPoint.doubles[0]) && shadowPoint.doubles[0] >= 0);
+
+  // Miss/no-match path writes the same 10-double shape (empty-vs-empty still parity 1).
+  points.length = 0;
+  resetReadBurstMemo();
+  const miss = await closureSearch(env, 'zzz-no-such-topic-anywhere-999', ctx);
+  await Promise.all(pending);
+  assert.equal(miss.no_match, true);
+  const missPoint = points.find((p) => p.blobs[0] === 'misakanet_search' && p.blobs[3] === 'miss');
+  assert.ok(missPoint, JSON.stringify(points));
+  assert.equal(missPoint.doubles.length, 10, JSON.stringify(missPoint.doubles));
+  assert.equal(missPoint.doubles[9], 1, 'empty old/new top-5 sets are equal => parity 1');
+
+  // On mode writes non-zero bytes/buckets and parity -1 (no shadow comparison).
+  env.MISAKANET_TERM_POSTINGS = 'on';
+  points.length = 0;
+  resetReadBurstMemo();
+  const on = await closureSearch(env, 'pip install timeout', ctx);
+  await Promise.all(pending);
+  assert.equal(on.source, 'worker-bm25');
+  assert.equal('phaseMs' in on, false);
+  const onPoint = points.find((p) => p.blobs[0] === 'misakanet_search');
+  assert.ok(onPoint);
+  assert.ok(onPoint.doubles[7] > 0, JSON.stringify(onPoint.doubles));
+  assert.ok(onPoint.doubles[8] > 0, JSON.stringify(onPoint.doubles));
+  assert.equal(onPoint.doubles[9], -1, JSON.stringify(onPoint.doubles));
 });

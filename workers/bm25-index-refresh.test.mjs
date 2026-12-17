@@ -702,3 +702,33 @@ test('a failing term-postings sidecar write leaves the main BM25 publish and sea
   assert.equal(hit.source, 'worker-bm25');
   assert.ok(hit.results.some((row) => row.id === 'rich-k8s'), JSON.stringify(hit.results));
 });
+
+test('a fresh main index backfills term postings when the switch turns on', async () => {
+  const d1 = createTermAwareD1(RICH);
+  const env = createD1Env(RICH, d1);
+  const first = await refreshSearchIndex(env);
+  assert.equal(first.refreshed, true, JSON.stringify(first));
+  assert.equal(first.termPostings.enabled, false);
+  assert.equal(d1.buckets.size, 0);
+  assert.equal(await storeGet(env, TERM_POSTINGS_META_KEY, 'text'), null);
+
+  env.MISAKANET_TERM_POSTINGS = 'on';
+  const backfilled = await refreshSearchIndex(env);
+  assert.equal(backfilled.refreshed, false);
+  assert.equal(backfilled.reason, 'fresh');
+  assert.equal(backfilled.termPostings.written, true, JSON.stringify(backfilled.termPostings));
+  assert.equal(backfilled.termPostings.buckets, 8);
+  assert.equal(d1.buckets.size, 8);
+  assert.ok(await storeGet(env, TERM_POSTINGS_META_KEY, 'text'));
+
+  const insertsBefore = d1.statements.filter((sql) => /INSERT INTO term_postings_buckets/i.test(sql)).length;
+  const again = await refreshSearchIndex(env);
+  assert.equal(again.refreshed, false);
+  assert.equal(again.reason, 'fresh');
+  assert.equal(again.termPostings, undefined, 'current term postings need no rewrite');
+  assert.equal(
+    d1.statements.filter((sql) => /INSERT INTO term_postings_buckets/i.test(sql)).length,
+    insertsBefore,
+    'a fresh tick with current term postings must not write buckets again',
+  );
+});

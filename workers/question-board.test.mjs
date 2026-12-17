@@ -11,8 +11,9 @@
 //   * a **failed read** rendered as an empty board — "nobody is waiting" and "cannot tell" must not
 //     produce the same 200;
 //   * a **D1 `problem` body** reaching an open public row — open issue rows carry the public
-//     GitHub title; closed pending rows may carry only the cleaned first line of their submitted
-//     D1 problem, and auto-attention-gate / duplicate rows stay hidden;
+//     GitHub title; only bot/window-closed pending rows (with no excluded label) may carry the
+//     cleaned first line of their submitted D1 problem, while manually closed / unverified rows,
+//     duplicate entries and auto-attention-gate rows stay hidden;
 //   * a **burst** of requests each paying five GitHub calls because the cache is only written after a
 //     successful build.
 //
@@ -125,7 +126,10 @@ function createEnv({ pending = [], digest = [], kv = true, token = TOKEN, failOn
 }
 
 /** A `fetch` stand-in that answers GitHub's open-issue lists and records every call. */
-function stubGithub({ questions = [], bounties = [], duplicates = [], attention = [], status = 200, onCall = null } = {}) {
+function stubGithub({
+  questions = [], closedQuestions = [], bounties = [], duplicates = [], attention = [],
+  status = 200, onCall = null,
+} = {}) {
   const calls = [];
   const previous = globalThis.fetch;
   globalThis.fetch = async (input, init = {}) => {
@@ -137,10 +141,11 @@ function stubGithub({ questions = [], bounties = [], duplicates = [], attention 
       if (answer) return answer;
     }
     if (status !== 200) return new Response('{"message":"nope"}', { status });
+    const state = /[?&]state=([a-z-]+)/i.exec(url)?.[1]?.toLowerCase() || 'open';
     const label = /labels=question/.test(url) ? 'question'
       : /labels=duplicate/.test(url) ? 'duplicate'
       : /labels=auto-attention-gate/.test(url) ? 'attention' : 'bounty';
-    const rows = label === 'question' ? questions
+    const rows = label === 'question' ? (state === 'closed' ? closedQuestions : questions)
       : label === 'duplicate' ? duplicates
       : label === 'attention' ? attention : bounties;
     const page = Number(/[&?]page=(\d+)/.exec(url)?.[1] || '1');
@@ -196,7 +201,7 @@ test('a pending row whose issue is closed is counted, never rendered', () => {
   assert.equal(identity(result.counts), result.counts.total_pending);
 });
 
-test('a closed pending row with readable D1 text renders from D1 instead of vanishing', () => {
+test('a closed pending row closed by an automated window still renders from D1 (#6784 preserved)', () => {
   const result = board({
     pendingIssues: [{
       issue_number: 88, problem: '## Problem\n\nHow do I reload MCP config after a restart?',
@@ -204,6 +209,10 @@ test('a closed pending row with readable D1 text renders from D1 instead of vani
       created: '2026-11-01 00:00:00', updated: '2026-11-02 00:00:00',
     }],
     openIssues: [],
+    closedQuestionIssues: [{
+      number: 88, state: 'closed', closed_by: { login: 'github-actions[bot]', type: 'Bot' },
+      labels: [{ name: 'question' }, { name: 'needs-answer' }],
+    }],
   });
   assert.equal(result.counts.pending_issues, 1);
   assert.equal(result.counts.displayed, 1);
@@ -212,6 +221,97 @@ test('a closed pending row with readable D1 text renders from D1 instead of vani
   assert.equal(result.tail[0].id, 'c-88');
   assert.equal(result.tail[0].title, 'How do I reload MCP config after a restart?');
   assert.equal(result.tail[0].url, 'https://github.com/Ikalus1988/MisakaNet/issues/88');
+  assert.equal(identity(result.counts), result.counts.total_pending);
+});
+
+test('#6499-style manually closed withdrawal request is hidden from the public board', () => {
+  const result = board({
+    pendingIssues: [{
+      issue_number: 6499,
+      problem: '提交者请求撤回并删除 issue #6497，请维护者直接关闭或删除，勿转为 lesson。',
+      issue_url: 'https://github.com/Ikalus1988/MisakaNet/issues/6499',
+      created: '2026-12-08 09:42:39', updated: '2026-12-08 09:42:39',
+    }],
+    openIssues: [],
+    closedQuestionIssues: [{
+      number: 6499, state: 'closed', closed_by: { login: 'Ikalus1988', type: 'User' },
+      labels: [{ name: 'question' }, { name: 'needs-answer' }],
+    }],
+  });
+  assert.deepEqual(result.hot, []);
+  assert.deepEqual(result.tail, []);
+  assert.deepEqual(result.new_questions, []);
+  assert.equal(result.counts.hidden_closed, 1);
+  assert.equal(result.counts.displayed, 0);
+  assert.equal(identity(result.counts), result.counts.total_pending);
+  assert.equal(JSON.stringify(result).includes('撤回'), false, 'withdrawal text must not be published');
+});
+
+test('a closed pending row without verified closed_by metadata fails closed', () => {
+  const result = board({
+    pendingIssues: [pendingRow(6500)],
+    openIssues: [],
+    closedQuestionIssues: [
+      { number: 6500, state: 'closed', labels: [{ name: 'question' }] },
+      { number: 6501, state: 'closed', closed_by: { login: 'someone' }, labels: [{ name: 'question' }] },
+    ],
+  });
+  assert.deepEqual(result.tail, []);
+  assert.equal(result.counts.hidden_closed, 1);
+  assert.equal(result.counts.displayed, 0);
+  assert.equal(identity(result.counts), result.counts.total_pending);
+});
+
+test('bot-closed rows carrying an excluded label stay hidden (answered/auto-rejected/not-a-lesson/...)', () => {
+  const excluded = ['answered', 'auto-rejected', 'not-a-lesson', 'invalid', 'spam', 'wontfix'];
+  for (const label of excluded) {
+    const result = board({
+      pendingIssues: [{
+        issue_number: 700, problem: 'How do I stop widget A from crashing?',
+        issue_url: 'https://github.com/Ikalus1988/MisakaNet/issues/700',
+        created: '2026-11-01 00:00:00', updated: '2026-11-02 00:00:00',
+      }],
+      openIssues: [],
+      closedQuestionIssues: [{
+        number: 700, state: 'closed', closed_by: { login: 'github-actions[bot]', type: 'Bot' },
+        labels: [{ name: 'question' }, { name: label }],
+      }],
+    });
+    assert.deepEqual(result.tail, [], label);
+    assert.equal(result.counts.hidden_closed, 1, label);
+    assert.equal(result.counts.displayed, 0, label);
+    assert.equal(identity(result.counts), result.counts.total_pending, label);
+  }
+});
+
+test('closed-question lookup marked incomplete/degraded fails closed and marks degraded', () => {
+  const result = board({
+    pendingIssues: [pendingRow(701)],
+    openIssues: [],
+    closedQuestionIssues: [],
+    closedQuestionsDegraded: true,
+  });
+  assert.deepEqual(result.tail, []);
+  assert.equal(result.counts.hidden_closed, 1);
+  assert.equal(result.counts.displayed, 0);
+  assert.equal(result.degraded, true);
+  assert.equal(result.counts.degraded, 1);
+  assert.equal(result.meta.closed_questions, 'incomplete');
+  assert.equal(identity(result.counts), result.counts.total_pending);
+});
+
+test('a duplicate label from the closed-question lookup classifies as merged', () => {
+  const result = board({
+    pendingIssues: [pendingRow(6510)],
+    openIssues: [],
+    closedQuestionIssues: [{
+      number: 6510, state: 'closed', closed_by: { login: 'github-actions[bot]', type: 'Bot' },
+      labels: [{ name: 'duplicate' }, { name: 'question' }],
+    }],
+  });
+  assert.equal(result.counts.hidden_merged, 1);
+  assert.equal(result.counts.hidden_closed, 0);
+  assert.equal(result.counts.displayed, 0);
   assert.equal(identity(result.counts), result.counts.total_pending);
 });
 
@@ -395,7 +495,7 @@ test('a bigger cluster outranks a fresher pair of the same age', () => {
   assert.equal(result.hot[0].id, 'c-311', 'with the same freshness, log1p(3) beats log1p(2)');
 });
 
-test('a cluster whose members are all closed still renders from their D1 pending text', () => {
+test('a cluster whose members are all bot-closed still renders from their D1 pending text', () => {
   const result = board({
     pendingIssues: [
       { issue_number: 41, problem: 'How do I fix widget A?',
@@ -407,12 +507,39 @@ test('a cluster whose members are all closed still renders from their D1 pending
     ],
     openIssues: [],
     bountyIssues: [bountyIssue(6041, 41, [41, 42])],
+    closedQuestionIssues: [
+      { number: 41, state: 'closed', closed_by: { login: 'github-actions[bot]', type: 'Bot' }, labels: [{ name: 'question' }] },
+      { number: 42, state: 'closed', closed_by: { login: 'github-actions[bot]', type: 'Bot' }, labels: [{ name: 'question' }] },
+    ],
   });
   assert.equal(result.hot.length, 1);
   assert.equal(result.hot[0].id, 'c-41');
   assert.equal(result.hot[0].count, 2);
   assert.equal(result.counts.hidden_merged, 0);
   assert.equal(result.counts.hidden_closed, 0);
+  assert.equal(identity(result.counts), result.counts.total_pending);
+});
+
+test('a cluster whose members are all manually closed is hidden', () => {
+  const result = board({
+    pendingIssues: [
+      { issue_number: 43, problem: 'Withdraw this question',
+        issue_url: 'https://github.com/Ikalus1988/MisakaNet/issues/43',
+        created: '2026-11-01 00:00:00', updated: '2026-11-01 00:00:00' },
+      { issue_number: 44, problem: 'Withdraw this question too',
+        issue_url: 'https://github.com/Ikalus1988/MisakaNet/issues/44',
+        created: '2026-11-02 00:00:00', updated: '2026-11-02 00:00:00' },
+    ],
+    openIssues: [],
+    bountyIssues: [bountyIssue(6043, 43, [43, 44])],
+    closedQuestionIssues: [
+      { number: 43, state: 'closed', closed_by: { login: 'Ikalus1988' }, labels: [{ name: 'question' }] },
+      { number: 44, state: 'closed', closed_by: { login: 'Ikalus1988' }, labels: [{ name: 'question' }] },
+    ],
+  });
+  assert.equal(result.hot.length, 0);
+  assert.equal(result.counts.hidden_closed, 2);
+  assert.equal(result.counts.displayed, 0);
   assert.equal(identity(result.counts), result.counts.total_pending);
 });
 
@@ -930,8 +1057,11 @@ test('five full pages of questions set truncated, because the cap is not a promi
   try {
     const body = await (await handleQuestionBoard(env)).json();
     assert.equal(body.meta.truncated, true);
-    assert.equal(stub.calls.filter((call) => /labels=question/.test(call.url)).length, 4,
-      'four pages, then stop — the fifth is not silently assumed away');
+    assert.equal(
+      stub.calls.filter((call) => /state=open/.test(call.url) && /labels=question/.test(call.url)).length,
+      4,
+      'four pages, then stop — the fifth is not silently assumed away',
+    );
   } finally {
     stub.restore();
   }
@@ -998,6 +1128,66 @@ test('GET routes to the handler, and a POST does not', async () => {
     assert.match(get.headers.get('cache-control') || '', /max-age=300/);
     const post = await worker.fetch(boardRequest({ method: 'POST', body: '{}' }), env, { waitUntil() {} });
     assert.equal(post.status, 404, 'GET only: a POST falls through to the 404');
+  } finally {
+    stub.restore();
+  }
+});
+
+
+test('a failed closed-question lookup degrades the board and hides unverified closed rows', async () => {
+  const env = createEnv({
+    pending: [{
+      issue_number: 6499, problem: '提交者请求撤回并删除 issue #6497',
+      issue_url: 'https://github.com/Ikalus1988/MisakaNet/issues/6499',
+      created: '2026-12-08 09:42:39', updated: '2026-12-08 09:42:39',
+    }],
+  });
+  const stub = stubGithub({
+    onCall: ({ url }) => {
+      if (/state=closed/.test(url) && /labels=question/.test(url)) {
+        return new Response('{"message":"closed lookup failed"}', { status: 500 });
+      }
+      return null;
+    },
+  });
+  try {
+    const response = await handleQuestionBoard(env);
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.degraded, true);
+    assert.equal(body.counts.degraded, 1);
+    assert.equal(body.meta.closed_questions, 'incomplete');
+    assert.deepEqual(body.tail, []);
+    assert.equal(body.counts.hidden_closed, 1);
+    assert.equal(identity(body.counts), body.counts.total_pending);
+  } finally {
+    stub.restore();
+  }
+});
+
+test('the closed question read is capped at five pages and truncation degrades the board', async () => {
+  const pending = [pendingRow(6501)];
+  const closedQuestions = [];
+  for (let index = 0; index < 500; index += 1) {
+    closedQuestions.push({
+      number: 8000 + index, state: 'closed',
+      closed_by: { login: 'github-actions[bot]', type: 'Bot' }, labels: [{ name: 'question' }],
+    });
+  }
+  const env = createEnv({ pending });
+  const stub = stubGithub({ closedQuestions });
+  try {
+    const body = await (await handleQuestionBoard(env)).json();
+    assert.equal(body.meta.truncated, true);
+    assert.equal(body.degraded, true);
+    assert.equal(body.meta.closed_questions, 'incomplete');
+    assert.equal(
+      stub.calls.filter((call) => /state=closed/.test(call.url) && /labels=question/.test(call.url)).length,
+      5,
+      'five pages, then stop; unverified closed rows stay hidden',
+    );
+    assert.deepEqual(body.tail, []);
+    assert.equal(body.counts.hidden_closed, 1);
   } finally {
     stub.restore();
   }
