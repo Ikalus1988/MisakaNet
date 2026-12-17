@@ -285,7 +285,7 @@ CREATE TABLE IF NOT EXISTS kv_write_keys (
 
 CREATE INDEX IF NOT EXISTS idx_kv_write_keys_day ON kv_write_keys(day, family);
 
--- Term-level postings buckets (#6768), mirrored from migrations/2026-12-17_term_postings_buckets.sql.
+-- Term-level postings buckets (#6768), mirrored from workers/d1/2026-12-17_term_postings_buckets.sql.
 -- Re-applying this file is safe (CREATE ... IF NOT EXISTS); rows are upserted by the worker only
 -- when MISAKANET_TERM_POSTINGS is enabled (default off).
 

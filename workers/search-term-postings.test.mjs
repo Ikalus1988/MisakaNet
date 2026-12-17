@@ -88,7 +88,7 @@ test('the MISAKANET_TERM_POSTINGS switch is off by default', () => {
 
 test('the D1 migration and schema declare term_postings_buckets idempotently', () => {
   const migration = readFileSync(
-    new URL('../migrations/2026-12-17_term_postings_buckets.sql', import.meta.url), 'utf8',
+    new URL('../workers/d1/2026-12-17_term_postings_buckets.sql', import.meta.url), 'utf8',
   );
   const schema = readFileSync(new URL('../workers/d1/schema.sql', import.meta.url), 'utf8');
   for (const [name, sql] of [['migration', migration], ['schema', schema]]) {
