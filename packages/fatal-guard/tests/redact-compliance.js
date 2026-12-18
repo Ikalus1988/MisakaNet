@@ -5,6 +5,7 @@ const projKey = 'sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_abcdef';
 const antKey = 'sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-abcdef';
 const githubPat = `github_pat_${'A'.repeat(22)}_${'b'.repeat(59)}`;
 const pemBody = 'MIIEowIBAAKCAQEA1234567890abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const awsSecret = 'AbCdEfGhIjKlMnOpQrStUvWxYz0123456789+/AB'; // 40 chars, includes / and +
 
 const secretCases = [
   {
@@ -91,6 +92,56 @@ const secretCases = [
     name: 'x_api_key_short',
     input: 'x-api-key: k-123',
     forbidden: ['k-123'],
+  },
+  {
+    name: 'json_authorization_bearer',
+    input: '{"authorization": "Bearer json-secret-token"}',
+    forbidden: ['json-secret-token', 'Bearer json-secret-token'],
+  },
+  {
+    name: 'json_x_api_key',
+    input: '{"x-api-key": "json-api-key-secret"}',
+    forbidden: ['json-api-key-secret'],
+  },
+  {
+    name: 'https_url_credentials',
+    input: 'https://alice:s3cr3t@example.com/path',
+    forbidden: ['alice:s3cr3t', 's3cr3t'],
+  },
+  {
+    name: 'rediss_url',
+    input: 'rediss://alice:s3cr3t@redis.example.com:6379/0',
+    forbidden: ['alice:s3cr3t', 's3cr3t'],
+  },
+  {
+    name: 'mongodb_srv_url',
+    input: 'mongodb+srv://alice:s3cr3t@cluster0.example.net/db',
+    forbidden: ['alice:s3cr3t', 's3cr3t'],
+  },
+  {
+    name: 'amqps_url',
+    input: 'amqps://alice:s3cr3t@mq.example.com/vhost',
+    forbidden: ['alice:s3cr3t', 's3cr3t'],
+  },
+  {
+    name: 'aws_asia_key',
+    input: 'ASIA1234567890123456',
+    forbidden: ['ASIA1234567890123456'],
+  },
+  {
+    name: 'aws_secret_key_slash_plus',
+    input: `secret ${awsSecret} end`,
+    forbidden: [awsSecret, awsSecret.slice(0, 20)],
+  },
+  {
+    name: 'db_password_env',
+    input: 'DB_PASSWORD=supersecret123',
+    forbidden: ['supersecret123'],
+  },
+  {
+    name: 'json_db_password',
+    input: '{"DB_PASSWORD": "json-password-secret"}',
+    forbidden: ['json-password-secret'],
   },
 ];
 

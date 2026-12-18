@@ -2,9 +2,11 @@
  * Build a shell-free child-process invocation for Unix and Windows.
  *
  * Windows `.cmd`/`.bat` files are not directly executable with CreateProcess.
- * Routing only those extensions through ComSpec keeps normal commands on the
- * safe direct-spawn path while preserving PATH lookup for PowerShell/cmd
- * workflows used by the CLI.
+ * Routing only those extensions through the fixed SystemRoot cmd.exe keeps
+ * normal commands on the safe direct-spawn path while preserving PATH lookup
+ * for PowerShell/cmd workflows used by the CLI. Windows script arguments that
+ * contain cmd.exe metacharacters are rejected, never quoted into the command
+ * line.
  *
  * Security (CodeQL js/shell-command-injection-from-environment):
  * the `command` may originate from an env var (FATAL_HANDLER). We reject any
@@ -13,8 +15,13 @@
  */
 
 const fs = require('node:fs');
+const path = require('node:path');
 
-const SHELL_METACHARS = /[;&|<>$`(){}%^]|\x00|\r|\n/;
+const SHELL_METACHARS = /[;&|<>$`(){}%^"!]|\x00|\r|\n/;
+// `.cmd`/`.bat` handlers are invoked as one command line through cmd.exe.
+// Any metacharacter in an argument can break out of the quoting and execute
+// commands, so Windows script arguments are rejected rather than quoted.
+const WINDOWS_SCRIPT_ARG_METACHARS = /["&|<>^%!()]|\x00|\r|\n/;
 // A shell interpreter invoked with arguments (spaces) is itself a shell sink:
 // `cmd /c evil`, `sh -c evil`, `bash -c evil` would execute arbitrary commands
 // even though they contain no metacharacters. Reject those too.
@@ -32,8 +39,9 @@ const HANDLER_TIMEOUT_MS = 5000;
 
 function quoteWindowsArg(value) {
   const text = String(value);
-  if (!/[\s"&|<>^]/.test(text)) return text;
-  return `"${text.replace(/["^]/g, (match) => `^${match}`)}"`;
+  if (!/[\s"&|<>^%!()]/.test(text)) return text;
+  const escaped = text.replace(/["^%!]/g, (match) => (match === '%' ? '^%' : `^${match}`));
+  return `"${escaped}"`;
 }
 
 /**
@@ -145,21 +153,43 @@ function splitCommand(value) {
   return parts;
 }
 
+function isWindowsScriptCommand(command) {
+  return process.platform === 'win32' && /\.(?:cmd|bat)$/i.test(String(command));
+}
+
+function fixedComSpec() {
+  // Never trust ComSpec: it is an environment variable an attacker can point
+  // at an arbitrary executable. Resolve cmd.exe from the Windows directory.
+  return path.win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'cmd.exe');
+}
+
 function buildSpawnSpec(command, args = []) {
   const safe = sanitizeCommand(command);
   if (safe === null) {
     return { command: '', args: [], options: {}, rejected: true };
   }
-  const isWindowsScript = process.platform === 'win32' && /\.(?:cmd|bat)$/i.test(safe);
-  if (!isWindowsScript) {
+  if (!isWindowsScriptCommand(safe)) {
     return { command: safe, args, options: {} };
+  }
+  if (!Array.isArray(args) || args.some((arg) => (
+    typeof arg !== 'string' || WINDOWS_SCRIPT_ARG_METACHARS.test(arg)
+  ))) {
+    return { command: '', args: [], options: {}, rejected: true };
   }
   const shellCommand = [safe, ...args].map(quoteWindowsArg).join(' ');
   return {
-    command: process.env.ComSpec || 'cmd.exe',
+    command: fixedComSpec(),
     args: ['/d', '/s', '/c', shellCommand],
     options: { windowsHide: true },
   };
 }
 
-module.exports = { buildSpawnSpec, quoteWindowsArg, sanitizeCommand, splitCommand, HANDLER_TIMEOUT_MS };
+module.exports = {
+  buildSpawnSpec,
+  fixedComSpec,
+  isWindowsScriptCommand,
+  quoteWindowsArg,
+  sanitizeCommand,
+  splitCommand,
+  HANDLER_TIMEOUT_MS,
+};

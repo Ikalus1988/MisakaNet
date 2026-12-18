@@ -8,7 +8,9 @@
  * - Handles paths with spaces correctly via quoteWindowsArg
  */
 
+const path = require('node:path');
 const { buildSpawnSpec, quoteWindowsArg } = require('../src/lib/spawn-command');
+const FIXED_CMD = path.win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'cmd.exe');
 
 let passed = 0;
 let failed = 0;
@@ -31,6 +33,7 @@ assert(quoteWindowsArg('simple') === 'simple', 'plain string unchanged');
 assert(quoteWindowsArg('has space') === '"has space"', 'space triggers quoting');
 assert(quoteWindowsArg('has"quote') === '"has^"quote"', 'double-quote caret-escaped');
 assert(quoteWindowsArg('has^caret') === '"has^^caret"', 'caret caret-escaped');
+assert(quoteWindowsArg('100%OS%') === '"100^%OS^%"', 'percent caret-escaped to block cmd expansion');
 
 // ── buildSpawnSpec — non-Windows ─────────────────────────────────
 console.log('\nbuildSpawnSpec (non-Windows):');
@@ -63,7 +66,7 @@ Object.defineProperty(process, 'platform', { value: 'win32' });
 process.env.ComSpec = 'C:\\Windows\\System32\\cmd.exe';
 
 const winCmdSpec = buildSpawnSpec('C:\\Users\\test\\handler.cmd', ['arg1']);
-assert(winCmdSpec.command === 'C:\\Windows\\System32\\cmd.exe', 'win32 .cmd: routes through ComSpec');
+assert(winCmdSpec.command === FIXED_CMD, 'win32 .cmd: routes through fixed SystemRoot cmd.exe');
 assert(winCmdSpec.args[0] === '/d', 'win32 .cmd: first arg is /d');
 assert(winCmdSpec.args[1] === '/s', 'win32 .cmd: second arg is /s');
 assert(winCmdSpec.args[2] === '/c', 'win32 .cmd: third arg is /c');
@@ -77,7 +80,7 @@ console.log('\nbuildSpawnSpec (Windows, .bat with spaces):');
 Object.defineProperty(process, 'platform', { value: 'win32' });
 
 const winBatSpec = buildSpawnSpec('C:\\My Tools\\run.bat', ['file with spaces.txt']);
-assert(winBatSpec.command === 'C:\\Windows\\System32\\cmd.exe', 'win32 .bat with spaces: ComSpec');
+assert(winBatSpec.command === FIXED_CMD, 'win32 .bat with spaces: fixed SystemRoot cmd.exe');
 assert(winBatSpec.args[3].includes('"file with spaces.txt"'), 'win32 .bat with spaces: args quoted');
 
 Object.defineProperty(process, 'platform', { value: origPlatform });
