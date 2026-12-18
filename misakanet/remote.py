@@ -29,6 +29,16 @@ class RemoteError(RuntimeError):
     """A remote call could not be completed. Carries the endpoint's own words when there were any."""
 
 
+_DEFAULT_URLOPEN = urllib.request.urlopen
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Refuse redirects instead of following them (scheme leaps, Authorization replay)."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, msg, headers, fp)
+
+
 def endpoint() -> str:
     return (os.environ.get("MISAKANET_ENDPOINT") or DEFAULT_ENDPOINT).strip()
 
@@ -45,8 +55,7 @@ def _sanitize_url(url: str) -> str:
     return urllib.parse.urlunsplit((parts.scheme, netloc, parts.path, parts.query, parts.fragment))
 
 
-def _redact_exception(exc: BaseException, raw_url: str, display_url: str) -> str:
-    text = str(exc)
+def _redact_text(text: str, raw_url: str, display_url: str) -> str:
     if raw_url and raw_url != display_url:
         text = text.replace(raw_url, display_url)
     try:
@@ -60,6 +69,10 @@ def _redact_exception(exc: BaseException, raw_url: str, display_url: str) -> str
         if parts.password:
             text = text.replace(parts.password, "***")
     return text
+
+
+def _redact_exception(exc: BaseException, raw_url: str, display_url: str) -> str:
+    return _redact_text(str(exc), raw_url, display_url)
 
 
 def _read_bounded(response, display_url: str, limit: int = MAX_REMOTE_REPLY_BYTES) -> bytes:
@@ -111,9 +124,21 @@ def call(tool: str, arguments: dict, *, token: str = "", timeout: float = 30.0,
     display_url = _sanitize_url(target_url)
     if parsed.scheme.lower() not in ("http", "https"):
         raise RemoteError(f"refusing non-HTTP(S) endpoint: {display_url}")
+    try:
+        has_hostname = bool(parsed.hostname)
+    except ValueError:
+        has_hostname = False
+    if not has_hostname:
+        raise RemoteError(f"refusing endpoint without hostname: {display_url}")
     request = urllib.request.Request(target_url, data=body, headers=headers, method="POST")
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        if urllib.request.urlopen is _DEFAULT_URLOPEN:
+            response_context = urllib.request.build_opener(_NoRedirectHandler).open(
+                request, timeout=timeout
+            )
+        else:
+            response_context = urllib.request.urlopen(request, timeout=timeout)
+        with response_context as response:
             raw = _read_bounded(response, display_url)
             status = getattr(response, "status", None)
     except urllib.error.HTTPError as exc:                       # 4xx/5xx with a body worth reading
@@ -125,6 +150,7 @@ def call(tool: str, arguments: dict, *, token: str = "", timeout: float = 30.0,
             raise
         except Exception:
             pass
+        detail = _redact_text(detail, target_url, display_url)
         raise RemoteError(f"{display_url} answered HTTP {exc.code}{(' — ' + detail) if detail else ''}") from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         reason = _redact_exception(exc, target_url, display_url)
@@ -135,7 +161,7 @@ def call(tool: str, arguments: dict, *, token: str = "", timeout: float = 30.0,
     try:
         return parse_mcp_reply(raw, status=status, endpoint=display_url)
     except (McpReplyUnreadable, McpRpcError) as exc:
-        raise RemoteError(str(exc)) from exc
+        raise RemoteError(_redact_exception(exc, target_url, display_url)) from exc
 
 
 def search(query: str, *, top: int = 5, token: str = "", client_id: str = "",
