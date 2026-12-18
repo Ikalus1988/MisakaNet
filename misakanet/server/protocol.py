@@ -44,11 +44,32 @@ _HANDLERS = {
 }
 
 
+def _invalid_params(req_id, message: str) -> dict:
+    """Build a JSON-RPC Invalid params error response."""
+    return {
+        "jsonrpc": "2.0",
+        "id": req_id,
+        "error": {"code": -32602, "message": message},
+    }
+
+
 def handle_request(request: dict) -> dict:
     """Handle a JSON-RPC request."""
+    if not isinstance(request, dict):
+        return {
+            "jsonrpc": "2.0",
+            "id": None,
+            "error": {
+                "code": -32600,
+                "message": "Invalid Request: expected a JSON object",
+            },
+        }
     method = request.get("method", "")
-    params = request.get("params", {})
     req_id = request.get("id")
+    raw_params = request.get("params", {})
+    if "params" in request and not isinstance(raw_params, dict):
+        return _invalid_params(req_id, "Invalid params: params must be an object")
+    params = raw_params if isinstance(raw_params, dict) else {}
 
     if method == "initialize":
         return {
@@ -76,8 +97,12 @@ def handle_request(request: dict) -> dict:
         }
 
     elif method == "tools/call":
-        tool_name = params.get("name", "")
+        tool_name = params.get("name")
+        if not isinstance(tool_name, str) or not tool_name:
+            return _invalid_params(req_id, "Invalid params: name must be a non-empty string")
         tool_args = params.get("arguments", {})
+        if not isinstance(tool_args, dict):
+            return _invalid_params(req_id, "Invalid params: arguments must be an object")
 
         handler = _HANDLERS.get(tool_name)
         if not handler:
@@ -116,7 +141,9 @@ def handle_request(request: dict) -> dict:
         }
 
     elif method == "resources/read":
-        uri = params.get("uri", "")
+        uri = params.get("uri")
+        if not isinstance(uri, str):
+            return _invalid_params(req_id, "Invalid params: uri must be a string")
         content = handle_resources_read(uri)
         # A miss is a protocol-level failure, not content. Returning it inside a
         # successful `result` made every caller that trusts the envelope treat
@@ -156,8 +183,12 @@ def handle_request(request: dict) -> dict:
         }
 
     elif method == "prompts/get":
-        name = params.get("name", "")
+        name = params.get("name")
+        if not isinstance(name, str):
+            return _invalid_params(req_id, "Invalid params: name must be a string")
         arguments = params.get("arguments", {})
+        if not isinstance(arguments, dict):
+            return _invalid_params(req_id, "Invalid params: arguments must be an object")
         result = handle_prompts_get(name, arguments)
         if "error" in result:
             return {
@@ -253,7 +284,7 @@ def main():
         except Exception as exc:  # noqa: BLE001 - boundary guard, see above
             response = {
                 "jsonrpc": "2.0",
-                "id": request.get("id"),
+                "id": request.get("id") if isinstance(request, dict) else None,
                 "error": {
                     "code": -32603,
                     "message": f"Internal error: {type(exc).__name__}: {exc}",
