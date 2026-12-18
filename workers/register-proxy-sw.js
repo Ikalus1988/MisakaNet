@@ -2553,7 +2553,7 @@ function enrichSearchHits(results, lessons, options = {}) {
  *
  *  BM25's relevance floor is deliberate — it refuses weak lexical matches — but the pilot showed
  *  the floor costs recall on paraphrases ("tests pass together but fail alone" does not contain
- *  the error text). The fallback is bounded: it runs only on an empty BM25 result, topK <= 10,
+ *  the error text). The fallback is bounded: it runs only on an empty BM25 result, topK <= 20,
  *  and any failure falls back to the existing no_match answer. bge-m3 and the index are included
  *  in Workers Paid; no external API is involved.
  */
@@ -2617,7 +2617,9 @@ async function semanticFallbackHits(env, query, top = 5, floorOverride = null) {
   const vector = out && out.data && out.data[0];
   if (!Array.isArray(vector) || vector.length !== 1024) return [];
   const found = await env.VECTORIZE.query(vector, {
-    topK: Math.max(1, Math.min(Number(top) || 5, 10)),
+    // Vectorize returns at most 20 matches when returnMetadata is true, which is also the
+    // candidate ceiling callers (`candidateTop`, up to 120 before filtering) can use here.
+    topK: Math.max(1, Math.min(Number(top) || 5, 20)),
     returnMetadata: true,
   });
   // Score floor: cosine scores overlap between hits and near-misses on the pilot (hit mean 0.662,
