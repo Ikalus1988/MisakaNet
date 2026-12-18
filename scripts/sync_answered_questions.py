@@ -59,6 +59,11 @@ AUTOMATED_MARKERS = ("<!-- misakanet-intake-triage -->", "<!-- misakanet-intake-
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path ...
+    from console_utf8 import force_utf8_streams
+except ImportError:  # ... `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams  # type: ignore[no-redef]
+
 
 def fnv1a_hex(s: str) -> str:
     """Mirror workers/register-proxy-sw.js hashString (FNV-1a 32-bit, hex8).
@@ -878,10 +883,6 @@ def summarize_close_plan(issues: list[dict]) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    try:
-        from console_utf8 import force_utf8_streams
-    except ImportError:
-        from scripts.console_utf8 import force_utf8_streams
     force_utf8_streams()
 
     ap = argparse.ArgumentParser(description=__doc__)

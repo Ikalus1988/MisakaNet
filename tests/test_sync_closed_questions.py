@@ -182,8 +182,7 @@ def _forbid_calls(monkeypatch) -> None:
 def test_offline_preview_json_is_zero_d1_zero_network_and_classifies(monkeypatch, tmp_path, capsys):
     _forbid_calls(monkeypatch)
     calls = []
-    import scripts.console_utf8 as cu
-    monkeypatch.setattr(cu, "force_utf8_streams", lambda *a, **k: calls.append("utf8"))
+    monkeypatch.setattr(saq, "force_utf8_streams", lambda *a, **k: calls.append("utf8"))
     f = tmp_path / "issues.json"
     f.write_text(json.dumps(OFFLINE_ISSUES, ensure_ascii=False), encoding="utf-8")
 
