@@ -38,20 +38,69 @@ REPO = Path(__file__).resolve().parent.parent
 def redact_snippet(text: str) -> str:
     """Redact sensitive information from crash snippets.
 
-    Removes: tokens, emails, absolute paths, internal IPs.
-    Stdlib only — no external dependencies.
+    Removes: tokens, credentials, private keys, emails, absolute paths,
+    internal/private IPs. Stdlib only — no external dependencies.
     """
     if not text:
         return text
 
-    # GitHub PATs and API keys (ghp_, sk-, gho_, ghu_, ghs_, ghr_)
+    # PEM private key blocks (RSA / EC / DSA / OPENSSH / ENCRYPTED / generic)
+    text = re.sub(
+        r'-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----'
+        r'[\s\S]*?'
+        r'-----END (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----',
+        '[REDACTED_PRIVATE_KEY]',
+        text,
+    )
+
+    # GitHub PATs (classic + fine-grained) and API keys
+    text = re.sub(r'github_pat_[A-Za-z0-9_]{20,}', '[REDACTED_GITHUB_TOKEN]', text)
     text = re.sub(r'ghp_[A-Za-z0-9]{36}', '[REDACTED_GITHUB_TOKEN]', text)
-    text = re.sub(r'sk-[A-Za-z0-9]{20,}', '[REDACTED_API_KEY]', text)
     text = re.sub(r'gh[a-z]_[A-Za-z0-9]{30,}', '[REDACTED_GITHUB_TOKEN]', text)
+
+    # Slack tokens (xoxb/xoxp/xoxr/xoxa/xoxs)
+    text = re.sub(r'xox[bpras]-[A-Za-z0-9\-]{10,}', '[REDACTED_SLACK_TOKEN]', text)
+
+    # AWS access key IDs
+    text = re.sub(r'\b(?:AKIA|ABIA|ACCA|ASIA)[A-Z0-9]{16}\b', '[REDACTED_AWS_KEY]', text)
+
+    # API keys (sk-, sk_, pk_, ak_)
+    text = re.sub(r'\bsk-[A-Za-z0-9]{20,}', '[REDACTED_API_KEY]', text)
+    text = re.sub(
+        r'(?<![A-Za-z0-9_])(?:sk|pk|ak|rk)[_-][A-Za-z0-9_]{10,}',
+        '[REDACTED_API_KEY]',
+        text,
+    )
 
     # Bearer tokens
     text = re.sub(r'Bearer\s+[A-Za-z0-9_\-\.]{20,}', 'Bearer [REDACTED]', text)
     text = re.sub(r'Authorization:\s*[A-Za-z0-9_\-\.]{20,}', 'Authorization: [REDACTED]', text)
+
+    # Credentials embedded in URLs (scheme://user:pass@host) — before email
+    # redaction so `user:pass@host` is not partially rewritten as an email.
+    text = re.sub(
+        r'://[^:@/\s]+:[^@/\s]+@',
+        '://[REDACTED_URL_CREDENTIAL]@',
+        text,
+    )
+
+    # Credentials passed as arguments: `--password hunter2`, `--token=abc`
+    text = re.sub(
+        r'(?i)(--?(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|'
+        r'access[_-]?key|private[_-]?key)(?:\s*=\s*|\s+))'
+        r'(?:"[^"]*"|\'[^\']*\'|[^\s"\'`]+)',
+        r'\1[REDACTED_CREDENTIAL]',
+        text,
+    )
+
+    # Credential key=value / key: value assignments
+    text = re.sub(
+        r'(?i)(?<![A-Za-z0-9_])([\"\']?(?:password|passwd|pwd|secret|token|'
+        r'api[_-]?key|apikey|access[_-]?key|private[_-]?key)[\"\']?\s*[:=]\s*)'
+        r'(?:"[^"]*"|\'[^\']*\'|[^\s,;}\])]+)',
+        r'\1[REDACTED_CREDENTIAL]',
+        text,
+    )
 
     # Generic long hex/base64 tokens (40+ chars, likely tokens)
     text = re.sub(r'\b[A-Fa-f0-9]{40,}\b', '[REDACTED_HEX]', text)
@@ -65,10 +114,17 @@ def redact_snippet(text: str) -> str:
     # Absolute Linux/macOS paths (/home/, /Users/, /root/, /etc/, /var/, /tmp/)
     text = re.sub(r'/(?:home|Users|root|etc|var|tmp|opt)/[^\s"\'<>|]+', '[REDACTED_PATH]', text)
 
-    # Internal/private IP addresses
-    text = re.sub(r'\b192\.168\.\d{1,3}\.\d{1,3}\b', '[REDACTED_IP]', text)
-    text = re.sub(r'\b10\.\d{1,3}\.\d{1,3}\.\d{1,3}\b', '[REDACTED_IP]', text)
-    text = re.sub(r'\b172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}\b', '[REDACTED_IP]', text)
+    # Internal/private IP addresses: RFC1918, loopback, link-local, CGNAT
+    text = re.sub(r'(?<![0-9.])192\.168\.\d{1,3}\.\d{1,3}(?![0-9])', '[REDACTED_IP]', text)
+    text = re.sub(r'(?<![0-9.])10\.\d{1,3}\.\d{1,3}\.\d{1,3}(?![0-9])', '[REDACTED_IP]', text)
+    text = re.sub(r'(?<![0-9.])172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}(?![0-9])', '[REDACTED_IP]', text)
+    text = re.sub(r'(?<![0-9.])127\.\d{1,3}\.\d{1,3}\.\d{1,3}(?![0-9])', '[REDACTED_IP]', text)
+    text = re.sub(r'(?<![0-9.])169\.254\.\d{1,3}\.\d{1,3}(?![0-9])', '[REDACTED_IP]', text)
+    text = re.sub(
+        r'(?<![0-9.])100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}(?![0-9])',
+        '[REDACTED_IP]',
+        text,
+    )
 
     return text
 DRAFTS_DIR = REPO / "lessons" / "drafts"
@@ -229,9 +285,11 @@ def _parse_tombstone(data: dict) -> dict:
         "timestamp": str(data["timestamp"]),
         "reason": redact_snippet(str(data["reason"])),
         "exit_code": _resolve_exit_code(data),
-        "snippet": redact_snippet(snippet[:500]),
+        # Redact before truncating so a secret straddling the 500-char
+        # boundary cannot leak as an unredacted prefix.
+        "snippet": redact_snippet(snippet)[:500],
         "signal": str(data.get("signal", "")),
-        "host": str(data.get("host", "")),
+        "host": redact_snippet(str(data.get("host", ""))),
         "node_id": str(data.get("node_id", "unknown")),
     }
 
@@ -370,18 +428,33 @@ def _generate_ai_hint(tombstone: dict) -> str:
     return guide
 
 
+def _fence_for(text: str) -> str:
+    """Pick a backtick fence longer than any run inside `text`."""
+    longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
+    return "`" * (longest + 1 if longest >= 3 else 3)
+
+
 def _generate_draft(tombstone: dict, source_file: str = "", ai_hint: str = "") -> str:
     """从验证后的墓碑生成 draft lesson markdown。"""
     now = datetime.now(timezone.utc)
     ts = tombstone["timestamp"]
-    reason = tombstone["reason"]
     exit_code = tombstone["exit_code"]
-    snippet = tombstone["snippet"]
+
+    # Defense in depth: callers normally pass an already-redacted tombstone
+    # from `_parse_tombstone`, but redact again here so every rendered field
+    # (including the raw tombstone comment and host/node metadata) is safe.
+    safe = dict(tombstone)
+    safe["reason"] = redact_snippet(str(tombstone.get("reason", "")))
+    safe["snippet"] = redact_snippet(str(tombstone.get("snippet", "")))
+    safe["host"] = redact_snippet(str(tombstone.get("host", "")))
+    safe["node_id"] = redact_snippet(str(tombstone.get("node_id", "unknown")))
+    reason = safe["reason"]
+    snippet = safe["snippet"]
     domain = _infer_domain(reason, snippet)
-    node = tombstone.get("node_id", "unknown")
+    node = safe.get("node_id", "unknown")
 
     # 生成唯一标识
-    tombstone_json = json.dumps(tombstone, sort_keys=True, default=str)
+    tombstone_json = json.dumps(safe, sort_keys=True, default=str)
     tombstone_hash = hashlib.sha256(tombstone_json.encode()).hexdigest()[:12]
 
     # 文件名
@@ -418,27 +491,35 @@ def _generate_draft(tombstone: dict, source_file: str = "", ai_hint: str = "") -
     if ai_hint:
         body += f"{ai_hint}\n\n---\n\n"
 
+    problem_line = f"{ts} | pid={tombstone['pid']} | reason={reason} | exit_code={exit_code}"
+    problem_fence = _fence_for(problem_line)
     body += f"""## Problem
 
 进程崩溃，退出码 {exit_code}。
 
-```
-{ts} | pid={tombstone['pid']} | reason={reason} | exit_code={exit_code}
-```
+{problem_fence}
+{problem_line}
+{problem_fence}
 
 """
     if snippet:
+        fence = _fence_for(snippet)
         body += f"""### 崩溃现场（错误正文）
 
-```text
+{fence}text
 {snippet}
-```
+{fence}
 
 """
+
+    # HTML comments end at the first `-->`; escape every `--` in the JSON as
+    # `\u002d\u002d` (still valid JSON, and it can no longer close the comment
+    # early if the tombstone contains `-->` / `<!--`).
+    tombstone_comment = tombstone_json.replace("--", "\\u002d\\u002d")
     body += f"""## Root Cause
 
 <!-- TODO: Agent 需补全根本原因分析 -->
-<!-- 原始墓碑数据: {tombstone_json} -->
+<!-- 原始墓碑数据: {tombstone_comment} -->
 
 ## Solution
 
