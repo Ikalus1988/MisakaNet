@@ -53,6 +53,11 @@ function head(sql) {
   return String(sql || "").replace(/\s+/g, " ").trim().slice(0, 120);
 }
 
+function positiveFinite(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
 function record(sql, meta) {
   const key = statementKey(sql);
   let entry = COST.get(key);
@@ -63,10 +68,24 @@ function record(sql, meta) {
   }
   entry.calls += 1;
   if (meta && typeof meta === "object") {
-    entry.rows += Number(meta.rows_read) || 0;
-    entry.written += Number(meta.rows_written) || 0;
+    entry.rows += positiveFinite(meta.rows_read);
+    entry.written += positiveFinite(meta.rows_written);
   }
   return entry;
+}
+
+/** Remember which SQL a prepared/bound statement came from, for `batch()` accounting. */
+const STATEMENT_SQL = new WeakMap();
+
+function rememberSql(stmt, sql) {
+  if (stmt && typeof stmt === "object") {
+    try {
+      STATEMENT_SQL.set(stmt, sql);
+    } catch (error) {
+      // A hostile/frozen statement is not worth breaking a query over.
+    }
+  }
+  return stmt;
 }
 
 /** Wrap one prepared statement's terminal methods so every result is counted. */
@@ -95,7 +114,7 @@ function meterStatementUnsafe(stmt, sql) {
   }
   if (typeof stmt.bind === "function" && !stmt.bind.__metered) {
     const bind = stmt.bind.bind(stmt);
-    const wrappedBind = (...args) => meterStatement(bind(...args), sql);
+    const wrappedBind = (...args) => rememberSql(meterStatement(bind(...args), sql), sql);
     wrappedBind.__metered = true;
     stmt.bind = wrappedBind;
   }
@@ -118,11 +137,32 @@ export function meterD1(db) {
     wrapper.prepare = (sql) => {
       const stmt = prepare(sql);
       try {
-        return meterStatement(stmt, sql);
+        return rememberSql(meterStatement(stmt, sql), sql);
       } catch (error) {
-        return stmt;
+        return rememberSql(stmt, sql);
       }
     };
+    if (typeof db.batch === "function") {
+      wrapper.batch = async (statements) => {
+        // Resolve `db.batch` at call time so a later patch on the underlying binding (tests do
+        // this to pause mid-batch) still takes effect through the metered wrapper.
+        const results = await db.batch.bind(db)(statements);
+        try {
+          if (Array.isArray(statements) && Array.isArray(results)) {
+            for (let i = 0; i < results.length; i += 1) {
+              const stmt = statements[i];
+              const sql = stmt && typeof stmt === "object" ? STATEMENT_SQL.get(stmt) : undefined;
+              if (sql !== undefined) {
+                record(sql, results[i] && results[i].meta);
+              }
+            }
+          }
+        } catch (error) {
+          // Metering must never break a batch that already succeeded.
+        }
+        return results;
+      };
+    }
     METERED.set(db, wrapper);
     return wrapper;
   } catch (error) {
@@ -155,18 +195,25 @@ export function resetCost() {
  */
 export async function flushQueryCost(bump, today, { minRows = FLUSH_MIN_ROWS, topN = FLUSH_TOP_N } = {}) {
   const rows = costSnapshot(topN).filter((entry) => entry.rows >= minRows);
-  if (!rows.length) return { flushed: 0, statements: 0 };
+  if (!rows.length) {
+    resetCost();
+    return { flushed: 0, statements: 0 };
+  }
   let flushed = 0;
+  let failed = false;
   for (const entry of rows) {
     try {
       await bump("query_cost", `${entry.key}:calls`, today, entry.calls);
       await bump("query_cost", `${entry.key}:rows`, today, entry.rows);
       flushed += 2;
+      COST.delete(entry.key);
     } catch (error) {
-      // Best effort: a counter write that fails must not fail the cron, and the next flush retries.
+      // Best effort: a counter write that fails must not fail the cron. Keep this entry (and every
+      // later one) in COST so the next flush retries it; already-flushed entries are gone.
+      failed = true;
       break;
     }
   }
-  resetCost();
+  if (!failed) resetCost();
   return { flushed, statements: rows.length };
 }
