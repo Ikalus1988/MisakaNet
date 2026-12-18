@@ -1,42 +1,35 @@
 {
-  "generated_at": "2026-12-17T22:15:54.099823+00:00",
+  "generated_at": "2026-12-18T04:09:57.400570+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "fix(search): close residual local-fts cache and board URL gaps",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6804",
-      "timestamp": "2026-12-17T22:10:17Z",
+      "title": "feat(questions): add --sync-closed D1 terminal-state cleanup for closed intakes",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6832",
+      "timestamp": "2026-12-18T04:09:02Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "fix(worker): harden term-postings slots, status mapping and search top bounds",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6803",
-      "timestamp": "2026-12-17T21:19:08Z",
+      "title": "feat(scripts): add offline read-only backlog triage report",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6830",
+      "timestamp": "2026-12-18T03:54:08Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "fix(worker): align hosted evidence labels and bound question board reads",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6802",
-      "timestamp": "2026-12-17T20:41:58Z",
+      "title": "fix(remote): refuse 3xx redirects and redact HTTP/parse errors",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6824",
+      "timestamp": "2026-12-18T03:47:13Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "fix(search): harden local FTS quality and CLI hook contract",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6800",
-      "timestamp": "2026-12-17T20:28:46Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "fix(search): close remaining term-postings P0 gaps on HTTP cold path and D1 reads (#6768)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6801",
-      "timestamp": "2026-12-17T20:05:29Z",
+      "title": "fix(queue): atomic contribution queue writes and corrupt-line tolerance",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6825",
+      "timestamp": "2026-12-18T03:12:53Z",
       "source": "github"
     },
     {
@@ -129,6 +122,13 @@
         "keep"
       ],
       "timestamp": "2026-08-23T14:53:19Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "docs(lessons): add hi.run H3 h3-video-prism multimodal reference routing lesson (#4882)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6828",
+      "timestamp": "2026-12-18T04:04:11Z",
       "source": "github"
     }
   ]
