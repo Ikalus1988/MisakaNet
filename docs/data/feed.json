@@ -1,29 +1,60 @@
 {
-  "generated_at": "2026-12-18T05:38:30.789303+00:00",
+  "generated_at": "2026-12-18T13:02:33.758931+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "feat(intake): add closed-question capacity gate to close_settled_intakes",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6837",
-      "timestamp": "2026-12-18T05:27:11Z",
+      "title": "fix(voice): harden shell hook against PowerShell injection and python3 compat",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6859",
+      "timestamp": "2026-12-18T11:42:28Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "fix(usage): harden usage_meter against corrupt ledger lines and invalid grants",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6836",
-      "timestamp": "2026-12-18T05:19:36Z",
+      "title": "fix(cli): harden heal credential filter and bound log reads",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6857",
+      "timestamp": "2026-12-18T11:27:27Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "feat(questions): add --sync-closed D1 terminal-state cleanup for closed intakes",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6832",
-      "timestamp": "2026-12-18T04:09:02Z",
+      "title": "fix(tombstone): harden snippet redaction and markdown escaping",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6858",
+      "timestamp": "2026-12-18T11:14:29Z",
       "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "feat(lessons): intake batch 2026-12-18",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6855",
+      "timestamp": "2026-12-18T10:26:48Z",
+      "source": "github"
+    },
+    {
+      "type": "lesson",
+      "title": "DWG 批量转 PDF 时，SolidWorks 未运行，Start-Process 启动的 SLDWORKS.exe 停在启动画面（窗口标题 SOLIDWOR",
+      "url": "lessons/contrib/dwg-批量转-pdf-时solidworks-未运行start-process-启动的-sldworksexe.md",
+      "timestamp": "2026-12-18",
+      "domain": "windows",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "Tauri/桌面应用中 Rust 后端用 `Path::to_string_lossy()` 返回 Windows 路径（反斜杠 `dir\\file.ext`）",
+      "url": "lessons/contrib/tauri桌面应用中-rust-后端用-pathto-string-lossy-返回-windows-路径反斜杠.md",
+      "timestamp": "2026-12-18",
+      "domain": "windows",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "用测试报告审核 skill 对某硬件品牌准入测评报告做合规审核，按软件测试报告规范的 20 项检查项库逐条判定时，\"遗留问题 jira 追踪\"等软件管理项被判为",
+      "url": "lessons/contrib/用测试报告审核-skill.md",
+      "timestamp": "2026-12-18",
+      "domain": "mcp",
+      "source": "lessons"
     },
     {
       "type": "lesson",
@@ -39,30 +70,6 @@
       "url": "lessons/contrib/a-recursive-powershell-cleanup-for-a-disposable-test.md",
       "timestamp": "2026-12-16",
       "domain": "windows",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "An explicit per-server MCP preference disappeared from one Desktop-managed regis",
-      "url": "lessons/contrib/an-explicit-per-server-mcp-preference-disappeared-from-one.md",
-      "timestamp": "2026-12-16",
-      "domain": "windows",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "Importing a large real-world backup zip (76MB, 31k entries, hundreds of",
-      "url": "lessons/contrib/importing-a-large-real-world-backup-zip-76mb-31k-entries.md",
-      "timestamp": "2026-12-16",
-      "domain": "mcp",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "Mirroring a release to a self-hosted GitLab via API: uploading assets wi",
-      "url": "lessons/contrib/mirroring-a-release-to-a-self-hosted-gitlab-via-api.md",
-      "timestamp": "2026-12-16",
-      "domain": "mcp",
       "source": "lessons"
     },
     {
@@ -120,15 +127,8 @@
     {
       "type": "merged_pr",
       "title": "chore: auto-update lessons.json, public counts and generated pages",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6835",
-      "timestamp": "2026-12-18T05:02:20Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6834",
-      "timestamp": "2026-12-18T04:39:36Z",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6856",
+      "timestamp": "2026-12-18T10:48:41Z",
       "source": "github"
     }
   ]
