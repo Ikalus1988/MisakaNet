@@ -60,11 +60,30 @@ PROMPTS = [
 ]
 
 
+def _string_arg(arguments: dict, key: str, default: str = "") -> tuple[str | None, str | None]:
+    """Return ``(value, error)`` for an optional string prompt argument."""
+    value = arguments.get(key, default)
+    if value is None:
+        return default, None
+    if not isinstance(value, str):
+        return None, f"prompt argument '{key}' must be a string"
+    return value, None
+
+
 def handle_prompts_get(name: str, arguments: dict) -> dict:
     """Return a prompt with arguments filled in."""
+    if not isinstance(name, str):
+        return {"error": "prompt name must be a string"}
+    if not isinstance(arguments, dict):
+        return {"error": "prompt arguments must be an object"}
+
     if name == "search_lesson":
-        query = arguments.get("query", "")
-        domain = arguments.get("domain", "")
+        query, err = _string_arg(arguments, "query")
+        if err:
+            return {"error": err}
+        domain, err = _string_arg(arguments, "domain")
+        if err:
+            return {"error": err}
         domain_hint = f" in the '{domain}' domain" if domain else ""
         return {
             "description": f"Search for lessons about: {query}",
@@ -93,8 +112,14 @@ def handle_prompts_get(name: str, arguments: dict) -> dict:
         }
 
     elif name == "triage_failure":
-        error = arguments.get("error", "")
-        context = arguments.get("context", "unknown context")
+        error, err = _string_arg(arguments, "error")
+        if err:
+            return {"error": err}
+        context, err = _string_arg(
+            arguments, "context", "unknown context"
+        )
+        if err:
+            return {"error": err}
         return {
             "description": f"Triage failure: {error[:80]}",
             "messages": [
@@ -120,7 +145,9 @@ def handle_prompts_get(name: str, arguments: dict) -> dict:
         }
 
     elif name == "release_audit":
-        version = arguments.get("version", "latest")
+        version, err = _string_arg(arguments, "version", "latest")
+        if err:
+            return {"error": err}
         return {
             "description": f"Audit release {version}",
             "messages": [
