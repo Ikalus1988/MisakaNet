@@ -397,3 +397,233 @@ def test_source_has_no_write_commands():
     source = SCRIPT.read_text(encoding="utf-8")
     for forbidden in ("--apply", "issue close", "issue edit", "issue comment"):
         assert forbidden not in source, f"forbidden write token found: {forbidden}"
+
+
+# ── D7 false duplicate giant-cluster regression (L1) ────────────────────────────────────────────
+
+OPIRE_DETAILS_FOOTER = (
+    "<details>\n"
+    "<summary>Opire details</summary>\n\n"
+    "This repo is using Opire to reward contributors. Opire pays out a bounty when a linked pull "
+    "request is merged, and the reward is held and paid by Opire, not by this repository.\n"
+    "</details>\n"
+)
+
+
+def _bounty_body(title: str, linked: list[tuple[int, str]], shared: list[str]) -> str:
+    anchor = linked[0][0] if linked else 0
+    lines = [
+        f"<!-- misakanet-question-bounty:anchor-{anchor} -->",
+        f"# {title}",
+        "",
+        "## Context",
+        "",
+        "These intakes ask about something no lesson covers. Measured through the production retrieval "
+        "path (BM25 plus the IDF-weighted relevance floor), every one of them returns `no_match` — so "
+        "there is nothing to link the asker to, and the answer has to be written by someone who saw the failure.",
+        "",
+    ]
+    for number, question_title in linked:
+        lines.append(f"- #{number} — [Question] {question_title}")
+    if shared:
+        lines += ["", f"_Shared vocabulary that grouped them: `{'`, `'.join(shared)}`._"]
+    lines += [
+        "",
+        "## Deliverable",
+        "",
+        "**An answer, posted as a comment on each question issue above.** No pull request is needed and "
+        "none is expected — the answer is what the asker needs.",
+        "",
+        "## MANDATORY ACCEPTANCE CRITERIA (AC)",
+        "",
+        "- [ ] Paste the command you ran and the output you got. Not a description of what you did.",
+        "- [ ] It names the version / environment it was observed on.",
+        "",
+        "## How to claim",
+        "",
+        "- [ ] Comment `/try` (or `/claim`) here so others know you are on it.",
+        "",
+        "## What the reward is, stated plainly",
+        "",
+        "**This is a `zero-bounty` task: $0.** The reward is the answer being reused.",
+        "",
+        "## Optional: also land it as a lesson",
+        "",
+        "Never required for this task.",
+        "",
+        "## Closes",
+        "",
+        "An answer closes this task once a maintainer labels it `answered`.",
+        "",
+        OPIRE_DETAILS_FOOTER,
+    ]
+    return "\n".join(lines)
+
+
+def _bounty_issue(number: int, topic: str, linked: list[tuple[int, str]], shared: list[str]) -> dict:
+    if topic:
+        title = f"[Bounty] `{topic}` — answer {len(linked)} linked question(s)"
+    else:
+        title = f"[Bounty] Answer the {len(linked)} linked question(s)"
+    return {
+        "number": number,
+        "title": title,
+        "body": _bounty_body(title, linked, shared),
+        "labels": ["bounty"],
+        "state": "open",
+        "url": f"https://github.com/Ikalus1988/MisakaNet/issues/{number}",
+    }
+
+
+def test_real_boilerplate_bounties_with_different_topics_do_not_cluster(tmp_path, capsys):
+    rows = [
+        _bounty_issue(
+            7001,
+            "qbittorrent missingFiles",
+            [
+                (6304, "qBittorrent missingFiles readback"),
+                (6305, "qBittorrent missingFiles state"),
+            ],
+            ["missingfiles", "qbittorrent"],
+        ),
+        _bounty_issue(
+            7002,
+            "lxc proxmox boot",
+            [
+                (6401, "Proxmox LXC boot hang"),
+                (6402, "Proxmox LXC start timeout"),
+            ],
+            ["lxc", "proxmox"],
+        ),
+        _bounty_issue(
+            7003,
+            "editor movefiles manifest",
+            [
+                (6501, "Editor moveFiles manifest"),
+                (6502, "Manifest path rewrite"),
+            ],
+            ["movefiles", "manifest"],
+        ),
+    ]
+    # Anti-false-green proof: the old raw-prefix tokenization would merge these three.
+    old_tokens = {
+        row["number"]: rbb.tokenize(
+            row["title"] + " " + row["body"][:600], drop_stopwords=True
+        )
+        for row in rows
+    }
+    assert rbb.jaccard(old_tokens[7001], old_tokens[7002]) >= rbb.DEFAULT_CLUSTER_THRESHOLD
+    assert rbb.jaccard(old_tokens[7001], old_tokens[7003]) >= rbb.DEFAULT_CLUSTER_THRESHOLD
+
+    issues = tmp_path / "bounty_issues.json"
+    issues.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+    lessons = tmp_path / "lessons.json"
+    lessons.write_text("[]", encoding="utf-8")
+    report = _json_report(capsys, [
+        "--issues", str(issues), "--lessons-index", str(lessons), "--json",
+    ])
+    assert report["thresholds"]["cluster"] == 0.55
+    assert report["duplicate_clusters"] == []
+
+
+def test_same_topic_boilerplate_bounties_still_cluster(tmp_path, capsys):
+    rows = [
+        _bounty_issue(
+            7004,
+            "qbittorrent missingFiles auto_tmm setLocation",
+            [
+                (6304, "qBittorrent missingFiles auto_tmm setLocation operator verify readback"),
+                (6305, "qBittorrent missingFiles auto_tmm setLocation migration helper verify"),
+            ],
+            ["missingfiles", "qbittorrent", "autotmm", "setlocation"],
+        ),
+        _bounty_issue(
+            7005,
+            "qbittorrent missingFiles auto_tmm setLocation",
+            [
+                (6304, "qBittorrent missingFiles auto_tmm setLocation operator verify readback"),
+                (6306, "qBittorrent missingFiles auto_tmm setLocation migration helper verify"),
+            ],
+            ["missingfiles", "qbittorrent", "autotmm", "setlocation"],
+        ),
+    ]
+    issues = tmp_path / "bounty_issues.json"
+    issues.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+    lessons = tmp_path / "lessons.json"
+    lessons.write_text("[]", encoding="utf-8")
+    report = _json_report(capsys, [
+        "--issues", str(issues), "--lessons-index", str(lessons), "--json",
+    ])
+    clusters = report["duplicate_clusters"]
+    assert len(clusters) == 1
+    cluster = clusters[0]
+    assert cluster["canonical_number"] == 7004
+    assert cluster["numbers"] == [7004, 7005]
+    assert cluster["size"] == 2
+    assert cluster["min_similarity"] >= 0.55
+    assert cluster["max_similarity"] >= cluster["min_similarity"]
+
+
+def test_complete_linkage_prevents_chain_giant_cluster():
+    issues = [
+        {"number": 8001, "title": "alpha beta gamma delta", "body": "", "labels": ["bounty"]},
+        {"number": 8002, "title": "gamma delta epsilon zeta", "body": "", "labels": ["bounty"]},
+        {"number": 8003, "title": "epsilon zeta eta theta", "body": "", "labels": ["bounty"]},
+    ]
+    tokens = {issue["number"]: rbb._cluster_text_tokens(issue) for issue in issues}
+    assert rbb.jaccard(tokens[8001], tokens[8002]) >= 0.3
+    assert rbb.jaccard(tokens[8002], tokens[8003]) >= 0.3
+    assert rbb.jaccard(tokens[8001], tokens[8003]) == 0.0
+
+    clusters = rbb.duplicate_clusters(issues, 0.3)
+    assert all(cluster["size"] < 3 for cluster in clusters)
+    assert not any(
+        {8001, 8002, 8003} <= set(cluster["numbers"]) for cluster in clusters
+    )
+    assert not any(
+        {8001, 8003} <= set(cluster["numbers"]) for cluster in clusters
+    )
+    for cluster in clusters:
+        assert cluster["min_similarity"] >= 0.3
+        assert "min_similarity" in cluster
+        assert "max_similarity" in cluster
+        assert "titles" in cluster
+
+
+def test_strip_bounty_boilerplate_keeps_semantics_and_empty_shells_do_not_cluster(tmp_path, capsys):
+    linked = [
+        (6304, "qBittorrent missingFiles auto_tmm setLocation operator verify readback"),
+        (6305, "qBittorrent missingFiles Web API readback confirms torrent state"),
+    ]
+    sample = _bounty_issue(
+        7100,
+        "qbittorrent missingFiles",
+        linked,
+        ["missingfiles", "qbittorrent"],
+    )
+    cleaned = rbb.strip_bounty_boilerplate(sample["title"], sample["body"])
+    assert "<!--" not in cleaned
+    assert "<details" not in cleaned
+    assert "Opire" not in cleaned
+    assert "These intakes" not in cleaned
+    assert "MANDATORY ACCEPTANCE CRITERIA" not in cleaned
+    assert "linked question" not in cleaned.lower()
+    assert "[Bounty]" not in cleaned
+    assert "qbittorrent" in cleaned.lower()
+    assert "#6304" in cleaned
+    assert "missingFiles" in cleaned
+
+    empty_template = [
+        _bounty_issue(7201, "", [], []),
+        _bounty_issue(7202, "", [], []),
+    ]
+    # Same shell title, but no semantic topic or linked questions after stripping.
+    assert len(rbb._cluster_text_tokens(empty_template[0])) < rbb.MIN_CLUSTER_TOKENS
+    issues = tmp_path / "shells.json"
+    issues.write_text(json.dumps(empty_template, ensure_ascii=False), encoding="utf-8")
+    lessons = tmp_path / "lessons.json"
+    lessons.write_text("[]", encoding="utf-8")
+    report = _json_report(capsys, [
+        "--issues", str(issues), "--lessons-index", str(lessons), "--json",
+    ])
+    assert report["duplicate_clusters"] == []
