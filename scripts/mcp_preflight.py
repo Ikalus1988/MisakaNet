@@ -103,11 +103,22 @@ def load_lessons_with_triggers() -> List[Dict[str, Any]]:
     return [lesson for lesson in data if isinstance(lesson, dict) and lesson.get("triggers")]
 
 
+_WORD_TOKEN = re.compile(r"[a-zA-Z0-9_\-]+")
+_CJK_RUN = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+")
+
+
 def tokenize(text: str) -> set:
-    """Tokenize text into lowercase alphanumeric tokens."""
+    """Tokenize text into lowercase alphanumeric tokens plus CJK 2-grams."""
     if not text:
         return set()
-    return set(re.findall(r"[a-zA-Z0-9_\-]+", text.lower()))
+    lowered = text.lower()
+    tokens = set(_WORD_TOKEN.findall(lowered))
+    for run in _CJK_RUN.findall(lowered):
+        if len(run) == 1:
+            tokens.add(run)
+        else:
+            tokens.update(run[i:i + 2] for i in range(len(run) - 1))
+    return tokens
 
 
 def match_triggers(
