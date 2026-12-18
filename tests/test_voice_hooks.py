@@ -106,6 +106,81 @@ class TestHookScript:
                 f"PowerShell call missing ExecutionPolicy Bypass: {call}"
             )
 
+    def test_bash_hook_shell_hardening_static_guards(self):
+        """The bash hook must parse JSON via python3-or-python and pass the Windows path via env."""
+        content = HOOK_SCRIPT_SH.read_text(encoding="utf-8", errors="ignore")
+        assert 'echo "$INPUT"' not in content, (
+            "misakanet_voice_hook.sh must not pipe untrusted input through echo"
+        )
+        assert "'$WINDOWS_FILE'" not in content, (
+            "bash must not interpolate $WINDOWS_FILE into single-quoted PowerShell literal"
+        )
+        assert "command -v python3" in content, "missing python3 interpreter lookup"
+        assert re.search(r"command -v python3\b.*command -v python\b", content), (
+            "missing python3 -> python fallback"
+        )
+        # Every PowerShell playback line must pass the file via an environment variable
+        # ($env:) and avoid profiles/interactivity.
+        ps_lines = [
+            line for line in content.splitlines()
+            if "powershell" in line and "Start-Process" in line
+        ]
+        assert len(ps_lines) >= 2, f"expected 2 PowerShell playback lines, got {len(ps_lines)}"
+        for line in ps_lines:
+            assert "$env:MISAKANET_VOICE_PLAY_FILE" in line, (
+                f"PowerShell path not passed via $env: — {line}"
+            )
+            assert "-NoProfile" in line, f"PowerShell call missing -NoProfile: {line}"
+            assert "-NonInteractive" in line, f"PowerShell call missing -NonInteractive: {line}"
+            assert "'$WINDOWS_FILE'" not in line, (
+                f"PowerShell command interpolates $WINDOWS_FILE: {line}"
+            )
+
+    def test_bash_dry_run_rejects_non_dict_and_handles_special_characters(self):
+        shell = require_posix_shell()
+        hook = HOOK_SCRIPT_SH.as_posix()
+        env = {**os.environ, "MISAKANET_VOICE_DRY_RUN": "1"}
+
+        for payload_text in ["[1, 2, 3]", '"just-a-string"', "null"]:
+            result = subprocess.run(
+                [shell, hook], input=payload_text, text=True,
+                encoding="utf-8", errors="replace",
+                capture_output=True, env=env, timeout=VOICE_HOOK_TIMEOUT,
+            )
+            assert result.returncode == 0, result.stderr
+            assert result.stdout == "", f"non-dict payload leaked output: {result.stdout!r}"
+
+        tricky = {
+            "voice": "connect-success",
+            "title": "-n -e \\\\ \\n 'single' \"double\" $(touch pwned.txt)",
+        }
+        result = subprocess.run(
+            [shell, hook], input=json.dumps(tricky), text=True,
+            encoding="utf-8", errors="replace",
+            capture_output=True, env=env, timeout=VOICE_HOOK_TIMEOUT,
+        )
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == "connect-success"
+
+    def test_bash_dry_run_voice_dir_with_single_quote(self, tmp_path):
+        shell = require_posix_shell()
+        hook = HOOK_SCRIPT_SH.as_posix()
+        voice_dir = tmp_path / "o'brien"
+        voice_dir.mkdir()
+        (voice_dir / "connect-success.mp3").write_bytes(b"fake-mp3")
+        env = {
+            **os.environ,
+            "MISAKANET_VOICE_DRY_RUN": "1",
+            "MISAKANET_VOICE_DIR": voice_dir.as_posix(),
+        }
+        result = subprocess.run(
+            [shell, hook], input=json.dumps({"voice": "connect-success"}), text=True,
+            encoding="utf-8", errors="replace",
+            capture_output=True, env=env, timeout=VOICE_HOOK_TIMEOUT,
+        )
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == "connect-success"
+
     def test_bash_dry_run_maps_valid_voices_and_ignores_bad_input(self):
         # Run the hook *through* the shell, never as an executable of its own: on Windows a `.sh`
         # handed straight to CreateProcess is not a runnable format — `OSError: [WinError 193] %1
