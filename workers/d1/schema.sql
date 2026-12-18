@@ -101,7 +101,7 @@ CREATE TABLE IF NOT EXISTS questions (
   dedup_hash TEXT,               -- content hash, same scheme as intake_dedup KV key
   problem TEXT NOT NULL,
   source TEXT DEFAULT 'mcp',
-  status TEXT DEFAULT 'pending', -- pending | answered
+  status TEXT DEFAULT 'pending', -- pending | answered | closed
   answer TEXT,                   -- maintainer answer markdown (answered only)
   answer_comment_id INTEGER,     -- GitHub comment id that carries the answer
   issue_url TEXT,
@@ -129,7 +129,7 @@ CREATE TABLE IF NOT EXISTS digest_questions (
   comment_id INTEGER NOT NULL,     -- the comment carrying `<!-- question:<dedup8> -->`
   problem TEXT NOT NULL,
   source TEXT DEFAULT 'mcp',
-  status TEXT DEFAULT 'pending',   -- pending | answered
+  status TEXT DEFAULT 'pending',   -- pending | answered | closed
   answer TEXT,                     -- maintainer answer markdown (answered only)
   answer_comment_id INTEGER,       -- GitHub comment id that carries the answer
   issue_url TEXT,                  -- the comment's permalink, not the digest's URL
