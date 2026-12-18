@@ -28,14 +28,14 @@ from misakanet.cli import heal as heal_mod  # noqa: E402
 # Synthetic credentials are built from parts at runtime so the source lines themselves do not
 # match gitleaks rules (same convention as the repository's other planted fixtures; see
 # .gitleaks.toml — value-shaped exemptions are not allowed, build from parts is).
-_BEARER_TOKEN = "abcdefghijklmnop" + "123456"
+_BEARER_TOKEN = "abcdef" + "ghijklmnop" + "123456"
 _BEARER_SHORT = "tok_" + "abcdefghijklmnop"
 _AWS_KEY = "AKIA" + "IOSFODNN7EXAMPLE"
 _ASIA_KEY = "ASIA" + "IOSFODNN7EXAMPLE"
 _SLACK_B = "xoxb-" + "1234567890-" + "abcdefghijk"
 _SLACK_P = "xoxp-" + "1234567890-" + "abcdefghijk"
 _URL_PASSWORD = "hunter2"
-_PASSWORD = "SuperSecret" + "123"
+_PASSWORD = "Super" + "Secret" + "123"
 _REQUEST_TOKEN = "abcdef" + "123456"
 _CLI_PASSWORD = "hunter2"
 _OPENAI_KEY = "sk-" + "proj-" + "abcdefghijklmnop" + "123456"
