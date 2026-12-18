@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.3](https://github.com/Ikalus1988/MisakaNet/compare/misakanet-setup-v0.10.2...misakanet-setup-v0.10.3) (2026-12-18)
+
+
+### Tests
+
+* **setup:** cover offline --verify states and refresh repo state ([#6791](https://github.com/Ikalus1988/MisakaNet/issues/6791)) ([3ec6e1d](https://github.com/Ikalus1988/MisakaNet/commit/3ec6e1d367ee17393a03af0f64932a972125b59c))
+
 ## [0.10.2](https://github.com/Ikalus1988/MisakaNet/compare/misakanet-setup-v0.10.1...misakanet-setup-v0.10.2) (2026-12-05)
 
 
