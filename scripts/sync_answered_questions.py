@@ -17,6 +17,8 @@ Usage:
     python3 scripts/sync_answered_questions.py            # full sync
     python3 scripts/sync_answered_questions.py --issue 1362 --execute
     python3 scripts/sync_answered_questions.py --dry-run
+    python3 scripts/sync_answered_questions.py --sync-closed          # D1 terminal-state cleanup
+    python3 scripts/sync_answered_questions.py --sync-closed --dry-run
 
 Auth:
     GH_TOKEN / GITHUB_TOKEN (read issues+comments)
@@ -730,11 +732,119 @@ def report_digest(stats: dict, dry_run: bool) -> None:
         print(
             f"::warning::digest #{number} has more than {DIGEST_THREAD_PAGE_CAP * 100} comments; "
             "answers below the cut were not read in this run", file=sys.stderr)
+
+
+# ── terminal-state sync for closed non-answered question rows (D7 backlog cleanup) ──────────────
+#
+# `questions.status` has three reader meanings (workers/register-proxy-sw.js):
+# `pending` feeds the public question board's unanswered pool, `answered` carries the deliverable
+# answer, and `closed` retires a row that reached a final non-answer state. Without this pass a
+# closed `auto-rejected` / `duplicate` / withdrawn question stays `pending` forever, so the board's
+# closed-question lookup has to page it out (8 pages = 800 issues) and starts degrading the board.
+#
+# Two rules keep this pass strictly narrower than the board's own visibility rule:
+#
+# 1. **Terminal label or human withdrawal only.** A closed issue carrying one of the terminal labels
+#    below is a recorded decision; one closed without a terminal label is a manual withdrawal unless
+#    it was closed by the automation window sweep (`github-actions[bot]` with no excluded label),
+#    which the board deliberately keeps visible from its `pending` row.
+# 2. **Never touch `answered`.** An issue carrying the `answered` label is excluded outright (even
+#    if it also has a terminal label), and every generated SQL statement carries
+#    `AND status = 'pending'` so an existing answered row / its answer can never be overwritten.
+CLOSED_TERMINAL_LABELS = (
+    "auto-rejected", "not-a-lesson", "duplicate", "invalid", "spam", "wontfix",
+    "auto-attention-gate",
+)
+CLOSE_QUESTION_SQL = (
+    "UPDATE questions SET status = 'closed', updated = datetime('now') "
+    "WHERE issue_number = ? AND status = 'pending'"
+)
+
+
+def _issue_labels(issue: dict) -> set[str]:
+    labels: set[str] = set()
+    for label in issue.get("labels") or []:
+        name = label if isinstance(label, str) else (label or {}).get("name")
+        if name:
+            labels.add(str(name).strip().lower())
+    return labels
+
+
+def _closed_by_automation(issue: dict) -> bool:
+    """Same closer test as the question board's `questionBoardClosedByAutomation`."""
+    closed_by = issue.get("closed_by") or issue.get("closedBy")
+    if not closed_by:
+        return False
+    if isinstance(closed_by, dict):
+        if str(closed_by.get("type") or "").lower() == "bot":
+            return True
+        login = str(closed_by.get("login") or "")
+    else:
+        login = str(closed_by)
+    return login == "github-actions[bot]"
+
+
+def classify_closed_for_d1(issue: dict) -> str | None:
+    """Reason a closed issue's D1 row should become `closed`, or None to leave it alone.
+
+    Returns the matched terminal label, or ``"withdrawn"`` for a manual close. Returns None for
+    open issues / pull requests, for anything carrying `answered`, and for the automation window
+    sweep (closed by `github-actions[bot]` with no terminal label), which stays `pending` so the
+    board keeps showing it.
+    """
+    if not isinstance(issue, dict) or issue.get("pull_request"):
+        return None
+    if str(issue.get("state") or "").strip().lower() != "closed":
+        return None
+    labels = _issue_labels(issue)
+    if "answered" in labels:
+        return None
+    for label in CLOSED_TERMINAL_LABELS:
+        if label in labels:
+            return label
+    if _closed_by_automation(issue):
+        return None
+    return "withdrawn"
+
+
+def build_close_sql_plan(issues: list[dict]) -> list[dict]:
+    """Turn closed issues into idempotent, guarded D1 update statements.
+
+    Each entry is ``{issue_number, reason, sql, params}`` where ``sql`` is
+    ``CLOSE_QUESTION_SQL`` with strict ``WHERE issue_number = ? AND status = 'pending'``.
+    Duplicate issue numbers collapse to one statement; entries sort by issue number so two runs
+    produce the same plan.
+    """
+    plan: list[dict] = []
+    seen: set[int] = set()
+    for issue in issues or []:
+        reason = classify_closed_for_d1(issue)
+        if reason is None:
+            continue
+        number = issue.get("number")
+        if isinstance(number, bool) or not isinstance(number, int) or number <= 0:
+            continue
+        if number in seen:
+            continue
+        seen.add(number)
+        plan.append({
+            "issue_number": number,
+            "reason": reason,
+            "sql": CLOSE_QUESTION_SQL,
+            "params": [number],
+        })
+    plan.sort(key=lambda item: item["issue_number"])
+    return plan
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--issue", type=int, help="sync a single issue number (any kind=question state)")
     ap.add_argument("--digest", action="store_true",
                     help="run only the digest pass (answers on `question-digest` threads)")
+    ap.add_argument("--sync-closed", action="store_true",
+                    help="mark closed terminal-label / withdrawn question rows closed in D1 "
+                         "(strictly status='pending'; never touches answered or window-swept rows)")
     ap.add_argument("--dry-run", action="store_true", help="report what would change without writing")
     args = ap.parse_args()
 
@@ -755,6 +865,22 @@ def main() -> int:
             print("digest_questions table present")
         except Exception as e:
             print(f"digest_questions table NOT present — the digest pass would write nothing ({e})")
+
+    if args.sync_closed:
+        if args.issue:
+            issues = [gh_api(f"/issues/{args.issue}")]
+        else:
+            issues = fetch_question_issues(closed=True)
+        plan = build_close_sql_plan(issues)
+        if args.dry_run:
+            print(f"would close {len(plan)} D1 question row(s)")
+            for item in plan:
+                print(f"  #{item['issue_number']}  {item['reason']}")
+            return 0
+        for item in plan:
+            d1_query(item["sql"], item["params"])
+        print(f"closed: issued {len(plan)} guarded update(s)")
+        return 0
 
     if args.digest:
         # The `issue_comment` trigger's entry point: only this half, so a comment does not page whole
