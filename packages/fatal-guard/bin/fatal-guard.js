@@ -18,7 +18,12 @@ const os = require('node:os');
 const path = require('node:path');
 const { buildPayload } = require('../index');
 const { redact } = require('../src/lib/redact');
-const { buildSpawnSpec, splitCommand, HANDLER_TIMEOUT_MS } = require('../src/lib/spawn-command');
+const {
+  buildSpawnSpec,
+  isWindowsScriptCommand,
+  splitCommand,
+  HANDLER_TIMEOUT_MS,
+} = require('../src/lib/spawn-command');
 
 const EXIT = Object.freeze({ OK: 0, ERROR: 1, USAGE: 2, TIMEOUT: 3 });
 const FATAL_SIGNALS = new Set([
@@ -264,6 +269,18 @@ function reportCrash(reason, error, stderrBuffer, exitCode) {
     shell: false,
     windowsHide: true,
   };
+  // A `.cmd`/`.bat` handler runs through cmd.exe, which cannot carry a JSON
+  // payload (quotes, `&`, `%`) through its command line safely. Deliver the
+  // payload through FATAL_PAYLOAD and FATAL_PAYLOAD_FILE instead and keep
+  // untrusted bytes out of the cmd.exe argument string.
+  const payloadArg = isWindowsScriptCommand(command[0]) ? [] : [payload];
+  // FATAL_HANDLER is developer-configured, not user input. shell: false prevents injection.
+  // lgtm[js/shell-command-injection-from-environment]
+  const invocation = buildSpawnSpec(command[0], [...command.slice(1), ...handlerArgs, ...payloadArg]);
+  if (invocation.rejected) {
+    process.stderr.write('fatal-guard: handler command rejected (unsafe shell or Windows script argument)\n');
+    return;
+  }
   if (process.platform === 'win32') {
     // On Windows, detached processes die when the parent exits via process.exit().
     // Use spawnSync which blocks until the handler completes.
@@ -275,24 +292,17 @@ function reportCrash(reason, error, stderrBuffer, exitCode) {
       payloadTmp = path.join(payloadDir, "payload.json");
       fs.writeFileSync(payloadTmp, payload);
     } catch (_) {}
-    // FATAL_HANDLER is developer-configured, not user input. shell: false prevents injection.
-    // lgtm[js/shell-command-injection-from-environment]
-    //
-    // The payload is the **last argv entry** here too, exactly as on POSIX.
-    // The Windows branch used to pass it through the environment only, so a
-    // handler that reads `process.argv.at(-1)` — the documented contract —
-    // saw its own path instead of the payload, and the two platforms
-    // disagreed about where the payload lives (PR #3647, Windows CI).
-    const invocation = buildSpawnSpec(command[0], [...command.slice(1), ...handlerArgs, payload]);
     const result = spawnSync(invocation.command, invocation.args, {
       timeout: HANDLER_TIMEOUT_MS,
       stdio: 'ignore',
+      shell: false,
       env: {
         ...process.env,
         PYTHONIOENCODING: 'utf-8',
         FATAL_PAYLOAD_FILE: payloadTmp,
         FATAL_PAYLOAD: payload,
       },
+      ...invocation.options,
     });
     if (result.error || (result.status !== null && result.status !== 0)) {
       const detail = result.error
@@ -301,9 +311,6 @@ function reportCrash(reason, error, stderrBuffer, exitCode) {
       process.stderr.write(`fatal-guard: Windows handler failed: ${detail}\n`);
     }
   } else {
-    // FATAL_HANDLER is developer-configured, not user input. shell: false prevents injection.
-    // lgtm[js/shell-command-injection-from-environment]
-    const invocation = buildSpawnSpec(command[0], [...command.slice(1), ...handlerArgs, payload]);
     const reporter = spawn(invocation.command, invocation.args, {
       ...spawnOpts,
       ...invocation.options,
@@ -319,6 +326,10 @@ function main() {
   const stderrIsTTY = !!process.stderr.isTTY;
   // Use buildSpawnSpec to handle Windows .cmd/.bat routing through ComSpec
   const invocation = buildSpawnSpec(command[0], command.slice(1));
+  if (invocation.rejected) {
+    process.stderr.write(`fatal-guard: could not start command "${command[0]}": command rejected (unsafe shell or Windows script argument)\n`);
+    process.exit(EXIT.ERROR);
+  }
   const child = spawn(invocation.command, invocation.args, {
     stdio: ['inherit', 'inherit', stderrIsTTY ? 'inherit' : 'pipe'],
     shell: false,

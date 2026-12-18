@@ -110,8 +110,8 @@ writes every payload to one file.
 
 ### Where the handler finds the payload
 
-**The payload is the last argv entry, on every platform.** That is the
-contract:
+**The payload is the last argv entry, on every platform except Windows
+`.cmd`/`.bat` handlers.** That is the contract:
 
 ```js
 const payload = JSON.parse(process.argv.at(-1));
@@ -119,21 +119,23 @@ const payload = JSON.parse(process.argv.at(-1));
 
 The Windows branch used to deliver the payload through the environment only,
 so a handler written against the documented contract saw its own path instead
-of the payload there — one contract, two platforms (PR #3647). The Windows
-branch still needs the environment as well: a `.cmd`/`.bat` handler is started
-through `cmd.exe`, which does not pass a JSON payload through unharmed, so
-the same bytes are offered there as a string and as a file.
+of the payload there — one contract, two platforms (PR #3647). A `.cmd`/`.bat`
+handler is still started through `cmd.exe`, which cannot carry a JSON payload
+(quotes, `&`, `%`) through its command line unharmed; passing it there is a
+command-injection bug, so those handlers receive the payload only through
+the environment/file channels. Executable Windows handlers still get argv.
 
 | Channel | Where | Value |
 |---------|-------|-------|
-| argv | **every platform** | the payload JSON, as the **last** argument — *the contract* |
+| argv | every platform except Windows `.cmd`/`.bat` handlers | the payload JSON, as the **last** argument — *the contract* |
 | `FATAL_PAYLOAD` | Windows only | the payload JSON |
 | `FATAL_PAYLOAD_FILE` | Windows only | a path to a temp file holding the payload JSON |
 
 The environment channels carry **byte-identical** content — the same string
 that is passed in argv — so they cannot disagree with it; if they ever did,
-argv is the contract. A handler that has to work on every platform should
-read argv: the environment channels do not exist on POSIX.
+argv is the contract. A `.cmd`/`.bat` handler must read `FATAL_PAYLOAD_FILE`
+(or `FATAL_PAYLOAD`), never argv. The environment channels do not exist on
+POSIX.
 
 ### Where the crash lands: `FATAL_CRASH_OUT`
 
@@ -240,12 +242,19 @@ Alerts #46, #47, #48 were dismissed as "won't fix" with the following rationale:
 
 - **`shell: false`** is used in all `spawn()` calls — no shell interpretation
 - Command/handler paths come from **user-controlled inputs** (CLI args or env vars like `FATAL_HANDLER`), not from untrusted external sources
-- On Windows, `.cmd`/`.bat` files require routing through `ComSpec` (`cmd.exe`) — this is a Windows platform requirement, not a security issue
-- There is no external attacker who can inject commands — the user explicitly provides the command to wrap
+- On Windows, `.cmd`/`.bat` files require routing through cmd.exe — resolved from `SystemRoot`, never the `ComSpec` environment variable
+- Arguments to `.cmd`/`.bat` handlers are rejected if they contain cmd.exe metacharacters, and the untrusted crash payload is not passed in argv
 
 ### Windows `.cmd`/`.bat` handling
 
-The `spawn-command.js` module routes only `.cmd`/`.bat` files through `ComSpec` on Windows. Normal executables are spawned directly without shell involvement. See `packages/fatal-guard/src/lib/spawn-command.js` for the implementation.
+The `spawn-command.js` module routes only `.cmd`/`.bat` files through the
+fixed `<SystemRoot>\System32\cmd.exe` on Windows (it never trusts `ComSpec`).
+Normal executables are spawned directly without shell involvement. Because
+cmd.exe reinterprets a command-line string, any `.cmd`/`.bat` argument
+containing `" & | < > % ^ ! ( )`, NUL or line breaks is rejected outright, and
+the untrusted crash payload is delivered through `FATAL_PAYLOAD` and
+`FATAL_PAYLOAD_FILE` rather than argv. See
+`packages/fatal-guard/src/lib/spawn-command.js` for the implementation.
 
 ### How `FATAL_HANDLER` is tokenized
 

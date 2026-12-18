@@ -22,7 +22,12 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { redact } = require('./src/lib/redact');
-const { buildSpawnSpec, splitCommand, HANDLER_TIMEOUT_MS } = require('./src/lib/spawn-command');
+const {
+  buildSpawnSpec,
+  isWindowsScriptCommand,
+  splitCommand,
+  HANDLER_TIMEOUT_MS,
+} = require('./src/lib/spawn-command');
 
 /**
  * @typedef {Object} FatalPayload
@@ -102,16 +107,26 @@ function runHandler(reason, error, customPayload) {
     // ("node /opt/bin/handler.js"). Tokenizing it here — the way the CLI
     // wrapper always has — is what keeps that form from being rejected as a
     // shell interpreter with arguments, which dropped the report silently
-    // (#3645). The payload stays the last argv entry either way.
+    // (#3645). The payload is the last argv entry except for Windows
+    // `.cmd`/`.bat` handlers, which get it through the environment instead.
     const [command, ...commandArgs] = splitCommand(handler);
     if (!command) return;
-    const invocation = buildSpawnSpec(command, [...commandArgs, ...handlerArgs, payload]);
+    // A `.cmd`/`.bat` handler runs through cmd.exe, which cannot carry a JSON
+    // payload (quotes, `&`, `%`) through its command line safely. Deliver the
+    // payload through FATAL_PAYLOAD and FATAL_PAYLOAD_FILE instead and keep
+    // untrusted bytes out of the cmd.exe argument string.
+    const payloadArg = isWindowsScriptCommand(command) ? [] : [payload];
+    const invocation = buildSpawnSpec(command, [...commandArgs, ...handlerArgs, ...payloadArg]);
     // Default to non-blocking detached/unref on POSIX so handlers can finish
     // after process.exit(). On Windows the parent kills the job object on
     // exit, so we must block until the handler finishes via spawnSync (matches
     // bin/fatal-guard.js). Without this, the handler dies with `process.exit()`
     // and never writes the tombstone (#1373 problem 4).
     if (process.platform === 'win32') {
+      // sanitizeCommand rejects shell metacharacters before any spawn, so the
+      // env-derived FATAL_HANDLER can never smuggle a shell command. shell:
+      // false is a literal at the call site (CodeQL sees a non-shell spawn).
+      if (invocation.rejected) return;
       // mkdtemp (not a fixed-name tmp file) — CodeQL js/insecure-temporary-file.
       let payloadTmp = path.join(os.tmpdir(), `fatal-guard-${process.pid}.json`);
       let payloadDir = "";
@@ -120,10 +135,6 @@ function runHandler(reason, error, customPayload) {
         payloadTmp = path.join(payloadDir, "payload.json");
         fs.writeFileSync(payloadTmp, payload);
       } catch (_) {}
-      // sanitizeCommand rejects shell metacharacters before any spawn, so the
-      // env-derived FATAL_HANDLER can never smuggle a shell command. shell:
-      // false is a literal at the call site (CodeQL sees a non-shell spawn).
-      if (invocation.rejected) return;
       spawnSync(invocation.command, invocation.args, {
         timeout: HANDLER_TIMEOUT_MS,
         stdio: 'ignore',
