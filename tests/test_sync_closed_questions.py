@@ -13,6 +13,7 @@ shape as D1 — and execute the generated statements, then re-run them to prove 
 """
 from __future__ import annotations
 
+import json
 import sqlite3
 import sys
 from pathlib import Path
@@ -148,3 +149,119 @@ def test_plan_is_sorted_and_deduplicated():
     plan = saq.build_close_sql_plan(issues)
     assert [item["issue_number"] for item in plan] == [20, 21]
     assert all(item["params"] == [item["issue_number"]] for item in plan)
+
+
+# ── Offline `--sync-closed --dry-run --issues-json` preview ────────────────────────────────────
+
+OFFLINE_ISSUES = [
+    {"number": 31, "state": "closed", "labels": [{"name": "auto-rejected"}],
+     "closed_by": {"login": "Ikalus1988", "type": "User"}},
+    {"number": 32, "state": "closed", "labels": [{"name": "duplicate"}],
+     "closed_by": {"login": "Ikalus1988", "type": "User"}},
+    {"number": 33, "state": "closed", "labels": [{"name": "question"}],
+     "closed_by": {"login": "Ikalus1988", "type": "User"}},
+    {"number": 34, "state": "closed", "labels": [{"name": "auto-rejected"}, {"name": "answered"}],
+     "closed_by": {"login": "Ikalus1988", "type": "User"}},
+    {"number": 35, "state": "closed", "labels": [{"name": "question"}],
+     "closed_by": {"login": "github-actions[bot]", "type": "Bot"}},
+    {"number": 36, "state": "open", "labels": [{"name": "question"}]},
+    {"number": 37, "state": "closed", "labels": [{"name": "auto-rejected"}],
+     "pull_request": {"url": "x"}},
+]
+
+
+def _forbid_calls(monkeypatch) -> None:
+    def boom(*args, **kwargs):
+        raise AssertionError(f"offline preview must not call network/D1: {args!r}")
+
+    monkeypatch.setattr(saq, "d1_query", boom)
+    monkeypatch.setattr(saq, "fetch_question_issues", boom)
+    monkeypatch.setattr(saq, "gh_api", boom)
+
+
+def test_offline_preview_json_is_zero_d1_zero_network_and_classifies(monkeypatch, tmp_path, capsys):
+    _forbid_calls(monkeypatch)
+    calls = []
+    monkeypatch.setattr(saq, "force_utf8_streams", lambda *a, **k: calls.append("utf8"))
+    f = tmp_path / "issues.json"
+    f.write_text(json.dumps(OFFLINE_ISSUES, ensure_ascii=False), encoding="utf-8")
+
+    rc = saq.main(["--sync-closed", "--dry-run", "--issues-json", str(f), "--json"])
+    assert rc == 0
+    assert calls == ["utf8"], "main() must force UTF-8 streams on entry"
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["examined"] == len(OFFLINE_ISSUES)
+    assert payload["would_close"] == 3
+    assert payload["by_reason"] == {"auto-rejected": 1, "duplicate": 1, "withdrawn": 1}
+    assert payload["preserved_answered"] == 1
+    assert payload["preserved_automation_window"] == 1
+    assert payload["skipped_other"] == 2
+    assert [item["issue_number"] for item in payload["plan"]] == [31, 32, 33]
+    assert [item["reason"] for item in payload["plan"]] == ["auto-rejected", "duplicate", "withdrawn"]
+
+
+def test_offline_preview_default_text_reports_counts(monkeypatch, tmp_path, capsys):
+    _forbid_calls(monkeypatch)
+    f = tmp_path / "issues.json"
+    f.write_text(json.dumps(OFFLINE_ISSUES), encoding="utf-8")
+    rc = saq.main(["--sync-closed", "--dry-run", "--issues-json", str(f)])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "examined 7 issue(s)" in out
+    assert "would close 3 D1 question row(s)" in out
+    assert "#33  withdrawn" in out
+
+
+@pytest.mark.parametrize(
+    "argv, content",
+    [
+        (["--sync-closed", "--issues-json"], None),          # missing --dry-run
+        (["--dry-run", "--issues-json"], None),               # missing --sync-closed
+        (["--sync-closed", "--dry-run", "--issues-json"], "{not json"),
+        (["--sync-closed", "--dry-run", "--issues-json"], '{"number": 1}'),
+        (["--sync-closed", "--dry-run", "--issues-json"], "null"),
+    ],
+)
+def test_offline_preview_fail_closed_exits_2_without_d1(monkeypatch, tmp_path, capsys, argv, content):
+    d1_calls = []
+
+    def record_d1(*args, **kwargs):
+        d1_calls.append(args)
+        raise AssertionError("must not touch D1 on rejected offline arguments")
+
+    monkeypatch.setattr(saq, "d1_query", record_d1)
+    monkeypatch.setattr(saq, "fetch_question_issues",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError("network")))
+    monkeypatch.setattr(saq, "gh_api",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError("network")))
+    if content is None:
+        f = tmp_path / "issues.json"
+        f.write_text(json.dumps(OFFLINE_ISSUES), encoding="utf-8")
+        args = argv + [str(f)]
+    else:
+        f = tmp_path / "issues.json"
+        f.write_text(content, encoding="utf-8")
+        args = argv + [str(f)]
+
+    rc = saq.main(args)
+    assert rc == 2
+    assert d1_calls == []
+    assert capsys.readouterr().err
+
+
+def test_offline_preview_missing_file_exits_2(monkeypatch, tmp_path, capsys):
+    _forbid_calls(monkeypatch)
+    rc = saq.main(["--sync-closed", "--dry-run", "--issues-json",
+                   str(tmp_path / "does-not-exist.json")])
+    assert rc == 2
+    assert "cannot read" in capsys.readouterr().err
+
+
+def test_offline_preview_rejects_conflicting_modes(monkeypatch, tmp_path, capsys):
+    _forbid_calls(monkeypatch)
+    f = tmp_path / "issues.json"
+    f.write_text(json.dumps(OFFLINE_ISSUES), encoding="utf-8")
+    assert saq.main(["--sync-closed", "--dry-run", "--issues-json", str(f), "--digest"]) == 2
+    assert saq.main(["--sync-closed", "--dry-run", "--issues-json", str(f), "--issue", "1"]) == 2
+    assert saq.main(["--json"]) == 2
+    assert capsys.readouterr().err

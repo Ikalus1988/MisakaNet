@@ -59,6 +59,11 @@ AUTOMATED_MARKERS = ("<!-- misakanet-intake-triage -->", "<!-- misakanet-intake-
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path ...
+    from console_utf8 import force_utf8_streams
+except ImportError:  # ... `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams  # type: ignore[no-redef]
+
 
 def fnv1a_hex(s: str) -> str:
     """Mirror workers/register-proxy-sw.js hashString (FNV-1a 32-bit, hex8).
@@ -837,7 +842,49 @@ def build_close_sql_plan(issues: list[dict]) -> list[dict]:
     return plan
 
 
-def main() -> int:
+def summarize_close_plan(issues: list[dict]) -> dict:
+    """Offline summary of what `--sync-closed` would do, without D1 or GitHub access.
+
+    Counts are mutually exclusive: every examined entry lands in exactly one of
+    would_close / preserved_answered / preserved_automation_window / skipped_other.
+    """
+    plan = build_close_sql_plan(issues)
+    by_reason: dict[str, int] = {}
+    for item in plan:
+        reason = item["reason"]
+        by_reason[reason] = by_reason.get(reason, 0) + 1
+    preserved_answered = 0
+    preserved_automation_window = 0
+    for issue in issues:
+        if not isinstance(issue, dict) or issue.get("pull_request"):
+            continue
+        if str(issue.get("state") or "").strip().lower() != "closed":
+            continue
+        labels = _issue_labels(issue)
+        if "answered" in labels:
+            preserved_answered += 1
+            continue
+        if any(label in labels for label in CLOSED_TERMINAL_LABELS):
+            continue
+        if _closed_by_automation(issue):
+            preserved_automation_window += 1
+    examined = len(issues)
+    would_close = len(plan)
+    skipped_other = examined - would_close - preserved_answered - preserved_automation_window
+    return {
+        "examined": examined,
+        "would_close": would_close,
+        "by_reason": dict(sorted(by_reason.items())),
+        "preserved_answered": preserved_answered,
+        "preserved_automation_window": preserved_automation_window,
+        "skipped_other": skipped_other,
+        "plan": plan,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    force_utf8_streams()
+
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--issue", type=int, help="sync a single issue number (any kind=question state)")
     ap.add_argument("--digest", action="store_true",
@@ -846,9 +893,36 @@ def main() -> int:
                     help="mark closed terminal-label / withdrawn question rows closed in D1 "
                          "(strictly status='pending'; never touches answered or window-swept rows)")
     ap.add_argument("--dry-run", action="store_true", help="report what would change without writing")
-    args = ap.parse_args()
+    ap.add_argument("--issues-json", metavar="PATH",
+                    help="offline issue snapshot for `--sync-closed --dry-run` (0 D1/0 GitHub calls; "
+                         "refused unless both --sync-closed and --dry-run are given)")
+    ap.add_argument("--json", action="store_true", dest="as_json",
+                    help="print the offline `--sync-closed --dry-run` summary as JSON")
+    args = ap.parse_args(argv)
 
-    if args.dry_run:
+    offline_issues: list[dict] | None = None
+    if args.issues_json:
+        if not (args.sync_closed and args.dry_run) or args.issue or args.digest:
+            print("--issues-json requires exactly `--sync-closed --dry-run` (offline preview); "
+                  "refusing to run", file=sys.stderr)
+            return 2
+        try:
+            with open(args.issues_json, encoding="utf-8") as fh:
+                loaded = json.load(fh)
+        except Exception as exc:
+            print(f"--issues-json: cannot read {args.issues_json}: {exc}", file=sys.stderr)
+            return 2
+        if not isinstance(loaded, list):
+            print(f"--issues-json: expected a JSON list, got {type(loaded).__name__}",
+                  file=sys.stderr)
+            return 2
+        offline_issues = loaded
+    elif args.as_json:
+        print("--json is only supported with --sync-closed --dry-run --issues-json",
+              file=sys.stderr)
+        return 2
+
+    if args.dry_run and offline_issues is None:
         print("dry-run mode: no D1 writes")
         # Verify table exists (schema applied) without writing.
         try:
@@ -867,6 +941,21 @@ def main() -> int:
             print(f"digest_questions table NOT present — the digest pass would write nothing ({e})")
 
     if args.sync_closed:
+        if offline_issues is not None:
+            summary = summarize_close_plan(offline_issues)
+            if args.as_json:
+                print(json.dumps(summary, ensure_ascii=False, indent=2))
+            else:
+                print(f"offline preview: examined {summary['examined']} issue(s), "
+                      f"would close {summary['would_close']} D1 question row(s)")
+                for reason, count in summary["by_reason"].items():
+                    print(f"  reason {reason}: {count}")
+                print(f"  preserved answered: {summary['preserved_answered']}")
+                print(f"  preserved automation window: {summary['preserved_automation_window']}")
+                print(f"  skipped other: {summary['skipped_other']}")
+                for item in summary["plan"]:
+                    print(f"  #{item['issue_number']}  {item['reason']}")
+            return 0
         if args.issue:
             issues = [gh_api(f"/issues/{args.issue}")]
         else:
