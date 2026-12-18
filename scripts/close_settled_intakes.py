@@ -71,6 +71,15 @@ Usage
     python3 scripts/close_settled_intakes.py --max-stale 10      # spend less of the daily budget
     python3 scripts/close_settled_intakes.py --max-window 10     # same, for the two label windows
     python3 scripts/close_settled_intakes.py --jsonl rows.json   # offline (tests, review)
+    python3 scripts/close_settled_intakes.py --closed-question-count 740 \
+        --closed-question-cap 750                               # spend no more than the headroom
+
+`question` labels carry a separate hard capacity gate: `workers/register-proxy-sw.js` paginates
+closed `question` issues in `QUESTION_BOARD_CLOSED_QUESTION_PAGES = 8` pages of 100 (800 hard
+limit), and going over degrades `/question-board`. Each run counts the closed `question` issues
+(read-only in live mode, or injected with `--closed-question-count N` offline) and closes at most
+`max(0, cap - closed)` of the planned `question`-labelled issues (cap defaults to 750). Excess rows
+are moved to `deferred_for_question_cap` and reported; non-`question` cleanup is unaffected.
 
 The dry-run plan separates three counters that all look like "not closing" but are not the same:
 rows the rule would close, rows the rule selected but the `--max-stale` budget did not reach, and
@@ -173,6 +182,15 @@ DEFAULT_MAX_WINDOW = 40
 
 #: The rules whose only clock is a label timestamp. They share one budget.
 WINDOW_RULES = ("salvage_expired", "needs_info_expired")
+
+#: The exact label the Worker's closed-question pagination queries. Only issues carrying this
+#: label grow the closed-question count and need the capacity gate.
+QUESTION_LABEL = "question"
+#: Worker constant `QUESTION_BOARD_CLOSED_QUESTION_PAGES = 8`, 100 issues per page.
+QUESTION_BOARD_CLOSED_QUESTION_PAGES = 8
+CLOSED_QUESTION_HARD_LIMIT = QUESTION_BOARD_CLOSED_QUESTION_PAGES * 100
+#: Safety cap strictly below the 800 hard limit. The cleanup plan (2026-12-18) uses 750.
+DEFAULT_CLOSED_QUESTION_CAP = 750
 
 #: Where each window rule's stamped age lives on the issue dict (`_stamp_label_age`).
 WINDOW_AGE_KEYS = {"salvage_expired": "_salvage_label_age_days",
@@ -338,6 +356,9 @@ def plan(issues, *, now: datetime | None = None) -> dict:
             continue
         closed[name].append({"number": int(issue["number"]), "title": str(issue.get("title") or ""),
                              "body": str(issue.get("body") or ""),
+                             # Carried so the closed-question capacity gate can identify rows that
+                             # spend the Worker's `label=question&state=closed` pagination budget.
+                             "labels": sorted(labels_of(issue)),
                              # Carried so `split_stale` can order the cap oldest-first without a
                              # second read; ignored by the other rules.
                              "created_at": issue.get("created_at"),
@@ -443,6 +464,15 @@ def format_plan(result: dict) -> str:
         lines += ["", f"窗口已过，但这次被 --max-window {result.get('max_window')} 跳过  ({len(skipped)})"
                        "  — 两个窗口共用一个预算，按标签从老到新排名，剩下的下次再关",
                   *[f"  {('#' + str(r['number'])):>6}  {r['title'][:78]}" for r in skipped]]
+    if result.get("deferred_for_question_cap"):
+        skipped = result["deferred_for_question_cap"]
+        closed = result.get("closed_question_count")
+        closed_text = "未知（按 0 余量保守处理）" if closed is None else str(closed)
+        lines += ["", f"告警：closed question 容量护栏触发 — 已闭 question {closed_text} / "
+                       f"上限 {result.get('closed_question_cap')}（余量 {result.get('question_headroom')}）",
+                  f"超余额度移入 deferred_for_question_cap  ({len(skipped)})"
+                  "  — 只限制带 `question` 标签的待关单，非 question 清理不受影响",
+                  *[f"  {('#' + str(r['number'])):>6}  {r['title'][:78]}" for r in skipped]]
     if result.get("unverified"):
         lines += ["", f"标签挂着但没有人类答复  ({len(result['unverified'])})  — 不能关："
                       "关了就是关掉一个没人答的问题",
@@ -473,6 +503,72 @@ def fetch_open() -> list[dict]:
     if proc.returncode != 0:
         raise RuntimeError(proc.stderr.strip() or "gh api failed")
     return json.loads(proc.stdout or "[]")
+
+
+def fetch_closed_question_count() -> int | None:
+    """Read-only count of closed `question` issues, or None when the read fails.
+
+    The live count is the input to the capacity gate. A failed read returns None so the caller
+    fails closed (zero headroom) rather than treating "could not read" as "zero closed".
+    """
+    proc = _gh("issue", "list", "--repo", REPO, "--state", "closed",
+               "--label", QUESTION_LABEL, "--limit", "1000", "--json", "number")
+    if proc.returncode != 0:
+        return None
+    try:
+        data = json.loads(proc.stdout)
+    except (TypeError, json.JSONDecodeError):
+        return None
+    if not isinstance(data, list):
+        return None
+    return len(data)
+
+
+def cap_closed_questions(result: dict, *, closed_question_count: int | None,
+                         cap: int = DEFAULT_CLOSED_QUESTION_CAP) -> dict:
+    """Spend the closed-`question` pagination headroom on question-labelled closures only.
+
+    `headroom = max(0, cap - closed_question_count)`; excess question rows move to
+    `deferred_for_question_cap` so `--apply` never closes them. Non-`question` rows are untouched.
+    A count of None is unknown and is handled as zero headroom (fail closed); the caller reports it.
+    Selection is deterministic: lowest issue numbers first across all rules.
+    """
+    if isinstance(cap, bool) or not isinstance(cap, int) or cap < 0:
+        raise ValueError("cap must be a non-negative integer")
+    if closed_question_count is not None and (
+            isinstance(closed_question_count, bool) or not isinstance(closed_question_count, int)
+            or closed_question_count < 0):
+        raise ValueError("closed_question_count must be a non-negative integer or None")
+    question_rows = []
+    for name, rows in result["close"].items():
+        for row in rows:
+            if QUESTION_LABEL in (row.get("labels") or []):
+                question_rows.append((name, row))
+    if not question_rows:
+        return result
+    headroom = 0 if closed_question_count is None else max(0, cap - closed_question_count)
+    ordered = sorted(question_rows, key=lambda item: (item[1]["number"], item[0]))
+    keep = {row["number"] for _name, row in ordered[:headroom]}
+    deferred = [row for _name, row in ordered[headroom:]]
+    updated = dict(result)
+    updated["close"] = {}
+    total = 0
+    for name, rows in result["close"].items():
+        kept_rows = [row for row in rows
+                     if QUESTION_LABEL not in (row.get("labels") or [])
+                     or row["number"] in keep]
+        if kept_rows:
+            updated["close"][name] = kept_rows
+            total += len(kept_rows)
+    updated["total"] = total
+    updated["closed_question_count"] = closed_question_count
+    updated["closed_question_cap"] = cap
+    updated["question_headroom"] = headroom
+    if deferred:
+        updated["deferred_for_question_cap"] = deferred
+    else:
+        updated.pop("deferred_for_question_cap", None)
+    return updated
 
 
 def _is_bot(login: str) -> bool:
@@ -942,6 +1038,14 @@ def main(argv=None) -> int:
     parser.add_argument("--max-window", type=_non_negative, default=DEFAULT_MAX_WINDOW, metavar="N",
                         help="at most N closures per run across the two label windows, oldest label "
                              f"first (default {DEFAULT_MAX_WINDOW}; the rest are reported as skipped)")
+    parser.add_argument("--closed-question-count", type=_non_negative, default=None, metavar="N",
+                        help="known count of closed issues carrying the `question` label "
+                             "(offline/test injection; live mode reads it with gh when omitted)")
+    parser.add_argument("--closed-question-cap", type=_non_negative,
+                        default=DEFAULT_CLOSED_QUESTION_CAP, metavar="N",
+                        help="hard cap for closed issues carrying the `question` label "
+                             f"(default {DEFAULT_CLOSED_QUESTION_CAP}, below the Worker's "
+                             f"{CLOSED_QUESTION_HARD_LIMIT}-issue pagination redline)")
     args = parser.parse_args(argv)
 
     try:
@@ -983,8 +1087,25 @@ def main(argv=None) -> int:
         # only — a dry run still writes nothing.
         result = split_verified(result)
         result = split_stale(result, max_stale=args.max_stale, max_reads=args.max_reads)
+    closed_question_count = args.closed_question_count
+    has_question_rows = any(
+        QUESTION_LABEL in (row.get("labels") or [])
+        for rows in result["close"].values() for row in rows
+    )
+    if has_question_rows and closed_question_count is None and not args.jsonl:
+        closed_question_count = fetch_closed_question_count()
+        if closed_question_count is None:
+            print("! 无法读取已关闭 `question` 数量：按 0 余量保守处理，本次不关闭任何 question 单。",
+                  file=sys.stderr)
+    result = cap_closed_questions(result, closed_question_count=closed_question_count,
+                                  cap=args.closed_question_cap)
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
+        if result.get("deferred_for_question_cap"):
+            print(f"告警：closed question 容量护栏触发，"
+                  f"{len(result['deferred_for_question_cap'])} 条移入 deferred_for_question_cap "
+                  f"（已闭 {result.get('closed_question_count')} / 上限 {result.get('closed_question_cap')}）",
+                  file=sys.stderr)
     else:
         print(format_plan(result))
 
