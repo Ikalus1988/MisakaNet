@@ -29,6 +29,52 @@ class RemoteError(RuntimeError):
     """A remote call could not be completed. Carries the endpoint's own words when there were any."""
 
 
+_DEFAULT_URLOPEN = urllib.request.urlopen
+
+
+class _RedirectBlocked(RuntimeError):
+    """A 3xx response was refused before any Location target could be contacted."""
+
+    def __init__(self, code: int):
+        self.code = code
+        super().__init__(f"HTTP {code}")
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Reject every 3xx; never follow Location or replay headers to another host."""
+
+    def _refuse(self, req, fp, code, msg, headers):
+        try:
+            fp.close()
+        except Exception:
+            pass
+        raise _RedirectBlocked(code)
+
+    http_error_300 = _refuse
+    http_error_301 = _refuse
+    http_error_302 = _refuse
+    http_error_303 = _refuse
+    http_error_304 = _refuse
+    http_error_305 = _refuse
+    http_error_306 = _refuse
+    http_error_307 = _refuse
+    http_error_308 = _refuse
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        self._refuse(req, fp, code, msg, headers)
+
+
+def _open_no_redirect(request: urllib.request.Request, timeout: float):
+    """Use the hardened opener on the production path; preserve urlopen mocks/tests.
+
+    `tests/test_cli_remote.py` monkeypatches `remote.urllib.request.urlopen`; in that case the
+    patched callable is the subject under test. Otherwise the real path must refuse redirects.
+    """
+    if urllib.request.urlopen is not _DEFAULT_URLOPEN:
+        return urllib.request.urlopen(request, timeout=timeout)
+    return urllib.request.build_opener(_NoRedirectHandler).open(request, timeout=timeout)
+
+
 def endpoint() -> str:
     return (os.environ.get("MISAKANET_ENDPOINT") or DEFAULT_ENDPOINT).strip()
 
@@ -45,8 +91,9 @@ def _sanitize_url(url: str) -> str:
     return urllib.parse.urlunsplit((parts.scheme, netloc, parts.path, parts.query, parts.fragment))
 
 
-def _redact_exception(exc: BaseException, raw_url: str, display_url: str) -> str:
-    text = str(exc)
+def _redact_text(text: str, raw_url: str, display_url: str) -> str:
+    """Remove URL credentials and avoid attributing a custom endpoint to the default host."""
+    text = str(text)
     if raw_url and raw_url != display_url:
         text = text.replace(raw_url, display_url)
     try:
@@ -57,9 +104,28 @@ def _redact_exception(exc: BaseException, raw_url: str, display_url: str) -> str
         userinfo = parts.netloc.rsplit("@", 1)[0]
         if userinfo:
             text = text.replace(userinfo + "@", "")
-        if parts.password:
-            text = text.replace(parts.password, "***")
+            text = text.replace(userinfo, "")
+        try:
+            username = parts.username
+            password = parts.password
+        except ValueError:
+            username = password = None
+        for secret in (password, username):
+            if secret:
+                text = text.replace(secret, "***")
+                decoded = urllib.parse.unquote(secret)
+                if decoded and decoded != secret:
+                    text = text.replace(decoded, "***")
+    if display_url and display_url != DEFAULT_ENDPOINT:
+        text = text.replace(DEFAULT_ENDPOINT, display_url)
+        default_host = "misakanet.org"
+        if default_host not in display_url:
+            text = text.replace(default_host, urllib.parse.urlsplit(display_url).netloc)
     return text
+
+
+def _redact_exception(exc: BaseException, raw_url: str, display_url: str) -> str:
+    return _redact_text(str(exc), raw_url, display_url)
 
 
 def _read_bounded(response, display_url: str, limit: int = MAX_REMOTE_REPLY_BYTES) -> bytes:
@@ -111,16 +177,35 @@ def call(tool: str, arguments: dict, *, token: str = "", timeout: float = 30.0,
     display_url = _sanitize_url(target_url)
     if parsed.scheme.lower() not in ("http", "https"):
         raise RemoteError(f"refusing non-HTTP(S) endpoint: {display_url}")
+    try:
+        has_hostname = bool(parsed.hostname)
+    except ValueError:
+        has_hostname = False
+    if not has_hostname:
+        raise RemoteError(f"refusing endpoint without hostname: {display_url}")
     request = urllib.request.Request(target_url, data=body, headers=headers, method="POST")
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with _open_no_redirect(request, timeout) as response:
             raw = _read_bounded(response, display_url)
             status = getattr(response, "status", None)
+    except _RedirectBlocked as exc:
+        raise RemoteError(
+            f"{display_url} refused redirect (HTTP {exc.code})"
+        ) from exc
     except urllib.error.HTTPError as exc:                       # 4xx/5xx with a body worth reading
+        if 300 <= exc.code < 400:
+            try:
+                exc.close()
+            except Exception:
+                pass
+            raise RemoteError(
+                f"{display_url} refused redirect (HTTP {exc.code})"
+            ) from exc
         detail = ""
         try:
             body_bytes = _read_bounded(exc, display_url)
-            detail = body_bytes.decode("utf-8", "replace")[:300]
+            decoded_body = body_bytes.decode("utf-8", "replace")
+            detail = _redact_text(decoded_body, target_url, display_url)[:300]
         except RemoteError:
             raise
         except Exception:
@@ -135,7 +220,7 @@ def call(tool: str, arguments: dict, *, token: str = "", timeout: float = 30.0,
     try:
         return parse_mcp_reply(raw, status=status, endpoint=display_url)
     except (McpReplyUnreadable, McpRpcError) as exc:
-        raise RemoteError(str(exc)) from exc
+        raise RemoteError(_redact_exception(exc, target_url, display_url)) from exc
 
 
 def search(query: str, *, top: int = 5, token: str = "", client_id: str = "",
