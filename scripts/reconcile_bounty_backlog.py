@@ -9,7 +9,8 @@ then reports:
 * which already have a lesson citing them explicitly (strong evidence);
 * which merely look similar to an existing lesson (weak clue, never "covered");
 * which are uncovered;
-* deterministic duplicate candidate clusters derived from an offline union-find.
+* deterministic duplicate candidate clusters derived from boilerplate-stripped text and
+  complete-linkage (every pair in a cluster must meet the similarity threshold).
 
 Coverage evidence is deliberately split in two tiers:
 
@@ -53,8 +54,10 @@ QUESTION_FAMILY_LABELS = frozenset({"question", "type:question", "needs-answer"}
 DEFAULT_CLUSTER_THRESHOLD = 0.55
 DEFAULT_SIMILARITY_THRESHOLD = 0.45
 
-#: Body prefix used for duplicate clustering tokens.
-BODY_PREFIX_CHARS = 600
+#: Prefix (after boilerplate stripping) used for duplicate clustering tokens.
+BODY_PREFIX_CHARS = 1200
+#: Stripped issues with fewer meaningful tokens than this do not participate in clustering.
+MIN_CLUSTER_TOKENS = 3
 #: Upper bound on similarity candidates retained per issue (sorted best-first).
 MAX_SIMILARITY_CANDIDATES = 10
 
@@ -66,6 +69,30 @@ _URL_REF_RE = re.compile(r"https?://github\.com/([\w.-]+/[\w.-]+)/issues/(\d+)\b
 _INTAKE_REF_RE = re.compile(r"(?i)(?<![\w-])intake[-_#]?\s*(\d+)\b")
 _PATH_PREFIX_RE = re.compile(r"([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)$")
 _DIGITS_RE = re.compile(r"^\d+$")
+
+_HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.S)
+_DETAILS_RE = re.compile(r"<details\b[^>]*>.*?</details\s*>", re.I | re.S)
+_SUB_TAG_RE = re.compile(r"<sub\b[^>]*>.*?</sub\s*>", re.I | re.S)
+_BOUNTY_PREFIX_RE = re.compile(r"(?i)\[\s*bounty\s*\]")
+_BOUNTY_TEMPLATE_PHRASE_RE = re.compile(
+    r"(?i)\banswer(?:\s+the)?\s+\d+\s+linked\s+question\(s\)"
+)
+_BOUNTY_CONTEXT_PARAGRAPH_RE = re.compile(
+    r"These intakes ask about something no lesson covers\..*?saw the failure\.", re.S
+)
+_CONTEXT_HEADING_RE = re.compile(r"(?mi)^#{1,3}[ \t]*Context[ \t]*$")
+_TEMPLATE_SECTION_RE = re.compile(
+    r"(?ms)^#{1,3}[ \t]*(?:"
+    r"Deliverable"
+    r"|How your answer reaches readers"
+    r"|MANDATORY ACCEPTANCE CRITERIA[^\n]*"
+    r"|Acceptance Criteria"
+    r"|What the reward is[^\n]*"
+    r"|Optional:[^\n]*lesson"
+    r"|Closes"
+    r"|How to claim"
+    r")[ \t]*(?:\r?\n|$).*?(?=^#{1,3}[ \t]|\Z)"
+)
 
 _STOPWORDS = frozenset({
     "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "in", "is", "it",
@@ -290,9 +317,34 @@ def _lesson_title_tokens(lesson: dict) -> set[str]:
     return tokenize(" ".join(parts), drop_stopwords=True)
 
 
+def strip_bounty_boilerplate(title: str, body: str) -> str:
+    """Strip question-autopilot bounty boilerplate while keeping semantic content.
+
+    Removes HTML comments, Opire ``<details>`` blocks, the ``[Bounty]`` prefix and
+    ``answer N linked question(s)`` template phrase, template section headings and the
+    shared ``These intakes ... saw the failure.`` paragraph. The topic words and linked
+    question list lines remain, so clustering compares what a bounty actually asks.
+    """
+    parts = []
+    for raw in (title or "", body or ""):
+        text = raw if isinstance(raw, str) else ""
+        text = _HTML_COMMENT_RE.sub(" ", text)
+        text = _DETAILS_RE.sub(" ", text)
+        text = _SUB_TAG_RE.sub(" ", text)
+        text = _TEMPLATE_SECTION_RE.sub(" ", text)
+        text = _CONTEXT_HEADING_RE.sub(" ", text)
+        text = _BOUNTY_CONTEXT_PARAGRAPH_RE.sub(" ", text)
+        text = _BOUNTY_TEMPLATE_PHRASE_RE.sub(" ", text)
+        text = _BOUNTY_PREFIX_RE.sub(" ", text)
+        parts.append(text)
+    return re.sub(r"[ \t]+", " ", "\n".join(parts)).strip()
+
+
 def _cluster_text_tokens(issue: dict) -> set[str]:
-    text = issue.get("title", "") + " " + issue.get("body", "")[:BODY_PREFIX_CHARS]
-    return tokenize(text, drop_stopwords=True)
+    title = issue.get("title") if isinstance(issue.get("title"), str) else ""
+    body = issue.get("body") if isinstance(issue.get("body"), str) else ""
+    cleaned = strip_bounty_boilerplate(title, body)
+    return tokenize(cleaned[:BODY_PREFIX_CHARS], drop_stopwords=True)
 
 
 # ── explicit citation evidence ───────────────────────────────────────────────────────────────────
@@ -408,38 +460,61 @@ class UnionFind:
 
 
 def duplicate_clusters(issues: list[dict], threshold: float) -> list[dict]:
+    """Deterministic complete-linkage duplicate clusters over boilerplate-stripped text.
+
+    Every pair inside a cluster must be at least ``threshold`` similar; a chain of
+    pairwise-similar unrelated issues can no longer collapse into one giant cluster.
+    Merges are chosen deterministically by smallest issue numbers.
+    """
     ordered = sorted(issues, key=lambda item: item["number"])
     tokens = {item["number"]: _cluster_text_tokens(item) for item in ordered}
     titles = {item["number"]: item["title"] for item in ordered}
-    uf = UnionFind([item["number"] for item in ordered])
+    eligible = [
+        item["number"] for item in ordered
+        if len(tokens[item["number"]]) >= MIN_CLUSTER_TOKENS
+    ]
     similarities: dict[tuple[int, int], float] = {}
-    for i, left in enumerate(ordered):
-        for right in ordered[i + 1:]:
-            a, b = left["number"], right["number"]
-            score = jaccard(tokens[a], tokens[b])
-            similarities[(a, b)] = score
-            if score >= threshold:
-                uf.union(a, b)
+    for i, left in enumerate(eligible):
+        for right in eligible[i + 1:]:
+            similarities[(left, right)] = jaccard(tokens[left], tokens[right])
 
-    groups: dict[int, list[int]] = {}
-    for item in ordered:
-        number = item["number"]
-        groups.setdefault(uf.find(number), []).append(number)
+    def _pair_score(left: int, right: int) -> float:
+        return similarities[(left, right)] if left < right else similarities[(right, left)]
+
+    groups: list[list[int]] = [[number] for number in eligible]
+    while True:
+        best = None
+        for i in range(len(groups)):
+            for j in range(i + 1, len(groups)):
+                left, right = groups[i], groups[j]
+                cross = min(_pair_score(a, b) for a in left for b in right)
+                if cross < threshold:
+                    continue
+                key = (min(left), min(right))
+                if best is None or key < best[0]:
+                    best = (key, i, j)
+        if best is None:
+            break
+        _, i, j = best
+        groups[i] = sorted(groups[i] + groups[j])
+        del groups[j]
 
     clusters = []
-    for members in groups.values():
+    for members in groups:
         if len(members) < 2:
             continue
         members = sorted(members)
-        max_sim = 0.0
-        for i, a in enumerate(members):
-            for b in members[i + 1:]:
-                max_sim = max(max_sim, similarities[(a, b)])
+        sims = [
+            _pair_score(members[i], members[j])
+            for i in range(len(members))
+            for j in range(i + 1, len(members))
+        ]
         clusters.append({
             "canonical_number": members[0],
             "numbers": members,
             "size": len(members),
-            "max_similarity": round(max_sim, 4),
+            "min_similarity": round(min(sims), 4),
+            "max_similarity": round(max(sims), 4),
             "titles": [titles[n] for n in members],
         })
     clusters.sort(key=lambda cluster: cluster["canonical_number"])
@@ -587,7 +662,8 @@ def render_text(report: dict) -> str:
             numbers = ", ".join(f"#{n}" for n in cluster["numbers"])
             lines.append(
                 f"- canonical #{cluster['canonical_number']}: {numbers} "
-                f"(max_similarity={cluster['max_similarity']:.4f})"
+                f"(min_similarity={cluster['min_similarity']:.4f}, "
+                f"max_similarity={cluster['max_similarity']:.4f})"
             )
     return "\n".join(lines) + "\n"
 
