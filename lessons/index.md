@@ -594,6 +594,7 @@
 - [GitHub Contribution Heartbeat Scan](contrib/heartbeat-scan-improvement.md) | devops | "github", "heartbeat", "monitoring", "pull-request", "issues" | session-feedback
 - [ccswitch-hermes-switch 踩坑Notes](contrib/hermes-model-switch-ccswitch.md) | devops | "devops", "hermes", "model", "switch", "ccswitch" | unknown
 - [高缩放多窗口下 GUI 自动化连环踩坑：坐标语义、截图裁剪、z-order、锁屏句柄失效](contrib/high-dpi-multi-window-gui-automation-pitfalls.md) | windows | "problem", "windows", "gui" | intake-4601
+- [图生视频适配层按模型名子串分支导致 h3-video-prism 丢失多参考图锚定（人物分身/道具复制）](contrib/hirun-h3-video-prism-multimodal-reference-channel-routing.md) | video | "video", "image-to-video", "multimodal-reference", "model-adapter", "h3-video-prism", "h3-video-flex" | https://github.com/Ikalus1988/MisakaNet/issues/4882
 - [HMA（隐藏应用列表）在 MuMu Android 15 上「模块已激活 / 系统服务未运行」且界面冻结：Vector 从未把它注入 system_server](contrib/hma-mumu-android-15-vector-system-server.md) | android | "mumu", "hidemyapplist", "hma", "lsposed", "vector", "system-server", "app-list-hiding", "emulator", "android15", "ui-freeze" | intake-3188
 - [无 git 的主机装插件报 ERR_PNPM_GIT_RESOLVE_FAILED：走 codeload zip + file: 安装](contrib/host-without-git-install-github-only-plugin-err-pnpm-git-resolve-failed.md) | devops | "dsh", "pnpm", "plugin", "git", "windows", "offline-install" | intake-4226
 - [网页会用自己的 HTML 覆盖层画出像设备的界面：外层点得动，设备本身根本没进那个状态](contrib/html-overlay-draws-device-like-ui-outer-clicks-but-device-never-enters-state.md) | mcp | "plc", "web", "hmi" | intake-5242
