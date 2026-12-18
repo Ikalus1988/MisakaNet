@@ -41,7 +41,7 @@ import worker, {
   searchLessonsWithTermPostings,
   resetTermPostingsShadowStats,
 } from './register-proxy-sw.js';
-import { termPostingsBucket } from './lib/term-postings.js';
+import { termPostingsBucket, decodeTermPosting } from './lib/term-postings.js';
 import { withKvStore } from './_test-kv-store.mjs';
 import { testToken } from './_test-token.mjs';
 
@@ -1626,4 +1626,139 @@ test('shadow and on searches write term-postings bytes/buckets/parity to Analyti
   assert.ok(onPoint.doubles[7] > 0, JSON.stringify(onPoint.doubles));
   assert.ok(onPoint.doubles[8] > 0, JSON.stringify(onPoint.doubles));
   assert.equal(onPoint.doubles[9], -1, JSON.stringify(onPoint.doubles));
+});
+
+// ── prototype-key safety + corrupted posting validation ──────────────────────
+
+test('prototype-named terms round-trip without key collisions or prototype leaks', async () => {
+  const protoKeys = ['__proto__', 'constructor', 'toString', 'hasOwnProperty'];
+  const index = {
+    version: 1,
+    docCount: 2,
+    avgDocLen: 9,
+    k1: 1.5,
+    b: 0.75,
+    docs: [
+      { id: 'proto-doc-0', title: '', domain: 'python', path: '', len: 10, status: 'published' },
+      { id: 'proto-doc-1', title: '', domain: 'ops', path: '', len: 8, status: 'published' },
+    ],
+    terms: Object.create(null),
+    cjk: {
+      version: 1,
+      docCount: 2,
+      avgDocLen: 9,
+      docLen: [10, 8],
+      terms: Object.create(null),
+    },
+  };
+  protoKeys.forEach((term, i) => {
+    index.terms[term] = {
+      df: 1,
+      idf: i + 1.25,
+      docs: [{
+        doc: i % 2,
+        tf: i + 1,
+        len: i % 2 === 0 ? 10 : 8,
+      }],
+    };
+  });
+  index.terms.timeout = { df: 1, idf: 0.5, docs: [{ doc: 0, tf: 1, len: 10 }] };
+  index.cjk.terms['__proto__'] = { df: 1, idf: 2.5, docs: [{ doc: 1, tf: 1, len: 8 }] };
+  index.cjk.terms.constructor = { df: 1, idf: 3.5, docs: [{ doc: 0, tf: 1, len: 10 }] };
+
+  const packed = await packTermPostings(index, { syncStamp: 'proto-sync' });
+  const store = createTermPostingsStore(packed);
+  const loaded = await loadTermPostingsIndexFromStore(
+    store,
+    [...protoKeys, 'timeout', 'valueOf'],
+    ['__proto__', 'constructor', 'valueOf'],
+  );
+  assert.ok(loaded);
+  assert.equal(Object.getPrototypeOf(loaded.index.terms), null);
+  assert.equal(Object.getPrototypeOf(loaded.index.cjk.terms), null);
+  for (const term of protoKeys) {
+    assert.equal(
+      Object.prototype.hasOwnProperty.call(loaded.index.terms, term), true,
+      `missing own key ${term}`,
+    );
+    assert.deepEqual(loaded.index.terms[term], index.terms[term], `entry ${term}`);
+  }
+  assert.equal(loaded.index.terms.valueOf, undefined,
+    'absent query term must not resolve Object.prototype.valueOf');
+  assert.equal(loaded.index.cjk.terms.valueOf, undefined);
+  assert.deepEqual(loaded.index.terms.timeout, index.terms.timeout);
+  assert.equal(Object.prototype.hasOwnProperty.call(loaded.index.cjk.terms, '__proto__'), true);
+  assert.deepEqual(loaded.index.cjk.terms['__proto__'], index.cjk.terms['__proto__']);
+  assert.deepEqual(loaded.index.cjk.terms.constructor, index.cjk.terms.constructor);
+  assert.equal(loaded.metrics.term_rows, 7, '5 present en terms + 2 present cjk terms = 7');
+});
+
+test('createTermPostingsStore skips non-object bucket maps and reads own prototype keys', async () => {
+  const BUCKETS = 3;
+  const validBucket = termPostingsBucket('en', 'toString', BUCKETS);
+  let absentBucketTerm = 'zz-absent';
+  for (let i = 0; ; i += 1) {
+    const candidate = `zzabsent${i}`;
+    if (termPostingsBucket('en', candidate, BUCKETS) !== validBucket) {
+      absentBucketTerm = candidate;
+      break;
+    }
+  }
+  const validText = JSON.stringify({
+    'en:toString': [1.5, [0, 2]],
+    '__proto__': [9, [0, 1]],
+  });
+  const buckets = Array.from({ length: BUCKETS }, (_, bucket) => {
+    const text = bucket === validBucket ? validText : (bucket === 0 ? 'null' : '[1,2]');
+    return { bucket, text, bytes: Buffer.byteLength(text) };
+  });
+  const store = createTermPostingsStore({
+    bucketCount: BUCKETS,
+    metaText: '{}',
+    buckets,
+  });
+  const read = await store.readTerms(['toString'], [], BUCKETS, null);
+  assert.equal(read.rows.length, 1);
+  assert.equal(read.rows[0].term, 'toString');
+  assert.deepEqual(JSON.parse(read.rows[0].payload), [1.5, [0, 2]]);
+  const absent = await store.readTerms([absentBucketTerm], ['hasOwnProperty'], BUCKETS, null);
+  assert.equal(absent.rows.length, 0,
+    'non-object bucket maps must be skipped, never inherited from Object.prototype');
+});
+
+test('decodeTermPosting rejects corrupted postings instead of injecting NaN', () => {
+  const bad = [
+    ['null idf', 'en', JSON.stringify([null, [0, 1]])],
+    ['NaN idf', 'en', [NaN, [0, 1]]],
+    ['infinite idf', 'en', [Infinity, [0, 1]]],
+    ['string idf', 'en', ['1', [0, 1]]],
+    ['odd en flat length', 'en', [1, [0, 1, 2]]],
+    ['negative en doc', 'en', [1, [-1, 1]]],
+    ['fractional en doc', 'en', [1, [0.5, 1]]],
+    ['string en doc', 'en', [1, ['0', 1]]],
+    ['zero en tf', 'en', [1, [0, 0]]],
+    ['negative en tf', 'en', [1, [0, -2]]],
+    ['infinite en tf', 'en', [1, [0, Infinity]]],
+    ['string en tf', 'en', [1, [0, '1']]],
+    ['non-array en flat', 'en', [1, 'not-an-array']],
+    ['negative cjk doc', 'cjk', [1, [-1]]],
+    ['fractional cjk doc', 'cjk', [1, [1.5]]],
+    ['non-array cjk ids', 'cjk', [1, 'not-an-array']],
+    ['payload not array', 'en', { idf: 1 }],
+  ];
+  for (const [label, channel, payload] of bad) {
+    assert.throws(
+      () => decodeTermPosting(channel, payload, [10, 8], [10, 8]),
+      /term posting/,
+      label,
+    );
+  }
+  assert.deepEqual(
+    decodeTermPosting('en', [1.5, [0, 2, 1, 1]], [10, 8], []),
+    { df: 2, idf: 1.5, docs: [{ doc: 0, tf: 2, len: 10 }, { doc: 1, tf: 1, len: 8 }] },
+  );
+  assert.deepEqual(
+    decodeTermPosting('cjk', [2, [1]], [], [10, 8]),
+    { df: 1, idf: 2, docs: [{ doc: 1, tf: 1, len: 8 }] },
+  );
 });
