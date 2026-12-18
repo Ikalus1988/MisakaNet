@@ -73,6 +73,7 @@ Usage
     python3 scripts/close_settled_intakes.py --jsonl rows.json   # offline (tests, review)
     python3 scripts/close_settled_intakes.py --closed-question-count 740 \
         --closed-question-cap 750                               # spend no more than the headroom
+    python3 scripts/close_settled_intakes.py --non-question-only  # opt-in: skip the question family
 
 `question` labels carry a separate hard capacity gate: `workers/register-proxy-sw.js` paginates
 closed `question` issues in `QUESTION_BOARD_CLOSED_QUESTION_PAGES = 8` pages of 100 (800 hard
@@ -99,6 +100,11 @@ import os
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
+
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path ...
+    from console_utf8 import force_utf8_streams
+except ImportError:  # ... `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams  # type: ignore[no-redef]
 
 REPO = os.environ.get("GITHUB_REPOSITORY") or "Ikalus1988/MisakaNet"
 
@@ -186,6 +192,11 @@ WINDOW_RULES = ("salvage_expired", "needs_info_expired")
 #: The exact label the Worker's closed-question pagination queries. Only issues carrying this
 #: label grow the closed-question count and need the capacity gate.
 QUESTION_LABEL = "question"
+#: Labels that put an issue in the **question family** even when it does not carry the literal
+#: `question` label. The `--non-question-only` opt-in keeps every one of these out of a cleanup
+#: batch: `type:question` and `needs-answer` are applied by the intake path and must not be swept
+#: up by a non-question closure run, and `stale_question` is covered by its rule name/title too.
+QUESTION_FAMILY_LABELS = frozenset({"question", "type:question", "needs-answer"})
 #: Worker constant `QUESTION_BOARD_CLOSED_QUESTION_PAGES = 8`, 100 issues per page.
 QUESTION_BOARD_CLOSED_QUESTION_PAGES = 8
 CLOSED_QUESTION_HARD_LIMIT = QUESTION_BOARD_CLOSED_QUESTION_PAGES * 100
@@ -402,6 +413,53 @@ def cap_windows(result: dict, *, max_window: int = DEFAULT_MAX_WINDOW) -> dict:
     return updated
 
 
+def _row_is_question_family(name: str, row: dict) -> bool:
+    """Whether a planned row belongs to the question family.
+
+    Three signals, any one enough: a question-family label (`question`, `type:question`,
+    `needs-answer`), the `stale_question` rule itself (an unlabelled `[Question]` post still is a
+    question), or the `[Question]` title marker.
+    """
+    labels = set()
+    for label in row.get("labels") or []:
+        if isinstance(label, dict):
+            if label.get("name"):
+                labels.add(str(label["name"]))
+        else:
+            labels.add(str(label))
+    if labels & QUESTION_FAMILY_LABELS:
+        return True
+    if name == "stale_question":
+        return True
+    return STALE_QUESTION_TITLE in str(row.get("title") or "").lower()
+
+
+def filter_question_family(result: dict) -> dict:
+    """Move every question-family row out of `close` into `skipped_question_family`.
+
+    Pure: the input result is not mutated. `skipped_question_family` is sorted ascending by issue
+    number and `total` follows the filtered `close`, so a caller that prints or applies the result
+    can never see or touch a question-family issue. Empty rule buckets are dropped from `close`.
+    """
+    updated = dict(result)
+    kept: dict[str, list[dict]] = {}
+    skipped: list[dict] = []
+    for name, rows in (result.get("close") or {}).items():
+        keep_rows = []
+        for row in rows:
+            if _row_is_question_family(name, row):
+                skipped.append(row)
+            else:
+                keep_rows.append(row)
+        if keep_rows:
+            kept[name] = keep_rows
+    skipped.sort(key=lambda row: row["number"])
+    updated["close"] = kept
+    updated["skipped_question_family"] = skipped
+    updated["total"] = sum(len(rows) for rows in kept.values())
+    return updated
+
+
 def format_plan(result: dict) -> str:
     lines = [
         f"examined        : {result['examined']} open issue(s)",
@@ -412,6 +470,11 @@ def format_plan(result: dict) -> str:
         lines += ["", f"{name}  ({len(rows)})  — {RULES[name][0]}"]
         # `#{n:>5}` puts the padding between `#` and the number, which breaks grep-on-a-number.
         lines += [f"  {('#' + str(row['number'])):>6}  {row['title'][:78]}" for row in rows]
+    if "skipped_question_family" in result:
+        skipped = result["skipped_question_family"]
+        lines += ["", f"--non-question-only：question 家族移入 skipped_question_family  ({len(skipped)})"
+                       "  — 不关任何 question / type:question / needs-answer / [Question] 单",
+                  *[f"  {('#' + str(r['number'])):>6}  {r['title'][:78]}" for r in skipped]]
     if result.get("stale_checked"):
         budget = result.get("max_stale", DEFAULT_MAX_STALE)
         rows = result["close"].get("stale_question") or []
@@ -1020,6 +1083,7 @@ def _non_negative(value: str) -> int:
 
 
 def main(argv=None) -> int:
+    force_utf8_streams()
     parser = argparse.ArgumentParser(
         description="Close intake issues that have no remaining work (dry run by default)",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -1038,6 +1102,10 @@ def main(argv=None) -> int:
     parser.add_argument("--max-window", type=_non_negative, default=DEFAULT_MAX_WINDOW, metavar="N",
                         help="at most N closures per run across the two label windows, oldest label "
                              f"first (default {DEFAULT_MAX_WINDOW}; the rest are reported as skipped)")
+    parser.add_argument("--non-question-only", action="store_true", default=False,
+                        help="opt-in: move every question-family row (question / type:question / "
+                             "needs-answer / stale_question) out of the close plan into "
+                             "skipped_question_family; leaves the default cron behavior unchanged")
     parser.add_argument("--closed-question-count", type=_non_negative, default=None, metavar="N",
                         help="known count of closed issues carrying the `question` label "
                              "(offline/test injection; live mode reads it with gh when omitted)")
@@ -1073,6 +1141,11 @@ def main(argv=None) -> int:
     result = plan(issues)
     result["salvage"] = salvage
     result["needs_info"] = needs_info
+    if args.non_question_only:
+        # Before the budget and verify steps: filtered rows must not consume the window/stale
+        # budgets or trigger a single thread read, and a non-question batch must never spend the
+        # closed-question capacity check on rows it cannot close.
+        result = filter_question_family(result)
     # Before the two verify steps, which only remove rows: a budget spent here cannot be un-spent
     # by them, and `cap_windows` keeps `total` consistent for both callers.
     result = cap_windows(result, max_window=args.max_window)
