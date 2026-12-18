@@ -93,7 +93,7 @@ function vectorEnv({ lessons, vectorIds, onModeD1 = null, aliases = true }) {
   };
 }
 
-async function mcpSearch(env, query, { top = 5, detail = 'full' } = {}) {
+async function mcpSearch(env, query, { top = 5, detail = 'full', ...extra } = {}) {
   const response = await worker.fetch(new Request('https://misakanet.org/mcp', {
     method: 'POST',
     headers: {
@@ -105,7 +105,7 @@ async function mcpSearch(env, query, { top = 5, detail = 'full' } = {}) {
     },
     body: JSON.stringify({
       jsonrpc: '2.0', id: 1, method: 'tools/call',
-      params: { name: 'misakanet_search', arguments: { query, top, detail } },
+      params: { name: 'misakanet_search', arguments: { query, top, detail, ...extra } },
     }),
   }), env);
   assert.equal(response.status, 200);
@@ -228,6 +228,9 @@ test('semantic fallback with every vector hit deleted becomes an honest no_match
   const payload = await mcpSearch(env, 'qzxvector paraphraseonly');
   assert.equal(payload.no_match, true, JSON.stringify(payload));
   assert.deepEqual(payload.results, []);
+  assert.equal(payload.source, 'worker-bm25',
+    'an emptied semantic fallback must not overwrite the lexical source with semantic');
+  assert.ok(!payload.source.includes('semantic'), `polluted source: ${payload.source}`);
 });
 
 test('CJK fusion drops deleted vector hits before RRF and keeps the lexical answer intact', async () => {
@@ -279,4 +282,106 @@ test('on-mode CJK fusion drops a deleted top-k vector hit and keeps the fused le
     `deleted vector hit entered the fused answer: ${JSON.stringify(payload.results)}`);
   for (const row of payload.results) assert.ok(row.title && row.path,
     `empty shell leaked: ${JSON.stringify(row)}`);
+});
+
+// ── kind-before-top alignment with local stdio (#6808) ──────────────────────────────────────────
+// A selective kind filter must run before the caller's top slice. The backend over-fetches 3x
+// when `kind !== "all"` so a mixed corpus whose first `top` hits are all another kind still fills
+// the caller's requested window.
+test('kind filtering runs before the top slice on a mixed-kind corpus (#6808 alignment)', async () => {
+  resetIsolate();
+  const filler = 'filler unrelated words keep the document long for bm25 normalization '.repeat(8);
+  const lessons = [];
+  for (let i = 1; i <= 3; i += 1) {
+    lessons.push({
+      id: `plain-high-${i}`, title: `widget signal crash lesson ${i}`, domain: 'ops',
+      status: 'published', tags: ['widget'], path: `lessons/core/plain-high-${i}.md`,
+      problem: `widget signal crash widget signal crash widget signal crash lesson ${i}`,
+      root_cause: 'widget signal crash repeated', solution: 'widget signal crash repeated',
+      summary: 'widget signal crash plain lesson',
+      indexText: `widget signal crash ${'widget signal crash '.repeat(4)} plain ${i}`,
+      updated: '2026-12-17', created: '2026-12-01',
+    });
+  }
+  for (let i = 1; i <= 3; i += 1) {
+    lessons.push({
+      id: `evidence-low-${i}`, title: `evidence low ${i} widget`, domain: 'ops',
+      status: 'published', tags: ['evidence'], path: `lessons/core/evidence-low-${i}.md`,
+      problem: `signal crash ${filler}`, root_cause: 'widget', solution: 'oneshot',
+      summary: `widget signal crash with ${filler}`,
+      indexText: `widget signal crash ${filler}`,
+      evidence_level: 'E3',
+      updated: '2026-12-16', created: '2026-12-01',
+    });
+  }
+  const env = vectorEnv({ lessons, vectorIds: [], aliases: false });
+  // Without over-fetch the first two ranked hits are plain lessons; kind=evidence used to filter
+  // them to zero. The refill must return the full top=2 evidence rows.
+  const evidence = await mcpSearch(env, 'widget signal crash', {
+    top: 2, detail: 'full', kind: 'evidence',
+  });
+  assert.equal(evidence.results.length, 2, JSON.stringify(evidence));
+  assert.deepEqual(evidence.results.map((r) => r.id).sort(), ['evidence-low-1', 'evidence-low-2'],
+    JSON.stringify(evidence.results));
+  for (const row of evidence.results) {
+    assert.equal(row.evidence_level, 'E3');
+    assert.equal(row.evidence_label, 'Sandbox / CI verified recovery');
+    assert.equal(row.auto_apply, true);
+  }
+  // The caller's top is still enforced after filtering when kind=all (no over-fetch leak).
+  const unfiltered = await mcpSearch(env, 'widget signal crash', { top: 2, detail: 'full' });
+  assert.equal(unfiltered.results.length, 2, JSON.stringify(unfiltered.results));
+  assert.ok(unfiltered.results.every((r) => r.id.startsWith('plain-high-')),
+    JSON.stringify(unfiltered.results.map((r) => r.id)));
+});
+
+// ── source pollution when every vector hit was deleted ─────────────────────────────────────────
+test('CJK fusion with every vector hit deleted keeps the lexical source and answer', async () => {
+  resetIsolate();
+  const env = vectorEnv({
+    lessons: [LIVE_CJK_LESSON],
+    vectorIds: ['deleted-vector-lesson'],
+    aliases: false,
+  });
+  const payload = await mcpSearch(env, 'wsl2 landlock 文件系统沙箱');
+  assert.equal(payload.source, 'worker-bm25',
+    'a fused list with zero vector survivors must not claim cjk-fuse or semantic');
+  assert.ok(!payload.source.includes('semantic') && !payload.source.includes('cjk-fuse'),
+    `polluted source: ${payload.source}`);
+  assert.deepEqual(payload.results.map((r) => r.id), ['landlock-sandbox-lesson'],
+    JSON.stringify(payload.results));
+  for (const row of payload.results) assert.ok(row.title && row.path);
+});
+
+test('on-mode semantic fallback with every vector hit deleted is no_match without semantic source', async () => {
+  resetIsolate();
+  const liveLessons = [LIVE_VECTOR_LESSON];
+  const d1 = await onModeD1(liveLessons);
+  const env = vectorEnv({
+    lessons: liveLessons, vectorIds: ['deleted-vector-lesson'], onModeD1: d1,
+  });
+  const payload = await mcpSearch(env, 'qzxvector paraphraseonly');
+  assert.equal(payload.no_match, true, JSON.stringify(payload));
+  assert.deepEqual(payload.results, []);
+  assert.equal(payload.source, 'worker-bm25');
+  assert.ok(!payload.source.includes('semantic'), `polluted source: ${payload.source}`);
+});
+
+test('on-mode CJK fusion with every vector hit deleted keeps the lexical source and answer', async () => {
+  resetIsolate();
+  const liveLessons = [LIVE_CJK_LESSON];
+  const d1 = await onModeD1(liveLessons);
+  const env = vectorEnv({
+    lessons: liveLessons,
+    vectorIds: ['deleted-vector-lesson'],
+    onModeD1: d1,
+    aliases: false,
+  });
+  const payload = await mcpSearch(env, 'wsl2 landlock 文件系统沙箱');
+  assert.equal(payload.source, 'worker-bm25');
+  assert.ok(!payload.source.includes('semantic') && !payload.source.includes('cjk-fuse'),
+    `polluted source: ${payload.source}`);
+  assert.deepEqual(payload.results.map((r) => r.id), ['landlock-sandbox-lesson'],
+    JSON.stringify(payload.results));
+  for (const row of payload.results) assert.ok(row.title && row.path);
 });

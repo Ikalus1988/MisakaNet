@@ -35,7 +35,14 @@ naive token matcher (`searchLessons`) as the fallback when no index is available
   `enrichSearchHits(..., { dropMissing: true })`, so a Vectorize id whose lesson row was deleted
   is dropped instead of being served as an empty shell — the same contract as the on-mode
   term-postings top-k read. If every semantic-fallback candidate was deleted, the result is an
-  honest `no_match`; fusion simply keeps the lexical answer.
+  honest `no_match`; fusion simply keeps the lexical answer. `source` and the servedBy backend
+  note only switch to `semantic` / `worker-bm25+semantic` / `worker-bm25+cjk-fuse` when enriched
+  rows actually survived, so an all-deleted vector arm cannot pollute lexical attribution.
+- **Kind before top** (local stdio #6808 alignment): MCP `kind` filtering runs before the caller's
+  `top` slice. When `kind !== "all"`, backends are asked for `SEARCH_KIND_OVERFETCH` (3x)
+  candidates, capped at `SEARCH_CANDIDATE_MAX` (120 ids, three 40-id top-k enrichment batches);
+  the filtered list is then sliced to `top`. `kind=all` keeps the exact `top` read budget. FAQ
+  hits are matched before the filter/slice and are subject to the same kind filter.
 
 `GET /api/lessons?q=` uses the same matchers (`worker-bm25`, or `worker-search` when the index is
 unavailable). The old `lessons_fts` / `d1-fts5` path and `buildFtsMatch` were deleted in #2121.
