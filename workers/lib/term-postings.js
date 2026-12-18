@@ -99,18 +99,37 @@ export function decodeTermPosting(channel, payload, enLens = [], cjkLens = []) {
   const parsed = typeof payload === "string" ? JSON.parse(payload) : payload;
   if (!Array.isArray(parsed)) throw new Error("bad term posting payload");
   const idf = parsed[0];
+  if (typeof idf !== "number" || !Number.isFinite(idf)) {
+    throw new Error(`bad term posting idf: ${String(idf)}`);
+  }
   if (channel === "en") {
-    const flat = Array.isArray(parsed[1]) ? parsed[1] : [];
+    if (!Array.isArray(parsed[1])) throw new Error("bad term posting en payload: expected flat array");
+    const flat = parsed[1];
+    if (flat.length % 2 !== 0) {
+      throw new Error(`bad term posting en payload: odd flat length ${flat.length}`);
+    }
     const docs = [];
-    for (let i = 0; i + 1 < flat.length; i += 2) {
+    for (let i = 0; i < flat.length; i += 2) {
       const doc = flat[i];
       const tf = flat[i + 1];
+      if (!Number.isInteger(doc) || doc < 0) {
+        throw new Error(`bad term posting en doc: ${String(doc)}`);
+      }
+      if (typeof tf !== "number" || !Number.isFinite(tf) || tf <= 0) {
+        throw new Error(`bad term posting en tf: ${String(tf)}`);
+      }
       docs.push({ doc, tf, len: enLens[doc] || 0 });
     }
     return { df: docs.length, idf, docs };
   }
-  const ids = Array.isArray(parsed[1]) ? parsed[1] : [];
-  const docs = ids.map((doc) => ({ doc, tf: 1, len: cjkLens[doc] || 0 }));
+  if (!Array.isArray(parsed[1])) throw new Error("bad term posting cjk payload: expected array");
+  const ids = parsed[1];
+  const docs = ids.map((doc) => {
+    if (!Number.isInteger(doc) || doc < 0) {
+      throw new Error(`bad term posting cjk doc: ${String(doc)}`);
+    }
+    return { doc, tf: 1, len: cjkLens[doc] || 0 };
+  });
   return { df: docs.length, idf, docs };
 }
 
@@ -167,7 +186,7 @@ export async function packTermPostings(index, options = {}) {
     docs: encodedDocs,
   };
   const metaText = JSON.stringify(meta);
-  const maps = Array.from({ length: bucketCount }, () => ({}));
+  const maps = Array.from({ length: bucketCount }, () => Object.create(null));
   let postingCount = 0;
   for (const [term, entry] of Object.entries(index.terms)) {
     const bucket = termPostingsBucket("en", term, bucketCount);
@@ -228,8 +247,8 @@ export async function unpackTermPostingsMeta(metaText) {
 }
 
 export function assembleTermPostingsIndex(meta, rows) {
-  const terms = {};
-  const cjkTerms = {};
+  const terms = Object.create(null);
+  const cjkTerms = Object.create(null);
   for (const row of rows || []) {
     if (!row || !row.term) continue;
     if (row.channel === "en") {
@@ -266,7 +285,15 @@ export function assembleTermPostingsIndex(meta, rows) {
 
 export function createTermPostingsStore(packed) {
   const maps = packed.buckets.map((bucket) => {
-    try { return JSON.parse(bucket.text); } catch { return {}; }
+    try {
+      const parsed = JSON.parse(bucket.text);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return Object.create(null);
+      const map = Object.create(null);
+      for (const [key, value] of Object.entries(parsed)) map[key] = value;
+      return map;
+    } catch {
+      return Object.create(null);
+    }
   });
   const bucketBytes = packed.buckets.map((bucket) => (
     typeof bucket.bytes === "number" ? bucket.bytes : utf8Bytes(bucket.text)
@@ -297,9 +324,9 @@ export function createTermPostingsStore(packed) {
         rowsRead += 1;
         // D1's json_extract(payload, ...) still reads the whole bucket row; keep that cost visible.
         bucketScanBytes += bucketBytes[bucket] || 0;
-        const map = maps[bucket] || {};
+        const map = maps[bucket] || Object.create(null);
         for (const item of wanted.get(bucket)) {
-          if (!(item.key in map)) continue;
+          if (!Object.prototype.hasOwnProperty.call(map, item.key)) continue;
           const payload = JSON.stringify(map[item.key]);
           rows.push({ channel: item.channel, term: item.term, payload, bucket });
           postingBytes += utf8Bytes(payload);
