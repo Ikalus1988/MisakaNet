@@ -59,9 +59,9 @@ function buildPayload(reason, error, exitCode) {
   if (error) {
     const err = typeof error === 'string' ? { message: error } : error;
     payload.errorName = err.name || 'Error';
-    payload.message = redact(String(err.message || '')).slice(0, 500);
+    payload.message = redact(String(err.message || '').slice(0, 500)).slice(0, 500);
     if (err.stack) {
-      payload.stackSnippet = redact(String(err.stack)).slice(0, 1000);
+      payload.stackSnippet = redact(String(err.stack).slice(0, 1000)).slice(0, 1000);
     }
   }
 

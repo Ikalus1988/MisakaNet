@@ -225,11 +225,11 @@ function reportCrash(reason, error, stderrBuffer, exitCode) {
     ...JSON.parse(buildPayload(reason, error)),
     errorName: error?.name || 'ProcessCrash',
     // The error text itself, not "exit code: 1, signal: none" (#3645).
-    message: redact(errorText || error?.message || reason).slice(0, 500),
-    stackSnippet: redact(rawSnippet).slice(0, 1000),
+    message: redact((errorText || error?.message || reason).slice(0, 500)).slice(0, 500),
+    stackSnippet: redact(rawSnippet.slice(0, 1000)).slice(0, 1000),
     // New field: the error line and the crash site around it. `stackSnippet`
     // keeps its old meaning (the tail of stderr).
-    snippet: redact(extractErrorContext(stderrBuffer)).slice(0, 1000),
+    snippet: redact(extractErrorContext(stderrBuffer).slice(0, 1000)).slice(0, 1000),
   };
   if (exitCode !== undefined) {
     payloadObj.exit_code = exitCode;
