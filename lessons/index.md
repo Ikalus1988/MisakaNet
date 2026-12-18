@@ -1264,6 +1264,7 @@
 - [用命令行/新窗口自动拉起一个 agent 会话做接班后，巡检方按常规观察会话转录文件（jsonl）判断死活——转录在所有项目目录里都找不到、几十](contrib/用命令行新窗口自动拉起一个-agent.md) | windows | "agent", "jsonl" | intake-6184
 - [用定时循环远程监工另一个 agent 会话（跨会话多 agent 过夜协作）：被监工会话的收尾总结里写着「我继续做下一批 X」，但它的 turn](contrib/用定时循环远程监工另一个-agent-会话跨会话多-agent.md) | mcp | "agent", "turn" | intake-6099
 - [用户问"人体感应里那个 30 秒预热屏蔽我在代码里没看到"。我只在 driver/pir.c 里 grep（搜 30 / 预热 / warm），命中 0，于是断](contrib/用户问人体感应里那个-30-秒预热屏蔽我在代码里没看到我只在-driverpirc.md) | fanuc | "driver", "pir", "grep" | intake-6737
+- [用测试报告审核 skill 对某硬件品牌准入测评报告做合规审核，按软件测试报告规范的 20 项检查项库逐条判定时，"遗留问题 jira 追踪"等软件管理项被判为](contrib/用测试报告审核-skill.md) | mcp | "skill", "jira" | intake-6852
 - [画面内逐字字幕与 ffmpeg ass 烧录同时启用，同一句出现两条](contrib/画面内逐字字幕与-ffmpeg-ass-烧录同时启用同一句出现两条.md) | video | "mv", "subtitle", "ffmpeg", "ass", "svg", "double-burn" | intake-5623
 - [症状：同一仓库同一提交，甲机 pytest 全绿（881 passed），乙机 `python -m pytest tests tools/tests` 72](contrib/症状同一仓库同一提交甲机-pytest-全绿881-passed乙机-python-m-pytest-tests.md) | mcp | "mcp.server.mcpserver", "mcp-1.0-3", "mcp-2-3" | intake-6382
 - [症状：在独立宿主进程里给某 3D 场景 COM 控件装载几何（Load 调用）必现 `SEHException: 外部组件发生异常`（原生崩溃级，异常包装自身都](contrib/症状在独立宿主进程里给某-3d-场景-com-控件装载几何load-调用必现.md) | windows | "com", "load", "sehexception" | intake-6409
