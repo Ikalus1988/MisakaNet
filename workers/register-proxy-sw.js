@@ -1290,6 +1290,11 @@ function lessonStatusMap(lessons) {
 // silently lose their enrichment fields. HTTP `?limit=` keeps its separate 1..50 contract, which
 // fetchLessonsByIdsForSearch pages in 40-id chunks.
 const SEARCH_TOP_MAX = 40;
+// Kind filtering runs before the caller's top slice (local stdio #6808 alignment). Backends are
+// asked for this multiple when a kind filter is active so a selective kind cannot starve recall;
+// the enrichment read stays bounded at the same 3x ceiling (120 ids = three 40-id D1 batches).
+const SEARCH_KIND_OVERFETCH = 3;
+const SEARCH_CANDIDATE_MAX = SEARCH_TOP_MAX * SEARCH_KIND_OVERFETCH;
 
 function clampSearchTop(value, fallback = 5) {
   if (value === undefined || value === null || value === "") return fallback;
@@ -5673,6 +5678,14 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       });
     }
     const searchTop = clampSearchTop(args.top, 5);
+    const kind = detectKind(args.query, args.kind);
+    // Filtering by kind after the backend's top slice dropped every matching row of a selective
+    // kind when the first `top` hits belonged to another kind (local stdio #6808 alignment).
+    // Ask the backends for 3x candidates whenever kind filtering is active, then filter and
+    // slice to `searchTop` below. No kind filter means no extra read: `candidateTop = searchTop`.
+    const candidateTop = kind !== "all"
+      ? Math.min(searchTop * SEARCH_KIND_OVERFETCH, SEARCH_CANDIDATE_MAX)
+      : searchTop;
     const termMode = termPostingsMode(env);
     if (termMode === "on") {
       // P0-1: on mode is the term-postings-only path. Do NOT load the whole corpus or the
@@ -5680,7 +5693,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       const scoreT0 = Date.now();
       const detailed = await searchTermPostingsDetailed(env, {
         query: scoringQuery, floorQuery: args.query, domain: args.domain,
-        top: searchTop, statusFilter: null, lessonStatuses: null, lessons: null,
+        top: candidateTop, statusFilter: null, lessonStatuses: null, lessons: null,
       });
       if (detailed) {
         const ids = detailed.results.map((hit) => hit && (hit.id || hit.path)).filter(Boolean);
@@ -5719,13 +5732,13 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
         const scoreT0 = Date.now();
         const statuses = lessonStatusMap(lessons);
         const legacySearch = () => searchLessonsBM25(
-          bm25Index, scoringQuery, args.domain, searchTop, args.query, null, statuses,
+          bm25Index, scoringQuery, args.domain, candidateTop, args.query, null, statuses,
         );
         if (termMode === "shadow") {
           const oldResults = legacySearch();
           const detailed = await searchTermPostingsDetailed(env, {
             query: scoringQuery, floorQuery: args.query, domain: args.domain,
-            top: searchTop, statusFilter: null, lessonStatuses: statuses, lessons,
+            top: candidateTop, statusFilter: null, lessonStatuses: statuses, lessons,
           });
           if (detailed) {
             phaseMs.termPostingsBytes = detailed.metrics.bytes_search;
@@ -5754,7 +5767,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
         debugLog(env, 2, "BM25 search", { query: scoringQuery, results: results.length });
       } else {
         const scoreT0 = Date.now();
-        results = searchLessons(lessons, scoringQuery, args.domain, searchTop, args.query);
+        results = searchLessons(lessons, scoringQuery, args.domain, candidateTop, args.query);
         phaseMs.score = Date.now() - scoreT0;
         noteSearchBackend(env, "fallback");
         debugLog(env, 2, "Fallback search", { query: scoringQuery, results: results.length });
@@ -5776,7 +5789,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     if ((!results || results.length === 0) && env.MISAKANET_SEMANTIC !== "0") {
       try {
         const semanticT0 = Date.now();
-        const semanticHits = await semanticFallbackHits(env, args.query, searchTop);
+        const semanticHits = await semanticFallbackHits(env, args.query, candidateTop);
         phaseMs.semantic = Date.now() - semanticT0;
         if (semanticHits.length) {
           // Vectorize metadata can outlive a deleted lesson row. Drop hits with no record behind
@@ -5794,8 +5807,12 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
               results = enrichSearchHits(semanticHits, lessons, { dropMissing: true });
             }
           }
-          source = (bm25Index || usedTermPostings) ? "worker-bm25+semantic" : "semantic";
-          noteSearchBackend(env, "semantic");
+          // Only claim the semantic arm when it actually produced rows. A Vectorize answer whose
+          // every lesson was deleted yields [] above and must keep the lexical source/backend note.
+          if (results.length > 0) {
+            source = (bm25Index || usedTermPostings) ? "worker-bm25+semantic" : "semantic";
+            noteSearchBackend(env, "semantic");
+          }
         }
       } catch (e) {
         debugLog(env, 1, "semantic fallback failed", { error: String((e && e.message) || e) });
@@ -5813,7 +5830,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       try {
         // 0.45 rather than the 0.62 no_match floor: fusion asks "is this plausibly the same
         // subject", where a near-miss is still useful as a second opinion, not "is this the answer".
-        const vectorHits = await semanticFallbackHits(env, args.query, Math.max(searchTop, 10), 0.45);
+        const vectorHits = await semanticFallbackHits(env, args.query, Math.max(candidateTop, 10), 0.45);
         if (vectorHits.length) {
           let enrichedVectorHits = vectorHits;
           // Same stale-vector-metadata boundary as the semantic fallback above: a deleted lesson
@@ -5831,11 +5848,13 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
               enrichedVectorHits = enrichSearchHits(vectorHits, lessons, { dropMissing: true });
             }
           }
-          const fused = rrfFuse(results, enrichedVectorHits, searchTop);
-          if (fused.length) {
-            results = fused;
-            source = "worker-bm25+cjk-fuse";
-            noteSearchBackend(env, "semantic");
+          if (enrichedVectorHits.length) {
+            const fused = rrfFuse(results, enrichedVectorHits, candidateTop);
+            if (fused.length) {
+              results = fused;
+              source = "worker-bm25+cjk-fuse";
+              noteSearchBackend(env, "semantic");
+            }
           }
         }
       } catch (e) {
@@ -5876,6 +5895,35 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       query: intent, user_agent: declaredClientLabel(args, request),
     }, args.client_id));
 
+    // PRD ⑤ §9: FAQ corpus — answered questions surface as search hits, so a
+    // question "arrives answered" whenever anyone (including the original
+    // asker, later) searches the topic. Match before kind filtering/top slicing so
+    // the FAQ rows obey the same kind contract; append after detail as before.
+    let faqHits = [];
+    if (d1Binding(env)) {
+      const faq = await fetchAnsweredQuestions(env);
+      if (faq.length) {
+        faqHits = matchAnsweredQuestions(faq, args.query || "", args.detail || "compact", 3, args.domain);
+      }
+    }
+
+    // Kind filtering (Issue #1441) now runs BEFORE the caller's top slice: when a selective kind
+    // filter (evidence / related) removes the first candidates, the backends were asked for 3x
+    // (`candidateTop`) and this slice refills up to `searchTop` instead of returning fewer hits
+    // (local stdio #6808 alignment). Kept before the no_match reply below: `filterByKind` is what
+    // can *remove* results, so when the set ends up empty the envelope has to say whether nothing
+    // was found or everything was filtered. Measured 2026-10-27: a query whose answer was a GitHub
+    // Actions lesson came back `{no_match: true, source: "worker-bm25+semantic"}` — the semantic
+    // path had produced hits, the kind filter removed them, and the reply still named the matcher.
+    // A caller cannot tell "the vector path found nothing" from "the vector path found something
+    // you filtered away", and the servedBy counter reads the same field.
+    const matchedBeforeKindFilter = results.length + faqHits.length;
+    if (kind !== "all") {
+      if (results.length > 0) results = filterByKind(results, kind);
+      if (faqHits.length > 0) faqHits = filterByKind(faqHits, kind);
+    }
+    results = results.slice(0, searchTop);
+
     // Content-level suspicion scan — computed on the FULL result objects, before
     // progressive disclosure trims fields (compact drops description/body, which is
     // exactly where an injection shape would live). Keyed by lesson id/path so the
@@ -5893,32 +5941,10 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     if (results.length > 0 && detail !== "full") {
       results = applyDetailLevel(results, detail);
     }
+    // FAQ hits are appended after the lesson results, preserving the existing envelope shape
+    // (they are already shaped by `matchAnsweredQuestions` for `detail`).
+    if (faqHits.length) results = results.concat(faqHits);
 
-    // PRD ⑤ §9: FAQ corpus — answered questions surface as search hits, so a
-    // question "arrives answered" whenever anyone (including the original
-    // asker, later) searches the topic. Appended after lesson results; also
-    // suppresses no_match when an answered FAQ covers the query.
-    if (d1Binding(env)) {
-      const faq = await fetchAnsweredQuestions(env);
-      if (faq.length) {
-        const faqHits = matchAnsweredQuestions(faq, args.query || "", args.detail || "compact", 3, args.domain);
-        if (faqHits.length) results = results.concat(faqHits);
-      }
-    }
-
-    // Kind filtering (Issue #1441)
-    const kind = detectKind(args.query, args.kind);
-    // Kept for the no_match reply below: `filterByKind` is the only step after `source` is set that
-    // can *remove* results, so when the set ends up empty the envelope has to say whether nothing
-    // was found or everything was filtered. Measured 2026-10-27: a query whose answer was a GitHub
-    // Actions lesson came back `{no_match: true, source: "worker-bm25+semantic"}` — the semantic
-    // path had produced hits, the kind filter removed them, and the reply still named the matcher.
-    // A caller cannot tell "the vector path found nothing" from "the vector path found something
-    // you filtered away", and the servedBy counter reads the same field.
-    const matchedBeforeKindFilter = results.length;
-    if (results.length > 0 && kind !== "all") {
-      results = filterByKind(results, kind);
-    }
     // Tag each result with its kind + the content-level suspicion flag computed above.
     // Lessons are contributed text, so a lesson's own title/description/body can carry
     // injection shapes (this is how the polluted lesson we found in 2026-09 looked —
@@ -8213,12 +8239,13 @@ async function loadLessonsFresh(env) {
  */
 async function fetchLessonsByIdsForSearch(env, ids) {
   const uniqueIds = [...new Set((Array.isArray(ids) ? ids : [])
-    .map((id) => String(id || "")).filter(Boolean))].slice(0, 50);
+    .map((id) => String(id || "")).filter(Boolean))].slice(0, SEARCH_CANDIDATE_MAX);
   if (!uniqueIds.length) return { ok: true, rows: [] };
   try {
     const rows = [];
-    // Keep each statement inside D1's 100-bind limit (40 ids + LIMIT): HTTP ?q= can ask for up to
-    // 50 rows, so page by 40 instead of silently dropping ids 41..50 from the enrichment.
+    // Keep each statement inside D1's 100-bind limit (40 ids + LIMIT): MCP kind-filtered overfetch
+    // asks for up to SEARCH_CANDIDATE_MAX (120) ids and HTTP ?q= up to 50, so page by 40 instead
+    // of silently dropping the tail from the enrichment.
     for (let start = 0; start < uniqueIds.length; start += 40) {
       const chunk = uniqueIds.slice(start, start + 40);
       const part = await fetchLessonsFromD1(env, {
