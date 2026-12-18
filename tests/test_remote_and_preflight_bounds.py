@@ -7,9 +7,13 @@ recall in `scripts/mcp_preflight.py`.
 """
 from __future__ import annotations
 
+import contextlib
+import http.server
 import io
 import json
+import socket
 import sys
+import threading
 import urllib.error
 from pathlib import Path
 
@@ -46,6 +50,43 @@ def _ok_payload() -> dict:
     return {"result": {"structuredContent": {"results": []}}}
 
 
+@contextlib.contextmanager
+def _redirect_server(location: str):
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.server.requests += 1
+            length = int(self.headers.get("Content-Length", "0") or 0)
+            if length:
+                self.rfile.read(length)
+            self.send_response(302)
+            self.send_header("Location", location)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server.requests = 0
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        host, port = server.server_address
+        yield f"http://{host}:{port}/mcp", server
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def _clear_proxy_env(monkeypatch):
+    for key in ("http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY",
+                "all_proxy", "ALL_PROXY"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
+    monkeypatch.setenv("no_proxy", "127.0.0.1,localhost")
+
+
 # ── URL scheme validation happens before any network call ────────────────────
 
 @pytest.mark.parametrize("endpoint_url", [
@@ -63,6 +104,19 @@ def test_non_http_scheme_is_rejected_before_urlopen(monkeypatch, endpoint_url):
     monkeypatch.setattr(remote.urllib.request, "urlopen", fake_urlopen)
     with pytest.raises(remote.RemoteError):
         remote.call("misakanet_search", {"query": "x"}, endpoint_url=endpoint_url)
+    assert calls == []
+
+
+def test_endpoint_without_hostname_is_rejected_before_urlopen(monkeypatch):
+    calls = []
+
+    def fake_urlopen(*args, **kwargs):
+        calls.append((args, kwargs))
+        raise AssertionError("urlopen must not be called for a hostname-less endpoint")
+
+    monkeypatch.setattr(remote.urllib.request, "urlopen", fake_urlopen)
+    with pytest.raises(remote.RemoteError):
+        remote.call("misakanet_search", {"query": "x"}, endpoint_url="https:///mcp")
     assert calls == []
 
 
@@ -123,6 +177,36 @@ def test_small_reply_is_read_once_with_the_limit_plus_one(monkeypatch):
     assert response.read_sizes == [remote.MAX_REMOTE_REPLY_BYTES + 1]
 
 
+# ── redirects are refused without following or leaking credentials ──────────
+
+@pytest.mark.parametrize("location", [
+    "http://example.com/pwn",
+    "ftp://127.0.0.1:1/pwn",
+])
+def test_302_redirect_is_refused_without_following(monkeypatch, location):
+    _clear_proxy_env(monkeypatch)
+    connect_hosts: list[str] = []
+    real_create_connection = socket.create_connection
+
+    def tracking_create_connection(address, *args, **kwargs):
+        host = address[0]
+        connect_hosts.append(host)
+        if host not in ("127.0.0.1", "localhost"):
+            raise AssertionError(f"unexpected external connection attempt: {address}")
+        return real_create_connection(address, *args, **kwargs)
+
+    monkeypatch.setattr(socket, "create_connection", tracking_create_connection)
+    with _redirect_server(location) as (endpoint_url, server):
+        with pytest.raises(remote.RemoteError) as info:
+            remote.call("misakanet_search", {"query": "x"}, endpoint_url=endpoint_url)
+        assert server.requests == 1
+
+    message = str(info.value)
+    assert "HTTP 302" in message
+    assert "misakanet.org" not in message
+    assert connect_hosts == ["127.0.0.1"]
+
+
 # ── errors report the actual endpoint, without credentials ──────────────────
 
 def test_network_error_reports_sanitized_actual_endpoint(monkeypatch):
@@ -139,6 +223,67 @@ def test_network_error_reports_sanitized_actual_endpoint(monkeypatch):
 
     message = str(info.value)
     assert "custom.example" in message
+    assert "https://custom.example/mcp" in message
+    assert "topsecret" not in message
+    assert "alice" not in message
+    assert "misakanet.org" not in message
+    assert len(calls) == 1
+
+
+def test_network_error_redacts_credentials_in_exception_reason(monkeypatch):
+    endpoint_url = "https://alice:topsecret@custom.example/mcp"
+
+    def fake_urlopen(request, timeout=None):
+        raise urllib.error.URLError(
+            f"failed POST {endpoint_url} with password topsecret"
+        )
+
+    monkeypatch.setattr(remote.urllib.request, "urlopen", fake_urlopen)
+    with pytest.raises(remote.RemoteError) as info:
+        remote.call("misakanet_search", {"query": "x"}, endpoint_url=endpoint_url)
+
+    message = str(info.value)
+    assert "https://custom.example/mcp" in message
+    assert "topsecret" not in message
+    assert "alice" not in message
+    assert "misakanet.org" not in message
+
+
+def test_http_error_body_redacts_credentials(monkeypatch):
+    endpoint_url = "https://alice:topsecret@custom.example/mcp"
+    body = f"bad request for {endpoint_url}".encode()
+    http_error = urllib.error.HTTPError(
+        endpoint_url, 500, "server error", None, io.BytesIO(body)
+    )
+
+    def fake_urlopen(request, timeout=None):
+        raise http_error
+
+    monkeypatch.setattr(remote.urllib.request, "urlopen", fake_urlopen)
+    with pytest.raises(remote.RemoteError) as info:
+        remote.call("misakanet_search", {"query": "x"}, endpoint_url=endpoint_url)
+
+    message = str(info.value)
+    assert "https://custom.example/mcp" in message
+    assert "topsecret" not in message
+    assert "alice" not in message
+    assert "misakanet.org" not in message
+
+
+def test_parse_failure_redacts_credentials_in_body(monkeypatch):
+    endpoint_url = "https://alice:topsecret@custom.example/mcp"
+    response = _StreamResponse(f"not json: echoed {endpoint_url}".encode())
+    calls = []
+
+    def fake_urlopen(request, timeout=None):
+        calls.append(request)
+        return response
+
+    monkeypatch.setattr(remote.urllib.request, "urlopen", fake_urlopen)
+    with pytest.raises(remote.RemoteError) as info:
+        remote.call("misakanet_search", {"query": "x"}, endpoint_url=endpoint_url)
+
+    message = str(info.value)
     assert "https://custom.example/mcp" in message
     assert "topsecret" not in message
     assert "alice" not in message
