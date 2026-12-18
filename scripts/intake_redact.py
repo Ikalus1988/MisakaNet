@@ -40,15 +40,44 @@ ENV_DUMP_PATTERNS = [
     re.compile(r"\b(?:AWS_SECRET|DATABASE_URL|MONGO_URI|REDIS_URL|PRIVATE_KEY)\b", re.IGNORECASE),
 ]
 
+# Fields that are redacted as plain strings in redact_payload().
+REDACT_STRING_FIELDS = (
+    "message", "description", "error", "traceback", "title", "problem",
+    "root_cause", "fix", "verification", "what_tried", "trigger",
+)
+
+# Fields checked for an environment-variable dump.
+ENV_DUMP_FIELDS = ("message", "problem", "error", "traceback", "what_tried")
+
+# All fields covered by redaction_summary().
+SUMMARY_FIELDS = REDACT_STRING_FIELDS + ("context",)
+
+# Placeholder families emitted by the shared rules: legacy [REDACTED:x],
+# newer <REDACTED:x> and <PATH>.
+MARKER_PREFIXES = ("[REDACTED:", "<REDACTED:", "<PATH>")
+
+_CONTEXT_MAX_DEPTH = 8
+_CONTEXT_MAX_STRING = 500
+
 
 def redact_text(text: str, max_length: int = 2000) -> str:
-    """Redact secrets from a text string. Truncates to max_length."""
+    """Redact secrets from a text string, then truncate to max_length.
+
+    Redaction runs on a bounded view of the *full* text before truncating so
+    that a secret straddling the max_length boundary is still matched as a
+    whole. Scanning only `text[:max_length]` would cut it below the regex's
+    minimum length and leak the surviving prefix.
+    """
     if not text:
         return ""
-    result = str(text)[:max_length]
+    raw = str(text)
+    # Scan enough trailing context beyond max_length for a boundary-straddling
+    # secret to complete its match, without scanning unbounded input.
+    scan_limit = max(int(max_length) * 4, 32768)
+    result = raw[:scan_limit]
     for pattern, replacement in REDACT_PATTERNS:
         result = pattern.sub(replacement, result)
-    return result
+    return result[:max_length]
 
 
 def is_env_dump(text: str) -> bool:
@@ -59,6 +88,32 @@ def is_env_dump(text: str) -> bool:
     return matches >= 2
 
 
+def _redact_context(value: Any, depth: int = 0, seen: set[int] | None = None) -> Any:
+    """Recursively redact a context value with bounded depth and cycle guard."""
+    if isinstance(value, str):
+        return redact_text(value, max_length=_CONTEXT_MAX_STRING)
+    if isinstance(value, (dict, list, tuple)):
+        if depth >= _CONTEXT_MAX_DEPTH:
+            return "[REDACTED:context_depth]"
+        if seen is None:
+            seen = set()
+        ident = id(value)
+        if ident in seen:
+            return "[REDACTED:context_cycle]"
+        seen.add(ident)
+        try:
+            if isinstance(value, dict):
+                return {
+                    k: _redact_context(v, depth + 1, seen)
+                    for k, v in value.items()
+                }
+            redacted_seq = [_redact_context(v, depth + 1, seen) for v in value]
+            return tuple(redacted_seq) if isinstance(value, tuple) else redacted_seq
+        finally:
+            seen.discard(ident)
+    return value
+
+
 def redact_payload(record: dict[str, Any]) -> dict[str, Any]:
     """Redact secrets from an intake record. Returns a new dict."""
     if not isinstance(record, dict):
@@ -66,51 +121,83 @@ def redact_payload(record: dict[str, Any]) -> dict[str, Any]:
 
     safe = dict(record)
 
-    # Check env dump BEFORE redaction (redaction may alter env var names)
-    if isinstance(safe.get("message"), str) and is_env_dump(safe["message"]):
-        safe["_env_dump_detected"] = True
+    # Redact string fields that may contain secrets. Env-dump detection runs
+    # BEFORE redaction (redaction may alter env var names).
+    for field in REDACT_STRING_FIELDS:
+        if field not in safe or not isinstance(safe[field], str):
+            continue
+        value = safe[field]
+        if field in ENV_DUMP_FIELDS and is_env_dump(value):
+            safe["_env_dump_detected"] = True
+            safe[field] = "[REDACTED:env_dump]"
+        else:
+            safe[field] = redact_text(value)
 
-    # Redact string fields that may contain secrets
-    for field in ("message", "context", "description", "error", "traceback",
-                   "title", "problem", "root_cause", "fix", "verification"):
-        if field in safe and isinstance(safe[field], str):
-            safe[field] = redact_text(safe[field])
-
-    # Redact nested context object
-    if "context" in safe and isinstance(safe["context"], dict):
-        ctx = {}
-        for k, v in safe["context"].items():
-            if isinstance(v, str):
-                ctx[k] = redact_text(v, max_length=500)
-            else:
-                ctx[k] = v
-        safe["context"] = ctx
-
-    # If env dump was detected, replace message with marker
-    if safe.get("_env_dump_detected"):
-        safe["message"] = "[REDACTED:env_dump]"
+    # Redact context: strings, nested dicts/lists/tuples (bounded recursion).
+    if "context" in safe and safe["context"] is not None:
+        ctx = safe["context"]
+        if isinstance(ctx, (str, dict, list, tuple)):
+            safe["context"] = _redact_context(ctx)
 
     return safe
 
 
+def _count_markers(text: str) -> int:
+    return sum(text.count(marker) for marker in MARKER_PREFIXES)
+
+
+def _collect_strings(value: Any, out: list[str], depth: int = 0,
+                     seen: set[int] | None = None) -> None:
+    """Collect string leaves from a (possibly nested) field value."""
+    if isinstance(value, str):
+        out.append(value)
+        return
+    if isinstance(value, (dict, list, tuple)):
+        if depth >= _CONTEXT_MAX_DEPTH:
+            return
+        if seen is None:
+            seen = set()
+        ident = id(value)
+        if ident in seen:
+            return
+        seen.add(ident)
+        try:
+            if isinstance(value, dict):
+                for v in value.values():
+                    _collect_strings(v, out, depth + 1, seen)
+            else:
+                for v in value:
+                    _collect_strings(v, out, depth + 1, seen)
+        finally:
+            seen.discard(ident)
+
+
 def redaction_summary(record: dict[str, Any], safe: dict[str, Any]) -> dict[str, int]:
-    """Count redactions applied by comparing original and safe records."""
+    """Count redactions applied by comparing original and safe records.
+
+    Covers every redacted field (including recursively-nested context) and
+    every marker family, counting only *new* markers so placeholders already
+    present in the original text do not inflate the totals.
+    """
     summary = {"total": 0}
-    for field in ("message", "context", "description", "error", "traceback"):
-        orig = str(record.get(field, ""))
-        redacted = str(safe.get(field, ""))
-        if orig == redacted:
+    if not isinstance(record, dict) or not isinstance(safe, dict):
+        return summary
+
+    for field in SUMMARY_FIELDS:
+        orig_parts: list[str] = []
+        redacted_parts: list[str] = []
+        _collect_strings(record.get(field), orig_parts)
+        _collect_strings(safe.get(field), redacted_parts)
+        orig_text = "\n".join(orig_parts)
+        redacted_text = "\n".join(redacted_parts)
+        if orig_text == redacted_text:
             continue
-        # Count [REDACTED:...] markers in the redacted text
-        count = redacted.count("[REDACTED:")
+        count = max(0, _count_markers(redacted_text) - _count_markers(orig_text))
         if count:
             summary[field] = count
             summary["total"] += count
-        elif safe.get("_env_dump_detected") and field == "message":
-            # env dump was replaced entirely
-            summary[field] = 1
-            summary["total"] += 1
-    if safe.get("_env_dump_detected") and "message" not in summary:
+
+    if safe.get("_env_dump_detected") and summary["total"] == 0:
         summary["env_dump"] = 1
-        summary["total"] += 1
+        summary["total"] = 1
     return summary
