@@ -6,6 +6,18 @@ import re
 
 # Same identifier grammar as the deployed worker: 8-64 chars of A-Za-z0-9._:-.
 CLIENT_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{8,64}$")
+# Worker MAX_AGENT_TYPE: sanitize drops non-word/CJK/dash chars and truncates to 30.
+_AGENT_TYPE_MAX = 30
+_AGENT_TYPE_STRIP_RE = re.compile(r"[^A-Za-z0-9_\u4e00-\u9fa5-]")
+
+
+def _normalize_agent_type(raw) -> str:
+    """Mirror the worker's sanitizeIdentifier(agent_type, MAX_AGENT_TYPE)."""
+    if not isinstance(raw, str):
+        return "unknown"
+    value = raw.strip()[:_AGENT_TYPE_MAX]
+    value = _AGENT_TYPE_STRIP_RE.sub("", value)
+    return value or "unknown"
 
 _INVALID_CLIENT_ID = {
     "error": "client_id must be 8-64 characters of A-Z a-z 0-9 . _ : -",
@@ -56,10 +68,27 @@ def _save_registration(record: dict) -> None:
 
 def handle_usage_status(args: dict) -> dict:
     """Show current usage status and remaining quota."""
+    if not isinstance(args, dict):
+        return {
+            "error": "arguments must be an object",
+            "user": "unknown",
+            "free_reads_remaining": -1,
+        }
+    raw_user = args.get("user")
+    if raw_user is None:
+        user = "anon:mcp-default"
+    elif isinstance(raw_user, str):
+        user = raw_user.strip() or "anon:mcp-default"
+    else:
+        return {
+            "error": "user must be a string",
+            "code": "invalid_user",
+            "user": "unknown",
+            "free_reads_remaining": -1,
+        }
     try:
         from scripts.usage_meter import get_status
 
-        user = args.get("user", "anon:mcp-default")
         status = get_status(user)
         return {
             "user": status["user"],
@@ -99,11 +128,22 @@ def handle_register(args: dict) -> dict:
     import secrets
     from datetime import datetime, timezone
 
-    agent_type = args.get("agent_type", "unknown")
-    client_id = args.get("client_id")
-    client_id = client_id.strip() if isinstance(client_id, str) else ""
-    if client_id and not CLIENT_ID_RE.match(client_id):
+    if not isinstance(args, dict):
+        return {
+            "error": "arguments must be an object",
+            "code": "invalid_arguments",
+        }
+
+    agent_type = _normalize_agent_type(args.get("agent_type"))
+    raw_client_id = args.get("client_id")
+    if raw_client_id is None:
+        client_id = ""
+    elif not isinstance(raw_client_id, str):
         return dict(_INVALID_CLIENT_ID)
+    else:
+        client_id = raw_client_id.strip()
+        if not CLIENT_ID_RE.match(client_id):
+            return dict(_INVALID_CLIENT_ID)
 
     reused = False
     if client_id:

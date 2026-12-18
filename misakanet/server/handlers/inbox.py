@@ -88,8 +88,25 @@ def handle_me_inbox(args: dict) -> dict:
 
     Returns: {intake_id, status, answer?, lesson_id?, issue_url?, note}
     """
-    intake_id = str(args.get("intake_id", "")).strip()
-    dedup_key = str(args.get("dedup_key", "")).strip()
+    if not isinstance(args, dict):
+        return {"error": "arguments must be an object"}
+
+    raw_intake_id = args.get("intake_id")
+    raw_dedup_key = args.get("dedup_key")
+    if raw_intake_id is not None and not isinstance(raw_intake_id, str):
+        return {
+            "error": "intake_id must be a string",
+            "code": "invalid_intake_id",
+            "hint": "Pass intake_id as a string such as 'issue-1234', or omit it.",
+        }
+    if raw_dedup_key is not None and not isinstance(raw_dedup_key, str):
+        return {
+            "error": "dedup_key must be a string",
+            "code": "invalid_dedup_key",
+            "hint": "Pass dedup_key as the string returned by misakanet_submit_intake, or omit it.",
+        }
+    intake_id = (raw_intake_id or "").strip()
+    dedup_key = (raw_dedup_key or "").strip()
     if not intake_id and not dedup_key:
         return {"error": "intake_id or dedup_key is required"}
 
