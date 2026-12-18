@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.4](https://github.com/Ikalus1988/MisakaNet/compare/fatal-guard-v0.3.3...fatal-guard-v0.3.4) (2026-12-18)
+
+
+### Bug Fixes
+
+* **fatal-guard:** block Windows cmd payload injection and close redaction gaps ([#6815](https://github.com/Ikalus1988/MisakaNet/issues/6815)) ([a21399f](https://github.com/Ikalus1988/MisakaNet/commit/a21399f29f28f87d8ebce951010facc8a365733c))
+* **fatal-guard:** bound redaction regexes and redact bare Bearer tokens ([#6820](https://github.com/Ikalus1988/MisakaNet/issues/6820)) ([36beb1d](https://github.com/Ikalus1988/MisakaNet/commit/36beb1d008e295ee424cdf2e91dc9582315dae0c))
+* **fatal-guard:** close redaction and ComSpec injection gaps ([#6810](https://github.com/Ikalus1988/MisakaNet/issues/6810)) ([0e1ae41](https://github.com/Ikalus1988/MisakaNet/commit/0e1ae413bcccc8d5f4c5872a88e2e6e949e89ad0))
+
 ## [0.3.3](https://github.com/Ikalus1988/MisakaNet/compare/fatal-guard-v0.3.2...fatal-guard-v0.3.3) (2026-11-14)
 
 
