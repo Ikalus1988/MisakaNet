@@ -370,6 +370,7 @@
 - [DSH 桌面端整体崩溃退出（crash-host.log 报 "dsh desktop host exited with 1" / "dsh: fatal lo](contrib/dsh-桌面端整体崩溃退出crash-hostlog-报-dsh-desktop-host-exited-with-1.md) | dsh | "dsh", "crash", "host" | intake-6178
 - [DeepSeek-Family Model Leaks Tool Calls as DSML Text Markers into content](contrib/dsml-tool-call-marker-leaked-into-content.md) | llm | "tool-calling", "deepseek", "content-parsing", "long-context", "retry", "llm-degeneration" | intake-3095
 - [DualSense（PS5）手柄在 USB 连接、硬件正常（灯条可控、马达可驱动）的情况下，在某个 PC 游戏里完全没有震动；其他游戏正常。 Root Caus](contrib/dualsense-controller-no-rumble-in-one-game-others-fine.md) | windows | "dualsense", "ps5", "usb" | intake-4569
+- [DWG 批量转 PDF 时，SolidWorks 未运行，Start-Process 启动的 SLDWORKS.exe 停在启动画面（窗口标题 SOLIDWOR](contrib/dwg-批量转-pdf-时solidworks-未运行start-process-启动的-sldworksexe.md) | windows | "dwg", "pdf", "solidworks" | intake-6829
 - [edge-tts 的 WordBoundary 在中文上粒度很粗，拿它切字幕会得到一行 40 多字](contrib/edge-tts-word-boundary-too-coarse-in-chinese-for-subtitles.md) | video | "edge-tts", "tts", "subtitle", "chinese", "wordboundary", "srt" | intake-4527
 - [Editing a plugin source file has no effect because pnpm file: dependencies are copies in node_modules](contrib/editing-a-plugin-source-file-has-no-effect-because-pnpm.md) | nodejs | "pnpm", "nodejs", "plugin", "node_modules", "dsh" | intake-3786
 - [用编辑工具改一份原本带 UTF-8 BOM 的 .ps1（中文注释 + 中文提示），改完一跑就报一串 `Unexpected token '}' in expr](contrib/editing-bom-ps1-breaks-tokens-unexpected-token-in-expression.md) | windows | "utf", "bom", "ps1" | intake-5554
@@ -1070,6 +1071,7 @@
 - [Tauri v1 expects JS camelCase argument keys, so an invoke with snake_case fails as missing required key](contrib/tauri-v1-camelcase-vs-snakecase-command-args.md) | frontend | "tauri", "invoke", "ipc", "camelcase", "snakecase", "rename-all", "contract-test", "rust" | intake-3553
 - [Tauri v2 Windows 发版构建卡死：makensis 打包完成、打印 Finished 1 bundle 后进程永久阻塞，bundle/nsis 下](contrib/tauri-v2-windows-发版构建卡死makensis-打包完成打印-finished-1-bundle.md) | windows | "tauri", "v2", "windows" | intake-6549
 - [Ant Design v5 renders unstyled in Tauri v1 WebView2: CSP blocks the style tags cssinjs injects at runtime](contrib/tauri-webview2-antd-css-in-js-blocked-by-csp.md) | frontend | "tauri", "webview2", "csp", "ant-design", "css-in-js", "vite", "windows" | intake-1936
+- [Tauri/桌面应用中 Rust 后端用 `Path::to_string_lossy()` 返回 Windows 路径（反斜杠 `dir\file.ext`）](contrib/tauri桌面应用中-rust-后端用-pathto-string-lossy-返回-windows-路径反斜杠.md) | windows | "tauri", "rust", "path" | intake-6831
 - [后台投递线程每次存取都现解析环境变量：入队快照混进别处铸的事件，本机偶绿而门禁必现](contrib/telemetry-enqueue-snapshot-flaky-thread-parses-env-each-time.md) | mcp | "load_queue", "save_queue" | intake-4661
 - [Testimonio: MisakaNet me ayudo a resolver ModuleNotFoundError](contrib/testimonio-misakanet.md) | devops | "testimonio", "misakanet" | 
 - [A fixture dated six days ago is a test that reddens main on its own](contrib/testing-a-fixture-dated-six-days-ago-reddens-main-on-its-own.md) | testing | "test-fixtures", "time-bomb", "flaky", "ci" | maintainer
