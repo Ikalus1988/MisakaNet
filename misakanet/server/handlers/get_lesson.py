@@ -5,6 +5,9 @@ import json
 
 from .._config import REPO_ROOT
 
+#: Bound path/id length before Path.resolve() / canonical corpus scans.
+MAX_LESSON_IDENTIFIER_LENGTH = 1024
+
 
 def _missing_identifier_response() -> dict:
     return {
@@ -51,6 +54,11 @@ def handle_get_lesson(args: dict) -> dict:
         return _missing_identifier_response()
     if not isinstance(path_or_id, str):
         return _not_found_response(path_or_id, "path or id must be a string")
+
+    if len(path_or_id) > MAX_LESSON_IDENTIFIER_LENGTH:
+        return _not_found_response(
+            path_or_id[:120], "path or id is too long"
+        )
 
     # NUL bytes cannot name a filesystem path or a lesson ID, and handing them
     # to Path.resolve()/exists() raises ValueError: embedded null byte.

@@ -25,6 +25,8 @@ _EVIDENCE_INTENT_RE = re.compile(
 #: same 40-row window as a top-k enrichment page (D1 batches of 40).
 MAX_SEARCH_TOP = 40
 DEFAULT_SEARCH_TOP = 5
+#: Bound oversized free-text queries before intent regex / tokenisation work.
+MAX_SEARCH_QUERY_LENGTH = 2000
 
 
 def _normalize_top(raw) -> int:
@@ -166,12 +168,17 @@ def _fallback_search(query: str, domain: str = None, top: int = 5) -> list | Non
     for lesson in lessons:
         if not isinstance(lesson, dict):
             continue
-        if domain and lesson.get("domain", "").lower() != domain.lower():
+        lesson_domain_raw = lesson.get("domain", "")
+        lesson_domain = (
+            lesson_domain_raw.lower()
+            if isinstance(lesson_domain_raw, str)
+            else ""
+        )
+        if domain and lesson_domain != domain.lower():
             continue
 
-        title = (lesson.get("title") or "").lower()
-        summary = (lesson.get("summary") or "").lower()
-        lesson_domain = (lesson.get("domain") or "").lower()
+        title = str(lesson.get("title") or "").lower()
+        summary = str(lesson.get("summary") or "").lower()
         tags = (
             " ".join(lesson.get("tags", [])).lower()
             if isinstance(lesson.get("tags"), list)
@@ -410,7 +417,10 @@ def handle_search(args: dict, search_state=None) -> dict:
 
     raw_query = args.get("query", "")
     query = raw_query.strip() if isinstance(raw_query, str) else ""
-    domain = args.get("domain")
+    raw_domain = args.get("domain")
+    domain = raw_domain.strip() if isinstance(raw_domain, str) else None
+    if not domain:
+        domain = None
     top = _normalize_top(args.get("top", DEFAULT_SEARCH_TOP))
     explain = bool(args.get("explain", False))
     detail = args.get("detail", "compact")  # compact | summary | full
@@ -426,9 +436,21 @@ def handle_search(args: dict, search_state=None) -> dict:
         val = args.get(wkey)
         if val is not None:
             try:
-                weights[wkey] = float(val)
-            except (ValueError, TypeError):
-                pass
+                parsed = float(val)
+            except (ValueError, TypeError, OverflowError):
+                continue
+            if math.isfinite(parsed):
+                weights[wkey] = parsed
+
+    if len(query) > MAX_SEARCH_QUERY_LENGTH:
+        return {
+            "error": "query is too long",
+            "hint": (
+                f"Keep the query at or under {MAX_SEARCH_QUERY_LENGTH} characters."
+            ),
+            "max_length": MAX_SEARCH_QUERY_LENGTH,
+            "voice": "failure-warning",
+        }
 
     if not query:
         return {
@@ -467,7 +489,7 @@ def handle_search(args: dict, search_state=None) -> dict:
 
         docs = _load_docs_cached(LESSONS, is_lesson=True)
         # Filter before ranking, as SAG and the fallback do. Filtering the ranked list would
-        # depend on its length, and a cache hit in `_search_cached` returns only the top 20.
+        # make recall depend on the size of `_L1_CACHE`'s cached prefix.
         if domain:
             docs = [d for d in docs if (d.domain or "").lower() == str(domain).lower()]
         scored = _search_cached(query, docs, weights=weights or None, include_stale=include_stale)

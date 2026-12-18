@@ -18,6 +18,7 @@ handler-bounds review:
 from __future__ import annotations
 
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -26,8 +27,12 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
+from misakanet.search import engine as search_engine  # noqa: E402
 from misakanet.server.handlers.get_lesson import handle_get_lesson  # noqa: E402
-from misakanet.server.handlers.search import handle_search  # noqa: E402
+from misakanet.server.handlers.search import (  # noqa: E402
+    MAX_SEARCH_QUERY_LENGTH,
+    handle_search,
+)
 
 
 class _RecordingSag:
@@ -39,7 +44,9 @@ class _RecordingSag:
 
     def __call__(self, db, query, domain=None, top=5):
         self.calls.append({"db": db, "query": query, "domain": domain, "top": top})
-        return list(self.results)
+        # Mirror a real top-bounded backend; returning the full fixture regardless
+        # of `top` would let handler truncation hide an over-fetch bug.
+        return list(self.results)[:top]
 
 
 def _lesson(i: int) -> dict:
@@ -116,7 +123,13 @@ def test_top_is_clamped_to_hosted_max_and_fetch_is_bounded():
     assert len(resp["results"]) <= 40
 
 
-@pytest.mark.parametrize("top", [True, False, 0, -5, "abc", 1.5, None, 999])
+@pytest.mark.parametrize(
+    "top",
+    [
+        True, False, 0, -5, "abc", 1.5, None, 999,
+        "nan", "inf", "-inf", float("nan"), float("inf"),
+    ],
+)
 def test_malformed_top_values_never_raise(top):
     results = [_lesson(i) for i in range(100)]
     sag = _RecordingSag(results)
@@ -207,3 +220,128 @@ def test_get_lesson_still_reads_valid_lesson():
     by_id = handle_get_lesson({"id": lesson.stem})
     assert "error" not in by_id, by_id
     assert by_id.get("content"), by_id
+
+
+def _install_synthetic_bm25_corpus(monkeypatch, tmp_path, count=36):
+    """Point the BM25 search path at an in-memory corpus larger than 25 docs."""
+    lessons = tmp_path / "lessons"
+    docs = []
+    for i in range(count):
+        filepath = lessons / "core" / f"lesson{i}.md"
+        docs.append(search_engine.CachedDoc(
+            filename=filepath.name,
+            filepath=filepath,
+            content=f"x marker body for lesson {i} x",
+            title=f"Lesson {i}",
+            domain="core",
+            status="published",
+            tags=["x"],
+            evidence_level="E2",
+            is_lesson=True,
+        ))
+    monkeypatch.setattr(search_engine, "REPO", tmp_path)
+    monkeypatch.setattr(search_engine, "LESSONS", lessons)
+    monkeypatch.setattr(search_engine, "_load_docs_cached", lambda *a, **k: list(docs))
+    monkeypatch.setattr(search_engine, "_L1_CACHE", {})
+    return docs
+
+
+def test_bm25_cache_miss_and_hit_both_return_exact_top_25(monkeypatch, tmp_path):
+    _install_synthetic_bm25_corpus(monkeypatch, tmp_path, count=36)
+    state = (False, None, True, None)
+
+    miss = handle_search(
+        {"query": "x", "top": 25, "kind": "lessons"},
+        search_state=state,
+    )
+    hit = handle_search(
+        {"query": "x", "top": 25, "kind": "lessons"},
+        search_state=state,
+    )
+
+    assert "error" not in miss, miss
+    assert "error" not in hit, hit
+    assert len(miss["results"]) == 25, miss
+    assert len(hit["results"]) == 25, hit
+    assert [r["id"] for r in hit["results"]] == [r["id"] for r in miss["results"]]
+
+
+def test_bm25_nonfinite_weight_overrides_are_ignored(monkeypatch, tmp_path):
+    _install_synthetic_bm25_corpus(monkeypatch, tmp_path, count=8)
+    state = (False, None, True, None)
+    baseline = handle_search({"query": "x", "top": 5}, search_state=state)
+    assert baseline["results"]
+
+    for bad in ("nan", "inf", "-inf", float("nan"), float("inf")):
+        resp = handle_search(
+            {
+                "query": "x",
+                "top": 5,
+                "bm25_weight": bad,
+                "metadata_weight": bad,
+                "baseline_weight": bad,
+            },
+            search_state=state,
+        )
+        assert "error" not in resp, resp
+        assert resp["results"], resp
+        assert all(
+            isinstance(r.get("score"), (int, float))
+            and math.isfinite(r["score"])
+            for r in resp["results"]
+        ), resp["results"]
+        assert [r.get("score") for r in resp["results"]] == [
+            r.get("score") for r in baseline["results"]
+        ]
+
+
+@pytest.mark.parametrize("domain", [123, 1.5, ["core"], {"name": "core"}, True])
+def test_fallback_ignores_non_string_domain_without_crashing(domain):
+    state = (False, None, False, None)
+    resp = handle_search(
+        {"query": "pip install timeout", "domain": domain, "top": 3},
+        search_state=state,
+    )
+    baseline = handle_search(
+        {"query": "pip install timeout", "top": 3},
+        search_state=state,
+    )
+
+    assert isinstance(resp, dict)
+    assert "error" not in resp, resp
+    assert resp["source"] == "fallback", resp
+    assert resp["results"], resp
+    assert [r.get("id") or r.get("path") for r in resp["results"]] == [
+        r.get("id") or r.get("path") for r in baseline["results"]
+    ]
+
+
+@pytest.mark.parametrize("top, expected", [("nan", 5), ("inf", 5), ("-1", 1)])
+def test_string_top_nan_inf_and_negative_are_normalized(top, expected):
+    sag = _RecordingSag([_lesson(i) for i in range(50)])
+    resp = handle_search({"query": "x", "top": top}, search_state=_state(sag))
+    assert "error" not in resp, resp
+    assert len(resp["results"]) == expected, resp
+
+
+def test_overlong_query_is_rejected_before_backend():
+    sag = _RecordingSag([_lesson(1)])
+    resp = handle_search(
+        {"query": "x" * (MAX_SEARCH_QUERY_LENGTH + 1)},
+        search_state=_state(sag),
+    )
+    assert resp.get("error") == "query is too long", resp
+    assert not sag.calls
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        {"path": "a" * 2000 + ".md"},
+        {"id": "a" * 2000},
+    ],
+)
+def test_get_lesson_overlong_identifier_is_structured_error(args):
+    resp = handle_get_lesson(args)
+    assert resp.get("error") == "path or id is too long", resp
+    _assert_valid_error_with_json_suggestion(resp)
