@@ -1,6 +1,9 @@
 """Write lesson handler for MisakaNet MCP server."""
 from __future__ import annotations
 
+_REQUIRED_FIELDS = ("title", "domain", "problem", "root_cause", "fix")
+_OPTIONAL_TEXT_FIELDS = ("verification", "source")
+
 
 def _tag_text(value) -> str:
     """`tags` as the comma-separated string the hosted schema advertises.
@@ -10,42 +13,66 @@ def _tag_text(value) -> str:
     array and did `", ".join(tags)` — so an agent that read the hosted schema and passed
     `"pip, network"` got `p, i, p, ,, ...` in the queued lesson. Accept both now: the schema says
     string (the hosted contract), and an array is still tolerated because this surface advertised
-    one for months.
+    one for months. Anything else becomes empty rather than being stringified into a tag list.
     """
     if value is None:
         return ""
     if isinstance(value, (list, tuple)):
         return ", ".join(str(item).strip() for item in value if str(item).strip())
-    return ", ".join(part.strip() for part in str(value).split(",") if part.strip())
+    if isinstance(value, str):
+        return ", ".join(part.strip() for part in value.split(",") if part.strip())
+    return ""
+
+
+def _invalid_arguments_response() -> dict:
+    return {
+        "submitted": False,
+        "error": "arguments must be an object",
+        "hint": "write_lesson requires a JSON object with title, domain, problem, root_cause, fix.",
+    }
+
+
+def _invalid_fields_response(invalid: list[str]) -> dict:
+    return {
+        "submitted": False,
+        "error": (
+            "Invalid field types: "
+            + ", ".join(f"{field} must be a string" for field in invalid)
+        ),
+        "hint": (
+            "write_lesson requires title, domain, problem, root_cause, and fix as non-empty "
+            "strings."
+        ),
+    }
 
 
 def handle_write_lesson(args: dict) -> dict:
     """Submit a structured lesson via registered agent token."""
+    if not isinstance(args, dict):
+        return _invalid_arguments_response()
+
     from scripts.contribution_queue import submit_contribution
 
-    title = args.get("title", "")
-    domain = args.get("domain", "")
-    problem = args.get("problem", "")
-    root_cause = args.get("root_cause", "")
-    fix = args.get("fix", "")
-    verification = args.get("verification", "")
-    tags = _tag_text(args.get("tags", ""))
-    source = args.get("source", "mcp-agent")
-    token = args.get("token", "")
+    raw_values = {
+        field: args.get(field, "")
+        for field in _REQUIRED_FIELDS + _OPTIONAL_TEXT_FIELDS
+    }
+    invalid = [
+        field
+        for field, value in raw_values.items()
+        if value is not None and not isinstance(value, str)
+    ]
+    tags_raw = args.get("tags", "")
+    if tags_raw is not None and not isinstance(tags_raw, (str, list, tuple)):
+        invalid.append("tags")
+    if invalid:
+        return _invalid_fields_response(invalid)
 
-    # Validate required fields
-    missing = []
-    if not title:
-        missing.append("title")
-    if not domain:
-        missing.append("domain")
-    if not problem:
-        missing.append("problem")
-    if not root_cause:
-        missing.append("root_cause")
-    if not fix:
-        missing.append("fix")
-
+    missing = [
+        field
+        for field in _REQUIRED_FIELDS
+        if not (isinstance(raw_values[field], str) and raw_values[field].strip())
+    ]
     if missing:
         return {
             "submitted": False,
@@ -56,7 +83,17 @@ def handle_write_lesson(args: dict) -> dict:
             ),
         }
 
-    # Require registered agent token
+    token_raw = args.get("token", "")
+    if token_raw is not None and not isinstance(token_raw, str):
+        return {
+            "submitted": False,
+            "error": "Registered agent token required (token must be a string)",
+            "hint": (
+                "Use misakanet_submit_intake for anonymous submissions."
+                " write_lesson requires a registered agent token."
+            ),
+        }
+    token = (token_raw or "").strip()
     if not token or token.startswith("anon:"):
         return {
             "submitted": False,
@@ -66,6 +103,15 @@ def handle_write_lesson(args: dict) -> dict:
                 " write_lesson requires a registered agent token."
             ),
         }
+
+    title = raw_values["title"].strip()
+    domain = raw_values["domain"].strip()
+    problem = raw_values["problem"].strip()
+    root_cause = raw_values["root_cause"].strip()
+    fix = raw_values["fix"].strip()
+    verification = (raw_values["verification"] or "").strip()
+    tags = _tag_text(tags_raw if tags_raw is not None else "")
+    source = (raw_values["source"] or "mcp-agent").strip() or "mcp-agent"
 
     # Build structured message
     parts = [
