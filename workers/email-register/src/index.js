@@ -47,6 +47,13 @@ function normalizeEmail(value) {
   return String(value || '').trim().toLowerCase();
 }
 
+// FormData.get() returns a File for file uploads; only plain string fields are accepted so a file
+// never turns into "[object File]" in the email/name/token paths.
+function readFormString(form, key) {
+  const value = form.get(key);
+  return typeof value === 'string' ? value : '';
+}
+
 export function isValidEmail(email) {
   return typeof email === 'string' && email.length <= 254 && EMAIL_RE.test(email);
 }
@@ -275,10 +282,16 @@ export default {
 
     // ── POST /register — handle form submission ──
     if (url.pathname === '/register' && request.method === 'POST') {
-      const form = await request.formData();
-      const email = normalizeEmail(form.get('email'));
-      const name = String(form.get('name') || '').trim().slice(0, MAX_NAME_LENGTH);
-      const turnstileToken = String(form.get('cf-turnstile-response') || '').trim();
+      let form;
+      try {
+        form = await request.formData();
+      } catch (error) {
+        console.error(`Malformed registration form: ${error.message}`);
+        return htmlResponse(renderPage('error', 'Invalid registration form submission.'), 400);
+      }
+      const email = normalizeEmail(readFormString(form, 'email'));
+      const name = readFormString(form, 'name').trim().slice(0, MAX_NAME_LENGTH);
+      const turnstileToken = readFormString(form, 'cf-turnstile-response').trim();
       const domain = email.split('@')[1] || '';
 
       // 防御 1: Turnstile 验证
@@ -309,13 +322,21 @@ export default {
         if (!outcome || outcome.success !== true) {
           return htmlResponse(renderPage('error', 'Verification failed. Please try again.'), 400);
         }
+      } else if (env.TURNSTILE_SECRET) {
+        // Turnstile is configured for this deployment: the web form must present a token. This also
+        // closes the unauthenticated probe surface that could otherwise distinguish registered from
+        // unregistered addresses before IP rate limiting kicks in.
+        return htmlResponse(renderPage('error', 'Verification is required. Please complete the challenge and try again.'), 400);
       } else {
-        // 防御: 缺 Turnstile token → IP 限频（宽松）
+        // Deployment without Turnstile secret (local/tests): fall back to IP rate limiting and count
+        // every POST attempt here, not only successful registrations. Otherwise repeatedly probing a
+        // registered address always returns 429 from the per-email check and never trips the IP limit.
         const ipCount = await env.MISAKANET_KV.get(`${IP_RATE_PREFIX}${clientIP}`, 'text');
         const ipTimestamp = parseTimestampMs(ipCount);
         if (ipTimestamp !== null && (Date.now() - ipTimestamp) < 3600000) {
           return htmlResponse(renderPage('error', 'Too many registrations from this IP. Try again later.'), 429);
         }
+        await env.MISAKANET_KV.put(`${IP_RATE_PREFIX}${clientIP}`, String(Date.now()), { expirationTtl: 3600 });
       }
 
       // 防御 2: 邮箱校验
