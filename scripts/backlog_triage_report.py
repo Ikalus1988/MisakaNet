@@ -63,7 +63,20 @@ REPO = os.environ.get("GITHUB_REPOSITORY") or "Ikalus1988/MisakaNet"
 
 #: The five cleanup dimensions the 2026-12-18 plan prioritizes. Order is the primary-lane
 #: precedence (first matching label wins one suggested action per issue) and the report order.
+#: This 5-key contract is stable: alias labels below fold into an existing dimension instead of
+#: adding a sixth key.
 CATEGORY_LABELS = ("auto-rejected", "ready", "needs-ac", "bounty", "type:bug")
+
+#: Legacy/plain `bug` issues (7 open issues as of 2026-12-18) carry `bug` without `type:bug`.
+#: They belong to the `type:bug` cleanup dimension. An issue carrying both labels is counted once.
+CATEGORY_LABEL_ALIASES = {
+    "type:bug": frozenset({"type:bug", "bug"}),
+}
+BUG_LABELS = CATEGORY_LABEL_ALIASES["type:bug"]
+
+#: Sub-bucket marker for `auto-rejected` intakes: those carrying it are still inside the 7-day
+#: `salvage_expired` rescue window and must not use the direct close rule.
+SALVAGE_LABEL = "needs-salvage"
 
 #: `question` is the exact label the Worker's closed-question lookup asks for. The alias labels are
 #: kept as a family for protection: closing a `type:question` / `needs-answer` issue directly is
@@ -160,15 +173,26 @@ def _headroom_status(closed_count: int | None) -> str:
     return "ok"
 
 
+def category_label_names(category: str) -> frozenset[str]:
+    """All raw label names that feed a category dimension (the label itself plus aliases)."""
+    return CATEGORY_LABEL_ALIASES.get(category, frozenset({category}))
+
+
+def matches_category(category: str, labels) -> bool:
+    """True when the issue carries any label (or alias) belonging to `category`."""
+    return bool(category_label_names(category) & set(labels))
+
+
 def classify_labels(labels: set[str]) -> dict:
     """Pure classification for one issue's label set.
 
     Question-family issues are protected first: a mislabelled `auto-rejected + type:question` row
-    stays out of the directly-closable list. Among the remaining issues, the first label in
-    `CATEGORY_LABELS` is the primary lane; `categories` still records every matched dimension so
-    label counts remain non-exclusive and transparent.
+    stays out of the directly-closable list. Among the remaining issues, the first dimension in
+    `CATEGORY_LABELS` is the primary lane; aliases (plain `bug` -> `type:bug`) fold into their
+    dimension and never double-count. `categories` still records every matched dimension so label
+    counts remain non-exclusive and transparent.
     """
-    matched = [name for name in CATEGORY_LABELS if name in labels]
+    matched = [name for name in CATEGORY_LABELS if matches_category(name, labels)]
     protected = bool(labels & QUESTION_FAMILY_LABELS)
     if protected:
         primary = "question"
@@ -259,7 +283,8 @@ def analyze(issues: list, *, closed_question_count: int | None = None) -> dict:
     records.sort(key=lambda r: (r["number"], r["title"], tuple(r["labels"])))
 
     label_counts = {
-        name: sum(1 for r in records if name in r["labels"]) for name in CATEGORY_LABELS
+        name: sum(1 for r in records if matches_category(name, r["labels"]))
+        for name in CATEGORY_LABELS
     }
     primary_counts = {
         name: sum(1 for r in records if r["primary_category"] == name)
@@ -269,7 +294,7 @@ def analyze(issues: list, *, closed_question_count: int | None = None) -> dict:
     # label dimensions. A multi-label issue appears in each matching list, but `cleanup_total`
     # counts unique issues and each record still has one `primary_category` / suggested action.
     cleanup = {
-        name: [r for r in records if not r["protected"] and name in r["labels"]]
+        name: [r for r in records if not r["protected"] and matches_category(name, r["labels"])]
         for name in CATEGORY_LABELS
     }
     cleanup_by_primary = {
@@ -277,7 +302,7 @@ def analyze(issues: list, *, closed_question_count: int | None = None) -> dict:
         for name in CATEGORY_LABELS
     }
     category_protected_counts = {
-        name: sum(1 for r in records if r["protected"] and name in r["labels"])
+        name: sum(1 for r in records if r["protected"] and matches_category(name, r["labels"]))
         for name in CATEGORY_LABELS
     }
     cleanup_total = sum(
@@ -286,6 +311,48 @@ def analyze(issues: list, *, closed_question_count: int | None = None) -> dict:
     question_protected = [r for r in records if r["protected"]]
     other = [r for r in records if r["primary_category"] == "other"]
     protection = question_protection(records, closed_question_count=closed_question_count)
+
+    # Plain `bug` vs `type:bug` composition over ALL examined issues (including question-protected).
+    # Union count (`total`) counts an issue with both labels once; the three buckets are disjoint.
+    type_bug_only = sum(
+        1 for r in records if "type:bug" in r["labels"] and "bug" not in r["labels"]
+    )
+    bug_only = sum(
+        1 for r in records if "bug" in r["labels"] and "type:bug" not in r["labels"]
+    )
+    both_bug_labels = sum(
+        1 for r in records if "bug" in r["labels"] and "type:bug" in r["labels"]
+    )
+    bug_label_breakdown = {
+        "type_bug_only": type_bug_only,
+        "bug_only": bug_only,
+        "both": both_bug_labels,
+        "total": type_bug_only + bug_only + both_bug_labels,
+    }
+
+    # `auto-rejected` needs-salvage sub-buckets. The two lists are restricted to the non-question
+    # cleanup list (disjoint union == cleanup["auto-rejected"]); question-protected rows only feed
+    # the protected_* counts and must never leak into a closable sub-bucket.
+    cleanup_auto_rejected = cleanup["auto-rejected"]
+    with_salvage = [r for r in cleanup_auto_rejected if SALVAGE_LABEL in r["labels"]]
+    without_salvage = [r for r in cleanup_auto_rejected if SALVAGE_LABEL not in r["labels"]]
+    protected_auto_rejected = [
+        r for r in records if r["protected"] and matches_category("auto-rejected", r["labels"])
+    ]
+    auto_rejected_subbuckets = {
+        "with_needs_salvage": with_salvage,
+        "without_needs_salvage": without_salvage,
+        "counts": {
+            "cleanup_with_needs_salvage": len(with_salvage),
+            "cleanup_without_needs_salvage": len(without_salvage),
+            "protected_with_needs_salvage": sum(
+                1 for r in protected_auto_rejected if SALVAGE_LABEL in r["labels"]
+            ),
+            "protected_without_needs_salvage": sum(
+                1 for r in protected_auto_rejected if SALVAGE_LABEL not in r["labels"]
+            ),
+        },
+    }
     warnings: list[str] = []
 
     if closed_question_count is None:
@@ -344,6 +411,8 @@ def analyze(issues: list, *, closed_question_count: int | None = None) -> dict:
         "cleanup": cleanup,
         "cleanup_by_primary": cleanup_by_primary,
         "cleanup_total": cleanup_total,
+        "bug_label_breakdown": bug_label_breakdown,
+        "auto_rejected_subbuckets": auto_rejected_subbuckets,
         "question_protected": question_protected,
         "other": other,
         "question_protection": protection,
@@ -392,6 +461,21 @@ def format_markdown(result: dict) -> str:
         "counts unique issues). `primary lane count` gives each non-question issue exactly one "
         "suggested "
         f"action using precedence `{' > '.join(CATEGORY_LABELS)}`."
+    )
+    lines.append("")
+    bug = result["bug_label_breakdown"]
+    lines.append("### `type:bug` / plain `bug` label breakdown (all examined issues)")
+    lines.append("")
+    lines.append(f"- `type:bug` only: **{bug['type_bug_only']}**")
+    lines.append(f"- plain `bug` only: **{bug['bug_only']}**")
+    lines.append(f"- both `type:bug` and `bug`: **{bug['both']}**")
+    lines.append(
+        f"- bug-family union (no double count): **{bug['total']}** "
+        f"(non-question cleanup list: {result['cleanup_label_totals']['type:bug']})"
+    )
+    lines.append(
+        "- note: plain `bug` folds into the `type:bug` dimension; an issue with both labels is "
+        "counted once in every count/list above."
     )
     lines.append("")
     lines.append("## Question protection (closed-question 800 pagination redline)")
@@ -450,6 +534,22 @@ def format_markdown(result: dict) -> str:
             f"{result['category_protected_counts'][name]})"
         )
         lines.append(f"Suggested action: {ACTION_TEXT[name]}")
+        if name == "auto-rejected":
+            sub = result["auto_rejected_subbuckets"]
+            counts = sub["counts"]
+            lines.append(
+                f"Sub-buckets (cleanup only): with `{SALVAGE_LABEL}` = "
+                f"**{counts['cleanup_with_needs_salvage']}**, without `{SALVAGE_LABEL}` = "
+                f"**{counts['cleanup_without_needs_salvage']}**; question-protected counts: "
+                f"with `{SALVAGE_LABEL}` = {counts['protected_with_needs_salvage']}, "
+                f"without = {counts['protected_without_needs_salvage']}"
+            )
+            lines.append(
+                f"Rule: `with_needs_salvage` entries are still inside the 7-day `salvage_expired` "
+                f"rescue window before close; `without_needs_salvage` entries carry no salvage hold "
+                f"and follow the direct `auto-rejected` rule. Question-protected rows are never "
+                f"placed in the cleanup sub-buckets."
+            )
         lines.append("")
         if not rows:
             lines.append("(none)")

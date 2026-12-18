@@ -388,3 +388,153 @@ def test_mutually_exclusive_closed_count_options(tmp_path):
         btr.main(["--input", str(path), "--closed-question-count", "1",
                   "--closed-questions-file", str(path)])
     assert exc.value.code == 2
+
+
+# ── plain `bug` alias: backward-compatible 5-key schema, no double counting ──────────────────
+
+def test_plain_bug_label_is_folded_into_type_bug_without_double_counting():
+    assert btr.CATEGORY_LABELS == (
+        "auto-rejected", "ready", "needs-ac", "bounty", "type:bug"
+    )
+    rows = [
+        issue(101, "bug"),
+        issue(102, "type:bug"),
+        issue(103, "bug", "type:bug"),
+        issue(104, "bug", "needs-ac"),
+        issue(105, "bug", "question"),
+    ]
+    result = btr.analyze(rows)
+    by_number = {r["number"]: r for r in result["issues"]}
+
+    # The plain `bug` label feeds the existing `type:bug` dimension; `bug`+`type:bug` counts once.
+    assert result["category_label_counts"]["type:bug"] == 5
+    assert result["category_protected_counts"]["type:bug"] == 1
+    assert result["cleanup_label_totals"]["type:bug"] == 4
+    assert [r["number"] for r in result["cleanup"]["type:bug"]] == [101, 102, 103, 104]
+    assert all(r["number"] != 105 for r in result["cleanup"]["type:bug"])
+
+    # Primary lane precedence is unchanged: `needs-ac` wins over `type:bug`, question protects all.
+    assert by_number[101]["primary_category"] == "type:bug"
+    assert by_number[101]["categories"] == ["type:bug"]
+    assert by_number[104]["primary_category"] == "needs-ac"
+    assert by_number[104]["categories"] == ["needs-ac", "type:bug"]
+    assert [r["number"] for r in result["cleanup"]["needs-ac"]] == [104]
+    assert by_number[105]["primary_category"] == "question"
+    assert by_number[105]["protected"] is True
+
+    assert result["bug_label_breakdown"] == {
+        "type_bug_only": 1,
+        "bug_only": 3,
+        "both": 1,
+        "total": 5,
+    }
+    assert result["cleanup_total"] == 4
+
+    text = btr.format_markdown(result)
+    assert "### `type:bug` / plain `bug` label breakdown" in text
+    assert "- `type:bug` only: **1**" in text
+    assert "- plain `bug` only: **3**" in text
+    assert "- both `type:bug` and `bug`: **1**" in text
+    assert "- bug-family union (no double count): **5**" in text
+
+
+# ── auto-rejected needs-salvage sub-buckets ───────────────────────────────────────────────────
+
+def test_auto_rejected_subbuckets_are_conserved_and_question_protected_stays_out():
+    rows = [
+        issue(201, "auto-rejected", "needs-salvage"),
+        issue(202, "auto-rejected"),
+        issue(203, "auto-rejected", "needs-salvage", "type:question"),
+    ]
+    result = btr.analyze(rows)
+    sub = result["auto_rejected_subbuckets"]
+    with_rows = sub["with_needs_salvage"]
+    without_rows = sub["without_needs_salvage"]
+
+    assert [r["number"] for r in with_rows] == [201]
+    assert [r["number"] for r in without_rows] == [202]
+    assert not ({r["number"] for r in with_rows} & {r["number"] for r in without_rows})
+    assert {r["number"] for r in with_rows} | {r["number"] for r in without_rows} == {
+        r["number"] for r in result["cleanup"]["auto-rejected"]
+    }
+    assert all(not r["protected"] for r in with_rows + without_rows)
+    assert 203 not in {r["number"] for r in with_rows + without_rows}
+
+    assert sub["counts"] == {
+        "cleanup_with_needs_salvage": 1,
+        "cleanup_without_needs_salvage": 1,
+        "protected_with_needs_salvage": 1,
+        "protected_without_needs_salvage": 0,
+    }
+    # Conservation against the existing category counts.
+    assert sub["counts"]["cleanup_with_needs_salvage"] + \
+        sub["counts"]["cleanup_without_needs_salvage"] == \
+        result["cleanup_label_totals"]["auto-rejected"]
+    assert sub["counts"]["protected_with_needs_salvage"] + \
+        sub["counts"]["protected_without_needs_salvage"] == \
+        result["category_protected_counts"]["auto-rejected"]
+
+    text = btr.format_markdown(result)
+    assert (
+        "Sub-buckets (cleanup only): with `needs-salvage` = **1**, "
+        "without `needs-salvage` = **1**"
+    ) in text
+    assert "7-day `salvage_expired` rescue window" in text
+    assert "protected counts" in text and "salvage_expired" in text
+
+
+def test_auto_rejected_subbuckets_without_salvage_label_are_listed_separately():
+    rows = [
+        issue(210, "auto-rejected"),
+        issue(211, "auto-rejected", "needs-info"),
+        issue(212, "auto-rejected", "needs-salvage"),
+    ]
+    sub = btr.analyze(rows)["auto_rejected_subbuckets"]
+    assert [r["number"] for r in sub["without_needs_salvage"]] == [210, 211]
+    assert [r["number"] for r in sub["with_needs_salvage"]] == [212]
+
+
+# ── strict read-only / offline guards ─────────────────────────────────────────────────────────
+
+def test_offline_mode_never_spawns_a_subprocess_at_all(tmp_path, capsys, monkeypatch):
+    def _forbidden(*args, **kwargs):
+        pytest.fail(f"offline --input mode spawned a subprocess: {args!r}")
+
+    monkeypatch.setattr(btr.subprocess, "run", _forbidden)
+    monkeypatch.setattr(btr, "_gh", _forbidden)
+    path = _write(tmp_path, [issue(301, "auto-rejected", "needs-salvage")])
+    assert btr.main(["--input", str(path), "--closed-question-count", "438"]) == 0
+    out = capsys.readouterr().out
+    assert "dry-run / read-only" in out
+
+
+def test_script_source_stays_read_only_and_has_no_apply_or_gh_write_commands():
+    import ast
+
+    source = (REPO / "scripts" / "backlog_triage_report.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    docstring_nodes: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            body = getattr(node, "body", [])
+            if body and isinstance(body[0], ast.Expr) \
+                    and isinstance(body[0].value, ast.Constant) \
+                    and isinstance(body[0].value.value, str):
+                docstring_nodes.add(id(body[0].value))
+    literals = [
+        node.value for node in ast.walk(tree)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str)
+        and id(node) not in docstring_nodes
+    ]
+    assert "--apply" not in literals, "script must not expose/implement an --apply flag"
+    for literal in literals:
+        lowered = literal.strip().lower()
+        assert lowered not in {
+            "close", "edit", "comment", "create", "delete", "patch", "post", "put"
+        }, f"unexpected write-ish literal in source: {literal!r}"
+    assert not re.search(
+        r'["\']issue["\']\s*,\s*["\'](?:close|edit|comment|create|delete)["\']', source
+    )
+    assert '"issue", "list"' in source or "'issue', 'list'" in source
+    # The only subprocess entry point is _gh; make sure no stray raw Popen/run was added.
+    assert source.count("subprocess.run") == 1
