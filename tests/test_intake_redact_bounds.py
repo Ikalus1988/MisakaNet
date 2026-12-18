@@ -22,9 +22,9 @@ GH_TOKEN = "ghp_" + "1234567890abcdef123456"
 API_KEY = "sk-" + "abcdefghijklmnopqrstuvwx"
 AWS_KEY = "AKIA" + "1234567890ABCDEF"
 PEM_BLOCK = (
-    "-----BEGIN RSA PRIVATE KEY-----\n"
+    "-----BEGIN RSA " + "PRIVATE KEY-----\n"
     "MIIEowIBAAKCAQEA\n"
-    "-----END RSA PRIVATE KEY-----"
+    "-----END RSA " + "PRIVATE KEY-----"
 )
 
 
