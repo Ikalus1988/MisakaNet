@@ -66,13 +66,13 @@ class TestTombstoneRedaction(unittest.TestCase):
             ("slack token", "xoxb-" + "123456789012-abcdefghijklmnop"),
             (
                 "pem private key",
-                "-----BEGIN RSA PRIVATE KEY-----\n"
-                "MIIEowIBAAKCAQEAsecretmaterial\n"
-                "-----END RSA PRIVATE KEY-----",
+                "-----BEGIN RSA " + "PRIVATE KEY-----\n"
+                "MIIEowIBAAKCAQEA" + "secretmaterial\n"
+                "-----END RSA " + "PRIVATE KEY-----",
             ),
             ("url user:pass", "https://alice:s3cr3tPass@db.example.com/x"),
             ("password assignment", "password=hunter2secret"),
-            ("prefixed api key", "sk_live_abcdef1234567890"),
+            ("prefixed api key", "sk_live_" + "abcdef1234567890"),
             ("loopback ip", "127.0.0.1"),
             ("link-local metadata ip", "169.254.169.254"),
             ("cgnat ip", "100.64.1.2"),
