@@ -12,6 +12,13 @@ not be auto-persisted (audit QW5, #1775).
 import re
 import sys
 import time
+from collections import deque
+from pathlib import Path
+
+#: Upper bound on how many bytes of a log are read into memory (file tail or stdin).
+MAX_LOG_BYTES = 5 * 1024 * 1024
+#: Upper bound on how many trailing lines are kept after reading.
+MAX_LOG_LINES = 200
 
 # ── Heal mode: parse error logs, search lessons, return diagnosis ──
 # 4-level cascading fallback: traceback → error signature → exit code → last N lines
@@ -30,10 +37,35 @@ def _strip_ansi(text: str) -> str:
 #: test it applies, because that scanner deliberately does not read `tests/fixtures/**` and a
 #: fixture is one `git add` away from being published (#1775).
 _SECRET_SHAPES = (
+    # Fixed-shape tokens the publication scanner knows about (kept for existing coverage).
     re.compile(r"\bmcp_[A-Za-z0-9_-]{32}\b"),
     re.compile(r"\bghp_[A-Za-z0-9]{36}\b"),
     re.compile(r"\bgithub_pat_[A-Za-z0-9_]{82}\b"),
     re.compile(r"\bsk-[A-Za-z0-9]{48}\b"),
+    # Bearer tokens (`Authorization: Bearer <token>` or a bare `Bearer <token>`).
+    re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}"),
+    # AWS access key IDs (AKIA for long-lived keys, ASIA for temporary ones).
+    re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"),
+    # Slack tokens: xoxb-/xoxp-/xoxa-/xoxr-/xoxs-.
+    re.compile(r"\bxox[bpras]-[A-Za-z0-9-]{6,}"),
+    # Variable-length provider keys: OpenAI/Anthropic `sk-`/`sk_`, GitHub `gh?_` and fine-grained PATs.
+    re.compile(r"\bsk[-_][A-Za-z0-9_-]{10,}"),
+    re.compile(r"\bgh[poushr]_[A-Za-z0-9]{16,}"),
+    re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}"),
+    # Credentials embedded in a URL: scheme://user:pass@host
+    re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://[^\s/:@]+:[^\s/@]+@[^\s]+"),
+    # Key/value credential forms such as password=..., token=..., api_key=...
+    re.compile(
+        r"(?i)\b(?:password|passwd|pwd|token|secret|api[_-]?key|access[_-]?key)\s*=\s*"
+        r"(?:'[^']*'|\"[^\"]*\"|[^\s'\"]+)"
+    ),
+    # CLI flags: --password <value> / --password=<value> (and the token/secret equivalents)
+    re.compile(
+        r"(?i)--(?:password|passwd|token|secret|api[-_]?key)(?:=|\s+)"
+        r"(?:'[^']*'|\"[^\"]*\"|[^\s'\"]+)"
+    ),
+    # PEM private key headers (RSA/EC/OpenSSH/encrypted/PKCS#8).
+    re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----"),
 )
 
 
@@ -73,23 +105,58 @@ def _parse_error_signature(log_text: str) -> str:
     return " ".join(lines[-5:]) if lines else text[:500]
 
 
-def _read_log(source: str = "") -> str:
-    """Read log from file or stdin. Caps at last 200 lines for safety."""
-    if source:
-        with open(source, errors='replace') as f:
-            lines = f.readlines()
-    else:
-        print(
-            "[MisakaNet] 📡 Reading error log from stdin "
-            "(pipe your agent's stderr)...",
-            file=sys.stderr,
-        )
-        lines = sys.stdin.readlines()
-
-    if len(lines) > 200:
-        lines = lines[-200:]
-
+def _keep_last_lines(text: str) -> str:
+    """Return at most MAX_LOG_LINES trailing lines from text."""
+    lines = text.splitlines(keepends=True)
+    if len(lines) > MAX_LOG_LINES:
+        lines = lines[-MAX_LOG_LINES:]
     return "".join(lines)
+
+
+def _read_log(source: str = "") -> str:
+    """Read log from file or stdin. Bounded tail read: last MAX_LOG_BYTES / MAX_LOG_LINES."""
+    if source:
+        path = Path(source)
+        if not path.is_file():
+            print(
+                f"[MisakaNet] ❌ Log source is not a readable file: {source}",
+                file=sys.stderr,
+            )
+            return ""
+        size = path.stat().st_size
+        # Read the byte tail only: a multi-GB log never gets loaded whole. The byte seam is
+        # binary so the seek lands on an exact byte offset; decoding is explicit and replaces
+        # any partial multibyte sequence at the cut point.
+        with open(path, "rb") as f:
+            if size > MAX_LOG_BYTES:
+                f.seek(size - MAX_LOG_BYTES)
+            data = f.read(MAX_LOG_BYTES)
+        text = data.decode("utf-8", errors="replace")
+        return _keep_last_lines(text)
+
+    print(
+        "[MisakaNet] 📡 Reading error log from stdin "
+        "(pipe your agent's stderr)...",
+        file=sys.stderr,
+    )
+    # Bounded memory: keep at most the trailing 200 lines and at most MAX_LOG_BYTES of text.
+    kept: deque[str] = deque(maxlen=MAX_LOG_LINES)
+    total_bytes = 0
+
+    def _len(line: str) -> int:
+        return len(line.encode("utf-8", errors="replace"))
+
+    for line in sys.stdin:
+        line_bytes = _len(line)
+        if line_bytes > MAX_LOG_BYTES:
+            raw = line.encode("utf-8", errors="replace")[-MAX_LOG_BYTES:]
+            line = raw.decode("utf-8", errors="replace")
+            line_bytes = len(raw)
+        while kept and total_bytes + line_bytes > MAX_LOG_BYTES:
+            total_bytes -= _len(kept.popleft())
+        kept.append(line)
+        total_bytes += line_bytes
+    return "".join(kept)
 
 
 def _extract_all_signatures(log_text: str) -> list[str]:
@@ -199,7 +266,7 @@ def heal(raw_log: str, write_fixtures: bool = False):
                 if _looks_like_credential(sig):
                     print("      → fixture skipped: the signature carries a credential-shaped token")
                     continue
-                with open(fixture_path, "w") as f:
+                with open(fixture_path, "w", encoding="utf-8", newline="\n") as f:
                     f.write(sig + "\n")
                 print(f"      → fixture: {fixture_path}")
             else:
