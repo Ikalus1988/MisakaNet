@@ -12,12 +12,14 @@ from __future__ import annotations
 import json
 import os
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from .mcp_reply import McpReplyUnreadable, McpRpcError, parse_mcp_reply
 
 DEFAULT_ENDPOINT = "https://misakanet.org/mcp"
 PROTOCOL_VERSION = "2025-06-18"
+MAX_REMOTE_REPLY_BYTES = 4 * 1024 * 1024
 # Anthropic's clients (and ours) send `Origin`; the endpoint only rejects a *wrong* value, but sending
 # the documented one keeps this client identical to every example in the docs and to the installer.
 ORIGIN = "https://misakanet.org"
@@ -29,6 +31,49 @@ class RemoteError(RuntimeError):
 
 def endpoint() -> str:
     return (os.environ.get("MISAKANET_ENDPOINT") or DEFAULT_ENDPOINT).strip()
+
+
+def _sanitize_url(url: str) -> str:
+    """Strip userinfo from a URL before it can appear in an error message."""
+    try:
+        parts = urllib.parse.urlsplit(url)
+    except ValueError:
+        return "<invalid endpoint>"
+    netloc = parts.netloc
+    if "@" in netloc:
+        netloc = netloc.rsplit("@", 1)[1]
+    return urllib.parse.urlunsplit((parts.scheme, netloc, parts.path, parts.query, parts.fragment))
+
+
+def _redact_exception(exc: BaseException, raw_url: str, display_url: str) -> str:
+    text = str(exc)
+    if raw_url and raw_url != display_url:
+        text = text.replace(raw_url, display_url)
+    try:
+        parts = urllib.parse.urlsplit(raw_url)
+    except ValueError:
+        parts = None
+    if parts is not None and "@" in parts.netloc:
+        userinfo = parts.netloc.rsplit("@", 1)[0]
+        if userinfo:
+            text = text.replace(userinfo + "@", "")
+        if parts.password:
+            text = text.replace(parts.password, "***")
+    return text
+
+
+def _read_bounded(response, display_url: str, limit: int = MAX_REMOTE_REPLY_BYTES) -> bytes:
+    """Read at most `limit` bytes; read one extra byte to detect an oversized reply."""
+    try:
+        data = response.read(limit + 1)
+    except TypeError:
+        # Compatible with minimal test doubles whose read() takes no size argument.
+        data = response.read()
+    if isinstance(data, str):
+        data = data.encode("utf-8")
+    if len(data) > limit:
+        raise RemoteError(f"{display_url} reply exceeded {limit} bytes")
+    return data
 
 
 def call(tool: str, arguments: dict, *, token: str = "", timeout: float = 30.0,
@@ -58,25 +103,37 @@ def call(tool: str, arguments: dict, *, token: str = "", timeout: float = 30.0,
     }
     if token:
         headers["Authorization"] = f"Bearer {token}"
-    request = urllib.request.Request(endpoint_url or endpoint(), data=body, headers=headers, method="POST")
+    target_url = (endpoint_url or endpoint()).strip()
+    try:
+        parsed = urllib.parse.urlsplit(target_url)
+    except ValueError as exc:
+        raise RemoteError(f"invalid endpoint URL: {exc}") from exc
+    display_url = _sanitize_url(target_url)
+    if parsed.scheme.lower() not in ("http", "https"):
+        raise RemoteError(f"refusing non-HTTP(S) endpoint: {display_url}")
+    request = urllib.request.Request(target_url, data=body, headers=headers, method="POST")
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            raw = response.read()
+            raw = _read_bounded(response, display_url)
             status = getattr(response, "status", None)
     except urllib.error.HTTPError as exc:                       # 4xx/5xx with a body worth reading
         detail = ""
         try:
-            detail = exc.read().decode("utf-8")[:300]
+            body_bytes = _read_bounded(exc, display_url)
+            detail = body_bytes.decode("utf-8", "replace")[:300]
+        except RemoteError:
+            raise
         except Exception:
             pass
-        raise RemoteError(f"{endpoint()} answered HTTP {exc.code}{(' — ' + detail) if detail else ''}") from exc
+        raise RemoteError(f"{display_url} answered HTTP {exc.code}{(' — ' + detail) if detail else ''}") from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise RemoteError(f"{endpoint()} unreachable ({exc})") from exc
+        reason = _redact_exception(exc, target_url, display_url)
+        raise RemoteError(f"{display_url} unreachable ({reason})") from exc
 
     # One decoder for both frames (#3548). `Accept` here is JSON-only, but a caller may override it
     # and get SSE; decoding is not something each call site should re-derive.
     try:
-        return parse_mcp_reply(raw, status=status, endpoint=endpoint_url or endpoint())
+        return parse_mcp_reply(raw, status=status, endpoint=display_url)
     except (McpReplyUnreadable, McpRpcError) as exc:
         raise RemoteError(str(exc)) from exc
 
