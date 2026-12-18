@@ -59,6 +59,10 @@ _CACHE_DIR = Path(os.environ.get("MISAKANET_CACHE_DIR") or (REPO / ".cache"))
 _CACHE_DB = _CACHE_DIR / "search_cache.db"
 _L1_CACHE = {}
 _L1_MAX = 50
+#: Maximum number of ranked hits an MCP search handler can over-fetch
+#: (MAX_SEARCH_TOP=40 * over-fetch factor 3). L1 cache entries must keep at
+#: least this many rows so a hit cannot silently shrink a miss's result list.
+MAX_FETCH_N = 120
 
 # ── The loaded-document cache (see `set_docs_cache_ttl`) ──
 #
@@ -508,7 +512,9 @@ def _search_cached(
         if len(result) == len(_L1_CACHE[key]):
             return result
     result = _rank_docs_impl(query, docs, titles_only, broad_only, rerank=rerank, weights=weights, include_stale=include_stale)
-    _L1_CACHE[key] = [(s, _doc_cache_id(d)) for s, d in result[:20]]
+    _L1_CACHE[key] = [
+        (s, _doc_cache_id(d)) for s, d in result[:MAX_FETCH_N]
+    ]
     if len(_L1_CACHE) > _L1_MAX:
         del _L1_CACHE[next(iter(_L1_CACHE))]
     return result
@@ -1608,15 +1614,44 @@ def _ensure_local_fts_schema(conn, *, commit: bool = True):
 _LOCAL_FTS_FILELIST_CACHE: dict[tuple[str, object], tuple[tuple, list[Path]]] = {}
 
 
+def _resolve_git_index_path(root: Path) -> Path | None:
+    """Find the git index governing ``root``, following worktree `.git` files."""
+    try:
+        current = root.resolve()
+    except OSError:
+        current = root
+    for parent in (current, *current.parents):
+        dotgit = parent / ".git"
+        try:
+            if dotgit.is_dir():
+                return dotgit / "index"
+            if dotgit.is_file():
+                line = dotgit.read_text(
+                    encoding="utf-8", errors="replace"
+                ).strip()
+                if line.startswith("gitdir:"):
+                    raw = line[len("gitdir:"):].strip()
+                    if raw:
+                        gitdir = Path(raw)
+                        if not gitdir.is_absolute():
+                            gitdir = parent / gitdir
+                        return gitdir / "index"
+        except OSError:
+            continue
+    return None
+
+
 def _local_fts_tree_signature(lessons_root: Path) -> tuple:
     """Cheap directory-structure signature for reusing `canonical_lessons` output.
 
-    The file *list* changes only when a directory entry is added or removed; content edits are
+    The file *list* changes when a directory entry is added/removed, or when a pre-existing
+    untracked lesson is staged (``git add``): the last one updates `.git/index` without touching
+    any lesson directory mtime, so the index mtime is part of the signature. Content edits are
     still detected by the per-file stat in `build_local_fts_index`. On Windows `canonical_lessons`
     costs a recursive walk + `git ls-files` + one `is_file` stat per tracked path (~200 ms in the
     1,335-lesson checkout). Reusing the list when the directory mtimes/counts are unchanged avoids
-    paying that duplicate filesystem work on every incremental build while keeping added/removed
-    lessons immediately visible.
+    paying that duplicate filesystem work on every incremental build while keeping added/removed/
+    staged lessons immediately visible.
     """
     entries = []
     if not lessons_root.is_dir():
@@ -1628,6 +1663,18 @@ def _local_fts_tree_signature(lessons_root: Path) -> tuple:
         except OSError:
             mtime_ns = None
         entries.append((dirpath, mtime_ns, len(filenames)))
+    index_path = _resolve_git_index_path(lessons_root)
+    index_mtime_ns = None
+    if index_path is not None:
+        try:
+            index_mtime_ns = os.stat(index_path).st_mtime_ns
+        except OSError:
+            index_mtime_ns = None
+    entries.append((
+        "__git_index__",
+        str(index_path) if index_path is not None else "",
+        index_mtime_ns,
+    ))
     return tuple(entries)
 
 

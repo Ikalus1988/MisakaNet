@@ -741,3 +741,117 @@ def test_local_fts_schema_version_mismatch_rebuilds_tables(tmp_path):
     )
     rebuilt = engine.build_local_fts_index(lessons_dir)
     assert rebuilt["docs"] == 1 and rebuilt["added"] == 1, rebuilt
+
+
+def test_cli_no_fts_status_stale_and_superseded_never_auto_apply(tmp_path, monkeypatch, capsys):
+    import search_knowledge
+    from misakanet.search.engine import CachedDoc
+
+    docs = []
+    for status in ("stale", "superseded"):
+        filepath = tmp_path / "lessons" / "core" / f"{status}.md"
+        docs.append(CachedDoc(
+            filename=filepath.name,
+            filepath=filepath,
+            content=f"statustoken {status} fix body",
+            title=f"{status} statustoken lesson",
+            domain="ops",
+            status=status,
+            tags=["statustoken"],
+            evidence_level="E3",
+            is_lesson=True,
+        ))
+    monkeypatch.setattr(engine, "REPO", tmp_path)
+    monkeypatch.setattr(engine, "_L1_CACHE", {})
+    monkeypatch.setattr(search_knowledge, "_load_docs_anywhere", lambda remote=False: list(docs))
+    monkeypatch.setattr(search_knowledge, "_ensure_utf8_stdout", lambda: None)
+
+    for status in ("stale", "superseded"):
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            [
+                "search_knowledge.py",
+                "statustoken",
+                "--status",
+                status,
+                "--min-evidence",
+                "E2",
+                "--top",
+                "5",
+                "--format",
+                "hook",
+                "--no-fts",
+            ],
+        )
+        search_knowledge.main()
+        payload = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+        assert payload["backend"] == "local-bm25", payload
+        assert payload["results"], payload
+        assert all(row["status"].lower() == status for row in payload["results"]), payload
+        assert all(row["meets_min_evidence"] is True for row in payload["results"]), payload
+        assert all(row["auto_apply"] is False for row in payload["results"]), payload
+
+
+def test_filelist_cache_invalidates_when_git_index_changes(tmp_path):
+    repo = tmp_path / "repo"
+    lessons = repo / "lessons"
+    _write_lesson(lessons / "core" / "first.md", "First lesson", "ops",
+                  "firsttoken body", evidence_level="E3")
+    subprocess.run(["git", "init", "-q", str(repo)], check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-C", str(repo), "add", "lessons/core/first.md"],
+        check=True, capture_output=True,
+    )
+    # A pre-existing untracked lesson: git add changes only .git/index, not any directory mtime.
+    _write_lesson(lessons / "core" / "second.md", "Second lesson", "ops",
+                  "secondtoken body", evidence_level="E3")
+
+    tracked_before = [p.name for p in engine._local_fts_fast_files(lessons)]
+    assert tracked_before == ["first.md"], tracked_before
+    dir_mtimes_before = {
+        str(d): os.stat(d).st_mtime_ns
+        for d in (lessons, lessons / "core")
+    }
+    index_path = repo / ".git" / "index"
+    index_before = os.stat(index_path).st_mtime_ns
+
+    subprocess.run(
+        ["git", "-C", str(repo), "add", "lessons/core/second.md"],
+        check=True, capture_output=True,
+    )
+    if os.stat(index_path).st_mtime_ns == index_before:
+        # Filesystems with coarse timestamp resolution can land git add in the same tick.
+        os.utime(index_path, ns=(os.stat(index_path).st_atime_ns, index_before + 1_000_000))
+
+    dir_mtimes_after = {
+        str(d): os.stat(d).st_mtime_ns
+        for d in (lessons, lessons / "core")
+    }
+    assert dir_mtimes_after == dir_mtimes_before
+
+    tracked_after = {p.name for p in engine._local_fts_fast_files(lessons)}
+    assert tracked_after == {"first.md", "second.md"}, tracked_after
+
+
+def test_tree_signature_follows_worktree_gitdir_pointer(tmp_path):
+    repo = tmp_path / "repo"
+    lessons = repo / "lessons"
+    _write_lesson(lessons / "core" / "first.md", "First lesson", "ops",
+                  "firsttoken body", evidence_level="E3")
+    subprocess.run(["git", "init", "-q", str(repo)], check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-C", str(repo), "add", "lessons/core/first.md"],
+        check=True, capture_output=True,
+    )
+    linked = tmp_path / "linked"
+    linked.mkdir()
+    (linked / ".git").write_text("gitdir: ../repo/.git\n", encoding="utf-8")
+    linked_lessons = linked / "lessons"
+    linked_lessons.mkdir()
+
+    signature = engine._local_fts_tree_signature(linked_lessons)
+    marker, index_path, index_mtime_ns = signature[-1]
+    assert marker == "__git_index__"
+    assert Path(index_path).resolve() == (repo / ".git" / "index").resolve()
+    assert index_mtime_ns is not None
