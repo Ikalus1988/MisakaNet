@@ -6,7 +6,7 @@
 "exists to prevent — write the lesson generically instead."
 ],
 "generated_from": "data/lessons.json + lessons/**/*.md",
-"corpus_rows": 1338,
+"corpus_rows": 1339,
 "corpus": [
 "a+b+c",
 "a-",
@@ -14651,6 +14651,7 @@
 "intake-6772",
 "intake-6829",
 "intake-6831",
+"intake-6852",
 "intake-issue-1196",
 "intake-issue-1298",
 "intake-issue-1305",
@@ -15269,6 +15270,7 @@
 "jina_success",
 "jina_success_rate",
 "jinja",
+"jira",
 "jitter",
 "jitter.",
 "jlr",
@@ -25329,6 +25331,7 @@
 "rewrote",
 "rf",
 "rfc",
+"rfq",
 "rg",
 "rgb",
 "rgba",
