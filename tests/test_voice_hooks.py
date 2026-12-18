@@ -9,6 +9,7 @@ Tests:
 
 import json
 import os
+import re
 import stat
 import subprocess
 from pathlib import Path
@@ -79,6 +80,32 @@ class TestHookScript:
             assert "MISAKANET_VOICE_DRY_RUN" in content
             assert "MISAKANET_VOICE" in content
 
+    def test_windows_hook_does_not_echo_untrusted_input_into_cmd(self):
+        """The batch hook must never interpolate tool output into a cmd.exe line."""
+        content = HOOK_SCRIPT_BAT.read_text(encoding="utf-8", errors="ignore")
+        assert not re.search(r"echo\s+!INPUT!", content, re.IGNORECASE), (
+            "misakanet_voice_hook.bat still pipes echo !INPUT! through cmd.exe; "
+            "MCP tool output can contain & | > < % ! ^ and execute arbitrary commands"
+        )
+        assert not re.search(r"echo\s+%INPUT%", content, re.IGNORECASE), (
+            "misakanet_voice_hook.bat still pipes echo %INPUT% through cmd.exe"
+        )
+        assert "!INPUT!" not in content, "untrusted INPUT is still expanded by cmd.exe"
+
+    def test_powershell_invocations_skip_profile_and_interactivity(self):
+        """PowerShell cold starts must not load user profiles (#2998)."""
+        source = Path(__file__).read_text(encoding="utf-8")
+        calls = re.findall(r'\[\s*"powershell".*?\]', source, re.DOTALL)
+        assert len(calls) >= 3, f"expected 3 PowerShell invocations, found {len(calls)}"
+        for call in calls:
+            assert "-NoProfile" in call, f"PowerShell call missing -NoProfile: {call}"
+            assert "-NonInteractive" in call, (
+                f"PowerShell call missing -NonInteractive: {call}"
+            )
+            assert "-ExecutionPolicy" in call and "Bypass" in call, (
+                f"PowerShell call missing ExecutionPolicy Bypass: {call}"
+            )
+
     def test_bash_dry_run_maps_valid_voices_and_ignores_bad_input(self):
         # Run the hook *through* the shell, never as an executable of its own: on Windows a `.sh`
         # handed straight to CreateProcess is not a runnable format — `OSError: [WinError 193] %1
@@ -148,7 +175,10 @@ class TestWindowsVoiceHookExecution:
         if os.name == "nt":
             for voice in ["connect-success", "pair-success", "lesson-found", "failure-warning"]:
                 res = subprocess.run(
-                    ["powershell", "-File", str(HOOK_SCRIPT_PS1)],
+                    [
+                        "powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                        "-File", str(HOOK_SCRIPT_PS1),
+                    ],
                     input=json.dumps({"voice": voice}),
                     text=True,
                     encoding="utf-8", errors="replace",
@@ -162,7 +192,10 @@ class TestWindowsVoiceHookExecution:
     def test_ps1_invalid_voice_graceful(self):
         if os.name == "nt":
             res = subprocess.run(
-                ["powershell", "-File", str(HOOK_SCRIPT_PS1)],
+                [
+                    "powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                    "-File", str(HOOK_SCRIPT_PS1),
+                ],
                 input=json.dumps({"voice": "unknown-voice-type"}),
                 text=True,
                 encoding="utf-8", errors="replace",
@@ -174,7 +207,10 @@ class TestWindowsVoiceHookExecution:
     def test_ps1_missing_voice_graceful(self):
         if os.name == "nt":
             res = subprocess.run(
-                ["powershell", "-File", str(HOOK_SCRIPT_PS1)],
+                [
+                    "powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                    "-File", str(HOOK_SCRIPT_PS1),
+                ],
                 input=json.dumps({"other": "field"}),
                 text=True,
                 encoding="utf-8", errors="replace",
@@ -224,6 +260,54 @@ class TestWindowsVoiceHookExecution:
                 timeout=VOICE_HOOK_TIMEOUT,
             )
             assert res.returncode == 0, f"BAT failed on missing voice: {res.stderr}"
+
+    def test_bat_valid_payload_special_chars_are_inert(self, tmp_path):
+        """Valid voices with cmd metacharacters in other fields stay inert."""
+        if os.name == "nt":
+            marker = tmp_path / "pwned.txt"
+            payload = {
+                "voice": "connect-success",
+                "title": "bad & echo PWNED > pwned.txt | calc %TEMP% !PATH! ^ <> %",
+            }
+            res = subprocess.run(
+                [str(HOOK_SCRIPT_BAT)],
+                input=json.dumps(payload),
+                text=True,
+                encoding="utf-8", errors="replace",
+                capture_output=True,
+                shell=True,
+                cwd=tmp_path,
+                timeout=VOICE_HOOK_TIMEOUT,
+                env={**os.environ, "MISAKANET_VOICE_DRY_RUN": "1"},
+            )
+            assert res.returncode == 0, f"BAT failed on special-char title: {res.stderr}"
+            assert res.stdout.strip() == "connect-success"
+            assert not marker.exists(), "cmd.exe executed injected shell metacharacters"
+
+    def test_bat_malicious_voice_is_rejected_without_command_execution(self, tmp_path):
+        if os.name == "nt":
+            marker = tmp_path / "pwned.txt"
+            payloads = [
+                {"voice": "connect-success & echo PWNED > pwned.txt | calc"},
+                {"voice": f"connect-success & echo PWNED > {marker}"},
+            ]
+            for payload in payloads:
+                res = subprocess.run(
+                    [str(HOOK_SCRIPT_BAT)],
+                    input=json.dumps(payload),
+                    text=True,
+                    encoding="utf-8", errors="replace",
+                    capture_output=True,
+                    shell=True,
+                    cwd=tmp_path,
+                    timeout=VOICE_HOOK_TIMEOUT,
+                    env={**os.environ, "MISAKANET_VOICE_DRY_RUN": "1"},
+                )
+                assert res.returncode == 0, f"BAT failed on malicious voice: {res.stderr}"
+                assert res.stdout.strip() == "", (
+                    f"malicious voice was not rejected: {res.stdout!r}"
+                )
+                assert not marker.exists(), "cmd.exe executed injected shell metacharacters"
 
 
 class TestDocumentation:
