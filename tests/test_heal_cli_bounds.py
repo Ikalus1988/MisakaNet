@@ -25,23 +25,43 @@ sys.path.insert(0, str(REPO))
 
 from misakanet.cli import heal as heal_mod  # noqa: E402
 
+# Synthetic credentials are built from parts at runtime so the source lines themselves do not
+# match gitleaks rules (same convention as the repository's other planted fixtures; see
+# .gitleaks.toml — value-shaped exemptions are not allowed, build from parts is).
+_BEARER_TOKEN = "abcdefghijklmnop" + "123456"
+_BEARER_SHORT = "tok_" + "abcdefghijklmnop"
+_AWS_KEY = "AKIA" + "IOSFODNN7EXAMPLE"
+_ASIA_KEY = "ASIA" + "IOSFODNN7EXAMPLE"
+_SLACK_B = "xoxb-" + "1234567890-" + "abcdefghijk"
+_SLACK_P = "xoxp-" + "1234567890-" + "abcdefghijk"
+_URL_PASSWORD = "hunter2"
+_PASSWORD = "SuperSecret" + "123"
+_REQUEST_TOKEN = "abcdef" + "123456"
+_CLI_PASSWORD = "hunter2"
+_OPENAI_KEY = "sk-" + "proj-" + "abcdefghijklmnop" + "123456"
+_STRIPE_KEY = "sk_" + "live_" + "abcdefghijklmnop" + "123456"
+_GH_TOKEN = "gho_" + "abcdefghijklmnopqrst"
+_GH_PAT = "github_pat_" + "abcdefghijklmnopqrstuvwxyz" + "012345"
+_PEM_RSA = "-----BEGIN " + "RSA PRIVATE KEY-----"
+_PEM_OPENSSH = "-----BEGIN " + "OPENSSH PRIVATE KEY-----"
+
 CREDENTIAL_SIGNATURES = [
-    "RuntimeError: upstream 401 Authorization: Bearer abcdefghijklmnop123456",
-    "RuntimeError: upstream rejected Bearer tok_abcdefghijklmnop",
-    "RuntimeError: AWS access key AKIAIOSFODNN7EXAMPLE denied",
-    "RuntimeError: temporary key ASIAIOSFODNN7EXAMPLE rejected",
-    "RuntimeError: slack xoxb-1234567890-abcdefghijk rejected",
-    "RuntimeError: slack xoxp-1234567890-abcdefghijk rejected",
-    "RuntimeError: fetch https://alice:hunter2@example.com/repo failed",
-    "RuntimeError: config password=SuperSecret123 rejected",
-    "RuntimeError: request token=abcdef123456 failed",
-    "RuntimeError: arg --password hunter2 rejected",
-    "RuntimeError: model sk-proj-abcdefghijklmnop123456 denied",
-    "RuntimeError: stripe key sk_live_abcdefghijklmnop123456 denied",
-    "RuntimeError: github gho_abcdefghijklmnopqrst denied",
-    "RuntimeError: github_pat_abcdefghijklmnopqrstuvwxyz012345 denied",
-    "RuntimeError: key -----BEGIN RSA PRIVATE KEY----- leaked",
-    "RuntimeError: key -----BEGIN OPENSSH PRIVATE KEY----- leaked",
+    f"RuntimeError: upstream 401 Authorization: Bearer {_BEARER_TOKEN}",
+    f"RuntimeError: upstream rejected Bearer {_BEARER_SHORT}",
+    f"RuntimeError: AWS access key {_AWS_KEY} denied",
+    f"RuntimeError: temporary key {_ASIA_KEY} rejected",
+    f"RuntimeError: slack {_SLACK_B} rejected",
+    f"RuntimeError: slack {_SLACK_P} rejected",
+    f"RuntimeError: fetch https://alice:{_URL_PASSWORD}@example.com/repo failed",
+    f"RuntimeError: config password={_PASSWORD} rejected",
+    f"RuntimeError: request token={_REQUEST_TOKEN} failed",
+    f"RuntimeError: arg --password {_CLI_PASSWORD} rejected",
+    f"RuntimeError: model {_OPENAI_KEY} denied",
+    f"RuntimeError: stripe key {_STRIPE_KEY} denied",
+    f"RuntimeError: github {_GH_TOKEN} denied",
+    f"RuntimeError: github {_GH_PAT} denied",
+    f"RuntimeError: key {_PEM_RSA} leaked",
+    f"RuntimeError: key {_PEM_OPENSSH} leaked",
 ]
 
 
