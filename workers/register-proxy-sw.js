@@ -9558,6 +9558,17 @@ function buildReputationLeaderboard(source, period = "all-time", now = Date.now(
   return rows.slice(0, REPUTATION_MAX_ENTRIES).map((row, index) => ({ ...row, rank: index + 1 }));
 }
 
+// The ladder was measured live on 2026-12-18 at 1.8 s per request with `cache-control: no-store`:
+// every hit re-ran the contributions aggregate, the indexed lesson-author join and the author count
+// against D1. It is a public rolling board, so a shared edge + durable entry turns repeat/crawler
+// traffic into one computation per TTL. Five minutes keeps the board current while cutting the
+// 1,364 /api/leaderboard/ladder 504s in the 2026-12-11..18 window on the same path as the other
+// README/API surfaces. Keys include both the effective window and requested node: the `me` row and
+// the window cut differ per caller request, so sharing one entry would leak a wrong row/rank.
+const LADDER_TTL_SECONDS = 300;
+const LADDER_CACHE_CONTROL =
+  "public, max-age=60, s-maxage=300, stale-while-revalidate=86400";
+
 /**
  * GET /api/leaderboard/ladder — the sidebar's contribution ladder.
  *
@@ -9576,7 +9587,7 @@ function buildReputationLeaderboard(source, period = "all-time", now = Date.now(
  * token never leaves the agent, so this endpoint has nothing to authenticate: it ranks pseudonyms
  * and returns the caller's requested `node` row if it exists.
  */
-async function handleContributionLadder(request, env) {
+async function handleContributionLadder(request, env, ctx = null) {
   const url = new URL(request.url);
   const requested = String(url.searchParams.get("window") || "week");
   const windowName = Object.prototype.hasOwnProperty.call({ week: 1, month: 1, all: 1 }, requested)
@@ -9591,95 +9602,137 @@ async function handleContributionLadder(request, env) {
   const d1 = opsD1(env);
   if (!d1) return jsonResponse({ error: "D1 not configured" }, 503);
 
-  let rows = [];
+  // Canonical cache identity: effective window (unknown names already fell back to week) plus the
+  // exact requested node. Extra query params and order variants cannot mint fresh entries.
+  const nodeKey = encodeURIComponent(node || "");
+  const ladderCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
+  const ladderCacheKey = new Request(
+    `${url.origin}/api/leaderboard/ladder?window=${encodeURIComponent(windowName)}&node=${nodeKey}`,
+    { method: "GET" },
+  );
+  if (ladderCache) {
+    try {
+      const hit = await ladderCache.match(ladderCacheKey);
+      if (hit) return hit;
+    } catch (error) {
+      console.error("[ladder] cache match failed", error && error.message);
+    }
+  }
+
+  let payload;
   try {
-    await ensureContributionsTable(d1);
-    const sql = since
-      ? "SELECT node_id, kind, login, COUNT(*) AS n, MAX(created_at) AS last FROM contributions WHERE created_at >= ?1 GROUP BY node_id, kind, login"
-      : "SELECT node_id, kind, login, COUNT(*) AS n, MAX(created_at) AS last FROM contributions GROUP BY node_id, kind, login";
-    const stmt = d1.prepare(sql);
-    const result = sinceSql ? await stmt.bind(sinceSql).all() : await stmt.all();
-    rows = (result && result.results) || [];
+    payload = await getWithCache(
+      env,
+      `insights:leaderboard-ladder:v1:${windowName}:${nodeKey}`,
+      async () => {
+        let rows = [];
+        try {
+          await ensureContributionsTable(d1);
+          const sql = since
+            ? "SELECT node_id, kind, login, COUNT(*) AS n, MAX(created_at) AS last FROM contributions WHERE created_at >= ?1 GROUP BY node_id, kind, login"
+            : "SELECT node_id, kind, login, COUNT(*) AS n, MAX(created_at) AS last FROM contributions GROUP BY node_id, kind, login";
+          const stmt = d1.prepare(sql);
+          const result = sinceSql ? await stmt.bind(sinceSql).all() : await stmt.all();
+          rows = (result && result.results) || [];
+        } catch (error) {
+          // The D1 message names tables and SQL; it goes to Workers Logs, not to the caller — the rule
+          // this file states at `errorResponse` applies to every handler, including this one (CodeQL
+          // js/stack-trace-exposure #258, 2026-09-12). Throwing keeps an error out of both caches.
+          logInternal("contribution ladder read", error);
+          throw error;
+        }
+
+        // Retrievals of lessons whose author is known: `used` is the "someone else fetched your lesson"
+        // signal the score weights at 0.2. A read that fails here leaves `used` at 0 rather than failing
+        // the board — and `coverage.used_source` says which of the two states the caller is seeing.
+        let usedByNode = new Map();
+        let usedSource = "unavailable";
+        // `null` until the count is actually read. A hardcoded 0 here was the same false zero the join had:
+        // the board claimed no lesson had a recorded author while 424 of them did (2026-11-14).
+        let lessonAuthorCount = null;
+        try {
+          await ensureLessonAuthorsTable(d1);
+          // See `ladderUsedSql`: one indexed join driven from the small table, not an OR across three
+          // columns and not one full scan of `search_signals` per branch (2026-11-23, re-measured 2026-11-25).
+          const usedSql = ladderUsedSql(Boolean(sinceSql));
+          const usedStmt = d1.prepare(usedSql);
+          const usedResult = sinceSql ? await usedStmt.bind(sinceSql).all() : await usedStmt.all();
+          for (const row of (usedResult && usedResult.results) || []) {
+            const id = String(row.node_id || "");
+            if (!id) continue;
+            usedByNode.set(id, Number(row.n) || 0);
+          }
+          const countResult = await d1.prepare("SELECT COUNT(*) AS n FROM lesson_authors").all();
+          lessonAuthorCount = Number(countResult && countResult.results && countResult.results[0] && countResult.results[0].n) || 0;
+          usedSource = "lesson_authors + search_signals";
+        } catch (error) {
+          logInternal("ladder used-read", error);
+        }
+
+        const byNode = new Map();
+        for (const row of rows) {
+          const id = String(row.node_id || "");
+          if (!id || isAutomationLogin(id) || /^misakanet[-_]/i.test(id)) continue;
+          const entry = byNode.get(id) || {
+            node: id, login: "", name: id, lessons: 0, questions: 0, used: 0, self: 0, solved: 0,
+            lastActive: "",
+          };
+          // A handle is an identity only on a row the author sweep wrote, and those carry `gh:<login>` as
+          // the node id. A login sitting on a pseudonym row came from a caller's own `contributor` field,
+          // which is documented as "GitHub username, agent name, or email"; badging it `GH` claims a
+          // verification nobody performed. The board showed `Misaka38084` as `claude-code` — an agent type
+          // rendered as a GitHub account — so the read side refuses the pairing as well as the write side
+          // (2026-11-14).
+          if (!entry.login && row.login && /^gh:/i.test(id)) {
+            entry.login = String(row.login);
+            entry.name = entry.login;
+          }
+          entry.used = usedByNode.get(id) || 0;
+          const n = Number(row.n) || 0;
+          if (row.kind === "lesson") entry.lessons += n;
+          else if (row.kind === "question" || row.kind === "intake") entry.questions += n;
+          if (String(row.last || "") > entry.lastActive) entry.lastActive = String(row.last || "");
+          byNode.set(id, entry);
+        }
+
+        const board = rankRows([...byNode.values()], { days, top: 10, node: node || null, since });
+        const publicRow = (row) => ({
+          rank: row.rank, node: row.node, login: row.login || "", identity: row.identity, name: row.name,
+          score: row.score, hits: row.hits, used: row.used, self: row.self,
+          lessons: row.lessons, questions: row.questions, solved: row.solved,
+        });
+        return {
+          window: windowName,
+          days,
+          since,
+          total: board.total,
+          top: board.top.map(publicRow),
+          me: board.me ? publicRow(board.me) : null,
+          coverage: {
+            used_source: usedSource,
+            lesson_authors: lessonAuthorCount,
+            note: "'lessons' counts submissions; 'used' counts retrievals of lessons whose author is known from a merged lesson PR. A lesson with no recorded author contributes submissions but no retrievals.",
+          },
+        };
+      },
+      { maxAgeMs: LADDER_TTL_SECONDS * 1000 },
+    );
   } catch (error) {
-    // The D1 message names tables and SQL; it goes to Workers Logs, not to the caller — the rule
-    // this file states at `errorResponse` applies to every handler, including this one (CodeQL
-    // js/stack-trace-exposure #258, 2026-09-12).
-    logInternal("contribution ladder read", error);
     return jsonResponse({ error: "ladder unavailable", code: "storage_unavailable" }, 503);
   }
 
-  // Retrievals of lessons whose author is known: `used` is the "someone else fetched your lesson"
-  // signal the score weights at 0.2. A read that fails here leaves `used` at 0 rather than failing
-  // the board — and `coverage.used_source` says which of the two states the caller is seeing.
-  let usedByNode = new Map();
-  let usedSource = "unavailable";
-  // `null` until the count is actually read. A hardcoded 0 here was the same false zero the join had:
-  // the board claimed no lesson had a recorded author while 424 of them did (2026-11-14).
-  let lessonAuthorCount = null;
-  try {
-    await ensureLessonAuthorsTable(d1);
-    // See `ladderUsedSql`: one indexed join driven from the small table, not an OR across three
-    // columns and not one full scan of `search_signals` per branch (2026-11-23, re-measured 2026-11-25).
-    const usedSql = ladderUsedSql(Boolean(sinceSql));
-    const usedStmt = d1.prepare(usedSql);
-    const usedResult = sinceSql ? await usedStmt.bind(sinceSql).all() : await usedStmt.all();
-    for (const row of (usedResult && usedResult.results) || []) {
-      const id = String(row.node_id || "");
-      if (!id) continue;
-      usedByNode.set(id, Number(row.n) || 0);
+  const response = jsonResponse(payload, 200, { "Cache-Control": LADDER_CACHE_CONTROL });
+  if (ladderCache) {
+    try {
+      const putting = ladderCache.put(ladderCacheKey, response.clone()).catch((error) =>
+        console.error("[ladder] cache put failed", error && error.message));
+      if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(putting);
+      else await putting;
+    } catch (error) {
+      console.error("[ladder] cache put failed", error && error.message);
     }
-    const countResult = await d1.prepare("SELECT COUNT(*) AS n FROM lesson_authors").all();
-    lessonAuthorCount = Number(countResult && countResult.results && countResult.results[0] && countResult.results[0].n) || 0;
-    usedSource = "lesson_authors + search_signals";
-  } catch (error) {
-    logInternal("ladder used-read", error);
   }
-
-  const byNode = new Map();
-  for (const row of rows) {
-    const id = String(row.node_id || "");
-    if (!id || isAutomationLogin(id) || /^misakanet[-_]/i.test(id)) continue;
-    const entry = byNode.get(id) || {
-      node: id, login: "", name: id, lessons: 0, questions: 0, used: 0, self: 0, solved: 0,
-      lastActive: "",
-    };
-    // A handle is an identity only on a row the author sweep wrote, and those carry `gh:<login>` as
-    // the node id. A login sitting on a pseudonym row came from a caller's own `contributor` field,
-    // which is documented as "GitHub username, agent name, or email"; badging it `GH` claims a
-    // verification nobody performed. The board showed `Misaka38084` as `claude-code` — an agent type
-    // rendered as a GitHub account — so the read side refuses the pairing as well as the write side
-    // (2026-11-14).
-    if (!entry.login && row.login && /^gh:/i.test(id)) {
-      entry.login = String(row.login);
-      entry.name = entry.login;
-    }
-    entry.used = usedByNode.get(id) || 0;
-    const n = Number(row.n) || 0;
-    if (row.kind === "lesson") entry.lessons += n;
-    else if (row.kind === "question" || row.kind === "intake") entry.questions += n;
-    if (String(row.last || "") > entry.lastActive) entry.lastActive = String(row.last || "");
-    byNode.set(id, entry);
-  }
-
-  const board = rankRows([...byNode.values()], { days, top: 10, node: node || null, since });
-  const publicRow = (row) => ({
-    rank: row.rank, node: row.node, login: row.login || "", identity: row.identity, name: row.name,
-    score: row.score, hits: row.hits, used: row.used, self: row.self,
-    lessons: row.lessons, questions: row.questions, solved: row.solved,
-  });
-  return jsonResponse({
-    window: windowName,
-    days,
-    since,
-    total: board.total,
-    top: board.top.map(publicRow),
-    me: board.me ? publicRow(board.me) : null,
-    coverage: {
-      used_source: usedSource,
-      lesson_authors: lessonAuthorCount,
-      note: "'lessons' counts submissions; 'used' counts retrievals of lessons whose author is known from a merged lesson PR. A lesson with no recorded author contributes submissions but no retrievals.",
-    },
-  });
+  return response;
 }
 
 async function handleReputationLeaderboard(request, env) {
@@ -14022,7 +14075,7 @@ export default {
     // Read-only by construction: rows are written by the MCP tools (a token-authenticated lesson
     // submission or intake), never over HTTP, so there is no public write surface here.
     if (request.method === "GET" && url.pathname === "/api/leaderboard/ladder") {
-      return handleContributionLadder(request, env);
+      return handleContributionLadder(request, env, ctx);
     }
 
     // GET /api/leaderboard/state — the contributor ranking this worker computes on its own cron.
