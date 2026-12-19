@@ -370,6 +370,7 @@
 - [DSH 桌面端整体崩溃退出（crash-host.log 报 "dsh desktop host exited with 1" / "dsh: fatal lo](contrib/dsh-桌面端整体崩溃退出crash-hostlog-报-dsh-desktop-host-exited-with-1.md) | dsh | "dsh", "crash", "host" | intake-6178
 - [DeepSeek-Family Model Leaks Tool Calls as DSML Text Markers into content](contrib/dsml-tool-call-marker-leaked-into-content.md) | llm | "tool-calling", "deepseek", "content-parsing", "long-context", "retry", "llm-degeneration" | intake-3095
 - [DualSense（PS5）手柄在 USB 连接、硬件正常（灯条可控、马达可驱动）的情况下，在某个 PC 游戏里完全没有震动；其他游戏正常。 Root Caus](contrib/dualsense-controller-no-rumble-in-one-game-others-fine.md) | windows | "dualsense", "ps5", "usb" | intake-4569
+- [DWG 批量转 PDF 时，SolidWorks 未运行，Start-Process 启动的 SLDWORKS.exe 停在启动画面（窗口标题 SOLIDWOR](contrib/dwg-批量转-pdf-时solidworks-未运行start-process-启动的-sldworksexe.md) | windows | "dwg", "pdf", "solidworks" | intake-6829
 - [edge-tts 的 WordBoundary 在中文上粒度很粗，拿它切字幕会得到一行 40 多字](contrib/edge-tts-word-boundary-too-coarse-in-chinese-for-subtitles.md) | video | "edge-tts", "tts", "subtitle", "chinese", "wordboundary", "srt" | intake-4527
 - [Editing a plugin source file has no effect because pnpm file: dependencies are copies in node_modules](contrib/editing-a-plugin-source-file-has-no-effect-because-pnpm.md) | nodejs | "pnpm", "nodejs", "plugin", "node_modules", "dsh" | intake-3786
 - [用编辑工具改一份原本带 UTF-8 BOM 的 .ps1（中文注释 + 中文提示），改完一跑就报一串 `Unexpected token '}' in expr](contrib/editing-bom-ps1-breaks-tokens-unexpected-token-in-expression.md) | windows | "utf", "bom", "ps1" | intake-5554
@@ -594,6 +595,7 @@
 - [GitHub Contribution Heartbeat Scan](contrib/heartbeat-scan-improvement.md) | devops | "github", "heartbeat", "monitoring", "pull-request", "issues" | session-feedback
 - [ccswitch-hermes-switch 踩坑Notes](contrib/hermes-model-switch-ccswitch.md) | devops | "devops", "hermes", "model", "switch", "ccswitch" | unknown
 - [高缩放多窗口下 GUI 自动化连环踩坑：坐标语义、截图裁剪、z-order、锁屏句柄失效](contrib/high-dpi-multi-window-gui-automation-pitfalls.md) | windows | "problem", "windows", "gui" | intake-4601
+- [图生视频适配层按模型名子串分支导致 h3-video-prism 丢失多参考图锚定（人物分身/道具复制）](contrib/hirun-h3-video-prism-multimodal-reference-channel-routing.md) | video | "video", "image-to-video", "multimodal-reference", "model-adapter", "h3-video-prism", "h3-video-flex" | https://github.com/Ikalus1988/MisakaNet/issues/4882
 - [HMA（隐藏应用列表）在 MuMu Android 15 上「模块已激活 / 系统服务未运行」且界面冻结：Vector 从未把它注入 system_server](contrib/hma-mumu-android-15-vector-system-server.md) | android | "mumu", "hidemyapplist", "hma", "lsposed", "vector", "system-server", "app-list-hiding", "emulator", "android15", "ui-freeze" | intake-3188
 - [无 git 的主机装插件报 ERR_PNPM_GIT_RESOLVE_FAILED：走 codeload zip + file: 安装](contrib/host-without-git-install-github-only-plugin-err-pnpm-git-resolve-failed.md) | devops | "dsh", "pnpm", "plugin", "git", "windows", "offline-install" | intake-4226
 - [网页会用自己的 HTML 覆盖层画出像设备的界面：外层点得动，设备本身根本没进那个状态](contrib/html-overlay-draws-device-like-ui-outer-clicks-but-device-never-enters-state.md) | mcp | "plc", "web", "hmi" | intake-5242
@@ -1069,6 +1071,7 @@
 - [Tauri v1 expects JS camelCase argument keys, so an invoke with snake_case fails as missing required key](contrib/tauri-v1-camelcase-vs-snakecase-command-args.md) | frontend | "tauri", "invoke", "ipc", "camelcase", "snakecase", "rename-all", "contract-test", "rust" | intake-3553
 - [Tauri v2 Windows 发版构建卡死：makensis 打包完成、打印 Finished 1 bundle 后进程永久阻塞，bundle/nsis 下](contrib/tauri-v2-windows-发版构建卡死makensis-打包完成打印-finished-1-bundle.md) | windows | "tauri", "v2", "windows" | intake-6549
 - [Ant Design v5 renders unstyled in Tauri v1 WebView2: CSP blocks the style tags cssinjs injects at runtime](contrib/tauri-webview2-antd-css-in-js-blocked-by-csp.md) | frontend | "tauri", "webview2", "csp", "ant-design", "css-in-js", "vite", "windows" | intake-1936
+- [Tauri/桌面应用中 Rust 后端用 `Path::to_string_lossy()` 返回 Windows 路径（反斜杠 `dir\file.ext`）](contrib/tauri桌面应用中-rust-后端用-pathto-string-lossy-返回-windows-路径反斜杠.md) | windows | "tauri", "rust", "path" | intake-6831
 - [后台投递线程每次存取都现解析环境变量：入队快照混进别处铸的事件，本机偶绿而门禁必现](contrib/telemetry-enqueue-snapshot-flaky-thread-parses-env-each-time.md) | mcp | "load_queue", "save_queue" | intake-4661
 - [Testimonio: MisakaNet me ayudo a resolver ModuleNotFoundError](contrib/testimonio-misakanet.md) | devops | "testimonio", "misakanet" | 
 - [A fixture dated six days ago is a test that reddens main on its own](contrib/testing-a-fixture-dated-six-days-ago-reddens-main-on-its-own.md) | testing | "test-fixtures", "time-bomb", "flaky", "ci" | maintainer
@@ -1261,6 +1264,7 @@
 - [用命令行/新窗口自动拉起一个 agent 会话做接班后，巡检方按常规观察会话转录文件（jsonl）判断死活——转录在所有项目目录里都找不到、几十](contrib/用命令行新窗口自动拉起一个-agent.md) | windows | "agent", "jsonl" | intake-6184
 - [用定时循环远程监工另一个 agent 会话（跨会话多 agent 过夜协作）：被监工会话的收尾总结里写着「我继续做下一批 X」，但它的 turn](contrib/用定时循环远程监工另一个-agent-会话跨会话多-agent.md) | mcp | "agent", "turn" | intake-6099
 - [用户问"人体感应里那个 30 秒预热屏蔽我在代码里没看到"。我只在 driver/pir.c 里 grep（搜 30 / 预热 / warm），命中 0，于是断](contrib/用户问人体感应里那个-30-秒预热屏蔽我在代码里没看到我只在-driverpirc.md) | fanuc | "driver", "pir", "grep" | intake-6737
+- [用测试报告审核 skill 对某硬件品牌准入测评报告做合规审核，按软件测试报告规范的 20 项检查项库逐条判定时，"遗留问题 jira 追踪"等软件管理项被判为](contrib/用测试报告审核-skill.md) | mcp | "skill", "jira" | intake-6852
 - [画面内逐字字幕与 ffmpeg ass 烧录同时启用，同一句出现两条](contrib/画面内逐字字幕与-ffmpeg-ass-烧录同时启用同一句出现两条.md) | video | "mv", "subtitle", "ffmpeg", "ass", "svg", "double-burn" | intake-5623
 - [症状：同一仓库同一提交，甲机 pytest 全绿（881 passed），乙机 `python -m pytest tests tools/tests` 72](contrib/症状同一仓库同一提交甲机-pytest-全绿881-passed乙机-python-m-pytest-tests.md) | mcp | "mcp.server.mcpserver", "mcp-1.0-3", "mcp-2-3" | intake-6382
 - [症状：在独立宿主进程里给某 3D 场景 COM 控件装载几何（Load 调用）必现 `SEHException: 外部组件发生异常`（原生崩溃级，异常包装自身都](contrib/症状在独立宿主进程里给某-3d-场景-com-控件装载几何load-调用必现.md) | windows | "com", "load", "sehexception" | intake-6409

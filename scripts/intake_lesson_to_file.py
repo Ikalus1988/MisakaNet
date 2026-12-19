@@ -40,10 +40,16 @@ import json
 import os
 import re
 import sys
+import tempfile
 import unicodedata
 import urllib.error
 import urllib.request
 from pathlib import Path
+
+try:  # `python3 scripts/x.py` puts scripts/ first on sys.path …
+    from console_utf8 import force_utf8_streams
+except ImportError:  # … `import scripts.x` puts the repo root there instead.
+    from scripts.console_utf8 import force_utf8_streams  # type: ignore[no-redef]
 
 REPO = Path(__file__).resolve().parents[1]
 LESSONS_DIR = REPO / "lessons" / "contrib"
@@ -256,8 +262,13 @@ def yq(value: str) -> str:
     `verify: "E:\\Deepseek\\..."` made YAML read `\\D` as an unknown escape, so the whole frontmatter
     became unparseable — the file still looked fine in an editor while the gate reported every field
     missing. Escaping both characters is the fix.
+
+    NUL and the other ASCII control characters are stripped first: YAML rejects them in a scalar
+    (even escaped) and they can only come from a hostile or malformed issue body. Whitespace is then
+    collapsed to one space, and backslash/double-quote are escaped for the double-quoted form.
     """
-    text = re.sub(r"\s+", " ", str(value)).strip()
+    text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", str(value))
+    text = re.sub(r"\s+", " ", text).strip()
     return text.replace("\\", "\\\\").replace('"', '\\"')
 
 
@@ -609,27 +620,50 @@ def convert(issue: dict, canonical: set[str],
 
 
 def render(lesson: dict, created: str) -> str:
-    tags = "\n".join(f'  - "{tag}"' for tag in lesson["tags"])
+    tags = "\n".join(f'  - "{yq(tag)}"' for tag in lesson["tags"])
+    created_yaml = yq(created)
     return (
         "---\n"
         f'title: "{yq(lesson["title"])}"\n'
-        f'domain: "{lesson["domain"]}"\n'
+        f'domain: "{yq(lesson["domain"])}"\n'
         "tags:\n"
         f"{tags}\n"
         'status: "published"\n'
         'evidence_level: "E1"\n'
-        f'created: "{created}"\n'
-        f'updated: "{created}"\n'
+        f'created: "{created_yaml}"\n'
+        f'updated: "{created_yaml}"\n'
         f'source: "intake-{lesson["number"]}"\n'
         f'summary_plain: "{yq(lesson["summary_plain"])}"\n'
         f'trigger: "{yq(lesson["trigger"])}"\n'
         f'verify: "{yq(lesson["verify"])}"\n'
         "provenance:\n"
         f'  issue: "#{lesson["number"]}"\n'
-        f'  source: "MCP intake ({lesson["source"]}), lesson submission converted by the maintainer"\n'
+        f'  source: "MCP intake ({yq(lesson["source"])}), lesson submission converted by the maintainer"\n'
         "---\n\n"
         f'{lesson["content"]}'
     )
+
+
+def _atomic_write_text(path: Path, text: str) -> None:
+    """Write `text` to `path` via a same-directory temp file and `os.replace`.
+
+    Same directory keeps the rename on one filesystem (atomic); `newline="\n"` pins LF even on a
+    Windows host, because `Path.write_text` translates to `os.linesep` and the repository's
+    `test_tracked_text_files_are_lf` gate rejects CRLF. The temp file is hidden and removed on any
+    failure so a crashed run leaves no stray `.tmp` behind.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(text)
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
 
 
 # ── the corpus, for duplicates ──────────────────────────────────────────────
@@ -661,6 +695,7 @@ def fetch_issues(token: str, label: str = "lesson-submission", limit: int = 200)
 # ── CLI ─────────────────────────────────────────────────────────────────────
 
 def main(argv: list[str] | None = None) -> int:
+    force_utf8_streams()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--issues-json", type=Path,
                         help="a saved REST issue payload (the `lesson-submission` label)")
@@ -717,12 +752,13 @@ def main(argv: list[str] | None = None) -> int:
             stem = f"{stem}-{lesson['number']}"
             target = LESSONS_DIR / f"{stem}.md"
             notes.append("slug already existed → suffixed with the issue number")
+        if args.write and not target.resolve().is_relative_to(LESSONS_DIR.resolve()):
+            # A malicious/buggy slug (`../../escape`) must not escape the lessons directory. Refuse
+            # the file as a skip rather than write outside the corpus root.
+            skipped.append((issue["number"], [f"refusing to write outside {LESSONS_DIR}: {stem!r}"]))
+            continue
         if args.write:
-            # newline="\n": `Path.write_text` translates to `os.linesep` otherwise, so a
-            # conversion run on Windows commits CRLF lessons — measured 2026-11-20 on eight
-            # submissions, which the `test_tracked_text_files_are_lf` gate rejected for six of them.
-            # The gate is right: the cost lands on review, as a whole-file diff where the change is invisible.
-            target.write_text(render(lesson, created), encoding="utf-8", newline="\n")
+            _atomic_write_text(target, render(lesson, created))
         written[lesson["number"]] = stem
         if notes:
             print(f"{issue['number']:6d} {stem[:60]:60s} " + "; ".join(notes))
@@ -732,7 +768,7 @@ def main(argv: list[str] | None = None) -> int:
     for number, notes in skipped:
         print(f"  skip #{number}: {'; '.join(notes)}")
     if args.slugs:
-        args.slugs.write_text(json.dumps(written, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        _atomic_write_text(args.slugs, json.dumps(written, ensure_ascii=False, indent=2) + "\n")
         print(f"slug map: {args.slugs}")
     return 0
 

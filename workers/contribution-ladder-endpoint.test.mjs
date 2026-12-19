@@ -232,3 +232,169 @@ test('an unreadable author count is null, not zero', async () => {
   assert.equal(body.coverage.lesson_authors, null);
   assert.equal(body.coverage.used_source, "unavailable");
 });
+
+// ── shared cache (edge + durable) ────────────────────────────────────────────
+//
+// The ladder had no Cache-Control and no shared entry (measured live 2026-12-18: 1.8 s on every
+// request, 1,364 504s in the 2026-12-11..18 window). Its D1 reads are the same for every caller
+// within a window, but the caller's `me` row depends on `?node=`, so both the edge entry and the
+// durable key must separate window and node or one caller's row/window answers another's.
+
+function withFakeEdgeCache(run) {
+  const store = new Map();
+  const before = Object.getOwnPropertyDescriptor(globalThis, "caches");
+  globalThis.caches = {
+    default: {
+      async match(key) {
+        const hit = store.get(key.url);
+        return hit ? hit.clone() : undefined;
+      },
+      async put(key, response) {
+        store.set(key.url, response.clone());
+      },
+    },
+  };
+  return Promise.resolve().then(() => run(store)).finally(() => {
+    if (before) Object.defineProperty(globalThis, "caches", before);
+    else delete globalThis.caches;
+  });
+}
+
+function durableOps(rows) {
+  const store = new Map();
+  const state = { sql: [], failLadder: false };
+  const d1 = {
+    prepare(sql) {
+      const flat = String(sql).replace(/\s+/g, " ").trim();
+      const stmt = {
+        _bound: [],
+        bind(...args) { stmt._bound = args; return stmt; },
+        async all() {
+          if (state.failLadder && /FROM contributions/.test(flat)) {
+            throw new Error("D1_ERROR: unavailable");
+          }
+          state.sql.push(flat);
+          if (/FROM kv_store/.test(flat)) {
+            const value = store.get(String(stmt._bound[0]));
+            return { results: value === undefined ? [] : [{ value }] };
+          }
+          if (/FROM contributions/.test(flat)) return { results: rows };
+          if (/COUNT\(\*\) AS n FROM lesson_authors/.test(flat)) return { results: [{ n: 0 }] };
+          if (/FROM lesson_authors|CROSS JOIN search_signals/.test(flat)) return { results: [] };
+          return { results: [] };
+        },
+        async run() {
+          if (/INSERT INTO kv_store/.test(flat)) {
+            store.set(String(stmt._bound[0]), String(stmt._bound[1]));
+          }
+          return { success: true };
+        },
+      };
+      return stmt;
+    },
+  };
+  return { d1, state, store };
+}
+
+test("the ladder answers with a public cache header and a repeat hits the edge cache", async () => {
+  await withFakeEdgeCache(async () => {
+    const { env, ops } = envWith([
+      { node_id: "MisakaA", kind: "lesson", n: 2, last: recent(1) },
+    ]);
+    const req = () => new Request("https://misakanet.org/api/leaderboard/ladder?window=week");
+    const first = await worker.fetch(req(), env);
+    assert.equal(first.status, 200);
+    const cc = first.headers.get("cache-control") || "";
+    assert.match(cc, /\bpublic\b/);
+    assert.match(cc, /s-maxage=300/);
+    const afterFirst = ops._statements.length;
+    assert.ok(afterFirst > 0, "the first request has to reach D1");
+    const second = await worker.fetch(req(), env);
+    assert.equal(second.status, 200);
+    assert.equal(ops._statements.length, afterFirst, "the edge hit still queried D1");
+    assert.deepEqual(await second.json(), await first.json());
+  });
+});
+
+test("the edge ladder cache separates windows and requested nodes", async () => {
+  await withFakeEdgeCache(async (store) => {
+    const { env, ops } = envWith([
+      { node_id: "MisakaA", kind: "lesson", n: 2, last: recent(1) },
+      { node_id: "MisakaB", kind: "question", n: 1, last: recent(1) },
+    ]);
+    const get = (query) => worker.fetch(
+      new Request(`https://misakanet.org/api/leaderboard/ladder${query}`), env);
+
+    const a = await get("?window=week&node=MisakaA");
+    assert.equal((await a.json()).me.node, "MisakaA");
+    const afterA = ops._statements.length;
+
+    const b = await get("?window=week&node=MisakaB");
+    assert.ok(ops._statements.length > afterA, "node B was answered from node A's edge entry");
+    assert.equal((await b.json()).me.node, "MisakaB");
+    const afterB = ops._statements.length;
+
+    const month = await get("?window=month&node=MisakaA");
+    assert.ok(ops._statements.length > afterB, "month was answered from the week edge entry");
+    const monthBody = await month.json();
+    assert.equal(monthBody.window, "month");
+    assert.equal(monthBody.me.node, "MisakaA");
+    const afterMonth = ops._statements.length;
+
+    const again = await get("?window=week&node=MisakaA");
+    assert.equal(ops._statements.length, afterMonth, "a repeat window/node missed the edge cache");
+    assert.equal((await again.json()).me.node, "MisakaA");
+    assert.equal(store.size, 3, "each window/node pair should have its own edge key");
+  });
+});
+
+test("the durable ladder cache avoids recomputation and is keyed by window and node", async () => {
+  const rows = [
+    { node_id: "MisakaA", kind: "lesson", n: 2, last: recent(1) },
+    { node_id: "MisakaB", kind: "question", n: 1, last: recent(1) },
+  ];
+  const { d1, state } = durableOps(rows);
+  const env = { MISAKANET_D1: d1, MISAKANET_OPS_D1: d1 };
+  const ladderSql = () => state.sql.filter((sql) =>
+    /FROM contributions|FROM lesson_authors|CROSS JOIN search_signals/.test(sql)).length;
+  const get = (query) => worker.fetch(
+    new Request(`https://misakanet.org/api/leaderboard/ladder${query}`), env);
+
+  const first = await get("?window=week&node=MisakaA");
+  assert.equal(first.status, 200);
+  const firstBody = await first.json();
+  assert.equal(firstBody.me.node, "MisakaA");
+  const afterFirst = ladderSql();
+  assert.ok(afterFirst > 0, "the first request has to reach the ladder queries");
+
+  const second = await get("?window=week&node=MisakaA");
+  assert.equal(second.status, 200);
+  assert.equal(ladderSql(), afterFirst, "the durable hit still ran ladder SQL");
+  assert.deepEqual(await second.json(), firstBody);
+
+  const b = await get("?window=week&node=MisakaB");
+  assert.equal((await b.json()).me.node, "MisakaB");
+  assert.ok(ladderSql() > afterFirst, "node B was answered from node A's durable entry");
+  const afterB = ladderSql();
+
+  const month = await get("?window=month&node=MisakaA");
+  assert.equal((await month.json()).window, "month");
+  assert.ok(ladderSql() > afterB, "month was answered from the week durable entry");
+});
+
+test("a failed ladder read is not cached", async () => {
+  const { d1, state, store } = durableOps([]);
+  state.failLadder = true;
+  const env = { MISAKANET_D1: d1, MISAKANET_OPS_D1: d1 };
+  const req = () => new Request("https://misakanet.org/api/leaderboard/ladder?window=week");
+
+  const first = await worker.fetch(req(), env);
+  assert.equal(first.status, 503);
+  assert.equal((await first.json()).code, "storage_unavailable");
+  assert.ok(![...store.keys()].some((key) => key.includes("leaderboard-ladder")),
+    "the failure was written to the durable cache");
+
+  state.failLadder = false;
+  const second = await worker.fetch(req(), env);
+  assert.equal(second.status, 200);
+});

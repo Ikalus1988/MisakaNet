@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import sys
+import tempfile
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -38,32 +39,67 @@ VALID_TYPES = {"intake", "lesson"}
 VALID_STATUSES = {"pending", "needs_repro", "accepted", "rejected", "duplicate", "converted"}
 
 
+def _as_text(value) -> str:
+    """Safely normalize an arbitrary field value to a string."""
+    if isinstance(value, str):
+        return value
+    if value is None:
+        return ""
+    return str(value)
+
+
 def _load_queue() -> list[dict]:
-    """Load all queued contributions."""
+    """Load all queued contributions, skipping corrupt or non-object lines."""
     if not QUEUE_FILE.exists():
         return []
     items = []
-    for line in QUEUE_FILE.read_text(encoding="utf-8").splitlines():
+    for line in QUEUE_FILE.read_text(encoding="utf-8", errors="replace").splitlines():
         line = line.strip()
-        if line:
-            try:
-                items.append(json.loads(line))
-            except json.JSONDecodeError:
-                continue
+        if not line:
+            continue
+        try:
+            item = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(item, dict):
+            items.append(item)
     return items
 
 
 def _save_queue(items: list[dict]) -> None:
-    """Write queue to JSONL."""
-    QUEUE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    with open(QUEUE_FILE, "w", encoding="utf-8") as f:
-        for item in items:
-            f.write(json.dumps(item, ensure_ascii=False) + "\n")
+    """Write queue to JSONL atomically so a failed write never truncates it."""
+    parent = QUEUE_FILE.parent
+    parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=parent,
+            prefix=f".{QUEUE_FILE.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as f:
+            tmp_path = Path(f.name)
+            for item in items:
+                f.write(json.dumps(item, ensure_ascii=False) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, QUEUE_FILE)
+        tmp_path = None
+    finally:
+        if tmp_path is not None:
+            try:
+                tmp_path.unlink()
+            except FileNotFoundError:
+                pass
 
 
 def _dedup_key(item: dict) -> str:
     """Generate a dedup key from type + title/message hash."""
-    text = item.get("title", "") or item.get("message", "") or ""
+    if not isinstance(item, dict):
+        item = {}
+    text = _as_text(item.get("title")) or _as_text(item.get("message"))
     return hashlib.sha256(text.lower().strip().encode()).hexdigest()[:16]
 
 
@@ -72,32 +108,34 @@ QUALITY_THRESHOLD = 75
 
 def _quick_quality_check(item: dict) -> tuple[int, list[str]]:
     """Quick text-based quality check on contribution content. Returns (score, notes)."""
+    if not isinstance(item, dict):
+        item = {}
     score = 0
     notes = []
 
     # Has title (10 pts)
-    title = item.get("title", "")
+    title = _as_text(item.get("title"))
     if title and len(title) > 5:
         score += 10
     else:
         notes.append("Missing or short title")
 
     # Has problem description (20 pts)
-    problem = item.get("problem", "") or item.get("message", "")
+    problem = _as_text(item.get("problem")) or _as_text(item.get("message"))
     if problem and len(problem) > 20:
         score += 20
     else:
         notes.append("Missing or short problem description")
 
     # Has root cause or fix (20 pts)
-    fix = item.get("fix", "") or item.get("root_cause", "")
+    fix = _as_text(item.get("fix")) or _as_text(item.get("root_cause"))
     if fix and len(fix) > 20:
         score += 20
     else:
         notes.append("Missing or short fix/root_cause")
 
     # Has verification (10 pts)
-    verification = item.get("verification", "")
+    verification = _as_text(item.get("verification"))
     if verification and len(verification) > 10:
         score += 10
     else:
@@ -132,8 +170,18 @@ def submit_contribution(
     lesson_id: str = "",
 ) -> dict:
     """Submit a contribution to the review queue."""
-    if contrib_type not in VALID_TYPES:
+    if not isinstance(contrib_type, str) or contrib_type not in VALID_TYPES:
         return {"error": f"Invalid type: {contrib_type}. Must be one of: {VALID_TYPES}"}
+
+    user = _as_text(user)
+    title = _as_text(title)
+    message = _as_text(message)
+    problem = _as_text(problem)
+    root_cause = _as_text(root_cause)
+    fix = _as_text(fix)
+    verification = _as_text(verification)
+    source = _as_text(source)
+    lesson_id = _as_text(lesson_id)
 
     # Build raw payload for redaction
     raw = {
@@ -217,27 +265,31 @@ def get_contribution(contrib_id: str) -> dict | None:
     """Get a single contribution by ID."""
     items = _load_queue()
     for item in items:
-        if item["id"] == contrib_id:
+        if item.get("id") == contrib_id:
             return item
     return None
 
 
 def update_status(contrib_id: str, new_status: str, note: str = "", reviewer: str = "maintainer") -> dict | None:
     """Update contribution status (used by contribution_review.py)."""
-    if new_status not in VALID_STATUSES:
+    if not isinstance(new_status, str) or new_status not in VALID_STATUSES:
         return None
 
     items = _load_queue()
     for item in items:
-        if item["id"] == contrib_id:
-            old_status = item["status"]
+        if item.get("id") == contrib_id:
+            old_status = item.get("status", "")
             item["status"] = new_status
             item["updated_at"] = datetime.now(timezone.utc).isoformat()
-            item["review_history"].append({
+            history = item.get("review_history")
+            if not isinstance(history, list):
+                history = []
+                item["review_history"] = history
+            history.append({
                 "from": old_status,
                 "to": new_status,
-                "note": note[:200],
-                "reviewer": reviewer[:50],
+                "note": _as_text(note)[:200],
+                "reviewer": _as_text(reviewer)[:50],
                 "ts": item["updated_at"],
             })
             _save_queue(items)
@@ -305,7 +357,8 @@ def main():
             print(f"\n  {'ID':<22} {'Status':<12} {'Type':<8} {'Title'}")
             print(f"  {'-'*22} {'-'*12} {'-'*8} {'-'*40}")
             for i in items:
-                print(f"  {i['id']:<22} {i['status']:<12} {i['type']:<8} {(i.get('title') or i.get('message',''))[:40]}")
+                title = _as_text(i.get("title")) or _as_text(i.get("message"))
+                print(f"  {_as_text(i.get('id')):<22} {_as_text(i.get('status')):<12} {_as_text(i.get('type')):<8} {title[:40]}")
         print()
 
     elif args.cmd == "show":

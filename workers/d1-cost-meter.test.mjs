@@ -146,3 +146,159 @@ test('a failed counter write does not throw out of the cron', async () => {
   assert.equal(result.flushed, 0);
   assert.equal(result.statements, 1, "it still reports what it tried");
 });
+
+function fakeBatchBinding({ results, error } = {}) {
+  const db = {
+    batchCalls: [],
+    prepare(sql) {
+      let bound = 0;
+      const stmt = {
+        bind(...args) {
+          bound = args.length;
+          return stmt;
+        },
+        boundCount() { return bound; },
+      };
+      return stmt;
+    },
+    async batch(statements) {
+      this.batchCalls.push(statements);
+      if (error) throw error;
+      return typeof results === 'function' ? results(statements) : results;
+    },
+  };
+  return { db };
+}
+
+test('batch() results are metered by position without calling all()/run()', async () => {
+  resetCost();
+  const batchResults = [
+    { results: [{ id: 1 }], meta: { rows_read: 1234, rows_written: 5 } },
+    { results: [], meta: { rows_read: 77, rows_written: 3 } },
+  ];
+  const { db } = fakeBatchBinding({ results: batchResults });
+  const metered = meterD1(db);
+  const s1 = metered.prepare("SELECT a FROM t WHERE id = ?").bind(7);
+  const s2 = metered.prepare("INSERT INTO u (id) VALUES (?)").bind(1, 2);
+
+  const returned = await metered.batch([s1, s2]);
+  assert.equal(returned, batchResults, "batch() returns the binding result untouched");
+  assert.deepEqual(db.batchCalls[0], [s1, s2], "the original statements are passed through");
+
+  const snapshot = costSnapshot();
+  const first = snapshot.find((row) => row.head === "SELECT a FROM t WHERE id = ?");
+  const second = snapshot.find((row) => row.head === "INSERT INTO u (id) VALUES (?)");
+  assert.equal(first.calls, 1);
+  assert.equal(first.rows, 1234);
+  assert.equal(first.written, 5);
+  assert.equal(second.calls, 1);
+  assert.equal(second.rows, 77);
+  assert.equal(second.written, 3);
+});
+
+test('batch() propagates the binding error and survives a metering error', async () => {
+  resetCost();
+  const boom = new Error("batch failed");
+  const { db: failing } = fakeBatchBinding({ error: boom });
+  const meteredFail = meterD1(failing);
+  const stmtFail = meteredFail.prepare("SELECT fail FROM t");
+  await assert.rejects(() => meteredFail.batch([stmtFail]), /batch failed/);
+  assert.equal(costSnapshot().length, 0, "a failed batch is not counted as a result");
+
+  const weirdResult = [{}];
+  Object.defineProperty(weirdResult[0], 'meta', {
+    get() { throw new Error("meta exploded"); },
+  });
+  const { db: weird } = fakeBatchBinding({ results: weirdResult });
+  const meteredWeird = meterD1(weird);
+  const stmt = meteredWeird.prepare("SELECT weird FROM t");
+  assert.equal(await meteredWeird.batch([stmt]), weirdResult,
+    "a metering failure must not break a successful batch");
+});
+
+test('a failed flush keeps the entry and retries it successfully next time', async () => {
+  resetCost();
+  const { db } = fakeBinding({ rowsPerCall: 50_000 });
+  await meterD1(db).prepare("SELECT big FROM t").all();
+
+  const first = await flushQueryCost(async () => { throw new Error("D1 down"); }, "2026-11-24");
+  assert.equal(first.flushed, 0);
+  const kept = costSnapshot();
+  assert.equal(kept.length, 1, "the failed entry stays in COST for retry");
+  assert.equal(kept[0].calls, 1);
+  assert.equal(kept[0].rows, 50_000);
+
+  const written = [];
+  const second = await flushQueryCost(async (...args) => { written.push(args); }, "2026-11-24");
+  assert.equal(second.flushed, 2);
+  assert.equal(second.statements, 1);
+  assert.equal(written.length, 2, "both counters are written on retry");
+  assert.deepEqual(written.map((row) => row[1]).sort(), [
+    `${statementKey("SELECT big FROM t")}:calls`,
+    `${statementKey("SELECT big FROM t")}:rows`,
+  ].sort());
+  assert.equal(costSnapshot().length, 0, "the retried entry is cleared after success");
+});
+
+test('a mid-flush failure removes only the flushed entry, not the pending one', async () => {
+  resetCost();
+  const { db } = fakeBinding({ rowsPerCall: 50_000 });
+  const metered = meterD1(db);
+  await metered.prepare("SELECT first FROM t").bind(1).all();   // 50,001 rows
+  await metered.prepare("SELECT second FROM u").all();          // 50,000 rows
+
+  const written = [];
+  let bumps = 0;
+  const failOnThird = async (scope, bucket, period, delta) => {
+    bumps += 1;
+    if (bumps === 3) throw new Error("D1 down on second entry");
+    written.push({ scope, bucket, period, delta });
+  };
+  const first = await flushQueryCost(failOnThird, "2026-11-24");
+  assert.equal(first.flushed, 2, "only the first entry's two counters succeeded");
+  assert.equal(first.statements, 2);
+  assert.deepEqual(written.map((row) => row.bucket), [
+    `${statementKey("SELECT first FROM t")}:calls`,
+    `${statementKey("SELECT first FROM t")}:rows`,
+  ]);
+  const remaining = costSnapshot();
+  assert.equal(remaining.length, 1, "only the failed second entry remains");
+  assert.equal(remaining[0].head, "SELECT second FROM u");
+
+  const retryWritten = [];
+  const second = await flushQueryCost(async (...args) => { retryWritten.push(args); }, "2026-11-24");
+  assert.equal(second.flushed, 2);
+  assert.equal(second.statements, 1);
+  assert.deepEqual(retryWritten.map((row) => row[1]), [
+    `${statementKey("SELECT second FROM u")}:calls`,
+    `${statementKey("SELECT second FROM u")}:rows`,
+  ], "the already-flushed first entry is not written twice");
+  assert.equal(costSnapshot().length, 0, "everything is cleared after the retry succeeds");
+});
+
+test('non-finite or negative meta values do not pollute the counters', async () => {
+  resetCost();
+  const metas = [
+    { rows_read: Infinity, rows_written: -50 },
+    { rows_read: -50, rows_written: NaN },
+    { rows_read: NaN, rows_written: Infinity },
+  ];
+  let index = 0;
+  const db = {
+    prepare() {
+      const meta = metas[index];
+      index += 1;
+      return {
+        async all() { return { results: [], meta }; },
+      };
+    },
+  };
+  const metered = meterD1(db);
+  await metered.prepare("SELECT bad FROM t").all();
+  await metered.prepare("SELECT bad FROM t").all();
+  await metered.prepare("SELECT bad FROM t").all();
+  const [row] = costSnapshot();
+  assert.equal(row.calls, 3);
+  assert.equal(row.rows, 0, "Infinity, negatives and NaN must contribute zero rows");
+  assert.equal(row.written, 0, "Infinity, negatives and NaN must contribute zero writes");
+});

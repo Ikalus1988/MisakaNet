@@ -27,18 +27,31 @@ REGISTERED_READ_LIMIT = 20  # per day for registered tokens
 CREDIT_COST = 1  # credits consumed per private lesson read
 
 
+def _is_valid_credits(value) -> bool:
+    """Credits are only valid as positive integers (booleans do not count)."""
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
 def _load_records() -> list[dict]:
-    """Load all usage records."""
+    """Load all usage records.
+
+    Truncated JSON lines and syntactically valid non-object values (``[]``,
+    ``"str"``, ``123``, ``null``) are skipped so one corrupt line cannot brick
+    status/register for every user.
+    """
     if not USAGE_FILE.exists():
         return []
     records = []
     for line in USAGE_FILE.read_text(encoding="utf-8").splitlines():
         line = line.strip()
-        if line:
-            try:
-                records.append(json.loads(line))
-            except json.JSONDecodeError:
-                continue
+        if not line:
+            continue
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(record, dict):
+            records.append(record)
     return records
 
 
@@ -73,7 +86,8 @@ def get_status(user: str) -> dict:
             continue
         if r.get("action") != "get_lesson":
             continue
-        if not r.get("ts", "").startswith(today):
+        ts = r.get("ts")
+        if not isinstance(ts, str) or not ts.startswith(today):
             continue
         if r.get("action_source") == "credit":
             credit_reads_today += 1
@@ -87,14 +101,18 @@ def get_status(user: str) -> dict:
         if r.get("user") != user:
             continue
         if r.get("action") == "grant":
-            credits_granted += r.get("credits", 0)
+            grant_amount = r.get("credits")
+            if _is_valid_credits(grant_amount):
+                credits_granted += grant_amount
         elif r.get("action") == "get_lesson" and r.get("action_source") == "credit":
-            credits_consumed += CREDIT_COST
+            ts = r.get("ts")
+            if isinstance(ts, str):
+                credits_consumed += CREDIT_COST
 
     credits = max(0, credits_granted - credits_consumed)
 
     # Determine if user is registered (has any grant or is not anon:)
-    is_registered = not user.startswith("anon:")
+    is_registered = isinstance(user, str) and not user.startswith("anon:")
     limit = REGISTERED_READ_LIMIT if is_registered else FREE_READ_LIMIT
 
     return {
@@ -167,7 +185,25 @@ def record_read(user: str, lesson_id: str) -> dict:
 
 
 def grant_credits(user: str, credits: int, reason: str = "", contribution_id: str = "") -> dict:
-    """Grant credits to a user (called after accepted contribution)."""
+    """Grant credits to a user (called after accepted contribution).
+
+    Rejects empty/non-string users and credits that are not positive integers
+    (booleans are not integers here) without writing anything to the ledger.
+    """
+    if not isinstance(user, str) or not user.strip():
+        return {
+            "error": "user must be a non-empty string",
+            "code": "invalid_user",
+            "granted": False,
+            "credits_added": 0,
+        }
+    if not _is_valid_credits(credits):
+        return {
+            "error": "credits must be a positive integer",
+            "code": "invalid_credits",
+            "granted": False,
+            "credits_added": 0,
+        }
     record = {
         "user": user,
         "action": "grant",
