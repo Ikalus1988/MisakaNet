@@ -16,11 +16,14 @@ release.
 """
 from __future__ import annotations
 
+import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 import yaml
 
 REPO = Path(__file__).resolve().parents[1]
@@ -28,6 +31,8 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "tests"))
 
 import test_changelog_shape as gate  # noqa: E402
+
+from posix_shell import require_posix_shell  # noqa: E402
 
 from scripts.dedupe_release_entries import (  # noqa: E402
     dedupe,
@@ -306,3 +311,248 @@ def test_the_closes_suffix_copy_is_the_one_dropped():
     # the link text and once inside its URL.
     listed = [ln for ln in new.splitlines() if "9adcef7" in ln]
     assert len(listed) == 1, f"the commit must be listed once, got {listed}"
+
+
+# ── every open release PR, not just the first one ─────────────────────────────────────
+#
+# The step used to end its branch list with `[0] // empty`: it took the *first* open branch whose name
+# starts with `release-please--` and walked away. Measured 2026-12-18: three release PRs were open
+# (#6827 misakanet-setup 0.10.4, #6813 fatal-guard 0.3.4 and #6727 the root 3.31.0), and the run
+# 50304511463 (13:25Z) repaired only #6827 — it reported "no duplicate entries in the newest release
+# section" about a branch that had none. The two that happened to be clean looked fine; #6727's 3.31.0
+# section carried the duplicates, so `tests/test_changelog_shape.py` and this file failed on it and the
+# release PR was blocked. One branch of three is not a repair.
+#
+# The tests below run the step's *own shell* against a real (local) repository, so what they pin is a
+# fact about the script rather than a sentence about it.
+
+
+def _clean_changelog(version: str) -> str:
+    return (
+        "# Changelog\n"
+        "\n"
+        f"## [{version}](https://example/compare/v0.0.0...v{version}) (2026-12-18)\n"
+        "\n"
+        "### Bug Fixes\n"
+        "\n"
+        "* **core:** one change ([aaaaaaa](https://example/aaaaaaa))\n"
+        "* **core:** another change ([bbbbbbb](https://example/bbbbbbb))\n"
+    )
+
+
+def _dirty_changelog(version: str = "3.31.0") -> str:
+    """The shape the gate refuses: one change listed twice, the way a merge commit renders it."""
+    return (
+        "# Changelog\n"
+        "\n"
+        f"## [{version}](https://example/compare/v0.0.0...v{version}) (2026-12-18)\n"
+        "\n"
+        "### Bug Fixes\n"
+        "\n"
+        "* **core:** the same change twice ([aaaaaaa](https://example/aaaaaaa))\n"
+        "* **core:** the same change twice ([bbbbbbb](https://example/bbbbbbb))\n"
+    )
+
+
+def _git(cwd: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
+    env = dict(os.environ)
+    env.update({
+        "GIT_AUTHOR_NAME": "T", "GIT_AUTHOR_EMAIL": "t@example.com",
+        "GIT_COMMITTER_NAME": "T", "GIT_COMMITTER_EMAIL": "t@example.com",
+        "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+    })
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", env=env, check=check)
+
+
+def _release_checkout(tmp_path: Path, branches: dict[str, str]) -> tuple[Path, Path, dict[str, str]]:
+    """A repository with one open release branch per entry of `branches` (name → its changelog).
+
+    The remote is a local bare repository, so the step's own `git fetch` / `git worktree add` /
+    `git push` run for real; only `gh` and `python3` are stubbed, and only because the step asks GitHub
+    for a list and runs a script by name.
+    """
+    origin = tmp_path / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True, capture_output=True,
+                   env={**os.environ, "GIT_CONFIG_GLOBAL": os.devnull})
+    work = tmp_path / "work"
+    subprocess.run(["git", "clone", "-q", str(origin), str(work)], check=True, capture_output=True,
+                   env={**os.environ, "GIT_CONFIG_GLOBAL": os.devnull})
+    _git(work, "config", "user.email", "t@example.com")
+    _git(work, "config", "user.name", "T")
+    # The workflow copies the repair tool out of the checkout, so the checkout has to carry it.
+    (work / "scripts").mkdir(exist_ok=True)
+    shutil.copy(SCRIPT, work / "scripts" / SCRIPT.name)
+    (work / "CHANGELOG.md").write_text(_clean_changelog("0.0.0"), encoding="utf-8")
+    _git(work, "add", "-A")
+    _git(work, "commit", "-q", "-m", "base")
+    if _git(work, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip() != "main":
+        _git(work, "branch", "-M", "main")
+    _git(work, "push", "-q", "origin", "main")
+
+    shas: dict[str, str] = {}
+    for name, changelog in branches.items():
+        _git(work, "checkout", "-q", "-b", name)
+        (work / "CHANGELOG.md").write_text(changelog, encoding="utf-8")
+        _git(work, "add", "CHANGELOG.md")
+        _git(work, "commit", "-q", "-m", "chore(main): release")
+        _git(work, "push", "-q", "origin", name)
+        shas[name] = _git(work, "rev-parse", name).stdout.strip()
+    _git(work, "checkout", "-q", "main")
+    # `actions/checkout` with `fetch-depth: 0` leaves every branch's remote-tracking ref behind.
+    _git(work, "fetch", "-q", "origin", "+refs/heads/*:refs/remotes/origin/*")
+    return work, origin, shas
+
+
+# The step's shell, with `gh` and `python3` stubbed.
+#
+# `gh` emulates the step's own filter: a `[0]` index truncates the list to a single branch (the shape
+# the step used to have) and every other shape lists every match. The stub only decides *what the list
+# contains*; coping with a list of several branches is the step's own job, and that is what is tested.
+_WRAPPER = r"""#!/usr/bin/env bash
+gh() {
+  local filter="" previous="" argument
+  for argument in "$@"; do
+    if [ "$previous" = "--jq" ]; then filter="$argument"; fi
+    previous="$argument"
+  done
+  case "$filter" in
+    *"[0]"*) printf '%s\n' "$GH_STUB_FIRST_BRANCH" ;;
+    *) printf '%s\n' "$GH_STUB_BRANCHES" ;;
+  esac
+  return 0
+}
+# `python3` is not a name every platform has; the interpreter that runs this test is.
+python3() { "$PYTHON_STUB" "$@"; }
+source "$1"
+"""
+
+
+def _run_repair(tmp_path: Path, branches: dict[str, str], *, listed: list[str] | None = None) -> dict:
+    """Run the step's real shell against a local repository and report what came out."""
+    work, origin, shas = _release_checkout(tmp_path, branches)
+    runner = tmp_path / "runner"
+    runner.mkdir()
+    summary = tmp_path / "summary.md"
+    output = tmp_path / "output.txt"
+    step = tmp_path / "step.sh"
+    step.write_text(step_running_the_script()["run"], encoding="utf-8")
+    wrapper = tmp_path / "wrapper.sh"
+    wrapper.write_text(_WRAPPER, encoding="utf-8")
+    listed = list(branches) if listed is None else listed
+
+    env = dict(os.environ)
+    env.update({
+        # Relative paths: the step's own paths are built from these, and a relative one behaves the
+        # same on every platform (an absolute path would be a different string on every platform).
+        "RUNNER_TEMP": os.path.relpath(runner, work),
+        "GITHUB_REPOSITORY": "Ikalus1988/MisakaNet",
+        "GITHUB_STEP_SUMMARY": os.path.relpath(summary, work),
+        "GITHUB_OUTPUT": os.path.relpath(output, work),
+        "GH_TOKEN": "stub-token",
+        "PUSH_TOKEN": "stub-token",
+        "GH_STUB_BRANCHES": "\n".join(listed),
+        "GH_STUB_FIRST_BRANCH": listed[0] if listed else "",
+        "PYTHON_STUB": sys.executable.replace("\\", "/"),
+    })
+    proc = subprocess.run(
+        [require_posix_shell(), os.path.relpath(wrapper, work), os.path.relpath(step, work)],
+        cwd=work, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
+    return {
+        "proc": proc,
+        "summary": summary.read_text(encoding="utf-8") if summary.exists() else "",
+        "output": output.read_text(encoding="utf-8") if output.exists() else "",
+        "origin": origin,
+        "shas": shas,
+    }
+
+
+def _origin_changelog(origin: Path, branch: str) -> str:
+    return _git(origin, "show", f"{branch}:CHANGELOG.md", check=False).stdout
+
+
+def _origin_sha(origin: Path, branch: str) -> str:
+    return _git(origin, "rev-parse", branch, check=False).stdout.strip()
+
+
+@pytest.mark.skipif(not shutil.which("git"), reason="the step is a git script; without git it proves nothing")
+def test_the_repair_covers_every_open_release_please_branch(tmp_path):
+    """Three open release PRs, one of them dirty: all three are checked, the dirty one is repaired."""
+    branches = {
+        "release-please--branches--main": _dirty_changelog("3.31.0"),
+        "release-please--branches--main--components--fatal-guard": _clean_changelog("0.3.4"),
+        "release-please--branches--main--components--misakanet-setup": _clean_changelog("0.10.4"),
+    }
+    result = _run_repair(tmp_path, branches)
+    proc, summary, origin = result["proc"], result["summary"], result["origin"]
+
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    for name in branches:
+        assert name in summary, f"{name} was never looked at:\n{summary}\n{proc.stdout}"
+    # A clean branch is *reported*, not skipped in silence: that is what makes "nothing to repair" a
+    # fact about this branch rather than an absence.
+    assert summary.count("no duplicate entries") == 2, summary
+    assert "Checked 3 open release-please branch(es); repaired 1; failed 0." in summary, summary
+
+    # The dirty branch was repaired and pushed …
+    repaired = _origin_changelog(origin, "release-please--branches--main")
+    assert repaired.count("the same change twice") == 1, repaired
+    assert _origin_sha(origin, "release-please--branches--main") != result["shas"]["release-please--branches--main"], (
+        "the repair was never pushed")
+    # … and the two clean ones were left exactly as they were.
+    for name in ("release-please--branches--main--components--fatal-guard",
+                 "release-please--branches--main--components--misakanet-setup"):
+        assert _origin_sha(origin, name) == result["shas"][name], f"{name} was pushed for nothing"
+
+
+@pytest.mark.skipif(not shutil.which("git"), reason="the step is a git script; without git it proves nothing")
+def test_a_branch_that_cannot_be_repaired_is_named_and_marks_the_run_failed(tmp_path):
+    """A branch that cannot be fetched is reported by name — and it does not hide the other branches."""
+    branches = {
+        "release-please--branches--main": _dirty_changelog("3.31.0"),
+        "release-please--branches--main--components--fatal-guard": _clean_changelog("0.3.4"),
+    }
+    ghost = "release-please--branches--main--components--ghost"
+    result = _run_repair(tmp_path, branches, listed=[*branches, ghost])
+    proc, summary, origin = result["proc"], result["summary"], result["origin"]
+
+    # The step itself does not fail: a step that fails skips every step after it, and the steps after
+    # this one publish the version the run just tagged.
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert ghost in (proc.stdout + proc.stderr), proc.stdout + proc.stderr
+    assert ghost in summary, summary
+    assert "failed 1" in summary, summary
+    # …but the failure is recorded, so the job can end in red.
+    assert "outcome=failure" in result["output"], result["output"]
+    # The branch that could be handled was still handled: one broken branch does not stop the others.
+    assert _origin_changelog(origin, "release-please--branches--main").count("the same change twice") == 1
+
+
+def test_the_run_fails_after_the_publishes_when_a_branch_could_not_be_repaired():
+    """The red verdict comes at the end of the job, so a tagged release is still published."""
+    workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    job_steps = workflow["jobs"]["release"]["steps"]
+    verdicts = [s for s in job_steps if str(s.get("if") or "") == "steps.repair.outcome == 'failure'"]
+    assert verdicts, "nothing fails the run when a release branch could not be repaired"
+    verdict = verdicts[0]
+    assert "exit 1" in str(verdict.get("run") or ""), verdict
+
+    names = [str(s.get("name") or "") for s in job_steps]
+    repair = names.index("Drop the duplicate entries in the pending release section")
+    verdict_at = names.index(str(verdict.get("name")))
+    assert verdict_at > repair, "the verdict has to come after the repair"
+    # Every publish has to run before it: a step that fails skips the steps after it, and these are the
+    # ones that publish the version the run just tagged.
+    for publish in ("Dispatch the PyPI publish", "Dispatch the npm publish", "Dispatch the MCP registry publish"):
+        assert names.index(publish) < verdict_at, f"{publish} runs after the step that fails the run"
+
+
+def test_the_branch_list_is_not_truncated_to_the_first_match():
+    """The filter must list *every* open release branch — `[0]` is the defect, spelled out."""
+    run = step_running_the_script()["run"]
+    match = re.search(r"--jq '([^']+)'", run)
+    assert match, "the step no longer filters the pull request list with jq"
+    jq = match.group(1)
+    assert "release-please--" in jq, jq
+    assert "[0]" not in jq, f"the branch list is truncated to one branch again: {jq}"
+    assert "while IFS= read -r BRANCH" in run, "the step must walk the whole list, not take one entry"
