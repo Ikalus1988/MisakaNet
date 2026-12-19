@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.10.4](https://github.com/Ikalus1988/MisakaNet/compare/misakanet-setup-v0.10.3...misakanet-setup-v0.10.4) (2026-12-18)
+
+
+### Bug Fixes
+
+* **cindy:** 恢复轮次沉淀检查点，并修安装器两处口径（1.6.28 / 1.5.38） ([#6144](https://github.com/Ikalus1988/MisakaNet/issues/6144)) ([bbc62a6](https://github.com/Ikalus1988/MisakaNet/commit/bbc62a6f8fa5cf380115bf003c20d5ddb3cb803d))
+
+
+### Tests
+
+* **setup:** cover offline --verify states and refresh repo state ([#6791](https://github.com/Ikalus1988/MisakaNet/issues/6791)) ([3ec6e1d](https://github.com/Ikalus1988/MisakaNet/commit/3ec6e1d367ee17393a03af0f64932a972125b59c))
+
 ## [0.10.3](https://github.com/Ikalus1988/MisakaNet/compare/misakanet-setup-v0.10.2...misakanet-setup-v0.10.3) (2026-12-18)
 
 
