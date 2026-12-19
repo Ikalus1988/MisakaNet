@@ -6831,6 +6831,8 @@
     "summary_plain": "A .ps1 containing Chinese comments/strings saved as UTF-8 without BOM produces mojibake and parser errors like…",
     "trigger": "Chinese PowerShell 5.1 script saved as UTF-8 without BOM is read as GBK and fails to parse. A .ps1 containing Chinese comments/strings saved as UTF-8 without…",
     "verify": "Parser reports 0 errors and Chinese output prints correctly.",
+    "seo_title": "Chinese PowerShell 5.1: UTF-8 without BOM causes GBK parse errors",
+    "seo_description": "Chinese comments in a .ps1 break PowerShell 5.1 with mojibake or parse errors because UTF-8 without BOM is read as GBK. Fix: save as UTF-8 with BOM.",
     "url": "lessons/contrib/chinese-powershell-5-1-script-saved-as-utf-8-without-bom-is.md",
     "created": "2026-10-30",
     "updated": "2026-10-30",

@@ -1,5 +1,7 @@
 ---
 title: "Chinese PowerShell 5.1 script saved as UTF-8 without BOM is read as GBK and fails to parse"
+seo_title: "Chinese PowerShell 5.1: UTF-8 without BOM causes GBK parse errors"
+seo_description: "Chinese comments in a .ps1 break PowerShell 5.1 with mojibake or parse errors because UTF-8 without BOM is read as GBK. Fix: save as UTF-8 with BOM."
 domain: "windows"
 tags:
   - "powershell"
