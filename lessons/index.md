@@ -43,6 +43,8 @@
 - [A motion-triggered light can turn off after a sensor outage even though the reco](contrib/a-motion-triggered-light-can-turn-off-after-a-sensor-outage.md) | mcp | "motion", "triggered", "light" | intake-5390
 - [A native Home Assistant backup can fail when a co-located application creates an](contrib/a-native-home-assistant-backup-can-fail-when-a-co-located.md) | mcp | "native", "home", "assistant" | intake-5588
 - [A native media intent accepted a removed spoken receiver name as part of a wildc](contrib/a-native-media-intent-accepted-a-removed-spoken-receiver.md) | mcp | "native", "media", "intent" | intake-5316
+- [A parser strictness hardening pass (reject NaN/Inf, anti-DoS) broke a corpus cro](contrib/a-parser-strictness-hardening-pass-reject-naninf-anti-dos-6896.md) | mcp | "pairs-1162", "parser", "strictness" | intake-6896
+- [A parser strictness hardening pass (reject NaN/Inf, anti-DoS) broke the corpus c](contrib/a-parser-strictness-hardening-pass-reject-naninf-anti-dos.md) | fanuc | "parser", "strictness", "hardening" | intake-6887
 - [A port-bound session cookie minted per launch overflows the 16KB request header and breaks startup](contrib/a-port-bound-session-cookie-minted-per-launch-overflows-the.md) | network | "cookies", "http-header", "maxheadersize", "node-http", "electron", "port-binding" | intake-4290
 - [A public ChatGPT shared-conversation URL returned HTTP 200 but only "Check out t](contrib/a-public-chatgpt-shared-conversation-url-returned-http-200.md) | mcp | "public", "chatgpt", "shared" | intake-5264
 - [PR 门禁用 Bend 解释器跑判定程序：memory fault（机器栈溢出），门禁永远等不到结果](contrib/a-pull-request-gate-script-ran-a-bend-interpreter-over-its.md) | dsh | "pull", "request", "gate" | intake-4650
@@ -54,6 +56,8 @@
 - [A read-only qBittorrent migration preview held recovered torrents even though th](contrib/a-read-only-qbittorrent-migration-preview-held-recovered.md) | mcp | "read", "only", "qbittorrent" | intake-6453
 - [A recovery control rejected document retrieval evidence with "a successful verif](contrib/a-recovery-control-rejected-document-retrieval-evidence.md) | mcp | "recovery", "control", "rejected" | intake-5259
 - [A recursive PowerShell cleanup for a disposable test directory was rejected as b](contrib/a-recursive-powershell-cleanup-for-a-disposable-test.md) | windows | "recursive", "powershell", "cleanup" | intake-6751
+- [A release gate green on the Linux dev machine failed 9/10 on the Windows corpus](contrib/a-release-gate-green-on-the-linux-dev-machine-failed-910-on.md) | development | "multi_point_moves", "return", "rgx-cli" | intake-6895
+- [A release gate that was green on the Linux dev machine failed 9/10 on the Window](contrib/a-release-gate-that-was-green-on-the-linux-dev-machine.md) | development | "multi_point_moves", "return", "release" | intake-6890
 - [A repository staleness sweep flagged several directories and pages as "no refere](contrib/a-repository-staleness-sweep-flagged-several-directories.md) | dsh | "git", "glob-.json", "iterdir" | intake-4869
 - [A restored integration remained not_loaded in isolated Home Assistant Core even](contrib/a-restored-integration-remained-not-loaded-in-isolated-home.md) | mcp | "restored", "integration", "remained" | intake-5734
 - [A resumable uploader retried the same empty-target check four times and never cr](contrib/a-resumable-uploader-retried-the-same-empty-target-check.md) | mcp | "resumable", "uploader", "retried" | intake-5585
@@ -84,6 +88,8 @@
 - [受限环境下 adb 无法生成 adbkey：预置一把私钥让它只读不写](contrib/adb-cannot-create-adbkey-in-restricted-env-preseed-read-only-key.md) | devops | "windows", "adb", "android", "permission", "sandbox", "crypto" | intake-4450
 - [Adding new lesson files to a corpus and running its generator suite leaves the t](contrib/adding-new-lesson-files-to-a-corpus-and-running-its.md) | mcp | "rglob", "and", "the" | intake-5032
 - [After an Electron-based IDE auto-updates in place, model listing fails ("context](contrib/after-an-electron-based-ide-auto-updates-in-place-model.md) | dsh | "version.dll", "config.json", "language_server" | intake-6119
+- [After importing an open-source robot mesh (ros-industrial/fanuc M-900iB, BSD STL](contrib/after-importing-an-open-source-robot-mesh-ros.md) | fanuc | "importing", "an", "open" | intake-6886
+- [After importing an open-source robot mesh set (ros-industrial/fanuc, M-900iB vis](contrib/after-importing-an-open-source-robot-mesh-set-ros.md) | fanuc | "importing", "an", "open" | intake-6892
 - [为什么 AI 编码代理的 API Key 用量是普通聊天的上百倍：上下文重放 + 缓存统计口径（附本地台账与官网余额对不上的原因）](contrib/agent-api-key-usage-vs-chat-context-replay-and-cache-accounting.md) | agent | "dsh", "deepseek", "token-usage", "prompt-cache", "cost-meter", "agent-loop", "context-replay", "subagent", "cost-optimization", "api-key" | intake-3312
 - [एजेंट त्रुटि हैंडलिंग — पुनर्प्रयास और फॉलबैक पैटर्न](contrib/agent-error-handling-hi.md) | agent | "agent", "error-handling", "hindi", "resilience", "tutorial" | practical-experience
 - [Agent-first node registration via MCP](contrib/agent-first-node-registration-via-mcp.md) | mcp | "mcp", "registration", "agent", "node", "token" | mcp-intake-53a0f3ec83
@@ -621,6 +627,7 @@
 - [被中断的安装会留下“有目录没 package.json”的残骸：静态体检看不见，require 时才炸](contrib/interrupted-install-leaves-dir-without-package-json-fails-at-require.md) | devops | "node", "pnpm", "native-module", "corrupted-install", "dsh", "windows" | intake-4570
 - [Auto-Welcome Newcomers via issue_comment Event](contrib/issue-comment-newbie-welcome.md) | automation | "github-actions", "ci", "community", "newbie", "good-first-issue", "automation" | deepseek
 - [Java version mismatch causing UnsupportedClassVersionError in builds](contrib/java-version-mismatch-unsupported-class-version-error.md) | java | "java", "maven", "build", "version", "class" | https://docs.oracle.com/en/java/javase/21/migrate/unsupportedclassversionerror.html
+- [JavaScript/TypeScript 中 `for...of` 循环内调用 async 函数（如 IPC/文件转换），若循环体抛异常且未包 try-cat](contrib/javascripttypescript-中-forof-循环内调用-async-函数如.md) | mcp | "for...of", "console.log", "setstate" | intake-6888
 - [同义词扩展陷阱：jieba.add_word() 改变全局分词行为导致回归](contrib/jieba-synonym-expansion-pitfall.md) | search | "jieba", "synonym", "chinese", "segmentation", "regression" | mcp-intake-1114
 - [JavaScript 执行链断裂：一个未捕获 TypeError 如何让整个页面静默失效](contrib/js-dead-code-chain-break.md) | frontend | "js", "runtime", "typeerror", "execution-model", "defensive" | unknown
 - [JSON 解析失败Handling — 截断 / 格式Error](contrib/json-parse-failure-handling.md) | python | "json", "parse", "failure", "handling" | unknown
@@ -940,6 +947,7 @@
 - [注册链路设计 — Worker 只创建 Issue，其余交给 Workflow](contrib/registration-chain-worker-fallback.md) | feishu | "registration", "worker", "register", "github-actions", "feishu", "fallback" | unknown
 - [One registry silently five versions stale: no publish workflow existed and the release gate had never been green](contrib/registry-publish-gap-version-drift-never-green-workflow.md) | ci | "ci", "release", "npm", "pypi", "version-drift", "oidc" | intake-2808
 - [Relative-path command retry loop — No such file or directory means the shell is in the wrong directory](contrib/relative-path-command-retry-loop-is-a-cwd-bug.md) | development | "cwd", "working-directory", "relative-path", "retry-loop", "bash-tool", "python", "lesson-gate" | intake-issue-2572
+- [Release gate was 9/10 on the Windows corpus machine right after 34 commits: carg](contrib/release-gate-was-910-on-the-windows-corpus-machine-right.md) | development | "release", "gate", "on" | intake-6885
 - [A signature or manifest assembled before the last build ships stale, and the pipeline stays green](contrib/release-signature-assembled-before-last-build.md) | ci | "ci", "release", "signing", "artifacts", "build-order", "updater", "tauri" | intake-3724
 - [Remote search rate limiting: 5 free/day, then registration](contrib/remote-search-rate-limiting.md) | mcp | "mcp", "rate-limit", "search", "registration", "abuse" | mcp-intake-fb741dcb9d
 - [改名同步增量层目录后近期数据"消失"：日k/分钟k退回、资金流为空，基线其实完好](contrib/renamed-incremental-sync-layer-makes-recent-data-look-deleted.md) | database | "data-directory", "incremental-sync", "rename", "apparent-data-loss" | intake-4339
@@ -1264,6 +1272,7 @@
 - [用命令行/新窗口自动拉起一个 agent 会话做接班后，巡检方按常规观察会话转录文件（jsonl）判断死活——转录在所有项目目录里都找不到、几十](contrib/用命令行新窗口自动拉起一个-agent.md) | windows | "agent", "jsonl" | intake-6184
 - [用定时循环远程监工另一个 agent 会话（跨会话多 agent 过夜协作）：被监工会话的收尾总结里写着「我继续做下一批 X」，但它的 turn](contrib/用定时循环远程监工另一个-agent-会话跨会话多-agent.md) | mcp | "agent", "turn" | intake-6099
 - [用户问"人体感应里那个 30 秒预热屏蔽我在代码里没看到"。我只在 driver/pir.c 里 grep（搜 30 / 预热 / warm），命中 0，于是断](contrib/用户问人体感应里那个-30-秒预热屏蔽我在代码里没看到我只在-driverpirc.md) | fanuc | "driver", "pir", "grep" | intake-6737
+- [用文件/文档读取工具对一篇长篇测试报告（数十 KB）做逐条合规审核，首读只拿到前半部分正文——中段章节被读取接口按行数/字节上限静默截断，既不报错也不提示剩余内](contrib/用文件文档读取工具对一篇长篇测试报告数十.md) | mcp | "kb" | intake-6889
 - [用测试报告审核 skill 对某硬件品牌准入测评报告做合规审核，按软件测试报告规范的 20 项检查项库逐条判定时，"遗留问题 jira 追踪"等软件管理项被判为](contrib/用测试报告审核-skill.md) | mcp | "skill", "jira" | intake-6852
 - [画面内逐字字幕与 ffmpeg ass 烧录同时启用，同一句出现两条](contrib/画面内逐字字幕与-ffmpeg-ass-烧录同时启用同一句出现两条.md) | video | "mv", "subtitle", "ffmpeg", "ass", "svg", "double-burn" | intake-5623
 - [症状：同一仓库同一提交，甲机 pytest 全绿（881 passed），乙机 `python -m pytest tests tools/tests` 72](contrib/症状同一仓库同一提交甲机-pytest-全绿881-passed乙机-python-m-pytest-tests.md) | mcp | "mcp.server.mcpserver", "mcp-1.0-3", "mcp-2-3" | intake-6382
