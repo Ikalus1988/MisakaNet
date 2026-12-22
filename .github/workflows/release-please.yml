@@ -306,7 +306,17 @@ jobs:
       # The *cause* is fixed (every merge path squashes — pinned by `test_every_merge_path_squashes`), but
       # the damage from the merges that already happened stays in the range until the release carrying it is
       # tagged, so this step has to keep running.
+      #
+      # **Every** open release PR, not the first one. The list used to end in `[0] // empty`: it took one
+      # branch and walked away, so the other release PRs were never looked at — and a release PR whose
+      # newest section carries duplicates stays red, which blocks the release. Measured 2026-12-18: three
+      # release PRs were open — #6827 (misakanet-setup 0.10.4), #6813 (fatal-guard 0.3.4) and #6727 (the
+      # root 3.31.0) — and the run 50304511463 (13:25Z) checked only #6827, reporting "no duplicate
+      # entries" about it. The two that happened to be clean looked fine; #6727's 3.31.0 section had the
+      # duplicates, so `tests/test_changelog_shape.py` and `tests/test_dedupe_release_entries.py` stayed
+      # red on it and the release PR sat blocked.
       - name: Drop the duplicate entries in the pending release section
+        id: repair
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}          # reads only
           # A PAT, not GITHUB_TOKEN, for the push: a bot push creates *held* runs on the release PR
@@ -316,63 +326,175 @@ jobs:
         run: |
           set -euo pipefail
 
-          BRANCH=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 50 \
-                     --json headRefName \
-                     --jq '[.[] | select(.headRefName | startswith("release-please--")) | .headRefName][0] // empty')
-          if [ -z "$BRANCH" ]; then
+          # Every match, one per line — not the first one and not the last one.
+          BRANCHES=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 100 \
+                       --json headRefName \
+                       --jq '[.[] | select(.headRefName | startswith("release-please--")) | .headRefName] | unique | .[]')
+          if [ -z "$BRANCHES" ]; then
             echo "no open release PR — nothing to repair"
+            {
+              echo "### Release changelog"
+              echo
+              echo "No open release PR — nothing to repair."
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          echo "open release-please branches:"
+          echo "$BRANCHES" | sed 's/^/  /'
 
           # The tool comes from `main` (this checkout), the file from the release branch: the branch is only
           # ever `main` plus the release commit, but it can lag `main` by minutes, and a repair tool that
           # exists only on the branch it is repairing would fail on the first run.
           cp scripts/dedupe_release_entries.py "$RUNNER_TEMP/dedupe_release_entries.py"
-          git fetch --quiet origin "$BRANCH"
-          # A *worktree*, not `git checkout`: the shared workspace must stay on `main` for the steps below
-          # (see "Return the checkout to main"). Repairing in place left it on the release branch, and the
-          # lander then built `bot/release-version-sync` from that HEAD — three commits, and a pull request
-          # whose title described one of them (measured 2026-09-25, PR #2210).
-          WORKTREE="$RUNNER_TEMP/release-repair"
-          git worktree add --force --detach "$WORKTREE" "origin/$BRANCH" >/dev/null
 
-          # The path is explicit, and that is not cosmetic: this runs a *copy* of the script from outside
-          # the checkout, so its `__file__`-relative default (`<repo>/CHANGELOG.md`) resolves to
-          # `/home/runner/work/CHANGELOG.md` and the first run of this step died on
-          # `FileNotFoundError: '/home/runner/work/CHANGELOG.md'` (measured 2026-09-25, run 36105826072).
-          if python3 "$RUNNER_TEMP/dedupe_release_entries.py" --check "$WORKTREE/CHANGELOG.md"; then
-            {
-              echo "### Release changelog"
-              echo
-              echo "No duplicate entries in the newest release section — nothing to repair."
-            } >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "### Release changelog"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # One row per branch, written to a file and put into the summary as one table at the end: the
+          # repair tool's own output goes into the same summary, and a table split by it is not a table.
+          RESULTS="$RUNNER_TEMP/release-repair-results.md"
+          : > "$RESULTS"
+
+          # One branch, one worktree, one verdict. The function answers "was this branch handled?" — it
+          # never decides what a failure means for the other branches, so one branch that cannot be
+          # repaired cannot hide the ones that can.
+          repair_branch() {
+            local BRANCH="$1"
+            local INDEX="$2"
+            local SLUG WORKTREE
+            SLUG=$(printf '%s' "$BRANCH" | tr -c 'A-Za-z0-9._-' '_')
+            # The index keeps two branches apart even if their names differ only in a character that the
+            # slug above flattens.
+            WORKTREE="$RUNNER_TEMP/release-repair-$INDEX-$SLUG"
+
+            echo "::group::$BRANCH"
+
+            if ! git fetch --quiet origin "$BRANCH"; then
+              echo "::error::could not fetch $BRANCH — it is left exactly as it is"
+              printf '| `%s` | **failed** — the branch could not be fetched |\n' "$BRANCH" >> "$RESULTS"
+              echo "::endgroup::"
+              return 1
+            fi
+
+            # A *worktree* per branch, not `git checkout`: the shared workspace must stay on `main` for the
+            # steps below (see "Return the checkout to main"). Repairing in place left it on the release
+            # branch, and the lander then built `bot/release-version-sync` from that HEAD — three commits,
+            # and a pull request whose title described one of them (measured 2026-09-25, PR #2210).
+            # One worktree *per branch*, too: two branches sharing one checkout would be repaired on top
+            # of each other's leftovers.
+            if ! git worktree add --force --detach "$WORKTREE" "origin/$BRANCH" >/dev/null; then
+              echo "::error::could not create a worktree for $BRANCH"
+              printf '| `%s` | **failed** — no worktree could be created |\n' "$BRANCH" >> "$RESULTS"
+              echo "::endgroup::"
+              return 1
+            fi
+
+            # The path is explicit, and that is not cosmetic: this runs a *copy* of the script from outside
+            # the checkout, so its `__file__`-relative default (`<repo>/CHANGELOG.md`) resolves to
+            # `/home/runner/work/CHANGELOG.md` and the first run of this step died on
+            # `FileNotFoundError: '/home/runner/work/CHANGELOG.md'` (measured 2026-09-25, run 36105826072).
+            if python3 "$RUNNER_TEMP/dedupe_release_entries.py" --check "$WORKTREE/CHANGELOG.md"; then
+              echo "$BRANCH: no duplicate entries in the newest release section"
+              printf '| `%s` | no duplicate entries — nothing to repair |\n' "$BRANCH" >> "$RESULTS"
+              git worktree remove --force "$WORKTREE" || true
+              echo "::endgroup::"
+              return 0
+            fi
+
+            if ! python3 "$RUNNER_TEMP/dedupe_release_entries.py" "$WORKTREE/CHANGELOG.md" | tee -a "$GITHUB_STEP_SUMMARY"; then
+              echo "::error::the repair tool failed on $BRANCH"
+              printf '| `%s` | **failed** — the repair tool failed |\n' "$BRANCH" >> "$RESULTS"
+              git worktree remove --force "$WORKTREE" || true
+              echo "::endgroup::"
+              return 1
+            fi
+
+            git -C "$WORKTREE" config user.name "misakanet-bot"
+            git -C "$WORKTREE" config user.email "bot@misakanet.dev"
+            git -C "$WORKTREE" add CHANGELOG.md
+            if git -C "$WORKTREE" diff --cached --quiet; then
+              echo "the script reported duplicates but the file did not change — not pushing"
+              printf '| `%s` | duplicates reported, but the file did not change — nothing to push |\n' "$BRANCH" >> "$RESULTS"
+              git worktree remove --force "$WORKTREE" || true
+              echo "::endgroup::"
+              return 0
+            fi
+            git -C "$WORKTREE" commit -s -m "chore(changelog): drop the duplicate entries in the pending release section" || {
+              echo "::error::could not commit the repair on $BRANCH"
+              printf '| `%s` | **failed** — the repair could not be committed |\n' "$BRANCH" >> "$RESULTS"
+              git worktree remove --force "$WORKTREE" || true
+              echo "::endgroup::"
+              return 1
+            }
+            # The checkout persisted `GITHUB_TOKEN` into `http.https://github.com/.extraheader`. A push then
+            # carries **both** Authorization headers and the server uses the checkout's, so this push — which
+            # is meant to be the PAT, i.e. an ordinary user push — was attributed to `github-actions[bot]`:
+            # measured 2026-09-25 on the 2.35.0 release PR, all 22 runs on the repaired head came back
+            # `action_required` (held, never executed), including the required `DCO / Signed-off-by`. The
+            # duplicates were fixed and the PR became unmergeable for a new reason, which is what this line
+            # prevents. `auto-sync-prs.yml` documents the same trap for its own PAT push.
+            # Belt and braces with `persist-credentials: false` on the checkout: if that setting is ever
+            # flipped back, the checkout's header would be *appended* to this one and the server would use
+            # the checkout's — which is how the push above was attributed to the bot.
+            git config --unset-all "http.https://github.com/.extraheader" || true
+            AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)"
+            if ! git -C "$WORKTREE" -c http.extraheader="$AUTH_HEADER" push origin "HEAD:refs/heads/$BRANCH"; then
+              echo "::error::could not push the repair to $BRANCH"
+              printf '| `%s` | **failed** — the push was refused |\n' "$BRANCH" >> "$RESULTS"
+              git worktree remove --force "$WORKTREE" || true
+              echo "::endgroup::"
+              return 1
+            fi
+            git worktree remove --force "$WORKTREE" || true
+            REPAIRED=$((REPAIRED + 1))
+            echo "repaired $BRANCH; its checks will run on the new head"
+            printf '| `%s` | repaired — the duplicate entries are dropped |\n' "$BRANCH" >> "$RESULTS"
+            echo "::endgroup::"
+            return 0
+          }
+
+          CHECKED=0
+          REPAIRED=0
+          FAILED=0
+          INDEX=0
+          while IFS= read -r BRANCH; do
+            [ -n "$BRANCH" ] || continue
+            INDEX=$((INDEX + 1))
+            CHECKED=$((CHECKED + 1))
+            # `set +e` around the call: the function reports its own failures through its exit code, and
+            # the loop has to keep going so that one broken branch does not hide the others.
+            set +e
+            repair_branch "$BRANCH" "$INDEX"
+            rc=$?
+            set -e
+            if [ "$rc" -ne 0 ]; then
+              FAILED=$((FAILED + 1))
+            fi
+          done <<< "$BRANCHES"
+
+          {
+            echo "| release branch | newest section |"
+            echo "| --- | --- |"
+            cat "$RESULTS"
+            echo
+            echo "Checked $CHECKED open release-please branch(es); repaired $REPAIRED; failed $FAILED."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "checked $CHECKED open release-please branch(es); repaired $REPAIRED; failed $FAILED"
+
+          # A branch that could not be repaired is a red run, not a quiet line in the log: the release PR
+          # it belongs to stays blocked by `tests/test_changelog_shape.py`, and nobody reads a log.
+          #
+          # The run is failed by the step *after* the dispatches, not here: a step that fails skips every
+          # step after it, and the steps after this one are the ones that publish the release that was
+          # just tagged. A changelog repair must not strand a version that is already cut.
+          if [ "$FAILED" -gt 0 ]; then
+            echo "::error::$FAILED of $CHECKED release-please branches could not be repaired"
+            echo "outcome=failure" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-
-          python3 "$RUNNER_TEMP/dedupe_release_entries.py" "$WORKTREE/CHANGELOG.md" | tee -a "$GITHUB_STEP_SUMMARY"
-          git -C "$WORKTREE" config user.name "misakanet-bot"
-          git -C "$WORKTREE" config user.email "bot@misakanet.dev"
-          git -C "$WORKTREE" add CHANGELOG.md
-          if git -C "$WORKTREE" diff --cached --quiet; then
-            echo "the script reported duplicates but the file did not change — not pushing"
-            exit 0
-          fi
-          git -C "$WORKTREE" commit -s -m "chore(changelog): drop the duplicate entries in the pending release section"
-          # The checkout persisted `GITHUB_TOKEN` into `http.https://github.com/.extraheader`. A push then
-          # carries **both** Authorization headers and the server uses the checkout's, so this push — which
-          # is meant to be the PAT, i.e. an ordinary user push — was attributed to `github-actions[bot]`:
-          # measured 2026-09-25 on the 2.35.0 release PR, all 22 runs on the repaired head came back
-          # `action_required` (held, never executed), including the required `DCO / Signed-off-by`. The
-          # duplicates were fixed and the PR became unmergeable for a new reason, which is what this line
-          # prevents. `auto-sync-prs.yml` documents the same trap for its own PAT push.
-          # Belt and braces with `persist-credentials: false` on the checkout: if that setting is ever
-          # flipped back, the checkout's header would be *appended* to this one and the server would use
-          # the checkout's — which is how the push above was attributed to the bot.
-          git config --unset-all "http.https://github.com/.extraheader" || true
-          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)"
-          git -C "$WORKTREE" -c http.extraheader="$AUTH_HEADER" push origin "HEAD:refs/heads/$BRANCH"
-          git worktree remove --force "$WORKTREE"
-          echo "repaired $BRANCH; its checks will run on the new head" >> "$GITHUB_STEP_SUMMARY"
+          echo "outcome=success" >> "$GITHUB_OUTPUT"
 
       - name: Dispatch the PyPI publish
         if: steps.release_tag.outputs.created == 'true'
@@ -480,3 +602,14 @@ jobs:
             --branch bot/release-version-sync \
             --title "docs: sync version to v$VERSION" \
             --note "The site version badge and every managed lesson count, synced after cutting v$VERSION."
+
+      # The last word on a release branch that could not be repaired. The repair step records the
+      # failure instead of failing in place, because a step that fails skips every step after it — and
+      # the steps after the repair are the ones that publish the version this run just tagged. Failing
+      # here keeps the release intact and still ends the run in red, with the branch named in the step
+      # summary and in the `::error::` annotation above.
+      - name: Fail the run when a release branch could not be repaired
+        if: steps.repair.outcome == 'failure'
+        run: |
+          echo "::error::at least one open release-please branch could not be repaired; the release PR it belongs to stays blocked"
+          exit 1

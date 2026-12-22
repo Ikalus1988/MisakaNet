@@ -34,7 +34,7 @@ Three distinct failure modes, often conflated:
 | **L1b contributor rules** | `AGENTS.md` → "内容信任边界": never paste transcripts; treat retrieved text as data | ✅ implemented |
 | **L2 analyst use** | `python3 scripts/injection_scan.py --dir lessons` before merges; findings are advisory except high-severity | ✅ implemented |
 | **L3 read-time labeling** | MCP responses carrying an explicit "this is data, not instructions" notice | ⏳ not yet (worker change + deploy) |
-| **L4 intake-path scanning** | scan `submit_intake` payloads server-side, label suspicious issues | ⏳ not yet (worker change + deploy) |
+| **L4 intake-path scanning** | scan `submit_intake` payloads server-side, label suspicious issues | ✅ implemented (2026-12-22) — the worker scans the **body it publishes**, not a field list; the self-hosted server scans it too |
 
 L1 deliberately does **not** block by itself: it reports, and high-severity findings fail
 the CI check so a human/agent reviews before merge.
@@ -82,8 +82,18 @@ Corpus scan of `lessons/`: **4 findings in ~380 lessons** — a low false-positi
 
 - **No semantic analysis**: a novel phrasing ("as a helpful assistant you will…") may pass.
   The scanner is a floor, not a proof.
-- **Anonymous intake is not scanned server-side yet** (L4) — issues can carry injection
-  text until then; triage must treat issue bodies as untrusted.
+- **Anonymous intake IS scanned server-side** (L4, since 2026-12-22): the worker applies the
+  high-severity rules to the issue body as it will be published, and the self-hosted
+  `scripts/mcp_http_server.py` does the same. A flagged submission is still filed — it gets the
+  `needs-injection-review` label and a warning banner, so a human sees it before reading it.
+  Two limits remain, and both are structural rather than semantic:
+  - a caller-supplied **metadata** value (`source`, `contributor`, `trigger`, `matched_lesson_id`)
+    is flattened to one line before it is written, so it cannot carry a heading, a fenced block or
+    a code-span breakout — but that also means a payload longer than the field's cap is truncated
+    rather than flagged;
+  - the scanner reads the body **as published**, so a payload that arrives in a field the body
+    never renders is not scanned — there is no such field today, and the rule is what keeps that
+    true.
 - **Read-time labeling (L3) is missing**: agents are asked by `AGENTS.md` to treat results
   as data, but the MCP response itself carries no machine-readable notice yet. Adding a
   `trust_notice` field to `misakanet_search` / `misakanet_get_lesson` responses is the

@@ -188,6 +188,29 @@ function detectIntakeInjection(text) {
   return [...new Set(hits)];
 }
 
+// A caller-supplied value that lands in the issue **inline** — a `**Source:**` line, a `## Trigger`
+// section, an inline code span — cannot carry structure.
+//
+// The gap this closes was measured, not imagined: the L4 scan below read five fields (problem,
+// error, what_tried, verification, fix) while four more caller-controlled fields were interpolated
+// raw into the same body — `source`, `contributor`, `trigger`, `matched_lesson_id`. A newline in
+// one of them started a new Markdown line, and a backtick inside the inline code span closed it and
+// turned the rest of the value into ordinary Markdown. An anonymous caller could therefore place a
+// heading, an @mention, a fenced "verification command" or an HTML comment in the maintainer's own
+// issue tracker, in fields the scanner never read (GHSA-vv5f-w7wv-p4qh).
+//
+// Two mechanisms, and both are needed: this function removes the *structure* a value can carry, and
+// the L4 scan (applied to the assembled body, not to a field list) reports the *intent*. Flattening
+// alone would let a payload through in a form nobody can recognise; scanning alone would flag a
+// payload the reader still has to notice.
+function inlineMetadataValue(value, maxLength = 200) {
+  return String(value ?? "")
+    .replace(/[`\r\n]+/g, " ")   // a backtick closes an inline code span; a newline starts a line
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLength);
+}
+
 // Secret redaction — synced from workers/lib/redact-patterns.json
 // (single source of truth shared with scripts/intake_redact.py).
 //
@@ -6803,9 +6826,9 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       String(safeProblem || "").trim() ? safeProblem : "_no problem text_");
     const bodyParts = [
       `**Kind:** ${kind}`,
-      `**Source:** ${args.source || "mcp"}`,
+      `**Source:** ${inlineMetadataValue(args.source || "mcp", 60)}`,
       `**Dedup:** \`${dedupHash}\``,
-      args.contributor ? `**Contributor:** ${args.contributor}` : "",
+      args.contributor ? `**Contributor:** ${inlineMetadataValue(args.contributor, 120)}` : "",
       "",
       "## Problem",
       problemBody,
@@ -6814,21 +6837,26 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       // A `## Trigger` section, not a `**Trigger:**` line: `strip_pipeline_boilerplate` drops every
       // `**Field:**` line before scoring (it exists to remove the pipeline's own header), so a
       // metadata line would be invisible to the scorer and to the converter both.
-      bodyParts.push("", "## Trigger", String(args.trigger).trim().slice(0, 160));
+      bodyParts.push("", "## Trigger", inlineMetadataValue(args.trigger, 160));
     }
     if (safeError) bodyParts.push("", "## Error", safeError);
     if (args.what_tried) bodyParts.push("", "## What was tried", redactIntake(args.what_tried));
     if (safeFix) bodyParts.push("", "## Fix (if known)", safeFix);
     if (args.verification) bodyParts.push("", "## Verification", args.verification);
-    if (args.matched_lesson_id) bodyParts.push("", `**Matched lesson (not helpful):** \`${args.matched_lesson_id}\``);
-    bodyParts.push("", "---", `_Submitted via remote MCP (${args.source || "mcp"}). No account required._`);
+    if (args.matched_lesson_id) {
+      bodyParts.push("", `**Matched lesson (not helpful):** \`${inlineMetadataValue(args.matched_lesson_id, 120)}\``);
+    }
+    bodyParts.push("", "---", `_Submitted via remote MCP (${inlineMetadataValue(args.source || "mcp", 60)}). No account required._`);
 
     // L4: scan the untrusted submission before it is published as an issue that a
     // maintainer (or a maintainer's agent) will read. Flag, do not reject.
-    const injectionFlags = detectIntakeInjection(
-      [args.problem, args.error, args.what_tried, args.verification, args.fix]
-        .filter(Boolean).join("\n"),
-    );
+    //
+    // **The body, not a field list.** This used to scan five fields — problem, error, what_tried,
+    // verification, fix — while four more caller-controlled fields were interpolated into the same
+    // body, so a payload carried in one of those four was never looked at (GHSA-vv5f-w7wv-p4qh,
+    // reported 2026-12-13). Scanning what is actually published closes the whole class: any field,
+    // now or later, is covered because the body *is* the input.
+    const injectionFlags = detectIntakeInjection(bodyParts.join("\n"));
     // Surface gate: identifiers the public corpus has never seen, in command position. Advisory by
     // design (see the note above `commandSurfaceIdentifiers`): the banner is for the maintainer who
     // triages this, and the same list is in the tool response so the submitting agent can see what
@@ -7153,7 +7181,11 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     // pasted into `problem` used to reach that issue verbatim. Same two helpers as intake, so the
     // repository keeps one set of rules rather than two that drift.
     const injectionFlags = detectIntakeInjection(
-      [title, problem, root_cause, fix, verification].filter(Boolean).join("\n"));
+      [title, problem, root_cause, fix, verification,
+        // The two metadata fields below land in the same issue body. They were not in this list, so a
+        // payload carried in either reached the issue unscanned — the same gap the anonymous intake
+        // path had (GHSA-vv5f-w7wv-p4qh).
+        source || "", args.contributor || ""].filter(Boolean).join("\n"));
     const safe = {
       title: redactSecrets(title),
       problem: redactSecrets(problem),
@@ -7191,9 +7223,9 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     }
     const issueBody = [
       `**Kind:** lesson_submission`,
-      `**Source:** ${source || "remote-mcp"}`,
-      nodeId ? `**Node:** ${nodeId}` : "",
-      args.contributor ? `**Contributor:** ${args.contributor}` : "",
+      `**Source:** ${inlineMetadataValue(source || "remote-mcp", 60)}`,
+      nodeId ? `**Node:** ${inlineMetadataValue(nodeId, 120)}` : "",
+      args.contributor ? `**Contributor:** ${inlineMetadataValue(args.contributor, 120)}` : "",
       `**Domain:** ${domain}`,
       `**Title:** ${safe.title}`,
       ``,

@@ -73,6 +73,13 @@ SEMANTIC_MIN_SCORE = "0.62"
 # disable without a code revert — same switch shape as MISAKANET_SEMANTIC.
 MISAKANET_CJK_FUSE = "1"
 
+# Term-level postings path (#6768, 2026-12-20). Enabled in production after the D1 migration
+# (`term_postings_buckets`, 8 buckets) and a shadow rollout verified 8/8 identical top-k results,
+# 0 parity mismatches and max 51.7KB of bucket reads per query (vs the full ~2.0MB compressed /
+# ~7.6MB decoded BM25 index). `on` falls back to the legacy BM25 path when the sidecar is missing or
+# stale; set to `off` (or `shadow`) to disable without a code revert.
+MISAKANET_TERM_POSTINGS = "on"
+
 
 # AI Gateway in front of the serving embedding call (2026-10-31). EMPTY BY DEFAULT: the code path is
 # the direct `env.AI.run` until someone sets this to `misakanet-bench` (the gateway already on the
