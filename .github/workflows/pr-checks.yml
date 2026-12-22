@@ -1184,6 +1184,35 @@ jobs:
             exit 0
           fi
 
+          # The token can be present and still useless. A PAT is revoked, expired or **rotated on the
+          # account side** long before the copy stored in the repository secret changes — the secret
+          # holds a *copy of the token string*, so a rotation that never rewrites that copy leaves the
+          # workflows holding a token GitHub no longer accepts. Measured 2026-12-18 and again on
+          # 2026-12-22: the repo secret still carried the token from 2026-09-19, `gh` answered
+          # "Bad credentials (HTTP 401)", and because this step is inside the **required** `audit`
+          # check, the failure turned `audit` red on every pull request — twice, on two PRs whose
+          # every real gate was green. It also reached past the environments: `automation`,
+          # `release`, `npm-release`, `pypi` and `worker-deploy` never held `SHELDON_PAT` at all, so
+          # deleting it there could not have helped.
+          #
+          # Same rule as the fork, no-token, CI-edit and release-PR skips above: **enabling auto-merge
+          # is a convenience, not a gate**. A credential that cannot authenticate is the same class of
+          # "cannot enable here" — a maintainer merges by hand — so it says so and stays green. This
+          # guard covers the whole class at once, instead of one line per way the token can be bad.
+          if ! gh api user --jq .login >/dev/null 2>&1; then
+            echo "  SKIP: the token cannot authenticate — auto-merge needs a working token."
+            {
+              echo "### Auto-merge: skipped (the token cannot authenticate)"
+              echo
+              echo "The token in this run cannot authenticate against GitHub: it was revoked, expired,"
+              echo "or the copy stored in the repository secret was not updated after the account-side"
+              echo "rotation. Enabling auto-merge is a convenience, not a gate — a maintainer merges it"
+              echo "by hand. Nothing about this pull request is wrong."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice title=Auto-merge skipped::The token cannot authenticate — a maintainer merges it by hand. Not a failure."
+            exit 0
+          fi
+
           # `mergeable` from this REST endpoint is a JSON **boolean** — `true`, `false`, or `null`
           # while GitHub is still computing it. The GraphQL enum spelling is `MERGEABLE`, and this
           # line compared the two: always unequal, so the gate skipped every PR and "all green PRs
