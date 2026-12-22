@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.4](https://github.com/Ikalus1988/MisakaNet/compare/misakanet-setup-v0.10.3...misakanet-setup-v0.10.4) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** drop the vulnerable orjson and transformers from uv.lock ([#6879](https://github.com/Ikalus1988/MisakaNet/issues/6879)) ([fd07f1e](https://github.com/Ikalus1988/MisakaNet/commit/fd07f1e254a082533dd3c31b92eff549213b054d))
+
 ## [0.10.3](https://github.com/Ikalus1988/MisakaNet/compare/misakanet-setup-v0.10.2...misakanet-setup-v0.10.3) (2026-12-18)
 
 
