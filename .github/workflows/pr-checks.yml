@@ -1274,24 +1274,22 @@ jobs:
             exit 0
           fi
 
-          # Release PRs are the one artifact a person should read before it ships: they carry the version
-          # bump and the changelog that becomes the release notes. On 2026-09-20 this gate merged the
-          # 2.32.0 release PR while the maintainer was still reviewing its changelog — which turned out to
-          # hold 30 duplicated entries, and shipped as 2.32.0. (The duplication itself is now caught by
-          # `tests/test_changelog_shape.py`; the point here is that nobody had the chance to look.)
+          # Release PRs are intentionally NOT skipped any more (2026-12-22, owner decision: reduce ops
+          # burden — a release should ship without a human pressing merge). The step used to skip them so
+          # that somebody read the changelog first; that guard also produced three blocked release PRs at
+          # once on 2026-12-22 that were otherwise fully green.
           #
-          # Detected by the label release-please maintains, with the branch name as a fallback for the
-          # window before the label is applied.
-          PR_LABELS=$(gh api "repos/Ikalus1988/MisakaNet/issues/$PR_NUM" --jq '[.labels[].name] | join(",")' 2>/dev/null || echo "")
-          case "$PR_LABELS" in
-            *"autorelease:"*)
-              echo "Release PR (labels: $PR_LABELS) — human merge required. Skipping auto-merge."; exit 0 ;;
-          esac
-          PR_BRANCH=$(gh api "repos/Ikalus1988/MisakaNet/pulls/$PR_NUM" --jq '.head.ref' 2>/dev/null || echo "")
-          case "$PR_BRANCH" in
-            release-please--*)
-              echo "Release PR (branch: $PR_BRANCH) — human merge required. Skipping auto-merge."; exit 0 ;;
-          esac
+          # What makes it safe to arm a release PR like any other:
+          #   * the changelog is not hand-kept any more — `tests/test_changelog_shape.py` refuses a
+          #     duplicate entry in the newest section on every PR, and `tests/test_dedupe_release_entries.py`
+          #     pins the repair that runs on the release branch right after release-please regenerates it
+          #     (`release-please.yml`, every open release-please branch);
+          #   * the required checks still gate the landing (DCO, `gate`, `audit`, the two `test` legs),
+          #     so arming is only "merge when the checks are green", not "merge now";
+          #   * the version bump and the changelog are in the diff a person can still go read — they just
+          #     are no longer a required step on the critical path.
+          #
+          # `gh pr merge --squash --auto` waits for those checks whether the PR is armed here or not.
 
           BODY=$(gh api repos/Ikalus1988/MisakaNet/pulls/$PR_NUM --jq '.body')
           UNCHECKED=$(echo "$BODY" | grep -c "\[ \]" || true)
