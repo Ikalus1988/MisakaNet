@@ -7,6 +7,104 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.31.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.30.0...v3.31.0) (2026-12-22)
+
+
+### Features
+
+* **backlog:** add offline read-only bug backlog reconciler (I2/D7-Gap2) ([#6842](https://github.com/Ikalus1988/MisakaNet/issues/6842)) ([feb897f](https://github.com/Ikalus1988/MisakaNet/commit/feb897f5648a2c8f4654fe406596c53027fe94a3))
+* **intake:** add --non-question-only and UTF-8 output to close_settled_intakes ([#6845](https://github.com/Ikalus1988/MisakaNet/issues/6845)) ([b3eb72a](https://github.com/Ikalus1988/MisakaNet/commit/b3eb72a2651ba4a066a2c26c710aa4ffe22eb0a9))
+* **intake:** add closed-question capacity gate to close_settled_intakes ([#6837](https://github.com/Ikalus1988/MisakaNet/issues/6837)) ([1009882](https://github.com/Ikalus1988/MisakaNet/commit/10098826029d26930bee533fac13c9c348405b7a))
+* **lessons:** intake batch 2026-12-15 ([#6724](https://github.com/Ikalus1988/MisakaNet/issues/6724)) ([4d403c6](https://github.com/Ikalus1988/MisakaNet/commit/4d403c6cf8907c721d02db24b722fae04cb4affc))
+* **lessons:** intake batch 2026-12-15 ([#6732](https://github.com/Ikalus1988/MisakaNet/issues/6732)) ([37aa999](https://github.com/Ikalus1988/MisakaNet/commit/37aa999409062cc4d81ef46b97c8e5872fe6059f))
+* **lessons:** intake batch 2026-12-15 ([#6742](https://github.com/Ikalus1988/MisakaNet/issues/6742)) ([a594dcb](https://github.com/Ikalus1988/MisakaNet/commit/a594dcbfacb6fd69fa8f61cc904d44f2c435d4db))
+* **lessons:** intake batch 2026-12-16 ([#6753](https://github.com/Ikalus1988/MisakaNet/issues/6753)) ([d2487ba](https://github.com/Ikalus1988/MisakaNet/commit/d2487ba05cc3efcd893037c7d19f93c0b5821c08))
+* **lessons:** intake batch 2026-12-16 ([#6759](https://github.com/Ikalus1988/MisakaNet/issues/6759)) ([967c688](https://github.com/Ikalus1988/MisakaNet/commit/967c6885c705cdcc238722248bf4873c554a0195))
+* **lessons:** intake batch 2026-12-16 ([#6766](https://github.com/Ikalus1988/MisakaNet/issues/6766)) ([4e27b86](https://github.com/Ikalus1988/MisakaNet/commit/4e27b865f79d0b8fe2ab0de45dc331588670affa))
+* **lessons:** intake batch 2026-12-16 ([#6774](https://github.com/Ikalus1988/MisakaNet/issues/6774)) ([d2a79e0](https://github.com/Ikalus1988/MisakaNet/commit/d2a79e0def4f04c27d01d3d54a683930b65eecb6))
+* **lessons:** intake batch 2026-12-18 ([#6833](https://github.com/Ikalus1988/MisakaNet/issues/6833)) ([cc1b06a](https://github.com/Ikalus1988/MisakaNet/commit/cc1b06a3b3d957cd4c500ae4e9a62c207c981597))
+* **lessons:** intake batch 2026-12-18 ([#6855](https://github.com/Ikalus1988/MisakaNet/issues/6855)) ([3eaee92](https://github.com/Ikalus1988/MisakaNet/commit/3eaee92b19358f2bbc1a95ffad3c3b02c00402c9))
+* **questions:** add --sync-closed D1 terminal-state cleanup for closed intakes ([#6832](https://github.com/Ikalus1988/MisakaNet/issues/6832)) ([8ec135e](https://github.com/Ikalus1988/MisakaNet/commit/8ec135ee8a849932fc8225dcd06aa3bbc60ffe7c))
+* **questions:** add offline --issues-json preview for --sync-closed --dry-run ([#6843](https://github.com/Ikalus1988/MisakaNet/issues/6843)) ([dcfea6c](https://github.com/Ikalus1988/MisakaNet/commit/dcfea6c2fdaae45af8b06cc2c0849b2987553065))
+* **reconcile:** add offline read-only bounty backlog reconciliation ([#6844](https://github.com/Ikalus1988/MisakaNet/issues/6844)) ([03acab4](https://github.com/Ikalus1988/MisakaNet/commit/03acab4f39c1d7565edb3e1e54328e4e0c7b71f8))
+* **scripts:** add offline read-only backlog triage report ([#6830](https://github.com/Ikalus1988/MisakaNet/issues/6830)) ([cb6aab5](https://github.com/Ikalus1988/MisakaNet/commit/cb6aab51d994d14f0053d846e629d283080553c4))
+* **search:** incremental local SQLite FTS5 index, fanuc hook entry, and Windows test fixes ([#6780](https://github.com/Ikalus1988/MisakaNet/issues/6780)) ([734d00d](https://github.com/Ikalus1988/MisakaNet/commit/734d00dfb3ade453ed3dd8f1dabd2e1a3b0a2348))
+* **search:** term postings health, 10k bench capacity, and hosted evidence labels ([#6768](https://github.com/Ikalus1988/MisakaNet/issues/6768)) ([#6786](https://github.com/Ikalus1988/MisakaNet/issues/6786)) ([f336c6d](https://github.com/Ikalus1988/MisakaNet/commit/f336c6d490ef000295e6533183d53feccb84e12c))
+* **triage:** fold plain bug label and split auto-rejected salvage buckets ([#6841](https://github.com/Ikalus1988/MisakaNet/issues/6841)) ([37bbf61](https://github.com/Ikalus1988/MisakaNet/commit/37bbf61a31b310a7e618e7d7c398cde447f1eb2c))
+* **triage:** read-only question-bounty screening CLI ([#6562](https://github.com/Ikalus1988/MisakaNet/issues/6562)) ([#6788](https://github.com/Ikalus1988/MisakaNet/issues/6788)) ([cbaab08](https://github.com/Ikalus1988/MisakaNet/commit/cbaab08d142338c77579db488c3ebc9a610f6611))
+* **triage:** shorten intake windows and render pending questions from D1 ([#6784](https://github.com/Ikalus1988/MisakaNet/issues/6784)) ([3f865f1](https://github.com/Ikalus1988/MisakaNet/commit/3f865f1ec0238425740a333aab740855cfb81f3b))
+
+
+### Bug Fixes
+
+* **bench:** label offline mock and restore 10k term-postings gates ([#6768](https://github.com/Ikalus1988/MisakaNet/issues/6768)) ([#6799](https://github.com/Ikalus1988/MisakaNet/issues/6799)) ([8319147](https://github.com/Ikalus1988/MisakaNet/commit/831914739878d9533bd0b812d55b9e350570b8a0))
+* **bounty:** strip autopilot boilerplate and use complete-linkage clustering (L1) ([#6850](https://github.com/Ikalus1988/MisakaNet/issues/6850)) ([b356414](https://github.com/Ikalus1988/MisakaNet/commit/b35641480907f2b8dcdba1a5b7c25f868c6b135f))
+* **ci:** a dead token must not turn the required audit check red ([#6880](https://github.com/Ikalus1988/MisakaNet/issues/6880)) ([adeca9d](https://github.com/Ikalus1988/MisakaNet/commit/adeca9d68ddbd3342a07c735acc0004c607527c0))
+* **ci:** adjust thank-you copy and spam-lock gate ([43736e2](https://github.com/Ikalus1988/MisakaNet/commit/43736e26e0b1ff6d314836d796b398c3d67dd0df))
+* **ci:** adjust thank-you copy and spam-lock gate ([406db1c](https://github.com/Ikalus1988/MisakaNet/commit/406db1c6f0394355027c19c27b3ea978df91f3a3))
+* **cli:** harden heal credential filter and bound log reads ([#6857](https://github.com/Ikalus1988/MisakaNet/issues/6857)) ([7bdefe6](https://github.com/Ikalus1988/MisakaNet/commit/7bdefe66bb3bbddf3e1ef363f4e4cd8c1354f7b7))
+* **cli:** L3 harden harvest secret redaction, bounded read, and fence escaping ([#6849](https://github.com/Ikalus1988/MisakaNet/issues/6849)) ([da36157](https://github.com/Ikalus1988/MisakaNet/commit/da36157804efc7a8ba0beda1cd766c0e73ac8f82))
+* **crawler:** canonicalise /mcp punctuation, quiet static JS for AI bots, fix URL copy ([#6747](https://github.com/Ikalus1988/MisakaNet/issues/6747)) ([ee1dfb2](https://github.com/Ikalus1988/MisakaNet/commit/ee1dfb2101696261ad220d1f6c64ce6304b09624))
+* **dataset:** keep r2.dev managed domain disabled ([6bacd60](https://github.com/Ikalus1988/MisakaNet/commit/6bacd60793d4231034ed4980cc2adae915dd44e4))
+* **email-register:** reject malformed forms and close email probing ([#6817](https://github.com/Ikalus1988/MisakaNet/issues/6817)) ([6a2a21a](https://github.com/Ikalus1988/MisakaNet/commit/6a2a21a99bdde49de9e63b6f548f92af6a88f479))
+* **email-register:** separate rate-limit keys and harden registration ([#6809](https://github.com/Ikalus1988/MisakaNet/issues/6809)) ([4fa0f8d](https://github.com/Ikalus1988/MisakaNet/commit/4fa0f8d0cc283b8184ae80874cdd3fcc1432ca4a))
+* **fatal-guard:** block Windows cmd payload injection and close redaction gaps ([#6815](https://github.com/Ikalus1988/MisakaNet/issues/6815)) ([a21399f](https://github.com/Ikalus1988/MisakaNet/commit/a21399f29f28f87d8ebce951010facc8a365733c))
+* **fatal-guard:** bound redaction regexes and redact bare Bearer tokens ([#6820](https://github.com/Ikalus1988/MisakaNet/issues/6820)) ([36beb1d](https://github.com/Ikalus1988/MisakaNet/commit/36beb1d008e295ee424cdf2e91dc9582315dae0c))
+* **fatal-guard:** close redaction and ComSpec injection gaps ([#6810](https://github.com/Ikalus1988/MisakaNet/issues/6810)) ([0e1ae41](https://github.com/Ikalus1988/MisakaNet/commit/0e1ae413bcccc8d5f4c5872a88e2e6e949e89ad0))
+* **intake:** escape frontmatter fields and atomic LF writes in lesson converter (K2) ([#6846](https://github.com/Ikalus1988/MisakaNet/issues/6846)) ([eb19a70](https://github.com/Ikalus1988/MisakaNet/commit/eb19a70cda11663ad1c86f654a2f076368a1143f))
+* **intake:** redact before truncation and cover nested context/env dumps ([#6847](https://github.com/Ikalus1988/MisakaNet/issues/6847)) ([bbb3b70](https://github.com/Ikalus1988/MisakaNet/commit/bbb3b709cc80ba9d14965777d47765f5ca950b5d))
+* **intake:** scan the issue body that is published, not a list of fields (GHSA-vv5f-w7wv-p4qh) ([#6881](https://github.com/Ikalus1988/MisakaNet/issues/6881)) ([99a127d](https://github.com/Ikalus1988/MisakaNet/commit/99a127de278430f0f92dd1002a978547818a7c2e))
+* **mcp:** filter search kind before top slice and harden handler bounds ([#6808](https://github.com/Ikalus1988/MisakaNet/issues/6808)) ([2178896](https://github.com/Ikalus1988/MisakaNet/commit/2178896bf123dc90bc1c4de501c4ca921748520f))
+* **mcp:** harden protocol params and last stdio sibling handlers ([#6818](https://github.com/Ikalus1988/MisakaNet/issues/6818)) ([0197f1b](https://github.com/Ikalus1988/MisakaNet/commit/0197f1b4997d232d47c7a672f1018f7965f2f20e))
+* **mcp:** harden sibling stdio handler bounds ([#6811](https://github.com/Ikalus1988/MisakaNet/issues/6811)) ([a457156](https://github.com/Ikalus1988/MisakaNet/commit/a457156c72ee732c73182560b84ed05b396d3e6f))
+* **mcp:** hide drafts, harden resource URIs and prompt arg bounds ([#6822](https://github.com/Ikalus1988/MisakaNet/issues/6822)) ([c41daa7](https://github.com/Ikalus1988/MisakaNet/commit/c41daa72d6dc82aa668699b550fd1db1f34668e8))
+* **questions:** do not count a question comment's answer-template footer as an answer ([#6771](https://github.com/Ikalus1988/MisakaNet/issues/6771)) ([18a317f](https://github.com/Ikalus1988/MisakaNet/commit/18a317fb34940a674cabbbfe244b66a4e13ea955))
+* **queue:** atomic contribution queue writes and corrupt-line tolerance ([#6825](https://github.com/Ikalus1988/MisakaNet/issues/6825)) ([34c6aea](https://github.com/Ikalus1988/MisakaNet/commit/34c6aeaa5f34e88dff2fdfd2c6d8c4753609f012))
+* **release:** repair every open release-please changelog, not just the first ([#6862](https://github.com/Ikalus1988/MisakaNet/issues/6862)) ([c530d13](https://github.com/Ikalus1988/MisakaNet/commit/c530d13ec5726a7d75a6d09fe9c91156374a8f63))
+* **remote:** refuse redirects and redact HTTP/parse errors ([#6824](https://github.com/Ikalus1988/MisakaNet/issues/6824)) ([976e8f5](https://github.com/Ikalus1988/MisakaNet/commit/976e8f5eeb6fe78403e6531b35218969f1cabfa8))
+* **remote:** validate endpoint scheme, bound replies, redact credentials; tokenize CJK triggers ([#6819](https://github.com/Ikalus1988/MisakaNet/issues/6819)) ([3e8e8fa](https://github.com/Ikalus1988/MisakaNet/commit/3e8e8fa609203f51274b45c1322656cb45e5262f))
+* **review:** bound contribution accept and draft conversion ([#6838](https://github.com/Ikalus1988/MisakaNet/issues/6838)) ([3f7748d](https://github.com/Ikalus1988/MisakaNet/commit/3f7748d4159187ad3379f1ee188038934b6a12e6))
+* **search-index:** shard the published index before D1's row cap ([#6776](https://github.com/Ikalus1988/MisakaNet/issues/6776)) ([dc2c340](https://github.com/Ikalus1988/MisakaNet/commit/dc2c3403688949d68cc4bdb0d942984d3161365d))
+* **search:** align L1 cache bound and harden handler inputs ([#6814](https://github.com/Ikalus1988/MisakaNet/issues/6814)) ([1dad9ac](https://github.com/Ikalus1988/MisakaNet/commit/1dad9ac96f1707ddde6eaafc47a7efb87d381b33))
+* **search:** atomic term-postings publish and term-only on path ([#6768](https://github.com/Ikalus1988/MisakaNet/issues/6768)) ([#6789](https://github.com/Ikalus1988/MisakaNet/issues/6789)) ([1d45ee9](https://github.com/Ikalus1988/MisakaNet/commit/1d45ee9b029b145aab0df1ab55360078af48a7a0))
+* **search:** close remaining term-postings P0 gaps on HTTP cold path and D1 reads ([#6768](https://github.com/Ikalus1988/MisakaNet/issues/6768)) ([#6801](https://github.com/Ikalus1988/MisakaNet/issues/6801)) ([9722097](https://github.com/Ikalus1988/MisakaNet/commit/9722097e06261910498593cdfcc97741f6a788bc))
+* **search:** close residual local-fts cache and board URL gaps ([#6804](https://github.com/Ikalus1988/MisakaNet/issues/6804)) ([0b3b7c0](https://github.com/Ikalus1988/MisakaNet/commit/0b3b7c029f8023cd1b3c95fbbe31261bcc41d8f9))
+* **search:** drop deleted vector hits in semantic and CJK fusion paths ([#6812](https://github.com/Ikalus1988/MisakaNet/issues/6812)) ([66dc472](https://github.com/Ikalus1988/MisakaNet/commit/66dc4720e78db745d57b98591d7b5b64eb681248))
+* **search:** filter deleted-doc term-postings shells and grow CJK bench vocab ([#6803](https://github.com/Ikalus1988/MisakaNet/issues/6803)) ([#6805](https://github.com/Ikalus1988/MisakaNet/issues/6805)) ([4a5bf44](https://github.com/Ikalus1988/MisakaNet/commit/4a5bf444866c4fcdefd1688e9569f5b347181452))
+* **search:** filter kind before top slice and guard semantic source ([#6816](https://github.com/Ikalus1988/MisakaNet/issues/6816)) ([21c82b3](https://github.com/Ikalus1988/MisakaNet/commit/21c82b3cc8b8e8a2be9ae2b3828d8537e1c6f288))
+* **search:** harden local FTS quality and CLI hook contract ([#6800](https://github.com/Ikalus1988/MisakaNet/issues/6800)) ([219d24a](https://github.com/Ikalus1988/MisakaNet/commit/219d24acbb30c05a17e8a396bab5a4015bf5e556))
+* **search:** harden term postings keys and posting validation ([#6768](https://github.com/Ikalus1988/MisakaNet/issues/6768)) ([#6848](https://github.com/Ikalus1988/MisakaNet/issues/6848)) ([ae2a997](https://github.com/Ikalus1988/MisakaNet/commit/ae2a9979cadcca96f46ce9b367639fce37a59c76))
+* **search:** parse multiline YAML tags in local FTS and drop hardcoded 1335 ([#6795](https://github.com/Ikalus1988/MisakaNet/issues/6795)) ([92bdb64](https://github.com/Ikalus1988/MisakaNet/commit/92bdb647f9153aad088df88523d0d8a23eafbdb3))
+* **search:** raise semantic Vectorize topK cap to 20 ([#6821](https://github.com/Ikalus1988/MisakaNet/issues/6821)) ([6e2e884](https://github.com/Ikalus1988/MisakaNet/commit/6e2e8841f417aac4751e11e93570051ac8d809c9))
+* **search:** split local FTS timing budgets and honor inactive statuses in --no-fts hook ([#6807](https://github.com/Ikalus1988/MisakaNet/issues/6807)) ([a0af22a](https://github.com/Ikalus1988/MisakaNet/commit/a0af22a750fc21c9837a79f837043c94781cfe29))
+* **seo:** add intent-matching meta for chinese-powershell GBK lesson ([#6864](https://github.com/Ikalus1988/MisakaNet/issues/6864)) ([c06ef2b](https://github.com/Ikalus1988/MisakaNet/commit/c06ef2b165cf8ba57fcb0a80a85897501fb5b5bb))
+* **seo:** add intent-matching meta for docker-compose-basics ([#6761](https://github.com/Ikalus1988/MisakaNet/issues/6761)) ([73ffd19](https://github.com/Ikalus1988/MisakaNet/commit/73ffd19c7c1b6543743923fd0370e8860d8c08de))
+* **seo:** clean lesson meta descriptions, add opt-in SEO fields, and align homepage metadata ([#6752](https://github.com/Ikalus1988/MisakaNet/issues/6752)) ([2ce6316](https://github.com/Ikalus1988/MisakaNet/commit/2ce6316cc3302960251319e57c6a892ee99e6516))
+* **seo:** record the 2026-12-11 Search Console baseline and accept OAuth GSC credentials in seo-watch ([#6757](https://github.com/Ikalus1988/MisakaNet/issues/6757)) ([d2acee3](https://github.com/Ikalus1988/MisakaNet/commit/d2acee34f6423479c4b963365ebee92d0675a3f9))
+* **site:** escape lesson titles in generated HTML and regenerate pages ([#6748](https://github.com/Ikalus1988/MisakaNet/issues/6748)) ([1adaf06](https://github.com/Ikalus1988/MisakaNet/commit/1adaf06b7d2abe4793df1f6c7afcb59374a955b3))
+* **tombstone:** harden snippet redaction and markdown escaping ([#6858](https://github.com/Ikalus1988/MisakaNet/issues/6858)) ([9259c49](https://github.com/Ikalus1988/MisakaNet/commit/9259c49e571e7caff8b768fd807dc6b4cbefdea0))
+* **triage:** count owner author replies as touched on settled intakes ([#6796](https://github.com/Ikalus1988/MisakaNet/issues/6796)) ([c227f87](https://github.com/Ikalus1988/MisakaNet/commit/c227f878cf2d14e6621fc01e9360fbfd4e5dedc8))
+* **usage:** harden usage_meter against corrupt ledger lines and invalid grants ([#6836](https://github.com/Ikalus1988/MisakaNet/issues/6836)) ([ed5b15b](https://github.com/Ikalus1988/MisakaNet/commit/ed5b15b30ec676d6624e1e30698482d41654db19))
+* **voice:** eliminate Windows batch command injection and PowerShell profile jitter ([#2998](https://github.com/Ikalus1988/MisakaNet/issues/2998)) ([#6851](https://github.com/Ikalus1988/MisakaNet/issues/6851)) ([bcf68d9](https://github.com/Ikalus1988/MisakaNet/commit/bcf68d953e8a333470d6ef980f529cdf6eef7feb))
+* **voice:** harden shell hook against PowerShell injection and python3 compat ([#6859](https://github.com/Ikalus1988/MisakaNet/issues/6859)) ([11a9f80](https://github.com/Ikalus1988/MisakaNet/commit/11a9f80eea4b204abc40f7a6475aaa12a9ecc438))
+* **worker:** align hosted evidence labels and bound question board reads ([#6802](https://github.com/Ikalus1988/MisakaNet/issues/6802)) ([e300f1b](https://github.com/Ikalus1988/MisakaNet/commit/e300f1bd7b89bc27b59c0c3443f6fba987ce49fb))
+* **worker:** harden term-postings slots, status mapping and search top bounds ([#6803](https://github.com/Ikalus1988/MisakaNet/issues/6803)) ([83d09d0](https://github.com/Ikalus1988/MisakaNet/commit/83d09d07aac28d67226937269c24dd99ba097f9d))
+* **workers:** meter d1.batch() cost and retry failed flush entries ([#6840](https://github.com/Ikalus1988/MisakaNet/issues/6840)) ([8f34809](https://github.com/Ikalus1988/MisakaNet/commit/8f34809e4cc97c25f049ae99c3926a890554104e))
+* **worker:** term-postings observability and closed-question board filtering ([#6798](https://github.com/Ikalus1988/MisakaNet/issues/6798)) ([0ad8f79](https://github.com/Ikalus1988/MisakaNet/commit/0ad8f79f6127848667f3b7795cb14d9015720081))
+
+
+### Documentation
+
+* **cli:** document local FTS5 index and hook mode ([#6783](https://github.com/Ikalus1988/MisakaNet/issues/6783)) ([712c897](https://github.com/Ikalus1988/MisakaNet/commit/712c897d73feda1663e9031875d99d788a3cf01a))
+* **lessons:** add hi.run H3 h3-video-prism multimodal reference routing lesson ([#4882](https://github.com/Ikalus1988/MisakaNet/issues/4882)) ([#6828](https://github.com/Ikalus1988/MisakaNet/issues/6828)) ([73afe09](https://github.com/Ikalus1988/MisakaNet/commit/73afe095147dfa62f02f8700b7c6f00a279521c2))
+* **lessons:** document the opt-in seo_title / seo_description overrides ([#6769](https://github.com/Ikalus1988/MisakaNet/issues/6769)) ([2e4de6a](https://github.com/Ikalus1988/MisakaNet/commit/2e4de6a1aa05ed200c70150f89dbe6e6350166d5))
+* **readme:** tighten prose in all four language versions ([#6744](https://github.com/Ikalus1988/MisakaNet/issues/6744)) ([7d9a713](https://github.com/Ikalus1988/MisakaNet/commit/7d9a713a4f1958e29ea19a91a0c6b50b1c4e5aa9))
+
+
+### Tests
+
+* **setup:** cover offline --verify states and refresh repo state ([#6791](https://github.com/Ikalus1988/MisakaNet/issues/6791)) ([3ec6e1d](https://github.com/Ikalus1988/MisakaNet/commit/3ec6e1d367ee17393a03af0f64932a972125b59c))
+
 ## [3.30.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.29.0...v3.30.0) (2026-12-15)
 
 
