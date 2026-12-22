@@ -1,14 +1,14 @@
 {
-  "generated_at": "2026-12-22T10:30:31.416831+00:00",
+  "generated_at": "2026-12-22T19:28:12.965869+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "fix(seo): add intent-matching meta for chinese-powershell GBK lesson",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6864",
-      "timestamp": "2026-12-22T07:45:57Z",
+      "title": "fix(ci): let release PRs auto-merge, so a release ships without a human press",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6894",
+      "timestamp": "2026-12-22T10:33:38Z",
       "source": "github"
     },
     {
@@ -105,30 +105,30 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore(main): release fatal-guard 0.3.5",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6882",
-      "timestamp": "2026-12-22T10:05:05Z",
+      "title": "chore(main): release 3.31.1",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6899",
+      "timestamp": "2026-12-22T11:44:00Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(worker): enable term-postings search path in production config (#6768)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6867",
-      "timestamp": "2026-12-22T08:44:44Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore: auto-update lessons.json, public counts and generated pages",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6884",
-      "timestamp": "2026-12-22T08:27:43Z",
+      "title": "chore(main): release misakanet-setup 0.10.4",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6827",
+      "timestamp": "2026-12-22T11:06:40Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
       "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6883",
-      "timestamp": "2026-12-22T08:11:21Z",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6898",
+      "timestamp": "2026-12-22T10:58:50Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "chore(main): release 3.31.0",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6727",
+      "timestamp": "2026-12-22T10:31:40Z",
       "source": "github"
     }
   ]
