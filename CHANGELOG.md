@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.31.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.31.0...v3.31.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **ci:** let release PRs auto-merge, so a release ships without a human press ([#6894](https://github.com/Ikalus1988/MisakaNet/issues/6894)) ([18eae5d](https://github.com/Ikalus1988/MisakaNet/commit/18eae5d98d3aa0ac653d9572420445ddc5d48502))
+
 ## [3.31.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.30.0...v3.31.0) (2026-12-22)
 
 
