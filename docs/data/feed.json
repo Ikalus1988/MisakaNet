@@ -1,35 +1,35 @@
 {
-  "generated_at": "2026-12-18T13:02:33.758931+00:00",
+  "generated_at": "2026-12-22T07:46:26.221337+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "fix(voice): harden shell hook against PowerShell injection and python3 compat",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6859",
-      "timestamp": "2026-12-18T11:42:28Z",
+      "title": "fix(seo): add intent-matching meta for chinese-powershell GBK lesson",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6864",
+      "timestamp": "2026-12-22T07:45:57Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "fix(cli): harden heal credential filter and bound log reads",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6857",
-      "timestamp": "2026-12-18T11:27:27Z",
+      "title": "fix(release): repair every open release-please changelog, not just the first",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6862",
+      "timestamp": "2026-12-22T07:39:37Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "fix(tombstone): harden snippet redaction and markdown escaping",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6858",
-      "timestamp": "2026-12-18T11:14:29Z",
+      "title": "fix(intake): scan the issue body that is published, not a list of fields (GHSA-vv5f-w7wv-p4qh)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6881",
+      "timestamp": "2026-12-22T06:57:13Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "feat(lessons): intake batch 2026-12-18",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6855",
-      "timestamp": "2026-12-18T10:26:48Z",
+      "title": "fix(deps): drop the vulnerable orjson and transformers from uv.lock",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6879",
+      "timestamp": "2026-12-22T06:54:54Z",
       "source": "github"
     },
     {
@@ -126,9 +126,9 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore: auto-update lessons.json, public counts and generated pages",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6856",
-      "timestamp": "2026-12-18T10:48:41Z",
+      "title": "chore(main): release fatal-guard 0.3.4",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6813",
+      "timestamp": "2026-12-19T11:03:06Z",
       "source": "github"
     }
   ]
