@@ -153,6 +153,14 @@ def test_the_release_check_notices_a_stripped_guard(tmp_path):
 _GH_STUB = """#!/usr/bin/env bash
 # Records every call and mimics only what the Auto-Merge Gate asks for.
 echo "$*" >> "$GH_STUB_LOG"
+# A dead credential fails every call, which is what a revoked or expired token does — and what the
+# stored copy of a rotated token does (the secret holds a copy of the token string, so an
+# account-side rotation that never rewrites that copy leaves every workflow holding a token GitHub
+# no longer accepts).
+if [ "${GH_BAD_CREDENTIALS:-0}" = "1" ]; then
+  echo "gh: Bad credentials (HTTP 401)" >&2
+  exit 1
+fi
 if [ "$1" = "api" ]; then
   case "$*" in
     *--jq*".mergeable"*) echo "true"; exit 0 ;;
@@ -184,7 +192,8 @@ exit 0
 """
 
 
-def _run_gate(tmp_path, *, fork: bool, read_only: bool, mutate=None, changed_files=(), gh_token=None):
+def _run_gate(tmp_path, *, fork: bool, read_only: bool, mutate=None, changed_files=(), gh_token=None,
+              bad_credentials: bool = False):
     """Execute the Auto-Merge Gate step's real shell, against a stub `gh`.
 
     `gh_token=None` keeps the stub credential. An empty string is the case the step's `-z "$GH_TOKEN"`
@@ -219,6 +228,7 @@ def _run_gate(tmp_path, *, fork: bool, read_only: bool, mutate=None, changed_fil
         "PATH": f"{bin_dir}:{env['PATH']}",
         "GH_STUB_LOG": str(log),
         "GH_READ_ONLY": "1" if read_only else "0",
+        "GH_BAD_CREDENTIALS": "1" if bad_credentials else "0",
         "GH_STUB_CHANGED_FILES": "\n".join(changed_files),
         "GH_TOKEN": "stub-token" if gh_token is None else gh_token,
         "GITHUB_STEP_SUMMARY": str(tmp_path / "summary.md"),
@@ -279,6 +289,51 @@ def test_a_pull_request_that_only_touches_lessons_still_skips_for_lessons(tmp_pa
     assert proc.returncode == 0, f"{proc.stdout}\n{proc.stderr}"
     assert "pr merge" not in calls
     assert "lessons/" in proc.stdout and "human merge" in proc.stdout
+
+
+# ── A token that is present but dead: the class the three guards above did not cover ─────────────────
+#
+# The repository secret holds a *copy of the token string*. Rotating the token on the account side
+# does not rewrite that copy, so the workflows keep presenting a token GitHub has stopped accepting —
+# and the answer is "Bad credentials (HTTP 401)". Measured 2026-12-18 and again on 2026-12-22: the
+# secret still carried the token from 2026-09-19, `gh` answered 401 inside the Auto-Merge Gate, and
+# because that step lives in the **required** `audit` check, `audit` went red on every pull request —
+# twice, on two pull requests whose every real gate was green.
+#
+# The fork guard, the empty-token guard and the CI-file guard each cover one way the token can be
+# unable to enable auto-merge. A dead token is a fourth way, and it is the one that has actually
+# happened. The rule is the same in all four: enabling auto-merge is a convenience, not a gate.
+
+
+def test_a_dead_token_skips_auto_merge_instead_of_failing_the_audit(tmp_path):
+    proc, calls, summary = _run_gate(tmp_path, fork=False, read_only=False, bad_credentials=True)
+    assert proc.returncode == 0, (
+        "a revoked or expired token must not fail the audit — that is the 2026-12-18/22 false red:\n"
+        f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")
+    assert "pr merge" not in calls, (
+        "the merge must not even be attempted with a token that cannot authenticate")
+    assert "cannot authenticate" in proc.stdout, "the skip must say why, in the log"
+    summary_text = summary.read_text(encoding="utf-8")
+    assert "cannot authenticate" in summary_text, (
+        "the summary is what a maintainer reads; it must carry the reason")
+    assert "maintainer" in summary_text.lower(), "the summary must say who merges it instead"
+
+
+def test_stripping_the_dead_token_guard_reproduces_the_ci_failure(tmp_path):
+    """Mutation: without the guard the very same run goes red — this is the state of 2026-12-18/22."""
+    def strip(script: str) -> str:
+        start = script.index("# The token can be present and still useless.")
+        end = script.index("# `mergeable` from this REST endpoint")
+        assert start < end, "the two markers are in the wrong order"
+        return script[:start] + script[end:]
+
+    proc, calls, _ = _run_gate(tmp_path, fork=False, read_only=False, bad_credentials=True, mutate=strip)
+    assert proc.returncode != 0, (
+        "without the guard the step must fail — that is the red the guard was added for")
+    assert "Bad credentials" in proc.stdout + proc.stderr, (
+        "the mutation has to reach the failing call, or it proves nothing")
+    assert "pr merge" in calls or "mergeable" in calls, (
+        "the mutation has to reach a gh call, or it proves nothing")
 
 
 def test_stripping_the_ci_file_skip_reproduces_the_ci_failure(tmp_path):
