@@ -91,26 +91,37 @@ def test_both_spellings_are_understood_by_the_python_helper_but_only_one_is_clea
     assert mergeable_is_clean("UNKNOWN") is False
 
 
-def test_a_release_pull_request_is_not_auto_merged():
-    """The one PR a person should read before it ships.
+def test_a_release_pull_request_is_auto_merged(tmp_path):
+    """Release PRs are armed like any other PR now (2026-12-22: reduce ops burden, a release ships
+    without a human pressing merge).
 
-    On 2026-09-20 this gate merged the 2.32.0 release PR while the maintainer was still reviewing its
-    changelog — which held 30 duplicated entries and shipped as-is. The duplication is caught separately
-    (`tests/test_changelog_shape.py`); what this asserts is that somebody gets the chance to look: a release
-    PR carries the version bump and the changelog that becomes the release notes, and it is prepared by a
-    bot, so nothing human has read it yet.
+    The old rule skipped them so that somebody read the changelog first — and that guard is what blocked
+    three fully-green release PRs at once. What replaced it: `tests/test_changelog_shape.py` refuses a
+    duplicate entry in the newest section on every PR, the repair runs on every open release-please
+    branch (`release-please.yml`), and the required checks still gate the landing — arming is only
+    "merge when the checks are green".
 
-    Both signals are asserted because they cover different windows: release-please applies
-    `autorelease: pending` to the PR it opens, and the branch name is there even before that label lands.
+    Driven through the step's own shell: a PR carrying `autorelease: pending` on a `release-please--*`
+    branch must reach `gh pr merge --auto`, not a skip.
     """
+    proc, calls, _ = _run_gate(tmp_path, fork=False, read_only=False,
+                               labels="area:docs,autorelease: pending",
+                               head_ref="release-please--branches--main",
+                               changed_files=("CHANGELOG.md", ".release-please-manifest.json"))
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "pr merge" in calls, (
+        "a release PR is still skipped, so a green release waits for someone to press merge:\n"
+        f"{proc.stdout}")
+    assert "human merge required" not in proc.stdout, proc.stdout
+
+
+def test_the_gate_no_longer_skips_release_pull_requests():
+    """The skip is gone in the source, not merely unreachable — no label/branch case on `autorelease:`."""
     script = _gate_script()
-    assert "autorelease:" in script, (
-        "the gate does not look at the `autorelease:` label, so a release PR can be merged by a bot")
-    assert "release-please--" in script, (
-        "the gate does not check the branch name, so a release PR opened without the label yet can be "
-        "merged by a bot")
-    assert re.search(r'case "\$PR_LABELS"', script) and re.search(r'case "\$PR_BRANCH"', script), (
-        "the release checks are not wired to a skip path")
+    assert 'case "$PR_LABELS"' not in script and 'case "$PR_BRANCH"' not in script, (
+        "the gate still branches on the `autorelease:` label / `release-please--*` branch name")
+    assert not re.search(r'autorelease:[^\n]*Skipping auto-merge', script), (
+        "a release-PR skip survived")
 
 
 def _gate_script_of(path):
@@ -123,18 +134,10 @@ def _gate_script_of(path):
 
 
 def test_the_release_check_notices_a_stripped_guard(tmp_path):
-    """A rule that cannot fail is not a rule: strip the branch check and the assertion must notice."""
-    import shutil
-
-    scratch = tmp_path / "repo"
-    (scratch / ".github" / "workflows").mkdir(parents=True)
-    victim = scratch / ".github" / "workflows" / "pr-checks.yml"
-    shutil.copy(PR_CHECKS, victim)
-    victim.write_text(victim.read_text(encoding="utf-8").replace("release-please--", "some-branch-"),
-                      encoding="utf-8")
-    mutated = _gate_script_of(victim)
-    assert "release-please--" not in mutated, "the mutation did not take"
-    assert "autorelease:" in mutated, "the label check survived, so only the branch check is under test"
+    """The gate no longer carries a release skip; if one is put back by hand the static test sees it."""
+    script = _gate_script()
+    assert "autorelease:" not in script or "skipping auto-merge" not in script.lower(), (
+        "a release skip is back in the gate")
 
 
 # ── Fork PRs: the gate was red-checking the contributors we ask for (#1952, #1954) ──────────────
@@ -164,8 +167,8 @@ fi
 if [ "$1" = "api" ]; then
   case "$*" in
     *--jq*".mergeable"*) echo "true"; exit 0 ;;
-    *"--jq"*"labels[].name"*) echo ""; exit 0 ;;
-    *--jq*".head.ref"*) echo "feature-branch"; exit 0 ;;
+    *"--jq"*"labels[].name"*) echo "${GH_STUB_LABELS:-}"; exit 0 ;;
+    *--jq*".head.ref"*) echo "${GH_STUB_HEAD_REF:-feature-branch}"; exit 0 ;;
     *--jq*".body"*) printf -- '- [x] everything done\\n'; exit 0 ;;
   esac
   exit 0
@@ -193,7 +196,7 @@ exit 0
 
 
 def _run_gate(tmp_path, *, fork: bool, read_only: bool, mutate=None, changed_files=(), gh_token=None,
-              bad_credentials: bool = False):
+              bad_credentials: bool = False, labels: str = "", head_ref: str = "feature-branch"):
     """Execute the Auto-Merge Gate step's real shell, against a stub `gh`.
 
     `gh_token=None` keeps the stub credential. An empty string is the case the step's `-z "$GH_TOKEN"`
@@ -229,6 +232,8 @@ def _run_gate(tmp_path, *, fork: bool, read_only: bool, mutate=None, changed_fil
         "GH_STUB_LOG": str(log),
         "GH_READ_ONLY": "1" if read_only else "0",
         "GH_BAD_CREDENTIALS": "1" if bad_credentials else "0",
+        "GH_STUB_LABELS": labels,
+        "GH_STUB_HEAD_REF": head_ref,
         "GH_STUB_CHANGED_FILES": "\n".join(changed_files),
         "GH_TOKEN": "stub-token" if gh_token is None else gh_token,
         "GITHUB_STEP_SUMMARY": str(tmp_path / "summary.md"),
@@ -344,7 +349,7 @@ def test_stripping_the_ci_file_skip_reproduces_the_ci_failure(tmp_path):
         # asserts nothing).
         lines = script.splitlines(keepends=True)
         start = next(i for i, l in enumerate(lines) if "A PR that changes a workflow" in l)
-        end = next(i for i, l in enumerate(lines) if "Release PRs are the one artifact" in l)
+        end = next(i for i, l in enumerate(lines) if "Release PRs are intentionally NOT skipped" in l)
         assert start < end, "the two markers are in the wrong order"
         return "".join(lines[:start] + lines[end:])
 

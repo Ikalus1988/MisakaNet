@@ -74,7 +74,7 @@ a silent strip is how the marker comes back.
 
 ## A skip is silent, and that is the expensive part
 
-Every one of the eight skip conditions ends in `exit 0`. So when the gate declines to arm a pull
+Every one of the six skip conditions ends in `exit 0`. So when the gate declines to arm a pull
 request, `audit` still reports **success** — there is nothing red to look at, and the only trace is one
 echoed line inside a green job. "Arming was skipped" and "waiting for the required checks" are
 indistinguishable on every panel this repository has.
@@ -131,17 +131,20 @@ That distinction is not cosmetic — it decides whether a wrong merge was the au
 | The pull request exists but the required checks never appear | The branch was pushed with `GITHUB_TOKEN` | Re-run the job with `secrets.SHELDON_PAT` |
 | `::error::… the title contains '[skip ci]'` | A new title copied an old commit subject | Drop the marker: the merge is *meant* to trigger the push workflows (mirrors, site rebuild) |
 | The push is refused with `GH013 … required status checks` | Something still pushes to `main` directly | Convert it to this mechanism — that is what this page is for |
-| The pull request is green, unarmed, and nothing says why | A skip fired — each of the eight ends in `exit 0`, so `audit` stays green | See *A skip is silent* above: count `[ ]` in the body, then read the gate's log line |
+| The pull request is green, unarmed, and nothing says why | A skip fired — each of the six ends in `exit 0`, so `audit` stays green | See *A skip is silent* above: count `[ ]` in the body, then read the gate's log line |
 
 ## The gate that arms it, and the six things that are easy to get wrong
 
 `pr-checks.yml`'s `audit` job ends by arming squash auto-merge for pull requests it trusts. It
-skips eight cases (a fork head, no token, `mergeable != true`, changes under the **root**
-`lessons/`, changes under `.github/workflows/`, the `autorelease:` label, a `release-please--*`
-branch, and a `[ ]` anywhere in the body). Everything below is about that gate rather than about
+skips six cases (a fork head, no token, `mergeable != true`, changes under the **root**
+`lessons/`, changes under `.github/workflows/`, and a `[ ]` anywhere in the body). Release PRs are
+**no longer** skipped — as of 2026-12-22 they are armed like any other pull request (the owner's call
+to drop the manual merge step: a release ships once the checks are green; the duplicate-changelog
+incident the skip was written for is caught by `tests/test_changelog_shape.py` and repaired on every
+open release-please branch). Everything below is about that gate rather than about
 `land_change.py`, and every item was measured on this repository.
 
-1. **Armed is not landed.** Arming needs the verdict PASS *and* none of the eight skips; landing
+1. **Armed is not landed.** Arming needs the verdict PASS *and* none of the six skips; landing
    needs the five required checks green. Measured on #6123 (2026-12-02): armed `07:33:04Z`, the
    `audit` job's own check-run completed `07:33:08Z`, merged `07:33:12Z`. The gate runs *inside*
    the job that owns one of those checks, so **a pull request can be armed while CI is not all
@@ -348,7 +351,7 @@ third into either of the others has cost this repository real time:
 |---|---|---|
 | The intake funnel stopped for three days (2026-11-30 → 12-02) | every run was `action_required`-held, so **no check-run was published at all** — a green-looking absence | three days of batches; it read as "passing" |
 | A test that is skipped — by a marker, a platform condition, or an early return | most runners report **success** | the suite is green about a case that never ran |
-| Every one of the eight Auto-Merge Gate skips | each ends in **`exit 0`**, so `audit` reports success | the gate "declined to act" is indistinguishable from "waiting"; see *A skip is silent* above |
+| Every one of the six Auto-Merge Gate skips | each ends in **`exit 0`**, so `audit` reports success | the gate "declined to act" is indistinguishable from "waiting"; see *A skip is silent* above |
 
 Reading the first one as *failing* would have been just as wrong as reading it as passing: it would
 have sent someone hunting a code regression that did not exist — the code was fine, the credential was
