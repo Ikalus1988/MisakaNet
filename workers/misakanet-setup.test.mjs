@@ -232,12 +232,18 @@ test('runOffline intercepts every outbound request — default endpoint and npm 
     assert.match(verify.stdout, /查不到最新版本/, verify.stdout);
 
     const attempts = readFileSync(log, 'utf8').trim().split('\n');
-    assert.ok(attempts.some((line) => line.includes('https://misakanet.org/mcp')),
-      `the default endpoint probe must be intercepted: ${JSON.stringify(attempts)}`);
-    assert.ok(attempts.some((line) => line.includes('https://registry.npmjs.org/')),
-      `the npm registry lookup must be intercepted: ${JSON.stringify(attempts)}`);
-    assert.ok(attempts.every((line) => line.startsWith('blocked ')),
-      `only blocked attempts belong in the log: ${JSON.stringify(attempts)}`);
+    const blockedUrls = attempts.map((line) => {
+      assert.ok(line.startsWith('blocked '),
+        `only blocked attempts belong in the log: ${JSON.stringify(attempts)}`);
+      return new URL(line.slice('blocked '.length));
+    });
+    assert.ok(blockedUrls.some((url) =>
+      url.hostname === 'misakanet.org' && url.pathname === '/mcp'),
+    `the default endpoint probe must be intercepted: ${JSON.stringify(attempts)}`);
+    assert.ok(blockedUrls.some((url) =>
+      url.hostname === 'registry.npmjs.org'
+      && url.pathname === '/@misaka-net%2fmisakanet-setup/latest'),
+    `the npm registry lookup must be intercepted: ${JSON.stringify(attempts)}`);
 
     const claude = JSON.parse(readFileSync(join(home, '.claude.json'), 'utf8'));
     assert.equal(claude.mcpServers.misakanet.url, 'https://misakanet.org/mcp',
