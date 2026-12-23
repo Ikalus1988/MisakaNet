@@ -164,8 +164,44 @@ def call(tool: str, arguments: dict, *, token: str = "", timeout: float = 30.0,
         raise RemoteError(_redact_exception(exc, target_url, display_url)) from exc
 
 
-def search(query: str, *, top: int = 5, token: str = "", client_id: str = "",
-           endpoint_url: str = "") -> dict:
+def search(query: str, *, top: int = 5, domain: str | None = None,
+           detail: str | None = None, kind: str | None = None,
+           token: str = "", client_id: str = "", endpoint_url: str = "",
+           timeout: float = 30.0) -> dict:
     """Search lessons by error text. Raises `RemoteError` — callers decide how to say so."""
-    return call("misakanet_search", {"query": query, "top": top},
-                token=token, client_id=client_id, endpoint_url=endpoint_url)
+    arguments: dict = {"query": query, "top": top}
+    for key, value in (("domain", domain), ("detail", detail), ("kind", kind)):
+        if value is not None and value != "":
+            arguments[key] = value
+    return call("misakanet_search", arguments,
+                token=token, client_id=client_id, endpoint_url=endpoint_url, timeout=timeout)
+
+
+def _looks_like_lesson_path(reference: str) -> bool:
+    """The endpoint takes either `id` or `path`; classify a bare reference the same way twice."""
+    return reference.startswith("lessons/") or "/" in reference or reference.endswith(".md")
+
+
+def get_lesson(reference: str = "", *, id: str | None = None, path: str | None = None,
+               token: str = "", client_id: str = "", endpoint_url: str = "",
+               timeout: float = 30.0) -> dict:
+    """Fetch one lesson's full body via `misakanet_get_lesson`.
+
+    Pass an explicit `id=` or `path=` (not both), or a positional `reference` which is sent as
+    `path` when it looks like a path (`lessons/…`, contains `/`, or ends in `.md`) and as `id`
+    otherwise. Raises `RemoteError` for transport errors; structured payloads (including errors)
+    come back untouched for the caller to read.
+    """
+    if id is not None and path is not None:
+        raise ValueError("give either id or path, not both")
+    if id is not None or path is not None:
+        if reference:
+            raise ValueError("give a reference or id=/path=, not both")
+        arguments = {"id": id} if id is not None else {"path": path}
+    else:
+        if not reference:
+            raise ValueError("a lesson id or path is required")
+        key = "path" if _looks_like_lesson_path(reference) else "id"
+        arguments = {key: reference}
+    return call("misakanet_get_lesson", arguments,
+                token=token, client_id=client_id, endpoint_url=endpoint_url, timeout=timeout)
