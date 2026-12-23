@@ -3143,15 +3143,106 @@ async function recordIndexHealth(env, record) {
   }
 }
 
-async function refreshSearchIndex(env) {
+/**
+ * Whether the stored term-postings sidecar already matches this index generation. `off` means the
+ * sidecar is not part of freshness at all; otherwise the publish meta must name the same doc count
+ * and build stamp, or the refresh has to backfill from the corpus.
+ */
+async function termPostingsMetaIsCurrent(env, index, syncStamp) {
+  if (termPostingsMode(env) === "off") return true;
+  const termMetaText = await storeGet(env, TERM_POSTINGS_META_KEY, "text").catch(() => null);
+  let termMeta = null;
+  if (termMetaText) {
+    try { termMeta = JSON.parse(termMetaText); } catch { termMeta = null; }
+  }
+  const expectedStamp = termPostingsBuildStamp(index, syncStamp);
+  return Boolean(termMeta)
+    && Number(termMeta.version) === TERM_POSTINGS_VERSION
+    && Number(termMeta.slotStride) === TERM_POSTINGS_SLOT_STRIDE
+    && Number(termMeta.bucketCount) === TERM_POSTINGS_BUCKET_COUNT
+    && Number(termMeta.docCount) === Number(index.docCount)
+    && String(termMeta.syncStamp != null ? termMeta.syncStamp : "") === String(expectedStamp);
+}
+
+/**
+ * The corpus freshness gate that runs BEFORE reading the whole rich corpus.
+ *
+ * Every signal here is cheap: the index row (plus shard pointers), `MAX(synced_at)` and one
+ * `COUNT(*)` (when D1 can answer). If all of them agree, a rebuild would reproduce the same index,
+ * so the 15-minute cron must not read ~1,300 rich lesson rows (with `content_md`) just to discover
+ * that nothing changed. A legacy index without `syncStamp`, a truncated index whose `docCount`
+ * disagrees with the live count, a changed text version/config, or a missing term sidecar all fall
+ * through to the existing full-corpus path and its shape checks.
+ */
+async function storedIndexLooksFresh(env, existingRecord, syncStamp) {
+  const existing = existingRecord && existingRecord.index;
+  if (!existing || existing.version !== 1 || !existing.built_at) return false;
+  const age = Date.now() - Date.parse(existing.built_at);
+  if (!Number.isFinite(age) || age >= BM25_INDEX_MAX_AGE_MS) return false;
+  if ((existing.textVersion || 0) !== INDEX_TEXT_VERSION) return false;
+  if ((existing.k1 ?? BM25_K1) !== BM25_K1 || (existing.b ?? BM25_B) !== BM25_B) return false;
+  // A lean index may predate the body columns; only a rich index may skip the text-mode comparison.
+  if ((existing.textMode || "lean") !== "rich") return false;
+  // `synced_at` is the content-change signal (#1731); a legacy build without it goes back through
+  // the full path so its doc count and shape are checked against the corpus.
+  if (!syncStamp || !existing.syncStamp || existing.syncStamp !== syncStamp) return false;
+  const liveCount = await liveLessonCount(env);
+  if (!Number.isFinite(liveCount) || liveCount !== Number(existing.docCount)) return false;
+  return await termPostingsMetaIsCurrent(env, existing, syncStamp);
+}
+
+/**
+ * Resolve the corpus rows for a refresh/warm call. Standalone calls read D1 exactly as before; the
+ * scheduled cron passes one lazy loader shared by both jobs so a tick cannot issue two full rich
+ * lesson selects. A resolved `null` (D1 failure) is kept as `null`, so each caller runs its existing
+ * fallback instead of the shared miss being reported as success.
+ */
+async function sharedFreshLessons(env, options, key) {
+  if (options && Object.prototype.hasOwnProperty.call(options, key)) return await options[key];
+  if (options && typeof options.loadFresh === "function") return await options.loadFresh();
+  return await loadLessonsFresh(env);
+}
+
+/** A lazy, memoized loader so whichever job needs the corpus first performs the one D1 read. */
+function createSharedFreshLessons(env) {
+  let pending = null;
+  return () => {
+    if (!pending) pending = loadLessonsFresh(env);
+    return pending;
+  };
+}
+
+// The scheduled tick registers its shared loader against the invocation's env so the cron call site
+// keeps its `refreshSearchIndex(env)` shape (pinned by workers/search-cjk-recall.test.mjs). Direct
+// callers are unaffected; each invocation has its own env object.
+const _scheduledFreshByEnv = new WeakMap();
+
+async function refreshSearchIndex(env, options = {}) {
   if (!hasDurableStore(env)) return { refreshed: false, reason: "no storage" };
   try {
+    const scheduledFresh = _scheduledFreshByEnv.get(env);
+    const refreshOptions = (options && (Object.prototype.hasOwnProperty.call(options, "lessons")
+      || typeof options.loadFresh === "function"))
+      ? options
+      : (scheduledFresh ? { ...(options || {}), loadFresh: scheduledFresh } : (options || {}));
+    const syncStamp = await fetchD1SyncStamp(env);
+    const existingRecord = await readStoredIndexWithMeta(env);
+    const existing = existingRecord.index;
+    if (await storedIndexLooksFresh(env, existingRecord, syncStamp)) {
+      const unchanged = { refreshed: false, reason: "fresh", docCount: existing.docCount,
+                          corpusCount: existing.docCount, textMode: existing.textMode || "lean",
+                          textVersion: existing.textVersion || 0,
+                          cjkChannel: cjkChannelShape(existing),
+                          ...existingRecord.meta };
+      await recordIndexHealth(env, unchanged);
+      return unchanged;
+    }
     // From D1, not from the cached lessons payload — see loadLessonsFresh (#1731).
     //
     // And **not** from the quota fallback: rebuilding from the snapshot is how a thin corpus becomes a
     // thin *index* (2026-10-17 — 192 indexed, 501 in the corpus, search silently answering `no_match`).
     // A failing D1 means "keep the previous index", not "reindex from whatever answered".
-    const fresh = await loadLessonsFresh(env);
+    const fresh = await sharedFreshLessons(env, refreshOptions, "lessons");
     let lessons = fresh;
     if ((!Array.isArray(lessons) || lessons.length === 0) && d1Binding(env)) {
       // A lite snapshot has no bodies — rebuilding from it is exactly how the index lost its text on
@@ -3171,9 +3262,6 @@ async function refreshSearchIndex(env) {
       return { refreshed: false, reason: "no lessons" };
     }
     const textMode = detectTextMode(lessons);
-    const syncStamp = await fetchD1SyncStamp(env);
-    const existingRecord = await readStoredIndexWithMeta(env);
-    const existing = existingRecord.index;
     if (existing && existing.version === 1 && existing.built_at) {
       const age = Date.now() - Date.parse(existing.built_at);
       // docCount mismatch means the corpus changed (or the previous build ran
@@ -3194,25 +3282,12 @@ async function refreshSearchIndex(env) {
           existing.docCount === lessons.length && !modeChanged && !textChanged &&
           !paramsChanged && !corpusChanged) {
         let termPostings = null;
-        if (termPostingsMode(env) !== "off") {
+        if (termPostingsMode(env) !== "off"
+            && !(await termPostingsMetaIsCurrent(env, existing, syncStamp))) {
           // The main index can be fresh for up to 20h while switching from off to shadow/on (or
           // after a failed sidecar write). Check the published term meta against this index and
           // backfill the sidecar without rebuilding the main BM25 index.
-          const termMetaText = await storeGet(env, TERM_POSTINGS_META_KEY, "text").catch(() => null);
-          let termMeta = null;
-          if (termMetaText) {
-            try { termMeta = JSON.parse(termMetaText); } catch { termMeta = null; }
-          }
-          const expectedStamp = termPostingsBuildStamp(existing, syncStamp);
-          const termMetaCurrent = Boolean(termMeta)
-            && Number(termMeta.version) === TERM_POSTINGS_VERSION
-            && Number(termMeta.slotStride) === TERM_POSTINGS_SLOT_STRIDE
-            && Number(termMeta.bucketCount) === TERM_POSTINGS_BUCKET_COUNT
-            && Number(termMeta.docCount) === Number(existing.docCount)
-            && String(termMeta.syncStamp != null ? termMeta.syncStamp : "") === String(expectedStamp);
-          if (!termMetaCurrent) {
-            termPostings = await writeTermPostingsSidecar(env, existing, { lessons });
-          }
+          termPostings = await writeTermPostingsSidecar(env, existing, { lessons });
         }
         const fresh = { refreshed: false, reason: "fresh", docCount: existing.docCount,
                         corpusCount: lessons.length, textMode: existing.textMode || "lean",
@@ -8555,9 +8630,9 @@ async function storeKvCorpus(env, rows) {
  * Best-effort by design: no D1 or no KV means there is nothing to warm, and a failure here must
  * leave the on-demand path exactly as it was.
  */
-async function warmCorpusCache(env) {
+async function warmCorpusCache(env, options = {}) {
   if (!d1Binding(env) || !(env && env.MISAKANET_KV)) return false;
-  const rows = await loadLessonsFresh(env);
+  const rows = await sharedFreshLessons(env, options, "rows");
   if (!rows) return false;
   return storeKvCorpus(env, rows);
 }
@@ -14710,7 +14785,9 @@ async function getCode() {
     // Corpus warm (2026-11-25): the corpus is 4.38 MB and a KV window of an hour still lets one
     // search per window pay for reading and rewriting it. Doing it here takes that off the request
     // path. Logged only when it fails — a line every 15 minutes is how a log stops being read.
-    ctx.waitUntil(warmCorpusCache(env).catch((e) =>
+    const sharedFresh = createSharedFreshLessons(env);
+    _scheduledFreshByEnv.set(env, sharedFresh);
+    ctx.waitUntil(warmCorpusCache(env, { loadFresh: sharedFresh }).catch((e) =>
       console.error("[corpus-kv] warm failed", e && e.message)));
 
     // Durable-store housekeeping: expire what KV used to expire (2026-09-23, #2117).
