@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.35.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.34.0...v3.35.0) (2026-12-23)
+
+
+### Features
+
+* **cli:** add installable `misakanet heal <log|->` log diagnosis ([#6916](https://github.com/Ikalus1988/MisakaNet/issues/6916)) ([577bcb2](https://github.com/Ikalus1988/MisakaNet/commit/577bcb2792e987aa434aba39df2e38bd0491b776))
+
 ## [3.34.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.33.0...v3.34.0) (2026-12-23)
 
 
