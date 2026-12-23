@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import html
+import io
 import json
+import math
 import re
 import sqlite3
 import sys
@@ -13,11 +16,22 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 from misakanet.console import force_utf8_streams
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_TELEMETRY_PATH = REPO_ROOT / ".cache" / "langchain_telemetry.db"
+
+DEFAULT_LIMIT = 20
+MAX_LIMIT = 200
+WINDOW_SECONDS = {
+    "24h": 86_400.0,
+    "7d": 604_800.0,
+    "30d": 2_592_000.0,
+}
+CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
+CSV_HEADER = ("timestamp", "query", "latency_ms", "cache_hit")
 
 
 def _connect(telemetry_path: str | Path) -> sqlite3.Connection:
@@ -42,36 +56,183 @@ def _connect(telemetry_path: str | Path) -> sqlite3.Connection:
         raise
 
 
-def read_dashboard_data(telemetry_path: str | Path = DEFAULT_TELEMETRY_PATH) -> dict[str, Any]:
-    """Read summary metrics and recent rows from the telemetry database."""
+def _parse_epoch(value: Any, name: str) -> float | None:
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a finite number of epoch seconds")
+    if isinstance(value, (int, float)):
+        number = float(value)
+    elif isinstance(value, str):
+        text = value.strip()
+        if not text:
+            raise ValueError(f"{name} must be a finite number of epoch seconds")
+        try:
+            number = float(text)
+        except ValueError as exc:
+            raise ValueError(
+                f"{name} must be a finite number of epoch seconds"
+            ) from exc
+    else:
+        raise ValueError(f"{name} must be a finite number of epoch seconds")
+    if not math.isfinite(number):
+        raise ValueError(f"{name} must be a finite number of epoch seconds")
+    return number
+
+
+def _parse_limit(value: Any) -> int:
+    if isinstance(value, bool):
+        raise ValueError(f"limit must be an integer between 1 and {MAX_LIMIT}")
+    if isinstance(value, int):
+        limit = value
+    elif isinstance(value, str):
+        text = value.strip()
+        if not re.fullmatch(r"\d+", text):
+            raise ValueError(f"limit must be an integer between 1 and {MAX_LIMIT}")
+        limit = int(text)
+    else:
+        raise ValueError(f"limit must be an integer between 1 and {MAX_LIMIT}")
+    if not 1 <= limit <= MAX_LIMIT:
+        raise ValueError(f"limit must be an integer between 1 and {MAX_LIMIT}")
+    return limit
+
+
+def _normalize_filters(
+    *,
+    window: Any = None,
+    since: Any = None,
+    until: Any = None,
+    hit: Any = None,
+    query: Any = None,
+    limit: Any = DEFAULT_LIMIT,
+) -> dict[str, Any]:
+    if window is not None:
+        if not isinstance(window, str) or window not in WINDOW_SECONDS:
+            raise ValueError("window must be one of 24h, 7d, 30d")
+
+    since_explicit = since is not None
+    until_explicit = until is not None
+    since_value = _parse_epoch(since, "since")
+    until_value = _parse_epoch(until, "until")
+
+    if since_value is None and window is not None:
+        since_value = time.time() - WINDOW_SECONDS[window]
+    if since_value is not None and until_value is not None and since_value > until_value:
+        raise ValueError("since must be less than or equal to until")
+
+    if hit is not None and not isinstance(hit, bool):
+        raise ValueError("hit must be a bool or None")
+
+    query_value: str | None
+    if query is None:
+        query_value = None
+    elif isinstance(query, str):
+        query_value = query if query.strip() else None
+    else:
+        raise ValueError("query must be a string or None")
+
+    limit_value = _parse_limit(limit)
+
+    conditions: list[str] = []
+    params: list[Any] = []
+    if since_value is not None:
+        conditions.append("timestamp >= ?")
+        params.append(since_value)
+    if until_value is not None:
+        conditions.append("timestamp <= ?")
+        params.append(until_value)
+    if hit is not None:
+        conditions.append("cache_hit = ?")
+        params.append(1 if hit else 0)
+    if query_value is not None:
+        conditions.append("instr(lower(COALESCE(query, '')), lower(?)) > 0")
+        params.append(query_value)
+
+    active = any(
+        value is not None
+        for value in (window, since_value, until_value, hit, query_value)
+    ) or limit_value != DEFAULT_LIMIT
+    return {
+        "window": window,
+        "since": since_value,
+        "until": until_value,
+        "hit": hit,
+        "query": query_value,
+        "limit": limit_value,
+        "conditions": conditions,
+        "params": params,
+        "where_sql": (" WHERE " + " AND ".join(conditions)) if conditions else "",
+        "active": active,
+        "since_explicit": since_explicit,
+        "until_explicit": until_explicit,
+        "limit_explicit": limit_value != DEFAULT_LIMIT,
+    }
+
+
+def _filtered_conditions(
+    filters: dict[str, Any], extra: tuple[str, Any] | None = None
+) -> tuple[str, list[Any]]:
+    conditions = list(filters["conditions"])
+    params = list(filters["params"])
+    if extra is not None:
+        conditions.append(extra[0])
+        params.append(extra[1])
+    where_sql = (" WHERE " + " AND ".join(conditions)) if conditions else ""
+    return where_sql, params
+
+
+def _fetch_recent_rows(
+    conn: sqlite3.Connection, filters: dict[str, Any]
+) -> list[tuple[Any, ...]]:
+    if filters["conditions"]:
+        sql = (
+            "SELECT timestamp, query, latency_ms, cache_hit "
+            f"FROM search_telemetry{filters['where_sql']} "
+            "ORDER BY timestamp DESC, rowid DESC LIMIT ?"
+        )
+    else:
+        sql = (
+            "SELECT timestamp, query, latency_ms, cache_hit "
+            "FROM search_telemetry ORDER BY timestamp DESC LIMIT ?"
+        )
+    return conn.execute(
+        sql, [*filters["params"], filters["limit"]]
+    ).fetchall()
+
+
+def _read_dashboard_data_filtered(
+    telemetry_path: str | Path,
+    filters: dict[str, Any],
+) -> dict[str, Any]:
     conn = _connect(telemetry_path)
     try:
         total_searches = int(
-            conn.execute("SELECT COUNT(*) FROM search_telemetry").fetchone()[0]
+            conn.execute(
+                f"SELECT COUNT(*) FROM search_telemetry{filters['where_sql']}",
+                filters["params"],
+            ).fetchone()[0]
         )
+        hit_where, hit_params = _filtered_conditions(filters, ("cache_hit = ?", 1))
+        miss_where, miss_params = _filtered_conditions(filters, ("cache_hit = ?", 0))
         hit_count = int(
             conn.execute(
-                "SELECT COUNT(*) FROM search_telemetry WHERE cache_hit = 1"
+                f"SELECT COUNT(*) FROM search_telemetry{hit_where}", hit_params
             ).fetchone()[0]
         )
         avg_latency_ms = float(
-            conn.execute("SELECT AVG(latency_ms) FROM search_telemetry").fetchone()[0]
+            conn.execute(
+                f"SELECT AVG(latency_ms) FROM search_telemetry{filters['where_sql']}",
+                filters["params"],
+            ).fetchone()[0]
             or 0.0
         )
         avg_hit_latency = conn.execute(
-            "SELECT AVG(latency_ms) FROM search_telemetry WHERE cache_hit = 1"
+            f"SELECT AVG(latency_ms) FROM search_telemetry{hit_where}", hit_params
         ).fetchone()[0]
         avg_miss_latency = conn.execute(
-            "SELECT AVG(latency_ms) FROM search_telemetry WHERE cache_hit = 0"
+            f"SELECT AVG(latency_ms) FROM search_telemetry{miss_where}", miss_params
         ).fetchone()[0]
-        recent_queries = conn.execute(
-            """
-            SELECT timestamp, query, latency_ms, cache_hit
-            FROM search_telemetry
-            ORDER BY timestamp DESC
-            LIMIT 20
-            """
-        ).fetchall()
+        recent_queries = _fetch_recent_rows(conn, filters)
     finally:
         conn.close()
 
@@ -96,6 +257,78 @@ def read_dashboard_data(telemetry_path: str | Path = DEFAULT_TELEMETRY_PATH) -> 
         ],
     }
 
+
+def read_dashboard_data(
+    telemetry_path: str | Path = DEFAULT_TELEMETRY_PATH,
+    *,
+    window: str | None = None,
+    since: float | str | None = None,
+    until: float | str | None = None,
+    hit: bool | None = None,
+    query: str | None = None,
+    limit: int | str = DEFAULT_LIMIT,
+) -> dict[str, Any]:
+    """Read summary metrics and recent rows from the telemetry database."""
+    filters = _normalize_filters(
+        window=window,
+        since=since,
+        until=until,
+        hit=hit,
+        query=query,
+        limit=limit,
+    )
+    return _read_dashboard_data_filtered(telemetry_path, filters)
+
+
+def _csv_safe_query(query: str) -> str:
+    if query[:1] in CSV_FORMULA_PREFIXES:
+        return "'" + query
+    return query
+
+
+def _render_csv(rows: list[tuple[Any, ...]]) -> str:
+    output = io.StringIO(newline="")
+    writer = csv.writer(output, lineterminator="\n")
+    writer.writerow(CSV_HEADER)
+    for timestamp, query, latency_ms, cache_hit in rows:
+        writer.writerow(
+            [
+                float(timestamp or 0.0),
+                _csv_safe_query(str(query or "")),
+                float(latency_ms or 0.0),
+                1 if cache_hit else 0,
+            ]
+        )
+    return output.getvalue()
+
+
+def read_dashboard_csv(
+    telemetry_path: str | Path = DEFAULT_TELEMETRY_PATH,
+    *,
+    window: str | None = None,
+    since: float | str | None = None,
+    until: float | str | None = None,
+    hit: bool | None = None,
+    query: str | None = None,
+    limit: int | str = DEFAULT_LIMIT,
+) -> str:
+    """Render filtered telemetry rows as CSV text with formula-injection guards."""
+    filters = _normalize_filters(
+        window=window,
+        since=since,
+        until=until,
+        hit=hit,
+        query=query,
+        limit=limit,
+    )
+    conn = _connect(telemetry_path)
+    try:
+        rows = _fetch_recent_rows(conn, filters)
+    finally:
+        conn.close()
+    return _render_csv(rows)
+
+
 def _format_timestamp(timestamp: float) -> str:
     if timestamp <= 0:
         return "-"
@@ -109,7 +342,17 @@ def _truncate_query(query: str, max_length: int = 40) -> str:
     return f"{compact[: max_length - 3]}..."
 
 
-def render_dashboard_html(data: dict[str, Any]) -> str:
+def render_dashboard_html(
+    data: dict[str, Any], *, filters: dict[str, Any] | None = None
+) -> str:
+    filters = filters or {}
+    query_value = filters.get("query") or ""
+    window_value = filters.get("window") or ""
+    hit_filter = filters.get("hit")
+    hit_value = "" if hit_filter is None else ("1" if hit_filter else "0")
+    limit_value = filters.get("limit", DEFAULT_LIMIT)
+    active = bool(filters.get("active", False))
+
     rows = []
     for row in data["recent_queries"]:
         rows.append(
@@ -122,8 +365,52 @@ def render_dashboard_html(data: dict[str, Any]) -> str:
         )
 
     if not rows:
-        rows.append('<tr><td colspan="4">No telemetry recorded yet.</td></tr>')
+        if active:
+            rows.append('<tr><td colspan="4">No matching searches.</td></tr>')
+        else:
+            rows.append('<tr><td colspan="4">No telemetry recorded yet.</td></tr>')
 
+    def _option(value: str, label: str, current: str) -> str:
+        selected = " selected" if value == current else ""
+        return (
+            f'<option value="{html.escape(value, quote=True)}"{selected}>'
+            f"{html.escape(label)}</option>"
+        )
+
+    window_options = "".join(
+        [
+            _option("", "All time", window_value),
+            _option("24h", "Last 24 hours", window_value),
+            _option("7d", "Last 7 days", window_value),
+            _option("30d", "Last 30 days", window_value),
+        ]
+    )
+    hit_options = "".join(
+        [
+            _option("", "All", hit_value),
+            _option("1", "Hit", hit_value),
+            _option("0", "Miss", hit_value),
+        ]
+    )
+
+    export_params: list[tuple[str, str]] = []
+    if window_value:
+        export_params.append(("window", window_value))
+    if filters.get("since_explicit") and filters.get("since") is not None:
+        export_params.append(("since", str(filters["since"])))
+    if filters.get("until_explicit") and filters.get("until") is not None:
+        export_params.append(("until", str(filters["until"])))
+    if hit_filter is not None:
+        export_params.append(("hit", hit_value))
+    if query_value:
+        export_params.append(("q", query_value))
+    if filters.get("limit_explicit"):
+        export_params.append(("limit", str(limit_value)))
+    export_query = urlencode(export_params)
+    export_href = "/api/export.csv" + (f"?{export_query}" if export_query else "")
+
+    query_escaped = html.escape(str(query_value), quote=True)
+    export_href_escaped = html.escape(export_href, quote=True)
     generated_at = html.escape(_format_timestamp(float(data["generated_at"])))
     return f"""<!doctype html>
 <html lang="en">
@@ -203,12 +490,83 @@ def render_dashboard_html(data: dict[str, Any]) -> str:
     tr:last-child td {{
       border-bottom: 0;
     }}
+    .filters {{
+      border: 1px solid #d8dde8;
+      border-radius: 8px;
+      background: #ffffff;
+      padding: 14px 16px;
+      margin-bottom: 20px;
+    }}
+    .filters form {{
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      align-items: end;
+    }}
+    .filters label {{
+      display: block;
+      color: #5f6b7a;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }}
+    .filters input,
+    .filters select,
+    .filters button {{
+      padding: 7px 9px;
+      border: 1px solid #c8d0de;
+      border-radius: 6px;
+      font: inherit;
+    }}
+    .filters button {{
+      background: #172033;
+      color: #ffffff;
+      border-color: #172033;
+      cursor: pointer;
+    }}
+    .filter-links {{
+      margin: 12px 0 0;
+      color: #5f6b7a;
+    }}
+    .filter-links a {{
+      color: #1d4ed8;
+    }}
   </style>
 </head>
 <body>
   <main>
     <h1>MisakaNet Telemetry Dashboard</h1>
     <p class="updated">Updated {generated_at}; refreshes every 10 seconds.</p>
+    <section class="filters" aria-label="Dashboard filters">
+      <form method="get" action="/">
+        <div>
+          <label for="window">Window</label>
+          <select id="window" name="window">{window_options}</select>
+        </div>
+        <div>
+          <label for="hit">Cache</label>
+          <select id="hit" name="hit">{hit_options}</select>
+        </div>
+        <div>
+          <label for="q">Query</label>
+          <input id="q" name="q" type="text" value="{query_escaped}">
+        </div>
+        <div>
+          <label for="limit">Limit</label>
+          <input id="limit" name="limit" type="number" min="1" max="200"
+            value="{html.escape(str(limit_value), quote=True)}">
+        </div>
+        <div>
+          <button type="submit">Apply filters</button>
+        </div>
+      </form>
+      <p class="filter-links">
+        Time window:
+        <a href="/?window=24h">24h</a> ·
+        <a href="/?window=7d">7d</a> ·
+        <a href="/?window=30d">30d</a> ·
+        <a href="{export_href_escaped}" download>Download CSV</a>
+      </p>
+    </section>
     <section class="metrics" aria-label="Dashboard metrics">
       <div class="metric"><strong>{data['total_searches']}</strong><span>Total searches</span></div>
       <div class="metric">
@@ -248,6 +606,42 @@ def _error_summary(exc: Exception, limit: int = 200) -> str:
     return text
 
 
+def _http_query_value(qs: dict[str, list[str]], name: str) -> str | None:
+    values = qs.get(name)
+    if not values:
+        return None
+    value = values[-1]
+    return value if value != "" else None
+
+
+def _parse_http_hit(raw: str) -> bool:
+    text = raw.strip().lower()
+    if text in {"1", "true"}:
+        return True
+    if text in {"0", "false"}:
+        return False
+    raise ValueError("hit must be one of 0, 1, true, false")
+
+
+def _parse_http_filter_params(query_string: str) -> dict[str, Any]:
+    qs = parse_qs(query_string, keep_blank_values=True)
+    kwargs: dict[str, Any] = {}
+    for name, key in (
+        ("window", "window"),
+        ("since", "since"),
+        ("until", "until"),
+        ("q", "query"),
+        ("limit", "limit"),
+    ):
+        value = _http_query_value(qs, name)
+        if value is not None:
+            kwargs[key] = value
+    hit_raw = _http_query_value(qs, "hit")
+    if hit_raw is not None:
+        kwargs["hit"] = _parse_http_hit(hit_raw)
+    return kwargs
+
+
 def make_handler(telemetry_path: str | Path = DEFAULT_TELEMETRY_PATH):
     class DashboardHandler(BaseHTTPRequestHandler):
         def _send(
@@ -257,11 +651,14 @@ def make_handler(telemetry_path: str | Path = DEFAULT_TELEMETRY_PATH):
             payload: bytes,
             *,
             no_store: bool = False,
+            content_disposition: str | None = None,
         ) -> None:
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             if no_store:
                 self.send_header("Cache-Control", "no-store")
+            if content_disposition is not None:
+                self.send_header("Content-Disposition", content_disposition)
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
             self._response_started = True
@@ -277,9 +674,23 @@ def make_handler(telemetry_path: str | Path = DEFAULT_TELEMETRY_PATH):
         def do_GET(self) -> None:
             self._response_started = False
             try:
-                if self.path in {"/", ""}:
+                parsed = urlsplit(self.path)
+                route = parsed.path or "/"
+                if route == "/":
                     try:
-                        data = read_dashboard_data(telemetry_path)
+                        filter_kwargs = _parse_http_filter_params(parsed.query)
+                        filters = _normalize_filters(**filter_kwargs)
+                        data = _read_dashboard_data_filtered(
+                            telemetry_path, filters
+                        )
+                    except ValueError as exc:
+                        message = f"Invalid filter: {_error_summary(exc)}\n"
+                        self._send(
+                            400,
+                            "text/plain; charset=utf-8",
+                            message.encode("utf-8"),
+                        )
+                        return
                     except Exception as exc:
                         message = f"Telemetry data unavailable: {_error_summary(exc)}\n"
                         self._send(
@@ -288,20 +699,50 @@ def make_handler(telemetry_path: str | Path = DEFAULT_TELEMETRY_PATH):
                             message.encode("utf-8"),
                         )
                         return
-                    payload = render_dashboard_html(data).encode("utf-8")
+                    payload = render_dashboard_html(data, filters=filters).encode("utf-8")
                     self._send(200, "text/html; charset=utf-8", payload)
                     return
 
-                if self.path == "/api/stats":
+                if route == "/api/stats":
                     try:
-                        data = read_dashboard_data(telemetry_path)
+                        filter_kwargs = _parse_http_filter_params(parsed.query)
+                        filters = _normalize_filters(**filter_kwargs)
+                        data = _read_dashboard_data_filtered(
+                            telemetry_path, filters
+                        )
+                    except ValueError as exc:
+                        self._send_json(400, {"error": _error_summary(exc)})
+                        return
                     except Exception as exc:
                         self._send_json(500, {"error": _error_summary(exc)})
                         return
                     self._send_json(200, data)
                     return
 
-                if self.path == "/healthz":
+                if route == "/api/export.csv":
+                    try:
+                        filter_kwargs = _parse_http_filter_params(parsed.query)
+                        csv_text = read_dashboard_csv(
+                            telemetry_path, **filter_kwargs
+                        )
+                    except ValueError as exc:
+                        self._send_json(400, {"error": _error_summary(exc)})
+                        return
+                    except Exception as exc:
+                        self._send_json(500, {"error": _error_summary(exc)})
+                        return
+                    self._send(
+                        200,
+                        "text/csv; charset=utf-8",
+                        csv_text.encode("utf-8"),
+                        no_store=True,
+                        content_disposition=(
+                            'attachment; filename="misakanet-telemetry.csv"'
+                        ),
+                    )
+                    return
+
+                if route == "/healthz":
                     try:
                         read_dashboard_data(telemetry_path)
                     except Exception as exc:
@@ -383,6 +824,15 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Print one telemetry snapshot as JSON and exit without starting the server.",
     )
+    parser.add_argument(
+        "--csv",
+        action="store_true",
+        help="Print filtered telemetry rows as CSV and exit without starting the server.",
+    )
+    parser.add_argument("--window", default=None)
+    parser.add_argument("--hit", default=None)
+    parser.add_argument("--q", default=None)
+    parser.add_argument("--limit", default=None)
     try:
         args = parser.parse_args(argv)
     except SystemExit as exc:
@@ -399,13 +849,54 @@ def main(argv: list[str] | None = None) -> int:
     telemetry_error = _validate_telemetry_path(args.telemetry_path)
     if telemetry_error:
         return _cli_error(telemetry_error)
+    if args.json and args.csv:
+        return _cli_error("--json and --csv are mutually exclusive")
+
+    hit_filter: bool | None = None
+    if args.hit is not None:
+        if args.hit == "hit":
+            hit_filter = True
+        elif args.hit == "miss":
+            hit_filter = False
+        else:
+            return _cli_error("--hit must be one of hit, miss")
+
+    query_filter: str | None = None
+    if args.q is not None:
+        if not args.q.strip():
+            return _cli_error("--q must not be empty")
+        if _has_control_char(args.q):
+            return _cli_error("--q must not contain control characters")
+        query_filter = args.q
+
+    try:
+        filters = _normalize_filters(
+            window=args.window,
+            hit=hit_filter,
+            query=query_filter,
+            limit=args.limit if args.limit is not None else DEFAULT_LIMIT,
+        )
+    except ValueError as exc:
+        return _cli_error(str(exc))
 
     if args.json:
         try:
-            data = read_dashboard_data(args.telemetry_path)
+            data = _read_dashboard_data_filtered(args.telemetry_path, filters)
         except Exception as exc:
             return _cli_error(f"failed to read telemetry data: {_error_summary(exc)}")
         print(json.dumps(data, ensure_ascii=False))
+        return 0
+
+    if args.csv:
+        try:
+            conn = _connect(args.telemetry_path)
+            try:
+                rows = _fetch_recent_rows(conn, filters)
+            finally:
+                conn.close()
+        except Exception as exc:
+            return _cli_error(f"failed to read telemetry data: {_error_summary(exc)}")
+        sys.stdout.write(_render_csv(rows))
         return 0
 
     try:
