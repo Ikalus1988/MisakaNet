@@ -7,6 +7,18 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.34.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.33.0...v3.34.0) (2026-12-23)
+
+
+### Features
+
+* **dashboard:** add telemetry filters, CSV export and analytics controls ([#6912](https://github.com/Ikalus1988/MisakaNet/issues/6912)) ([f4195b9](https://github.com/Ikalus1988/MisakaNet/commit/f4195b93c1efd21f475b1196aec41fcad6768b88))
+
+
+### Bug Fixes
+
+* **mcp:** proxy memory_context to hosted search when local corpus is absent ([#6911](https://github.com/Ikalus1988/MisakaNet/issues/6911)) ([963277b](https://github.com/Ikalus1988/MisakaNet/commit/963277bd91190b1abb8751f99b847fde3e8464bc))
+
 ## [3.33.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.32.0...v3.33.0) (2026-12-23)
 
 
