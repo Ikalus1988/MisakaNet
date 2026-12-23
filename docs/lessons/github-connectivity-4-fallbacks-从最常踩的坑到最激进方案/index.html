@@ -323,7 +323,7 @@
 <div class="tags"><span class="tag">git</span><span class="tag">github</span><span class="tag">network</span><span class="tag">WSL</span><span class="tag">GFW</span><span class="tag">fallback</span></div>
 <div class="section">
   <h2>Summary</h2>
-  <p>> 4 个方案**按推荐度排序**,前 3 个不动 sudo,第 4 个最激进。</p>
+  <p>&gt; 4 个方案**按推荐度排序**,前 3 个不动 sudo,第 4 个最激进。</p>
 </div>
 <div class="lesson-body">
 <h2>GitHub Connectivity — 4 Fallbacks</h2><blockquote><p>4 个方案<strong>按推荐度排序</strong>,前 3 个不动 sudo,第 4 个最激进。 <strong>关键:撞墙时先 smoke 全栈再下结论</strong>(见底部"诊断 SOP")。</p></blockquote><h2>Fallback 1: 清 <code>.git/config</code> 死代理(<strong>最常踩的坑</strong>)</h2><h3>症状</h3><ul><li><code>git push</code> / <code>git clone</code> / <code>git ls-remote</code> 卡 124(timeout)</li><li>裸 <code>curl https://github.com</code> 反而 HTTP 200 通</li><li>这<strong>不是 github.com 撞墙</strong>,是 git 走的是个死的 Clash 代理</li></ul><h3>根因</h3><p>某个废弃仓的 local <code>.git/config</code> 配了 <code>http.proxy=socks5://172.19.128.1:7890</code>(Windows Clash,已死链)。 WSL 没自动继承,所以别的仓不受影响——<strong>只有这个仓的 git 操作撞墙</strong>。</p><h3>真实案例(2026-08-01)</h3><p><code>Agent-Medici</code>(已废弃,被 MisakaNet 取代)仓的 <code>.git/config</code>:</p><pre><code class="language-ini">[remote "origin"]

@@ -558,3 +558,68 @@ def test_the_relative_target_rule_notices_an_absolute_origin():
 
     assert has_absolute(f'<link rel="canonical" href="{blp.SITE_URL}/lessons/x/">'), "fixture must trip the rule"
     assert not has_absolute('<link rel="canonical" href="/lessons/x/">'), "a relative canonical is fine"
+
+
+# --------------------------------------------------------------------------------------
+# GHSA-8q3c-mxv9-h75x — every authored field, not only the title, is text and must be escaped
+# --------------------------------------------------------------------------------------
+
+
+def test_lesson_meta_fields_are_escaped_in_html_positions():
+    """A lesson's domain, tags, summary, status and source URL are frontmatter text, not HTML.
+
+    The title was escaped in #6748; these fields were still interpolated raw, so a lesson naming
+    `<b>` in a tag or `a & b` in its summary injected markup into every page it appears on. The
+    JSON-LD block embeds the raw text safely (it escapes `</`), so this checks the HTML body only.
+    """
+    import re
+
+    page = blp.build_lesson_page({
+        "id": "probe", "title": "Probe lesson",
+        "domain": 'ops"><b>dom</b>',
+        "summary": "needs <script>alert(1)</script> & a note",
+        "tags": ["<i>tag</i>", "a&b"],
+        "url": 'lessons/ops/x.md"><img src=x>',
+        "status": "draft<script>",
+    })
+    body = re.sub(r'<script type="application/ld\+json">.*?</script>', '', page, flags=re.S)
+
+    # domain: escaped in both the href and the visible text
+    assert "<b>dom</b>" not in body
+    assert "&lt;b&gt;dom&lt;/b&gt;" in body
+    # summary
+    assert "<script>alert(1)</script>" not in body
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in body
+    # tags
+    assert "<i>tag</i>" not in body
+    assert "&lt;i&gt;tag&lt;/i&gt;" in body
+    # source URL in the href attribute: the quote and angle brackets are escaped
+    assert '<img src=x>' not in body
+    assert 'x.md&quot;&gt;&lt;img src=x&gt;' in body
+    # status, shown in the draft banner
+    assert "draft<script>" not in body
+    assert "draft&lt;script&gt;" in body
+
+
+def test_topic_page_summary_and_description_are_escaped():
+    import re
+
+    page = blp.build_topic_page(
+        "ops",
+        [{"title": "T", "summary": "boom <script>x</script> & ok", "_slug": "t"}],
+        description='desc with "quote" and <tag>',
+    )
+    # the meta description is an attribute: quotes and angle brackets are escaped there
+    assert '<meta name="description" content="desc with &quot;quote&quot; and &lt;tag&gt;">' in page
+    # the per-lesson summary in the list is escaped
+    assert '<div class="summary">boom &lt;script&gt;x&lt;/script&gt; &amp; ok</div>' in page
+    assert "<script>x</script>" not in page
+
+
+def test_topics_index_escapes_slug_in_href_and_title_in_text():
+    import re
+
+    page = blp.build_topics_index([('a"><script>x</script>', "Title <b>", 3)], total=3)
+    assert "<script>x</script>" not in page
+    assert 'href="/topics/a&quot;&gt;&lt;script&gt;x&lt;/script&gt;/"' in page
+    assert "Title &lt;b&gt;" in page

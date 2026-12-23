@@ -323,7 +323,7 @@
 <div class="tags"><span class="tag">node</span><span class="tag">curl.exe</span><span class="tag">powershell</span></div>
 <div class="section">
   <h2>Summary</h2>
-  <p>在 PowerShell 里用 `& $yt-dlp "bilisearch5:关键词" --print "%(title)s"` 抓搜索结果，标题里的中文全部变成 `��`（U+FFFD 替换字符），UP 主名字同样是乱码。</p>
+  <p>在 PowerShell 里用 `&amp; $yt-dlp "bilisearch5:关键词" --print "%(title)s"` 抓搜索结果，标题里的中文全部变成 `��`（U+FFFD 替换字符），UP 主名字同样是乱码。</p>
 </div>
 <div class="lesson-body">
 <h2>Problem</h2><p>在 PowerShell 里用 <code>&amp; $yt-dlp "bilisearch5:关键词" --print "%(title)s"</code> 抓搜索结果，标题里的中文全部变成 <code>��</code>（U+FFFD 替换字符），UP 主名字同样是乱码。</p><p>环境：Windows 11 + PowerShell 7 + yt-dlp 2026.10.26（PyInstaller 打包的 <code>.exe</code>）。</p><h2>Root Cause</h2><p><strong>Windows 版 yt-dlp 是 PyInstaller 打包的 exe，它的 stdout 默认按系统 ANSI 代码页（CP936 / GBK）输出，不是 UTF-8。</strong> PowerShell 按 UTF-8 去读，每个 GBK 双字节序列都成了非法 UTF-8，全部变成 U+FFFD。</p><p>和常见的「UTF-8 被当 GBK 读」是反方向的：这一次是<strong>对方按 GBK 写，你按 UTF-8 读</strong>。</p><p>判别口诀：</p><table><thead><tr><th>现象</th><th>谁的问题</th></tr></thead><tbody><tr><td>出现 <code>��</code>（U+FFFD 替换字符）</td><td>对方 GBK，你按 UTF-8 读</td></tr><tr><td>出现 <code>锟斤拷</code></td><td>UTF-8 字节被当 GBK 读了两遍</td></tr></tbody></table><h2>Fix</h2><p><strong>两件事一起做：</strong></p><p><strong>1. 让 Python 侧输出 UTF-8</strong></p><pre><code class="language-powershell">$env:PYTHONIOENCODING = 'utf-8'

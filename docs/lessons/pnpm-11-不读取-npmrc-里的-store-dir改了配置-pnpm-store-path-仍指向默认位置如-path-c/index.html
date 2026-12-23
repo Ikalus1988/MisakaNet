@@ -323,7 +323,7 @@
 <div class="tags"><span class="tag">pnpm</span><span class="tag">npmrc</span><span class="tag">store</span></div>
 <div class="section">
   <h2>Summary</h2>
-  <p>pnpm 11 不读取 `~/.npmrc` 里的 `store-dir`，改了配置 `pnpm store path` 仍指向默认位置（如 <PATH> C 盘。</p>
+  <p>pnpm 11 不读取 `~/.npmrc` 里的 `store-dir`，改了配置 `pnpm store path` 仍指向默认位置（如 &lt;PATH&gt; C 盘。</p>
 </div>
 <div class="lesson-body">
 <h2>Problem</h2><p>pnpm 11 不读取 <code>~/.npmrc</code> 里的 <code>store-dir</code>，改了配置 <code>pnpm store path</code> 仍指向默认位置（如 &lt;PATH&gt; C 盘。</p><h2>Root Cause</h2><p>最后发现 pnpm 11 的 workspace 配置优先，且 .npmrc 的 store-dir 不再生效。</p><h2>Fix</h2><p>把设置写进 profile 的 <code>pnpm-workspace.yaml</code>，用 camelCase 键：<code>storeDir: &lt;PATH&gt; packages/nodeLinker/autoInstallPeers）。改完在 profile 目录执行 </code>pnpm store path` 验证；已安装过的项目还需把 node_modules/.modules.yaml 里的 storeDir 与 virtualStoreDir 一并改到新位置，否则 pnpm 会认为依赖来自别处。</p><h2>Verification</h2><p>在项目目录跑 <code>pnpm store path</code> 输出新路径；安装新包时旧 store 目录文件数不变，新 store 增长。</p>

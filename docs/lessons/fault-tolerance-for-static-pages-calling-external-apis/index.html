@@ -323,7 +323,7 @@
 <div class="tags"><span class="tag">api</span><span class="tag">rate-limit</span><span class="tag">static-site</span><span class="tag">error-handling</span><span class="tag">fault-tolerance</span><span class="tag">github</span></div>
 <div class="section">
   <h2>Summary</h2>
-  <p>> English translation / rewrite of `lessons/contrib/static-page-github-api-403-rate-limit.md`</p>
+  <p>&gt; English translation / rewrite of `lessons/contrib/static-page-github-api-403-rate-limit.md`</p>
 </div>
 <div class="lesson-body">
 <blockquote><p>English translation / rewrite of <code>lessons/contrib/static-page-github-api-403-rate-limit.md</code></p></blockquote><h2>Problem</h2><p>Pure static pages (HTML+JS on CDN/GitHub Pages, no backend) call third-party APIs from the browser. Risks:</p><ul><li>Hard rate limits (e.g. GitHub REST unauthenticated <strong>60 req/hour</strong>)</li><li><code>fetch</code> with no timeout hangs forever on bad networks</li><li>One failed call kills unrelated UI via a shared <code>Promise.all</code> / try-catch</li><li>No server-side key, cache, or request coalescing</li></ul><h2>Design principles</h2><h3>1. Every external request needs a timeout</h3><pre><code class="language-js">async function fetchWithTimeout(url, timeoutMs = 8000) {

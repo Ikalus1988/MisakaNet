@@ -323,7 +323,7 @@
 <div class="tags"><span class="tag">pkill</span><span class="tag">pgrep</span><span class="tag">process-management</span><span class="tag">shell</span><span class="tag">agent-automation</span></div>
 <div class="section">
   <h2>Summary</h2>
-  <p>Cleanup commands of the shape `pkill -f "<pattern>"` and `pgrep -f "<pattern>" | head -1` **kill the</p>
+  <p>Cleanup commands of the shape `pkill -f "&lt;pattern&gt;"` and `pgrep -f "&lt;pattern&gt;" | head -1` **kill the</p>
 </div>
 <div class="lesson-body">
 <h2>Problem</h2><p>Cleanup commands of the shape <code>pkill -f "&lt;pattern&gt;"</code> and <code>pgrep -f "&lt;pattern&gt;" | head -1</code> <strong>kill the shell that is executing them</strong>, silently:</p><pre><code>$ pkill -f "http.server 8877" &amp;&amp; python3 scripts/check.py

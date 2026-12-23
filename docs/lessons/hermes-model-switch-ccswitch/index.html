@@ -323,7 +323,7 @@
 <div class="tags"><span class="tag">devops</span><span class="tag">hermes</span><span class="tag">model</span><span class="tag">switch</span><span class="tag">ccswitch</span></div>
 <div class="section">
   <h2>Summary</h2>
-  <p>> Domain: devops | Tags: ccswitch, hermes-switch, model, switching, proxy, deepseek, InternalGateway | Source: hermes_wsl</p>
+  <p>&gt; Domain: devops | Tags: ccswitch, hermes-switch, model, switching, proxy, deepseek, InternalGateway | Source: hermes_wsl</p>
 </div>
 <div class="lesson-body">
 <blockquote><p>Domain: devops | Tags: ccswitch, hermes-switch, model, switching, proxy, deepseek, InternalGateway | Source: hermes_wsl</p></blockquote><h2>Problem</h2><p>Claude Code (cc) 和 Hermes Agent 使用不同的配置文件/代理通道，各自需要独立的模型管理方案。手动改配置容易出错（改错文件、两侧不一致）。</p><h2>Root Cause</h2><p>See problem description above for technical details.</p><h2>Solution</h2><p>两个独立脚本，各管各的：</p><h3>ccswitch — 给 Claude Code 用</h3><p><code>~/ccswitch</code> — 一键切换 cc 的模型+代理上游。</p><pre><code class="language-bash">ccswitch list              # 可用模型

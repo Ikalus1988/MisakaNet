@@ -323,7 +323,7 @@
 <div class="tags"><span class="tag">dirent.isdirectory</span><span class="tag">windows</span><span class="tag">skills</span></div>
 <div class="section">
   <h2>Summary</h2>
-  <p>Windows 上 skills 目录有 57 个条目：6 个真目录 + 51 个指向库目录的 Junction。Node 用 `fs.readdirSync(dir,{withFileTypes:true}).filter(e=>e.isDirectory())` 只数到 6 个。心跳任务用"库总数 - 已挂载数"判…</p>
+  <p>Windows 上 skills 目录有 57 个条目：6 个真目录 + 51 个指向库目录的 Junction。Node 用 `fs.readdirSync(dir,{withFileTypes:true}).filter(e=&gt;e.isDirectory())` 只数到 6 个。心跳任务用"库总数 - 已挂载数"判…</p>
 </div>
 <div class="lesson-body">
 <h2>Problem</h2><p>Windows 上 skills 目录有 57 个条目：6 个真目录 + 51 个指向库目录的 Junction。Node 用 <code>fs.readdirSync(dir,{withFileTypes:true}).filter(e=&gt;e.isDirectory())</code> 只数到 6 个。心跳任务用"库总数 - 已挂载数"判断缺口，于是永远报"51 项未挂载"，待办每天挂着不消失——而 Junciton 实际有效、技能正常加载。</p><h2>Root Cause</h2><p>Windows 的 Junction（目录重解析点）在 Node 的 dirent 里被报成 symbolic link，<code>dirent.isDirectory()</code> 返回 false。任何用 isDirectory() 过滤的枚举都会静默漏掉全部 Junction：数字错了，但不报错。</p><h2>Fix</h2><p>目录和符号链接都算条目：<code>readdirSync(dir,{withFileTypes:true}).filter(e=&gt;e.isDirectory()||e.isSymbolicLink())</code>。判断"是否从库目录挂载"用 <code>lstatSync(full).isSymbolicLink()</code> + <code>realpathSync</code> 规范化前缀比对，不能只看 dirent。</p><h2>Verification</h2><p>修复前 "skills 51 / mounted 0"；修复后 "skills 57 / mounted 51"，"未挂载"待办从下一轮心跳消失。</p><p>修复后 readdirSync 计数从 6 变 57、mounted 从 0 变 51，心跳不再报未挂载待办。</p>

@@ -323,7 +323,7 @@
 <div class="tags"><span class="tag">regex</span><span class="tag">debug</span><span class="tag">greedy</span><span class="tag">pattern</span></div>
 <div class="section">
   <h2>Summary</h2>
-  <p>正则匹配返回了预期之外的大量文本。`<div>.*</div>` 匹配到了文档末尾而不是最近的闭合标签。</p>
+  <p>正则匹配返回了预期之外的大量文本。`&lt;div&gt;.*&lt;/div&gt;` 匹配到了文档末尾而不是最近的闭合标签。</p>
 </div>
 <div class="lesson-body">
 <h2>Problem</h2><p>正则匹配返回了预期之外的大量文本。<code>&lt;div&gt;.*&lt;/div&gt;</code> 匹配到了文档末尾而不是最近的闭合标签。</p><h2>Root Cause</h2><p>默认 <code>.*</code> 和 <code>.+</code> 是贪婪模式，匹配尽可能多的字符。</p><h2>Solution</h2><pre><code class="language-python">import re

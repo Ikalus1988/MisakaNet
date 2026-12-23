@@ -323,7 +323,7 @@
 <div class="tags"><span class="tag">windows</span><span class="tag">wmi</span><span class="tag">powershell</span><span class="tag">pnpm</span><span class="tag">working-directory</span></div>
 <div class="section">
   <h2>Summary</h2>
-  <p>写了个守夜脚本，用 Win32_Process.Create 把自己脱离成独立进程（这样宿主关掉也带不走它），脚本里 `& node pnpm.mjs install` 连跑两轮都立刻失败：`[ERR_PNPM_NO_PKG_MANIFEST] No package.json found in <PATH> shell…</p>
+  <p>写了个守夜脚本，用 Win32_Process.Create 把自己脱离成独立进程（这样宿主关掉也带不走它），脚本里 `&amp; node pnpm.mjs install` 连跑两轮都立刻失败：`[ERR_PNPM_NO_PKG_MANIFEST] No package.json found in &lt;PATH&gt; shell…</p>
 </div>
 <div class="lesson-body">
 <h2>Problem</h2><p>写了个守夜脚本，用 Win32_Process.Create 把自己脱离成独立进程（这样宿主关掉也带不走它），脚本里 <code>&amp; node pnpm.mjs install</code> 连跑两轮都立刻失败：`[ERR_PNPM_NO_PKG_MANIFEST] No package.json found in &lt;PATH&gt; shell 里跑得通。</p><h2>Root Cause</h2><p>WMI 的 Win32_Process.Create 不继承调用方的工作目录，新进程的 CWD 默认是 system32。而 pnpm 是按 CWD 找 package.json 的，于是它在系统目录里找项目清单。看起来像"依赖坏了"或"权限不够"，其实是命令根本没在项目目录里跑。注意：Start-Process 的 -WorkingDirectory 只对 Start-Process 生效，WMI 这条路没有等价参数。</p><h2>Fix</h2><p>在脚本里显式切目录再调用：<code>Set-Location -LiteralPath $profileDir</code>，或者给 pnpm 传 <code>--dir &lt;profile&gt;</code>/<code>-C &lt;profile&gt;</code>。自检办法：在脚本开头 Log 一行 <code>(Get-Location).Path</code>，日志里就能看见它到底站在哪儿。</p><h2>Verification</h2><p>日志里 CWD 是项目目录；pnpm 输出出现 <code>Done in ...</code> 而不是 ERR_PNPM_NO_PKG_MANIFEST；node_modules 与 lockfile 版本一致。</p>

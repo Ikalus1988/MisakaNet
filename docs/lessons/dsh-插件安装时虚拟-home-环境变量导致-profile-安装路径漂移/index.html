@@ -323,7 +323,7 @@
 <div class="tags"><span class="tag">dsh</span><span class="tag">home</span><span class="tag">profile</span></div>
 <div class="section">
   <h2>Summary</h2>
-  <p>在多账号沙箱/子账号或特定 Agent 环境中执行 dsh plugin --profile web add <pkg>，命令成功但在主宿主环境未生效。检查发现新插件被初始化到了子路径下的 ~/.dsh/profiles/web。</p>
+  <p>在多账号沙箱/子账号或特定 Agent 环境中执行 dsh plugin --profile web add &lt;pkg&gt;，命令成功但在主宿主环境未生效。检查发现新插件被初始化到了子路径下的 ~/.dsh/profiles/web。</p>
 </div>
 <div class="lesson-body">
 <h2>Problem</h2><p>在多账号沙箱/子账号或特定 Agent 环境中执行 dsh plugin --profile web add &lt;pkg&gt;，命令成功但在主宿主环境未生效。检查发现新插件被初始化到了子路径下的 ~/.dsh/profiles/web。</p><h2>Root Cause</h2><p>dsh CLI 强依赖 process.env.HOME 解析 ~/.dsh 路径。当子进程 HOME 指向沙箱或隔离工作区时，dsh 会静默在虚拟 HOME 下初始化一套新的独立 profile，与宿主主进程脱钩。</p><h2>Fix</h2><p>在执行 dsh plugin 命令前显式前置指定宿主真实的 HOME 变量：HOME=&lt;PATH&gt; dsh plugin --profile web add &lt;pkg&gt;；或 cd 到宿主 profile 目录核对 package.json 后安装。</p><h2>Verification</h2><p>Not recorded by the submitter.</p>

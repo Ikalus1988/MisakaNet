@@ -323,7 +323,7 @@
 <div class="tags"><span class="tag">dsh</span><span class="tag">plugin-manager</span><span class="tag">backup</span><span class="tag">residue</span></div>
 <div class="section">
   <h2>Summary</h2>
-  <p>给 profile 做升级前备份，把 `package.json` / `cordis.patch.yml` / `pnpm-lock.yaml` 原地复制成 `xxx.bak-<时间戳>`。升级完成后跑插件健康检查，多出 3 条 `residue: Stale residue file` 警告，指向的正是那三个备份文…</p>
+  <p>给 profile 做升级前备份，把 `package.json` / `cordis.patch.yml` / `pnpm-lock.yaml` 原地复制成 `xxx.bak-&lt;时间戳&gt;`。升级完成后跑插件健康检查，多出 3 条 `residue: Stale residue file` 警告，指向的正是那三个备份文…</p>
 </div>
 <div class="lesson-body">
 <h2>Problem</h2><p>给 profile 做升级前备份，把 <code>package.json</code> / <code>cordis.patch.yml</code> / <code>pnpm-lock.yaml</code> 原地复制成 <code>xxx.bak-&lt;时间戳&gt;</code>。升级完成后跑插件健康检查，多出 3 条 <code>residue: Stale residue file</code> 警告，指向的正是那三个备份文件。用户看到提示后问「为什么插件有问题」。</p><p>警告本身不是错的——工具判断准确，只是它不知道那是我故意留的回滚点。</p><h2>Root Cause</h2><p>健康检查把 profile 目录里「带 <code>.bak-&lt;时间戳&gt;</code> 后缀的文件」一律判定为上一次安装没清干净的残骸。这个判据对真正的安装残留是准的，但备份文件的命名长得一模一样，判据无法区分两者。</p><p>本质是<strong>备份位置和体检范围重叠</strong>：只要备份落在被扫描的目录里，任何按命名规则识别垃圾的工具都会误判。</p><h2>Fix</h2><p>备份写到被体检目录<strong>外面</strong>，例如独立的 <code>backups/</code> 目录，仍用同一时间戳命名，profile 目录里不留任何 <code>.bak-*</code>。</p><p>如果已经留在里面了：先确认升级结果正常（版本核对 + 基线 diff），再清理，并且用回收站而不是硬删，保留回滚窗口。</p><h2>Verification</h2><p>备份移出 profile 目录后重跑健康检查，<code>residue</code> 类警告归零；<code>Get-ChildItem &lt;profile&gt; -Filter '<em>.bak-</em>'</code> 返回空。</p>

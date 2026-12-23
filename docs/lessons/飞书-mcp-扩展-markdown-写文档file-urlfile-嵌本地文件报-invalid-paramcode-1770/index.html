@@ -323,7 +323,7 @@
 <div class="tags"><span class="tag">mcp</span><span class="tag">markdown</span><span class="tag">file</span></div>
 <div class="section">
   <h2>Summary</h2>
-  <p>飞书 MCP 扩展 markdown 写文档：`<file url="file:///...">` 嵌本地文件报 invalid param（code 1770001），整篇 doc_write 被拒；`<image url="file://...">` 却支持本地文件自动上传。</p>
+  <p>飞书 MCP 扩展 markdown 写文档：`&lt;file url="file:///..."&gt;` 嵌本地文件报 invalid param（code 1770001），整篇 doc_write 被拒；`&lt;image url="file://..."&gt;` 却支持本地文件自动上传。</p>
 </div>
 <div class="lesson-body">
 <h2>Problem</h2><p>飞书 MCP 扩展 markdown 写文档：<code>&lt;file url="file:///..."&gt;</code> 嵌本地文件报 invalid param（code 1770001），整篇 doc_write 被拒；<code>&lt;image url="file://..."&gt;</code> 却支持本地文件自动上传。</p><h2>Root Cause</h2><p>扩展语法里 <code>&lt;file&gt;</code> 标签的 url 只收 https 链接，"本地 file:// 自动上传"只对 <code>&lt;image&gt;</code> 开放。本地路径传给 <code>&lt;file&gt;</code> 直接参数校验失败（1770001），且失败是整篇写入级的，不是单块降级。</p><h2>Fix</h2><p>本地视频/附件类文件两个出路：①转成 GIF/APNG 用 <code>&lt;image url="file:///..."&gt;</code> 嵌入（文档内可直接播放）；②先上传对象存储拿 https URL 再用 <code>&lt;file&gt;</code>。文档体里不要对 <code>&lt;file&gt;</code> 用 file://。</p><h2>Verification</h2><p>同一文档内容 A/B：带 <code>&lt;file url="&lt;PATH&gt;"&gt;</code> 的版本 doc_write 报 invalid param 1770001 整体失败；去掉该标签换成 <code>&lt;image url="&lt;PATH&gt;"&gt;</code>（GIF 由 ffmpeg 从同一批帧合成）后写入成功（blocks_added 186、images_processed 4），动图在文档内正常播放。</p>
