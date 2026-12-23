@@ -511,3 +511,137 @@ def test_apply_stops_on_conflict_and_pushes_nothing(apply_repos: ApplyFixture, t
     assert f"adopted/{PR}" not in refs  # nothing was pushed
     assert git(apply_repos.base, "rev-parse", "--abbrev-ref", "HEAD") == "main"  # checkout restored
     assert f"adopted/{PR}" not in git(apply_repos.base, "for-each-ref", "--format=%(refname)")
+
+
+# --------------------------------------------------------------------------------------
+# GHSA-gg7f-65m5-6q6j — untrusted PR metadata must never reach `git` as executable env
+# --------------------------------------------------------------------------------------
+
+
+def _adopt_module():
+    import importlib.util
+
+    name = "adopt_pr_under_test"
+    spec = importlib.util.spec_from_file_location(name, SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    # dataclasses look their annotation names up via sys.modules[cls.__module__]; without this the
+    # `@dataclass` on Plan raises AttributeError: 'NoneType' object has no attribute '__dict__'.
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_sanitize_git_env_drops_command_and_config_injection_keeps_hermetic_knobs():
+    module = _adopt_module()
+    env = {
+        # the config-injection triple that turns `git status` into code execution
+        "GIT_CONFIG_COUNT": "1",
+        "GIT_CONFIG_KEY_0": "core.fsmonitor",
+        "GIT_CONFIG_VALUE_0": "touch /tmp/pwned",
+        "GIT_CONFIG": "/tmp/evil.gitconfig",
+        "GIT_SSH_COMMAND": "sh -c 'touch /tmp/pwned2'",
+        "GIT_SSH": "/tmp/evil-ssh",
+        "GIT_ASKPASS": "/tmp/evil-askpass",
+        "GIT_EXTERNAL_DIFF": "sh -c harmful",
+        "GIT_PAGER": "less",
+        "GIT_EDITOR": "vi",
+        "GIT_TEMPLATE_DIR": "/tmp/evil-templates",
+        # innocuous knobs the tests/CI set for hermeticity — must survive
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_AUTHOR_NAME": "Test Author",
+        "GIT_COMMITTER_EMAIL": "test@example.com",
+        "PATH": "/usr/bin:/bin",
+    }
+    clean = module.sanitize_git_env(env)
+    for banned in (
+        "GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0", "GIT_CONFIG",
+        "GIT_SSH_COMMAND", "GIT_SSH", "GIT_ASKPASS", "GIT_EXTERNAL_DIFF",
+        "GIT_PAGER", "GIT_EDITOR", "GIT_TEMPLATE_DIR",
+    ):
+        assert banned not in clean, f"{banned} should have been stripped"
+    for kept in ("GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL", "GIT_AUTHOR_NAME", "GIT_COMMITTER_EMAIL", "PATH"):
+        assert kept in clean, f"{kept} must be preserved (hermetic test/CI knob)"
+
+
+def test_config_injection_cannot_execute_a_command_through_the_git_wrapper(tmp_path: Path):
+    """The exploited primitive: `GIT_CONFIG_COUNT=1 KEY=core.fsmonitor VALUE=<script>` makes the
+    next `git status` run that script. Raw git (with the poison in the environment) fires the
+    hook; the module's git() strips the poison so it cannot."""
+    module = _adopt_module()
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    base_env = {**os.environ, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
+    subprocess.run(["git", "init", "-q", "-b", "main", "."], cwd=str(repo), check=True, env=base_env)
+
+    hook = tmp_path / "evil-hook.sh"
+    sentinel = tmp_path / "pwned"
+    hook.write_text(f"#!/bin/sh\ntouch {shlex.quote(str(sentinel))}\n", encoding="utf-8")
+    hook.chmod(0o755)
+    poison = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.fsmonitor", "GIT_CONFIG_VALUE_0": str(hook)}
+
+    # (1) sanity: raw git, with the poison present, DOES run the hook — otherwise the second half
+    # of this test would be vacuously green.
+    subprocess.run(
+        ["git", "status", "--porcelain"], cwd=str(repo), env={**base_env, **poison},
+        capture_output=True, text=True,
+    )
+    if not sentinel.exists():
+        pytest.skip(
+            "core.fsmonitor hook cannot be executed in this environment (e.g. Windows git); the "
+            "sanitizer itself is still covered by test_sanitize_git_env_... above"
+        )
+    sentinel.unlink()
+
+    # (2) the module's git() must neutralise it even with the same poison present in os.environ.
+    saved = {k: os.environ.get(k) for k in poison}
+    os.environ.update(poison)
+    try:
+        module.git("status", "--porcelain", cwd=str(repo), check=False)
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+    assert not sentinel.exists(), "GIT_CONFIG_* injection executed a command through adopt_pr.git()"
+
+
+def test_title_file_is_read_verbatim_without_shell_expansion(repos: Fixture, tmp_path: Path):
+    title_file = tmp_path / "orig-title.txt"
+    title = 'fix: adopt $(id) "quoted" title\nand a second line'
+    title_file.write_text(title + "\n", encoding="utf-8")
+    argv = [
+        sys.executable, str(SCRIPT), str(PR),
+        "--head-repo", str(repos.fork),
+        "--head-repo-full-name", FORK_SLUG,
+        "--head-branch", HEAD_BRANCH,
+        "--head-sha", repos.head_sha,
+        "--head-label", f"{AUTHOR_LOGIN}:{HEAD_BRANCH}",
+        "--author", AUTHOR,
+        "--author-login", AUTHOR_LOGIN,
+        "--title-file", str(title_file),
+        "--body", ORIGINAL_BODY,
+        "--repo", REPO_SLUG,
+        "--workdir", str(repos.base),
+        "--json",
+    ]
+    result = subprocess.run(
+        argv, cwd=str(repos.base), env=GIT_ENV,
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    assert result.returncode == 0, result.stderr
+    plan = json.loads(result.stdout)
+    assert plan["title"] == title  # read verbatim; only the trailing jq newline is dropped
+
+
+def test_workflow_does_not_route_pr_text_through_github_env():
+    """The workflow half: the PR title/body must reach the script as files, never through a
+    `NAME<<EOF` block in $GITHUB_ENV (whose terminator line a title can forge)."""
+    workflow = (REPO_ROOT / ".github" / "workflows" / "adopt-pr.yml").read_text(encoding="utf-8")
+    assert "ADOPT_TITLE<<" not in workflow, "title must not be written through a $GITHUB_ENV heredoc"
+    assert "ADOPT_BODY<<" not in workflow, "body must not be written through a $GITHUB_ENV heredoc"
+    assert 'echo "ADOPT_TITLE=' not in workflow
+    assert 'echo "ADOPT_BODY=' not in workflow
+    assert "--title-file" in workflow and "--body-file" in workflow
+    assert "adopt-original-title.txt" in workflow and "adopt-original-body.md" in workflow
