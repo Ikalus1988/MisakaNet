@@ -3497,7 +3497,12 @@ function searchLessons() {
   if (scored.length === 0) {
     if (status) status.textContent = "No lesson matches " + rawQ + ".";
     container.style.display = "block";
-    const suggestions = _allLessons.filter(isSearchableLesson).slice(0, 3).map(l => l.title).join(', ');
+    // GHSA-57mx-7389-gxxr: lesson titles come from frontmatter (attacker-influenced) and this
+    // string goes straight into innerHTML. Escape each title exactly as the matched-results branch
+    // below does — otherwise a title like `<img src=x onerror=…>` runs on the homepage whenever a
+    // visitor's search returns no match and the "Popular" line renders.
+    const suggestions = _allLessons.filter(isSearchableLesson).slice(0, 3)
+      .map(l => escapeHTML(l.title)).join(', ');
     container.innerHTML = '<div style="padding:12px;color:#8b949e;font-size:var(--fs-xs);">' +
       '<div style="margin-bottom:8px;">No exact match. Try a broader term or check spelling.</div>' +
       '<div style="font-size:var(--fs-2xs);color:var(--fg-2);">Popular: ' + suggestions + '</div>' +
