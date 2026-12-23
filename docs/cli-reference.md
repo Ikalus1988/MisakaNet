@@ -1,5 +1,71 @@
 # CLI Reference — MisakaNet
 
+## Installed package CLI (`pip install misakanet`)
+
+An installed wheel has no `lessons/` corpus, so the package CLI is remote-first: it calls the
+hosted MCP endpoint (`https://misakanet.org/mcp`, override with `--endpoint` or
+`MISAKANET_ENDPOINT`). No repository checkout is needed.
+
+### `misakanet "<error text>"` — search
+
+```bash
+misakanet "database is locked"
+misakanet --domain python --detail summary --kind lessons --top 10 "no such table"
+misakanet --json --timeout 15 "ECONNREFUSED"
+```
+
+| Argument | Description |
+|----------|-------------|
+| `query` | (positional) distinctive fragment of the error text |
+| `--top N` | Number of lessons to return, integer `1`–`40` (default `5`) |
+| `--domain D` | Filter by lesson domain, a single token with no whitespace (e.g. `python`, `devops`) |
+| `--detail {compact,summary,full}` | Result detail level (default: endpoint default, `compact`) |
+| `--kind {all,lessons,evidence,related}` | Filter results by kind |
+| `--json` | Print the full endpoint payload as JSON (`results`, `detail`, `kind`, `query`, ...) |
+| `--token TOKEN` | Bearer token, sent in the `Authorization` header only (default `$MISAKANET_TOKEN`) |
+| `--client-id ID` | Stable client pseudonym as an argument (default `$MISAKANET_CLIENT_ID`) |
+| `--endpoint URL` | Override the endpoint (default `$MISAKANET_ENDPOINT` or `https://misakanet.org/mcp`) |
+| `--timeout SECONDS` | Request timeout, `1`–`120` seconds (default `30`) |
+
+Human output prints each hit as `1. Title [score]` followed by its `path`. With
+`--detail summary` or `--detail full`, each hit also shows whichever of `domain=`, `tags=`,
+`problem:` and `fix:` the endpoint returned (the lesson body is not dumped; use `get`).
+
+### `misakanet get <id|path>` — read a lesson's full text
+
+```bash
+misakanet get some-lesson-id
+misakanet get lessons/core/x.md --json
+misakanet get --path lessons/core/x.md
+misakanet get --id some-lesson-id
+```
+
+| Argument | Description |
+|----------|-------------|
+| `reference` | (positional) lesson id or path. Starting with `lessons/`, containing `/`, or ending in `.md` is sent as `path`; anything else is sent as `id` |
+| `--id ID` | Force the request to send `id` (mutually exclusive with `--path` and a positional reference) |
+| `--path PATH` | Force the request to send `path` (mutually exclusive with `--id` and a positional reference) |
+| `--json` | Print the full endpoint payload as JSON (`path`, `content`, truncation fields, ...) |
+| `--token`, `--client-id`, `--endpoint`, `--timeout` | Same meaning and defaults as above |
+
+Human output prints the lesson path (when present), a blank line, and the raw content. If the
+endpoint reports `truncated: true`, a notice containing the returned/total character counts and
+`full_content_url` is written to stderr; stdout keeps the content and the exit code stays `0`.
+The CLI does not follow `full_content_url` automatically.
+
+`get` is a reserved subcommand (like `tombstone`). To search for that literal word, use
+`misakanet -- get` or a longer query.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Results found / lesson fetched, or `--help` |
+| `1` | Search returned no match; `get` got `lesson_not_found` |
+| `2` | Invalid arguments (validated before any network call), structured endpoint error, or unreachable endpoint / transport failure |
+
+All errors are printed to stderr without a traceback; `--json` output on stdout stays valid JSON.
+
 ## `search_knowledge.py` — Core Search Tool
 
 ```bash
