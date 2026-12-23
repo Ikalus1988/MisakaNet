@@ -7,6 +7,18 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.32.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.31.1...v3.32.0) (2026-12-23)
+
+
+### Features
+
+* **dashboard:** add JSON stats, healthz probe and CLI guards ([#6906](https://github.com/Ikalus1988/MisakaNet/issues/6906)) ([5f389c0](https://github.com/Ikalus1988/MisakaNet/commit/5f389c0d0551a7c5a617771b4cef40c3bae76ca2))
+
+
+### Bug Fixes
+
+* **cli:** honest installed-package help, --version and rc2 for unknown commands ([#6905](https://github.com/Ikalus1988/MisakaNet/issues/6905)) ([a116c77](https://github.com/Ikalus1988/MisakaNet/commit/a116c774273cfb18050d6414debfbc303a1891e6))
+
 ## [3.31.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.31.0...v3.31.1) (2026-12-22)
 
 
