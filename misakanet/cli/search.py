@@ -10,11 +10,13 @@ checkout for its corpus — a wheel has no `lessons/`.
     misakanet --domain python --detail summary --kind lessons "no such table"
     misakanet get some-lesson-id            # fetch the full lesson text from the endpoint
     misakanet get lessons/core/x.md --json
+    misakanet heal error.log                # extract signatures from a log, search hosted lessons
+    misakanet heal - --json < error.log     # same from stdin, pure JSON report
     MISAKANET_TOKEN=mcp_… misakanet "…"     # a token lifts the anonymous limits
     MISAKANET_CLIENT_ID=<random-uuid> …     # keeps one client's history together (a key: keep it private)
 
-`get` is reserved as a subcommand (like `tombstone`): search for that literal word with
-`misakanet -- get` or a longer query.
+`get`, `tombstone`, and `heal` are reserved as subcommands: search for one of those literal words
+with `misakanet -- get` (or a longer query).
 
 Argparse rather than a hand-rolled `sys.argv` walk: 意见 4 of the same review asked for it, and a new
 entry point is the cheap place to start.
@@ -91,7 +93,9 @@ def build_parser() -> argparse.ArgumentParser:
                "unlocks the write tools; MISAKANET_CLIENT_ID is the node's key — presenting it returns "
                "that node's token, so generate a random UUID and keep it private.\n"
                "Crash tombstones: `misakanet tombstone validate <file>` (no network, no checkout) and "
-               "`misakanet tombstone draft <file>` (needs a checkout).",
+               "`misakanet tombstone draft <file>` (needs a checkout).\n"
+               "Error-log diagnosis: `misakanet heal <log|-> [--json]` extracts signatures and searches "
+               "hosted lessons (only signatures are sent; credential-shaped lines are skipped).",
     )
     parser.add_argument("query", help="the most distinctive fragment of the error text")
     parser.add_argument("--top", type=_top_value, default=5,
@@ -310,6 +314,10 @@ def main(argv: list[str] | None = None) -> int:
         from misakanet.cli.tombstone import main as tombstone_main
 
         return tombstone_main(argv[1:])
+    if argv and argv[0] == "heal":
+        from misakanet.cli.heal import run_heal_cli
+
+        return run_heal_cli(argv[1:])
     return _search_main(argv)
 
 

@@ -53,15 +53,63 @@ endpoint reports `truncated: true`, a notice containing the returned/total chara
 `full_content_url` is written to stderr; stdout keeps the content and the exit code stays `0`.
 The CLI does not follow `full_content_url` automatically.
 
-`get` is a reserved subcommand (like `tombstone`). To search for that literal word, use
+`get` is a reserved subcommand (like `tombstone` and `heal`). To search for that literal word, use
 `misakanet -- get` or a longer query.
+
+### `misakanet heal <log|->` — diagnose an error log
+
+```bash
+misakanet heal error.log
+misakanet heal error.log --json
+misakanet heal - --json < error.log
+misakanet heal error.log --top 5 --domain python
+```
+
+Reads the log tail (at most 5 MB / 200 lines), extracts error signatures with the same extractor
+the source-tree `--heal` mode uses, and searches hosted lessons once per signature. Only the
+extracted signatures are sent to the endpoint — the raw log body is never forwarded. A
+credential-shaped signature is skipped before any network call and is shown only in redacted form.
+
+| Argument | Description |
+|----------|-------------|
+| `log` | (positional) path to the error log, or `-` to read from stdin |
+| `--json` | Print a pure JSON report (no human banner/progress on stdout) |
+| `--top N` | Lessons to keep per signature, integer `1`–`10` (default `3`) |
+| `--domain D` | Filter by lesson domain, a single token with no whitespace (e.g. `python`, `devops`) |
+| `--token`, `--client-id`, `--endpoint`, `--timeout` | Same meaning and defaults as above (endpoint must be HTTP(S) with a hostname) |
+
+Each signature is searched with `detail=summary`, `kind=lessons` and the chosen `top`/`domain`.
+Up to 8 signatures are checked per run (each is a serial remote request); the report carries
+`signature_count` (checked), `signatures_total` (extracted), and `truncated` so a larger log is
+never silently cut. `--json` fields:
+
+| Field | Meaning |
+|-------|---------|
+| `signature_count` | Signatures checked in this run (≤ 8) |
+| `signatures_total`, `truncated` | Total valid signatures extracted; whether more than 8 were found |
+| `matched_count`, `uncovered_count`, `credential_skipped_count` | Outcome tallies |
+| `backend` | Always `"hosted"` |
+| `results[]` | Per signature: `signature`, `status` (`matched` / `uncovered` / `skipped_credential`), `lessons[]` (`id`, `title`, `path`, `score`) |
+
+On error with `--json`, stdout holds one JSON object `{"error": ..., "code": ...}` and stderr has
+the readable `misakanet heal: ...` line; human mode prints the error to stderr. No traceback is
+printed and endpoint failures never fabricate matched/uncovered results. In `--json` mode a
+credential-shaped signature is redacted, never echoed verbatim.
+
+Exit codes: `0` = diagnosis completed (even when some signatures are `uncovered` or all were
+credential-skipped); `1` = no valid error signature could be extracted; `2` = invalid arguments,
+log missing/empty/unreadable, or endpoint/transport/structured error.
+
+The source-tree `python3 search_knowledge.py --heal error.log` (local BM25 coverage report and
+opt-in `--write` fixtures) remains available in a checkout; `misakanet heal` does not write
+fixtures or touch the repository.
 
 ### Exit codes
 
 | Code | Meaning |
 |------|---------|
-| `0` | Results found / lesson fetched, or `--help` |
-| `1` | Search returned no match; `get` got `lesson_not_found` |
+| `0` | Results found / lesson fetched / `heal` completed, or `--help` |
+| `1` | Search returned no match; `get` got `lesson_not_found`; `heal` extracted no valid signature |
 | `2` | Invalid arguments (validated before any network call), structured endpoint error, or unreachable endpoint / transport failure |
 
 All errors are printed to stderr without a traceback; `--json` output on stdout stays valid JSON.

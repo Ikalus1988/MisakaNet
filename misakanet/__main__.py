@@ -9,6 +9,7 @@ those in the first help text they see sends them to files that do not exist:
     python -m misakanet --help                  This help (installed entries + source-tree entries)
     python -m misakanet --version               Package version from installed metadata
     python -m misakanet extract [args]          Extract failure lessons from logs
+    python -m misakanet heal <log|-> [--json]   Diagnose an error log via hosted lesson search
     python -m misakanet.server                  stdio MCP server
     python -m misakanet.tools.dashboard         Local telemetry dashboard
     misakanet "<error text>"                    Remote search CLI (`misakanet.cli.search`)
@@ -35,6 +36,7 @@ USAGE = """MisakaNet — Lesson / Node / Search
 Installed package (no repository checkout needed):
     misakanet "<error text>" [--top N] [--json]   Remote search CLI
     misakanet tombstone validate|draft <file>     Crash tombstone tools
+    misakanet heal <log|-> [--json]               Diagnose an error log via hosted lesson search
     python -m misakanet.server                    stdio MCP server (run via the package)
     python -m misakanet.tools.dashboard           Local telemetry dashboard
     python -m misakanet extract [args]            Extract failure lessons from logs
@@ -78,6 +80,11 @@ def main(argv: list[str] | None = None) -> int:
 
         run_extract(args[1:])
         return 0
+
+    if first == "heal":
+        from misakanet.cli.heal import run_heal_cli
+
+        return run_heal_cli(args[1:])
 
     print(f"misakanet: unknown command '{first}'", file=sys.stderr)
     print("run `python -m misakanet --help` for the list of commands", file=sys.stderr)
