@@ -1,9 +1,23 @@
 {
-  "generated_at": "2026-12-23T01:28:58.645252+00:00",
+  "generated_at": "2026-12-23T10:28:54.562215+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
+    {
+      "type": "merged_pr",
+      "title": "feat(tombstone): share renderer so installed draft works without a checkout",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6915",
+      "timestamp": "2026-12-23T09:37:38Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "feat(cli): add installable `misakanet heal <log|->` log diagnosis",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6916",
+      "timestamp": "2026-12-23T06:46:15Z",
+      "source": "github"
+    },
     {
       "type": "lesson",
       "title": "DWG 批量转 PDF 时，SolidWorks 未运行，Start-Process 启动的 SLDWORKS.exe 停在启动画面（窗口标题 SOLIDWOR",
@@ -98,37 +112,23 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6901",
-      "timestamp": "2026-12-22T19:52:51Z",
+      "title": "chore(main): release 3.36.0",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6923",
+      "timestamp": "2026-12-23T10:07:29Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(main): release 3.31.1",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6899",
-      "timestamp": "2026-12-22T11:44:00Z",
+      "title": "chore(main): release 3.35.0",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6919",
+      "timestamp": "2026-12-23T07:10:18Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(main): release misakanet-setup 0.10.4",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6827",
-      "timestamp": "2026-12-22T11:06:40Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6898",
-      "timestamp": "2026-12-22T10:58:50Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(main): release 3.31.0",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6727",
-      "timestamp": "2026-12-22T10:31:40Z",
+      "title": "chore(main): release 3.34.0",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6913",
+      "timestamp": "2026-12-23T06:13:53Z",
       "source": "github"
     }
   ]
