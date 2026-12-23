@@ -584,7 +584,7 @@ def test_config_injection_cannot_execute_a_command_through_the_git_wrapper(tmp_p
     # of this test would be vacuously green.
     subprocess.run(
         ["git", "status", "--porcelain"], cwd=str(repo), env={**base_env, **poison},
-        capture_output=True, text=True,
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
     )
     if not sentinel.exists():
         pytest.skip(
