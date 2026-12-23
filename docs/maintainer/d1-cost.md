@@ -70,3 +70,36 @@
 | L1 运行时计量 | **第一批已落地**：`workers/lib/d1-cost.js` 包在 `d1Binding()` / `opsD1()` 这一处，所以 **70 个调用点一个都不用改**；每个结果读 `D1Meta.rows_read`/`rows_written` 累加到语句哈希；15 分钟 cron 把超过 5,000 行/次的前 25 条写进 `counters(scope='query_cost')`（`:calls` / `:rows` 两行，原子加法，多 isolate 会累加而不是覆盖）；`GET /api/insights/query-cost`（维护者 token）返回本 isolate 的 top 25。**已知盲区**写在模块头注释里：`first()`/`raw()` 不返回 `meta`（只计调用不计行），以及新 isolate 从零开始 |
 | L2 JOIN 声明表 | 未做（`workers/sql-joins.json` 的抽取需要按 SQL 字面干净地把 JOIN 挑出来；试过两版抽取器都不够干净，宁可先只留形状门） |
 | L3 夜间报告 | **已落地**：`scripts/d1_cost_report.py` + `.github/workflows/d1-cost.yml`（每天 05:17Z；报 rows/call、总量、**新出现的语句**；exit 2 = 读不到，workflow 会为它单独写一句话）。需要仓库 secret `CF_ANALYTICS_TOKEN`（**Account Analytics: Read**）—— 已配置 2026-11-24 |
+
+## `lesson_usage(event, created_at)` 复合索引（2026-12-23）
+
+`/api/analytics` 的 7 天聚合（`top_searches` / `top_lessons` / `top_intents` / `daily`）都按
+`WHERE event = ? AND created_at >= datetime('now','-7 days')` 过滤。改前 `workers/d1/schema.sql` 在
+`lesson_usage` 上只有两个单列索引 `idx_usage_event(event)`、`idx_usage_created(created_at)`；
+`idx_usage_event` 只锁 `event`，7 天范围仍要逐行回表判断 `created_at`，而该表目前没有 retention，
+旧行会持续累积。
+
+- **现状/新增**：`schema.sql` 增加
+  `CREATE INDEX IF NOT EXISTS idx_usage_event_created ON lesson_usage(event, created_at);`，并保留原有
+  两个单列索引（其它读者仍可能用）。schema 文件会被 `sync-d1.yml` 在每次 lessons push / 每日重复应用到
+  生产，因此必须保持 `IF NOT EXISTS`。`/api/analytics` 的 SQL、响应、缓存与隐私口径均未改。
+- **本机计划对照**（Python sqlite3 3.50.4，用真实 `schema.sql` 建内存库，对同形查询跑
+  `EXPLAIN QUERY PLAN`，**不是通用 CI 门**）：
+  - 改前：`SEARCH lesson_usage USING INDEX idx_usage_event (event=?)` + `USE TEMP B-TREE FOR GROUP BY`
+    + `USE TEMP B-TREE FOR ORDER BY`；
+  - 改后：`SEARCH lesson_usage USING INDEX idx_usage_event_created (event=? AND created_at>?)`
+    + 仍有两个 TEMP B-TREE。
+  - 也就是说：复合索引只把扫描限制在 `event` + 7 天范围内，**不能**消除 GROUP BY/ORDER BY 的临时
+    B-tree，也不能把聚合变成 O(1)；`(user_agent IS NULL OR NOT LIKE 'misakanet-%')` 条件仍不走索引。
+  - 收益大小取决于线上 7 天外旧行的占比；索引本身会带来存储和写入开销，`lesson_usage` 无 retention，
+    旧行越多收益越明显。不要把它当成“消除慢查询”的保证。
+- **生产应用（PR 合并 ≠ 线上生效）**：合并本 PR 只改了仓库文件；索引要在生产 D1 上真正存在，需要
+  owner 用 `wrangler d1 execute misakanet-db --remote --file=workers/d1/schema.sql`、手动触发
+  `.github/workflows/apply-d1-schema.yml`（manual，release environment，`CF_API_TOKEN`）、或等
+  `.github/workflows/sync-d1.yml` 下一次应用。应用前应确认线上 `lesson_usage` 行数与选择窗口；应用后由
+  owner 查 `sqlite_master`（`idx_usage_event_created` 存在且列序 `event,created_at`）并用 D1 dashboard /
+  `scripts/d1_cost_report.py`（`CF_ANALYTICS_TOKEN`，`d1QueriesAdaptiveGroups`）同窗口对比
+  rows/call 与总读行，再决定是否保留或 `DROP INDEX IF EXISTS idx_usage_event_created`。
+- **未做**：不新增 Cron 每小时预计算（现有边缘 `caches.default` + durable `kv_store` 10 分钟缓存已生效，
+  是否需要预计算取决于线上的缓存 miss 数据，且涉及两个受众的隐私 key，留待 owner 确认）；不改
+  `/api/analytics` 查询/响应/缓存/隐私实现。

@@ -83,6 +83,7 @@ CREATE TABLE IF NOT EXISTS lesson_usage (
 );
 CREATE INDEX IF NOT EXISTS idx_usage_event ON lesson_usage(event);
 CREATE INDEX IF NOT EXISTS idx_usage_created ON lesson_usage(created_at);
+CREATE INDEX IF NOT EXISTS idx_usage_event_created ON lesson_usage(event, created_at);
 
 -- `lessons_fts` (PRD ④ #1356, FTS5) — DELETED with the second search implementation (issue #2121).
 -- Ranked search is served from the worker's single BM25 index (`worker_search_index`); see
