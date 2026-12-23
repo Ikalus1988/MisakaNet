@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.36.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.35.0...v3.36.0) (2026-12-23)
+
+
+### Features
+
+* **tombstone:** share renderer so installed draft works without a checkout ([#6915](https://github.com/Ikalus1988/MisakaNet/issues/6915)) ([bb93c55](https://github.com/Ikalus1988/MisakaNet/commit/bb93c551ea96fe142a0031ed4d615b06b272f726))
+
 ## [3.35.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.34.0...v3.35.0) (2026-12-23)
 
 
