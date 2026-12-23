@@ -7,6 +7,18 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.33.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.32.0...v3.33.0) (2026-12-23)
+
+
+### Features
+
+* **cli:** add search filters and get subcommand to installed CLI ([#6908](https://github.com/Ikalus1988/MisakaNet/issues/6908)) ([69479a1](https://github.com/Ikalus1988/MisakaNet/commit/69479a1ef3bf9998d7c1f3c06ae7099dbda51f89))
+
+
+### Bug Fixes
+
+* **mcp:** proxy installed stdio read tools to hosted endpoint ([#6909](https://github.com/Ikalus1988/MisakaNet/issues/6909)) ([e830b6b](https://github.com/Ikalus1988/MisakaNet/commit/e830b6b630753092dc84fb72a4b03203a3bd31ad))
+
 ## [3.32.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.31.1...v3.32.0) (2026-12-23)
 
 
