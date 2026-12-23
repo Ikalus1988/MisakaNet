@@ -1,6 +1,38 @@
 """Preflight check handler for MisakaNet MCP server."""
 from __future__ import annotations
 
+from .. import _config
+
+
+def _hosted_preflight_error(exc: BaseException) -> dict:
+    return {
+        "error": f"hosted_endpoint_unavailable: {exc}",
+        "code": "hosted_endpoint_unavailable",
+        "hint": (
+            "Clone the repository for offline/local preflight, check MISAKANET_ENDPOINT, "
+            "or set MISAKANET_SERVER_LOCAL_ONLY=1 to see the local-only error"
+        ),
+        "voice": "failure-warning",
+    }
+
+
+def _remote_preflight(intent: str, context: str) -> dict:
+    from misakanet import remote as remote_client
+
+    try:
+        payload = remote_client.call(
+            "misakanet_preflight",
+            {"intent": intent, "context": context},
+            timeout=_config.remote_timeout(),
+        )
+    except remote_client.RemoteError as exc:
+        return _hosted_preflight_error(exc)
+    if not isinstance(payload, dict):
+        return _hosted_preflight_error(
+            RuntimeError("hosted endpoint returned a non-object payload")
+        )
+    return payload
+
 
 def handle_preflight(args: dict) -> dict:
     """Check risk level before executing high-risk operations."""
@@ -21,7 +53,26 @@ def handle_preflight(args: dict) -> dict:
     if not isinstance(context, str):
         return {"error": "context must be a string", "voice": "failure-warning"}
 
-    from scripts.mcp_preflight import preflight_check
+    preflight_check = None
+    try:
+        from scripts.mcp_preflight import preflight_check as _preflight_check
+        preflight_check = _preflight_check
+    except ImportError:
+        pass
 
-    result = preflight_check(raw_intent, context)
-    return result
+    if _config.local_only():
+        if preflight_check is not None:
+            return preflight_check(raw_intent, context)
+        return {
+            "error": (
+                "Local preflight check unavailable: scripts/mcp_preflight.py is not "
+                "installed and MISAKANET_SERVER_LOCAL_ONLY is set"
+            ),
+            "code": "local_preflight_unavailable",
+            "voice": "failure-warning",
+        }
+
+    if _config.has_local_corpus() and preflight_check is not None:
+        return preflight_check(raw_intent, context)
+
+    return _remote_preflight(raw_intent, context)

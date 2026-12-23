@@ -88,6 +88,16 @@ It is **not the same surface** as the hosted endpoint that most agents are point
 | local HTTP (optional) | `python3 scripts/mcp_http_server.py` | 6: `misakanet_search`, `misakanet_get_lesson`, `misakanet_submit_intake`, `misakanet_submit_usage`, `misakanet_usage_status`, `misakanet_register` | 3 | 2 |
 | **hosted** — what agents usually call | `https://misakanet.org/mcp` | 8: the stdio set **minus** the three local-only tools `misakanet_submit_usage`, `misakanet_usage_status`, `misakanet_memory_context` | **none** | **none** |
 
+When installed from PyPI (`pip install misakanet`), the wheel carries no repository checkout: no
+`lessons/`, no `data/lessons.json`, no `scripts/`. If the stdio server starts without local `lessons/`
+content, the three read-only lookup tools `misakanet_search`, `misakanet_get_lesson` and
+`misakanet_preflight` automatically proxy to the hosted endpoint over the same MCP protocol (override
+the target with `MISAKANET_ENDPOINT`, default `https://misakanet.org/mcp`). Set
+`MISAKANET_SERVER_LOCAL_ONLY=1` to disable that fallback and stay offline. From a repository checkout
+with `lessons/` (or `data/lessons.json`) present, all three keep using the local corpus. A failed
+hosted call returns a structured `{error, code: "hosted_endpoint_unavailable"}` response rather than an
+empty result or a false `no_match` / `not found`.
+
 **The hosted endpoint exposes tools only.** It handles `tools/list` and `tools/call` and nothing else
 (measured 2026-09-25), so an MCP client that calls `resources/list` or `prompts/list` against
 `misakanet.org/mcp` gets an error rather than the tables below. `misaka://…` URIs and prompts are a

@@ -8,7 +8,18 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .._config import REPO_ROOT, _init_search
+from .. import _config
+from .._config import _init_search
+
+REPO_ROOT = _config.REPO_ROOT
+_INITIAL_REPO_ROOT = REPO_ROOT
+
+
+def _repo_root():
+    """Repo root that follows monkeypatches on either this module or ``_config``."""
+    if REPO_ROOT != _INITIAL_REPO_ROOT:
+        return REPO_ROOT
+    return _config.REPO_ROOT
 
 # ── Query-intent routing (Issue #1441) ──
 _LESSON_INTENT_RE = re.compile(
@@ -143,9 +154,10 @@ def _fallback_search(query: str, domain: str = None, top: int = 5) -> list | Non
     Returns [] if lessons.json exists but no matches (caller should show empty results).
     """
     # Try multiple locations for lessons.json
+    root = _repo_root()
     candidates = [
-        REPO_ROOT / "data" / "lessons.json",
-        REPO_ROOT / "lessons.json",
+        root / "data" / "lessons.json",
+        root / "lessons.json",
     ]
     lessons = None
     for path in candidates:
@@ -409,12 +421,39 @@ def _classify_result_kind(r: dict) -> str:
     return "lessons"
 
 
+def _hosted_search_error(exc: BaseException) -> dict:
+    return {
+        "error": (
+            "Local checkout corpus unavailable and hosted endpoint unreachable: "
+            f"{exc}"
+        ),
+        "code": "hosted_endpoint_unavailable",
+        "hint": (
+            "Clone the repository for offline/local search, check MISAKANET_ENDPOINT, "
+            "or set MISAKANET_SERVER_LOCAL_ONLY=1 to see the local-only error"
+        ),
+        "voice": "failure-warning",
+    }
+
+
+def _remote_search(remote_args: dict) -> dict:
+    from misakanet import remote as remote_client
+
+    try:
+        payload = remote_client.call(
+            "misakanet_search", remote_args, timeout=_config.remote_timeout()
+        )
+    except remote_client.RemoteError as exc:
+        return _hosted_search_error(exc)
+    if not isinstance(payload, dict):
+        return _hosted_search_error(
+            RuntimeError("hosted endpoint returned a non-object payload")
+        )
+    return payload
+
+
 def handle_search(args: dict, search_state=None) -> dict:
     """Search MisakaNet lessons."""
-    if search_state is None:
-        search_state = _get_search_state()
-    HAS_SAG, SAG_DB, HAS_BM25, sag_search = search_state  # noqa: N806
-
     raw_query = args.get("query", "")
     query = raw_query.strip() if isinstance(raw_query, str) else ""
     raw_domain = args.get("domain")
@@ -467,6 +506,22 @@ def handle_search(args: dict, search_state=None) -> dict:
             ),
             "voice": "failure-warning",
         }
+
+    if not _config.local_only() and not _config.has_local_corpus():
+        remote_args = {
+            "query": query,
+            "top": top,
+            "detail": detail,
+            "kind": kind,
+        }
+        if domain:
+            remote_args["domain"] = domain
+        remote_args.update(weights)
+        return _remote_search(remote_args)
+
+    if search_state is None:
+        search_state = _get_search_state()
+    HAS_SAG, SAG_DB, HAS_BM25, sag_search = search_state  # noqa: N806
 
     source = ""
     results = []

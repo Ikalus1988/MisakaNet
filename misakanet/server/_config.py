@@ -1,9 +1,55 @@
 """Shared configuration and lazy search engine imports for MCP server."""
 from __future__ import annotations
 
+import math
+import os
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+
+LOCAL_ONLY_ENV = "MISAKANET_SERVER_LOCAL_ONLY"
+TIMEOUT_ENV = "MISAKANET_SERVER_TIMEOUT"
+DEFAULT_REMOTE_TIMEOUT = 30.0
+
+
+def local_only() -> bool:
+    """Return True when the operator forced this server to stay offline/local."""
+    raw = (os.environ.get(LOCAL_ONLY_ENV) or "").strip().lower()
+    return raw in {"1", "true", "yes", "on"}
+
+
+def remote_timeout() -> float:
+    """Timeout for hosted-endpoint fallback calls (default 30s)."""
+    raw = os.environ.get(TIMEOUT_ENV)
+    if raw is None or not raw.strip():
+        return DEFAULT_REMOTE_TIMEOUT
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return DEFAULT_REMOTE_TIMEOUT
+    if not math.isfinite(value) or value <= 0:
+        return DEFAULT_REMOTE_TIMEOUT
+    return value
+
+
+def has_local_corpus() -> bool:
+    """Whether the current repo root carries searchable local lesson data.
+
+    Read-only: never creates directories or files. A bare ``lessons/`` directory
+    with no markdown (or a bare ``data/`` directory) does not count — an
+    installed wheel has no corpus, and treating an empty directory as one would
+    make every search return a misleading ``no_match`` instead of falling back
+    to the hosted endpoint.
+    """
+    root = REPO_ROOT
+    try:
+        lessons_dir = root / "lessons"
+        if lessons_dir.is_dir():
+            for _ in lessons_dir.rglob("*.md"):
+                return True
+        return (root / "data" / "lessons.json").is_file()
+    except OSError:
+        return False
 
 
 def _init_search():
