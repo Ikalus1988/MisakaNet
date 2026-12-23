@@ -28,13 +28,20 @@ misakanet tombstone validate crash.json
 cat crash.json | misakanet tombstone validate -      # stdin
 ```
 
-`draft` turns a validated tombstone into `lessons/drafts/<slug>.md`. It needs a checkout, because a
-draft is a repository file the gate will read; it finds one via `MISAKANET_REPO` or by walking up from
-the working directory:
+`draft` uses the same stdlib renderer as `scripts/tombstone_to_draft.py` (redaction, domain
+inference, slug/hash, frontmatter and markdown template), so it also works from an installed wheel:
 
 ```bash
-misakanet tombstone draft crash.json --dry-run       # print, write nothing
+misakanet tombstone draft crash.json --dry-run       # preview anywhere, write nothing
+misakanet tombstone draft crash.json --out ./drafts  # write <slug>.md into DIR (never overwrites)
 ```
+
+With `--out DIR`, the draft is written to `DIR/<slug>.md`; existing files are never overwritten and
+empty/NUL/`..` paths are refused. Without `--out`, `draft` writes `lessons/drafts/<slug>.md` inside a
+checkout (found via `MISAKANET_REPO` or by walking up from the working directory), because that is the
+repository path the gate reads; when no checkout is present it exits 2 and suggests `--dry-run` or
+`--out DIR`. The source-tree script `scripts/tombstone_to_draft.py --from-file <f>` (and its
+`--stdin/--dry-run/--create-issue/--ai-hint` options) remains available.
 
 The local pipeline is therefore: `fatal-guard` → tombstone JSON → `validate` → `draft` → review. The
 sending half (an ingest endpoint or a dispatch token) is still a decision; #4664 records the options.
