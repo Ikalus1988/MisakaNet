@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import argparse
 import html
+import json
+import re
 import sqlite3
+import sys
 import time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -237,21 +240,81 @@ def render_dashboard_html(data: dict[str, Any]) -> str:
 """
 
 
+def _error_summary(exc: Exception, limit: int = 200) -> str:
+    """A single-line, bounded error description that never includes a traceback."""
+    text = " ".join(f"{type(exc).__name__}: {exc}".split())
+    if len(text) > limit:
+        text = text[: limit - 3] + "..."
+    return text
+
+
 def make_handler(telemetry_path: str | Path = DEFAULT_TELEMETRY_PATH):
     class DashboardHandler(BaseHTTPRequestHandler):
-        def do_GET(self) -> None:
-            if self.path not in {"/", ""}:
-                self.send_error(404, "Not found")
-                return
-
-            payload = render_dashboard_html(read_dashboard_data(telemetry_path)).encode(
-                "utf-8"
-            )
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
+        def _send(
+            self,
+            status: int,
+            content_type: str,
+            payload: bytes,
+            *,
+            no_store: bool = False,
+        ) -> None:
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            if no_store:
+                self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
-            self.wfile.write(payload)
+            self._response_started = True
+            try:
+                self.wfile.write(payload)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
+        def _send_json(self, status: int, obj: dict[str, Any], *, no_store: bool = True) -> None:
+            payload = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+            self._send(status, "application/json; charset=utf-8", payload, no_store=no_store)
+
+        def do_GET(self) -> None:
+            self._response_started = False
+            try:
+                if self.path in {"/", ""}:
+                    try:
+                        data = read_dashboard_data(telemetry_path)
+                    except Exception as exc:
+                        message = f"Telemetry data unavailable: {_error_summary(exc)}\n"
+                        self._send(
+                            500,
+                            "text/plain; charset=utf-8",
+                            message.encode("utf-8"),
+                        )
+                        return
+                    payload = render_dashboard_html(data).encode("utf-8")
+                    self._send(200, "text/html; charset=utf-8", payload)
+                    return
+
+                if self.path == "/api/stats":
+                    try:
+                        data = read_dashboard_data(telemetry_path)
+                    except Exception as exc:
+                        self._send_json(500, {"error": _error_summary(exc)})
+                        return
+                    self._send_json(200, data)
+                    return
+
+                if self.path == "/healthz":
+                    try:
+                        read_dashboard_data(telemetry_path)
+                    except Exception as exc:
+                        self._send_json(503, {"ok": False, "error": _error_summary(exc)})
+                        return
+                    self._send_json(200, {"ok": True})
+                    return
+
+                self.send_error(404, "Not found")
+            except Exception as exc:
+                # Last-resort guard: never leak a traceback to the client or the server log.
+                if not self._response_started:
+                    self._send_json(500, {"error": _error_summary(exc)})
 
         def log_message(self, format: str, *args: object) -> None:
             return
@@ -267,18 +330,120 @@ def create_server(
     return ThreadingHTTPServer((host, port), make_handler(telemetry_path))
 
 
-def main() -> None:
+_HOST_PATTERN = re.compile(r"^[A-Za-z0-9._:%-]+$")
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+def _has_control_char(value: str) -> bool:
+    return any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in value)
+
+
+def _validate_host(host: str) -> str | None:
+    if not host:
+        return "--host must not be empty"
+    if _has_control_char(host) or any(ch.isspace() for ch in host):
+        return "--host must not contain whitespace or control characters"
+    if not _HOST_PATTERN.fullmatch(host):
+        return f"--host must be a hostname or IP address (got {host!r})"
+    return None
+
+
+def _validate_telemetry_path(value: str) -> str | None:
+    if not value:
+        return "--telemetry-path must not be empty"
+    if _has_control_char(value):
+        return "--telemetry-path must not contain control characters"
+    return None
+
+
+def _cli_error(message: str) -> int:
+    print(f"[ERR] {message}", file=sys.stderr)
+    return 2
+
+
+def _is_loopback(host: str) -> bool:
+    return host.lower() in _LOOPBACK_HOSTS
+
+
+def _format_url_host(host: object) -> str:
+    text = str(host)
+    if ":" in text and not text.startswith("["):
+        return f"[{text}]"
+    return text
+
+
+def main(argv: list[str] | None = None) -> int:
     force_utf8_streams()
     parser = argparse.ArgumentParser(description="Serve the MisakaNet telemetry dashboard.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", default=8080, type=int)
     parser.add_argument("--telemetry-path", default=str(DEFAULT_TELEMETRY_PATH))
-    args = parser.parse_args()
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Print one telemetry snapshot as JSON and exit without starting the server.",
+    )
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit as exc:
+        code = exc.code
+        if code is None:
+            return 0
+        return code if isinstance(code, int) else 2
 
-    server = create_server(args.host, args.port, args.telemetry_path)
-    print(f"MisakaNet telemetry dashboard listening on http://{args.host}:{args.port}/")
-    server.serve_forever()
+    host_error = _validate_host(args.host)
+    if host_error:
+        return _cli_error(host_error)
+    if not 0 <= args.port <= 65535:
+        return _cli_error(f"--port must be between 0 and 65535 (got {args.port})")
+    telemetry_error = _validate_telemetry_path(args.telemetry_path)
+    if telemetry_error:
+        return _cli_error(telemetry_error)
+
+    if args.json:
+        try:
+            data = read_dashboard_data(args.telemetry_path)
+        except Exception as exc:
+            return _cli_error(f"failed to read telemetry data: {_error_summary(exc)}")
+        print(json.dumps(data, ensure_ascii=False))
+        return 0
+
+    try:
+        server = create_server(args.host, args.port, args.telemetry_path)
+    except OSError as exc:
+        return _cli_error(
+            f"could not bind http://{args.host}:{args.port}/: {_error_summary(exc)}"
+        )
+    except Exception as exc:
+        return _cli_error(f"could not start dashboard server: {_error_summary(exc)}")
+
+    if not _is_loopback(args.host):
+        print(
+            f"[WARN] --host {args.host} is not loopback: this dashboard has no "
+            "authentication and displays local query records; only expose it on "
+            "trusted networks or via a local tunnel.",
+            file=sys.stderr,
+        )
+
+    address = getattr(server, "server_address", None) or ()
+    actual_host = address[0] if isinstance(address, tuple) and address else args.host
+    actual_port = (
+        address[1] if isinstance(address, tuple) and len(address) > 1 else args.port
+    )
+    print(
+        "MisakaNet telemetry dashboard listening on "
+        f"http://{_format_url_host(actual_host)}:{actual_port}/"
+    )
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        close = getattr(server, "server_close", None)
+        if callable(close):
+            close()
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
