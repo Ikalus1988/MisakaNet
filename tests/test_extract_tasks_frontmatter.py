@@ -140,12 +140,12 @@ def test_no_duplicate_task_ids_are_reported(et):
     ]) == []
 
 
-def test_the_real_corpus_does_collide_and_the_check_can_see_it(et):
-    """Pins that the collision is real, so the refusal is not guarding a hypothetical.
+def test_the_real_corpus_has_no_truncation_only_collisions(et):
+    """Real collisions must still be genuine cross-language pairs, not filename-prefix artifacts.
 
-    The exact count is deliberately not asserted — the corpus will be fixed and this should keep
-    passing afterwards. What must not regress is that `duplicate_task_ids` returns [] on a
-    collision-free corpus and non-empty here, i.e. that it is actually looking.
+    The corpus legitimately contains same-stem `lessons/en/` + `lessons/contrib/` pairs; those
+    are the collisions the refusal exists to report. What must not happen is two unrelated
+    lessons in the same directory colliding because their stems share the first 40 characters.
     """
     tasks = []
     for path in sorted(et.LESSONS_DIR.rglob("*.md")):
@@ -162,9 +162,50 @@ def test_the_real_corpus_does_collide_and_the_check_can_see_it(et):
         # backslash — that was the actual Windows failure, and it is asserted separately below.
         assert all("\\" not in s for s in sources), sources
         assert all(s.startswith("lessons/") for s in sources), sources
-    # Every collision is an en/ lesson against an original — that is the shape worth reporting.
-    for _tid, sources in collisions:
+        # A truncation artifact has all sources in the same directory. A real translation
+        # collision crosses en/ and its original directory.
+        assert len({s.split("/")[1] for s in sources}) > 1, (tid, sources)
         assert any(s.startswith("lessons/en/") for s in sources), sources
+
+
+def test_synthetic_en_and_contrib_same_stem_still_collide(et, tmp_path, monkeypatch):
+    """Positive control: the full-stem task_id must not make real same-name pairs invisible."""
+    lessons = tmp_path / "lessons"
+    for rel in ("en/same-stem.md", "contrib/same-stem.md"):
+        path = lessons / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"---\ntitle: Same Stem\ndomain: devops\n---\n{BODY}", encoding="utf-8")
+    monkeypatch.setattr(et, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(et, "LESSONS_DIR", lessons)
+    tasks = [et.lesson_to_task(lessons / "en" / "same-stem.md"),
+             et.lesson_to_task(lessons / "contrib" / "same-stem.md")]
+    assert all(tasks), tasks
+    assert tasks[0]["task_id"] == tasks[1]["task_id"] == "lesson-same-stem"
+    collisions = et.duplicate_task_ids(tasks)
+    assert collisions == [("lesson-same-stem", [
+        "lessons/en/same-stem.md", "lessons/contrib/same-stem.md"])], collisions
+
+
+def test_synthetic_long_contrib_stems_that_share_40_char_prefix_do_not_collide(et, tmp_path, monkeypatch):
+    """Negative control: the two real long stems that used to collide after truncation."""
+    names = [
+        "a-parser-strictness-hardening-pass-reject-naninf-anti-dos-6896",
+        "a-parser-strictness-hardening-pass-reject-naninf-anti-dos",
+    ]
+    assert names[0][:40] == names[1][:40], "fixture must exercise the 40-char truncation"
+    lessons = tmp_path / "lessons" / "contrib"
+    lessons.mkdir(parents=True)
+    paths = []
+    for name in names:
+        path = lessons / f"{name}.md"
+        path.write_text(f"---\ntitle: {name}\ndomain: devops\n---\n{BODY}", encoding="utf-8")
+        paths.append(path)
+    monkeypatch.setattr(et, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(et, "LESSONS_DIR", tmp_path / "lessons")
+    tasks = [et.lesson_to_task(path) for path in paths]
+    assert all(tasks), tasks
+    assert tasks[0]["task_id"] != tasks[1]["task_id"], [t["task_id"] for t in tasks]
+    assert et.duplicate_task_ids(tasks) == []
 
 
 def test_a_written_source_never_contains_a_backslash(et):
