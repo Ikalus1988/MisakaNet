@@ -10,7 +10,7 @@
 1. 前两步是**同一条通用命令**，与客户端无关；
 2. 客户端表由数据生成，页面与数据漂移时 `--check` **退 1**；
 3. README 的接入段 **≤ 8 行、不含表格**；
-4. 十二个客户端在表里**各占一行**；
+4. 十八个客户端在表里**各占一行**；
 5. 表格在 **≤640px** 下不横向溢出（这一条靠 CSS 断言 + 真浏览器实测）。
 
 **不需要浏览器。** 全部用文件与纯函数驱动。
@@ -149,14 +149,14 @@ def test_the_readme_points_at_the_install_page():
     assert "https://misakanet.org/install/" in section
 
 
-# ── 4. 十三个客户端各占一行 ─────────────────────────────────────────────────────────────────────
+# ── 4. 十八个客户端各占一行 ─────────────────────────────────────────────────────────────────────
 def test_every_supported_client_has_a_row():
-    """十三个客户端，十三行。少一行就有一个客户端在页面上没有答案。"""
+    """十八个客户端，十八行。少一行就有一个客户端在页面上没有答案。"""
     data = json.loads(DATA.read_text(encoding="utf-8"))
-    assert len(data["clients"]) == 13
+    assert len(data["clients"]) == 18
     table = gct.render_table(data)
     rows = [line for line in table.splitlines() if "<tr>" in line and "<th>" not in line]
-    assert len(rows) == 13, f"the table has {len(rows)} client rows, expected 13"
+    assert len(rows) == 18, f"the table has {len(rows)} client rows, expected 18"
     for client in data["clients"]:
         assert client["name"] in table, f"{client['name']} is missing from the table"
 

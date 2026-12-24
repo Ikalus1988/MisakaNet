@@ -46,6 +46,13 @@ AGENT_DISPLAY = {
     "copilot": "Copilot CLI",
     "opencode": "OpenCode",
     "kiro": "Kiro",
+    # feat/installer-more-clients: five mainstream clients added together with the five JSON/
+    # print-only targets — the README row has to name every one of them.
+    "vscode": "VS Code (Copilot)",
+    "windsurf": "Windsurf",
+    "cline": "Cline",
+    "continue": "Continue",
+    "zed": "Zed",
     # Issue #3777: a plugin directory instead of a JSON config file, but still one of `AGENTS` —
     # and the README's public row has to name it like every other target.
     "mcode": "MiniMax Code",

@@ -78,6 +78,12 @@ CLIENT_NAMES = (
     "Copilot CLI",
     "OpenCode",
     "Kiro",
+    # feat/installer-more-clients: five clients added with the installer's five-target update.
+    "VS Code (Copilot)",
+    "Windsurf",
+    "Cline",
+    "Continue",
+    "Zed",
     # Issue #3777: MiniMax Code reads a plugin directory rather than a user config file, but it is a
     # target of the same `AGENTS` list — so the roster must name it too.
     "MiniMax Code",

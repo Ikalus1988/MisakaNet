@@ -132,7 +132,9 @@ const SILENT = has('--silent');
 const REPORT_JSON = has('--report-json');
 const HOME = resolve(valueOf('--home', homedir()));
 const AGENTS = ['claude', 'codex', 'hermes', 'openclaw', 'codewhale',
-                'cursor', 'gemini', 'copilot', 'opencode', 'kiro', 'mcode', 'dsh',
+                'cursor', 'gemini', 'copilot', 'opencode', 'kiro',
+                'vscode', 'windsurf', 'cline', 'continue', 'zed',
+                'mcode', 'dsh',
                 // A plugin-bundle host with no user-level config and no rules file: the whole
                 // target is a printed instruction (see `installCindy`).
                 'cindy'];
@@ -393,7 +395,7 @@ function writeText(path, text, { mode } = {}) {
  * Cursor and Kiro use a bare `url`. A copied entry with the wrong key fails **silently** — no error,
  * the server simply never appears — which is why each shape is pinned by tests instead of assumed.
  *
- * None of these five has a rules block or a hook *this installer can write*: their rules live in
+ * None of these targets has a rules block or a hook *this installer can write*: their rules live in
  * project-scoped files (`.cursor/rules/*.mdc`, `GEMINI.md`, `AGENTS.md`, `.github/copilot-instructions.md`,
  * `.kiro/steering/*.md`) and we do not know where a user's projects are. So tier ① is the whole
  * install for them, `--mcp-only` is an identity, and the output says "MCP only" out loud instead of
@@ -467,6 +469,98 @@ const MCP_ONLY_TARGETS = {
     manual: '重启 Kiro 后用它的 MCP 面板复核 misakanet（Kiro 还支持 disabled / autoApprove 字段）',
     verifyHint: '用 Kiro 的 MCP 面板复核',
   },
+  // ── added in feat/installer-more-clients ────────────────────────────────────────────────────────
+  // Cline — the one of these five whose config is a plain, home-relative JSON file the installer can
+  // write without guessing. Shape and path are Cline's own documented settings file
+  // (https://docs.cline.bot/mcp/configuring-mcp-servers): the CLI keeps it at
+  // `~/.cline/data/settings/cline_mcp_settings.json` (override CLINE_MCP_SETTINGS_PATH), container
+  // `mcpServers`, remote entry `{ "type": "streamableHttp", "url", "headers" }`. The VS Code
+  // *extension* keeps its own copy opened from its Configure button — the manual step says so instead
+  // of writing a path Cline does not document.
+  cline: {
+    label: 'Cline',
+    detect: ['.cline'],
+    config: (home) => join(home, '.cline', 'data', 'settings', 'cline_mcp_settings.json'),
+    container: 'mcpServers',
+    urlField: 'url',
+    entry: (bearer) => ({ type: 'streamableHttp', url: ENDPOINT, headers: mcpHeaders(bearer, 'cline') }),
+    rules: '它读 .clinerules 与项目里的 AGENTS.md（项目级），安装器不写别人的项目文件',
+    ruleHint: '想让 Cline 主动去查，把规则块加进项目的 .clinerules 或 AGENTS.md',
+    manual: 'Cline 的 VS Code 扩展用的是它自己的设置文件：在 Cline 面板点 MCP Servers → Configure → '
+      + 'Configure MCP Servers 打开，再把它里面的 mcpServers.misakanet 加上（本安装器只写了 CLI 的 '
+      + '~/.cline/data/settings/cline_mcp_settings.json）',
+    verifyHint: '在 Cline 的 MCP Servers 面板复核（或用 `cline config mcp`）',
+  },
+  // The four below are print-only on purpose: writing a guessed path is the failure this installer
+  // exists to avoid ("looks installed, registers nothing"), and each has a reason a fixed write is
+  // wrong. They still *print* the exact snippet and location, the way `installCindy` does.
+  //
+  // VS Code (Copilot) — the Copilot MCP config is mid-migration: the new native file is the portable
+  // `~/.copilot/mcp-config.json` (top-level `mcpServers`), which is exactly what the existing `copilot`
+  // (Copilot CLI) target already writes — so this entry points there, and, for users still on the
+  // deprecated editor format, prints the `servers` snippet. Source:
+  // https://code.visualstudio.com/docs/copilot/reference/mcp-configuration
+  vscode: {
+    label: 'VS Code (Copilot)',
+    detect: ['.vscode'],
+    printOnly: true,
+    manual: 'VS Code 的 Copilot 正在从旧的编辑器格式迁到可移植的 mcpServers 格式：新的原生文件是 '
+      + '~/.copilot/mcp-config.json（COPILOT_HOME 可覆盖），本安装器的 `--only copilot` 目标写的就是这份 → '
+      + '先跑 `npx @misaka-net/misakanet-setup --only copilot` 最省事。若你仍在旧编辑器格式：命令面板运行 '
+      + '`MCP: Open User Configuration` 打开用户 profile 的 mcp.json，把下面这段并入顶层 servers：'
+      + '{"servers":{"misakanet":{"type":"http","url":"' + ENDPOINT + '"}}}',
+    rules: '它读 .github/copilot-instructions.md 与 AGENTS.md（项目级），安装器不写项目文件',
+    ruleHint: '想让 Copilot 主动去查，把规则块加进项目的 .github/copilot-instructions.md 或 AGENTS.md',
+    verifyHint: '在命令面板 MCP: List Servers 或 Settings 里复核',
+  },
+  // Windsurf (Cascade) — `mcpServers` container, remote field `serverUrl`; but the file has two homes
+  // and a per-build / per-platform path the installer must not pin. Source (docs.windsurf.com now
+  // redirects here): https://docs.devin.ai/windsurf/plugins/cascade/mcp
+  windsurf: {
+    label: 'Windsurf',
+    detect: ['.codeium'],
+    printOnly: true,
+    manual: 'Windsurf(Cascade) 用 mcpServers 容器、远程字段 serverUrl，但配置有两处且随版本/平台变：'
+      + '编辑器发现在 ~/.codeium/windsurf/mcp_config.json（stable）/ ~/.codeium/windsurf-next/…（Next），'
+      + '并需在设置里开 chat.mcp.discovery.enabled；Cascade「Open MCP config file」打开的是 '
+      + '~/.config/devin/mcp_config.json（mac/Linux，XDG_CONFIG_HOME 可覆盖）/ %AppData%/devin/mcp_config.json（Windows）。'
+      + '安装器无法可靠定位故不写；把下面这段并入 mcpServers：'
+      + '{"mcpServers":{"misakanet":{"serverUrl":"' + ENDPOINT + '"}}}',
+    rules: '它读 .windsurf/rules/ 与 .windsurfrules（项目级），安装器不写项目文件',
+    ruleHint: '想让 Windsurf 主动去查，把规则块加进项目的 .windsurf/rules/ 或 .windsurfrules',
+    verifyHint: '在 Cascade 的 MCP 面板（锤子图标）确认 misakanet 已列出并刷新',
+  },
+  // Continue — YAML `mcpServers` *list* (not an object), remote entry needs `type: streamable-http`
+  // + `url`; the installer does not rewrite YAML. Source:
+  // https://docs.continue.dev/customize/deep-dives/mcp
+  continue: {
+    label: 'Continue',
+    detect: ['.continue'],
+    printOnly: true,
+    manual: 'Continue 用 YAML 的 mcpServers 列表（不是对象），远程条目要写 type: streamable-http 且用 url；'
+      + '安装器不解析/重写 YAML 故不写。二选一：① 项目根建 .continue/mcpServers/misakanet.json；'
+      + '② 在 ~/.continue/config.yaml 的 mcpServers 列表里加：'
+      + '- name: misakanet\n  type: streamable-http\n  url: ' + ENDPOINT + '\n  headers:\n    X-MisakaNet-Agent: continue',
+    rules: '它读 .continue/rules 与 AGENTS.md（项目级/全局），安装器不写',
+    ruleHint: '想让 Continue 主动去查，把规则块加进项目的 .continue/rules/ 或 AGENTS.md',
+    verifyHint: '在 Continue 的 Agent 模式下让它调用一次 misakanet_search 复核',
+  },
+  // Zed — `context_servers` container, remote entry `{ url, headers }`; its settings.json is JSONC
+  // (comments) and a platform-specific shared file, so rewriting it would strip comments and could
+  // pick the wrong OS path. Source: https://zed.dev/docs/assistant/model-context-protocol
+  zed: {
+    label: 'Zed',
+    detect: ['.config/zed', '.zed'],
+    printOnly: true,
+    manual: 'Zed 用 context_servers 容器、远程条目 {url, headers}；它的 settings.json 是带注释的 JSONC，'
+      + '还是共享的用户设置文件、且路径随平台变（~/.config/zed / ~/Library/Application Support/Zed / '
+      + '%APPDATA%/Zed），安装器重写它会丢注释或写错平台路径，故不写。用 `zed: open settings file` 打开后，'
+      + '把下面这段并入顶层 context_servers（别覆盖已有设置）：'
+      + '{"context_servers":{"misakanet":{"url":"' + ENDPOINT + '"}}}',
+    rules: '它读 .rules 与 AGENTS.md（项目级），安装器不写',
+    ruleHint: '想让 Zed 主动去查，把规则块加进项目的 .rules 或 AGENTS.md',
+    verifyHint: '在 Settings → AI → MCP Servers 看 misakanet 指示灯是否绿色（Server is active）',
+  },
 };
 
 /**
@@ -476,7 +570,7 @@ const MCP_ONLY_TARGETS = {
  * hand (`Claude Code / Codex / Hermes / OpenClaw / Codewhale / Cursor`) while `AGENTS` had grown
  * to ten — so a machine with none of the six was told about a smaller product than the one it was
  * running, and Gemini/Copilot/OpenCode/Kiro users could not recognise themselves in it (#3778).
- * The five MCP-only labels are read from `MCP_ONLY_TARGETS` rather than typed a second time, and
+ * The MCP-only labels are read from `MCP_ONLY_TARGETS` rather than typed a second time, and
  * `supportedAgentLabels()` falls back to the id if a future target is added without a label — an
  * unlabelled target is then still named, instead of silently disappearing from the sentence.
  */
@@ -613,7 +707,9 @@ const AGENT_WRITE_PATHS = {
   codewhale: (home) => [join(home, '.codewhale', 'mcp.json')],
   // Every MCP-only target writes exactly one file, so the table above is the single source of truth
   // for the write manifest, the detection paths and the report's scope line.
+  // Print-only targets write nothing, so they contribute no path to the manifest.
   ...Object.fromEntries(Object.entries(MCP_ONLY_TARGETS)
+    .filter(([, spec]) => !spec.printOnly)
     .map(([id, spec]) => [id, (home) => [spec.config(home)]])),
   // Two files, two tiers: the plugin manifest registers the endpoint (①) and the global AGENTS.md
   // carries the rules block (②). Listing both here is what makes the preview, `--list-writes` and
@@ -1757,6 +1853,7 @@ function mcpEntryPresent(agent) {
     openclaw: () => readText(join(HOME, '.openclaw', 'openclaw.json')),
     codewhale: () => readText(join(HOME, '.codewhale', 'mcp.json')),
     ...Object.fromEntries(Object.entries(MCP_ONLY_TARGETS)
+      .filter(([, spec]) => !spec.printOnly)
       .map(([id, spec]) => [id, () => readText(spec.config(HOME))])),
     // The manifest *is* the registry here, and the URL is part of the answer: a plugin pointing at
     // a dead mirror is not "registered" for the question this function asks (`install-scope`).
@@ -2363,9 +2460,11 @@ async function installOpenclaw(bearer) {
  */
 async function installMcpOnly(agent, bearer) {
   const spec = MCP_ONLY_TARGETS[agent];
+  // Print-only targets have no config file we are willing to write; print the exact snippet and stop.
+  if (spec.printOnly) return installPrintOnly(spec);
   const cfg = spec.config(HOME);
   const raw = readText(cfg);
-  // All five MCP-only targets share this path; adopt before spec.entry() builds mcpHeaders() (#3772).
+  // All writable MCP-only targets share this code path; adopt before spec.entry() builds mcpHeaders() (#3772).
   adoptExistingClientId(raw);
   const data = readJson(cfg, null);
   if (data === null && raw) {
@@ -2386,6 +2485,23 @@ async function installMcpOnly(agent, bearer) {
   }
   skip(`${spec.label}：没有规则块与钩子（${spec.rules}）→ ${spec.ruleHint}`);
   need(`${spec.label}：${spec.manual}`);
+}
+
+/**
+ * Print-only targets: the install is an instruction, not a file write.
+ *
+ * The four of these added in feat/installer-more-clients cannot be written safely — a
+ * format-in-flux file (VS Code), a two-home build-and-platform-specific path behind a discovery
+ * switch (Windsurf), YAML this installer will not rewrite (Continue), and JSONC the rewrite would
+ * corrupt while also being the wrong OS path (Zed). Writing any of them would be the exact false
+ * green this installer refuses: a config that "looks installed" and registers nothing. So the honest
+ * install is the precise snippet + its exact location, printed as a `!` manual step — the same shape
+ * `installCindy` uses. Nothing is written; `AGENT_WRITE_PATHS` lists no file for these, and
+ * `--verify` reports 「查不了」 instead of guessing either way.
+ */
+async function installPrintOnly(spec) {
+  need(`${spec.label}：安装器只打印配置、不写文件（改用精确粘贴片段）——${spec.manual}`);
+  skip(`${spec.label}：没有规则块与钩子（${spec.rules}）→ ${spec.ruleHint}`);
 }
 
 /**
@@ -2916,6 +3032,15 @@ async function verify() {
   // the client has *loaded* that file cannot be confirmed from here, and the line says so.
   for (const [agent, spec] of Object.entries(MCP_ONLY_TARGETS)) {
     if (!wantClient(agent) || !detect(agent)) continue;
+    if (spec.printOnly) {
+      // Nothing was written and there is no single file to read, so the honest answer is 「查不了」,
+      // not 「就绪」 (a check we did not make) nor 「没装过」 (which would send the user to re-run an
+      // installer that writes nothing). Kind 'unknown' keeps it a machine we could not read, not one
+      // that failed — the same contract the Cindy target uses.
+      need(`${spec.label}：安装器只打印配置、不写文件——查不了它是否已加载 → ${spec.verifyHint}`,
+        agent, 'unknown');
+      continue;
+    }
     const cfg = spec.config(HOME);
     const entry = (readJson(cfg, null) || {})[spec.container]?.misakanet;
     if (!entry) {
@@ -3297,7 +3422,8 @@ function restoreEmptiedFiles() {
   // it may have existed before us (an empty `~/.claude.json` is a legitimate user state).
   const jsonFiles = [join(HOME, '.claude.json'), join(HOME, '.claude', 'settings.json'),
                      join(HOME, '.openclaw', 'openclaw.json'), join(HOME, '.codewhale', 'mcp.json'),
-                     ...Object.values(MCP_ONLY_TARGETS).map((spec) => spec.config(HOME))];
+                     ...Object.values(MCP_ONLY_TARGETS).filter((spec) => !spec.printOnly)
+                       .map((spec) => spec.config(HOME))];
   for (const file of jsonFiles) {
     const data = readJson(file, null);
     if (!data || typeof data !== 'object') continue;
@@ -3417,6 +3543,7 @@ function uninstall() {
     ok(`移除 MCP 注册 → ${cfg}`);
   }
   for (const spec of Object.values(MCP_ONLY_TARGETS)) {
+    if (spec.printOnly) continue; // nothing was ever written; nothing to remove
     const cfg = spec.config(HOME);
     const data = readJson(cfg, null);
     if (data?.[spec.container]?.misakanet) {

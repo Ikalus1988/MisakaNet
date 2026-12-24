@@ -94,6 +94,51 @@
       "docs": "/integrations/kiro.md"
     },
     {
+      "id": "vscode",
+      "name": "VS Code (Copilot)",
+      "writes": "nothing by the installer — prints the snippet: ~/.copilot/mcp-config.json (or the editor `servers` format)",
+      "scope": "print-only",
+      "reporting": "mcp-only",
+      "account": "no",
+      "docs": null
+    },
+    {
+      "id": "windsurf",
+      "name": "Windsurf",
+      "writes": "nothing by the installer — prints the snippet: ~/.codeium/windsurf/mcp_config.json or ~/.config/devin/mcp_config.json",
+      "scope": "print-only",
+      "reporting": "mcp-only",
+      "account": "no",
+      "docs": null
+    },
+    {
+      "id": "cline",
+      "name": "Cline",
+      "writes": "~/.cline/data/settings/cline_mcp_settings.json",
+      "scope": "mcp-only",
+      "reporting": "mcp-only",
+      "account": "no",
+      "docs": null
+    },
+    {
+      "id": "continue",
+      "name": "Continue",
+      "writes": "nothing by the installer — prints the snippet: ~/.continue/config.yaml (YAML list) or .continue/mcpServers/",
+      "scope": "print-only",
+      "reporting": "mcp-only",
+      "account": "no",
+      "docs": null
+    },
+    {
+      "id": "zed",
+      "name": "Zed",
+      "writes": "nothing by the installer — prints the snippet: Zed settings.json (`context_servers`)",
+      "scope": "print-only",
+      "reporting": "mcp-only",
+      "account": "no",
+      "docs": null
+    },
+    {
       "id": "mcode",
       "name": "MiniMax Code",
       "writes": "~/.minimax/plugins/misakanet/, ~/.minimax/AGENTS.md",

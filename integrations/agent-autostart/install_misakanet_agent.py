@@ -63,7 +63,9 @@ HOOK_FILE_MJS = HERE / "checkpoint_reminder.mjs"  # the Node implementation (pre
 # The agents this knows how to configure. `detect` is a path that only exists when the
 # agent is actually installed here; everything else hangs off HOME.
 AGENTS = ("claude", "codex", "hermes", "openclaw", "codewhale",
-          "cursor", "gemini", "copilot", "opencode", "kiro", "mcode", "dsh",
+          "cursor", "gemini", "copilot", "opencode", "kiro",
+          "vscode", "windsurf", "cline", "continue", "zed",
+          "mcode", "dsh",
           # A plugin-bundle host with no user-level config and no rules file: the target only
           # prints the step it cannot take — see install_cindy.
           "cindy")
@@ -331,11 +333,14 @@ def prompt_block() -> str:
 # The targets whose whole install is one MCP entry in one JSON file. Each entry shape is the one
 # that vendor's own documentation shows, and they are **not** interchangeable: Gemini CLI's remote
 # field is `httpUrl` (its `url` means SSE), OpenCode nests under `mcp` rather than `mcpServers` and
-# wants `type: "remote"`, Copilot CLI wants `type: "http"`, while Cursor and Kiro take a bare `url`.
-# A copied entry with the wrong key fails **silently**, so each shape is pinned by tests.
+# wants `type: "remote"`, Copilot CLI wants `type: "http"`, Cline wants `type: "streamableHttp"`,
+# while Cursor and Kiro take a bare `url`. A copied entry with the wrong key fails **silently**, so
+# each shape is pinned by tests.
 #
-# None of these five has a rules block or a hook this installer can write — their rules are
-# project-scoped files — so tier ① is the whole install and the output says so.
+# None of these has a rules block or a hook this installer can write — their rules are
+# project-scoped files — so tier ① is the whole install and the output says so. The rows marked
+# `print_only` go one step further and write **no file at all**: their config path cannot be
+# written safely, so the install is an exact snippet plus its location (see install_mcp_only).
 MCP_ONLY_TARGETS: dict[str, dict] = {
     "cursor": {
         "label": "Cursor",
@@ -389,6 +394,82 @@ MCP_ONLY_TARGETS: dict[str, dict] = {
         "rules": "它读 .kiro/steering/*.md（steering 文件）",
         "rule_hint": "想让 Kiro 主动去查，把规则加进 .kiro/steering/",
         "manual": "重启 Kiro 后用它的 MCP 面板复核 misakanet（Kiro 还支持 disabled / autoApprove）",
+    },
+    # Added in feat/installer-more-clients, mirroring the npm installer's five. Cline is the one
+    # whose config is a documented, home-relative, plain-JSON file (the CLI keeps it at
+    # ~/.cline/data/settings/cline_mcp_settings.json; container `mcpServers`, remote entry
+    # `{type: streamableHttp, url, headers}`) so it is written like the other MCP-only targets.
+    "cline": {
+        "label": "Cline",
+        "detect": ".cline",
+        "config": (".cline", "data", "settings", "cline_mcp_settings.json"),
+        "container": "mcpServers",
+        "url_field": "url",
+        "rules": "它读 .clinerules 与项目里的 AGENTS.md（项目级），安装器不写别人的项目文件",
+        "rule_hint": "想让 Cline 主动去查，把规则块加进项目的 .clinerules 或 AGENTS.md",
+        "manual": "Cline 的 VS Code 扩展用的是它自己的设置文件：在 Cline 面板点 MCP Servers → Configure → "
+                  "Configure MCP Servers 打开，再把它里面的 mcpServers.misakanet 加上（本安装器只写了 CLI 的 "
+                  "~/.cline/data/settings/cline_mcp_settings.json）",
+        "verify_hint": "在 Cline 的 MCP Servers 面板复核（或用 `cline config mcp`）",
+    },
+    # The four below are print-only on purpose, the same choice the npm installer made: a guessed
+    # path is the failure both installers exist to avoid ("looks installed, registers nothing").
+    # VS Code's Copilot MCP config is mid-migration (the portable ~/.copilot/mcp-config.json is the
+    # `copilot` target's file, the editor `servers` format is deprecated); Windsurf's file has two
+    # homes behind a discovery switch and changes per build/platform; Continue's mcpServers is a
+    # YAML list this installer will not rewrite; Zed's settings.json is JSONC and a shared,
+    # platform-specific file. Each prints the exact snippet and location instead of writing.
+    "vscode": {
+        "label": "VS Code (Copilot)",
+        "detect": ".vscode",
+        "print_only": True,
+        "manual": "VS Code 的 Copilot 正在从旧的编辑器格式迁到可移植的 mcpServers 格式：新的原生文件是 "
+                  "~/.copilot/mcp-config.json（COPILOT_HOME 可覆盖），本安装器的 `--only copilot` 目标写的就是这份 → "
+                  "先跑 `--only copilot` 最省事。若你仍在旧编辑器格式：命令面板运行 "
+                  "`MCP: Open User Configuration` 打开用户 profile 的 mcp.json，把下面这段并入顶层 servers："
+                  "{\"servers\":{\"misakanet\":{\"type\":\"http\",\"url\":\"" + ENDPOINT + "\"}}}",
+        "rules": "它读 .github/copilot-instructions.md 与 AGENTS.md（项目级），安装器不写项目文件",
+        "rule_hint": "想让 Copilot 主动去查，把规则块加进项目的 .github/copilot-instructions.md 或 AGENTS.md",
+        "verify_hint": "在命令面板 MCP: List Servers 或 Settings 里复核",
+    },
+    "windsurf": {
+        "label": "Windsurf",
+        "detect": ".codeium",
+        "print_only": True,
+        "manual": "Windsurf(Cascade) 用 mcpServers 容器、远程字段 serverUrl，但配置有两处且随版本/平台变："
+                  "编辑器发现在 ~/.codeium/windsurf/mcp_config.json（stable）/ ~/.codeium/windsurf-next/…（Next），"
+                  "并需在设置里开 chat.mcp.discovery.enabled；Cascade「Open MCP config file」打开的是 "
+                  "~/.config/devin/mcp_config.json（mac/Linux，XDG_CONFIG_HOME 可覆盖）/ %AppData%/devin/mcp_config.json（Windows）。"
+                  "安装器无法可靠定位故不写；把下面这段并入 mcpServers："
+                  "{\"mcpServers\":{\"misakanet\":{\"serverUrl\":\"" + ENDPOINT + "\"}}}",
+        "rules": "它读 .windsurf/rules/ 与 .windsurfrules（项目级），安装器不写项目文件",
+        "rule_hint": "想让 Windsurf 主动去查，把规则块加进项目的 .windsurf/rules/ 或 .windsurfrules",
+        "verify_hint": "在 Cascade 的 MCP 面板（锤子图标）确认 misakanet 已列出并刷新",
+    },
+    "continue": {
+        "label": "Continue",
+        "detect": ".continue",
+        "print_only": True,
+        "manual": "Continue 用 YAML 的 mcpServers 列表（不是对象），远程条目要写 type: streamable-http 且用 url；"
+                  "安装器不解析/重写 YAML 故不写。二选一：① 项目根建 .continue/mcpServers/misakanet.json；"
+                  "② 在 ~/.continue/config.yaml 的 mcpServers 列表里加："
+                  "- name: misakanet\n  type: streamable-http\n  url: " + ENDPOINT + "\n  headers:\n    X-MisakaNet-Agent: continue",
+        "rules": "它读 .continue/rules 与 AGENTS.md（项目级/全局），安装器不写",
+        "rule_hint": "想让 Continue 主动去查，把规则块加进项目的 .continue/rules/ 或 AGENTS.md",
+        "verify_hint": "在 Continue 的 Agent 模式下让它调用一次 misakanet_search 复核",
+    },
+    "zed": {
+        "label": "Zed",
+        "detect": ".config/zed",
+        "print_only": True,
+        "manual": "Zed 用 context_servers 容器、远程条目 {url, headers}；它的 settings.json 是带注释的 JSONC，"
+                  "还是共享的用户设置文件、且路径随平台变（~/.config/zed / ~/Library/Application Support/Zed / "
+                  "%APPDATA%/Zed），安装器重写它会丢注释或写错平台路径，故不写。用 `zed: open settings file` 打开后，"
+                  "把下面这段并入顶层 context_servers（别覆盖已有设置）："
+                  "{\"context_servers\":{\"misakanet\":{\"url\":\"" + ENDPOINT + "\"}}}",
+        "rules": "它读 .rules 与 AGENTS.md（项目级），安装器不写",
+        "rule_hint": "想让 Zed 主动去查，把规则块加进项目的 .rules 或 AGENTS.md",
+        "verify_hint": "在 Settings → AI → MCP Servers 看 misakanet 指示灯是否绿色（Server is active）",
     },
 }
 
@@ -453,7 +534,8 @@ def _config_surfaces(home: Path) -> list[Path]:
         home / ".openclaw" / "openclaw.json",
         home / ".codewhale" / "mcp.json",
     ]
-    paths += [_mcp_only_config(home, agent) for agent in MCP_ONLY_TARGETS]
+    paths += [_mcp_only_config(home, agent) for agent, spec in MCP_ONLY_TARGETS.items()
+              if not spec.get("print_only")]
     paths.append(mcode_plugin_path(home))
     return paths
 
@@ -566,6 +648,9 @@ def _mcp_only_entry(agent: str, token: str, home: Path) -> dict:
         entry["type"] = "remote"
         entry["url"] = ENDPOINT
         entry["enabled"] = True
+    elif agent == "cline":
+        entry["type"] = "streamableHttp"
+        entry["url"] = ENDPOINT
     else:                                    # cursor, kiro
         entry["url"] = ENDPOINT
     headers = _context_headers(agent, home)
@@ -578,6 +663,13 @@ def _mcp_only_entry(agent: str, token: str, home: Path) -> dict:
 def install_mcp_only(home: Path, dry: bool, rep: Report, agent: str) -> None:
     """Install one MCP-only target: merge our entry under the vendor's key path, write, say what it is not."""
     spec = MCP_ONLY_TARGETS[agent]
+    if spec.get("print_only"):
+        # Print-only targets have no config file this installer is willing to write: the install is
+        # the exact snippet plus its location, reported as a manual step. Writing a guessed path is
+        # the "looks installed, registers nothing" false green this installer exists to avoid.
+        rep.needs_manual(f"{spec['label']}: 安装器只打印配置、不写文件（改用精确粘贴片段）——{spec['manual']}")
+        rep.skip(f"{spec['label']}: 没有规则块与钩子（{spec['rules']}）→ {spec['rule_hint']}")
+        return
     cfg = _mcp_only_config(home, agent)
     data: dict = {}
     if cfg.exists():
@@ -1309,6 +1401,13 @@ def verify(home: Path, endpoint: str, rep: Report) -> bool:
             # Whether the client has *loaded* that file is not knowable from here, and the line says
             # so instead of implying it.
             spec = MCP_ONLY_TARGETS[agent]
+            if spec.get("print_only"):
+                # Nothing was written and there is no single file to read, so the honest answer is
+                # 「查不了」 — neither 「就绪」 (a check we did not make) nor 「缺失」 (which would send
+                # the user to re-run an installer that writes nothing for this target).
+                rep.needs_manual(
+                    f"{spec['label']}: 安装器只打印配置、不写文件——查不了它是否已加载 → {spec['verify_hint']}")
+                continue
             cfg = _mcp_only_config(home, agent)
             data = {}
             if cfg.exists():
@@ -1626,6 +1725,8 @@ def uninstall(home: Path, dry: bool, rep: Report) -> None:
         except Exception:
             rep.needs_manual(f"{cfg} 解析失败 → 手动删除 mcpServers.misakanet")
     for agent, spec in MCP_ONLY_TARGETS.items():
+        if spec.get("print_only"):
+            continue  # nothing was ever written; nothing to remove
         cfg = _mcp_only_config(home, agent)
         if not cfg.exists():
             continue

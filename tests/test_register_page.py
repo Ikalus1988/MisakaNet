@@ -89,9 +89,9 @@ def test_the_register_page_exists_and_carries_the_form(register: str) -> None:
     ):
         assert f'id="{element_id}"' in register, f"the register page has no #{element_id}"
     assert 'class="agent-selector"' in register, "the agent selector is gone"
-    # 13 wired clients (Cindy joined the npm installer's `AGENTS` on 2026-11-03) plus the free-text
-    # escape hatch.
-    assert register.count('class="agent-option') == 14, (
+    # 18 wired clients (VS Code, Windsurf, Cline, Continue, Zed joined the npm installer's `AGENTS`
+    # in feat/installer-more-clients) plus the free-text escape hatch.
+    assert register.count('class="agent-option') == 19, (
         "the selector no longer offers the installer's clients plus the free-text escape hatch"
     )
 
