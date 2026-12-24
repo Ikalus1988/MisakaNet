@@ -55,6 +55,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -91,6 +92,10 @@ class Report:
     """The verdict, and the lines that say why."""
 
     status: str = "ok"  # "ok" | "drift" | "unknown"
+    # A release tag exists but npm does not have the version yet and the tag is still inside the
+    # grace period: the publish is waiting for the `release` environment approval, not broken.
+    # `status` stays "ok" (exit 0) but this is surfaced so the run is not a silent green.
+    pending: bool = False
     problems: list[str] = field(default_factory=list)
     lines: list[str] = field(default_factory=list)
 
@@ -194,6 +199,23 @@ def version_bumped_at(repo: Path, tag: str) -> datetime | None:
     return moment
 
 
+def tag_commit_time(repo: Path, tag: str) -> datetime | None:
+    """When the release `tag`'s commit was created, or None when it cannot be read.
+
+    The tag's *own* age is what separates a publish that is merely waiting for the `release`
+    environment approval (a fresh tag npm has not caught up with) from a publish path that is
+    broken (a tag that has sat unpublished past the grace period). Reading the age from the tag
+    commit — not the working clock — means an old tag cannot hide behind a fresh checkout.
+    """
+    out = git(repo, "log", "-1", "--format=%cI", tag).strip()
+    if not out:
+        return None
+    moment = datetime.fromisoformat(out)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment
+
+
 def assess(
     repo: Path,
     *,
@@ -223,13 +245,38 @@ def assess(
         return report
     report.lines.append(f"  npm has           : {', '.join(versions) if versions else '(nothing)'}")
 
-    if version not in versions:
-        report.problems.append(
-            f"the release {tag} was tagged but npm has no {version} — the release never reached "
-            "the registry"
-        )
-
     moment = now or datetime.now(timezone.utc)
+
+    if version not in versions:
+        # The tag exists but the registry does not have the version. Two different states wear
+        # this shape: a release-please tag that is *waiting for the publish* (the `release`
+        # environment needs a human approval — measured 2026-12-24, 0.11.0 sat here with four
+        # waiting runs) and a publish path that is genuinely broken. The tag's age separates them
+        # with the same grace period the source-drift question uses: fresh = pending (the publish
+        # is in flight, not drift yet), older than grace = drift (nobody is going to publish it).
+        # Without the age the gate is red on every release for the hours it waits for approval —
+        # a red that is not a defect — and stays green on a release that never actually publishes.
+        tagged_at = tag_commit_time(repo, tag)
+        if tagged_at is None:
+            report.problems.append(
+                f"the release {tag} was tagged but npm has no {version}, and the tag's age could "
+                "not be read — cannot tell a pending publish from a broken one"
+            )
+        else:
+            tag_age = (moment - tagged_at).total_seconds() / 86400.0
+            if tag_age > grace_days:
+                report.problems.append(
+                    f"the release {tag} was tagged {tag_age:.0f} days ago but npm has no {version} "
+                    "— the release never reached the registry"
+                )
+            else:
+                report.pending = True
+                report.lines.append(
+                    f"  publish pending  : {tag} tagged {max(tag_age, 0):.0f} day(s) ago; npm has no "
+                    f"{version} yet — awaiting the `release` environment approval "
+                    f"(grace: {grace_days:.0f} days, then it is drift)"
+                )
+
     declared = declared_version(repo)
     in_flight = bool(
         declared and version_key(declared) and version_key(declared) > version_key(version)
@@ -315,7 +362,17 @@ def main(argv: list[str] | None = None) -> int:
         print(line)
     for problem in report.problems:
         print(f"FAIL: {problem}")
-    if report.status == "ok":
+    if report.status == "ok" and report.pending:
+        message = (
+            "PENDING: a release is tagged but not on npm yet — awaiting the release-environment "
+            "approval (within the grace period; drift only if it stays unpublished past it)"
+        )
+        print(message)
+        if os.environ.get("GITHUB_ACTIONS"):
+            # A silent green here would be the same "green with nothing underneath" the gate
+            # exists to refuse; surface it as an annotation so it is visible in the run UI.
+            print(f"::warning::{message}")
+    elif report.status == "ok":
         print("OK: the published setup package is not behind the repository")
     return report.exit_code
 
