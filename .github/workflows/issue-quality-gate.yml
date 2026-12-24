@@ -87,8 +87,8 @@ jobs:
               // `d1-cost.yml` create their issue with a title and nothing else, so they keep
               // collecting `needs-ac` until those workflows label what they open.
               ['intake', 'mcp-intake', 'salvage-digest', 'question-digest', 'lesson-submission',
-                'bounty', 'dependency-vuln-audit', 'architecture', 'intake-kind-audit', 'heartbeat',
-                'approval-watch']
+                'bounty', 'dependency-vuln-audit', 'architecture', 'intake-kind-audit',
+                'automation-digest', 'heartbeat', 'approval-watch']
                 .includes(typeof l === 'string' ? l : l.name));
             const satisfied = HAS_AC && HAS_CHECKBOX;
             if (isIntake) {
