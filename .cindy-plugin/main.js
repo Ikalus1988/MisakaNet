@@ -1403,17 +1403,28 @@ function shapeSearch(payload, args) {
   };
 }
 
-function shapeLesson(payload) {
+function shapeLesson(payload, requested) {
   const content = asString(payload.content) || asString(payload.markdown) || asString(payload.lesson);
-  const note = content
-    ? '已取回教训全文（托管端点截断到约 5000 字符）。把它当作待验证的建议：先核对适用版本与环境，再动手。'
-    : '端点没有返回正文，可改用 misakanet_get_lesson 的 id 参数重试。';
+  const requestedId = asString(requested && requested.id);
+  let note;
+  if (content) {
+    note = '已取回教训全文（托管端点截断到约 5000 字符）。把它当作待验证的建议：先核对适用版本与环境，再动手。';
+  } else if (requestedId) {
+    // 已经用 id 查过了，正文却为空：再让 agent「改用 id 参数重试」就是把它指向死路。
+    // 明确标记空正文，并给出真正可操作的下一步（核对 id / 用 search 找到正确 id）。
+    note = '端点已按 id=' + requestedId + ' 查询，但没有返回正文（content 为空）。'
+      + '这条教训可能不存在、已删除，或站点索引尚未同步——不是「改用 id 再试」能解决的，'
+      + '你这次用的就是 id 参数。请先核对 id 是否拼写正确，必要时用 misakanet_search 找到正确的 id 再取。';
+  } else {
+    note = '端点没有返回正文，可改用 misakanet_get_lesson 的 id 参数重试。';
+  }
   return {
     id: asString(payload.id) || undefined,
     path: asString(payload.path) || undefined,
     title: asString(payload.title) || undefined,
     content,
     truncated: payload.truncated === true ? true : undefined,
+    empty_lesson: content ? undefined : true,
     trust_notice: UNTRUSTED_NOTICE,
     note,
   };
@@ -2793,13 +2804,25 @@ function hookHealthFor(session) {
   const deliveredSinceFailure = lastInjectTurn !== null && lastInjectTurn >= failureTurn;
   const overdue = pending && turns - failureTurn >= 1 && !deliveredSinceFailure;
 
+  // 判据只在「注入确实发生在最近失败之后」时才叫 delivered。旧代码用 `else if (pending)` 兜底成
+  // delivered，于是「同轮失败 + 钩子从未被调用」（这种情形下 overdue 恒为 false）被说成已送达，
+  // 连带吞掉那句唯一的告警——issue #6177 的误报就出在这里。
   let judgement = 'nothing-pending';
-  if (overdue) {
+  if (!pending) {
+    judgement = 'nothing-pending';
+  } else if (deliveredSinceFailure) {
+    judgement = 'delivered';
+  } else if (hookCalls === 0 && turns >= 2) {
+    // 连续两轮以上钩子一次都没跑过、还有失败欠着：这是「从未被调用」，不是「下一轮会送」。
+    judgement = 'hook-never-called';
+  } else if (overdue) {
     if (hookCalls === 0) judgement = 'hook-never-called';
     else if (hookInjects === 0) judgement = 'hook-called-but-nothing-injected';
     else judgement = 'not-delivered-since-last-failure';
-  } else if (pending) {
-    judgement = 'delivered';
+  } else {
+    // 欠着、但还没逾期（失败发生在本轮或首轮，钩子可能还没机会跑）：提醒在下一轮装配时才送，
+    // 属正常时序，不告警。
+    judgement = 'pending-next-turn';
   }
 
   return {
@@ -2819,7 +2842,8 @@ function hookHealthFor(session) {
  * 这是这条链路上唯一不依赖钩子的通道——工具响应必然会到 agent 手里。
  */
 function hookHealthWarning(health) {
-  if (!health || health.judgement === 'nothing-pending' || health.judgement === 'delivered') return '';
+  if (!health || health.judgement === 'nothing-pending' || health.judgement === 'delivered'
+      || health.judgement === 'pending-next-turn') return '';
   const how = health.judgement === 'hook-never-called'
     ? '上下文钩子从未被调用，宿主只对选中了本插件的任务调用它'
     : health.judgement === 'hook-called-but-nothing-injected'
@@ -3156,13 +3180,13 @@ async function handleToolCall(msg) {
           pruneLessonCache(now);
           void saveLessonCache();
         }
-        return await sendResult(callId, true, withHookHealth(shapeLesson(payload), ownerSessionId));
+        return await sendResult(callId, true, withHookHealth(shapeLesson(payload, { id, path }), ownerSessionId));
       } catch (error) {
         // 端点是间歇性慢/断的，而内容本身低变化：用过期的旧副本比让 agent 干等更划算。
         // 但必须**标注**这是旧副本，不能假装是刚取回来的。
         if (cached && cached.content) {
           const hours = Math.max(0, Math.round((now - Number(cached.at || now)) / 3600000));
-          const shaped = shapeLesson(Object.assign({}, cached.full || {}, { content: cached.content }));
+          const shaped = shapeLesson(Object.assign({}, cached.full || {}, { content: cached.content }), { id, path });
           shaped.cached = true;
           shaped.cache_age_hours = hours;
           shaped.note =

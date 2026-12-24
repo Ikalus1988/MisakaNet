@@ -399,6 +399,31 @@ test('get_lesson: the full text comes back as markdown', async () => {
   assert.equal(answer.result.path, 'lessons/core/auto-merge-ci-pipeline.md');
 });
 
+test('get_lesson: an empty body after an id lookup does not tell the agent to retry with the id', async () => {
+  // 回归：调用方已经传了 id，端点却返回空正文。旧文案统一说「可改用 misakanet_get_lesson 的
+  // id 参数重试」——可它这次用的正是 id 参数，等于把 agent 指向一条死路。
+  // 正确做法：明确标记空正文，并给出真正可操作的下一步（核对 id / 用 search 找正确 id）。
+  const load = await loadPlugin({ respond: () => ({ id: 'auto-merge-ci-pipeline', content: '' }) });
+  const answer = await callTool(load, 'misakanet_get_lesson', { id: 'auto-merge-ci-pipeline' });
+  assert.equal(answer.ok, true, 'an empty body is still a successful call, just empty');
+  assert.equal(answer.result.content, '');
+  assert.doesNotMatch(String(answer.result.note || ''), /改用 misakanet_get_lesson 的 id 参数重试/,
+    'the agent already used the id parameter — pointing it back at the id is a dead end');
+  assert.equal(answer.result.empty_lesson, true, 'the empty body must be marked structurally, not only in prose');
+  assert.match(String(answer.result.note || ''), /没有返回正文/,
+    'the note still has to say the body came back empty');
+});
+
+test('get_lesson: an empty path lookup may still suggest trying the id parameter', async () => {
+  // 边界：只在「已经传了 id」时那条提示才失效。只传 path 时，建议改用 id 重试仍然是可操作的，
+  // 不应被这次修复一并拿掉。
+  const load = await loadPlugin({ respond: () => ({ path: 'lessons/core/x.md', content: '' }) });
+  const answer = await callTool(load, 'misakanet_get_lesson', { path: 'lessons/core/x.md' });
+  assert.equal(answer.result.empty_lesson, true, 'an empty body is marked either way');
+  assert.match(String(answer.result.note || ''), /改用 misakanet_get_lesson 的 id 参数重试/,
+    'when only a path was given, pointing at the id parameter is still actionable');
+});
+
 test('preflight: the risk level and the guards come back', async () => {
   const load = await loadPlugin({
     respond: () => ({
@@ -646,6 +671,69 @@ test('hook_health: a fresh failure is not "overdue" until the next turn could ha
     'a same-turn failure cannot be evidence that the hook is broken');
   assert.doesNotMatch(String(answer.result.note || ''), /尚未检索/,
     'no warning for a failure the next turn has not had a chance to deliver');
+});
+
+test('hook_health: a same-turn failure in a multi-turn session is never dressed up as delivered', async () => {
+  // 回归：旧判据只在 `overdue` 为真时才看 `hook_calls`，而「失败发生在当前轮」
+  // （turns - failureTurn === 0）时 `overdue` 恒为 false，于是直接落进 `else if (pending) → delivered`，
+  // 把「钩子从未被调用」说成「已送达」，连带吞掉那句唯一的告警。
+  // 构造 turns=2、同轮失败（failureTurn=2）、hook_calls=0：这几轮里钩子一次都没跑过。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  for (let i = 0; i < 2; i += 1) {
+    await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 's-never-call' } });
+  }
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  await load.stub.handler({
+    type: 'event',
+    name: 'did-tool-execution',
+    data: {
+      sessionId: 's-never-call',
+      eventType: 'error',
+      payload: { message: 'npm ERR! ERESOLVE unable to resolve dependency tree' },
+    },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+
+  const answer = await callTool(load, 'misakanet_search', {
+    query: 'npm ERESOLVE',
+    session_context: { session_id: 's-never-call', workdir: 'D:/proj', workdir_is_local: true },
+  }, { callId: 'c-never-call' });
+  const health = answer.result && answer.result.hook_health;
+  assert.ok(health, 'hook_health must be present');
+  assert.equal(health.turns_since_failure, 0, 'the failure is from this very turn');
+  assert.equal(health.hook_calls, 0, 'the hook never ran across the two turns');
+  assert.notEqual(health.judgement, 'delivered',
+    `a never-called hook must not be dressed up as delivered: ${JSON.stringify(health)}`);
+  assert.equal(health.judgement, 'hook-never-called',
+    `the only honest reading here is "the hook was never called": ${JSON.stringify(health)}`);
+  assert.match(String(answer.result.note || ''), /尚未检索/,
+    'and the warning (the only channel that always reaches the agent) must come back');
+});
+
+test('hook_health: a first-turn failure is "pending-next-turn", not a fault', async () => {
+  // 另一侧：失败就发生在第 1 轮（turns<2），钩子根本没机会跑过——这时报故障就是误报。
+  // 正确的判据是「下一轮装配时才会送」= pending-next-turn，且不追加告警。
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 's-first-turn' } });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await load.stub.handler({
+    type: 'event',
+    name: 'did-tool-execution',
+    data: { sessionId: 's-first-turn', eventType: 'error', payload: { message: 'docker compose up failed with exit code 1' } },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const answer = await callTool(load, 'misakanet_search', {
+    query: 'docker compose up failed',
+    session_context: { session_id: 's-first-turn', workdir: 'D:/proj', workdir_is_local: true },
+  }, { callId: 'c-first-turn' });
+  const health = answer.result && answer.result.hook_health;
+  assert.ok(health, 'hook_health must be present');
+  assert.equal(health.turns_since_failure, 0, 'same-turn failure');
+  assert.equal(health.judgement, 'pending-next-turn',
+    `a first-turn failure has not had a delivery chance yet: ${JSON.stringify(health)}`);
+  assert.doesNotMatch(String(answer.result.note || ''), /尚未检索/,
+    'pending-next-turn is normal timing, so it must not raise the warning');
 });
 
 // ── checkpoint.json 的落盘必须有脱敏门（2026-12-03 市场驳回）─────────────────────────────────
@@ -2347,6 +2435,37 @@ test('the generated community package loads and answers too', async () => {
   const answer = await callTool(load, 'misakanet_search', { query: 'anything' });
   assert.equal(answer.ok, true);
   assert.equal(answer.result.count, 1);
+});
+
+test('the community package carries both diagnostic fixes too', async () => {
+  // 社区包是官方包的薄壳（同一份实现，只差渠道头和版本）。两个 bug 来自同一份代码，
+  // 所以两个包都要有同样的行为。这里直接加载社区包验证，不只靠字节级漂移守卫。
+  // Bug A：同轮失败 + 钩子从未调用 → hook-never-called（不是 delivered）。
+  const loadA = await loadPlugin({ packageDir: COMMUNITY_PACKAGE, respond: () => ({ results: [] }) });
+  for (let i = 0; i < 2; i += 1) {
+    await loadA.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 's-community-a' } });
+  }
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  await loadA.stub.handler({
+    type: 'event',
+    name: 'did-tool-execution',
+    data: { sessionId: 's-community-a', eventType: 'error', payload: { message: 'npm ERR! ERESOLVE unable to resolve dependency tree' } },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  const answerA = await callTool(loadA, 'misakanet_search', {
+    query: 'npm ERESOLVE',
+    session_context: { session_id: 's-community-a', workdir: 'D:/proj', workdir_is_local: true },
+  }, { callId: 'c-community-a' });
+  const health = answerA.result && answerA.result.hook_health;
+  assert.equal(health && health.judgement, 'hook-never-called',
+    `community: a never-called hook must not read as delivered: ${JSON.stringify(health)}`);
+
+  // Bug B：已传 id 且正文为空时不再提示「改用 id 重试」，并带 empty_lesson 标记。
+  const loadB = await loadPlugin({ packageDir: COMMUNITY_PACKAGE, respond: () => ({ id: 'x', content: '' }) });
+  const answerB = await callTool(loadB, 'misakanet_get_lesson', { id: 'x' });
+  assert.equal(answerB.result.empty_lesson, true, 'community: empty body marked');
+  assert.doesNotMatch(String(answerB.result.note || ''), /改用 misakanet_get_lesson 的 id 参数重试/,
+    'community: must not point an id lookup back at the id parameter');
 });
 
 /* ── A 层：本地私有经验（同一台电脑、同一项目，防模型方差） ─────────────────── */
