@@ -1297,6 +1297,7 @@
 - [远程（无远程桌面、仅靠用户发截图）指导零基础用户操作桌面 CAD/办公软件时，按自己上一张截图里的界面状态给出点击指令（如"点左边树上的 xy](contrib/远程无远程桌面仅靠用户发截图指导零基础用户操作桌面.md) | mcp | "cad", "xy" | intake-6500
 - [通道层的离线测试用 `FakeTransport`（假 transport 注入），**只证字段映射正确， 不证 server 真的提供该工具**。实测：`Mc](contrib/通道层的离线测试用-faketransport假-transport-注入只证字段映射正确-不证.md) | mcp | "get_pose", "connect", "unknown" | intake-6082
 - [防回归守卫（guard test）只覆盖了真 bug 集合的一个真子集，导致它本要防的那类回归被静默放行——守卫自己成了「链路绿≠内容绿」。 症状：一个仓为防](contrib/防回归守卫guard-test只覆盖了真-bug.md) | mcp | "guard", "test", "bug" | intake-6938
+- [需要向某 Windows 应用内嵌 IE 控件（Internet Explorer_Server）的某个 frameset 子帧写入自定义界面。](contrib/需要向某-windows-应用内嵌-ie-控件internet-explorer-server的某个-frameset.md) | windows | "document", "frame.document", "document.open" | intake-6976
 - [面试稿和报告里写死了大量行号与数量词：key_scan（key.c:269）、emqx_report（compact_wifi_board.cc:1733）、d](contrib/面试稿和报告里写死了大量行号与数量词key-scankeyc269emqx-reportcompact-wifi.md) | dsh | "grep", "key", "scan" | intake-6739
 - [验收横扫脚本报「通过 0/0」——家族语料路径指向会被系统清空的 %TEMP% 临时区，语料抢救迁走后目录还在但为空，0 个模块仍被记成「通过」，全量账面从 8](contrib/验收横扫脚本报通过-00家族语料路径指向会被系统清空的-temp.md) | mcp | "temp" | intake-6143
 - [A security fix that turns tests red is the fix working — rewrite the test that encoded the leak as the contract](core/a-security-fix-that-turns-tests-red-is-the-fix-working.md) | security | "security", "regression-testing", "credential-leak", "api-key", "access-log", "test-contract" | 
