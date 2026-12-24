@@ -1,61 +1,61 @@
 {
-  "generated_at": "2026-12-24T01:35:00.655614+00:00",
+  "generated_at": "2026-12-24T10:42:00.698665+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "perf(worker): dedupe cron corpus read and skip fresh index reload",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6926",
-      "timestamp": "2026-12-23T11:10:50Z",
+      "title": "feat(lessons): intake batch 2026-12-24",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6934",
+      "timestamp": "2026-12-24T07:38:39Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "Add lesson_usage(event, created_at) composite index for 7-day analytics",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6925",
-      "timestamp": "2026-12-23T10:54:01Z",
+      "title": "feat(setup): cover VS Code, Windsurf, Cline, Continue, Zed",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6945",
+      "timestamp": "2026-12-24T07:20:49Z",
       "source": "github"
     },
     {
       "type": "lesson",
-      "title": "DWG 批量转 PDF 时，SolidWorks 未运行，Start-Process 启动的 SLDWORKS.exe 停在启动画面（窗口标题 SOLIDWOR",
-      "url": "lessons/contrib/dwg-批量转-pdf-时solidworks-未运行start-process-启动的-sldworksexe.md",
-      "timestamp": "2026-12-18",
-      "domain": "windows",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "Tauri/桌面应用中 Rust 后端用 `Path::to_string_lossy()` 返回 Windows 路径（反斜杠 `dir\\file.ext`）",
-      "url": "lessons/contrib/tauri桌面应用中-rust-后端用-pathto-string-lossy-返回-windows-路径反斜杠.md",
-      "timestamp": "2026-12-18",
-      "domain": "windows",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "用测试报告审核 skill 对某硬件品牌准入测评报告做合规审核，按软件测试报告规范的 20 项检查项库逐条判定时，\"遗留问题 jira 追踪\"等软件管理项被判为",
-      "url": "lessons/contrib/用测试报告审核-skill.md",
-      "timestamp": "2026-12-18",
+      "title": "A parser strictness hardening pass (reject NaN/Inf, anti-DoS) broke a corpus cro",
+      "url": "lessons/contrib/a-parser-strictness-hardening-pass-reject-naninf-anti-dos-6896.md",
+      "timestamp": "2026-12-24",
       "domain": "mcp",
       "source": "lessons"
     },
     {
       "type": "lesson",
-      "title": "A \"choose archive\" button in a Tauri/React app never opened the file dia",
-      "url": "lessons/contrib/a-choose-archive-button-in-a-taurireact-app-never-opened.md",
-      "timestamp": "2026-12-16",
-      "domain": "mcp",
+      "title": "A parser strictness hardening pass (reject NaN/Inf, anti-DoS) broke the corpus c",
+      "url": "lessons/contrib/a-parser-strictness-hardening-pass-reject-naninf-anti-dos.md",
+      "timestamp": "2026-12-24",
+      "domain": "fanuc",
       "source": "lessons"
     },
     {
       "type": "lesson",
-      "title": "A recursive PowerShell cleanup for a disposable test directory was rejected as b",
-      "url": "lessons/contrib/a-recursive-powershell-cleanup-for-a-disposable-test.md",
-      "timestamp": "2026-12-16",
-      "domain": "windows",
+      "title": "A release gate green on the Linux dev machine failed 9/10 on the Windows corpus",
+      "url": "lessons/contrib/a-release-gate-green-on-the-linux-dev-machine-failed-910-on.md",
+      "timestamp": "2026-12-24",
+      "domain": "development",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "A release gate that was green on the Linux dev machine failed 9/10 on the Window",
+      "url": "lessons/contrib/a-release-gate-that-was-green-on-the-linux-dev-machine.md",
+      "timestamp": "2026-12-24",
+      "domain": "development",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "After importing an open-source robot mesh (ros-industrial/fanuc M-900iB, BSD STL",
+      "url": "lessons/contrib/after-importing-an-open-source-robot-mesh-ros.md",
+      "timestamp": "2026-12-24",
+      "domain": "fanuc",
       "source": "lessons"
     },
     {
@@ -112,23 +112,23 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6933",
-      "timestamp": "2026-12-23T19:29:47Z",
+      "title": "chore(main): release 3.37.0",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6953",
+      "timestamp": "2026-12-24T10:29:39Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6924",
-      "timestamp": "2026-12-23T10:56:56Z",
+      "title": "chore: auto-update lessons.json, public counts and generated pages",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6956",
+      "timestamp": "2026-12-24T10:05:13Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(main): release 3.36.0",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6923",
-      "timestamp": "2026-12-23T10:07:29Z",
+      "title": "chore(main): release misakanet-setup 0.11.0",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6952",
+      "timestamp": "2026-12-24T07:46:04Z",
       "source": "github"
     }
   ]
