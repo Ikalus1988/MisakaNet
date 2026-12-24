@@ -131,7 +131,7 @@ def test_a_report_label_is_exempt_because_it_is_a_report_not_a_spec():
     # the workflows that create them, so the list cannot quietly drift from reality.
     report_labels = {"intake", "mcp-intake", "salvage-digest", "question-digest", "lesson-submission",
                      "dependency-vuln-audit", "architecture", "intake-kind-audit", "heartbeat",
-                     "approval-watch"}
+                     "approval-watch", "automation-digest"}
     missing = report_labels - exempt
     assert not missing, (
         f"these report labels are not exempt from `needs-ac`: {sorted(missing)}. A report has no "
@@ -203,7 +203,8 @@ def test_automation_digests_are_exempt_and_the_broad_labels_are_not():
     text = GATE.read_text(encoding="utf-8")
     exempt = _exempt_labels(text)
 
-    digests = {"dependency-vuln-audit", "architecture", "intake-kind-audit", "heartbeat", "approval-watch"}
+    digests = {"dependency-vuln-audit", "architecture", "intake-kind-audit", "heartbeat", "approval-watch",
+               "automation-digest"}
     missing = digests - exempt
     assert not missing, (
         f"these automation-digest labels are not exempt from `needs-ac`: {sorted(missing)}. A digest "
@@ -218,5 +219,19 @@ def test_automation_digests_are_exempt_and_the_broad_labels_are_not():
             f"{broad_label!r} is not report-only — `automated` was on `[Bounty]` #254 and "
             f"`leaderboard` on the onboarding bounty #646 — so exempting it would stop the gate from "
             f"asking real tasks for acceptance criteria"
+        )
+
+
+def test_cost_and_seo_digests_stamp_the_label_so_the_exemption_reaches_them():
+    """#5689: d1-cost and seo-watch used to open their issue with a title and **no label**, so the
+    exemption could not reach them and they collected `needs-ac` forever (#6516, #5689). They now
+    stamp `automation-digest` at creation, which is the label the gate exempts.
+    """
+    for wf in ("d1-cost.yml", "seo-watch.yml"):
+        text = (REPO / ".github" / "workflows" / wf).read_text(encoding="utf-8")
+        match = re.search(r"gh issue create[^\n]*", text)
+        assert match, f"{wf} has no `gh issue create` line"
+        assert "--label automation-digest" in match.group(0), (
+            f"{wf}'s `gh issue create` does not stamp `automation-digest`: {match.group(0)!r}"
         )
 

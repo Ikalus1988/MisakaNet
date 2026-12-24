@@ -126,7 +126,7 @@ jobs:
               gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" --body "$BODY"
               gh issue reopen "$EXISTING" --repo "$GITHUB_REPOSITORY" || true
             else
-              gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY"
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY" --label automation-digest
             fi
           elif [ -n "$EXISTING" ]; then
             gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" \
