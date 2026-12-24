@@ -20,6 +20,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 
@@ -261,12 +263,60 @@ def test_the_four_new_shapes_do_not_swallow_real_command_evidence():
         assert lesson_gate._is_command_span(span) is True, span
 
 
-def test_an_assignment_is_deliberately_still_a_command():
-    """#5171 / #5895 are not unblocked, and that is a decision recorded with its measurement.
+def test_a_bare_enum_assignment_is_still_a_command():
+    """A bare `KEY = value` rule is still rejected — and that is a measured decision (#5895).
 
-    Rejecting assignments (`BS = chr(92)`) changes 48 lessons and drops 51 names the allowlist does
-    not cover — `apisessionagenterror`, `authorizenaviappkey`, … — i.e. exactly the private
-    identifiers this check exists to find. Those two intakes need their spans rewritten.
+    Rejecting *any* assignment changes 48 lessons and drops 51 names the allowlist does not cover —
+    `apisessionagenterror`, `authorizenaviappkey`, … — i.e. exactly the private identifiers this check
+    exists to find. `process_mode = Node.PROCESS_MODE_DISABLED` has a non-call right-hand side, so it
+    keeps counting as a command until its span is rewritten; only the two *narrow* assignment shapes
+    below (quoted string / single function call) are exempt.
     """
-    assert lesson_gate._is_command_span("BS = chr(92)") is True
     assert lesson_gate._is_command_span("process_mode = Node.PROCESS_MODE_DISABLED") is True
+
+
+def test_a_string_assignment_is_not_a_command():
+    """`model_provider = "custom"` — a config key = string literal, not the command `model_provider`
+    (intake #5525). Measured: 5 lessons / 4 names, every one a config key."""
+    for span in ('model_provider = "custom"', "CACHE = 'bms-web-v1'", 'rename_all = "snake_case"'):
+        assert lesson_gate._is_command_span(span) is False, span
+
+
+def test_a_function_call_assignment_is_not_a_command():
+    """`BS = chr(92)` — a code assignment whose RHS is a call, not the command `bs` (intake #5171).
+    Measured: 4 lessons / 6 names, every one a code variable."""
+    for span in ("BS = chr(92)", "slot_frames = ceil(slot_seconds * fps)", "client = OpenAI()"):
+        assert lesson_gate._is_command_span(span) is False, span
+
+
+def test_a_status_line_is_not_a_command():
+    """A log/status message in backticks is data, not an invocation (intake #4774).
+
+    `scheduled task auto-resume failed` / `Access is denied` / `GnuTLS recv error` are what an error
+    field contains. A status word alone is not enough to relax the rule; the whole span must also be
+    plain words with no flag and no shell metacharacter.
+    """
+    for span in ("scheduled task auto-resume failed", "auto-resume failed",
+                 "Access is denied", "GnuTLS recv error"):
+        assert lesson_gate._is_command_span(span) is False, span
+    # A real two-word invocation that merely ends in a status-like word stays a command: there is no
+    # flag/meta shape here either, so the compound-head guard is what keeps `rm failed` out of the rule.
+    assert lesson_gate._is_command_span("rm failed") is True
+
+
+# ── #5860 acceptance: the six reported spans and the four real commands, pinned together ──────────
+@pytest.mark.parametrize("span", [
+    "Tm [Nm],Nm [rpm],T0 [Nm],L10 [h],L10 [year]",
+    "BS = chr(92)",
+    "user_confirmed === true",
+    "ship_weight IS NOT NULL AND ship_time IS NULL",
+    "auto-resume failed",
+    'model_provider = "custom"',
+])
+def test_issue_5860_reported_spans_are_not_commands(span):
+    assert lesson_gate._is_command_span(span) is False
+
+
+@pytest.mark.parametrize("span", ["pytest -q", "git status", "npm ci", "docker compose up -d"])
+def test_issue_5860_real_commands_stay_commands(span):
+    assert lesson_gate._is_command_span(span) is True
