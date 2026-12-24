@@ -305,12 +305,16 @@ _SQL_NULL_PREDICATE = re.compile(r"\bIS\s+(?:NOT\s+)?NULL\b", re.IGNORECASE)
 #:   alarm_code  `MEMO-128 parameters are different`, `OPTN-007 Unauthorized: …`
 #:               corpus: 6 lessons, 6 names — all FANUC/robot alarm codes → #3943, #5036
 #:
-#: **What is deliberately NOT here.** `BS = chr(92)` (#5171) and
-#: `process_mode = Node.PROCESS_MODE_DISABLED` (#5895) are assignments, and the measured cost of
-#: rejecting assignments is 48 lessons changed / 51 names dropped that the allowlist does not cover
-#: (`apisessionagenterror`, `authorizenaviappkey`, `avail_frames`, …). Those are exactly the private
-#: identifiers this check exists to catch, so an assignment rule is a wider trade than "unblock four
-#: intakes" is worth: those two reports need their spans rewritten, not the gate relaxed.
+#: **A bare `KEY = value` rule is still deliberately not here.** Rejecting *any* assignment
+#: (`process_mode = Node.PROCESS_MODE_DISABLED`, #5895) costs 48 lessons changed / 51 names dropped
+#: that the allowlist does not cover (`apisessionagenterror`, `authorizenaviappkey`, `avail_frames`, …)
+#: — exactly the private identifiers this check exists to catch — so that wider trade stays rejected.
+#: What *is* here (2026-12-24, #5860) are the two shapes whose right-hand side is unambiguously a value
+#: rather than a command: a quoted string literal and a single function call. Measured over 1,382
+#: lessons: string 5 lessons / 4 names (`cache`, `model_provider`, `output`, `rename_all`), call 4
+#: lessons / 6 names (`bs`, `expected_total`, `slot_frames`, …) — every one a config key or code
+#: variable, none a private CLI. `process_mode = Node.PROCESS_MODE_DISABLED` (an enum member, not a
+#: call) therefore still counts as a command until its span is rewritten.
 _UNITS_CELL = re.compile(r"^\$?\s*[A-Za-z_][\w.]*\s*\[[^\]]*\]\s*$")
 _COMPARISON = re.compile(
     r"^\$?\s*[A-Za-z_][\w.\[\]]*\s*(?:===|!==|==|!=)\s*"
@@ -322,6 +326,27 @@ _APPROXIMATION = re.compile(r"^\$?\s*[A-Za-z_][\w.\[\]]*\s*[≈⇒]\s*-?\S")
 _ALARM_CODE = re.compile(
     r"^\$?\s*(?:[A-Z][A-Z0-9]{1,9}-\d{2,4}|[A-Z]{2,6}\d{2,4})\s+[A-Za-z]")
 
+#: Two *narrow* assignment shapes and two status-line shapes (2026-12-24, #5860). The bare
+#: `KEY = value` rule stays rejected (see the measured trade above); these match only a right-hand side
+#: that cannot be a command invocation, plus log/status lines that carry no shell shape at all.
+#: Measured over 1,382 lessons before landing: 12 lessons changed / 13 names, every one a config key,
+#: a code variable or a common word (`cache`, `bs`, `output`, `rename_all`, `web`, `access`, …).
+_STRING_ASSIGNMENT = re.compile(
+    r'^\$?\s*[A-Za-z_][\w.\[\]]*\s*=\s*(?:"[^"]*"|\'[^\']*\')\s*$')
+_FUNCTION_CALL_ASSIGNMENT = re.compile(
+    r"^\$?\s*[A-Za-z_][\w.\[\]]*\s*=\s*[A-Za-z_][\w.]*\([^()]*\)\s*$")
+
+#: A log/status line, not an invocation: `scheduled task auto-resume failed`, `Access is denied`,
+#: `GnuTLS recv error`. Plain words only — no flag (`-x`), no shell metacharacter — ending in a status
+#: word. `auto-resume failed` (a hyphenated head) is the two-word form.
+_STATUS_WORDS = (
+    r"(?:failed|failure|error|errors|success|succeeded|ok|timeout|refused|denied|aborted|unavailable)")
+_STATUS_LINE = re.compile(
+    r"^\$?\s*[A-Za-z][A-Za-z0-9_-]*(?:\s+[A-Za-z][A-Za-z0-9_-]*)+\s+" + _STATUS_WORDS + r"\s*$",
+    re.IGNORECASE)
+_COMPOUND_STATUS = re.compile(
+    r"^\$?\s*[a-z][a-z0-9]*(?:-[a-z0-9]+)+\s+" + _STATUS_WORDS + r"\s*$", re.IGNORECASE)
+
 #: The data shapes, in one place so a reader can see the whole set and a test can assert it.
 _DATA_SPAN_PATTERNS = (
     _UNITS_ROW,
@@ -330,6 +355,10 @@ _DATA_SPAN_PATTERNS = (
     _COMPARISON,
     _APPROXIMATION,
     _ALARM_CODE,
+    _STRING_ASSIGNMENT,
+    _FUNCTION_CALL_ASSIGNMENT,
+    _STATUS_LINE,
+    _COMPOUND_STATUS,
 )
 
 

@@ -129,6 +129,36 @@ def test_the_alarm_code_shape_stays_small(corpus):
         assert any(ch.isdigit() for ch in name), f"{name!r} is not an alarm code"
 
 
+def test_the_string_assignment_shape_stays_small(corpus):
+    """`model_provider = "custom"` — measured 5 lessons / 4 names, all config keys (#5525)."""
+    changed, lost = _impact(corpus, BASELINE + (lesson_gate._STRING_ASSIGNMENT,))
+    assert changed <= 10, (
+        f"the string-assignment shape changes {changed} lesson(s) and stops checking {sorted(lost)}")
+    assert lost <= {"cache", "model_provider", "output", "rename_all"}, sorted(lost)
+
+
+def test_the_function_call_assignment_shape_stays_small(corpus):
+    """`BS = chr(92)` — measured 4 lessons / 6 names, all code variables (#5171)."""
+    changed, lost = _impact(corpus, BASELINE + (lesson_gate._FUNCTION_CALL_ASSIGNMENT,))
+    assert changed <= 10, (
+        f"the call-assignment shape changes {changed} lesson(s) and stops checking {sorted(lost)}")
+    assert lost <= {"bs", "details.reason", "expected_total", "feat", "hmodel", "slot_frames"}, sorted(lost)
+
+
+def test_the_status_line_shape_stays_small(corpus):
+    """`scheduled task auto-resume failed` — measured 3 lessons / 3 names, all common words (#4774).
+
+    A status line carries status words (`failed` / `error` / `denied` / …), so it measures like a log
+    message: the heads it stops checking are words like `web`, `access`, `gnutls` (and one controller
+    alarm code, `INTP-313`) — never a program.
+    """
+    changed, lost = _impact(
+        corpus, BASELINE + (lesson_gate._STATUS_LINE, lesson_gate._COMPOUND_STATUS))
+    assert changed <= 8, (
+        f"the status-line shape changes {changed} lessons and stops checking {sorted(lost)}")
+    assert lost <= {"web", "access", "gnutls", "intp-313"}, sorted(lost)
+
+
 def test_an_assignment_rule_would_cost_too_much(corpus):
     """The shape that was measured and **rejected**, kept as a recorded decision (#5171, #5895).
 
