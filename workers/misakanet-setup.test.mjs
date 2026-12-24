@@ -19,6 +19,10 @@ import { testToken } from './_test-token.mjs';
 // (package.json engines says >=18), and this suite is what proves it — a test file that needs
 // Node 20.11 to *load* would hide an 18-incompatibility instead of reporting it.
 const CLI = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'packages', 'misakanet-setup', 'bin', 'misakanet-setup.mjs');
+// Every CLI child runs with an explicit offline stub (#2732): any non-loopback fetch/socket is
+// rejected before leaving the process, so the suite never depends on the host's connectivity.
+const OFFLINE_PRELOAD = resolve(dirname(fileURLToPath(import.meta.url)), '_offline-network.cjs');
+const cli = (...argv) => ['--require', OFFLINE_PRELOAD, CLI, ...argv];
 // Synthetic, per-run: a literal that looks like a credential is indistinguishable from one
 // to a scanner (HARDCODED_SECRET #261), and workers/_test-token.mjs exists for that reason.
 const STUB_TOKEN = testToken('setup');
@@ -100,7 +104,7 @@ function childEnv(overrides = {}) {
 }
 
 function run(home, ...flags) {
-  const result = spawnSync(process.execPath, [CLI, '--home', home, ...flags], {
+  const result = spawnSync(process.execPath, cli('--home', home, ...flags), {
     encoding: 'utf8',
     env: childEnv({ MISAKANET_ENDPOINT: OFFLINE }),
   });
@@ -108,17 +112,25 @@ function run(home, ...flags) {
 }
 
 /**
- * Structural run: no endpoint override and no registration, so it asserts the real
- * production URL and touches no network (the hook ships inside the package).
+ * Structural run: no endpoint override and no registration, so it asserts the real production
+ * URL and touches no network (the hook ships inside the package).
  * `run()` above is for the paths that need a dead endpoint on purpose.
+ *
+ * `MISAKANET_ENDPOINT` stays unset on purpose: the assertions below require the canonical
+ * `https://misakanet.org/mcp` in the written configs. 0 outbound requests is guaranteed by the
+ * offline preload (`_offline-network.cjs`), which rejects any non-loopback fetch/socket.
  */
-function runOffline(home, ...flags) {
-  const env = childEnv();
-  delete env.MISAKANET_ENDPOINT;
-  return spawnSync(process.execPath, [CLI, '--home', home, '--no-register', ...flags], {
+function runOfflineWith(home, env, ...flags) {
+  return spawnSync(process.execPath, cli('--home', home, '--no-register', ...flags), {
     encoding: 'utf8',
     env,
   });
+}
+
+function runOffline(home, ...flags) {
+  const env = childEnv();
+  delete env.MISAKANET_ENDPOINT;
+  return runOfflineWith(home, env, ...flags);
 }
 
 /**
@@ -154,7 +166,7 @@ function snapshot(dir) {
  */
 function runAsync(home, env, ...flags) {
   return new Promise((done) => {
-    const child = spawn(process.execPath, [CLI, '--home', home, ...flags], { env });
+    const child = spawn(process.execPath, cli('--home', home, ...flags), { env });
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (chunk) => { stdout += chunk; });
@@ -193,6 +205,52 @@ test('childEnv pins the network posture instead of inheriting the developer\'s',
       else process.env[name] = value;
     }
     delete process.env.MISAKANET_UNRELATED_SENTINEL;
+  }
+});
+
+test('runOffline intercepts every outbound request — default endpoint and npm registry included', () => {
+  // #2732: runOffline keeps MISAKANET_ENDPOINT unset so the canonical `https://misakanet.org/mcp`
+  // assertions stay structural. That means the CLI does try to probe that URL (and install mode
+  // asks the npm registry for the latest version) — the offline preload must intercept both
+  // before any socket exists, so an online developer box gets the same offline result.
+  const home = makeHome();
+  const logDir = mkdtempSync(join(tmpdir(), 'mn-net-'));
+  const log = join(logDir, 'attempts.log');
+  try {
+    const env = childEnv({ MISAKANET_TEST_NETWORK_LOG: log });
+    delete env.MISAKANET_ENDPOINT;
+
+    const install = runOfflineWith(home, env);
+    assert.equal(install.status, 0, install.stdout + install.stderr);
+    assert.match(install.stdout, /查不到 npm 上的最新版本/,
+      `install must not consult the live npm registry:\n${install.stdout}`);
+
+    const verify = runOfflineWith(home, env, '--verify');
+    assert.equal(verify.status, 1, verify.stdout + verify.stderr);
+    assert.match(verify.stdout, /端点不可达：https:\/\/misakanet\.org\/mcp/, verify.stdout);
+    assert.doesNotMatch(verify.stdout, /端点可达/, verify.stdout);
+    assert.match(verify.stdout, /查不到最新版本/, verify.stdout);
+
+    const attempts = readFileSync(log, 'utf8').trim().split('\n');
+    const blockedUrls = attempts.map((line) => {
+      assert.ok(line.startsWith('blocked '),
+        `only blocked attempts belong in the log: ${JSON.stringify(attempts)}`);
+      return new URL(line.slice('blocked '.length));
+    });
+    assert.ok(blockedUrls.some((url) =>
+      url.hostname === 'misakanet.org' && url.pathname === '/mcp'),
+    `the default endpoint probe must be intercepted: ${JSON.stringify(attempts)}`);
+    assert.ok(blockedUrls.some((url) =>
+      url.hostname === 'registry.npmjs.org'
+      && url.pathname === '/@misaka-net%2fmisakanet-setup/latest'),
+    `the npm registry lookup must be intercepted: ${JSON.stringify(attempts)}`);
+
+    const claude = JSON.parse(readFileSync(join(home, '.claude.json'), 'utf8'));
+    assert.equal(claude.mcpServers.misakanet.url, 'https://misakanet.org/mcp',
+      'the offline stub must not change the endpoint the installer writes');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(logDir, { recursive: true, force: true });
   }
 });
 
@@ -1197,7 +1255,7 @@ test('mcode: MINIMAX_DATA_DIR decides where the plugin lands — and the report 
     mkdirSync(join(home, '.minimax'), { recursive: true });
     const env = childEnv({ HOME: home, USERPROFILE: home, MINIMAX_DATA_DIR: dataDir });
     delete env.MISAKANET_ENDPOINT;
-    const result = spawnSync(process.execPath, [CLI, '--no-register', '--only', 'mcode'],
+    const result = spawnSync(process.execPath, cli('--no-register', '--only', 'mcode'),
       { encoding: 'utf8', env });
     assert.equal(result.status, 0, result.stdout + result.stderr);
 
@@ -1226,7 +1284,7 @@ test('mcode: a --home sandbox ignores a MINIMAX_DATA_DIR that points outside it'
     const env = childEnv({ MINIMAX_DATA_DIR: outside });
     delete env.MISAKANET_ENDPOINT;
     const result = spawnSync(process.execPath,
-      [CLI, '--home', home, '--no-register', '--only', 'mcode'], { encoding: 'utf8', env });
+      cli('--home', home, '--no-register', '--only', 'mcode'), { encoding: 'utf8', env });
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.ok(existsSync(join(home, MCODE_PLUGIN)), 'the sandbox keeps its own writes');
     assert.ok(!existsSync(join(outside, 'plugins')),
@@ -1271,7 +1329,7 @@ test('mcode: MINIMAX_DATA_DIR alone is evidence — no ~/.minimax anywhere and s
     const env = childEnv({ MINIMAX_DATA_DIR: dataDir });
     delete env.MISAKANET_ENDPOINT;
     const result = spawnSync(process.execPath,
-      [CLI, '--home', home, '--no-register', '--only', 'mcode'], { encoding: 'utf8', env });
+      cli('--home', home, '--no-register', '--only', 'mcode'), { encoding: 'utf8', env });
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.doesNotMatch(result.stdout, /没有检测到任何受支持的助手/, result.stdout);
     assert.ok(existsSync(join(dataDir, 'plugins', 'misakanet', '.claude-plugin', 'plugin.json')),
@@ -1445,7 +1503,7 @@ test('dsh: a sandbox --home ignores DSH_HOME (the suite must never write the rea
     const env = childEnv({ DSH_HOME: elsewhere });
     delete env.MISAKANET_ENDPOINT;
     const result = spawnSync(process.execPath,
-      [CLI, '--home', home, '--no-register', '--only', 'dsh'], { encoding: 'utf8', env });
+      cli('--home', home, '--no-register', '--only', 'dsh'), { encoding: 'utf8', env });
     assert.equal(result.status, 0, result.stdout + result.stderr);
 
     assert.ok(existsSync(join(home, DSH_RULES)), 'the block belongs to the sandbox home');
@@ -1709,7 +1767,7 @@ test('openclaw: the token reaches the config and never an argv', () => {
     const env = childEnv();
     delete env.MISAKANET_ENDPOINT;
     const result = spawnSync(process.execPath,
-      [CLI, '--home', home, '--only', 'openclaw'], { encoding: 'utf8', env });
+      cli('--home', home, '--only', 'openclaw'), { encoding: 'utf8', env });
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.equal(readOpenclaw(home).mcp.servers.misakanet.headers.Authorization,
       `Bearer ${TOKEN_SHAPE_OK}`);
@@ -1971,7 +2029,7 @@ test('hermes: the token goes to .env, and only a template goes in the config', (
     const env = childEnv();
     delete env.MISAKANET_ENDPOINT;
     const result = spawnSync(process.execPath,
-      [CLI, '--home', home, '--only', 'hermes'], { encoding: 'utf8', env });
+      cli('--home', home, '--only', 'hermes'), { encoding: 'utf8', env });
     assert.equal(result.status, 0, result.stdout + result.stderr);
 
     const cfg = readHermes(home);
@@ -2023,7 +2081,7 @@ test('hermes: verify reports the registration, and uninstall restores the file e
     writeFileSync(join(home, '.misakanet-agent', 'token'), TOKEN_SHAPE_OK);
     const env = childEnv();
     delete env.MISAKANET_ENDPOINT;
-    spawnSync(process.execPath, [CLI, '--home', home, '--only', 'hermes'],
+    spawnSync(process.execPath, cli('--home', home, '--only', 'hermes'),
       { encoding: 'utf8', env });
     verify = run(home, '--verify');
     assert.match(verify.stdout, /Hermes：MCP 条目与 token 都在/, verify.stdout);
@@ -2157,7 +2215,7 @@ test('verify reports the version, and stays quiet when the registry is unreachab
       MISAKANET_ENDPOINT: OFFLINE,
       MISAKANET_REGISTRY_URL: 'http://127.0.0.1:9/latest',
     });
-    const verify = spawnSync(process.execPath, [CLI, '--home', home, '--verify'],
+    const verify = spawnSync(process.execPath, cli('--home', home, '--verify'),
       { encoding: 'utf8', env });
     assert.match(verify.stdout, /版本：装机版本 \d+\.\d+\.\d+/,
       `an offline registry check must not hide the installed version:\n${verify.stdout}`);
@@ -2778,7 +2836,7 @@ test('report: zero targets is incomplete + NOT READY + scope none, and --strict 
     const proxiedEnv = childEnv({ MISAKANET_ENDPOINT: OFFLINE, MISAKANET_REGISTRY_URL: OFFLINE });
     proxiedEnv.HTTPS_PROXY = 'http://127.0.0.1:3128';
     proxiedEnv.NO_PROXY = '';
-    const proxied = spawnSync(process.execPath, [CLI, '--home', home, '--report', '--strict'],
+    const proxied = spawnSync(process.execPath, cli('--home', home, '--report', '--strict'),
       { encoding: 'utf8', env: proxiedEnv });
     assert.equal(proxied.status, 1,
       `2 must not outrank a real machine problem:\n${proxied.stdout}${proxied.stderr}`);
@@ -3420,7 +3478,7 @@ test('a value flag with no value stops instead of installing into a directory na
   const home = makeHome();
   const before = snapshot(home);
   // Not runOffline(): this one deliberately omits the standard `--home <home>` prefix.
-  const result = spawnSync(process.execPath, [CLI, '--home', '--voice'], { encoding: 'utf8' });
+  const result = spawnSync(process.execPath, cli('--home', '--voice'), { encoding: 'utf8' });
   assert.equal(result.status, 2, '--home must not fall back to the real HOME');
   assert.match(result.stderr, /--home 需要一个值/);
   assert.ok(!existsSync(join(process.cwd(), '--voice')), 'no directory named after the flag');
@@ -3505,7 +3563,7 @@ test('--client-id is a real flag, and a missing value is refused', () => {
   assert.notEqual(withFlag.status, 2, `--client-id must be a known flag: ${withFlag.stderr}`);
   assert.doesNotMatch(withFlag.stderr, /无法识别的选项/);
 
-  const missing = spawnSync(process.execPath, [CLI, '--client-id'], { encoding: 'utf8' });
+  const missing = spawnSync(process.execPath, cli('--client-id'), { encoding: 'utf8' });
   assert.equal(missing.status, 2);
   assert.match(missing.stderr, /--client-id 需要一个值/);
 
@@ -3604,7 +3662,7 @@ test('registration works without the global crypto object (Node 18 has none)', a
   try {
     const result = await new Promise((done) => {
       const child = spawn(process.execPath,
-        ['--import', pathToFileURL(preload).href, CLI, '--home', home],
+        ['--require', OFFLINE_PRELOAD, '--import', pathToFileURL(preload).href, CLI, '--home', home],
         { env: childEnv({ MISAKANET_ENDPOINT: `http://127.0.0.1:${server.address().port}/mcp` }) });
       let stdout = '';
       let stderr = '';
@@ -3701,7 +3759,7 @@ test('MISAKANET_AGENT_DIR moves the state directory the installer writes and --v
   const home = makeHome();
   const override = join(home, 'writable-state');
   try {
-    const result = spawnSync(process.execPath, [CLI, '--home', home, '--list-writes', '--only', 'claude'], {
+    const result = spawnSync(process.execPath, cli('--home', home, '--list-writes', '--only', 'claude'), {
       encoding: 'utf8',
       env: childEnv({ MISAKANET_AGENT_DIR: override }),
     });
@@ -3970,7 +4028,7 @@ test('cindy: the sandbox never reads the machine\'s own Cindy', () => {
     const env = childEnv({ APPDATA: appData, LOCALAPPDATA: appData });
     delete env.MISAKANET_ENDPOINT;
     const runSandboxed = (...flags) => spawnSync(process.execPath,
-      [CLI, '--home', home, '--no-register', ...flags], { encoding: 'utf8', env });
+      cli('--home', home, '--no-register', ...flags), { encoding: 'utf8', env });
 
     const missing = runSandboxed('--only', 'cindy');
     assert.ok(!missing.stdout.includes('Cindy：工具来自应用内插件'),
