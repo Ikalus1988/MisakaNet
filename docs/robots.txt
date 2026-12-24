@@ -1,3 +1,5 @@
+# Collection boundary (what we collect / what a crawler may do): https://misakanet.org/collection-boundary/
+
 User-agent: *
 Allow: /
 Disallow: /api/
