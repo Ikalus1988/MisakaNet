@@ -7,6 +7,14 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.37.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.36.5...v3.37.0) (2026-12-24)
+
+
+### Features
+
+* **lessons:** intake batch 2026-12-24 ([#6934](https://github.com/Ikalus1988/MisakaNet/issues/6934)) ([16c25f4](https://github.com/Ikalus1988/MisakaNet/commit/16c25f4479c16765f9f8c2c1519aeac63adc253e))
+* **setup:** cover VS Code, Windsurf, Cline, Continue, Zed across installer, docs and registration ([701d9dc](https://github.com/Ikalus1988/MisakaNet/commit/701d9dc6ef0f5167e5b3ac89d31453ae151ba2b4))
+
 ## [3.36.5](https://github.com/Ikalus1988/MisakaNet/compare/v3.36.4...v3.36.5) (2026-12-24)
 
 
