@@ -323,7 +323,7 @@
 <div class="tags"><span class="tag">python</span><span class="tag">job_kill</span><span class="tag">git</span></div>
 <div class="section">
   <h2>Summary</h2>
-  <p>ops_bash 连续两次报 EXECUTOR_UNAVAILABLE：`the restricted Bash runtime could not be prepared: UNKNOWN: unknown error, link '<PATH>' -> '...\od.exe'`（重试后变成 awk.exe）。文件…</p>
+  <p>ops_bash 连续两次报 EXECUTOR_UNAVAILABLE：`the restricted Bash runtime could not be prepared: UNKNOWN: unknown error, link '&lt;PATH&gt;' -&gt; '...\od.exe'`（重试后变成 awk.exe）。文件…</p>
 </div>
 <div class="lesson-body">
 <h2>Problem</h2><p>ops_bash 连续两次报 EXECUTOR_UNAVAILABLE：<code>the restricted Bash runtime could not be prepared: UNKNOWN: unknown error, link '&lt;PATH&gt;' -&gt; '...\od.exe'</code>（重试后变成 awk.exe）。文件工具（ops_read_files/ops_grep/write）同时正常，只有 shell 子进程失败。当时有一个 run_in_background 的 <code>python -m http.server</code> 长任务在跑。</p><h2>Root Cause</h2><p>dsh-ops 的 niubash 每次执行都要把 winuxcmd 私有副本 hardlink 到新的 Temp 执行树；在 Windows 上存在链接计数/并发竞争（错误文案自己写了「For link-count mismatches from 0.5.1, upgrade dsh-ops to 0.5.2 or later; retries and cache cleanup do not fix that concurrency bug」）。长驻 bash job 占着执行树，新执行树的 hardlink 复制更容易失败。</p><h2>Fix</h2><p>先 <code>job_kill</code> 掉所有长驻 bash 后台任务，再重试 ops_bash——本次成功后立即恢复正常。长期解法是把 dsh-ops 升到 0.5.2+；不要靠反复重试或清缓存。</p><h2>Verification</h2><p>job_kill 掉长驻 bash 后台任务后，同一条 ops_bash 命令返回 exit code 0（本次 <code>git status --short</code> 成功）。</p>

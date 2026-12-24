@@ -6901,9 +6901,9 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       String(safeProblem || "").trim() ? safeProblem : "_no problem text_");
     const bodyParts = [
       `**Kind:** ${kind}`,
-      `**Source:** ${inlineMetadataValue(args.source || "mcp", 60)}`,
+      `**Source:** ${inlineMetadataValue(redactIntake(args.source || "mcp"), 60)}`,
       `**Dedup:** \`${dedupHash}\``,
-      args.contributor ? `**Contributor:** ${inlineMetadataValue(args.contributor, 120)}` : "",
+      args.contributor ? `**Contributor:** ${inlineMetadataValue(redactIntake(args.contributor), 120)}` : "",
       "",
       "## Problem",
       problemBody,
@@ -6912,16 +6912,22 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       // A `## Trigger` section, not a `**Trigger:**` line: `strip_pipeline_boilerplate` drops every
       // `**Field:**` line before scoring (it exists to remove the pipeline's own header), so a
       // metadata line would be invisible to the scorer and to the converter both.
-      bodyParts.push("", "## Trigger", inlineMetadataValue(args.trigger, 160));
+      //
+      // Redacted like every other caller-controlled field: it lands in a PUBLIC issue, and a trigger
+      // that quotes an error line can carry a pasted credential (GHSA-72x8-jmpv-9ww2).
+      bodyParts.push("", "## Trigger", inlineMetadataValue(redactIntake(args.trigger), 160));
     }
     if (safeError) bodyParts.push("", "## Error", safeError);
     if (args.what_tried) bodyParts.push("", "## What was tried", redactIntake(args.what_tried));
     if (safeFix) bodyParts.push("", "## Fix (if known)", safeFix);
-    if (args.verification) bodyParts.push("", "## Verification", args.verification);
+    // GHSA-72x8-jmpv-9ww2: `verification` is caller-controlled free text and this issue is public.
+    // It was the one field pushed raw — problem/error/what_tried/fix all go through redactIntake —
+    // so a credential pasted into "how I confirmed the fix" reached a public GitHub issue verbatim.
+    if (args.verification) bodyParts.push("", "## Verification", redactIntake(args.verification));
     if (args.matched_lesson_id) {
-      bodyParts.push("", `**Matched lesson (not helpful):** \`${inlineMetadataValue(args.matched_lesson_id, 120)}\``);
+      bodyParts.push("", `**Matched lesson (not helpful):** \`${inlineMetadataValue(redactIntake(args.matched_lesson_id), 120)}\``);
     }
-    bodyParts.push("", "---", `_Submitted via remote MCP (${inlineMetadataValue(args.source || "mcp", 60)}). No account required._`);
+    bodyParts.push("", "---", `_Submitted via remote MCP (${inlineMetadataValue(redactIntake(args.source || "mcp"), 60)}). No account required._`);
 
     // L4: scan the untrusted submission before it is published as an issue that a
     // maintainer (or a maintainer's agent) will read. Flag, do not reject.

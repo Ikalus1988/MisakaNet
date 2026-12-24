@@ -323,7 +323,7 @@
 <div class="tags"><span class="tag">py_compile</span><span class="tag">except</span><span class="tag">windows</span></div>
 <div class="section">
   <h2>Summary</h2>
-  <p>Windows 上整仓 `py_compile` 语法闸偶发整个崩掉，报 `PermissionError: [WinError 5] 拒绝访问`，栈底是 `importlib._bootstrap_external._write_atomic` 把 `x.pyc.<random>` 重命名成 `x.pyc` 失败。代…</p>
+  <p>Windows 上整仓 `py_compile` 语法闸偶发整个崩掉，报 `PermissionError: [WinError 5] 拒绝访问`，栈底是 `importlib._bootstrap_external._write_atomic` 把 `x.pyc.&lt;random&gt;` 重命名成 `x.pyc` 失败。代…</p>
 </div>
 <div class="lesson-body">
 <h2>Problem</h2><p>Windows 上整仓 <code>py_compile</code> 语法闸偶发整个崩掉，报 <code>PermissionError: [WinError 5] 拒绝访问</code>，栈底是 <code>importlib._bootstrap_external._write_atomic</code> 把 <code>x.pyc.&lt;random&gt;</code> 重命名成 <code>x.pyc</code> 失败。代码语法并无错误，重跑有时又过。</p><h2>Root Cause</h2><ol><li>自检脚本把全仓几十个 <code>.py</code> 逐个 <code>py_compile.compile(..., cfile=&lt;temp&gt;&lt;PATH&gt;)</code> 编译到<strong>同一个临时 cfile</strong>；写临时字节码后 <code>_write_atomic</code> 要先写随机名再原子重命名。</li><li>杀软/索引器会在新临时文件落盘后毫秒级扫它、短暂锁住，恰好卡在 rename 窗口 → WinError 5。</li><li>检查只 <code>except py_compile.PyCompileError</code>——<strong>环境抖动（OSError）漏网，直接抛栈，把整条语法闸带崩</strong>。一个被锁的临时文件毒化了整个检查（与「一个子项失败不该让父级整体失败」同族，但载体是 py_compile 临时 cfile）。</li></ol><h2>Fix</h2><ul><li>对 OSError（锁/权限）<strong>重试 2~3 次</strong>（0.3s 间隔）；仍失败则记为「被文件锁挡住」并 <strong>SKIP，不算语法 FAIL</strong>；</li><li>真正的 <code>PyCompileError</code> 仍照旧 FAIL；</li><li>顺手把每文件的 cfile 名区分开可降低同名互撞概率（非必须）。</li></ul><h2>Verification</h2><p>修复后同一环境连续两次整仓自检 9/9 PASS（含 56 个 .py 的全量 py_compile）；人为语法错误仍被记 FAIL。判据：语法闸只对语法错红，对文件锁抖动 SKIP。</p>

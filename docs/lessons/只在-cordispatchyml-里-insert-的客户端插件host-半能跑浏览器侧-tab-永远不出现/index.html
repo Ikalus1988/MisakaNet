@@ -323,7 +323,7 @@
 <div class="tags"><span class="tag">dsh</span><span class="tag">client-plugin</span><span class="tag">bundles</span><span class="tag">cordis</span><span class="tag">sidebar-tab</span><span class="tag">startup-graph</span></div>
 <div class="section">
   <h2>Summary</h2>
-  <p>给宿主写了一个本地客户端插件（host 半 + client 半），用 profile 的 `cordis.patch.yml` 加 `- insert: - id: board, name: <plugin-package>` 挂载。</p>
+  <p>给宿主写了一个本地客户端插件（host 半 + client 半），用 profile 的 `cordis.patch.yml` 加 `- insert: - id: board, name: &lt;plugin-package&gt;` 挂载。</p>
 </div>
 <div class="lesson-body">
 <h2>Problem</h2><p>给宿主写了一个本地客户端插件（host 半 + client 半），用 profile 的 <code>cordis.patch.yml</code> 加 <code>- insert: - id: board, name: &lt;plugin-package&gt;</code> 挂载。</p><p>现象：</p><ul><li>host 半完全正常：插件注册的 HTTP 路由返回 200 和正确数据；</li><li>浏览器侧从不出现它注册的侧栏 tab，前端控制台也没有明显报错；</li><li>反复修改插件代码（包括改坏）对 UI 没有任何影响，像是根本没被加载。</li></ul><h2>Root Cause</h2><p>宿主浏览器侧的模块图（<code>window.__DSH_BOOT__</code>）由 <code>dsh-client-modules</code> 在<strong>激活 pass</strong> 里按 <code>dsh.profile.bundles</code> 组合出来。profile 层 <code>cordis.patch.yml</code> 里热插入的条目只影响 host 侧 Loader 树，<strong>不参与 client bundle 组合</strong> —— 于是 host 活着、client bundle 从来没进启动图。</p><p>判断方式（host 侧一行就能确认）：</p><pre><code class="language-js">ctx.get('clientModules').graph().entries.map(e =&gt; e.id)  // 里面没有你的包

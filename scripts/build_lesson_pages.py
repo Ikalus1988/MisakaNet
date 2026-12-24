@@ -906,7 +906,7 @@ def build_lesson_page(lesson: dict, root: Path = REPO,
         page_title_html = _html_text(f"{title} — MisakaNet")
         og_title_attr = title_attr
 
-    tags_html = "".join(f'<span class="tag">{t}</span>' for t in tags[:6])
+    tags_html = "".join(f'<span class="tag">{_html_text(t)}</span>' for t in tags[:6])
 
     banner_html = "" if is_published else (
         # Styled inline rather than via the shared <style> block on purpose. A rule in the template
@@ -922,8 +922,8 @@ def build_lesson_page(lesson: dict, root: Path = REPO,
         'margin-bottom:20px;font-size:var(--fs-xs);line-height:1.5;">'
         f"<strong>Draft — not published.</strong> "
         f"This lesson is <code style=\"background:rgba(210,153,34,0.15);padding:1px 5px;"
-        f'border-radius:var(--r-sm);">{status}</code> and may be incomplete or wrong. '
-        f'The MCP API returns it with <code>status: "{status}"</code> so callers can filter it.</div>'
+        f'border-radius:var(--r-sm);">{_html_text(status)}</code> and may be incomplete or wrong. '
+        f'The MCP API returns it with <code>status: "{_html_text(status)}"</code> so callers can filter it.</div>'
     )
 
     # Evidence level (#786) — how well this lesson is backed, not how well written.
@@ -934,11 +934,11 @@ def build_lesson_page(lesson: dict, root: Path = REPO,
     )
 
     body = f"""<h1>{title_html}</h1>
-<div class="meta">Domain: <a href="/topics/{domain}/">{domain}</a> · {evidence_html}</div>
+<div class="meta">Domain: <a href="/topics/{_html_attr(domain)}/">{_html_text(domain)}</a> · {evidence_html}</div>
 <div class="tags">{tags_html}</div>
 <div class="section">
   <h2>Summary</h2>
-  <p>{summary or 'See source for full details.'}</p>
+  <p>{_html_text(summary) if summary else 'See source for full details.'}</p>
 </div>"""
 
     if banner_html:
@@ -950,7 +950,7 @@ def build_lesson_page(lesson: dict, root: Path = REPO,
     if lesson_html:
         body += f'\n<div class="lesson-body">\n{lesson_html}\n</div>'
     if source_url:
-        body += f'\n<div class="section"><h2>Source</h2><p><a href="{source_url}">View on GitHub →</a></p></div>'
+        body += f'\n<div class="section"><h2>Source</h2><p><a href="{_html_attr(source_url)}">View on GitHub →</a></p></div>'
 
     related = related_lessons(lesson, lessons) if lessons else []
     if related:
@@ -1009,13 +1009,13 @@ def build_topic_page(domain: str, lessons: list, description: str = "", root: Pa
         lessons_html += f"""
 <div class="lesson">
   <a href="/lessons/{lesson_slug}/">{lesson_title}</a>
-  <div class="summary">{summary}</div>
+  <div class="summary">{_html_text(summary)}</div>
 </div>"""
 
     return TOPIC_TEMPLATE.format(
         title=title_html,
         title_attr=title_attr,
-        description=description,
+        description=_html_attr(description),
         canonical=canonical,
         count=len(lessons),
         lessons=lessons_html,
@@ -1032,7 +1032,7 @@ def build_topics_index(entries: list[tuple[str, str, int]], total: int, root: Pa
     """
     blocks = markup if markup is not None else shared_markup(root)
     items = "\n".join(
-        f'  <li><a href="/topics/{slug}/">{_html_text(title)}</a><span class="n">{count} lessons</span></li>'
+        f'  <li><a href="/topics/{_html_attr(slug)}/">{_html_text(title)}</a><span class="n">{count} lessons</span></li>'
         for slug, title, count in sorted(entries, key=lambda e: (-e[2], e[0]))
     )
     topics = _html_attr(", ".join(title for _, title, _ in entries[:6]))

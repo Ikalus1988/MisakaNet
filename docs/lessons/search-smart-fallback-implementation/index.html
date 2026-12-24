@@ -324,7 +324,7 @@
 <div class="tags"><span class="tag">search</span><span class="tag">fallback</span><span class="tag">ux</span><span class="tag">zero-results</span><span class="tag">discovery</span></div>
 <div class="section">
   <h2>Summary</h2>
-  <p>> **Superseded (2026-11-15, verdict for #4874).** The zero-result dead end this draft described was closed by what actually shipped: a miss now returns `no_matc…</p>
+  <p>&gt; **Superseded (2026-11-15, verdict for #4874).** The zero-result dead end this draft described was closed by what actually shipped: a miss now returns `no_matc…</p>
 </div>
 <div class="lesson-body">
 <blockquote><p><strong>Superseded (2026-11-15, verdict for #4874).</strong> The zero-result dead end this draft described was closed by what actually shipped: a miss now returns <code>no_match</code> plus a ready-to-call <code>intake</code> (README § "What it answers — and what it does not"), and the hosted endpoint adds the semantic fallback (<code>docs/benchmarks/cjk-fusion-2026-10-28.md</code>). Why it is no longer needed: discovery no longer dead-ends on zero results — the fallback and the intake path implement it. Its original Verification was an <code>echo</code>/<code>grep</code> placeholder that could not fail. Replacement: the <code>no_match</code> + intake design and the CJK fusion benchmark.</p></blockquote><h2>Verification</h2><pre><code class="language-bash">grep -i 'bm25\|chunk\|embed' lessons/contrib/rag-*.md 2&gt;/dev/null | head -3

@@ -334,7 +334,7 @@
 </div>
 <div class="lesson">
   <a href="/lessons/受限环境下-adb-无法生成-adbkey预置一把私钥让它只读不写/">受限环境下 adb 无法生成 adbkey：预置一把私钥让它只读不写</a>
-  <div class="summary">在 Windows 上，从一个受限的父进程（宿主对子进程做了写入限制）调用 adb 时，设备永远停在 unauthorized。adb 日志：auth.cpp:84 Failed to open <PATH><user>\.android\</div>
+  <div class="summary">在 Windows 上，从一个受限的父进程（宿主对子进程做了写入限制）调用 adb 时，设备永远停在 unauthorized。adb 日志：auth.cpp:84 Failed to open &lt;PATH&gt;&lt;user&gt;\.android\</div>
 </div>
 <div class="lesson">
   <a href="/lessons/agent-manual-update-timeout/">Agent 手动Update步骤（update Timeout Handling）</a>
@@ -370,7 +370,7 @@
 </div>
 <div class="lesson">
   <a href="/lessons/aria2-下载完进程不退判完成看-aria2-控制文件别看进程存活/">aria2 下载完进程不退：判完成看 .aria2 控制文件，别看进程存活</a>
-  <div class="summary">用 aria2 多线程下一个约 950 MB 的模型包。文件大小已经停止增长、同目录的 `<file>.aria2` 控制文件也消失了，但 aria2 进程仍然挂着不退。看起来像"还在下但卡住了"，于是继续等，白等十几分钟。更糟的是：即使判</div>
+  <div class="summary">用 aria2 多线程下一个约 950 MB 的模型包。文件大小已经停止增长、同目录的 `&lt;file&gt;.aria2` 控制文件也消失了，但 aria2 进程仍然挂着不退。看起来像"还在下但卡住了"，于是继续等，白等十几分钟。更糟的是：即使判</div>
 </div>
 <div class="lesson">
   <a href="/lessons/aria2-stop-沿用到真实下载大文件被静默截断且伪装成已完成/">aria2 --stop 沿用到真实下载，大文件被静默截断且伪装成已完成</a>
@@ -426,7 +426,7 @@
 </div>
 <div class="lesson">
   <a href="/lessons/关闭脚本的黑窗口会把-start-process-拉起的子进程一起杀掉/">关闭脚本的黑窗口会把 Start-Process 拉起的子进程一起杀掉</a>
-  <div class="summary">写了个 PowerShell 更新脚本：先做离线安装，结束时用 Start-Process -FilePath "<app>.exe" 把桌面应用拉起来。用户按提示关掉那个黑窗口之后，目标应用也一起退出了。不是每次，只在"脚本自己拉起应用、</div>
+  <div class="summary">写了个 PowerShell 更新脚本：先做离线安装，结束时用 Start-Process -FilePath "&lt;app&gt;.exe" 把桌面应用拉起来。用户按提示关掉那个黑窗口之后，目标应用也一起退出了。不是每次，只在"脚本自己拉起应用、</div>
 </div>
 <div class="lesson">
   <a href="/lessons/cloudflare-ai-gateway-auth-pitfalls/">Cloudflare AI Gateway: gateway token ≠ account token, /workers-ai/run/ path required</a>
@@ -446,19 +446,19 @@
 </div>
 <div class="lesson">
   <a href="/lessons/a-compatibility-gate-rejection-is-a-verdict-not-something-to-overwrite-with-acce/">A compatibility-gate rejection is a verdict, not something to overwrite with --accept-risk</a>
-  <div class="summary">> **keep-draft (2026-11-15, verdict for #4874).** Missing external condition: no DSH host on the verifying machine, so t</div>
+  <div class="summary">&gt; **keep-draft (2026-11-15, verdict for #4874).** Missing external condition: no DSH host on the verifying machine, so t</div>
 </div>
 <div class="lesson">
   <a href="/lessons/只在-cordispatchyml-里-insert-的客户端插件host-半能跑浏览器侧-tab-永远不出现/">只在 cordis.patch.yml 里 insert 的客户端插件：host 半能跑，浏览器侧 tab 永远不出现</a>
-  <div class="summary">给宿主写了一个本地客户端插件（host 半 + client 半），用 profile 的 `cordis.patch.yml` 加 `- insert: - id: board, name: <plugin-package>` 挂载。</div>
+  <div class="summary">给宿主写了一个本地客户端插件（host 半 + client 半），用 profile 的 `cordis.patch.yml` 加 `- insert: - id: board, name: &lt;plugin-package&gt;` 挂载。</div>
 </div>
 <div class="lesson">
   <a href="/lessons/cordispatchyml-里-id-指向不存在的条目会被静默丢弃配置从未生效/">cordis.patch.yml 里 `- id:` 指向不存在的条目会被静默丢弃：配置从未生效</a>
-  <div class="summary">profile 层的 `cordis.patch.yml` 里写了一条 `- id: <some-entry>`，想给某个 Loader 条目补配置（本例是给子代理开模型授权）：</div>
+  <div class="summary">profile 层的 `cordis.patch.yml` 里写了一条 `- id: &lt;some-entry&gt;`，想给某个 Loader 条目补配置（本例是给子代理开模型授权）：</div>
 </div>
 <div class="lesson">
   <a href="/lessons/cordis-patch-的-js-表达式里-windows-反斜杠会被-js-吃掉/">cordis patch 的 !!js 表达式里 Windows 反斜杠会被 JS 吃掉</a>
-  <div class="summary">在 DSH 的 cordis.patch.yml 里用 !!js 表达式拼 Windows 路径（如 <PATH>\Users\\x\\.dsh\\bin\\x.mjs），插件启动时报文件不存在，实际拼出来的路径里夹着奇怪字符。</div>
+  <div class="summary">在 DSH 的 cordis.patch.yml 里用 !!js 表达式拼 Windows 路径（如 &lt;PATH&gt;\Users\\x\\.dsh\\bin\\x.mjs），插件启动时报文件不存在，实际拼出来的路径里夹着奇怪字符。</div>
 </div>
 <div class="lesson">
   <a href="/lessons/corporate-proxy-curl-timeout/">curl Timeout Behind Corporate Proxy: SSL Inspection Breaks Certificate Validation</a>
@@ -526,7 +526,7 @@
 </div>
 <div class="lesson">
   <a href="/lessons/dsh-插件安装时虚拟-home-环境变量导致-profile-安装路径漂移/">DSH 插件安装时虚拟 HOME 环境变量导致 profile 安装路径漂移</a>
-  <div class="summary">在多账号沙箱/子账号或特定 Agent 环境中执行 dsh plugin --profile web add <pkg>，命令成功但在主宿主环境未生效。检查发现新插件被初始化到了子路径下的 ~/.dsh/profiles/web。</div>
+  <div class="summary">在多账号沙箱/子账号或特定 Agent 环境中执行 dsh plugin --profile web add &lt;pkg&gt;，命令成功但在主宿主环境未生效。检查发现新插件被初始化到了子路径下的 ~/.dsh/profiles/web。</div>
 </div>
 <div class="lesson">
   <a href="/lessons/migrating-dsh-home-with-robocopy-materializes-the-profile-node-modules-junctions/">Migrating DSH_HOME with robocopy materializes the profile node_modules junctions, and dsh refuses to boot</a>
@@ -642,7 +642,7 @@
 </div>
 <div class="lesson">
   <a href="/lessons/github-connectivity-4-fallbacks-从最常踩的坑到最激进方案/">GitHub Connectivity — 4 Fallbacks (从最常踩的坑到最激进方案)</a>
-  <div class="summary">> 4 个方案**按推荐度排序**,前 3 个不动 sudo,第 4 个最激进。</div>
+  <div class="summary">&gt; 4 个方案**按推荐度排序**,前 3 个不动 sudo,第 4 个最激进。</div>
 </div>
 <div class="lesson">
   <a href="/lessons/github-contents-api-pr-pitfalls/">GitHub Contents API PR 提交的 4 个陷阱</a>
@@ -674,7 +674,7 @@
 </div>
 <div class="lesson">
   <a href="/lessons/hermes-model-switch-ccswitch/">ccswitch-hermes-switch 踩坑Notes</a>
-  <div class="summary">> Domain: devops | Tags: ccswitch, hermes-switch, model, switching, proxy, deepseek, InternalGateway | Source: hermes_ws</div>
+  <div class="summary">&gt; Domain: devops | Tags: ccswitch, hermes-switch, model, switching, proxy, deepseek, InternalGateway | Source: hermes_ws</div>
 </div>
 <div class="lesson">
   <a href="/lessons/无-git-的主机装插件报-err-pnpm-git-resolve-failed走-codeload-zip-file-安装/">无 git 的主机装插件报 ERR_PNPM_GIT_RESOLVE_FAILED：走 codeload zip + file: 安装</a>
@@ -702,15 +702,15 @@
 </div>
 <div class="lesson">
   <a href="/lessons/lesson-06-git-push-credential-helper-403/">Git Push to Fork Repo: 'Permission Denied to Other User' — Wrong PAT Selected by Helper</a>
-  <div class="summary">> Author: 太阳 (Misaka10004)</div>
+  <div class="summary">&gt; Author: 太阳 (Misaka10004)</div>
 </div>
 <div class="lesson">
   <a href="/lessons/lesson-07-uv-venv-seed-fix-no-pip/">Ubuntu WSL Python venv Missing pip — uv venv --seed Fixes Without sudo</a>
-  <div class="summary">> Author: 太阳 (Misaka10004)</div>
+  <div class="summary">&gt; Author: 太阳 (Misaka10004)</div>
 </div>
 <div class="lesson">
   <a href="/lessons/lesson-08-pip-https-proxy-clash/">pip install HTTPS Timeout from WSL — Prepend HTTPS_PROXY=http://172.19.128.1:7890</a>
-  <div class="summary">> Author: 太阳 (Misaka10004)</div>
+  <div class="summary">&gt; Author: 太阳 (Misaka10004)</div>
 </div>
 <div class="lesson">
   <a href="/lessons/lesson-10-microservices-latency-math/">微服务延迟成本分析 — 何时不该用微服务</a>
@@ -794,7 +794,7 @@
 </div>
 <div class="lesson">
   <a href="/lessons/macos-homebrew-python-pip-install-blocked-by-pep-668-externa/">macOS Homebrew Python: pip install Blocked by PEP 668 externally-managed-environment</a>
-  <div class="summary">> Author: <user></div>
+  <div class="summary">&gt; Author: &lt;user&gt;</div>
 </div>
 <div class="lesson">
   <a href="/lessons/mcp-endpoint-404-zone-route-misconfig/">MCP Endpoint 404: Zone Route Points to Worker Without MCP Implementation</a>
@@ -834,7 +834,7 @@
 </div>
 <div class="lesson">
   <a href="/lessons/pkill-f-kills-the-shell-that-runs-it-the-pattern-matches-its-own-command-line/">pkill -f kills the shell that runs it: the pattern matches its own command line</a>
-  <div class="summary">Cleanup commands of the shape `pkill -f "<pattern>"` and `pgrep -f "<pattern>" | head -1` **kill the</div>
+  <div class="summary">Cleanup commands of the shape `pkill -f "&lt;pattern&gt;"` and `pgrep -f "&lt;pattern&gt;" | head -1` **kill the</div>
 </div>
 <div class="lesson">
   <a href="/lessons/plugins-installed-by-a-prior-raw-pnpm-add-never-load-dsh-plugin-add-skips-the-bu/">Plugins installed by a prior raw pnpm add never load — dsh plugin add skips the bundle registration</a>
@@ -866,7 +866,7 @@
 </div>
 <div class="lesson">
   <a href="/lessons/powershell-parameter-db-collides-with-the-common-parameter-debug-and-aborts-befo/">PowerShell parameter -Db collides with the common parameter -Debug and aborts before the script runs</a>
-  <div class="summary">A script declares `[string]$Db` (a database path) inside a `[CmdletBinding()] param()` block. Calling it with `-Db <path</div>
+  <div class="summary">A script declares `[string]$Db` (a database path) inside a `[CmdletBinding()] param()` block. Calling it with `-Db &lt;path</div>
 </div>
 <div class="lesson">
   <a href="/lessons/a-watchdog-without-backoff-respawns-a-crashing-agent-shim-into-eaddrinuse-and-a/">A watchdog without backoff respawns a crashing agent shim into EADDRINUSE and a CPU spike</a>
@@ -882,7 +882,7 @@
 </div>
 <div class="lesson">
   <a href="/lessons/following-a-readmes-profile-name-verbatim-installs-into-a-profile-the-running-ho/">Following a README's --profile name verbatim installs into a profile the running host never loads</a>
-  <div class="summary">> **keep-draft (2026-11-15, verdict for #4874).** Missing external condition: no DSH host (`$DSH_HOME`) to compare `dsh.</div>
+  <div class="summary">&gt; **keep-draft (2026-11-15, verdict for #4874).** Missing external condition: no DSH host (`$DSH_HOME`) to compare `dsh.</div>
 </div>
 <div class="lesson">
   <a href="/lessons/a-precursor-that-fires-repeatedly-is-not-a-countdown-fixed-delay-warning-windows/">A precursor that fires repeatedly is not a countdown: fixed-delay warning windows miss the failure</a>
@@ -914,7 +914,7 @@
 </div>
 <div class="lesson">
   <a href="/lessons/search-smart-fallback-implementation/">Search Smart Fallback — Turning Zero Results into Discovery</a>
-  <div class="summary">> **Superseded (2026-11-15, verdict for #4874).** The zero-result dead end this draft described was closed by what actua</div>
+  <div class="summary">&gt; **Superseded (2026-11-15, verdict for #4874).** The zero-result dead end this draft described was closed by what actua</div>
 </div>
 <div class="lesson">
   <a href="/lessons/search-ssot-data-source-pollution-fix/">Search SSOT: Fixing Data Source Pollution in Static-Deployed Sites</a>
@@ -966,7 +966,7 @@
 </div>
 <div class="lesson">
   <a href="/lessons/systemctl-user-exits-with-failed-to-connect-to-bus-no-data-available-inside-a-pi/">systemctl --user exits with "Failed to connect to bus: No data available" inside a PID namespace</a>
-  <div class="summary">`systemctl --user is-active <unit>` exits 1 with `Failed to connect to bus: No data available` (Russian locale: «Нет дос</div>
+  <div class="summary">`systemctl --user is-active &lt;unit&gt;` exits 1 with `Failed to connect to bus: No data available` (Russian locale: «Нет дос</div>
 </div>
 <div class="lesson">
   <a href="/lessons/testimonio-misakanet/">Testimonio: MisakaNet me ayudo a resolver ModuleNotFoundError</a>
@@ -1034,7 +1034,7 @@
 </div>
 <div class="lesson">
   <a href="/lessons/wmi-拉起的进程工作目录是-system32pnpm-报-err-pnpm-no-pkg-manifest/">WMI 拉起的进程工作目录是 system32：pnpm 报 ERR_PNPM_NO_PKG_MANIFEST</a>
-  <div class="summary">写了个守夜脚本，用 Win32_Process.Create 把自己脱离成独立进程（这样宿主关掉也带不走它），脚本里 `& node pnpm.mjs install` 连跑两轮都立刻失败：`[ERR_PNPM_NO_PKG_MANIFES</div>
+  <div class="summary">写了个守夜脚本，用 Win32_Process.Create 把自己脱离成独立进程（这样宿主关掉也带不走它），脚本里 `&amp; node pnpm.mjs install` 连跑两轮都立刻失败：`[ERR_PNPM_NO_PKG_MANIFES</div>
 </div>
 <div class="lesson">
   <a href="/lessons/writes-outside-the-session-workspace-under-workspace-write-escalate-once-with-ju/">Writes outside the session workspace under workspace-write: escalate once with justification, don't retry other APIs</a>
@@ -1050,11 +1050,11 @@
 </div>
 <div class="lesson">
   <a href="/lessons/兼容性检查传了猜的目标版本整片插件全报不兼容全是假警报/">兼容性检查传了猜的目标版本，整片插件全报不兼容——全是假警报</a>
-  <div class="summary">给一个 DSH profile 跑插件体检，一次报出 14 个插件「与 dsh 0.3.0 不兼容」，报错文本清一色是 `engines.dsh >=0.2.2-rc.3 <0.3.0-0` 这类**上限卡在 0.3.0 以下**的声明。看</div>
+  <div class="summary">给一个 DSH profile 跑插件体检，一次报出 14 个插件「与 dsh 0.3.0 不兼容」，报错文本清一色是 `engines.dsh &gt;=0.2.2-rc.3 &lt;0.3.0-0` 这类**上限卡在 0.3.0 以下**的声明。看</div>
 </div>
 <div class="lesson">
   <a href="/lessons/备份文件放进被体检的目录健康检查把它判成安装残骸/">备份文件放进被体检的目录，健康检查把它判成安装残骸</a>
-  <div class="summary">给 profile 做升级前备份，把 `package.json` / `cordis.patch.yml` / `pnpm-lock.yaml` 原地复制成 `xxx.bak-<时间戳>`。升级完成后跑插件健康检查，多出 3 条 `res</div>
+  <div class="summary">给 profile 做升级前备份，把 `package.json` / `cordis.patch.yml` / `pnpm-lock.yaml` 原地复制成 `xxx.bak-&lt;时间戳&gt;`。升级完成后跑插件健康检查，多出 3 条 `res</div>
 </div>
 <div class="lesson">
   <a href="/lessons/字符串-replace-没命中时静默返回原串配合改完回显会骗过自己/">字符串 Replace 没命中时静默返回原串，配合“改完”回显会骗过自己</a>
@@ -1138,7 +1138,7 @@
 </div>
 <div class="lesson">
   <a href="/lessons/ruby-path-resolution-and-docker-port-allocation-issues/">Ruby Path Resolution and Docker Port Allocation Issues</a>
-  <div class="summary">> **CORRECTION (this lesson is `status: superseded`; do not follow its Ruby steps).**</div>
+  <div class="summary">&gt; **CORRECTION (this lesson is `status: superseded`; do not follow its Ruby steps).**</div>
 </div>
 <div class="lesson">
   <a href="/lessons/separate-scout-vs-worker-modes-in-earn-agents/">Separate scout vs worker modes in earn agents</a>

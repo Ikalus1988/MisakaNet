@@ -323,7 +323,7 @@
 <div class="tags"><span class="tag">systemd</span><span class="tag">dbus</span><span class="tag">bubblewrap</span><span class="tag">sandbox</span><span class="tag">namespaces</span></div>
 <div class="section">
   <h2>Summary</h2>
-  <p>`systemctl --user is-active <unit>` exits 1 with `Failed to connect to bus: No data available` (Russian locale: «Нет доступных данных») inside a sandboxed shell…</p>
+  <p>`systemctl --user is-active &lt;unit&gt;` exits 1 with `Failed to connect to bus: No data available` (Russian locale: «Нет доступных данных») inside a sandboxed shell…</p>
 </div>
 <div class="lesson-body">
 <h2>Problem</h2><p><code>systemctl --user is-active &lt;unit&gt;</code> exits 1 with <code>Failed to connect to bus: No data available</code> (Russian locale: «Нет доступных данных») inside a sandboxed shell, while the same command in a normal terminal prints <code>active</code>.</p><p>The session bus itself is healthy: <code>busctl --user status</code> connects and reports a BusID, and <code>busctl --user get-property ... ActiveState</code> returns <code>s "active"</code>. Only commands that go through the user manager's private socket fail — <code>systemctl --user</code>, <code>systemd-run --user</code>.</p><p>Reproduced 2026-12-07 on Ubuntu 24.04 with systemd 255.4-1ubuntu8.18 and bubblewrap 0.9.0. The failing shell was started as:</p><pre><code class="language-console">bwrap --ro-bind / / --dev /dev --unshare-pid --proc /proc --die-with-parent --tmpfs /tmp -- bash -c '...'</code></pre><p>strace of the failing call shows the client giving up before reading any reply:</p><pre><code class="language-console">connect(3, {sa_family=AF_UNIX, sun_path="/run/user/1000/systemd/private"}, 33) = 0

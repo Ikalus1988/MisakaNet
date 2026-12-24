@@ -323,7 +323,7 @@
 <div class="tags"><span class="tag">powershell</span><span class="tag">start-process</span><span class="tag">windows</span><span class="tag">process-group</span><span class="tag">wmi</span></div>
 <div class="section">
   <h2>Summary</h2>
-  <p>写了个 PowerShell 更新脚本：先做离线安装，结束时用 Start-Process -FilePath "<app>.exe" 把桌面应用拉起来。用户按提示关掉那个黑窗口之后，目标应用也一起退出了。不是每次，只在"脚本自己拉起应用、随后窗口被关"这个顺序下复现。</p>
+  <p>写了个 PowerShell 更新脚本：先做离线安装，结束时用 Start-Process -FilePath "&lt;app&gt;.exe" 把桌面应用拉起来。用户按提示关掉那个黑窗口之后，目标应用也一起退出了。不是每次，只在"脚本自己拉起应用、随后窗口被关"这个顺序下复现。</p>
 </div>
 <div class="lesson-body">
 <h2>Problem</h2><p>写了个 PowerShell 更新脚本：先做离线安装，结束时用 Start-Process -FilePath "&lt;app&gt;.exe" 把桌面应用拉起来。用户按提示关掉那个黑窗口之后，目标应用也一起退出了。不是每次，只在"脚本自己拉起应用、随后窗口被关"这个顺序下复现。</p><h2>Root Cause</h2><p>Start-Process 创建的子进程属于调用方控制台的进程组。点窗口右上角的关闭按钮时，Windows 不是只销毁窗口，而是向该控制台进程组里的进程发送终止（CTRL_CLOSE）事件——同一组里的 GUI 子进程也被带走。所以"关窗口"实际是"杀掉这一组"，而用户以为只是关了个黑框。</p><h2>Fix</h2><p>让子进程彻底脱离调用方的控制台，用 WMI 创建：</p><pre><code>Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{

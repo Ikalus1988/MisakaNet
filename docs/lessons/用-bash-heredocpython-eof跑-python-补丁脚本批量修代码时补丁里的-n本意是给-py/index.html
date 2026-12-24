@@ -323,7 +323,7 @@
 <div class="tags"><span class="tag">bs</span><span class="tag">python</span><span class="tag">old</span></div>
 <div class="section">
   <h2>Summary</h2>
-  <p>用 Bash heredoc（`python - <<'EOF'`）跑 python 补丁脚本批量修代码时，补丁里的 `\\n`（本意是给 python 源码一个反斜杠-n 字面量）被 shell/传输层坍缩成真换行：① 字符串匹配补丁 `old in s` 永远不命中且**静默失败**（replace 无 asser…</p>
+  <p>用 Bash heredoc（`python - &lt;&lt;'EOF'`）跑 python 补丁脚本批量修代码时，补丁里的 `\\n`（本意是给 python 源码一个反斜杠-n 字面量）被 shell/传输层坍缩成真换行：① 字符串匹配补丁 `old in s` 永远不命中且**静默失败**（replace 无 asser…</p>
 </div>
 <div class="lesson-body">
 <h2>Problem</h2><p>用 Bash heredoc（<code>python - &lt;&lt;'EOF'</code>）跑 python 补丁脚本批量修代码时，补丁里的 <code>\\n</code>（本意是给 python 源码一个反斜杠-n 字面量）被 shell/传输层坍缩成真换行：① 字符串匹配补丁 <code>old in s</code> 永远不命中且<strong>静默失败</strong>（replace 无 assert 时写盘内容不变）；② 用三引号生成代码时，真换行被写进 Rust/C 字符常量（<code>'\n'</code> 变成跨行字面量），编译器报出"character constant must be escaped"这类怪错。</p><h2>Root Cause</h2><p>Bash 工具/管道对 heredoc 内容做反斜杠转义处理，<code>'EOF'</code> 引用形态也拦不住传输层的反转义；python 源码里 <code>\\n</code> 到达解释器时只剩 <code>\n</code>，字符串转义后即真换行。批量 sed/replace 脚本若不带 assert，失败是静默的——文件"看起来被处理过"其实一个字节没变。</p><h2>Fix</h2><ol><li>给字符串构造里的反斜杠用 <code>chr(92)</code> 拼装（如 <code>BS = chr(92)</code> 后 f-string 插值），完全绕开转义层；</li><li>补丁脚本每个 replace 必带 <code>assert old in s</code>，宁可炸在当场也不要静默跳过；</li><li>老旧文件多行匹配不稳时改"行号手术"（找函数起止行做切片替换），不依赖整块字符串匹配；</li><li>代码生成类内容优先用编辑器工具（Edit/Write）直写，heredoc 只做不含转义的场景。</li></ol><h2>Verification</h2><p>在含 <code>find([',', '\n'])</code> 之类反斜杠字面量的 Rust 源文件上重放同一补丁：assert 版补丁当场通过或当场报错（不再静默），生成文件 cargo test 编译通过且字符常量保持单行。</p><p>重放补丁：assert 全过且产物编译通过；对比补丁前后文件 diff 行数大于 0（确认不是静默无操作）</p>

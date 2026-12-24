@@ -323,7 +323,7 @@
 <div class="tags"><span class="tag">insert_resource</span><span class="tag">app.insert_resource-x.clone</span><span class="tag">bevy</span></div>
 <div class="section">
   <h2>Summary</h2>
-  <p>在 Bevy（0.20）里给渲染子应用加测量/调试系统，参数写 `Res<T>`，运行即 panic：`Parameter Res<T> failed validation: Resource does not exist`——而资源明明已经 `app.insert_resource(..)` 插进 App 了。</p>
+  <p>在 Bevy（0.20）里给渲染子应用加测量/调试系统，参数写 `Res&lt;T&gt;`，运行即 panic：`Parameter Res&lt;T&gt; failed validation: Resource does not exist`——而资源明明已经 `app.insert_resource(..)` 插进 App 了。</p>
 </div>
 <div class="lesson-body">
 <h2>Problem</h2><p>在 Bevy（0.20）里给渲染子应用加测量/调试系统，参数写 <code>Res&lt;T&gt;</code>，运行即 panic：<code>Parameter Res&lt;T&gt; failed validation: Resource does not exist</code>——而资源明明已经 <code>app.insert_resource(..)</code> 插进 App 了。</p><h2>Root Cause</h2><p>Bevy 的 render 子应用（SubApp）拥有<strong>独立的资源世界</strong>：主 App 的 <code>insert_resource</code> 只进主世界，跑在渲染 schedule 里的系统在渲染世界解析资源，两个世界互不可见。资源放错世界 = 渲染系统永远见不到。</p><h2>Fix</h2><p>同一资源两个世界都插：主世界 <code>app.insert_resource(x.clone())</code> 之外，再 <code>app.get_sub_app_mut(RenderApp).insert_resource(x.clone())</code> 然后 <code>add_systems(Render, system)</code>（资源用 Arc&lt;Mutex&lt;..&gt;&gt; 之类共享句柄跨世界回传结果）。按「不静默吞错」原则不要用 Option&lt;Res&lt;T&gt;&gt; 把缺资源糊过去——缺资源就是配置错误。</p><h2>Verification</h2><p>渲染世界系统能读到资源、不再 panic 并按预期写回共享句柄；故意只插主世界可复现原 panic（回归抓手）。</p><p>render-world system with Res&lt;T&gt; runs without panic when the resource is inserted into both worlds; single-world insert reproduces the panic</p>

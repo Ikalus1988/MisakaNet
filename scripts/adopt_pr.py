@@ -96,6 +96,46 @@ class Failure(Exception):
 # git plumbing
 # --------------------------------------------------------------------------------------
 
+# Environment variables that the `git` binary *interprets*. Any of these, if a fork PR's
+# metadata can reach the process environment, turns an ordinary `git status` / `git fetch`
+# into arbitrary command execution — the sharpest is the config-injection triple:
+# `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.fsmonitor GIT_CONFIG_VALUE_0=<cmd>` makes git run
+# `<cmd>` as the fsmonitor hook. That is exactly how GHSA-gg7f-65m5-6q6j escalates a poisoned
+# `$GITHUB_ENV` into code execution through this script. Strip them from every git subprocess
+# so a hostile environment cannot reach the binary regardless of how it got there.
+#
+# Deliberately NOT stripped: the innocuous knobs the tests (and CI) set for hermeticity —
+# `GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL`, `GIT_AUTHOR_*`, `GIT_COMMITTER_*`, `GIT_TERMINAL_PROMPT`.
+_GIT_ENV_DENY_EXACT = frozenset({
+    "GIT_CONFIG",          # points git at an arbitrary config file
+    "GIT_CONFIG_COUNT",    # together with KEY_/VALUE_ below: arbitrary config injection
+    "GIT_CONFIG_SYSTEM",
+    "GIT_SSH",
+    "GIT_SSH_COMMAND",
+    "GIT_ASKPASS",
+    "SSH_ASKPASS",
+    "GIT_PROXY_COMMAND",
+    "GIT_EXTERNAL_DIFF",
+    "GIT_PAGER",
+    "GIT_EDITOR",
+    "GIT_SEQUENCE_EDITOR",
+    "GIT_TEMPLATE_DIR",
+    "GIT_ALLOW_PROTOCOL",
+})
+_GIT_ENV_DENY_PREFIXES = ("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")
+
+
+def sanitize_git_env(env: dict[str, str]) -> dict[str, str]:
+    """Return ``env`` without the variables git executes or lets redirect its config."""
+    clean: dict[str, str] = {}
+    for key, value in env.items():
+        if key in _GIT_ENV_DENY_EXACT:
+            continue
+        if any(key.startswith(prefix) for prefix in _GIT_ENV_DENY_PREFIXES):
+            continue
+        clean[key] = value
+    return clean
+
 
 def git(
     *args: str,
@@ -103,8 +143,13 @@ def git(
     check: bool = True,
     env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess:
-    """Run one git command, capturing its output as text."""
-    run_env = {**os.environ, **env} if env else None
+    """Run one git command, capturing its output as text.
+
+    The child environment is sanitised (:func:`sanitize_git_env`) so that a `GIT_CONFIG_*` /
+    `GIT_SSH_COMMAND` / `GIT_EXTERNAL_DIFF` value — including one a fork PR smuggled into the
+    runner environment — can never make git shell out to a command (GHSA-gg7f-65m5-6q6j).
+    """
+    run_env = sanitize_git_env({**os.environ, **(env or {})})
     try:
         result = subprocess.run(
             ["git", *args],
@@ -774,6 +819,11 @@ def build_plan(args: argparse.Namespace, pr: int) -> Plan:
             )
 
     title = args.title or ""
+    if getattr(args, "title_file", None):
+        # Read the original PR title from a file rather than argv/GITHUB_ENV: the title is
+        # attacker-controlled free text (GHSA-gg7f-65m5-6q6j), and a file cannot break out of
+        # an env-file heredoc. Drop only the trailing newline `jq -r` adds.
+        title = Path(args.title_file).read_text(encoding="utf-8").rstrip("\r\n")
     original_body = ""
     if args.body_file:
         original_body = Path(args.body_file).read_text(encoding="utf-8")
@@ -1102,6 +1152,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--author-login", help="the original author's GitHub login (email fallback + credit)")
     parser.add_argument("--title", help="the original PR title, reused unchanged for the new PR")
+    parser.add_argument("--title-file", help="a file holding the original PR title, verbatim")
     parser.add_argument("--body", help="the original PR body, verbatim")
     parser.add_argument("--body-file", help="a file holding the original PR body, verbatim")
     parser.add_argument(

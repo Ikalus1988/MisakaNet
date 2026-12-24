@@ -323,7 +323,7 @@
 <div class="tags"><span class="tag">cordis</span><span class="tag">dsh</span><span class="tag">patch</span><span class="tag">config</span><span class="tag">insert</span><span class="tag">silent-failure</span></div>
 <div class="section">
   <h2>Summary</h2>
-  <p>profile 层的 `cordis.patch.yml` 里写了一条 `- id: <some-entry>`，想给某个 Loader 条目补配置（本例是给子代理开模型授权）：</p>
+  <p>profile 层的 `cordis.patch.yml` 里写了一条 `- id: &lt;some-entry&gt;`，想给某个 Loader 条目补配置（本例是给子代理开模型授权）：</p>
 </div>
 <div class="lesson-body">
 <h2>Problem</h2><p>profile 层的 <code>cordis.patch.yml</code> 里写了一条 <code>- id: &lt;some-entry&gt;</code>，想给某个 Loader 条目补配置（本例是给子代理开模型授权）：</p><pre><code class="language-yaml">- id: &lt;entry-id&gt;

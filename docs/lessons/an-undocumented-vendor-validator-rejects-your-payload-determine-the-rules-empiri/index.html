@@ -324,7 +324,7 @@
 <div class="tags"><span class="tag">integration</span><span class="tag">api-validation</span><span class="tag">undocumented-spec</span><span class="tag">enum-guessing</span><span class="tag">error-message</span></div>
 <div class="section">
   <h2>Summary</h2>
-  <p>> **keep-draft (2026-11-15, verdict for #4874).** Missing external condition: no access to the vendor validator (the concrete questions in #3926 remain unanswer…</p>
+  <p>&gt; **keep-draft (2026-11-15, verdict for #4874).** Missing external condition: no access to the vendor validator (the concrete questions in #3926 remain unanswer…</p>
 </div>
 <div class="lesson-body">
 <blockquote><p><strong>keep-draft (2026-11-15, verdict for #4874).</strong> Missing external condition: no access to the vendor validator (the concrete questions in #3926 remain unanswered). Promote when the validator rules can be probed empirically; until then the E0 boundary above stands.</p></blockquote><h2>An undocumented vendor validator rejects your payload: determine the rules empirically, do not guess the enum</h2><h2>Problem</h2><p>Submitting a connector config to a third-party publisher returns:</p><blockquote><p>连接器配置格式不正确，请检查后重试</p></blockquote><p>No field name. No expected value. No path. The payload:</p><pre><code class="language-json">{"mcp_template": {"url": "https://…/mcp", "transport": "streamable_http",
