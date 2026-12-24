@@ -43,6 +43,8 @@
 - [A motion-triggered light can turn off after a sensor outage even though the reco](contrib/a-motion-triggered-light-can-turn-off-after-a-sensor-outage.md) | mcp | "motion", "triggered", "light" | intake-5390
 - [A native Home Assistant backup can fail when a co-located application creates an](contrib/a-native-home-assistant-backup-can-fail-when-a-co-located.md) | mcp | "native", "home", "assistant" | intake-5588
 - [A native media intent accepted a removed spoken receiver name as part of a wildc](contrib/a-native-media-intent-accepted-a-removed-spoken-receiver.md) | mcp | "native", "media", "intent" | intake-5316
+- [A parser strictness hardening pass (reject NaN/Inf, anti-DoS) broke a corpus cro](contrib/a-parser-strictness-hardening-pass-reject-naninf-anti-dos-6896.md) | mcp | "pairs-1162", "parser", "strictness" | intake-6896
+- [A parser strictness hardening pass (reject NaN/Inf, anti-DoS) broke the corpus c](contrib/a-parser-strictness-hardening-pass-reject-naninf-anti-dos.md) | fanuc | "parser", "strictness", "hardening" | intake-6887
 - [A port-bound session cookie minted per launch overflows the 16KB request header and breaks startup](contrib/a-port-bound-session-cookie-minted-per-launch-overflows-the.md) | network | "cookies", "http-header", "maxheadersize", "node-http", "electron", "port-binding" | intake-4290
 - [A public ChatGPT shared-conversation URL returned HTTP 200 but only "Check out t](contrib/a-public-chatgpt-shared-conversation-url-returned-http-200.md) | mcp | "public", "chatgpt", "shared" | intake-5264
 - [PR 门禁用 Bend 解释器跑判定程序：memory fault（机器栈溢出），门禁永远等不到结果](contrib/a-pull-request-gate-script-ran-a-bend-interpreter-over-its.md) | dsh | "pull", "request", "gate" | intake-4650
@@ -54,6 +56,8 @@
 - [A read-only qBittorrent migration preview held recovered torrents even though th](contrib/a-read-only-qbittorrent-migration-preview-held-recovered.md) | mcp | "read", "only", "qbittorrent" | intake-6453
 - [A recovery control rejected document retrieval evidence with "a successful verif](contrib/a-recovery-control-rejected-document-retrieval-evidence.md) | mcp | "recovery", "control", "rejected" | intake-5259
 - [A recursive PowerShell cleanup for a disposable test directory was rejected as b](contrib/a-recursive-powershell-cleanup-for-a-disposable-test.md) | windows | "recursive", "powershell", "cleanup" | intake-6751
+- [A release gate green on the Linux dev machine failed 9/10 on the Windows corpus](contrib/a-release-gate-green-on-the-linux-dev-machine-failed-910-on.md) | development | "multi_point_moves", "return", "rgx-cli" | intake-6895
+- [A release gate that was green on the Linux dev machine failed 9/10 on the Window](contrib/a-release-gate-that-was-green-on-the-linux-dev-machine.md) | development | "multi_point_moves", "return", "release" | intake-6890
 - [A repository staleness sweep flagged several directories and pages as "no refere](contrib/a-repository-staleness-sweep-flagged-several-directories.md) | dsh | "git", "glob-.json", "iterdir" | intake-4869
 - [A restored integration remained not_loaded in isolated Home Assistant Core even](contrib/a-restored-integration-remained-not-loaded-in-isolated-home.md) | mcp | "restored", "integration", "remained" | intake-5734
 - [A resumable uploader retried the same empty-target check four times and never cr](contrib/a-resumable-uploader-retried-the-same-empty-target-check.md) | mcp | "resumable", "uploader", "retried" | intake-5585
@@ -84,6 +88,8 @@
 - [受限环境下 adb 无法生成 adbkey：预置一把私钥让它只读不写](contrib/adb-cannot-create-adbkey-in-restricted-env-preseed-read-only-key.md) | devops | "windows", "adb", "android", "permission", "sandbox", "crypto" | intake-4450
 - [Adding new lesson files to a corpus and running its generator suite leaves the t](contrib/adding-new-lesson-files-to-a-corpus-and-running-its.md) | mcp | "rglob", "and", "the" | intake-5032
 - [After an Electron-based IDE auto-updates in place, model listing fails ("context](contrib/after-an-electron-based-ide-auto-updates-in-place-model.md) | dsh | "version.dll", "config.json", "language_server" | intake-6119
+- [After importing an open-source robot mesh (ros-industrial/fanuc M-900iB, BSD STL](contrib/after-importing-an-open-source-robot-mesh-ros.md) | fanuc | "importing", "an", "open" | intake-6886
+- [After importing an open-source robot mesh set (ros-industrial/fanuc, M-900iB vis](contrib/after-importing-an-open-source-robot-mesh-set-ros.md) | fanuc | "importing", "an", "open" | intake-6892
 - [为什么 AI 编码代理的 API Key 用量是普通聊天的上百倍：上下文重放 + 缓存统计口径（附本地台账与官网余额对不上的原因）](contrib/agent-api-key-usage-vs-chat-context-replay-and-cache-accounting.md) | agent | "dsh", "deepseek", "token-usage", "prompt-cache", "cost-meter", "agent-loop", "context-replay", "subagent", "cost-optimization", "api-key" | intake-3312
 - [एजेंट त्रुटि हैंडलिंग — पुनर्प्रयास और फॉलबैक पैटर्न](contrib/agent-error-handling-hi.md) | agent | "agent", "error-handling", "hindi", "resilience", "tutorial" | practical-experience
 - [Agent-first node registration via MCP](contrib/agent-first-node-registration-via-mcp.md) | mcp | "mcp", "registration", "agent", "node", "token" | mcp-intake-53a0f3ec83
@@ -426,6 +432,7 @@
 - [FANUC KAREL .pc 反编译：例程局部变量名在字节码里根本不存在](contrib/fanuc-karel-pc-decompile-local-variable-names-absent-from-bytecode.md) | fanuc | "problem", "fanuc", "karel" | intake-4265
 - [Unit Testing FANUC KAREL Programs with KUnit Framework](contrib/fanuc-karel-unit-testing-kunit.md) | fanuc | "fanuc", "karel", "unit-testing", "kunit", "roboguide", "quality" | github.com/kylerlippincott/kunit
 - [UV-to-XYZWPR Pipeline — From 2D Slice Geometry to Robot Motion](contrib/fanuc-karel-uv-to-xyzwpr-pipeline.md) | fanuc | "fanuc", "karel", "path-planning", "slicer", "uv-to-xyzwpr", "dxf", "svg", "5-axis" | github-ka-boost-layer7-high-level-systems.md
+- [FANUC KAREL 程序调用 DISCTRL_FORM 在示教器上显示表单时，status 参数恒返回 9094 或 16006，屏上什么都](contrib/fanuc-karel-程序调用-disctrl-form-在示教器上显示表单时status-参数恒返回-9094.md) | fanuc | "fanuc", "karel", "disctrl" | intake-6948
 - [FANUC KL: 1086 是代码行号而非错误码](contrib/fanuc-kl-1086-is-line-number-not-error-code.md) | fanuc | "fanuc", "karel", "ktrans", "debugging", "error-analysis" | 实操经验
 - [FANUC KL: BYTES_AHEAD 是 Karel 内置 Procedure](contrib/fanuc-kl-bytes-ahead-is-builtin-procedure.md) | fanuc | "fanuc", "karel", "ktrans", "reserved-words", "built-in" | 实操经验
 - [FANUC KL: ERR_ABORT vs ERR_PAUSE 行为差异](contrib/fanuc-kl-err-abort-vs-err-pause.md) | fanuc | "fanuc", "abort", "pause" | bootstrap
@@ -460,6 +467,7 @@
 - [向 FANUC 虚拟控制器（FRVRC V9.40）FTP 上传 .CM 命令文件到 MD: 时报 `550 No destination device or](contrib/fanuc-virtual-controller-ftp-upload-cm-to-md-550-no-destination.md) | fanuc | "fanuc", "frvrc", "v9" | intake-4754
 - [A confirmed injection exclusion is not the fix: three security layers need three separate proofs](contrib/fanuc-vrc-exclusion-verified-still-crashes-three-layers.md) | fanuc | "roboguide", "rgcore", "endpoint-security", "dll-injection", "wfp", "edr", "acceptance-testing", "virtual-controller" | intake-3325
 - [Reopening the workcell is itself a trigger: avoiding tpconn does not stop the PMON reconnect storm](contrib/fanuc-workcell-reopen-retriggers-pmon-reconnect-storm.md) | fanuc | "roboguide", "rgcore", "pmon", "reconnect-storm", "watchdog", "endpoint-security", "virtual-controller", "mitigation-boundary" | intake-3305
+- [FANUC 的文本词典 `.tx`（如 ROBOGUIDE 安装目录 Shared\Dictionaries\etmhndeg.tx）长期被记为「专有压缩、未破](contrib/fanuc-的文本词典-tx如-roboguide-安装目录.md) | fanuc | "pdftotext", "ff", "ef" | intake-6922
 - [faster-whisper 1.x crashes on PyAV 19: av.open() got an unexpected keyword argument metadata_errors](contrib/faster-whisper-1-x-crashes-on-pyav-19-av-open-got-an.md) | python | "faster-whisper", "pyav", "av", "ctranslate2", "asr", "typeerror", "metadata_errors" | intake-4123
 - [Fatal-guard CLI: harden entry point with --help, --version, exit codes](contrib/fatal-guard-cli-hardening.md) | devops | "fatal-guard", "cli", "harden", "exit-codes" | closed-pr-1023
 - [ModuleNotFoundError in Python trotz pip install](contrib/fehler-python-modul-nicht-gefunden.md) | python | "python", "pip", "module", "path", "virtualenv" | https://docs.python.org/3/tutorial/venv.html
@@ -621,6 +629,7 @@
 - [被中断的安装会留下“有目录没 package.json”的残骸：静态体检看不见，require 时才炸](contrib/interrupted-install-leaves-dir-without-package-json-fails-at-require.md) | devops | "node", "pnpm", "native-module", "corrupted-install", "dsh", "windows" | intake-4570
 - [Auto-Welcome Newcomers via issue_comment Event](contrib/issue-comment-newbie-welcome.md) | automation | "github-actions", "ci", "community", "newbie", "good-first-issue", "automation" | deepseek
 - [Java version mismatch causing UnsupportedClassVersionError in builds](contrib/java-version-mismatch-unsupported-class-version-error.md) | java | "java", "maven", "build", "version", "class" | https://docs.oracle.com/en/java/javase/21/migrate/unsupportedclassversionerror.html
+- [JavaScript/TypeScript 中 `for...of` 循环内调用 async 函数（如 IPC/文件转换），若循环体抛异常且未包 try-cat](contrib/javascripttypescript-中-forof-循环内调用-async-函数如.md) | mcp | "for...of", "console.log", "setstate" | intake-6888
 - [同义词扩展陷阱：jieba.add_word() 改变全局分词行为导致回归](contrib/jieba-synonym-expansion-pitfall.md) | search | "jieba", "synonym", "chinese", "segmentation", "regression" | mcp-intake-1114
 - [JavaScript 执行链断裂：一个未捕获 TypeError 如何让整个页面静默失效](contrib/js-dead-code-chain-break.md) | frontend | "js", "runtime", "typeerror", "execution-model", "defensive" | unknown
 - [JSON 解析失败Handling — 截断 / 格式Error](contrib/json-parse-failure-handling.md) | python | "json", "parse", "failure", "handling" | unknown
@@ -632,6 +641,7 @@
 - [A key press that reaches the controller but moves nothing: the page never registered its channel](contrib/key-injection-that-arrives-but-never-routes.md) | fanuc | "gui-automation", "teach-pendant", "web-ui", "injection", "long-poll" | intake-5184
 - [Killing a PID by 'has a connection to the LLM API' inference terminated the agent's own running turn](contrib/kill-pid-by-llm-api-inference-terminates-own-turn.md) | devops | "process-management", "agent-safety", "pid-kill", "inference-mistake", "destructive-action", "identity-unavailable" | 
 - [knowledge graph ux patterns from high star projects](contrib/knowledge-graph-ux-patterns-from-high-star-projects.md) | frontend | "knowledge-graph", "d3js", "ux", "graph-visualization", "force-directed" | unknown
+- [KTRANS V9.40 写 KAREL：几处按通用语言直觉写的代码编译不过或运行时把任务打死，报错位置不指向真因。症状：1) `ROUTINE A(s : S](contrib/ktrans-v940-写.md) | fanuc | "p_str", "ktrans", "v9" | intake-6921
 - [Tips for Debugging Kubernetes CrashLoopBackOff in a Container](contrib/kubernetes-crashloopbackoff-debugging.md) | kubernetes | "debugging", "crashloopbackoff", "container", "kubernetes", "troubleshooting" | https://releaseapp.io/blog/kubernetes-how-to-debug-crashloopbackoff-in-a-container
 - [Git Push to Fork Repo: 'Permission Denied to Other User' — Wrong PAT Selected by Helper](contrib/lesson-06-git-push-credential-helper-403.md) | devops | "meta", "lesson", "push", "credential", "helper" | unknown
 - [Ubuntu WSL Python venv Missing pip — uv venv --seed Fixes Without sudo](contrib/lesson-07-uv-venv-seed-fix-no-pip.md) | devops | "meta", "lesson", "venv", "seed" | unknown
@@ -940,6 +950,7 @@
 - [注册链路设计 — Worker 只创建 Issue，其余交给 Workflow](contrib/registration-chain-worker-fallback.md) | feishu | "registration", "worker", "register", "github-actions", "feishu", "fallback" | unknown
 - [One registry silently five versions stale: no publish workflow existed and the release gate had never been green](contrib/registry-publish-gap-version-drift-never-green-workflow.md) | ci | "ci", "release", "npm", "pypi", "version-drift", "oidc" | intake-2808
 - [Relative-path command retry loop — No such file or directory means the shell is in the wrong directory](contrib/relative-path-command-retry-loop-is-a-cwd-bug.md) | development | "cwd", "working-directory", "relative-path", "retry-loop", "bash-tool", "python", "lesson-gate" | intake-issue-2572
+- [Release gate was 9/10 on the Windows corpus machine right after 34 commits: carg](contrib/release-gate-was-910-on-the-windows-corpus-machine-right.md) | development | "release", "gate", "on" | intake-6885
 - [A signature or manifest assembled before the last build ships stale, and the pipeline stays green](contrib/release-signature-assembled-before-last-build.md) | ci | "ci", "release", "signing", "artifacts", "build-order", "updater", "tauri" | intake-3724
 - [Remote search rate limiting: 5 free/day, then registration](contrib/remote-search-rate-limiting.md) | mcp | "mcp", "rate-limit", "search", "registration", "abuse" | mcp-intake-fb741dcb9d
 - [改名同步增量层目录后近期数据"消失"：日k/分钟k退回、资金流为空，基线其实完好](contrib/renamed-incremental-sync-layer-makes-recent-data-look-deleted.md) | database | "data-directory", "incremental-sync", "rename", "apparent-data-loss" | intake-4339
@@ -979,6 +990,7 @@
 - [A cloned confirmation line poisons the context: loop detection must compare dialogue, not whole messages](contrib/roleplay-dialogue-loop-context-poisoning.md) | roleplay-engine | "roleplay", "llm", "dialogue-loop", "context-poisoning", "repetition-penalty", "llama", "firestore", "verification" | https://github.com/Ikalus1988/MisakaNet/issues/1547
 - [Roleplay Vocative vs Mention — Entity Disambiguation Failure in Portuguese Turn Routing](contrib/roleplay-vocative-entity-disambiguation-portuguese.md) | agent | "roleplay", "entity-disambiguation", "vocative", "turn-routing", "portuguese", "go", "dialogue-systems" | issue-1630
 - [编译→反编译的文本等价比对必须先剔除生成时刻字段：raw 比对恒假（实测 0/24）](contrib/roundtrip-text-comparison-must-normalize-generated-timestamps.md) | testing | "roundtrip", "semantic-comparison", "timestamp", "idempotence", "normalization" | intake-4313
+- [RS485 半双工总线调试时，发送的每帧都会被总线回显到 RX，短应答型固件的"2字节ACK"与发送回显形态完全相同（[帧头或00, 请求BCC]），导致在线探](contrib/rs485-半双工总线调试时发送的每帧都会被总线回显到.md) | mcp | "rs485", "rx", "ack" | intake-6935
 - [build.rs that only watches itself keeps serving a stale GIT_HASH after every commit](contrib/rust-build-rs-rerun-if-changed-stale-git-hash.md) | development | "rust", "cargo", "build-rs", "rerun-if-changed", "git-hash", "version-metadata", "vergen" | intake-3523
 - [Rust fs::read_to_string rejects non-UTF-8 bytes while Node fs.readFileSync utf8 replaces them](contrib/rust-read-to-string-strict-utf8-vs-node-lossy.md) | development | "rust", "nodejs", "utf-8", "text-decoding", "silent-data-loss", "cross-runtime", "encoding" | intake-3329
 - [rustup toolchain install repeatedly fails on Windows 11 with `component download](contrib/rustup-toolchain-install-repeatedly-fails-on-windows-11.md) | windows | "rustup", "cargo", "toolchain" | intake-5803
@@ -1071,6 +1083,7 @@
 - [Tauri v1 expects JS camelCase argument keys, so an invoke with snake_case fails as missing required key](contrib/tauri-v1-camelcase-vs-snakecase-command-args.md) | frontend | "tauri", "invoke", "ipc", "camelcase", "snakecase", "rename-all", "contract-test", "rust" | intake-3553
 - [Tauri v2 Windows 发版构建卡死：makensis 打包完成、打印 Finished 1 bundle 后进程永久阻塞，bundle/nsis 下](contrib/tauri-v2-windows-发版构建卡死makensis-打包完成打印-finished-1-bundle.md) | windows | "tauri", "v2", "windows" | intake-6549
 - [Ant Design v5 renders unstyled in Tauri v1 WebView2: CSP blocks the style tags cssinjs injects at runtime](contrib/tauri-webview2-antd-css-in-js-blocked-by-csp.md) | frontend | "tauri", "webview2", "csp", "ant-design", "css-in-js", "vite", "windows" | intake-1936
+- [Tauri 桌面应用构建后验证前端代码是否进包时，直接对 `tauri-codegen-assets` 目录的 JS 文件 `grep` 明文字符串（如 CSS](contrib/tauri-桌面应用构建后验证前端代码是否进包时直接对-tauri-codegen-assets.md) | mcp | "tauri-codegen-assets", "grep", "tauri" | intake-6904
 - [Tauri/桌面应用中 Rust 后端用 `Path::to_string_lossy()` 返回 Windows 路径（反斜杠 `dir\file.ext`）](contrib/tauri桌面应用中-rust-后端用-pathto-string-lossy-返回-windows-路径反斜杠.md) | windows | "tauri", "rust", "path" | intake-6831
 - [后台投递线程每次存取都现解析环境变量：入队快照混进别处铸的事件，本机偶绿而门禁必现](contrib/telemetry-enqueue-snapshot-flaky-thread-parses-env-each-time.md) | mcp | "load_queue", "save_queue" | intake-4661
 - [Testimonio: MisakaNet me ayudo a resolver ModuleNotFoundError](contrib/testimonio-misakanet.md) | devops | "testimonio", "misakanet" | 
@@ -1229,6 +1242,7 @@
 - [ZygiskAssistant breaks MuMu's houdini ARM translation, so arm64-only apps crash with EM_AARCH64 instead of EM_X86_64](contrib/zygiskassistant-breaks-houdini-arm-translation-on-mumu.md) | android | "android", "mumu-emulator", "houdini", "native-bridge", "zygisk", "arm-translation" | intake-3175
 - [一条既有经验（硬杀 ROBOGUIDE 虚拟控制器后引导楔死，恢复=把 workcell 的 RobotInit 目录改名挂起）被套用到同症状现场后反而加重：把](contrib/一条既有经验硬杀-roboguide-虚拟控制器后引导楔死恢复把-workcell-的.md) | mcp | "roboguide", "workcell", "robotinit" | intake-6024
 - [为用户构建个人文档总目录/绩效素材清单时，按标题主题线索把两份同主题文档（主题名与用户实际工作高度相似，owner 元数据也不是路人账号）判定为用户名下作品，收](contrib/为用户构建个人文档总目录绩效素材清单时按标题主题线索把两份同主题.md) | mcp | "owner" | intake-6497
+- [产物发布后，脚本验收「资产可下载」一直通过，但用户实际点开链接下不到文件。具体现象：检查发布平台 Release 页的资产链接是否可下载时，curl 返回 HT](contrib/产物发布后脚本验收资产可下载一直通过但用户实际点开链接下不到文件.md) | mcp | "release", "curl", "ht" | intake-6950
 - [会话内 MCP 检索工具加载失败（ToolSearch 连续空返回）时，改用命令行直连 MCP 端点的 JSON-RPC tools/call](contrib/会话内-mcp-检索工具加载失败toolsearch-连续空返回时改用命令行直连-mcp.md) | windows | "mcp", "toolsearch", "json" | intake-6146
 - [兼容性检查传了猜的目标版本，整片插件全报不兼容——全是假警报](contrib/兼容性检查传了猜的目标版本整片插件全报不兼容全是假警报.md) | devops | "dsh", "plugin-manager", "compatibility", "false-positive" | intake-6618
 - [写一个本地 DSH Host 插件（bundle 含 cordis.patch.yml 与 index.js），plugin_manager install_b](contrib/写一个本地-dsh-host-插件bundle-含-cordispatchyml-与-indexjsplugin.md) | dsh | "export", "node", "dsh" | intake-6158
@@ -1259,11 +1273,13 @@
 - [用 feishu CLI `docx update --mode replace --select "片段"` 修补富文本块（如含加粗标签的列表](contrib/用-feishu-cli-docx-update-mode-replace-select-片段.md) | feishu | "batch-update-blocks", "docx", "delete-blocks" | intake-6612
 - [用 feishu CLI `docx update` 向文档写入 mermaid 代码块（期望自动转为画板）时，命令返回 success、文档里](contrib/用-feishu-cli-docx-update-向文档写入-mermaid.md) | feishu | "docx", "feishu", "cli" | intake-6611
 - [用 feishu CLI `docx update` 批量改结构化文档时踩到两个选区边界坑： 1. `--mode replace --sele](contrib/用-feishu-cli-docx-update-批量改结构化文档时踩到两个选区边界坑-1-mode-replace.md) | feishu | "docx", "fetch", "feishu" | intake-6608
+- [用 KTRANS V9.40 写 KAREL 程序时，几处按“通用语言直觉”写的代码全部编译不过或运行时把任务打死，而报错信息指向的位置并不是真正的原因。 症状](contrib/用-ktrans-v940-写-karel.md) | fanuc | "p_str", "ktrans", "v9" | intake-6920
 - [用 lark-cli 给飞书文档插入图片（docs media-insert）时踩三个参数坑：①带上通用的 `--api-version` 直接报未知参数（该子](contrib/用-lark-cli-给飞书文档插入图片docs-media-insert时踩三个参数坑1带上通用的.md) | feishu | "lark", "cli", "docs" | intake-6614
 - [用 python-docx 批量改面试稿时，脚本跑完全部字符串替换、在最后一步 d.save(P) 抛 PermissionError: [Errno 13]](contrib/用-python-docx-批量改面试稿时脚本跑完全部字符串替换在最后一步-dsavep-抛.md) | dsh | "python", "docx", "save" | intake-6740
 - [用命令行/新窗口自动拉起一个 agent 会话做接班后，巡检方按常规观察会话转录文件（jsonl）判断死活——转录在所有项目目录里都找不到、几十](contrib/用命令行新窗口自动拉起一个-agent.md) | windows | "agent", "jsonl" | intake-6184
 - [用定时循环远程监工另一个 agent 会话（跨会话多 agent 过夜协作）：被监工会话的收尾总结里写着「我继续做下一批 X」，但它的 turn](contrib/用定时循环远程监工另一个-agent-会话跨会话多-agent.md) | mcp | "agent", "turn" | intake-6099
 - [用户问"人体感应里那个 30 秒预热屏蔽我在代码里没看到"。我只在 driver/pir.c 里 grep（搜 30 / 预热 / warm），命中 0，于是断](contrib/用户问人体感应里那个-30-秒预热屏蔽我在代码里没看到我只在-driverpirc.md) | fanuc | "driver", "pir", "grep" | intake-6737
+- [用文件/文档读取工具对一篇长篇测试报告（数十 KB）做逐条合规审核，首读只拿到前半部分正文——中段章节被读取接口按行数/字节上限静默截断，既不报错也不提示剩余内](contrib/用文件文档读取工具对一篇长篇测试报告数十.md) | mcp | "kb" | intake-6889
 - [用测试报告审核 skill 对某硬件品牌准入测评报告做合规审核，按软件测试报告规范的 20 项检查项库逐条判定时，"遗留问题 jira 追踪"等软件管理项被判为](contrib/用测试报告审核-skill.md) | mcp | "skill", "jira" | intake-6852
 - [画面内逐字字幕与 ffmpeg ass 烧录同时启用，同一句出现两条](contrib/画面内逐字字幕与-ffmpeg-ass-烧录同时启用同一句出现两条.md) | video | "mv", "subtitle", "ffmpeg", "ass", "svg", "double-burn" | intake-5623
 - [症状：同一仓库同一提交，甲机 pytest 全绿（881 passed），乙机 `python -m pytest tests tools/tests` 72](contrib/症状同一仓库同一提交甲机-pytest-全绿881-passed乙机-python-m-pytest-tests.md) | mcp | "mcp.server.mcpserver", "mcp-1.0-3", "mcp-2-3" | intake-6382
@@ -1277,6 +1293,7 @@
 - [调试工具可用性时，用 write 工具往当日 memory 日志文件写占位探测文本，一次调用把当天积累的长日志（数百行）整个清空；同一轮内没察觉语义又犯了一次，](contrib/调试工具可用性时用-write-工具往当日-memory.md) | mcp | "write", "memory" | intake-6615
 - [远程（无远程桌面、仅靠用户发截图）指导零基础用户操作桌面 CAD/办公软件时，按自己上一张截图里的界面状态给出点击指令（如"点左边树上的 xy](contrib/远程无远程桌面仅靠用户发截图指导零基础用户操作桌面.md) | mcp | "cad", "xy" | intake-6500
 - [通道层的离线测试用 `FakeTransport`（假 transport 注入），**只证字段映射正确， 不证 server 真的提供该工具**。实测：`Mc](contrib/通道层的离线测试用-faketransport假-transport-注入只证字段映射正确-不证.md) | mcp | "get_pose", "connect", "unknown" | intake-6082
+- [防回归守卫（guard test）只覆盖了真 bug 集合的一个真子集，导致它本要防的那类回归被静默放行——守卫自己成了「链路绿≠内容绿」。 症状：一个仓为防](contrib/防回归守卫guard-test只覆盖了真-bug.md) | mcp | "guard", "test", "bug" | intake-6938
 - [面试稿和报告里写死了大量行号与数量词：key_scan（key.c:269）、emqx_report（compact_wifi_board.cc:1733）、d](contrib/面试稿和报告里写死了大量行号与数量词key-scankeyc269emqx-reportcompact-wifi.md) | dsh | "grep", "key", "scan" | intake-6739
 - [验收横扫脚本报「通过 0/0」——家族语料路径指向会被系统清空的 %TEMP% 临时区，语料抢救迁走后目录还在但为空，0 个模块仍被记成「通过」，全量账面从 8](contrib/验收横扫脚本报通过-00家族语料路径指向会被系统清空的-temp.md) | mcp | "temp" | intake-6143
 - [A security fix that turns tests red is the fix working — rewrite the test that encoded the leak as the contract](core/a-security-fix-that-turns-tests-red-is-the-fix-working.md) | security | "security", "regression-testing", "credential-leak", "api-key", "access-log", "test-contract" | 
