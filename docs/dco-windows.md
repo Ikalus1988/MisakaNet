@@ -10,6 +10,32 @@ If your PR shows a failed DCO check, it is usually because you didn't commit wit
 
 ---
 
+## 🕒 "Required DCO context missing" — is that the same as a DCO failure?
+
+No. `dco-context-watch.yml` opens a tracking issue titled **"Required DCO context missing on a pull
+request"** when an open PR's head commit carries no `DCO / Signed-off-by` check run. That does **not**
+always mean your commits are unsigned.
+
+The DCO verdict is the **job name** of the `dco` job in `pr-checks.yml`, so it only appears once that
+`pull_request` workflow has actually run. GitHub can **hold** that workflow instead of running it:
+
+* **First-time contributor** — a maintainer has to approve the run first; until then it sits at
+  `conclusion: action_required`, publishes **no** check run, and the head looks empty.
+* **Environment / deployment protection** — the job waits as `status: waiting` / `pending`.
+* **Queued behind such an approval** — `status: requested`.
+
+A **held** run is not a missing DCO context: the check is on its way, it is only waiting to be
+allowed to run. Since issue **#6871** the watcher reads the `pr-checks.yml` run's own state and lists
+held PRs separately ("held, not missing"), so they are **not** reported as missing. The only
+remaining false alarm is a branch pushed with `GITHUB_TOKEN` rather than a PAT: GitHub creates **no
+workflow run at all**, so nothing is held and nothing is produced — re-push with a PAT.
+
+**What to do:** if your DCO check is missing but your PR is held, ask a maintainer to approve the
+pending run (same-repo branches only — fork PRs stay held on purpose). If the check ran and is red,
+that is a real sign-off failure — use the fix commands below.
+
+---
+
 ## 🚀 Copy-Paste Fix Commands for Windows
 
 To fix existing commits that failed the DCO check, open your terminal (Git Bash, Command Prompt, or PowerShell) in your repository directory and run the following commands:
