@@ -1,5 +1,5 @@
 {
   ".": "3.36.5",
-  "packages/misakanet-setup": "0.10.4",
+  "packages/misakanet-setup": "0.11.0",
   "packages/fatal-guard": "0.3.5"
 }

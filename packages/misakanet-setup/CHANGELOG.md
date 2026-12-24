@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/Ikalus1988/MisakaNet/compare/misakanet-setup-v0.10.4...misakanet-setup-v0.11.0) (2026-12-24)
+
+
+### Features
+
+* **setup:** cover VS Code, Windsurf, Cline, Continue, Zed across installer, docs and registration ([701d9dc](https://github.com/Ikalus1988/MisakaNet/commit/701d9dc6ef0f5167e5b3ac89d31453ae151ba2b4))
+
 ## [0.10.4](https://github.com/Ikalus1988/MisakaNet/compare/misakanet-setup-v0.10.3...misakanet-setup-v0.10.4) (2026-12-22)
 
 
