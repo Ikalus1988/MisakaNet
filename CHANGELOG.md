@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.36.4](https://github.com/Ikalus1988/MisakaNet/compare/v3.36.3...v3.36.4) (2026-12-24)
+
+
+### CI/CD
+
+* **digests:** label d1-cost/seo-watch issues automation-digest ([#5689](https://github.com/Ikalus1988/MisakaNet/issues/5689)) ([9b3d2ab](https://github.com/Ikalus1988/MisakaNet/commit/9b3d2ab599cb4236eb06d9714dd257e7796dc602))
+
 ## [3.36.3](https://github.com/Ikalus1988/MisakaNet/compare/v3.36.2...v3.36.3) (2026-12-24)
 
 
