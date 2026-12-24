@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.36.5](https://github.com/Ikalus1988/MisakaNet/compare/v3.36.4...v3.36.5) (2026-12-24)
+
+
+### Bug Fixes
+
+* **extract-tasks:** stop 40-char task_id truncation false collisions ([#6947](https://github.com/Ikalus1988/MisakaNet/issues/6947)) ([7030c96](https://github.com/Ikalus1988/MisakaNet/commit/7030c96d053ce0253b70761664aa2067c9f550e7))
+
 ## [3.36.4](https://github.com/Ikalus1988/MisakaNet/compare/v3.36.3...v3.36.4) (2026-12-24)
 
 
