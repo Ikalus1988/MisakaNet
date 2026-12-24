@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.36.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.36.0...v3.36.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **sec:** 4 advisory fixes — adopt $GITHUB_ENV RCE, intake secret leak, homepage XSS, generated-page injection ([d00d02b](https://github.com/Ikalus1988/MisakaNet/commit/d00d02b1c38a314d1b4323153c8d193a5568b67f))
+
 ## [3.36.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.35.0...v3.36.0) (2026-12-23)
 
 
