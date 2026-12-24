@@ -7,6 +7,18 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.36.3](https://github.com/Ikalus1988/MisakaNet/compare/v3.36.2...v3.36.3) (2026-12-24)
+
+
+### Bug Fixes
+
+* **gate:** stop reading a string/call assignment and a status line as commands ([#5860](https://github.com/Ikalus1988/MisakaNet/issues/5860)) ([40d0730](https://github.com/Ikalus1988/MisakaNet/commit/40d07302fcf7ad018f80f292ba9d11b6e6856436))
+
+
+### Documentation
+
+* **site:** add a collection-boundary page with a self-check ([#3964](https://github.com/Ikalus1988/MisakaNet/issues/3964)) ([87d3d31](https://github.com/Ikalus1988/MisakaNet/commit/87d3d315deaa9bc52eb1737d917a88ebb460ec80))
+
 ## [3.36.2](https://github.com/Ikalus1988/MisakaNet/compare/v3.36.1...v3.36.2) (2026-12-24)
 
 
