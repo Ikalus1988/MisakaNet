@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.36.2](https://github.com/Ikalus1988/MisakaNet/compare/v3.36.1...v3.36.2) (2026-12-24)
+
+
+### Tests
+
+* **setup:** make setup suite genuinely offline with a network-blocking stub ([#6932](https://github.com/Ikalus1988/MisakaNet/issues/6932)) ([e1ccf62](https://github.com/Ikalus1988/MisakaNet/commit/e1ccf625e78aa1852861b77f7fb0a7fed09fc463)), refs [#2732](https://github.com/Ikalus1988/MisakaNet/issues/2732)
+
 ## [3.36.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.36.0...v3.36.1) (2026-12-24)
 
 
