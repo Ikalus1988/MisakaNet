@@ -666,9 +666,12 @@ def install_mcp_only(home: Path, dry: bool, rep: Report, agent: str) -> None:
     if spec.get("print_only"):
         # Print-only targets have no config file this installer is willing to write: the install is
         # the exact snippet plus its location, reported as a manual step. Writing a guessed path is
-        # the "looks installed, registers nothing" false green this installer exists to avoid.
-        rep.needs_manual(f"{spec['label']}: 安装器只打印配置、不写文件（改用精确粘贴片段）——{spec['manual']}")
-        rep.skip(f"{spec['label']}: 没有规则块与钩子（{spec['rules']}）→ {spec['rule_hint']}")
+        # the "looks installed, registers nothing" false green this installer exists to avoid. The
+        # rules hint rides along in the same manual line (not a separate skip — a client listed under
+        # 「跳过」 beside 「需要你手动一步」 reads as two opposite answers; P2, found on the journey).
+        rep.needs_manual(
+            f"{spec['label']}: 安装器只打印配置、不写文件（改用精确粘贴片段）——{spec['manual']}"
+            f"（规则提示：{spec['rule_hint']}）")
         return
     cfg = _mcp_only_config(home, agent)
     data: dict = {}

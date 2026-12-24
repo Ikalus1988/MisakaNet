@@ -672,6 +672,26 @@ for (const shape of PRINT_ONLY_SHAPES) {
   });
 }
 
+// P1 regression (found on the new-user journey): `--list-writes` runs every path through the token
+// redactor, whose `mcp_[A-Za-z0-9_-]{8,}` also matched the `mcp_settings` inside Cline's real file
+// name — so the preview printed `cline_<REDACTED>.json`, a path the user could not act on. The
+// redaction threshold is now `{20,}` (the same shape real tokens are validated against), which
+// redacts tokens but leaves the filename intact.
+test('--list-writes keeps the Cline settings filename (token redaction must not eat cline_mcp_settings.json)', () => {
+  const home = mkdtempSync(join(tmpdir(), 'mn-listwrites-cline-'));
+  try {
+    BARE_HOMES.cline(home);
+    const out = run(home, '--list-writes');
+    assert.equal(out.status, 0, out.stdout + out.stderr);
+    assert.match(out.stdout, /cline_mcp_settings\.json/,
+      'the Cline config path must survive redaction in --list-writes:\n' + out.stdout);
+    assert.doesNotMatch(out.stdout, /cline_<REDACTED>/,
+      'the mcp_ token redaction must not redact the Cline config filename:\n' + out.stdout);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
 function makeCursorHome() {
   const home = mkdtempSync(join(tmpdir(), 'mn-cursor-'));
   mkdirSync(join(home, '.cursor'), { recursive: true });
