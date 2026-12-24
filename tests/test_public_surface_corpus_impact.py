@@ -134,7 +134,8 @@ def test_the_string_assignment_shape_stays_small(corpus):
     changed, lost = _impact(corpus, BASELINE + (lesson_gate._STRING_ASSIGNMENT,))
     assert changed <= 10, (
         f"the string-assignment shape changes {changed} lesson(s) and stops checking {sorted(lost)}")
-    assert lost <= {"cache", "model_provider", "output", "rename_all"}, sorted(lost)
+    # `p_str` is a KAREL module-level string variable (`p_str = "..."`), not a program name.
+    assert lost <= {"cache", "model_provider", "output", "p_str", "rename_all"}, sorted(lost)
 
 
 def test_the_function_call_assignment_shape_stays_small(corpus):

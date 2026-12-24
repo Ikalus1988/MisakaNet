@@ -134,7 +134,11 @@ def lesson_to_task(path: Path) -> dict | None:
     domain = (fm or {}).get("domain", "general")
     tags = extract_domain_tags(path, fm)
 
-    task_id = f"lesson-{path.stem.replace('_', '-')[:40]}"
+    # The stem is the only thing that distinguishes a task. Truncating it to 40 characters
+    # invented collisions between unrelated lessons whose names share a prefix (e.g. two
+    # lessons/contrib files ending in different intake ids). Keep the full stem: genuine
+    # same-stem collisions (lessons/en/foo.md vs lessons/contrib/foo.md) still surface below.
+    task_id = f"lesson-{path.stem.replace('_', '-')}"
 
     # Detect test command
     test_cmd = detect_test_cmd(path, body) or ""
