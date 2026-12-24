@@ -567,10 +567,15 @@ const BARE_HOMES = {
     mkdirSync(join(home, '.kiro', 'settings'), { recursive: true });
     writeFileSync(join(home, '.kiro', 'settings', 'mcp.json'), '{}\n');
   },
+  cline: (home) => {
+    mkdirSync(join(home, '.cline', 'data', 'settings'), { recursive: true });
+    writeFileSync(join(home, '.cline', 'data', 'settings', 'cline_mcp_settings.json'), '{}\n');
+  },
 };
 
 /**
- * The five clients whose whole install is one MCP entry in one JSON file.
+ * The writable clients whose whole install is one MCP entry in one JSON file (the print-only targets
+ * are asserted separately below: they write nothing).
  *
  * Every `container` and `urlField` here comes from that vendor's own documentation, and they differ
  * on purpose: Gemini CLI's remote field is `httpUrl` (its `url` means SSE), OpenCode nests under
@@ -584,6 +589,9 @@ const MCP_ONLY_SHAPES = [
   { agent: 'copilot', label: 'Copilot CLI', rel: '.copilot/mcp-config.json', container: 'mcpServers', urlField: 'url', type: 'http' },
   { agent: 'opencode', label: 'OpenCode', rel: '.config/opencode/opencode.json', container: 'mcp', urlField: 'url', type: 'remote' },
   { agent: 'kiro', label: 'Kiro', rel: '.kiro/settings/mcp.json', container: 'mcpServers', urlField: 'url' },
+  // Cline CLI's own settings file (docs.cline.bot/mcp/configuring-mcp-servers): remote entry is
+  // `{ "type": "streamableHttp", "url", "headers" }`, container `mcpServers`.
+  { agent: 'cline', label: 'Cline', rel: '.cline/data/settings/cline_mcp_settings.json', container: 'mcpServers', urlField: 'url', type: 'streamableHttp' },
 ];
 
 for (const shape of MCP_ONLY_SHAPES) {
@@ -616,6 +624,48 @@ for (const shape of MCP_ONLY_SHAPES) {
       assert.match(second.stdout, /无改动/, second.stdout);
       assert.equal(readFileSync(join(home, shape.rel), 'utf8'), afterFirst,
         'a second run must not rewrite the file — byte drift is invisible to every other check');
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+}
+
+/**
+ * The print-only clients: their install is a precise snippet, never a file write (VS Code's format
+ * is mid-migration, Windsurf's path is build/platform-specific behind a discovery switch, Continue's
+ * config is YAML, Zed's is JSONC at a platform-specific path). Each `need` the exact snippet; each
+ * must leave every client file untouched. Same contract the Cindy target is held to.
+ */
+const PRINT_ONLY_SHAPES = [
+  { agent: 'vscode', label: 'VS Code (Copilot)', dir: '.vscode', marker: /"servers"/ },
+  { agent: 'windsurf', label: 'Windsurf', dir: '.codeium', marker: /serverUrl/ },
+  { agent: 'continue', label: 'Continue', dir: '.continue', marker: /streamable-http/ },
+  { agent: 'zed', label: 'Zed', dir: '.config/zed', marker: /context_servers/ },
+];
+
+for (const shape of PRINT_ONLY_SHAPES) {
+  test(`${shape.agent}: print-only — writes no client config, prints the exact snippet`, () => {
+    const home = mkdtempSync(join(tmpdir(), `mn-print-${shape.agent}-`));
+    try {
+      mkdirSync(join(home, shape.dir), { recursive: true });
+      const install = runOffline(home, '--only', shape.agent);
+      assert.equal(install.status, 0, install.stdout + install.stderr);
+
+      // Nothing outside the installer's own state directory may be written.
+      const written = Object.keys(snapshot(home)).filter((p) => !p.includes('.misakanet-agent'));
+      assert.deepEqual(written, [],
+        `${shape.agent} is print-only, so it must not write a client file: ${written.join(', ')}`);
+
+      // The snippet and its host are printed, and the run says it wrote nothing.
+      assert.ok(install.stdout.includes(`${shape.label}：安装器只打印配置`),
+        `the manual step must name ${shape.label} and that it writes nothing:\n${install.stdout}`);
+      assert.match(install.stdout, shape.marker, `the printed snippet must show ${shape.marker}`);
+
+      // --verify cannot read a file it never wrote, so it says 「查不了」 and exits 2 (a machine it
+      // could not read), not 0 (ready) and not 1 (a failed install).
+      const verify = run(home, '--only', shape.agent, '--verify');
+      assert.equal(verify.status, 2, verify.stdout + verify.stderr);
+      assert.match(verify.stdout, /查不了/, verify.stdout);
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
