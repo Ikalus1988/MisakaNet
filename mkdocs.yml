@@ -117,6 +117,7 @@ nav:
       - Evidence Levels: trust-semantics.md
       - Quality Scoring: quality-score.md
       - Glossary: glossary.md
+      - Collection Boundary: collection-boundary.md
   - Integrations:
       - Overview: integrations/README.md
       - Claude Code: integrations/claude-code.md
