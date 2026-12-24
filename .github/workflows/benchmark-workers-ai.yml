@@ -115,7 +115,7 @@ jobs:
           # `-compare` files are excluded — they are small (28 KB), and
           # `lessons/contrib/rag-injection-benchmark-small-models-gain-large-distracted.md` cites that
           # output path.
-          KEEP=4
+          KEEP=2
           ls -1 docs/benchmarks/benchmark-2*.json 2>/dev/null \
             | grep -v -- '-compare\.json$' \
             | sort -r \
