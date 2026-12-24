@@ -1,16 +1,22 @@
 # @misaka-net/misakanet-setup
 
 One command to teach your **Claude Code**, **Codex**, **Hermes**, **OpenClaw**, **codewhale**,
-**Cursor**, **Gemini CLI**, **Copilot CLI**, **OpenCode**, **Kiro**, **MiniMax Code**,
-**DeepSeek Harness** or **Cindy** to check MisakaNet's failure lessons before repeating a mistake —
-and to write up the reusable lessons this session produced, at a checkpoint.
+**Cursor**, **Gemini CLI**, **Copilot CLI**, **OpenCode**, **Kiro**, **VS Code (Copilot)**,
+**Windsurf**, **Cline**, **Continue**, **Zed**, **MiniMax Code**, **DeepSeek Harness** or **Cindy**
+to check MisakaNet's failure lessons before repeating a mistake — and to write up the reusable
+lessons this session produced, at a checkpoint.
 
 For **DeepSeek Harness (dsh)** that command writes the **rules half only** (`$DSH_HOME/AGENTS.md`)
 and prints the one command its tools need (`dsh plugin --profile web add misakanet`). For **Cindy**
 it writes nothing at all: the tools come from the plugin the app installs itself, so the command
-prints that step and `--verify` answers 查不了 (exit code 2 — "could not verify", not "broken");
-everything else in this README applies to all thirteen exactly as written. The split, and why dsh is the one
-target shaped that way, is in [dsh: the rules half, written](#dsh-the-rules-half-written--the-plugin-half-printed).
+prints that step and `--verify` answers 查不了 (exit code 2 — "could not verify", not "broken").
+**VS Code (Copilot)**, **Windsurf**, **Continue** and **Zed** are *print-only* for the same reason
+in reverse: their config cannot be written safely (a format mid-migration, two build- and
+platform-specific paths behind a discovery switch, a YAML list, a JSONC shared settings file), so
+the command prints the exact snippet and its location, writes nothing, and `--verify` answers
+查不了 there too. Everything else in this README applies to all eighteen exactly as written. The
+split, and why dsh is the one target shaped that way, is in
+[dsh: the rules half, written](#dsh-the-rules-half-written--the-plugin-half-printed).
 
 **What it writes:** an MCP endpoint into each agent config, rules blocks for the clients that take
 one, and a local hook for Claude Code. **What leaves this machine:** at most one anonymous request
@@ -36,7 +42,7 @@ Then confirm it works — the restart is not universal:
 
 | # | Goal | Mechanism |
 |---|---|---|
-| 1 | the agent **can** call it | MCP server `https://misakanet.org/mcp` (streamable HTTP) in `~/.claude.json`, `~/.codex/config.toml` and `~/.openclaw/openclaw.json` (`mcp.servers.misakanet`), with the Bearer token when registration succeeds — reads need no token (anonymous reads are unmetered since 2026-09-18); the token is what opens the **write** path. Every entry also carries the self-declared context hints `X-MisakaNet-Client` / `-Agent` / `-Os` / `-Version`, which the endpoint records on the read's analytics row and never treats as identity (`codewhale` is the one exception: its server entry has no custom-header field). Hermes is the same thing in its own files: `mcp_servers.misakanet` in `~/.hermes/config.yaml` plus the token in `~/.hermes/.env` under `MCP_MISAKANET_API_KEY`. Six clients take the same idea in one file each, and **each file uses its own key path and URL field** — they are not interchangeable, and a copied entry with the wrong key fails silently (no error, the server simply never appears):
+| 1 | the agent **can** call it | MCP server `https://misakanet.org/mcp` (streamable HTTP) in `~/.claude.json`, `~/.codex/config.toml` and `~/.openclaw/openclaw.json` (`mcp.servers.misakanet`), with the Bearer token when registration succeeds — reads need no token (anonymous reads are unmetered since 2026-09-18); the token is what opens the **write** path. Every entry also carries the self-declared context hints `X-MisakaNet-Client` / `-Agent` / `-Os` / `-Version`, which the endpoint records on the read's analytics row and never treats as identity (`codewhale` is the one exception: its server entry has no custom-header field). Hermes is the same thing in its own files: `mcp_servers.misakanet` in `~/.hermes/config.yaml` plus the token in `~/.hermes/.env` under `MCP_MISAKANET_API_KEY`. Seven clients take the same idea in one file each, and **each file uses its own key path and URL field** — they are not interchangeable, and a copied entry with the wrong key fails silently (no error, the server simply never appears):
 
 | client | file | container | URL field |
 |---|---|---|---|
@@ -45,6 +51,7 @@ Then confirm it works — the restart is not universal:
 | Copilot CLI | `~/.copilot/mcp-config.json` | `mcpServers` | `url`, with `type: "http"` |
 | OpenCode | `~/.config/opencode/opencode.json` | **`mcp`** | `url`, with `type: "remote"` |
 | Kiro | `~/.kiro/settings/mcp.json` | `mcpServers` | `url` |
+| Cline | `~/.cline/data/settings/cline_mcp_settings.json` | `mcpServers` | `url`, with `type: "streamableHttp"` (the CLI's file; the VS Code extension keeps its own copy) |
 | MiniMax Code | `~/.minimax/plugins/misakanet/.claude-plugin/plugin.json` | `mcpServers` | `url`, with `type: "http"` (a **plugin manifest**, not a user config file) |
 
 There is one difference in kind in that last row: mcode ignores `~/.minimax/config.yaml`'s
@@ -53,8 +60,17 @@ look installed and register nothing. Its manifest also comes with the rules bloc
 `~/.minimax/AGENTS.md`; the measured shape, the `mcode plugin list` check and the proxy caveat
 (`NODE_USE_ENV_PROXY=1`) are in `docs/integrations/mcode.md`.
 
+**Four more clients are print-only**, and that is the install: VS Code (Copilot)'s MCP config is
+mid-migration (the portable `~/.copilot/mcp-config.json` is the `copilot` target's file; the editor
+`servers` format is deprecated), Windsurf's file has two homes behind a discovery switch and moves
+with the build and platform, Continue's `mcpServers` is a **YAML list** this installer will not
+rewrite, and Zed's `settings.json` is **JSONC** in a shared, platform-specific file. Writing a
+guessed path for any of them is the false green this installer exists to avoid — "looks installed,
+registers nothing" — so each prints the exact snippet and its location instead, and `--verify`
+says 查不了 rather than guessing either way.
+
 All of them are config files written file-to-file — no subprocess is spawned, so **no token ever appears in a command line**. For Claude Code only, the five **read-only** tools are also added to `permissions.allow` — "can call it" otherwise still means a permission prompt on the very first search, so `0.5.3` pre-allows them (`--verify` reports it, `--report` prints `permissions:`); `write_lesson` is deliberately **not** pre-allowed, because a tool that writes should ask |
-| 2 | the agent **knows when** | rules block appended to `~/.claude/CLAUDE.md` / `~/.codex/AGENTS.md` / `~/.hermes/SOUL.md` / `~/.openclaw/workspace/AGENTS.md` / `~/.minimax/AGENTS.md` (mcode's global scope) / `$DSH_HOME/AGENTS.md` (dsh, default `~/.dsh`). **The five JSON-config clients are the exception: they get none**, because their rules are project-scoped (`.cursor/rules/*.mdc`, `GEMINI.md`, `.github/copilot-instructions.md`, `AGENTS.md`, `.kiro/steering/*.md`) and the installer cannot know where your projects live — the install output says so, with the project-side action for each client, instead of implying behaviour changed (issue, retry, risky-operation triggers; desensitisation rules). Wording is **imperative first** ("必须先调 misakanet_search") rather than descriptive, because a field test showed a weaker model reads a descriptive block as background and never calls the tool |
+| 2 | the agent **knows when** | rules block appended to `~/.claude/CLAUDE.md` / `~/.codex/AGENTS.md` / `~/.hermes/SOUL.md` / `~/.openclaw/workspace/AGENTS.md` / `~/.minimax/AGENTS.md` (mcode's global scope) / `$DSH_HOME/AGENTS.md` (dsh, default `~/.dsh`). **The MCP-only clients are the exception: they get none**, because their rules are project-scoped (`.cursor/rules/*.mdc`, `GEMINI.md`, `.github/copilot-instructions.md`, `AGENTS.md`, `.kiro/steering/*.md`, `.clinerules`, `.windsurf/rules/*.md`, `.continue/rules/*.md`, `.rules`) and the installer cannot know where your projects live — the install output says so, with the project-side action for each client, instead of implying behaviour changed (issue, retry, risky-operation triggers; desensitisation rules). Wording is **imperative first** ("必须先调 misakanet_search") rather than descriptive, because a field test showed a weaker model reads a descriptive block as background and never calls the tool |
 | 4 | *(opt-in)* you **hear** it | `--voice` adds a `PostToolUse` hook that plays the cue the server asked for (`lesson-found` / `failure-warning` / `connect-success` / `pair-success`). Off by default; mute with `MISAKANET_VOICE=0`; see `docs/integrations/mcp-voice-hooks.md` |
 | 3 | the checkpoint **fires** | a hook that counts user turns: turn 1 announces the install to the user, turn 20 (and every 10 after) injects the "write up the reusable lessons and submit them" reminder — the agent does that writing and that submitting, by hand, and the hook itself sends nothing by default; a failed tool call injects a "search before you retry" reminder built from the error text, and only with `MISAKANET_HOOK_FETCH=1` (off by default) does the hook itself send that error text as a search query. Claude Code only today — Codex's user-level hook shape is unconfirmed and OpenClaw's events are unverified, so those two work from the rules block, and `--verify` says so per target instead of implying otherwise |
 

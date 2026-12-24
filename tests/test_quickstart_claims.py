@@ -56,6 +56,13 @@ DISPLAY = {
     "copilot": "Copilot CLI",
     "opencode": "OpenCode",
     "kiro": "Kiro",
+    # feat/installer-more-clients: the five clients added with the npm installer's five-target
+    # update (Cline auto-writes; VS Code, Windsurf, Continue, Zed are print-only).
+    "vscode": "VS Code (Copilot)",
+    "windsurf": "Windsurf",
+    "cline": "Cline",
+    "continue": "Continue",
+    "zed": "Zed",
     # Issue #3777: MiniMax Code's MCP entry is a plugin manifest, but it is still one of the
     # assistants the installer wires — so the intro has to name it like the rest.
     "mcode": "MiniMax Code",

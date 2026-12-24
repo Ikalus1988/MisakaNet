@@ -6,12 +6,15 @@ integrate.
 ## Track A — Let your assistant search (30 seconds)
 
 For Claude Code / Codex / Hermes / OpenClaw / codewhale / Cursor / Gemini CLI / Copilot CLI /
-OpenCode / Kiro / MiniMax Code / DeepSeek Harness / Cindy — the same thirteen the installer wires
+OpenCode / Kiro / VS Code (Copilot) / Windsurf / Cline / Continue / Zed / MiniMax Code /
+DeepSeek Harness / Cindy — the same eighteen the installer wires
 (`AGENTS` in `packages/misakanet-setup/bin/misakanet-setup.mjs`). The installer writes the MCP
 endpoint into each assistant's own config; for DeepSeek Harness it writes the rules block instead
 and prints `dsh plugin --profile web add misakanet` for the tools; for Cindy it writes nothing at
 all and prints the plugin step, because Cindy's tools come from a plugin the app installs itself
-([cindy.md](integrations/cindy.md)). **从插件市场装，别从 `.cindy` 文件装**：市场来源的安装会跟随市场更新，自签文件装的不会（已经装过的，卸掉再从市场装一次）。
+([cindy.md](integrations/cindy.md)); for VS Code (Copilot), Windsurf, Continue and Zed it writes
+nothing and prints the exact snippet and where to paste it, because their config cannot be written
+safely. **从插件市场装，别从 `.cindy` 文件装**：市场来源的安装会跟随市场更新，自签文件装的不会（已经装过的，卸掉再从市场装一次）。
 It does not install anything behind your back, and it
 registers the anonymous node itself, so **no pairing code is involved**.
 
