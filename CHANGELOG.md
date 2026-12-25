@@ -7,6 +7,18 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.39.5](https://github.com/Ikalus1988/MisakaNet/compare/v3.39.4...v3.39.5) (2026-12-25)
+
+
+### Bug Fixes
+
+* **plugin:** correct two diagnostic misreports in main.js ([#6958](https://github.com/Ikalus1988/MisakaNet/issues/6958)) ([8e6e61e](https://github.com/Ikalus1988/MisakaNet/commit/8e6e61e169c59d9564ca04a01df9f3f8e3eb1209))
+
+
+### Documentation
+
+* **integrations:** add Codex CLI and Hermes setup pages ([#6972](https://github.com/Ikalus1988/MisakaNet/issues/6972)) ([#7000](https://github.com/Ikalus1988/MisakaNet/issues/7000)) ([af86225](https://github.com/Ikalus1988/MisakaNet/commit/af862257937782527dc5658cd0f622887d7c2444))
+
 ## [3.39.4](https://github.com/Ikalus1988/MisakaNet/compare/v3.39.3...v3.39.4) (2026-12-25)
 
 
