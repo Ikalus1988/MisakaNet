@@ -1,15 +1,30 @@
 {
-  "generated_at": "2026-12-25T01:28:02.911049+00:00",
+  "generated_at": "2026-12-25T10:49:01.112894+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "feat(lessons): intake batch 2026-12-24",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6955",
-      "timestamp": "2026-12-24T14:07:03Z",
+      "title": "fix(plugin): correct two diagnostic misreports (hook-never-called masking, empty-lesson id hint)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6958",
+      "timestamp": "2026-12-25T08:27:30Z",
       "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "fix(ci): close EXPECT_VERSION env injection and drop unused intake outputs",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6988",
+      "timestamp": "2026-12-25T07:50:29Z",
+      "source": "github"
+    },
+    {
+      "type": "lesson",
+      "title": "需要向某 Windows 应用内嵌 IE 控件（Internet Explorer_Server）的某个 frameset 子帧写入自定义界面。",
+      "url": "lessons/contrib/需要向某-windows-应用内嵌-ie-控件internet-explorer-server的某个-frameset.md",
+      "timestamp": "2026-12-25",
+      "domain": "windows",
+      "source": "lessons"
     },
     {
       "type": "lesson",
@@ -41,14 +56,6 @@
       "url": "lessons/contrib/a-release-gate-that-was-green-on-the-linux-dev-machine.md",
       "timestamp": "2026-12-24",
       "domain": "development",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "After importing an open-source robot mesh (ros-industrial/fanuc M-900iB, BSD STL",
-      "url": "lessons/contrib/after-importing-an-open-source-robot-mesh-ros.md",
-      "timestamp": "2026-12-24",
-      "domain": "fanuc",
       "source": "lessons"
     },
     {
@@ -105,30 +112,23 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore: auto-update lessons.json, public counts and generated pages",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6979",
-      "timestamp": "2026-12-24T20:16:59Z",
+      "title": "chore(main): release 3.39.4",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6997",
+      "timestamp": "2026-12-25T08:19:02Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(main): release 3.38.0",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6968",
-      "timestamp": "2026-12-24T19:43:18Z",
+      "title": "chore(main): release 3.39.3",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6995",
+      "timestamp": "2026-12-25T07:34:48Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6977",
-      "timestamp": "2026-12-24T19:17:41Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(main): release misakanet-setup 0.11.1",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6970",
-      "timestamp": "2026-12-24T12:26:36Z",
+      "title": "chore(main): release 3.39.2",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6994",
+      "timestamp": "2026-12-25T07:00:53Z",
       "source": "github"
     }
   ]
