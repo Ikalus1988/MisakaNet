@@ -7,6 +7,15 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.39.7](https://github.com/Ikalus1988/MisakaNet/compare/v3.39.6...v3.39.7) (2026-12-25)
+
+
+### Bug Fixes
+
+* **ci:** dco-context-watch reads runs via listWorkflowRunsForRepo ([#7008](https://github.com/Ikalus1988/MisakaNet/issues/7008)) ([7ecefc5](https://github.com/Ikalus1988/MisakaNet/commit/7ecefc5af41902a31b7dfee6cae7f05f5dac4c99))
+* **ci:** skip auto-merge while a PR is a draft ([#7006](https://github.com/Ikalus1988/MisakaNet/issues/7006)) ([#7009](https://github.com/Ikalus1988/MisakaNet/issues/7009)) ([7071900](https://github.com/Ikalus1988/MisakaNet/commit/70719004c62d2e142d4968737f3dc4eecae25bf5))
+* **site:** express the lite-projection ceiling in characters, not bytes ([#7010](https://github.com/Ikalus1988/MisakaNet/issues/7010)) ([2d430de](https://github.com/Ikalus1988/MisakaNet/commit/2d430de3c0c2694d8b8b23b8a46f648c1b0a1ce2))
+
 ## [3.39.6](https://github.com/Ikalus1988/MisakaNet/compare/v3.39.5...v3.39.6) (2026-12-25)
 
 
