@@ -10,6 +10,8 @@ Connect MisakaNet to your AI coding tool. Search indexed failure-recovery lesson
 | **Claude Code** | ✅ Ready | [Failure playbook](claude-code-failure-memory.md) |
 | **Codex CLI** | ✅ Ready | [Setup Guide](codex.md) |
 | **Hermes** | ✅ Ready | [Setup Guide](hermes.md) |
+| **OpenClaw** | ✅ Ready | [Setup Guide](openclaw.md) |
+| **codewhale** | ✅ Ready | [Setup Guide](codewhale.md) |
 | **Continue.dev** | ✅ Ready | [Setup Guide](continue.md) |
 | **OpenCode** | ✅ Ready | [Setup Guide](opencode.md) |
 | **Kiro** | ✅ Ready | [Setup Guide](kiro.md) |

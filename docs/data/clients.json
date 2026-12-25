@@ -37,7 +37,7 @@
       "scope": "full",
       "reporting": "auto-with-consent",
       "account": "write-only",
-      "docs": null
+      "docs": "/integrations/openclaw.md"
     },
     {
       "id": "codewhale",
@@ -46,7 +46,7 @@
       "scope": "full",
       "reporting": "auto-with-consent",
       "account": "write-only",
-      "docs": null
+      "docs": "/integrations/codewhale.md"
     },
     {
       "id": "cursor",
