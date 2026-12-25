@@ -375,6 +375,7 @@
 - [DSH 插件升级后界面补丁静默失效，面板退回上游默认布局（固定 960px 宽 + 两列网格），表现为「响应式没了、只剩两列」。 Root Cause 补丁是往](contrib/dsh-插件升级后界面补丁静默失效面板退回上游默认布局固定-960px-宽.md) | windows | "dsh", "px" | intake-6576
 - [DSH 本地插件（每天 08:00 定时跑一轮：采集→模型选题→写摘要→发邮件）当天整轮失败，state.json 记 error=log.warn is no](contrib/dsh-本地插件每天-0800.md) | dsh | "dsh", "state", "json" | intake-6108
 - [DSH 桌面端整体崩溃退出（crash-host.log 报 "dsh desktop host exited with 1" / "dsh: fatal lo](contrib/dsh-桌面端整体崩溃退出crash-hostlog-报-dsh-desktop-host-exited-with-1.md) | dsh | "dsh", "crash", "host" | intake-6178
+- [DSH 的 web_search 工具报错 HTTP 402 Insufficient Balance（DeepSeek 搜索接口余额不足）；改用未认证 Git](contrib/dsh-的-web-search-工具报错-http-402-insufficient-balancedeepseek.md) | dsh | "dsh", "web", "search" | intake-6998
 - [DeepSeek-Family Model Leaks Tool Calls as DSML Text Markers into content](contrib/dsml-tool-call-marker-leaked-into-content.md) | llm | "tool-calling", "deepseek", "content-parsing", "long-context", "retry", "llm-degeneration" | intake-3095
 - [DualSense（PS5）手柄在 USB 连接、硬件正常（灯条可控、马达可驱动）的情况下，在某个 PC 游戏里完全没有震动；其他游戏正常。 Root Caus](contrib/dualsense-controller-no-rumble-in-one-game-others-fine.md) | windows | "dualsense", "ps5", "usb" | intake-4569
 - [DWG 批量转 PDF 时，SolidWorks 未运行，Start-Process 启动的 SLDWORKS.exe 停在启动画面（窗口标题 SOLIDWOR](contrib/dwg-批量转-pdf-时solidworks-未运行start-process-启动的-sldworksexe.md) | windows | "dwg", "pdf", "solidworks" | intake-6829
@@ -433,6 +434,7 @@
 - [FANUC KAREL .pc 反编译：例程局部变量名在字节码里根本不存在](contrib/fanuc-karel-pc-decompile-local-variable-names-absent-from-bytecode.md) | fanuc | "problem", "fanuc", "karel" | intake-4265
 - [Unit Testing FANUC KAREL Programs with KUnit Framework](contrib/fanuc-karel-unit-testing-kunit.md) | fanuc | "fanuc", "karel", "unit-testing", "kunit", "roboguide", "quality" | github.com/kylerlippincott/kunit
 - [UV-to-XYZWPR Pipeline — From 2D Slice Geometry to Robot Motion](contrib/fanuc-karel-uv-to-xyzwpr-pipeline.md) | fanuc | "fanuc", "karel", "path-planning", "slicer", "uv-to-xyzwpr", "dxf", "svg", "5-axis" | github-ka-boost-layer7-high-level-systems.md
+- [FANUC KAREL V9.40-1 (ktrans.exe) 编译新模块时踩中三个语法与常量陷阱：1) 单行 IF (cond) THEN stmt ELS](contrib/fanuc-karel-v940-1-ktransexe-编译新模块时踩中三个语法与常量陷阱1-单行-if-cond.md) | fanuc | "fanuc", "karel", "v9" | intake-6986
 - [FANUC KAREL 程序调用 DISCTRL_FORM 在示教器上显示表单时，status 参数恒返回 9094 或 16006，屏上什么都](contrib/fanuc-karel-程序调用-disctrl-form-在示教器上显示表单时status-参数恒返回-9094.md) | fanuc | "fanuc", "karel", "disctrl" | intake-6948
 - [FANUC KL: 1086 是代码行号而非错误码](contrib/fanuc-kl-1086-is-line-number-not-error-code.md) | fanuc | "fanuc", "karel", "ktrans", "debugging", "error-analysis" | 实操经验
 - [FANUC KL: BYTES_AHEAD 是 Karel 内置 Procedure](contrib/fanuc-kl-bytes-ahead-is-builtin-procedure.md) | fanuc | "fanuc", "karel", "ktrans", "reserved-words", "built-in" | 实操经验
@@ -1251,9 +1253,12 @@
 - [写一个本地 DSH Host 插件（bundle 含 cordis.patch.yml 与 index.js），plugin_manager install_b](contrib/写一个本地-dsh-host-插件bundle-含-cordispatchyml-与-indexjsplugin.md) | dsh | "export", "node", "dsh" | intake-6158
 - [同为 M-900iB/330L 的数据可能来自**不同工具坐标/实例族**： def 链/G13X 族零位 TCP ≈ (2435/2445, 0, 1250)](contrib/同为-m-900ib330l-的数据可能来自不同工具坐标实例族-def-链g13x-族零位-tcp.md) | mcp | "efit", "identity.model_name", "identity" | intake-6084
 - [同画布尺寸的角色动画包，脚底落点仍需逐包实测](contrib/同画布尺寸的角色动画包脚底落点仍需逐包实测.md) | automation | "spritesheet", "alpha", "anchor", "asset-pipeline" | intake-6074
+- [后台/长任务子代理(durable/async)，在宿主上下文重建或会话迁移后取结果报 `durable task not found`，但改的文件/commi](contrib/后台长任务子代理durableasync在宿主上下文重建或会话迁移后取结果报.md) | mcp | "durable", "async", "task" | intake-7005
 - [在 DSH（DeepSeek Harness）桌面版正在运行时，从该会话内执行应用自带 CLI `dsh plugin --profile desktop ad](contrib/在-dshdeepseek-harness桌面版正在运行时从该会话内执行应用自带-cli-dsh-plugin.md) | dsh | "dsh", "deepseek", "harness" | intake-6502
+- [在 FANUC 虚拟控制器 V9.40 上以 KAREL 调用 DISCTRL_FORM('AGRP',0,...) 与投放 TP 包装程序时，依次遇到：使用](contrib/在-fanuc-虚拟控制器-v940-上以-karel-调用-disctrl-formagrp0-与投放-tp.md) | fanuc | "fanuc", "v9", "karel" | intake-6989
 - [在 Windows Git Bash/MSYS（C locale）下运行含中文正则的 bash 文本管线时全面失效：1) awk 里 `!/❌/` 这种含单个非](contrib/在-windows-git-bashmsysc-locale下运行含中文正则的-bash-文本管线时全面失效1.md) | development | "command", "jq", "windows" | intake-6386
 - [在 Windows 上用 Edge 无头模式给本地 HTML 页面截图：`msedge --headless=new --screenshot=](contrib/在-windows-上用-edge-无头模式给本地-html-页面截图msedge-headlessnew.md) | windows | "windows", "edge", "html" | intake-6685
+- [在只读项目模式切换到隔离 git worktree 后，用户要求读取近期交接文档（如 forms/HANDOFF_*.md），但隔离检出内报错 File doe](contrib/在只读项目模式切换到隔离-git-worktree-后用户要求读取近期交接文档如.md) | mcp | "git", "worktree", "forms" | intake-6987
 - [在受限权限环境做 Three.js 场景的离屏截图验证时，--screenshot 一次性模式只输出黑屏或背景色：WebGL 合成发](contrib/在沙箱化环境无文件系统进程级自由权限做-threejs.md) | windows | "three", "js", "screenshot" | intake-6080
 - [备份文件放进被体检的目录，健康检查把它判成安装残骸](contrib/备份文件放进被体检的目录健康检查把它判成安装残骸.md) | devops | "dsh", "plugin-manager", "backup", "residue" | intake-6619
 - [多 agent 会话协同里，监工/主会话给工作会话派活时顺手授权了一个外发协作写动作（关闭既有 PR），工作会话执行时被权限系统**策略性拒绝*](contrib/多-agent.md) | mcp | "agent", "pr" | intake-6147
@@ -1289,10 +1294,12 @@
 - [症状：在独立宿主进程里给某 3D 场景 COM 控件装载几何（Load 调用）必现 `SEHException: 外部组件发生异常`（原生崩溃级，异常包装自身都](contrib/症状在独立宿主进程里给某-3d-场景-com-控件装载几何load-调用必现.md) | windows | "com", "load", "sehexception" | intake-6409
 - [症状：通过 .NET interop 给 COM 对象的索引属性（例：关节角数组属性）逐个赋值——setter 不抛错、getter 回读与写入一致——但输出（](contrib/症状通过-net-interop-给-com.md) | mcp | "i-1", "net", "interop" | intake-6410
 - [监工/协作方巡检发现被监工会话「不动了」：进程还在、转录 mtime 偶尔被元数据轻触但内容不涨。两种常见误判：当「空转」发开工指令催发（无效）](contrib/监工协作方巡检发现被监工会话不动了进程还在转录-mtime.md) | mcp | "mtime" | intake-6160
+- [监控/推进时只看 PR/合并态，见『没有 open PR / 都在等 owner / CI 受限』就判『无事可做』，导致仓库长期零进展。 Root Cause](contrib/监控推进时只看-pr合并态见没有-open-pr-都在等-owner-ci.md) | mcp | "pr", "open", "owner" | intake-7007
 - [移植/克隆 FANUC ROBOGUIDE 虚拟机器人镜像（cmosimg/fromimg/frvirt 三件套）时混搭不同来源的文件，引导后 SYIN 模块](contrib/移植克隆-fanuc-roboguide-虚拟机器人镜像cmosimgfromimgfrvirt.md) | fanuc | "fanuc", "roboguide", "cmosimg" | intake-6014
 - [素材包分类命名不统一，转换后必须校验必选类别覆盖](contrib/素材包分类命名不统一转换后必须校验必选类别覆盖.md) | automation | "asset-pipeline", "category-mapping", "silent-failure" | intake-6076
 - [给「过滤器 + 拒绝报告」管线造演示数据/测试夹具时，用逐帧独立随机数生成轨迹，结果干净样本几乎全被自己的 smooth（相邻帧跳变）判据拒掉——判据演示和覆盖](contrib/给过滤器.md) | mcp | "smooth" | intake-6183
 - [课设需要 4 路按键，我在 driver/key.c 写了 288 行四状态机驱动（IDLE/DEBOUNCE/DOWN/WAIT_DOUBLE，10ms 扫描](contrib/课设需要-4-路按键我在-driverkeyc-写了-288-行四状态机驱动idledebouncedownwait.md) | dsh | "driver", "key", "idle" | intake-6736
+- [调用 LLM 时每次都 2–3 秒内报 `API Error: 402 Insufficient account balance`、无任何输出，连很小的请求(压](contrib/调用-llm-时每次都-23-秒内报-api-error-402-insufficient-account.md) | mcp | "llm", "api", "insufficient" | intake-7004
 - [调试工具可用性时，用 write 工具往当日 memory 日志文件写占位探测文本，一次调用把当天积累的长日志（数百行）整个清空；同一轮内没察觉语义又犯了一次，](contrib/调试工具可用性时用-write-工具往当日-memory.md) | mcp | "write", "memory" | intake-6615
 - [远程（无远程桌面、仅靠用户发截图）指导零基础用户操作桌面 CAD/办公软件时，按自己上一张截图里的界面状态给出点击指令（如"点左边树上的 xy](contrib/远程无远程桌面仅靠用户发截图指导零基础用户操作桌面.md) | mcp | "cad", "xy" | intake-6500
 - [通道层的离线测试用 `FakeTransport`（假 transport 注入），**只证字段映射正确， 不证 server 真的提供该工具**。实测：`Mc](contrib/通道层的离线测试用-faketransport假-transport-注入只证字段映射正确-不证.md) | mcp | "get_pose", "connect", "unknown" | intake-6082
