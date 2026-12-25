@@ -100,7 +100,7 @@
       "scope": "print-only",
       "reporting": "mcp-only",
       "account": "no",
-      "docs": null
+      "docs": "/integrations/vscode.md"
     },
     {
       "id": "windsurf",
@@ -109,7 +109,7 @@
       "scope": "print-only",
       "reporting": "mcp-only",
       "account": "no",
-      "docs": null
+      "docs": "/integrations/windsurf.md"
     },
     {
       "id": "cline",
@@ -118,7 +118,7 @@
       "scope": "mcp-only",
       "reporting": "mcp-only",
       "account": "no",
-      "docs": null
+      "docs": "/integrations/cline.md"
     },
     {
       "id": "continue",
@@ -127,7 +127,7 @@
       "scope": "print-only",
       "reporting": "mcp-only",
       "account": "no",
-      "docs": null
+      "docs": "/integrations/continue.md"
     },
     {
       "id": "zed",
@@ -136,7 +136,7 @@
       "scope": "print-only",
       "reporting": "mcp-only",
       "account": "no",
-      "docs": null
+      "docs": "/integrations/zed.md"
     },
     {
       "id": "mcode",

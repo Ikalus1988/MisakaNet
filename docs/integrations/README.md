@@ -22,8 +22,10 @@ Connect MisakaNet to your AI coding tool. Search indexed failure-recovery lesson
 | **Shell** | ✅ Ready | `misaka-search.sh` — see below |
 | **`misaka run`** | ✅ Ready | `python scripts/misaka_run.py <cmd>` |
 | **Aider** | Planned | — |
-| **VS Code** | Planned | — |
-| **Cline** | Planned | — |
+| **VS Code (Copilot)** | 🟡 Recipe | [Setup Guide](vscode.md) |
+| **Windsurf** | 🟡 Recipe | [Setup Guide](windsurf.md) |
+| **Cline** | 🟡 Recipe | [Setup Guide](cline.md) |
+| **Zed** | 🟡 Recipe | [Setup Guide](zed.md) |
 
 ## Public smoke evidence
 
