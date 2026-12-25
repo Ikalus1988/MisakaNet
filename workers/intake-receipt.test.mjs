@@ -139,7 +139,8 @@ function captureGitHubFetch() {
         headers: { 'Content-Type': 'application/json' },
       });
     }
-    return orig(url, opts);
+    // No other upstream is needed here; refusing instead of forwarding keeps the test offline.
+    throw new Error(`offline test: unexpected outbound fetch to ${url}`);
   };
   return {
     posts,

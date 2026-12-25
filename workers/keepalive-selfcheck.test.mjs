@@ -83,9 +83,19 @@ test('a broken store fails the sweep rather than passing quietly', async () => {
     async put() { throw new Error("KV PUT failed"); },
     async delete() { throw new Error("KV DELETE failed"); },
   };
-  const result = await runKeepaliveSweep('*/15 * * * *', { MISAKANET_KV: broken });
-  assert.equal(result.ok, false);
-  assert.ok(result.failures.some((f) => /store|GET|failed/.test(f)), JSON.stringify(result.failures));
+  // The endpoint probe is not what this test breaks: answer it with a healthy page so the only
+  // failure is the store's, without touching the network.
+  const previous = globalThis.fetch;
+  globalThis.fetch = async () => new Response('<!doctype html><html></html>', {
+    status: 200, headers: { 'content-type': 'text/html' },
+  });
+  try {
+    const result = await runKeepaliveSweep('*/15 * * * *', { MISAKANET_KV: broken });
+    assert.equal(result.ok, false);
+    assert.ok(result.failures.some((f) => /store|GET|failed/.test(f)), JSON.stringify(result.failures));
+  } finally {
+    globalThis.fetch = previous;
+  }
 });
 
 test('a healthy sweep reports which checks ran, not just "ok"', async () => {

@@ -59,36 +59,63 @@ function searchRequest() {
 
 const faqReads = (statements) => statements.filter((sql) => /FROM questions/i.test(sql)).length;
 
+// These tests exercise the FAQ memo, not the lesson corpus. With an empty D1 lesson read the
+// worker falls back to the public GitHub snapshot; keep the test offline by answering that one
+// URL with an empty deterministic snapshot (so the search still reaches the FAQ read) and
+// refusing every other outbound request.
+const EMPTY_SNAPSHOT = 'https://raw.githubusercontent.com/Ikalus1988/MisakaNet/main/docs/data/lessons-lite.json';
+async function withoutNetwork(fn) {
+  const previous = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const target = typeof input === 'string' ? input : input?.url;
+    if (target === EMPTY_SNAPSHOT) {
+      return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    throw new Error(`offline test: unexpected outbound fetch to ${target}`);
+  };
+  try {
+    return await fn();
+  } finally {
+    globalThis.fetch = previous;
+  }
+}
+
 beforeEach(() => { resetFaqMemo(); });
 
 test('the answered-question table is read once per isolate, not once per search', async () => {
-  const { statements, env } = countingEnv();
-  await worker.fetch(searchRequest(), env);
-  await worker.fetch(searchRequest(), env);
-  await worker.fetch(searchRequest(), env);
-  assert.equal(faqReads(statements), 1,
-    `the FAQ table was read ${faqReads(statements)} times for three searches — the memo is not `
-    + 'absorbing repeats, which is the whole point of it');
+  await withoutNetwork(async () => {
+    const { statements, env } = countingEnv();
+    await worker.fetch(searchRequest(), env);
+    await worker.fetch(searchRequest(), env);
+    await worker.fetch(searchRequest(), env);
+    assert.equal(faqReads(statements), 1,
+      `the FAQ table was read ${faqReads(statements)} times for three searches — the memo is not `
+      + 'absorbing repeats, which is the whole point of it');
+  });
 });
 
 test('the first search in an isolate still reads it, so an empty memo is not "no FAQ"', async () => {
-  const { statements, env } = countingEnv();
-  resetFaqMemo();
-  await worker.fetch(searchRequest(), env);
-  assert.equal(faqReads(statements), 1,
-    'a cold isolate must read the table once; a cache that never reads would answer "no FAQ" forever');
+  await withoutNetwork(async () => {
+    const { statements, env } = countingEnv();
+    resetFaqMemo();
+    await worker.fetch(searchRequest(), env);
+    assert.equal(faqReads(statements), 1,
+      'a cold isolate must read the table once; a cache that never reads would answer "no FAQ" forever');
+  });
 });
 
 test('a refresh sees a newly answered question inside a fresh isolate', async () => {
   // The window is per isolate, and a new one starts empty. This is the property that bounds the
   // staleness: an answer becomes matchable at most one window after it is written.
-  const first = countingEnv([]);
-  await worker.fetch(searchRequest(), first.env);
-  assert.equal(faqReads(first.statements), 1);
+  await withoutNetwork(async () => {
+    const first = countingEnv([]);
+    await worker.fetch(searchRequest(), first.env);
+    assert.equal(faqReads(first.statements), 1);
 
-  resetFaqMemo();
-  const second = countingEnv([FAQ_ROW]);
-  await worker.fetch(searchRequest(), second.env);
-  assert.ok(faqReads(second.statements) >= 1,
-    'a fresh isolate must see the answer that was written after the previous isolate read');
+    resetFaqMemo();
+    const second = countingEnv([FAQ_ROW]);
+    await worker.fetch(searchRequest(), second.env);
+    assert.ok(faqReads(second.statements) >= 1,
+      'a fresh isolate must see the answer that was written after the previous isolate read');
+  });
 });

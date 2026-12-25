@@ -582,8 +582,18 @@ test('the cron rebuilds the index with no KV binding at all', async () => {
   assert.equal(await storedIndex(env), null, 'the store must start cold');
 
   const pending = [];
-  await worker.scheduled({ cron: '*/15 * * * *' }, env, { waitUntil: (p) => pending.push(p) });
-  await Promise.all(pending);
+  // `scheduled()` also runs the keepalive sweep, whose surviving probe is the cross-worker
+  // `/journey/` URL. Stub fetch so this cron test never depends on the host network.
+  const previous = globalThis.fetch;
+  globalThis.fetch = async () => new Response('<!doctype html><html></html>', {
+    status: 200, headers: { 'content-type': 'text/html' },
+  });
+  try {
+    await worker.scheduled({ cron: '*/15 * * * *' }, env, { waitUntil: (p) => pending.push(p) });
+    await Promise.all(pending);
+  } finally {
+    globalThis.fetch = previous;
+  }
 
   const index = await storedIndex(env);
   assert.ok(index, 'the cron published nothing in a D1-only deployment');

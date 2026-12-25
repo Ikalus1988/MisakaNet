@@ -136,7 +136,8 @@ function storageDetailLeaked(body) {
 }
 
 test('health reports KV write failures instead of answering a bare ok', async () => {
-  const env = createEnv();
+  // Seed the corpus so the search only exercises the failing KV write, never the GitHub fallback.
+  const env = createEnv({ seed: { 'proxy:lessons': JSON.stringify({ ts: Date.now(), data: LESSONS }) } });
   await toolResult(env, 'misakanet_search', { query: 'anything' });
   const response = await worker.fetch(new Request('https://misakanet.org/api/health'), env);
   const body = await response.json();

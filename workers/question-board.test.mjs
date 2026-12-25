@@ -167,6 +167,12 @@ function stubGithub({
 const boardRequest = (init = {}) =>
   new Request('https://misakanet.org/api/insights/question-board', { method: 'GET', ...init });
 
+// `handleQuestionBoard` starts its GitHub reads in parallel with the D1 reads. When D1 fails it
+// answers immediately, so the remaining GitHub reads are still in flight when the test restores
+// `globalThis.fetch`. Yielding one macrotask turn lets that stub-only microtask chain settle before
+// the stub is removed, so no straggler can reach the real network after the test.
+const settleBoardReads = () => new Promise((resolve) => setImmediate(resolve));
+
 // ── the counts identity, and the keys that must always be present ─────────────
 
 test('every count key is present, including the zeros', () => {
@@ -879,6 +885,7 @@ test('the 502 body has the new slot as an empty list, not a missing key', async 
     assert.deepEqual(body.new_questions, []);
     assert.equal(body.counts.shown_new, 0);
   } finally {
+    await settleBoardReads();
     stub.restore();
   }
 });
@@ -937,6 +944,7 @@ test('a D1 read failure with no cache is a 502, not an empty board', async () =>
     assert.equal(body.counts.degraded, 1);
     assert.equal(body.reason, 'd1_read');
   } finally {
+    await settleBoardReads();
     stub.restore();
   }
 });
@@ -949,6 +957,7 @@ test('a missing D1 binding is a 502 too, and never a zero-row success', async ()
     assert.equal(response.status, 502);
     assert.equal((await response.json()).reason, 'd1_unbound');
   } finally {
+    await settleBoardReads();
     stub.restore();
   }
 });
@@ -975,6 +984,7 @@ test('a failed rebuild serves the stale copy with stale:true and degraded:1', as
     assert.equal(body.counts.degraded, 1);
     assert.equal(body.generated_at, staleBoard.generated_at, 'a stale board reports when it was built');
   } finally {
+    await settleBoardReads();
     stub.restore();
   }
 });

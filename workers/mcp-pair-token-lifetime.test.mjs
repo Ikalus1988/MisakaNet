@@ -129,19 +129,29 @@ test('a freshly paired token authenticates on its next use', async () => {
   const env = createEnv();
   const { body } = await pair(env, await getCode(env));
 
-  const response = await worker.fetch(new Request('https://misakanet.org/mcp', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'MCP-Protocol-Version': '2025-06-18',
-      'CF-Connecting-IP': '203.0.113.43',
-      Authorization: `Bearer ${body.token}`,
-    },
-    body: JSON.stringify({
-      jsonrpc: '2.0', id: 1, method: 'tools/call',
-      params: { name: 'misakanet_preflight', arguments: { intent: 'rm -rf build/' } },
-    }),
-  }), env);
+  // Preflight may consult the lesson corpus; keep any snapshot fallback offline.
+  const previous = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const target = typeof input === 'string' ? input : input?.url;
+    throw new Error(`offline test: unexpected outbound fetch to ${target}`);
+  };
+  try {
+    const response = await worker.fetch(new Request('https://misakanet.org/mcp', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'MCP-Protocol-Version': '2025-06-18',
+        'CF-Connecting-IP': '203.0.113.43',
+        Authorization: `Bearer ${body.token}`,
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0', id: 1, method: 'tools/call',
+        params: { name: 'misakanet_preflight', arguments: { intent: 'rm -rf build/' } },
+      }),
+    }), env);
 
-  assert.notEqual(response.status, 401, 'the token just issued was refused on its first use');
+    assert.notEqual(response.status, 401, 'the token just issued was refused on its first use');
+  } finally {
+    globalThis.fetch = previous;
+  }
 });
