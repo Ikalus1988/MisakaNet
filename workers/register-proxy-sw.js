@@ -13046,6 +13046,216 @@ function canonicalMcpPath(pathname) {
   return null;
 }
 
+// ── Phase 2 M1: private structured intake (POST /api/intake/private) ─────────────────────────────
+//
+// Contract (RESULT-PHASE2-SERVER-PLAN-2026-12-25.md): the private endpoint accepts *only* structured
+// fields — `{schema_version, tool, kind, ids, dedup_key, quality_hint, client_id?}` — never free text.
+// That is the point: a private pool is where a client stages a candidate before any human review, and
+// a free-text field would make every receipt an issue-shaped payload the server would eventually have
+// to scan, redact and publish. So validation is a closed whitelist: unknown keys, any value that looks
+// like prose (a long string or one carrying newlines), and a body over 4KB are all refused with 400.
+//
+// M1 writes to `qc_status='quarantined'` and stops. There is no path from this handler to
+// `createIssue` / promotion; the auto-promote kill switch (`MISAKANET_PRIVATE_AUTOPROMOTE`) belongs to
+// M4 and is deliberately not read here. Persistence is D1 (`private_intake`) when a binding exists,
+// else `storePut("private_intake:<dedup>")`; no durable store at all is a fail-closed 503.
+const PRIVATE_INTAKE_MAX_BYTES = 4096;
+const PRIVATE_INTAKE_STRING_MAX = 120;
+const PRIVATE_INTAKE_ALLOWED = new Set([
+  "schema_version", "tool", "kind", "ids", "dedup_key", "quality_hint", "client_id",
+]);
+// Reuse the canonical intake kinds the rest of the worker validates against, so the private pool and
+// the public route cannot drift about what a `kind` means.
+const PRIVATE_INTAKE_KINDS = new Set(INTAKE_KINDS);
+// Identifiers only: no whitespace, bounded length. `dedup_key` may carry a scheme prefix (`sha256:…`).
+const PRIVATE_INTAKE_ID_RE = /^[A-Za-z0-9_.:@\/#-]{1,200}$/;
+const PRIVATE_INTAKE_NESTED_KEY_RE = /^[A-Za-z0-9_.:@\/#-]{1,64}$/;
+
+const PRIVATE_INTAKE_DDL = `CREATE TABLE IF NOT EXISTS private_intake (
+  id TEXT PRIMARY KEY,
+  dedup_key TEXT UNIQUE NOT NULL,
+  schema_version TEXT,
+  tool TEXT,
+  kind TEXT,
+  payload_json TEXT,
+  qc_status TEXT DEFAULT 'quarantined',
+  qc_report_json TEXT,
+  client_hint TEXT,
+  created TEXT,
+  updated TEXT
+)`;
+let privateIntakeTableReady = false;
+async function ensurePrivateIntakeTable(d1) {
+  if (privateIntakeTableReady) return;
+  await d1.prepare(PRIVATE_INTAKE_DDL).run();
+  privateIntakeTableReady = true;
+}
+
+/** A value is "structured" when it is a scalar enum/id, or a small bounded array/object of them.
+ *  A long string, or any string spanning lines, is prose — the free text this endpoint refuses. */
+function isStructuredIntakeValue(value, depth = 0) {
+  if (value === null || typeof value === "boolean") return true;
+  if (typeof value === "number") return Number.isFinite(value);
+  if (typeof value === "string") {
+    return value.length <= PRIVATE_INTAKE_STRING_MAX && !/[\r\n]/.test(value);
+  }
+  if (depth > 4 || typeof value !== "object") return false;
+  if (Array.isArray(value)) {
+    return value.length <= 50 && value.every((v) => isStructuredIntakeValue(v, depth + 1));
+  }
+  const keys = Object.keys(value);
+  return keys.length <= 20
+    && keys.every((k) => PRIVATE_INTAKE_NESTED_KEY_RE.test(k) && isStructuredIntakeValue(value[k], depth + 1));
+}
+
+async function privateIntakeLookup(env, dedupKey) {
+  const d1 = d1Binding(env);
+  if (d1) {
+    try {
+      await ensurePrivateIntakeTable(d1);
+      const { results } = await d1.prepare(
+        `SELECT id, dedup_key, qc_status FROM private_intake WHERE dedup_key = ?1`,
+      ).bind(String(dedupKey)).all();
+      const row = results && results[0];
+      if (row && row.id) return { id: row.id, dedup_key: row.dedup_key, qc_status: row.qc_status };
+    } catch (error) {
+      logInternal("private_intake lookup failed, falling back to KV", error);
+    }
+  }
+  const stored = await storeGet(env, `private_intake:${dedupKey}`, "json");
+  if (stored && stored.id) return { id: stored.id, dedup_key: stored.dedup_key, qc_status: stored.qc_status };
+  return null;
+}
+
+async function privateIntakeInsert(env, record) {
+  const d1 = d1Binding(env);
+  if (d1) {
+    try {
+      await ensurePrivateIntakeTable(d1);
+      const { meta } = await d1.prepare(
+        `INSERT INTO private_intake
+           (id, dedup_key, schema_version, tool, kind, payload_json, qc_status, qc_report_json, client_hint, created, updated)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+         ON CONFLICT(dedup_key) DO NOTHING`,
+      ).bind(
+        record.id, record.dedup_key, record.schema_version, record.tool, record.kind,
+        record.payload_json, record.qc_status, record.qc_report_json, record.client_hint,
+        record.created, record.updated,
+      ).run();
+      return { written: (meta && meta.changes === 0) ? false : true, backend: "d1" };
+    } catch (error) {
+      logInternal("private_intake insert failed, falling back to KV", error);
+    }
+  }
+  const written = await storePut(env, `private_intake:${record.dedup_key}`, JSON.stringify(record));
+  return { written, backend: written ? "kv" : null };
+}
+
+async function handlePrivateIntake(request, env) {
+  // Fail-closed: with nowhere durable to put a receipt, refuse rather than accept-and-drop.
+  if (!hasDurableStore(env)) return jsonResponse({ error: "no storage configured" }, 503);
+
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const refusal = await consumeQuota(env, {
+    scope: "rate_intake_private", bucket: ip, period: rateWindowHour(), limit: 10,
+    message: "Rate limited (10/hour). Try again later.",
+  });
+  if (refusal) return jsonResponse({ error: refusal.error }, 429);
+
+  // Size guard precedes parsing: the endpoint's whole premise is a small structured record.
+  let raw;
+  try { raw = await request.text(); } catch { return jsonResponse({ error: "Unreadable body" }, 400); }
+  if (new TextEncoder().encode(raw).length > PRIVATE_INTAKE_MAX_BYTES) {
+    return jsonResponse({ error: "Request too large (max 4KB)" }, 400);
+  }
+
+  let body;
+  try { body = JSON.parse(raw); } catch { return jsonResponse({ error: "Invalid JSON" }, 400); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return jsonResponse({ error: "Body must be a JSON object" }, 400);
+  }
+
+  // Closed whitelist: a `message`/`problem`/`notes` key is exactly the free text this pool refuses.
+  for (const key of Object.keys(body)) {
+    if (!PRIVATE_INTAKE_ALLOWED.has(key)) return jsonResponse({ error: `Unknown field '${key}'` }, 400);
+  }
+
+  const schemaVersion = body.schema_version;
+  const schemaVersionOk = (typeof schemaVersion === "string" && schemaVersion.length > 0 && schemaVersion.length <= 20)
+    || (typeof schemaVersion === "number" && Number.isFinite(schemaVersion));
+  if (!schemaVersionOk) {
+    return jsonResponse({ error: "Missing or invalid 'schema_version'" }, 400);
+  }
+  const tool = body.tool;
+  if (typeof tool !== "string" || tool.length > 120 || !PRIVATE_INTAKE_ID_RE.test(tool)) {
+    return jsonResponse({ error: "Missing or invalid 'tool'" }, 400);
+  }
+  const kind = body.kind;
+  if (typeof kind !== "string" || !PRIVATE_INTAKE_KINDS.has(kind)) {
+    return jsonResponse({ error: "Invalid or missing 'kind'. Must be one of: " + [...PRIVATE_INTAKE_KINDS].join(", ") }, 400);
+  }
+  const dedupKey = body.dedup_key;
+  if (typeof dedupKey !== "string" || dedupKey.length > 200 || !PRIVATE_INTAKE_ID_RE.test(dedupKey)) {
+    return jsonResponse({ error: "Missing or invalid 'dedup_key'" }, 400);
+  }
+  if (body.ids !== undefined && !isStructuredIntakeValue(body.ids)) {
+    return jsonResponse({ error: "Invalid 'ids': only short structured values are allowed (no free text)" }, 400);
+  }
+  if (body.quality_hint !== undefined && !isStructuredIntakeValue(body.quality_hint)) {
+    return jsonResponse({ error: "Invalid 'quality_hint': only short structured values are allowed" }, 400);
+  }
+  // client_id: body wins, else the X-MisakaNet-Client header — same pseudonym policy as the MCP tools.
+  let clientHint = typeof body.client_id === "string" ? body.client_id.trim() : "";
+  if (!clientHint) {
+    const header = (request.headers.get("X-MisakaNet-Client") || "").trim();
+    if (header) clientHint = header;
+  }
+  if (clientHint && !CLIENT_ID_RE.test(clientHint)) {
+    return jsonResponse({ error: "Invalid 'client_id' (8-64 chars of [A-Za-z0-9._:-])" }, 400);
+  }
+
+  // Idempotency: an existing dedup_key returns the id it already has; nothing is written twice.
+  const existing = await privateIntakeLookup(env, dedupKey);
+  if (existing) {
+    return jsonResponse({
+      accepted: true, private_id: existing.id, dedup_key: dedupKey,
+      status: existing.qc_status || "quarantined", deduped: true,
+    });
+  }
+
+  const privateId = `pi_${crypto.randomUUID()}`;
+  const now = new Date().toISOString();
+  const record = {
+    id: privateId,
+    dedup_key: dedupKey,
+    schema_version: String(schemaVersion),
+    tool,
+    kind,
+    // Redaction runs on what we persist, reusing the same `redactSecrets` the public intake route uses:
+    // a secret smuggled into a structured field never reaches the pool in the clear.
+    payload_json: redactSecrets(JSON.stringify(body)),
+    qc_status: "quarantined",
+    qc_report_json: null,
+    client_hint: clientHint || null,
+    created: now,
+    updated: now,
+  };
+  const wrote = await privateIntakeInsert(env, record);
+  if (!wrote.written) {
+    // A conflict here means a concurrent insert won the race after our lookup; report it as the same
+    // idempotent success rather than a failure.
+    const raced = await privateIntakeLookup(env, dedupKey);
+    if (raced) {
+      return jsonResponse({ accepted: true, private_id: raced.id, dedup_key: dedupKey, status: raced.qc_status || "quarantined", deduped: true });
+    }
+    return jsonResponse({ error: "storage unavailable" }, 503);
+  }
+
+  console.log(`Private intake ${privateId}: kind=${kind} tool=${tool} status=quarantined`);
+  // M1 stops at quarantine: no createIssue, no promotion, nothing public.
+  return jsonResponse({ accepted: true, private_id: privateId, dedup_key: dedupKey, status: "quarantined" });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -14151,6 +14361,14 @@ export default {
 
       console.log(`Intake ${intakeId}: type=${type} source=${source} family=${family}`);
       return jsonResponse({ accepted: true, intake_id: intakeId, consent: record.consent });
+    }
+
+    // POST /api/intake/private — Phase 2 M1: the private, structured intake pool. Accepts only
+    // structured fields (no free text), quarantines the receipt, and stops: this route never opens a
+    // public issue and never promotes (see RESULT-PHASE2-SERVER-PLAN-2026-12-25.md). Kept next to
+    // `/api/intake` so the two write paths share the store/quota/redaction skeleton.
+    if (request.method === "POST" && url.pathname === "/api/intake/private") {
+      return handlePrivateIntake(request, env);
     }
 
     // GET /api/insights/unsolved-map — public aggregate failure map (#788)

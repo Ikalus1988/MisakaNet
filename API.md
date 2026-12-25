@@ -249,3 +249,69 @@ from misakanet.evidence import EvidenceTracker
 - **MCP HTTP**: No built-in rate limiting — use a reverse proxy for production
 - **Search**: L1/L2 caching built into `misakanet.search.engine`
 - **Notifiers**: Exponential backoff on webhook failures (3 retries, 2s/4s/8s)
+
+---
+
+## 9. Private Intake Endpoint (`POST /api/intake/private`)
+
+The private, **structured** intake pool. A client stages a candidate here before any human review.
+Phase 2 M1 writes the receipt to **quarantine** and stops: this endpoint never opens a GitHub issue,
+never auto-promotes, and writes nothing public. (Auto-promotion is a later milestone, default-off and
+owner-gated.)
+
+Unlike the general `POST /api/intake` route, this endpoint accepts **no free text** — only a closed set
+of structured fields. That is deliberately strict: a private pool that carried prose would be an
+issue-shaped payload the server eventually had to scan, redact and publish.
+
+### Request
+
+```http
+POST /api/intake/private HTTP/1.1
+Content-Type: application/json
+CF-Connecting-IP: <client ip>            # supplied by Cloudflare
+X-MisakaNet-Client: <client_id>          # optional; alternative to body.client_id
+
+{
+  "schema_version": "1",
+  "tool": "cindy",
+  "kind": "missing_lesson",
+  "ids": { "lesson_id": "pip-install-timeout" },
+  "dedup_key": "sha256:9f2c…",
+  "quality_hint": "high",
+  "client_id": "a1b2c3d4"
+}
+```
+
+| Field | Type | Required | Notes |
+|-------|------|----------|-------|
+| `schema_version` | string \| number | yes | ≤ 20 chars |
+| `tool` | string | yes | identifier (`[A-Za-z0-9_.:@/#-]`, ≤ 120) |
+| `kind` | string | yes | one of `missing_lesson`, `stale_lesson`, `new_lesson_candidate`, `question`, `proposal` |
+| `ids` | structured | no | scalars / short arrays / small objects; no prose |
+| `dedup_key` | string | yes | identifier ≤ 200 chars; the idempotency key |
+| `quality_hint` | structured | no | short structured value |
+| `client_id` | string | no | 8–64 chars of `[A-Za-z0-9._:-]`; body wins over the header |
+
+**Validation (400 on any failure):** unknown top-level fields are rejected; every string value must be
+≤ 120 characters and single-line (a long or multiline string is treated as free text); the request body
+must be ≤ 4KB.
+
+### Responses
+
+| Status | Body | Meaning |
+|--------|------|---------|
+| `200` | `{ "accepted": true, "private_id": "pi_…", "dedup_key": "…", "status": "quarantined" }` | Stored in quarantine |
+| `400` | `{ "error": "..." }` | Free text / unknown field / over 4KB / bad JSON |
+| `429` | `{ "error": "Rate limited (10/hour). Try again later." }` | Per-IP budget exhausted |
+| `503` | `{ "error": "no storage configured" }` | Fail-closed: no durable store available |
+
+### Idempotency
+
+`dedup_key` is unique. Re-submitting the same key returns the **same** `private_id` (with
+`"deduped": true`) and writes no second row.
+
+### Rate limit & storage
+
+- **10 requests/hour per `CF-Connecting-IP`** (atomic counter, shared with the other quota scopes).
+- Durable storage is the D1 table `private_intake` when bound; without D1 the receipt falls back to the
+  KV key `private_intake:<dedup_key>`. With neither, the endpoint answers `503` rather than accept-and-drop.
