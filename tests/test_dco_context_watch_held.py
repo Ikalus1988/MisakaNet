@@ -181,11 +181,72 @@ def test_a_present_dco_check_run_is_not_reported(tmp_path: Path) -> None:
 
 def test_watcher_reads_the_producers_workflow_runs() -> None:
     body = code_only(load_script())
-    assert "actions.listWorkflowRuns" in body, (
+    assert "actions.listWorkflowRunsForRepo" in body, (
         "the watcher no longer reads workflow runs, so it cannot tell a held run from a missing one")
+    assert "actions.listWorkflowRuns(" not in body, (
+        "the watcher calls `actions.listWorkflowRuns`, which requires a `workflow_id`; called with "
+        "only `head_sha` octokit requests `/actions/workflows//runs` and every run fails 404")
     assert "pr-checks.yml" in body, (
         "the held-run check is not scoped to the DCO producer (`pr-checks.yml`); an unrelated held "
         "workflow could then mask a genuine missing context")
+
+
+@requires_node
+def test_the_held_check_uses_the_head_sha_route(tmp_path: Path) -> None:
+    """The held-run read goes through the route that accepts `head_sha` without `workflow_id`.
+
+    Regression for the 404 that broke every watcher run after #6960: the inline script called
+    `github.rest.actions.listWorkflowRuns({...context.repo, head_sha: sha})`, omitting the
+    required `workflow_id`. The stubbed replay now builds the same URL octokit does, so the old
+    call fails every held-run test; this asserts the working route is the one actually taken.
+    """
+    result = replay(
+        tmp_path,
+        check_runs=[],
+        workflow_runs=[
+            {"path": DCO_PRODUCER_PATH, "status": "completed", "conclusion": "action_required"},
+        ],
+    )
+    calls = [c for c in result["apiCalls"] if c["method"] == "actions.listWorkflowRunsForRepo"]
+    assert calls, result["apiCalls"]
+    assert calls[0]["args"].get("head_sha") == HEAD_6870, calls[0]
+    assert not [c for c in result["apiCalls"] if c["method"] == "actions.listWorkflowRuns"], (
+        "the held check still calls the workflow-scoped route that needs a workflow_id")
+
+
+@requires_node
+def test_replay_harness_rejects_the_buggy_workflow_run_call(tmp_path: Path) -> None:
+    """Anti-false-green: the exact pre-fix call shape must make the harness fail.
+
+    The old harness stubbed `listWorkflowRuns` as `async () => ({data: {workflow_runs}})` — it
+    ignored its arguments, so a missing `workflow_id` looked fine locally while the live API
+    answered 404. This drives the harness with a script that makes the old call and requires it
+    to fail with that 404; if the harness ever goes back to ignoring route params, this test goes
+    red and the held-run tests stop being able to catch the regression.
+    """
+    buggy = tmp_path / "buggy.js"
+    buggy.write_text(
+        "const { data } = await github.rest.actions.listWorkflowRuns({\n"
+        "  ...context.repo, head_sha: '46424a2d5f2cb44ca3cd111eb1cf76881649105b', per_page: 100, page: 1,\n"
+        "});\n"
+        "core.info(JSON.stringify(data));\n",
+        encoding="utf-8",
+    )
+    spec = tmp_path / "spec.json"
+    spec.write_text(
+        json.dumps({"pulls": [], "existingIssues": [], "checkRuns": [], "workflowRuns": []}),
+        encoding="utf-8",
+    )
+    proc = subprocess.run(
+        [NODE, str(HARNESS), str(buggy), str(spec)],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    assert proc.returncode != 0, (
+        "the replay harness accepted `actions.listWorkflowRuns` without a `workflow_id` — that is "
+        "the call that 404s on every live run")
+    result = json.loads(proc.stdout)
+    assert not result["ok"], result
+    assert "404" in result["error"] or "Not Found" in result["error"], result["error"]
 
 
 def test_watcher_treats_action_required_and_waiting_as_held() -> None:
