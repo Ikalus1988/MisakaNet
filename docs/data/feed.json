@@ -1,30 +1,9 @@
 {
-  "generated_at": "2026-12-25T13:57:19.870680+00:00",
+  "generated_at": "2026-12-25T15:37:25.972942+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
-    {
-      "type": "merged_pr",
-      "title": "fix(sec): redact & scan every caller-controlled field in write_lesson + self-hosted intake (MIS-SEC-1)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6985",
-      "timestamp": "2026-12-25T13:48:35Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "feat(lessons): intake batch 2026-12-25",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6990",
-      "timestamp": "2026-12-25T13:46:14Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "fix(site): lite-projection ceiling in characters, not bytes (unblocks intake batch)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7010",
-      "timestamp": "2026-12-25T12:59:34Z",
-      "source": "github"
-    },
     {
       "type": "lesson",
       "title": "DSH 的 web_search 工具报错 HTTP 402 Insufficient Balance（DeepSeek 搜索接口余额不足）；改用未认证 Git",
@@ -119,16 +98,37 @@
     },
     {
       "type": "merged_pr",
-      "title": "docs(seo): Search Console reading 2026-12-25 — recrawl, not rank, is the blocker",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7014",
-      "timestamp": "2026-12-25T13:56:00Z",
+      "title": "docs(lessons): add Pydantic v2 BaseSettings migration lesson (#6971)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6983",
+      "timestamp": "2026-12-25T15:37:10Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(main): release 3.39.7",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7013",
-      "timestamp": "2026-12-25T13:42:26Z",
+      "title": "chore(main): release 3.40.0",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7016",
+      "timestamp": "2026-12-25T14:55:06Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "chore: auto-update lessons.json, public counts and generated pages",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7017",
+      "timestamp": "2026-12-25T14:47:05Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "chore(data): sync lessons.json + refresh feed",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7018",
+      "timestamp": "2026-12-25T14:31:03Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "docs(seo): Search Console reading 2026-12-25 — recrawl, not rank, is the blocker",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7014",
+      "timestamp": "2026-12-25T13:56:00Z",
       "source": "github"
     }
   ]
