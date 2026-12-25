@@ -7,6 +7,18 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.40.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.39.7...v3.40.0) (2026-12-25)
+
+
+### Features
+
+* **lessons:** intake batch 2026-12-25 ([#6990](https://github.com/Ikalus1988/MisakaNet/issues/6990)) ([1cde155](https://github.com/Ikalus1988/MisakaNet/commit/1cde155dd6ebab95158f076ecbc105ee20e0cc26))
+
+
+### Bug Fixes
+
+* **sec:** redact & scan every caller-controlled field in write_lesson + self-hosted intake ([#6985](https://github.com/Ikalus1988/MisakaNet/issues/6985)) ([6b97347](https://github.com/Ikalus1988/MisakaNet/commit/6b97347792bcc7d65073c3a9f9a8d2ba7011dc56))
+
 ## [3.39.7](https://github.com/Ikalus1988/MisakaNet/compare/v3.39.6...v3.39.7) (2026-12-25)
 
 
