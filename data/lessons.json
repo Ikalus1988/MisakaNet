@@ -40395,6 +40395,36 @@
     "contributor": ""
   },
   {
+    "id": "分块-bootstrap-单元测试用-sample-indicesn7horizon13block",
+    "title": "分块 bootstrap 单元测试用 sample_indices(n=7,horizon=13,block_len=5,batches=4) 的输出直接 re",
+    "domain": "dsh",
+    "tags": [
+      "bootstrap",
+      "sample",
+      "indices"
+    ],
+    "summary": "分块 bootstrap 单元测试用 sample_indices(n=7,horizon=13,block_len=5,batches=4) 的输出直接 reshape(4,3,5) 报 ValueError: cannot reshape array of size 52 into shape (4,3,5)。",
+    "preview": "## Problem\n\n分块 bootstrap 单元测试用 sample_indices(n=7,horizon=13,block_len=5,batches=4) 的输出直接 reshape(4,3,5) 报 ValueError: cannot reshape array of size 52 into shape (4,3,5)。\n\n## Root Cause\n\nsample_indices 有意返回截断到 horizon 的 (batches,horizon) 数组（此处4×13=52），但测试按向上取整的 blocks*block_len=15 去 reshape。\n\n## Fix\n\n连续性用 horizon=15 的完整数组 reshape(4,3,5)；截断单独用 horizon=13 验证形状及取模连续性。语料检索未命中相关经验。\n\n## Verification\n\n测试脚本退出码0且全部断言通过",
+    "summary_plain": "分块 bootstrap 单元测试用 sample_indices(n=7,horizon=13,block_len=5,batches=4) 的输出直接 reshape(4,3,5) 报 ValueError: cannot…",
+    "trigger": "sample_indices bootstrap reshape truncated horizon",
+    "verify": "测试脚本退出码0且全部断言通过",
+    "url": "lessons/contrib/分块-bootstrap-单元测试用-sample-indicesn7horizon13block.md",
+    "created": "2026-12-25",
+    "updated": "2026-12-25",
+    "triggers": null,
+    "validity_period_days": 365,
+    "environment_version": "",
+    "confidence": 0.5,
+    "status": "published",
+    "evidence_refs": [],
+    "supersedes": "",
+    "verified": true,
+    "evidence_level": "E1",
+    "evidence_source": "frontmatter",
+    "trust_score": 0.387,
+    "contributor": ""
+  },
+  {
     "id": "同为-m-900ib330l-的数据可能来自不同工具坐标实例族-def-链g13x-族零位-tcp",
     "title": "同为 M-900iB/330L 的数据可能来自**不同工具坐标/实例族**： def 链/G13X 族零位 TCP ≈ (2435/2445, 0, 1250)",
     "domain": "mcp",
