@@ -26,6 +26,11 @@ CREATE INDEX IF NOT EXISTS idx_lessons_domain ON lessons(domain);
 CREATE INDEX IF NOT EXISTS idx_lessons_status ON lessons(status);
 CREATE INDEX IF NOT EXISTS idx_lessons_updated ON lessons(updated);
 CREATE INDEX IF NOT EXISTS idx_lessons_created ON lessons(created);
+-- `MAX(synced_at)` (the corpus-change fingerprint read by refreshSearchIndex) scans every lesson
+-- row without this index: measured 2026-12-26 at 132 calls/day, 179,323 rows read (1,358/call),
+-- 4.4s of the worker's top-10 D1 time. A covering index turns SQLite's MAX() into a one-entry
+-- lookup. Also created at runtime by ensureLessonsSyncedAtIndex so a worker deploy alone lands it.
+CREATE INDEX IF NOT EXISTS idx_lessons_synced_at ON lessons(synced_at);
 
 -- Sync ledger: one row per successful sync run (audit + reconciliation)
 CREATE TABLE IF NOT EXISTS lesson_sync_log (

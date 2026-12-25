@@ -1,0 +1,12 @@
+-- The corpus-change fingerprint: `SELECT MAX(synced_at) AS last FROM lessons` (read by
+-- refreshSearchIndex on the search-index health path). `lessons` shipped with indexes on
+-- domain/status/updated/created but none on `synced_at`, so MAX() scanned every row.
+--
+-- Measured on production 2026-12-26 (24h, `wrangler d1 insights`): 132 calls, 179,323 rows read
+-- (1,358 rows/call — the whole corpus), 4.4s of the worker's top-10 D1 time. With a covering
+-- index SQLite answers MAX() from one index entry:
+--     SEARCH lessons USING COVERING INDEX idx_lessons_synced_at
+--
+-- Created here *and* in d1/schema.sql *and* at runtime by `ensureLessonsSyncedAtIndex`, so a
+-- worker deploy alone lands it without waiting for the manual schema workflow. Idempotent.
+CREATE INDEX IF NOT EXISTS idx_lessons_synced_at ON lessons(synced_at);
