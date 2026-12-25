@@ -1,9 +1,23 @@
 {
-  "generated_at": "2026-12-25T15:37:25.972942+00:00",
+  "generated_at": "2026-12-25T18:51:04.625213+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
+    {
+      "type": "merged_pr",
+      "title": "perf(d1): index lessons(synced_at) so MAX(synced_at) stops scanning the corpus",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7026",
+      "timestamp": "2026-12-25T16:59:47Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "feat(lessons): intake batch 2026-12-25",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7024",
+      "timestamp": "2026-12-25T16:41:52Z",
+      "source": "github"
+    },
     {
       "type": "lesson",
       "title": "DSH 的 web_search 工具报错 HTTP 402 Insufficient Balance（DeepSeek 搜索接口余额不足）；改用未认证 Git",
@@ -22,6 +36,14 @@
     },
     {
       "type": "lesson",
+      "title": "分块 bootstrap 单元测试用 sample_indices(n=7,horizon=13,block_len=5,batches=4) 的输出直接 re",
+      "url": "lessons/contrib/分块-bootstrap-单元测试用-sample-indicesn7horizon13block.md",
+      "timestamp": "2026-12-25",
+      "domain": "dsh",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
       "title": "后台/长任务子代理(durable/async)，在宿主上下文重建或会话迁移后取结果报 `durable task not found`，但改的文件/commi",
       "url": "lessons/contrib/后台长任务子代理durableasync在宿主上下文重建或会话迁移后取结果报.md",
       "timestamp": "2026-12-25",
@@ -34,14 +56,6 @@
       "url": "lessons/contrib/在-fanuc-虚拟控制器-v940-上以-karel-调用-disctrl-formagrp0-与投放-tp.md",
       "timestamp": "2026-12-25",
       "domain": "fanuc",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "在只读项目模式切换到隔离 git worktree 后，用户要求读取近期交接文档（如 forms/HANDOFF_*.md），但隔离检出内报错 File doe",
-      "url": "lessons/contrib/在只读项目模式切换到隔离-git-worktree-后用户要求读取近期交接文档如.md",
-      "timestamp": "2026-12-25",
-      "domain": "mcp",
       "source": "lessons"
     },
     {
@@ -98,37 +112,23 @@
     },
     {
       "type": "merged_pr",
-      "title": "docs(lessons): add Pydantic v2 BaseSettings migration lesson (#6971)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6983",
-      "timestamp": "2026-12-25T15:37:10Z",
+      "title": "chore(main): release 3.41.0",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7025",
+      "timestamp": "2026-12-25T16:52:43Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(main): release 3.40.0",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7016",
-      "timestamp": "2026-12-25T14:55:06Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore: auto-update lessons.json, public counts and generated pages",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7017",
-      "timestamp": "2026-12-25T14:47:05Z",
+      "title": "chore(seo): record Search Console baseline 2026-12-25 (1,180 indexed / 163 crawled-not-indexed)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7019",
+      "timestamp": "2026-12-25T16:25:11Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
       "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7018",
-      "timestamp": "2026-12-25T14:31:03Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "docs(seo): Search Console reading 2026-12-25 — recrawl, not rank, is the blocker",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7014",
-      "timestamp": "2026-12-25T13:56:00Z",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7020",
+      "timestamp": "2026-12-25T16:24:38Z",
       "source": "github"
     }
   ]
