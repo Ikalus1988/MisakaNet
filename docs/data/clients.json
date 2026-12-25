@@ -19,7 +19,7 @@
       "scope": "full",
       "reporting": "auto-with-consent",
       "account": "write-only",
-      "docs": null
+      "docs": "/integrations/codex.md"
     },
     {
       "id": "hermes",
@@ -28,7 +28,7 @@
       "scope": "full",
       "reporting": "auto-with-consent",
       "account": "write-only",
-      "docs": null
+      "docs": "/integrations/hermes.md"
     },
     {
       "id": "openclaw",
