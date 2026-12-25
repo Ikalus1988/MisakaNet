@@ -384,11 +384,19 @@ def misakanet_submit_intake(
         safe_fix = redact_text(fix, max_length=2000) if fix else ""
         safe_verification = redact_text(verification, max_length=1000) if verification else ""
         safe_what_tried = redact_text(what_tried, max_length=1000) if what_tried else ""
+        # `source_label` and `matched_lesson_id` are caller-controlled and land in the same PUBLIC
+        # body. They used to be only flattened by `_inline_metadata_value`, which removed their
+        # structure but left a pasted credential intact (GHSA-72x8-jmpv-9ww2 / GHSA-vv5f-w7wv-p4qh).
+        # Redact them here, before the body is assembled, exactly as problem/error/fix are.
+        safe_source_label = redact_text(source_label, max_length=120) if source_label else ""
+        safe_matched_lesson_id = (
+            redact_text(matched_lesson_id, max_length=200) if matched_lesson_id else ""
+        )
 
         # Build issue body
         body_parts = [
             f"**Kind:** {kind}",
-            f"**Source:** {_inline_metadata_value(source_label, 60)}",
+            f"**Source:** {_inline_metadata_value(safe_source_label, 60)}",
             f"**Dedup:** `{dedup_hash}`",
             "",
             "## Problem",
@@ -403,13 +411,13 @@ def misakanet_submit_intake(
         if safe_verification:
             body_parts.extend(["", "## Verification", safe_verification])
         if matched_lesson_id:
-            lesson_ref = _inline_metadata_value(matched_lesson_id)
+            lesson_ref = _inline_metadata_value(safe_matched_lesson_id)
             body_parts.extend(["", f"**Matched lesson (not helpful):** `{lesson_ref}`"])
 
         body_parts.extend([
             "",
             "---",
-            f"_Submitted via remote MCP ({_inline_metadata_value(source_label, 60)}). "
+            f"_Submitted via remote MCP ({_inline_metadata_value(safe_source_label, 60)}). "
             "No account required._",
             f"_Dedup hash: {dedup_hash}_",
         ])
@@ -482,7 +490,13 @@ def misakanet_submit_intake(
                         if kind_auto_detected else None
                     ),
                 },
-                "redactions_applied": sum(1 for x in [safe_problem, safe_error, safe_fix] if "[REDACTED" in x),
+                "redactions_applied": sum(
+                    1 for x in [
+                        safe_problem, safe_error, safe_what_tried, safe_fix,
+                        safe_verification, safe_source_label, safe_matched_lesson_id,
+                    ]
+                    if any(m in x for m in ("[REDACTED:", "<REDACTED:", "<PATH>"))
+                ),
                 "receipt": f"GitHub issue {issue_number} created. No account or email required.",
                 "voice": "pair-success",
             }

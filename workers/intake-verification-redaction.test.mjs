@@ -121,3 +121,22 @@ test('the intake body builder pushes `verification` and `trigger` through redact
   assert.ok(source.includes('"## Trigger", inlineMetadataValue(redactIntake(args.trigger)'),
     'trigger must be redacted as well as length-clipped');
 });
+
+test('write_lesson redacts and flattens every metadata field and scans domain/tags (GHSA-72x8-jmpv-9ww2)', () => {
+  // The authenticated `misakanet_write_lesson` path shares `inlineMetadataValue`/`redactSecrets` with
+  // the anonymous intake. These fields land in the same public issue body, so the wrapper must be on
+  // `source`/`contributor` (redact — a token used to reach the body verbatim) and `domain`/`tags`
+  // (redact + flatten — a heading/fence used to reach the body as structure). `domain`/`tags` must
+  // also be in the L4 scan list, which the old code omitted.
+  const source = readFileSync(new URL('./register-proxy-sw.js', import.meta.url), 'utf8');
+  assert.ok(source.includes('source: inlineMetadataValue(redactSecrets(rawMeta.source), 60)'),
+    'source must be redacted before it lands in the body');
+  assert.ok(source.includes('inlineMetadataValue(redactSecrets(rawMeta.contributor), 120)'),
+    'contributor must be redacted before it lands in the body');
+  assert.ok(source.includes('domain: inlineMetadataValue(redactSecrets(rawMeta.domain), 120)'),
+    'domain must be redacted and flattened before it lands in the body');
+  assert.ok(source.includes('tags: rawMeta.tags ? inlineMetadataValue(redactSecrets(rawMeta.tags), 200) : ""'),
+    'tags must be redacted and flattened before it lands in the body');
+  assert.ok(source.includes('domain ? String(domain) : "", tags ? String(tags) : ""'),
+    'domain and tags must be in the L4 injection scan list');
+});
