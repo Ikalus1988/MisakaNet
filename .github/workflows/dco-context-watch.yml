@@ -60,9 +60,9 @@ permissions:
   contents: read
   pull-requests: read
   issues: write
-  # `actions.listWorkflowRuns` is a read: without it the held-run check below cannot see that a
-  # `pr-checks.yml` run exists but is `action_required`/`waiting`, and every held run would read
-  # back as "no run at all" — the exact false positive this scope is here to fix.
+  # `actions.listWorkflowRunsForRepo` is a read: without it the held-run check below cannot see
+  # that a `pr-checks.yml` run exists but is `action_required`/`waiting`, and every held run would
+  # read back as "no run at all" — the exact false positive this scope is here to fix.
   actions: read
 
 concurrency:
@@ -112,7 +112,16 @@ jobs:
             const HELD_RUN_CONCLUSIONS = new Set(['action_required', 'pending']);
             async function dcoRunIsHeld(sha) {
               for (let page = 1; page <= 20; page += 1) {   // 20 pages is a hard ceiling
-                const { data } = await github.rest.actions.listWorkflowRuns({
+                // `listWorkflowRunsForRepo` (GET /repos/{o}/{r}/actions/runs), **not**
+                // `listWorkflowRuns` (GET /repos/{o}/{r}/actions/workflows/{workflow_id}/runs).
+                // The latter requires a `workflow_id`; calling it with only `head_sha` builds the
+                // URL `/actions/workflows//runs`, which answers 404 — and because this helper runs
+                // for every PR with no DCO check run, the throw failed **every** watcher run after
+                // #6960 (measured 2026-12-25: all runs since 07:12Z red on this line, so the
+                // tracking issue could never be refreshed or the held PRs cleared). The repo route
+                // filters by `head_sha` directly, and the `pr-checks.yml` scope below still picks
+                // out the DCO producer's own run.
+                const { data } = await github.rest.actions.listWorkflowRunsForRepo({
                   ...context.repo, head_sha: sha, per_page: 100, page,
                 });
                 const batch = data.workflow_runs ?? [];

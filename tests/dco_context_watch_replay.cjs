@@ -27,6 +27,7 @@ const commitDate = spec.commitDate || new Date(Date.now() - 3 * 3600 * 1000).toI
 const PER_PAGE = 100;
 
 const writes = { createdIssues: [], updatedIssues: [], comments: [], labels: [] };
+const apiCalls = [];
 const summary = { headings: [], raw: '' };
 
 const summaryApi = {
@@ -67,7 +68,38 @@ const github = {
       listForRef: async () => ({ data: { check_runs: checkRuns } }),
     },
     actions: {
-      listWorkflowRuns: async () => ({ data: { workflow_runs: workflowRuns } }),
+      // Route-accurate stubs, because the bug this harness exists to catch was a wrong route:
+      // `actions.listWorkflowRuns` requires `workflow_id` (octokit builds
+      // `/actions/workflows/${workflow_id}/runs`; absent, that is `/actions/workflows//runs` → 404),
+      // while `actions.listWorkflowRunsForRepo` filters by `head_sha` with no workflow_id. A stub
+      // that ignores its arguments hides exactly that class of failure (tests/test_dco_context_
+      // watch_held.py replays the inline script against this object).
+      listWorkflowRuns: async (args) => {
+        apiCalls.push({ method: 'actions.listWorkflowRuns', args });
+        if (!args || !args.workflow_id) {
+          const err = new Error('Not Found - https://docs.github.com/rest');
+          err.status = 404;
+          err.request = {
+            method: 'GET',
+            url: `https://api.github.com/repos/${context.repo.owner}/${context.repo.repo}`
+              + `/actions/workflows//runs?head_sha=${(args && args.head_sha) || ''}`,
+          };
+          throw err;
+        }
+        return {
+          data: {
+            workflow_runs: workflowRuns.filter((r) => String(r.path || '').endsWith(String(args.workflow_id))),
+          },
+        };
+      },
+      listWorkflowRunsForRepo: async (args) => {
+        apiCalls.push({ method: 'actions.listWorkflowRunsForRepo', args });
+        return {
+          data: {
+            workflow_runs: workflowRuns.filter((r) => !r.head_sha || !args.head_sha || r.head_sha === args.head_sha),
+          },
+        };
+      },
     },
     repos: {
       getCommit: async () => ({ data: { commit: { committer: { date: commitDate } } } }),
@@ -92,6 +124,7 @@ const context = { repo: { owner: 'Ikalus1988', repo: 'MisakaNet' } };
       summaryHeadings: summary.headings,
       createdIssueBodies: writes.createdIssues.map((w) => w.body || ''),
       createdIssueCount: writes.createdIssues.length,
+      apiCalls,
     }));
   } catch (err) {
     process.stdout.write(JSON.stringify({ ok: false, error: String((err && err.stack) || err) }));
