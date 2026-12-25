@@ -173,11 +173,28 @@ ghost_call({ ghost_id: "misakanet", tool: "misakanet_preflight",
 | `hook_injects` | 真的把提醒注入出去过几次 |
 | `pending_failures` | 记下的、还没被这次检索覆盖掉的失败条数 |
 | `turns_since_failure` | 最近一次失败之后又过了几轮 |
-| `judgement` | `nothing-pending` / `delivered` / `hook-never-called` / `hook-called-but-nothing-injected` / `not-delivered-since-last-failure` |
+| `judgement` | `nothing-pending` / `delivered` / `pending-next-turn` / `hook-never-called` / `hook-called-but-nothing-injected` / `not-delivered-since-last-failure` |
 | `last_skip_reason` | 钩子跑了却没注入的原因（`inject-disabled` / `nothing-to-inject` / `no-session`） |
 
-当 `judgement` 不是前两种时，工具响应尾部还会多一句话：**「⚠ 本会话有 N 次工具调用失败尚未检索」**，
-并说明是哪种坏法。看到它就自己查一次，不要假定语料里没有。
+`judgement` 的各值含义，别把它们读成一回事：
+
+- `delivered`：**只有**「注入确实发生在最近这一次失败的那一轮之后」才成立——不是「有失败就算送过」。
+- `pending-next-turn`：提醒欠着、但还没到该送的时候（失败发生在当前轮或首轮，钩子下一轮装配时才会送），
+  属正常时序，**不告警**。
+- `hook-never-called`：失败欠着，而钩子一直没跑过（`hook_calls = 0`）。多轮会话里，就算失败正好发生在本轮，
+  只要两轮以上钩子一次都没被调用，也判这一种——**绝不会把它当成 `delivered`**（这正是曾经把
+  「钩子从未被调用」掩盖成「已送达」的那个误报）。
+- `hook-called-but-nothing-injected`：钩子跑过，但一次都没注入成功（常见于用户关了注入）。
+- `not-delivered-since-last-failure`：钩子跑过、也注入过，但最近这次失败之后还没送到。
+
+当 `judgement` 是 `hook-never-called` / `hook-called-but-nothing-injected` / `not-delivered-since-last-failure`
+这三种坏法之一时，工具响应尾部还会多一句话：**「⚠ 本会话有 N 次工具调用失败尚未检索」**，
+并说明是哪种坏法。看到它就自己查一次，不要假定语料里没有。（`nothing-pending` / `delivered` /
+`pending-next-turn` 不告警。）
+
+另一个坑：`misakanet_get_lesson` 传了 `id` 却取回空正文时，结果里会带 `empty_lesson: true`，
+而且**不会**再提示「改用 id 参数重试」——因为你这次用的就是 id。它会把空正文说清楚，并让你去
+核对 id 拼写或用 `misakanet_search` 找到正确的 id，而不是让你重试同一条死路。
 
 诚实边界：宿主是否**熔断了钩子能力**、是否把裁决判成 `invalid-verdict`，插件都看不见——
 所以这里没有 `circuit_open` 这种假装知道宿主的字段。
