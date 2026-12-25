@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.39.6](https://github.com/Ikalus1988/MisakaNet/compare/v3.39.5...v3.39.6) (2026-12-25)
+
+
+### Documentation
+
+* **integrations:** add OpenClaw and codewhale setup pages ([#6972](https://github.com/Ikalus1988/MisakaNet/issues/6972)) ([#7002](https://github.com/Ikalus1988/MisakaNet/issues/7002)) ([826cb06](https://github.com/Ikalus1988/MisakaNet/commit/826cb06408e6fc53232c87fa1ddb42ca29850183))
+
 ## [3.39.5](https://github.com/Ikalus1988/MisakaNet/compare/v3.39.4...v3.39.5) (2026-12-25)
 
 
