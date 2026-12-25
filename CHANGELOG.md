@@ -7,6 +7,18 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.41.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.41.0...v3.41.1) (2026-12-25)
+
+
+### Documentation
+
+* **integrations:** add VS Code, Windsurf, Cline, Continue, Zed setup pages ([#6972](https://github.com/Ikalus1988/MisakaNet/issues/6972)) ([#7012](https://github.com/Ikalus1988/MisakaNet/issues/7012)) ([213dbf8](https://github.com/Ikalus1988/MisakaNet/commit/213dbf894a7958fb57861f4107468cf0352faff2))
+
+
+### Tests
+
+* **misaka:** hermetic 离线化 worker 测试（去掉未 stub 的 fetch 外连） ([#7029](https://github.com/Ikalus1988/MisakaNet/issues/7029)) ([1232a2e](https://github.com/Ikalus1988/MisakaNet/commit/1232a2e7afd62de379e5bf48231604f0059c6e0b))
+
 ## [3.41.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.40.1...v3.41.0) (2026-12-25)
 
 
