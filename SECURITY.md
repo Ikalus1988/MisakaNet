@@ -4,8 +4,21 @@
 
 | Version | Supported |
 |---------|-----------|
-| v2.x    | ✅ Active development |
-| < 2.0   | ❌ Pre-release |
+| v3.x    | ✅ Active development |
+| < 3.0   | ❌ Unsupported |
+
+The current major line (`v3.x`) receives security fixes. Releases before `3.0` are no longer
+supported and will not receive patches; please upgrade to the latest `v3.x` release.
+
+## Security Advisories
+
+Published security advisories for this repository are listed at:
+
+- <https://github.com/Ikalus1988/MisakaNet/security/advisories>
+
+This index is the authoritative source for which advisories exist and what they cover. It does
+**not** imply that any particular advisory has a CVE assigned or has been closed — check each
+advisory for its own status.
 
 ## Reporting a Vulnerability
 
