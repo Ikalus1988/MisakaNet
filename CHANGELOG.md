@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.39.2](https://github.com/Ikalus1988/MisakaNet/compare/v3.39.1...v3.39.2) (2026-12-25)
+
+
+### Documentation
+
+* **security:** sync supported versions to v3.x and link advisories (#MIS-DOC-1) ([#6984](https://github.com/Ikalus1988/MisakaNet/issues/6984)) ([908fe5d](https://github.com/Ikalus1988/MisakaNet/commit/908fe5d5467e52a39d152e5072d5a037ab4fb472))
+
 ## [3.39.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.39.0...v3.39.1) (2026-12-25)
 
 
