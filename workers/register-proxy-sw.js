@@ -2812,9 +2812,40 @@ function buildBM25Index(lessons, { k1 = BM25_K1, b = BM25_B, textMode } = {}) {
 // 2026-09-12 when a lesson edit refused to appear in search. `synced_at` is written by
 // the D1 sync for every row, so MAX(synced_at) changes whenever the corpus is synced —
 // a cheap, exact "the corpus content changed" signal.
+// `synced_at` carries the corpus-change fingerprint (`MAX(synced_at)` below), but the `lessons`
+// table shipped with indexes on domain/status/updated/created and none on `synced_at` — so the
+// fingerprint scanned every lesson row on every refresh. Measured on production 2026-12-26 (24h):
+// 132 calls, 179,323 rows read (1,358/call — the whole corpus), 4.4s of the worker's top-10 D1
+// time. A covering index turns SQLite's MAX() into a one-entry lookup
+// (`SEARCH lessons USING COVERING INDEX idx_lessons_synced_at`).
+//
+// Created here as well as in workers/d1/schema.sql so a worker deploy alone lands it — the schema
+// workflow is dispatched by hand. Idempotent, one statement per isolate (the flag is per-isolate
+// module state, so a cold start re-runs a no-op). Same pattern as ensureSearchSignalsTable; the
+// `lessons` gate in tests/test_lessons_synced_at_index.py pins that the worker creates it.
+let lessonsSyncedAtIndexReady = false;
+async function ensureLessonsSyncedAtIndex(d1) {
+  if (lessonsSyncedAtIndexReady) return;
+  try {
+    await d1.prepare(
+      "CREATE INDEX IF NOT EXISTS idx_lessons_synced_at ON lessons(synced_at)",
+    ).run();
+    lessonsSyncedAtIndexReady = true;
+  } catch (error) {
+    // A database that refuses the index still answers the sync stamp — only by scanning. Logged,
+    // not swallowed, because a slow fingerprint is a bill; and never rethrown, because losing the
+    // freshness check would be worse than reading a few thousand rows. Retried on the next call
+    // (the ready flag is only set on success).
+    logInternal("[lessons] the synced_at index could not be created", error);
+  }
+}
+
 async function fetchD1SyncStamp(env) {
   const d1 = d1Binding(env);
   if (!d1) return "";
+  // Ensure the index exists before the MAX() that rides it; never throws, so the read below still
+  // runs (a scan on a database that refuses the index) instead of vanishing behind an exception.
+  await ensureLessonsSyncedAtIndex(d1);
   try {
     const { results } = await d1.prepare("SELECT MAX(synced_at) AS last FROM lessons").all();
     return (results && results[0] && results[0].last) || "";
