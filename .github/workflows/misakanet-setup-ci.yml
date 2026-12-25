@@ -184,7 +184,7 @@ jobs:
           # in the *pull request's* checkout, so a fork chooses it. A `version` containing a newline
           # would have been written verbatim and closed the `NAME=value` line, letting `KEY=value`
           # lines of the author's choosing enter the environment of every later step in this job
-          # (`EXPECT_VERSION` is then interpolated as `$EXPECT_VERSION` — not `${{ }}` — so the
+          # (`EXPECT_VERSION` is then interpolated as `$EXPECT_VERSION` — not via the expression-brace syntax — so the
           # second stage is closed too). Two defences, because they fail differently: the value is
           # collapsed to one line, and it must be a semver before it is trusted at all — a version
           # this repository could not publish is a red run, not an environment variable.
