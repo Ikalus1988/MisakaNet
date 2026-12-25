@@ -283,9 +283,9 @@ def test_the_audit_job_runs_pytest_over_the_whole_tests_directory():
 def test_the_browser_projection_is_a_view_of_the_corpus():
     problems = cdc.compare_lite_projection(cdc.CANONICAL, cdc.LITE)
     assert problems == [], problems
-    size = cdc.LITE.stat().st_size
+    size = len(cdc.LITE.read_text(encoding="utf-8"))
     assert size < cdc.lite_ceiling(len(cdc.load_index(cdc.LITE))), (
-        f"the projection grew to {size:,} bytes; it exists to be far smaller than the corpus")
+        f"the projection grew to {size:,} characters; it exists to be far smaller than the corpus")
 
 
 def test_the_projection_rule_notices_a_missing_lesson(tmp_path):

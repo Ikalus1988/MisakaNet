@@ -54,29 +54,29 @@ if str(REPO) not in sys.path:            # runnable as `python3 scripts/check_do
     sys.path.insert(0, str(REPO))
 from scripts.update_lessons_json import LITE_FIELDS  # noqa: E402  (REPO must exist first)
 
-LITE_MAX_BYTES = 300_000
+LITE_MAX_CHARS = 300_000
 # 2026-10-30: the flat cap above was a proxy that only held while the corpus was ~650 lessons. The file
 # is a *view* — seven short fields, no body text — and its per-lesson shape did not change when the
 # corpus grew to 705 (326,351 B / 705 = 463 B per lesson); only the count did. A per-lesson budget keeps
 # the guard pointed at the shape: a re-introduced `preview` is ~2 KB per lesson and blows it immediately,
 # while a corpus that is simply bigger no longer turns the check red for being bigger.
-# History of this number: 463 → 485.4 → 500 → 503.0 → 510 → 520. Every raise came from a bigger
+# History of this number: 463 → 485.4 → 500 → 503.0 → 510 → 520 bytes. Every raise came from a bigger
 # corpus of the *same* seven fields, never from a new field, and the failure mode it exists for (a
-# re-introduced `preview` at ~2 KB per lesson) stays four times above this line whichever number is
-# written.
-# 2026-11-21, 520: 561,008 B / 1,100 = 510.0 right after a seven-lesson batch. First raise where the
-# drift is *named* rather than observed: the projection's `summary` is capped at **160 characters**,
-# not 160 bytes, so a lesson whose first sentence is Chinese spends ~480 B on that one field — three
-# of those seven ended at 157-161 characters. The shape did not change; the encoding of a capped
-# field did. 520 leaves ~11 KB, i.e. ~15 CJK lessons of headroom. When it trips again, measure the
-# corpus's CJK share before nudging the number a sixth time: if Chinese lessons are the driver, the
-# budget wants to be expressed in characters, not bytes.
-LITE_MAX_BYTES_PER_LESSON = 520
+# re-introduced `preview` at ~2 KB per lesson) stays well above this line whichever number is written.
+# 2026-11-21, 520 bytes: the projection's `summary` is capped at **160 characters**, not 160 bytes, so
+# a lesson whose first sentence is Chinese spends ~480 B on that one field. The shape did not change;
+# the encoding of a capped field did. When it tripped again on 2026-12-25 the comment asked for the fix
+# it now has: measure **characters**, not UTF-8 bytes. Measured on 1,360 lessons: 706,900 B / 595,335
+# chars (437.7 chars/lesson, 519.8 bytes/lesson), i.e. CJK summaries were spending ~1.19 bytes per
+# character and one more 4-lesson intake batch crossed the byte ceiling with no shape change at all.
+# 460 chars/lesson leaves ~5% headroom (~22 chars/lesson) over 437.7 and still fails a `preview`
+# regression at 2 KB/lesson by a factor of four. Express the ceiling in decoded-text characters.
+LITE_MAX_CHARS_PER_LESSON = 460
 
 
 def lite_ceiling(entries: int) -> int:
-    """The byte budget for a projection of `entries` lessons (flat floor, per-lesson above it)."""
-    return max(LITE_MAX_BYTES, LITE_MAX_BYTES_PER_LESSON * max(entries, 1))
+    """The character budget for a projection of `entries` lessons (flat floor, per-lesson above it)."""
+    return max(LITE_MAX_CHARS, LITE_MAX_CHARS_PER_LESSON * max(entries, 1))
 PUBLISHED = REPO / "docs" / "data" / "lessons.json"
 
 # How many ids a failure message names before it stops: enough to recognize the diff, short enough to
@@ -240,10 +240,10 @@ def compare_lite_projection(canonical: Path, lite: Path) -> list:
                 f"{sorted(expected - keys) or 'nothing'}; the projection is exactly {sorted(expected)}")
             break
 
-    size = lite.stat().st_size
+    size = len(lite.read_text(encoding="utf-8"))
     ceiling = lite_ceiling(len(projection))
     if size > ceiling:
-        problems.append(f"the projection is {size:,} bytes, over the {ceiling:,}-byte ceiling — it "
+        problems.append(f"the projection is {size:,} characters, over the {ceiling:,}-character ceiling — it "
                         "is meant to be a small view of the corpus, not the corpus")
     return problems
 
@@ -272,8 +272,8 @@ def main(argv: list | None = None) -> int:
         count = len(load_index(Path(args.canonical)))
         print(f"OK {published} carries the same {count} lessons as {args.canonical}")
         if checked_projection:
-            print(f"OK {lite} is a {lite.stat().st_size:,}-byte projection of the same {count} lessons "
-                  f"({sorted(LITE_FIELDS)})")
+            print(f"OK {lite} is a {len(lite.read_text(encoding='utf-8')):,}-character projection of the same "
+                  f"{count} lessons ({sorted(LITE_FIELDS)})")
         else:
             print(f"note: {lite} does not exist — no projection to check for this pair")
         return 0
