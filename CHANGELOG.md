@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.39.3](https://github.com/Ikalus1988/MisakaNet/compare/v3.39.2...v3.39.3) (2026-12-25)
+
+
+### Bug Fixes
+
+* **ci:** dco-context-watch 识别 action_required/held，勿误报缺 DCO (fixes [#6871](https://github.com/Ikalus1988/MisakaNet/issues/6871)) ([#6960](https://github.com/Ikalus1988/MisakaNet/issues/6960)) ([69fff08](https://github.com/Ikalus1988/MisakaNet/commit/69fff08ac45adff004677f52eb088ade0fc982ee))
+
 ## [3.39.2](https://github.com/Ikalus1988/MisakaNet/compare/v3.39.1...v3.39.2) (2026-12-25)
 
 
