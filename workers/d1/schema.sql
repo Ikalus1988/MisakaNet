@@ -300,3 +300,25 @@ CREATE TABLE IF NOT EXISTS term_postings_buckets (
 
 CREATE INDEX IF NOT EXISTS idx_term_postings_buckets_sync_stamp
   ON term_postings_buckets(sync_stamp);
+
+-- Phase 2 M1: private structured intake pool (POST /api/intake/private), mirrored from
+-- workers/d1/2026-12-25_private_intake.sql. Receipts land here in quarantine; M1 never promotes and
+-- never opens a public issue. `dedup_key` is UNIQUE for idempotency. Re-applying this file is safe
+-- (CREATE ... IF NOT EXISTS); the worker also creates the table lazily on first use.
+
+CREATE TABLE IF NOT EXISTS private_intake (
+  id             TEXT PRIMARY KEY,
+  dedup_key      TEXT UNIQUE NOT NULL,
+  schema_version TEXT,
+  tool           TEXT,
+  kind           TEXT,
+  payload_json   TEXT,
+  qc_status      TEXT DEFAULT 'quarantined',
+  qc_report_json TEXT,
+  client_hint    TEXT,
+  created        TEXT,
+  updated        TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_private_intake_created ON private_intake(created);
+CREATE INDEX IF NOT EXISTS idx_private_intake_status ON private_intake(qc_status);
