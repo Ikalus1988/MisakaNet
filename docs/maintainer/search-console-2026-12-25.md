@@ -98,11 +98,16 @@ overrides are not yet recrawled. Do not batch-apply `seo_title` before a recrawl
 3. **Watch the Dec 21–23 drop** (28/25/28 impressions/day site-wide vs ~200–300 before). If it
    persists in the next reading (7-day rolling), it is a separate traffic/indexing question
    from the title experiments; do not attribute it to the meta changes.
-4. **Coverage baseline still needs the UI read**: `scripts/gsc_pull.py` (Search Analytics +
-   URL Inspection) cannot return the aggregate *Indexed* / *Crawled — not indexed* counts
-   that `data/seo-baseline.json` stores (`scripts/seo_baseline.py --indexed N
-   --crawled-not-indexed N`). Until a human reads the Page indexing page, leave
-   `measured_on: 2026-12-11` in place — do not invent the number.
+4. **Coverage baseline (Page indexing, UI reading 2026-12-25; GSC data updated 2026-12-21):**
+   **Indexed 1,180** (was 1,150 on 2026-12-11, +30), **Not indexed 404** (was 405),
+   of which **crawled — not indexed 163** (was 167, −4). Full breakdown: redirect 188,
+   noindex 19, 404 16, robots 11, soft 404 3, alternate/canonical 2, other 4xx 1,
+   duplicate 1 (the last four non-primary buckets are folded into `other: 23`).
+   Recorded with `scripts/seo_baseline.py --indexed 1180 --crawled-not-indexed 163`
+   (`measured_on: 2026-12-25`).
+5. **URL Inspection after the two Request indexing clicks** still shows the old
+   `lastCrawlTime` (2026-11-30 / 2026-11-21) as of this reading; re-check in a few days
+   before reading the CTR experiment.
 
 ## How to read this again
 
