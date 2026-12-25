@@ -1,16 +1,6 @@
 {
-  "generated_at": "2026-12-24T01:35:03Z",
+  "generated_at": "2026-12-25T01:28:04Z",
   "series": [
-    {
-      "calls": {
-        "agent": 294,
-        "crawler": 515,
-        "mcp": 16911,
-        "pageview": 670
-      },
-      "date": "2026-12-18",
-      "total": 18390
-    },
     {
       "calls": {
         "agent": 343,
@@ -63,19 +53,29 @@
     },
     {
       "calls": {
-        "agent": 25,
-        "crawler": 5,
-        "mcp": 542,
-        "pageview": 20
+        "agent": 317,
+        "crawler": 324,
+        "mcp": 11960,
+        "pageview": 654
       },
       "date": "2026-12-24",
-      "total": 592
+      "total": 13255
+    },
+    {
+      "calls": {
+        "agent": 25,
+        "crawler": 11,
+        "mcp": 531,
+        "pageview": 5
+      },
+      "date": "2026-12-25",
+      "total": 572
     }
   ],
   "source": "https://misakanet.org/api/activity/history",
   "window": {
     "days": 7,
-    "from": "2026-12-18",
-    "to": "2026-12-24"
+    "from": "2026-12-19",
+    "to": "2026-12-25"
   }
 }

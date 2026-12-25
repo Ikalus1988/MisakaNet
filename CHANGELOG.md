@@ -7,6 +7,55 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.39.3](https://github.com/Ikalus1988/MisakaNet/compare/v3.39.2...v3.39.3) (2026-12-25)
+
+
+### Bug Fixes
+
+* **ci:** dco-context-watch 识别 action_required/held，勿误报缺 DCO (fixes [#6871](https://github.com/Ikalus1988/MisakaNet/issues/6871)) ([#6960](https://github.com/Ikalus1988/MisakaNet/issues/6960)) ([69fff08](https://github.com/Ikalus1988/MisakaNet/commit/69fff08ac45adff004677f52eb088ade0fc982ee))
+
+## [3.39.2](https://github.com/Ikalus1988/MisakaNet/compare/v3.39.1...v3.39.2) (2026-12-25)
+
+
+### Documentation
+
+* **security:** sync supported versions to v3.x and link advisories (#MIS-DOC-1) ([#6984](https://github.com/Ikalus1988/MisakaNet/issues/6984)) ([908fe5d](https://github.com/Ikalus1988/MisakaNet/commit/908fe5d5467e52a39d152e5072d5a037ab4fb472))
+
+## [3.39.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.39.0...v3.39.1) (2026-12-25)
+
+
+### Tests
+
+* stabilize local FTS hook query timing gate ([#6982](https://github.com/Ikalus1988/MisakaNet/issues/6982)) ([170ecc6](https://github.com/Ikalus1988/MisakaNet/commit/170ecc640abeb16f89a8bba2fa3d1ec9dde1b287))
+
+## [3.39.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.38.0...v3.39.0) (2026-12-25)
+
+
+### Features
+
+* **lessons:** intake batch 2026-12-25 ([#6981](https://github.com/Ikalus1988/MisakaNet/issues/6981)) ([934a215](https://github.com/Ikalus1988/MisakaNet/commit/934a21545a61024ee8cf51cf7a99c43cd13623c9))
+
+## [3.38.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.37.0...v3.38.0) (2026-12-24)
+
+
+### Features
+
+* **lessons:** intake batch 2026-12-24 ([#6955](https://github.com/Ikalus1988/MisakaNet/issues/6955)) ([5e3479b](https://github.com/Ikalus1988/MisakaNet/commit/5e3479b23cd95def7be9f91afe712eb5da781905))
+
+
+### Bug Fixes
+
+* **ci:** bounded-pending setup drift and dedupe the publish dispatch ([e587bca](https://github.com/Ikalus1988/MisakaNet/commit/e587bcad856985514701c6f8262568d9a19104a0))
+* **setup:** new-user journey P1/P2 — cline path redaction + print-only wording ([009419d](https://github.com/Ikalus1988/MisakaNet/commit/009419dc6aa47ad2198f335b8af161916a912d47))
+
+## [3.37.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.36.5...v3.37.0) (2026-12-24)
+
+
+### Features
+
+* **lessons:** intake batch 2026-12-24 ([#6934](https://github.com/Ikalus1988/MisakaNet/issues/6934)) ([16c25f4](https://github.com/Ikalus1988/MisakaNet/commit/16c25f4479c16765f9f8c2c1519aeac63adc253e))
+* **setup:** cover VS Code, Windsurf, Cline, Continue, Zed across installer, docs and registration ([701d9dc](https://github.com/Ikalus1988/MisakaNet/commit/701d9dc6ef0f5167e5b3ac89d31453ae151ba2b4))
+
 ## [3.36.5](https://github.com/Ikalus1988/MisakaNet/compare/v3.36.4...v3.36.5) (2026-12-24)
 
 

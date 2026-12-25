@@ -672,6 +672,26 @@ for (const shape of PRINT_ONLY_SHAPES) {
   });
 }
 
+// P1 regression (found on the new-user journey): `--list-writes` runs every path through the token
+// redactor, whose `mcp_[A-Za-z0-9_-]{8,}` also matched the `mcp_settings` inside Cline's real file
+// name — so the preview printed `cline_<REDACTED>.json`, a path the user could not act on. The
+// redaction threshold is now `{20,}` (the same shape real tokens are validated against), which
+// redacts tokens but leaves the filename intact.
+test('--list-writes keeps the Cline settings filename (token redaction must not eat cline_mcp_settings.json)', () => {
+  const home = mkdtempSync(join(tmpdir(), 'mn-listwrites-cline-'));
+  try {
+    BARE_HOMES.cline(home);
+    const out = run(home, '--list-writes');
+    assert.equal(out.status, 0, out.stdout + out.stderr);
+    assert.match(out.stdout, /cline_mcp_settings\.json/,
+      'the Cline config path must survive redaction in --list-writes:\n' + out.stdout);
+    assert.doesNotMatch(out.stdout, /cline_<REDACTED>/,
+      'the mcp_ token redaction must not redact the Cline config filename:\n' + out.stdout);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
 function makeCursorHome() {
   const home = mkdtempSync(join(tmpdir(), 'mn-cursor-'));
   mkdirSync(join(home, '.cursor'), { recursive: true });
@@ -2016,7 +2036,7 @@ test('the User-Agent version is bound to the manifest by a test, not by a file r
   // release pull request bumps it together with the manifest. It is still a tripwire — a version
   // edited **by hand** leaves this line behind and goes red — and without the marker the pin
   // would stay at the old version and every release would be red here instead.
-  assert.equal(declared, '0.11.0', 'the release tooling moves this pin with the version');  // x-release-please-version
+  assert.equal(declared, '0.11.1', 'the release tooling moves this pin with the version');  // x-release-please-version
   // A plain substring, not a RegExp: building a pattern from a value with `.replace(/\./g…)`
   // left backslashes unescaped, which CodeQL correctly reported as incomplete sanitization
   // (js/incomplete-sanitization, high) on the first version of this test.

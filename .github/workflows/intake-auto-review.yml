@@ -56,7 +56,19 @@ jobs:
           # got scored 16.9/100 and auto-rejected as if it were a
           # malformed lesson, with no answer channel.)
           KIND=$(sed -n 's/^\*\*Kind:\*\*[[:space:]]*//p' /tmp/issue_body.txt | head -1 | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
-          echo "kind=$KIND" >> "$GITHUB_OUTPUT"
+
+          # A step output is a file, and every `echo "name=$VALUE"` into it is a line the value
+          # can break out of: an issue body (attacker text, by definition of this workflow) that
+          # contains a newline or `EOF` can append `anything=whatever` to the output file for
+          # this step, and a later step can read it. So the two halves: every issue-derived value
+          # is collapsed to one line before it is written (`one_line`), and the fields no later
+          # step consumes are not published at all. `lesson_title`, `lesson_domain` and
+          # `lesson_tags` had no reader anywhere in this repository and are gone; `decision`
+          # stays a closed vocabulary (the literal words written below, plus the script's own
+          # decision set). `tests/test_workflow_env_output.py` scans `>> "$GITHUB_OUTPUT"`
+          # lines for the old shape.
+          one_line() { printf '%s' "$1" | tr -d '\r\n'; }
+          echo "kind=$(one_line "$KIND")" >> "$GITHUB_OUTPUT"
 
           # Two kinds are not lesson candidates: a question (its exit is an answer) and a
           # proposal (its exit is a decision). Only `question` was here until 2026-11-04, so a
@@ -81,13 +93,11 @@ jobs:
               echo "decision=question" >> "$GITHUB_OUTPUT"
             fi
             echo "final_score=-1" >> "$GITHUB_OUTPUT"
-            echo "lesson_title=" >> "$GITHUB_OUTPUT"
-            echo "lesson_domain=" >> "$GITHUB_OUTPUT"
-            echo "lesson_tags=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          # Run auto-review (exit code 1 = reject, not an error)
+          # Run auto-review (exit code 1 = reject, not an error). `|| true` because the exit
+          # code encodes the verdict, which the JSON below carries anyway.
           RESULT=$(python3 scripts/intake_auto_review.py \
             --issue $ISSUE_NUMBER \
             --title "$ISSUE_TITLE" \
@@ -97,15 +107,14 @@ jobs:
           # Parse result
           DECISION=$(echo "$RESULT" | python3 -c "import sys,json; print(json.load(sys.stdin)['decision'])")
           FINAL_SCORE=$(echo "$RESULT" | python3 -c "import sys,json; print(json.load(sys.stdin)['final_score'])")
-          LESSON_TITLE=$(echo "$RESULT" | python3 -c "import sys,json; print(json.load(sys.stdin)['lesson_title'])")
-          LESSON_DOMAIN=$(echo "$RESULT" | python3 -c "import sys,json; print(json.load(sys.stdin)['lesson_domain'])")
-          LESSON_TAGS=$(echo "$RESULT" | python3 -c "import sys,json; print(','.join(json.load(sys.stdin)['lesson_tags']))")
 
-          echo "decision=$DECISION" >> "$GITHUB_OUTPUT"
-          echo "final_score=$FINAL_SCORE" >> "$GITHUB_OUTPUT"
-          echo "lesson_title=$LESSON_TITLE" >> "$GITHUB_OUTPUT"
-          echo "lesson_domain=$LESSON_DOMAIN" >> "$GITHUB_OUTPUT"
-          echo "lesson_tags=$LESSON_TAGS" >> "$GITHUB_OUTPUT"
+          # One line each: step output values are written as `NAME=value` lines and later steps
+          # read them back; left as-is, a newline in the value would split one value over two
+          # lines. The pass-through fields `lesson_title`, `lesson_domain` and `lesson_tags` are
+          # gone — nothing in this repository ever read them; see
+          # `tests/test_workflow_env_output.py` for the gate over how values reach the file.
+          echo "decision=$(one_line "$DECISION")" >> "$GITHUB_OUTPUT"
+          echo "final_score=$(one_line "$FINAL_SCORE")" >> "$GITHUB_OUTPUT"
 
           # Generate comment (exit code 1 = reject, not an error)
           COMMENT=$(python3 scripts/intake_auto_review.py \
