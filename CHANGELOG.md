@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.40.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.40.0...v3.40.1) (2026-12-25)
+
+
+### Documentation
+
+* **lessons:** add Pydantic v2 BaseSettings migration lesson ([#6971](https://github.com/Ikalus1988/MisakaNet/issues/6971)) ([#6983](https://github.com/Ikalus1988/MisakaNet/issues/6983)) ([5846164](https://github.com/Ikalus1988/MisakaNet/commit/58461647776a17f91bb8fe2daafc22977d6b3603))
+
 ## [3.40.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.39.7...v3.40.0) (2026-12-25)
 
 
