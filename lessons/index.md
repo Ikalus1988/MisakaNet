@@ -1252,6 +1252,7 @@
 - [会话内 MCP 检索工具加载失败（ToolSearch 连续空返回）时，改用命令行直连 MCP 端点的 JSON-RPC tools/call](contrib/会话内-mcp-检索工具加载失败toolsearch-连续空返回时改用命令行直连-mcp.md) | windows | "mcp", "toolsearch", "json" | intake-6146
 - [兼容性检查传了猜的目标版本，整片插件全报不兼容——全是假警报](contrib/兼容性检查传了猜的目标版本整片插件全报不兼容全是假警报.md) | devops | "dsh", "plugin-manager", "compatibility", "false-positive" | intake-6618
 - [写一个本地 DSH Host 插件（bundle 含 cordis.patch.yml 与 index.js），plugin_manager install_b](contrib/写一个本地-dsh-host-插件bundle-含-cordispatchyml-与-indexjsplugin.md) | dsh | "export", "node", "dsh" | intake-6158
+- [分块 bootstrap 单元测试用 sample_indices(n=7,horizon=13,block_len=5,batches=4) 的输出直接 re](contrib/分块-bootstrap-单元测试用-sample-indicesn7horizon13block.md) | dsh | "bootstrap", "sample", "indices" | intake-7023
 - [同为 M-900iB/330L 的数据可能来自**不同工具坐标/实例族**： def 链/G13X 族零位 TCP ≈ (2435/2445, 0, 1250)](contrib/同为-m-900ib330l-的数据可能来自不同工具坐标实例族-def-链g13x-族零位-tcp.md) | mcp | "efit", "identity.model_name", "identity" | intake-6084
 - [同画布尺寸的角色动画包，脚底落点仍需逐包实测](contrib/同画布尺寸的角色动画包脚底落点仍需逐包实测.md) | automation | "spritesheet", "alpha", "anchor", "asset-pipeline" | intake-6074
 - [后台/长任务子代理(durable/async)，在宿主上下文重建或会话迁移后取结果报 `durable task not found`，但改的文件/commi](contrib/后台长任务子代理durableasync在宿主上下文重建或会话迁移后取结果报.md) | mcp | "durable", "async", "task" | intake-7005
