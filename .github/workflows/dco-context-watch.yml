@@ -33,13 +33,16 @@ name: DCO Missing Context Watch
 # pull request's own head, so a pull request opened before this change has no `DCO / Signed-off-by`
 # job until its branch picks the change up. This watcher is what says so, per pull request.
 #
-# **The one false alarm.** A branch pushed with `GITHUB_TOKEN` (rather than a PAT) gets **no
-# workflow run at all** from GitHub, and a run that is *held* publishes no check run either — so
-# that head commit carries no `DCO / Signed-off-by` check run, and an hour later it appears here.
-# The pull request is not at fault in that case: the **token shape** is the cause, and the remedy
-# is a push with a PAT (or an approval of the held run), not a re-signed commit. The watcher
-# cannot tell that shape apart from a real gap, so the issue body asks the reader to rule it out
-# before acting.
+# **The one remaining false alarm.** A branch pushed with `GITHUB_TOKEN` (rather than a PAT) gets
+# **no workflow run at all** from GitHub, so that head commit carries no `DCO / Signed-off-by` check
+# run and an hour later it appears here. The pull request is not at fault: the **token shape** is the
+# cause, and the remedy is a push with a PAT, not a re-signed commit. The watcher cannot tell a push
+# with no run apart from a real gap, so the issue body asks the reader to rule it out.
+#
+# A run that is merely **held** (`action_required` for a first-time contributor, or `waiting`/
+# `pending` behind a deployment gate) is *not* one of these: a held run publishes no check run, but
+# the DCO job is only waiting to be allowed to run, not missing. The watcher reads the
+# `pr-checks.yml` run's state and lists held pull requests separately instead (issue #6871).
 on:
   schedule:
     # Twice an hour, as the backstop …
@@ -57,6 +60,10 @@ permissions:
   contents: read
   pull-requests: read
   issues: write
+  # `actions.listWorkflowRuns` is a read: without it the held-run check below cannot see that a
+  # `pr-checks.yml` run exists but is `action_required`/`waiting`, and every held run would read
+  # back as "no run at all" — the exact false positive this scope is here to fix.
+  actions: read
 
 concurrency:
   group: dco-context-watch
@@ -85,6 +92,41 @@ jobs:
             });
 
             const missing = [];
+            // Pull requests whose DCO-producing run is *held* rather than absent. Reported apart so
+            // the state is visible, but never in the tracking issue (see the check inside the loop).
+            const held = [];
+
+            // Not every empty head is a *missing* DCO context. GitHub can **hold** a `pull_request`
+            // run instead of running it: a first-time contributor's push waits for a maintainer's
+            // approval (`conclusion: action_required`), an environment-protected job waits as
+            // `status: waiting`/`pending` (its `pending_deployments` names the gate), and a run
+            // queued behind such an approval is `status: requested`. A held run publishes **no check
+            // run at all**, so the head looks empty while the DCO job is merely waiting to be allowed
+            // to run. Counting that as "missing DCO" is the false positive of issue #6871 — measured
+            // on #6870 (2026-12-24), whose head carried 12 `action_required` check suites and zero
+            // check runs, its own `pr-checks.yml` run among the held ones. Only the DCO **producer's
+            // own** run decides this — an unrelated held workflow must not mask a genuine gap — so
+            // the check is scoped to `pr-checks.yml`.
+            const DCO_WORKFLOW_PATH = 'pr-checks.yml';
+            const HELD_RUN_STATUSES = new Set(['waiting', 'pending', 'requested']);
+            const HELD_RUN_CONCLUSIONS = new Set(['action_required', 'pending']);
+            async function dcoRunIsHeld(sha) {
+              for (let page = 1; page <= 20; page += 1) {   // 20 pages is a hard ceiling
+                const { data } = await github.rest.actions.listWorkflowRuns({
+                  ...context.repo, head_sha: sha, per_page: 100, page,
+                });
+                const batch = data.workflow_runs ?? [];
+                for (const run of batch) {
+                  if (!String(run.path || '').endsWith(DCO_WORKFLOW_PATH)) continue;
+                  if (HELD_RUN_CONCLUSIONS.has(run.conclusion) || HELD_RUN_STATUSES.has(run.status)) {
+                    return true;
+                  }
+                }
+                if (batch.length < 100) break;
+              }
+              return false;
+            }
+
             for (const pr of prs) {
               const sha = pr.head.sha;
               // Paginated with an explicit loop, for two separate reasons.
@@ -130,6 +172,12 @@ jobs:
               if (ageMin < THRESHOLD_MIN) {
                 continue;
               }
+              // A held run is *arriving*, not absent — record it apart from `missing` so it stays
+              // visible in the summary but is never re-reported as a missing context.
+              if (await dcoRunIsHeld(sha)) {
+                held.push({ number: pr.number, title: pr.title, sha, ageMin });
+                continue;
+              }
               missing.push({ number: pr.number, title: pr.title, sha, ageMin });
             }
 
@@ -142,6 +190,15 @@ jobs:
             await core.summary.addHeading(`Pull requests missing ${CONTEXT}: ${missing.length}`, 3)
               .addRaw(lines + '\n')
               .write();
+
+            if (held.length) {
+              await core.summary
+                .addHeading(`Pull requests whose ${CONTEXT} run is held, not missing: ${held.length}`, 3)
+                .addRaw(held.map((h) => `- **#${h.number}** — \`${h.sha.slice(0, 7)}\`, held `
+                  + `${h.ageMin.toFixed(0)} min — ${h.title}`).join('\n') + '\n')
+                .write();
+              core.info(`${held.length} pull request(s) held for approval or deployment — not missing`);
+            }
 
             if (!missing.length) {
               core.info('every open pull request carries the required DCO context');
@@ -165,9 +222,9 @@ jobs:
               'a `pull_request` run or the workflow itself failed to start.',
               '',
               'Before acting: was that head commit pushed with `GITHUB_TOKEN` rather than a PAT? GitHub',
-              'creates no workflow run for such a push, and a run that is held publishes no check run',
-              'either, so the head looks empty and the entry above is a **false positive**, not a',
-              'missing report.',
+              'creates no **workflow run** for such a push, so the head looks empty and the entry above',
+              'is a **false positive**, not a missing report. (A run that is merely *held* —',
+              '`action_required`/`waiting` — is already excluded from this list.)',
             ].join('\n');
 
             const open = await github.paginate(github.rest.issues.listForRepo, {
