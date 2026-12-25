@@ -1,61 +1,68 @@
 {
-  "generated_at": "2026-12-25T10:49:01.112894+00:00",
+  "generated_at": "2026-12-25T13:57:19.870680+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "fix(plugin): correct two diagnostic misreports (hook-never-called masking, empty-lesson id hint)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6958",
-      "timestamp": "2026-12-25T08:27:30Z",
+      "title": "fix(sec): redact & scan every caller-controlled field in write_lesson + self-hosted intake (MIS-SEC-1)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6985",
+      "timestamp": "2026-12-25T13:48:35Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "fix(ci): close EXPECT_VERSION env injection and drop unused intake outputs",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6988",
-      "timestamp": "2026-12-25T07:50:29Z",
+      "title": "feat(lessons): intake batch 2026-12-25",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6990",
+      "timestamp": "2026-12-25T13:46:14Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "fix(site): lite-projection ceiling in characters, not bytes (unblocks intake batch)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7010",
+      "timestamp": "2026-12-25T12:59:34Z",
       "source": "github"
     },
     {
       "type": "lesson",
-      "title": "需要向某 Windows 应用内嵌 IE 控件（Internet Explorer_Server）的某个 frameset 子帧写入自定义界面。",
-      "url": "lessons/contrib/需要向某-windows-应用内嵌-ie-控件internet-explorer-server的某个-frameset.md",
+      "title": "DSH 的 web_search 工具报错 HTTP 402 Insufficient Balance（DeepSeek 搜索接口余额不足）；改用未认证 Git",
+      "url": "lessons/contrib/dsh-的-web-search-工具报错-http-402-insufficient-balancedeepseek.md",
       "timestamp": "2026-12-25",
-      "domain": "windows",
+      "domain": "dsh",
       "source": "lessons"
     },
     {
       "type": "lesson",
-      "title": "A parser strictness hardening pass (reject NaN/Inf, anti-DoS) broke a corpus cro",
-      "url": "lessons/contrib/a-parser-strictness-hardening-pass-reject-naninf-anti-dos-6896.md",
-      "timestamp": "2026-12-24",
-      "domain": "mcp",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "A parser strictness hardening pass (reject NaN/Inf, anti-DoS) broke the corpus c",
-      "url": "lessons/contrib/a-parser-strictness-hardening-pass-reject-naninf-anti-dos.md",
-      "timestamp": "2026-12-24",
+      "title": "FANUC KAREL V9.40-1 (ktrans.exe) 编译新模块时踩中三个语法与常量陷阱：1) 单行 IF (cond) THEN stmt ELS",
+      "url": "lessons/contrib/fanuc-karel-v940-1-ktransexe-编译新模块时踩中三个语法与常量陷阱1-单行-if-cond.md",
+      "timestamp": "2026-12-25",
       "domain": "fanuc",
       "source": "lessons"
     },
     {
       "type": "lesson",
-      "title": "A release gate green on the Linux dev machine failed 9/10 on the Windows corpus",
-      "url": "lessons/contrib/a-release-gate-green-on-the-linux-dev-machine-failed-910-on.md",
-      "timestamp": "2026-12-24",
-      "domain": "development",
+      "title": "后台/长任务子代理(durable/async)，在宿主上下文重建或会话迁移后取结果报 `durable task not found`，但改的文件/commi",
+      "url": "lessons/contrib/后台长任务子代理durableasync在宿主上下文重建或会话迁移后取结果报.md",
+      "timestamp": "2026-12-25",
+      "domain": "mcp",
       "source": "lessons"
     },
     {
       "type": "lesson",
-      "title": "A release gate that was green on the Linux dev machine failed 9/10 on the Window",
-      "url": "lessons/contrib/a-release-gate-that-was-green-on-the-linux-dev-machine.md",
-      "timestamp": "2026-12-24",
-      "domain": "development",
+      "title": "在 FANUC 虚拟控制器 V9.40 上以 KAREL 调用 DISCTRL_FORM('AGRP',0,...) 与投放 TP 包装程序时，依次遇到：使用",
+      "url": "lessons/contrib/在-fanuc-虚拟控制器-v940-上以-karel-调用-disctrl-formagrp0-与投放-tp.md",
+      "timestamp": "2026-12-25",
+      "domain": "fanuc",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "在只读项目模式切换到隔离 git worktree 后，用户要求读取近期交接文档（如 forms/HANDOFF_*.md），但隔离检出内报错 File doe",
+      "url": "lessons/contrib/在只读项目模式切换到隔离-git-worktree-后用户要求读取近期交接文档如.md",
+      "timestamp": "2026-12-25",
+      "domain": "mcp",
       "source": "lessons"
     },
     {
@@ -112,23 +119,16 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore(main): release 3.39.4",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6997",
-      "timestamp": "2026-12-25T08:19:02Z",
+      "title": "docs(seo): Search Console reading 2026-12-25 — recrawl, not rank, is the blocker",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7014",
+      "timestamp": "2026-12-25T13:56:00Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(main): release 3.39.3",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6995",
-      "timestamp": "2026-12-25T07:34:48Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(main): release 3.39.2",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6994",
-      "timestamp": "2026-12-25T07:00:53Z",
+      "title": "chore(main): release 3.39.7",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7013",
+      "timestamp": "2026-12-25T13:42:26Z",
       "source": "github"
     }
   ]
