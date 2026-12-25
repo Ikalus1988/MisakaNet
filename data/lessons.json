@@ -29405,6 +29405,38 @@
     "contributor": ""
   },
   {
+    "id": "pydantic-v2-basesettings-moved-to-pydantic-settings",
+    "title": "Pydantic v2: PydanticImportError when importing BaseSettings from pydantic",
+    "domain": "python",
+    "tags": [
+      "pydantic",
+      "pydantic-v2",
+      "pydantic-settings",
+      "python",
+      "migration"
+    ],
+    "summary": "Importing `BaseSettings` directly from `pydantic` after upgrading from Pydantic 1.x to Pydantic 2.x fails immediately with `PydanticImportError` (exit code 1):",
+    "preview": "# Pydantic v2: PydanticImportError when importing BaseSettings from pydantic\n\n## Problem\n\nImporting `BaseSettings` directly from `pydantic` after upgrading from Pydantic 1.x to Pydantic 2.x fails immediately with `PydanticImportError` (exit code 1):\n\n```text\npydantic.errors.PydanticImportError: `BaseSettings` has been moved to the `pydantic-settings` package. See https://docs.pydantic.dev/2.0/migration/#basesettings-has-moved-to-pydantic-settings for more details.\n```\n\n**Environment**: Python 3.8–3.12, `pydantic >= 2.0.0` (upgraded from `pydantic 1.x`), Linux / macOS / Windows.\n\n## Root Cause\n\nIn Pydantic v2, settings management (`BaseSettings` and related configuration utilities) was split out of the core `pydantic` package into a separate, optional package named `pydantic-settings`. Core `pydantic` retains a stub that raises `PydanticImportError` when `from pydantic import BaseSettings` is executed.\n\n## Solution\n\n### Step 1\n\nInstall the `pydantic-settings` package in your environment:\n\n```bash\npip install pydantic-settings\n```\n\n### Step 2\n\nUpdate your Python imports from `pydantic` to `pydantic_settings`:\n\n```python\n# Before (Pydantic v1)\n# from pydantic import BaseSettings\n\n# After (Pydantic v2)\nfrom pydantic_settings import BaseSettings\n```\n\n## Verification\n\nRun the following command to confirm `BaseSettings` imports cleanly from `pydantic_settings`:\n\n```bash\npython -c \"from pydantic_settings import BaseSettings; print(BaseSettings.__module__)\"\n```\n\nExpected output: `pydantic_settings.main` with exit code `0`.\n\n## Notes\n\n- **Source**: [Pydantic v2 Migration Guide](https://docs.pydantic.dev/latest/migration/#basesettings-has-moved-to-pydantic-settings)\n- **Deduplication**: Searched `python search_knowledge.py \"PydanticImportError BaseSettings pydantic-settings\" --lessons` and grepped `lessons/` for `BaseSettings|PydanticImportError|pydantic-settings` (0 matches). The closest existing Pydantic lesson is `lessons/contrib/compile-interface-board-not-applied-three-boards-same-hex-pydantic-extra-ignore.md`, which covers `extra=ignore` silently dropping misspelled fields, not the v2 `BaseSettings` package split.\n- **Collection**: Submitted for standing public failure collection issue #6971.",
+    "summary_plain": "Upgrading to Pydantic v2 breaks BaseSettings imports because it moved to the separate pydantic-settings package.",
+    "trigger": "PydanticImportError: BaseSettings has been moved to the pydantic-settings package",
+    "verify": "python -c 'from pydantic_settings import BaseSettings; print(BaseSettings.__module__)' exits 0 and prints pydantic_settings.main",
+    "url": "lessons/contrib/pydantic-v2-basesettings-moved-to-pydantic-settings.md",
+    "created": "",
+    "updated": "",
+    "triggers": null,
+    "validity_period_days": 365,
+    "environment_version": "",
+    "confidence": 0.5,
+    "status": "draft",
+    "evidence_refs": [],
+    "supersedes": "",
+    "verified": true,
+    "evidence_level": "E2",
+    "evidence_source": "frontmatter",
+    "trust_score": 0.425,
+    "contributor": ""
+  },
+  {
     "id": "pyside6-612-refcount-leak-aborts-on-cpython-311",
     "title": "PySide6 6.12 在 CPython 3.10/3.11 上崩于 none_dealloc：每次普通 Qt 调用漏掉一个 None 引用",
     "domain": "python",
