@@ -167,6 +167,7 @@ fi
 if [ "$1" = "api" ]; then
   case "$*" in
     *--jq*".mergeable"*) echo "true"; exit 0 ;;
+    *--jq*".draft"*) echo "${GH_STUB_DRAFT:-false}"; exit 0 ;;
     *"--jq"*"labels[].name"*) echo "${GH_STUB_LABELS:-}"; exit 0 ;;
     *--jq*".head.ref"*) echo "${GH_STUB_HEAD_REF:-feature-branch}"; exit 0 ;;
     *--jq*".body"*) printf -- '- [x] everything done\\n'; exit 0 ;;
@@ -196,7 +197,8 @@ exit 0
 
 
 def _run_gate(tmp_path, *, fork: bool, read_only: bool, mutate=None, changed_files=(), gh_token=None,
-              bad_credentials: bool = False, labels: str = "", head_ref: str = "feature-branch"):
+              bad_credentials: bool = False, labels: str = "", head_ref: str = "feature-branch",
+              draft: bool = False):
     """Execute the Auto-Merge Gate step's real shell, against a stub `gh`.
 
     `gh_token=None` keeps the stub credential. An empty string is the case the step's `-z "$GH_TOKEN"`
@@ -234,6 +236,7 @@ def _run_gate(tmp_path, *, fork: bool, read_only: bool, mutate=None, changed_fil
         "GH_BAD_CREDENTIALS": "1" if bad_credentials else "0",
         "GH_STUB_LABELS": labels,
         "GH_STUB_HEAD_REF": head_ref,
+        "GH_STUB_DRAFT": "true" if draft else "false",
         "GH_STUB_CHANGED_FILES": "\n".join(changed_files),
         "GH_TOKEN": "stub-token" if gh_token is None else gh_token,
         "GITHUB_STEP_SUMMARY": str(tmp_path / "summary.md"),
@@ -242,6 +245,31 @@ def _run_gate(tmp_path, *, fork: bool, read_only: bool, mutate=None, changed_fil
     })
     proc = subprocess.run([require_posix_shell(), "-e", str(body)], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
     return proc, log.read_text(encoding="utf-8"), (tmp_path / "summary.md")
+
+
+def test_a_draft_pull_request_skips_auto_merge_instead_of_failing_the_audit(tmp_path):
+    """A draft PR cannot be armed: GitHub answers `Pull request is a draft` and `audit` goes red.
+
+    Measured on #6985 (2026-12-25): every real gate was green, Auto-Merge Gate alone failed with
+    `GraphQL: Pull request Pull request is a draft (enablePullRequestAutoMerge)`. Enabling
+    auto-merge is a convenience, not a gate — the step must stay green and say it skipped (#7006).
+    """
+    proc, calls, summary = _run_gate(tmp_path, fork=False, read_only=False, draft=True)
+    assert proc.returncode == 0, (
+        "a draft PR must not fail the audit:\n"
+        f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")
+    assert "pr merge" not in calls, "a draft PR must not attempt `gh pr merge --auto`"
+    assert "draft" in proc.stdout.lower(), "the skip must say why, in the log"
+    assert "draft" in summary.read_text(encoding="utf-8").lower(), (
+        "the step summary is what a maintainer reads; it must say the PR is a draft")
+
+
+def test_a_ready_pull_request_is_still_armed(tmp_path):
+    """The draft guard must not switch off arming for ready PRs."""
+    proc, calls, _ = _run_gate(tmp_path, fork=False, read_only=False, draft=False,
+                               changed_files=("docs/index.html",))
+    assert proc.returncode == 0, f"{proc.stdout}\n{proc.stderr}"
+    assert "pr merge" in calls, "a ready, same-repo, green PR must still have auto-merge enabled"
 
 
 def test_a_fork_pull_request_skips_auto_merge_instead_of_failing_the_audit(tmp_path):
