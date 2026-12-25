@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.39.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.39.0...v3.39.1) (2026-12-25)
+
+
+### Tests
+
+* stabilize local FTS hook query timing gate ([#6982](https://github.com/Ikalus1988/MisakaNet/issues/6982)) ([170ecc6](https://github.com/Ikalus1988/MisakaNet/commit/170ecc640abeb16f89a8bba2fa3d1ec9dde1b287))
+
 ## [3.39.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.38.0...v3.39.0) (2026-12-25)
 
 
