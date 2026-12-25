@@ -136,6 +136,19 @@ jobs:
           TAG: misakanet-setup-v${{ steps.decide.outputs.version }}
         run: |
           set -euo pipefail
+          # Don't stack duplicate approval requests. This step fires on every push to main once the
+          # tag exists and npm lacks the version, and each dispatch needs a human to approve the
+          # same `release` environment run — measured 2026-12-24: four waiting runs for one 0.11.0.
+          # A publish already waiting/queued/running for this tag is the run we would otherwise
+          # create; skip it. Filtering on headBranch==tag keeps a different version's run from
+          # blocking this one.
+          BUSY=$(gh run list --workflow misakanet-setup-publish.yml --limit 30 \
+            --json status,headBranch \
+            --jq '[.[] | select(.headBranch == "'"$TAG"'" and (.status == "waiting" or .status == "queued" or .status == "in_progress"))] | length')
+          if [ "${BUSY:-0}" != "0" ]; then
+            echo "a publish run for $TAG is already waiting/queued/in_progress ($BUSY) — not dispatching another approval request"
+            exit 0
+          fi
           gh workflow run misakanet-setup-publish.yml --ref "$TAG"
           echo "dispatched the publish at $TAG"
 

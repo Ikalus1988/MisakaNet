@@ -53,7 +53,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 BENCHMARK_DIR = REPO_ROOT / "docs" / "benchmarks"
 WORKFLOW = REPO_ROOT / ".github" / "workflows" / "benchmark-workers-ai.yml"
 
-KEEP = 4
+KEEP = 2
 
 # `benchmark-2026-09-28.json` — dated weekly snapshots only. `benchmark-2026-09-02-compare.json`
 # is a different artifact (a two-model comparison, 28 KB) and is excluded here on purpose.

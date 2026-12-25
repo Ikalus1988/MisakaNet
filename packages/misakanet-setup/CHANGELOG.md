@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.1](https://github.com/Ikalus1988/MisakaNet/compare/misakanet-setup-v0.11.0...misakanet-setup-v0.11.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **setup:** new-user journey P1/P2 — cline path redaction + print-only wording ([009419d](https://github.com/Ikalus1988/MisakaNet/commit/009419dc6aa47ad2198f335b8af161916a912d47))
+
 ## [0.11.0](https://github.com/Ikalus1988/MisakaNet/compare/misakanet-setup-v0.10.4...misakanet-setup-v0.11.0) (2026-12-24)
 
 

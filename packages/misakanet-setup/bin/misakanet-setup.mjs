@@ -202,7 +202,7 @@ function readText(path) {
  * except the two that name the version (measured 2026-10-22: the 0.6.0 release pull request
  * failed 9 e2e legs on exactly that).
  */
-const VERSION = '0.11.0'  // x-release-please-version
+const VERSION = '0.11.1'  // x-release-please-version
 
 /**
  * The shape of a client id, in one place.
@@ -2500,8 +2500,12 @@ async function installMcpOnly(agent, bearer) {
  * `--verify` reports 「查不了」 instead of guessing either way.
  */
 async function installPrintOnly(spec) {
-  need(`${spec.label}：安装器只打印配置、不写文件（改用精确粘贴片段）——${spec.manual}`);
-  skip(`${spec.label}：没有规则块与钩子（${spec.rules}）→ ${spec.ruleHint}`);
+  // One manual item per print-only target: the snippet/where it goes, plus the rules hint. It is
+  // NOT also a `skip` — listing the same client under 「跳过」 next to 「需要你手动一步」 told the
+  // reader two opposite things about it (P2, found on the new-user journey). The rules hint still
+  // rides along, folded into the one manual line instead of being a separate skipped item.
+  need(`${spec.label}：安装器只打印配置、不写文件（改用精确粘贴片段）——${spec.manual}`
+    + `　（规则提示：${spec.ruleHint}）`);
 }
 
 /**
@@ -3208,16 +3212,26 @@ function installText(verdict) {
   // The clients that are not ready, **by name** (issue #3699). "3 项需要手动处理" said how many;
   // it never said which assistant the three belonged to, so on a multi-client machine the reader
   // had to go and match the count against the lines above.
-  const notReady = (verdict.clients || []).filter((c) => c.verdict !== '就绪');
+  const clients = verdict.clients || [];
+  // 「查不了」 is not 「不完整」: a print-only target writes nothing by design, so when it is the
+  // only non-green client the machine is complete — the tool just cannot read a file it never
+  // wrote. Folding it into the 「不完整 —— …：查不了」 line told a user who had correctly pasted the
+  // snippet that their install was broken (P2). Real not-ready clients stay in notReady; unknown
+  // ones move to their own note (the exit-2 signal is unchanged — see `unverified`).
+  const notReady = clients.filter((c) => c.verdict !== '就绪' && c.verdict !== CLIENT_VERDICT_WORDS.unknown);
+  const unknown = clients.filter((c) => c.verdict === CLIENT_VERDICT_WORDS.unknown);
+  const unknownNote = unknown.length
+    ? `；另有 ${unknown.length} 个只打印配置、查不了是否已加载（${unknown.map((c) => c.label).join('、')}）`
+    : '';
   if (notReady.length) {
     return `不完整 —— ${notReady.map((c) => `${c.label}：${c.verdict}`).join('；')}`
-      + '（上面每条 ! 都给了成因和做法）';
+      + `（上面每条 ! 都给了成因和做法）${unknownNote}`;
   }
   if (verdict.zeroTargets) {
     return '不完整 —— 没有检测到任何受支持的助手，因此什么都没装';
   }
-  if (verdict.install === 'complete') return '完整 —— 我们偏好的文件都写好了';
-  return `不完整 —— ${verdict.openItems} 项需要手动处理（上面每条 ! 都给了成因和做法）`;
+  if (verdict.install === 'complete') return `完整 —— 我们偏好的文件都写好了${unknownNote}`;
+  return `不完整 —— ${verdict.openItems} 项需要手动处理（上面每条 ! 都给了成因和做法）${unknownNote}`;
 }
 
 /**
@@ -3706,7 +3720,12 @@ function uninstall() {
 function redact(value) {
   return String(value)
     .split(HOME).join('~')
-    .replace(/mcp_[A-Za-z0-9_-]{8,}/g, '<REDACTED>')
+    // Token redaction must not eat a path fragment: the Cline settings file is
+    // `cline_mcp_settings.json`, whose `mcp_settings` matched the old `{8,}` and was printed as
+    // `cline_<REDACTED>.json` in `--list-writes` (a wrong path in the new-user preview). Real
+    // anonymous tokens are validated as `{20,}` (see ensureIdentity), so pin the redaction to the
+    // same threshold — no filename collides, every real token still redacts.
+    .replace(/mcp_[A-Za-z0-9_-]{20,}/g, '<REDACTED>')
     .replace(/sk-[A-Za-z0-9_-]{8,}/g, '<REDACTED>')
     .replace(/Bearer [A-Za-z0-9_.-]{8,}/gi, 'Bearer <REDACTED>');
 }

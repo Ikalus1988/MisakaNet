@@ -339,6 +339,7 @@
 - [dsh-onebot 收 QQ 消息后静默不回的两个根因：sessions 树内的 .bak 目录 / 纯文本未走 onebot_reply](contrib/dsh-onebot-qq-sessions-bak-onebot-reply.md) | agent | "dsh", "onebot", "qq", "napcat", "silent-failure", "session-persistence", "corrupt-session-log" | intake-3957
 - [Registering a DSH plugin in profile bundles before pnpm ran its blocked build crashes startup](contrib/dsh-plugin-blocked-build-script-breaks-startup.md) | dsh | "dsh", "pnpm", "plugin", "ignored-builds", "allowbuilds", "profile-bundles", "startup-crash", "rollback" | intake-3527
 - [DSH plugin client.js registration id ≠ package.json name → web boot "loaded without registering" / 应用无法启动](contrib/dsh-plugin-client-registration-id-must-equal-package-name.md) | dsh | "book-dsh-plugins", "dsh", "plugin", "client.js", "package-name", "loaded-without-registering", "web-boot", "install-preflight", "false-positive", "mtime" | intake-4575
+- [DSH plugin dsh-douyin-browser-local 1.5.2：安装后设置页无法使用。douyin_diagnostics 返回 fail3](contrib/dsh-plugin-dsh-douyin-browser-local-152安装后设置页无法使用douyin.md) | dsh | "dsh", "plugin", "douyin" | intake-6965
 - [DSH Plugin Install Failures — GitHub codeload Timeout vs npm Channel](contrib/dsh-plugin-install-github-codeload-timeout.md) | mcp | "dsh", "deepseek-harness", "plugin", "npm", "codeload", "github", "timeout", "install" | issue-1418
 - [DSH Plugin Installation Troubleshooting — Common Failures and Fixes](contrib/dsh-plugin-installation-troubleshooting.md) | development | "dsh", "plugin", "installation", "troubleshooting", "npm", "git", "permissions", "windows" | issue-1421
 - [DSH Plugin dsh.so L5 web-smoke — duplicate Loader entry id crashes plugin tree](contrib/dsh-plugin-l5-web-smoke-cordis-duplicate-entry.md) | devops | "dsh", "deepseek-harness", "dsh.so", "cordis", "plugin", "verification", "l5-web-smoke" | dsh-so-verdict-misakanet-20260902T192254Z
@@ -617,6 +618,7 @@
 - [An IM bot is a guest on someone else's stack: pin the client, the OS, and the install order](contrib/im-bot-environment-contracts.md) | wechat | "wechat", "wcferry", "wxauto", "openclaw", "version-lock", "wsl", "windows", "environment-contract" | discussion-2611
 - [Verify Import Paths After Refactoring Python Modules](contrib/import-path-verification-after-refactor.md) | python | "refactoring", "imports", "python", "testing" | mcp-memory-service PRs #1167, #1184, #1185
 - [Importing a large real-world backup zip (76MB, 31k entries, hundreds of](contrib/importing-a-large-real-world-backup-zip-76mb-31k-entries.md) | mcp | "importing", "large", "real" | intake-6772
+- [Importing an open-source robot mesh set (ROS-Industrial FANUC M-900iB visual mes](contrib/importing-an-open-source-robot-mesh-set-ros-industrial.md) | fanuc | "importing", "an", "open" | intake-6897
 - [In a maintenance guest, Home Assistant Supervisor kept reporting supervisor_inte](contrib/in-a-maintenance-guest-home-assistant-supervisor-kept.md) | mcp | "in", "maintenance", "guest" | intake-5716
 - [In ROBOGUIDE VRC, a batch of single-pose KAREL positioning programs (MO](contrib/in-roboguide-vrc-a-batch-of-single-pose-karel-positioning.md) | fanuc | "in", "roboguide", "vrc" | intake-5814
 - [In `workbuddy2api-panel`, setting `admin.audit_enabled: true` in `config.json` w](contrib/in-workbuddy2api-panel-setting-adminaudit-enabled-true-in.md) | dsh | "workbuddy2api-panel", "admin.audit_enabled", "config.json" | intake-5066
@@ -1240,6 +1242,7 @@
 - [Zero discrimination on a scoring tool usually means thin input, not a broken detector](contrib/zero-discrimination-means-thin-input-not-broken-detector.md) | testing | "validation", "retrospective-evaluation", "scoring", "test-harness", "input-fixture", "false-negative" | intake-3406
 - [重建一个含中文目录/文件名（如 图片和附件\xxx.png）的 zip 交付物时两处翻车：① Python zipfile 默认把中文条目名写成 UTF-8+U](contrib/zip-with-chinese-entry-names-python-utf8-flag-and-windows-extraction.md) | windows | "xxx", "png", "zip" | intake-5196
 - [ZygiskAssistant breaks MuMu's houdini ARM translation, so arm64-only apps crash with EM_AARCH64 instead of EM_X86_64](contrib/zygiskassistant-breaks-houdini-arm-translation-on-mumu.md) | android | "android", "mumu-emulator", "houdini", "native-bridge", "zygisk", "arm-translation" | intake-3175
+- [一个 WinForms 窗口被缩小到很小（例如 418x232），看起来"键盘/按钮不见了"，但实际子控件仍存在于窗口中，只是被裁剪到父窗可视区](contrib/一个-winforms-窗口被缩小到很小例如.md) | windows | "winforms", "x232" | intake-6969
 - [一条既有经验（硬杀 ROBOGUIDE 虚拟控制器后引导楔死，恢复=把 workcell 的 RobotInit 目录改名挂起）被套用到同症状现场后反而加重：把](contrib/一条既有经验硬杀-roboguide-虚拟控制器后引导楔死恢复把-workcell-的.md) | mcp | "roboguide", "workcell", "robotinit" | intake-6024
 - [为用户构建个人文档总目录/绩效素材清单时，按标题主题线索把两份同主题文档（主题名与用户实际工作高度相似，owner 元数据也不是路人账号）判定为用户名下作品，收](contrib/为用户构建个人文档总目录绩效素材清单时按标题主题线索把两份同主题.md) | mcp | "owner" | intake-6497
 - [产物发布后，脚本验收「资产可下载」一直通过，但用户实际点开链接下不到文件。具体现象：检查发布平台 Release 页的资产链接是否可下载时，curl 返回 HT](contrib/产物发布后脚本验收资产可下载一直通过但用户实际点开链接下不到文件.md) | mcp | "release", "curl", "ht" | intake-6950
@@ -1294,6 +1297,7 @@
 - [远程（无远程桌面、仅靠用户发截图）指导零基础用户操作桌面 CAD/办公软件时，按自己上一张截图里的界面状态给出点击指令（如"点左边树上的 xy](contrib/远程无远程桌面仅靠用户发截图指导零基础用户操作桌面.md) | mcp | "cad", "xy" | intake-6500
 - [通道层的离线测试用 `FakeTransport`（假 transport 注入），**只证字段映射正确， 不证 server 真的提供该工具**。实测：`Mc](contrib/通道层的离线测试用-faketransport假-transport-注入只证字段映射正确-不证.md) | mcp | "get_pose", "connect", "unknown" | intake-6082
 - [防回归守卫（guard test）只覆盖了真 bug 集合的一个真子集，导致它本要防的那类回归被静默放行——守卫自己成了「链路绿≠内容绿」。 症状：一个仓为防](contrib/防回归守卫guard-test只覆盖了真-bug.md) | mcp | "guard", "test", "bug" | intake-6938
+- [需要向某 Windows 应用内嵌 IE 控件（Internet Explorer_Server）的某个 frameset 子帧写入自定义界面。](contrib/需要向某-windows-应用内嵌-ie-控件internet-explorer-server的某个-frameset.md) | windows | "document", "frame.document", "document.open" | intake-6976
 - [面试稿和报告里写死了大量行号与数量词：key_scan（key.c:269）、emqx_report（compact_wifi_board.cc:1733）、d](contrib/面试稿和报告里写死了大量行号与数量词key-scankeyc269emqx-reportcompact-wifi.md) | dsh | "grep", "key", "scan" | intake-6739
 - [验收横扫脚本报「通过 0/0」——家族语料路径指向会被系统清空的 %TEMP% 临时区，语料抢救迁走后目录还在但为空，0 个模块仍被记成「通过」，全量账面从 8](contrib/验收横扫脚本报通过-00家族语料路径指向会被系统清空的-temp.md) | mcp | "temp" | intake-6143
 - [A security fix that turns tests red is the fix working — rewrite the test that encoded the leak as the contract](core/a-security-fix-that-turns-tests-red-is-the-fix-working.md) | security | "security", "regression-testing", "credential-leak", "api-key", "access-log", "test-contract" | 

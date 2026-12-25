@@ -96,7 +96,7 @@
     {
       "id": "vscode",
       "name": "VS Code (Copilot)",
-      "writes": "nothing by the installer — prints the snippet: ~/.copilot/mcp-config.json (or the editor `servers` format)",
+      "writes": "nothing by the installer — prints the snippet: ~/.copilot/mcp-config.json (or the editor 'servers' format)",
       "scope": "print-only",
       "reporting": "mcp-only",
       "account": "no",
@@ -132,7 +132,7 @@
     {
       "id": "zed",
       "name": "Zed",
-      "writes": "nothing by the installer — prints the snippet: Zed settings.json (`context_servers`)",
+      "writes": "nothing by the installer — prints the snippet: Zed settings.json ('context_servers')",
       "scope": "print-only",
       "reporting": "mcp-only",
       "account": "no",

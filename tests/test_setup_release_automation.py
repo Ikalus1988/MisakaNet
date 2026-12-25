@@ -329,6 +329,28 @@ def test_a_tag_release_please_already_created_still_dispatches_the_publish():
     )
 
 
+def test_the_dispatch_does_not_stack_duplicate_approval_requests():
+    """One tag must not produce a pile of identical waiting publish runs.
+
+    Measured 2026-12-24: four `Publish @misaka-net/misakanet-setup` runs were waiting for the same
+    0.11.0, because the tag job fires on every push to main once the tag exists and npm lacks the
+    version. Each one needs the same human approval and can only end in "already published". So
+    the dispatch checks for an existing waiting/queued/in-progress run for this tag first, and
+    only dispatches when there is none.
+    """
+    workflow = _read_yaml(PUBLISH_WORKFLOW)
+    tag_job = workflow["jobs"]["tag"]
+    step = next(s for s in tag_job["steps"] if s.get("name") == "Publish the tagged version")
+    run = str(step.get("run", ""))
+    assert "gh run list" in run, "the dispatch must look for an already-waiting publish run first"
+    for status in ("waiting", "queued", "in_progress"):
+        assert status in run, f"the dedupe guard must treat {status!r} as already dispatched"
+    assert "gh workflow run misakanet-setup-publish.yml" in run, "the actual dispatch must remain"
+    assert run.index("gh run list") < run.index("gh workflow run"), (
+        "the guard must run before the dispatch, or it cannot prevent a duplicate approval request"
+    )
+
+
 def test_the_publish_creates_a_release_after_npm_has_the_version():
     """The installer's version has to exist on the Releases page, not only on npm.
 
@@ -954,8 +976,13 @@ def _git(repo: Path, *args: str, env: dict | None = None) -> str:
     ).stdout
 
 
-def _synthetic_repo(root: Path) -> Path:
-    """A repository that looks like the setup package: the shipped files and a release tag."""
+def _synthetic_repo(root: Path, when: str | None = None) -> Path:
+    """A repository that looks like the setup package: the shipped files and a release tag.
+
+    `when` dates the tag's commit, which is what the drift gate reads to age the tag: a tag cut
+    days ago that npm never received is drift, one cut inside the grace period is a publish still
+    waiting for approval.
+    """
     repo = root / "repo"
     (repo / SETUP_PATH / "bin").mkdir(parents=True)
     (repo / SETUP_PATH / "bin" / "misakanet-setup.mjs").write_text("// installer v1\n", encoding="utf-8")
@@ -972,7 +999,8 @@ def _synthetic_repo(root: Path) -> Path:
     _git(repo, "config", "user.email", "test@example.invalid")
     _git(repo, "config", "user.name", "test")
     _git(repo, "add", "-A")
-    _git(repo, "commit", "-qm", "feat(setup): the installer")
+    commit_env = {"GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when} if when else None
+    _git(repo, "commit", "-qm", "feat(setup): the installer", env=commit_env)
     _git(repo, "tag", f"{TAG_PREFIX}0.5.6")
     return repo
 
@@ -1018,13 +1046,33 @@ def test_the_gate_is_green_when_the_published_package_matches_the_repository(tmp
 
 
 def test_the_gate_is_red_when_a_release_never_reached_npm(tmp_path):
-    """A tag with no published version is a release that never happened."""
-    repo = _synthetic_repo(tmp_path)
+    """A tag that has sat unpublished past the grace period is a release that never happened.
+
+    Dated well before `now`, so the tag is older than the grace period: this is broken, not
+    pending. A *fresh* unpublished tag is the pending case, tested separately below.
+    """
+    repo = _synthetic_repo(tmp_path, when="2026-09-01T00:00:00+00:00")
     report = assess(repo, published=["0.5.5"], now=_now("2026-10-22T00:00:00+00:00"))
     assert report.status == "drift", (
         f"the gate did not go red on a release that never reached npm:\n{report.lines}"
     )
     assert any("never reached the registry" in problem for problem in report.problems), report.problems
+
+
+def test_the_gate_treats_a_fresh_unpublished_tag_as_pending(tmp_path):
+    """A tag cut inside the grace period with npm still behind is a publish awaiting approval.
+
+    Measured 2026-12-24: misakanet-setup-v0.11.0 was tagged, but its publish sat in the `release`
+    environment waiting for a human approval, so npm still had 0.10.4. The old gate called that
+    drift and went red on every installer PR; the tag was hours old. Fresh = pending (exit 0,
+    surfaced so it is not a silent green); past the grace period it is still drift.
+    """
+    repo = _synthetic_repo(tmp_path, when="2026-10-20T00:00:00+00:00")
+    report = assess(repo, published=["0.5.5"], now=_now("2026-10-22T00:00:00+00:00"))
+    assert report.status == "ok", f"a fresh unpublished tag must not be drift:\n{report.problems}"
+    assert report.exit_code == 0
+    assert report.pending is True
+    assert any("publish pending" in line for line in report.lines), report.lines
 
 
 def test_the_gate_waits_out_the_grace_period(tmp_path):
