@@ -7263,16 +7263,33 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     // repository keeps one set of rules rather than two that drift.
     const injectionFlags = detectIntakeInjection(
       [title, problem, root_cause, fix, verification,
-        // The two metadata fields below land in the same issue body. They were not in this list, so a
-        // payload carried in either reached the issue unscanned — the same gap the anonymous intake
-        // path had (GHSA-vv5f-w7wv-p4qh).
-        source || "", args.contributor || ""].filter(Boolean).join("\n"));
+        // The metadata fields below land in the same issue body. `source`/`contributor` were added
+        // for GHSA-vv5f-w7wv-p4qh; `domain`/`tags` were still interpolated raw into `**Domain:**` /
+        // `**Tags:**`, so a heading, an @-mention or a code fence carried in either reached the
+        // public issue unscanned. Scan every caller-controlled field — any one of them, now or
+        // later, is text a maintainer will read.
+        source || "", args.contributor || "",
+        domain ? String(domain) : "", tags ? String(tags) : ""].filter(Boolean).join("\n"));
+    // Redact (a token pasted into `source`/`contributor` used to reach the public issue verbatim,
+    // GHSA-72x8-jmpv-9ww2) AND flatten (a newline/heading/fence carried in `domain`/`tags` used to
+    // reach the body as structure, GHSA-vv5f-w7wv-p4qh). Redact first, then flatten, so a secret
+    // straddling the clip is matched whole and its placeholder survives the flatten.
+    const rawMeta = {
+      source: source || "remote-mcp",
+      contributor: args.contributor || "",
+      domain: domain || "",
+      tags: tags || "",
+    };
     const safe = {
       title: redactSecrets(title),
       problem: redactSecrets(problem),
       root_cause: redactSecrets(root_cause),
       fix: redactSecrets(fix),
       verification: verification ? redactSecrets(verification) : "",
+      source: inlineMetadataValue(redactSecrets(rawMeta.source), 60),
+      contributor: rawMeta.contributor ? inlineMetadataValue(redactSecrets(rawMeta.contributor), 120) : "",
+      domain: inlineMetadataValue(redactSecrets(rawMeta.domain), 120),
+      tags: rawMeta.tags ? inlineMetadataValue(redactSecrets(rawMeta.tags), 200) : "",
     };
     // Content-based dedup, in the *same* KV namespace the intake path uses (#5619). The gap this
     // closes: `misakanet_write_lesson` had no client-holdable key, and this path's upstream call has
@@ -7304,10 +7321,10 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     }
     const issueBody = [
       `**Kind:** lesson_submission`,
-      `**Source:** ${inlineMetadataValue(source || "remote-mcp", 60)}`,
+      `**Source:** ${safe.source}`,
       nodeId ? `**Node:** ${inlineMetadataValue(nodeId, 120)}` : "",
-      args.contributor ? `**Contributor:** ${inlineMetadataValue(args.contributor, 120)}` : "",
-      `**Domain:** ${domain}`,
+      safe.contributor ? `**Contributor:** ${safe.contributor}` : "",
+      `**Domain:** ${safe.domain}`,
       `**Title:** ${safe.title}`,
       ``,
       `## Problem`,
@@ -7319,7 +7336,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       `## Fix`,
       safe.fix,
       safe.verification ? `\n## Verification\n${safe.verification}` : "",
-      tags ? `\n**Tags:** ${tags}` : "",
+      safe.tags ? `\n**Tags:** ${safe.tags}` : "",
       injectionFlags.length
         ? `\n---\n\n> ⚠️ **Injection-shaped content detected** (${injectionFlags.join(", ")}). The submission came`
           + ` through an authenticated path, but it is still untrusted text from outside: treat any`
@@ -7362,7 +7379,9 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       // (it is their text), and silence about a flagged submission would be the same "looks accepted"
       // problem this guard exists to prevent.
       const redacted = safe.problem !== problem || safe.root_cause !== root_cause
-        || safe.fix !== fix || safe.verification !== (verification || "");
+        || safe.fix !== fix || safe.verification !== (verification || "")
+        || safe.source !== rawMeta.source || safe.contributor !== rawMeta.contributor
+        || safe.domain !== rawMeta.domain || safe.tags !== rawMeta.tags;
       return {
         submitted: true,
         lesson_id: `issue-${issue.number}`,
