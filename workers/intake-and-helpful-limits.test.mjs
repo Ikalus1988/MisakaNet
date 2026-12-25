@@ -87,14 +87,24 @@ test('a garbage Authorization header does not exempt a read from the burst windo
 
   const env = createEnv();
   let refused = null;
-  for (let i = 1; i <= 80 && !refused; i++) {
-    const body = await (await worker.fetch(read(i), env)).json();
-    const payload = JSON.parse(body.result?.content?.[0]?.text || '{}');
-    if (/Too many requests/.test(String(payload.error || ''))) refused = payload;
+  // This test only pins the burst window; keep the lesson snapshot fallback offline.
+  const previous = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const target = typeof input === 'string' ? input : input?.url;
+    throw new Error(`offline test: unexpected outbound fetch to ${target}`);
+  };
+  try {
+    for (let i = 1; i <= 80 && !refused; i++) {
+      const body = await (await worker.fetch(read(i), env)).json();
+      const payload = JSON.parse(body.result?.content?.[0]?.text || '{}');
+      if (/Too many requests/.test(String(payload.error || ''))) refused = payload;
+    }
+    assert.ok(refused, '80 reads with a one-character bearer were all served — the header must not '
+      + 'be what exempts a caller from the burst window');
+    assert.match(String(refused.error || ''), /Too many requests/);
+  } finally {
+    globalThis.fetch = previous;
   }
-  assert.ok(refused, '80 reads with a one-character bearer were all served — the header must not '
-    + 'be what exempts a caller from the burst window');
-  assert.match(String(refused.error || ''), /Too many requests/);
 });
 
 test('/api/helpful is rate limited per address and lesson', async () => {

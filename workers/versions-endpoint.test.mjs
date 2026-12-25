@@ -72,10 +72,22 @@ test('the two verification layers are described as different claims', () => {
 test('GET /api/versions answers 200 even when every upstream fetch fails', async () => {
   // No durable store and no network in this test: the handler must still answer, with nulls.
   const env = { MCP_VERSION: '8.8.8' };
-  const resp = await worker.fetch(new Request('https://misakanet.org/api/versions'), env);
-  assert.equal(resp.status, 200);
-  const body = await resp.json();
-  assert.equal(body.versions.release.version, '8.8.8', 'the release line is the worker\'s own constant');
-  assert.equal(body.capabilities.hosted.tools.length, 8);
-  assert.ok(body.generated_at, JSON.stringify(body).slice(0, 200));
+  const previous = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const target = typeof input === 'string' ? input : input?.url;
+    throw new Error(`offline test: unexpected outbound fetch to ${target}`);
+  };
+  try {
+    const resp = await worker.fetch(new Request('https://misakanet.org/api/versions'), env);
+    assert.equal(resp.status, 200);
+    const body = await resp.json();
+    assert.equal(body.versions.release.version, '8.8.8', 'the release line is the worker\'s own constant');
+    assert.equal(body.versions.npm.version, null, 'a failed npm fetch must degrade to null');
+    assert.equal(body.versions.plugin_manifest.version, null, 'a failed manifest fetch must degrade to null');
+    assert.equal(body.verification.real_install.message, null, 'a failed badge fetch must degrade to null');
+    assert.equal(body.capabilities.hosted.tools.length, 8);
+    assert.ok(body.generated_at, JSON.stringify(body).slice(0, 200));
+  } finally {
+    globalThis.fetch = previous;
+  }
 });

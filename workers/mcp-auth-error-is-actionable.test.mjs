@@ -119,29 +119,39 @@ test('preflight is open, and the schema says so', async () => {
   // OAuth discovery and reported "Dynamic Client Registration rejected (HTTP 405)" — the tool
   // never ran. Preflight is read-only, so it is now part of the anonymous read surface; the
   // description must say that rather than imply a Bearer requirement.
-  const response = await worker.fetch(new Request('https://misakanet.org/mcp', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'MCP-Protocol-Version': '2025-06-18' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
-  }), createEnv());
-  const { result } = await response.json();
-  const tool = (result.tools || []).find((t) => t.name === 'misakanet_preflight');
-  assert.ok(tool, 'misakanet_preflight must be listed');
-  assert.doesNotMatch(tool.description, /Requires a Bearer token/,
-    'the schema must not tell a connector that preflight needs an auth header');
-  assert.match(tool.description, /Open, read-only/,
-    'the schema must state that preflight is open and read-only');
+  // Preflight may consult the lesson corpus; make any snapshot fallback fail offline.
+  const previous = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const target = typeof input === 'string' ? input : input?.url;
+    throw new Error(`offline test: unexpected outbound fetch to ${target}`);
+  };
+  try {
+    const response = await worker.fetch(new Request('https://misakanet.org/mcp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'MCP-Protocol-Version': '2025-06-18' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+    }), createEnv());
+    const { result } = await response.json();
+    const tool = (result.tools || []).find((t) => t.name === 'misakanet_preflight');
+    assert.ok(tool, 'misakanet_preflight must be listed');
+    assert.doesNotMatch(tool.description, /Requires a Bearer token/,
+      'the schema must not tell a connector that preflight needs an auth header');
+    assert.match(tool.description, /Open, read-only/,
+      'the schema must state that preflight is open and read-only');
 
-  const anonymous = await worker.fetch(new Request('https://misakanet.org/mcp', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'MCP-Protocol-Version': '2025-06-18' },
-    body: JSON.stringify({
-      jsonrpc: '2.0', id: 2, method: 'tools/call',
-      params: { name: 'misakanet_preflight', arguments: { intent: 'rm -rf build/' } },
-    }),
-  }), createEnv());
-  assert.notEqual(anonymous.status, 401,
-    'preflight is read-only and must not trigger the OAuth/401 path for an anonymous connector');
+    const anonymous = await worker.fetch(new Request('https://misakanet.org/mcp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'MCP-Protocol-Version': '2025-06-18' },
+      body: JSON.stringify({
+        jsonrpc: '2.0', id: 2, method: 'tools/call',
+        params: { name: 'misakanet_preflight', arguments: { intent: 'rm -rf build/' } },
+      }),
+    }), createEnv());
+    assert.notEqual(anonymous.status, 401,
+      'preflight is read-only and must not trigger the OAuth/401 path for an anonymous connector');
+  } finally {
+    globalThis.fetch = previous;
+  }
 });
 
 test('a valid token is not sent down this path at all', async () => {

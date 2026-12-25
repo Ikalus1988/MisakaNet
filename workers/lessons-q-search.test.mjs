@@ -204,9 +204,20 @@ test('a sentence still finds its lesson (no conjunction semantics)', async () =>
 });
 
 test('no lesson source at all answers with a hint, not a 5xx', async () => {
-  const resp = await apiSearch('pip', {});
-  assert.equal(resp.status, 200);
-  const data = await resp.json();
-  assert.equal(data.source, 'unavailable');
-  assert.match(data.hint, /requires the lesson index/);
+  // No durable store here: refuse the snapshot fallback so "no lesson source" stays deterministic
+  // instead of reaching GitHub.
+  const previous = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const target = typeof input === 'string' ? input : input?.url;
+    throw new Error(`offline test: unexpected outbound fetch to ${target}`);
+  };
+  try {
+    const resp = await apiSearch('pip', {});
+    assert.equal(resp.status, 200);
+    const data = await resp.json();
+    assert.equal(data.source, 'unavailable');
+    assert.match(data.hint, /requires the lesson index/);
+  } finally {
+    globalThis.fetch = previous;
+  }
 });

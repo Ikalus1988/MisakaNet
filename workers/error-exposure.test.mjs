@@ -93,14 +93,25 @@ const DOCUMENTED_5XX_CODES = new Set(['internal_error', 'counter_unavailable']);
 // exactly the kind of route that could leak an upstream error message instead of degrading.
 for (const path of ['/api/counter', '/api/lessons', '/api/analytics', '/api/analytics/traffic', '/api/activity', '/api/versions']) {
   test(`${path} reports a failure without internals`, async () => {
-    const response = await worker.fetch(new Request(`https://misakanet.org${path}`), createEnv({ d1: throwingD1() }));
-    const body = await response.text();
-    assertNoInternals(body, path);
-    if (response.status >= 500) {
-      const parsed = JSON.parse(body);
-      assert.ok(parsed.error, `${path} must still say that it failed`);
-      assert.ok(DOCUMENTED_5XX_CODES.has(parsed.code),
-        `${path} gave an undocumented code (${parsed.code}) — add it to DOCUMENTED_5XX_CODES with a reason`);
+    // The lesson and version handlers reach for public snapshots when their stores fail; keep
+    // this test hermetic by making every outbound fetch reject deterministically.
+    const previous = globalThis.fetch;
+    globalThis.fetch = async (input) => {
+      const target = typeof input === 'string' ? input : input?.url;
+      throw new Error(`offline test: unexpected outbound fetch to ${target}`);
+    };
+    try {
+      const response = await worker.fetch(new Request(`https://misakanet.org${path}`), createEnv({ d1: throwingD1() }));
+      const body = await response.text();
+      assertNoInternals(body, path);
+      if (response.status >= 500) {
+        const parsed = JSON.parse(body);
+        assert.ok(parsed.error, `${path} must still say that it failed`);
+        assert.ok(DOCUMENTED_5XX_CODES.has(parsed.code),
+          `${path} gave an undocumented code (${parsed.code}) — add it to DOCUMENTED_5XX_CODES with a reason`);
+      }
+    } finally {
+      globalThis.fetch = previous;
     }
   });
 }

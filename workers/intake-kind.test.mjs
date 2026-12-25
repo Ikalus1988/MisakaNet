@@ -32,7 +32,9 @@ function createEnv() {
 }
 
 // Intercept the worker's global fetch for the GitHub issue POST and capture
-// the request payload, then return a fake issue response.
+// the request payload, then return a fake issue response. Every other URL is
+// refused: these tests never need the real network (the lesson snapshot
+// fallback is allowed to fail, exactly as it does in an offline runner).
 function captureGitHubFetch(env, onIssue) {
   const orig = globalThis.fetch;
   globalThis.fetch = async (url, opts) => {
@@ -44,7 +46,7 @@ function captureGitHubFetch(env, onIssue) {
         headers: { 'Content-Type': 'application/json' },
       });
     }
-    return orig(url, opts);
+    throw new Error(`offline test: unexpected outbound fetch to ${url}`);
   };
   return () => { globalThis.fetch = orig; };
 }
