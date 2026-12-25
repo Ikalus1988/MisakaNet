@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.39.4](https://github.com/Ikalus1988/MisakaNet/compare/v3.39.3...v3.39.4) (2026-12-25)
+
+
+### Bug Fixes
+
+* **ci:** close EXPECT_VERSION env injection and drop unused intake outputs ([#6988](https://github.com/Ikalus1988/MisakaNet/issues/6988)) ([acc719b](https://github.com/Ikalus1988/MisakaNet/commit/acc719b36d15e076ee764139d87fc2069cb890ec))
+
 ## [3.39.3](https://github.com/Ikalus1988/MisakaNet/compare/v3.39.2...v3.39.3) (2026-12-25)
 
 
