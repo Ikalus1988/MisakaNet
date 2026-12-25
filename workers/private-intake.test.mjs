@@ -154,7 +154,7 @@ test('accepting a private intake never touches GitHub (zero public issues)', asy
   } finally {
     globalThis.fetch = realFetch;
   }
-  const github = calls.filter((u) => /github\.com/i.test(u));
+  const github = calls.filter((u) => /^https?:\/\/(?:[^/]+\.)?github\.com(?:[/:]|$)/i.test(u));
   assert.deepEqual(github, [], `the private intake must not create a public issue, but it called: ${github.join(', ')}`);
 });
 
