@@ -1213,6 +1213,25 @@ jobs:
             exit 0
           fi
 
+          # A draft PR cannot have auto-merge enabled: GitHub answers HTTP 200 with
+          # `GraphQL: Pull request Pull request is a draft (enablePullRequestAutoMerge)` and `gh`
+          # exits non-zero, turning the required `audit` check red even when every real gate is green
+          # (measured on #6985, 2026-12-25; reported as #7006). Same rule as the guards above:
+          # enabling auto-merge is a convenience, not a gate — a draft is simply not ready yet, and
+          # the step will arm it on a later run once the PR is marked ready. Stay green and say so.
+          DRAFT=$(gh api repos/Ikalus1988/MisakaNet/pulls/$PR_NUM --jq '.draft')
+          if [ "$DRAFT" = "true" ]; then
+            echo "  Draft PR — auto-merge cannot be enabled while a PR is a draft. Skipping."
+            {
+              echo "### Auto-merge: skipped while the PR is a draft"
+              echo
+              echo 'GitHub refuses `enablePullRequestAutoMerge` on a draft PR. Mark it ready when it'
+              echo 'is finished; a later audit run will enable auto-merge then. Not a failure.'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice title=Auto-merge skipped::Draft PR — mark it ready to arm auto-merge. Not a failure."
+            exit 0
+          fi
+
           # `mergeable` from this REST endpoint is a JSON **boolean** — `true`, `false`, or `null`
           # while GitHub is still computing it. The GraphQL enum spelling is `MERGEABLE`, and this
           # line compared the two: always unequal, so the gate skipped every PR and "all green PRs
