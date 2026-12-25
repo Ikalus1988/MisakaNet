@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T18:57:59.955897+00:00",
+  "generated_at": "2026-12-25T01:28:02.911049+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
@@ -9,20 +9,6 @@
       "title": "feat(lessons): intake batch 2026-12-24",
       "url": "https://github.com/Ikalus1988/MisakaNet/pull/6955",
       "timestamp": "2026-12-24T14:07:03Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "fix(setup): installer 新用户旅程 P1 修复（Cline 路径脱敏）+ P2 文案",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6954",
-      "timestamp": "2026-12-24T12:02:00Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "fix(ci): drift 有界 pending（等审批期间不再谎报红）+ 发布派发去重",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6964",
-      "timestamp": "2026-12-24T11:27:42Z",
       "source": "github"
     },
     {
@@ -119,16 +105,30 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore(main): release misakanet-setup 0.11.1",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6970",
-      "timestamp": "2026-12-24T12:26:36Z",
+      "title": "chore: auto-update lessons.json, public counts and generated pages",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6979",
+      "timestamp": "2026-12-24T20:16:59Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(repo): 瘦身第一批 — benchmark 快照 KEEP=2 + 删未用 og-card.png",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6963",
-      "timestamp": "2026-12-24T11:27:48Z",
+      "title": "chore(main): release 3.38.0",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6968",
+      "timestamp": "2026-12-24T19:43:18Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "chore(data): sync lessons.json + refresh feed",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6977",
+      "timestamp": "2026-12-24T19:17:41Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "chore(main): release misakanet-setup 0.11.1",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/6970",
+      "timestamp": "2026-12-24T12:26:36Z",
       "source": "github"
     }
   ]
