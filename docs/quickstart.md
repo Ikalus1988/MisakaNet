@@ -80,6 +80,22 @@ limit, not a quota.
 
 ---
 
+## The two-package trap (it cost a real install failure, #1849)
+
+Five packages are involved, and two share the name `misakanet`. That is the trap. Check the source, not just the name:
+
+| Name | What it actually is |
+|---|---|
+| `@misaka-net/misakanet-setup` (npm) | the **installer** — a `bin`, no plugin entry; use it to teach an assistant to search |
+| `misakanet` (npm) | the **DSH / Codex plugin** — `dsh plugin --profile web add misakanet` |
+| this repository (git) | a **Claude Code plugin marketplace** — `/plugin marketplace add Ikalus1988/MisakaNet` |
+| `misakanet` (PyPI) | the stdio **MCP server** — `python3 -m misakanet.server` |
+| `misakanet-core` (PyPI) | the **library** (stdlib BM25) — `from misakanet.search import search_lessons` |
+
+In short: the **assistant integration** (Track A) is `npx @misaka-net/misakanet-setup`; you only reach for `misakanet-core` (library) or `misakanet` (stdio server) when you are embedding MisakaNet in your own Python code.
+
+---
+
 ## Step 1: Search for a Lesson (30 seconds)
 
 **Option A — Local Python:**
