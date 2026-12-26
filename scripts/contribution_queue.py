@@ -270,6 +270,21 @@ def get_contribution(contrib_id: str) -> dict | None:
     return None
 
 
+def get_contribution_by_dedup_key(dedup_key: str) -> dict | None:
+    """Find a contribution by its dedup key, scanning the whole queue.
+
+    Do not route this through ``list_contributions(limit=...)``: a bounded tail scan silently
+    drops older rows once the queue grows past the limit, and a lookup for a still-queued intake
+    then reports nothing and falls back to a hosted query that cannot match the local 16-char key.
+    """
+    if not isinstance(dedup_key, str) or not dedup_key:
+        return None
+    for item in _load_queue():
+        if item.get("dedup_key") == dedup_key:
+            return item
+    return None
+
+
 def update_status(contrib_id: str, new_status: str, note: str = "", reviewer: str = "maintainer") -> dict | None:
     """Update contribution status (used by contribution_review.py)."""
     if not isinstance(new_status, str) or new_status not in VALID_STATUSES:

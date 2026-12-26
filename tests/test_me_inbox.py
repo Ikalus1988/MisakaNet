@@ -128,6 +128,42 @@ class TestMeInbox:
         assert got["intake_id"] == receipt["intake_id"]
 
 
+class TestMeInboxQueueDepth:
+    """A dedup_key lookup must not be limited to the newest 500 queue rows.
+
+    The local queue is append-only and has exceeded 500 rows in real checkouts. Looking up a
+    dedup_key through `list_contributions(limit=500)` only scanned the tail, so an older queued
+    intake was reported as missing locally and fell through to the hosted query — whose 8-char
+    dedup keys can never match the local 16-char SHA prefix — leaving `unknown` as the only answer.
+    """
+
+    def test_a_dedup_key_in_the_first_of_more_than_500_rows_is_found(self):
+        import json
+
+        import scripts.contribution_queue as contribution_queue
+
+        queue = Path(tempfile.mkdtemp()) / "queue.jsonl"
+        target_key = "0123456789abcdef"
+        rows = [
+            {"id": "contrib_target0001", "type": "intake", "status": "pending",
+             "title": "older queued intake", "dedup_key": target_key}
+        ]
+        for n in range(600):
+            rows.append({
+                "id": f"contrib_{n:010d}", "type": "intake", "status": "pending",
+                "title": f"filler {n}", "dedup_key": f"filler-{n:09d}",
+            })
+        queue.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+
+        with patch.object(contribution_queue, "QUEUE_FILE", queue):
+            with patch(_REMOTE_CALL) as call:
+                got = handle_me_inbox({"dedup_key": target_key})
+        assert not call.called, "a locally queued dedup_key must be answered without a hosted call"
+        assert got["delivery"] == "local_queue"
+        assert got["intake_id"] == "contrib_target0001"
+        assert got["status"] == "pending"
+
+
 class TestSubmitIntakePollHint:
     """`submit_intake` returns a poll hint that can actually be followed.
 
