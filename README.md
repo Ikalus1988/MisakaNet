@@ -64,7 +64,7 @@ https://github.com/user-attachments/assets/b2f4cec3-ead2-4164-860a-56bd9045c347
 
 **Why agents reach for it**
 
-- **Zero-dependency BM25 first** — retrieval runs on the Python standard library; no vector DB locally, no server unless you want one.
+- **BM25 on the Python standard library** — stdlib-only, no third-party packages; no vector DB locally, no server unless you want one.
 - **Semantic fallback only on a miss** — the hosted endpoint adds an optional bge-m3 + Vectorize fallback only when BM25 returns no match (`MISAKANET_SEMANTIC=0` disables it).
 - **Every lesson evidence-graded E0–E4** — `E4` means two distinct clients actually retrieved a lesson in production, so no lesson file can claim it and votes cannot earn it.
 - **Warm local lookups under ~2 ms** — an incremental SQLite FTS5 cache (a test budget, not a cross-machine promise).
