@@ -14,6 +14,7 @@ Two properties are pinned here, and the second one is the point:
 """
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -26,7 +27,7 @@ import audit_review_band as band  # noqa: E402
 
 
 def _run(monkeypatch, intakes, asked_numbers):
-    monkeypatch.setattr(band, "open_intakes", lambda: intakes)
+    monkeypatch.setattr(band, "open_intakes", lambda *a, **k: intakes)
     monkeypatch.setattr(band, "asked", lambda n: n in asked_numbers)
     return band.main([])
 
@@ -52,6 +53,36 @@ def test_the_current_form_is_not_the_band(monkeypatch):
 def test_an_empty_read_is_not_a_pass(monkeypatch):
     """0/0 — the queue could not be read, which is not the same as a clean queue (#3759)."""
     assert _run(monkeypatch, [], set()) == 2
+
+
+def test_a_truncated_read_raises_not_silently_truncates(monkeypatch):
+    """A read that hits the budget must be observable, not a silent "nothing to do" (#truncation).
+
+    `gh issue list` is newest-first and the old-form band is the oldest slice; a capped read drops
+    exactly the rows this audit exists to check. Ask for `limit + 1` and treat `> limit` as truncated.
+    """
+    rows = [{"number": i, "title": "[Intake] x", "createdAt": "2026-10-14T00:00:00Z"}
+            for i in range(1001)]
+    monkeypatch.setattr(band, "_gh", lambda *a, **k: json.dumps(rows))
+    with pytest.raises(band.TruncatedRead):
+        band.open_intakes(1000)
+
+
+def test_an_exact_budget_read_is_not_truncated(monkeypatch):
+    """Exactly `limit` rows is a complete read, not truncation (we asked for `limit + 1`)."""
+    rows = [{"number": i, "title": "[Intake] x", "createdAt": "2026-10-14T00:00:00Z"}
+            for i in range(1000)]
+    monkeypatch.setattr(band, "_gh", lambda *a, **k: json.dumps(rows))
+    assert len(band.open_intakes(1000)) == 1000
+
+
+def test_main_fails_closed_on_truncation(monkeypatch):
+    """A truncated read must exit 2 (like the empty read), never a green 0."""
+    def _boom(*a, **k):
+        raise band.TruncatedRead(1000, 1001)
+    monkeypatch.setattr(band, "open_intakes", _boom)
+    monkeypatch.setattr(band, "asked", lambda n: True)
+    assert band.main([]) == 2
 
 
 def test_the_bands_are_decided_by_form_generation_not_by_label(monkeypatch):
