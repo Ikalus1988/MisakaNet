@@ -42,7 +42,7 @@ def _local_entry(intake_id: str, dedup_key: str) -> dict | None:
     instead of a promise nothing can keep.
     """
     try:
-        from scripts.contribution_queue import get_contribution, list_contributions
+        from scripts.contribution_queue import get_contribution, get_contribution_by_dedup_key
     except ImportError:
         return None  # not a repo checkout — `scripts/` is not shipped in the wheel
     if intake_id:
@@ -55,13 +55,9 @@ def _local_entry(intake_id: str, dedup_key: str) -> dict | None:
     if not dedup_key:
         return None
     try:
-        entries = list_contributions(status="", limit=500)
+        return get_contribution_by_dedup_key(dedup_key)
     except Exception:
         return None
-    for entry in entries:
-        if entry.get("dedup_key") == dedup_key:
-            return entry
-    return None
 
 
 def _local_answer(entry: dict) -> dict:
