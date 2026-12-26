@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [Unreleased]
+
+
+### Fixed
+
+* **search:** L1 cache keeps the full ranked list (a hit no longer truncates at `MAX_FETCH_N`) and its read/write/eviction are guarded by `_CACHE_LOCK`
+
 ## [3.41.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.41.0...v3.41.1) (2026-12-25)
 
 
