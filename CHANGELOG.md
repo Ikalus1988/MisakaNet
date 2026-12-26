@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.43.3](https://github.com/Ikalus1988/MisakaNet/compare/v3.43.2...v3.43.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* **evidence:** guard non-finite / fractional floats in normalize_evidence_level ([#7073](https://github.com/Ikalus1988/MisakaNet/issues/7073)) ([8682b4c](https://github.com/Ikalus1988/MisakaNet/commit/8682b4c739dcc0470fae972302507ec1d166a919))
+
 ## [3.43.2](https://github.com/Ikalus1988/MisakaNet/compare/v3.43.1...v3.43.2) (2026-12-26)
 
 
