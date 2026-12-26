@@ -42,8 +42,8 @@
     }
   ],
   "corpus": {
-    "lesson_count": 1369,
-    "fingerprint": "sha256:14c1de49e329dcfdad7e6d552d47058e8b3bc62d5430a9d5aa31c20280431277"
+    "lesson_count": 1370,
+    "fingerprint": "sha256:42e68c127398b49b8c385fc5ea7bb8d1310309d1a68fc586de6fcccff3f6b3ff"
   },
   "queries": [
     {
@@ -60,7 +60,7 @@
         },
         {
           "path": "lessons/contrib/v100-strata-moe-sm70-kernels-cpu-prefill-iq3-xxs.md",
-          "score": 0.56689
+          "score": 0.566894
         },
         {
           "path": "lessons/contrib/rag-three-channel-llm-disaster-recovery.md",
@@ -68,27 +68,27 @@
         },
         {
           "path": "lessons/contrib/rag-cross-encoder-cpu-bottleneck.md",
-          "score": 0.511238
+          "score": 0.511248
         },
         {
           "path": "lessons/contrib/git-clean-branch-after-merged-pr-ru.md",
-          "score": 0.484761
+          "score": 0.484747
         },
         {
           "path": "lessons/contrib/suggested-lesson-title-the-preset-switch-was-on-the-users.md",
-          "score": 0.479765
+          "score": 0.479752
         },
         {
           "path": "lessons/contrib/fanuc-dcs-safety-configuration.md",
-          "score": 0.473188
+          "score": 0.47319
         },
         {
           "path": "lessons/core/search-first-roadmap-loop.md",
-          "score": 0.422983
+          "score": 0.422994
         },
         {
           "path": "lessons/contrib/powershell-readkey-blocks-forever-when-stdin-is-redirected.md",
-          "score": 0.416933
+          "score": 0.416922
         }
       ]
     },
@@ -102,39 +102,39 @@
         },
         {
           "path": "lessons/contrib/wxauto-windows-python-not-wsl.md",
-          "score": 0.710998
+          "score": 0.71076
         },
         {
           "path": "lessons/contrib/pip-install-local-wheel-invalid-corrupt-chunk-not-metadata.md",
-          "score": 0.691669
+          "score": 0.691452
         },
         {
           "path": "lessons/contrib/python-venv-tiktoken-module-not-found.md",
-          "score": 0.643228
+          "score": 0.642984
         },
         {
           "path": "lessons/contrib/cli-hub-install-name-fails-on-windows-when-githubcom-is.md",
-          "score": 0.638496
+          "score": 0.638226
         },
         {
           "path": "lessons/contrib/pip-install-proxy-timeout.md",
-          "score": 0.625141
+          "score": 0.625591
         },
         {
           "path": "lessons/contrib/lesson-08-pip-https-proxy-clash.md",
-          "score": 0.597815
+          "score": 0.598236
         },
         {
           "path": "lessons/core/auto-merge-ci-pipeline.md",
-          "score": 0.531588
+          "score": 0.531774
         },
         {
           "path": "lessons/contrib/windows-native-gui-automation-repo-ci-red-on-ubuntu-local-green.md",
-          "score": 0.523399
+          "score": 0.523254
         },
         {
           "path": "lessons/contrib/pt-br/instalacao-pip-timeout-proxy.md",
-          "score": 0.521571
+          "score": 0.522017
         }
       ]
     },
@@ -148,39 +148,39 @@
         },
         {
           "path": "lessons/contrib/pip-install-proxy-timeout.md",
-          "score": 0.810731
+          "score": 0.810832
         },
         {
           "path": "lessons/contrib/lesson-08-pip-https-proxy-clash.md",
-          "score": 0.775082
+          "score": 0.775178
         },
         {
           "path": "lessons/contrib/pt-br/instalacao-pip-timeout-proxy.md",
-          "score": 0.707527
+          "score": 0.707628
         },
         {
           "path": "lessons/core/auto-merge-ci-pipeline.md",
-          "score": 0.674721
+          "score": 0.674776
         },
         {
           "path": "lessons/contrib/agent-web-access-toolchain-selection.md",
-          "score": 0.673666
+          "score": 0.67376
         },
         {
           "path": "lessons/contrib/wxauto-windows-python-not-wsl.md",
-          "score": 0.634643
+          "score": 0.634661
         },
         {
           "path": "lessons/contrib/cli-hub-install-name-fails-on-windows-when-githubcom-is.md",
-          "score": 0.627243
+          "score": 0.627269
         },
         {
           "path": "lessons/contrib/fehler-python-modul-nicht-gefunden.md",
-          "score": 0.616616
+          "score": 0.616683
         },
         {
           "path": "lessons/contrib/macos-homebrew-python-pip-install-blocked-by-pep-668-externa.md",
-          "score": 0.612056
+          "score": 0.612123
         }
       ]
     },
@@ -198,35 +198,35 @@
         },
         {
           "path": "lessons/contrib/urllib-raises-ssl-unexpected-eof-while-reading-on-some.md",
-          "score": 0.709928
+          "score": 0.709931
         },
         {
           "path": "lessons/contrib/es/proxy-corporativo-curl-timeout.md",
-          "score": 0.708159
+          "score": 0.708161
         },
         {
           "path": "lessons/contrib/pip-install-proxy-timeout.md",
-          "score": 0.706886
+          "score": 0.706888
         },
         {
           "path": "lessons/contrib/python-smtplib-ssl-certificate-verify-failed-fix.md",
-          "score": 0.679948
+          "score": 0.67994
         },
         {
           "path": "lessons/contrib/npmjs-registry-unreachable-pin-a-mirror-never-disable-tls.md",
-          "score": 0.656714
+          "score": 0.656712
         },
         {
           "path": "lessons/contrib/pip-install-timeout-ssl.md",
-          "score": 0.62606
+          "score": 0.626001
         },
         {
           "path": "lessons/contrib/git-tls-handshake-failure.md",
-          "score": 0.608601
+          "score": 0.608576
         },
         {
           "path": "lessons/contrib/npm-e403-forbidden-three-layers.md",
-          "score": 0.591069
+          "score": 0.591075
         }
       ]
     },
@@ -240,39 +240,39 @@
         },
         {
           "path": "lessons/en/disk-full-agent-tmp-gc.md",
-          "score": 0.729441
+          "score": 0.729397
         },
         {
           "path": "lessons/contrib/sizes-on-an-embedded-file-device-are-metadata-not-bytes.md",
-          "score": 0.698807
+          "score": 0.698775
         },
         {
           "path": "lessons/contrib/nvidia-app-ota-artifacts-occupy-4gb-needs-cleanup.md",
-          "score": 0.541617
+          "score": 0.541642
         },
         {
           "path": "lessons/contrib/concurrent-gui-wizard-build-and-app-startup-both-fail-misleading-errors.md",
-          "score": 0.537831
+          "score": 0.537856
         },
         {
           "path": "lessons/contrib/huggingface-mirror-is-unusable-for-faster-whisper-models-in.md",
-          "score": 0.53381
+          "score": 0.533787
         },
         {
           "path": "lessons/contrib/fit-result-conflicts-with-mechanism-prior-check-measurement-first.md",
-          "score": 0.524151
+          "score": 0.524176
         },
         {
           "path": "lessons/contrib/claude-codevs-code.md",
-          "score": 0.522047
+          "score": 0.522072
         },
         {
           "path": "lessons/contrib/boot-timeout-window-too-short-fakes-intermittent-wedge.md",
-          "score": 0.512329
+          "score": 0.512354
         },
         {
           "path": "lessons/contrib/agent-readfile-silent-truncation.md",
-          "score": 0.511614
+          "score": 0.511586
         }
       ]
     },
@@ -286,39 +286,39 @@
         },
         {
           "path": "lessons/contrib/permission-denial-removes-evidence-is-stop-signal.md",
-          "score": 0.592822
+          "score": 0.592882
         },
         {
           "path": "lessons/contrib/erreur-permission-docker-linux.md",
-          "score": 0.576971
+          "score": 0.577246
         },
         {
           "path": "lessons/contrib/lesson-06-git-push-credential-helper-403.md",
-          "score": 0.571741
+          "score": 0.572013
         },
         {
           "path": "lessons/contrib/mumu-su-kernelsu-ksud-system-xbin-dusk-busybox-su-app-root.md",
-          "score": 0.541386
+          "score": 0.541286
         },
         {
           "path": "lessons/contrib/on-windows-python-m-pip-install-pkg-fails-with-error-could.md",
-          "score": 0.532572
+          "score": 0.53282
         },
         {
           "path": "lessons/contrib/npm-eacces-permission-error-linux.md",
-          "score": 0.521052
+          "score": 0.521295
         },
         {
           "path": "lessons/contrib/a-selective-rsync-copy-verifies-file-sizes-and-hard-links.md",
-          "score": 0.511112
+          "score": 0.511347
         },
         {
           "path": "lessons/contrib/a-child-probe-failure-must-not-poison-the-parent-listing.md",
-          "score": 0.497122
+          "score": 0.49735
         },
         {
           "path": "lessons/contrib/net-session-判断管理员身份导致自提权脚本无限循环.md",
-          "score": 0.496709
+          "score": 0.496463
         }
       ]
     },
@@ -332,39 +332,39 @@
         },
         {
           "path": "lessons/core/cronjob-one-shot-race-condition-duplicate-execution.md",
-          "score": 0.572788
+          "score": 0.573091
         },
         {
           "path": "lessons/contrib/cron-every-15-minutes-idle-session-48-queued-triggers-on-resume.md",
-          "score": 0.559764
+          "score": 0.559602
         },
         {
           "path": "lessons/core/dco-auto-fix-workflow.md",
-          "score": 0.477992
+          "score": 0.477752
         },
         {
           "path": "lessons/en/stdout-stderr-split-cron.md",
-          "score": 0.462918
+          "score": 0.463261
         },
         {
           "path": "lessons/en/single-instance-flock.md",
-          "score": 0.450693
+          "score": 0.451025
         },
         {
           "path": "lessons/en/empty-board-idle-exit.md",
-          "score": 0.443272
+          "score": 0.443596
         },
         {
           "path": "lessons/en/agent-pid-lockfile.md",
-          "score": 0.441564
+          "score": 0.441887
         },
         {
           "path": "lessons/core/github-actions-code-injection.md",
-          "score": 0.438475
+          "score": 0.438302
         },
         {
           "path": "lessons/contrib/js-dead-code-chain-break.md",
-          "score": 0.437342
+          "score": 0.436969
         }
       ]
     },
@@ -378,39 +378,39 @@
         },
         {
           "path": "lessons/contrib/import-path-verification-after-refactor.md",
-          "score": 0.610311
+          "score": 0.610446
         },
         {
           "path": "lessons/core/pr-cleanup-sop.md",
-          "score": 0.577875
+          "score": 0.577846
         },
         {
           "path": "lessons/contrib/powershell-install-script-rewritten-by-python-breaks-chinese-prompts.md",
-          "score": 0.568902
+          "score": 0.568808
         },
         {
           "path": "lessons/contrib/powershell-inline-python-script-single-quotes-eaten.md",
-          "score": 0.558673
+          "score": 0.558714
         },
         {
           "path": "lessons/core/contributor-engagement-retention.md",
-          "score": 0.554226
+          "score": 0.554173
         },
         {
           "path": "lessons/contrib/stale-pr-verify-each-half-before-rebasing.md",
-          "score": 0.545012
+          "score": 0.54496
         },
         {
           "path": "lessons/contrib/xcodeproj-regeneration-loses-development-team-cannot-install-on-device.md",
-          "score": 0.540647
+          "score": 0.54056
         },
         {
           "path": "lessons/contrib/migrating-toolchain-workdir-then-batch-reference-fix-stale-paths-remain.md",
-          "score": 0.535285
+          "score": 0.535232
         },
         {
           "path": "lessons/contrib/python-sandbox-path-isolation.md",
-          "score": 0.533081
+          "score": 0.533226
         }
       ]
     },
@@ -428,7 +428,7 @@
         },
         {
           "path": "lessons/core/allowlist-must-be-tested-against-the-corpus.md",
-          "score": 0.76124
+          "score": 0.761244
         },
         {
           "path": "lessons/contrib/python-gbk-encoding-error.md",
@@ -436,27 +436,27 @@
         },
         {
           "path": "lessons/contrib/pythonu2194nodejs-bridge-on-windows-corrupts-chinese-paths.md",
-          "score": 0.757742
+          "score": 0.757743
         },
         {
           "path": "lessons/contrib/windows-a-utf8-path-list-decoded-as-cp936-loses-files-without-raising.md",
-          "score": 0.74651
+          "score": 0.746511
         },
         {
           "path": "lessons/contrib/powershell-set-content-utf8-bom-breaks-package-json.md",
-          "score": 0.742414
+          "score": 0.742416
         },
         {
           "path": "lessons/contrib/aider-windows-unicode-error.md",
-          "score": 0.739596
+          "score": 0.739597
         },
         {
           "path": "lessons/contrib/把中文内联进-pwsh-command整段按-gbk-解码炸成-parsererror.md",
-          "score": 0.730888
+          "score": 0.73089
         },
         {
           "path": "lessons/contrib/wsl-pip-gbk-hub-poller-crash.md",
-          "score": 0.726294
+          "score": 0.726295
         }
       ]
     },
@@ -470,39 +470,39 @@
         },
         {
           "path": "lessons/contrib/症状同一仓库同一提交甲机-pytest-全绿881-passed乙机-python-m-pytest-tests.md",
-          "score": 0.70097
+          "score": 0.700952
         },
         {
           "path": "lessons/contrib/coopanion-gpt-sovits-voice-extension-inference-service.md",
-          "score": 0.623099
+          "score": 0.623056
         },
         {
           "path": "lessons/contrib/python-sandbox-path-isolation.md",
-          "score": 0.590198
+          "score": 0.590343
         },
         {
           "path": "lessons/contrib/ci-dco-decouple-pythonpath-fork-pr.md",
-          "score": 0.557471
+          "score": 0.557475
         },
         {
           "path": "lessons/contrib/tia-openness-open-project-missing-products-exception.md",
-          "score": 0.554513
+          "score": 0.553965
         },
         {
           "path": "lessons/contrib/无-git-的-windows-主机上只装了-file-通道能走通codeload-zip.md",
-          "score": 0.519301
+          "score": 0.518795
         },
         {
           "path": "lessons/contrib/self-signed-app-cfbundledisplayname-must-be-ascii-second-time.md",
-          "score": 0.516188
+          "score": 0.515696
         },
         {
           "path": "lessons/contrib/dsh-profile-bundles-need-full-package-name-bare-name-not-loaded.md",
-          "score": 0.515978
+          "score": 0.515475
         },
         {
           "path": "lessons/contrib/testimonio-misakanet.md",
-          "score": 0.509955
+          "score": 0.51035
         }
       ]
     },
@@ -516,39 +516,39 @@
         },
         {
           "path": "lessons/contrib/feishu-mcp-server-deepseek-tui-setup.md",
-          "score": 0.774242
+          "score": 0.774266
         },
         {
           "path": "lessons/contrib/feishu-setup-complete-cc-connect.md",
-          "score": 0.715483
+          "score": 0.715333
         },
         {
           "path": "lessons/contrib/hub-feishu-wsclient-start-never-called.md",
-          "score": 0.701518
+          "score": 0.701685
         },
         {
           "path": "lessons/contrib/registration-chain-worker-fallback.md",
-          "score": 0.653354
+          "score": 0.65328
         },
         {
           "path": "lessons/contrib/wxauto-im-feedback-collection-jsonl-queue.md",
-          "score": 0.645831
+          "score": 0.645643
         },
         {
           "path": "lessons/contrib/openclaw-gateway-dynamic-module-missing.md",
-          "score": 0.612624
+          "score": 0.612742
         },
         {
           "path": "lessons/contrib/feishu-display-optimization-cc-connect.md",
-          "score": 0.603515
+          "score": 0.603529
         },
         {
           "path": "lessons/contrib/cron-every-15-minutes-idle-session-48-queued-triggers-on-resume.md",
-          "score": 0.58938
+          "score": 0.589503
         },
         {
           "path": "lessons/contrib/bytecode-pc-disassembly-unreadable-byte-noise-and-misread-operands.md",
-          "score": 0.585716
+          "score": 0.585571
         }
       ]
     },
@@ -562,31 +562,31 @@
         },
         {
           "path": "lessons/contrib/finding-and-fixing-ghostty-s-largest-memory-leak.md",
-          "score": 0.722954
+          "score": 0.722946
         },
         {
           "path": "lessons/contrib/rag-build-strategy-batch.md",
-          "score": 0.598998
+          "score": 0.599009
         },
         {
           "path": "lessons/core/a-security-fix-that-turns-tests-red-is-the-fix-working.md",
-          "score": 0.590552
+          "score": 0.590537
         },
         {
           "path": "lessons/contrib/pr-comment-bodies-need-quoted-heredoc.md",
-          "score": 0.579784
+          "score": 0.579768
         },
         {
           "path": "lessons/contrib/docker-desktop-error-response-from-daemon-no-engine.md",
-          "score": 0.571247
+          "score": 0.571252
         },
         {
           "path": "lessons/contrib/lesson-08-pip-https-proxy-clash.md",
-          "score": 0.569814
+          "score": 0.569821
         },
         {
           "path": "lessons/contrib/permission-denied-fix.md",
-          "score": 0.543105
+          "score": 0.543106
         },
         {
           "path": "lessons/contrib/wsl-status-fails-but-docker-desktop-works.md",
@@ -594,7 +594,7 @@
         },
         {
           "path": "lessons/contrib/wsl-proxy-setup.md",
-          "score": 0.538217
+          "score": 0.538218
         }
       ]
     },
@@ -608,39 +608,39 @@
         },
         {
           "path": "lessons/contrib/docker-build-exit-137-multistage-oom.md",
-          "score": 0.711965
+          "score": 0.713634
         },
         {
           "path": "lessons/contrib/boot-timeout-window-too-short-fakes-intermittent-wedge.md",
-          "score": 0.612508
+          "score": 0.611815
         },
         {
           "path": "lessons/contrib/virtual-controller-cold-boot-5-7-minutes-rescue-wait-window-300s.md",
-          "score": 0.555309
+          "score": 0.554645
         },
         {
           "path": "lessons/contrib/一条既有经验硬杀-roboguide-虚拟控制器后引导楔死恢复把-workcell-的.md",
-          "score": 0.552016
+          "score": 0.551391
         },
         {
           "path": "lessons/contrib/roboguide-hard-kill-then-boot-cold-start-loop-never-ready.md",
-          "score": 0.547406
-        },
-        {
-          "path": "lessons/contrib/wrapping-fanuc-ls-to-tp-compiler-private-ini-and-gui-hang.md",
-          "score": 0.539237
-        },
-        {
-          "path": "lessons/contrib/监工协作方巡检发现被监工会话不动了进程还在转录-mtime.md",
-          "score": 0.539193
+          "score": 0.546637
         },
         {
           "path": "lessons/contrib/batch-walker-scan-deteriorates-from-362s-to-oom.md",
-          "score": 0.538074
+          "score": 0.539183
+        },
+        {
+          "path": "lessons/contrib/wrapping-fanuc-ls-to-tp-compiler-private-ini-and-gui-hang.md",
+          "score": 0.538679
+        },
+        {
+          "path": "lessons/contrib/监工协作方巡检发现被监工会话不动了进程还在转录-mtime.md",
+          "score": 0.538594
         },
         {
           "path": "lessons/contrib/process-kill-safety-check-queryfullprocessimagenamew-before-kill.md",
-          "score": 0.530305
+          "score": 0.529554
         }
       ]
     },
@@ -650,7 +650,7 @@
       "results": [
         {
           "path": "lessons/core/dco-auto-fix-workflow.md",
-          "score": 0.953483
+          "score": 0.953485
         },
         {
           "path": "lessons/contrib/dco-signoff-force-push-pitfall.md",
@@ -658,35 +658,35 @@
         },
         {
           "path": "lessons/contrib/error-dco-signoff-windows.md",
-          "score": 0.760162
+          "score": 0.760165
         },
         {
           "path": "lessons/core/auto-merge-ci-pipeline.md",
-          "score": 0.620857
+          "score": 0.620862
         },
         {
           "path": "lessons/contrib/ci-dco-decouple-pythonpath-fork-pr.md",
-          "score": 0.598061
+          "score": 0.598067
         },
         {
           "path": "lessons/contrib/ci-github-token-push-does-not-trigger-workflows.md",
-          "score": 0.545299
+          "score": 0.545304
         },
         {
           "path": "lessons/en/ci-dco-fork-pr-signoff.md",
-          "score": 0.497602
+          "score": 0.497607
         },
         {
           "path": "lessons/core/pr-cleanup-sop.md",
-          "score": 0.435996
+          "score": 0.436
         },
         {
           "path": "lessons/core/pull-request-welcome-trigger-trap.md",
-          "score": 0.406219
+          "score": 0.406223
         },
         {
           "path": "lessons/contrib/problem-writing-a-git-commit-message-that-quotes-a-command.md",
-          "score": 0.400685
+          "score": 0.400689
         }
       ]
     },
@@ -700,39 +700,39 @@
         },
         {
           "path": "lessons/contrib/websocket-onerror-logs-nothing-useful-handlers-that-print-er.md",
-          "score": 0.73732
+          "score": 0.737316
         },
         {
           "path": "lessons/core/node-sqlite-shim-undeclared-named-parameters.md",
-          "score": 0.670007
+          "score": 0.67002
         },
         {
           "path": "lessons/contrib/postgresql-connection-pool-exhaustion-ar.md",
-          "score": 0.639062
+          "score": 0.63906
         },
         {
           "path": "lessons/contrib/git-push-to-github-hangs-then-recv-failure-connection-reset.md",
-          "score": 0.599217
+          "score": 0.599219
         },
         {
           "path": "lessons/contrib/nodejs-missing-require-inside-try-catch.md",
-          "score": 0.589061
+          "score": 0.589071
         },
         {
           "path": "lessons/contrib/bare-workers-dev-blocked-node-fetch-fails-curl-and-custom-domain-work.md",
-          "score": 0.563708
+          "score": 0.563658
         },
         {
           "path": "lessons/contrib/nodejs-zstd-decompress-first-frame-only.md",
-          "score": 0.52669
+          "score": 0.526699
         },
         {
           "path": "lessons/core/js-regex-literal-dollar-vs-end-of-line-anchor.md",
-          "score": 0.513148
+          "score": 0.513149
         },
         {
           "path": "lessons/contrib/webcrypto-fallback-consistency-node-worker.md",
-          "score": 0.511599
+          "score": 0.511612
         }
       ]
     },
@@ -746,39 +746,39 @@
         },
         {
           "path": "lessons/contrib/npmjs-registry-unreachable-pin-a-mirror-never-disable-tls.md",
-          "score": 0.810742
+          "score": 0.810727
         },
         {
           "path": "lessons/contrib/corporate-proxy-curl-timeout.md",
-          "score": 0.746489
+          "score": 0.746451
         },
         {
           "path": "lessons/contrib/urllib-raises-ssl-unexpected-eof-while-reading-on-some.md",
-          "score": 0.68031
+          "score": 0.680277
         },
         {
           "path": "lessons/contrib/electron-builder-nsis-tls-reset-binary-mirror.md",
-          "score": 0.640254
+          "score": 0.640247
         },
         {
           "path": "lessons/contrib/es/proxy-corporativo-curl-timeout.md",
-          "score": 0.635468
+          "score": 0.635431
         },
         {
           "path": "lessons/contrib/git-push-without-shell-agent.md",
-          "score": 0.634469
+          "score": 0.634483
         },
         {
           "path": "lessons/contrib/python-smtplib-ssl-certificate-verify-failed-fix.md",
-          "score": 0.632089
+          "score": 0.632084
         },
         {
           "path": "lessons/contrib/gfw-tls-sni-block-pattern.md",
-          "score": 0.601109
+          "score": 0.601087
         },
         {
           "path": "lessons/contrib/gfw-tls-sni-blocking-tool-layer-ineffective.md",
-          "score": 0.597183
+          "score": 0.597161
         }
       ]
     },
@@ -792,7 +792,7 @@
         },
         {
           "path": "lessons/contrib/agent-memory-three-index-architecture.md",
-          "score": 0.732201
+          "score": 0.73222
         },
         {
           "path": "lessons/contrib/rag-alarm-code-mandatory-recall.md",
@@ -800,31 +800,31 @@
         },
         {
           "path": "lessons/contrib/bm25-chinese-sliding-window-tuning.md",
-          "score": 0.608447
+          "score": 0.608463
         },
         {
           "path": "lessons/contrib/search-evaluation-rank-tracking-bias.md",
-          "score": 0.604688
+          "score": 0.604691
         },
         {
           "path": "lessons/core/node-sqlite-shim-undeclared-named-parameters.md",
-          "score": 0.561118
+          "score": 0.561135
         },
         {
           "path": "lessons/contrib/retrieval-projection-truncation-caps-recall.md",
-          "score": 0.538443
+          "score": 0.538465
         },
         {
           "path": "lessons/contrib/rag-retrieval-six-layer-silent-degradation.md",
-          "score": 0.538423
+          "score": 0.538425
         },
         {
           "path": "lessons/contrib/rag-chinese-encoding-pymupdf.md",
-          "score": 0.528794
+          "score": 0.528797
         },
         {
           "path": "lessons/contrib/rag-cross-encoder-cpu-bottleneck.md",
-          "score": 0.483112
+          "score": 0.483116
         }
       ]
     },
@@ -838,39 +838,39 @@
         },
         {
           "path": "lessons/contrib/os-145-crash-locks-all-restart-paths-virtual-robot-never-spawns.md",
-          "score": 0.527977
+          "score": 0.52773
         },
         {
           "path": "lessons/contrib/problem-4725.md",
-          "score": 0.524795
+          "score": 0.524548
         },
         {
           "path": "lessons/contrib/roboguide-version-gap-backup-media-mismatch-restore-violation.md",
-          "score": 0.521872
+          "score": 0.521619
         },
         {
           "path": "lessons/contrib/robot-metrics-match-by-raw-folder-name-only-205-of-421.md",
-          "score": 0.520456
+          "score": 0.520213
         },
         {
           "path": "lessons/contrib/cross-sheet-name-merge-data-chaos.md",
-          "score": 0.517483
+          "score": 0.517246
         },
         {
           "path": "lessons/contrib/gui-自动答题监控机器人像素签名或-ocr.md",
-          "score": 0.513119
+          "score": 0.512884
         },
         {
           "path": "lessons/contrib/fanuc-reducer-overload-analysis-wrong-source-dg-file.md",
-          "score": 0.507425
+          "score": 0.50717
         },
         {
           "path": "lessons/contrib/process-card-sequence-extraction-rules.md",
-          "score": 0.503499
+          "score": 0.503272
         },
         {
           "path": "lessons/contrib/roboguide-hard-kill-then-boot-cold-start-loop-never-ready.md",
-          "score": 0.501704
+          "score": 0.501461
         }
       ]
     },
@@ -884,39 +884,39 @@
         },
         {
           "path": "lessons/core/github-actions-code-injection.md",
-          "score": 0.622604
+          "score": 0.622572
         },
         {
           "path": "lessons/contrib/openclaw-prefer-cli-and-policy-over-direct-edit.md",
-          "score": 0.472945
+          "score": 0.472944
         },
         {
           "path": "lessons/core/dco-auto-fix-workflow.md",
-          "score": 0.458258
+          "score": 0.458278
         },
         {
           "path": "lessons/contrib/simaticml-lad-xml-tia-v16-uid-scoil-rcoil.md",
-          "score": 0.446448
+          "score": 0.446379
         },
         {
           "path": "lessons/core/pull-request-welcome-trigger-trap.md",
-          "score": 0.417183
+          "score": 0.417167
         },
         {
           "path": "lessons/contrib/minecraft-port-handheld-offscreen-gui-black-screen.md",
-          "score": 0.405555
+          "score": 0.405487
         },
         {
           "path": "lessons/contrib/extension-declaration-table-and-collection-allowlist-diverge-third-recurrence.md",
-          "score": 0.399504
+          "score": 0.399518
         },
         {
           "path": "lessons/contrib/powershell-inline-python-script-single-quotes-eaten.md",
-          "score": 0.394797
+          "score": 0.3948
         },
         {
           "path": "lessons/core/pr-cleanup-sop.md",
-          "score": 0.392126
+          "score": 0.392175
         }
       ]
     },
@@ -930,19 +930,19 @@
         },
         {
           "path": "lessons/contrib/multi-forum-scraping-architecture.md",
-          "score": 0.729549
+          "score": 0.729551
         },
         {
           "path": "lessons/contrib/browser-harness-cdp-browser-automation.md",
-          "score": 0.677617
+          "score": 0.677557
         },
         {
           "path": "lessons/contrib/headless-chrome-cdp-port-answers-but-the-page-target-is.md",
-          "score": 0.656603
+          "score": 0.656599
         },
         {
           "path": "lessons/contrib/agent-web-access-toolchain-selection.md",
-          "score": 0.64469
+          "score": 0.644693
         },
         {
           "path": "lessons/en/user-agent-identify-bots.md",
@@ -950,19 +950,19 @@
         },
         {
           "path": "lessons/contrib/chrome-relay-browser-automation.md",
-          "score": 0.599656
+          "score": 0.599591
         },
         {
           "path": "lessons/contrib/feishu-bitable-attachment-parent-type-file-token.md",
-          "score": 0.55436
+          "score": 0.554268
         },
         {
           "path": "lessons/contrib/key-injection-that-arrives-but-never-routes.md",
-          "score": 0.552042
+          "score": 0.552049
         },
         {
           "path": "lessons/contrib/a-gui-automation-driver-had-to-click-buttons-in-a-legacy.md",
-          "score": 0.549915
+          "score": 0.549922
         }
       ]
     },
@@ -972,7 +972,7 @@
       "results": [
         {
           "path": "lessons/core/dco-auto-fix-workflow.md",
-          "score": 0.953483
+          "score": 0.953485
         },
         {
           "path": "lessons/contrib/dco-signoff-force-push-pitfall.md",
@@ -980,35 +980,35 @@
         },
         {
           "path": "lessons/contrib/error-dco-signoff-windows.md",
-          "score": 0.760162
+          "score": 0.760165
         },
         {
           "path": "lessons/core/auto-merge-ci-pipeline.md",
-          "score": 0.620857
+          "score": 0.620862
         },
         {
           "path": "lessons/contrib/ci-dco-decouple-pythonpath-fork-pr.md",
-          "score": 0.598061
+          "score": 0.598067
         },
         {
           "path": "lessons/contrib/ci-github-token-push-does-not-trigger-workflows.md",
-          "score": 0.545299
+          "score": 0.545304
         },
         {
           "path": "lessons/en/ci-dco-fork-pr-signoff.md",
-          "score": 0.497602
+          "score": 0.497607
         },
         {
           "path": "lessons/core/pr-cleanup-sop.md",
-          "score": 0.435996
+          "score": 0.436
         },
         {
           "path": "lessons/core/pull-request-welcome-trigger-trap.md",
-          "score": 0.406219
+          "score": 0.406223
         },
         {
           "path": "lessons/contrib/problem-writing-a-git-commit-message-that-quotes-a-command.md",
-          "score": 0.400685
+          "score": 0.400689
         }
       ]
     },
@@ -1018,7 +1018,7 @@
       "results": [
         {
           "path": "lessons/core/dco-auto-fix-workflow.md",
-          "score": 0.956709
+          "score": 0.956711
         },
         {
           "path": "lessons/contrib/dco-signoff-force-push-pitfall.md",
@@ -1026,35 +1026,35 @@
         },
         {
           "path": "lessons/contrib/error-dco-signoff-windows.md",
-          "score": 0.751909
+          "score": 0.751908
         },
         {
           "path": "lessons/contrib/ci-github-token-push-does-not-trigger-workflows.md",
-          "score": 0.6264
+          "score": 0.626401
         },
         {
           "path": "lessons/contrib/ci-dco-decouple-pythonpath-fork-pr.md",
-          "score": 0.624109
+          "score": 0.624116
         },
         {
           "path": "lessons/en/ci-dco-fork-pr-signoff.md",
-          "score": 0.619051
+          "score": 0.619068
         },
         {
           "path": "lessons/core/auto-merge-ci-pipeline.md",
-          "score": 0.594019
+          "score": 0.594022
         },
         {
           "path": "lessons/contrib/problem-writing-a-git-commit-message-that-quotes-a-command.md",
-          "score": 0.581974
+          "score": 0.581985
         },
         {
           "path": "lessons/contrib/git-checkout-discards-uncommitted-work.md",
-          "score": 0.532571
+          "score": 0.532584
         },
         {
           "path": "lessons/en/gh-pr-ready-checklist.md",
-          "score": 0.525565
+          "score": 0.525584
         }
       ]
     },
@@ -1068,39 +1068,39 @@
         },
         {
           "path": "lessons/contrib/pip-install-timeout-ssl.md",
-          "score": 0.759661
+          "score": 0.759673
         },
         {
           "path": "lessons/contrib/pt-br/instalacao-pip-timeout-proxy.md",
-          "score": 0.749749
+          "score": 0.74975
         },
         {
           "path": "lessons/contrib/python-smtplib-ssl-certificate-verify-failed-fix.md",
-          "score": 0.712191
+          "score": 0.712149
         },
         {
           "path": "lessons/contrib/corporate-proxy-curl-timeout.md",
-          "score": 0.618157
+          "score": 0.618174
         },
         {
           "path": "lessons/contrib/agent-web-access-toolchain-selection.md",
-          "score": 0.608115
+          "score": 0.60811
         },
         {
           "path": "lessons/contrib/urllib-raises-ssl-unexpected-eof-while-reading-on-some.md",
-          "score": 0.568482
+          "score": 0.568443
         },
         {
           "path": "lessons/contrib/lesson-08-pip-https-proxy-clash.md",
-          "score": 0.553206
+          "score": 0.553198
         },
         {
           "path": "lessons/core/auto-merge-ci-pipeline.md",
-          "score": 0.534442
+          "score": 0.534462
         },
         {
           "path": "lessons/contrib/git-tls-handshake-failure.md",
-          "score": 0.532969
+          "score": 0.532933
         }
       ]
     },
@@ -1114,39 +1114,39 @@
         },
         {
           "path": "lessons/contrib/git-credential-helper-gh-path-mismatch.md",
-          "score": 0.780059
+          "score": 0.780067
         },
         {
           "path": "lessons/contrib/git-credentials-and-node-id-setup.md",
-          "score": 0.76823
+          "score": 0.768235
         },
         {
           "path": "lessons/contrib/git-push-fails-although-gh-keyring-token-works-credential-helper.md",
-          "score": 0.686157
+          "score": 0.686167
         },
         {
           "path": "lessons/contrib/github-sudo-email-otp-wrong-input-field.md",
-          "score": 0.625551
+          "score": 0.625554
         },
         {
           "path": "lessons/core/a-security-fix-that-turns-tests-red-is-the-fix-working.md",
-          "score": 0.623244
+          "score": 0.623231
         },
         {
           "path": "lessons/contrib/gh-auth-device-flow-times-out-command-line-does-not-inherit-system-proxy.md",
-          "score": 0.608895
+          "score": 0.608906
         },
         {
           "path": "lessons/contrib/git-push-invalid-username-or-token-password-authentication.md",
-          "score": 0.581408
+          "score": 0.581414
         },
         {
           "path": "lessons/core/an-error-code-that-says-retry-cannot-carry-a-not-found.md",
-          "score": 0.547377
+          "score": 0.54737
         },
         {
           "path": "lessons/contrib/github-cli-private-repository-api-returns-http404-while-gh.md",
-          "score": 0.53719
+          "score": 0.537208
         }
       ]
     },
@@ -1156,11 +1156,11 @@
       "results": [
         {
           "path": "lessons/core/hermes-state-database-lock-issues-cleanup-protocol.md",
-          "score": 0.980686
+          "score": 0.980683
         },
         {
           "path": "lessons/contrib/correction-issue-5069-sqlite-two-processes-wal-write-lock.md",
-          "score": 0.893001
+          "score": 0.893003
         },
         {
           "path": "lessons/contrib/agent-state-database-lock-cleanup.md",
@@ -1172,27 +1172,27 @@
         },
         {
           "path": "lessons/contrib/wsl-ntfs-sqlite-update-100x-slower.md",
-          "score": 0.700423
+          "score": 0.700414
         },
         {
           "path": "lessons/core/node-sqlite-shim-undeclared-named-parameters.md",
-          "score": 0.669321
+          "score": 0.6693
         },
         {
           "path": "lessons/contrib/an-electron-apps-cookie-sqlite-cannot-be-read-while-it-runs.md",
-          "score": 0.609072
+          "score": 0.609056
         },
         {
           "path": "lessons/contrib/an-unlikely-database-migration.md",
-          "score": 0.583871
+          "score": 0.583866
         },
         {
           "path": "lessons/contrib/a-native-home-assistant-backup-can-fail-when-a-co-located.md",
-          "score": 0.560532
+          "score": 0.560529
         },
         {
           "path": "lessons/contrib/lesson-9-redis-postgresql-replacement.md",
-          "score": 0.551988
+          "score": 0.551989
         }
       ]
     },
@@ -1206,39 +1206,39 @@
         },
         {
           "path": "lessons/contrib/pythonu2194nodejs-bridge-on-windows-corrupts-chinese-paths.md",
-          "score": 0.774688
+          "score": 0.774741
         },
         {
           "path": "lessons/contrib/python-gbk-encoding-error.md",
-          "score": 0.736889
+          "score": 0.736927
         },
         {
           "path": "lessons/contrib/windows-chinese-locale-subprocess-text-true-capture-output-decodes.md",
-          "score": 0.660275
+          "score": 0.660311
         },
         {
           "path": "lessons/contrib/windows-non-ascii-username-pg0-initdb-utf8.md",
-          "score": 0.622497
+          "score": 0.622523
         },
         {
           "path": "lessons/contrib/wsl-pip-gbk-hub-poller-crash.md",
-          "score": 0.585006
+          "score": 0.58504
         },
         {
           "path": "lessons/contrib/powershell-install-script-rewritten-by-python-breaks-chinese-prompts.md",
-          "score": 0.57034
+          "score": 0.570374
         },
         {
           "path": "lessons/core/allowlist-must-be-tested-against-the-corpus.md",
-          "score": 0.542075
+          "score": 0.542081
         },
         {
           "path": "lessons/contrib/problem-on-windows-inline-python-c-python-eof-scripts.md",
-          "score": 0.514746
+          "score": 0.514782
         },
         {
           "path": "lessons/contrib/tts-chinese-encoding-powershell.md",
-          "score": 0.514038
+          "score": 0.514049
         }
       ]
     },
@@ -1252,39 +1252,39 @@
         },
         {
           "path": "lessons/contrib/feishu-bitable-attachment-parent-type-file-token.md",
-          "score": 0.70297
+          "score": 0.702963
         },
         {
           "path": "lessons/contrib/用-lark-cli-给飞书文档插入图片docs-media-insert时踩三个参数坑1带上通用的.md",
-          "score": 0.631148
+          "score": 0.631125
         },
         {
           "path": "lessons/contrib/feishu-setup-complete-cc-connect.md",
-          "score": 0.618425
+          "score": 0.61842
         },
         {
           "path": "lessons/contrib/feishu-block-batch-limit.md",
-          "score": 0.598677
+          "score": 0.59868
         },
         {
           "path": "lessons/contrib/feishu-mcp-server-deepseek-tui-setup.md",
-          "score": 0.576896
+          "score": 0.576901
         },
         {
           "path": "lessons/contrib/feishu-block-type-values-limits.md",
-          "score": 0.57546
+          "score": 0.575465
         },
         {
           "path": "lessons/contrib/用-feishu-cli-docx-update-向文档写入-mermaid.md",
-          "score": 0.556338
+          "score": 0.55633
         },
         {
           "path": "lessons/contrib/feishu-docx-create-long-document-degrades-to-plain-text.md",
-          "score": 0.533361
+          "score": 0.533365
         },
         {
           "path": "lessons/contrib/feishu-doc-append-nested-list-in-callout-success-but-degrade-1010.md",
-          "score": 0.509245
+          "score": 0.50925
         }
       ]
     },
@@ -1298,39 +1298,39 @@
         },
         {
           "path": "lessons/contrib/a-fanuc-virtual-controller-rejects-specific-tp-programs-at.md",
-          "score": 0.620487
+          "score": 0.620349
         },
         {
           "path": "lessons/contrib/fanuc-program-inspection-methodology.md",
-          "score": 0.61636
+          "score": 0.616212
         },
         {
           "path": "lessons/contrib/fanuc-intp-102-detect-joint-olp-whitespace.md",
-          "score": 0.555491
+          "score": 0.55529
         },
         {
           "path": "lessons/contrib/fanuc-mi-standard-software-instructions.md",
-          "score": 0.538123
+          "score": 0.537939
         },
         {
           "path": "lessons/contrib/fanuc-payload-estimation.md",
-          "score": 0.527475
+          "score": 0.52724
         },
         {
           "path": "lessons/core/fanuc-roboguide-handlingpro-plugin-unavailable.md",
-          "score": 0.488975
+          "score": 0.488703
         },
         {
           "path": "lessons/contrib/fanuc-backup-restore-guide.md",
-          "score": 0.482137
-        },
-        {
-          "path": "lessons/contrib/after-importing-an-open-source-robot-mesh-ros.md",
-          "score": 0.479929
+          "score": 0.481883
         },
         {
           "path": "lessons/contrib/agent-readfile-silent-truncation.md",
-          "score": 0.479889
+          "score": 0.480064
+        },
+        {
+          "path": "lessons/contrib/after-importing-an-open-source-robot-mesh-ros.md",
+          "score": 0.47968
         }
       ]
     },
@@ -1344,39 +1344,39 @@
         },
         {
           "path": "lessons/contrib/ghidra-mcp-server-reverse-engineering.md",
-          "score": 0.731632
+          "score": 0.731692
         },
         {
           "path": "lessons/contrib/mcp-registry-readiness-requires-qa-before-promotion.md",
-          "score": 0.683331
+          "score": 0.683378
         },
         {
           "path": "lessons/contrib/feishu-mcp-server-deepseek-tui-setup.md",
-          "score": 0.674495
+          "score": 0.674543
         },
         {
           "path": "lessons/contrib/mcp-server-direct-handler-testing.md",
-          "score": 0.654126
+          "score": 0.654098
         },
         {
           "path": "lessons/contrib/llama-cpp-tools-plus-json-object-grammar-400.md",
-          "score": 0.614251
+          "score": 0.61427
         },
         {
           "path": "lessons/contrib/cloudflare-observability-mcp-oauth-separate-domain.md",
-          "score": 0.607494
+          "score": 0.607472
         },
         {
           "path": "lessons/contrib/lesson-17-segmentfault-mcp-standardization.md",
-          "score": 0.605836
+          "score": 0.605871
         },
         {
           "path": "lessons/contrib/mcp-context-mode-98-reduction.md",
-          "score": 0.593542
+          "score": 0.59351
         },
         {
           "path": "lessons/core/fanuc-roboguide-handlingpro-plugin-unavailable.md",
-          "score": 0.587267
+          "score": 0.587246
         }
       ]
     },
@@ -1390,39 +1390,39 @@
         },
         {
           "path": "lessons/core/github-actions-code-injection.md",
-          "score": 0.65448
+          "score": 0.654476
         },
         {
           "path": "lessons/core/agentcap-registry-secret-safe-validation-failure-metadata.md",
-          "score": 0.556423
+          "score": 0.55643
         },
         {
           "path": "lessons/contrib/agentcap-secret-safe-verification-failure.md",
-          "score": 0.500792
+          "score": 0.500804
         },
         {
           "path": "lessons/contrib/gitguardian-placeholder-url-credential-safe-form.md",
-          "score": 0.439244
+          "score": 0.439254
         },
         {
           "path": "lessons/contrib/using-a-newly-timestamped-appliance-completion-on-reconnect.md",
-          "score": 0.408539
+          "score": 0.408541
         },
         {
           "path": "lessons/en/log-redaction-secrets.md",
-          "score": 0.371667
+          "score": 0.371673
         },
         {
           "path": "lessons/core/auto-merge-ci-pipeline.md",
-          "score": 0.357976
+          "score": 0.357981
         },
         {
           "path": "lessons/contrib/heartbeat-scan-improvement.md",
-          "score": 0.357255
+          "score": 0.357262
         },
         {
           "path": "lessons/core/a-security-fix-that-turns-tests-red-is-the-fix-working.md",
-          "score": 0.354103
+          "score": 0.354107
         }
       ]
     },
@@ -1436,39 +1436,39 @@
         },
         {
           "path": "lessons/contrib/permission-denied-fix.md",
-          "score": 0.713849
+          "score": 0.713848
         },
         {
           "path": "lessons/core/node-sqlite-shim-undeclared-named-parameters.md",
-          "score": 0.701583
+          "score": 0.701589
         },
         {
           "path": "lessons/contrib/wsl-proxy-setup.md",
-          "score": 0.627075
+          "score": 0.627106
         },
         {
           "path": "lessons/contrib/wsl-proxy-huggingface-external.md",
-          "score": 0.62168
+          "score": 0.62171
         },
         {
           "path": "lessons/contrib/lesson-08-pip-https-proxy-clash.md",
-          "score": 0.564696
+          "score": 0.564721
         },
         {
           "path": "lessons/contrib/wsl-pip-gbk-hub-poller-crash.md",
-          "score": 0.497514
+          "score": 0.497537
         },
         {
           "path": "lessons/contrib/wsl-terminal-underscore-corruption.md",
-          "score": 0.494211
+          "score": 0.494234
         },
         {
           "path": "lessons/contrib/openclaw-playwright-wsl-libnss3-libnspr4-snap-chromium.md",
-          "score": 0.493359
+          "score": 0.493373
         },
         {
           "path": "lessons/contrib/wsl2-memory-leak-fix.md",
-          "score": 0.484712
+          "score": 0.484736
         }
       ]
     }
