@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.42.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.42.0...v3.42.1) (2026-12-26)
+
+
+### Documentation
+
+* **readme:** run the smallest loop first + move the two-package trap into quickstart ([#7046](https://github.com/Ikalus1988/MisakaNet/issues/7046)) ([da149ca](https://github.com/Ikalus1988/MisakaNet/commit/da149ca8e33dca1f4a50f95c886c7696bb7b2889))
+
 ## [3.42.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.41.5...v3.42.0) (2026-12-26)
 
 
