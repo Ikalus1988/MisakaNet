@@ -23,6 +23,8 @@ upgraded by accident.
 """
 from __future__ import annotations
 
+import math
+
 DEFAULT_EVIDENCE_LEVEL = "E0"
 
 # level -> (label, how it is achieved, weight in [0, 1])
@@ -52,13 +54,36 @@ TRUST_FLOOR = 0.7
 
 
 def normalize_evidence_level(value) -> str:
-    """Coerce any frontmatter value to a valid level, defaulting to E0."""
+    """Coerce any frontmatter value to a valid level, defaulting to E0.
+
+    A malformed value (``None``, a bool, a non-finite float such as ``.nan``
+    or ``.inf``, a fractional float like ``3.9``, or an unknown string) never
+    raises and never upgrades: it collapses to ``DEFAULT_EVIDENCE_LEVEL``.
+
+    Numeric handling is deliberately strict so a bad lesson cannot silently
+    inflate its own trust:
+
+    * ``int`` -> ``E{value}`` (unchanged; unknown ints still fall through to E0
+      because they are not keys of ``EVIDENCE_SEMANTICS``).
+    * ``float`` -> ``E{int(value)}`` only when the value is finite, integral,
+      and within ``0 <= value <= 4``; anything else returns ``E0``. This turns
+      ``.nan``/``.inf`` (which used to raise ``ValueError``/``OverflowError``
+      and crash a whole index rebuild) and ``3.9`` (which used to truncate to a
+      silent ``E3`` upgrade) into a safe ``E0``.
+    * everything else -> string path, still gated by membership in
+      ``EVIDENCE_SEMANTICS``.
+    """
     if value is None:
         return DEFAULT_EVIDENCE_LEVEL
     if isinstance(value, bool):  # bools are ints in Python — reject explicitly
         return DEFAULT_EVIDENCE_LEVEL
-    if isinstance(value, (int, float)):
-        candidate = f"E{int(value)}"
+    if isinstance(value, int):
+        candidate = f"E{value}"
+    elif isinstance(value, float):
+        if math.isfinite(value) and value.is_integer() and 0 <= value <= 4:
+            candidate = f"E{int(value)}"
+        else:
+            return DEFAULT_EVIDENCE_LEVEL
     else:
         candidate = str(value).strip().upper()
     return candidate if candidate in EVIDENCE_SEMANTICS else DEFAULT_EVIDENCE_LEVEL
