@@ -7,6 +7,18 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.43.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.43.0...v3.43.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **workers:** gate cron corpus warm on freshness to skip no-op D1 reads ([#7065](https://github.com/Ikalus1988/MisakaNet/issues/7065)) ([958c6cd](https://github.com/Ikalus1988/MisakaNet/commit/958c6cd2178ece710fe398bd543d243ba4074b8c))
+
+
+### Documentation
+
+* docs/maintainer/d1-warm-freshness-gate-2026-12-26.md ([958c6cd](https://github.com/Ikalus1988/MisakaNet/commit/958c6cd2178ece710fe398bd543d243ba4074b8c))
+
 ## [3.43.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.42.3...v3.43.0) (2026-12-26)
 
 
