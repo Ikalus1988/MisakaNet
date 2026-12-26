@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T18:51:04.625213+00:00",
+  "generated_at": "2026-12-26T01:22:31.308464+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
@@ -9,13 +9,6 @@
       "title": "perf(d1): index lessons(synced_at) so MAX(synced_at) stops scanning the corpus",
       "url": "https://github.com/Ikalus1988/MisakaNet/pull/7026",
       "timestamp": "2026-12-25T16:59:47Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "feat(lessons): intake batch 2026-12-25",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7024",
-      "timestamp": "2026-12-25T16:41:52Z",
       "source": "github"
     },
     {
@@ -112,23 +105,30 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore(main): release 3.41.0",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7025",
-      "timestamp": "2026-12-25T16:52:43Z",
+      "title": "chore(main): release 3.41.1",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7030",
+      "timestamp": "2026-12-25T23:15:09Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(seo): record Search Console baseline 2026-12-25 (1,180 indexed / 163 crawled-not-indexed)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7019",
-      "timestamp": "2026-12-25T16:25:11Z",
+      "title": "docs(integrations): add VS Code, Windsurf, Cline, Continue, Zed setup pages (#6972)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7012",
+      "timestamp": "2026-12-25T22:45:14Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "test(misaka): hermetic 离线化 13 个 worker 测试（去 fetch 外连，稳定 CI）",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7029",
+      "timestamp": "2026-12-25T22:26:12Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
       "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7020",
-      "timestamp": "2026-12-25T16:24:38Z",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7028",
+      "timestamp": "2026-12-25T19:15:14Z",
       "source": "github"
     }
   ]
