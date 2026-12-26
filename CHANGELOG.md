@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.41.4](https://github.com/Ikalus1988/MisakaNet/compare/v3.41.3...v3.41.4) (2026-12-26)
+
+
+### Bug Fixes
+
+* **search:** L1 缓存 hit/miss 一致(存全量) + L1 无锁并发(套 _CACHE_LOCK) ([#7038](https://github.com/Ikalus1988/MisakaNet/issues/7038)) ([798b9d1](https://github.com/Ikalus1988/MisakaNet/commit/798b9d1e9c9292c4a7c3f4055886df8e9bc3597b))
+
 ## [3.41.3](https://github.com/Ikalus1988/MisakaNet/compare/v3.41.2...v3.41.3) (2026-12-26)
 
 
