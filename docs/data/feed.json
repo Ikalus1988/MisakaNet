@@ -1,37 +1,9 @@
 {
-  "generated_at": "2026-12-26T07:27:30.486735+00:00",
+  "generated_at": "2026-12-26T10:20:17.587717+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
-    {
-      "type": "merged_pr",
-      "title": "feat(lessons): intake batch 2026-12-26",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7044",
-      "timestamp": "2026-12-26T07:21:44Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "fix(inbox): _local_entry 按 dedup_key 全量扫队列（>500 不再漏）",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7040",
-      "timestamp": "2026-12-26T06:59:40Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "perf(worker): raise FAQ memo TTL to 10 min + opt-in term-postings payload memo",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7042",
-      "timestamp": "2026-12-26T06:47:04Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "fix(search): L1 缓存 hit/miss 一致(存全量) + L1 无锁并发(套 _CACHE_LOCK)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7038",
-      "timestamp": "2026-12-26T06:21:46Z",
-      "source": "github"
-    },
     {
       "type": "lesson",
       "title": "FANUC KAREL 程序用 `COPY UD1:<名>.PC MD: OVERWRITE` 覆盖已注册程序时，部分程序报 `Specifie",
@@ -126,9 +98,37 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore(main): release 3.41.4",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7043",
-      "timestamp": "2026-12-26T06:47:19Z",
+      "title": "chore(main): release 3.42.1",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7050",
+      "timestamp": "2026-12-26T08:36:33Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "chore(data): sync lessons.json + refresh feed",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7047",
+      "timestamp": "2026-12-26T08:17:35Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "docs(readme): run the smallest loop first + move the two-package trap into quickstart",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7046",
+      "timestamp": "2026-12-26T08:10:49Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "chore(main): release 3.42.0",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7048",
+      "timestamp": "2026-12-26T08:07:15Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "chore: auto-update lessons.json, public counts and generated pages",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7039",
+      "timestamp": "2026-12-26T07:41:12Z",
       "source": "github"
     }
   ]
