@@ -7,6 +7,14 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.41.3](https://github.com/Ikalus1988/MisakaNet/compare/v3.41.2...v3.41.3) (2026-12-26)
+
+
+### Documentation
+
+* **intake:** 拔掉 private_only 假承诺——提交即公开；补误公开/下架 SOP 与 rate limit 对齐 ([#7035](https://github.com/Ikalus1988/MisakaNet/issues/7035)) ([acee276](https://github.com/Ikalus1988/MisakaNet/commit/acee276905a0da695ad33babfdb71e069911d7bf))
+* **readme:** embed the 44 s intro video under the opening pitch ([#7036](https://github.com/Ikalus1988/MisakaNet/issues/7036)) ([3e4316f](https://github.com/Ikalus1988/MisakaNet/commit/3e4316f8bfecc92626bbc667c79ed5938ac26d69))
+
 ## [3.41.2](https://github.com/Ikalus1988/MisakaNet/compare/v3.41.1...v3.41.2) (2026-12-26)
 
 
