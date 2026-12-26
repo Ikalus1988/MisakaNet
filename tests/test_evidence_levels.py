@@ -217,3 +217,24 @@ def test_docs_define_the_promotion_rules():
         assert f"**{level}**" in doc
     for phrase in ("Promotion rules", "trust_score", "Default is E0"):
         assert phrase in doc
+
+
+def test_non_finite_and_fractional_floats_never_raise_and_never_upgrade():
+    """A malformed numeric lesson must not crash a rebuild or inflate trust.
+
+    ``.nan``/``.inf`` used to raise ValueError/OverflowError inside int() and
+    ``3.9`` used to truncate to a silent E3 — this pins the safe E0 behaviour.
+    """
+    assert normalize_evidence_level(float("nan")) == "E0"
+    assert normalize_evidence_level(float("inf")) == "E0"
+    assert normalize_evidence_level(float("-inf")) == "E0"
+    assert normalize_evidence_level(3.9) == "E0"
+    assert normalize_evidence_level(-0.5) == "E0"
+    assert normalize_evidence_level(4.0000001) == "E0"
+
+
+def test_integral_floats_and_ints_still_map_to_their_level():
+    assert normalize_evidence_level(3.0) == "E3"
+    assert normalize_evidence_level(0.0) == "E0"
+    assert normalize_evidence_level(3) == "E3"
+    assert normalize_evidence_level("E2") == "E2"
