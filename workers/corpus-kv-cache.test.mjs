@@ -36,6 +36,8 @@ import worker, {
   warmCorpusCache,
   CORPUS_KV_KEY,
   CORPUS_KV_MAX_AGE_MS,
+  CORPUS_KV_META_KEY,
+  CORPUS_KV_WARM_MIN_INTERVAL_MS,
 } from './register-proxy-sw.js';
 
 const ROWS = [
@@ -86,6 +88,61 @@ function envWith({ kv, d1 } = {}) {
   if (kv) env.MISAKANET_KV = kv;
   if (d1) env.MISAKANET_D1 = d1;
   return env;
+}
+
+/** A KV over a seeded map that records every get/put, so "did the warm write anything?" is exact. */
+function kvMap(values = {}) {
+  const log = { gets: [], puts: [] };
+  const store = new Map(Object.entries(values));
+  return {
+    log,
+    async get(key, type) {
+      log.gets.push(key);
+      if (!store.has(key)) return null;
+      const value = store.get(key);
+      if (type === 'json') return typeof value === 'string' ? JSON.parse(value) : value;
+      return typeof value === 'string' ? value : JSON.stringify(value);
+    },
+    async put(key, text) {
+      log.puts.push({ key, bytes: String(text).length });
+      store.set(key, String(text));
+    },
+  };
+}
+
+const isFullRichSelect = (sql) =>
+  /FROM\s+lessons\b/i.test(sql) && /content_md/i.test(sql) && /ORDER BY\s+updated\s+DESC/i.test(sql);
+
+/** A D1 that answers the `MAX(synced_at)` fingerprint and counts full rich lesson SELECTs by shape. */
+function stampD1({ rows = ROWS, syncStamp = '2026-12-26 01:00:00' } = {}) {
+  const state = { fullRichSelects: 0, prepares: 0, sql: [] };
+  return {
+    state,
+    prepare(sql) {
+      state.prepares += 1;
+      const text = String(sql).replace(/\s+/g, ' ').trim();
+      state.sql.push(text);
+      if (/MAX\(synced_at\)/i.test(text)) {
+        const stmt = {
+          bind() { return stmt; },
+          async all() { return { results: [{ last: syncStamp }] }; },
+          async first() { return { last: syncStamp }; },
+          async run() { return { success: true }; },
+        };
+        return stmt;
+      }
+      if (isFullRichSelect(text)) state.fullRichSelects += 1;
+      const stmt = {
+        bind() { return stmt; },
+        async all() { return { results: rows }; },
+        async first() { return rows[0] ?? null; },
+        async run() { return { success: true }; },
+      };
+      return stmt;
+    },
+    async batch() { return []; },
+    async exec() { return { count: 0 }; },
+  };
 }
 
 test.beforeEach(() => resetLessonsReadState());
@@ -167,11 +224,81 @@ test('the cron warm puts the corpus in KV with no search behind it', async () =>
   assert.equal(await warmCorpusCache(envWith({ kv, d1 })), true);
   assert.equal(kv.log.puts.length, 1);
   assert.equal(kv.log.puts[0].key, CORPUS_KV_KEY);
-  // A warm that answered from the corpus it just wrote would be a no-op after the first run; the
-  // point of the cron is that it reads D1 every time and the *readers* never do.
+  // `countingD1` answers `MAX(synced_at)` with a row that carries no `last`, so no sync stamp is
+  // available and the freshness gate cannot match — the warm falls through to the full read. That is
+  // the documented fallback: a stamp that cannot be read must warm as before, not skip.
   assert.ok(d1.state.sql.some((sql) => /FROM lessons/.test(sql)));
 });
 
 test('the cron warm is a no-op without a KV binding', async () => {
   assert.equal(await warmCorpusCache(envWith({ d1: countingD1() })), false);
+});
+
+test('the cron warm is a no-op without a D1 binding', async () => {
+  assert.equal(await warmCorpusCache(envWith({ kv: kvMap() })), false);
+});
+
+// ── the warm freshness gate (2026-12-26) ─────────────────────────────────────────────────────────
+
+const SYNC_STAMP = '2026-12-26 01:00:00';
+
+test('a second warm inside the interval is a no-op: no rich SELECT, no KV write', async () => {
+  // The meta a warm leaves behind: written moments ago against the same sync stamp.
+  const kv = kvMap({ [CORPUS_KV_META_KEY]: { ts: Date.now(), sync_stamp: SYNC_STAMP } });
+  const d1 = stampD1({ syncStamp: SYNC_STAMP });
+
+  const result = await warmCorpusCache(envWith({ kv, d1 }));
+
+  assert.equal(result, false, 'a fresh matching meta must skip the warm');
+  assert.equal(d1.state.fullRichSelects, 0, 'the gate must avoid the full rich lessons SELECT');
+  assert.equal(kv.log.puts.length, 0, 'the gate must not rewrite the corpus to KV');
+});
+
+test('a changed sync stamp forces the warm even inside the interval', async () => {
+  const kv = kvMap({
+    [CORPUS_KV_META_KEY]: { ts: Date.now(), sync_stamp: '2026-12-25 01:00:00' },
+  });
+  const d1 = stampD1({ syncStamp: SYNC_STAMP });
+
+  const result = await warmCorpusCache(envWith({ kv, d1 }));
+
+  assert.equal(result, true, 'a new sync stamp must warm, not no-op');
+  assert.equal(d1.state.fullRichSelects, 1, 'a stamp change must re-read the corpus once');
+  assert.ok(kv.log.puts.some((put) => put.key === CORPUS_KV_KEY),
+    'a stamp change must rewrite the corpus');
+  assert.ok(kv.log.puts.some((put) => put.key === CORPUS_KV_META_KEY),
+    'the warm must refresh the meta so the *next* tick can gate');
+});
+
+test('an expired meta ts forces the warm even with the same sync stamp', async () => {
+  const kv = kvMap({
+    [CORPUS_KV_META_KEY]: {
+      ts: Date.now() - CORPUS_KV_WARM_MIN_INTERVAL_MS - 1000,
+      sync_stamp: SYNC_STAMP,
+    },
+  });
+  const d1 = stampD1({ syncStamp: SYNC_STAMP });
+
+  const result = await warmCorpusCache(envWith({ kv, d1 }));
+
+  assert.equal(result, true, 'a meta older than the interval must warm');
+  assert.equal(d1.state.fullRichSelects, 1);
+  assert.ok(kv.log.puts.some((put) => put.key === CORPUS_KV_KEY));
+});
+
+test('the warm after a real warm writes the meta with a live stamp', async () => {
+  const kv = kvMap();
+  const d1 = stampD1({ syncStamp: SYNC_STAMP });
+
+  assert.equal(await warmCorpusCache(envWith({ kv, d1 })), true);
+  const metaPut = kv.log.puts.find((put) => put.key === CORPUS_KV_META_KEY);
+  assert.ok(metaPut, 'a warm that had a sync stamp must persist the freshness meta');
+  const meta = await kv.get(CORPUS_KV_META_KEY, 'json');
+  assert.equal(meta.sync_stamp, SYNC_STAMP);
+  assert.ok(Number.isFinite(meta.ts) && Date.now() - meta.ts < CORPUS_KV_WARM_MIN_INTERVAL_MS);
+
+  // And the very next warm, pointed at the same store, is the no-op the gate promises.
+  const d2 = stampD1({ syncStamp: SYNC_STAMP });
+  assert.equal(await warmCorpusCache(envWith({ kv, d1: d2 })), false);
+  assert.equal(d2.state.fullRichSelects, 0);
 });
