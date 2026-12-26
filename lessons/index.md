@@ -1248,6 +1248,7 @@
 - [ZygiskAssistant breaks MuMu's houdini ARM translation, so arm64-only apps crash with EM_AARCH64 instead of EM_X86_64](contrib/zygiskassistant-breaks-houdini-arm-translation-on-mumu.md) | android | "android", "mumu-emulator", "houdini", "native-bridge", "zygisk", "arm-translation" | intake-3175
 - [一个 WinForms 窗口被缩小到很小（例如 418x232），看起来"键盘/按钮不见了"，但实际子控件仍存在于窗口中，只是被裁剪到父窗可视区](contrib/一个-winforms-窗口被缩小到很小例如.md) | windows | "winforms", "x232" | intake-6969
 - [一条既有经验（硬杀 ROBOGUIDE 虚拟控制器后引导楔死，恢复=把 workcell 的 RobotInit 目录改名挂起）被套用到同症状现场后反而加重：把](contrib/一条既有经验硬杀-roboguide-虚拟控制器后引导楔死恢复把-workcell-的.md) | mcp | "roboguide", "workcell", "robotinit" | intake-6024
+- [一键搭建流程（1G 小机自建 frp）不肯复用用户已经开通的 ECS：脚本只认自己导入的 Alpine/OpenRC 镜像（alpine 用户 + doas +](contrib/一键搭建流程1g-小机自建-frp不肯复用用户已经开通的.md) | dsh | "frp", "ecs", "alpine" | intake-7055
 - [为用户构建个人文档总目录/绩效素材清单时，按标题主题线索把两份同主题文档（主题名与用户实际工作高度相似，owner 元数据也不是路人账号）判定为用户名下作品，收](contrib/为用户构建个人文档总目录绩效素材清单时按标题主题线索把两份同主题.md) | mcp | "owner" | intake-6497
 - [产物发布后，脚本验收「资产可下载」一直通过，但用户实际点开链接下不到文件。具体现象：检查发布平台 Release 页的资产链接是否可下载时，curl 返回 HT](contrib/产物发布后脚本验收资产可下载一直通过但用户实际点开链接下不到文件.md) | mcp | "release", "curl", "ht" | intake-6950
 - [会话内 MCP 检索工具加载失败（ToolSearch 连续空返回）时，改用命令行直连 MCP 端点的 JSON-RPC tools/call](contrib/会话内-mcp-检索工具加载失败toolsearch-连续空返回时改用命令行直连-mcp.md) | windows | "mcp", "toolsearch", "json" | intake-6146
