@@ -56,11 +56,44 @@ mcp-name: io.github.Ikalus1988/misakanet
 
 ---
 
+**エージェントが使う理由**
+
+- **Python 標準ライブラリだけで動く BM25** — 標準ライブラリのみ、サードパーティ不要。ローカルにベクトル DB も、望まなければサーバーも不要です。
+- **ミスしたときだけセマンティック・フォールバック** — ホスト版は BM25 が無一致のときだけ任意の bge-m3 + Vectorize を足します（`MISAKANET_SEMANTIC=0` で無効化）。
+- **全レッスンを E0–E4 で証拠格付け** — `E4` は二つ以上の異なるクライアントが本番で取得したことを意味し、ファイルにも投票にも書けません。
+- **ローカル暖機クエリは <2ms** — 増分 SQLite FTS5 キャッシュ（テストの予算で、マシン間の保証ではありません）。
+
+## 最初の 5 分
+
+**1. 実際に壊れたことを聞いてみる。** クライアントが無くても、この `curl` がインターフェースのすべてです：
+
+```bash
+curl -sS https://misakanet.org/mcp \
+  -H 'Content-Type: application/json' -H 'Accept: application/json' \
+  -H 'MCP-Protocol-Version: 2025-06-18' -H 'Origin: https://misakanet.org' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call",
+       "params":{"name":"misakanet_search","arguments":{"query":"database is locked","top":3}}}'
+```
+
+**2. 返ってきたものを読む。** ヒットするとレッスン、`evidence_level`、パスが返ります。ファイルを開いて修正を読み、中のコマンドを実行するかはそれから決めてください。ミスすると `no_match` と、そのまま呼べる intake が返ります。コーパスがまだこの失敗を知らない、という意味です。
+
+**3. 証拠レベルを見る。** 各結果には `evidence_level`（E0–E4）が付きます。中のコマンドは実行する前に修正を読んでください。
+
+### 何に答え、何に答えないか
+
+![4 コマ漫画：エージェントが失敗について尋ねると、索引済みのレッスンが返る。一致が無いときは no_match と、そのまま呼べる intake が返る](promotional/misakanet-scope-comic.webp)
+
+MisakaNet が答えるのは、索引済みの失敗だけです。一致が無いときは `no_match` と、そのまま呼べる `intake` を返すので、失敗を報告する手段は残ります。
+
+### レッスン vs スキル
+
+**スキル**はエージェントに作業のやり方を教えるものです。**レッスン**は以前どこで失敗したかと、どう避けるかを記録します。MisakaNet が保存するのはレッスンで、スキルではありません。→ [FAQ](FAQ.md)
+
 ## MisakaNet とは
 
 MisakaNet は AI コーディングエージェントのための、git で管理された失敗の記憶です。エラーが出たら、エージェントはまず検索し、誰かがすでに検証した修正を適用します。見つからなければ、その失敗は intake になり、intake は次のエージェントのためのレッスンになります。
 
-レッスンはすべてこのリポジトリの Markdown ファイルで、コードと同じようにレビューされ、証拠の強さで格付けされます。検索には Python 標準ライブラリだけで動く BM25 を使います。ホスト版の MCP エンドポイントは、BM25 が何も見つけられなかったときだけ**任意のセマンティック・フォールバック**（bge-m3 + Vectorize）を足します。`MISAKANET_SEMANTIC=0` で切れます。ローカルにベクトル DB は要りませんし、望まなければサーバーも不要です。
+レッスンはすべてこのリポジトリの Markdown ファイルで、コードと同じようにレビューされ、証拠の強さで格付けされます。
 
 | | |
 |---|---|
@@ -78,6 +111,8 @@ MisakaNet は AI コーディングエージェントのための、git で管�
 
 ## インストール（30 秒）
 
+> **コーディングエージェントをお使いですか？** この一行を貼れば自分でセットアップします：`Set up MisakaNet from https://github.com/Ikalus1988/MisakaNet and read its skill.` 手動なら 30 秒インストーラーがすぐ下にあります。
+
 インストールが成功したかどうかは、最初の検索が通るかで決まります。どれもアカウントもトークンも不要です。
 
 `npx @misaka-net/misakanet-setup` は、インストーラーが管理するすべてのホストに対応しています：
@@ -93,33 +128,7 @@ MisakaNet は AI コーディングエージェントのための、git で管�
 
 DeepSeek Harness では、インストーラーが書くのはルールファイル（`$DSH_HOME/AGENTS.md`）だけです。ツールは上の表にあるプラグインから来ます。インストーラーはこれを唯一の手動ステップとして表示します。
 
-プラグインの更新は `dsh plugin --profile web update misakanet@latest`、インストーラーの更新は `npx @misaka-net/misakanet-setup@latest` です。前提条件と「2 つのパッケージ」の罠は[使い方](#使い方)にあります。
-
-## 最初の 5 分
-
-**1. 実際に壊れたことを聞いてみる。** クライアントが無くても、この `curl` がインターフェースのすべてです：
-
-```bash
-curl -sS https://misakanet.org/mcp \
-  -H 'Content-Type: application/json' -H 'Accept: application/json' \
-  -H 'MCP-Protocol-Version: 2025-06-18' -H 'Origin: https://misakanet.org' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call",
-       "params":{"name":"misakanet_search","arguments":{"query":"database is locked","top":3}}}'
-```
-
-**2. 返ってきたものを読む。** ヒットするとレッスン、`evidence_level`、パスが返ります。ファイルを開いて修正を読み、中のコマンドを実行するかはそれから決めてください。ミスすると `no_match` と、そのまま呼べる intake が返ります。コーパスがまだこの失敗を知らない、という意味です。
-
-**3. 証拠レベルを見る。** `E0`–`E3` は検証がどこまで進んだかを示します。`E4` は二つ以上の異なるクライアントが本番でそのレッスンを取得して初めて得られるので、レッスンのファイルには書けませんし、投票でも得られません。
-
-### 何に答え、何に答えないか
-
-![4 コマ漫画：エージェントが失敗について尋ねると、索引済みのレッスンが返る。一致が無いときは no_match と、そのまま呼べる intake が返る](promotional/misakanet-scope-comic.webp)
-
-MisakaNet が答えるのは、索引済みの失敗だけです。一致が無いときは `no_match` と、そのまま呼べる `intake` を返すので、失敗を報告する手段は残ります。
-
-### レッスン vs スキル
-
-**スキル**はエージェントに作業のやり方を教えるものです。**レッスン**は以前どこで失敗したかと、どう避けるかを記録します。MisakaNet が保存するのはレッスンで、スキルではありません。→ [FAQ](FAQ.md)
+プラグインの更新は `dsh plugin --profile web update misakanet@latest`、インストーラーの更新は `npx @misaka-net/misakanet-setup@latest` です。前提条件と、どちらのパッケージを入れるかを決める[「2 つのパッケージ」の罠](docs/quickstart.md#the-two-package-trap-it-cost-a-real-install-failure-1849)は[クイックスタート](docs/quickstart.md)にあります。
 
 ## 現在地
 
@@ -159,18 +168,6 @@ MisakaNet が答えるのは、索引済みの失敗だけです。一致が無�
 - **Claude Code をプラグインとして：** `/plugin marketplace add Ikalus1988/MisakaNet` のあと `/plugin install misakanet@misakanet`。ホスト済みの MCP ツールを、インストーラーもローカルプロセスもなしで使えます。
 - **DeepSeek Harness：** `dsh plugin --profile web add misakanet` で `mcp__misakanet__*` ツールとセッションパネルが使えます。ルール側（「動く前に検索する」ブロック）はインストーラーが `$DSH_HOME/AGENTS.md` に書きますが、dsh にはそのためのプラグイン拡張点がないので、二つは分かれたままです。
 - **自分のコードでライブラリを使う：** `pip install misakanet-core`。エンドポイントを直接呼ぶこともできます。[最初の 5 分](#最初の-5-分)の `curl` がインターフェースのすべてです。
-
-### 2 つのパッケージの罠（実際にインストール失敗を起こしました、#1849）
-
-5 つのパッケージが関わっていて、そのうち 2 つが `misakanet` という同じ名前です。この重なりが罠です。名前ではなく出どころを見てください：
-
-| 名前 | 実際のもの |
-|---|---|
-| `@misaka-net/misakanet-setup`（npm） | **インストーラー**：`bin` はあるがプラグイン入口は無い。アシスタントに検索を教えるために使う |
-| `misakanet`（npm） | **DSH / Codex プラグイン**：`dsh plugin --profile web add misakanet` |
-| このリポジトリ（git） | **Claude Code プラグインマーケット**：`/plugin marketplace add Ikalus1988/MisakaNet` |
-| `misakanet`（PyPI） | stdio の **MCP サーバー**：`python3 -m misakanet.server` |
-| `misakanet-core`（PyPI） | **ライブラリ**（標準ライブラリのみの BM25）：`from misakanet.search import search_lessons` |
 
 ### ローカル検索キャッシュと hook モード
 

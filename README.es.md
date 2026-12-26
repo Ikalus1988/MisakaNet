@@ -56,11 +56,44 @@ El endpoint MCP alojado ofrece **8 herramientas** en `https://misakanet.org/mcp`
 
 ---
 
+**Por qué los agentes lo usan**
+
+- **BM25 sobre la biblioteca estándar de Python** — solo biblioteca estándar, sin paquetes de terceros; sin base vectorial en local ni servidor salvo que lo quieras.
+- **Respaldo semántico solo cuando no hay coincidencia** — el endpoint alojado añade un respaldo opcional bge-m3 + Vectorize solo cuando BM25 no devuelve nada (`MISAKANET_SEMANTIC=0` lo desactiva).
+- **Cada lección clasificada por evidencia E0–E4** — `E4` significa que dos clientes distintos la recuperaron en producción, así que ningún archivo puede reclamarlo y los votos no lo consiguen.
+- **Consultas locales en caliente <2 ms** — una caché SQLite FTS5 incremental (un presupuesto de test, no una garantía entre máquinas).
+
+## Tus primeros cinco minutos
+
+**1. Pregúntale algo que hayas roto de verdad.** ¿No tienes ningún cliente instalado? Este `curl` es toda la interfaz:
+
+```bash
+curl -sS https://misakanet.org/mcp \
+  -H 'Content-Type: application/json' -H 'Accept: application/json' \
+  -H 'MCP-Protocol-Version: 2025-06-18' -H 'Origin: https://misakanet.org' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call",
+       "params":{"name":"misakanet_search","arguments":{"query":"database is locked","top":3}}}'
+```
+
+**2. Lee lo que devuelve.** Un acierto devuelve la lección, su `evidence_level` y su ruta. Abre el archivo y lee la solución antes de ejecutar cualquier comando que contenga. Un fallo devuelve `no_match` más un intake listo para llamar: el corpus dice que todavía no conoce ese fallo.
+
+**3. Mira el nivel de evidencia.** Cada resultado trae su `evidence_level` (E0–E4); lee la solución antes de ejecutar cualquier comando.
+
+### Qué responde y qué no
+
+![Cómic de cuatro viñetas: un agente pregunta por un fallo y recibe una lección indexada; si no hay coincidencia, recibe no_match y un formulario de intake listo para llamar](promotional/misakanet-scope-comic.webp)
+
+MisakaNet solo responde por los fallos que tiene indexados. Si nada coincide, devuelve `no_match` y un `intake` listo para llamar, así que el fallo igual tiene una vía para reportarse.
+
+### Lesson frente a Skill
+
+Una **skill** enseña a un agente a hacer una tarea. Una **lesson** registra qué salió mal antes y cómo evitarlo. MisakaNet guarda lessons, no skills. → [FAQ](FAQ.md)
+
 ## ¿Qué es MisakaNet?
 
 MisakaNet es una memoria de fallos respaldada por git para agentes de código con IA. Cuando aparece un error, el agente busca, aplica una solución que alguien ya verificó y sigue trabajando. Si no encuentra nada, el fallo se convierte en un intake, y ese intake puede llegar a ser una lección para el siguiente agente.
 
-Cada lección es un archivo Markdown de este repositorio, revisado como código y clasificado por evidencia. La recuperación usa BM25 sobre la biblioteca estándar de Python. El endpoint MCP alojado añade un **respaldo semántico opcional** (bge-m3 + Vectorize) solo cuando BM25 no devuelve coincidencias; `MISAKANET_SEMANTIC=0` lo desactiva. No hace falta una base de datos vectorial en local, ni un servidor salvo que lo quieras.
+Cada lección es un archivo Markdown de este repositorio, revisado como código y clasificado por evidencia.
 
 | | |
 |---|---|
@@ -78,6 +111,8 @@ Cada lección es un archivo Markdown de este repositorio, revisado como código 
 
 ## Instalación (30 segundos)
 
+> **¿Usas un agente de código?** Pega esta línea y se configura solo: `Set up MisakaNet from https://github.com/Ikalus1988/MisakaNet and read its skill.` Si prefieres hacerlo a mano, el instalador de 30 segundos está justo debajo.
+
 Una instalación solo sirve cuando la primera búsqueda funciona. Nada de esto necesita una cuenta ni un token.
 
 `npx @misaka-net/misakanet-setup` cubre todos los entornos gestionados por el instalador:
@@ -93,33 +128,7 @@ Una instalación solo sirve cuando la primera búsqueda funciona. Nada de esto n
 
 En DeepSeek Harness, el instalador escribe solo el archivo de reglas (`$DSH_HOME/AGENTS.md`). Las herramientas vienen del plugin de la tabla de arriba; el instalador lo muestra como el único paso manual.
 
-Actualiza el plugin con `dsh plugin --profile web update misakanet@latest`, o el instalador con `npx @misaka-net/misakanet-setup@latest`. Los prerrequisitos y la trampa de los dos paquetes están en [Cómo se usa](#cómo-se-usa).
-
-## Tus primeros cinco minutos
-
-**1. Pregúntale algo que hayas roto de verdad.** ¿No tienes ningún cliente instalado? Este `curl` es toda la interfaz:
-
-```bash
-curl -sS https://misakanet.org/mcp \
-  -H 'Content-Type: application/json' -H 'Accept: application/json' \
-  -H 'MCP-Protocol-Version: 2025-06-18' -H 'Origin: https://misakanet.org' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call",
-       "params":{"name":"misakanet_search","arguments":{"query":"database is locked","top":3}}}'
-```
-
-**2. Lee lo que devuelve.** Un acierto devuelve la lección, su `evidence_level` y su ruta. Abre el archivo y lee la solución antes de ejecutar cualquier comando que contenga. Un fallo devuelve `no_match` más un intake listo para llamar: el corpus dice que todavía no conoce ese fallo.
-
-**3. Mira el nivel de evidencia.** `E0`–`E3` indican hasta dónde se verificó una lección. `E4` exige que dos o más clientes distintos recuperen la lección en producción, así que ningún archivo de lección puede reclamarlo y los votos no lo consiguen.
-
-### Qué responde y qué no
-
-![Cómic de cuatro viñetas: un agente pregunta por un fallo y recibe una lección indexada; si no hay coincidencia, recibe no_match y un formulario de intake listo para llamar](promotional/misakanet-scope-comic.webp)
-
-MisakaNet solo responde por los fallos que tiene indexados. Si nada coincide, devuelve `no_match` y un `intake` listo para llamar, así que el fallo igual tiene una vía para reportarse.
-
-### Lesson frente a Skill
-
-Una **skill** enseña a un agente a hacer una tarea. Una **lesson** registra qué salió mal antes y cómo evitarlo. MisakaNet guarda lessons, no skills. → [FAQ](FAQ.md)
+Actualiza el plugin con `dsh plugin --profile web update misakanet@latest`, o el instalador con `npx @misaka-net/misakanet-setup@latest`. Los prerrequisitos y la [trampa de los dos paquetes](docs/quickstart.md#the-two-package-trap-it-cost-a-real-install-failure-1849), que decide qué paquete quieres, están en la [guía rápida](docs/quickstart.md).
 
 ## Dónde está hoy
 
@@ -159,18 +168,6 @@ Recibes atribución: una lección cita el intake que la produjo (`source:`, `pro
 - **Claude Code, como plugin:** `/plugin marketplace add Ikalus1988/MisakaNet` y luego `/plugin install misakanet@misakanet`. Te da las herramientas MCP alojadas sin instalador y sin proceso local.
 - **DeepSeek Harness:** `dsh plugin --profile web add misakanet` te da las herramientas `mcp__misakanet__*` y el panel de sesión. La mitad de reglas (el bloque «busca antes de actuar») la escribe el instalador en `$DSH_HOME/AGENTS.md`; dsh no tiene un punto de extensión de plugin para eso, así que las dos mitades siguen separadas.
 - **La biblioteca en tu propio código:** `pip install misakanet-core`. También puedes llamar al endpoint directamente; el `curl` de [Tus primeros cinco minutos](#tus-primeros-cinco-minutos) es toda la interfaz.
-
-### La trampa de los dos paquetes (costó un fallo de instalación real, #1849)
-
-Hay cinco paquetes y dos comparten el nombre `misakanet`. Esa es la trampa. Mira el origen, no solo el nombre:
-
-| Nombre | Qué es en realidad |
-|---|---|
-| `@misaka-net/misakanet-setup` (npm) | el **instalador** — un `bin`, sin entrada de plugin; sirve para enseñar a tu asistente a buscar |
-| `misakanet` (npm) | el **plugin de DSH / Codex** — `dsh plugin --profile web add misakanet` |
-| este repositorio (git) | un **marketplace de plugins de Claude Code** — `/plugin marketplace add Ikalus1988/MisakaNet` |
-| `misakanet` (PyPI) | el **servidor MCP** stdio — `python3 -m misakanet.server` |
-| `misakanet-core` (PyPI) | la **biblioteca** (BM25 con la biblioteca estándar) — `from misakanet.search import search_lessons` |
 
 ### Caché de búsqueda local y modo hook
 
