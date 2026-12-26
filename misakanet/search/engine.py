@@ -62,6 +62,8 @@ _L1_MAX = 50
 #: Maximum number of ranked hits an MCP search handler can over-fetch
 #: (MAX_SEARCH_TOP=40 * over-fetch factor 3). L1 cache entries must keep at
 #: least this many rows so a hit cannot silently shrink a miss's result list.
+#: Retained for compatibility with callers that reference it; L1 entries now store the
+#: full ranked list (a hit must never shrink the result list a miss produced).
 MAX_FETCH_N = 120
 
 # ── The loaded-document cache (see `set_docs_cache_ttl`) ──
@@ -506,17 +508,23 @@ def _search_cached(
     corpus_fingerprint = hash(tuple(sorted(d.filepath.name for d in docs[:100])))
     weight_key = tuple(sorted(weights.items())) if weights else ""
     key = f"{query}_{titles_only}_{broad_only}_{rerank}_{corpus_fingerprint}_{weight_key}_{include_stale}"
-    if key in _L1_CACHE:
+    # Look up under the lock, but keep `_rank_docs_impl` (BM25 scoring) outside it so
+    # concurrent callers do not serialise on a multi-second rank.
+    with _CACHE_LOCK:
+        cached = _L1_CACHE.get(key)
+    if cached is not None:
         doc_map = {_doc_cache_id(d): d for d in docs}
-        result = [(s, doc_map[fid]) for s, fid in _L1_CACHE[key] if fid in doc_map]
-        if len(result) == len(_L1_CACHE[key]):
+        result = [(s, doc_map[fid]) for s, fid in cached if fid in doc_map]
+        if len(result) == len(cached):
             return result
     result = _rank_docs_impl(query, docs, titles_only, broad_only, rerank=rerank, weights=weights, include_stale=include_stale)
-    _L1_CACHE[key] = [
-        (s, _doc_cache_id(d)) for s, d in result[:MAX_FETCH_N]
-    ]
-    if len(_L1_CACHE) > _L1_MAX:
-        del _L1_CACHE[next(iter(_L1_CACHE))]
+    # Store the full ranked list: truncating here made a cache hit return fewer rows than
+    # the miss that populated it (callers such as search_knowledge --top or the post-rank
+    # domain filter in `MisakaNetSearchEngine.search` need the whole ranking).
+    with _CACHE_LOCK:
+        _L1_CACHE[key] = [(s, _doc_cache_id(d)) for s, d in result]
+        while len(_L1_CACHE) > _L1_MAX:
+            del _L1_CACHE[next(iter(_L1_CACHE))]
     return result
 
 
