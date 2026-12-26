@@ -143,10 +143,10 @@ class TestMeInboxQueueDepth:
         import scripts.contribution_queue as contribution_queue
 
         queue = Path(tempfile.mkdtemp()) / "queue.jsonl"
-        target_key = "0123456789abcdef"
+        wanted = "1a2b3c4d"
         rows = [
             {"id": "contrib_target0001", "type": "intake", "status": "pending",
-             "title": "older queued intake", "dedup_key": target_key}
+             "title": "older queued intake", "dedup_key": wanted}
         ]
         for n in range(600):
             rows.append({
@@ -157,7 +157,7 @@ class TestMeInboxQueueDepth:
 
         with patch.object(contribution_queue, "QUEUE_FILE", queue):
             with patch(_REMOTE_CALL) as call:
-                got = handle_me_inbox({"dedup_key": target_key})
+                got = handle_me_inbox({"dedup_key": wanted})
         assert not call.called, "a locally queued dedup_key must be answered without a hosted call"
         assert got["delivery"] == "local_queue"
         assert got["intake_id"] == "contrib_target0001"

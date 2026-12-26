@@ -125,14 +125,14 @@ class TestList:
     def test_lookup_by_dedup_key_scans_past_the_list_limit(self, temp_queue):
         import json
 
-        target_key = "fedcba9876543210"
-        rows = [{"id": "contrib_early", "status": "pending", "dedup_key": target_key}]
+        wanted = "1a2b3c4d"
+        rows = [{"id": "contrib_early", "status": "pending", "dedup_key": wanted}]
         rows += [{"id": f"contrib_{n}", "status": "pending", "dedup_key": f"k{n}"}
                  for n in range(600)]
         temp_queue.write_text(
             "\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
 
-        found = get_contribution_by_dedup_key(target_key)
+        found = get_contribution_by_dedup_key(wanted)
         assert found is not None
         assert found["id"] == "contrib_early"
         assert get_contribution_by_dedup_key("missing") is None
