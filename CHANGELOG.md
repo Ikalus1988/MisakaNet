@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.43.2](https://github.com/Ikalus1988/MisakaNet/compare/v3.43.1...v3.43.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **audit:** review-band reader 达 --limit 上限时失败关闭，防旧表单批次被截断假绿 ([#7071](https://github.com/Ikalus1988/MisakaNet/issues/7071)) ([a09213a](https://github.com/Ikalus1988/MisakaNet/commit/a09213a12caf118a00f01815b1fd53c6ee458c22)), refs [#3759](https://github.com/Ikalus1988/MisakaNet/issues/3759)
+
 ## [3.43.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.43.0...v3.43.1) (2026-12-26)
 
 
