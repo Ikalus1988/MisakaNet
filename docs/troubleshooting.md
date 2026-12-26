@@ -4,6 +4,51 @@ Real errors, real fixes. No fabricated stack traces.
 
 ---
 
+## GNU find 'Failed to restore initial working directory'
+
+**Typical error:**
+```
+find: Failed to restore initial working directory
+```
+
+**Symptoms:**
+- `find` command emits a warning or error when executing complex `-exec` or directory traversal commands.
+- Usually triggered when permissions change or directories are removed/inaccessible during traversal.
+
+**Fix:**
+- Ensure all traversed subdirectories have correct read/execute permissions.
+- Avoid running `find` across volatile or unmounted network paths.
+
+---
+
+## WindowsApps python.exe launcher in PowerShell
+
+**Typical error:**
+```
+PowerShell cannot start the WindowsApps python.exe launcher from a local project
+```
+
+**Symptoms:**
+- Running `python` in PowerShell launches the Microsoft Store app redirection stub instead of a proper Python environment.
+- Permission denied or app execution alias failure.
+
+**Fix:**
+- Disable the app execution alias for python/python3 in Windows settings under "Manage app execution aliases".
+- Use a full explicit path to a standard Python installation or install Python via the official installer and ensure it precedes WindowsApps in the `PATH` environment variable.
+
+---
+
+## Identifying actual mounted workspace path
+
+**Symptoms:**
+- Containerization, WSL, or Docker mounts obscure the true host path, causing file resolution issues.
+
+**Fix:**
+- Run `pwd -P` in Unix/WSL environments to resolve symbolic links and get the true physical path.
+- Inside containers, inspect mount points using `mount` or `docker inspect` to map container paths back to the host workspace.
+
+---
+
 ## DCO sign-off failed
 
 **Typical error:**
@@ -288,24 +333,4 @@ export HTTP_PROXY=http://proxy.corp.com:8080
 # Windows (PowerShell)
 $env:HTTPS_PROXY = "http://proxy.corp.com:8080"
 $env:HTTP_PROXY = "http://proxy.corp.com:8080"
-```
-
-All MisakaNet CLI tools and Python scripts automatically respect these variables.
-
-**MCP Client Configuration (Claude Desktop, Cursor):**
-
-Add the proxy to your MCP config:
-
-```json
-{
-  "mcpServers": {
-    "misakanet": {
-      "command": "python3",
-      "args": ["scripts/mcp_server.py"],
-      "env": {
-        "HTTPS_PROXY": "http://proxy.corp.com:8080"
-      }
-    }
-  }
-}
 ```
