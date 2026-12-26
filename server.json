@@ -6,12 +6,12 @@
     "url": "https://github.com/Ikalus1988/MisakaNet",
     "source": "github"
   },
-  "version": "3.41.4",
+  "version": "3.41.5",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "misakanet",
-      "version": "3.41.4",
+      "version": "3.41.5",
       "transport": {
         "type": "stdio"
       },

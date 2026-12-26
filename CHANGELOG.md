@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.41.5](https://github.com/Ikalus1988/MisakaNet/compare/v3.41.4...v3.41.5) (2026-12-26)
+
+
+### Bug Fixes
+
+* **inbox:** _local_entry 按 dedup_key 全量扫队列（&gt;500 不再漏） ([#7040](https://github.com/Ikalus1988/MisakaNet/issues/7040)) ([5d86cb2](https://github.com/Ikalus1988/MisakaNet/commit/5d86cb2f22e325b668008f16261692303691e144))
+
 ## [3.41.4](https://github.com/Ikalus1988/MisakaNet/compare/v3.41.3...v3.41.4) (2026-12-26)
 
 
