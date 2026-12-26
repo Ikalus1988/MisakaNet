@@ -8775,6 +8775,17 @@ function rememberLessons(rows, env, healthy = true) {
 const CORPUS_KV_KEY = "corpus:v1";
 
 /**
+ * The freshness stamp beside the corpus (written after a successful `storeKvCorpus`), so the cron
+ * warm can decide "has anything changed since I last wrote it?" without reading D1 or the corpus.
+ *
+ * Holds `{ ts, sync_stamp }`: `ts` is the write time (the same `ts` the corpus payload carries) and
+ * `sync_stamp` is the `lessons.synced_at` fingerprint the corpus was read at. A warmed meta with a
+ * recent `ts` and a matching `sync_stamp` lets `warmCorpusCache` return without a full rich SELECT
+ * or a 4.38 MB KV rewrite.
+ */
+const CORPUS_KV_META_KEY = "corpus:v1:meta";
+
+/**
  * How long the KV copy of the corpus may be served — **an hour, not `PROXY_CACHE_TTL`'s 300 s**.
  *
  * The 300 s window bought nothing and cost the search its latency (measured 2026-11-25). It paired
@@ -8793,6 +8804,20 @@ const CORPUS_KV_KEY = "corpus:v1";
 const CORPUS_KV_TTL_SECONDS = 3600;
 const CORPUS_KV_MAX_AGE_MS = CORPUS_KV_TTL_SECONDS * 1000;
 
+/**
+ * The minimum gap between two cron warms (2026-12-26). The warm used to run unconditionally every 15
+ * minutes: one full rich `lessons` SELECT and a ~4.38 MB KV rewrite per tick, even when the corpus
+ * had not moved. This gate skips both when a fresh meta matches the current `lessons.synced_at`.
+ *
+ * **Must stay below `CORPUS_KV_TTL_SECONDS * 1000` (= 3_600_000 ms).** The KV corpus is written with
+ * `CORPUS_KV_TTL_SECONDS + 30` of life and served only while younger than `CORPUS_KV_MAX_AGE_MS`; a
+ * gate window at or above the TTL would let the served key expire before the next warm refreshes it,
+ * handing a reader `key not found` — exactly the 300 s regression this cache was fixed for. Thirty
+ * minutes is safe on freshness too: `lessons.synced_at` is written as a single value by one sync run
+ * (it moves at most once a day), so a 30-minute window can never be older than the daily sync.
+ */
+const CORPUS_KV_WARM_MIN_INTERVAL_MS = 1800000; // 30 min, must be < CORPUS_KV_TTL_SECONDS * 1000
+
 async function readKvCorpus(env) {
   const kv = env && env.MISAKANET_KV;
   if (!kv || typeof kv.get !== "function") return null;
@@ -8807,12 +8832,27 @@ async function readKvCorpus(env) {
   }
 }
 
-async function storeKvCorpus(env, rows) {
+async function storeKvCorpus(env, rows, meta) {
   const kv = env && env.MISAKANET_KV;
   if (!kv || typeof kv.put !== "function" || !Array.isArray(rows) || rows.length === 0) return false;
   try {
-    await kv.put(CORPUS_KV_KEY, JSON.stringify({ ts: Date.now(), rows }),
+    const ts = Date.now();
+    await kv.put(CORPUS_KV_KEY, JSON.stringify({ ts, rows }),
       { expirationTtl: CORPUS_KV_TTL_SECONDS + 30 });
+    // The freshness stamp is optional and best-effort: the cron warm passes its `sync_stamp` so the
+    // next tick can gate, while the on-demand path (`loadLessons`) writes the corpus alone — a meta
+    // with no stamp could never match the gate, so it is skipped rather than written emptily.
+    if (meta && typeof meta.sync_stamp === "string" && meta.sync_stamp) {
+      try {
+        await kv.put(CORPUS_KV_META_KEY,
+          JSON.stringify({ ts, sync_stamp: meta.sync_stamp }),
+          { expirationTtl: CORPUS_KV_TTL_SECONDS + 30 });
+      } catch (error) {
+        debugLog(env, 2, "kv corpus meta write failed", {
+          error: String((error && error.message) || error),
+        });
+      }
+    }
     return true;
   } catch (error) {
     debugLog(env, 2, "kv corpus write failed", { error: String((error && error.message) || error) });
@@ -8833,9 +8873,37 @@ async function storeKvCorpus(env, rows) {
  */
 async function warmCorpusCache(env, options = {}) {
   if (!d1Binding(env) || !(env && env.MISAKANET_KV)) return false;
+  // Freshness gate (2026-12-26): if the last warm is recent and the corpus has not been synced since,
+  // neither the full rich SELECT nor the 4.38 MB KV rewrite can change anything a reader sees — skip
+  // both. `fetchD1SyncStamp` is a one-entry `MAX(synced_at)` lookup, not the corpus read; when it or
+  // the meta read is unavailable we fall through to the original unconditional warm (degrade to the
+  // behaviour that existed before this gate, never to a skipped refresh).
+  let currentSyncStamp = null;
+  if (hasDurableStore(env)) {
+    try {
+      const stamp = await fetchD1SyncStamp(env);
+      if (stamp) {
+        currentSyncStamp = stamp;
+        const meta = await env.MISAKANET_KV.get(CORPUS_KV_META_KEY, "json");
+        if (meta
+          && Number.isFinite(meta.ts)
+          && Date.now() - meta.ts < CORPUS_KV_WARM_MIN_INTERVAL_MS
+          && meta.sync_stamp === currentSyncStamp) {
+          return false;
+        }
+      }
+    } catch (error) {
+      // A stamp or meta read that throws (KV down, D1 refusing) must not swallow the warm: reset the
+      // gate's stamp and continue to the normal path, which reads D1 and rewrites KV as before.
+      currentSyncStamp = null;
+      debugLog(env, 2, "corpus warm freshness gate skipped", {
+        error: String((error && error.message) || error),
+      });
+    }
+  }
   const rows = await sharedFreshLessons(env, options, "rows");
   if (!rows) return false;
-  return storeKvCorpus(env, rows);
+  return storeKvCorpus(env, rows, currentSyncStamp ? { sync_stamp: currentSyncStamp } : undefined);
 }
 
 async function loadLessons(env, filters = {}) {
@@ -15370,6 +15438,8 @@ export {
   warmCorpusCache,
   CORPUS_KV_KEY,
   CORPUS_KV_MAX_AGE_MS,
+  CORPUS_KV_META_KEY,
+  CORPUS_KV_WARM_MIN_INTERVAL_MS,
   // Exported for workers/lessons-read-budget.test.mjs: the ceiling on the site's search read.
   readLessonsWithinBudget,
   // Exported for workers/intake-coverage-probe.test.mjs: "would the corpus have answered this?"
