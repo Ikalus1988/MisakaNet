@@ -1,15 +1,37 @@
 {
-  "generated_at": "2026-12-26T10:20:17.587717+00:00",
+  "generated_at": "2026-12-26T22:05:26.906565+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
+    {
+      "type": "merged_pr",
+      "title": "fix(evidence): normalize_evidence_level 浮点 nan/inf 不再崩、3.9 不再静默升级 E3",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7073",
+      "timestamp": "2026-12-26T17:55:43Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "fix(audit): review-band reader 达 --limit 上限时失败关闭，防旧表单批次被截断假绿",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7071",
+      "timestamp": "2026-12-26T16:38:59Z",
+      "source": "github"
+    },
     {
       "type": "lesson",
       "title": "FANUC KAREL 程序用 `COPY UD1:<名>.PC MD: OVERWRITE` 覆盖已注册程序时，部分程序报 `Specifie",
       "url": "lessons/contrib/fanuc-karel-程序用-copy-ud1名pc-md-overwrite-覆盖已注册程序时部分程序报.md",
       "timestamp": "2026-12-26",
       "domain": "fanuc",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "一键搭建流程（1G 小机自建 frp）不肯复用用户已经开通的 ECS：脚本只认自己导入的 Alpine/OpenRC 镜像（alpine 用户 + doas +",
+      "url": "lessons/contrib/一键搭建流程1g-小机自建-frp不肯复用用户已经开通的.md",
+      "timestamp": "2026-12-26",
+      "domain": "dsh",
       "source": "lessons"
     },
     {
@@ -34,14 +56,6 @@
       "url": "lessons/contrib/分块-bootstrap-单元测试用-sample-indicesn7horizon13block.md",
       "timestamp": "2026-12-25",
       "domain": "dsh",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "后台/长任务子代理(durable/async)，在宿主上下文重建或会话迁移后取结果报 `durable task not found`，但改的文件/commi",
-      "url": "lessons/contrib/后台长任务子代理durableasync在宿主上下文重建或会话迁移后取结果报.md",
-      "timestamp": "2026-12-25",
-      "domain": "mcp",
       "source": "lessons"
     },
     {
@@ -98,37 +112,23 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore(main): release 3.42.1",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7050",
-      "timestamp": "2026-12-26T08:36:33Z",
+      "title": "chore(main): release 3.43.3",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7075",
+      "timestamp": "2026-12-26T18:21:30Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7047",
-      "timestamp": "2026-12-26T08:17:35Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "docs(readme): run the smallest loop first + move the two-package trap into quickstart",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7046",
-      "timestamp": "2026-12-26T08:10:49Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(main): release 3.42.0",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7048",
-      "timestamp": "2026-12-26T08:07:15Z",
+      "title": "chore(main): release 3.43.2",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7072",
+      "timestamp": "2026-12-26T17:00:12Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
       "title": "chore: auto-update lessons.json, public counts and generated pages",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7039",
-      "timestamp": "2026-12-26T07:41:12Z",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7070",
+      "timestamp": "2026-12-26T16:35:13Z",
       "source": "github"
     }
   ]
