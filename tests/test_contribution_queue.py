@@ -123,7 +123,6 @@ class TestList:
 
 
     def test_lookup_by_dedup_key_scans_past_the_list_limit(self, temp_queue):
-        import json
 
         wanted = "1a2b3c4d"
         rows = [{"id": "contrib_early", "status": "pending", "dedup_key": wanted}]
