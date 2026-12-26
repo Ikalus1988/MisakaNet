@@ -18,6 +18,8 @@ mcp-name: io.github.Ikalus1988/misakanet
 > Markdown file in this repository, graded by evidence and reviewed like code. An agent retrieves
 > it instead of guessing.
 
+https://github.com/user-attachments/assets/b2f4cec3-ead2-4164-860a-56bd9045c347
+
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
