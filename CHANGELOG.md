@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.42.3](https://github.com/Ikalus1988/MisakaNet/compare/v3.42.2...v3.42.3) (2026-12-26)
+
+
+### Documentation
+
+* **readme:** sync zh-CN / ja / es to the current English structure ([#7056](https://github.com/Ikalus1988/MisakaNet/issues/7056)) ([73fc3bd](https://github.com/Ikalus1988/MisakaNet/commit/73fc3bdbd36636aaffbf202d4e38a6923255da8a))
+
 ## [3.42.2](https://github.com/Ikalus1988/MisakaNet/compare/v3.42.1...v3.42.2) (2026-12-26)
 
 
