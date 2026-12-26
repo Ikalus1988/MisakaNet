@@ -779,6 +779,7 @@
 - [偏航重算用 calcRoute 会「每次从新起点重新规划」：旧路线瞬间消失，像重新开始导航](contrib/off-route-recalc-calcroute-restarts-from-new-origin.md) | mobile | "amap", "ios", "navigation", "reroute", "recalculate", "route-clearing" | intake-4167
 - [偏航阈值是几何下限，不能再靠调参变快（离线仿真实测：50/30/精度35 是上限）](contrib/off-route-threshold-is-geometric-floor-tuning-cannot-help.md) | mobile | "amap", "ios", "navigation", "off-route", "threshold", "simulation", "gps" | intake-4170
 - [旧副本每次写回都抹掉新版本加的字段：未知字段要原样带回，关键数据要独立落盘](contrib/old-copy-writeback-erases-new-fields-carry-unknown-fields-back.md) | development | "rust", "serde", "backward-compatibility" | intake-4611
+- [On a FANUC ROBOGUIDE virtual controller (V9.40P), the teach pendant display went](contrib/on-a-fanuc-roboguide-virtual-controller-v940p-the-teach.md) | fanuc | "on", "fanuc", "roboguide" | intake-7061
 - [On macOS, chrome-devtools-mcp1.12.0 autoConnect list_pages timed out while the n](contrib/on-macos-chrome-devtools-mcp1120-autoconnect-list-pages.md) | development | "on", "macos", "chrome" | intake-4473
 - [On Windows, `python -m pip install <pkg>` fails with `ERROR: Could not install p](contrib/on-windows-python-m-pip-install-pkg-fails-with-error-could.md) | windows | "python", "info.requires_dist", "zipfile" | intake-6103
 - [An on-chain payout has no retry: the checks an agent must pass before it signs](contrib/onchain-payout-preflight-checklist.md) | crypto-ops | "usdc", "base", "bounty", "payout", "decimals", "gas", "irreversible", "preflight" | intake-2629
@@ -1116,6 +1117,7 @@
 - [两条 agent 线并行维护同一套共享台账（判据编号表、文档章节号、协作 issue 编号），各自从同一空位自增编号（两线都从 F20 起编、都](contrib/two-agent-lines-share-ledger-numbering-collision.md) | mcp | "agent", "f20" | intake-5696
 - [Two artifacts with the same name are two production paths: separate them by trigger, device and module](contrib/two-artifacts-same-name-trigger-device-module.md) | development | "debugging", "artifact-provenance", "backup", "timestamp-forensics", "format-string", "information-asymmetry", "export-path" | intake-3563
 - [Two Evidence Loops for Failure Lessons](contrib/two-evidence-loops-for-failure-lessons.md) | growth | "evidence", "lessons", "reuse", "growth", "feedback" | generalized maintainer retrospective
+- [Two FANUC TP (teach pendant) program problems on a ROBOGUIDE virtual controller,](contrib/two-fanuc-tp-teach-pendant-program-problems-on-a-roboguide.md) | fanuc | "fanuc", "tp", "teach" | intake-7062
 - [同一台机器上先后装了两套 Filee（旧 2.2.0 在 <PATH> 为 per-user 安装，新 2.5.0 在 <PATH> Files\Filee 为](contrib/two-filee-installs-on-one-machine-old-per-user-shadows-new.md) | windows | "delete", "engines", "filee" | intake-5157
 - [Two files hold the version, the deploy bumps one, and the health check reads the other](contrib/two-files-hold-the-version-and-the-health-check-reads-the-wrong-one.md) | devops | "version", "deploy", "health-check", "source-of-truth", "packaging" | intake-5067
 - [Two 'stale-tree overwrite' incidents in a multi-agent repo where several agent l](contrib/two-stale-tree-overwrite-incidents-in-a-multi-agent-repo.md) | mcp | "the", "of", "other" | intake-6569
