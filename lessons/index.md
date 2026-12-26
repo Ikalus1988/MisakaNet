@@ -435,6 +435,7 @@
 - [Unit Testing FANUC KAREL Programs with KUnit Framework](contrib/fanuc-karel-unit-testing-kunit.md) | fanuc | "fanuc", "karel", "unit-testing", "kunit", "roboguide", "quality" | github.com/kylerlippincott/kunit
 - [UV-to-XYZWPR Pipeline — From 2D Slice Geometry to Robot Motion](contrib/fanuc-karel-uv-to-xyzwpr-pipeline.md) | fanuc | "fanuc", "karel", "path-planning", "slicer", "uv-to-xyzwpr", "dxf", "svg", "5-axis" | github-ka-boost-layer7-high-level-systems.md
 - [FANUC KAREL V9.40-1 (ktrans.exe) 编译新模块时踩中三个语法与常量陷阱：1) 单行 IF (cond) THEN stmt ELS](contrib/fanuc-karel-v940-1-ktransexe-编译新模块时踩中三个语法与常量陷阱1-单行-if-cond.md) | fanuc | "fanuc", "karel", "v9" | intake-6986
+- [FANUC KAREL 程序用 `COPY UD1:<名>.PC MD: OVERWRITE` 覆盖已注册程序时，部分程序报 `Specifie](contrib/fanuc-karel-程序用-copy-ud1名pc-md-overwrite-覆盖已注册程序时部分程序报.md) | fanuc | "fanuc", "karel", "copy" | intake-7037
 - [FANUC KAREL 程序调用 DISCTRL_FORM 在示教器上显示表单时，status 参数恒返回 9094 或 16006，屏上什么都](contrib/fanuc-karel-程序调用-disctrl-form-在示教器上显示表单时status-参数恒返回-9094.md) | fanuc | "fanuc", "karel", "disctrl" | intake-6948
 - [FANUC KL: 1086 是代码行号而非错误码](contrib/fanuc-kl-1086-is-line-number-not-error-code.md) | fanuc | "fanuc", "karel", "ktrans", "debugging", "error-analysis" | 实操经验
 - [FANUC KL: BYTES_AHEAD 是 Karel 内置 Procedure](contrib/fanuc-kl-bytes-ahead-is-builtin-procedure.md) | fanuc | "fanuc", "karel", "ktrans", "reserved-words", "built-in" | 实操经验
