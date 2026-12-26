@@ -1,15 +1,44 @@
 {
-  "generated_at": "2026-12-26T01:22:31.308464+00:00",
+  "generated_at": "2026-12-26T07:27:30.486735+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "perf(d1): index lessons(synced_at) so MAX(synced_at) stops scanning the corpus",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7026",
-      "timestamp": "2026-12-25T16:59:47Z",
+      "title": "feat(lessons): intake batch 2026-12-26",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7044",
+      "timestamp": "2026-12-26T07:21:44Z",
       "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "fix(inbox): _local_entry 按 dedup_key 全量扫队列（>500 不再漏）",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7040",
+      "timestamp": "2026-12-26T06:59:40Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "perf(worker): raise FAQ memo TTL to 10 min + opt-in term-postings payload memo",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7042",
+      "timestamp": "2026-12-26T06:47:04Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "fix(search): L1 缓存 hit/miss 一致(存全量) + L1 无锁并发(套 _CACHE_LOCK)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7038",
+      "timestamp": "2026-12-26T06:21:46Z",
+      "source": "github"
+    },
+    {
+      "type": "lesson",
+      "title": "FANUC KAREL 程序用 `COPY UD1:<名>.PC MD: OVERWRITE` 覆盖已注册程序时，部分程序报 `Specifie",
+      "url": "lessons/contrib/fanuc-karel-程序用-copy-ud1名pc-md-overwrite-覆盖已注册程序时部分程序报.md",
+      "timestamp": "2026-12-26",
+      "domain": "fanuc",
+      "source": "lessons"
     },
     {
       "type": "lesson",
@@ -41,14 +70,6 @@
       "url": "lessons/contrib/后台长任务子代理durableasync在宿主上下文重建或会话迁移后取结果报.md",
       "timestamp": "2026-12-25",
       "domain": "mcp",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "在 FANUC 虚拟控制器 V9.40 上以 KAREL 调用 DISCTRL_FORM('AGRP',0,...) 与投放 TP 包装程序时，依次遇到：使用",
-      "url": "lessons/contrib/在-fanuc-虚拟控制器-v940-上以-karel-调用-disctrl-formagrp0-与投放-tp.md",
-      "timestamp": "2026-12-25",
-      "domain": "fanuc",
       "source": "lessons"
     },
     {
@@ -105,30 +126,9 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore(main): release 3.41.1",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7030",
-      "timestamp": "2026-12-25T23:15:09Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "docs(integrations): add VS Code, Windsurf, Cline, Continue, Zed setup pages (#6972)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7012",
-      "timestamp": "2026-12-25T22:45:14Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "test(misaka): hermetic 离线化 13 个 worker 测试（去 fetch 外连，稳定 CI）",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7029",
-      "timestamp": "2026-12-25T22:26:12Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7028",
-      "timestamp": "2026-12-25T19:15:14Z",
+      "title": "chore(main): release 3.41.4",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7043",
+      "timestamp": "2026-12-26T06:47:19Z",
       "source": "github"
     }
   ]
