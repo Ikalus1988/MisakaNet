@@ -10,7 +10,7 @@
 // forever).
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
-import worker, { resetFaqMemo } from './register-proxy-sw.js';
+import worker, { resetFaqMemo, faqMemoMs } from './register-proxy-sw.js';
 
 const FAQ_ROW = {
   issue_number: 1362,
@@ -20,7 +20,7 @@ const FAQ_ROW = {
   answered_at: '2026-10-01T00:00:00Z',
 };
 
-function countingEnv(questionRows = [FAQ_ROW]) {
+function countingEnv(questionRows = [FAQ_ROW], extra = {}) {
   const statements = [];
   const prepare = (sql) => {
     const result = () => {
@@ -42,6 +42,7 @@ function countingEnv(questionRows = [FAQ_ROW]) {
       EVENTS: { writeDataPoint: () => {} },
       MISAKANET_KV: null,
       MISAKANET_LESSONS_MEMO_MS: '30000',
+      ...extra,
     },
   };
 }
@@ -81,6 +82,35 @@ async function withoutNetwork(fn) {
 }
 
 beforeEach(() => { resetFaqMemo(); });
+
+// The window knob lives in `wrangler.toml` `[vars]`, which the platform hands us on `env`. Before
+// 2026-12-26 the reader looked only at `globalThis`, so a value set in `wrangler.toml` was silently
+// ignored — the memo always ran at its 60 s default regardless of configuration. These unit tests
+// pin the parsing contract; the behavioural test below pins that `env` actually reaches it.
+test('faqMemoMs parses the env knob, defaults on blank/absent, and 0 disables', () => {
+  assert.equal(faqMemoMs({ MISAKANET_FAQ_MEMO_MS: '600000' }), 600_000);
+  assert.equal(faqMemoMs({ MISAKANET_FAQ_MEMO_MS: '0' }), 0, '0 must disable the memo');
+  assert.equal(faqMemoMs({ MISAKANET_FAQ_MEMO_MS: '' }), 60_000,
+    'an empty string must default, not read as Number("") === 0 and disable the memo');
+  assert.equal(faqMemoMs({ MISAKANET_FAQ_MEMO_MS: '   ' }), 60_000, 'blank must default too');
+  assert.equal(faqMemoMs({}), 60_000, 'absent env var keeps the 60 s default');
+  assert.equal(faqMemoMs(undefined), 60_000, 'a missing env object must not throw');
+  assert.equal(faqMemoMs({ MISAKANET_FAQ_MEMO_MS: 'not-a-number' }), 60_000, 'garbage defaults');
+});
+
+test('the configured window is read from env (the wiring bug), not only globalThis', async () => {
+  await withoutNetwork(async () => {
+    // `0` disables the memo: three searches in one isolate must then read the table three times.
+    // Before the fix this read `globalThis` (undefined) and fell back to 60 s, so it would have
+    // absorbed the repeats and read once — this assertion fails against the old code.
+    const { statements, env } = countingEnv([FAQ_ROW], { MISAKANET_FAQ_MEMO_MS: '0' });
+    await worker.fetch(searchRequest(), env);
+    await worker.fetch(searchRequest(), env);
+    await worker.fetch(searchRequest(), env);
+    assert.equal(faqReads(statements), 3,
+      'MISAKANET_FAQ_MEMO_MS=0 in env must disable the memo; a single read means the env value was ignored');
+  });
+});
 
 test('the answered-question table is read once per isolate, not once per search', async () => {
   await withoutNetwork(async () => {

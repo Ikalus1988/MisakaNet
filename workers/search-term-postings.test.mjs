@@ -40,6 +40,7 @@ import worker, {
   enrichTopKHits,
   searchLessonsWithTermPostings,
   resetTermPostingsShadowStats,
+  resetTermPostingsMemo,
 } from './register-proxy-sw.js';
 import { termPostingsBucket, decodeTermPosting } from './lib/term-postings.js';
 import { withKvStore } from './_test-kv-store.mjs';
@@ -304,6 +305,89 @@ test('D1 readTerms counts one bucket once even when a query needs multiple 40-bi
   assert.equal(env.MISAKANET_D1.bindSizes.length, 2);
   assert.ok(env.MISAKANET_D1.bindSizes.every((n) => n <= 100),
     `every statement stays under D1's 100-bind cap: ${JSON.stringify(env.MISAKANET_D1.bindSizes)}`);
+});
+
+test('term-postings memo is off by default: repeated reads both go to D1', async () => {
+  resetTermPostingsMemo();
+  const env = d1TermEnv(PACKED); // no MISAKANET_TERM_POSTINGS_MEMO_MS => disabled
+  const load = () => loadTermPostingsIndexFromStore(createD1TermPostingsStore(env), ['timeout', 'proxy'], ['代理']);
+  const before = env.MISAKANET_D1.bindSizes.length;
+  await load();
+  const afterFirst = env.MISAKANET_D1.bindSizes.length;
+  await load();
+  const afterSecond = env.MISAKANET_D1.bindSizes.length;
+  assert.ok(afterFirst > before, 'the first read must query D1');
+  assert.ok(afterSecond > afterFirst, 'with the memo off, the second read must still query D1');
+});
+
+test('term-postings memo: a second identical read in the same isolate reads no buckets', async () => {
+  resetTermPostingsMemo();
+  const env = d1TermEnv(PACKED, { flag: '1' });
+  env.MISAKANET_TERM_POSTINGS_MEMO_MS = '600000';
+  const load = () => loadTermPostingsIndexFromStore(createD1TermPostingsStore(env), ['timeout', 'proxy'], ['代理']);
+  const first = await load();
+  assert.ok(first);
+  const afterFirst = env.MISAKANET_D1.bindSizes.length;
+  assert.ok(afterFirst > 0, 'sanity: the first load reads bucket rows');
+  const second = await load();
+  assert.ok(second);
+  assert.equal(env.MISAKANET_D1.bindSizes.length, afterFirst,
+    'a warm memo must serve the second read without any new bucket statement');
+  assert.equal(second.metrics.rows_read, 1, 'the second load reads only the meta row, zero bucket rows');
+  assert.deepEqual(second.index.terms.timeout, first.index.terms.timeout);
+  assert.deepEqual(second.index.cjk.terms['代理'], first.index.cjk.terms['代理']);
+});
+
+test('term-postings memo: a new sync generation re-reads D1 instead of serving stale terms', async () => {
+  resetTermPostingsMemo();
+  const env = d1TermEnv(PACKED);
+  env.MISAKANET_TERM_POSTINGS_MEMO_MS = '600000';
+  const load = () => loadTermPostingsIndexFromStore(createD1TermPostingsStore(env), ['timeout'], []);
+  await load();
+  const afterFirst = env.MISAKANET_D1.bindSizes.length;
+  const meta = JSON.parse(PACKED.metaText);
+  meta.syncStamp = 'test-sync-next';
+  env.MISAKANET_D1.kvStore.set(TERM_POSTINGS_META_KEY, { value: JSON.stringify(meta), expires_at: null });
+  await load();
+  assert.ok(env.MISAKANET_D1.bindSizes.length > afterFirst,
+    'a changed syncStamp must invalidate the memo and re-read the bucket');
+});
+
+test('term-postings memo: a rejected (missing-bucket) view memoises nothing', async () => {
+  resetLessonsReadState();
+  resetReadBurstMemo();
+  resetTermPostingsMemo();
+  const d1 = createClosureD1();
+  const { env } = makeClosureEnv(d1, '1');
+  env.MISAKANET_TERM_POSTINGS_MEMO_MS = '600000';
+  const first = await refreshSearchIndex(env);
+  assert.equal(first.termPostings.written, true);
+  const probe = 'timeout';
+  const bucket = termPostingsBucket('en', probe, TERM_POSTINGS_BUCKET_COUNT);
+  const original = { ...d1.buckets.get(bucket) };
+  const load = () => loadTermPostingsIndexFromStore(createD1TermPostingsStore(env), [probe], []);
+  assert.ok(await load(), 'sanity: intact generation loads');
+  d1.buckets.delete(bucket);
+  resetTermPostingsMemo(); // start cold so the probe is not served from cache
+  assert.equal(await load(), null, 'a missing queried bucket must reject the view even with the memo on');
+  assert.equal(await load(), null, 'the rejected view must not be memoised as a success');
+  d1.buckets.set(bucket, original);
+  resetTermPostingsMemo();
+  assert.ok(await load(), 'restored bucket loads again');
+});
+
+test('resetTermPostingsMemo forces the next read back to D1', async () => {
+  resetTermPostingsMemo();
+  const env = d1TermEnv(PACKED);
+  env.MISAKANET_TERM_POSTINGS_MEMO_MS = '600000';
+  const load = () => loadTermPostingsIndexFromStore(createD1TermPostingsStore(env), ['timeout'], []);
+  await load();
+  const afterFirst = env.MISAKANET_D1.bindSizes.length;
+  await load();
+  assert.equal(env.MISAKANET_D1.bindSizes.length, afterFirst, 'sanity: warm memo absorbs the second read');
+  resetTermPostingsMemo();
+  await load();
+  assert.ok(env.MISAKANET_D1.bindSizes.length > afterFirst, 'reset must force a fresh D1 read');
 });
 
 test('searchLessonsWithTermPostings matches the old scorer through the D1 adapter', async () => {
