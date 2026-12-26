@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "label": "onboarding",
-  "message": "setup 690/wk · MCP 4.2k/day",
+  "message": "setup 690/wk · MCP 6.5k/day",
   "color": "blue",
-  "generated_at": "2026-12-26T10:24:27Z",
+  "generated_at": "2026-12-26T10:55:59Z",
   "window": {
     "downloads": "last-week",
     "activity": "2026-12-26",
@@ -15,15 +15,15 @@
   },
   "activity": {
     "date": "2026-12-26",
-    "total": 4404,
+    "total": 6826,
     "calls": {
-      "agent": 38,
-      "crawler": 66,
-      "mcp": 4178,
-      "pageview": 122
+      "agent": 55,
+      "crawler": 123,
+      "mcp": 6463,
+      "pageview": 185
     }
   },
   "traffic": null,
-  "mcp_per_weekly_install": 42.4,
+  "mcp_per_weekly_install": 65.6,
   "mcp_per_weekly_install_note": "proxy, not a conversion rate: npx caching depresses the denominator and one agent makes many calls. Read it as a trend, never as a score."
 }
