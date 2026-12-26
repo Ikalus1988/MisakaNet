@@ -37,6 +37,7 @@ import platform
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -88,8 +89,8 @@ def _generate_tombstone(pid: int, exit_code: int, signal_num: int | None,
     else:
         reason = f"exit code {exit_code}"
 
-    # 捕获最后 N 行 stderr（脱敏）
-    raw_snippet = "".join(stderr_lines[-capture_lines:])
+    # 捕获最后 N 行 stderr（脱敏）。0 行必须真的是空片段：`[-0:]` 会取全部行。
+    raw_snippet = "".join(stderr_lines[-capture_lines:]) if capture_lines > 0 else ""
     snippet = _redact(raw_snippet)
     # 截断到 500 字符
     if len(snippet) > 500:
@@ -134,6 +135,34 @@ def _write_draft(tombstone: dict, drafts_dir: Path) -> Path:
     return write_draft(tombstone, drafts_dir)
 
 
+def _non_negative_int(value: str) -> int:
+    """argparse 类型：只接受 >= 0 的整数（负数会让 `[-N:]` 丢前 N 行）。"""
+    try:
+        number = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid int value: {value!r}")
+    if number < 0:
+        raise argparse.ArgumentTypeError(f"必须 >= 0，收到 {number}")
+    return number
+
+
+def _write_tombstone_atomic(path: Path, text: str) -> None:
+    """同目录 mkstemp + fsync + os.replace 原子写墓碑；失败抛 OSError 由调用方报出。"""
+    fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=path.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
 def main(argv: list[str] | None = None, *, search=None):
     force_utf8_streams()
     parser = argparse.ArgumentParser(
@@ -144,8 +173,8 @@ def main(argv: list[str] | None = None, *, search=None):
                         help="崩溃后自动调用 tombstone_to_draft.py 生成 draft lesson")
     parser.add_argument("--tombstone-out", metavar="PATH",
                         help="墓碑 JSON 输出路径（默认 stdout）")
-    parser.add_argument("--capture-lines", type=int, default=4,
-                        help="捕获 stderr 最后 N 行（默认 4）")
+    parser.add_argument("--capture-lines", type=_non_negative_int, default=4,
+                        help="捕获 stderr 最后 N 行（默认 4，必须 >= 0；0 表示不捕获片段）")
     parser.add_argument("--drafts-dir", metavar="PATH",
                         help="草稿写到哪（默认 <本仓>/lessons/drafts）")
     parser.add_argument("--offline", action="store_true",
@@ -211,8 +240,13 @@ def main(argv: list[str] | None = None, *, search=None):
     tombstone_json = json.dumps(tombstone, ensure_ascii=False, indent=2)
 
     if args.tombstone_out:
-        Path(args.tombstone_out).write_text(tombstone_json + "\n", encoding="utf-8")
-        print(f"\n[misakanet.guard] 墓碑已保存: {args.tombstone_out}", file=sys.stderr)
+        try:
+            _write_tombstone_atomic(Path(args.tombstone_out), tombstone_json + "\n")
+        except OSError as exc:
+            print(f"\n[misakanet.guard] 墓碑写入失败: {args.tombstone_out}: {exc}",
+                  file=sys.stderr)
+        else:
+            print(f"\n[misakanet.guard] 墓碑已保存: {args.tombstone_out}", file=sys.stderr)
     else:
         print(tombstone_json)
 

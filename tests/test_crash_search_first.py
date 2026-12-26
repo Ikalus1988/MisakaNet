@@ -541,6 +541,40 @@ def test_the_sidecar_without_a_command_prints_help_and_exits(capfd):
     assert "usage" in capfd.readouterr().err.lower()
 
 
+def test_capture_lines_zero_yields_an_empty_snippet(capfd):
+    """`--capture-lines 0` 必须是 0 行：`stderr_lines[-0:]` 是全部行，不能这样取。"""
+    with pytest.raises(SystemExit) as exc:
+        guard.main(["--offline", "--capture-lines", "0", "--", *_crashing_command()])
+
+    assert exc.value.code == 3
+    tombstone = json.loads(capfd.readouterr().out)
+    assert tombstone["snippet"] == "", "0 capture lines must not fall into the [-0:] trap"
+
+
+def test_a_negative_capture_lines_is_rejected(capfd):
+    """负数会让 `[-N:]` 丢前 N 行、还会把截断阈值缩短：argparse 直接拒绝（退出码 2）。"""
+    with pytest.raises(SystemExit) as exc:
+        guard.main(["--capture-lines", "-1", "--offline", "--", *_crashing_command()])
+
+    assert exc.value.code == 2
+    err = capfd.readouterr().err
+    assert "capture-lines" in err or ">= 0" in err
+
+
+def test_an_unwritable_tombstone_out_still_returns_the_child_exit_code(tmp_path, capfd):
+    """墓碑写不下去（父目录缺失）不能抛异常吞掉子进程退出码，而要报错并保留退出码。"""
+    missing_parent = tmp_path / "not" / "there" / "crash.json"
+
+    with pytest.raises(SystemExit) as exc:
+        guard.main(["--offline", "--tombstone-out", str(missing_parent),
+                    "--", *_crashing_command()])
+
+    assert exc.value.code == 3, "the child exit code was lost when the tombstone write failed"
+    err = capfd.readouterr().err
+    assert "墓碑写入失败" in err
+    assert not missing_parent.exists()
+
+
 # ── 作为进程跑（fatal-guard 真正会做的事）────────────────────────────
 
 def test_the_handler_runs_as_a_process(tmp_path):
