@@ -12,7 +12,7 @@ Usage:
 
 import json
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -75,20 +75,41 @@ def get_tier(score: float) -> dict:
     return {"tier": "outdated", **FRESHNESS_TIERS["outdated"]}
 
 
+def _naive_utc(dt: datetime) -> datetime:
+    """Normalize a datetime to naive UTC so arithmetic never mixes tz-aware/naive."""
+    if dt.tzinfo is not None:
+        return dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt
+
+
 def parse_date(date_str: str) -> Optional[datetime]:
-    """Parse date string (YYYY-MM-DD or ISO format)."""
+    """Parse date string (YYYY-MM-DD, ISO format, or legacy `... UTC`).
+
+    Always returns a naive UTC datetime: tz-aware inputs (Z, +08:00, ` UTC`) are
+    converted to UTC and stripped of tzinfo, matching the naive `datetime.now()`
+    used by `compute_freshness`.
+    """
     if not date_str:
         return None
-    # 规范化：移除 Z 后缀，处理微秒
-    normalized = date_str.rstrip("Z").split(".")[0]
-    # 尝试 ISO 格式
+    if isinstance(date_str, datetime):
+        return _naive_utc(date_str)
+    if not isinstance(date_str, str):
+        return None
+    raw = date_str.strip()
+    # Legacy frontmatter uses `2026-06-10 00:00:00 UTC`; ISO uses `Z` or `+08:00`.
+    if raw.endswith(" UTC"):
+        raw = raw[:-4].rstrip() + "+00:00"
+    elif raw.endswith(("Z", "z")):
+        raw = raw[:-1] + "+00:00"
+    # Try ISO format as-is, then with fractional seconds stripped (old fallback).
+    for candidate in (raw, raw.split(".")[0]):
+        try:
+            return _naive_utc(datetime.fromisoformat(candidate))
+        except (ValueError, TypeError):
+            pass
+    # Fallback: plain date format.
     try:
-        return datetime.fromisoformat(normalized)
-    except (ValueError, TypeError):
-        pass
-    # 回退：简单日期格式
-    try:
-        return datetime.strptime(normalized, "%Y-%m-%d")
+        return _naive_utc(datetime.strptime(raw.split(".")[0], "%Y-%m-%d"))
     except ValueError:
         pass
     return None
@@ -110,7 +131,7 @@ def compute_freshness(
         dict with score, tier, days_since_merge, is_pinned, boosts_applied
     """
     cfg = {**DECAY_CONFIG, **(config or {})}
-    today = today or datetime.now()
+    today = _naive_utc(today) if today else datetime.now()
 
     # Check if pinned
     is_pinned = lesson.get("pinned", False) or lesson.get("pin", False)
