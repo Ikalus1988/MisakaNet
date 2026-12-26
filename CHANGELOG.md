@@ -7,6 +7,14 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.41.2](https://github.com/Ikalus1988/MisakaNet/compare/v3.41.1...v3.41.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **freshness:** normalize tz-aware dates to naive UTC and parse legacy UTC suffix ([#7033](https://github.com/Ikalus1988/MisakaNet/issues/7033)) ([ec1337b](https://github.com/Ikalus1988/MisakaNet/commit/ec1337b9a1f91dda2727e04f97d6c44317178288))
+* **guard:** validate --capture-lines &gt;= 0 and write tombstone atomically ([#7032](https://github.com/Ikalus1988/MisakaNet/issues/7032)) ([3d1fefb](https://github.com/Ikalus1988/MisakaNet/commit/3d1fefbe5934c3885b538f02fd648066dcffd043))
+
 ## [3.41.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.41.0...v3.41.1) (2026-12-25)
 
 
