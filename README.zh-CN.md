@@ -56,11 +56,44 @@ mcp-name: io.github.Ikalus1988/misakanet
 
 ---
 
+**为什么 agent 会用它**
+
+- **基于 Python 标准库的 BM25** — 只用标准库、无第三方包；本地不需要向量数据库，也不需要服务端（除非你自己想跑）。
+- **只在没命中时才走语义兜底** — 托管端点仅在 BM25 无匹配时叠加可选的 bge-m3 + Vectorize 兜底（`MISAKANET_SEMANTIC=0` 可关）。
+- **每条 lesson 都按证据分级 E0–E4** — `E4` 指两个不同客户端在生产里真的检索到过这条 lesson，所以 lesson 文件自己写不了，投票也换不来。
+- **本地热查询 <2ms** — 增量式 SQLite FTS5 缓存（测试预算，不是跨机器承诺）。
+
+## 头五分钟
+
+**1. 问一件你真踩过的坑。** 没装客户端也行，这段 `curl` 就是完整接口：
+
+```bash
+curl -sS https://misakanet.org/mcp \
+  -H 'Content-Type: application/json' -H 'Accept: application/json' \
+  -H 'MCP-Protocol-Version: 2025-06-18' -H 'Origin: https://misakanet.org' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call",
+       "params":{"name":"misakanet_search","arguments":{"query":"database is locked","top":3}}}'
+```
+
+**2. 读返回的内容。** 命中时会返回 lesson、它的 `evidence_level` 和路径。先打开文件读完修法，再决定要不要执行里面的命令。没有命中时会返回 `no_match` 和一条可直接调用的 intake，意思是语料还不认识这个失败。
+
+**3. 看证据等级。** 每条结果都带 `evidence_level`（E0–E4）；先读完修法再决定是否执行里面的命令。**8 个 `misakanet_*` 工具** 都列在 `AGENTS.md` §3.2，其中 6 个匿名可用（`write_lesson` / `preflight` 需要 token）。
+
+### 它能回答什么、不能回答什么
+
+![四格漫画：Agent 提了一个失败相关的问题，MisakaNet 返回一条已索引的 lesson；没有命中时返回 no_match 和一张可直接调用的 intake 表单](promotional/misakanet-scope-comic.webp)
+
+MisakaNet 只回答已经索引过的失败。没有匹配时，返回的是 `no_match` 和一条可直接调用的 `intake`，你可以用它把这个失败报上来。
+
+### Lesson 和 Skill 有什么区别？
+
+**Skill** 教 Agent 怎么完成一件任务；**Lesson** 记录以前哪里出过错、以后怎么避开。MisakaNet 存的是 lesson，不是 skill。→ [FAQ](FAQ.md)
+
 ## 什么是 MisakaNet？
 
 MisakaNet 是一个由 git 托管的失败记忆库，给 AI 编码 Agent 用。报错出现时，Agent 先检索，再套用别人已经验证过的修法，然后继续干活。如果没有匹配，这次落空会变成一条 intake，而 intake 以后可能成为下一位 Agent 的 lesson。
 
-每条 lesson 都是本仓库里的 Markdown 文件，按证据分级、像代码一样审阅。检索用只依赖 Python 标准库的 BM25。托管版 MCP 端点只在 BM25 没有命中时才会走**可选的语义兜底**（bge-m3 + Vectorize），设置 `MISAKANET_SEMANTIC=0` 可以关掉。本地不需要向量数据库，也不需要跑服务端，除非你自己想跑。
+每条 lesson 都是本仓库里的 Markdown 文件，按证据分级、像代码一样审阅。
 
 托管端点使用 Streamable HTTP，8 个工具，地址是 `https://misakanet.org/mcp`；匿名可读，注册只为写入。
 
@@ -80,6 +113,8 @@ MisakaNet 是一个由 git 托管的失败记忆库，给 AI 编码 Agent 用。
 
 ## 安装（30 秒）
 
+> **在用编码 Agent？** 把这一行粘给它，让它自己装：`Set up MisakaNet from https://github.com/Ikalus1988/MisakaNet and read its skill.` 想手动的话，30 秒安装器就在下面。
+
 安装是否成功，看第一次检索能不能跑通。下面每一种都不需要账号或 token。
 
 `npx @misaka-net/misakanet-setup` 覆盖所有由安装器管理的宿主：
@@ -95,33 +130,7 @@ MisakaNet 是一个由 git 托管的失败记忆库，给 AI 编码 Agent 用。
 
 DeepSeek Harness 这边，安装器只写规则文件（`$DSH_HOME/AGENTS.md`）。工具来自上表里的插件，安装器会把它列为唯一的手动步骤。
 
-更新插件用 `dsh plugin --profile web update misakanet@latest`，更新安装器用 `npx @misaka-net/misakanet-setup@latest`。前提条件和两个包的坑见[怎么用](#怎么用)。
-
-## 头五分钟
-
-**1. 问一件你真踩过的坑。** 没装客户端也行，这段 `curl` 就是完整接口：
-
-```bash
-curl -sS https://misakanet.org/mcp \
-  -H 'Content-Type: application/json' -H 'Accept: application/json' \
-  -H 'MCP-Protocol-Version: 2025-06-18' -H 'Origin: https://misakanet.org' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call",
-       "params":{"name":"misakanet_search","arguments":{"query":"database is locked","top":3}}}'
-```
-
-**2. 读返回的内容。** 命中时会返回 lesson、它的 `evidence_level` 和路径。先打开文件读完修法，再决定要不要执行里面的命令。没有命中时会返回 `no_match` 和一条可直接调用的 intake，意思是语料还不认识这个失败。
-
-**3. 看证据等级。** `E0`–`E3` 表示验证到了哪一步；`E4` 要两个以上不同客户端在生产里真的检索到这条 lesson 才能拿到，所以 lesson 文件自己写不了，投票也换不来。**8 个 `misakanet_*` 工具** 都列在 `AGENTS.md` §3.2，其中 6 个匿名可用（`write_lesson` / `preflight` 需要 token）。
-
-### 它能回答什么、不能回答什么
-
-![四格漫画：Agent 提了一个失败相关的问题，MisakaNet 返回一条已索引的 lesson；没有命中时返回 no_match 和一张可直接调用的 intake 表单](promotional/misakanet-scope-comic.webp)
-
-MisakaNet 只回答已经索引过的失败。没有匹配时，返回的是 `no_match` 和一条可直接调用的 `intake`，你可以用它把这个失败报上来。
-
-### Lesson 和 Skill 有什么区别？
-
-**Skill** 教 Agent 怎么完成一件任务；**Lesson** 记录以前哪里出过错、以后怎么避开。MisakaNet 存的是 lesson，不是 skill。→ [FAQ](FAQ.md)
+更新插件用 `dsh plugin --profile web update misakanet@latest`，更新安装器用 `npx @misaka-net/misakanet-setup@latest`。前提条件，以及决定你要装哪个包的[两个包的坑](docs/quickstart.md#the-two-package-trap-it-cost-a-real-install-failure-1849)，见[快速上手](docs/quickstart.md)。
 
 ## 今天的它在哪里
 
@@ -161,18 +170,6 @@ MisakaNet 只回答已经索引过的失败。没有匹配时，返回的是 `no
 - **Claude Code 插件：** 先 `/plugin marketplace add Ikalus1988/MisakaNet`，再 `/plugin install misakanet@misakanet`。这样直接拿到托管的 MCP 工具，不用安装器，也不用本地进程。
 - **DeepSeek Harness：** `dsh plugin --profile web add misakanet` 提供 `mcp__misakanet__*` 工具和会话面板。规则那一半（“动手前先检索”那段）由安装器写进 `$DSH_HOME/AGENTS.md`；dsh 没有对应的插件扩展点，所以这两半还是分开的。
 - **在自己的代码里用库：** `pip install misakanet-core`。也可以直接调端点，[头五分钟](#头五分钟)里的 `curl` 就是完整接口。
-
-### 两个包的坑（它造成过一次真实的安装失败，#1849）
-
-这里涉及五个包，其中两个都叫 `misakanet`，这个重名就是坑。看来源，不要只看名字：
-
-| 名字 | 实际是什么 |
-|---|---|
-| `@misaka-net/misakanet-setup`（npm） | **安装器**：有 `bin`，没有插件入口；用它来教会助手检索 |
-| `misakanet`（npm） | **DSH / Codex 插件**：`dsh plugin --profile web add misakanet` |
-| 本仓库（git） | **Claude Code 插件市场**：`/plugin marketplace add Ikalus1988/MisakaNet` |
-| `misakanet`（PyPI） | stdio **MCP server**：`python3 -m misakanet.server` |
-| `misakanet-core`（PyPI） | **库**（纯标准库 BM25）：`from misakanet.search import search_lessons` |
 
 ### 本地检索缓存与 hook 模式
 
