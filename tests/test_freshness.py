@@ -33,6 +33,26 @@ class TestParseDate:
     def test_invalid(self):
         assert parse_date("not-a-date") is None
 
+    def test_z_suffix_is_naive_utc(self):
+        dt = parse_date("2026-08-23T00:00:00Z")
+        assert dt == datetime(2026, 8, 23, 0, 0, 0)
+        assert dt.tzinfo is None
+
+    def test_offset_is_normalized_to_utc(self):
+        dt = parse_date("2026-08-23T00:00:00+08:00")
+        assert dt == datetime(2026, 8, 22, 16, 0, 0)
+        assert dt.tzinfo is None
+
+    def test_legacy_utc_suffix(self):
+        dt = parse_date("2026-06-10 00:00:00 UTC")
+        assert dt == datetime(2026, 6, 10, 0, 0, 0)
+        assert dt.tzinfo is None
+
+    def test_offset_with_microseconds(self):
+        dt = parse_date("2026-08-23T00:00:00.500+08:00")
+        assert dt == datetime(2026, 8, 22, 16, 0, 0, 500000)
+        assert dt.tzinfo is None
+
 
 # ── get_tier ──
 
@@ -256,6 +276,31 @@ class TestEdgeCases:
         lesson = {"created": "2026-08-23"}
         result = compute_freshness(lesson, today=today)
         assert result["score"] <= 100
+
+    def test_aware_merged_at_and_aware_today(self):
+        """Mixed tz-aware merge date / today must not raise TypeError."""
+        from datetime import timezone, timedelta as _td
+        tz8 = timezone(_td(hours=8))
+        today = datetime(2026, 8, 23, 0, 0, 0, tzinfo=tz8)
+        lesson = {"provenance": {"merged_at": "2026-08-23T00:00:00+08:00"}}
+        result = compute_freshness(lesson, today=today)
+        assert result["days_since_merge"] == 0
+        assert result["protected"] is True
+
+    def test_z_merged_at(self):
+        today = datetime(2026, 8, 23)
+        lesson = {"provenance": {"merged_at": "2026-08-10T00:00:00Z"}}
+        result = compute_freshness(lesson, today=today)
+        assert result["days_since_merge"] == 13
+        assert result["protected"] is True
+
+    def test_legacy_utc_created_not_treated_as_missing(self):
+        """`created: ... UTC` must parse, not fall into the 365-day stale fallback."""
+        today = datetime(2026, 8, 23)
+        lesson = {"created": "2026-06-10 00:00:00 UTC"}
+        result = compute_freshness(lesson, today=today)
+        assert result["days_since_merge"] == 74
+        assert result["score"] > 20
 
     def test_pinned_with_boosts(self):
         """Pinned lesson ignores boosts (already at 100)."""
