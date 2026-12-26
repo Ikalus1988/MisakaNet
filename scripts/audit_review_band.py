@@ -73,10 +73,31 @@ def _gh(*args: str) -> str:
     return out.stdout
 
 
-def open_intakes() -> list[dict]:
+#: The reader's page budget. `gh issue list` sorts by `created_at` **descending**, and the
+#: old-form (2026-09/10) band is the *oldest* slice — so if the read is truncated at this many rows,
+#: the band we audit is exactly what falls off the end. A truncated read must therefore fail closed,
+#: never print green (#3759's sibling: a green run from an incomplete query is the same failure).
+DEFAULT_LIMIT = 1000
+
+
+class TruncatedRead(Exception):
+    """The open-intake read hit its `--limit`; the oldest (old-form) band may be truncated away."""
+
+    def __init__(self, limit: int, seen: int):
+        super().__init__(f"open intake read hit --limit {limit} (got {seen} rows)")
+        self.limit = limit
+        self.seen = seen
+
+
+def open_intakes(limit: int = DEFAULT_LIMIT) -> list[dict]:
+    # Ask for one past the budget so "there are more than `limit`" is observable: an exact-`limit`
+    # backlog is not truncated, a `limit + 1` answer is. Without this the reader silently returns the
+    # newest 1000 and the older band reads as "nothing to do" — a green from a broken query.
     raw = _gh("issue", "list", "--repo", REPO, "--state", "open", "--label", "mcp-intake",
-              "--limit", "1000", "--json", "number,title,createdAt")
+              "--limit", str(limit + 1), "--json", "number,title,createdAt")
     rows = json.loads(raw or "[]")
+    if len(rows) > limit:
+        raise TruncatedRead(limit, len(rows))
     return [r for r in rows if str(r.get("title", "")).startswith("[Intake]")]
 
 
@@ -125,7 +146,15 @@ def main(argv: list[str] | None = None) -> int:
             print("\n" + ", ".join(f"#{n}" for n in payload["numbers"]))
         return 0
 
-    intakes = open_intakes()
+    try:
+        intakes = open_intakes(args.limit)
+    except TruncatedRead as exc:
+        # `gh issue list` is newest-first; the old-form band is the tail, so a read that hit the
+        # budget dropped exactly the rows this audit exists to check. Refuse to report a green.
+        print(f"read hit --limit {exc.limit} open intakes (got {exc.seen}); the oldest (old-form) "
+              f"band may be truncated — raise --limit. Refusing a possibly-incomplete green.",
+              file=sys.stderr)
+        return 2
     if not intakes:
         # 0/0 is not a pass (#3759): an empty read means the query is broken, not that the queue is
         # clean, and a green run from a broken query is the failure this whole file is about.
