@@ -161,6 +161,24 @@
 > * **消费者**：一条固定查询 `label:"scope:repo" is:open`。不要同时喂给决策队列——`decision` 已经
 >   覆盖「要拍板」的那一半；`scope:repo` 覆盖「要动手」的那一半。
 
+## 2.5 误公开 / 下架请求（removal SOP，2026-12-26）
+
+**背景**：#6961 —— agent 自动提交的 intake 正文含客户名与业务指标，提交即建**公开 issue**，数据所有者在评论区抗议后才手工删除。公开是 by design（`docs/privacy/index.html`），**不做自动敏感判定**；本条只定“真出事后怎么快撤”，且**不要再让投诉者在公开区二次曝光**。
+
+### 通道
+- **私密通道（首选，尤其内容敏感时）**：`docs/.well-known/security.txt` 的 GitHub private vulnerability reporting（`https://github.com/Ikalus1988/MisakaNet/security/advisories/new`）——只有维护者可见。
+- **不要**让投诉者开公开 issue 说“请删掉 #1234（里面是 X 公司数据）”——那是二次泄露。公开 issue 只用于不含敏感信息的普通删除请求。
+
+### 步骤
+1. **确认**：issue 号 / 是否已升格为 lesson（查 `provenance.issue`）/ 来源（`source:`）。
+2. **删公开 issue**（仓库管理员可删）；若已合入 lesson：开普通 PR 删对应课程文件（**不要 force push**），随后按仓库生成链重跑 `build_lesson_pages.py` / `sync_lesson_count` 等受管产物。
+3. **清关联状态**：D1 `questions` / `digest_questions` 对应行、KV `intake_dedup:<hash>`（如存在）。
+4. **验证**：`misakanet_search` 不再返回该课；FAQ / question board 不再出现；issue 已 404。
+5. **诚实边界**：Git 历史、fork、搜索引擎/第三方缓存无法真正抹除；若含凭据，提醒投诉者**立即轮换**。
+6. **回执**：走私密通道回复投诉者已处理；如需公开说明，只写“已按请求移除”，不复述敏感内容。
+
+---
+
 ## 3. 铁律：修复/答复后必须给报料者回执（致谢）
 
 **无论 issue 是否被 `Fixes` 自动关闭，都必须在该 issue 留一条回执评论。**
