@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.42.2](https://github.com/Ikalus1988/MisakaNet/compare/v3.42.1...v3.42.2) (2026-12-26)
+
+
+### Documentation
+
+* **readme:** de-duplicate the opening, trim benchmarks & bounty prose ([#7053](https://github.com/Ikalus1988/MisakaNet/issues/7053)) ([adbaa97](https://github.com/Ikalus1988/MisakaNet/commit/adbaa979898c29987c410d658a779c986bf87b50))
+
 ## [3.42.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.42.0...v3.42.1) (2026-12-26)
 
 
