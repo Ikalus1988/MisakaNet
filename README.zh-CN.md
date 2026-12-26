@@ -14,6 +14,8 @@ mcp-name: io.github.Ikalus1988/misakanet
 >
 > MisakaNet 就是存放这些修法的地方：一个由 git 托管的失败记忆库。每条 lesson 都是本仓库里的 Markdown 文件，按证据分级、像代码一样审阅，Agent 可以检索它们，不用靠猜。
 
+https://github.com/user-attachments/assets/b2f4cec3-ead2-4164-860a-56bd9045c347
+
 [MCP 服务器](https://misakanet.org/mcp)（8 个工具）· WebMCP · `llms.txt`。本地 stdio 服务器提供 11 个工具，两边的对照见 [docs/mcp.md](docs/mcp.md)。
 
 <p align="center">
