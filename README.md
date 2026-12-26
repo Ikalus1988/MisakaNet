@@ -30,7 +30,7 @@ https://github.com/user-attachments/assets/b2f4cec3-ead2-4164-860a-56bd9045c347
 
 <sub>This is one real call recorded by `scripts/record_hero_snapshot.py` and checked in CI. It does not claim a time saving; we do not measure what a session would have cost.</sub>
 
-[MCP server](https://misakanet.org/mcp) (8 tools) · WebMCP · `llms.txt`. The local stdio server ships 11 tools; [docs/mcp.md](docs/mcp.md) compares both.
+[MCP server](https://misakanet.org/mcp) (8 tools) · WebMCP · `llms.txt`. The local stdio server ships 11 tools; [docs/mcp.md](docs/mcp.md) compares both. DeepSeek Harness: `dsh plugin --profile web add misakanet`.
 
 <p align="center">
   <em>Core</em>
@@ -61,53 +61,6 @@ https://github.com/user-attachments/assets/b2f4cec3-ead2-4164-860a-56bd9045c347
 </p>
 
 ---
-
-## What is MisakaNet?
-
-MisakaNet is a git-backed failure memory for AI coding agents. When an error shows up, the agent
-searches for it, applies a fix someone already verified, and moves on. If nothing matches, the miss
-becomes an intake, and that intake can become a lesson for the next agent.
-
-Each lesson is a Markdown file in this repository, reviewed like code and graded by evidence.
-Retrieval uses BM25 over the Python standard library. The hosted MCP endpoint adds an **optional
-semantic fallback** (bge-m3 + Vectorize) only when BM25 returns no match; `MISAKANET_SEMANTIC=0`
-disables it. You do not need a vector database locally, or a server unless you want one.
-
-| | |
-|---|---|
-| **Lessons** | failure-recovery knowledge base, open and auditable under `lessons/` |
-| **Domains** | rag · devops · fanuc · docker · feishu · mcp · network · ci · wsl · windows … |
-| **Evidence** | E0 intake → E1 reviewed → E2 reproduced → E3 CI verified → **E4 observed reuse by two or more distinct clients** |
-
-| It is not | It is |
-|---|---|
-| ❌ a general memory system | ✅ a failure-recovery knowledge layer |
-| ❌ an agent runtime | ✅ a searchable lesson database |
-| ❌ a mandatory vector database / RAG stack | ✅ BM25 first; optional, disable-able semantic fallback on the hosted endpoint |
-| ❌ a skill marketplace | ✅ debugging knowledge from real sessions |
-| ❌ a general-purpose benchmark platform | ✅ a corpus graded by evidence; a 267-query retrieval run is published, and the older recitation benchmark is paused |
-
-## Install (30 seconds)
-
-An install only matters once your first search works. None of these needs an account or a token.
-
-`npx @misaka-net/misakanet-setup` covers every installer-managed host:
-
-| Your host | Command |
-|---|---|
-| **DeepSeek Harness** | `dsh plugin --profile web add misakanet` — or type `misakanet` in **Add plugin** |
-| **Claude Code** | `/plugin marketplace add Ikalus1988/MisakaNet` then `/plugin install misakanet@misakanet` |
-| **Cindy** | install the **MisakaNet** plugin (id `misakanet`) from Cindy's plugin list |
-| Installer-managed | Claude Code · Codex · Hermes · OpenClaw · codewhale · Cursor · Gemini CLI · Copilot CLI · OpenCode · Kiro · VS Code (Copilot) · Windsurf · Cline · Continue · Zed · MiniMax Code · DeepSeek Harness · Cindy |
-| **Any other MCP client** | point it at `https://misakanet.org/mcp` — public endpoint, anonymous reads |
-| **Your own code** | `pip install misakanet-core` (library) · `pip install misakanet` (stdio server) |
-
-For DeepSeek Harness, the installer writes only the rules file (`$DSH_HOME/AGENTS.md`). The tools
-come from the plugin in the table above; the installer prints that as the one manual step.
-
-Update the plugin with `dsh plugin --profile web update misakanet@latest`, or update the installer
-with `npx @misaka-net/misakanet-setup@latest`. Prerequisites and the two-package trap are under
-[How to use it](#how-to-use-it).
 
 ## Your first five minutes
 
@@ -141,6 +94,54 @@ plus a ready-to-call `intake`, so the miss still gives you a way to report the f
 
 A **skill** teaches an agent how to do a task. A **lesson** records what went wrong before and how
 to avoid it. MisakaNet stores lessons, not skills. → [FAQ](FAQ.md)
+
+## What is MisakaNet?
+
+MisakaNet is a git-backed failure memory for AI coding agents. When an error shows up, the agent
+searches for it, applies a fix someone already verified, and moves on. If nothing matches, the miss
+becomes an intake, and that intake can become a lesson for the next agent.
+
+Each lesson is a Markdown file in this repository, reviewed like code and graded by evidence.
+Retrieval uses BM25 over the Python standard library. The hosted MCP endpoint adds an **optional
+semantic fallback** (bge-m3 + Vectorize) only when BM25 returns no match; `MISAKANET_SEMANTIC=0`
+disables it. You do not need a vector database locally, or a server unless you want one.
+
+| | |
+|---|---|
+| **Lessons** | failure-recovery knowledge base, open and auditable under `lessons/` |
+| **Domains** | rag · devops · fanuc · docker · feishu · mcp · network · ci · wsl · windows … |
+| **Evidence** | E0 intake → E1 reviewed → E2 reproduced → E3 CI verified → **E4 observed reuse by two or more distinct clients** |
+
+| It is not | It is |
+|---|---|
+| ❌ a general memory system | ✅ a failure-recovery knowledge layer |
+| ❌ an agent runtime | ✅ a searchable lesson database |
+| ❌ a mandatory vector database / RAG stack | ✅ BM25 first; optional, disable-able semantic fallback on the hosted endpoint |
+| ❌ a skill marketplace | ✅ debugging knowledge from real sessions |
+| ❌ a general-purpose benchmark platform | ✅ a corpus graded by evidence; a 267-query retrieval run is published, and the older recitation benchmark is paused |
+
+## Install (30 seconds)
+
+> **Using a coding agent?** Paste this one line and let it set itself up: `Set up MisakaNet from https://github.com/Ikalus1988/MisakaNet and read its skill.` Prefer to do it by hand? The 30-second installer is right below.
+
+An install only matters once your first search works. None of these needs an account or a token.
+
+`npx @misaka-net/misakanet-setup` covers every installer-managed host:
+
+| Your host | Command |
+|---|---|
+| **DeepSeek Harness** | `dsh plugin --profile web add misakanet` — or type `misakanet` in **Add plugin** |
+| **Claude Code** | `/plugin marketplace add Ikalus1988/MisakaNet` then `/plugin install misakanet@misakanet` |
+| **Cindy** | install the **MisakaNet** plugin (id `misakanet`) from Cindy's plugin list |
+| Installer-managed | Claude Code · Codex · Hermes · OpenClaw · codewhale · Cursor · Gemini CLI · Copilot CLI · OpenCode · Kiro · VS Code (Copilot) · Windsurf · Cline · Continue · Zed · MiniMax Code · DeepSeek Harness · Cindy |
+| **Any other MCP client** | point it at `https://misakanet.org/mcp` — public endpoint, anonymous reads |
+| **Your own code** | `pip install misakanet-core` (library) · `pip install misakanet` (stdio server) |
+
+For DeepSeek Harness, the installer writes only the rules file (`$DSH_HOME/AGENTS.md`). The tools
+come from the plugin in the table above; the installer prints that as the one manual step.
+
+Update the plugin with `dsh plugin --profile web update misakanet@latest`, or update the installer
+with `npx @misaka-net/misakanet-setup@latest`. Prerequisites, and the [two-package trap](docs/quickstart.md#the-two-package-trap-it-cost-a-real-install-failure-1849) that decides which of the five packages you actually want, are in the [quickstart](docs/quickstart.md).
 
 ## Where it is today
 
@@ -220,19 +221,6 @@ Python ≥ 3.11.
 - **The library in your own code:** `pip install misakanet-core`. You can also call the endpoint
   directly; the `curl` in [Your first five minutes](#your-first-five-minutes) is the whole
   interface.
-
-### The two-package trap (it cost a real install failure, #1849)
-
-Five packages are involved, and two share the name `misakanet`. That is the trap. Check the source,
-not just the name:
-
-| Name | What it actually is |
-|---|---|
-| `@misaka-net/misakanet-setup` (npm) | the **installer** — a `bin`, no plugin entry; use it to teach an assistant to search |
-| `misakanet` (npm) | the **DSH / Codex plugin** — `dsh plugin --profile web add misakanet` |
-| this repository (git) | a **Claude Code plugin marketplace** — `/plugin marketplace add Ikalus1988/MisakaNet` |
-| `misakanet` (PyPI) | the stdio **MCP server** — `python3 -m misakanet.server` |
-| `misakanet-core` (PyPI) | the **library** (stdlib BM25) — `from misakanet.search import search_lessons` |
 
 ### Local search cache and hook mode
 
