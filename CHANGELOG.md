@@ -7,13 +7,6 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
-## [Unreleased]
-
-
-### Bug Fixes
-
-* **inbox:** look up a local `dedup_key` across the whole contribution queue instead of only the newest 500 rows; older queued intakes no longer fall through to the hosted query as `unknown`
-
 ## [3.41.2](https://github.com/Ikalus1988/MisakaNet/compare/v3.41.1...v3.41.2) (2026-12-26)
 
 
