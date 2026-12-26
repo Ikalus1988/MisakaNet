@@ -2048,6 +2048,147 @@ function termPostingsBuildStamp(index, fallback = "") {
   }))}`;
 }
 
+/**
+ * Per-isolate payload memo for the term-postings read path.
+ *
+ * Measured 2026-12-26 (`wrangler d1 insights`, 24h): the two term-postings bucket fingerprints are
+ * #4 (2,081 calls, 15.5% of D1 time) and #5 (960 calls, 7.3%) — together ~23% of D1 execution time.
+ * That share is **roundtrip count**, not rows: each read is ~1 row / ~4.4 ms, and the rows total only
+ * ~5.5k/day. So the lever is fewer roundtrips, and the payloads a query extracts are immutable within
+ * a sync generation: `readTerms` only reads the buckets the query's terms fall in, and a bucket row
+ * cannot change until the next publish bumps `sync_stamp` (a new slot). Reusing the extracted term
+ * payloads across searches in the same isolate is therefore safe while the generation
+ * (syncStamp + version + slot + slotStride + bucketCount) is unchanged.
+ *
+ * Honest scope: a Worker isolate is not sticky per user (PR #5890 — 30 same-IP requests hit 5
+ * isolates), so a per-isolate cache only hits under bursts (an MCP client / one user's multi-turn
+ * search session / a retry storm). The key is the daily sync generation and there are only 8 buckets,
+ * so within a warm isolate the common terms repeat; expect a partial cut of the 3,041 statements/day,
+ * not the whole 23%. It is a low-risk, zero-write micro-optimisation, not the main lever.
+ *
+ * Off by default (`MISAKANET_TERM_POSTINGS_MEMO_MS` absent/0): a module-scope cache outlives a test
+ * and can hide a corpus change from the next caller, so tests opt in explicitly. A `null` entry
+ * memoises "this term is absent from the bucket" so a miss is not re-queried on every call.
+ */
+let termPostingsMemo = null; // { gen: string, at: number, entries: Map<string, string|null> }
+const TERM_POSTINGS_MEMO_MAX_ENTRIES = 4000;
+
+/** The configured per-isolate memo window in ms; 0 (or absent) disables the memo entirely. */
+function termPostingsMemoTtlMs(env) {
+  const raw = Number(env && env.MISAKANET_TERM_POSTINGS_MEMO_MS);
+  return Number.isFinite(raw) && raw > 0 ? raw : 0;
+}
+
+/** Test seam: module-scope state must not outlive a test. */
+const resetTermPostingsMemo = () => { termPostingsMemo = null; };
+
+/**
+ * The memoised body of `readTerms`: query only the terms not already memoised for this generation,
+ * then assemble every requested term (memo + fresh) into one row set. The fail-closed rule for the
+ * buckets it *does* read is identical to the uncached path — a missing/stale bucket row rejects the
+ * whole view (returns null) — and new entries are staged in `additions` so a rejected view memoises
+ * nothing.
+ */
+async function readD1TermPostingsMemoized(d1, enTerms, cjkTerms, bucketCount, meta, window) {
+  const slot = Number.isInteger(meta && meta.slot) && meta.slot >= 0 ? meta.slot : 0;
+  const slotStride = termPostingsSlotStride(meta, bucketCount);
+  const expectedSync = String(meta && meta.syncStamp != null ? meta.syncStamp : "").trim();
+  const expectedVersion = Number(meta && meta.version) || TERM_POSTINGS_VERSION;
+  if (!expectedSync) return null;
+  const gen = [expectedSync, expectedVersion, slot, slotStride, bucketCount].join("\u0000");
+  const now = Date.now();
+  let memo = termPostingsMemo;
+  if (!memo || memo.gen !== gen || now - memo.at >= window) {
+    memo = { gen, at: now, entries: new Map() };
+  }
+  const cache = memo.entries;
+  const items = [];
+  const seen = new Set();
+  const add = (channel, term) => {
+    const key = termPostingStorageKey(channel, term);
+    if (seen.has(key)) return;
+    seen.add(key);
+    items.push({ channel, term, key, bucket: termPostingsBucket(channel, term, bucketCount) });
+  };
+  for (const term of enTerms || []) add("en", term);
+  for (const term of cjkTerms || []) add("cjk", term);
+  const payloadByKey = new Map();
+  const additions = new Map();
+  const uncached = [];
+  for (const item of items) {
+    if (cache.has(item.key)) {
+      const v = cache.get(item.key);
+      if (typeof v === "string") payloadByKey.set(item.key, v);
+    } else {
+      uncached.push(item);
+    }
+  }
+  const groups = new Map();
+  for (const item of uncached) {
+    if (!groups.has(item.bucket)) groups.set(item.bucket, []);
+    groups.get(item.bucket).push(item);
+  }
+  let rowsRead = 0;
+  const bucketsRead = new Set();
+  if (groups.size) {
+    const statements = [];
+    const plans = [];
+    for (const bucket of [...groups.keys()].sort((a, b) => a - b)) {
+      const groupItems = groups.get(bucket);
+      const storageBucket = slot * slotStride + bucket;
+      for (let start = 0; start < groupItems.length; start += 40) {
+        const slice = groupItems.slice(start, start + 40);
+        const select = ["sync_stamp", "version", ...slice.map((_, i) => `json_extract(payload, ?${i + 1}) AS v${i}`)].join(", ");
+        const sql = `SELECT ${select} FROM ${TERM_POSTINGS_TABLE} WHERE bucket = ?${slice.length + 1} AND sync_stamp = ?${slice.length + 2} AND version = ?${slice.length + 3}`;
+        const binds = slice.map((item) => termPostingsJsonPath(item.key));
+        binds.push(storageBucket, expectedSync, expectedVersion);
+        statements.push(d1.prepare(sql).bind(...binds));
+        plans.push({ bucket, slice });
+      }
+    }
+    const results = await runD1Statements(d1, statements, "all");
+    for (let idx = 0; idx < plans.length; idx += 1) {
+      const { bucket, slice } = plans[idx];
+      const res = results && results[idx];
+      const row = res && res.results && res.results[0];
+      if (!row) return null;
+      if (String(row.sync_stamp != null ? row.sync_stamp : "") !== expectedSync) return null;
+      if (Number(row.version) !== expectedVersion) return null;
+      bucketsRead.add(bucket);
+      rowsRead += (res && res.meta && Number(res.meta.rows_read)) || 1;
+      slice.forEach((item, i) => {
+        const val = row[`v${i}`];
+        if (val === null || val === undefined) {
+          additions.set(item.key, null);
+          return;
+        }
+        const payload = typeof val === "string" ? val : JSON.stringify(val);
+        additions.set(item.key, payload);
+        payloadByKey.set(item.key, payload);
+      });
+    }
+  }
+  const rows = [];
+  let postingBytes = 0;
+  for (const item of items) {
+    if (!payloadByKey.has(item.key)) continue;
+    const payload = payloadByKey.get(item.key);
+    rows.push({ channel: item.channel, term: item.term, payload, bucket: item.bucket });
+    postingBytes += termPostingsUtf8Bytes(payload);
+  }
+  if (cache.size + additions.size > TERM_POSTINGS_MEMO_MAX_ENTRIES) {
+    // A query big enough to blow the cap stops caching rather than growing an isolate's memory.
+    termPostingsMemo = null;
+  } else {
+    for (const [key, value] of additions) cache.set(key, value);
+    memo.at = now;
+    termPostingsMemo = memo;
+  }
+  return {
+    rows, bucketsRead: bucketsRead.size, bucketQueries: groups.size, rowsRead, postingBytes, slot,
+  };
+}
+
 function createD1TermPostingsStore(env) {
   const d1 = d1Binding(env);
   return {
@@ -2058,6 +2199,10 @@ function createD1TermPostingsStore(env) {
     },
     async readTerms(enTerms, cjkTerms, bucketCount = TERM_POSTINGS_BUCKET_COUNT, meta = null) {
       if (!d1) throw new Error("term postings need D1");
+      const memoWindow = termPostingsMemoTtlMs(env);
+      if (memoWindow > 0) {
+        return readD1TermPostingsMemoized(d1, enTerms, cjkTerms, bucketCount, meta, memoWindow);
+      }
       const slot = Number.isInteger(meta && meta.slot) && meta.slot >= 0 ? meta.slot : 0;
       // New meta carries a fixed slot stride; old meta without it falls back to bucketCount so the
       // rows written under the legacy formula stay readable.
@@ -9219,8 +9364,15 @@ function conversionReceiptFields(issueNumber, hits) {
 const FAQ_MEMO_MAX_ROWS = 2000;
 let faqMemo = null; // { at: number, rows: Array|null }
 
-function faqMemoMs() {
-  const raw = Number(globalThis.MISAKANET_FAQ_MEMO_MS);
+function faqMemoMs(env) {
+  // Read `env` **first**: wrangler `[vars]` attach to the `env` object, never to `globalThis`, so a
+  // `MISAKANET_FAQ_MEMO_MS` set in `wrangler.toml` used to be silently ignored here (the value read
+  // `globalThis`, which is only ever populated by tests). Fall back to `globalThis` so the existing
+  // test seam keeps working. An empty/blank value must default rather than read as `0` (which would
+  // disable the memo) — `Number("") === 0` is the trap this guard closes.
+  const rawValue = (env && env.MISAKANET_FAQ_MEMO_MS) ?? globalThis.MISAKANET_FAQ_MEMO_MS;
+  if (rawValue === undefined || rawValue === null || String(rawValue).trim() === "") return 60_000;
+  const raw = Number(rawValue);
   return Number.isFinite(raw) && raw >= 0 ? raw : 60_000;
 }
 
@@ -9261,7 +9413,7 @@ async function readAnsweredQuestionRows(env, d1) {
 async function fetchAnsweredQuestions(env) {
   const d1 = d1Binding(env);
   if (!d1) return [];
-  const window = faqMemoMs();
+  const window = faqMemoMs(env);
   if (window > 0 && faqMemo && Date.now() - faqMemo.at < window) {
     return faqMemo.rows || [];
   }
@@ -15251,6 +15403,8 @@ export {
   resetCountersReadState,
   resetReadBurstMemo,
   resetFaqMemo,
+  faqMemoMs,
+  resetTermPostingsMemo,
   countersReadable,
   MCP_TOOLS,
   // Exported for workers/search-signals.test.mjs: `Number(null)` is 0 and `Number.isFinite(0)` is

@@ -54,6 +54,19 @@ COMMIT_SHA = "unknown"
 # cannot serve anything the KV cache would not have served: `readKvCorpus` re-checks `payload.ts`
 # against `CORPUS_KV_MAX_AGE_MS` on every call, and the memo only stores what that returned.
 MISAKANET_LESSONS_MEMO_MS = "300000"
+# Per-isolate memo for the FAQ half of search (the `questions ∪ digest_questions WHERE status='answered'`
+# read), in ms; 0 disables it. Measured 2026-12-26 in `wrangler d1 insights` 24h: this UNION read is
+# **251,133 rows read/day across 863 calls (~291 rows each)** — the largest single row-read consumer,
+# ahead of the corpus (#1 in time) and far ahead of anything term-postings reads. Answered rows change
+# only when a maintainer answers (the worker has no write hook; an external answer-sync writes them),
+# so the 60 s default expired 1440x a day against a set that moves a handful of times. **Raised to
+# 10 min on 2026-12-26.** The worst case it gives up: a freshly answered question becomes matchable up
+# to one window later, and FAQ hits are *appended after* lesson results — never a wrong answer, never a
+# blocked lesson; the asker can still reach their reply immediately via `me_inbox`.
+#
+# This var only takes effect because `faqMemoMs(env)` now reads `env` (see its comment). Before that
+# fix it read `globalThis`, which wrangler never populates, so any value here did nothing.
+MISAKANET_FAQ_MEMO_MS = "600000"
 # After one counters read fails, stop asking D1 for counters for a minute. Measured 2026-10-19: with
 # the row quota spent, every page load still issued its 35 counters queries into a refusing database.
 # 60s covers a burst of page loads without hiding a recovery; a quota reset is a known instant.
