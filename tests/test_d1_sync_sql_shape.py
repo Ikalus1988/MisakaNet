@@ -295,6 +295,75 @@ def test_prune_refuses_a_wipe_sized_delete(monkeypatch, tmp_path):
     assert calls == [], "a wipe-sized prune must not reach wrangler"
 
 
+def test_prune_refuses_an_empty_d1_baseline(monkeypatch, tmp_path):
+    """A `{}` baseline is refused like an unreadable one (fail-closed; nothing to prune anyway)."""
+    _install_fake_corpus(monkeypatch, tmp_path, ["a"])
+    monkeypatch.setattr(sync, "_fetch_d1_checksums", lambda db: {})
+    calls = _fake_wrangler(monkeypatch, [(0, "")])
+    monkeypatch.setattr(sys, "argv",
+                        ["sync_lessons_to_d1.py", "--db", "db", "--execute", "--prune"])
+    assert sync.main() == 4
+    assert calls == [], "an empty baseline must not reach wrangler"
+
+
+def test_prune_allows_exactly_ten_percent(monkeypatch, tmp_path):
+    """Boundary: 10/100 = 10.0% is allowed (guard is `> MAX_PRUNE_RATIO`)."""
+    ids = [f"lesson-{i}" for i in range(90)]
+    _install_fake_corpus(monkeypatch, tmp_path, ids)
+    baseline = {i: "x" for i in ids}
+    baseline.update({f"stale-{i}": "x" for i in range(10)})
+    monkeypatch.setattr(sync, "_fetch_d1_checksums", lambda db: baseline)
+    calls = _fake_wrangler(monkeypatch, [(0, "")])
+    monkeypatch.setattr(sys, "argv",
+                        ["sync_lessons_to_d1.py", "--db", "db", "--execute", "--prune"])
+    assert sync.main() == 0
+    assert len(calls) == 1
+
+
+def test_prune_refuses_eleven_percent(monkeypatch, tmp_path):
+    """Boundary: 11/100 = 11% is refused."""
+    ids = [f"lesson-{i}" for i in range(89)]
+    _install_fake_corpus(monkeypatch, tmp_path, ids)
+    baseline = {i: "x" for i in ids}
+    baseline.update({f"stale-{i}": "x" for i in range(11)})
+    monkeypatch.setattr(sync, "_fetch_d1_checksums", lambda db: baseline)
+    calls = _fake_wrangler(monkeypatch, [(0, "")])
+    monkeypatch.setattr(sys, "argv",
+                        ["sync_lessons_to_d1.py", "--db", "db", "--execute", "--prune"])
+    assert sync.main() == 4
+    assert calls == [], "an 11% prune must not reach wrangler"
+
+
+def test_prune_deletes_only_the_counted_stale_ids(monkeypatch, tmp_path, capsys):
+    """The emitted DELETE is `id IN (stale)`, not `id NOT IN (repo)` — bounded to what was checked."""
+    ids = [f"lesson-{i}" for i in range(20)]
+    _install_fake_corpus(monkeypatch, tmp_path, ids)
+    baseline = {i: "x" for i in ids}
+    baseline["stale"] = "x"
+    monkeypatch.setattr(sync, "_fetch_d1_checksums", lambda db: baseline)
+    monkeypatch.setattr(sys, "argv", ["sync_lessons_to_d1.py", "--sql", "--prune"])
+    assert sync.main() == 0
+    sql = capsys.readouterr().out
+    assert sql.splitlines()[0] == "DELETE FROM lessons WHERE id IN ('stale');"
+    assert "NOT IN (" not in sql.splitlines()[0]
+
+
+def test_prune_dry_run_reports_count_without_calling_wrangler(monkeypatch, tmp_path, capsys):
+    """`--prune --dry-run` must be informative and read-only."""
+    ids = [f"lesson-{i}" for i in range(20)]
+    _install_fake_corpus(monkeypatch, tmp_path, ids)
+    baseline = {i: "x" for i in ids}
+    baseline["stale"] = "x"
+    monkeypatch.setattr(sync, "_fetch_d1_checksums", lambda db: baseline)
+    calls = _fake_wrangler(monkeypatch, [(0, "")])
+    monkeypatch.setattr(sys, "argv",
+                        ["sync_lessons_to_d1.py", "--db", "db", "--dry-run", "--prune"])
+    assert sync.main() == 0
+    err = capsys.readouterr().err
+    assert "1 stale rows would be pruned" in err
+    assert calls == [], "dry-run must not invoke wrangler"
+
+
 def test_prune_allows_a_small_verified_delete(monkeypatch, tmp_path):
     """A verified small prune (1/21 ≈ 4.8% <= 10%) still runs."""
     ids = [f"lesson-{i}" for i in range(20)]
