@@ -153,7 +153,7 @@ Three things this says that the definitions above do not:
 trust_score = quality_score × (0.7 + 0.3 × evidence_weight)
 ```
 
-So an E0 lesson keeps 70% of its quality score and an E4 lesson keeps all of it. The scorer also prints the corpus distribution (`E0=344 E1=0 …`), which is the honest current picture: everything starts self-reported until maintainers begin promoting.
+So an E0 lesson keeps 70% of its quality score and an E4 lesson keeps all of it. A non-finite quality score (`NaN`, `+inf`, `-inf`, including `"nan"`/`"inf"` strings) is malformed input and normalises to `0.0`, never full trust; finite values keep the `[0, 1]` clamp. The scorer also prints the corpus distribution (`E0=344 E1=0 …`), which is the honest current picture: everything starts self-reported until maintainers begin promoting.
 
 ### Where it shows up
 

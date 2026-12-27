@@ -29,15 +29,37 @@ _INVALID_CLIENT_ID = {
 }
 
 
+# 10^16 possible derived ids (16 decimal digits, zero-padded). The old derivation
+# truncated the digest to 8 hex digits and took it mod 100000, so only 100000 ids
+# existed and two different client_ids collided after ~336 enrolments (birthday
+# bound), letting client B read client A's stored token. 16 digits keeps the
+# `Misaka<digits>` shape (add_provenance/UI greps expect Misaka\d+) while making a
+# collision negligible; zero-padding also keeps these ids disjoint from the
+# worker's 5-digit sequential Misaka##### ids.
+_NODE_ID_SPACE = 10**16
+_LEGACY_NODE_ID_SPACE = 100000
+
+
 def _node_id_for_client(client_id: str) -> str:
     """Deterministic node id for a client-supplied identifier.
 
     The deployed worker keeps a client_id → node mapping in KV; this server has no
     KV, so it derives the id instead. The observable contract is the same: the same
-    client_id always yields the same node_id.
+    client_id always yields the same node_id. The derivation uses the whole digest
+    modulo 10^16 (16 zero-padded decimal digits) instead of the old 8-hex-digit
+    mod 100000 namespace.
     """
-    digest = hashlib.sha256(f"misakanet:{client_id}".encode("utf-8")).hexdigest()
-    return f"Misaka{int(digest[:8], 16) % 100000:05d}"
+    digest = hashlib.sha256(f"misakanet:{client_id}".encode()).hexdigest()
+    return f"Misaka{int(digest, 16) % _NODE_ID_SPACE:016d}"
+
+
+def _legacy_node_id_for_client(client_id: str) -> str:
+    """Pre-2026-12 derivation (`Misaka#####`), kept for reading legacy records.
+
+    Never used for new registrations; only tests/migration helpers need it.
+    """
+    digest = hashlib.sha256(f"misakanet:{client_id}".encode()).hexdigest()
+    return f"Misaka{int(digest[:8], 16) % _LEGACY_NODE_ID_SPACE:05d}"
 
 
 def _registered_tokens() -> dict[str, str]:
@@ -53,6 +75,35 @@ def _registered_tokens() -> dict[str, str]:
     for record in _load_records():
         if record.get("action") == "register" and record.get("node_id") and record.get("token"):
             tokens[str(record["node_id"])] = str(record["token"])
+    return tokens
+
+
+def _registered_client_tokens() -> dict[str, str]:
+    """client_id → token for legacy registration records.
+
+    Records written before the wider node-id derivation stored the legacy
+    `Misaka#####` node_id together with the client_id. Reading those by client_id
+    keeps the existing local token recoverable after the upgrade (same client_id
+    → same token) without attributing a record to a different client that happened
+    to collide on the old 5-digit node_id. Current-format records (node_id equal
+    to `_node_id_for_client(client_id)`) are excluded and read through
+    `_registered_tokens()` by node_id as before.
+    """
+    try:
+        from scripts.usage_meter import _load_records
+    except Exception:  # pragma: no cover - the meter is optional for registration
+        return {}
+    tokens: dict[str, str] = {}
+    for record in _load_records():
+        if record.get("action") != "register" or not record.get("token"):
+            continue
+        client_id = record.get("client_id")
+        if not isinstance(client_id, str) or not client_id:
+            continue
+        stored_node_id = str(record.get("node_id") or "")
+        if stored_node_id == _node_id_for_client(client_id):
+            continue
+        tokens[client_id] = str(record["token"])
     return tokens
 
 
@@ -148,7 +199,12 @@ def handle_register(args: dict) -> dict:
     reused = False
     if client_id:
         node_id = _node_id_for_client(client_id)
+        # Current-format records are keyed by the wide node_id; legacy
+        # Misaka##### records are looked up by client_id so an existing token
+        # survives the format change and is migrated on the next call.
         known_token = _registered_tokens().get(node_id)
+        if known_token is None:
+            known_token = _registered_client_tokens().get(client_id)
         token = known_token or f"mcp_{secrets.token_urlsafe(24)}"
         reused = known_token is not None
     else:

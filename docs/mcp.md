@@ -200,6 +200,12 @@ The reason is one sentence: an agent's `client_id` appears in configs, transcrip
 value that appears in prose cannot be the only thing standing between a stranger and a 30-day write
 token.
 
+The **local stdio server** has no KV, so it derives the `node_id` deterministically from the
+`client_id` instead (`Misaka` + 16 zero-padded decimal digits, so distinct client ids do not collide).
+It reads the stored token back from the local usage records in `data/usage_credits.jsonl`; legacy
+`Misaka#####` records are matched by their stored `client_id` and migrate to the wider id on the next
+call, keeping the same token.
+
 ### Reading errors
 
 `misakanet_get_lesson` answers `{error, code}` when it cannot return a lesson, and the code is what says

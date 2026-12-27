@@ -131,6 +131,13 @@ def trust_score(quality_score: float, level) -> float:
         quality = float(quality_score)
     except (TypeError, ValueError):
         quality = 0.0
+    # NaN/inf are malformed input, not "perfect": Python's min/max turn a NaN
+    # quality into 1.0 (full trust) because every comparison is False. Define
+    # all non-finite values (NaN and +/-inf, including "nan"/"inf" strings) as
+    # 0.0 so a corrupt score can never inflate trust. Finite values keep the
+    # existing [0, 1] clamp (5.0 -> 1.0, -3 -> 0.0).
+    if not math.isfinite(quality):
+        quality = 0.0
     quality = max(0.0, min(1.0, quality))
     scale = TRUST_FLOOR + (1.0 - TRUST_FLOOR) * evidence_weight(level)
     return round(quality * scale, 3)
