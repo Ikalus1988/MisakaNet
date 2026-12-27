@@ -7,6 +7,19 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.45.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.44.1...v3.45.0) (2026-12-27)
+
+
+### Features
+
+* **lessons:** intake batch 2026-12-27 ([#7108](https://github.com/Ikalus1988/MisakaNet/issues/7108)) ([af36edf](https://github.com/Ikalus1988/MisakaNet/commit/af36edf7427d8d9d194d3bedcb747acbdaec928f))
+
+
+### Bug Fixes
+
+* **mcp:** anchor tool count to docs/mcp.md and gate Spanish README ([#7122](https://github.com/Ikalus1988/MisakaNet/issues/7122)) ([a86a565](https://github.com/Ikalus1988/MisakaNet/commit/a86a56590ce46f984ce02e9fb5c9a014e697e31c))
+* **sync:** guard D1 prune against missing/empty corpus and stop auto-prune ([#7125](https://github.com/Ikalus1988/MisakaNet/issues/7125)) ([4a26668](https://github.com/Ikalus1988/MisakaNet/commit/4a2666838e6edb0a44911fa609fdf74ba7b79bff))
+
 ## [3.44.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.44.0...v3.44.1) (2026-12-27)
 
 
