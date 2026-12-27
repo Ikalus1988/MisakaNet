@@ -272,6 +272,13 @@ npx @misaka-net/misakanet-setup@latest
 ## Safety
 
 - Every file it rewrites is backed up to `<file>.misakanet.bak` first.
+- An existing config that is **not valid JSON** (a truncated `~/.claude/settings.json`, a hand-edit
+  missing a comma in `~/.claude.json` or `~/.codewhale/mcp.json`, a non-object top level, …) is
+  never replaced with defaults: the installer leaves it byte-for-byte untouched, prints a `!` line
+  naming the parse error and does not count that target as installed (exit 1 if nothing else was
+  installed). Other healthy targets still update, and absent or blank files are still created with
+  defaults. `--verify` reports the corrupt file instead of calling it unregistered, and
+  `--uninstall` leaves it untouched with the same warning.
 - Everything it adds sits between `misakanet:start` / `misakanet:end` markers, so
   `--uninstall` removes exactly that and leaves your own hooks, MCP servers and TOML keys
   alone (covered by tests).

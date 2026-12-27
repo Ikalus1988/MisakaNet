@@ -34,7 +34,7 @@ What it writes (and `--uninstall` removes, keeping a `.misakanet.bak` backup):
 
 | File | What goes in it |
 |---|---|
-| `~/.codewhale/mcp.json` | `servers.misakanet` with `url: "https://misakanet.org/mcp"`, `bearer_token_env_var: "MISAKANET_TOKEN"`, `enabled: true`, `disabled: false`, empty `enabled_tools` / `disabled_tools`, and the timeout/command fields shown below. Existing servers are preserved; when the file is absent the installer creates it with top-level `timeouts: {connect_timeout: 10, execute_timeout: 60, read_timeout: 120}`. |
+| `~/.codewhale/mcp.json` | `servers.misakanet` with `url: "https://misakanet.org/mcp"`, `bearer_token_env_var: "MISAKANET_TOKEN"`, `enabled: true`, `disabled: false`, empty `enabled_tools` / `disabled_tools`, and the timeout/command fields shown below. Existing servers are preserved; when the file is absent the installer creates it with top-level `timeouts: {connect_timeout: 10, execute_timeout: 60, read_timeout: 120}`. A corrupt/unparseable `mcp.json` is preserved byte-for-byte and reported rather than overwritten. |
 | `<trusted project>/AGENTS.md` | the rules block, between `<!-- misakanet:start -->` / `<!-- misakanet:end -->` markers, for each existing project directory listed as trusted in `~/.codewhale/config.toml`. |
 
 The `/install/` client table summarizes this target's writes as `~/.codewhale/mcp.json`; the
