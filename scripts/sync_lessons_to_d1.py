@@ -117,6 +117,14 @@ TRANSIENT_IMPORT_MARKERS = (
 #: job's `timeout-minutes: 45`.
 IMPORT_TIMEOUT_SECONDS = 240
 
+#: Stage 0 guard (2026-12-27, decision `docs/maintainer/decision-2026-12-27-d1-sole-source.md`):
+#: when `lessons/` disappears (repo stops distributing lessons, D1 becomes the sole source), a
+#: `--prune` run with an empty repo set would emit `DELETE FROM lessons WHERE id NOT IN ()` —
+#: valid SQLite that wipes the whole table. This guard refuses any prune that would delete more than
+#: this share of D1, and any prune at all when the D1 baseline cannot be read. An explicit
+#: `--force-prune` is the only override.
+MAX_PRUNE_RATIO = 0.10
+
 
 def parse_frontmatter(text: str) -> dict:
     """Parse lesson frontmatter: JSON first, then YAML fallback.
@@ -375,12 +383,21 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true", help="parse + print summary, no execute")
     ap.add_argument("--execute", action="store_true", help="run wrangler d1 execute --remote")
     ap.add_argument("--prune", action="store_true", help="delete D1 rows whose id no longer exists in the repo")
+    ap.add_argument("--force-prune", action="store_true",
+                    help="explicitly override the prune safety guard (requires human intent)")
     ap.add_argument("--reconcile", action="store_true", help="compare repo checksums vs D1")
     ap.add_argument("--output", help="write SQL to this file instead of stdout")
     args = ap.parse_args()
 
+    if not LESSONS_DIR.is_dir():
+        print(f"Refusing to sync: lessons directory is missing: {LESSONS_DIR}", file=sys.stderr)
+        return 3
     lessons = collect_lessons()
     print(f"Parsed {len(lessons)} lessons from {LESSONS_DIR}", file=sys.stderr)
+    if not lessons:
+        print(f"Refusing to sync: parsed 0 lessons from {LESSONS_DIR} "
+              "(missing corpus, partial checkout, or parse failure)", file=sys.stderr)
+        return 3
     repo_ids = {l["id"] for l in lessons}
 
     if args.reconcile:
@@ -403,6 +420,22 @@ def main() -> int:
     sql = upsert_sql(lessons)
 
     if args.prune:
+        if not args.force_prune:
+            d1 = _fetch_d1_checksums(args.db)
+            if d1 is None:
+                print("Refusing --prune: cannot read the D1 baseline to verify the prune ratio "
+                      "(pass --force-prune only if this is an explicit, human-approved delete)",
+                      file=sys.stderr)
+                return 4
+            d1_ids = set(d1)
+            stale = d1_ids - repo_ids
+            ratio = (len(stale) / len(d1_ids)) if d1_ids else 0.0
+            if ratio > MAX_PRUNE_RATIO:
+                print(f"Refusing --prune: would delete {len(stale)}/{len(d1_ids)} D1 rows "
+                      f"({ratio:.1%}), above the {MAX_PRUNE_RATIO:.0%} safety guard "
+                      "(pass --force-prune only if this is an explicit, human-approved delete)",
+                      file=sys.stderr)
+                return 4
         # Emit deletes for ids present in D1 but absent from the repo, then the upserts.
         prune_sql = ("DELETE FROM lessons WHERE id NOT IN ("
                      + ",".join(f"'{i}'" for i in sorted(repo_ids)) + ");\n")

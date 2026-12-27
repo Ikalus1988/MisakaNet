@@ -65,14 +65,18 @@ def test_neither_note_reaches_the_sql():
 
 
 def test_the_prune_shape_ci_runs_also_ends_with_a_statement():
-    """CI runs `--execute --prune`, which prepends a DELETE — so the assertion runs that same path.
+    """A forced prune (`--sql --prune --force-prune`) prepends a DELETE — the assertion runs that path.
+
+    CI stopped passing `--prune` automatically on 2026-12-27 (Stage 0 guard); prune is now a manual,
+    explicitly forced operation, so this keeps asserting the SQL shape that manual path emits.
 
     The first version rebuilt the prune prefix in the test with the same expression `main()` uses, so it
     asserted against a string it had assembled itself: appending a trailing comment to the real
     `sql = prune_sql + sql` left the suite green (an independent review measured 21 passed, 0 red). A
     subprocess of the real CLI cannot drift from what CI hands wrangler.
     """
-    proc = subprocess.run([sys.executable, "scripts/sync_lessons_to_d1.py", "--sql", "--prune"],
+    proc = subprocess.run([sys.executable, "scripts/sync_lessons_to_d1.py", "--sql", "--prune",
+                           "--force-prune"],
                           cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert proc.returncode == 0, proc.stderr[-400:]
     lines = [line for line in proc.stdout.splitlines() if line.strip()]
@@ -203,7 +207,7 @@ def test_a_hung_import_fails_cleanly_without_retrying(monkeypatch):
     assert len(calls) == 1, f"a timed-out import was retried {len(calls)} times"
 
 
-@pytest.mark.parametrize("extra", [["--execute"], ["--execute", "--prune"]])
+@pytest.mark.parametrize("extra", [["--execute"], ["--execute", "--prune", "--force-prune"]])
 def test_the_file_handed_to_wrangler_is_the_clean_sql(monkeypatch, extra):
     """Assert the artifact CI actually uses, not the one `--sql` prints.
 
@@ -241,6 +245,68 @@ def test_the_file_handed_to_wrangler_is_the_clean_sql(monkeypatch, extra):
         "the trailing note is in the executed file")
     if "--prune" in extra:
         assert lines[0].startswith("DELETE FROM lessons")
+
+
+def _install_fake_corpus(monkeypatch, tmp_path, ids):
+    """Replace the real corpus with a tiny fast one so guard tests need not parse 1,374 files."""
+    corpus = tmp_path / "lessons"
+    corpus.mkdir()
+    monkeypatch.setattr(sync, "LESSONS_DIR", corpus)
+    monkeypatch.setattr(sync, "collect_lessons",
+                        lambda: [{"id": i, "title": i, "checksum": f"c-{i}"} for i in ids])
+
+
+def test_sync_refuses_when_the_lessons_dir_is_missing(monkeypatch, tmp_path, capsys):
+    """Removing lessons/ must stop the sync instead of parsing zero lessons and pruning D1 bare."""
+    monkeypatch.setattr(sync, "LESSONS_DIR", tmp_path / "missing")
+    monkeypatch.setattr(sys, "argv", ["sync_lessons_to_d1.py", "--sql"])
+    assert sync.main() == 3
+    assert capsys.readouterr().out == "", "a missing corpus must not emit any SQL"
+
+
+def test_sync_refuses_an_empty_corpus(monkeypatch, tmp_path, capsys):
+    """An empty directory (missing submodules, partial checkout) is not a valid sync."""
+    _install_fake_corpus(monkeypatch, tmp_path, [])
+    monkeypatch.setattr(sys, "argv", ["sync_lessons_to_d1.py", "--sql"])
+    assert sync.main() == 3
+    assert capsys.readouterr().out == "", "an empty corpus must not emit any SQL"
+
+
+def test_prune_refuses_when_the_d1_baseline_is_unreadable(monkeypatch, tmp_path):
+    """Prune is fail-closed: no baseline means no delete (and no wrangler call)."""
+    _install_fake_corpus(monkeypatch, tmp_path, ["a"])
+    monkeypatch.setattr(sync, "_fetch_d1_checksums", lambda db: None)
+    calls = _fake_wrangler(monkeypatch, [(0, "")])
+    monkeypatch.setattr(sys, "argv",
+                        ["sync_lessons_to_d1.py", "--db", "db", "--execute", "--prune"])
+    assert sync.main() == 4
+    assert calls == [], "refused prune must not reach wrangler"
+
+
+def test_prune_refuses_a_wipe_sized_delete(monkeypatch, tmp_path):
+    """A prune that would delete more than MAX_PRUNE_RATIO of D1 is refused."""
+    _install_fake_corpus(monkeypatch, tmp_path, ["a"])
+    baseline = {**{f"old-{i}": "x" for i in range(10)}, "a": "x"}
+    monkeypatch.setattr(sync, "_fetch_d1_checksums", lambda db: baseline)
+    calls = _fake_wrangler(monkeypatch, [(0, "")])
+    monkeypatch.setattr(sys, "argv",
+                        ["sync_lessons_to_d1.py", "--db", "db", "--execute", "--prune"])
+    assert sync.main() == 4
+    assert calls == [], "a wipe-sized prune must not reach wrangler"
+
+
+def test_prune_allows_a_small_verified_delete(monkeypatch, tmp_path):
+    """A verified small prune (1/21 ≈ 4.8% <= 10%) still runs."""
+    ids = [f"lesson-{i}" for i in range(20)]
+    _install_fake_corpus(monkeypatch, tmp_path, ids)
+    baseline = {i: "x" for i in ids}
+    baseline["stale"] = "x"
+    monkeypatch.setattr(sync, "_fetch_d1_checksums", lambda db: baseline)
+    calls = _fake_wrangler(monkeypatch, [(0, "")])
+    monkeypatch.setattr(sys, "argv",
+                        ["sync_lessons_to_d1.py", "--db", "db", "--execute", "--prune"])
+    assert sync.main() == 0
+    assert len(calls) == 1
 
 
 def test_the_output_argument_also_writes_the_clean_sql(monkeypatch, tmp_path):

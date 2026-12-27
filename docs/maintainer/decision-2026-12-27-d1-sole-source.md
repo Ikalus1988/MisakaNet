@@ -1,0 +1,63 @@
+# 决策：D1 成为课程唯一源，仓库停止分发；仅保留 Streamable HTTP MCP（2026-12-27）
+
+状态：**已由 owner 拍板**（2026-12-27）。本记录是后续阶段拆分的依据。
+
+## 背景
+
+- 仓库 `lessons/` 有 1417 篇 Markdown（8.5 MB）；D1 `lessons` 表已承载线上检索/读取，但
+  `scripts/sync_lessons_to_d1.py` 仍写明“Git repo stays the authoritative source; D1 is the
+  serving layer”。
+- 语料同时存在于 5 个公开面：公开 git 仓、站点 `docs/lessons` 页、数据集 R2/BigQuery、
+  `/api/lessons`、匿名 MCP 读取。
+- `stdio` MCP 仍是 PyPI wheel / Docker / `.codex-plugin` 的交付入口；HTTP 已由
+  `misakanet-setup` 与 DSH 插件使用。
+
+## owner 决策
+
+1. **“仓库不公开、只存 D1”= 仅仓库不分发课程**：站点 `docs/lessons` 页、数据集（R2/BigQuery）、
+   `/api/lessons`、匿名 MCP 读取**照旧公开**。
+   - 派生产物口径选 **A**：`main` 与 `dist` 都不再跟踪课程内容——`data/lessons.json`、
+     `docs/data/lessons*.json`、`docs/lessons/*.html`、`docs/topics/`、feed 等含课程内容的派生产物
+     只在 CI 从 D1 生成到构建产物/站点，不入 git。
+   - git 历史、旧 tag、fork、旧发行包不追删（不重写历史），本次只算“停止后续分发”。
+2. **长期备份 = 每日 D1→R2 私有快照**（取代 git `lessons/**` 作为长期备份）；需带版本/校验和/
+   保留策略/失败告警，并做一次真实恢复演练。
+3. **社区贡献 = 只走 intake / `misakanet_write_lesson` → GitHub issue 人审 → D1 发布**；
+   取消 `lessons/` PR 流程。审核需绑定候选稿 revision/内容摘要，并移植现有门禁（质量、去重、
+   脱敏、注入扫描、来源/许可、回执）。
+4. **stdio MCP = 先打迁移提示（stderr）保留 1 个 minor，下一个 major 删除**；只支持
+   Streamable HTTP MCP。
+5. **D1 成为唯一可编辑的权威课程源**；站点/数据集/备份是明确允许的派生副本。
+
+## 关键风险（评审结论，按优先级）
+
+- **P0 清库**：`sync-d1.yml` 每日 cron 原跑 `--execute --prune`；`lessons/` 缺失/为空时
+  `sync_lessons_to_d1.py` 生成的 prune SQL 是 `DELETE FROM lessons WHERE id NOT IN ()`——
+  本地 SQLite 实测合法且**删光全表**。阶段 0 先加护栏并停自动 prune（本次已做）。
+- **D1 未必无损**：`sync_lessons_to_d1.py` 的 `content_md` 截断 30000 字符、章节截断 2000 字符、
+  frontmatter 重新序列化、canonical 去重（排除镜像/翻译）。1417 文件 ≠ 1417 条完整可恢复记录；
+  删前必须做 Git→D1 无损差异清单并补录。
+- **降级源与全文链接**：`workers/register-proxy-sw.js` 的 `SNAPSHOT_URLS`（GitHub raw 的
+  `data/lessons.json` / `docs/data/lessons-lite.json`）、`lib/handlers.js` 的 `PUBLIC_DATA_BASE`、
+  `full_content_url`（指向 raw `lessons/` 路径）必须在删除前切到 R2/站点。
+- **备份≠恢复**：现有 `d1-backup.yml` 是每周 artifact、90 天，且注释写明更久靠 git；需私有 R2 桶、
+  不可覆盖日期版本、校验和、告警、恢复演练、审计 revision。
+- **贡献链与门禁**：取消 PR 后需补 D1 写入/审核 API 与审计列；停掉仍回写 `lessons/` 的自动化
+  （`auto-draft.yml`、`intake-batch-convert.yml`、`update-lessons.yml` 等）。
+- **派生发布链**：`build_lesson_pages.py`、`build_dataset_bundle.py`、`publish_bigquery.py`、
+  `build-feed.yml`、`publish-dist.yml` 需改成从 D1 一致性导出生成；失败保留上一成功版本。
+- **测试**：真实语料测试拆为合成 fixture 单测 + 线上语料集成检查，fixture 显式断言非空。
+
+## 分阶段执行与验收
+
+- **阶段 0（立即）**：`sync_lessons_to_d1.py` 缺目录/空语料拒绝；`--prune` 无 D1 基线或删除比例
+  >10% 拒绝，仅 `--force-prune` 显式覆盖；`sync-d1.yml` 停止自动 `--prune`。
+  验收：缺目录、空目录、基线不可读、异常删除比例均不产生写入；正常同步仍可用。
+- **阶段 1**：Git→D1 无损差异清单并补齐；每日 D1→R2 私有快照 + 恢复演练。
+- **阶段 2**：D1 写入/审核 API + 审计 revision；隔离演练；切换时短暂冻结发布（intake 照常收件）。
+- **阶段 3**：读取与派生发布全部改源 D1（站点页/dataset/BigQuery/降级索引/`full_content_url`）；
+  `dist` 改临时构建直接部署；slug 映射与 301。
+- **阶段 4**：CI/工具/文档（fixture 拆分、lesson-gate 服务端化、CONTRIBUTING/AGENTS.md）。
+- **阶段 5（最后）**：删除 Git 语料与含内容派生产物，停回写任务，加防回流 CI 门禁；跨 ≥1 个完整
+  每日周期验证。
+- **独立并行轨**：stdio deprecation（stderr 提示 → 下个 major 删除，与 `server.json` 声明同版本）。

@@ -105,9 +105,11 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: 6b92325b505f2b76aec49e9fe4195d31
         run: |
-          # --prune deletes D1 rows whose lesson no longer exists in the repo
-          # (upsert-only sync left stale rows like the merged WSL lesson).
-          python3 scripts/sync_lessons_to_d1.py --db misakanet-db --execute --prune
+          # Automatic prune is OFF since 2026-12-27: `--prune` emits
+          # `DELETE FROM lessons WHERE id NOT IN ()` when `lessons/` is missing/empty (valid SQLite
+          # that wipes the whole table). The script now guards missing/empty/oversized prunes;
+          # a prune is a deliberate manual run with --force-prune, not a daily cron side effect.
+          python3 scripts/sync_lessons_to_d1.py --db misakanet-db --execute
 
       - name: Verify D1 row count
         env:
