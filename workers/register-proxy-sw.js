@@ -4400,8 +4400,8 @@ function readBurstPeriod(now = new Date()) {
   return `burst-${now.toISOString().slice(0, 16).replace(':', '-')}`;
 }
 
-async function consumeQuota(env, { scope, bucket, period, limit, message, hint }) {
-  const count = await bumpCounter(env, scope, bucket, period, 1);
+async function consumeQuota(env, { scope, bucket, period, limit, message, hint, amount = 1 }) {
+  const count = await bumpCounter(env, scope, bucket, period, amount);
   if (count !== null && count > limit) {
     // `trust_notice` belongs on *every* read response, and a refusal is a read response: the docs
     // promise it ("每次读取都有", AGENTS.md §3.5) while the three refusal sites omitted it
@@ -4411,6 +4411,163 @@ async function consumeQuota(env, { scope, bucket, period, limit, message, hint }
     return refusal;
   }
   return null;
+}
+
+// ── Bounded request-body reads ────────────────────────────────────────────────
+// Content-Length is a hint a caller can omit (chunked / streamed bodies). The intake route
+// advertised "max 8KB" while only checking that header, so an unlabelled 20KB body went through.
+// Read the stream with a hard byte ceiling and refuse as soon as it crosses — measured in bytes,
+// not UTF-16 code units, so a CJK payload cannot smuggle 3x the budget past an 8KB promise.
+async function readBodyTextLimited(request, maxBytes) {
+  const declared = Number.parseInt(request.headers.get("content-length") || "0", 10);
+  if (Number.isFinite(declared) && declared > maxBytes) return { tooLarge: true };
+
+  let bytes;
+  if (request.body && typeof request.body.getReader === "function") {
+    const reader = request.body.getReader();
+    const chunks = [];
+    let total = 0;
+    let tooLarge = false;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = value instanceof Uint8Array ? value : new Uint8Array(value || []);
+        total += chunk.byteLength;
+        if (total > maxBytes) {
+          tooLarge = true;
+          try { await reader.cancel(); } catch {}
+          break;
+        }
+        chunks.push(chunk);
+      }
+    } catch {
+      try { await reader.cancel(); } catch {}
+      return { unreadable: true };
+    } finally {
+      try { reader.releaseLock(); } catch {}
+    }
+    if (tooLarge) return { tooLarge: true };
+    bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+  } else {
+    let buffer;
+    try { buffer = await request.arrayBuffer(); } catch { return { unreadable: true }; }
+    if (buffer.byteLength > maxBytes) return { tooLarge: true };
+    bytes = new Uint8Array(buffer);
+  }
+  return { text: new TextDecoder("utf-8").decode(bytes) };
+}
+
+const MAX_INTAKE_BODY_BYTES = 8192;
+const INTAKE_CONTEXT_MAX_BYTES = 1000;
+const MAX_FEEDBACK_BODY_BYTES = 16384;
+const MAX_FEEDBACK_BATCH = 20;
+
+/** Redact every string (and object key) in a parsed JSON value before any size clipping. */
+function redactContextTree(value, depth = 0) {
+  if (depth > 12) return null;
+  if (typeof value === "string") return redactSecrets(value);
+  if (Array.isArray(value)) return value.map((item) => redactContextTree(item, depth + 1));
+  if (value && typeof value === "object") {
+    const out = {};
+    for (const [key, item] of Object.entries(value)) {
+      const safeKey = redactSecrets(key).slice(0, 100);
+      out[safeKey] = redactContextTree(item, depth + 1);
+    }
+    return out;
+  }
+  return value;
+}
+
+/** Clip a string to at most maxBytes UTF-8 bytes without leaving a dangling surrogate. */
+function clipContextString(text, maxBytes) {
+  if (maxBytes <= 0) return "";
+  if (utf8Bytes(text) <= maxBytes) return text;
+  let end = Math.min(text.length, maxBytes);
+  while (end > 0) {
+    const size = utf8Bytes(text.slice(0, end));
+    if (size <= maxBytes) break;
+    end = Math.max(0, Math.min(end - 1, Math.floor((end * maxBytes) / size)));
+  }
+  if (end > 0 && /[\uD800-\uDBFF]/.test(text.slice(end - 1, end))) end -= 1;
+  return text.slice(0, end);
+}
+
+/** Trim a redacted JSON value in-place (structurally) until its serialized form fits maxBytes. */
+function fitContextValue(value, maxBytes) {
+  if (utf8Bytes(JSON.stringify(value)) <= maxBytes) return value;
+  if (typeof value === "string") return clipContextString(value, Math.max(0, maxBytes - 2));
+  if (Array.isArray(value)) {
+    const out = [];
+    let used = 2; // []
+    for (const item of value) {
+      const comma = out.length ? 1 : 0;
+      const itemSize = utf8Bytes(JSON.stringify(item));
+      if (used + comma + itemSize <= maxBytes) {
+        out.push(item);
+        used += comma + itemSize;
+        continue;
+      }
+      if (out.length === 0) {
+        const trimmed = fitContextValue(item, Math.max(0, maxBytes - 2));
+        if (trimmed !== null && utf8Bytes(JSON.stringify(trimmed)) <= maxBytes - 2) out.push(trimmed);
+      }
+      break;
+    }
+    return out;
+  }
+  if (value && typeof value === "object") {
+    const out = {};
+    let used = 2; // {}
+    const entries = Object.entries(value);
+    for (let i = 0; i < entries.length; i += 1) {
+      const [key, item] = entries[i];
+      const keySize = utf8Bytes(JSON.stringify(key)) + 1; // "key":
+      const comma = Object.keys(out).length ? 1 : 0;
+      if (used + comma + keySize + 2 > maxBytes) break;
+      const itemSize = utf8Bytes(JSON.stringify(item));
+      if (used + comma + keySize + itemSize <= maxBytes) {
+        out[key] = item;
+        used += comma + keySize + itemSize;
+        continue;
+      }
+      const room = maxBytes - used - comma - keySize;
+      if (room >= 2) {
+        // Fair-share the remaining budget across the fields still to come, so one huge field
+        // cannot consume the whole object and silently drop a later field (e.g. a redacted secret).
+        const fairRoom = Math.max(2, Math.min(room, Math.floor(room / (entries.length - i))));
+        const trimmed = fitContextValue(item, fairRoom);
+        if (trimmed !== null && utf8Bytes(JSON.stringify(trimmed)) <= room) {
+          out[key] = trimmed;
+          used += comma + keySize + utf8Bytes(JSON.stringify(trimmed));
+          continue;
+        }
+      }
+      // No room for this field with the current remaining budget; skip it and keep later small keys.
+    }
+    return out;
+  }
+  return null;
+}
+
+/**
+ * `/api/intake` context used to be `JSON.parse(redactSecrets(JSON.stringify(ctx)).slice(0,1000))`.
+ * Slicing the *serialized* JSON cuts strings and object tokens in half; a 1200-character trace
+ * therefore threw SyntaxError inside `worker.fetch` and surfaced as a platform 500. Redact first,
+ * then trim the structure (not the JSON text) so the persisted record is always valid JSON <=1KB.
+ */
+function sanitizeIntakeContext(context) {
+  if (!context) return {};
+  try {
+    return fitContextValue(redactContextTree(context), INTAKE_CONTEXT_MAX_BYTES);
+  } catch {
+    return {};
+  }
 }
 
 // ── Intake attention gate ───────────────────────────────────────────────────
@@ -5552,7 +5709,20 @@ function namesRepoSurface(...parts) {
 async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, identityVerified = false, request = null) {
   const callerBucket = analyticsCallerBucket(request);
   if (toolName === "misakanet_register") {
-    const agentType = args.agent_type || "unknown";
+    // Same cleanup as HTTP /api/register: caller-supplied agent_type must be a bounded, plain
+    // identifier. Non-string values used to be stored and echoed raw, and a 200-char string or
+    // newline/control characters went straight into node:/mcp_token:/client: records.
+    const rawAgentType = args.agent_type;
+    if (rawAgentType !== undefined && rawAgentType !== null && typeof rawAgentType !== "string") {
+      return {
+        error: "agent_type must be a string",
+        code: "invalid_agent_type",
+        hint: "Pass a short identifier such as claude-code, codex or dsh; omit it to record \"unknown\".",
+      };
+    }
+    const agentType = (typeof rawAgentType === "string" && rawAgentType.trim())
+      ? (sanitizeIdentifier(rawAgentType, MAX_AGENT_TYPE) || "unknown")
+      : "unknown";
     if (!hasDurableStore(env)) return { error: "no storage configured" };
 
     // ── Client-stable identity (2026-09-13) ──────────────────────────────
@@ -7575,7 +7745,24 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
   }
 
   if (toolName === "misakanet_preflight") {
+    // Same anonymous read post (#2939) as search/get_lesson/me_events/me_inbox: the tool schema
+    // has always promised "anonymous calls are rate-limited; misakanet_register lifts the limit",
+    // while this branch had no quota and called loadLessons(env) on every request. Paid before
+    // the corpus read so a refused caller costs no D1/KV rows; a verified token skips it.
+    if (!identityVerified) {
+      const ip = clientIp || "unknown";
+      const refusal = await consumeQuota(env, {
+        scope: "rate_read", bucket: ip, period: readBurstPeriod(), limit: READ_BURST_LIMIT,
+        message: READ_BURST_MESSAGE,
+        hint: `retry after up to ${READ_BURST_WINDOW_SECONDS}s; no registration needed`,
+      });
+      if (refusal) return refusal;
+    }
     const { intent, context } = args;
+    if (typeof intent !== "string") return { error: "Invalid params: intent must be a string", code: "invalid_params" };
+    if (context !== undefined && context !== null && typeof context !== "string") {
+      return { error: "Invalid params: context must be a string", code: "invalid_params" };
+    }
     if (!intent) return { error: "intent is required" };
 
     // Load lessons and check for matching triggers
@@ -7889,7 +8076,12 @@ async function handleMcpRequest(request, env, useSse = false, ctx) {
   let identityVerified = false;
   if (isIntakeCall || isPublicMethod) {
     authed = true;
-  } else if (expectedToken && token && timingSafeEqual(token, expectedToken)) {
+  }
+  // Open tools (search/get_lesson/preflight/...) bypass the 401 gate, but a caller that *does*
+  // present a valid token must still be upgraded to identityVerified so the token actually lifts
+  // the anonymous read burst limit — otherwise the promise in the schema/register reply was
+  // false for exactly the tools that make it, and a registered caller stayed rate-limited.
+  if (expectedToken && token && timingSafeEqual(token, expectedToken)) {
     authed = true;
     identityVerified = true;
   } else if (token && token.startsWith("mcp_")) {
@@ -8135,6 +8327,24 @@ async function handleMcpRequest(request, env, useSse = false, ctx) {
           jsonrpc: "2.0", id: reqId,
           error: addDebugContext(env, err, { step: "tool_call", reason: "not_found", requested: toolName }),
         });
+      }
+      // Parameter-type guard before dispatch. `misakanet_preflight` used to call
+      // `intent.toLowerCase()` / `(context || "").toLowerCase()` directly, so a JSON number or
+      // object threw a TypeError that the SSE wrapper re-framed as `-32603 internal error` with
+      // `id: null` — losing both the JSON-RPC id and the distinction between caller error and
+      // server fault. Answer -32602 here, keeping the request id on both JSON and SSE paths.
+      if (toolName === "misakanet_preflight") {
+        const invalid = [];
+        if (args.intent !== undefined && typeof args.intent !== "string") invalid.push("intent");
+        if (args.context !== undefined && args.context !== null && typeof args.context !== "string") {
+          invalid.push("context");
+        }
+        if (invalid.length) {
+          return respond({
+            jsonrpc: "2.0", id: reqId,
+            error: { code: -32602, message: `Invalid params: ${invalid.join(", ")} must be a string` },
+          });
+        }
       }
       const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
       // `token` (raw) because the register-renewal lineage check and the identity aura need to
@@ -14323,6 +14533,11 @@ export default {
       if (!hasDurableStore(env)) return jsonResponse({ error: "no storage configured" }, 503);
       let voteBody;
       try { voteBody = await request.json(); } catch { return jsonResponse({ error: "Invalid JSON" }, 400); }
+      // JSON `null` parses successfully and then `voteBody.lesson_id` threw an uncaught TypeError
+      // (the route rejected instead of answering 400). Arrays/strings are not a vote either.
+      if (!voteBody || typeof voteBody !== "object" || Array.isArray(voteBody)) {
+        return jsonResponse({ error: "Invalid body" }, 400);
+      }
       const lessonId = sanitizeIdentifier(voteBody.lesson_id, 100);
       if (!lessonId) return jsonResponse({ error: "Missing lesson_id" }, 400);
 
@@ -14360,6 +14575,29 @@ export default {
     if (request.method === "POST" && url.pathname === "/api/feedback") {
       if (!hasDurableStore(env)) return jsonResponse({ error: "no storage configured" }, 503);
 
+      // The batch array was a quota bypass: one request paid 1 unit of "10/min per IP" and then
+      // wrote one feedback:<uuid> key per element (15 entries -> 15 keys for one quota unit), with
+      // no ceiling on the array or the body. Bound all three before spending any quota:
+      // 16KB body, at most 20 entries, each entry a plain object; then charge the quota by the
+      // number of valid entries so one request can never write more keys than the limit allows.
+      const fbRead = await readBodyTextLimited(request, MAX_FEEDBACK_BODY_BYTES);
+      if (fbRead.tooLarge) return jsonResponse({ error: "Request too large (max 16KB)" }, 413);
+      if (fbRead.unreadable) return jsonResponse({ error: "Unreadable body" }, 400);
+      let fbBody;
+      try { fbBody = JSON.parse(fbRead.text); } catch { return jsonResponse({ error: "Invalid JSON" }, 400); }
+      const entries = Array.isArray(fbBody)
+        ? fbBody
+        : (fbBody && typeof fbBody === "object" ? [fbBody] : null);
+      if (!entries) return jsonResponse({ error: "Invalid body" }, 400);
+      if (entries.length > MAX_FEEDBACK_BATCH) {
+        return jsonResponse({ error: `Too many feedback entries (max ${MAX_FEEDBACK_BATCH})` }, 400);
+      }
+      if (entries.some((entry) => !entry || typeof entry !== "object" || Array.isArray(entry))) {
+        return jsonResponse({ error: "Invalid feedback entry" }, 400);
+      }
+      // Drop malformed entries before charging quota, so invalid rows cannot spend the budget.
+      const validEntries = entries.filter(({ query, lesson_id, feedback }) =>
+        Boolean(query && lesson_id && feedback) && ["irrelevant", "too_basic", "helpful"].includes(feedback));
 
       // IP rate limit: 10 feedbacks per IP per minute.
       //
@@ -14372,18 +14610,14 @@ export default {
       const fbRefusal = await consumeQuota(env, {
         scope: "rate_feedback", bucket: fbIp, period: rateWindowMinute(), limit: 10,
         message: "Rate limited. Try again later.",
+        amount: Math.max(1, validEntries.length),
       });
       if (fbRefusal) return jsonResponse({ error: fbRefusal.error }, 429);
 
-      let fbBody;
-      try { fbBody = await request.json(); } catch { return jsonResponse({ error: "Invalid JSON" }, 400); }
-      const entries = Array.isArray(fbBody) ? fbBody : [fbBody];
       const accepted = [];
 
-      for (const entry of entries) {
-        const { query, lesson_id, feedback, ts } = entry || {};
-        if (!query || !lesson_id || !feedback) continue;
-        if (!["irrelevant", "too_basic", "helpful"].includes(feedback)) continue;
+      for (const entry of validEntries) {
+        const { query, lesson_id, feedback, ts } = entry;
 
         const feedbackId = crypto.randomUUID();
         const record = {
@@ -14553,9 +14787,11 @@ export default {
     if (request.method === "POST" && url.pathname === "/api/intake") {
       if (!hasDurableStore(env)) return jsonResponse({ error: "no storage configured" }, 503);
 
-      // Max body 8KB
-      const contentLength = parseInt(request.headers.get("content-length") || "0");
-      if (contentLength > 8192) return jsonResponse({ error: "Request too large (max 8KB)" }, 413);
+      // Max body 8KB — enforced on the bytes actually read, not on Content-Length alone. A chunked
+      // / streamed request omits that header and used to bypass the advertised limit entirely.
+      const intakeRead = await readBodyTextLimited(request, MAX_INTAKE_BODY_BYTES);
+      if (intakeRead.tooLarge) return jsonResponse({ error: "Request too large (max 8KB)" }, 413);
+      if (intakeRead.unreadable) return jsonResponse({ error: "Unreadable body" }, 400);
 
       // IP rate limit: 10 per hour — same atomic counter as /api/feedback (#2075)
       const intakeIp = request.headers.get("CF-Connecting-IP") || "unknown";
@@ -14566,7 +14802,7 @@ export default {
       if (intakeRefusal) return jsonResponse({ error: intakeRefusal.error }, 429);
 
       let intakeBody;
-      try { intakeBody = await request.json(); } catch { return jsonResponse({ error: "Invalid JSON" }, 400); }
+      try { intakeBody = JSON.parse(intakeRead.text); } catch { return jsonResponse({ error: "Invalid JSON" }, 400); }
 
       // Field whitelist + validation
       const VALID_TYPES = ["diagnostic", "lesson_candidate", "friction", "bug", "node_join"];
@@ -14586,7 +14822,9 @@ export default {
         type,
         source,
         message: redactSecrets(message),
-        context: context ? JSON.parse(redactSecrets(JSON.stringify(context)).slice(0, 1000)) : {},
+        // Redact first, then trim inside the structure (see sanitizeIntakeContext): slicing the
+        // serialized JSON text produced `SyntaxError: Unterminated string` for any >1KB context.
+        context: sanitizeIntakeContext(context),
         lesson_id: lesson_id ? String(lesson_id).slice(0, 200) : null,
         contact: contact ? String(contact).slice(0, 200) : null,
         consent: VALID_CONSENT.includes(consent) ? consent : "private_only",
@@ -15181,7 +15419,10 @@ async function getCode() {
     }
 
     // 校验必填字段 + 输入清洗
-    if (!body.agent_type) {
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return jsonResponse({ error: "Invalid body" }, 400);
+    }
+    if (typeof body.agent_type !== "string" || !body.agent_type) {
       return jsonResponse({ error: "Missing agent_type" }, 400);
     }
     const agentType = sanitizeIdentifier(body.agent_type, MAX_AGENT_TYPE);

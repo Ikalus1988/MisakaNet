@@ -39,7 +39,9 @@ function timingSafeEqual(a, b) {
 }
 
 function sanitizeIdentifier(val, maxLen = 50) {
-  if (!val) return "";
+  // Only strings are identifiers. Callers pass caller-supplied JSON fields directly; letting a
+  // number through here reached `.replace` and threw a TypeError instead of answering 400.
+  if (typeof val !== "string" || !val) return "";
   if (val.length > maxLen) val = val.slice(0, maxLen);
   return val.replace(/[^\w一-龥\-]/g, "");
 }
