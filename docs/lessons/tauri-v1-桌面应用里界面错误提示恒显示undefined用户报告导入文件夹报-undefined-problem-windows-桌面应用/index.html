@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tauri v1 桌面应用里，界面错误提示恒显示「undefined」，用户报告「导入文件夹报 undefined」。 Problem Windows 桌面应用 — MisakaNet</title>
+<meta name="description" content="Tauri v1 桌面应用里，界面错误提示恒显示「undefined」，用户报告「导入文件夹报 undefined」。">
+<link rel="canonical" href="https://misakanet.org/lessons/tauri-v1-桌面应用里界面错误提示恒显示undefined用户报告导入文件夹报-undefined-problem-windows-桌面应用/">
+<meta property="og:title" content="Tauri v1 桌面应用里，界面错误提示恒显示「undefined」，用户报告「导入文件夹报 undefined」。 Problem Windows 桌面应用">
+<meta property="og:description" content="Tauri v1 桌面应用里，界面错误提示恒显示「undefined」，用户报告「导入文件夹报 undefined」。">
+<meta property="og:url" content="https://misakanet.org/lessons/tauri-v1-桌面应用里界面错误提示恒显示undefined用户报告导入文件夹报-undefined-problem-windows-桌面应用/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MisakaNet">
+<meta property="og:image" content="https://misakanet.org/assets/og-card.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<!-- design-tokens:start -->
+<style id="misaka-design-tokens">
+/*
+ * The design system's tokens — ONE source for every hand-written page (#3541, batch V).
+ *
+ * Why this file exists: the site currently holds two products. The homepage has an identity
+ * (Orbitron, a cyan glow, a grid), and the other hand-written pages are GitHub's default dark
+ * theme — copied in from somewhere else. Fourteen pages, fourteen sets of hardcoded colours,
+ * radii, shadows and font stacks. Nothing is *wrong* with them; they are simply not one site,
+ * and every future change has to be made fourteen times.
+ *
+ * This block changes nothing on its own: no page references these names yet. That is deliberate
+ * — batch W is the batch that replaces hardcoded values with these names, and a batch that
+ * changed the rendering as well as the vocabulary would make a visual regression impossible to
+ * attribute. So this file is the vocabulary, and the gate below keeps it the only copy of it.
+ *
+ * Every value below is measured, not chosen for taste: the text colours were picked for their
+ * WCAG contrast ratio against --bg-0 (15.95:1, 7.67:1, 4.14:1), and the two accent colours
+ * for theirs (12.79:1 and 5.21:1). If a value changes here, the ratios change with it, so the
+ * numbers in the comments are part of the contract.
+ *
+ * Maintained by scripts/sync_design_tokens.py — `--check` fails when a page drifts from this
+ * file, the same way the shared nav row is kept honest.
+ */
+:root {
+  /* ── 底与面：3 档（收编 GitHub 习惯色，不再各页自定义）── */
+  --bg-0: #070b15;   /* 页面底 */
+  --bg-1: #0d1424;   /* 卡片 / 面 */
+  --bg-2: #161b22;   /* 浮层 / 代码块 */
+
+  /* ── 文字：3 档（对比度已实测）── */
+  --fg-1: #e2e8f0;   /* 15.95:1 on --bg-0 */
+  --fg-2: #94a3b8;   /*  7.67:1 on --bg-0 */
+  --fg-3: #64748b;   /*  仅限 ≥16px 或非文本装饰（4.14:1，正文禁用）*/
+
+  /* ── 品牌与语义 ── */
+  --accent:   #00e5ff;  /* 12.79:1 — 品牌 / 链接（首页既有 --cyan）*/
+  --accent-2: #ff0080;  /*  5.21:1 — 次级强调，限量使用 */
+  --ok:       #22c55e;  /*  8.63:1 */
+  --warn:     #f0c040;
+  --danger:   #ef4444;  /*  5.23:1 */
+  --line:        rgba(148,163,184,.14);
+  --line-strong: rgba(0,229,255,.28);
+
+  /* ── 字体：4 族（不换字体家族，只把 5 套声明收敛成 token）── */
+  /* `--font-ui` 是**系统栈**，不是 Inter：十三个手写页面今天用的是
+     `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`，而 Inter 只在首页被
+     加载。#3541 的风险第 1 条写着"若 onload 不触发会静默回退……只有像素对比能抓到"，所以
+     **本单不换字体家族**：把 `--font-ui` 写成 Inter 开头，等于让这十三个页面在没加载 Inter
+     的情况下用 CJK 字体渲染拉丁字母——那是一次静默的排版退化。
+     首页的 Inter 因此单列为 `--font-brand`：两个族都是"不动"的，只是各归其位。── */
+  --font-ui:      -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  --font-brand:   'Inter','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;
+  --font-display: 'Orbitron', var(--font-brand);      /* 仅品牌层 */
+  /* `--font-cn` (Ma Shan Zheng, calligraphy) was removed on 2026-12-10: it dressed 御坂网络 while the
+     wordmark above it was a geometric grotesque and the tagline below was monospace — three type
+     personalities in three lines. The brand's Chinese name now uses `--font-brand`, so the same word
+     looks the same in the hero and in the drawer. */
+  --font-mono:    'JetBrains Mono',ui-monospace,monospace;
+
+  /* ── 字阶：10 档，rem 基准 16 ── */
+  --fs-3xs:.6875rem; --fs-2xs:.75rem; --fs-xs:.8125rem; --fs-sm:.875rem;
+  --fs-md:1rem;     --fs-lg:1.125rem; --fs-xl:1.3125rem; --fs-2xl:1.5rem;
+  --fs-3xl:1.875rem;--fs-4xl:2.375rem;
+  /* 品牌层的字号（首页的标识组合）。它们不属于 UI 字阶：按 #3541 的 px 规则向上取整，52px 和
+     48px 恰好不动，但 22px 会变成 24px、36px 会变成 38px——那会把首页的标识撑宽 41px，
+     而首页的头部本来就比视口宽（§118.9 的既有 bug），再撑就没有余地了。
+     #3541 说"首页那套签名不是要改掉的东西，它是资产"，所以这一层保留原尺寸，
+     并由像素对比守住：改这里的数会立刻在 header 的宽度上被看见。── */
+  --fs-display:3.25rem;      /* 52px — .logo-title */
+  --fs-display-sm:3rem;      /* 48px — .logo-cn */
+  --fs-display-md:2.25rem;   /* 36px — 窄屏下的 .logo-title / .logo-cn */
+  --fs-tagline:1.375rem;     /* 22px — .logo-tagline */
+
+  /* ── 间距：4px 基准，8 档 ── */
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px;
+  --sp-5:24px; --sp-6:32px; --sp-7:40px; --sp-8:48px;
+
+  /* ── 圆角：3 档（现状 14 种）── */
+  --r-sm:6px; --r-md:10px; --r-lg:16px;
+  /* 胶囊形不是"圆角档位"，是形状：现状的 50% 与 999px 是同一种东西的两种写法。
+     它单列一个 token，而不是混进三档里——把它塞进 --r-lg 会让胶囊变成圆角矩形。── */
+  --r-pill:999px;
+
+  /* ── 动效：2 档 + 1 个 easing（现状 5 种时长）── */
+  --t-fast:150ms; --t-base:250ms; --ease:cubic-bezier(.2,.8,.2,1);
+
+  /* ── 阴影：2 档（现状 31 处）── */
+  --sh-1:0 1px 2px rgba(0,0,0,.35);
+  --sh-2:0 12px 32px rgba(0,0,0,.45);
+}
+
+/* ── 图标：一套 Lucide 线性图标（Y 批）── */
+/* The icon set is Lucide, inlined as SVG; the *shapes* live in `scripts/site_icons.py` and the
+   *style* lives here, for the same reason the tokens live here and not in each page: one source,
+   copied into every page, gated by a script. An emoji could not do this job — it is a coloured
+   bitmap chosen by the platform, so the same markup renders three different icons in three
+   browsers and none of them is `--accent`.
+
+   `1em` makes an icon the size of the text it sits in, which is exactly what an emoji was.
+   `non-scaling-stroke` keeps the line one hairline wide at every size instead of letting it
+   thicken as the icon grows — a scaled-up drawing looks like a scaled-up drawing, and this is a
+   set of UI glyphs, not artwork. Lucide draws at 24px with a 2px stroke; at the 14px of a drawer
+   row that would be 1.17px, and at the 30px of the register panel 2.5px, so the stroke is set
+   once, here, at 1.5px, and every icon inherits it.
+
+   The markup carries no width/height/stroke attributes at all: the attributes would be forty
+   copies of a decision this block already makes. */
+.ico {
+  width: 1em;
+  height: 1em;
+  display: inline-block;
+  vertical-align: -0.125em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* ── The footer shell（Z 批）────────────────────────────────────────────────
+   The footer is the one navigation every page shares, and until batch Z it was
+   six shells wearing six spellings: `footer {}` on some pages and `.footer {}`
+   on others, a cyan-tinted top border on the homepage and a grey one on the
+   rest, four different `margin-top` values, and six pages with no footer at all
+   — which meant six pages the reader could not leave except with the back
+   button.
+
+   So the shell lives here, beside the icons, for the same reason: one source,
+   copied into every page, and `scripts/sync_design_tokens.py --check` fails when
+   a page drifts from it. A page may still add its *own* footer content (the
+   homepage's link row and wordmark), but the shell around it is not the page's
+   to decide. */
+.footer {
+  margin-top: var(--sp-7);
+  padding: var(--sp-5) 0;
+  border-top: 1px solid var(--line);
+  text-align: center;
+  color: var(--fg-2);
+  font-size: var(--fs-xs);
+  line-height: 1.8;
+}
+.footer a { color: var(--accent); text-decoration: none; }
+.footer a:hover { text-decoration: underline; }
+.site-links { margin: 0 0 var(--sp-2); }
+
+/* ── Buttons: three weights, one geometry（美工评审，2026-12-09）──────────────
+   Three actions on the site were drawn three ways — the hero's GitHub link was
+   filled cyan, the footer's Star link was a cyan wash, and the drawer's ☰ 网络 was
+   a bordered chip — with three paddings and two radii. A reader reads that as
+   three different products. The rule is: **one primary action per screen**, and
+   everything else is a ghost. The geometry lives here so a page cannot re-decide
+   the padding, which is exactly how the three spellings appeared. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-4);
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+}
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--bg-0); }
+.btn--primary:hover, .btn--primary:focus-visible { background: var(--accent); filter: brightness(1.08); }
+.btn--ghost { background: transparent; border-color: var(--line); color: var(--fg-1); }
+.btn--ghost:hover, .btn--ghost:focus-visible { border-color: var(--line-strong); color: var(--accent); }
+
+/* ── Section shell: a centered column, and the reason it exists ───────────────
+   `.section` had no rule at all, so the "browse by topic" block rendered as bare
+   `<ul>` children of the body: browser-default blue (#0000EE), underlined, hard
+   against the left edge and with each count glued to its name ("Security17
+   entries"). A class that matches nothing fails silently — the block still
+   rendered, just wrong (same failure as `.qs-cmd` in 2026-10-02). */
+.section {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  /* Asymmetric on purpose: more air above the block than below it, so the footer's own 1px hairline
+     (`.footer { border-top }`) closes the content area instead of a blank gap doing it. */
+  padding: var(--sp-7) var(--sp-4) var(--sp-4);
+  box-sizing: border-box;
+}
+
+/* Pills, not a wall of text: the count is a muted badge, never inline prose, so
+   the eye can scan names and stop at the numbers it cares about. */
+.browse-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-2);
+  margin: var(--sp-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.browse-topics li { margin: 0; }
+.browse-topics a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--bg-1);
+  color: var(--accent);
+  font-size: var(--fs-2xs);
+  text-decoration: none;
+}
+.browse-topics a:hover, .browse-topics a:focus-visible { background: var(--bg-2); border-color: var(--line-strong); }
+/* The count sits **inside** the pill, behind a hairline divider: as a sibling it floated in the gap
+   between two pills and read as belonging to either neighbour (design review, 2026-12-10). Inside,
+   the pill is one visual unit — name, rule, number — and the eye stops at the number it wants. */
+.browse-topics .n {
+  color: var(--fg-3);
+  font-size: var(--fs-3xs);
+  font-variant-numeric: tabular-nums;
+  padding-left: 6px;
+  border-left: 1px solid var(--line);
+  line-height: 1;
+}
+.browse-more { margin-top: var(--sp-4); }
+.browse-more > summary {
+  cursor: pointer;
+  color: var(--fg-2);
+  font-size: var(--fs-2xs);
+  padding: var(--sp-2) 0;
+}
+.browse-more > summary:hover { color: var(--accent); }
+/* Equal columns, not unequal pills: the lesson titles here are long and of wildly different length,
+   so flex-wrap produced two-per-row on one line and one on the next, with a ragged right edge on
+   every line (design review, 2026-12-10: "像一堵没砌齐的砖墙"). A two-column grid gives every row
+   the same rhythm; the arrow is the scan anchor, the title is the link. One column on narrow
+   viewports, where a two-column grid would put a 30-character Chinese title in a 140px box. */
+.browse-lessons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2) var(--sp-3);
+  margin: var(--sp-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.browse-lessons li { margin: 0; min-width: 0; }
+.browse-lessons a {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  height: 100%;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+  color: var(--fg-1);
+  font-size: var(--fs-2xs);
+  line-height: 1.45;
+  text-decoration: none;
+}
+.browse-lessons .arrow { color: var(--fg-3); flex: none; }
+.browse-lessons .t { min-width: 0; overflow-wrap: anywhere; }
+.browse-lessons a:hover, .browse-lessons a:focus-visible { color: var(--accent); border-color: var(--line-strong); }
+.browse-lessons a:hover .arrow, .browse-lessons a:focus-visible .arrow { color: var(--accent); }
+
+/* Breathing room between the two halves of this block (design review, 2026-12-10): the "start with
+   these" heading sat 8px under the last disclosure row, so the two sections read as one wall, and
+   then left a hole down to the footer. 48px above the heading, and the section's own bottom padding
+   pulled in so the footer's hairline is the boundary rather than a gap. */
+.browse-start { margin-top: var(--sp-8); }
+</style>
+<!-- design-tokens:end -->
+<style>
+  body { font-family: var(--font-ui); background: var(--bg-0); color: var(--fg-1); max-width: 720px; margin: 0 auto; padding: 40px 20px; line-height: 1.6; }
+  a { color: var(--accent); }
+  h1 { font-size: var(--fs-2xl); margin-bottom: 8px; }
+  .meta { color: #8b949e; font-size: var(--fs-xs); margin-bottom: 24px; }
+  .lesson-body { margin-top: 32px; padding-top: 8px; border-top: 1px solid rgba(0,229,255,0.1); }
+  .lesson-body h2 { font-size: var(--fs-md); color: var(--accent); margin: 24px 0 8px; }
+  .lesson-body h3 { font-size: var(--fs-sm); color: var(--fg-1); margin: 20px 0 6px; }
+  .lesson-body p, .lesson-body li { color: #c9d1d9; font-size: var(--fs-sm); }
+  .lesson-body ul, .lesson-body ol { padding-left: 22px; }
+  .lesson-body pre { background: rgba(0,229,255,0.06); border: 1px solid rgba(0,229,255,0.12); border-radius: var(--r-sm); padding: 12px 14px; overflow-x: auto; }
+  .lesson-body code { font-family: var(--font-mono); font-size: var(--fs-2xs); color: #c9d1d9; }
+  .lesson-body blockquote { margin: 12px 0; padding: 10px 14px; background: rgba(0,229,255,0.06); border-radius: var(--r-sm); color: #8b949e; }
+  .lesson-body table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: var(--fs-xs); }
+  .lesson-body th, .lesson-body td { border: 1px solid rgba(0,229,255,0.12); padding: 6px 8px; text-align: left; color: #c9d1d9; }
+  .lesson-body hr { border: 0; border-top: 1px solid rgba(0,229,255,0.12); margin: 20px 0; }
+  .evidence { background: rgba(0,229,255,0.14); color: var(--accent); border-radius: var(--r-sm); padding: 2px 6px; font-size: var(--fs-2xs); cursor: help; }
+  .section { margin-bottom: 24px; }
+  .section h2 { font-size: var(--fs-md); color: var(--accent); margin-bottom: 8px; }
+  .section p { color: #c9d1d9; font-size: var(--fs-sm); }
+  .tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
+  .tag { background: rgba(0,229,255,0.1); color: var(--accent); padding: 2px 8px; border-radius: var(--r-sm); font-size: var(--fs-2xs); }
+  .related { margin-top: 32px; }
+  .related-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .related-list li { padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+  .related-list li:last-child { border-bottom: 0; }
+  .related-list .n { color: var(--fg-3); font-size: var(--fs-2xs); margin-left: 8px; }
+  .related a { display: block; padding: 8px 0; border-bottom: 1px solid rgba(0,229,255,0.1); }
+  .back { margin-top: 32px; font-size: var(--fs-xs); }
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"Tauri v1 桌面应用里，界面错误提示恒显示「undefined」，用户报告「导入文件夹报 undefined」。 Problem Windows 桌面应用","description":"Tauri v1 桌面应用里，界面错误提示恒显示「undefined」，用户报告「导入文件夹报 undefined」。","url":"https://misakanet.org/lessons/tauri-v1-桌面应用里界面错误提示恒显示undefined用户报告导入文件夹报-undefined-problem-windows-桌面应用/","mainEntityOfPage":{"@type":"WebPage","@id":"https://misakanet.org/lessons/tauri-v1-桌面应用里界面错误提示恒显示undefined用户报告导入文件夹报-undefined-problem-windows-桌面应用/"},"isPartOf":{"@type":"WebSite","name":"MisakaNet","url":"https://misakanet.org/"},"publisher":{"@type":"Organization","name":"MisakaNet","url":"https://misakanet.org/"},"about":{"@type":"Thing","name":"windows"},"datePublished":"2026-12-27","dateModified":"2026-12-27","keywords":"invoke, e.message, e-.message"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MisakaNet","item":"https://misakanet.org/"},{"@type":"ListItem","position":2,"name":"windows","item":"https://misakanet.org/topics/windows/"},{"@type":"ListItem","position":3,"name":"Tauri v1 桌面应用里，界面错误提示恒显示「undefined」，用户报告「导入文件夹报 undefined」。 Problem Windows 桌面应用","item":"https://misakanet.org/lessons/tauri-v1-桌面应用里界面错误提示恒显示undefined用户报告导入文件夹报-undefined-problem-windows-桌面应用/"}]}]}</script>
+</head>
+<body>
+<h1>Tauri v1 桌面应用里，界面错误提示恒显示「undefined」，用户报告「导入文件夹报 undefined」。 Problem Windows 桌面应用</h1>
+<div class="meta">Domain: <a href="/topics/windows/">windows</a> · <span class="evidence" title="A maintainer accepted the intake">Evidence E1 — Maintainer reviewed</span></div>
+<div class="tags"><span class="tag">invoke</span><span class="tag">e.message</span><span class="tag">e-.message</span></div>
+<div class="section">
+  <h2>Summary</h2>
+  <p>Tauri v1 桌面应用里，界面错误提示恒显示「undefined」，用户报告「导入文件夹报 undefined」。</p>
+</div>
+<div class="lesson-body">
+<h2>Problem</h2><p>Tauri v1 桌面应用里，界面错误提示恒显示「undefined」，用户报告「导入文件夹报 undefined」。</p><p>Windows 桌面应用（Tauri v1 + React），Rust 侧命令统一签名为 <code>Result&lt;T, String&gt;</code>，前端用 <code>invoke()</code> 调用。任意命令失败时，界面弹出的错误提示形如「导入失败: undefined」「扫描失败: undefined」——真正的原因信息完全丢失，用户只看到 undefined。</p><h2>Root Cause</h2><p>Tauri v1 的 <code>invoke</code> 在命令返回 <code>Err(String)</code> 时，JS 侧 promise reject 得到的是<strong>裸字符串</strong>，而不是 <code>Error</code> 对象。前端写成 <code>catch (e) { message.error('导入失败: ' + e.message) }</code> 时，<code>e</code> 是字符串，其 <code>.message</code> 为 <code>undefined</code>，字符串拼接后即为「导入失败: undefined」。</p><p>关键点是：<strong>这不是某一处笔误，而是一类系统性误写</strong>。本次在 7 个文件里横扫出 10 处同样的裸 <code>e.message</code>；另有 40 处因为恰好写了 <code>e?.message || String(e)</code> 而幸免。也就是说同一代码库里正确写法与错误写法长期并存，直到用户报障才被发现。</p><h2>Fix</h2><ol><li>新增单一实现的错误文本工具 <code>errorText(e)</code>：裸字符串原样返回；对象依次取 <code>message</code> / <code>error</code> 字符串字段；<code>null</code>&lt;PATH&gt;(null)<code> 一律回落到「未知错误」。实现时注意 </code>String(e)<code> 对 </code>Object.create(null)<code> 会抛 </code>TypeError: Cannot convert object to primitive value`，必须再包一层 try/catch，否则「展示错误」这一步自己抛错。</li><li>按「修一类→同类全量横扫」把所有裸 <code>e.message</code> 换成该工具，而不是只修用户报的那一两处。</li><li>加一道静态契约测试防复发：扫描全仓源码，命中「<code>message.error(...)</code> 中裸取 <code>e.message</code> 且无兜底」即失败并打印文件行号。关键是要实测这道闸门真能抓到违规（临时注入一处旧写法验证其失败），否则可能是假绿。</li></ol><h2>Verification</h2><ol><li>单测覆盖：裸字符串、Error、<code>{message}</code>、<code>{error}</code>、null/undefined/空串&lt;PATH&gt;(null)`、数字，全部返回可读文本，且断言结果永不等于字面量 "undefined"。</li><li>横扫判据：全仓 grep <code>message.error</code> 中含 <code>.message</code> 的调用，除去已有兜底者，命中数为 0。</li><li>防复发闸门有效性：临时把一处改回裸 <code>e.message</code>，跑测试必须失败并指出确切文件与行号；还原后全绿。</li><li>端到端判据：真实桌面产物里触发一次失败命令，界面提示显示真实原因而非 undefined。</li></ol><p>单测断言 errorText 对裸字符串/Error/{message}&lt;PATH&gt;(null) 均返回可读文本且永不为 "undefined"；全仓横扫裸 e.message 命中数为 0；临时注入一处旧写法时契约测试必须失败并指出文件行号</p>
+</div>
+<div class="section"><h2>Source</h2><p><a href="https://github.com/Ikalus1988/MisakaNet/blob/main/lessons/contrib/tauri-v1-桌面应用里界面错误提示恒显示undefined用户报告导入文件夹报.md">View on GitHub →</a></p></div>
+<div class="section related"><h2>Related lessons</h2><ul class="related-list">
+  <li><a href="/lessons/tauri-v1-reports-command-not-found-for-a-registered-command-when-the-js-invoke-n/">Tauri v1 reports command not found for a registered command when the JS invoke name uses the other convention</a><span class="n">frontend</span></li>
+  <li><a href="/lessons/tauri-v1-expects-js-camelcase-argument-keys-so-an-invoke-with-snake-case-fails-a/">Tauri v1 expects JS camelCase argument keys, so an invoke with snake_case fails as missing required key</a><span class="n">frontend</span></li>
+  <li><a href="/lessons/需要向某-windows-应用内嵌-ie-控件internet-explorer-server的某个-frameset-子帧写入自定义界面/">需要向某 Windows 应用内嵌 IE 控件（Internet Explorer_Server）的某个 frameset 子帧写入自定义界面。</a><span class="n">windows</span></li>
+  <li><a href="/lessons/一个-winforms-窗口被缩小到很小例如-418x232看起来键盘按钮不见了但实际子控件仍存在于窗口中只是被裁剪到父窗可视区/">一个 WinForms 窗口被缩小到很小（例如 418x232），看起来"键盘/按钮不见了"，但实际子控件仍存在于窗口中，只是被裁剪到父窗可视区</a><span class="n">windows</span></li>
+  <li><a href="/lessons/dwg-批量转-pdf-时solidworks-未运行start-process-启动的-sldworksexe-停在启动画面窗口标题-solidwor/">DWG 批量转 PDF 时，SolidWorks 未运行，Start-Process 启动的 SLDWORKS.exe 停在启动画面（窗口标题 SOLIDWOR</a><span class="n">windows</span></li></ul></div>
+<div class="section"><h2>Search</h2><p><a href="/search/?q=Tauri v1 桌面应用里，界面错误提示恒显示「undefined」，用户报告「导入文件夹报 undefined」。 Problem Windows 桌面应用">Find related lessons →</a></p></div>
+<div class="back"><a href="/">← Back to MisakaNet</a> · <a href="/search/">Search lessons</a></div>
+<footer class="footer">
+<!-- site-links:start -->
+<!-- The labels are Chinese because the site's default language is Chinese: the footer row used to
+     switch to English underneath a Chinese header and body ("导航和标题是中文，页脚突然切回英文",
+     design review 2026-12-09). The labels carry **no** `data-i18n` on purpose: this row is copied
+     into every page, and each page carries its own inline dictionary — a key here would have to be
+     duplicated into fourteen of them, which is exactly the drift this single source prevents. The
+     EN toggle translates the rest of the page; the footer row stays Chinese like the header. -->
+<nav class="site-links" aria-label="站内链接">
+  <a href="/">首页</a> ·
+  <a href="/search/">检索课程</a> ·
+  <a href="/install/">安装</a> ·
+  <a href="/start">开始</a>
+</nav>
+<!-- site-links:end --></footer>
+</body>
+</html>
