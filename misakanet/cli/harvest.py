@@ -6,68 +6,10 @@ an error log and prints a failure-memory-protocol lesson draft.
 import json
 import re
 
+from ..redact import redact_text as _redact
+
 # Bounded read: never load an arbitrarily large log into memory at once.
 MAX_LOG_BYTES = 5 * 1024 * 1024
-
-# Minimal built-in redaction patterns used when the shared redaction engine
-# (`scripts.intake_redact`) is unavailable, e.g. in a standalone wheel install.
-_FALLBACK_PATTERNS: list[tuple[re.Pattern, str]] = [
-    (
-        re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\s\S]*?-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----", re.IGNORECASE),
-        "[REDACTED:private_key]",
-    ),
-    (
-        re.compile(r"(?:ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9]{10,}"),
-        "[REDACTED:github_token]",
-    ),
-    (
-        re.compile(r"(?:AKIA|ABIA|ACCA|ASIA)[A-Z0-9]{16}"),
-        "[REDACTED:aws_key]",
-    ),
-    (
-        re.compile(r"(?:sk|pk|rk|ak)[_-][a-zA-Z0-9]{8,}"),
-        "[REDACTED:api_key]",
-    ),
-    (
-        re.compile(r"(?:Bearer|Authorization)\s+[a-zA-Z0-9\-._~+/]+=*", re.IGNORECASE),
-        "[REDACTED:bearer_token]",
-    ),
-    (
-        re.compile(r"://[^:@/\s]+:[^@/\s]+@"),
-        "://[REDACTED:url_credential]@",
-    ),
-    (
-        re.compile(r"\b(?:password|passwd|secret|token|api[_-]?key|apikey)\s*[:=]\s*\S+", re.IGNORECASE),
-        "[REDACTED:credential]",
-    ),
-]
-
-
-def _fallback_redact(text: str, max_length: int = 2000) -> str:
-    """Built-in secret redaction used when the shared engine cannot be imported."""
-    if not text:
-        return ""
-    result = str(text)
-    scan_limit = max(int(max_length) * 4, 32768)
-    result = result[:scan_limit]
-    for pattern, replacement in _FALLBACK_PATTERNS:
-        result = pattern.sub(replacement, result)
-    return result[:max_length]
-
-
-def _redact(text: str, max_length: int = 2000) -> str:
-    """Redact secrets via the shared engine, falling back to built-in rules."""
-    if not text:
-        return ""
-    raw = str(text)
-    try:
-        from scripts.intake_redact import redact_text as _shared_redact_text
-    except Exception:
-        return _fallback_redact(raw, max_length=max_length)
-    try:
-        return _shared_redact_text(raw, max_length=max_length)
-    except Exception:
-        return _fallback_redact(raw, max_length=max_length)
 
 
 def _safe_slug(stem: str) -> str:

@@ -12,6 +12,8 @@ import re
 import sys
 from pathlib import Path
 
+from .redact import redact_text
+
 # ── Failure detection patterns ──
 FAILURE_PATTERNS = [
     r"(error|exception|traceback|failed|failure|fatal|crash)",
@@ -86,13 +88,51 @@ def detect_failures(text: str) -> list[dict]:
     return failures
 
 
+def _redact_context_lines(lines: list[str]) -> list[str]:
+    """Redact a block of context lines while preserving the redaction's line layout."""
+    if not lines:
+        return []
+    block = "\n".join(str(line) for line in lines)
+    max_length = max(2000, min(len(block), 20000))
+    return redact_text(block, max_length=max_length).split("\n")
+
+
+def _redact_failures(failures: list[dict]) -> list[dict]:
+    """Return a redacted copy of detected failures for draft/result storage."""
+    safe_failures = []
+    for failure in failures:
+        if not isinstance(failure, dict):
+            safe_failures.append(failure)
+            continue
+        safe = dict(failure)
+        if isinstance(safe.get("line"), str):
+            safe["line"] = redact_text(safe["line"], max_length=200)
+        context = safe.get("context")
+        if isinstance(context, list):
+            safe["context"] = _redact_context_lines(context)
+        elif isinstance(context, str):
+            safe["context"] = redact_text(context, max_length=200)
+        safe_failures.append(safe)
+    return safe_failures
+
+
+def _safe_output_stem(stem: str) -> str:
+    """Turn a source filename stem into a filesystem-safe, redacted output name."""
+    redacted = redact_text(stem, max_length=200)
+    slug = re.sub(r"[^\w.-]+", "-", redacted, flags=re.UNICODE).strip("-.")
+    return slug[:60].strip("-.") or "extracted"
+
+
 def extract_lesson_draft(filepath: str, text: str, failures: list[dict]) -> str:
     """Generate a lesson draft from failure analysis.
 
-    Returns markdown string with frontmatter.
+    Returns markdown string with frontmatter. Secrets in the context, file name and
+    source path are redacted before they enter the draft.
     """
     path = Path(filepath)
-    query = path.stem.replace("-", " ").replace("_", " ")
+    query = redact_text(path.stem.replace("-", " ").replace("_", " "), max_length=2000)
+    display_name = redact_text(path.name, max_length=200)
+    display_path = redact_text(str(filepath), max_length=2000)
 
     meta = {
         "title": f"Fix: {query[:80]}",
@@ -109,13 +149,13 @@ def extract_lesson_draft(filepath: str, text: str, failures: list[dict]) -> str:
     sections = [
         f"---\n{json.dumps(meta, ensure_ascii=False)}\n---\n",
         "## Problem\n",
-        f"Failure detected in `{path.name}`.\n",
+        f"Failure detected in `{display_name}`.\n",
     ]
 
     if primary:
         sections.append("### Error Context\n")
         sections.append("```text")
-        for ctx_line in primary["context"]:
+        for ctx_line in _redact_context_lines(primary.get("context") or []):
             sections.append(ctx_line)
         sections.append("```\n")
 
@@ -127,7 +167,7 @@ def extract_lesson_draft(filepath: str, text: str, failures: list[dict]) -> str:
         "## Verification\n",
         "<!-- TODO: add verification steps -->\n",
         "## Notes\n",
-        f"Auto-extracted from: {filepath}",
+        f"Auto-extracted from: {display_path}",
         f"Failure signals found: {len(failures)}",
         f"Extraction time: {_dt.datetime.now(_dt.timezone.utc).isoformat()}",
     ])
@@ -159,14 +199,15 @@ def process_file(filepath: str, min_length: int = 200) -> dict:
     if not failures:
         return {"status": "skipped", "reason": "no failures detected", "filter_result": filter_result}
 
-    # Extract draft
-    draft = extract_lesson_draft(filepath, text, failures)
+    # Extract draft from a redacted view; raw context must not reach any result field.
+    safe_failures = _redact_failures(failures)
+    draft = extract_lesson_draft(filepath, text, safe_failures)
 
     return {
         "status": "extracted",
         "reason": f"{len(failures)} failure(s) found",
         "draft": draft,
-        "failures": failures[:5],  # Limit to first5 for output
+        "failures": safe_failures[:5],  # Limit to first5 for output
         "filter_result": filter_result,
     }
 
@@ -220,13 +261,14 @@ def run_extract(args: list[str]) -> None:
         if filter_result["pass"]:
             failures = detect_failures(text)
             if failures:
-                draft = extract_lesson_draft("<stdin>", text, failures)
+                safe_failures = _redact_failures(failures)
+                draft = extract_lesson_draft("<stdin>", text, safe_failures)
                 results.append({
                     "file": "<stdin>",
                     "status": "extracted",
                     "reason": f"{len(failures)} failure(s) found",
                     "draft": draft,
-                    "failures": failures[:5],
+                    "failures": safe_failures[:5],
                 })
             else:
                 results.append({"file": "<stdin>", "status": "skipped", "reason": "no failures detected"})
@@ -260,7 +302,7 @@ def run_extract(args: list[str]) -> None:
                 if r.get("draft") and parsed.output:
                     outdir = Path(parsed.output)
                     outdir.mkdir(parents=True, exist_ok=True)
-                    outfile = outdir / f"{Path(file).stem}-draft.md"
+                    outfile = outdir / f"{_safe_output_stem(Path(file).stem)}-draft.md"
                     outfile.write_text(r["draft"], encoding="utf-8")
                     print(f"   → saved to {outfile}")
                 elif r.get("draft"):
