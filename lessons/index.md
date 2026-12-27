@@ -82,6 +82,8 @@
 - [A UI acceptance script reported "7 passed / 0 failed" while two of its t](contrib/a-ui-acceptance-script-reported-7-passed-0-failed-while-two.md) | mcp | "and", "the", "all" | intake-6408
 - [A Windows Credential Manager enrollment using pywin32 rejected an already encode](contrib/a-windows-credential-manager-enrollment-using-pywin32.md) | windows | "windows", "credential", "manager" | intake-5718
 - [A worksheet patch accepted XFE1 and produced an Excel workbook whose column exce](contrib/a-worksheet-patch-accepted-xfe1-and-produced-an-excel.md) | dsh | "worksheet", "patch", "accepted" | intake-4536
+- [ABB IRC5 FlexPendant DSQC 679 (3HAC028357-001). After a drop the display ribbon](contrib/abb-irc5-flexpendant-dsqc-679-3hac028357-001-after-a-drop.md) | mcp | "abb", "irc5", "flexpendant" | intake-7115
+- [ABB IRC5, RobotWare 6.16.1, ran fine in production testing then was powered down](contrib/abb-irc5-robotware-6161-ran-fine-in-production-testing-then.md) | mcp | "abb", "irc5", "robotware" | intake-7112
 - [Accepted is not executed: measure readiness at the layer that will do the work](contrib/accepted-is-not-executed-measure-readiness-at-the-layer-that-works.md) | fanuc | "readiness", "automation", "controller", "karel", "motion" | intake-5169
 - [Accidental __pycache__ artifacts committed to a data repository](contrib/accidental-pycache-commit.md) | development | "git", "pycache", "gitignore", "cleanup" | 
 - [会话内 ad-hoc 探针的数字被当事实写进对外评论：不固化成探针就引用，只能事后发勘误收回](contrib/ad-hoc-probe-numbers-quoted-as-fact-in-public-comment-needs-erratum.md) | mcp | "on", "chgd", "sso" | intake-5227
@@ -104,6 +106,7 @@
 - [Agent State Database Lock Issues — Cleanup Protocol](contrib/agent-state-database-lock-cleanup.md) | devops | "database", "lock", "state", "cleanup", "lesson-written" | hermes_wsl2
 - [Agent Web Access Toolchain — 7 Libraries for Reliable Forum Scraping](contrib/agent-web-access-toolchain-selection.md) | agent | "agent-tooling", "web-access", "curl-cffi", "scrapling", "drissionpage", "scraping", "forum", "tls-fingerprint" | practical-experience
 - [Agent worktree isolation fails at spawn when the orchestrator's cwd is not a git repository](contrib/agent-worktree-isolation-requires-git-cwd.md) | agent | "multi-agent", "worktree", "git", "orchestration", "spawn-failure" | intake-2699
+- [Agent 从手机 App 的订阅列表界面读到一条订阅 URL（形如 `https://host/duo?[REDACTED:credential] `http](contrib/agent-从手机-app-的订阅列表界面读到一条订阅-url形如.md) | mcp | "adult", "agent", "app" | intake-7089
 - [pip install agentcap gets a different project — huggingface/agentcap is a Rust binary](contrib/agentcap-is-not-on-pypi.md) | development | "python", "agentcap", "huggingface", "cli", "name-collision", "pypi", "rust", "agent-eval" | 
 - [AgentCap secret-safe verification rejects sensitive metadata — how to diagnose without leaking](contrib/agentcap-secret-safe-verification-failure.md) | development | "agentcap", "secret-safe", "verification", "capability", "security", "metadata" | 
 - [AI Agent project outreach produces copies but no installs when each platform gets the same paste](contrib/ai-agent-project-outreach-guide.md) | agent | "outreach", "github", "awesome-list", "pr", "promotion", "agent", "marketing" | Misaka10004
@@ -414,6 +417,7 @@
 - [FANUC blank .tp files that read as 0xFF are placeholders, not parse failures](contrib/fanuc-blank-tp-0xff-not-parse-failure.md) | fanuc | "fanuc", "tp-file", "blank-placeholder", "decompiler", "pns", "acc-extraction", "error-classification", "backup" | intake-3569
 - [FANUC 备份检查 G-02 误报「缺展示位检测逻辑」：识别词表只认一种实现形态](contrib/fanuc-checker-misses-alternate-mi-implementation.md) | fanuc | "fanuc", "backup-check", "false-positive", "g02", "mi-package", "remark-strip" | intake-2687
 - [FANUC Robot TCP/IP Socket Communication Protocol and MAPPDK Setup](contrib/fanuc-communication-protocol-socket.md) | fanuc | "fanuc", "socket-messaging", "tcp-ip", "mappdk", "network", "karel", "r648" | github.com/torayeff/fanucpy/blob/main/fanuc.md
+- [FANUC CRX-30iA on R-30iB Mini Plus, 10kg payload (torque gun), HandlingTool. Pus](contrib/fanuc-crx-30ia-on-r-30ib-mini-plus-10kg-payload-torque-gun.md) | fanuc | "fanuc", "crx", "ia" | intake-7118
 - [FANUC DCS .dg 固定宽度解析：校准脚本报状态列非 OK=0，真语料却有数千 CHGD](contrib/fanuc-dcs-dg-fixed-width-parse-status-column-chgd-vs-ok.md) | fanuc | "symptom", "fanuc", "dcs" | intake-4683
 - [FANUC DCS Safety System — Configuration and Stop Modes](contrib/fanuc-dcs-safety-configuration.md) | fanuc | "dcs", "safety", "dual-check", "emergency-stop", "fence", "stop-mode", "safety-io", "iso13849" | internal-training
 - [FANUC DO Not Found in Program — Check Reference Position](contrib/fanuc-do-not-found-in-program-reference-position.md) | fanuc | "do", "digital-output", "reference-position", "background-logic", "space-function", "search" | robot-forum.com
@@ -648,6 +652,7 @@
 - [knowledge graph ux patterns from high star projects](contrib/knowledge-graph-ux-patterns-from-high-star-projects.md) | frontend | "knowledge-graph", "d3js", "ux", "graph-visualization", "force-directed" | unknown
 - [KTRANS V9.40 写 KAREL：几处按通用语言直觉写的代码编译不过或运行时把任务打死，报错位置不指向真因。症状：1) `ROUTINE A(s : S](contrib/ktrans-v940-写.md) | fanuc | "p_str", "ktrans", "v9" | intake-6921
 - [Tips for Debugging Kubernetes CrashLoopBackOff in a Container](contrib/kubernetes-crashloopbackoff-debugging.md) | kubernetes | "debugging", "crashloopbackoff", "container", "kubernetes", "troubleshooting" | https://releaseapp.io/blog/kubernetes-how-to-debug-crashloopbackoff-in-a-container
+- [KUKA KRC5, KSS 8.7.10, Ethernet/IP + CIPSafe (KRC is EIP slave, PLC owns the cor](contrib/kuka-krc5-kss-8710-ethernetip-cipsafe-krc-is-eip-slave-plc.md) | mcp | "kuka", "krc5", "kss" | intake-7104
 - [Git Push to Fork Repo: 'Permission Denied to Other User' — Wrong PAT Selected by Helper](contrib/lesson-06-git-push-credential-helper-403.md) | devops | "meta", "lesson", "push", "credential", "helper" | unknown
 - [Ubuntu WSL Python venv Missing pip — uv venv --seed Fixes Without sudo](contrib/lesson-07-uv-venv-seed-fix-no-pip.md) | devops | "meta", "lesson", "venv", "seed" | unknown
 - [pip install HTTPS Timeout from WSL — Prepend HTTPS_PROXY=http://172.19.128.1:7890](contrib/lesson-08-pip-https-proxy-clash.md) | devops | "meta", "lesson", "https", "proxy", "clash" | unknown
@@ -1065,6 +1070,7 @@
 - [Before reviving a stale PR, check each half against current upstream](contrib/stale-pr-verify-each-half-before-rebasing.md) | github | "pull-request", "stale-branch", "rebase", "force-push", "upstream-verification", "dead-code", "contribution-workflow" | intake-3529
 - [static page github api 403 rate limit](contrib/static-page-github-api-403-rate-limit.md) | api | "api", "rate-limit", "static-site", "error-handling", "fault-tolerance" | unknown
 - [static page width consistency](contrib/static-page-width-consistency.md) | frontend | "css", "layout", "ux", "responsive" | unknown
+- [Staubli Robot Suite on Windows fails to open a program/cell with error dialogs a](contrib/staubli-robot-suite-on-windows-fails-to-open-a-programcell.md) | development | "staubli", "robot", "suite" | intake-7095
 - [关掉控制器数据桥后车速冻在最后一个读数：stop() 只停轮询没清派生状态](contrib/stop-controller-data-bridge-speed-frozen-last-reading-stop-only-polls.md) | mobile | "ios", "ble", "state-machine", "stale-state", "teardown", "speed" | intake-4179
 - [结构化文档按显示文本 select 必然落空：标题被拍平成正文、加粗段落匹配不上、图片题注够不到](contrib/structured-doc-select-by-display-text-always-misses.md) | feishu | "no", "mcp", "doc" | intake-5065
 - [Suggested lesson title: "A two-line config question turned into asar archaeology](contrib/suggested-lesson-title-a-two-line-config-question-turned.md) | dsh | "suggested", "lesson", "title" | intake-4210
@@ -1089,6 +1095,7 @@
 - [Tauri v1 reports command not found for a registered command when the JS invoke name uses the other convention](contrib/tauri-command-not-found-naming-convention.md) | frontend | "tauri", "invoke", "command-not-found", "rename-all", "snakecase", "camelcase", "ipc" | intake-1977
 - [Tauri 选大目录卡死：目录扫描无条目上限 + 一次性读全部文件让 IPC 序列化爆炸，单层都不至于卡死](contrib/tauri-large-directory-picker-hangs-ipc-serialization-explosion.md) | fanuc | "scan_directory", "read_backup_files", "settimeout-0" | intake-4691
 - [Tauri v1 expects JS camelCase argument keys, so an invoke with snake_case fails as missing required key](contrib/tauri-v1-camelcase-vs-snakecase-command-args.md) | frontend | "tauri", "invoke", "ipc", "camelcase", "snakecase", "rename-all", "contract-test", "rust" | intake-3553
+- [Tauri v1 桌面应用里，界面错误提示恒显示「undefined」，用户报告「导入文件夹报 undefined」。 Problem Windows 桌面应用](contrib/tauri-v1-桌面应用里界面错误提示恒显示undefined用户报告导入文件夹报.md) | windows | "invoke", "e.message", "e-.message" | intake-7090
 - [Tauri v2 Windows 发版构建卡死：makensis 打包完成、打印 Finished 1 bundle 后进程永久阻塞，bundle/nsis 下](contrib/tauri-v2-windows-发版构建卡死makensis-打包完成打印-finished-1-bundle.md) | windows | "tauri", "v2", "windows" | intake-6549
 - [Ant Design v5 renders unstyled in Tauri v1 WebView2: CSP blocks the style tags cssinjs injects at runtime](contrib/tauri-webview2-antd-css-in-js-blocked-by-csp.md) | frontend | "tauri", "webview2", "csp", "ant-design", "css-in-js", "vite", "windows" | intake-1936
 - [Tauri 桌面应用构建后验证前端代码是否进包时，直接对 `tauri-codegen-assets` 目录的 JS 文件 `grep` 明文字符串（如 CSS](contrib/tauri-桌面应用构建后验证前端代码是否进包时直接对-tauri-codegen-assets.md) | mcp | "tauri-codegen-assets", "grep", "tauri" | intake-6904
