@@ -68,7 +68,7 @@ jobs:
           # The split is honest: these are the rows git does not hold, the schema is versioned in
           # `workers/d1/schema.sql` (the file `sync-d1.yml` applies), and the FTS5 table is derived from
           # `lessons` and rebuilt by the worker, so a dump that omits it loses nothing.
-          TABLES="lessons lesson_sync_log lesson_drafts lesson_usage questions kv_store"
+          TABLES="lessons lesson_source lesson_sync_log lesson_drafts lesson_usage questions kv_store"
           : > "/tmp/misakanet-db-$STAMP.sql"
           for t in $TABLES; do
             wrangler d1 export misakanet-db --remote --no-schema --table "$t" \

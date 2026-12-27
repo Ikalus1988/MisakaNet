@@ -25,6 +25,7 @@ a claim about behaviour, not a comment.
 """
 from __future__ import annotations
 
+import hashlib
 import pathlib
 import re
 import subprocess
@@ -386,3 +387,49 @@ def test_the_output_argument_also_writes_the_clean_sql(monkeypatch, tmp_path):
     lines = [line for line in target.read_text(encoding="utf-8").splitlines() if line.strip()]
     assert lines[-1].rstrip().endswith(";")
     assert lines[0].startswith("INSERT INTO lessons")
+
+
+def test_collect_archive_sources_keeps_untruncated_text_and_mirrors(monkeypatch, tmp_path):
+    """B2: raw source archive covers every candidate file, including duplicate-stem mirrors."""
+    root = tmp_path / "lessons"
+    p1 = root / "core" / "a.md"
+    p1.parent.mkdir(parents=True)
+    long_section = "y" * 2100
+    text = ("---\ndomain: x\ntitle: A\n---\n# A\n\n## Problem\n"
+            + long_section + "\n")
+    p1.write_text(text, encoding="utf-8")
+    p2 = root / "en" / "a.md"
+    p2.parent.mkdir(parents=True)
+    p2.write_text("# no fm\n", encoding="utf-8")
+    (root / "templates").mkdir()
+    (root / "templates" / "t.md").write_text("template", encoding="utf-8")
+
+    monkeypatch.setattr(sync, "REPO", tmp_path)
+    monkeypatch.setattr(sync, "LESSONS_DIR", root)
+    rows = sync.collect_archive_sources()
+    assert sorted(r["path"] for r in rows) == ["lessons/core/a.md", "lessons/en/a.md"]
+    row = next(r for r in rows if r["path"] == "lessons/core/a.md")
+    assert row["content_full"].endswith(long_section + "\n"), "archive keeps the untruncated body"
+    assert "---\n" + row["frontmatter_raw"] + "\n---" + row["content_full"] == text
+    assert row["source_sha256"] == hashlib.sha256(text.encode("utf-8")).hexdigest()
+    assert row["has_frontmatter"] == 1
+    plain = next(r for r in rows if r["path"] == "lessons/en/a.md")
+    assert plain["has_frontmatter"] == 0 and plain["content_full"] == "# no fm\n"
+
+
+def test_archive_source_sql_is_emitted_by_default_and_can_be_disabled(monkeypatch, tmp_path, capsys):
+    _install_fake_corpus(monkeypatch, tmp_path, ["a"])
+    sources = [{
+        "path": "lessons/core/a.md", "id": "a", "content_full": "body",
+        "frontmatter_raw": "", "has_frontmatter": 0, "source_sha256": "f" * 64,
+    }]
+    monkeypatch.setattr(sync, "collect_archive_sources", lambda: sources)
+    monkeypatch.setattr(sys, "argv", ["sync_lessons_to_d1.py", "--sql"])
+    assert sync.main() == 0
+    out = capsys.readouterr().out
+    assert "INSERT INTO lesson_source" in out
+    assert out.strip().splitlines()[-1].startswith("INSERT INTO lesson_sync_log")
+
+    monkeypatch.setattr(sys, "argv", ["sync_lessons_to_d1.py", "--sql", "--no-archive-source"])
+    assert sync.main() == 0
+    assert "INSERT INTO lesson_source" not in capsys.readouterr().out

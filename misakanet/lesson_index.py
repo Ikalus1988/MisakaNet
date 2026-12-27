@@ -193,3 +193,31 @@ def canonical_lessons(lessons_root: Path) -> list[Path]:
                 continue
             seen.setdefault(f.stem, f)
     return list(seen.values())
+
+
+def all_lesson_files(lessons_root: Path) -> list[Path]:
+    """Every candidate lesson file the indexer can see (canonical + duplicate-stem mirrors).
+
+    Same directory/file filters as ``canonical_lessons`` but keeps every copy instead of keeping
+    one file per stem. Used by the lossless audit and the raw-source archive: mirrors/translations
+    are excluded from the index and from D1 ``lessons`` rows, but their bytes must not vanish when
+    the repo stops distributing the corpus.
+    """
+    dirs = set(discover_lesson_dirs(lessons_root))
+    tracked = tracked_lesson_files(lessons_root)
+    candidates = tracked if tracked is not None else sorted(lessons_root.rglob("*.md"))
+    found: list[Path] = []
+    for f in candidates:
+        try:
+            rel = f.relative_to(lessons_root)
+        except ValueError:
+            try:
+                rel = f.resolve().relative_to(lessons_root.resolve())
+            except (OSError, ValueError):
+                continue
+        if len(rel.parts) < 2 or (lessons_root / rel.parts[0]) not in dirs:
+            continue
+        if f.name.startswith(".") or f.name in EXCLUDED_LESSON_FILES or f.suffix != ".md":
+            continue
+        found.append(f)
+    return sorted(set(found))

@@ -327,3 +327,26 @@ CREATE TABLE IF NOT EXISTS private_intake (
 
 CREATE INDEX IF NOT EXISTS idx_private_intake_created ON private_intake(created);
 CREATE INDEX IF NOT EXISTS idx_private_intake_status ON private_intake(qc_status);
+
+-- Stage 1 B2 (decision 2026-12-27): lossless raw-source archive.
+--
+-- The `lessons` table is a serving projection: `content_md` is capped at 30,000 chars, the section
+-- columns at 2,000, `frontmatter` is normalised JSON, and duplicate-stem mirrors/translations are
+-- excluded by canonical de-duplication. This table keeps every candidate lesson file's readable
+-- text so D1 alone can rebuild the corpus byte-for-byte (checked by `scripts/verify_source_roundtrip.py`).
+--
+-- Primary key is `path` (repo-relative, e.g. `lessons/core/foo.md`), NOT `id`: mirrors share the
+-- same stem with the canonical copy and would collide on id. `has_frontmatter` disambiguates the
+-- reconstruction rule: `"---\n" + frontmatter_raw + "\n---" + content_full` vs `content_full`.
+-- Create-only: `schema.sql` is replayed on every lessons push and daily by `sync-d1.yml`, so no ALTER.
+CREATE TABLE IF NOT EXISTS lesson_source (
+  path            TEXT PRIMARY KEY,
+  id              TEXT NOT NULL,
+  content_full    TEXT NOT NULL,
+  frontmatter_raw TEXT NOT NULL DEFAULT '',
+  has_frontmatter INTEGER NOT NULL DEFAULT 0,
+  source_sha256   TEXT NOT NULL,
+  archived_at     TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_lesson_source_id ON lesson_source(id);
