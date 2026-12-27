@@ -963,6 +963,7 @@
   <url><loc>https://misakanet.org/lessons/pyside6-612-在-cpython-310311-上崩于-none-dealloc每次普通-qt-调用漏掉一个-none-引用/</loc><lastmod>2026-11-15</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-pytest-k-mask-deselects-more-tests-than-you-meant-and-hides-that-it-did/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-module-scoped-pytest-fixture-shares-one-mutable-clone-so-execution-order-decid/</loc><lastmod>2026-10-25</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/python-argparse-parse-args-fails-with-unrecognized-arguments-on-intermixed-posit/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/python-里给-bytes-正则recompilerb加只认下标-1过滤后解析结果整块归零payload-kgarmloa/</loc><lastmod>2026-11-09</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/zsh-command-not-found-python-the-interpreter-exists-just-not-under-that-name/</loc><lastmod>2026-09-21</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/python-gbk-encoding-error/</loc><lastmod>2026-07-06</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
