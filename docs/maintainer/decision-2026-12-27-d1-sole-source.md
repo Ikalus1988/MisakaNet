@@ -48,6 +48,21 @@
   `build-feed.yml`、`publish-dist.yml` 需改成从 D1 一致性导出生成；失败保留上一成功版本。
 - **测试**：真实语料测试拆为合成 fixture 单测 + 线上语料集成检查，fixture 显式断言非空。
 
+## 阶段 1 B1 进展（2026-12-27）
+
+`scripts/audit_git_d1_lossless.py`（只读，确定性 JSON，exit 0/1/2）已落地。本地 Git 侧基线
+（尚未读生产 D1）：canonical 1374 篇、全部候选 1408 篇；
+
+- `content_truncated` = 0（无正文超过 `CONTENT_MD_LIMIT`=30000 字符）
+- `section_truncated` = 97（D1 的 problem/root_cause/solution/verification 列按 `SECTION_CHAR_LIMIT`=2000
+  字符截断；因 `content_truncated`=0，`content_md` 仍保有全文）
+- `frontmatter_reserialized` = 1374（D1 的 `frontmatter` 是规范化 JSON，不能还原原始 YAML/JSON 字节）
+- `not_in_canonical` = 34（镜像/翻译等同 stem 文件被 canonical 去重排除，D1 没有这些行）
+
+生产 D1 比对（`missing_in_d1` / `content_mismatch` / `frontmatter_mismatch` / `d1_only` 与 blocking
+总数）需带 D1 凭据手动运行 `python3 scripts/audit_git_d1_lossless.py --report <path>`；本次本地未执行，
+不以推测数字代替。
+
 ## 分阶段执行与验收
 
 - **阶段 0（立即）**：`sync_lessons_to_d1.py` 缺目录/空语料拒绝；`--prune` 无 D1 基线或删除比例
