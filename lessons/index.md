@@ -654,6 +654,7 @@
 - [knowledge graph ux patterns from high star projects](contrib/knowledge-graph-ux-patterns-from-high-star-projects.md) | frontend | "knowledge-graph", "d3js", "ux", "graph-visualization", "force-directed" | unknown
 - [KTRANS V9.40 写 KAREL：几处按通用语言直觉写的代码编译不过或运行时把任务打死，报错位置不指向真因。症状：1) `ROUTINE A(s : S](contrib/ktrans-v940-写.md) | fanuc | "p_str", "ktrans", "v9" | intake-6921
 - [Tips for Debugging Kubernetes CrashLoopBackOff in a Container](contrib/kubernetes-crashloopbackoff-debugging.md) | kubernetes | "debugging", "crashloopbackoff", "container", "kubernetes", "troubleshooting" | https://releaseapp.io/blog/kubernetes-how-to-debug-crashloopbackoff-in-a-container
+- [KUKA KR C4 motherboard Fujitsu-D3445-K1 (Skylake) will not boot from the interna](contrib/kuka-kr-c4-motherboard-fujitsu-d3445-k1-skylake-will-not.md) | windows | "kuka", "kr", "c4" | intake-7116
 - [KUKA KR10 R1100-2 + KRC4 Compact, KSS 8.5.8, RSI 4.0.9：RSI 工程中 Object Stop 偶发返回](contrib/kuka-kr10-r1100-2-krc4-compact-kss-858-rsi-409rsi-工程中.md) | mcp | "kuka", "kr10", "r1100" | intake-7132
 - [KUKA KR15 + KRC1 PM6-600 开机 TP 报 Error 1 "Emergency Stop" 与 Error 200 "Unprepare](contrib/kuka-kr15-krc1-pm6-600-开机-tp-报-error-1-emergency-stop-与.md) | fanuc | "kuka", "kr15", "krc1" | intake-7134
 - [KUKA KRC1 (year 2000) with KSS V4.1.7 SP08 / Windows 95, KR150/2 TJ. MFC outputs](contrib/kuka-krc1-year-2000-with-kss-v417-sp08-windows-95-kr1502-tj.md) | windows | "kuka", "krc1", "year" | intake-7119

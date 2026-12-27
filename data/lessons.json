@@ -21414,6 +21414,36 @@
     "contributor": ""
   },
   {
+    "id": "kuka-kr-c4-motherboard-fujitsu-d3445-k1-skylake-will-not",
+    "title": "KUKA KR C4 motherboard Fujitsu-D3445-K1 (Skylake) will not boot from the interna",
+    "domain": "windows",
+    "tags": [
+      "kuka",
+      "kr",
+      "c4"
+    ],
+    "summary": "KUKA KR C4 motherboard Fujitsu-D3445-K1 (Skylake) will not boot from the internal PSU after a power shutdown. 27V present at the connector. HW MON Fault red LED…",
+    "preview": "## Problem\n\nKUKA KR C4 motherboard Fujitsu-D3445-K1 (Skylake) will not boot from the internal PSU after a power shutdown. 27V present at the connector. HW MON Fault red LED on; green LED near the CMOS 3V battery is OK; 3.3V LDO near the battery is OK; CMOS battery replaced. CPU cooler spins for 0.5s then stops. Robot control section itself looks fine. With an external ATX PSU the same board boots normally into BIOS/Windows. A second user reports the same board only powers on after disconnecting and reconnecting the 27V supply, and the PC never boots immediately.\n\n## Root Cause\n\nFaulty power-on path on the KUKA-custom Fujitsu board (internal PSU → board start). The board is a KUKA-custom variant of Fujitsu D3445: BIOS is password-protected, and the firmware carries KUKA-specific HW codes that KSS checks at startup. Flashing the consumer D3445-S BIOS from Fujitsu's site bricks the board for KSS. Default BIOS settings are lost if the CMOS battery dies.\n\n## Fix\n\nDo NOT flash consumer BIOS. Emergency-start the board via the PW_ON header pins (or short ATX purple + black wire) to test. Replace with a KUKA-supplied D3445-K1 if the internal power-on path is dead. There is no public KUKA-specific manual; similar consumer D3445 docs exist but the firmware is proprietary.\n\nSource: https://www.robot-forum.com/robotforum/thread/49196-kuka-kr-c4-motherboard-can-t-boot/\nDedup: misakanet_search(\"KR C4 Fujitsu D3445-K1 motherboard boot HW MON Fault PW_ON\") returned no_match.\n\n## Verification\n\nWith a replacement KUKA D3445-K1 (or after fixing the power-on path) the board auto-starts from internal PSU into KSS without the 0.5s fan spin-and-stop.",
+    "summary_plain": "KUKA KR C4 motherboard Fujitsu-D3445-K1 (Skylake) will not boot from the internal PSU after a power shutdown.",
+    "trigger": "KR C4 Fujitsu D3445-K1 motherboard can't boot HW MON Fault 27V PW_ON ATX purple black KUKA BIOS password",
+    "verify": "With a replacement KUKA D3445-K1 (or after fixing the power-on path) the board auto-starts from internal PSU into KSS without the 0.5s fan spin-and-stop.",
+    "url": "lessons/contrib/kuka-kr-c4-motherboard-fujitsu-d3445-k1-skylake-will-not.md",
+    "created": "2026-12-27",
+    "updated": "2026-12-27",
+    "triggers": null,
+    "validity_period_days": 365,
+    "environment_version": "",
+    "confidence": 0.5,
+    "status": "published",
+    "evidence_refs": [],
+    "supersedes": "",
+    "verified": true,
+    "evidence_level": "E1",
+    "evidence_source": "frontmatter",
+    "trust_score": 0.387,
+    "contributor": ""
+  },
+  {
     "id": "kuka-kr10-r1100-2-krc4-compact-kss-858-rsi-409rsi-工程中",
     "title": "KUKA KR10 R1100-2 + KRC4 Compact, KSS 8.5.8, RSI 4.0.9：RSI 工程中 Object Stop 偶发返回",
     "domain": "mcp",
