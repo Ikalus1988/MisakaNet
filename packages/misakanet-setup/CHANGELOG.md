@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.3](https://github.com/Ikalus1988/MisakaNet/compare/misakanet-setup-v0.11.2...misakanet-setup-v0.11.3) (2026-12-27)
+
+
+### Bug Fixes
+
+* **setup:** preserve corrupt JSON configs instead of overwriting them ([#7152](https://github.com/Ikalus1988/MisakaNet/issues/7152)) ([1c0dc89](https://github.com/Ikalus1988/MisakaNet/commit/1c0dc89a79af8e03b35a828e5f9c9a42f548ba6d))
+
 ## [0.11.2](https://github.com/Ikalus1988/MisakaNet/compare/misakanet-setup-v0.11.1...misakanet-setup-v0.11.2) (2026-12-27)
 
 
