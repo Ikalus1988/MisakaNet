@@ -45,24 +45,26 @@ Auth: CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID env (CI), or wrangler login (
 import argparse
 import hashlib
 import json
-import os
 import random
 import re
 import subprocess
 import sys
 import time
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))  # audit T2.5: import misakanet.lesson_index
+from scripts.d1_query import d1_query  # noqa: E402 (REPO must be on sys.path first)
+
 LESSONS_DIR = REPO / "lessons"
 INDEXED_DIRS = ("core", "contrib")
 EXCLUDED = {"README.md", "index.md", "TEMPLATE.md", "CONTRIBUTING.md"}
-CF_ACCOUNT = "6b92325b505f2b76aec49e9fe4195d31"
-MC = str(REPO / ".tools" / "bin" / "mcporter")
-CFG = str(REPO / ".tools" / "mcporter.json")
+
+#: Single truth for the truncation limits used by parse_lesson / split_sections (and checked by
+#: scripts/audit_git_d1_lossless.py): content_md keeps the first 30,000 characters of the body and
+#: each extracted section keeps the first 2,000 characters.
+CONTENT_MD_LIMIT = 30000
+SECTION_CHAR_LIMIT = 2000
 
 SECTION_ALIASES = {
     "problem": [
@@ -182,8 +184,11 @@ def parse_frontmatter(text: str) -> dict:
     return {}
 
 
-def split_sections(body: str) -> dict:
-    """Extract named sections from a lesson body by heading aliases."""
+def split_sections(body: str, limit: int | None = SECTION_CHAR_LIMIT) -> dict:
+    """Extract named sections from a lesson body by heading aliases.
+
+    ``limit=None`` returns the untruncated section text (used by the lossless audit).
+    """
     out = {k: "" for k in SECTION_ALIASES}
     # Split on any ## heading, keep heading text for matching.
     parts = re.split(r"^##\s+(.+?)\s*$", body, flags=re.M)
@@ -193,7 +198,7 @@ def split_sections(body: str) -> dict:
         content = parts[i + 1].strip()
         for key, aliases in SECTION_ALIASES.items():
             if any(a in heading for a in aliases) and not out[key]:
-                out[key] = content[:2000]
+                out[key] = content[:limit] if limit is not None else content
     return out
 
 
@@ -247,7 +252,7 @@ def parse_lesson(path: Path) -> dict | None:
         "root_cause": sections["root_cause"],
         "solution": sections["solution"],
         "verification": sections["verification"],
-        "content_md": body.strip()[:30000],
+        "content_md": body.strip()[:CONTENT_MD_LIMIT],
         "frontmatter": json.dumps({**fm, "evidence_level": evidence_level}, ensure_ascii=False),
         "summary": summary,
         "created": fm.get("created", ""),
@@ -319,95 +324,14 @@ def git_head() -> str:
         return "unknown"
 
 
-# D1 REST query helper: returns {id: checksum} or None on failure.
-# Uses the Cloudflare API (account token env or mcporter OAuth) so --reconcile
-# works both in CI and locally without parsing wrangler output.
+# D1 read helper: returns {id: checksum} or None on failure.
+# Uses the shared fail-closed d1_query helper (Cloudflare API token env or mcporter OAuth) so
+# --reconcile works both in CI and locally without parsing wrangler output.
 def _fetch_d1_checksums(db_name: str) -> dict | None:
-    account = os.environ.get("CLOUDFLARE_ACCOUNT_ID") or CF_ACCOUNT
-    token = os.environ.get("CLOUDFLARE_API_TOKEN") or ""
-    db_id = os.environ.get("MISAKANET_D1_ID") or ""
-    if not db_id:
-        # Resolve database_id by name via the D1 list API.
-        try:
-            if token:
-                req = urllib.request.Request(
-                    f"https://api.cloudflare.com/client/v4/accounts/{account}/d1/database?per_page=50",
-                    headers={"Authorization": f"Bearer {token}", "User-Agent": "misakanet-sync"},
-                )
-                with urllib.request.urlopen(req, timeout=30) as r:
-                    d = json.loads(r.read())
-            else:
-                # mcporter OAuth path
-                code = (f"async () => {{ const r = await cloudflare.request({{ method: 'GET', "
-                        f"path: '/accounts/{account}/d1/database' }}); return r.result || []; }}")
-                r = subprocess.run(
-                    [MC, "call", "cloudflare.execute", "code=" + code, "--config", CFG],
-                    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
-                )
-                if r.returncode != 0:
-                    raise RuntimeError(f"mcporter exited {r.returncode}: {(r.stderr or '')[:200]}")
-                d = {"result": json.loads(r.stdout.strip()) if r.stdout.strip() else []}
-            for entry in (d.get("result") or []):
-                if entry.get("name") == db_name:
-                    db_id = entry.get("uuid") or entry.get("id") or ""
-                    break
-        except Exception as e:
-            print(f"Reconcile: cannot resolve D1 '{db_name}': {e}", file=sys.stderr)
-            return None
-    if not db_id:
-        print(f"Reconcile: D1 database '{db_name}' not found", file=sys.stderr)
+    rows = d1_query(db_name, "SELECT id, checksum FROM lessons")
+    if rows is None:
         return None
-    # Query checksums.
-    sql = "SELECT id, checksum FROM lessons"
-    try:
-        if token:
-            req = urllib.request.Request(
-                f"https://api.cloudflare.com/client/v4/accounts/{account}/d1/database/{db_id}/query",
-                data=json.dumps({"sql": sql}).encode(),
-                headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json",
-                         "User-Agent": "misakanet-sync"},
-                method="POST",
-            )
-            with urllib.request.urlopen(req, timeout=60) as r:
-                d = json.loads(r.read())
-            if d.get("success") is False:
-                print(f"Reconcile: D1 query failed: {d.get('errors')}", file=sys.stderr)
-                return None
-            result = d.get("result") or []
-            if not result:
-                print("Reconcile: D1 query returned no result block", file=sys.stderr)
-                return None
-            rows = result[0].get("results") or []
-        else:
-            code = (
-                "async () => { const r = await cloudflare.request({ method: 'POST', "
-                f"path: '/accounts/{account}/d1/database/{db_id}/query', "
-                f"body: {{ sql: '{sql}' }} }}); "
-                "const rows = (r.result && r.result[0] && r.result[0].results) || []; "
-                "const map = {}; for (const row of rows) map[row.id] = row.checksum; "
-                "return map; }"
-            )
-            r = subprocess.run(
-                [MC, "call", "cloudflare.execute", "code=" + code, "--config", CFG],
-                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90,
-            )
-            if r.returncode != 0:
-                print(f"Reconcile: D1 query failed (mcporter exit {r.returncode}): "
-                      f"{(r.stderr or '')[:200]}", file=sys.stderr)
-                return None
-            if not r.stdout.strip():
-                print("Reconcile: D1 query failed: empty mcporter response", file=sys.stderr)
-                return None
-            parsed = json.loads(r.stdout)
-            if not isinstance(parsed, dict):
-                print("Reconcile: D1 query failed: unexpected mcporter response shape",
-                      file=sys.stderr)
-                return None
-            return parsed
-        return {row["id"]: row["checksum"] for row in rows if row.get("id")}
-    except Exception as e:
-        print(f"Reconcile: D1 query failed: {e}", file=sys.stderr)
-        return None
+    return {row["id"]: row.get("checksum") for row in rows if row.get("id")}
 
 
 def main() -> int:
