@@ -63,6 +63,23 @@
 总数）需带 D1 凭据手动运行 `python3 scripts/audit_git_d1_lossless.py --report <path>`；本次本地未执行，
 不以推测数字代替。
 
+## 阶段 1 B2 进展（2026-12-27）
+
+- `workers/d1/schema.sql` 新增 `lesson_source` 表（`path` 为主键，镜像与 canonical 同 stem 不能再用
+  `id` 作主键；带 `has_frontmatter` 以区分重建规则，并保留 `source_sha256` 与 `archived_at`）。
+- `scripts/sync_lessons_to_d1.py` 默认开启 `--archive-source`（可用 `--no-archive-source` 关闭），把
+  canonical + 镜像/翻译等全部候选文件的无损原文写入 `lesson_source`；`--prune` 暂不清理
+  `lesson_source` 的 stale 行（由 verify 报为 `extra_in_d1`）。
+- 新增 `scripts/verify_source_roundtrip.py`：校验重建原文 == Git 文本、sha256、id、缺行与多余行。
+- `.github/workflows/d1-backup.yml` 导出表加入 `lesson_source`。
+- 本地验证：生成同步 SQL 16 MB，SQLite 重放 schema+SQL 成功（5.6s），落库 `lessons`=1381 /
+  `lesson_source`=1415（候选文件含 34 篇镜像）；`core/` 抽样重建 0 错。单测：
+  `test_d1_sync_sql_shape.py` / `test_verify_source_roundtrip.py` / `test_d1_query.py` /
+  `test_audit_git_d1_lossless.py` / `test_d1_backup_guard.py` / `test_secret_scoping.py` /
+  `test_sync_d1_prune_guard_workflow.py` / `test_lesson_index_*.py` 全部通过（另 1 skip）。
+- 生产 D1 实际落表与 roundtrip 全量 1415/1415 需合并后跑（本机无 D1 凭据）：schema 会由
+  `sync-d1.yml` 重放，日常同步默认写入 `lesson_source`；随后手动跑 `verify_source_roundtrip.py`。
+
 ## 分阶段执行与验收
 
 - **阶段 0（立即）**：`sync_lessons_to_d1.py` 缺目录/空语料拒绝；`--prune` 无 D1 基线或删除比例

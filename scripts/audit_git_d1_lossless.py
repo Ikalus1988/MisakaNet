@@ -34,12 +34,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
-from misakanet.lesson_index import (  # noqa: E402
-    EXCLUDED_LESSON_FILES,
-    canonical_lessons,
-    discover_lesson_dirs,
-    tracked_lesson_files,
-)
+from misakanet.lesson_index import all_lesson_files, canonical_lessons  # noqa: E402
 import scripts.sync_lessons_to_d1 as sync  # noqa: E402
 from scripts.d1_query import d1_query  # noqa: E402
 
@@ -58,42 +53,6 @@ BLOCKING_CATEGORIES = (
     "not_in_canonical",
 )
 CHUNK_SIZE = 100
-
-
-def _raw_frontmatter(text: str) -> str:
-    if not text.startswith("---"):
-        return ""
-    end = text.find("\n---", 4)
-    if end == -1:
-        return ""
-    return text[3:end].strip()
-
-
-def _body(text: str) -> str:
-    end = text.find("\n---", 4)
-    return text[end + 4:] if end != -1 else text
-
-
-def _all_lesson_files(lessons_root: Path) -> list[Path]:
-    """Every candidate lesson file the indexer can see (canonical + duplicate-stem mirrors)."""
-    dirs = set(discover_lesson_dirs(lessons_root))
-    tracked = tracked_lesson_files(lessons_root)
-    candidates = tracked if tracked is not None else sorted(lessons_root.rglob("*.md"))
-    found: list[Path] = []
-    for f in candidates:
-        try:
-            rel = f.relative_to(lessons_root)
-        except ValueError:
-            try:
-                rel = f.resolve().relative_to(lessons_root.resolve())
-            except (OSError, ValueError):
-                continue
-        if len(rel.parts) < 2 or (lessons_root / rel.parts[0]) not in dirs:
-            continue
-        if f.name.startswith(".") or f.name in EXCLUDED_LESSON_FILES or f.suffix != ".md":
-            continue
-        found.append(f)
-    return sorted(set(found))
 
 
 def fetch_d1_lessons(db_name: str) -> dict[str, dict] | None:
@@ -127,7 +86,7 @@ def audit(lessons_root: Path, d1_rows: dict[str, dict]) -> dict:
         *BLOCKING_CATEGORIES, "d1_only",
     )}
 
-    all_files = _all_lesson_files(lessons_root)
+    all_files = all_lesson_files(lessons_root)
     canonical_set = set(canonical_paths)
     not_canonical = sorted(
         p.relative_to(lessons_root).as_posix() for p in all_files if p not in canonical_set
@@ -143,11 +102,13 @@ def audit(lessons_root: Path, d1_rows: dict[str, dict]) -> dict:
             continue
         row = d1_rows.get(rid)
 
-        raw_fm = _raw_frontmatter(text)
-        if raw_fm != lesson["frontmatter"]:
+        raw_fm, body_raw, _has_fm = sync.split_source(text)
+        # Compare the raw block with the normalized JSON D1 stores. `.strip()` only trims the edge
+        # whitespace that parse_frontmatter also trims, so genuine byte differences stay flagged.
+        if raw_fm.strip() != lesson["frontmatter"]:
             categories["frontmatter_reserialized"].append(rid)
 
-        body = _body(text).strip()
+        body = body_raw.strip()
         if len(body) > sync.CONTENT_MD_LIMIT:
             categories["content_truncated"].append(rid)
         full_sections = sync.split_sections(body, limit=None)

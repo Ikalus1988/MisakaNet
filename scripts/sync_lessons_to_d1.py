@@ -206,6 +206,20 @@ def lesson_checksum(content: str) -> str:
     return hashlib.sha256(content.encode("utf-8")).hexdigest()[:16]
 
 
+def split_source(text: str) -> tuple[str, str, bool]:
+    """Split a lesson file into ``(frontmatter_raw, body, has_frontmatter)``.
+
+    The pieces reconstruct the input exactly when ``has_frontmatter`` is true:
+    ``"---\n" + frontmatter_raw + "\n---" + body == text``. With no frontmatter the whole text
+    is the body. Used by the raw-source archive and its roundtrip verifier, so it must not trim.
+    """
+    if text.startswith("---"):
+        end = text.find("\n---", 4)
+        if end != -1:
+            return text[4:end], text[end + 4:], True
+    return "", text, False
+
+
 def parse_lesson(path: Path) -> dict | None:
     text = path.read_text(encoding="utf-8", errors="replace")
     if not text.strip():
@@ -277,7 +291,56 @@ def collect_lessons() -> list[dict]:
     return lessons
 
 
-def upsert_sql(lessons: list[dict]) -> str:
+def collect_archive_sources() -> list[dict]:
+    """Raw source rows for ``lesson_source``: every candidate lesson file (canonical + mirrors).
+
+    Unlike ``collect_lessons`` this keeps the untruncated body and the original frontmatter block,
+    so the file can be rebuilt byte-for-byte after the repo stops distributing the corpus.
+    ``source_sha256`` is the sha256 of the UTF-8 text as read (universal newlines) — on this repo's
+    LF checkouts it equals the file bytes.
+    """
+    from misakanet.lesson_index import all_lesson_files
+
+    out: list[dict] = []
+    for f in all_lesson_files(LESSONS_DIR):
+        text = f.read_text(encoding="utf-8", errors="replace")
+        fm_raw, body, has_fm = split_source(text)
+        out.append({
+            "path": f.relative_to(REPO).as_posix(),
+            "id": f.stem,
+            "content_full": body,
+            "frontmatter_raw": fm_raw,
+            "has_frontmatter": 1 if has_fm else 0,
+            "source_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        })
+    return out
+
+
+def _sql_quote(value) -> str:
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def source_upsert_sql(sources: list[dict]) -> list[str]:
+    cols = ["path", "id", "content_full", "frontmatter_raw", "has_frontmatter",
+            "source_sha256", "archived_at"]
+    now = "datetime('now')"
+    stmts: list[str] = []
+    for s in sources:
+        vals = [
+            _sql_quote(s["path"]), _sql_quote(s["id"]), _sql_quote(s["content_full"]),
+            _sql_quote(s["frontmatter_raw"]),
+            "1" if int(s.get("has_frontmatter", 0)) else "0",
+            _sql_quote(s["source_sha256"]), now,
+        ]
+        stmts.append(
+            "INSERT INTO lesson_source (" + ", ".join(cols) + ") VALUES ("
+            + ", ".join(vals) + ") ON CONFLICT(path) DO UPDATE SET "
+            + ", ".join(f"{c}=excluded.{c}" for c in cols if c != "path") + ";"
+        )
+    return stmts
+
+
+def upsert_sql(lessons: list[dict], sources: list[dict] | None = None) -> str:
     cols = ["id", "title", "domain", "status", "language", "tags", "path",
             "problem", "root_cause", "solution", "verification", "content_md",
             "frontmatter", "summary", "created", "updated", "checksum", "synced_at"]
@@ -307,6 +370,8 @@ def upsert_sql(lessons: list[dict]) -> str:
             + ", ".join(f"{c}=excluded.{c}" for c in cols if c != "id")
             + ";"
         )
+    if sources:
+        stmts.extend(source_upsert_sql(sources))
     stmts.append(f"INSERT INTO lesson_sync_log (run_at, source_commit, total, upserted) "
                  f"VALUES ({now}, '{git_head()}', {len(lessons)}, {len(lessons)});")
     # The FTS5 rebuild (`lessons_fts`, PRD ④ #1356) left with the second search
@@ -344,6 +409,8 @@ def main() -> int:
     ap.add_argument("--force-prune", action="store_true",
                     help="explicitly override the prune safety guard (requires human intent)")
     ap.add_argument("--reconcile", action="store_true", help="compare repo checksums vs D1")
+    ap.add_argument("--archive-source", action=argparse.BooleanOptionalAction, default=True,
+                    help="also upsert untruncated raw sources into lesson_source (default: on)")
     ap.add_argument("--output", help="write SQL to this file instead of stdout")
     args = ap.parse_args()
 
@@ -375,7 +442,9 @@ def main() -> int:
         print(f"  checksum changed: {len(changed)} {changed[:5]}")
         return 0 if not (repo_only or d1_only or changed) else 1
 
-    sql = upsert_sql(lessons)
+    sources = collect_archive_sources() if args.archive_source else []
+    print(f"Archive sources: {len(sources)} files", file=sys.stderr)
+    sql = upsert_sql(lessons, sources)
 
     prune_count: int | None = None
     if args.prune:
