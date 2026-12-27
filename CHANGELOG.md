@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.46.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.45.0...v3.46.0) (2026-12-27)
+
+
+### Features
+
+* **audit:** read-only Git -&gt; D1 lossless audit (Stage 1 B1) ([#7127](https://github.com/Ikalus1988/MisakaNet/issues/7127)) ([67cd343](https://github.com/Ikalus1988/MisakaNet/commit/67cd34365b38a4293ca782487cf941030bb40ba3))
+
 ## [3.45.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.44.1...v3.45.0) (2026-12-27)
 
 
