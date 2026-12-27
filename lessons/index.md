@@ -656,6 +656,7 @@
 - [Tips for Debugging Kubernetes CrashLoopBackOff in a Container](contrib/kubernetes-crashloopbackoff-debugging.md) | kubernetes | "debugging", "crashloopbackoff", "container", "kubernetes", "troubleshooting" | https://releaseapp.io/blog/kubernetes-how-to-debug-crashloopbackoff-in-a-container
 - [KUKA KR10 R1100-2 + KRC4 Compact, KSS 8.5.8, RSI 4.0.9：RSI 工程中 Object Stop 偶发返回](contrib/kuka-kr10-r1100-2-krc4-compact-kss-858-rsi-409rsi-工程中.md) | mcp | "kuka", "kr10", "r1100" | intake-7132
 - [KUKA KR15 + KRC1 PM6-600 开机 TP 报 Error 1 "Emergency Stop" 与 Error 200 "Unprepare](contrib/kuka-kr15-krc1-pm6-600-开机-tp-报-error-1-emergency-stop-与.md) | fanuc | "kuka", "kr15", "krc1" | intake-7134
+- [KUKA KRC1 (year 2000) with KSS V4.1.7 SP08 / Windows 95, KR150/2 TJ. MFC outputs](contrib/kuka-krc1-year-2000-with-kss-v417-sp08-windows-95-kr1502-tj.md) | windows | "kuka", "krc1", "year" | intake-7119
 - [KUKA KRC4, KSS 8.3: SmartPAD hangs on "HMI connecting..." then reports an RDP co](contrib/kuka-krc4-kss-83-smartpad-hangs-on-hmi-connecting-then.md) | mcp | "kuka", "krc4", "kss" | intake-7097
 - [KUKA KRC5, KSS 8.7.10, Ethernet/IP + CIPSafe (KRC is EIP slave, PLC owns the cor](contrib/kuka-krc5-kss-8710-ethernetip-cipsafe-krc-is-eip-slave-plc.md) | mcp | "kuka", "krc5", "kss" | intake-7104
 - [Git Push to Fork Repo: 'Permission Denied to Other User' — Wrong PAT Selected by Helper](contrib/lesson-06-git-push-credential-helper-403.md) | devops | "meta", "lesson", "push", "credential", "helper" | unknown
