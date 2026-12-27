@@ -2,6 +2,7 @@
 BM25 核心算法委托给 misakanet-core 包。
 """
 
+import hashlib
 import json
 import math
 import os
@@ -479,7 +480,46 @@ def _load_docs_cached_locked(directory: Path, is_lesson: bool = True) -> list[Ca
 
 
 def _doc_cache_id(doc: CachedDoc) -> str:
-    return str(doc.filepath.relative_to(REPO))
+    try:
+        return str(doc.filepath.relative_to(REPO))
+    except ValueError:  # filepath outside REPO — keep it absolute
+        return str(doc.filepath)
+
+
+def _corpus_fingerprint(docs: list[CachedDoc]) -> str:
+    """Stable digest of everything the ranking reads about the corpus.
+
+    The old L1 key hashed only the first 100 *names* (`docs[:100]`), so an in-place edit
+    kept the same key and the cache returned the old score, and edits/additions past the
+    first 100 docs never invalidated the key at all (2026-12-27 scan, B3).
+
+    This hashes the full sorted document set, including each document's content and the
+    metadata `_rank_docs_impl` scores (title/domain/status/tags/source/...) plus mtime.
+    Hashing the already-loaded in-memory content is deterministic and catches same-size /
+    same-mtime edits that a stat-only key would miss; it is far cheaper than re-ranking,
+    and `_load_docs_cached` already holds the text in memory.
+    """
+    digest = hashlib.blake2b(digest_size=16)
+    for doc in sorted(docs, key=_doc_cache_id):
+        fields = (
+            _doc_cache_id(doc),
+            doc.filename,
+            repr(doc.mtime),
+            doc.title,
+            doc.domain,
+            doc.status,
+            doc.reference,
+            doc.scope,
+            doc.source,
+            tuple(doc.tags or ()),
+            doc.language,
+            doc.evidence_level,
+        )
+        digest.update(repr(fields).encode("utf-8", "surrogatepass"))
+        digest.update(b"\0")
+        digest.update(doc.content.encode("utf-8", "surrogatepass"))
+        digest.update(b"\0")
+    return digest.hexdigest()
 
 
 def _display_path(doc: CachedDoc) -> str:
@@ -504,8 +544,9 @@ def _search_cached(
     include_stale: bool = False,
 ) -> list[tuple[float, CachedDoc]]:
     """L1缓存 — 相同 query 直接返回上次结果。"""
-    # Add corpus fingerprint to cache key to avoid stale results
-    corpus_fingerprint = hash(tuple(sorted(d.filepath.name for d in docs[:100])))
+    # Add a full-corpus content fingerprint to the cache key so any add/remove/edit
+    # (including same-path content edits and documents past the first 100) invalidates.
+    corpus_fingerprint = _corpus_fingerprint(docs)
     weight_key = tuple(sorted(weights.items())) if weights else ""
     key = f"{query}_{titles_only}_{broad_only}_{rerank}_{corpus_fingerprint}_{weight_key}_{include_stale}"
     # Look up under the lock, but keep `_rank_docs_impl` (BM25 scoring) outside it so

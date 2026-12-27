@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 from .redact import redact_text
+from .tombstone_render import _infer_domain, normalize_domain
 
 # ── Failure detection patterns ──
 FAILURE_PATTERNS = [
@@ -123,11 +124,38 @@ def _safe_output_stem(stem: str) -> str:
     return slug[:60].strip("-.") or "extracted"
 
 
-def extract_lesson_draft(filepath: str, text: str, failures: list[dict]) -> str:
+def _draft_domain(domain: str | None, failures: list[dict], text: str) -> str:
+    """Pick a canonical domain from an explicit value or the failure signals.
+
+    An explicit domain is normalized through data/domains.json (canonical or alias);
+    otherwise the same keyword rules as the tombstone renderer classify the failure and
+    unknown text falls back to its canonical DEFAULT_DOMAIN (`devops`). The old
+    `"general"` fallback is not in the vocabulary and was rejected by lesson_gate (#3645).
+    """
+    if domain is not None and str(domain).strip():
+        return normalize_domain(domain)
+    lines: list[str] = []
+    for failure in failures[:5]:
+        if not isinstance(failure, dict):
+            continue
+        line = failure.get("line")
+        if isinstance(line, str):
+            lines.append(line)
+        context = failure.get("context")
+        if isinstance(context, list):
+            lines.extend(str(item) for item in context if isinstance(item, str))
+    haystack = "\n".join(lines) or text[:2000]
+    return normalize_domain(_infer_domain(haystack, text[:4000]))
+
+
+def extract_lesson_draft(
+    filepath: str, text: str, failures: list[dict], domain: str | None = None
+) -> str:
     """Generate a lesson draft from failure analysis.
 
     Returns markdown string with frontmatter. Secrets in the context, file name and
-    source path are redacted before they enter the draft.
+    source path are redacted before they enter the draft. `domain` (optional) is
+    canonicalized via data/domains.json; otherwise it is inferred from the failures.
     """
     path = Path(filepath)
     query = redact_text(path.stem.replace("-", " ").replace("_", " "), max_length=2000)
@@ -136,7 +164,7 @@ def extract_lesson_draft(filepath: str, text: str, failures: list[dict]) -> str:
 
     meta = {
         "title": f"Fix: {query[:80]}",
-        "domain": "general",
+        "domain": _draft_domain(domain, failures, text),
         "tags": ["watcher", "auto-extracted"],
         "status": "draft",
         "created": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),

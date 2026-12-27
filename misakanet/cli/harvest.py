@@ -7,6 +7,7 @@ import json
 import re
 
 from ..redact import redact_text as _redact
+from ..tombstone_render import _infer_domain, normalize_domain
 
 # Bounded read: never load an arbitrarily large log into memory at once.
 MAX_LOG_BYTES = 5 * 1024 * 1024
@@ -51,8 +52,14 @@ def run_harvest(args: list[str]) -> None:
         print("  See misaka-protocol.json → ecosystem.tools.harvester for spec.")
 
 
-def harvest_from_file(filepath: str):
-    """Log Harvester prototype — parse error log and generate lesson draft."""
+def harvest_from_file(filepath: str, domain: str | None = None):
+    """Log Harvester prototype — parse error log and generate lesson draft.
+
+    `domain` (optional) is canonicalized via data/domains.json (canonical or alias);
+    otherwise the domain is inferred from the error lines and falls back to the
+    canonical `devops` default. The old non-canonical `"general"` value was rejected
+    by lesson_gate (#3645).
+    """
     import datetime as _dt
     from pathlib import Path
     path = Path(filepath)
@@ -120,9 +127,18 @@ def harvest_from_file(filepath: str):
     print("=" * 50)
     # Frontmatter emitted via json.dumps so quotes/backslashes in the title are
     # escaped (the old inline template produced invalid JSON for such titles).
+    if domain is not None and str(domain).strip():
+        draft_domain = normalize_domain(domain)
+    else:
+        failure_text = "\n".join(
+            [ctx for _, _, context in error_lines[:10] for ctx in context]
+            + [line for _, line, _ in error_lines[:10]]
+        )
+        draft_domain = normalize_domain(_infer_domain(failure_text, text[:4000]))
+
     meta = {
         "title": f"Fix: {safe_query[:80]}",
-        "domain": "general",
+        "domain": draft_domain,
         "tags": ["harvester", "auto-generated"],
         "status": "draft",
         "created": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
