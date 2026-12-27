@@ -17,7 +17,7 @@ keep passing CI.
 
 The tool count was worse than invisible: it was wrong. ``docs/index.html``'s self-check line
 said "claude mcp list shows misakanet with 7 tools" while ``canonical_mcp_tools()`` — the
-documented set in ``AGENTS.md`` §3.2 against what ``workers/register-proxy-sw.js`` registers —
+documented set derived by ``docs/mcp.md``'s hosted row against what ``workers/register-proxy-sw.js`` registers —
 has been 8 since ``misakanet_me_inbox`` landed. ``tests/test_mcp_tool_count_ssot.py`` pins the
 count on the READMEs, the skill and ``docs/quickstart.md``; the homepage sentence and its two
 ``qsAVerify`` dictionary values were never on that list, so nothing noticed them sitting at 7.

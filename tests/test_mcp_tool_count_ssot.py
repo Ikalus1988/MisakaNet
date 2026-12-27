@@ -8,13 +8,14 @@ deleted. Two other counts in that same job had already been routed through
 ``scripts/sync_lesson_count``'s ``canonical_*`` readers for exactly this reason (domains in #1687,
 nodes in #1683); the tool count was the one left counting itself.
 
-There are three copies of this list: the `AGENTS.md` §3.2 table (what an agent reads), `docs/mcp.md`'s
-hosted row (the same set described by derivation from the stdio list), and the worker (what answers
-`tools/list`). Nothing compared them. `canonical_mcp_tools()` now takes its expectation from the first
-and its measurement from the third, and **raises** on disagreement; these tests pin all three legs.
+There are two copies of this list: `docs/mcp.md`'s hosted row (the set described by derivation from
+the stdio list) and the worker (what answers `tools/list`). Nothing compared them. The old hand-kept
+`AGENTS.md` §3.2 table was removed; `canonical_mcp_tools()` now takes its expectation from
+`docs/mcp.md`'s derivation and its measurement from the worker, and **raises** on disagreement;
+these tests pin both legs.
 
-Those three legs were still not the whole surface. A fourth kind of copy **retypes** the number in
-prose instead of deriving it: `README.md`'s interface line, its `ja` / `zh-CN` translations, the
+Those two legs were still not the whole surface. A fourth kind of copy **retypes** the number in
+prose instead of deriving it: `README.md`'s interface line, its `ja` / `zh-CN` / `es` translations, the
 "which surface" note in the two `SKILL.md` copies, `docs/quickstart.md`'s install check, and the
 `B` criterion in `docs/agents/mcp-only-client-verification.md`. None of them was read by any gate,
 so while the endpoint served 8 they sat at 7 — and the skill's second claim ("those same 7 plus
@@ -69,6 +70,8 @@ HOSTED_COUNT_SURFACES: tuple[tuple[str, re.Pattern[str], str], ...] = (
     # count it retypes is pinned here rather than sitting in prose the gate cannot see.
     ("README.zh-CN.md", re.compile(r"\[MCP 服务器\]\(https://misakanet\.org/mcp\)（(\d+)\s*个工具）"),
      "the interface line in the lead block"),
+    ("README.es.md", re.compile(r"endpoint MCP alojado ofrece\s+\*\*(\d+)\s+herramientas\*\*"),
+     "the interface line in the lead block"),
     ("README.zh-CN.md", re.compile(r"Streamable HTTP，(\d+)\s*个工具"),
      "the service row of the three-layer table"),
     ("README.zh-CN.md", re.compile(r"\*\*(\d+)\s*个\s*`misakanet_\*`\s*工具"),
@@ -98,6 +101,8 @@ HOSTED_COUNT_SURFACES: tuple[tuple[str, re.Pattern[str], str], ...] = (
 STDIO_COUNT_SURFACES: tuple[tuple[str, re.Pattern[str], str], ...] = (
     ("API.md", re.compile(r"Exposes\s+(\d+)\s+tools via MCP stdio"),
      "the stdio transport heading"),
+    ("README.es.md", re.compile(r"servidor stdio local incluye\s+(\d+)"),
+     "the interface line in the lead block"),
     ("docs/agents/mcp-only-client-verification.md",
      re.compile(r"Python stdio server exposes\s+\*\*(\d+)\*\*"),
      "the tools-visible bullet"),
@@ -170,7 +175,7 @@ def _retyped_hosted_count(text: str, pattern: re.Pattern[str], surface: str) -> 
 
 
 def assert_hosted_count_surface(root: Path, relpath: str, pattern: re.Pattern[str], where: str) -> None:
-    """A retyped hosted count must equal the set `AGENTS.md` §3.2 lists — the canonical one."""
+    """A retyped hosted count must equal the set `docs/mcp.md`'s hosted row derives — the canonical one."""
     count = _retyped_hosted_count((root / relpath).read_text(encoding="utf-8"), pattern, relpath)
     canonical = len(documented_hosted_tools(root))
     if count != canonical:
@@ -260,14 +265,14 @@ def test_the_documented_and_registered_sets_are_identical():
     assert len(documented) == 8, sorted(documented)
 
 
-def test_the_heading_count_in_agents_matches_its_own_table():
-    """`### 3.2 工具清单（8 个）` — a number a human retypes. The reader parses the table instead, and
-    this makes the heading answerable to it."""
-    text = (REPO / "AGENTS.md").read_text(encoding="utf-8")
-    heading = re.search(r"(?m)^###\s+3\.2\s+工具清单（(\d+)\s*个）", text)
-    assert heading, "the AGENTS.md §3.2 heading stopped naming a count — update this test with it"
-    assert int(heading.group(1)) == len(documented_hosted_tools()), (
-        f"the heading says {heading.group(1)} and the table lists {len(documented_hosted_tools())}"
+def test_the_docs_page_states_the_hosted_count_its_row_derives():
+    """`docs/mcp.md`'s hosted row prints a number (`8:`) a human retypes. The reader derives the set
+    from the stdio row instead, and this makes the printed number answerable to that derivation."""
+    row = _mcp_doc_row("**hosted**")
+    stated = re.search(r"\|\s*(\d+)\s*:\s+the stdio set\b", row)
+    assert stated, "the docs/mcp.md hosted row stopped naming its count (`N: the stdio set ...`)"
+    assert int(stated.group(1)) == len(documented_hosted_tools()), (
+        f"the row says {stated.group(1)} and the derivation lists {len(documented_hosted_tools())}"
     )
 
 
@@ -290,12 +295,13 @@ def test_the_docs_page_derives_the_same_set_from_the_stdio_list():
 
     assert derived == documented_hosted_tools(), {
         "docs/mcp.md derivation only": sorted(derived - documented_hosted_tools()),
-        "AGENTS.md table only": sorted(documented_hosted_tools() - derived),
+        "documented_hosted_tools only": sorted(documented_hosted_tools() - derived),
     }
 
 
 def test_the_reader_returns_the_count_the_worker_serves():
     assert canonical_mcp_tools() == len(registered_hosted_tools())
+    assert canonical_mcp_tools() == 8
 
 
 # ── the surfaces that retype the count ──────────────────────────────────────────────
@@ -383,8 +389,8 @@ def fake_root(tmp_path: Path) -> Path:
     """A repo-shaped root with real copies of the files the readers compare."""
     shutil.copytree(REPO / "workers", tmp_path / "workers",
                     ignore=shutil.ignore_patterns("node_modules", "*.test.mjs"))
-    shutil.copy(REPO / "AGENTS.md", tmp_path / "AGENTS.md")
     shutil.copy(REPO / "README.md", tmp_path / "README.md")
+    shutil.copy(REPO / "README.es.md", tmp_path / "README.es.md")
     shutil.copy(REPO / "SKILL.md", tmp_path / "SKILL.md")
     shutil.copy(REPO / "API.md", tmp_path / "API.md")
     (tmp_path / "docs").mkdir()
@@ -408,37 +414,38 @@ def test_an_undocumented_registration_is_reported(fake_root):
 
 
 def test_an_unregistered_documentation_row_is_reported(fake_root):
-    agents = fake_root / "AGENTS.md"
-    agents.write_text(agents.read_text(encoding="utf-8").replace(
-        "| `misakanet_preflight` |",
-        "| `misakanet_promised_only` | nope | nope |\n| `misakanet_preflight` |", 1), encoding="utf-8")
+    doc = fake_root / "docs" / "mcp.md"
+    text = doc.read_text(encoding="utf-8")
+    row = _mcp_doc_row("**local stdio**", fake_root)
+    mutated = row.replace("`misakanet_me_inbox`", "`misakanet_me_inbox`, `misakanet_promised_only`", 1)
+    assert mutated != row, "the fixture no longer finds the tool name it extends"
+    doc.write_text(text.replace(row, mutated, 1), encoding="utf-8")
     with pytest.raises(ValueError) as excinfo:
         canonical_mcp_tools(fake_root)
     assert "misakanet_promised_only" in str(excinfo.value)
 
 
+def test_the_reader_does_not_depend_on_agents_md(fake_root):
+    """The old anchor was a hand-kept `AGENTS.md` table that has been deleted; docs/mcp.md is enough."""
+    assert not (fake_root / "AGENTS.md").exists()
+    assert len(documented_hosted_tools(fake_root)) == 8
+
+
 def test_a_missing_table_is_an_error_not_an_empty_set(fake_root):
     """A reader that silently finds nothing is how a gate stops existing — the failure this whole
     issue is about. Both legs raise instead."""
-    (fake_root / "AGENTS.md").write_text("# no tool table here\n", encoding="utf-8")
-    with pytest.raises(ValueError, match="§3.2"):
+    (fake_root / "docs" / "mcp.md").write_text("# no tool table here\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="docs/mcp.md"):
         documented_hosted_tools(fake_root)
 
 
-def test_the_reader_is_not_fooled_by_a_number_in_the_prose(fake_root):
-    """The §3.2 heading is prose: a tool name next to its `（N 个）` must not enter the set.
-
-    The fixture has to *make* its mutation. The first version replaced the heading as it read when
-    it was written (`（7 个）`) and, once the heading became `（8 个）`, the replace silently matched
-    nothing — the test passed without testing anything, which is the same rot this file gates.
-    """
-    agents = fake_root / "AGENTS.md"
-    text = agents.read_text(encoding="utf-8")
-    heading = re.search(r"(?m)^###\s+3\.2\s+工具清单（\d+\s*个）", text)
-    assert heading, "the §3.2 heading no longer names a count — this fixture mutates it"
-    mutated = text[:heading.end()] + "——`misakanet_prose_only` 不算" + text[heading.end():]
+def test_the_reader_is_not_fooled_by_a_tool_name_in_the_prose(fake_root):
+    """A tool name outside the surface table's derivation cells must not enter the set."""
+    doc = fake_root / "docs" / "mcp.md"
+    text = doc.read_text(encoding="utf-8")
+    mutated = text + "\n正文里提到的 `misakanet_prose_only` 不算表格行。\n"
     assert mutated != text
-    agents.write_text(mutated, encoding="utf-8")
+    doc.write_text(mutated, encoding="utf-8")
     assert "misakanet_prose_only" not in documented_hosted_tools(fake_root)
 
 
@@ -469,6 +476,30 @@ def test_a_skill_left_at_seven_is_reported(fake_root, relpath):
             fake_root, relpath, HOSTED_COUNT_CLAIM, "the surface note under Tools")
     message = str(excinfo.value)
     assert relpath in message and "7" in message and "8" in message, message
+
+
+def test_a_spanish_readme_left_at_seven_is_reported(fake_root):
+    """README.es.md retypes the same hosted count in Spanish and is now pinned too."""
+    surface = next(entry for entry in HOSTED_COUNT_SURFACES if entry[0] == "README.es.md")
+    _retype_to_seven(fake_root / surface[0], surface[1])
+    with pytest.raises(ValueError) as excinfo:
+        assert_hosted_count_surface(fake_root, *surface)
+    message = str(excinfo.value)
+    assert "README.es.md" in message and "7" in message and "8" in message, message
+
+
+def test_a_spanish_readme_stdio_left_at_ten_is_reported(fake_root):
+    """README.es.md also retypes the local stdio count (11); it must fail on the stale 10."""
+    surface = next(entry for entry in STDIO_COUNT_SURFACES if entry[0] == "README.es.md")
+    path = fake_root / surface[0]
+    text = path.read_text(encoding="utf-8")
+    mutated = surface[1].sub(lambda match: match.group(0).replace(match.group(1), "10"), text)
+    assert mutated != text, "README.es.md no longer carries the phrase this fixture mutates"
+    path.write_text(mutated, encoding="utf-8")
+    with pytest.raises(ValueError) as excinfo:
+        assert_stdio_count_surface(fake_root, *surface)
+    message = str(excinfo.value)
+    assert "README.es.md" in message and "10" in message and "11" in message, message
 
 
 def test_an_integration_count_left_at_seven_is_reported(fake_root):
@@ -565,4 +596,6 @@ def test_a_duplicated_surface_row_is_rejected(fake_root):
     assert len(_mcp_doc_rows(doc.read_text(encoding="utf-8"), "**local stdio**")) == 2
     with pytest.raises(AssertionError, match="2 surface rows"):
         _mcp_doc_row("**local stdio**", fake_root)
+    with pytest.raises(ValueError, match="2 surface rows"):
+        documented_hosted_tools(fake_root)
 

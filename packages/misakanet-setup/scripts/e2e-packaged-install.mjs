@@ -89,28 +89,51 @@ const HOOK_IN_PKG = PKG_DIR ? join(PKG_DIR, 'hook', 'checkpoint_reminder.mjs') :
 /** The subject under test. `--inject` swaps in a shim that wraps this binary. */
 let ACTIVE_BIN = INSTALLED_BIN;
 
-// The production tool contract (AGENTS.md §3.2). Pinned here because this is the only check that
-// asks the *live* endpoint: if the server grows a tool without the docs, the two disagree in CI
+// The production tool contract (docs/mcp.md hosted row). Pinned here because this is the only check
+// that asks the *live* endpoint: if the server grows a tool without the docs, the two disagree in CI
 // rather than inside a user's session.
+/** The one docs/mcp.md surface-table row carrying `label`; duplicates are an error. */
+function mcpDocRow(doc, label) {
+  const rows = doc.split(/\r?\n/).filter((line) => line.startsWith('|') && line.includes(label));
+  if (rows.length === 0) {
+    throw new Error(`docs/mcp.md has no surface row containing ${label} — fix the parser, do not fall back to a hand-kept list`);
+  }
+  if (rows.length > 1) {
+    throw new Error(`docs/mcp.md has ${rows.length} surface rows containing ${label} — a duplicated surface label makes the pinned row ambiguous`);
+  }
+  return rows[0];
+}
 /**
- * The tools AGENTS.md §3.2 documents, read from the document rather than copied.
+ * The tools docs/mcp.md's hosted row derives from its local stdio row (`**minus** ...`).
  *
- * It was a hand-kept list of seven, and the hosted endpoint grew an eighth (`misakanet_me_inbox`)
- * while the list did not — so `live-endpoint-serves-the-documented-tools` failed on `main` from
- * 2026-10-15 until this change, blaming the endpoint for a stale copy. Parsing the table means the
- * check compares the endpoint to the document a reader actually follows.
+ * It used to be a hand-kept AGENTS.md §3.2 table, which was removed when the agent rules were
+ * slimmed; parsing the self-derived rows means the check compares the endpoint to the document a
+ * reader still follows, with no second hand-kept copy and no AGENTS.md dependency.
  */
 function documentedRemoteTools() {
-  const agents = readFileSync(join(REPO_ROOT, 'AGENTS.md'), 'utf8');
-  const start = agents.indexOf('### 3.2');
-  const end = start === -1 ? -1 : agents.indexOf('\n### ', start + 1);
-  const section = start === -1 ? '' : agents.slice(start, end === -1 ? undefined : end);
-  const names = [...section.matchAll(/^\|\s*`(misakanet_[a-z_]+)`/gm)].map((m) => m[1]);
-  if (names.length === 0) {
-    throw new Error('AGENTS.md §3.2 no longer has a tool table this check can read — fix the parser, '
+  const doc = readFileSync(join(REPO_ROOT, 'docs', 'mcp.md'), 'utf8');
+  const stdioRow = mcpDocRow(doc, '**local stdio**');
+  const hostedRow = mcpDocRow(doc, '**hosted**');
+  const stdio = [...stdioRow.matchAll(/misakanet_[a-z_]+/g)].map((m) => m[0]);
+  if (stdio.length === 0) {
+    throw new Error('docs/mcp.md local stdio row parsed to an empty tool list — fix the parser, '
       + 'do not fall back to a hand-kept list');
   }
-  return names;
+  if (!hostedRow.includes('**minus**')) {
+    throw new Error("docs/mcp.md hosted row has no '**minus**' derivation from the stdio set — fix the parser");
+  }
+  const derivation = hostedRow.split('**minus**')[1];
+  const plusAt = derivation.indexOf('**plus**');
+  const minusPart = plusAt === -1 ? derivation : derivation.slice(0, plusAt);
+  const removed = new Set([...minusPart.matchAll(/misakanet_[a-z_]+/g)].map((m) => m[0]));
+  const remote = new Set(stdio.filter((name) => !removed.has(name)));
+  if (plusAt !== -1) {
+    for (const match of derivation.slice(plusAt).matchAll(/misakanet_[a-z_]+/g)) remote.add(match[0]);
+  }
+  if (remote.size === 0) {
+    throw new Error('docs/mcp.md hosted row parsed to an empty tool list — check the table shape');
+  }
+  return [...remote];
 }
 const DOCUMENTED_REMOTE_TOOLS = documentedRemoteTools();
 
@@ -851,7 +874,7 @@ const LIVE_CHECKS = [
       .map((t) => t.name).sort();
     const documented = [...DOCUMENTED_REMOTE_TOOLS].sort();
     need(JSON.stringify(tools) === JSON.stringify(documented),
-      `the live endpoint and AGENTS.md §3.2 disagree: live=[${tools.join(', ')}] documented=[${documented.join(', ')}]`);
+      `the live endpoint and docs/mcp.md hosted row disagree: live=[${tools.join(', ')}] documented=[${documented.join(', ')}]`);
     // The documented Origin rule: a wrong value is refused. If that stops being true, the
     // `-H 'Origin: …'` in every published example is decoration.
     const evil = await mcpCall(CANONICAL_ENDPOINT, 'tools/list', {}, { origin: 'https://evil.example.com' });

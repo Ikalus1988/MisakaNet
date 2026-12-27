@@ -246,11 +246,11 @@ def test_the_rule_notices_a_doctor_passing_every_other_clause():
 
 # Which READMEs must carry the demoted record. The prose is translated; the *link* is the fact that has
 # to survive translation, and it is the one a reader needs in order to check the number themselves.
-DEMOTED_READMES = ("README.md", "README.zh-CN.md", "README.ja.md")
+DEMOTED_READMES = ("README.md", "README.zh-CN.md", "README.ja.md", "README.es.md")
 
 
 def test_every_readme_links_the_last_snapshot():
-    """The demotion replaced a trend with a named record; all three READMEs must point at it.
+    """The demotion replaced a trend with a named record; all four READMEs must point at it.
 
     The canonical README's pause/disclaimer sentences are checked above by `paused_claim_problems`
     (their wording is English). This is the language-neutral half, so a translation cannot quietly drop
