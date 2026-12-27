@@ -92,6 +92,14 @@ MISAKANET_CJK_FUSE = "1"
 # ~7.6MB decoded BM25 index). `on` falls back to the legacy BM25 path when the sidecar is missing or
 # stale; set to `off` (or `shadow`) to disable without a code revert.
 MISAKANET_TERM_POSTINGS = "on"
+# Per-isolate payload memo for the term-postings read path, in ms; 0/absent disables. Measured
+# 2026-12-27 in `wrangler d1 insights` 24h: term_postings bucket reads are ~2,165 calls/day
+# (~1,412 one-bucket + 533 two-bucket + smaller), ~10% of D1 time. The memo (#7042) is
+# zero-write, changes no search result, keys on the sync generation
+# (syncStamp+version+slot+bucketCount+channel:term), caches "absent" as null, and is capped at
+# 4000 entries. Enabled now so the next 24h window can measure its hit rate; set to "0" to turn
+# it off without a code revert.
+MISAKANET_TERM_POSTINGS_MEMO_MS = "3600000"
 
 
 # AI Gateway in front of the serving embedding call (2026-10-31). EMPTY BY DEFAULT: the code path is
