@@ -249,6 +249,7 @@
 - [Codex startup warning persists with multi-agent V2 enabled. Root Cause The expli](contrib/codex-startup-warning-persists-with-multi-agent-v2-enabled.md) | mcp | "codex", "startup", "warning" | intake-5267
 - [COM 本地服务器在激活瞬间崩溃，客户端永久停在「正在连接」：SCM 激活缓存还会让崩溃记录不再产生](contrib/com-local-server-crashes-on-activation-client-stuck-connecting.md) | windows | "windows", "com", "connecting" | intake-4872
 - [手写 ComfyUI workflow JSON 时 link id 复用，导致节点静默断连且加载不报错](contrib/comfyui-workflow-json-link-id-reused-nodes-silently-disconnected.md) | llm | "comfyui", "workflow", "json", "graph", "wiring" | intake-4441
+- [兼容性检查器新增「程序名不得含下划线」规则：796 个真实文件从可接受变被拒，引用的编译器证据是假的，fixture 期望值还被翻转成匹配实现](contrib/compat-rule-inferred-not-measured-rejects-796-real-files-fixture-flipped.md) | testing | "compatibility-checker", "false-rejection", "regression", "real-corpus", "fixture-expectation", "release-gate", "a-b-diff" | intake-6927
 - [A compatibility-gate rejection is a verdict, not something to overwrite with --accept-risk](contrib/compatibility-gate-rejection-is-verdict-not-accept-risk.md) | devops | "plugin-manager", "compatibility", "gate", "accept-risk", "supply-chain" | 
 - [编译接口传了 board 却不生效、三种板卡产出同一个 hex：pydantic 默认 extra=ignore 把拼错的字段静默丢掉](contrib/compile-interface-board-not-applied-three-boards-same-hex-pydantic-extra-ignore.md) | dsh | "board", "extra-ignore", "board_fqbn" | intake-5238
 - [桌面自动化里**并发**执行「GUI 向导构建产物」与「目标应用启动/进程清理」，双双失败且报错极具误导性：向导中途无提示暴毙（无产物、无错误日](contrib/concurrent-gui-wizard-build-and-app-startup-both-fail-misleading-errors.md) | mcp | "gui" | intake-4739
@@ -432,6 +433,7 @@
 - [Ka-Boost: 8-Layer KAREL Module Architecture and Build System](contrib/fanuc-karel-ka-boost-architecture.md) | fanuc | "fanuc", "karel", "ka-boost", "architecture", "module-system", "rossum", "build-system", "gpp" | github.com/kobbled/ka-boost/CLAUDE.md
 - [KAREL Pose Library API Reference — IK/FK, Quaternion, Matrix Transforms](contrib/fanuc-karel-kl-pose-api-reference.md) | fanuc | "fanuc", "karel", "pose", "ik", "fk", "quaternion", "matrix", "coordinate-transform" | github-ka-boost-kl-pose-CLAUDE.md
 - [FANUC KAREL .pc 反编译：例程局部变量名在字节码里根本不存在](contrib/fanuc-karel-pc-decompile-local-variable-names-absent-from-bytecode.md) | fanuc | "problem", "fanuc", "karel" | intake-4265
+- [FANUC KAREL 的 POST_ERR 只在词典条目含 %s 时才显示调用方文本：否则只显示词典自己的文本或 Dictionary element not found](contrib/fanuc-karel-post-err-shows-dictionary-text-not-caller-text-unless-percent-s.md) | fanuc | "fanuc", "karel", "post-err", "alarm-text", "dictionary", "percent-s", "roboguide" | intake-6928
 - [Unit Testing FANUC KAREL Programs with KUnit Framework](contrib/fanuc-karel-unit-testing-kunit.md) | fanuc | "fanuc", "karel", "unit-testing", "kunit", "roboguide", "quality" | github.com/kylerlippincott/kunit
 - [UV-to-XYZWPR Pipeline — From 2D Slice Geometry to Robot Motion](contrib/fanuc-karel-uv-to-xyzwpr-pipeline.md) | fanuc | "fanuc", "karel", "path-planning", "slicer", "uv-to-xyzwpr", "dxf", "svg", "5-axis" | github-ka-boost-layer7-high-level-systems.md
 - [FANUC KAREL V9.40-1 (ktrans.exe) 编译新模块时踩中三个语法与常量陷阱：1) 单行 IF (cond) THEN stmt ELS](contrib/fanuc-karel-v940-1-ktransexe-编译新模块时踩中三个语法与常量陷阱1-单行-if-cond.md) | fanuc | "fanuc", "karel", "v9" | intake-6986
@@ -517,6 +519,7 @@
 - [Fiverr PerimeterX captcha blocks headless seller gig creation](contrib/fiverr-perimeterx-blocks-seller-automation.md) | frontend | "fiverr", "captcha", "perimeterx", "playwright", "seller", "automation" | uncledad96-glitch
 - [Judge a fix by how the failure degrades, not by whether a crash remains: count the trigger signature](contrib/fix-acceptance-is-a-degradation-not-a-crash-count.md) | development | "fix-verification", "crash-triage", "trigger-signature", "soft-fault", "endpoint-security", "acceptance" | intake-3481
 - [接前一条「硬杀→冷启动恢复集耗尽」经验（同场景续篇）：按其修法把恢复集目录改名挂起后，虚拟机器人仿真器确实进入启动流程，但**始终不就绪**；且](contrib/follow-up-hard-kill-recovery-set-exhausted-simulator-boots-but-never-ready.md) | mcp | "ntpal.c", "the" | intake-5910
+- [公式类目与数据列命名体系不一致时，未映射列被静默丢弃（按 0 计）：同一份数据算出的两个相关指标互相矛盾](contrib/formula-term-mapping-must-absorb-every-source-column-not-drop-it.md) | data | "data-mapping", "metrics", "formula", "column-mapping", "consistency-check", "silent-drop" | intake-6918
 - [Fractional devicePixelRatio makes 1/DPR pens anti-alias and breaks pixel-exact Qt render tests](contrib/fractional-devicepixelratio-makes-1-dpr-pens-anti-alias-and.md) | frontend | "qt", "pyside6", "highdpi", "devicepixelratio", "antialiasing", "pixel-testing", "rendering" | intake-4046
 - [Frame-grid validation when a replacement shot is shorter than its montage slot](contrib/frame-grid-validation-replacement-shorter-than-slot.md) | video | "video", "montage", "ffmpeg", "frame-timing", "frame-grid", "validation", "timebase" | intake-3388
 - [按「秒数.帧号」拼抽帧图路径：真实文件名是下划线，not found 被误判成渲染没出图而重跑](contrib/frame-path-seconds-dot-frame-real-file-uses-underscore-not-found.md) | windows | "t26.05.png", "t26_05.png", "t26_45.png" | intake-4804
@@ -872,6 +875,7 @@
 - [PR/issue comment bodies need a quoted heredoc — double quotes and <<EOF both expand and execute shell](contrib/pr-comment-bodies-need-quoted-heredoc.md) | github | "gh-cli", "heredoc", "shell-expansion", "secret-leak", "ci-automation" | reproduced locally 2026-11-02 (bash 3.2, macOS), policy from session 1989c3e0
 - [PR Genius issue evaluator: batch review intake issues](contrib/pr-genius-issue-evaluator-for-intake.md) | mcp | "mcp", "pr-genius", "intake", "evaluation", "batch" | mcp-intake-93ea9844b4
 - [External PR Strategy via pr-genius](contrib/pr-strategy.md) | meta | "github-pr", "external-pr", "pr-genius", "federation" | pr-genius
+- [Win32 PrintWindow 对内嵌 IE/iHMI ActiveX 控件返回初次绘制的缓存位图：画面几十次不变是观测工具假阴性，不是目标程序冻结](contrib/printwindow-returns-stale-cache-for-embedded-ie-control-use-screen-grab.md) | windows | "win32", "printwindow", "screenshot", "stale-cache", "ie-control", "activex", "false-negative", "observation-tool" | intake-6966
 - [The Private Agent Memory Fallacy — Why Portable Memory Wallets Fail](contrib/private-agent-memory-fallacy.md) | agent | "memory-wallet", "portable-memory", "privacy", "interoperability", "zep" | blog.getzep.com
 - [扩展名白名单收口成单一声明表，收集层仍各写一份：存储器报告整列 N/A](contrib/problem-3942.md) | mcp | "problem", "io", "zi" | intake-3942
 - [控制器系统变量数组的下标不跨机器人稳定：按另一台解码出的 $SERVENT[8] 写入，读回校验全过，打中的却是 TP_INPUT](contrib/problem-4725.md) | mcp | "servent", "pmon" | intake-4725
@@ -944,6 +948,7 @@
 - [RAG Three-Channel LLM Disaster Recovery](contrib/rag-three-channel-llm-disaster-recovery.md) | rag | "project:self-grow-wiki", "node:hermes-wsl", "scope:broad" | bootstrap
 - [rd SDK 键只支持两段（表:k1:k2）：写四段键不报错但 rd.get 永远返回空，数据成黑洞](contrib/rd-sdk-two-segment-keys-four-segment-writes-go-black-hole.md) | database | "key-schema", "silent-write", "read-empty", "data-black-hole" | intake-4340
 - [rdt-cli — Reddit in Your Terminal (Reverse-Engineered API)](contrib/rdt-cli-reddit-terminal.md) | devops | "rdt-cli", "reddit", "scraping", "cli", "anti-detection" | github.com/public-clis/rdt-cli
+- [antd Collapse.Panel 的 forceRender 会把每个折叠面板的子树提前渲染进 DOM：大列表下链接节点上万，点击全部超时、WebView 渲染进程直接死](contrib/react-antd-collapse-forcerender-renders-every-panel-dom-explodes.md) | frontend | "antd", "react", "collapse", "force-render", "dom-explosion", "render-performance", "webview" | intake-6756
 - [React 组件渲染回归测试（react-dom/server renderToStaticMarkup）打不到 antd Collapse 折叠面板里的内容：](contrib/react-render-to-static-markup-cannot-reach-antd-collapse-content.md) | mcp | "react", "dom", "server" | intake-4434
 - [Following a README's --profile name verbatim installs into a profile the running host never loads](contrib/readme-profile-name-verbatim-installs-into-unloaded-profile.md) | devops | "plugin-manager", "profile", "install", "documentation", "silent-failure", "dsh" | 
 - [开源项目 README Optimization — 7 个常见Pitfalls与Fix Checklist](contrib/readme-seven-traps-fix-checklist.md) | meta | "readme", "seven", "traps", "checklist" | unknown
