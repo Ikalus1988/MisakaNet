@@ -401,6 +401,56 @@ def _build_domain_sites() -> tuple[Site, ...]:
 
 DOMAIN_SITES: tuple[Site, ...] = _build_domain_sites()
 
+# The served `.well-known` copy of `llms.txt` is generated from the canonical `docs/llms.txt`:
+# both files are one logical surface served at two paths, and the count rows above only rewrite
+# the numbers inside each. Copying the whole file keeps non-count sections (such as the
+# "Collection boundary" link added 2026-12-27) from drifting out of the served copy.
+LLMS_CANONICAL = "docs/llms.txt"
+LLMS_SERVED_COPY = "docs/.well-known/llms.txt"
+
+
+def llms_copy_problems(root: Path = REPO) -> list[str]:
+    """Differences between canonical `docs/llms.txt` and its served `.well-known` copy."""
+    canonical, served = root / LLMS_CANONICAL, root / LLMS_SERVED_COPY
+    try:
+        source_text = canonical.read_text(encoding="utf-8")
+        served_text = served.read_text(encoding="utf-8")
+    except OSError:
+        # The count rows report a missing file with their metric context; don't duplicate that
+        # failure here (and keep fixture roots that only exercise a count surface working).
+        return []
+    if served_text == source_text:
+        return []
+    source_lines = source_text.splitlines()
+    served_lines = served_text.splitlines()
+    line_no = next(
+        (i for i, (a, b) in enumerate(zip(served_lines, source_lines), start=1) if a != b),
+        min(len(served_lines), len(source_lines)) + 1,
+    )
+    return [
+        f"{LLMS_SERVED_COPY}: does not match {LLMS_CANONICAL} from line {line_no} — the served "
+        "copy is generated from the canonical file. Run: python3 scripts/sync_lesson_count.py"
+    ]
+
+
+def sync_llms_copy(root: Path = REPO, *, dry_run: bool = False) -> list[str]:
+    """Make the served `.well-known` copy byte-identical to canonical `docs/llms.txt`."""
+    canonical, served = root / LLMS_CANONICAL, root / LLMS_SERVED_COPY
+    try:
+        source_text = canonical.read_text(encoding="utf-8")
+    except OSError:
+        return []
+    try:
+        served_text = served.read_text(encoding="utf-8")
+    except OSError:
+        served_text = None
+    if served_text == source_text:
+        return []
+    if not dry_run:
+        served.parent.mkdir(parents=True, exist_ok=True)
+        served.write_text(source_text, encoding="utf-8", newline="\n")
+    return [f"{LLMS_SERVED_COPY}: synced from {LLMS_CANONICAL}"]
+
 
 def canonical_count(root: Path = REPO) -> int:
     """Lesson count from the single source of truth: data/lessons.json."""
@@ -593,6 +643,21 @@ def main(argv: list[str] | None = None) -> int:
             continue
         status |= _run_metric(label, count, sites, root=args.root, check=args.check,
                               quiet=args.quiet, write_count_file=owns_count_file)
+
+    # One logical surface, two files: the served copy is generated from the canonical source.
+    if args.check:
+        problems = llms_copy_problems(args.root)
+        if problems:
+            print(f"❌ served llms.txt copy drift (canonical = {LLMS_CANONICAL}):", file=sys.stderr)
+            for problem in problems:
+                print(f"  - {problem}", file=sys.stderr)
+            status = 1
+    else:
+        changes = sync_llms_copy(args.root)
+        if changes and not args.quiet:
+            print("✅ served llms.txt copy synced:")
+            for change in changes:
+                print(f"  - {change}")
 
     if args.check and status:
         print("\nFix: python3 scripts/sync_lesson_count.py   "

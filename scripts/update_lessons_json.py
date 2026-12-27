@@ -439,10 +439,12 @@ def refresh_lesson_count_markers(count: int) -> None:
     Raises SystemExit(1) when a managed surface can no longer be refreshed, so
     the daily workflow fails loudly rather than committing a half-synced tree.
     """
-    from scripts.sync_lesson_count import sync_all
+    from scripts.sync_lesson_count import sync_all, sync_llms_copy
 
     changes, errors = sync_all(count)
     for change in changes:
+        print(f"OK count: {change}")
+    for change in sync_llms_copy():
         print(f"OK count: {change}")
     if errors:
         print("lesson-count SSOT could not be refreshed:", file=sys.stderr)

@@ -9,12 +9,13 @@ themselves and compares it with what the page prints.
 from __future__ import annotations
 
 import re
+import shutil
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 PAGE = REPO / "docs" / "collection-boundary.md"
 ROBOTS = REPO / "docs" / "robots.txt"
-LLMS = REPO / "docs" / "llms.txt"
+LLMS_RELPATHS = ("docs/llms.txt", "docs/.well-known/llms.txt")
 MKDOCS = REPO / "mkdocs.yml"
 
 
@@ -63,12 +64,37 @@ def test_the_expected_output_matches_robots_txt():
     assert command_blocks, "the page has no command block that reads robots.txt"
 
 
-def test_the_page_is_linked_from_llms_and_robots():
-    assert "collection-boundary" in LLMS.read_text(encoding="utf-8"), \
-        "docs/llms.txt does not link the collection-boundary page"
+def missing_collection_boundary_links(root: Path = REPO) -> list[str]:
+    """Which llms.txt copy (canonical and served `.well-known`) lacks the boundary link."""
+    return [
+        rel for rel in LLMS_RELPATHS
+        if "collection-boundary" not in (root / rel).read_text(encoding="utf-8")
+    ]
+
+
+def test_the_page_is_linked_from_both_llms_copies_and_robots():
+    missing = missing_collection_boundary_links()
+    assert not missing, f"{missing} do not link the collection-boundary page"
     header = ROBOTS.read_text(encoding="utf-8").splitlines()[:3]
     assert any("collection-boundary" in ln for ln in header), \
         "docs/robots.txt header comment does not link the collection-boundary page"
+
+
+def test_removing_the_link_from_the_served_llms_copy_fails_the_check(tmp_path):
+    """The served `.well-known` copy is the bytes static hosting sends; it cannot lose the link."""
+    for rel in LLMS_RELPATHS:
+        target = tmp_path / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(REPO / rel, target)
+    served = tmp_path / "docs" / ".well-known" / "llms.txt"
+    lines = served.read_text(encoding="utf-8").splitlines(keepends=True)
+    kept = [line for line in lines if "collection-boundary" not in line]
+    assert len(kept) < len(lines), "fixture no longer finds collection-boundary in the served copy"
+    served.write_text("".join(kept), encoding="utf-8", newline="\n")
+    assert missing_collection_boundary_links(tmp_path) == ["docs/.well-known/llms.txt"]
+    from scripts import sync_lesson_count as slc  # noqa: PLC0415
+    problems = slc.llms_copy_problems(tmp_path)
+    assert problems and "docs/.well-known/llms.txt" in problems[0]
 
 
 def test_the_page_is_in_the_mkdocs_nav():
