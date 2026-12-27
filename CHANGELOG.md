@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.44.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.44.0...v3.44.1) (2026-12-27)
+
+
+### Documentation
+
+* **lessons:** add argparse parse_intermixed_args lesson ([#6914](https://github.com/Ikalus1988/MisakaNet/issues/6914)) ([#7084](https://github.com/Ikalus1988/MisakaNet/issues/7084)) ([05fdf64](https://github.com/Ikalus1988/MisakaNet/commit/05fdf643119aa89bd8a387d581c017f299ef3782))
+
 ## [3.44.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.43.3...v3.44.0) (2026-12-27)
 
 
