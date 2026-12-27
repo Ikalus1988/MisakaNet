@@ -1,16 +1,9 @@
 {
-  "generated_at": "2026-12-27T06:02:33.330405+00:00",
+  "generated_at": "2026-12-27T06:41:59.257247+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
-    {
-      "type": "merged_pr",
-      "title": "fix(cli): CLI User-Agent 报真实包版本 + X-MisakaNet-Agent/Version 头",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7077",
-      "timestamp": "2026-12-27T02:24:43Z",
-      "source": "github"
-    },
     {
       "type": "lesson",
       "title": "FANUC KAREL 程序用 `COPY UD1:<名>.PC MD: OVERWRITE` 覆盖已注册程序时，部分程序报 `Specifie",
@@ -105,6 +98,27 @@
     },
     {
       "type": "merged_pr",
+      "title": "docs(lessons): add argparse + pydantic-v2 lessons (rebuild of #7068)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7084",
+      "timestamp": "2026-12-27T06:41:41Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "chore(data): sync lessons.json + refresh feed",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7083",
+      "timestamp": "2026-12-27T06:26:45Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "docs(maintainer): GSC check (2026-12-27) — 12-21 impressions drop is ranking, not indexing",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7082",
+      "timestamp": "2026-12-27T06:18:22Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
       "title": "chore: auto-update lessons.json, public counts and generated pages",
       "url": "https://github.com/Ikalus1988/MisakaNet/pull/7081",
       "timestamp": "2026-12-27T05:23:45Z",
@@ -115,20 +129,6 @@
       "title": "chore(worker): enable the term-postings per-isolate payload memo",
       "url": "https://github.com/Ikalus1988/MisakaNet/pull/7080",
       "timestamp": "2026-12-27T03:53:59Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "docs(maintainer): post-deploy D1 insights (2026-12-27)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7079",
-      "timestamp": "2026-12-27T03:22:38Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(main): release 3.44.0",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7078",
-      "timestamp": "2026-12-27T02:51:14Z",
       "source": "github"
     }
   ]
