@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.2](https://github.com/Ikalus1988/MisakaNet/compare/misakanet-setup-v0.11.1...misakanet-setup-v0.11.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* **mcp:** anchor tool count to docs/mcp.md and gate Spanish README ([#7122](https://github.com/Ikalus1988/MisakaNet/issues/7122)) ([a86a565](https://github.com/Ikalus1988/MisakaNet/commit/a86a56590ce46f984ce02e9fb5c9a014e697e31c))
+
 ## [0.11.1](https://github.com/Ikalus1988/MisakaNet/compare/misakanet-setup-v0.11.0...misakanet-setup-v0.11.1) (2026-12-24)
 
 
