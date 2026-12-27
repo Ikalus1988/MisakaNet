@@ -721,6 +721,17 @@ jobs:
           echo "=== Lesson Count Consistency (count SSOT) ==="
           python3 scripts/sync_lesson_count.py --check
 
+      # ── llms-full page index check ──
+      # docs/llms-full.txt is the full page index advertised by agent.json / api-catalog. The
+      # generator owns the heading count and every lesson URL; --check compares against the
+      # generated text *and* checks each lesson page exists on disk (and the count equals the
+      # canonical lesson count), so a stale or dead-link index fails here.
+      - name: llms-full Page Index Check
+        if: steps.scope.outputs.scope == 'full'
+        run: |
+          echo "=== llms-full Page Index ==="
+          python3 scripts/build_llms_full.py --check
+
       # ── Site Facts Check (#1895) ──
       # The homepage Quickstart's command strings (install / verify / MCP search curl) are copies
       # of the README's, and the homepage's tool count is a retype of `canonical_mcp_tools()`.

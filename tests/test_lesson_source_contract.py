@@ -221,11 +221,18 @@ def sandbox(tmp_path_factory) -> Path:
         ["git", "clone", "--quiet", "--no-hardlinks", "--depth", "1", str(REPO), str(clone)],
         check=True, capture_output=True, timeout=600,
     )
-    # The working-tree version of the two scripts this change touches, which a clone of HEAD has not
-    # seen. Copied so the sandbox exercises *this* branch rather than the base commit.
+    # The working-tree version of the scripts this change touches (plus the shared slug assignment
+    # in build_lesson_pages.py and the llms-full generator update_lessons_json.py now calls), which
+    # a clone of HEAD has not seen when this runs on an uncommitted branch. Copied so the sandbox
+    # exercises *this* branch rather than the base commit. docs/llms-full.txt is a main-side
+    # generator output now, so its working-tree version is the baseline this fixture compares to.
     for name in ("scripts/lesson_gate.py", "scripts/update_lessons_json.py",
-                 ".github/workflows/lesson-gate.yml"):
-        shutil.copy(REPO / name, clone / name)
+                 "scripts/build_lesson_pages.py", "scripts/build_llms_full.py",
+                 "docs/llms-full.txt", ".github/workflows/lesson-gate.yml"):
+        target = clone / name
+        if (REPO / name).is_file():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(REPO / name, target)
     # `--allow-empty` is not optional here, it is the fix for a bug that only shows up in CI. The
     # clone is of HEAD, and the three files copied above are the working tree of a branch that is
     # *already committed* — so in a clean checkout they are byte-identical to what was cloned,

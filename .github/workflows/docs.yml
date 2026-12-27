@@ -80,6 +80,14 @@ jobs:
         if: github.event_name == 'push'
         run: python3 scripts/build_lesson_pages.py --check --quiet
 
+      # docs/llms-full.txt is advertised as the full page index by agent.json and api-catalog.
+      # update_lessons_json.py regenerates it when the corpus changes; this push gate also checks
+      # every lesson URL resolves to docs/lessons/<slug>/index.html and the heading count equals
+      # the canonical count, so a hand edit (or an orphaned page) fails before deploy.
+      - name: Verify llms-full page index
+        if: github.event_name == 'push'
+        run: python3 scripts/build_llms_full.py --check --quiet
+
       - name: Build documentation
         run: mkdocs build
 

@@ -451,6 +451,21 @@ def refresh_lesson_count_markers(count: int) -> None:
         raise SystemExit(1)
 
 
+def refresh_llms_full() -> bool:
+    """Regenerate docs/llms-full.txt from the canonical index and pinned page slugs.
+
+    Same ownership rule as the count surfaces and the two corpus copies: a run that wrote the
+    index somewhere other than the published path must not touch it, or a redirected test run
+    would publish fixture URLs into the served agent index. Called from the published branch of
+    ``main()`` only; the page generator runs later in every workflow, and this uses the shared
+    sticky-slug assignment (``build_lesson_pages.assign_slugs``) so its URLs are the ones the
+    pages will actually live at.
+    """
+    from build_llms_full import sync
+
+    return sync(REPO)
+
+
 def mirror_published_index(source: Path | None = None) -> bool:
     """Copy the canonical index onto the site's copy. Returns True when the copy moved.
 
@@ -618,10 +633,15 @@ def main():
         # …and the projection the browser actually searches over, so it cannot drift from the corpus it
         # is a view of (2026-09-30).
         mirror_lite_projection()
+        # …and the llms-full page index advertised by agent.json / api-catalog (2026-12-28): it had
+        # no writer after the original hand pass and froze at 205 URLs, 88 of them dead.
+        if refresh_llms_full():
+            print("OK llms-full: docs/llms-full.txt")
     else:
         print(f"count markers not refreshed: this run wrote {OUTPUT}, not {PUBLISHED_INDEX}")
         print(f"site copy not refreshed: this run wrote {OUTPUT}, not {PUBLISHED_INDEX}")
         print(f"browser projection not refreshed: this run wrote {OUTPUT}, not {PUBLISHED_INDEX}")
+        print(f"llms-full not refreshed: this run wrote {OUTPUT}, not {PUBLISHED_INDEX}")
 
 
 if __name__ == "__main__":

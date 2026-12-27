@@ -74,6 +74,10 @@ MAIN_SIDE: tuple[str, ...] = (
     "docs/index.html",
     "docs/llms.txt",
     "docs/.well-known/llms.txt",
+    # scripts/build_llms_full.py — the full page index, refreshed by update_lessons_json.py on every
+    # corpus change and validated by `--check` (every lesson URL must have a local page, heading
+    # count must equal canonical_count). Kept on `main` because tests and the docs push gate read it.
+    "docs/llms-full.txt",
     "docs/_lessons_count.txt",
     # scripts/rebuild_lessons_index.py — `scripts/lesson_pr_mergeable.py` (the auto-merge gate for
     # lesson pull requests) reads it as the corpus index.
