@@ -29595,6 +29595,38 @@
     "contributor": ""
   },
   {
+    "id": "python-argparse-parse-args-intermixed-unrecognized-arguments",
+    "title": "Python argparse: parse_args() fails with unrecognized arguments on intermixed positional and optional arguments",
+    "domain": "python",
+    "tags": [
+      "python",
+      "argparse",
+      "cli",
+      "parse-intermixed-args",
+      "unrecognized-arguments"
+    ],
+    "summary": "Invoking a Python CLI with variable positional arguments (`[pos ...]`) intermixed with an option that takes a value—for example `python app.py ALPHA --opt val B…",
+    "preview": "# Python argparse: parse_args() fails with unrecognized arguments on intermixed positional and optional arguments\n\n## Problem\n\nInvoking a Python CLI with variable positional arguments (`[pos ...]`) intermixed with an option that takes a value—for example `python app.py ALPHA --opt val BETA`—fails with:\n\n```text\nerror: unrecognized arguments: BETA\n```\n\nThe process exits with code `2`. However, placing all positional arguments before the option (`python app.py ALPHA BETA --opt val`) parses without error.\n\n## Root Cause\n\n`argparse.ArgumentParser.parse_args()` uses non-intermixed parsing by default. When a positional argument is followed by an option with a value and then another positional argument, `parse_args()` stops consuming positional arguments at the option and rejects the trailing positional argument as `unrecognized arguments`.\n\nThis specifically affects variable positional arguments (`nargs='*'` or `nargs='+'`), which are intended to absorb multiple positional values. For tools with only a single required positional argument or `nargs='?'`, rejecting extra positional arguments is expected behavior.\n\n## Solution\n\nReplace `parser.parse_args()` with `parser.parse_intermixed_args()` (available since Python 3.7):\n\n```python\nimport argparse\n\nparser = argparse.ArgumentParser()\nparser.add_argument(\"pos\", nargs=\"*\")\nparser.add_argument(\"--opt\")\n\n# Before: fails on ['ALPHA', '--opt', 'val', 'BETA']\n# args = parser.parse_args()\n\n# After: supports intermixed positional and optional arguments\nargs = parser.parse_intermixed_args()\n```\n\n`parse_intermixed_args()` is a superset for non-intermixed invocations, so existing calls such as `ALPHA BETA --opt val` produce the exact same result.\n\n## Verification\n\nRun the following command to confirm `parse_intermixed_args()` parses intermixed arguments while `parse_args()` rejects them:\n\n```bash\npython -c \"import argparse; p = argparse.ArgumentParser(); p.add_argument('pos', nargs='*'); p.add_argument('--f'); print(p.parse_intermixed_args(['A', '--f', 'X', 'B']))\"\n```\n\nExpected output: `Namespace(pos=['A', 'B'], f='X')` (exit code `0`). Calling `p.parse_args(['A', '--f', 'X', 'B'])` exits with code `2` and `error: unrecognized arguments: B`.",
+    "summary_plain": "Use parse_intermixed_args() instead of parse_args() when variable positional arguments are intermixed with options.",
+    "trigger": "argparse parse_args unrecognized arguments intermixed positional option parse_intermixed_args",
+    "verify": "python -c \"import argparse; p=argparse.ArgumentParser(); p.add_argument('pos', nargs='*'); p.add_argument('--f'); print(p.parse_intermixed_args(['A','--f','X','B']))\"",
+    "url": "lessons/contrib/python-argparse-parse-args-intermixed-unrecognized-arguments.md",
+    "created": "",
+    "updated": "",
+    "triggers": null,
+    "validity_period_days": 365,
+    "environment_version": "",
+    "confidence": 0.5,
+    "status": "published",
+    "evidence_refs": [],
+    "supersedes": "",
+    "verified": true,
+    "evidence_level": "E1",
+    "evidence_source": "frontmatter",
+    "trust_score": 0.387,
+    "contributor": ""
+  },
+  {
     "id": "python-bytes-regex-index-filter-zeroes-whole-parse-result",
     "title": "Python 里给 bytes 正则（re.compile(rb'...')）加「只认下标 [1]」过滤后，解析结果整块归零：payload_kg/armloa",
     "domain": "mcp",
