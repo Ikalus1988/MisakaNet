@@ -1,9 +1,16 @@
 {
-  "generated_at": "2026-12-27T06:41:59.257247+00:00",
+  "generated_at": "2026-12-27T13:39:55.340122+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
+    {
+      "type": "merged_pr",
+      "title": "fix(mcp): anchor tool count to docs/mcp.md and gate Spanish README",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7122",
+      "timestamp": "2026-12-27T10:56:34Z",
+      "source": "github"
+    },
     {
       "type": "lesson",
       "title": "FANUC KAREL 程序用 `COPY UD1:<名>.PC MD: OVERWRITE` 覆盖已注册程序时，部分程序报 `Specifie",
@@ -98,37 +105,30 @@
     },
     {
       "type": "merged_pr",
-      "title": "docs(lessons): add argparse + pydantic-v2 lessons (rebuild of #7068)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7084",
-      "timestamp": "2026-12-27T06:41:41Z",
+      "title": "chore(main): release misakanet-setup 0.11.2",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7123",
+      "timestamp": "2026-12-27T11:27:13Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7083",
-      "timestamp": "2026-12-27T06:26:45Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "docs(maintainer): GSC check (2026-12-27) — 12-21 impressions drop is ranking, not indexing",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7082",
-      "timestamp": "2026-12-27T06:18:22Z",
+      "title": "chore(main): release 3.44.1",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7087",
+      "timestamp": "2026-12-27T07:17:11Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
       "title": "chore: auto-update lessons.json, public counts and generated pages",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7081",
-      "timestamp": "2026-12-27T05:23:45Z",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7088",
+      "timestamp": "2026-12-27T07:17:07Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(worker): enable the term-postings per-isolate payload memo",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7080",
-      "timestamp": "2026-12-27T03:53:59Z",
+      "title": "chore(data): sync lessons.json + refresh feed",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7086",
+      "timestamp": "2026-12-27T07:11:14Z",
       "source": "github"
     }
   ]
