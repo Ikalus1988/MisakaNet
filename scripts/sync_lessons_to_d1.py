@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
 """
-Sync MisakaNet lessons (repo source-of-truth) into Cloudflare D1 (PRD ④).
+Sync MisakaNet lessons from the repo checkout into Cloudflare D1 (PRD ④).
 
 Pipeline: lessons/*.md  →  parse  →  upsert SQL  →  wrangler d1 execute
 
+Migration note (2026-12-27, decision `docs/maintainer/decision-2026-12-27-d1-sole-source.md`):
+D1 is the intended **sole authoritative source**; the repo is being migrated to stop distributing
+course content. While the migration stages run, `lessons/` is still the sync input — do NOT remove
+it before the gates in the decision doc are met. This script is a bridge, not the end-state writer.
+
 Design:
-  - The Git repo stays the authoritative source (history/review/contribution);
-    D1 is the serving layer (HTTP/MCP direct query, no clone required).
   - Idempotent: upsert by lesson id; re-runs never duplicate.
   - Emits `INSERT ... ON CONFLICT(id) DO UPDATE` statements so it works with
     `wrangler d1 execute <db> --remote --file=-`.
+  - Fail-closed guards (Stage 0): a missing/empty `lessons/` aborts (exit 3); `--prune` requires a
+    readable, non-empty D1 baseline (exit 4) and refuses to delete more than 10% of D1
+    (`MAX_PRUNE_RATIO`) unless `--force-prune` is passed explicitly.
 
 Usage:
     # 1. Create the database once:
@@ -26,6 +32,13 @@ Usage:
 
     # 4. Reconcile (verify repo == D1 via checksums):
     #    python3 scripts/sync_lessons_to_d1.py --db misakanet-db --reconcile
+
+    # 5. Prune is manual and guarded (automatic --prune is off in sync-d1.yml since 2026-12-27):
+    #    python3 scripts/sync_lessons_to_d1.py --db misakanet-db --execute --prune
+    #    # --force-prune overrides the 10% ratio guard / unreadable baseline (human-approved delete only)
+    #
+    # Excess exit codes: 3 = refusing (missing/empty lessons/); 4 = refusing --prune (no baseline,
+    # empty baseline, or ratio > MAX_PRUNE_RATIO).
 
 Auth: CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID env (CI), or wrangler login (local).
 """
@@ -116,6 +129,14 @@ TRANSIENT_IMPORT_MARKERS = (
 #: Three attempts at this bound, plus ~52s of backoff, is ~13 minutes — comfortably inside the
 #: job's `timeout-minutes: 45`.
 IMPORT_TIMEOUT_SECONDS = 240
+
+#: Stage 0 guard (2026-12-27, decision `docs/maintainer/decision-2026-12-27-d1-sole-source.md`):
+#: when `lessons/` disappears (repo stops distributing lessons, D1 becomes the sole source), a
+#: `--prune` run with an empty repo set would emit `DELETE FROM lessons WHERE id NOT IN ()` —
+#: valid SQLite that wipes the whole table. This guard refuses any prune that would delete more than
+#: this share of D1, and any prune at all when the D1 baseline cannot be read. An explicit
+#: `--force-prune` is the only override.
+MAX_PRUNE_RATIO = 0.10
 
 
 def parse_frontmatter(text: str) -> dict:
@@ -323,6 +344,8 @@ def _fetch_d1_checksums(db_name: str) -> dict | None:
                     [MC, "call", "cloudflare.execute", "code=" + code, "--config", CFG],
                     capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
                 )
+                if r.returncode != 0:
+                    raise RuntimeError(f"mcporter exited {r.returncode}: {(r.stderr or '')[:200]}")
                 d = {"result": json.loads(r.stdout.strip()) if r.stdout.strip() else []}
             for entry in (d.get("result") or []):
                 if entry.get("name") == db_name:
@@ -347,7 +370,14 @@ def _fetch_d1_checksums(db_name: str) -> dict | None:
             )
             with urllib.request.urlopen(req, timeout=60) as r:
                 d = json.loads(r.read())
-            rows = (d.get("result") or [{}])[0].get("results") or []
+            if d.get("success") is False:
+                print(f"Reconcile: D1 query failed: {d.get('errors')}", file=sys.stderr)
+                return None
+            result = d.get("result") or []
+            if not result:
+                print("Reconcile: D1 query returned no result block", file=sys.stderr)
+                return None
+            rows = result[0].get("results") or []
         else:
             code = (
                 "async () => { const r = await cloudflare.request({ method: 'POST', "
@@ -361,7 +391,19 @@ def _fetch_d1_checksums(db_name: str) -> dict | None:
                 [MC, "call", "cloudflare.execute", "code=" + code, "--config", CFG],
                 capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90,
             )
-            return json.loads(r.stdout.strip()) if r.stdout.strip() else {}
+            if r.returncode != 0:
+                print(f"Reconcile: D1 query failed (mcporter exit {r.returncode}): "
+                      f"{(r.stderr or '')[:200]}", file=sys.stderr)
+                return None
+            if not r.stdout.strip():
+                print("Reconcile: D1 query failed: empty mcporter response", file=sys.stderr)
+                return None
+            parsed = json.loads(r.stdout)
+            if not isinstance(parsed, dict):
+                print("Reconcile: D1 query failed: unexpected mcporter response shape",
+                      file=sys.stderr)
+                return None
+            return parsed
         return {row["id"]: row["checksum"] for row in rows if row.get("id")}
     except Exception as e:
         print(f"Reconcile: D1 query failed: {e}", file=sys.stderr)
@@ -375,12 +417,21 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true", help="parse + print summary, no execute")
     ap.add_argument("--execute", action="store_true", help="run wrangler d1 execute --remote")
     ap.add_argument("--prune", action="store_true", help="delete D1 rows whose id no longer exists in the repo")
+    ap.add_argument("--force-prune", action="store_true",
+                    help="explicitly override the prune safety guard (requires human intent)")
     ap.add_argument("--reconcile", action="store_true", help="compare repo checksums vs D1")
     ap.add_argument("--output", help="write SQL to this file instead of stdout")
     args = ap.parse_args()
 
+    if not LESSONS_DIR.is_dir():
+        print(f"Refusing to sync: lessons directory is missing: {LESSONS_DIR}", file=sys.stderr)
+        return 3
     lessons = collect_lessons()
     print(f"Parsed {len(lessons)} lessons from {LESSONS_DIR}", file=sys.stderr)
+    if not lessons:
+        print(f"Refusing to sync: parsed 0 lessons from {LESSONS_DIR} "
+              "(missing corpus, partial checkout, or parse failure)", file=sys.stderr)
+        return 3
     repo_ids = {l["id"] for l in lessons}
 
     if args.reconcile:
@@ -402,13 +453,52 @@ def main() -> int:
 
     sql = upsert_sql(lessons)
 
+    prune_count: int | None = None
     if args.prune:
-        # Emit deletes for ids present in D1 but absent from the repo, then the upserts.
-        prune_sql = ("DELETE FROM lessons WHERE id NOT IN ("
-                     + ",".join(f"'{i}'" for i in sorted(repo_ids)) + ");\n")
-        sql = prune_sql + sql
-        print(f"Prune: will delete lessons no longer in repo (keep {len(repo_ids)})",
-              file=sys.stderr)
+        d1 = _fetch_d1_checksums(args.db)
+        stale_ids: set[str] | None = None
+        if d1 is None:
+            if not args.force_prune:
+                print("Refusing --prune: cannot read the D1 baseline to verify the prune ratio "
+                      "(pass --force-prune only if this is an explicit, human-approved delete)",
+                      file=sys.stderr)
+                return 4
+            print("Warning: --force-prune without a D1 baseline; emitting repo-diff prune",
+                  file=sys.stderr)
+        elif not d1:
+            if not args.force_prune:
+                print("Refusing --prune: D1 baseline is empty (nothing to prune; check credentials "
+                      "and that the database is the intended one)", file=sys.stderr)
+                return 4
+            stale_ids = set()
+        else:
+            stale_ids = set(d1) - repo_ids
+            ratio = len(stale_ids) / len(d1)
+            if ratio > MAX_PRUNE_RATIO and not args.force_prune:
+                print(f"Refusing --prune: would delete {len(stale_ids)}/{len(d1)} D1 rows "
+                      f"({ratio:.1%}), above the {MAX_PRUNE_RATIO:.0%} safety guard "
+                      "(pass --force-prune only if this is an explicit, human-approved delete)",
+                      file=sys.stderr)
+                return 4
+        if stale_ids is None:
+            # Explicit --force-prune with an unreadable baseline: legacy repo-diff shape.
+            prune_sql = ("DELETE FROM lessons WHERE id NOT IN ("
+                         + ",".join(f"'{i}'" for i in sorted(repo_ids)) + ");\n")
+            sql = prune_sql + sql
+            prune_count = None
+            print(f"Prune: will delete lessons no longer in repo (keep {len(repo_ids)})",
+                  file=sys.stderr)
+        elif stale_ids:
+            # Bounded, auditable delete: only the ids the guard actually counted as stale.
+            prune_sql = ("DELETE FROM lessons WHERE id IN ("
+                         + ",".join(f"'{i}'" for i in sorted(stale_ids)) + ");\n")
+            sql = prune_sql + sql
+            prune_count = len(stale_ids)
+            print(f"Prune: will delete {len(stale_ids)} stale D1 rows (keep {len(repo_ids)})",
+                  file=sys.stderr)
+        else:
+            prune_count = 0
+            print("Prune: no stale D1 rows to delete", file=sys.stderr)
 
     if args.sql or args.output or not (args.execute or args.dry_run):
         if args.output:
@@ -419,8 +509,10 @@ def main() -> int:
         return 0
 
     if args.dry_run:
+        prune_note = ("" if prune_count is None
+                      else f"; {prune_count} stale rows would be pruned")
         print(f"[dry-run] {len(lessons)} upserts would be executed against D1 "
-              f"'{args.db}' (remote)", file=sys.stderr)
+              f"'{args.db}' (remote){prune_note}", file=sys.stderr)
         return 0
 
     if args.execute:
