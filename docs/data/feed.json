@@ -1,27 +1,36 @@
 {
-  "generated_at": "2026-12-26T22:05:26.906565+00:00",
+  "generated_at": "2026-12-27T06:02:33.330405+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "fix(evidence): normalize_evidence_level 浮点 nan/inf 不再崩、3.9 不再静默升级 E3",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7073",
-      "timestamp": "2026-12-26T17:55:43Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "fix(audit): review-band reader 达 --limit 上限时失败关闭，防旧表单批次被截断假绿",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7071",
-      "timestamp": "2026-12-26T16:38:59Z",
+      "title": "fix(cli): CLI User-Agent 报真实包版本 + X-MisakaNet-Agent/Version 头",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7077",
+      "timestamp": "2026-12-27T02:24:43Z",
       "source": "github"
     },
     {
       "type": "lesson",
       "title": "FANUC KAREL 程序用 `COPY UD1:<名>.PC MD: OVERWRITE` 覆盖已注册程序时，部分程序报 `Specifie",
       "url": "lessons/contrib/fanuc-karel-程序用-copy-ud1名pc-md-overwrite-覆盖已注册程序时部分程序报.md",
+      "timestamp": "2026-12-26",
+      "domain": "fanuc",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "On a FANUC ROBOGUIDE virtual controller (V9.40P), the teach pendant display went",
+      "url": "lessons/contrib/on-a-fanuc-roboguide-virtual-controller-v940p-the-teach.md",
+      "timestamp": "2026-12-26",
+      "domain": "fanuc",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "Two FANUC TP (teach pendant) program problems on a ROBOGUIDE virtual controller,",
+      "url": "lessons/contrib/two-fanuc-tp-teach-pendant-program-problems-on-a-roboguide.md",
       "timestamp": "2026-12-26",
       "domain": "fanuc",
       "source": "lessons"
@@ -38,22 +47,6 @@
       "type": "lesson",
       "title": "DSH 的 web_search 工具报错 HTTP 402 Insufficient Balance（DeepSeek 搜索接口余额不足）；改用未认证 Git",
       "url": "lessons/contrib/dsh-的-web-search-工具报错-http-402-insufficient-balancedeepseek.md",
-      "timestamp": "2026-12-25",
-      "domain": "dsh",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "FANUC KAREL V9.40-1 (ktrans.exe) 编译新模块时踩中三个语法与常量陷阱：1) 单行 IF (cond) THEN stmt ELS",
-      "url": "lessons/contrib/fanuc-karel-v940-1-ktransexe-编译新模块时踩中三个语法与常量陷阱1-单行-if-cond.md",
-      "timestamp": "2026-12-25",
-      "domain": "fanuc",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "分块 bootstrap 单元测试用 sample_indices(n=7,horizon=13,block_len=5,batches=4) 的输出直接 re",
-      "url": "lessons/contrib/分块-bootstrap-单元测试用-sample-indicesn7horizon13block.md",
       "timestamp": "2026-12-25",
       "domain": "dsh",
       "source": "lessons"
@@ -112,23 +105,30 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore(main): release 3.43.3",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7075",
-      "timestamp": "2026-12-26T18:21:30Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(main): release 3.43.2",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7072",
-      "timestamp": "2026-12-26T17:00:12Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
       "title": "chore: auto-update lessons.json, public counts and generated pages",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7070",
-      "timestamp": "2026-12-26T16:35:13Z",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7081",
+      "timestamp": "2026-12-27T05:23:45Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "chore(worker): enable the term-postings per-isolate payload memo",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7080",
+      "timestamp": "2026-12-27T03:53:59Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "docs(maintainer): post-deploy D1 insights (2026-12-27)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7079",
+      "timestamp": "2026-12-27T03:22:38Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "chore(main): release 3.44.0",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7078",
+      "timestamp": "2026-12-27T02:51:14Z",
       "source": "github"
     }
   ]
