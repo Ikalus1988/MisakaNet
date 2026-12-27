@@ -43,6 +43,38 @@ def endpoint() -> str:
     return (os.environ.get("MISAKANET_ENDPOINT") or DEFAULT_ENDPOINT).strip()
 
 
+def _cli_version() -> str:
+    """Version this CLI reports in `User-Agent` and `X-MisakaNet-Version`.
+
+    Resolution order: the `MISAKANET_CLI_VERSION` override (for local builds and tests), the
+    installed distribution's metadata (`importlib.metadata.version("misakanet")`, which is what a
+    `pip install` exposes), then an optional `misakanet.__version__` attribute for source-run
+    packages, and finally `"dev"` when none of those exists. The previous implementation read only
+    the environment variable, which nothing set, so every pip-installed CLI identified itself as
+    `misakanet-cli/dev` and the worker's client-version dimension was always empty.
+    """
+    override = os.environ.get("MISAKANET_CLI_VERSION", "").strip()
+    if override:
+        return override
+    try:
+        from importlib.metadata import version
+
+        installed = version("misakanet")
+        if installed:
+            return installed
+    except Exception:
+        pass
+    try:
+        import misakanet
+
+        package_version = getattr(misakanet, "__version__", "")
+        if package_version:
+            return str(package_version)
+    except Exception:
+        pass
+    return "dev"
+
+
 def _sanitize_url(url: str) -> str:
     """Strip userinfo from a URL before it can appear in an error message."""
     try:
@@ -106,13 +138,18 @@ def call(tool: str, arguments: dict, *, token: str = "", timeout: float = 30.0,
         "jsonrpc": "2.0", "id": 1, "method": "tools/call",
         "params": {"name": tool, "arguments": args},
     }).encode("utf-8")
+    cli_version = _cli_version()
     headers = {
         "Content-Type": "application/json",
         "Accept": "application/json",
         "MCP-Protocol-Version": PROTOCOL_VERSION,
         "Origin": ORIGIN,
-        # Self-declared and optional: the endpoint records it as a hint, never as proof of identity.
-        "User-Agent": f"misakanet-cli/{os.environ.get('MISAKANET_CLI_VERSION', 'dev')}",
+        # Self-declared and optional: the endpoint records them as hints, never as proof of identity.
+        # `X-MisakaNet-Agent` / `X-MisakaNet-Version` are the names the worker already parses into
+        # `agent` / `client_version`; `User-Agent` stays versioned for callers that only inspect UA.
+        "User-Agent": f"misakanet-cli/{cli_version}",
+        "X-MisakaNet-Agent": "misakanet-cli",
+        "X-MisakaNet-Version": cli_version,
     }
     if token:
         headers["Authorization"] = f"Bearer {token}"

@@ -8,9 +8,11 @@ body (`method`, `params.name`, `params.arguments`), headers and timeout, plus th
 from __future__ import annotations
 
 import contextlib
+import importlib.metadata
 import io
 import json
 import sys
+import tomllib
 import urllib.error
 import uuid
 from pathlib import Path
@@ -89,6 +91,11 @@ def _ok_get(**fields) -> dict:
 
 # ── remote-level request construction ───────────────────────────────────────────────────────────
 
+def _pyproject_version() -> str:
+    with (REPO / "pyproject.toml").open("rb") as fh:
+        return tomllib.load(fh)["project"]["version"]
+
+
 def test_remote_search_default_arguments_are_only_query_and_top(monkeypatch):
     seen = _stub_payload(monkeypatch, _ok_search())
     remote.search("boom", top=3)
@@ -101,6 +108,47 @@ def test_remote_search_default_arguments_are_only_query_and_top(monkeypatch):
     assert seen["timeout"] == 30.0
     assert seen["headers"]["mcp-protocol-version"] == remote.PROTOCOL_VERSION
     assert seen["headers"]["origin"] == remote.ORIGIN
+
+
+def test_remote_headers_report_installed_package_version_not_dev(monkeypatch):
+    expected = _pyproject_version()
+    monkeypatch.delenv("MISAKANET_CLI_VERSION", raising=False)
+    monkeypatch.setattr(importlib.metadata, "version", lambda name: expected)
+    seen = _stub_payload(monkeypatch, _ok_search())
+    remote.search("boom")
+    assert seen["headers"]["user-agent"] == f"misakanet-cli/{expected}"
+    assert seen["headers"]["user-agent"] != "misakanet-cli/dev"
+    assert seen["headers"]["x-misakanet-agent"] == "misakanet-cli"
+    assert seen["headers"]["x-misakanet-version"] == expected
+
+
+def test_misakanet_cli_version_env_overrides_ua_and_headers(monkeypatch):
+    monkeypatch.setenv("MISAKANET_CLI_VERSION", "9.9.9-custom")
+
+    def should_not_be_needed(name):
+        raise AssertionError("env override must win over package metadata")
+
+    monkeypatch.setattr(importlib.metadata, "version", should_not_be_needed)
+    seen = _stub_payload(monkeypatch, _ok_search())
+    remote.search("boom")
+    assert seen["headers"]["user-agent"] == "misakanet-cli/9.9.9-custom"
+    assert seen["headers"]["x-misakanet-agent"] == "misakanet-cli"
+    assert seen["headers"]["x-misakanet-version"] == "9.9.9-custom"
+
+
+def test_remote_cli_version_falls_back_to_package_attr_then_dev(monkeypatch):
+    import misakanet
+
+    monkeypatch.delenv("MISAKANET_CLI_VERSION", raising=False)
+
+    def missing(name):
+        raise importlib.metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(importlib.metadata, "version", missing)
+    monkeypatch.setattr(misakanet, "__version__", "1.2.3", raising=False)
+    assert remote._cli_version() == "1.2.3"
+    monkeypatch.setattr(misakanet, "__version__", "", raising=False)
+    assert remote._cli_version() == "dev"
 
 
 def test_remote_search_sends_filters_and_timeout_with_token_in_header_only(monkeypatch):
