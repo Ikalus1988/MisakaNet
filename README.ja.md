@@ -14,6 +14,8 @@ mcp-name: io.github.Ikalus1988/misakanet
 >
 > MisakaNet は、その直し方をまとめて置いておく場所です。git で管理された失敗の記憶であり、レッスンは一つずつこのリポジトリの Markdown ファイルで、証拠で格付けされ、コードと同じようにレビューされます。エージェントは推測せずに検索できます。
 
+https://github.com/user-attachments/assets/b2f4cec3-ead2-4164-860a-56bd9045c347
+
 [MCP サーバー](https://misakanet.org/mcp)（8 ツール）· WebMCP · `llms.txt`。ローカル stdio サーバーは 11 ツールで、両方の対応表は [docs/mcp.md](docs/mcp.md) にあります。
 
 <p align="center">
