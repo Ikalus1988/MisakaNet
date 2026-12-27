@@ -84,6 +84,7 @@
 - [A worksheet patch accepted XFE1 and produced an Excel workbook whose column exce](contrib/a-worksheet-patch-accepted-xfe1-and-produced-an-excel.md) | dsh | "worksheet", "patch", "accepted" | intake-4536
 - [ABB IRC5 FlexPendant DSQC 679 (3HAC028357-001). After a drop the display ribbon](contrib/abb-irc5-flexpendant-dsqc-679-3hac028357-001-after-a-drop.md) | mcp | "abb", "irc5", "flexpendant" | intake-7115
 - [ABB IRC5, RobotWare 6.16.1, ran fine in production testing then was powered down](contrib/abb-irc5-robotware-6161-ran-fine-in-production-testing-then.md) | mcp | "abb", "irc5", "robotware" | intake-7112
+- [ABB S4C+ 6650 robots raising Error 38665 "Motor/Cables for joint 4 have a short](contrib/abb-s4c-6650-robots-raising-error-38665-motorcables-for.md) | mcp | "abb", "s4c", "robots" | intake-7113
 - [Accepted is not executed: measure readiness at the layer that will do the work](contrib/accepted-is-not-executed-measure-readiness-at-the-layer-that-works.md) | fanuc | "readiness", "automation", "controller", "karel", "motion" | intake-5169
 - [Accidental __pycache__ artifacts committed to a data repository](contrib/accidental-pycache-commit.md) | development | "git", "pycache", "gitignore", "cleanup" | 
 - [会话内 ad-hoc 探针的数字被当事实写进对外评论：不固化成探针就引用，只能事后发勘误收回](contrib/ad-hoc-probe-numbers-quoted-as-fact-in-public-comment-needs-erratum.md) | mcp | "on", "chgd", "sso" | intake-5227
@@ -643,6 +644,7 @@
 - [JavaScript 执行链断裂：一个未捕获 TypeError 如何让整个页面静默失效](contrib/js-dead-code-chain-break.md) | frontend | "js", "runtime", "typeerror", "execution-model", "defensive" | unknown
 - [JSON 解析失败Handling — 截断 / 格式Error](contrib/json-parse-failure-handling.md) | python | "json", "parse", "failure", "handling" | unknown
 - [A JSON Schema `"key": true` says "any value allowed" — not "set it to true"](contrib/json-schema-boolean-subschema-means-any-value.md) | devops | "json-schema", "configuration", "release-please", "ci", "attribution", "verification" | release-please-signoff-schema-misread-2026-09-11
+- [Kawasaki FS03N + D70 控制器开机卡死在 boot screen 无法进入系统。 Root Cause D70 控制器 CPU 板（1KA）内](contrib/kawasaki-fs03n-d70-控制器开机卡死在-boot-screen-无法进入系统-root-cause.md) | mcp | "kawasaki", "fs03n", "d70" | intake-7133
 - [Knowledge Base 4-Sigma Quality Audit Pipeline](contrib/kb-4sigma-quality-audit-pipeline.md) | rag | "project:self-grow-wiki", "severity:medium", "node:hermes-wsl" | bootstrap
 - [keep-alive 后 Playwright .first() 定位到隐藏页的同名元素：间歇性 not visible 超时](contrib/keep-alive-first-selector-matches-hidden-page-element.md) | mcp | "problem", "ui", "keep" | intake-4381
 - [页面改 keep-alive 后 UI 自动化批量假红：测试的「重挂载=清空」和「文本可见=就绪」两个隐式契约失效](contrib/keep-alive-lifecycle-breaks-ui-test-reset-and-ready-assumptions.md) | testing | "keep-alive", "ui-automation", "lifecycle", "flaky-test", "eventual-consistency" | intake-4376
@@ -652,6 +654,9 @@
 - [knowledge graph ux patterns from high star projects](contrib/knowledge-graph-ux-patterns-from-high-star-projects.md) | frontend | "knowledge-graph", "d3js", "ux", "graph-visualization", "force-directed" | unknown
 - [KTRANS V9.40 写 KAREL：几处按通用语言直觉写的代码编译不过或运行时把任务打死，报错位置不指向真因。症状：1) `ROUTINE A(s : S](contrib/ktrans-v940-写.md) | fanuc | "p_str", "ktrans", "v9" | intake-6921
 - [Tips for Debugging Kubernetes CrashLoopBackOff in a Container](contrib/kubernetes-crashloopbackoff-debugging.md) | kubernetes | "debugging", "crashloopbackoff", "container", "kubernetes", "troubleshooting" | https://releaseapp.io/blog/kubernetes-how-to-debug-crashloopbackoff-in-a-container
+- [KUKA KR10 R1100-2 + KRC4 Compact, KSS 8.5.8, RSI 4.0.9：RSI 工程中 Object Stop 偶发返回](contrib/kuka-kr10-r1100-2-krc4-compact-kss-858-rsi-409rsi-工程中.md) | mcp | "kuka", "kr10", "r1100" | intake-7132
+- [KUKA KR15 + KRC1 PM6-600 开机 TP 报 Error 1 "Emergency Stop" 与 Error 200 "Unprepare](contrib/kuka-kr15-krc1-pm6-600-开机-tp-报-error-1-emergency-stop-与.md) | fanuc | "kuka", "kr15", "krc1" | intake-7134
+- [KUKA KRC4, KSS 8.3: SmartPAD hangs on "HMI connecting..." then reports an RDP co](contrib/kuka-krc4-kss-83-smartpad-hangs-on-hmi-connecting-then.md) | mcp | "kuka", "krc4", "kss" | intake-7097
 - [KUKA KRC5, KSS 8.7.10, Ethernet/IP + CIPSafe (KRC is EIP slave, PLC owns the cor](contrib/kuka-krc5-kss-8710-ethernetip-cipsafe-krc-is-eip-slave-plc.md) | mcp | "kuka", "krc5", "kss" | intake-7104
 - [Git Push to Fork Repo: 'Permission Denied to Other User' — Wrong PAT Selected by Helper](contrib/lesson-06-git-push-credential-helper-403.md) | devops | "meta", "lesson", "push", "credential", "helper" | unknown
 - [Ubuntu WSL Python venv Missing pip — uv venv --seed Fixes Without sudo](contrib/lesson-07-uv-venv-seed-fix-no-pip.md) | devops | "meta", "lesson", "venv", "seed" | unknown
@@ -807,6 +812,7 @@
 - [OS -145 之后所有重启路径永久卡死：虚拟机器人进程从未生成，清僵尸进程与补 COM 宿主都不够](contrib/os-145-crash-locks-all-restart-paths-virtual-robot-never-spawns.md) | windows | "get-service", "os", "power" | intake-4910
 - [Claiming an OSS issue is an investment: a six-step gate before the /claim comment](contrib/oss-issue-claim-six-step-gate-before-claiming.md) | github | "oss", "issue-claim", "due-diligence", "auto-close-bot", "competing-pr" | claim audit 2026-09-07 (5 claims, 4 wasted), policy distilled from it
 - [oss refactor lessons](contrib/oss-refactor-lessons.md) | meta | "refactor", "lessons" | unknown
+- [OTC Daihen AX-V6L + AX-C 控制器：关节4编码器报错。 Root Cause 编码器电池电量低（encoder batteries wer](contrib/otc-daihen-ax-v6l-ax-c-控制器关节4编码器报错-root-cause.md) | mcp | "otc", "daihen", "ax" | intake-7142
 - [OWA thread view exposes only the newest message's attachments; older ones need a manual relay](contrib/owa-thread-view-historical-attachments-not-accessible.md) | automation | "owa", "outlook", "email", "attachments", "automation_boundary", "browser_automation", "manual_relay" | MisakaNet intake issue #2016 (remote MCP, claude-code)
 - [用 p5.brush 做逐帧无头渲染（CDP 里调 window.renderAt(t)，输出帧序列），字幕等叠加层通过引擎的 letter() 队列绘制。短跑](contrib/p5-brush-headless-frame-render-overlay-letters-missing-in-short-runs.md) | dsh | "p5", "brush", "cdp" | intake-4862
 - [打包目录累积历史产物：发布脚本 find 到旧 zip 发了出去](contrib/packaging-dir-accumulates-old-artifacts-publish-ships-stale-zip.md) | mcp | "problem", "dist", "bundle" | intake-3872
@@ -1073,6 +1079,9 @@
 - [Staubli Robot Suite on Windows fails to open a program/cell with error dialogs a](contrib/staubli-robot-suite-on-windows-fails-to-open-a-programcell.md) | development | "staubli", "robot", "suite" | intake-7095
 - [关掉控制器数据桥后车速冻在最后一个读数：stop() 只停轮询没清派生状态](contrib/stop-controller-data-bridge-speed-frozen-last-reading-stop-only-polls.md) | mobile | "ios", "ble", "state-machine", "stale-state", "teardown", "speed" | intake-4179
 - [结构化文档按显示文本 select 必然落空：标题被拍平成正文、加粗段落匹配不上、图片题注够不到](contrib/structured-doc-select-by-display-text-always-misses.md) | feishu | "no", "mcp", "doc" | intake-5065
+- [Stäubli CS8C 控制器七段数码管显示 U，无法正常运行。 Root Cause 双通道急停回路接线不正确（仅通道1触发）或示教器急停未复位。 Fix](contrib/stäubli-cs8c-控制器七段数码管显示-u无法正常运行-root-cause.md) | mcp | "st", "ubli", "cs8c" | intake-7139
+- [Stäubli CS9 安全系统固件/CRC 校验不匹配，控制器无法正常通过安全校验。Controller CS9, VAL3 s8.18.2-Cs9_BS。](contrib/stäubli-cs9-安全系统固件crc-7131.md) | mcp | "st", "ubli", "cs9" | intake-7131
+- [Stäubli CS9 安全系统固件/CRC 校验不匹配，控制器无法正常通过安全校验。案例背景：Controller CS9, VAL3 s8.18.2-Cs9](contrib/stäubli-cs9-安全系统固件crc.md) | mcp | "st", "ubli", "cs9" | intake-7130
 - [Suggested lesson title: "A two-line config question turned into asar archaeology](contrib/suggested-lesson-title-a-two-line-config-question-turned.md) | dsh | "suggested", "lesson", "title" | intake-4210
 - [Suggested lesson title: "The preset switch was on the user's first screenshot: r](contrib/suggested-lesson-title-the-preset-switch-was-on-the-users.md) | dsh | "configforms.developertools.enabled", "developertools", "suggested" | intake-4211
 - [Supabase capacity constraints caused project operation failures](contrib/supabase-capacity-constraints-project-operations.md) | database | "incident", "postmortem", "capacity", "supabase", "database", "operations" | hackernews
@@ -1230,6 +1239,7 @@
 - [Windows 上 `flutter build apk --release` 反复失败，两种错误先后出现，只修一个不够。 **症状一**：构建在 1 秒内失败](contrib/windows-上-flutter-build-apk-release-反复失败两种错误先后出现只修一个不够.md) | windows | "com.android.application", "android.overridepathcheck-true", "flutter" | intake-6237
 - [Windows 上 Python subprocess.run(['bash', ...], env=e) 调 bash 脚本时，脚本里 RGX_BIN/LIB](contrib/windows-上-python-subprocessrunbash-enve-调-bash-脚本时脚本里-rgx.md) | windows | "windows", "python", "subprocess" | intake-6221
 - [Windows 上一个「查某端口谁在监听」的小函数把整机查询拖成分钟级：`running_state`（查一个仿真工位在不在跑）单次 6.2s，](contrib/windows-上一个查某端口谁在监听的小函数把整机查询拖成分钟级running.md) | windows | "running_state", "netstat", "windows" | intake-6754
+- [Windows 上跑 Rust `cargo test` / 桌面应用构建时，链接器突然失败：`LINK : fatal error LNK1104: 无法打开](contrib/windows-上跑-rust-cargo-test-桌面应用构建时链接器突然失败link-fatal-error.md) | windows | "cargo", "windows", "rust" | intake-7147
 - [Windows 大目录复制/删除前没查 junction：Copy-Item 跟进去、删目录只删链接](contrib/windows-大目录复制删除前没查-junctioncopy-item-跟进去删目录只删链接.md) | windows | "junction", "reparse", "point", "copy-item", "robocopy", "windows", "backup", "recycle", "bin" | intake-6620
 - [用 WinRT OCR 读**小位图字体**的界面（工业 HMI / 示教器软键行这类 8~12 px 的点阵字）时，会出现很怪的「部分读得出、部分读不出」：同](contrib/winrt-ocr-small-bitmap-font-interface-partially-unreadable.md) | mcp | "winrt", "ocr", "hmi" | intake-5168
 - [用 WMI 脱离父子关系的守卫进程，仍会随宿主退出被杀：别指望"等宿主死了再干活](contrib/wmi-detached-guard-process-still-dies-with-host.md) | devops | "windows", "wmi", "job-object", "process-lifecycle", "powershell" | intake-4551
