@@ -7,6 +7,23 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.44.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.43.3...v3.44.0) (2026-12-27)
+
+
+### Features
+
+* **lessons:** intake batch 2026-12-26 ([#7069](https://github.com/Ikalus1988/MisakaNet/issues/7069)) ([21fb58d](https://github.com/Ikalus1988/MisakaNet/commit/21fb58d0176aa90cf9446d672e2334b88df16c37))
+
+
+### Bug Fixes
+
+* **cli:** report package version in CLI User-Agent and client headers ([#7077](https://github.com/Ikalus1988/MisakaNet/issues/7077)) ([df1af0b](https://github.com/Ikalus1988/MisakaNet/commit/df1af0b1e3f9058ba8e9e8df40340162df096615))
+
+
+### Documentation
+
+* [Bounty][$0][i18n] 润色并补齐现有 ja / es / zh README（对照 2026-12-26 英文改版： ([#7076](https://github.com/Ikalus1988/MisakaNet/issues/7076)) ([3f20729](https://github.com/Ikalus1988/MisakaNet/commit/3f2072902e0e97143e4a6a09ffa982ea01f96b9c))
+
 ## [3.43.3](https://github.com/Ikalus1988/MisakaNet/compare/v3.43.2...v3.43.3) (2026-12-26)
 
 
