@@ -7,6 +7,19 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.47.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.46.0...v3.47.0) (2026-12-27)
+
+
+### Features
+
+* **sync:** archive lossless lesson sources in D1 lesson_source (Stage 1 B2) ([#7148](https://github.com/Ikalus1988/MisakaNet/issues/7148)) ([189418c](https://github.com/Ikalus1988/MisakaNet/commit/189418c7b8d59dfabc5bb662c7ad2e604fabe822))
+
+
+### Bug Fixes
+
+* redact watcher drafts and add installed write_lesson fallback ([#7150](https://github.com/Ikalus1988/MisakaNet/issues/7150)) ([90a23f7](https://github.com/Ikalus1988/MisakaNet/commit/90a23f79caf45da41a8114a9324975ee0427a07a))
+* **worker:** rate-limit preflight and harden input validation ([#7149](https://github.com/Ikalus1988/MisakaNet/issues/7149)) ([9db3e40](https://github.com/Ikalus1988/MisakaNet/commit/9db3e405ce6e335a553f08f15b3cdf477587c267))
+
 ## [3.46.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.45.0...v3.46.0) (2026-12-27)
 
 
