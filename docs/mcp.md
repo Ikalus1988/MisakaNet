@@ -98,6 +98,12 @@ with `lessons/` (or `data/lessons.json`) present, all three keep using the local
 hosted call returns a structured `{error, code: "hosted_endpoint_unavailable"}` response rather than an
 empty result or a false `no_match` / `not found`.
 
+The structured write tool `misakanet_write_lesson` uses this checkout's local contribution queue when
+`scripts/` is present. In a wheel install (no `scripts/`) it forwards the validated call to the hosted
+`misakanet_write_lesson` tool with the caller's Bearer token. If the hosted endpoint is unreachable
+(or `MISAKANET_SERVER_LOCAL_ONLY=1` is set), it returns a structured
+`{submitted: false, error, code, hint}` response instead of raising an internal error.
+
 **The hosted endpoint exposes tools only.** It handles `tools/list` and `tools/call` and nothing else
 (measured 2026-09-25), so an MCP client that calls `resources/list` or `prompts/list` against
 `misakanet.org/mcp` gets an error rather than the tables below. `misaka://…` URIs and prompts are a

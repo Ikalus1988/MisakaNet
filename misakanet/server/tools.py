@@ -399,8 +399,10 @@ TOOLS = [
             " Error cases: missing required fields, anonymous"
             " token, quality score below 75 threshold, duplicate"
             " submission. Side effects: writes to"
-            " data/contribution_queue.jsonl. Auth: registered"
-            " agent token required."
+            " data/contribution_queue.jsonl in a repository"
+            " checkout; an installed wheel without scripts/"
+            " forwards the call to the hosted endpoint."
+            " Auth: registered agent token required."
             " Rate limits: local stdio process only."
         ),
         "inputSchema": {

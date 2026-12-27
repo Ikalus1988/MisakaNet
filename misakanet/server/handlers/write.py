@@ -1,6 +1,8 @@
 """Write lesson handler for MisakaNet MCP server."""
 from __future__ import annotations
 
+from .. import _config
+
 _REQUIRED_FIELDS = ("title", "domain", "problem", "root_cause", "fix")
 _OPTIONAL_TEXT_FIELDS = ("verification", "source")
 
@@ -46,12 +48,93 @@ def _invalid_fields_response(invalid: list[str]) -> dict:
     }
 
 
+def _hosted_unavailable_response(exc: BaseException) -> dict:
+    return {
+        "submitted": False,
+        "error": f"hosted_endpoint_unavailable: {exc}",
+        "code": "hosted_endpoint_unavailable",
+        "detail": f"{type(exc).__name__}: {exc}",
+        "hint": (
+            "Retry when the network is up, check MISAKANET_ENDPOINT, or run from a repository "
+            "checkout that contains scripts/ and a local contribution queue."
+        ),
+    }
+
+
+def _submit_lesson_to_hosted(
+    *,
+    title: str,
+    domain: str,
+    problem: str,
+    root_cause: str,
+    fix: str,
+    verification: str,
+    tags: str,
+    source: str,
+    token: str,
+) -> dict:
+    """Forward a validated write to the hosted tool when `scripts/` is not installed.
+
+    An installed wheel ships only `misakanet*`, so the local contribution queue is not
+    available. The hosted endpoint owns the same tool and accepts the caller's Bearer token;
+    every failure is returned as a structured payload instead of raising.
+    """
+    if _config.local_only():
+        return {
+            "submitted": False,
+            "error": (
+                "Local contribution queue unavailable: scripts/ is not installed and "
+                "MISAKANET_SERVER_LOCAL_ONLY is set"
+            ),
+            "code": "local_queue_unavailable",
+            "hint": (
+                "Run from a repository checkout that contains scripts/, or unset "
+                "MISAKANET_SERVER_LOCAL_ONLY so the hosted endpoint can be used."
+            ),
+        }
+    try:
+        from ... import remote
+    except ImportError as exc:
+        return _hosted_unavailable_response(exc)
+
+    payload = {
+        "title": title,
+        "domain": domain,
+        "problem": problem,
+        "root_cause": root_cause,
+        "fix": fix,
+        "verification": verification,
+        "tags": tags,
+        "source": source,
+    }
+    try:
+        result = remote.call(
+            "misakanet_write_lesson",
+            payload,
+            token=token,
+            timeout=_config.remote_timeout(),
+        )
+    except Exception as exc:  # RemoteError, McpReplyUnreadable, McpRpcError, OSError
+        return _hosted_unavailable_response(exc)
+    if not isinstance(result, dict):
+        return {
+            "submitted": False,
+            "error": "hosted endpoint returned a non-object tool payload",
+            "code": "unexpected_reply",
+            "hint": (
+                "Retry later, or run from a repository checkout that contains scripts/ "
+                "and a local contribution queue."
+            ),
+        }
+    result = dict(result)
+    result["delivery"] = "remote"
+    return result
+
+
 def handle_write_lesson(args: dict) -> dict:
     """Submit a structured lesson via registered agent token."""
     if not isinstance(args, dict):
         return _invalid_arguments_response()
-
-    from scripts.contribution_queue import submit_contribution
 
     raw_values = {
         field: args.get(field, "")
@@ -131,6 +214,21 @@ def handle_write_lesson(args: dict) -> dict:
     if verification:
         parts.extend(["", "## Verification", verification])
     message = "\n".join(parts)
+
+    try:
+        from scripts.contribution_queue import submit_contribution
+    except ImportError:
+        return _submit_lesson_to_hosted(
+            title=title,
+            domain=domain,
+            problem=problem,
+            root_cause=root_cause,
+            fix=fix,
+            verification=verification,
+            tags=tags,
+            source=source,
+            token=token,
+        )
 
     result = submit_contribution(
         contrib_type="lesson",
