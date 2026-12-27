@@ -290,41 +290,58 @@ def canonical_domains(root: Path = REPO) -> int:
     return len(values)
 
 
-# The hosted endpoint's tool list lives in three places that nobody compared (#1822):
-#   * `AGENTS.md` §3.2 — the table an agent reads before calling anything;
-#   * `docs/mcp.md` — the same set, described by derivation from the stdio list;
+# The hosted endpoint's tool list lives in two places that are compared here (#1822):
+#   * `docs/mcp.md` — the hosted row derives the set from the stdio row ("the stdio set
+#     **minus** the three local-only tools");
 #   * `workers/register-proxy-sw.js` — what actually answers `tools/list`.
-# The badge job derived its expected value from the third one alone, so the count could not
+# The badge job derived its expected value from the worker alone, so the count could not
 # disagree with the file it measured, and could not notice that the file disagreed with the
-# documents.
+# document. The old hand-kept AGENTS.md §3.2 table is gone; the document that remains is
+# self-derived, so this reader derives the same set instead of copying a list of names.
 _MCP_TOOL_RE = re.compile(r"(misakanet_[a-z_]+)")
-_AGENTS_TOOL_TABLE_HEADING = re.compile(r"(?m)^###\s+3\.2\s+工具清单")
+_DOCS_MCP = Path("docs") / "mcp.md"
+
+
+def _docs_mcp_row(text: str, label: str) -> str:
+    """The one `docs/mcp.md` surface-table row carrying `label` (duplicates are an error)."""
+    rows = [line for line in text.splitlines() if line.startswith("|") and label in line]
+    if not rows:
+        raise ValueError(f"docs/mcp.md has no surface row containing {label!r}")
+    if len(rows) > 1:
+        raise ValueError(
+            f"docs/mcp.md has {len(rows)} surface rows containing {label!r} — a duplicated surface "
+            "label makes the pinned row ambiguous; keep one row per surface"
+        )
+    return rows[0]
 
 
 def documented_hosted_tools(root: Path = REPO) -> frozenset[str]:
-    """The hosted tools `AGENTS.md` §3.2 promises — the *expectation*, read from a document.
+    """The hosted tools `docs/mcp.md` derives from its stdio row — the *expectation*.
 
-    Parsed from the table rather than from the ``（7 个）`` in the heading: the heading is a
-    number a human retypes, so gating on it would only prove that two hand-written numbers
-    agree with each other. A missing heading is an error, not an empty set — a reader that
+    The hosted row says "the stdio set **minus** the three local-only tools ..." and the local
+    stdio row names all eleven, so the reader applies that same derivation rather than copying
+    the eight names. A missing or duplicated row is an error, not an empty set — a reader that
     silently finds nothing is how a gate stops existing.
     """
-    text = (root / "AGENTS.md").read_text(encoding="utf-8")
-    start = _AGENTS_TOOL_TABLE_HEADING.search(text)
-    if not start:
-        raise ValueError("AGENTS.md has no §3.2 tool table — moving it means updating this reader")
-    rest = text[start.end():]
-    end = rest.find("\n### ")
-    section = rest if end == -1 else rest[:end]
-    names = set()
-    for line in section.splitlines():
-        if line.startswith("|") and line.count("|") >= 2:
-            found = _MCP_TOOL_RE.search(line.split("|")[1])
-            if found:
-                names.add(found.group(1))
-    if not names:
-        raise ValueError("AGENTS.md §3.2 parsed to an empty tool list — check the table shape")
-    return frozenset(names)
+    text = (root / _DOCS_MCP).read_text(encoding="utf-8")
+    stdio_row = _docs_mcp_row(text, "**local stdio**")
+    hosted_row = _docs_mcp_row(text, "**hosted**")
+    stdio = set(_MCP_TOOL_RE.findall(stdio_row))
+    if not stdio:
+        raise ValueError("docs/mcp.md local stdio row parsed to an empty tool list — check the table shape")
+    if "**minus**" not in hosted_row:
+        raise ValueError(
+            "docs/mcp.md hosted row has no '**minus**' derivation from the stdio set — "
+            "check the table shape"
+        )
+    derivation = hosted_row.split("**minus**", 1)[1]
+    minus_part, _, plus_part = derivation.partition("**plus**")
+    derived = stdio - set(_MCP_TOOL_RE.findall(minus_part))
+    if plus_part:
+        derived |= set(_MCP_TOOL_RE.findall(plus_part))
+    if not derived:
+        raise ValueError("docs/mcp.md hosted row parsed to an empty tool list — check the table shape")
+    return frozenset(derived)
 
 
 def registered_hosted_tools(root: Path = REPO) -> frozenset[str]:
@@ -351,7 +368,7 @@ def canonical_mcp_tools(root: Path = REPO) -> int:
     registered = registered_hosted_tools(root)
     if documented != registered:
         raise ValueError(
-            "the hosted MCP tool list disagrees between AGENTS.md §3.2 and the worker (#1822): "
+            "the hosted MCP tool list disagrees between docs/mcp.md hosted row and the worker (#1822): "
             f"documented but not registered: {sorted(documented - registered)}; "
             f"registered but not documented: {sorted(registered - documented)}. "
             "Update the document and workers/register-proxy-sw.js together — "

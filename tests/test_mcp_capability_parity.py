@@ -14,7 +14,7 @@ What is pinned here
 -------------------
 1. `.codex-plugin/plugin.json` declares both transports and **both tool sets** — the manifest is
    what a plugin market (and an agent reading the install channel) can read without a checkout;
-2. the declared hosted set equals the worker's registered set *and* the `AGENTS.md` §3.2 table
+2. the declared hosted set equals the worker's registered set *and* the `docs/mcp.md` hosted row
    (the same two legs `scripts/sync_lesson_count.canonical_mcp_tools()` cross-checks, so the
    manifest cannot introduce a third, private opinion);
 3. the declared local set equals what `scripts/mcp_server.py` actually registers
@@ -170,7 +170,7 @@ def test_the_manifest_hosted_tools_are_the_workers_and_the_agents_md_table():
     }
     assert declared == documented_hosted_tools(), {
         "manifest only": sorted(declared - documented_hosted_tools()),
-        "AGENTS.md §3.2 only": sorted(documented_hosted_tools() - declared),
+        "docs/mcp.md hosted row only": sorted(documented_hosted_tools() - declared),
     }
     assert len(declared) == 8, sorted(declared)
 

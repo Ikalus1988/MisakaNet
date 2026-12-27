@@ -84,7 +84,7 @@ MisakaNet should stay offline-first and Git-backed. External listings are useful
 `recordActivation`（`workers/register-proxy-sw.js:4542-4553`）的第一行就是
 `if (!token || (result && result.error)) return false;`（`workers/register-proxy-sw.js:4543`）
 ——**没有 token 就不计激活**。而 `misakanet_search` / `misakanet_get_lesson` 这两个**读接口免 token**
-（`AGENTS.md` §3.2：开放、匿名、不限次数），所以真实客户端不带 `Bearer` 调读时，
+（`docs/mcp.md`：开放、匿名、不限次数），所以真实客户端不带 `Bearer` 调读时，
 **永远不会计入激活**。
 
 **裁定**：今天 `activate_24h` 测的是"**带 token 的激活**"，不是"用起来了"——它是一个**下界**，不是答案。

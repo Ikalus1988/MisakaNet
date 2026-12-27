@@ -70,8 +70,8 @@ jobs:
           # could never notice that the worker disagreed with the documentation. It only proved the
           # file had not been deleted.
           #
-          # `canonical_mcp_tools` takes the expectation from the AGENTS.md §3.2 table and the
-          # measurement from the worker, and **raises** when they differ, so this step now fails on
+          # `canonical_mcp_tools` takes the expectation from docs/mcp.md's hosted row derivation and
+          # the measurement from the worker, and **raises** when they differ, so this step fails on
           # a tool that is registered but undocumented (or the reverse) instead of publishing a
           # number that is merely consistent with itself.
           TOOL_COUNT=$(python3 -c "from scripts.sync_lesson_count import canonical_mcp_tools; print(canonical_mcp_tools())")

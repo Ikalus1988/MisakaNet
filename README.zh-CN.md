@@ -79,7 +79,7 @@ curl -sS https://misakanet.org/mcp \
 
 **2. 读返回的内容。** 命中时会返回 lesson、它的 `evidence_level` 和路径。先打开文件读完修法，再决定要不要执行里面的命令。没有命中时会返回 `no_match` 和一条可直接调用的 intake，意思是语料还不认识这个失败。
 
-**3. 看证据等级。** 每条结果都带 `evidence_level`（E0–E4）；先读完修法再决定是否执行里面的命令。**8 个 `misakanet_*` 工具** 都列在 `AGENTS.md` §3.2，其中 6 个匿名可用（`write_lesson` / `preflight` 需要 token）。
+**3. 看证据等级。** 每条结果都带 `evidence_level`（E0–E4）；先读完修法再决定是否执行里面的命令。**8 个 `misakanet_*` 工具** 都列在 [`docs/mcp.md`](docs/mcp.md) 的 surface 表里，其中 6 个匿名可用（`write_lesson` / `preflight` 需要 token）。
 
 ### 它能回答什么、不能回答什么
 

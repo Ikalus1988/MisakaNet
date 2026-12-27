@@ -89,7 +89,7 @@ SUFFIXES = (".md", ".yaml", ".yml", ".json")
 # in the instructions would be just as wrong), but never the shape rules.
 SHAPE_EXEMPT = {"README.md"}
 
-# The live endpoint's tool list (AGENTS.md §3.2).
+# The live endpoint's tool list (docs/mcp.md hosted row; 8 today).
 EXPECTED_TOOL_COUNT = 8
 LIVE_TOOLS = (
     "misakanet_register",
