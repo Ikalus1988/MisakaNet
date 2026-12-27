@@ -4202,7 +4202,12 @@ test('install: a corrupt config does not stop other healthy targets from being u
     assert.match(result.stdout, /不是合法 JSON/, result.stdout);
     const codex = readFileSync(join(home, '.codex', 'config.toml'), 'utf8');
     assert.ok(codex.includes('[mcp_servers.misakanet]'), `codex still configured:\n${codex}`);
-    assert.ok(codex.includes('https://misakanet.org/mcp'), codex);
+    const codexUrlMatch = codex.match(/^url\s*=\s*"([^"]+)"\s*$/m);
+    assert.ok(codexUrlMatch, `codex still has a misakanet url line:\n${codex}`);
+    const codexUrl = new URL(codexUrlMatch[1]);
+    assert.equal(codexUrl.protocol, 'https:');
+    assert.equal(codexUrl.hostname, 'misakanet.org');
+    assert.equal(codexUrl.pathname, '/mcp');
     assert.doesNotMatch(result.stdout, /只读工具已放行/, result.stdout);
   } finally {
     rmSync(home, { recursive: true, force: true });
@@ -4261,8 +4266,13 @@ test('install: absent or blank config files are still created with defaults', ()
 
     const claude = runOffline(home, '--only', 'claude');
     assert.equal(claude.status, 0, claude.stdout + claude.stderr);
-    assert.ok(existsSync(settingsPath), 'missing settings.json is created');
-    const settings = JSON.parse(readFileSync(settingsPath, 'utf8'));
+    let settingsRaw;
+    try {
+      settingsRaw = readFileSync(settingsPath, 'utf8');
+    } catch (err) {
+      assert.fail(`missing settings.json was not created: ${err.message}`);
+    }
+    const settings = JSON.parse(settingsRaw);
     assert.ok(settings.hooks.UserPromptSubmit.length > 0);
     assert.ok(settings.permissions.allow.includes('mcp__misakanet__misakanet_search'));
 
