@@ -209,6 +209,45 @@ def _canonical_domains() -> frozenset:
     return frozenset(str(domain).lower() for domain in data["canonical"])
 
 
+def _alias_domains() -> dict[str, str]:
+    """Alias → canonical map from data/domains.json (empty without a source checkout)."""
+    path = Path(__file__).resolve().parent.parent / "data" / "domains.json"
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise RuntimeError(f"无法读取规范领域词表 {path}: {exc}") from exc
+    canonical = {str(v).strip().lower() for v in data.get("canonical", [])}
+    aliases: dict[str, str] = {}
+    for source, target in (data.get("aliases") or {}).items():
+        source_key = str(source).strip().lower()
+        target_key = str(target).strip().lower()
+        if source_key and target_key in canonical:
+            aliases[source_key] = target_key
+    return aliases
+
+
+def normalize_domain(value: str | None) -> str:
+    """Normalize an explicit domain to the canonical vocabulary (data/domains.json).
+
+    Canonical values pass through unchanged; aliases (for example `ops` → `devops` and
+    `web` → `frontend`) map to their canonical target. Empty or unknown values — including
+    the retired old `"general"` fallback that `lesson_gate` rejected — fall back to
+    DEFAULT_DOMAIN (`devops`), which is a real canonical value.
+    """
+    raw = str(value or "").strip().lower()
+    if not raw:
+        return DEFAULT_DOMAIN
+    canonical = _canonical_domains()
+    if raw in canonical:
+        return raw
+    mapped = _alias_domains().get(raw)
+    if mapped in canonical:
+        return mapped
+    return DEFAULT_DOMAIN
+
+
 def _first_text(data: dict, *keys: str) -> str:
     """按顺序取第一个非空字符串字段。"""
     for key in keys:
