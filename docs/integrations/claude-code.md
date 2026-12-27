@@ -26,6 +26,10 @@ It writes, and `--uninstall` undoes (keeping `.misakanet.bak` backups):
 | `~/.claude/CLAUDE.md` | the rules block, between `misakanet:start` / `misakanet:end` markers |
 | `~/.claude/settings.json` | the **hook** (round-20 checkpoint reminder, failed-call reminder) and `permissions.allow` for the five read-only tools |
 
+Existing permissions, hooks, env and other MCP entries are preserved. A corrupt/unparseable
+`~/.claude/settings.json` or `~/.claude.json` is left byte-for-byte untouched and reported instead
+of being rewritten (`--verify` names it as corrupt; `--uninstall` leaves it with the same warning).
+
 Note what `settings.json` is *not* for: it holds hooks, permissions and env — not MCP server
 definitions. `~/.claude.json` is where the Claude Code docs put local- and user-scope servers
 ([scope table](https://docs.claude.com/en/docs/claude-code/mcp)), and a project-scoped server

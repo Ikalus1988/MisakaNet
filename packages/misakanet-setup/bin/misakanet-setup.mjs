@@ -176,6 +176,76 @@ function readJson(path, fallback) {
   }
 }
 
+function isPlainObject(value) {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** A filesystem error (not bad JSON) keeps the existing "写入配置失败" path in install callers. */
+function throwIfUnreadable(parsed) {
+  if (parsed.state === 'invalid' && parsed.reason.startsWith('读不到（')) {
+    throw new Error(parsed.reason);
+  }
+}
+
+/**
+ * A container key we are about to merge into must be absent/null/object — never an array or a
+ * scalar. Treating one of those as an empty object would replace it on the next JSON.stringify.
+ */
+function containerOk(object, key) {
+  return object[key] === undefined || object[key] === null || isPlainObject(object[key]);
+}
+
+/**
+ * Read a JSON config file without blurring two different facts: **absent** (or an existing blank
+ * file) may be created with defaults, while **present but unparseable / not a JSON object** must
+ * never be overwritten — the installer's read-modify-write would turn one missing comma into the
+ * silent loss of every permission, hook and server the user had.
+ *
+ * Returns { state: 'ok', value, text } | { state: 'missing', text } | { state: 'invalid', text, reason }.
+ */
+function readJsonConfig(path) {
+  let text;
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return { state: 'missing', text: '' };
+    return { state: 'invalid', text: '', reason: `读不到（${redact((err && err.message) || err)}）` };
+  }
+  if (!text.trim()) return { state: 'missing', text };
+  let value;
+  try {
+    value = JSON.parse(text);
+  } catch (err) {
+    return { state: 'invalid', text, reason: `不是合法 JSON（${redact((err && err.message) || err)}）` };
+  }
+  if (!isPlainObject(value)) {
+    return { state: 'invalid', text, reason: '不是合法 JSON 对象（顶层必须是对象）' };
+  }
+  return { state: 'ok', value, text };
+}
+
+/** Settings fields this installer rewrites; a wrong shape is refused instead of dropped. */
+function claudeSettingsShapeError(settings) {
+  if (settings.hooks !== undefined && settings.hooks !== null && !isPlainObject(settings.hooks)) {
+    return 'hooks 字段不是对象';
+  }
+  if (isPlainObject(settings.hooks)) {
+    for (const event of ['UserPromptSubmit', 'PostToolUseFailure', 'PostToolUse']) {
+      const bucket = settings.hooks[event];
+      if (bucket !== undefined && !Array.isArray(bucket)) return `hooks.${event} 不是数组`;
+    }
+  }
+  if (settings.permissions !== undefined && settings.permissions !== null
+      && !isPlainObject(settings.permissions)) {
+    return 'permissions 字段不是对象';
+  }
+  if (isPlainObject(settings.permissions) && settings.permissions.allow !== undefined
+      && !Array.isArray(settings.permissions.allow)) {
+    return 'permissions.allow 不是数组';
+  }
+  return '';
+}
+
 function readText(path) {
   try {
     return readFileSync(path, 'utf8');       // one syscall: no existsSync-then-read race
@@ -1887,26 +1957,30 @@ function detect(agent) {
 }
 
 async function installClaude(hookPath, bearer) {
+  let completed = true;
   const cfg = join(HOME, '.claude.json');
   const existing = readText(cfg);
   // Before building the entry: a re-run must declare the id this file already carries, or the
   // comparison below sees a different entry and "deletes" the header (#3772).
   adoptExistingClientId(existing);
-  const data = readJson(cfg, null);
-  if (data === null && existing) {
-    need(`Claude Code：${cfg} 不是合法 JSON → 请手动加入 mcpServers.misakanet`);
-    return;
-  }
-  const doc = data || {};
-  doc.mcpServers = doc.mcpServers || {};
-  const entry = { type: 'http', url: ENDPOINT, headers: mcpHeaders(bearer, 'claude-code') };
-  if (sameJson(doc.mcpServers.misakanet, entry)) {
-    ok('Claude Code：MCP 已注册（无改动）');
+  const parsedCfg = readJsonConfig(cfg);
+  throwIfUnreadable(parsedCfg);
+  if (parsedCfg.state === 'invalid' || (parsedCfg.state === 'ok' && !containerOk(parsedCfg.value, 'mcpServers'))) {
+    completed = false;
+    const why = parsedCfg.state === 'invalid' ? parsedCfg.reason : 'mcpServers 不是对象';
+    need(`Claude Code：${cfg} ${why} → 已原样保留，未写入；请手动修正后再重跑本命令`);
   } else {
-    doc.mcpServers.misakanet = entry;
-    backup(cfg);
-    writeText(cfg, `${JSON.stringify(doc, null, 2)}\n`);
-    ok(`Claude Code：注册 MCP → ${cfg}`);
+    const doc = parsedCfg.state === 'ok' ? parsedCfg.value : {};
+    doc.mcpServers = doc.mcpServers || {};
+    const entry = { type: 'http', url: ENDPOINT, headers: mcpHeaders(bearer, 'claude-code') };
+    if (sameJson(doc.mcpServers.misakanet, entry)) {
+      ok('Claude Code：MCP 已注册（无改动）');
+    } else {
+      doc.mcpServers.misakanet = entry;
+      backup(cfg);
+      writeText(cfg, `${JSON.stringify(doc, null, 2)}\n`);
+      ok(`Claude Code：注册 MCP → ${cfg}`);
+    }
   }
 
   const rules = join(HOME, '.claude', 'CLAUDE.md');
@@ -1919,27 +1993,46 @@ async function installClaude(hookPath, bearer) {
     // "add an MCP server" would be shipping a tool their users cannot use. The grants are therefore
     // tier ①. What tier ③ adds is the hooks, and those are not written here.
     const settingsPath = join(HOME, '.claude', 'settings.json');
-    const settings = readJson(settingsPath, {}) || {};
-    const allow = ((settings.permissions = settings.permissions || {}).allow =
-      Array.isArray(settings.permissions.allow) ? settings.permissions.allow : []);
-    let changed = false;
-    for (const tool of CLAUDE_ALLOWED_TOOLS) {
-      if (!allow.includes(tool)) { allow.push(tool); changed = true; }
+    const parsed = readJsonConfig(settingsPath);
+    throwIfUnreadable(parsed);
+    const shape = parsed.state === 'ok' ? claudeSettingsShapeError(parsed.value) : '';
+    if (parsed.state === 'invalid' || shape) {
+      completed = false;
+      const why = parsed.state === 'invalid' ? parsed.reason : `不是合法 JSON 结构（${shape}）`;
+      need(`Claude Code：${settingsPath} ${why} → 已原样保留，未写入；请手动修正后再重跑本命令`);
+    } else {
+      const settings = parsed.state === 'ok' ? parsed.value : {};
+      const allow = ((settings.permissions = settings.permissions || {}).allow =
+        Array.isArray(settings.permissions.allow) ? settings.permissions.allow : []);
+      let changed = false;
+      for (const tool of CLAUDE_ALLOWED_TOOLS) {
+        if (!allow.includes(tool)) { allow.push(tool); changed = true; }
+      }
+      if (changed) {
+        backup(settingsPath);
+        writeText(settingsPath, `${JSON.stringify(settings, null, 2)}\n`);
+      }
+      ok(`Claude Code：只读工具已放行（${CLAUDE_ALLOWED_TOOLS.length} 个${changed ? '' : '，无改动'}）`);
     }
-    if (changed) {
-      backup(settingsPath);
-      writeText(settingsPath, `${JSON.stringify(settings, null, 2)}\n`);
-    }
-    ok(`Claude Code：只读工具已放行（${CLAUDE_ALLOWED_TOOLS.length} 个${changed ? '' : '，无改动'}）`);
     skip('Claude Code：自动沉淀钩子未装（--mcp-only：只注册端点与工具放行）');
-    return;
+    return completed;
   }
   if (!hookPath) {
     need('Claude Code：跳过了"自动沉淀"钩子（钩子文件没取到）');
-    return;
+    return completed;
   }
   const settingsPath = join(HOME, '.claude', 'settings.json');
-  const settings = readJson(settingsPath, {}) || {};
+  const parsedSettings = readJsonConfig(settingsPath);
+  throwIfUnreadable(parsedSettings);
+  const settingsShape = parsedSettings.state === 'ok' ? claudeSettingsShapeError(parsedSettings.value) : '';
+  if (parsedSettings.state === 'invalid' || settingsShape) {
+    completed = false;
+    const why = parsedSettings.state === 'invalid' ? parsedSettings.reason
+      : `不是合法 JSON 结构（${settingsShape}）`;
+    need(`Claude Code：${settingsPath} ${why} → 已原样保留，未写入；请手动修正后再重跑本命令`);
+    return completed;
+  }
+  const settings = parsedSettings.state === 'ok' ? parsedSettings.value : {};
   settings.hooks = settings.hooks || {};
   const node = process.execPath;
   const wanted = {
@@ -2030,6 +2123,7 @@ async function installClaude(hookPath, bearer) {
   } else {
     ok('Claude Code：钩子已存在（无改动）');
   }
+  return completed;
 }
 
 const codexTable = (bearer) => {
@@ -2370,34 +2464,47 @@ function codewhaleProjects() {
 }
 
 async function installCodewhale(bearer) {
+  let completed = true;
   const cfg = join(HOME, '.codewhale', 'mcp.json');
-  const data = readJson(cfg, null) || {
-    timeouts: { connect_timeout: 10, execute_timeout: 60, read_timeout: 120 },
-    servers: {},
-  };
-  const servers = { ...(data.servers || {}) };
-  const entry = {
-    command: null,
-    args: [],
-    env: {},
-    url: ENDPOINT,
-    connect_timeout: null,
-    execute_timeout: null,
-    read_timeout: null,
-    disabled: false,
-    enabled: true,
-    required: false,
-    enabled_tools: [],
-    disabled_tools: [],
-    bearer_token_env_var: 'MISAKANET_TOKEN',
-  };
-  if (!servers.misakanet || !sameJson(servers.misakanet, entry)) {
-    servers.misakanet = entry;
-    backup(cfg);
-    writeText(cfg, `${JSON.stringify({ ...data, servers }, null, 2)}\n`);
-    ok(`codewhale：注册 MCP（streamable-http）→ ${cfg}`);
+  const parsed = readJsonConfig(cfg);
+  throwIfUnreadable(parsed);
+  if (parsed.state === 'invalid'
+      || (parsed.state === 'ok' && (!containerOk(parsed.value, 'servers')
+        || (parsed.value.timeouts !== undefined && parsed.value.timeouts !== null
+          && !isPlainObject(parsed.value.timeouts))))) {
+    completed = false;
+    const why = parsed.state === 'invalid' ? parsed.reason
+      : (!containerOk(parsed.value, 'servers') ? 'servers 不是对象' : 'timeouts 不是对象');
+    need(`codewhale：${cfg} ${why} → 已原样保留，未写入；请手动修正后再重跑本命令`);
   } else {
-    ok('codewhale：MCP 已注册（无改动）');
+    const data = parsed.state === 'ok' ? parsed.value : {
+      timeouts: { connect_timeout: 10, execute_timeout: 60, read_timeout: 120 },
+      servers: {},
+    };
+    const servers = { ...(data.servers || {}) };
+    const entry = {
+      command: null,
+      args: [],
+      env: {},
+      url: ENDPOINT,
+      connect_timeout: null,
+      execute_timeout: null,
+      read_timeout: null,
+      disabled: false,
+      enabled: true,
+      required: false,
+      enabled_tools: [],
+      disabled_tools: [],
+      bearer_token_env_var: 'MISAKANET_TOKEN',
+    };
+    if (!servers.misakanet || !sameJson(servers.misakanet, entry)) {
+      servers.misakanet = entry;
+      backup(cfg);
+      writeText(cfg, `${JSON.stringify({ ...data, servers }, null, 2)}\n`);
+      ok(`codewhale：注册 MCP（streamable-http）→ ${cfg}`);
+    } else {
+      ok('codewhale：MCP 已注册（无改动）');
+    }
   }
 
   const projects = codewhaleProjects();
@@ -2413,6 +2520,7 @@ async function installCodewhale(bearer) {
   }
   need('codewhale：token 只能通过环境变量给 → 在你的 shell 配置里加 `export MISAKANET_TOKEN=<你的 token>`'
     + '（本机状态：npx @misaka-net/misakanet-setup --verify 会告诉你 token 在哪）');
+  return completed;
 }
 
 async function installOpenclaw(bearer) {
@@ -2430,10 +2538,22 @@ async function installOpenclaw(bearer) {
   const raw = readText(cfg);
   // Same inheritance as the other JSON targets: the entry is rebuilt from mcpHeaders() (#3772).
   adoptExistingClientId(raw);
-  const data = readJson(cfg, null);
-  if (data === null) {
+  const parsed = readJsonConfig(cfg);
+  throwIfUnreadable(parsed);
+  if (parsed.state === 'invalid') {
+    need(`OpenClaw：读不到或解析不了 ${cfg}（${parsed.reason}）→ 已原样保留，未写入；`
+      + `请手动修正后再重跑本命令，或手动执行 \`${manual}\``);
+    return;
+  }
+  if (parsed.state === 'missing') {
     need(`OpenClaw：读不到或解析不了 ${cfg} → 先运行一次 openclaw 生成配置，`
       + `或手动执行 \`${manual}\``);
+    return;
+  }
+  const data = parsed.value;
+  if (!containerOk(data, 'mcp') || (isPlainObject(data.mcp) && !containerOk(data.mcp, 'servers'))) {
+    need(`OpenClaw：读不到或解析不了 ${cfg}（${!containerOk(data, 'mcp') ? 'mcp' : 'mcp.servers'} 不是对象）`
+      + ' → 已原样保留，未写入；请手动修正后再重跑本命令');
     return;
   }
   const entry = { url: ENDPOINT, transport: 'streamable-http',
@@ -2466,13 +2586,17 @@ async function installMcpOnly(agent, bearer) {
   const raw = readText(cfg);
   // All writable MCP-only targets share this code path; adopt before spec.entry() builds mcpHeaders() (#3772).
   adoptExistingClientId(raw);
-  const data = readJson(cfg, null);
-  if (data === null && raw) {
-    need(`${spec.label}：${cfg} 不是合法 JSON${spec.parseNote ? `（${spec.parseNote}）` : ''}`
-      + ` → 请手动加入 ${spec.container}.misakanet（形状见 https://misakanet.org/mcp 的客户端文档）`);
-    return;
+  const parsed = readJsonConfig(cfg);
+  throwIfUnreadable(parsed);
+  if (parsed.state === 'invalid'
+      || (parsed.state === 'ok' && !containerOk(parsed.value, spec.container))) {
+    const why = parsed.state === 'invalid' ? parsed.reason : `${spec.container} 不是对象`;
+    need(`${spec.label}：${cfg} ${why}${spec.parseNote ? `（${spec.parseNote}）` : ''}`
+      + ` → 已原样保留，未写入；请手动修正后再重跑本命令`
+      + `（或手动加入 ${spec.container}.misakanet，形状见 https://misakanet.org/mcp 的客户端文档）`);
+    return false;
   }
-  const doc = data || {};
+  const doc = parsed.state === 'ok' ? parsed.value : {};
   doc[spec.container] = doc[spec.container] || {};
   const entry = spec.entry(bearer);
   if (sameJson(doc[spec.container].misakanet, entry)) {
@@ -2612,19 +2736,21 @@ async function installMcode(bearer) {
   if (existing) adoptExistingClientId(existing);
   const wanted = mcodePluginDoc(bearer);
 
-  if (!existing) {
+  if (!existing.trim()) {
     writeText(plugin, `${JSON.stringify(wanted, null, 2)}\n`);
     ok(`MiniMax Code：写入插件清单 → ${plugin}`);
   } else {
-    const current = readJson(plugin, null);
-    if (current === null) {
-      need(`MiniMax Code：${plugin} 不是合法 JSON → 已原样保留；请手动修正或删掉它，再重跑本命令`);
-      return;
+    const parsed = readJsonConfig(plugin);
+    throwIfUnreadable(parsed);
+    if (parsed.state === 'invalid') {
+      need(`MiniMax Code：${plugin} ${parsed.reason} → 已原样保留，未写入；请手动修正或删掉它，再重跑本命令`);
+      return false;
     }
+    const current = parsed.state === 'ok' ? parsed.value : null;
     if (current?.name !== 'misakanet') {
       need(`MiniMax Code：${plugin} 已存在且不是本安装器写的（name=${JSON.stringify(current?.name ?? null)}）`
         + ' → 已原样保留；要装 MisakaNet 请先把这个插件目录移走，再重跑本命令');
-      return;
+      return false;
     }
     if (sameJson(current, wanted)) {
       ok('MiniMax Code：插件清单已是目标内容（无改动）');
@@ -2726,18 +2852,27 @@ async function verify() {
     // Surface the permission gap: an install that is otherwise perfect still fails the user's first
     // search if the host refuses the tool call, and that is invisible from the config files alone.
     try {
-      const granted = readJson(join(HOME, '.claude', 'settings.json'), null)?.permissions?.allow || [];
-      const missing = CLAUDE_ALLOWED_TOOLS.filter((tool) => !granted.includes(tool));
-      if (wantClient('claude') && claudeCodeInUse() && missing.length) {
+      const settingsPath = join(HOME, '.claude', 'settings.json');
+      const parsed = readJsonConfig(settingsPath);
+      const shape = parsed.state === 'ok' ? claudeSettingsShapeError(parsed.value) : '';
+      if (wantClient('claude') && claudeCodeInUse() && (parsed.state === 'invalid' || shape)) {
         allOk = false;
-        // Not an install fact: the endpoint answers, and the search still fails. It belongs to
-        // the usability segment, so it belongs there in the output too.
         usable = false;
-        // It is a Claude Code fact all the same — the permission list is Claude Code's own
-        // config — so it is judged under Claude Code and not under the machine (#3699). The fix
-        // is the same re-run, which is what 'absent' means: the grant is not in the list yet.
-        need(`Claude Code：只读 MCP 工具没有放行（${missing.length} 个）→ 第一次检索会被权限拦下；`
-          + '重跑安装命令即可放行', 'claude', 'absent');
+        // Reported with the other Claude Code checks below, so the corrupt-file line is not printed twice.
+      } else if (wantClient('claude') && claudeCodeInUse()) {
+        const granted = (parsed.state === 'ok' ? parsed.value : {})?.permissions?.allow || [];
+        const missing = CLAUDE_ALLOWED_TOOLS.filter((tool) => !granted.includes(tool));
+        if (missing.length) {
+          allOk = false;
+          // Not an install fact: the endpoint answers, and the search still fails. It belongs to
+          // the usability segment, so it belongs there in the output too.
+          usable = false;
+          // It is a Claude Code fact all the same — the permission list is Claude Code's own
+          // config — so it is judged under Claude Code and not under the machine (#3699). The fix
+          // is the same re-run, which is what 'absent' means: the grant is not in the list yet.
+          need(`Claude Code：只读 MCP 工具没有放行（${missing.length} 个）→ 第一次检索会被权限拦下；`
+            + '重跑安装命令即可放行', 'claude', 'absent');
+        }
       }
     } catch { /* a settings file we cannot read is reported by the Claude checks below */ }
   } else if (outcome.state === 'non-mcp') {
@@ -2837,43 +2972,63 @@ async function verify() {
         `自动沉淀钩子：装不了（${hookPath}）→ ${unwritableAdvice()}`);
     } else {
       const settingsPath = join(HOME, '.claude', 'settings.json');
-      const settings = readJson(settingsPath, {}) || {};
-      // Only our own entries: a foreign hook that merely mentions "hook.mjs" is not evidence
-      // that this machine is installed (and its interpreter may not even be ours).
-      const commands = ourHookEntries(settings.hooks)
-        .flatMap((entry) => (entry.hooks || []).map((h) => h.command))
-        .filter((c) => typeof c === 'string');
-      if (!commands.length) {
+      const parsedSettings = readJsonConfig(settingsPath);
+      const settingsShape = parsedSettings.state === 'ok'
+        ? claudeSettingsShapeError(parsedSettings.value) : '';
+      if (parsedSettings.state === 'invalid' || settingsShape) {
         installFailed();
-        need('Claude Code：钩子没装（settings.json 里没有本安装器写入的命令）', 'claude', 'absent');
+        const why = parsedSettings.state === 'invalid' ? parsedSettings.reason
+          : `不是合法 JSON 结构（${settingsShape}）`;
+        need(`Claude Code：${settingsPath} ${why} → 已原样保留，未写入；请手动修正后再重跑本命令`,
+          'claude', 'broken');
       } else {
-        const exe = commands[0].startsWith('"') ? commands[0].split('"')[1] : commands[0].split(' ')[0];
-        if (!existsSync(exe)) {
+        const settings = parsedSettings.state === 'ok' ? parsedSettings.value : {};
+        // Only our own entries: a foreign hook that merely mentions "hook.mjs" is not evidence
+        // that this machine is installed (and its interpreter may not even be ours).
+        const commands = ourHookEntries(settings.hooks)
+          .flatMap((entry) => (entry.hooks || []).map((h) => h.command))
+          .filter((c) => typeof c === 'string');
+        if (!commands.length) {
           installFailed();
-          need(`Claude Code：钩子里的解释器不存在（${exe}）→ 钩子永远不会触发，重跑安装命令即可修`,
-            'claude', 'broken');
+          need('Claude Code：钩子没装（settings.json 里没有本安装器写入的命令）', 'claude', 'absent');
         } else {
-          ok('Claude Code：钩子已装且解释器存在', 'claude');
+          const exe = commands[0].startsWith('"') ? commands[0].split('"')[1] : commands[0].split(' ')[0];
+          if (!existsSync(exe)) {
+            installFailed();
+            need(`Claude Code：钩子里的解释器不存在（${exe}）→ 钩子永远不会触发，重跑安装命令即可修`,
+              'claude', 'broken');
+          } else {
+            ok('Claude Code：钩子已装且解释器存在', 'claude');
+          }
         }
       }
       const cfg = join(HOME, '.claude.json');
-      const data = readJson(cfg, {}) || {};
-      const entry = data.mcpServers?.misakanet;
-      if (!entry) {
-        needWrite('claude', cfg,
-          `Claude Code：MCP 未注册（${cfg}）`,
-          `Claude Code：MCP 未注册（${cfg}）→ ${unwritableAdvice()}`);
+      const parsedCfg = readJsonConfig(cfg);
+      if (parsedCfg.state === 'invalid'
+          || (parsedCfg.state === 'ok' && !containerOk(parsedCfg.value, 'mcpServers'))) {
+        installFailed();
+        const why = parsedCfg.state === 'invalid' ? parsedCfg.reason : 'mcpServers 不是对象';
+        need(`Claude Code：${cfg} ${why} → 已原样保留，未写入；请手动修正后再重跑本命令`,
+          'claude', 'broken');
       } else {
-        const verdict = mcpEntryState(entry, 'url');
-        if (verdict.state === 'wrong-url') {
-          installFailed();
-          need(`Claude Code：MCP 条目指向的端点不对（${verdict.url}，应为 ${verdict.expected}）（${cfg}）→ 重跑安装命令`,
-            'claude', 'broken');
-        } else if (verdict.state === 'no-url-field') {
-          installFailed();
-          need(`Claude Code：MCP 条目在，但没有 url 字段（${cfg}）→ 重跑安装命令`, 'claude', 'broken');
+        const data = parsedCfg.state === 'ok' ? parsedCfg.value : {};
+        const entry = data.mcpServers?.misakanet;
+        if (!entry) {
+          needWrite('claude', cfg,
+            `Claude Code：MCP 未注册（${cfg}）`,
+            `Claude Code：MCP 未注册（${cfg}）→ ${unwritableAdvice()}`);
         } else {
-          ok(`Claude Code：MCP 已注册（${verdict.url}）`, 'claude');
+          const verdict = mcpEntryState(entry, 'url');
+          if (verdict.state === 'wrong-url') {
+            installFailed();
+            need(`Claude Code：MCP 条目指向的端点不对（${verdict.url}，应为 ${verdict.expected}）（${cfg}）→ 重跑安装命令`,
+              'claude', 'broken');
+          } else if (verdict.state === 'no-url-field') {
+            installFailed();
+            need(`Claude Code：MCP 条目在，但没有 url 字段（${cfg}）→ 重跑安装命令`, 'claude', 'broken');
+          } else {
+            ok(`Claude Code：MCP 已注册（${verdict.url}）`, 'claude');
+          }
         }
       }
     }
@@ -2894,29 +3049,40 @@ async function verify() {
       ok('OpenClaw：规则块已装', 'openclaw');
     }
     const cfg = join(HOME, '.openclaw', 'openclaw.json');
-    const entry = (readJson(cfg, null) || {}).mcp?.servers?.misakanet;
-    if (!entry) {
-      const manual = `openclaw mcp add misakanet --url ${ENDPOINT} --transport streamable-http`;
-      needWrite('openclaw', cfg,
-        `OpenClaw：MCP 未注册（${cfg}）→ 重跑安装命令，或手动执行 ${manual}`,
-        `OpenClaw：MCP 未注册（${cfg}）→ ${unwritableAdvice(manual)}`);
+    const parsed = readJsonConfig(cfg);
+    const shapeBad = parsed.state === 'ok' && (!containerOk(parsed.value, 'mcp')
+      || (isPlainObject(parsed.value.mcp) && !containerOk(parsed.value.mcp, 'servers')));
+    if (parsed.state === 'invalid' || shapeBad) {
+      installFailed();
+      const why = parsed.state === 'invalid' ? parsed.reason
+        : (!containerOk(parsed.value, 'mcp') ? 'mcp 不是对象' : 'mcp.servers 不是对象');
+      need(`OpenClaw：${cfg} ${why} → 已原样保留，未写入；请手动修正后再重跑本命令`,
+        'openclaw', 'broken');
     } else {
-      // The URL is checked here, and it was not: this block only ever asked "is there an entry",
-      // so an OpenClaw pointed at `https://BROKEN.invalid/mcp` was reported as "已注册" with the
-      // unreachable URL printed next to the tick. `mcpEntryState` exists for exactly this and was
-      // simply never applied here (it is applied to Claude, Codex, codewhale, the MCP-only
-      // targets and mcode). With a per-client verdict on screen, "就绪" next to an entry nobody
-      // can reach would be a false green (#1984).
-      const verdict = mcpEntryState(entry, 'url');
-      if (verdict.state === 'wrong-url') {
-        installFailed();
-        need(`OpenClaw：MCP 条目指向的端点不对（${verdict.url}，应为 ${verdict.expected}）（${cfg}）→ 重跑安装命令`,
-          'openclaw', 'broken');
-      } else if (verdict.state === 'no-url-field') {
-        installFailed();
-        need(`OpenClaw：MCP 条目在，但没有 url 字段（${cfg}）→ 重跑安装命令`, 'openclaw', 'broken');
+      const entry = (parsed.state === 'ok' ? parsed.value : {}).mcp?.servers?.misakanet;
+      if (!entry) {
+        const manual = `openclaw mcp add misakanet --url ${ENDPOINT} --transport streamable-http`;
+        needWrite('openclaw', cfg,
+          `OpenClaw：MCP 未注册（${cfg}）→ 重跑安装命令，或手动执行 ${manual}`,
+          `OpenClaw：MCP 未注册（${cfg}）→ ${unwritableAdvice(manual)}`);
       } else {
-        ok(`OpenClaw：MCP 已注册（${verdict.url}）`, 'openclaw');
+        // The URL is checked here, and it was not: this block only ever asked "is there an entry",
+        // so an OpenClaw pointed at `https://BROKEN.invalid/mcp` was reported as "已注册" with the
+        // unreachable URL printed next to the tick. `mcpEntryState` exists for exactly this and was
+        // simply never applied here (it is applied to Claude, Codex, codewhale, the MCP-only
+        // targets and mcode). With a per-client verdict on screen, "就绪" next to an entry nobody
+        // can reach would be a false green (#1984).
+        const verdict = mcpEntryState(entry, 'url');
+        if (verdict.state === 'wrong-url') {
+          installFailed();
+          need(`OpenClaw：MCP 条目指向的端点不对（${verdict.url}，应为 ${verdict.expected}）（${cfg}）→ 重跑安装命令`,
+            'openclaw', 'broken');
+        } else if (verdict.state === 'no-url-field') {
+          installFailed();
+          need(`OpenClaw：MCP 条目在，但没有 url 字段（${cfg}）→ 重跑安装命令`, 'openclaw', 'broken');
+        } else {
+          ok(`OpenClaw：MCP 已注册（${verdict.url}）`, 'openclaw');
+        }
       }
     }
   }
@@ -3004,21 +3170,30 @@ async function verify() {
   }
   if (wantClient('codewhale') && detect('codewhale')) {
     const cfg = join(HOME, '.codewhale', 'mcp.json');
-    const entry = (readJson(cfg, null) || {}).servers?.misakanet;
-    const verdict = mcpEntryState(entry, 'url');
-    if (verdict.state === 'missing') {
-      needWrite('codewhale', cfg,
-        `codewhale：MCP 未注册（${cfg}）→ 重跑安装命令`,
-        `codewhale：MCP 未注册（${cfg}）→ ${unwritableAdvice()}`);
-    } else if (verdict.state === 'wrong-url') {
+    const parsed = readJsonConfig(cfg);
+    if (parsed.state === 'invalid'
+        || (parsed.state === 'ok' && !containerOk(parsed.value, 'servers'))) {
       installFailed();
-      need(`codewhale：MCP 条目指向的端点不对（${verdict.url}，应为 ${verdict.expected}）（${cfg}）→ 重跑安装命令`,
+      const why = parsed.state === 'invalid' ? parsed.reason : 'servers 不是对象';
+      need(`codewhale：${cfg} ${why} → 已原样保留，未写入；请手动修正后再重跑本命令`,
         'codewhale', 'broken');
-    } else if (verdict.state === 'no-url-field') {
-      installFailed();
-      need(`codewhale：MCP 条目在，但没有 url 字段（${cfg}）→ 重跑安装命令`, 'codewhale', 'broken');
     } else {
-      ok(`codewhale：MCP 已注册（${verdict.url}）`, 'codewhale');
+      const entry = (parsed.state === 'ok' ? parsed.value : {}).servers?.misakanet;
+      const verdict = mcpEntryState(entry, 'url');
+      if (verdict.state === 'missing') {
+        needWrite('codewhale', cfg,
+          `codewhale：MCP 未注册（${cfg}）→ 重跑安装命令`,
+          `codewhale：MCP 未注册（${cfg}）→ ${unwritableAdvice()}`);
+      } else if (verdict.state === 'wrong-url') {
+        installFailed();
+        need(`codewhale：MCP 条目指向的端点不对（${verdict.url}，应为 ${verdict.expected}）（${cfg}）→ 重跑安装命令`,
+          'codewhale', 'broken');
+      } else if (verdict.state === 'no-url-field') {
+        installFailed();
+        need(`codewhale：MCP 条目在，但没有 url 字段（${cfg}）→ 重跑安装命令`, 'codewhale', 'broken');
+      } else {
+        ok(`codewhale：MCP 已注册（${verdict.url}）`, 'codewhale');
+      }
     }
     // Its rules blocks live in the projects it trusts, so that is where they are checked.
     for (const project of codewhaleProjects()) {
@@ -3046,7 +3221,16 @@ async function verify() {
       continue;
     }
     const cfg = spec.config(HOME);
-    const entry = (readJson(cfg, null) || {})[spec.container]?.misakanet;
+    const parsed = readJsonConfig(cfg);
+    if (parsed.state === 'invalid'
+        || (parsed.state === 'ok' && !containerOk(parsed.value, spec.container))) {
+      installFailed();
+      const why = parsed.state === 'invalid' ? parsed.reason : `${spec.container} 不是对象`;
+      need(`${spec.label}：${cfg} ${why} → 已原样保留，未写入；请手动修正后再重跑本命令`,
+        agent, 'broken');
+      continue;
+    }
+    const entry = (parsed.state === 'ok' ? parsed.value : {})[spec.container]?.misakanet;
     if (!entry) {
       needWrite(agent, cfg,
         `${spec.label}：MCP 未注册（${cfg}）→ 重跑安装命令，然后${spec.verifyHint}`,
@@ -3541,29 +3725,49 @@ function uninstall() {
     if (stripBlock(rules)) ok(`移除规则块 → ${rules}`);
   }
   const whaleCfg = join(HOME, '.codewhale', 'mcp.json');
-  const whale = readJson(whaleCfg, null);
-  if (whale?.servers?.misakanet) {
-    delete whale.servers.misakanet;
+  const parsedWhale = readJsonConfig(whaleCfg);
+  if (parsedWhale.state === 'invalid') {
+    need(`codewhale：${whaleCfg} ${parsedWhale.reason} → 已原样保留，未移除；`
+      + '请手动修正后再重跑 --uninstall');
+  } else if (parsedWhale.state === 'ok'
+      && !containerOk(parsedWhale.value, 'servers')) {
+    need(`codewhale：${whaleCfg} 的 servers 不是对象 → 已原样保留，未移除；`
+      + '请手动修正后再重跑 --uninstall');
+  } else if (parsedWhale.state === 'ok' && parsedWhale.value.servers?.misakanet) {
+    delete parsedWhale.value.servers.misakanet;
     backup(whaleCfg);
-    writeText(whaleCfg, `${JSON.stringify(whale, null, 2)}\n`);
+    writeText(whaleCfg, `${JSON.stringify(parsedWhale.value, null, 2)}\n`);
     ok(`移除 MCP 注册 → ${whaleCfg}`);
   }
   const cfg = join(HOME, '.claude.json');
-  const data = readJson(cfg, null);
-  if (data && data.mcpServers?.misakanet) {
-    delete data.mcpServers.misakanet;
+  const parsedClaude = readJsonConfig(cfg);
+  if (parsedClaude.state === 'invalid') {
+    need(`Claude Code：${cfg} ${parsedClaude.reason} → 已原样保留，未移除；`
+      + '请手动修正后再重跑 --uninstall');
+  } else if (parsedClaude.state === 'ok' && !containerOk(parsedClaude.value, 'mcpServers')) {
+    need(`Claude Code：${cfg} 的 mcpServers 不是对象 → 已原样保留，未移除；`
+      + '请手动修正后再重跑 --uninstall');
+  } else if (parsedClaude.state === 'ok' && parsedClaude.value.mcpServers?.misakanet) {
+    delete parsedClaude.value.mcpServers.misakanet;
     backup(cfg);
-    writeText(cfg, `${JSON.stringify(data, null, 2)}\n`);
+    writeText(cfg, `${JSON.stringify(parsedClaude.value, null, 2)}\n`);
     ok(`移除 MCP 注册 → ${cfg}`);
   }
   for (const spec of Object.values(MCP_ONLY_TARGETS)) {
     if (spec.printOnly) continue; // nothing was ever written; nothing to remove
     const cfg = spec.config(HOME);
-    const data = readJson(cfg, null);
-    if (data?.[spec.container]?.misakanet) {
-      delete data[spec.container].misakanet;
+    const parsed = readJsonConfig(cfg);
+    if (parsed.state === 'invalid'
+        || (parsed.state === 'ok' && !containerOk(parsed.value, spec.container))) {
+      const why = parsed.state === 'invalid' ? parsed.reason : `${spec.container} 不是对象`;
+      need(`${spec.label}：${cfg} ${why} → 已原样保留，未移除；`
+        + '请手动修正后再重跑 --uninstall');
+      continue;
+    }
+    if (parsed.state === 'ok' && parsed.value[spec.container]?.misakanet) {
+      delete parsed.value[spec.container].misakanet;
       backup(cfg);
-      writeText(cfg, `${JSON.stringify(data, null, 2)}\n`);
+      writeText(cfg, `${JSON.stringify(parsed.value, null, 2)}\n`);
       ok(`移除 MCP 注册 → ${cfg}`);
     }
   }
@@ -3600,29 +3804,37 @@ function uninstall() {
     } catch { /* best effort */ }
   }
   const settingsPath = join(HOME, '.claude', 'settings.json');
-  const settings = readJson(settingsPath, null);
-  if (settings?.hooks) {
-    let changed = false;
-    for (const event of Object.keys(settings.hooks)) {
-      // Only entries we wrote: a user's own hook that happens to be named *-hook.mjs stays.
-      const kept = (settings.hooks[event] || []).filter((entry) => !isOurHookEntry(entry));
-      // Drop our permission grants too, so uninstall leaves the file as it was.
-      if (Array.isArray(settings.permissions?.allow)) {
-        const pruned = settings.permissions.allow.filter((tool) => !CLAUDE_ALLOWED_TOOLS.includes(tool));
-        if (pruned.length !== settings.permissions.allow.length) {
-          settings.permissions.allow = pruned;
+  const parsedSettings = readJsonConfig(settingsPath);
+  if (parsedSettings.state === 'invalid') {
+    need(`Claude Code：${settingsPath} ${parsedSettings.reason} → 已原样保留，未移除；`
+      + '请手动修正后再重跑 --uninstall');
+  } else if (parsedSettings.state === 'ok') {
+    const settings = parsedSettings.value;
+    if (settings.hooks && isPlainObject(settings.hooks)) {
+      let changed = false;
+      for (const event of Object.keys(settings.hooks)) {
+        const bucket = settings.hooks[event];
+        if (!Array.isArray(bucket)) continue;
+        // Only entries we wrote: a user's own hook that happens to be named *-hook.mjs stays.
+        const kept = bucket.filter((entry) => !isOurHookEntry(entry));
+        // Drop our permission grants too, so uninstall leaves the file as it was.
+        if (Array.isArray(settings.permissions?.allow)) {
+          const pruned = settings.permissions.allow.filter((tool) => !CLAUDE_ALLOWED_TOOLS.includes(tool));
+          if (pruned.length !== settings.permissions.allow.length) {
+            settings.permissions.allow = pruned;
+            changed = true;
+          }
+        }
+        if (kept.length !== bucket.length) {
           changed = true;
+          if (kept.length) settings.hooks[event] = kept; else delete settings.hooks[event];
         }
       }
-      if (kept.length !== settings.hooks[event].length) {
-        changed = true;
-        if (kept.length) settings.hooks[event] = kept; else delete settings.hooks[event];
+      if (changed) {
+        backup(settingsPath);
+        writeText(settingsPath, `${JSON.stringify(settings, null, 2)}\n`);
+        ok(`移除钩子 → ${settingsPath}`);
       }
-    }
-    if (changed) {
-      backup(settingsPath);
-      writeText(settingsPath, `${JSON.stringify(settings, null, 2)}\n`);
-      ok(`移除钩子 → ${settingsPath}`);
     }
   }
   const toml = join(HOME, '.codex', 'config.toml');
@@ -3692,11 +3904,19 @@ function uninstall() {
 
   // OpenClaw's MCP entry is one we wrote ourselves, so we can take it back ourselves.
   const ocCfg = join(HOME, '.openclaw', 'openclaw.json');
-  const ocData = readJson(ocCfg, null);
-  if (ocData?.mcp?.servers?.misakanet) {
-    delete ocData.mcp.servers.misakanet;
+  const parsedOc = readJsonConfig(ocCfg);
+  if (parsedOc.state === 'invalid') {
+    need(`OpenClaw：${ocCfg} ${parsedOc.reason} → 已原样保留，未移除；`
+      + '请手动修正后再重跑 --uninstall');
+  } else if (parsedOc.state === 'ok'
+      && (!containerOk(parsedOc.value, 'mcp')
+        || (isPlainObject(parsedOc.value.mcp) && !containerOk(parsedOc.value.mcp, 'servers')))) {
+    const why = !containerOk(parsedOc.value, 'mcp') ? 'mcp 不是对象' : 'mcp.servers 不是对象';
+    need(`OpenClaw：${ocCfg} 的 ${why} → 已原样保留，未移除；请手动修正后再重跑 --uninstall`);
+  } else if (parsedOc.state === 'ok' && parsedOc.value.mcp?.servers?.misakanet) {
+    delete parsedOc.value.mcp.servers.misakanet;
     backup(ocCfg);
-    writeText(ocCfg, `${JSON.stringify(ocData, null, 2)}\n`);
+    writeText(ocCfg, `${JSON.stringify(parsedOc.value, null, 2)}\n`);
     ok(`移除 MCP 注册 → ${ocCfg}`);
   }
 
@@ -4162,16 +4382,19 @@ try {
         continue;
       }
       try {
-        if (agent === 'claude') await installClaude(hookPath, bearer);
-        else if (agent === 'codex') await installCodex(hookPath, bearer);
-        else if (agent === 'hermes') await installHermes(hookPath, bearer);
-        else if (agent === 'openclaw') await installOpenclaw(bearer);
-        else if (agent === 'codewhale') await installCodewhale(bearer);
-        else if (agent === 'mcode') await installMcode(bearer);
-        else if (agent === 'dsh') await installDsh();
-        else if (agent === 'cindy') await installCindy();
-        else if (MCP_ONLY_TARGETS[agent]) await installMcpOnly(agent, bearer);
-        installed += 1;
+        let applied;
+        if (agent === 'claude') applied = await installClaude(hookPath, bearer);
+        else if (agent === 'codex') applied = await installCodex(hookPath, bearer);
+        else if (agent === 'hermes') applied = await installHermes(hookPath, bearer);
+        else if (agent === 'openclaw') applied = await installOpenclaw(bearer);
+        else if (agent === 'codewhale') applied = await installCodewhale(bearer);
+        else if (agent === 'mcode') applied = await installMcode(bearer);
+        else if (agent === 'dsh') applied = await installDsh();
+        else if (agent === 'cindy') applied = await installCindy();
+        else if (MCP_ONLY_TARGETS[agent]) applied = await installMcpOnly(agent, bearer);
+        // A target whose existing JSON we refused to overwrite returns false: it must not be
+        // counted as installed (that would turn a corrupt config into exit 0 + a false green).
+        if (applied !== false) installed += 1;
       } catch (err) {
         need(`${agent}：写入配置失败（${redact((err && err.message) || err)}）`
           + '→ 修好这个文件或权限后重跑本命令，其它助手不受影响');

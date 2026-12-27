@@ -4120,3 +4120,252 @@ test('cindy: the sandbox never reads the machine\'s own Cindy', () => {
     rmSync(appData, { recursive: true, force: true });
   }
 });
+
+// ── corrupt existing JSON is preserved, never silently rebuilt ───────────────────────────────
+// A hand-edit that leaves a truncated or structurally wrong config used to be read through a
+// `fallback = {}` and rewritten from scratch: one missing comma became the silent loss of every
+// permission, hook and MCP server the user had. These tests pin both sides: the corrupt file stays
+// byte-for-byte untouched with a clear message, while absent/blank files still get created and
+// healthy or valid existing configs still merge without losing their keys.
+test('install: a corrupt .claude/settings.json is preserved byte-for-byte, not rewritten or counted as installed', () => {
+  const home = makeHome({ codex: false });
+  const settingsPath = join(home, '.claude', 'settings.json');
+  const corrupt = '{"permissions":{"allow":["Bash(echo user-permission)"]},"env":{"KEEP_ME":"1"}';
+  writeFileSync(settingsPath, corrupt);
+  try {
+    const result = runOffline(home, '--only', 'claude');
+    assert.equal(result.status, 1, `nothing was installed for the corrupt target:\n${result.stdout}${result.stderr}`);
+    assert.equal(readFileSync(settingsPath, 'utf8'), corrupt,
+      'the corrupt file must be preserved byte-for-byte');
+    assert.match(result.stdout, /不是合法 JSON/, result.stdout);
+    assert.match(result.stdout, /已原样保留/, result.stdout);
+    assert.doesNotMatch(result.stdout, /只读工具已放行/, result.stdout);
+    assert.doesNotMatch(result.stdout, /装了"遇到报错先查"/, result.stdout);
+    assert.doesNotMatch(result.stdout, /✓ 安装成功/, result.stdout);
+    assert.ok(!existsSync(`${settingsPath}.misakanet.bak`),
+      'a file that was not written must not get a misleading backup');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('install: a corrupt .claude.json is preserved byte-for-byte and reported', () => {
+  const home = makeHome({ codex: false });
+  const cfg = join(home, '.claude.json');
+  const corrupt = '{"mcpServers":{"existing":{"type":"http","url":"https://x"}';
+  writeFileSync(cfg, corrupt);
+  try {
+    const result = runOffline(home, '--only', 'claude');
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.equal(readFileSync(cfg, 'utf8'), corrupt, 'the corrupt .claude.json must be preserved');
+    assert.match(result.stdout, /不是合法 JSON/, result.stdout);
+    assert.match(result.stdout, /已原样保留/, result.stdout);
+    assert.doesNotMatch(result.stdout, /Claude Code：MCP 已注册/, result.stdout);
+    assert.doesNotMatch(result.stdout, /✓ 安装成功/, result.stdout);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('install: a corrupt codewhale mcp.json keeps its keepme server and is not overwritten', () => {
+  const home = mkdtempSync(join(tmpdir(), 'mn-corrupt-'));
+  try {
+    mkdirSync(join(home, '.codewhale'), { recursive: true });
+    writeFileSync(join(home, '.codewhale', 'config.toml'), 'api_key = "seed"\n');
+    const cfg = join(home, '.codewhale', 'mcp.json');
+    const corrupt = '{"servers":{"keepme":{"url":"https://keep.example/mcp"}},"timeouts":';
+    writeFileSync(cfg, corrupt);
+
+    const result = runOffline(home, '--only', 'codewhale');
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    const after = readFileSync(cfg, 'utf8');
+    assert.equal(after, corrupt, 'the truncated mcp.json must be preserved byte-for-byte');
+    assert.ok(after.includes('keepme'), 'the user\'s existing server survives');
+    assert.match(result.stdout, /不是合法 JSON/, result.stdout);
+    assert.match(result.stdout, /已原样保留/, result.stdout);
+    assert.doesNotMatch(result.stdout, /codewhale：注册 MCP/, result.stdout);
+    assert.ok(!existsSync(`${cfg}.misakanet.bak`), 'no write, no backup');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('install: a corrupt config does not stop other healthy targets from being updated', () => {
+  const home = makeHome(); // claude + codex
+  const settingsPath = join(home, '.claude', 'settings.json');
+  const corrupt = '{"permissions":{"allow":["Bash(echo user-permission)"]}';
+  writeFileSync(settingsPath, corrupt);
+  try {
+    const result = runOffline(home, '--only', 'claude,codex');
+    assert.equal(result.status, 0, `codex is healthy and must still install:\n${result.stdout}${result.stderr}`);
+    assert.equal(readFileSync(settingsPath, 'utf8'), corrupt, 'the corrupt settings.json is untouched');
+    assert.match(result.stdout, /不是合法 JSON/, result.stdout);
+    const codex = readFileSync(join(home, '.codex', 'config.toml'), 'utf8');
+    assert.ok(codex.includes('[mcp_servers.misakanet]'), `codex still configured:\n${codex}`);
+    assert.ok(codex.includes('https://misakanet.org/mcp'), codex);
+    assert.doesNotMatch(result.stdout, /只读工具已放行/, result.stdout);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('install: valid configs still merge, preserving existing permissions, hooks, env and servers', () => {
+  const home = makeHome({ codex: false });
+  const settingsPath = join(home, '.claude', 'settings.json');
+  writeFileSync(settingsPath, `${JSON.stringify({
+    model: 'opus',
+    permissions: { allow: ['Bash(echo user-permission)'], deny: ['Bash(rm -rf /)'] },
+    env: { KEEP_ME: '1' },
+    hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo keep-me' }] }] },
+  }, null, 2)}\n`);
+  mkdirSync(join(home, '.codewhale'), { recursive: true });
+  writeFileSync(join(home, '.codewhale', 'config.toml'), 'api_key = "seed"\n');
+  const whalePath = join(home, '.codewhale', 'mcp.json');
+  writeFileSync(whalePath, `${JSON.stringify({
+    timeouts: { connect_timeout: 99 },
+    extra: { keep: true },
+    servers: { keepme: { command: 'keep', args: ['a'] } },
+  }, null, 2)}\n`);
+
+  try {
+    const result = runOffline(home, '--only', 'claude,codewhale');
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    const settings = JSON.parse(readFileSync(settingsPath, 'utf8'));
+    for (const key of ['model', 'env', 'hooks']) {
+      assert.ok(settings[key], `${key} must be preserved: ${JSON.stringify(settings)}`);
+    }
+    assert.equal(settings.model, 'opus');
+    assert.equal(settings.env.KEEP_ME, '1');
+    assert.deepEqual(settings.permissions.deny, ['Bash(rm -rf /)']);
+    assert.ok(settings.permissions.allow.includes('Bash(echo user-permission)'));
+    assert.ok(settings.permissions.allow.includes('mcp__misakanet__misakanet_search'));
+    const stop = settings.hooks.Stop.flatMap((e) => (e.hooks || []).map((h) => h.command));
+    assert.ok(stop.includes('echo keep-me'), 'user hook must survive');
+
+    const whale = JSON.parse(readFileSync(whalePath, 'utf8'));
+    assert.deepEqual(whale.servers.keepme, { command: 'keep', args: ['a'] });
+    assert.equal(whale.servers.misakanet.url, 'https://misakanet.org/mcp');
+    assert.deepEqual(whale.timeouts, { connect_timeout: 99 });
+    assert.deepEqual(whale.extra, { keep: true });
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('install: absent or blank config files are still created with defaults', () => {
+  const home = mkdtempSync(join(tmpdir(), 'mn-missing-'));
+  try {
+    mkdirSync(join(home, '.claude'), { recursive: true });
+    writeFileSync(join(home, '.claude.json'), '{}\n');
+    const settingsPath = join(home, '.claude', 'settings.json');
+
+    const claude = runOffline(home, '--only', 'claude');
+    assert.equal(claude.status, 0, claude.stdout + claude.stderr);
+    assert.ok(existsSync(settingsPath), 'missing settings.json is created');
+    const settings = JSON.parse(readFileSync(settingsPath, 'utf8'));
+    assert.ok(settings.hooks.UserPromptSubmit.length > 0);
+    assert.ok(settings.permissions.allow.includes('mcp__misakanet__misakanet_search'));
+
+    // A blank existing file is the same "nothing to lose" state and can be initialised.
+    writeFileSync(settingsPath, '');
+    const again = runOffline(home, '--only', 'claude');
+    assert.equal(again.status, 0, again.stdout + again.stderr);
+    assert.ok(JSON.parse(readFileSync(settingsPath, 'utf8')).hooks.UserPromptSubmit.length > 0);
+
+    mkdirSync(join(home, '.codewhale'), { recursive: true });
+    writeFileSync(join(home, '.codewhale', 'config.toml'), 'api_key = "seed"\n');
+    const whalePath = join(home, '.codewhale', 'mcp.json');
+    const whale = runOffline(home, '--only', 'codewhale');
+    assert.equal(whale.status, 0, whale.stdout + whale.stderr);
+    const whaleDoc = JSON.parse(readFileSync(whalePath, 'utf8'));
+    assert.equal(whaleDoc.servers.misakanet.url, 'https://misakanet.org/mcp');
+    assert.equal(whaleDoc.timeouts.connect_timeout, 10);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('install: structurally invalid JSON (array top level / non-object container) is preserved too', () => {
+  const home = makeHome({ codex: false });
+  const settingsPath = join(home, '.claude', 'settings.json');
+  writeFileSync(settingsPath, '[]\n');
+  mkdirSync(join(home, '.codewhale'), { recursive: true });
+  writeFileSync(join(home, '.codewhale', 'config.toml'), 'api_key = "seed"\n');
+  const whalePath = join(home, '.codewhale', 'mcp.json');
+  writeFileSync(whalePath, '{"servers":[]}\n');
+  mkdirSync(join(home, '.cursor'), { recursive: true });
+  const cursorPath = join(home, '.cursor', 'mcp.json');
+  const corruptCursor = '{"mcpServers":{"keepe":{"url":"https://keep.example/mcp"}}';
+  writeFileSync(cursorPath, corruptCursor);
+  try {
+    const result = runOffline(home, '--only', 'claude,codewhale,cursor');
+    assert.notEqual(result.status, 0, result.stdout + result.stderr);
+    assert.equal(readFileSync(settingsPath, 'utf8'), '[]\n');
+    assert.equal(readFileSync(whalePath, 'utf8'), '{"servers":[]}\n');
+    assert.equal(readFileSync(cursorPath, 'utf8'), corruptCursor);
+    assert.match(result.stdout, /settings\.json .*不是合法 JSON 对象/, result.stdout);
+    assert.match(result.stdout, /mcp\.json .*servers 不是对象/, result.stdout);
+    assert.match(result.stdout, /Cursor：.*不是合法 JSON/, result.stdout);
+    assert.doesNotMatch(result.stdout, /只读工具已放行/, result.stdout);
+    assert.doesNotMatch(result.stdout, /codewhale：注册 MCP/, result.stdout);
+    assert.doesNotMatch(result.stdout, /Cursor：注册 MCP/, result.stdout);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('verify: a corrupt config is named as corrupt, never reported as registered/installed', () => {
+  const home = makeHome();
+  runOffline(home); // healthy install first
+  const settingsPath = join(home, '.claude', 'settings.json');
+  const corruptSettings = '{"permissions":{"allow":["mcp__misakanet__misakanet_search"]}';
+  writeFileSync(settingsPath, corruptSettings);
+  mkdirSync(join(home, '.codewhale'), { recursive: true });
+  const whalePath = join(home, '.codewhale', 'mcp.json');
+  const corruptWhale = '{"servers":{"keepme":{"url":"https://keep.example/mcp"}}';
+  writeFileSync(whalePath, corruptWhale);
+  try {
+    const result = run(home, '--verify');
+    assert.notEqual(result.status, 0, result.stdout + result.stderr);
+    assert.equal(readFileSync(settingsPath, 'utf8'), corruptSettings);
+    assert.equal(readFileSync(whalePath, 'utf8'), corruptWhale);
+    assert.match(result.stdout, /Claude Code：.*settings\.json 不是合法 JSON/, result.stdout);
+    assert.match(result.stdout, /codewhale：.*mcp\.json 不是合法 JSON/, result.stdout);
+    assert.match(result.stdout, /已原样保留/, result.stdout);
+    assert.doesNotMatch(result.stdout, /钩子已装且解释器存在/, result.stdout);
+    assert.doesNotMatch(result.stdout, /codewhale：MCP 已注册/, result.stdout);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('uninstall: corrupt configs are preserved byte-for-byte with a clear warning, no false removal', () => {
+  const home = makeHome();
+  runOffline(home);
+  const settingsPath = join(home, '.claude', 'settings.json');
+  const settingsCorrupt = '{"permissions":{"allow":["mcp__misakanet__misakanet_search"]}';
+  writeFileSync(settingsPath, settingsCorrupt);
+  const claudeCfg = join(home, '.claude.json');
+  const claudeCorrupt = '{"mcpServers":{"misakanet":{"type":"http"}}';
+  writeFileSync(claudeCfg, claudeCorrupt);
+  mkdirSync(join(home, '.codewhale'), { recursive: true });
+  const whalePath = join(home, '.codewhale', 'mcp.json');
+  const whaleCorrupt = '{"servers":{"keepme":{"url":"https://keep.example/mcp"}}';
+  writeFileSync(whalePath, whaleCorrupt);
+  try {
+    const result = runOffline(home, '--uninstall');
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.equal(readFileSync(settingsPath, 'utf8'), settingsCorrupt);
+    assert.equal(readFileSync(claudeCfg, 'utf8'), claudeCorrupt);
+    assert.equal(readFileSync(whalePath, 'utf8'), whaleCorrupt);
+    assert.match(result.stdout, /Claude Code：.*settings\.json 不是合法 JSON/, result.stdout);
+    assert.match(result.stdout, /Claude Code：.*\.claude\.json 不是合法 JSON/, result.stdout);
+    assert.match(result.stdout, /codewhale：.*mcp\.json 不是合法 JSON/, result.stdout);
+    assert.match(result.stdout, /已原样保留，未移除/, result.stdout);
+    assert.doesNotMatch(result.stdout, /移除钩子 →/, result.stdout);
+    assert.doesNotMatch(result.stdout, /移除 MCP 注册 → .*\.claude\.json/, result.stdout);
+    assert.doesNotMatch(result.stdout, /移除 MCP 注册 → .*mcp\.json/, result.stdout);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
