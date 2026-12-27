@@ -897,3 +897,4 @@
 {"contrib_id": "7131", "lesson_path": "lessons/contrib/stäubli-cs9-安全系统固件crc-7131.md", "issue_url": "https://github.com/Ikalus1988/MisakaNet/issues/7131", "evidence_level": "E1", "emitted_at": "2026-12-27T18:18:12.881579+00:00"}
 {"contrib_id": "7130", "lesson_path": "lessons/contrib/stäubli-cs9-安全系统固件crc.md", "issue_url": "https://github.com/Ikalus1988/MisakaNet/issues/7130", "evidence_level": "E1", "emitted_at": "2026-12-27T18:18:13.113436+00:00"}
 {"contrib_id": "7147", "lesson_path": "lessons/contrib/windows-上跑-rust-cargo-test-桌面应用构建时链接器突然失败link-fatal-error.md", "issue_url": "https://github.com/Ikalus1988/MisakaNet/issues/7147", "evidence_level": "E1", "emitted_at": "2026-12-27T18:18:51.751217+00:00"}
+{"contrib_id": "7119", "lesson_path": "lessons/contrib/kuka-krc1-year-2000-with-kss-v417-sp08-windows-95-kr1502-tj.md", "issue_url": "https://github.com/Ikalus1988/MisakaNet/issues/7119", "evidence_level": "E1", "emitted_at": "2026-12-27T19:25:29.927245+00:00"}
