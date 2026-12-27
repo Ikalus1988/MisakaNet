@@ -69,6 +69,10 @@ These are high-signal queries that return indexed lessons:
 
 See https://misakanet.org/troubleshooting/ for real error scenes and fixes.
 
+## Collection boundary
+
+What we collect and what a crawler may do: https://misakanet.org/collection-boundary/
+
 ## Links
 
 - Repository: https://github.com/Ikalus1988/MisakaNet

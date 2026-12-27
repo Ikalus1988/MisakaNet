@@ -8,7 +8,7 @@ and unmetered).
 | Mode | What you get | How |
 |---|---|---|
 | **A. Installer (recommended)** | MCP entry + a rules block + a checkpoint hook + the five read-only tools pre-allowed | `npx @misaka-net/misakanet-setup --only claude` |
-| **B. MCP by hand** | the seven MCP tools, no rules block, no hook | one `claude mcp add` command below |
+| **B. MCP by hand** | the 8 hosted MCP tools, no rules block, no hook | one `claude mcp add` command below |
 | **C. Rules file only** | no tool access: Claude reads the playbook and echoes the search command | [failure-memory playbook](claude-code-failure-memory.md) |
 
 ## A. Installer
@@ -76,8 +76,8 @@ git clone https://github.com/Ikalus1988/MisakaNet.git ~/MisakaNet
 #   "args": ["/absolute/path/to/MisakaNet/scripts/mcp_server.py"]}}
 ```
 
-The path must be absolute (`~` is not expanded inside `args`). This serves the same seven tools from
-the local corpus, and needs `pip install -r requirements.txt`.
+The path must be absolute (`~` is not expanded inside `args`). This serves the 11 local stdio tools
+from the local corpus, and needs `pip install -r requirements.txt`.
 
 ## Usage
 

@@ -60,6 +60,14 @@ WORKFLOW = REPO / ".github" / "workflows" / "update-badges.yml"
 # nothing) and every number it finds on that surface must be the same one. A surface can legitimately
 # state the count twice (the skill says "8 tools" and then "those same 8"), so the rule is
 # "one distinct number", not "one match".
+# Digits or a spelled-out small number: the Claude Code guide sat at "seven" and a gate that only
+# matches digits would report it as a missing phrase instead of a stale count (both fail, but the
+# count error names 7 vs 8 for the reader).
+_WORD_COUNT = r"\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve"
+_WORD_COUNTS = {
+    "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
+    "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12,
+}
 HOSTED_COUNT_CLAIM = re.compile(r"(?:\*\*hosted\*\*\s+exposes|those same)\s+(\d+)\b")
 HOSTED_COUNT_SURFACES: tuple[tuple[str, re.Pattern[str], str], ...] = (
     ("README.md", re.compile(r"\[MCP server\]\(https://misakanet\.org/mcp\)\s*\((\d+)\s+tools?\)"),
@@ -93,6 +101,13 @@ HOSTED_COUNT_SURFACES: tuple[tuple[str, re.Pattern[str], str], ...] = (
     # tool names, and it said "seven" while listing seven rows — dropping `misakanet_me_inbox`.
     ("docs/integrations/README.md", re.compile(r"exposes\s+(\d+)\s*:"),
      "the remote tool table's lead sentence"),
+    # Added 2026-12-27 (D3 scan): the Claude Code guide still said "the seven MCP tools" and
+    # "the same seven tools" after the hosted endpoint served 8; the second sentence also
+    # conflated hosted with the 11-tool local stdio server. Both the numeric and spelled-out
+    # stale forms match so "seven" fails as a count mismatch (7 vs 8).
+    ("docs/integrations/claude-code.md",
+     re.compile(rf"\bthe\s+({_WORD_COUNT})\s+(?:hosted\s+)?MCP\s+tools\b"),
+     "the mode B table row"),
 )
 
 # Surfaces that retype the **local stdio** count. A different number from the hosted one on
@@ -106,6 +121,11 @@ STDIO_COUNT_SURFACES: tuple[tuple[str, re.Pattern[str], str], ...] = (
     ("docs/agents/mcp-only-client-verification.md",
      re.compile(r"Python stdio server exposes\s+\*\*(\d+)\*\*"),
      "the tools-visible bullet"),
+    # Added 2026-12-27 (D3 scan): the offline alternative in the Claude Code guide called the
+    # local stdio server "the same seven tools" as hosted; it is the 11-tool local surface.
+    ("docs/integrations/claude-code.md",
+     re.compile(rf"serves\s+the\s+({_WORD_COUNT})\s+local\s+stdio\s+tools\b"),
+     "the offline stdio alternative paragraph"),
 )
 
 
@@ -151,7 +171,11 @@ def _retyped_number(text: str, pattern: re.Pattern[str], surface: str, label: st
     # same claim as `exposes **11**`. The line number is reported for the fix, not for the match.
     for match in pattern.finditer(text):
         lineno = text.count("\n", 0, match.start()) + 1
-        claims.setdefault(int(match.group(1)), []).append(lineno)
+        raw = match.group(1)
+        value = _WORD_COUNTS.get(raw.lower(), None)
+        if value is None:
+            value = int(raw)
+        claims.setdefault(value, []).append(lineno)
     if not claims:
         raise ValueError(
             f"{surface} no longer contains the phrase this gate reads its {label} tool count from "
@@ -398,6 +422,8 @@ def fake_root(tmp_path: Path) -> Path:
     (tmp_path / "docs" / "integrations").mkdir()
     shutil.copy(REPO / "docs" / "integrations" / "README.md",
                 tmp_path / "docs" / "integrations" / "README.md")
+    shutil.copy(REPO / "docs" / "integrations" / "claude-code.md",
+                tmp_path / "docs" / "integrations" / "claude-code.md")
     (tmp_path / "skills" / "misakanet").mkdir(parents=True)
     shutil.copy(REPO / "skills" / "misakanet" / "SKILL.md",
                 tmp_path / "skills" / "misakanet" / "SKILL.md")
@@ -511,6 +537,54 @@ def test_an_integration_count_left_at_seven_is_reported(fake_root):
         assert_hosted_count_surface(fake_root, *surface)
     message = str(excinfo.value)
     assert "docs/integrations/README.md" in message and "7" in message and "8" in message, message
+
+
+@pytest.mark.parametrize("stale", ("7", "seven"))
+def test_a_claude_code_integration_left_at_seven_is_reported(fake_root, stale):
+    """Red fixture for D3: the Claude Code guide said 7 / seven while the hosted endpoint served 8."""
+    surface = next(entry for entry in HOSTED_COUNT_SURFACES
+                   if entry[0] == "docs/integrations/claude-code.md")
+    page = fake_root / surface[0]
+    text = page.read_text(encoding="utf-8")
+    mutated = text.replace("the 8 hosted MCP tools", f"the {stale} hosted MCP tools", 1)
+    assert mutated != text, "the fixture no longer finds the mode B count"
+    page.write_text(mutated, encoding="utf-8")
+    with pytest.raises(ValueError) as excinfo:
+        assert_hosted_count_surface(fake_root, *surface)
+    message = str(excinfo.value)
+    assert ("docs/integrations/claude-code.md" in message
+            and "7" in message and "8" in message), message
+
+
+def test_the_old_claude_code_seven_sentence_is_caught_as_a_count_not_a_missing_phrase(fake_root):
+    """The old wording "the seven MCP tools" must report 7 vs 8, not vanish past the regex."""
+    surface = next(entry for entry in HOSTED_COUNT_SURFACES
+                   if entry[0] == "docs/integrations/claude-code.md")
+    page = fake_root / surface[0]
+    text = page.read_text(encoding="utf-8")
+    mutated = text.replace("the 8 hosted MCP tools", "the seven MCP tools", 1)
+    assert mutated != text
+    page.write_text(mutated, encoding="utf-8")
+    with pytest.raises(ValueError) as excinfo:
+        assert_hosted_count_surface(fake_root, *surface)
+    message = str(excinfo.value)
+    assert "7" in message and "8" in message, message
+
+
+def test_a_claude_code_integration_stdio_count_left_at_ten_is_reported(fake_root):
+    """The local stdio alternative serves 11; copying the hosted 8 or old 10 into it must fail."""
+    surface = next(entry for entry in STDIO_COUNT_SURFACES
+                   if entry[0] == "docs/integrations/claude-code.md")
+    page = fake_root / surface[0]
+    text = page.read_text(encoding="utf-8")
+    mutated = text.replace("serves the 11 local stdio tools", "serves the 10 local stdio tools", 1)
+    assert mutated != text
+    page.write_text(mutated, encoding="utf-8")
+    with pytest.raises(ValueError) as excinfo:
+        assert_stdio_count_surface(fake_root, *surface)
+    message = str(excinfo.value)
+    assert ("docs/integrations/claude-code.md" in message
+            and "10" in message and "11" in message), message
 
 
 def test_an_integration_table_missing_a_tool_is_reported(fake_root):
