@@ -164,6 +164,7 @@
   <url><loc>https://misakanet.org/lessons/a-worksheet-patch-accepted-xfe1-and-produced-an-excel-workbook-whose-column-exce/</loc><lastmod>2026-11-09</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/abb-irc5-flexpendant-dsqc-679-3hac028357-001-after-a-drop-the-display-ribbon/</loc><lastmod>2026-12-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/abb-irc5-robotware-6161-ran-fine-in-production-testing-then-was-powered-down/</loc><lastmod>2026-12-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/abb-s4c-6650-robots-raising-error-38665-motorcables-for-joint-4-have-a-short/</loc><lastmod>2026-12-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/accepted-is-not-executed-measure-readiness-at-the-layer-that-will-do-the-work/</loc><lastmod>2026-11-18</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/accidental-pycache-commit/</loc><lastmod>2026-08-11</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/symptom-一次会话里的临时扫描数字on0-1679-个文件命中chgd-约-14-台反相-10sso-3被写进对外-issue-评/</loc><lastmod>2026-11-19</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -698,6 +699,7 @@
   <url><loc>https://misakanet.org/lessons/js-dead-code-chain-break/</loc><lastmod>2026-07-06</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/json-parse-failure-handling/</loc><lastmod>2026-07-06</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/json-schema-boolean-subschema-means-any-value/</loc><lastmod>2026-09-11</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/kawasaki-fs03n-d70-控制器开机卡死在-boot-screen-无法进入系统-root-cause-d70-控制器-cpu-板1ka内/</loc><lastmod>2026-12-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/kb-4sigma-quality-audit-pipeline/</loc><lastmod>2026-05-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/keep-alive-后-playwright-first-定位到隐藏页的同名元素间歇性-not-visible-超时/</loc><lastmod>2026-11-09</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/页面改-keep-alive-后-ui-自动化批量假红测试的重挂载清空和文本可见就绪两个隐式契约失效/</loc><lastmod>2026-11-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -707,6 +709,9 @@
   <url><loc>https://misakanet.org/lessons/knowledge-graph-ux-patterns-from-high-star-projects/</loc><lastmod>2026-07-06</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/ktrans-v940-写-karel几处按通用语言直觉写的代码编译不过或运行时把任务打死报错位置不指向真因症状1-routine-as-s/</loc><lastmod>2026-12-24</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/kubernetes-crashloopbackoff-debugging/</loc><lastmod>2026-07-28</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/kuka-kr10-r1100-2-krc4-compact-kss-858-rsi-409rsi-工程中-object-stop-偶发返回/</loc><lastmod>2026-12-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/kuka-kr15-krc1-pm6-600-开机-tp-报-error-1-emergency-stop-与-error-200-unprepare/</loc><lastmod>2026-12-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/kuka-krc4-kss-83-smartpad-hangs-on-hmi-connecting-then-reports-an-rdp-co/</loc><lastmod>2026-12-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/kuka-krc5-kss-8710-ethernetip-cipsafe-krc-is-eip-slave-plc-owns-the-cor/</loc><lastmod>2026-12-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/lesson-06-git-push-credential-helper-403/</loc><lastmod>2026-07-06</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/lesson-07-uv-venv-seed-fix-no-pip/</loc><lastmod>2026-07-06</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -859,6 +864,7 @@
   <url><loc>https://misakanet.org/lessons/problem-仿真机器人控制器崩溃os-145power-off-controller-to-reset后一切重启控制器冷启动路径永久卡死在/</loc><lastmod>2026-11-16</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/claiming-an-oss-issue-is-an-investment-a-six-step-gate-before-the-claim-comment/</loc><lastmod>2026-11-02</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/oss-refactor-lessons/</loc><lastmod>2026-07-06</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/otc-daihen-ax-v6l-ax-c-控制器关节4编码器报错-root-cause-编码器电池电量低encoder-batteries-wer/</loc><lastmod>2026-12-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/owa-thread-view-exposes-only-the-newest-messages-attachments-older-ones-need-a-m/</loc><lastmod>2026-10-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/用-p5brush-做逐帧无头渲染cdp-里调-windowrenderatt输出帧序列字幕等叠加层通过引擎的-letter-队列绘制短跑/</loc><lastmod>2026-11-16</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/打包目录累积历史产物发布脚本-find-到旧-zip-发了出去/</loc><lastmod>2026-11-09</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -1122,6 +1128,9 @@
   <url><loc>https://misakanet.org/lessons/staubli-robot-suite-on-windows-fails-to-open-a-programcell-with-error-dialogs-a/</loc><lastmod>2026-12-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/关掉控制器数据桥后车速冻在最后一个读数stop-只停轮询没清派生状态/</loc><lastmod>2026-10-31</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/problem-某飞书文档-mcp-的-doc-updateselect-匹配-replaceinsertdelete在改结构化文档时大面积no/</loc><lastmod>2026-11-16</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/stäubli-cs8c-控制器七段数码管显示-u无法正常运行-root-cause-双通道急停回路接线不正确仅通道1触发或示教器急停未复位-fix/</loc><lastmod>2026-12-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/stäubli-cs9-安全系统固件crc-校验不匹配控制器无法正常通过安全校验controller-cs9-val3-s8182-cs9-bs/</loc><lastmod>2026-12-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/stäubli-cs9-安全系统固件crc-校验不匹配控制器无法正常通过安全校验案例背景controller-cs9-val3-s8182-cs9/</loc><lastmod>2026-12-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/suggested-lesson-title-a-two-line-config-question-turned-into-asar-archaeology/</loc><lastmod>2026-11-22</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/suggested-lesson-title-the-preset-switch-was-on-the-users-first-screenshot-r/</loc><lastmod>2026-11-22</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/supabase-capacity-constraints-project-operations/</loc><lastmod>2026-07-06</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -1275,6 +1284,7 @@
   <url><loc>https://misakanet.org/lessons/windows-上-flutter-build-apk-release-反复失败两种错误先后出现只修一个不够-症状一构建在-1-秒内失败/</loc><lastmod>2026-12-05</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/windows-上-python-subprocessrunbash-enve-调-bash-脚本时脚本里-rgx-binlib/</loc><lastmod>2026-12-05</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/windows-上一个查某端口谁在监听的小函数把整机查询拖成分钟级running-state查一个仿真工位在不在跑单次-62s/</loc><lastmod>2026-12-16</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/windows-上跑-rust-cargo-test-桌面应用构建时链接器突然失败link-fatal-error-lnk1104-无法打开/</loc><lastmod>2026-12-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/windows-大目录复制删除前没查-junctioncopy-item-跟进去删目录只删链接/</loc><lastmod>2026-12-12</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/用-winrt-ocr-读小位图字体的界面工业-hmi-示教器软键行这类-812-px-的点阵字时会出现很怪的部分读得出部分读不出同/</loc><lastmod>2026-11-21</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/用-wmi-脱离父子关系的守卫进程仍会随宿主退出被杀别指望等宿主死了再干活/</loc><lastmod>2026-11-08</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
