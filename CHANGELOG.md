@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.51.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.50.0...v3.51.0) (2026-12-28)
+
+
+### Features
+
+* **lessons:** intake batch 2026-12-28 ([#7184](https://github.com/Ikalus1988/MisakaNet/issues/7184)) ([b051b60](https://github.com/Ikalus1988/MisakaNet/commit/b051b60deef190a4c2d424e427a6031280db48e6))
+
 ## [3.50.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.49.0...v3.50.0) (2026-12-28)
 
 
