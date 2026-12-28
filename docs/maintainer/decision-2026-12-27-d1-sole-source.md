@@ -118,6 +118,17 @@
   / `test_d1_restore_drill_workflow.py` 新增；`test_d1_query.py`、`test_verify_source_roundtrip.py`
   扩展（wrangler 后端 fail-closed、sqlite 后端、self-contained 模式）；workflow 形状门禁全绿
   （env-output / env-is-used / inventory / secret-scoping / backup-guard 等）。
+- **CI 首跑实测（2026-12-28，合并 PR #7186 后手动 dispatch）**：
+  - `d1-backup.yml`：**成功**。dump 69,144,208 字节（172,322 条 INSERT；lessons=1397），manifest
+    构建 → 桶私有断言 → 暂存→读回校验→提升 `d1/2026-12-28/{db.sql,ops.sql,manifest.json}` →
+    retention 保留 1 目录 0 删除，全程约 90 秒。
+  - `d1-restore-drill.yml`：**第一次失败（重要发现）**。69MB 全量 dump 走一次 `d1 execute --file`
+    到 "Processed 20401 queries" 后停滞约 55 分钟，直到 60 分钟 job timeout 被 cancel。两条修复
+    （PR #7187）：① 演练只按表导入**语料表**（`lessons` + `lesson_source`，用新
+    `scripts/d1_dump_split.py` 本地切分；运营表 kv_store ~41MB/lesson_usage/questions 等留在快照
+    里，需要时可单独恢复）——本地 SQLite 全量重放仍校验整份归档；② 两个 workflow 的 alert 条件
+    改为 `failure() || cancelled()`（GitHub 把 timeout 报成 cancelled，`failure()` 单独会静默）。
+  - 顺带确认：timeout cancel 时 `if: always()` 的 drop-scratch / keep-evidence 步骤确实会跑。
 
 ## 分阶段执行与验收
 
