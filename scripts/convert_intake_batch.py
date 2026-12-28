@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import collections
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -52,9 +53,39 @@ DOMAIN_RULES = (
 )
 
 
+#: Metadata header fields written by the intake form: they describe the submission, not its topic.
+#: `**Source:** mcp` must not make every intake an MCP lesson.
+_DOMAIN_METADATA_RE = re.compile(
+    r"(?m)^\*\*(?:Kind|Source|Dedup|Contributor|Domain|Title|Tags|Tags|Trigger|Language):\*\*.*$")
+
+#: Industrial-robot sources and vendors. There is no `robotics` domain in `data/domains.json`;
+#: `automation` is the industrial-automation bucket this corpus already uses (`fanuc` keeps its own
+#: dedicated domain, checked first below).
+_ROBOT_BRAND_RE = re.compile(
+    r"\b(?:kuka|abb|yaskawa|motoman|kawasaki|nachi|mitsubishi|st[aä]ubli|daihen)\b", re.IGNORECASE)
+_ROBOT_TERMS = (
+    "robot-forum", "robotforum", "robotware", "iiqworks", "iiqka", "roboguide",
+    "krc", "irc5", "s4c", "dx100", "dx200", "yrc1000", "smartpad",
+)
+
+
 def infer_domain(text: str) -> str:
-    lowered = text.lower()
-    for domain, keys in DOMAIN_RULES:
+    """Topic domain from the submission content — never its footer or metadata header.
+
+    Measured on the 2026-12-28 robot-forum burst (#7103, #7113, #7116, #7207, #7240 …): every
+    body ends with `_Submitted via remote MCP (mimo)_`, so the `mcp` keyword rule matched *after*
+    no industrial-robot brand matched and published KUKA/ABB/Yaskawa lessons under `mcp`.
+    """
+    cleaned = conv.clean(text or "")
+    cleaned = _DOMAIN_METADATA_RE.sub("", cleaned)
+    lowered = cleaned.lower()
+    # FANUC owns a dedicated canonical domain and its rule has always been first.
+    fanuc_domain, fanuc_keys = DOMAIN_RULES[0]
+    if any(key in lowered for key in fanuc_keys):
+        return fanuc_domain
+    if _ROBOT_BRAND_RE.search(lowered) or any(term in lowered for term in _ROBOT_TERMS):
+        return "automation"
+    for domain, keys in DOMAIN_RULES[1:]:
         if any(key in lowered for key in keys):
             return domain
     return ""

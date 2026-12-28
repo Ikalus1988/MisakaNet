@@ -143,7 +143,11 @@ def test_the_function_call_assignment_shape_stays_small(corpus):
     changed, lost = _impact(corpus, BASELINE + (lesson_gate._FUNCTION_CALL_ASSIGNMENT,))
     assert changed <= 10, (
         f"the call-assignment shape changes {changed} lesson(s) and stops checking {sorted(lost)}")
-    assert lost <= {"bs", "details.reason", "expected_total", "feat", "hmodel", "slot_frames"}, sorted(lost)
+    # `client`/`guid` joined the set on 2026-12-28: tightening the bare-mention rule stopped
+    # flagging them in prose, so these assignments are now the only place the shape sees them.
+    # Both are local variable names (`client = Client("my-db-tools")`), never a program name.
+    assert lost <= {"bs", "client", "details.reason", "expected_total", "feat", "guid",
+                    "hmodel", "slot_frames"}, sorted(lost)
 
 
 def test_the_status_line_shape_stays_small(corpus):
