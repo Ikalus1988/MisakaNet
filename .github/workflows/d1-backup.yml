@@ -20,11 +20,16 @@ name: D1 backup
 #   d1/<YYYY-MM-DD>/ops.sql       the misakanet-ops dump (counters + search_signals)
 #   d1/<YYYY-MM-DD>/manifest.json sha256/bytes per file, COUNT(*), MAX(synced_at), lesson_source
 #                                 row count + digest, schema sha256, source commit
+#   d1/<YYYY-MM-DD>/v<run_id>-<attempt>/{db.sql,ops.sql,manifest.json}
+#                                 a same-day re-run whose bytes differ from the first snapshot
+#                                 (never replaces the root snapshot; newer data is not lost)
 #   tmp/<run_id>/...              staging keys; promoted after a read-back hash check, then deleted
 #
-# Immutability: a dated snapshot is never overwritten. A same-day re-run verifies the existing
-# object's hash instead — equal means "already backed up today", different means stop and ask a
-# human, because rewriting a citation-worthy snapshot is how backups quietly stop being trustworthy.
+# Immutability: no snapshot object is ever overwritten. A same-day re-run verifies the existing
+# object's hash instead — equal means "already backed up today", different goes to a versioned
+# directory under the date (so the first snapshot stays byte-for-byte intact). If that exact
+# version directory already exists with different bytes, stop and ask a human: rewriting a
+# citation-worthy snapshot is how backups quietly stop being trustworthy.
 # Retention (30 days + the earliest snapshot of each month, forever) lives in
 # scripts/d1_backup_retention.py and runs in this workflow; the restore drill that proves the
 # snapshots are actually restorable is `.github/workflows/d1-restore-drill.yml`.
@@ -239,10 +244,12 @@ jobs:
           RUN_ID="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           STAGE="tmp/$RUN_ID"
 
-          # Immutability first: if today's snapshot already exists, verify it instead of rewriting it.
-          # (Hash equal → the day is done, and the manifest must be present too, since it is the
-          # pointer the drill reads. Hash different → a human decides; a dated snapshot that can be
-          # silently replaced is not a record.)
+          # Immutability first: never overwrite an existing snapshot object. The first snapshot of
+          # a date keeps the root path d1/<date>/. A same-day re-run with different bytes goes to a
+          # versioned directory d1/<date>/v<run_id>-<attempt>/ so newer data is kept and the earlier
+          # snapshot stays byte-for-byte intact. Hash equal → the snapshot is done (and a missing
+          # manifest is healed, since it is the pointer the drill reads); hash different in the
+          # exact version dir → a human decides.
           if wrangler r2 object get "$BUCKET/d1/$STAMP/db.sql" --file /tmp/existing.sql --remote >/dev/null 2>&1; then
             if [ "$(sha256sum /tmp/existing.sql | awk '{print $1}')" = "$(sha256sum "$DUMP" | awk '{print $1}')" ]; then
               echo "a snapshot for $STAMP already exists with identical bytes — nothing to do"
@@ -253,11 +260,25 @@ jobs:
               fi
               exit 0
             fi
-            echo "::error::a snapshot for $STAMP already exists with DIFFERENT bytes. Dated snapshots are immutable: inspect \`d1/$STAMP/\` in $BUCKET and decide with a human before replacing anything."
-            exit 1
+            TARGET="d1/$STAMP/v$RUN_ID"
+            if wrangler r2 object get "$BUCKET/$TARGET/db.sql" --file /tmp/existing-version.sql --remote >/dev/null 2>&1; then
+              if [ "$(sha256sum /tmp/existing-version.sql | awk '{print $1}')" = "$(sha256sum "$DUMP" | awk '{print $1}')" ]; then
+                echo "a snapshot for $STAMP already exists at $TARGET with identical bytes — nothing to do"
+                if ! wrangler r2 object get "$BUCKET/$TARGET/manifest.json" --file /tmp/existing-version-manifest.json --remote >/dev/null 2>&1; then
+                  echo "its manifest.json is missing (a promote died mid-way) — re-promoting the manifest only"
+                  wrangler r2 object put "$BUCKET/$TARGET/manifest.json" \
+                    --file /tmp/manifest.json --content-type application/json --remote
+                fi
+                exit 0
+              fi
+              echo "::error::$TARGET already exists with DIFFERENT bytes. Snapshots are immutable: inspect \`$TARGET/\` in $BUCKET and decide with a human before replacing anything."
+              exit 1
+            fi
+          else
+            TARGET="d1/$STAMP"
           fi
 
-          # Stage, then promote. R2's PUT is atomic, so the dated key is never a half-written file;
+          # Stage, then promote. R2's PUT is atomic, so the target key is never a half-written file;
           # what staging buys is proof the bytes crossed the wire intact before anything immutable
           # is created: the staged copy is read back and its hash compared before the promote.
           wrangler r2 object put "$BUCKET/$STAGE/db.sql" --file "$DUMP" \
@@ -276,14 +297,14 @@ jobs:
           done
           echo "staged copy verified byte-for-byte"
 
-          wrangler r2 object put "$BUCKET/d1/$STAMP/db.sql" --file "$DUMP" \
+          wrangler r2 object put "$BUCKET/$TARGET/db.sql" --file "$DUMP" \
             --content-type application/sql --remote
-          wrangler r2 object put "$BUCKET/d1/$STAMP/ops.sql" --file "$OPS" \
+          wrangler r2 object put "$BUCKET/$TARGET/ops.sql" --file "$OPS" \
             --content-type application/sql --remote
           # The manifest is promoted last: its presence is the "this snapshot is complete" marker.
-          wrangler r2 object put "$BUCKET/d1/$STAMP/manifest.json" \
+          wrangler r2 object put "$BUCKET/$TARGET/manifest.json" \
             --file /tmp/manifest.json --content-type application/json --remote
-          echo "promoted d1/$STAMP/{db.sql,ops.sql,manifest.json}"
+          echo "promoted $TARGET/{db.sql,ops.sql,manifest.json}"
 
           wrangler r2 object delete "$BUCKET/$STAGE/db.sql" --remote
           wrangler r2 object delete "$BUCKET/$STAGE/ops.sql" --remote

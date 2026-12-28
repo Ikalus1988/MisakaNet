@@ -83,6 +83,35 @@ def test_an_extra_file_in_a_surviving_snapshot_dir_travels_with_its_dir():
     assert set(plan["keep"]) == {"d1/2026-10-03/db.sql", "d1/2026-10-03/extra-notes.txt"}
 
 
+def test_same_day_versioned_snapshots_travel_with_their_date():
+    # A snapshot's files are db.sql + ops.sql + manifest.json; same-day re-runs live under
+    # d1/<date>/v<run_id>-<attempt>/ and share the date's fate. Recent dates keep all versions,
+    # the monthly earliest date keeps all its keys, and other old dates delete every version.
+    def files(prefix):
+        return [obj(f"{prefix}/{name}") for name in ("db.sql", "ops.sql", "manifest.json")]
+
+    objects = (
+        files("d1/2026-12-27")
+        + files("d1/2026-12-27/v52223384566-1")
+        + files("d1/2026-12-27/v52223384566-2")
+        + files("d1/2026-11-01")
+        + files("d1/2026-11-01/v52223384566-1")
+        + files("d1/2026-11-05")
+        + files("d1/2026-11-05/v52223384566-1")
+        + files("d1/2026-11-05/v52223384566-2")
+    )
+    plan = retention.decide(objects, today=TODAY, keep_days=30, tmp_days=7)
+    kept_versions = [f"d1/2026-12-27/v52223384566-{n}/{name}" for n in (1, 2)
+                     for name in ("db.sql", "ops.sql", "manifest.json")]
+    kept_monthly = [f"d1/2026-11-01{sfx}/{name}" for sfx in ("", "/v52223384566-1")
+                    for name in ("db.sql", "ops.sql", "manifest.json")]
+    deleted = [f"d1/2026-11-05{sfx}/{name}"
+               for sfx in ("", "/v52223384566-1", "/v52223384566-2")
+               for name in ("db.sql", "ops.sql", "manifest.json")]
+    assert all(k in plan["keep"] for k in kept_versions + kept_monthly)
+    assert sorted(plan["delete"]) == sorted(deleted)
+
+
 def test_stale_staging_keys_are_swept_but_fresh_ones_are_not():
     objects = [
         obj("tmp/run-1/db.sql", last_modified="2026-12-27T04:10:00Z"),   # fresh: a run in flight
