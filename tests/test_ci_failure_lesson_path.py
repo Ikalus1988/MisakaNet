@@ -128,6 +128,22 @@ def test_a_failed_trigger_with_nothing_read_turns_the_run_red():
     )
 
 
+def test_only_jobs_that_actually_failed_are_read_for_error_lines():
+    """A cancelled-only failure run is not a CI failure signal.
+
+    2026-12-28: superseded matrix runs concluded `failure` with every runnable job green and macOS
+    legs cancelled while still queued. The step read *every* job's log (the API ignores
+    `filter: 'failed'`), scraped the workflow script's own `echo "::error::Tests failed"` lines and
+    posted dry-run + novel-failure comments on green PRs. Only jobs whose own conclusion is
+    `failure` carry error evidence; cancelled/successful logs are not searched.
+    """
+    body = _code(_context_script())
+    assert "job.conclusion === 'failure'" in body, (
+        "the log loop must filter jobs by their own failure conclusion")
+    assert "for (const job of jobs.jobs)" not in body, (
+        "iterating every job reads successful/cancelled logs and manufactures error lines")
+
+
 def test_the_run_says_what_it_saw():
     """What the run looked at is written into its log.
 
