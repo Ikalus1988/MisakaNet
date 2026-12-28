@@ -7,6 +7,18 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.50.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.49.0...v3.50.0) (2026-12-28)
+
+
+### Features
+
+* **lessons:** intake batch 2026-12-27 ([#7164](https://github.com/Ikalus1988/MisakaNet/issues/7164)) ([7f92168](https://github.com/Ikalus1988/MisakaNet/commit/7f921689e9dc4accc7a83786784b58c97faaa062))
+
+
+### Bug Fixes
+
+* **llms:** generate llms-full.txt from corpus and gate every lesson URL ([#7159](https://github.com/Ikalus1988/MisakaNet/issues/7159)) ([2f1463c](https://github.com/Ikalus1988/MisakaNet/commit/2f1463c9b85d9434043ec616ca907a4d22a26dc5))
+
 ## [3.49.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.48.0...v3.49.0) (2026-12-27)
 
 
