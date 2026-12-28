@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.52.2](https://github.com/Ikalus1988/MisakaNet/compare/v3.52.1...v3.52.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **d1:** the drill's local SQLite replay loads only the corpus tables (NUL bytes) ([#7231](https://github.com/Ikalus1988/MisakaNet/issues/7231)) ([c9c5c49](https://github.com/Ikalus1988/MisakaNet/commit/c9c5c49a36c8cb730346c7687ab8868088fe4594))
+
 ## [3.52.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.52.0...v3.52.1) (2026-12-28)
 
 
