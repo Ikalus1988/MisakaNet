@@ -50,7 +50,7 @@ jobs:
     # between. The bound lives inside the called workflow (third-party, version-pinned above). The
     # timeouts rule now exempts reusable-workflow calls and the exemption is paired with
     # `tests/test_workflow_files_are_parseable.py`, which fails if this key comes back.
-    uses: hashgraph-online/hol-guard/.github/workflows/guarded-repository.yml@6da3cd22aa1d7bc0b2e8f20adedcea2c3c3355ce  # v3.62.0
+    uses: hashgraph-online/hol-guard/.github/workflows/guarded-repository.yml@90aec6c480a177650d9bf7473cb6d36e57df7a63  # v3.63.0
     with:
       profile: default
       fail_on_severity: critical
