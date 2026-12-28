@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.52.4](https://github.com/Ikalus1988/MisakaNet/compare/v3.52.3...v3.52.4) (2026-12-28)
+
+
+### Bug Fixes
+
+* **search:** map CJK connection-reset phrase to econnreset ([#7269](https://github.com/Ikalus1988/MisakaNet/issues/7269)) ([fb52d2f](https://github.com/Ikalus1988/MisakaNet/commit/fb52d2fb27aad2f877d66d2c72688ab95bc0d77a))
+
 ## [3.52.3](https://github.com/Ikalus1988/MisakaNet/compare/v3.52.2...v3.52.3) (2026-12-28)
 
 
