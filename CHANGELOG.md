@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.52.3](https://github.com/Ikalus1988/MisakaNet/compare/v3.52.2...v3.52.3) (2026-12-28)
+
+
+### Bug Fixes
+
+* **d1:** the drill verifies the snapshot against itself, not against a newer git ([#7244](https://github.com/Ikalus1988/MisakaNet/issues/7244)) ([ed9111e](https://github.com/Ikalus1988/MisakaNet/commit/ed9111eb3b6ae239eb2ac0af415bc5fa38c9e61c))
+
 ## [3.52.2](https://github.com/Ikalus1988/MisakaNet/compare/v3.52.1...v3.52.2) (2026-12-28)
 
 
