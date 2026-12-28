@@ -276,8 +276,9 @@ SAFE_WRITES: dict[str, tuple[tuple[str, str], ...]] = {
     "d1-restore-drill.yml": (
         (
             '$SNAPSHOT',
-            'a snapshot date validated against ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ in the same step '
-            '(manual input or the newest `d1/<date>/` key from the bucket listing)',
+            'a snapshot dir path collapsed with tr -d and validated against '
+            '^[0-9]{4}-[0-9]{2}-[0-9]{2}(/v[0-9]+-[0-9]+)?$ in the same step (manual date '
+            'input or the newest `d1/<date>/.../manifest.json` candidate from the bucket listing)',
         ),
         (
             '$NAME',

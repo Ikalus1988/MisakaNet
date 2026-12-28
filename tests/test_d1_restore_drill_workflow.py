@@ -14,10 +14,17 @@ proving less while staying green:
 * the corpus is asserted against the manifest via the shared `d1_backup_manifest.py compare`;
 * the scratch database is dropped `if: always()` — evidence for one run, garbage after it;
 * evidence (manifest, compare output, verifier report) is kept on every outcome;
-* a manual `snapshot` input is validated before it can become an R2 key or a database name.
+* a manual `snapshot` input is validated before it can become an R2 key or a database name;
+* selection includes same-day version directories `d1/<date>/v<run_id>-<attempt>/`, ordered by
+  date then (run_id, attempt), with legacy `d1/<date>/` earliest, and emits a slash-free label.
 """
 from __future__ import annotations
 
+import contextlib
+import io
+import re
+import sys
+import urllib.request
 from pathlib import Path
 
 import yaml
@@ -140,6 +147,95 @@ def test_a_manual_snapshot_input_is_validated_before_it_becomes_a_key():
     assert "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" in pick, (
         "`inputs.*` is interpolation, not shell quoting — validate before it touches an R2 key")
     assert "d1/$SNAPSHOT" in text()
+
+
+def test_the_pick_step_selects_legacy_and_versioned_candidates_and_orders_by_version():
+    pick = step_by_prefix("Pick the snapshot")["run"]
+    assert r'^d1/(\d{4}-\d{2}-\d{2})/(?:((?:[^/]+)/)?)manifest\.json$' in pick, (
+        "candidates must come from manifest.json under the date root AND its version dirs; the old "
+        "^d1/<date>/ regex only found dates, not versioned snapshots")
+    assert r'^v(\d+)-(\d+)$' in pick, "versioned dirs are v<run_id>-<attempt>"
+    assert "rank = (0, 0, 0)" in pick and "rank = (1, int(vm.group(1)), int(vm.group(2)))" in pick, (
+        "ordering is by date then version: legacy root earliest, then (run_id, attempt)")
+    assert "requested = sys.argv[1]" in pick and "matching = [c for c in candidates if c[0] == requested]" in pick
+    assert 'version = version.rstrip("/")' in pick, (
+        "the regex group carries the trailing slash — strip it before parsing v<run_id>-<attempt>")
+    assert "no snapshot candidates for" in pick, (
+        "a requested date with no candidate must fail clearly instead of falling back")
+
+
+def _pick_python() -> str:
+    pick = step_by_prefix("Pick the snapshot")["run"]
+    m = re.search(r"<<'PY'\n(.*?)\nPY\n", pick, re.S)
+    assert m, "the pick step's bucket-listing Python heredoc is gone"
+    return m.group(1)
+
+
+def _run_pick(monkeypatch, rows: list[dict], requested: str) -> str:
+    code = _pick_python()
+
+    class Resp:
+        def __init__(self, data):
+            self.data = data
+
+        def read(self):
+            return __import__("json").dumps({"result": self.data}).encode()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=60: Resp(rows))
+    monkeypatch.setenv("ACCOUNT_ID", "acct")
+    monkeypatch.setenv("BUCKET", "bucket")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "tok")
+    monkeypatch.setattr(sys, "argv", ["-", requested])
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        exec(compile(code, "<pick-step>", "exec"), {"__name__": "__main__"})
+    return buf.getvalue().strip()
+
+
+def test_the_pick_python_orders_versions_and_selects_the_newest(monkeypatch):
+    rows = [
+        {"key": "d1/2026-12-28/db.sql"},
+        {"key": "d1/2026-12-28/manifest.json"},
+        {"key": "d1/2026-12-28/v100-1/manifest.json"},
+        {"key": "d1/2026-12-28/v52223384566-1/manifest.json"},
+        {"key": "d1/2026-12-28/v52223384566-2/manifest.json"},
+        {"key": "d1/2026-12-27/manifest.json"},
+        {"key": "d1/2026-12-27/v999999999-99/manifest.json"},
+    ]
+    assert _run_pick(monkeypatch, rows, "") == "2026-12-28/v52223384566-2"
+    assert _run_pick(monkeypatch, rows, "2026-12-28") == "2026-12-28/v52223384566-2"
+    assert _run_pick(monkeypatch, rows, "2026-12-27") == "2026-12-27/v999999999-99"
+    # The legacy root is earliest and still selectable on a date that has no versions.
+    legacy = [{"key": "d1/2026-12-28/db.sql"}, {"key": "d1/2026-12-28/manifest.json"}]
+    assert _run_pick(monkeypatch, legacy, "") == "2026-12-28"
+    assert _run_pick(monkeypatch, legacy, "2026-12-28") == "2026-12-28"
+    try:
+        _run_pick(monkeypatch, legacy, "2026-12-01")
+    except SystemExit as exc:
+        assert "no snapshot candidates for 2026-12-01" in str(exc)
+    else:
+        raise AssertionError("a request for a missing date must fail clearly")
+
+
+def test_the_pick_step_outputs_a_sanitized_label_for_the_artifact_name():
+    pick = step_by_prefix("Pick the snapshot")["run"]
+    assert r'LABEL="${SNAPSHOT//\//-}"' in pick, "the artifact label replaces / with -"
+    assert 'echo "snapshot=$SNAPSHOT" >> "$GITHUB_OUTPUT"' in pick
+    assert r'''echo "label=$(printf '%s' "$LABEL" | tr -d '\r\n')" >> "$GITHUB_OUTPUT"''' in pick, (
+        "label is collapsed to one line before entering GITHUB_OUTPUT")
+    assert "^[0-9]{4}-[0-9]{2}-[0-9]{2}(/v[0-9]+-[0-9]+)?$" in pick
+    assert "^[0-9]{4}-[0-9]{2}-[0-9]{2}(-v[0-9]+-[0-9]+)?$" in pick
+    keep = next(s for s in steps() if (s.get("name") or "").startswith("Keep the evidence"))
+    assert keep["with"]["name"] == (
+        "restore-drill-${{ steps.pick.outputs.label }}-${{ github.run_attempt }}"), (
+        "artifact names must stay valid for versioned snapshot dirs (no slash)")
+    assert "drilling snapshot d1/$SNAPSHOT" in pick
 
 
 def test_a_failed_drill_has_an_issue_reader():

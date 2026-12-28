@@ -10,7 +10,8 @@ disappears — so the shape is asserted here rather than remembered. The behavio
 * the export keeps `lesson_source` (else the byte-exact archive B2 added is never backed up);
 * a manifest is built from the live database *before* anything is uploaded, and the upload is
   staged-then-promoted with a hash check, so the dated key is never an unverified file;
-* dated snapshots are immutable — a same-day re-run verifies, it never overwrites;
+* snapshots are immutable — a same-day re-run verifies; same-day different bytes promote to a
+  versioned directory under the date instead of overwriting or failing the backup;
 * the bucket must stay private (r2.dev off, no custom domain) — checked every run;
 * retention runs in the workflow (a policy that isn't executed is a comment, not a policy);
 * the alert job exists: a red backup must produce an issue a human reads, not a red square.
@@ -71,14 +72,52 @@ def test_the_upload_stages_verifies_then_promotes_into_an_immutable_dated_key():
     upload = step_by_prefix("Upload today's snapshot")["run"]
     assert "tmp/$RUN_ID" in upload, "staging keys must be per-run so parallel runs never collide"
     assert upload.index('STAGE="tmp/$RUN_ID"') < upload.index("staged copy verified") \
-        < upload.index('promoted d1/$STAMP/{db.sql,ops.sql,manifest.json}'), (
+        < upload.index('promoted $TARGET/{db.sql,ops.sql,manifest.json}'), (
         "the dated key must only be written after the staged copy verifies")
     assert "sha256sum" in upload and "read back with a different hash" in upload, (
         "the staged copy must be hash-checked before anything immutable is created")
     assert "DIFFERENT bytes" in upload, (
-        "a dated snapshot must never be silently overwritten — a re-run verifies instead")
+        "a snapshot must never be silently overwritten — a re-run verifies instead")
     assert "manifest.json is missing" in upload, (
         "a promote that died between db.sql and manifest.json must heal the manifest on the next run")
+
+
+def test_same_day_different_bytes_promote_to_a_versioned_directory_not_an_error():
+    upload = step_by_prefix("Upload today's snapshot")["run"]
+    assert 'RUN_ID="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"' in upload
+    assert 'TARGET="d1/$STAMP/v$RUN_ID"' in upload, (
+        "a same-day re-run whose bytes differ from the first snapshot must land under "
+        "d1/<date>/v<run_id>-<attempt>/ so newer data is not lost and the root stays intact")
+    # The root snapshot path stays first-class for the first snapshot of a date.
+    assert 'TARGET="d1/$STAMP"' in upload
+    assert upload.index('TARGET="d1/$STAMP/v$RUN_ID"') \
+        < upload.index('wrangler r2 object put "$BUCKET/$TARGET/db.sql"'), (
+        "the versioned target must be chosen before anything is promoted")
+    assert 'wrangler r2 object put "$BUCKET/d1/$STAMP/db.sql"' not in upload, (
+        "promotion must only write via the checked TARGET, never blindly to the dated root")
+
+
+def test_same_day_identical_bytes_remain_idempotent_and_heal_a_missing_manifest():
+    upload = step_by_prefix("Upload today's snapshot")["run"]
+    assert "a snapshot for $STAMP already exists with identical bytes — nothing to do" in upload
+    assert "a snapshot for $STAMP already exists at $TARGET with identical bytes — nothing to do" in upload
+    # Both the root and versioned idempotent paths exit 0 and only heal manifest.json when missing.
+    assert upload.count("manifest.json is missing") == 2
+    assert 'object put "$BUCKET/$TARGET/manifest.json"' in upload
+    assert 'object put "$BUCKET/d1/$STAMP/manifest.json"' in upload
+
+
+def test_dated_snapshots_are_never_overwritten():
+    upload = step_by_prefix("Upload today's snapshot")["run"]
+    assert "--force" not in upload, "no R2 write may force-overwrite an existing snapshot object"
+    # The existence/hash check on the target happens before any promotion write to TARGET.
+    check = upload.index('object get "$BUCKET/$TARGET/db.sql" --file /tmp/existing-version.sql')
+    promote_db = upload.index('object put "$BUCKET/$TARGET/db.sql" --file "$DUMP"')
+    promote_ops = upload.index('object put "$BUCKET/$TARGET/ops.sql" --file "$OPS"')
+    promote_manifest = upload.rindex('object put "$BUCKET/$TARGET/manifest.json"')
+    assert check < promote_db < promote_ops < promote_manifest, (
+        "TARGET is checked before promotion; manifest is promoted last as the completeness marker")
+    assert "read back with a different hash" in upload
 
 
 def test_the_bucket_is_checked_private_on_every_run():

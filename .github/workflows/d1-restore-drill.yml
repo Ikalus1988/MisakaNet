@@ -3,8 +3,10 @@ name: D1 restore drill
 # Prove, on a schedule, that the daily R2 snapshots are actually restorable — because a backup that
 # has never been restored is a belief, not a safety net (decision doc 2026-12-27, owner item 2).
 #
-# The drill picks a snapshot from `misakanet-d1-backup`, checks its manifest against the downloaded
-# bytes, then restores it **twice, to two different kinds of scratch**:
+# The drill picks a snapshot from `misakanet-d1-backup` (the newest version under the newest date;
+# same-day re-runs live at `d1/<date>/v<run_id>-<attempt>/` beside the root `d1/<date>/` snapshot),
+# checks its manifest against the downloaded bytes, then restores it **twice, to two different kinds
+# of scratch**:
 #
 #   1. a scratch D1 database created and dropped in the live account — schema first
 #      (`workers/d1/schema.sql`, the same file `sync-d1.yml` applies), then the dump — and asserts
@@ -29,7 +31,7 @@ on:
   workflow_dispatch:
     inputs:
       snapshot:
-        description: "Snapshot date to drill (YYYY-MM-DD; default: the newest one in the bucket)"
+        description: "Snapshot date to drill (YYYY-MM-DD; default: the newest version in the bucket)"
         required: false
         type: string
 
@@ -72,10 +74,10 @@ jobs:
               echo "::error::snapshot must be YYYY-MM-DD, got: $REQUESTED"
               exit 1
             fi
-            SNAPSHOT="$REQUESTED"
-          else
-            SNAPSHOT=$(python3 - <<'PY'
-          import json, os, re, urllib.request
+          fi
+          SNAPSHOT=$(python3 - "$REQUESTED" <<'PY'
+          import json, os, re, sys, urllib.request
+          requested = sys.argv[1]
           acct, bucket = os.environ["ACCOUNT_ID"], os.environ["BUCKET"]
           url = (f"https://api.cloudflare.com/client/v4/accounts/{acct}/r2/buckets/{bucket}"
                  "/objects?per_page=1000")
@@ -83,16 +85,51 @@ jobs:
               "Authorization": f"Bearer {os.environ['CLOUDFLARE_API_TOKEN']}"})
           with urllib.request.urlopen(req, timeout=60) as r:
               rows = json.loads(r.read()).get("result") or []
-          dates = sorted({m.group(1) for o in rows
-                          for m in [re.match(r"^d1/(\d{4}-\d{2}-\d{2})/", str(o.get("key") or ""))]
-                          if m})
-          if not dates:
-              raise SystemExit("no dated snapshots under d1/ — nothing to drill")
-          print(dates[-1])
+          key_re = re.compile(r"^d1/(\d{4}-\d{2}-\d{2})/(?:((?:[^/]+)/)?)manifest\.json$")
+          version_re = re.compile(r"^v(\d+)-(\d+)$")
+          candidates = []
+          for obj in rows:
+              m = key_re.match(str(obj.get("key") or ""))
+              if not m:
+                  continue
+              date, version = m.group(1), m.group(2)
+              if version is not None:
+                  version = version.rstrip("/")
+              if version is None:
+                  rank = (0, 0, 0)
+                  name = date
+              else:
+                  vm = version_re.match(version)
+                  if not vm:
+                      raise SystemExit(f"unexpected snapshot directory d1/{date}/{version} — "
+                                       "not a legacy root or v<run_id>-<attempt> version")
+                  rank = (1, int(vm.group(1)), int(vm.group(2)))
+                  name = f"{date}/{version}"
+              candidates.append((date, rank, name))
+          if requested:
+              matching = [c for c in candidates if c[0] == requested]
+              if not matching:
+                  raise SystemExit(f"no snapshot candidates for {requested} under d1/ — nothing to drill")
+              chosen = max(matching)
+          else:
+              if not candidates:
+                  raise SystemExit("no dated snapshots under d1/ — nothing to drill")
+              chosen = max(candidates)
+          print(chosen[2])
           PY
           )
+          SNAPSHOT=$(printf '%s' "$SNAPSHOT" | tr -d '\r\n')
+          if ! [[ "$SNAPSHOT" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}(/v[0-9]+-[0-9]+)?$ ]]; then
+            echo "::error::could not choose a valid snapshot path, got: $SNAPSHOT"
+            exit 1
+          fi
+          LABEL="${SNAPSHOT//\//-}"
+          if ! [[ "$LABEL" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}(-v[0-9]+-[0-9]+)?$ ]]; then
+            echo "::error::could not form a valid snapshot label, got: $LABEL"
+            exit 1
           fi
           echo "snapshot=$SNAPSHOT" >> "$GITHUB_OUTPUT"
+          echo "label=$(printf '%s' "$LABEL" | tr -d '\r\n')" >> "$GITHUB_OUTPUT"
           echo "drilling snapshot d1/$SNAPSHOT"
 
       - name: Fetch the snapshot and check its manifest
@@ -239,7 +276,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         with:
-          name: restore-drill-${{ steps.pick.outputs.snapshot }}-${{ github.run_attempt }}
+          name: restore-drill-${{ steps.pick.outputs.label }}-${{ github.run_attempt }}
           path: /tmp/drill-evidence
           retention-days: 30
           if-no-files-found: error

@@ -3,17 +3,20 @@
 
 Policy (decision doc 2026-12-27, owner item 2):
 
-* every dated snapshot directory ``d1/<YYYY-MM-DD>/`` from the **last 30 days** is kept;
+* every dated snapshot directory ``d1/<YYYY-MM-DD>/`` from the **last 30 days** is kept — including
+  same-day re-run versions under it, ``d1/<YYYY-MM-DD>/v<run_id>-<attempt>/``;
 * beyond that horizon, the **earliest snapshot of each calendar month** is kept (one checkpoint per
-  month, forever) — so a "what did the corpus look like back then?" question always has an answer
-  at month granularity, without the bucket growing by 365 objects a year;
+  month, forever, with all versions under that date) — so a "what did the corpus look like back
+  then?" question always has an answer at month granularity, without the bucket growing by 365
+  objects a year;
 * everything else under ``d1/`` is deleted; stale staging objects under ``tmp/`` (older than
   ``--tmp-days``, default 7 — a run that died mid-upload) are deleted too.
 
 Fail-closed rules, because a retention bug in a backup bucket is a data-loss bug:
 
-* only keys matching ``^d1/<date>/<name>`` or ``^tmp/...`` are ever considered — anything else in
-  the bucket (a hand-placed object, a future layout) is reported and kept;
+* only keys matching ``^d1/<date>/<name>`` (root or ``v<run_id>-<attempt>/<name>`` versions) or
+  ``^tmp/...`` are ever considered — anything else in the bucket (a hand-placed object, a future
+  layout) is reported and kept;
 * a date that does not parse is kept, not deleted;
 * if the bucket listing fails, nothing is deleted and the tool exits 2 — "could not run" is never
   allowed to look like "cleaned up".
@@ -38,7 +41,7 @@ from pathlib import Path
 
 CF_ACCOUNT = "6b92325b505f2b76aec49e9fe4195d31"
 API = "https://api.cloudflare.com/client/v4/accounts/{account}/r2/buckets/{bucket}"
-LIST_RE = re.compile(r"^d1/(\d{4}-\d{2}-\d{2})/")
+LIST_RE = re.compile(r"^d1/(\d{4}-\d{2}-\d{2})/")  # matches root keys and version dirs under the date
 TMP_RE = re.compile(r"^tmp/")
 PER_PAGE = 1000  # the whole bucket is ~90 objects/month; one page is the design, more is a bug
 
@@ -118,6 +121,7 @@ def decide(objects: list[dict], *, today: dt.date, keep_days: int, tmp_days: int
     for month in {d.strftime("%Y-%m") for d in by_date}:
         monthly_first.add(min(d for d in by_date if d.strftime("%Y-%m") == month))
     for date, keys in by_date.items():
+        # Every key under a date travels with that date — root and any same-day version dirs.
         if date in recent or date in monthly_first:
             keep.update(keys)
         else:
