@@ -1,15 +1,54 @@
 {
-  "generated_at": "2026-12-28T01:22:14.418361+00:00",
+  "generated_at": "2026-12-28T03:13:45.901495+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "feat(lessons): intake batch 2026-12-27",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7164",
-      "timestamp": "2026-12-27T21:48:13Z",
+      "title": "feat(lessons): intake batch 2026-12-28",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7184",
+      "timestamp": "2026-12-28T03:01:18Z",
       "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "fix(llms): generate llms-full.txt from corpus and gate every lesson URL",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7159",
+      "timestamp": "2026-12-28T02:02:38Z",
+      "source": "github"
+    },
+    {
+      "type": "lesson",
+      "title": "ABB S4C Plus + IRB 2400：上电后屏幕停留在 \"Startup in progress\" 并持续计数，电源 LED 绿色，CR2032 电池",
+      "url": "lessons/contrib/abb-s4c-plus-irb-2400上电后屏幕停留在-startup-in-progress-并持续计数电源.md",
+      "timestamp": "2026-12-28",
+      "domain": "mcp",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "FANUC SCARA 机器人（axis 1–4）全新安装调试时，所有轴报 SRVO-062 BZAL（零点标定数据丢失）。 Root Cause 编码器电池在",
+      "url": "lessons/contrib/fanuc-scara-机器人axis-14全新安装调试时所有轴报-srvo-062.md",
+      "timestamp": "2026-12-28",
+      "domain": "fanuc",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "KUKA KR 20 R1810-2 + KRC4 壁挂机器人刮圆柱容器内壁，连续 360° 圆弧（先顺后逆）时 iiQWorks.Sim 报 KSS01211",
+      "url": "lessons/contrib/kuka-kr-20-r1810-2-krc4-壁挂机器人刮圆柱容器内壁连续-360-圆弧先顺后逆时.md",
+      "timestamp": "2026-12-28",
+      "domain": "mcp",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "Stäubli CS8C 控制器无法启动，七段显示 E，需重装主软件。 Root Cause 控制器主软件损坏，需从底层恢复（CS8C 运行 VxWorks）。",
+      "url": "lessons/contrib/stäubli-cs8c-控制器无法启动七段显示-e需重装主软件-root-cause.md",
+      "timestamp": "2026-12-28",
+      "domain": "mcp",
+      "source": "lessons"
     },
     {
       "type": "lesson",
@@ -17,38 +56,6 @@
       "url": "lessons/contrib/abb-irc5-flexpendant-dsqc-679-3hac028357-001-after-a-drop.md",
       "timestamp": "2026-12-27",
       "domain": "mcp",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "ABB IRC5, RobotWare 6.16.1, ran fine in production testing then was powered down",
-      "url": "lessons/contrib/abb-irc5-robotware-6161-ran-fine-in-production-testing-then.md",
-      "timestamp": "2026-12-27",
-      "domain": "mcp",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "ABB S4C+ 6650 robots raising Error 38665 \"Motor/Cables for joint 4 have a short",
-      "url": "lessons/contrib/abb-s4c-6650-robots-raising-error-38665-motorcables-for.md",
-      "timestamp": "2026-12-27",
-      "domain": "mcp",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "Agent 从手机 App 的订阅列表界面读到一条订阅 URL（形如 `https://host/duo?[REDACTED:credential] `http",
-      "url": "lessons/contrib/agent-从手机-app-的订阅列表界面读到一条订阅-url形如.md",
-      "timestamp": "2026-12-27",
-      "domain": "mcp",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "FANUC CRX-30iA on R-30iB Mini Plus, 10kg payload (torque gun), HandlingTool. Pus",
-      "url": "lessons/contrib/fanuc-crx-30ia-on-r-30ib-mini-plus-10kg-payload-torque-gun.md",
-      "timestamp": "2026-12-27",
-      "domain": "fanuc",
       "source": "lessons"
     },
     {
@@ -105,30 +112,23 @@
     },
     {
       "type": "merged_pr",
+      "title": "chore: auto-update lessons.json, public counts and generated pages",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7185",
+      "timestamp": "2026-12-28T03:09:53Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "chore(main): release 3.50.0",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7182",
+      "timestamp": "2026-12-28T02:31:04Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
       "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7166",
-      "timestamp": "2026-12-27T20:13:24Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore: auto-update lessons.json, public counts and generated pages",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7165",
-      "timestamp": "2026-12-27T19:52:10Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore(main): release 3.49.0",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7163",
-      "timestamp": "2026-12-27T19:17:02Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "chore: auto-update lessons.json, public counts and generated pages",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7162",
-      "timestamp": "2026-12-27T18:50:33Z",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7181",
+      "timestamp": "2026-12-28T01:45:54Z",
       "source": "github"
     }
   ]
