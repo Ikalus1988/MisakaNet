@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-28T03:13:45.901495+00:00",
+  "generated_at": "2026-12-28T04:57:30.217397+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
@@ -7,16 +7,25 @@
     {
       "type": "merged_pr",
       "title": "feat(lessons): intake batch 2026-12-28",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7184",
-      "timestamp": "2026-12-28T03:01:18Z",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7212",
+      "timestamp": "2026-12-28T04:56:52Z",
       "source": "github"
     },
     {
-      "type": "merged_pr",
-      "title": "fix(llms): generate llms-full.txt from corpus and gate every lesson URL",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7159",
-      "timestamp": "2026-12-28T02:02:38Z",
-      "source": "github"
+      "type": "lesson",
+      "title": "ABB IRB 6400 + M94：每次按 dead-man 开关，Axis 2 或 Axis 3 驱动器输入电容（FME 261KE）烧毁。 Root Ca",
+      "url": "lessons/contrib/abb-irb-6400-m94每次按-dead-man-开关axis-2-或-axis-3-驱动器输入电容fme.md",
+      "timestamp": "2026-12-28",
+      "domain": "mcp",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "ABB IRB4400 + S4C+ M2000（Micrologix 1500, DeviceNet）二手抛光系统：报 37072 battery deple",
+      "url": "lessons/contrib/abb-irb4400-s4c-m2000micrologix-1500-devicenet二手抛光系统报-37072.md",
+      "timestamp": "2026-12-28",
+      "domain": "fanuc",
+      "source": "lessons"
     },
     {
       "type": "lesson",
@@ -28,34 +37,18 @@
     },
     {
       "type": "lesson",
-      "title": "FANUC SCARA 机器人（axis 1–4）全新安装调试时，所有轴报 SRVO-062 BZAL（零点标定数据丢失）。 Root Cause 编码器电池在",
-      "url": "lessons/contrib/fanuc-scara-机器人axis-14全新安装调试时所有轴报-srvo-062.md",
+      "title": "FANUC R-30iB 控制器持续报 SRVO-007（外部 E-stop 按下），无法消除。 Root Cause 外部 E-stop 回路未闭合：外部急停",
+      "url": "lessons/contrib/fanuc-r-30ib-控制器持续报-srvo-007外部-e-stop-按下无法消除-root-cause-外部.md",
       "timestamp": "2026-12-28",
       "domain": "fanuc",
       "source": "lessons"
     },
     {
       "type": "lesson",
-      "title": "KUKA KR 20 R1810-2 + KRC4 壁挂机器人刮圆柱容器内壁，连续 360° 圆弧（先顺后逆）时 iiQWorks.Sim 报 KSS01211",
-      "url": "lessons/contrib/kuka-kr-20-r1810-2-krc4-壁挂机器人刮圆柱容器内壁连续-360-圆弧先顺后逆时.md",
+      "title": "FANUC / ROBOGUIDE 虚拟控制器的 KCL 控制台连得上但不可用：TCP 连接成功、登录握手有 banner/用户名/口令提示，登录完成后会话变「",
+      "url": "lessons/contrib/fanuc-roboguide-虚拟控制器的-kcl-控制台连得上但不可用tcp.md",
       "timestamp": "2026-12-28",
-      "domain": "mcp",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "Stäubli CS8C 控制器无法启动，七段显示 E，需重装主软件。 Root Cause 控制器主软件损坏，需从底层恢复（CS8C 运行 VxWorks）。",
-      "url": "lessons/contrib/stäubli-cs8c-控制器无法启动七段显示-e需重装主软件-root-cause.md",
-      "timestamp": "2026-12-28",
-      "domain": "mcp",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "ABB IRC5 FlexPendant DSQC 679 (3HAC028357-001). After a drop the display ribbon",
-      "url": "lessons/contrib/abb-irc5-flexpendant-dsqc-679-3hac028357-001-after-a-drop.md",
-      "timestamp": "2026-12-27",
-      "domain": "mcp",
+      "domain": "fanuc",
       "source": "lessons"
     },
     {
@@ -113,22 +106,29 @@
     {
       "type": "merged_pr",
       "title": "chore: auto-update lessons.json, public counts and generated pages",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7185",
-      "timestamp": "2026-12-28T03:09:53Z",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7198",
+      "timestamp": "2026-12-28T04:56:47Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(main): release 3.50.0",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7182",
-      "timestamp": "2026-12-28T02:31:04Z",
+      "title": "chore(main): release 3.51.1",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7211",
+      "timestamp": "2026-12-28T04:26:15Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7181",
-      "timestamp": "2026-12-28T01:45:54Z",
+      "title": "ci(d1): daily R2 snapshots (B3) + scheduled restore drill (B4)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7186",
+      "timestamp": "2026-12-28T03:55:25Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "docs(handoff): vol 74 — overnight M-repo handoff (#7159 resolved, deps/robots merged, 3 PRs pending)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7183",
+      "timestamp": "2026-12-28T03:52:05Z",
       "source": "github"
     }
   ]
