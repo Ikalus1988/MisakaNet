@@ -1,6 +1,6 @@
 {
   "schema": {
-    "version": 2,
+    "version": 3,
     "file": "data/query-aliases.json",
     "sibling_of": "data/domains.json",
     "purpose": "检索用「查询别名 / 近义词」词表：把用户真的会打出来的写法，映射到语料里真的存在的写法。它不是领域词表（data/domains.json 管 frontmatter 的 domain），也不是同义词库——每一条都必须能被本仓语料证明。",
@@ -1220,6 +1220,25 @@
       }
     },
     {
+      "alias": "连接被重置",
+      "canonical": "econnreset connection reset",
+      "kind": "zh-en",
+      "justification": {
+        "scope": "repo",
+        "canonical_term": "econnreset",
+        "canonical_df": 5,
+        "alias_evidence": {
+          "file": "scripts/eval_query_aliases.py",
+          "quote": "(\"Node.js 连接被重置\", \"lessons/contrib/n8n-nodejs-econnreset-connection-reset-fix.md\""
+        },
+        "canonical_evidence": {
+          "file": "lessons/contrib/n8n-nodejs-econnreset-connection-reset-fix.md",
+          "quote": "Fix Node.js ECONNRESET Connection Reset Error"
+        },
+        "canonical_match": "phrase"
+      }
+    },
+    {
       "alias": "路径穿越",
       "canonical": "path traversal",
       "kind": "zh-en",
@@ -2224,6 +2243,25 @@
         "canonical_evidence": {
           "file": "lessons/contrib/agent-first-node-registration-via-mcp.md",
           "quote": "title: Agent-first node registration via MCP"
+        },
+        "canonical_match": "phrase"
+      }
+    },
+    {
+      "alias": "node.js",
+      "canonical": "nodejs",
+      "kind": "tool-variant",
+      "justification": {
+        "scope": "lessons",
+        "canonical_term": "nodejs",
+        "canonical_df": 36,
+        "alias_evidence": {
+          "file": "lessons/contrib/git-push-to-github-hangs-then-recv-failure-connection-reset.md",
+          "quote": "Node.js 的 fetch 请求同一域名稳定返回 200"
+        },
+        "canonical_evidence": {
+          "file": "lessons/contrib/n8n-nodejs-econnreset-connection-reset-fix.md",
+          "quote": "- nodejs"
         },
         "canonical_match": "phrase"
       }
@@ -3561,6 +3599,7 @@
     "why": "用户拿自然语言中文提问时，Worker 的 bm25Tokenize 会把 CJK 整体丢掉（[^a-z0-9]+ 全变空格），查询词数变成 0，searchLessonsBM25 直接 return []；本地 BM25 虽然按单字切分，但单字是高 df 噪声，top-1 基本靠运气。",
     "how_to_review": "改动本文件后跑 python3 scripts/expand_query.py --check（会逐条验证 evidence 的文件存在且引文可命中），再跑 python3 scripts/eval_query_aliases.py 看 top-1/top-3 是否退化。",
     "growth_rule": "只加能被 grep 到的映射。宁可少而准：一条错的别名会同时污染所有包含该词的查询，而缺一条只是少一次召回。",
-    "migration_1780": "本文件从 v1 升到 v2（issue #1780）：Feature #532 写死在 misakanet/search/engine.py 里的 _SYNONYM_MAP（34 个 key）被逐条核对后迁进来，其中 30 个 key 是这张表原本没有的，作为 kind=related 条目补了取证；dco/pyc 已有更强的等价条目，ssl/signoff 已是 two-way 条目的 canonical 侧（再以 alias 身份加会是永不生效的死条目）。related 是降级层——只有其它 kind 一条都没命中时才注入（无条件合并的实测代价：engine top-1 14/20 → 12/20）。Worker 读的是 --emit-worker-table 生成的同一份投影，漂移由 workers/query-alias-expansion.test.mjs 拦截。"
+    "migration_1780": "本文件从 v1 升到 v2（issue #1780）：Feature #532 写死在 misakanet/search/engine.py 里的 _SYNONYM_MAP（34 个 key）被逐条核对后迁进来，其中 30 个 key 是这张表原本没有的，作为 kind=related 条目补了取证；dco/pyc 已有更强的等价条目，ssl/signoff 已是 two-way 条目的 canonical 侧（再以 alias 身份加会是永不生效的死条目）。related 是降级层——只有其它 kind 一条都没命中时才注入（无条件合并的实测代价：engine top-1 14/20 → 12/20）。Worker 读的是 --emit-worker-table 生成的同一份投影，漂移由 workers/query-alias-expansion.test.mjs 拦截。",
+    "migration_3": "v3（2026-12-28）：补两条缺失的词法映射：中文故障短语「连接被重置」→ `econnreset connection reset`（同时保留泛词 connection/reset 与 Node 系错误的真实代码 ECONNRESET），以及带点号的产品写法 `node.js` → `nodejs`。此前 `Node.js 连接被重置` 只靠「连接/重置/node」三条拆词扩出 node/js/connection/reset/nodejs，缺稀有的 econnreset；语料增长时 reset 的 df 变化会让排名在两篇短文之间翻转。"
   }
 }
