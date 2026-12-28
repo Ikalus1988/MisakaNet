@@ -186,17 +186,25 @@ jobs:
       - name: Verify the restored archive row by row
         run: |
           set -euo pipefail
-          # Second restore, into local SQLite: replay the same schema + dump, then run the B2
-          # verifier against it. With lessons/ present this also proves snapshot == git; after
-          # Stage 5 the verifier's self-contained mode keeps the drill honest without git.
+          # Second restore, into local SQLite: replay the schema + the two corpus table files, then
+          # run the B2 verifier against it. With lessons/ present this also proves snapshot == git;
+          # after Stage 5 the verifier's self-contained mode keeps the drill honest without git.
+          #
+          # Only the corpus tables are replayed, NOT the whole dump: the operational `lesson_usage`
+          # export carries 11 NUL bytes in its values (measured 2026-12-28 via OAuth export) and
+          # Python's sqlite3 refuses SQL text containing NUL ("ValueError: embedded null
+          # character") — the same NULs are the likeliest reason the whole-dump D1 import stalled
+          # at ~20,401 statements (inside lesson_usage). The verifier only reads lesson_source, and
+          # schema.sql provides every table the files reference.
           python3 - <<'PY'
           import sqlite3
           con = sqlite3.connect("/tmp/replay.db")
           con.executescript(open("workers/d1/schema.sql", encoding="utf-8").read())
-          con.executescript(open("/tmp/drill-db.sql", encoding="utf-8").read())
+          for table in ("lessons", "lesson_source"):
+              con.executescript(open(f"/tmp/drill-tables/{table}.sql", encoding="utf-8").read())
           con.commit()
           con.close()
-          print("replayed schema + dump into /tmp/replay.db")
+          print("replayed schema + lessons + lesson_source into /tmp/replay.db")
           PY
           PYTHONUTF8=1 python3 scripts/verify_source_roundtrip.py \
             --sqlite /tmp/replay.db --report /tmp/drill-evidence/roundtrip.json

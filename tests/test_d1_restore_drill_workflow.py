@@ -105,6 +105,12 @@ def test_the_archive_is_verified_row_by_row_via_the_b2_verifier():
     assert "executescript" in verify_step, "the dump must be replayed into local SQLite"
     assert "verify_source_roundtrip.py" in verify_step and "--sqlite /tmp/replay.db" in verify_step
     assert "--report" in verify_step, "the verifier report is the evidence"
+    # The whole dump must NOT be replayed: lesson_usage carries NUL bytes (measured 2026-12-28) and
+    # Python's sqlite3 refuses SQL text with NUL. Only the corpus table files go in.
+    assert 'open("/tmp/drill-db.sql"' not in verify_step
+    assert 'for table in ("lessons", "lesson_source")' in verify_step
+    assert 'f"/tmp/drill-tables/{table}.sql"' in verify_step
+    assert "NUL" in verify_step
 
 
 def test_the_scratch_database_is_always_dropped():

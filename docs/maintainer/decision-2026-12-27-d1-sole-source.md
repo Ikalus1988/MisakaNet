@@ -129,6 +129,13 @@
     里，需要时可单独恢复）——本地 SQLite 全量重放仍校验整份归档；② 两个 workflow 的 alert 条件
     改为 `failure() || cancelled()`（GitHub 把 timeout 报成 cancelled，`failure()` 单独会静默）。
   - 顺带确认：timeout cancel 时 `if: always()` 的 drop-scratch / keep-evidence 步骤确实会跑。
+  - **第二次真跑（#7216 后）**：按表导入语料成功（lessons 1397 条 2 秒、lesson_source 1431 条
+    2 秒，`restored corpus matches the manifest`），随后本地 SQLite 全量重放报
+    `ValueError: embedded null character`。根因已定位：`lesson_usage` 的导出值含 **11 个 NUL 字节**
+    （2026-12-28 OAuth 逐表导出实测；lessons/lesson_source/lesson_sync_log/lesson_drafts/questions/
+    kv_store 都是 0 个）——这也最可能是全量导入卡在 ~20,401 语句（正好在 lesson_usage 里）的原因。
+    演练的本地重放改为只重放语料表（lessons+lesson_source），完整归档的完整性仍由按表导入 D1 +
+    manifest 断言 + 语料表逐行校验覆盖；运营表（含 lesson_usage）留快照内，恢复时需处理 NUL。
 
 ## 分阶段执行与验收
 
