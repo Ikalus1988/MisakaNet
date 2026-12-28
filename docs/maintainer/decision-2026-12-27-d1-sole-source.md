@@ -77,8 +77,47 @@
   `test_d1_sync_sql_shape.py` / `test_verify_source_roundtrip.py` / `test_d1_query.py` /
   `test_audit_git_d1_lossless.py` / `test_d1_backup_guard.py` / `test_secret_scoping.py` /
   `test_sync_d1_prune_guard_workflow.py` / `test_lesson_index_*.py` 全部通过（另 1 skip）。
-- 生产 D1 实际落表与 roundtrip 全量 1415/1415 需合并后跑（本机无 D1 凭据）：schema 会由
-  `sync-d1.yml` 重放，日常同步默认写入 `lesson_source`；随后手动跑 `verify_source_roundtrip.py`。
+- 生产 D1 实际落表与 roundtrip 全量验证（2026-12-28 已做）：`lesson_source`=1427 / `lessons`=1393
+  （本地语料同步增长后的数字）；`scripts/verify_source_roundtrip.py` 实测 **1427/1427 verified、
+  blocking=0、extra_in_d1=0**；`scripts/audit_git_d1_lossless.py` 实测 git_canonical=1393 ==
+  d1_rows=1393，missing_in_d1/content_mismatch/frontmatter_mismatch/d1_only 全为 0。
+- 验证是通过 `d1_query.py` 新增的 **wrangler OAuth 后端**（`MISAKANET_D1_WRANGLER=1`，opt-in）
+  完成的——本机没有 D1 API token，但有已登录的 wrangler；此前“无本地 D1 token”的阻塞就此解除。
+- `audit_git_d1_lossless.py` 的 live blocking=1427 需要正确读法：它等于 frontmatter_reserialized
+  (1393) + not_in_canonical (34) 的并集。其中 frontmatter_reserialized 是 D1 `lessons` 投影的
+  已知有损列，**B2 的 `lesson_source` 字节级归档已闭合它**——该审计的 blocking 定义写在
+  `lesson_source` 存在之前，阶段 5 删 Git 语料前需要重新定义（例如：frontmatter_reserialized 不
+  再 blocking，改由 lesson_source 的 roundtrip 全绿担责）。这是遗留项，不是本轮改动。
+
+## 阶段 1 B3/B4 进展（2026-12-28）
+
+- **桶已建**：`misakanet-d1-backup`（私有，location APAC）已用 OAuth 在 2026-12-28 创建——决策
+  文档里“唯一未实证：对新桶 create 是否 403”的疑问就此关闭：automation token 的
+  `Workers R2 Storage:Edit` 对新桶创建可用。
+- **B3 每日 D1→R2 私有快照**：`d1-backup.yml` 重写为每日 `10 4 * * *`；导出含 `lesson_source`；
+  manifest（`scripts/d1_backup_manifest.py build`）带 sha256/bytes/COUNT(*)/MAX(synced_at)/
+  lesson_source 行数+source_digest/schema sha256/source commit；上传走 `tmp/<run_id>/` 暂存→读回
+  校验哈希→提升到 `d1/<日期>/`（R2 PUT 原子，暂存买的是“字节过了线”的证明）；**日期快照不可
+  覆盖**——同日重跑哈希相同则跳过（并自愈丢失的 manifest），不同则报错交人决定；每次运行断言桶
+  私有（r2.dev 关、无自定义域）；保留策略 30 天 + 每月最早一份 + 7 天以上 staging 清扫
+  （`scripts/d1_backup_retention.py`，fail-closed：列不出清单就什么都不删）；每周 artifact 上传
+  已删除（每日 14MB×90 天 ≈ 1.3GB 无人 diff 的副本，R2 才是存储）；失败自动开 issue
+  （`github.token`，PAT 的教训见 d1-cost.yml）。
+- **B4 恢复演练**：新 `d1-restore-drill.yml`（每周一 `40 4 * * 1` + workflow_dispatch 可指定日期）：
+  取快照 → sha256 对 manifest → 建 scratch D1 库（`misakanet-drill-<runid8>`）先 apply
+  `workers/d1/schema.sql` 再导入 dump → `d1_backup_manifest.py compare` 断言 COUNT(*)/
+  MAX(synced_at)/lesson_source 行数/摘要 == manifest → 同一 dump 本地 SQLite 重放跑
+  `verify_source_roundtrip.py --sqlite` 逐行校验（`lessons/` 删除后自动退化为 self-contained 模式：
+  每行 reconstruct 后必须哈希等于存储的 source_sha256）；scratch 库 `if: always()` 删除；证据
+  （manifest/compare/verifier 报告）无论成败都传 artifact；失败开 issue。
+- API 形状全部实探过（2026-12-28，OAuth）：R2 REST 列对象（`/objects?per_page=`）可用；
+  **无 bulk-delete 路由**（`POST .../objects/delete` = 404 no-route），retention 逐个 DELETE；
+  对象 put/get/delete REST 可用，但 workflow 里的对象操作仍走 wrangler（publish-dataset 的既有
+  通道，token 在 CI 的实证路径）。
+- 测试：`test_d1_backup_manifest.py` / `test_d1_backup_retention.py` / `test_d1_backup_r2_workflow.py`
+  / `test_d1_restore_drill_workflow.py` 新增；`test_d1_query.py`、`test_verify_source_roundtrip.py`
+  扩展（wrangler 后端 fail-closed、sqlite 后端、self-contained 模式）；workflow 形状门禁全绿
+  （env-output / env-is-used / inventory / secret-scoping / backup-guard 等）。
 
 ## 分阶段执行与验收
 

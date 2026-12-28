@@ -1,0 +1,255 @@
+name: D1 restore drill
+
+# Prove, on a schedule, that the daily R2 snapshots are actually restorable — because a backup that
+# has never been restored is a belief, not a safety net (decision doc 2026-12-27, owner item 2).
+#
+# The drill picks a snapshot from `misakanet-d1-backup`, checks its manifest against the downloaded
+# bytes, then restores it **twice, to two different kinds of scratch**:
+#
+#   1. a scratch D1 database created and dropped in the live account — schema first
+#      (`workers/d1/schema.sql`, the same file `sync-d1.yml` applies), then the dump — and asserts
+#      COUNT(*), MAX(synced_at), the lesson_source row count and the source digest against the
+#      manifest. This is the real restore path an incident would take (`wrangler d1 execute`).
+#   2. a local SQLite replay of the same dump, run through the B2 roundtrip verifier
+#      (`scripts/verify_source_roundtrip.py --sqlite`) — which, while `lessons/` still exists,
+#      additionally proves snapshot == git corpus, byte for byte. After Stage 5 deletes the git
+#      corpus the verifier automatically falls back to its self-contained mode (every row's
+#      `reconstruct()` must hash to its stored `source_sha256`), so the drill keeps working.
+#
+# Evidence (manifest, verifier report, compare output) is uploaded as an artifact whether the drill
+# passes or fails — a drill whose only trace is a green checkmark cannot be audited later.
+#
+# Credential: `automation`, like the backup itself — D1:Edit (create/drop the scratch database) and
+# Workers R2 Storage:Edit (read the snapshot). See docs/maintainer/credentials-and-environments.md.
+on:
+  schedule:
+    # Weekly, Monday 04:40 UTC — half an hour after the daily backup slot, so the drill always has
+    # fresh snapshots to pick from. `workflow_dispatch` takes an explicit `snapshot` date.
+    - cron: "40 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      snapshot:
+        description: "Snapshot date to drill (YYYY-MM-DD; default: the newest one in the bucket)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  issues: write      # the alert job opens one issue when the drill fails
+
+concurrency:
+  group: d1-restore-drill
+  cancel-in-progress: false
+
+jobs:
+  drill:
+    environment: automation
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: 6b92325b505f2b76aec49e9fe4195d31
+      ACCOUNT_ID: 6b92325b505f2b76aec49e9fe4195d31
+      BUCKET: misakanet-d1-backup
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+
+      - name: Install wrangler
+        run: npm install -g wrangler >/dev/null 2>&1
+
+      - name: Pick the snapshot to drill
+        id: pick
+        env:
+          REQUESTED: ${{ inputs.snapshot }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/drill-evidence
+          if [ -n "$REQUESTED" ]; then
+            # `inputs.*` is interpolation, not shell quoting — validate the shape before it touches
+            # an R2 key or a database name.
+            if ! [[ "$REQUESTED" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+              echo "::error::snapshot must be YYYY-MM-DD, got: $REQUESTED"
+              exit 1
+            fi
+            SNAPSHOT="$REQUESTED"
+          else
+            SNAPSHOT=$(python3 - <<'PY'
+          import json, os, re, urllib.request
+          acct, bucket = os.environ["ACCOUNT_ID"], os.environ["BUCKET"]
+          url = (f"https://api.cloudflare.com/client/v4/accounts/{acct}/r2/buckets/{bucket}"
+                 "/objects?per_page=1000")
+          req = urllib.request.Request(url, headers={
+              "Authorization": f"Bearer {os.environ['CLOUDFLARE_API_TOKEN']}"})
+          with urllib.request.urlopen(req, timeout=60) as r:
+              rows = json.loads(r.read()).get("result") or []
+          dates = sorted({m.group(1) for o in rows
+                          for m in [re.match(r"^d1/(\d{4}-\d{2}-\d{2})/", str(o.get("key") or ""))]
+                          if m})
+          if not dates:
+              raise SystemExit("no dated snapshots under d1/ — nothing to drill")
+          print(dates[-1])
+          PY
+          )
+          fi
+          echo "snapshot=$SNAPSHOT" >> "$GITHUB_OUTPUT"
+          echo "drilling snapshot d1/$SNAPSHOT"
+
+      - name: Fetch the snapshot and check its manifest
+        env:
+          SNAPSHOT: ${{ steps.pick.outputs.snapshot }}
+        run: |
+          set -euo pipefail
+          # The manifest is the contract: if the bytes don't match it, the snapshot is not the
+          # snapshot it claims to be, and restoring it would only prove that a lie can be executed.
+          wrangler r2 object get "$BUCKET/d1/$SNAPSHOT/manifest.json" \
+            --file /tmp/drill-evidence/manifest.json --remote
+          wrangler r2 object get "$BUCKET/d1/$SNAPSHOT/db.sql" \
+            --file /tmp/drill-db.sql --remote
+          python3 - "$SNAPSHOT" <<'PY'
+          import hashlib, json, sys
+          snapshot = sys.argv[1]
+          manifest = json.load(open("/tmp/drill-evidence/manifest.json", encoding="utf-8"))
+          files = manifest.get("files") or {}
+          if "db.sql" not in files:
+              raise SystemExit(f"::error::manifest for {snapshot} declares no db.sql — not a snapshot this drill can check")
+          got = hashlib.sha256(open("/tmp/drill-db.sql", "rb").read()).hexdigest()
+          want = files["db.sql"]["sha256"]
+          if got != want:
+              raise SystemExit(f"::error::d1/{snapshot}/db.sql hash {got[:12]}… does not match the manifest's {want[:12]}… — the snapshot is corrupt or was tampered with")
+          print(f"db.sql verified: {files['db.sql']['bytes']} bytes, sha256 {got[:12]}… matches the manifest")
+          PY
+
+      - name: Create the scratch database
+        id: scratch
+        run: |
+          set -euo pipefail
+          # A unique per-run name: two drills never share a scratch, and a dropped-late one can never
+          # collide with the next run's. 16 + 1 + 8 chars stays inside D1's 32-char name limit.
+          NAME="misakanet-drill-$(printf '%s' "$GITHUB_RUN_ID" | tail -c 8)"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          RESP=$(curl -sSf -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/d1/database" \
+            -d "{\"name\":\"$NAME\"}")
+          UUID=$(echo "$RESP" | python3 -c "import json,sys;print(json.load(sys.stdin)['result']['uuid'])")
+          echo "uuid=$UUID" >> "$GITHUB_OUTPUT"
+          echo "created scratch database $NAME ($UUID)"
+
+      - name: Restore into the scratch database (schema first, then the dump)
+        env:
+          SCRATCH: ${{ steps.scratch.outputs.name }}
+        run: |
+          set -euo pipefail
+          cd workers
+          # Schema first — the dump is data-only by design (the schema is versioned here, and the
+          # FTS5 index is rebuilt by the worker), so an import without this file restores an empty
+          # corpus that "succeeds".
+          wrangler d1 execute "$SCRATCH" --remote --file=d1/schema.sql
+          wrangler d1 execute "$SCRATCH" --remote --file=/tmp/drill-db.sql
+
+      - name: Assert the restored corpus against the manifest
+        env:
+          SCRATCH: ${{ steps.scratch.outputs.name }}
+        run: |
+          set -euo pipefail
+          (cd workers \
+            && wrangler d1 execute "$SCRATCH" --remote --json --command \
+                 "SELECT COUNT(*) AS lessons, MAX(synced_at) AS max_synced_at FROM lessons;" \
+                 > /tmp/lessons.json \
+            && wrangler d1 execute "$SCRATCH" --remote --json --command \
+                 "SELECT COUNT(*) AS lesson_source_rows FROM lesson_source;" \
+                 > /tmp/source_count.json \
+            && wrangler d1 execute "$SCRATCH" --remote --json --command \
+                 "SELECT path, source_sha256 FROM lesson_source ORDER BY path;" \
+                 > /tmp/source_rows.json)
+          python3 scripts/d1_backup_manifest.py compare \
+            --manifest /tmp/drill-evidence/manifest.json \
+            --lessons-json /tmp/lessons.json \
+            --source-count-json /tmp/source_count.json \
+            --source-rows-json /tmp/source_rows.json \
+            | tee /tmp/drill-evidence/compare.txt
+          echo "restored corpus matches the manifest"
+
+      - name: Verify the restored archive row by row
+        run: |
+          set -euo pipefail
+          # Second restore, into local SQLite: replay the same schema + dump, then run the B2
+          # verifier against it. With lessons/ present this also proves snapshot == git; after
+          # Stage 5 the verifier's self-contained mode keeps the drill honest without git.
+          python3 - <<'PY'
+          import sqlite3
+          con = sqlite3.connect("/tmp/replay.db")
+          con.executescript(open("workers/d1/schema.sql", encoding="utf-8").read())
+          con.executescript(open("/tmp/drill-db.sql", encoding="utf-8").read())
+          con.commit()
+          con.close()
+          print("replayed schema + dump into /tmp/replay.db")
+          PY
+          PYTHONUTF8=1 python3 scripts/verify_source_roundtrip.py \
+            --sqlite /tmp/replay.db --report /tmp/drill-evidence/roundtrip.json
+
+      - name: Drop the scratch database
+        if: always()
+        env:
+          SCRATCH_UUID: ${{ steps.scratch.outputs.uuid }}
+        run: |
+          set -euo pipefail
+          # The scratch is evidence for one run, then garbage — but leaving it behind costs real
+          # money and pollutes the account's database list, so drop it even on failure paths.
+          if [ -z "$SCRATCH_UUID" ]; then
+            echo "no scratch database was created — nothing to drop"
+            exit 0
+          fi
+          code=$(curl -sS -o /tmp/drop.json -w '%{http_code}' -X DELETE \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/d1/database/$SCRATCH_UUID")
+          if [ "$code" = "200" ]; then
+            echo "scratch database dropped"
+          else
+            echo "::warning::could not drop the scratch database (HTTP $code): $(head -c 200 /tmp/drop.json) — delete it by hand in the Cloudflare dashboard"
+          fi
+
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: restore-drill-${{ steps.pick.outputs.snapshot }}-${{ github.run_attempt }}
+          path: /tmp/drill-evidence
+          retention-days: 30
+          if-no-files-found: error
+
+  alert:
+    name: Alert on a failed drill
+    needs: drill
+    if: failure()
+    # Same reasoning as d1-backup.yml's alert: the environment declaration is about the workflow's
+    # credential story being explicit, not about this job reading a Cloudflare secret.
+    environment: automation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Open or extend the tracking issue
+        run: |
+          set -euo pipefail
+          TITLE="[d1-restore-drill] the snapshot restore drill failed"
+          BODY="The restore drill failed at $(date -u +%Y-%m-%dT%H:%M:%SZ).
+
+          Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+          This means the newest restorable backup is **not proven** — either the snapshot in
+          \`misakanet-d1-backup\` is corrupt, the manifest disagrees with the bytes, the restore into
+          D1 breaks, or the restored corpus fails the roundtrip check. The drill's evidence artifact
+          (manifest, compare output, verifier report) is attached to the run. Do not rely on the
+          backup until this is understood."
+
+          EXISTING=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 50 \
+                     --search '"[d1-restore-drill]" in:title' --json number \
+                     --jq '.[0].number // empty')
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" --body "$BODY"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY" --label automation-digest
+          fi

@@ -14,12 +14,24 @@ Reads the D1 ``lesson_source`` table (read-only) and compares it against the Git
 Extra D1 rows are reported as ``extra_in_d1`` (warning, not blocking — stale rows can outlive a
 deleted file until a prune). Deterministic JSON report; exit 0 = verified, 1 = mismatch/missing,
 2 = could not run (missing corpus or D1 read failure). Manual run only: it reads the whole archive.
+
+Two backends read ``lesson_source``:
+
+* ``--db misakanet-db`` (default): production D1, via ``scripts.d1_query`` (token, mcporter, or the
+  opt-in wrangler session).
+* ``--sqlite <file>``: a local SQLite database that already contains a ``lesson_source`` table —
+  the shape the restore drill (``d1-restore-drill.yml``) produces by replaying ``schema.sql`` plus
+  the R2 dump into a scratch database. It proves the *snapshot* is restorable, not just the live
+  database. Without a ``lessons/`` directory (Stage 5 deletes it) the verifier falls back to a
+  self-contained check: for every row, ``reconstruct(row)`` must hash to ``source_sha256``.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import os
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -33,7 +45,10 @@ LESSONS_DIR = REPO / "lessons"
 SOURCE_COLUMNS = (
     "path", "id", "content_full", "frontmatter_raw", "has_frontmatter", "source_sha256",
 )
-CHUNK_SIZE = 200
+# 200 paths fit the Cloudflare REST API comfortably; the opt-in wrangler backend passes the SQL as
+# one argv entry through `npx.cmd`, which Windows caps at ~8 KB (measured 2026-12-28: 200 paths =
+# "command line too long"). 80 keeps each query well under the cap on any platform.
+CHUNK_SIZE = 80 if os.environ.get("MISAKANET_D1_WRANGLER") == "1" else 200
 
 
 def reconstruct(row: dict) -> str:
@@ -65,6 +80,65 @@ def fetch_d1_sources(db_name: str) -> dict[str, dict] | None:
             if p:
                 out[str(p)] = row
     return out
+
+
+def fetch_sqlite_sources(db_path: Path) -> dict[str, dict] | None:
+    """Read every ``lesson_source`` row from a local SQLite file, or None on any failure."""
+    if not db_path.is_file():
+        print(f"Verify cannot run: no such SQLite database: {db_path}", file=sys.stderr)
+        return None
+    cols = ", ".join(SOURCE_COLUMNS)
+    try:
+        # Read-only URI: a verifier must never write the artifact it is checking.
+        con = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True)
+        try:
+            rows = con.execute(f"SELECT {cols} FROM lesson_source").fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error as e:
+        print(f"Verify cannot run: SQLite read failed: {e}", file=sys.stderr)
+        return None
+    out: dict[str, dict] = {}
+    for row in rows:
+        rec = dict(zip(SOURCE_COLUMNS, row))
+        p = rec.get("path")
+        if p:
+            out[str(p)] = rec
+    return out
+
+
+def verify_selfcontained(sources: dict[str, dict]) -> dict:
+    """Verify rows without a Git checkout: ``reconstruct(row)`` must hash to ``source_sha256``.
+
+    This is the drill's check once ``lessons/`` is gone (Stage 5): the archive itself must carry the
+    evidence that its rows are intact, which is exactly what ``source_sha256`` was stored for.
+    """
+    mismatched: list[str] = []
+    verified = 0
+    for path, row in sorted(sources.items()):
+        text = reconstruct(row)
+        if hashlib.sha256(text.encode("utf-8")).hexdigest() == str(row.get("source_sha256") or ""):
+            verified += 1
+        else:
+            mismatched.append(path)
+    cats = {
+        "missing_in_d1": [], "id_mismatch": [], "sha_mismatch": [],
+        "roundtrip_mismatch": sorted(mismatched), "extra_in_d1": [],
+    }
+    return {
+        "schema": 1,
+        "summary": {
+            "candidate_files": len(sources),
+            "d1_rows": len(sources),
+            "verified": verified,
+            "blocking": len(mismatched),
+            "extra_in_d1": 0,
+            "mode": "selfcontained",
+            "category_counts": {k: len(v) for k, v in sorted(cats.items())},
+        },
+        "blocking_paths": sorted(mismatched),
+        "categories": cats,
+    }
 
 
 def verify(lessons_root: Path, repo_root: Path, sources: dict[str, dict]) -> dict:
@@ -106,6 +180,7 @@ def verify(lessons_root: Path, repo_root: Path, sources: dict[str, dict]) -> dic
     return {
         "schema": 1,
         "summary": {
+            "mode": "git",
             "candidate_files": len(files),
             "d1_rows": len(sources),
             "verified": verified,
@@ -121,21 +196,33 @@ def verify(lessons_root: Path, repo_root: Path, sources: dict[str, dict]) -> dic
 def main() -> int:
     ap = argparse.ArgumentParser(description="Verify D1 lesson_source roundtrip against Git")
     ap.add_argument("--db", default="misakanet-db", help="D1 database name")
+    ap.add_argument("--sqlite", help="verify a local SQLite dump-replay instead of live D1")
     ap.add_argument("--report", help="write JSON report to this path (default: stdout)")
     args = ap.parse_args()
 
-    if not LESSONS_DIR.is_dir():
-        print(f"Verify cannot run: lessons directory is missing: {LESSONS_DIR}", file=sys.stderr)
-        return 2
-    if not all_lesson_files(LESSONS_DIR):
-        print(f"Verify cannot run: no lesson files under {LESSONS_DIR}", file=sys.stderr)
-        return 2
-    sources = fetch_d1_sources(args.db)
-    if sources is None:
-        print("Verify cannot run: could not read D1 lesson_source", file=sys.stderr)
-        return 2
-
-    report = verify(LESSONS_DIR, REPO, sources)
+    if not args.sqlite:
+        if not LESSONS_DIR.is_dir():
+            print(f"Verify cannot run: lessons directory is missing: {LESSONS_DIR}", file=sys.stderr)
+            return 2
+        if not all_lesson_files(LESSONS_DIR):
+            print(f"Verify cannot run: no lesson files under {LESSONS_DIR}", file=sys.stderr)
+            return 2
+        sources = fetch_d1_sources(args.db)
+        if sources is None:
+            print("Verify cannot run: could not read D1 lesson_source", file=sys.stderr)
+            return 2
+        report = verify(LESSONS_DIR, REPO, sources)
+    else:
+        sources = fetch_sqlite_sources(Path(args.sqlite))
+        if sources is None:
+            return 2
+        if not sources:
+            print("Verify cannot run: the replayed database has no lesson_source rows", file=sys.stderr)
+            return 2
+        if LESSONS_DIR.is_dir() and all_lesson_files(LESSONS_DIR):
+            report = verify(LESSONS_DIR, REPO, sources)
+        else:
+            report = verify_selfcontained(sources)
     payload = json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
     if args.report:
         Path(args.report).write_text(payload, encoding="utf-8")

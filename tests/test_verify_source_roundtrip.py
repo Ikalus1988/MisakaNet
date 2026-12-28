@@ -151,3 +151,74 @@ def test_schema_and_backup_cover_lesson_source(tmp_path, monkeypatch):
     backup = (REPO / ".github" / "workflows" / "d1-backup.yml").read_text(encoding="utf-8")
     assert "lesson_source" in backup and 'TABLES="' in backup, (
         "d1-backup.yml must export lesson_source or the raw archive is never backed up")
+
+
+# --- the SQLite backend (the restore drill replays the R2 dump into a scratch database) -------
+
+def _sqlite_with(rows: list[dict], path: Path) -> Path:
+    import sqlite3
+    con = sqlite3.connect(path)
+    con.execute(
+        "CREATE TABLE lesson_source (path text primary key, id text, content_full text, "
+        "frontmatter_raw text, has_frontmatter integer, source_sha256 text)")
+    con.executemany(
+        "INSERT INTO lesson_source VALUES (:path, :id, :content_full, :frontmatter_raw, "
+        ":has_frontmatter, :source_sha256)", rows)
+    con.commit()
+    con.close()
+    return path
+
+
+def test_sqlite_backend_reads_rows_and_fails_closed(tmp_path, monkeypatch):
+    root, rows = _fixture(tmp_path, monkeypatch)
+    db = _sqlite_with(list(rows.values()), tmp_path / "replay.db")
+    sources = verify.fetch_sqlite_sources(db)
+    assert set(sources) == set(rows)
+    assert verify.verify(root, tmp_path, sources)["summary"]["verified"] == 2
+
+    assert verify.fetch_sqlite_sources(tmp_path / "nope.db") is None
+    hollow = tmp_path / "hollow.db"
+    hollow.write_text("", encoding="utf-8")  # not a database at all
+    assert verify.fetch_sqlite_sources(hollow) is None
+
+
+def test_sqlite_cli_mode_runs_the_git_comparison(tmp_path, monkeypatch):
+    root, rows = _fixture(tmp_path, monkeypatch)
+    plain = root / "core" / "plain.md"
+    rows[plain.relative_to(tmp_path).as_posix()] = _row(plain, tmp_path)
+    db = _sqlite_with(list(rows.values()), tmp_path / "replay.db")
+    monkeypatch.setattr(sys, "argv", ["verify_source_roundtrip.py", "--sqlite", str(db)])
+    assert verify.main() == 0
+    monkeypatch.setattr(sys, "argv", ["verify_source_roundtrip.py", "--sqlite",
+                                      str(tmp_path / "nope.db")])
+    assert verify.main() == 2
+
+
+def test_selfcontained_mode_verifies_the_archive_without_git(tmp_path, monkeypatch):
+    # Stage 5 deletes lessons/; the drill must keep working by checking each row against its
+    # stored source_sha256 — the evidence the archive carries about itself.
+    root, rows = _fixture(tmp_path, monkeypatch)
+    report = verify.verify_selfcontained(rows)
+    assert report["summary"]["mode"] == "selfcontained"
+    assert report["summary"]["blocking"] == 0 and report["summary"]["verified"] == len(rows)
+
+    # One tampered row (content_full no longer hashes to source_sha256) must be named, not averaged.
+    tampered = dict(rows)
+    key = next(iter(tampered))
+    broken = dict(tampered[key]); broken["content_full"] = broken["content_full"] + "tampered"
+    tampered[key] = broken
+    report = verify.verify_selfcontained(tampered)
+    assert report["summary"]["blocking"] == 1
+    assert report["blocking_paths"] == [key]
+
+    monkeypatch.setattr(verify, "LESSONS_DIR", tmp_path / "absent-lessons")  # git corpus is gone
+    db = _sqlite_with(list(tampered.values()), tmp_path / "replay.db")
+    monkeypatch.setattr(sys, "argv", ["verify_source_roundtrip.py", "--sqlite", str(db)])
+    assert verify.main() == 1
+
+
+def test_sqlite_mode_refuses_an_empty_archive(tmp_path, monkeypatch):
+    root, _rows = _fixture(tmp_path, monkeypatch)
+    empty = _sqlite_with([], tmp_path / "replay.db")
+    monkeypatch.setattr(sys, "argv", ["verify_source_roundtrip.py", "--sqlite", str(empty)])
+    assert verify.main() == 2

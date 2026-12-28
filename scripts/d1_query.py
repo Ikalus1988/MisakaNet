@@ -5,11 +5,18 @@ Uses the Cloudflare REST API when `CLOUDFLARE_API_TOKEN` is set (CI / local toke
 to the local `mcporter` OAuth bridge. Every failure path returns ``None`` (never an empty list or
 an empty dict): callers rely on "no answer" being distinguishable from "the table is empty", which
 is the fail-closed contract the Stage 0 prune guard depends on.
+
+A third, **opt-in** backend runs the query through an interactive `wrangler` OAuth session
+(`MISAKANET_D1_WRANGLER=1`, no token needed): a maintainer machine with `wrangler login` but no
+`CLOUDFLARE_API_TOKEN` could otherwise not run the production verifiers at all (2026-12-28). It is
+gated on the env var rather than tried by default so CI keeps the token path and the mcporter
+fallback (and the failure-path tests around it) stay exactly what they were.
 """
 from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import urllib.request
@@ -62,10 +69,60 @@ def _resolve_db_id(account: str, token: str, db_name: str, timeout: int) -> str 
         return None
 
 
+def _wrangler_query(db_name: str, sql: str, timeout: int) -> list[dict] | None:
+    """Run the query through the local wrangler OAuth session, or ``None`` on any failure."""
+    npx = shutil.which("npx") or shutil.which("npx.cmd")
+    if not npx:
+        print("D1 query (wrangler): npx not found on PATH", file=sys.stderr)
+        return None
+    try:
+        # `--command`, not `--file`: `--file` only prints a "Total queries executed" summary (no
+        # rows), so a read has to go through the command path — and that path is bounded by
+        # Windows' ~8 KB arg limit for `npx.cmd`, which is why callers that build long IN (...) lists
+        # shrink their chunk under this backend (see verify_source_roundtrip.CHUNK_SIZE).
+        r = subprocess.run(
+            [npx, "wrangler", "d1", "execute", db_name, "--remote", "--json",
+             "--command", sql],
+            cwd=str(REPO / "workers"), capture_output=True, text=True,
+            encoding="utf-8", errors="replace", timeout=max(timeout, 120),
+        )
+    except Exception as e:
+        print(f"D1 query (wrangler) failed: {e}", file=sys.stderr)
+        return None
+    if r.returncode != 0:
+        print(f"D1 query (wrangler) exited {r.returncode}: {(r.stderr or '')[:200]}", file=sys.stderr)
+        return None
+    stdout = r.stdout or ""
+    # wrangler prints progress lines before the JSON block on some commands; drop everything before
+    # the first line that starts the JSON value.
+    lines = stdout.splitlines()
+    for i, line in enumerate(lines):
+        if line.lstrip().startswith(("[", "{")):
+            stdout = "\n".join(lines[i:])
+            break
+    try:
+        parsed = json.loads(stdout.strip())
+    except Exception as e:
+        print(f"D1 query (wrangler): unparseable output: {e}", file=sys.stderr)
+        return None
+    # `wrangler d1 execute --json` prints a list of result sets: [{"results": [...], "success": true}].
+    if not isinstance(parsed, list) or not parsed:
+        print("D1 query (wrangler): unexpected response shape", file=sys.stderr)
+        return None
+    first = parsed[0]
+    if not isinstance(first, dict) or first.get("success") is False or "results" not in first:
+        print("D1 query (wrangler): query did not succeed", file=sys.stderr)
+        return None
+    rows = first.get("results")
+    return rows if isinstance(rows, list) else None
+
+
 def d1_query(db_name: str, sql: str, *, timeout: int = 60) -> list[dict] | None:
     """Run a read-only SQL query against D1; returns the result rows or ``None`` on any failure."""
     account = os.environ.get("CLOUDFLARE_ACCOUNT_ID") or CF_ACCOUNT
     token = os.environ.get("CLOUDFLARE_API_TOKEN") or ""
+    if not token and os.environ.get("MISAKANET_D1_WRANGLER") == "1":
+        return _wrangler_query(db_name, sql, timeout)
     try:
         db_id = _resolve_db_id(account, token, db_name, timeout)
         if not db_id:

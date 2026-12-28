@@ -273,6 +273,21 @@ SAFE_WRITES: dict[str, tuple[tuple[str, str], ...]] = {
             'an integer exit code',
         ),
     ),
+    "d1-restore-drill.yml": (
+        (
+            '$SNAPSHOT',
+            'a snapshot date validated against ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ in the same step '
+            '(manual input or the newest `d1/<date>/` key from the bucket listing)',
+        ),
+        (
+            '$NAME',
+            '`misakanet-drill-` plus the last 8 characters of GITHUB_RUN_ID: digits and a dash',
+        ),
+        (
+            '$UUID',
+            "the `uuid` field of Cloudflare's database-create response, extracted by `python3 -c`",
+        ),
+    ),
     "decision-queue-digest.yml": (
         (
             'yes',
