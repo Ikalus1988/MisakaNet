@@ -43,7 +43,7 @@
   ],
   "corpus": {
     "lesson_count": 1429,
-    "fingerprint": "sha256:9289fb54427a34c2802166939fabf78f03ed5ffe68e34ea8d43bf0edb9ee52d7"
+    "fingerprint": "sha256:0c09e90bb25423d7543d25beb5401d5524082854578cef135695a98656d0848e"
   },
   "queries": [
     {
@@ -930,39 +930,39 @@
         },
         {
           "path": "lessons/contrib/multi-forum-scraping-architecture.md",
-          "score": 0.729074
+          "score": 0.733858
         },
         {
           "path": "lessons/contrib/browser-harness-cdp-browser-automation.md",
-          "score": 0.678055
-        },
-        {
-          "path": "lessons/contrib/headless-chrome-cdp-port-answers-but-the-page-target-is.md",
-          "score": 0.657114
+          "score": 0.679608
         },
         {
           "path": "lessons/contrib/agent-web-access-toolchain-selection.md",
-          "score": 0.64359
+          "score": 0.656438
+        },
+        {
+          "path": "lessons/contrib/headless-chrome-cdp-port-answers-but-the-page-target-is.md",
+          "score": 0.651399
         },
         {
           "path": "lessons/en/user-agent-identify-bots.md",
-          "score": 0.602023
+          "score": 0.627692
         },
         {
           "path": "lessons/contrib/chrome-relay-browser-automation.md",
-          "score": 0.599195
+          "score": 0.598321
         },
         {
           "path": "lessons/contrib/feishu-bitable-attachment-parent-type-file-token.md",
-          "score": 0.552863
+          "score": 0.562075
+        },
+        {
+          "path": "lessons/contrib/gfw-tls-sni-block-pattern.md",
+          "score": 0.560631
         },
         {
           "path": "lessons/contrib/key-injection-that-arrives-but-never-routes.md",
-          "score": 0.550405
-        },
-        {
-          "path": "lessons/contrib/a-gui-automation-driver-had-to-click-buttons-in-a-legacy.md",
-          "score": 0.549414
+          "score": 0.556917
         }
       ]
     },

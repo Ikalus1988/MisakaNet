@@ -1,6 +1,6 @@
 ---
 title: "Kawasaki FS03N + D70 控制器开机卡死在 boot screen 无法进入系统。 Root Cause D70 控制器 CPU 板（1KA）内"
-domain: "mcp"
+domain: "automation"
 tags:
   - "kawasaki"
   - "fs03n"

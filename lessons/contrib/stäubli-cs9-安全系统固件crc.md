@@ -1,6 +1,6 @@
 ---
 title: "Stäubli CS9 安全系统固件/CRC 校验不匹配，控制器无法正常通过安全校验。案例背景：Controller CS9, VAL3 s8.18.2-Cs9"
-domain: "mcp"
+domain: "automation"
 tags:
   - "st"
   - "ubli"

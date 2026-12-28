@@ -1,6 +1,6 @@
 ---
 title: "Machine has been running fine. Had a really quick power blip and when it reboote"
-domain: "mcp"
+domain: "automation"
 tags:
   - "machine"
   - "been"

@@ -1,6 +1,6 @@
 ---
 title: "KUKA KRC1 (year 2000) with KSS V4.1.7 SP08 / Windows 95, KR150/2 TJ. MFC outputs"
-domain: "windows"
+domain: "automation"
 tags:
   - "kuka"
   - "krc1"

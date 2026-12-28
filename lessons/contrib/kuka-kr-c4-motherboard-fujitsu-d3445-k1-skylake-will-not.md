@@ -1,6 +1,6 @@
 ---
 title: "KUKA KR C4 motherboard Fujitsu-D3445-K1 (Skylake) will not boot from the interna"
-domain: "windows"
+domain: "automation"
 tags:
   - "kuka"
   - "kr"

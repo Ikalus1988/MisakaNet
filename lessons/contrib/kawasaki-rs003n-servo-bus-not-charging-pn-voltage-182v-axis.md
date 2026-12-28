@@ -1,6 +1,6 @@
 ---
 title: "Kawasaki RS003N — Servo Bus Not Charging, PN Voltage 18.2V, Axis Won't Jog. Cont"
-domain: "mcp"
+domain: "automation"
 tags:
   - "kawasaki"
   - "rs003n"

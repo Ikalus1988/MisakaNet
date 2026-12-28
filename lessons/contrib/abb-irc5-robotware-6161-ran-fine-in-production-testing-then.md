@@ -1,6 +1,6 @@
 ---
 title: "ABB IRC5, RobotWare 6.16.1, ran fine in production testing then was powered down"
-domain: "mcp"
+domain: "automation"
 tags:
   - "abb"
   - "irc5"

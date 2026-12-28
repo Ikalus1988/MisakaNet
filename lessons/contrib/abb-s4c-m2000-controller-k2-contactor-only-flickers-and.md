@@ -1,6 +1,6 @@
 ---
 title: "ABB S4C+ (M2000) controller: K2 contactor only flickers and never pulls in; \"Con"
-domain: "mcp"
+domain: "automation"
 tags:
   - "abb"
   - "s4c"

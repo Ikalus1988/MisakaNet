@@ -1,6 +1,6 @@
 ---
 title: "KUKA KR 20 R1810-2, KRC4, simulated in iiQWorks.Sim. Wall-mounted robot scrapes"
-domain: "mcp"
+domain: "automation"
 tags:
   - "kuka"
   - "kr"

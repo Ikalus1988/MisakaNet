@@ -1,6 +1,6 @@
 ---
 title: "I have a couple of robots with a S4c+ M2000 and one had a problem with the disk"
-domain: "windows"
+domain: "automation"
 tags:
   - "couple"
   - "of"

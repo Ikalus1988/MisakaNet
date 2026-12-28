@@ -1,6 +1,6 @@
 ---
 title: "ABB IRB 140 / IRC5（黑塑驱动 3HAC025338）报 controller 与 cfg data 不匹配，每两小时就需更新转数计数器（rev"
-domain: "mcp"
+domain: "automation"
 tags:
   - "abb"
   - "irb"

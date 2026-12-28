@@ -1,6 +1,6 @@
 ---
 title: "ABB S4C Plus + IRB 2400：上电后屏幕停留在 \"Startup in progress\" 并持续计数，电源 LED 绿色，CR2032 电池"
-domain: "mcp"
+domain: "automation"
 tags:
   - "abb"
   - "s4c"

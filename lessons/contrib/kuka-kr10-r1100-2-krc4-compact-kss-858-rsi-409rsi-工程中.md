@@ -1,6 +1,6 @@
 ---
 title: "KUKA KR10 R1100-2 + KRC4 Compact, KSS 8.5.8, RSI 4.0.9：RSI 工程中 Object Stop 偶发返回"
-domain: "mcp"
+domain: "automation"
 tags:
   - "kuka"
   - "kr10"

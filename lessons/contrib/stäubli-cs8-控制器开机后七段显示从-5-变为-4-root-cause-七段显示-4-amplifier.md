@@ -1,6 +1,6 @@
 ---
 title: "Stäubli CS8 控制器开机后七段显示从 5 变为 4。 Root Cause 七段显示 4 = Amplifier fault：J112 接插件 3-4"
-domain: "mcp"
+domain: "automation"
 tags:
   - "st"
   - "ubli"

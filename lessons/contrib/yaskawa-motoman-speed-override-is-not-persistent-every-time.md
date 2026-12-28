@@ -1,6 +1,6 @@
 ---
 title: "Yaskawa Motoman speed override is not persistent: every time the key switch is t"
-domain: "mcp"
+domain: "automation"
 tags:
   - "yaskawa"
   - "motoman"

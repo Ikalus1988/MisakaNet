@@ -1,6 +1,6 @@
 ---
 title: "ABB IRC5 FlexPendant DSQC 679 (3HAC028357-001). After a drop the display ribbon"
-domain: "mcp"
+domain: "automation"
 tags:
   - "abb"
   - "irc5"

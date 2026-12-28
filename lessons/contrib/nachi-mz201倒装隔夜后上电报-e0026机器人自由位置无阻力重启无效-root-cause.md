@@ -1,6 +1,6 @@
 ---
 title: "Nachi MZ201（倒装）：隔夜后上电报 E0026，机器人自由位置无阻力，重启无效。 Root Cause 当前运行程序触发 E0026（程序/位置相关错"
-domain: "mcp"
+domain: "automation"
 tags:
   - "nachi"
   - "mz201"
