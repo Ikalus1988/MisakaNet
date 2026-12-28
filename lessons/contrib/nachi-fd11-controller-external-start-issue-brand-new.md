@@ -1,6 +1,6 @@
 ---
 title: "Nachi FD11 Controller External Start Issue: brand-new install, robot communicate"
-domain: "mcp"
+domain: "automation"
 tags:
   - "nachi"
   - "fd11"

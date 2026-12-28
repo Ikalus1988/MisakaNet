@@ -1,6 +1,6 @@
 ---
 title: "KUKA KR150（KRC2）经 WAGO 750-306 耦合器集成 VFD 主轴（模块 750-306/504/402/550/600）：模拟输出正常，但"
-domain: "mcp"
+domain: "automation"
 tags:
   - "kuka"
   - "kr150"

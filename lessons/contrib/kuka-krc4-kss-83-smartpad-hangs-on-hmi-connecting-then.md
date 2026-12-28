@@ -1,6 +1,6 @@
 ---
 title: "KUKA KRC4, KSS 8.3: SmartPAD hangs on \"HMI connecting...\" then reports an RDP co"
-domain: "mcp"
+domain: "automation"
 tags:
   - "kuka"
   - "krc4"

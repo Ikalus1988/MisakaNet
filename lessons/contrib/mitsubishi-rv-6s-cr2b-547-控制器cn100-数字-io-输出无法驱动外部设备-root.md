@@ -1,6 +1,6 @@
 ---
 title: "Mitsubishi RV-6S + CR2B-547 控制器：CN100 数字 IO 输出无法驱动外部设备。 Root Cause Mitsubishi 机器"
-domain: "mcp"
+domain: "automation"
 tags:
   - "mitsubishi"
   - "rv"

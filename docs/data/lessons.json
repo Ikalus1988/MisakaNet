@@ -3203,7 +3203,7 @@
   {
     "id": "abb-irb-140-irc5黑塑驱动-3hac025338报-controller-与-cfg-data",
     "title": "ABB IRB 140 / IRC5（黑塑驱动 3HAC025338）报 controller 与 cfg data 不匹配，每两小时就需更新转数计数器（rev",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "abb",
       "irb",
@@ -3233,7 +3233,7 @@
   {
     "id": "abb-irb-1400-m94a-s4-控制器想从-robotware-20-升级到-rw-21-advanced",
     "title": "ABB IRB 1400 M94A + S4 控制器：想从 RobotWare 2.0 升级到 RW 2.1 & Advanced Functions，需要 E",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "abb",
       "irb",
@@ -3263,7 +3263,7 @@
   {
     "id": "abb-irb-6400-m94每次按-dead-man-开关axis-2-或-axis-3-驱动器输入电容fme",
     "title": "ABB IRB 6400 + M94：每次按 dead-man 开关，Axis 2 或 Axis 3 驱动器输入电容（FME 261KE）烧毁。 Root Ca",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "abb",
       "irb",
@@ -3353,7 +3353,7 @@
   {
     "id": "abb-irc5-flexpendant-dsqc-679-3hac028357-001-after-a-drop",
     "title": "ABB IRC5 FlexPendant DSQC 679 (3HAC028357-001). After a drop the display ribbon",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "abb",
       "irc5",
@@ -3383,7 +3383,7 @@
   {
     "id": "abb-irc5-robotware-6161-ran-fine-in-production-testing-then",
     "title": "ABB IRC5, RobotWare 6.16.1, ran fine in production testing then was powered down",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "abb",
       "irc5",
@@ -3413,7 +3413,7 @@
   {
     "id": "abb-irc5-报错误-34406已检查-24v",
     "title": "ABB IRC5 报错误 34406。已检查 24V 电压正常、通信电缆正常；驱动为金属罩型（金属壳放大器），内部有红灯亮。 Root Cause 金属罩放大器",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "abb",
       "irc5"
@@ -3442,7 +3442,7 @@
   {
     "id": "abb-s4c-6650-robots-raising-error-38665-motorcables-for",
     "title": "ABB S4C+ 6650 robots raising Error 38665 \"Motor/Cables for joint 4 have a short",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "abb",
       "s4c",
@@ -3472,7 +3472,7 @@
   {
     "id": "abb-s4c-m2000-controller-k2-contactor-only-flickers-and",
     "title": "ABB S4C+ (M2000) controller: K2 contactor only flickers and never pulls in; \"Con",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "abb",
       "s4c",
@@ -3502,7 +3502,7 @@
   {
     "id": "abb-s4c-plus-irb-2400上电后屏幕停留在-startup-in-progress-并持续计数电源",
     "title": "ABB S4C Plus + IRB 2400：上电后屏幕停留在 \"Startup in progress\" 并持续计数，电源 LED 绿色，CR2032 电池",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "abb",
       "s4c",
@@ -16378,7 +16378,7 @@
   {
     "id": "fault-code-10125-randomly-stopping-program-execution-on-abb",
     "title": "Fault code 10125 randomly stopping program execution on ABB IRC5 / IRB1600 (Mult",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "fault",
       "code",
@@ -20865,7 +20865,7 @@
   {
     "id": "i-have-a-couple-of-robots-with-a-s4c-m2000-and-one-had-a",
     "title": "I have a couple of robots with a S4c+ M2000 and one had a problem with the disk",
-    "domain": "windows",
+    "domain": "automation",
     "tags": [
       "couple",
       "of",
@@ -21617,7 +21617,7 @@
   {
     "id": "kawasaki-c70-控制器-fs02-机械臂无文档复活过程主板-50999-1991",
     "title": "Kawasaki C70 控制器 + FS02 机械臂（无文档）复活过程：主板 50999-1991 变体可替代，通过 Kawasaki 确认可行。 Root",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "kawasaki",
       "c70",
@@ -21647,7 +21647,7 @@
   {
     "id": "kawasaki-fs03n-d70-控制器开机卡死在-boot-screen-无法进入系统-root-cause",
     "title": "Kawasaki FS03N + D70 控制器开机卡死在 boot screen 无法进入系统。 Root Cause D70 控制器 CPU 板（1KA）内",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "kawasaki",
       "fs03n",
@@ -21677,7 +21677,7 @@
   {
     "id": "kawasaki-rs003n-servo-bus-not-charging-pn-voltage-182v-axis",
     "title": "Kawasaki RS003N — Servo Bus Not Charging, PN Voltage 18.2V, Axis Won't Jog. Cont",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "kawasaki",
       "rs003n",
@@ -21985,7 +21985,7 @@
   {
     "id": "kuka-kr-20-r1810-2-krc4-simulated-in-iiqworkssim-wall",
     "title": "KUKA KR 20 R1810-2, KRC4, simulated in iiQWorks.Sim. Wall-mounted robot scrapes",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "kuka",
       "kr",
@@ -22015,7 +22015,7 @@
   {
     "id": "kuka-kr-20-r1810-2-krc4-壁挂机器人刮圆柱容器内壁连续-360-圆弧先顺后逆时",
     "title": "KUKA KR 20 R1810-2 + KRC4 壁挂机器人刮圆柱容器内壁，连续 360° 圆弧（先顺后逆）时 iiQWorks.Sim 报 KSS01211",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "kuka",
       "kr",
@@ -22045,7 +22045,7 @@
   {
     "id": "kuka-kr-c4-motherboard-fujitsu-d3445-k1-skylake-will-not",
     "title": "KUKA KR C4 motherboard Fujitsu-D3445-K1 (Skylake) will not boot from the interna",
-    "domain": "windows",
+    "domain": "automation",
     "tags": [
       "kuka",
       "kr",
@@ -22075,7 +22075,7 @@
   {
     "id": "kuka-kr10-r1100-2-krc4-compact-kss-858-rsi-409rsi-工程中",
     "title": "KUKA KR10 R1100-2 + KRC4 Compact, KSS 8.5.8, RSI 4.0.9：RSI 工程中 Object Stop 偶发返回",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "kuka",
       "kr10",
@@ -22135,7 +22135,7 @@
   {
     "id": "kuka-kr150krc2经-wago-750-306-耦合器集成-vfd-主轴模块-750",
     "title": "KUKA KR150（KRC2）经 WAGO 750-306 耦合器集成 VFD 主轴（模块 750-306/504/402/550/600）：模拟输出正常，但",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "kuka",
       "kr150",
@@ -22195,7 +22195,7 @@
   {
     "id": "kuka-krc1-year-2000-with-kss-v417-sp08-windows-95-kr1502-tj",
     "title": "KUKA KRC1 (year 2000) with KSS V4.1.7 SP08 / Windows 95, KR150/2 TJ. MFC outputs",
-    "domain": "windows",
+    "domain": "automation",
     "tags": [
       "kuka",
       "krc1",
@@ -22225,7 +22225,7 @@
   {
     "id": "kuka-krc4-kss-83-smartpad-hangs-on-hmi-connecting-then",
     "title": "KUKA KRC4, KSS 8.3: SmartPAD hangs on \"HMI connecting...\" then reports an RDP co",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "kuka",
       "krc4",
@@ -22255,7 +22255,7 @@
   {
     "id": "kuka-krc5-kss-8710-ethernetip-cipsafe-krc-is-eip-slave-plc",
     "title": "KUKA KRC5, KSS 8.7.10, Ethernet/IP + CIPSafe (KRC is EIP slave, PLC owns the cor",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "kuka",
       "krc5",
@@ -22285,7 +22285,7 @@
   {
     "id": "kuka-平衡缸保养要求-iso-vg-46-无锌油类似-aram-vital-gf-46-shell-tellus",
     "title": "KUKA 平衡缸保养要求 ISO VG 46 无锌油（类似 ARAM VITAL GF 46 / Shell Tellus S3 V 46），问为什么必须无锌。",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "kuka",
       "iso",
@@ -23821,7 +23821,7 @@
   {
     "id": "machine-has-been-running-fine-had-a-really-quick-power-blip",
     "title": "Machine has been running fine. Had a really quick power blip and when it reboote",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "machine",
       "been",
@@ -25029,7 +25029,7 @@
   {
     "id": "mitsubishi-rv-6s-cr2b-547-控制器cn100-数字-io-输出无法驱动外部设备-root",
     "title": "Mitsubishi RV-6S + CR2B-547 控制器：CN100 数字 IO 输出无法驱动外部设备。 Root Cause Mitsubishi 机器",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "mitsubishi",
       "rv",
@@ -25352,7 +25352,7 @@
   {
     "id": "nachi-aw-sc35f-控制器每次按-servo-on-就报-e0131-the-collision",
     "title": "Nachi AW + SC35F 控制器：每次按 Servo On 就报 \"E0131 The collision sensor was actuated\"，伺",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "nachi",
       "aw",
@@ -25382,7 +25382,7 @@
   {
     "id": "nachi-fd11-controller-external-start-issue-brand-new",
     "title": "Nachi FD11 Controller External Start Issue: brand-new install, robot communicate",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "nachi",
       "fd11",
@@ -25412,7 +25412,7 @@
   {
     "id": "nachi-mz201倒装隔夜后上电报-e0026机器人自由位置无阻力重启无效-root-cause",
     "title": "Nachi MZ201（倒装）：隔夜后上电报 E0026，机器人自由位置无阻力，重启无效。 Root Cause 当前运行程序触发 E0026（程序/位置相关错",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "nachi",
       "mz201",
@@ -27376,7 +27376,7 @@
   {
     "id": "otc-daihen-ax-v6l-ax-c-控制器关节4编码器报错-root-cause",
     "title": "OTC Daihen AX-V6L + AX-C 控制器：关节4编码器报错。 Root Cause 编码器电池电量低（encoder batteries wer",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "otc",
       "daihen",
@@ -35915,7 +35915,7 @@
   {
     "id": "stäubli-cs8-控制器开机后七段显示从-5-变为-4-root-cause-七段显示-4-amplifier",
     "title": "Stäubli CS8 控制器开机后七段显示从 5 变为 4。 Root Cause 七段显示 4 = Amplifier fault：J112 接插件 3-4",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "st",
       "ubli",
@@ -35945,7 +35945,7 @@
   {
     "id": "stäubli-cs8c-controller-does-not-come-up-7-segment-display",
     "title": "Stäubli CS8C controller does not come up: 7-segment display shows \"E\" and the co",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "st",
       "ubli",
@@ -35975,7 +35975,7 @@
   {
     "id": "stäubli-cs8c-控制器七段数码管显示-u无法正常运行-root-cause",
     "title": "Stäubli CS8C 控制器七段数码管显示 U，无法正常运行。 Root Cause 双通道急停回路接线不正确（仅通道1触发）或示教器急停未复位。 Fix",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "st",
       "ubli",
@@ -36005,7 +36005,7 @@
   {
     "id": "stäubli-cs8c-控制器无法启动七段显示-e需重装主软件-root-cause",
     "title": "Stäubli CS8C 控制器无法启动，七段显示 E，需重装主软件。 Root Cause 控制器主软件损坏，需从底层恢复（CS8C 运行 VxWorks）。",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "st",
       "ubli",
@@ -36035,7 +36035,7 @@
   {
     "id": "stäubli-cs9-安全系统固件crc-7131",
     "title": "Stäubli CS9 安全系统固件/CRC 校验不匹配，控制器无法正常通过安全校验。Controller CS9, VAL3 s8.18.2-Cs9_BS。",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "st",
       "ubli",
@@ -36065,7 +36065,7 @@
   {
     "id": "stäubli-cs9-安全系统固件crc",
     "title": "Stäubli CS9 安全系统固件/CRC 校验不匹配，控制器无法正常通过安全校验。案例背景：Controller CS9, VAL3 s8.18.2-Cs9",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "st",
       "ubli",
@@ -41711,7 +41711,7 @@
   {
     "id": "yaskawa-motoman-speed-override-is-not-persistent-every-time",
     "title": "Yaskawa Motoman speed override is not persistent: every time the key switch is t",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "yaskawa",
       "motoman",
@@ -41741,7 +41741,7 @@
   {
     "id": "yaskawa-xrc-up130需要-cmosbin-文件cmos-参数备份yaskawa-无法提供文件报价",
     "title": "Yaskawa XRC + UP130：需要 cmos.bin 文件（CMOS 参数备份），Yaskawa 无法提供文件，报价 $4962 换机型。 Root",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "yaskawa",
       "xrc",
@@ -41771,7 +41771,7 @@
   {
     "id": "yaskawa-机器人零点标定从零开始缺少对齐标记且各轴标定不匹配-root-cause",
     "title": "Yaskawa 机器人零点标定从零开始：缺少对齐标记，且各轴标定不匹配。 Root Cause 无原始对齐标记时需重新建立基准；关键在于底座调平精度（数字水平仪",
-    "domain": "mcp",
+    "domain": "automation",
     "tags": [
       "yaskawa"
     ],

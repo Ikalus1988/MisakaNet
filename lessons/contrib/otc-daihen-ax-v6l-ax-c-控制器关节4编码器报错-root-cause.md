@@ -1,6 +1,6 @@
 ---
 title: "OTC Daihen AX-V6L + AX-C 控制器：关节4编码器报错。 Root Cause 编码器电池电量低（encoder batteries wer"
-domain: "mcp"
+domain: "automation"
 tags:
   - "otc"
   - "daihen"

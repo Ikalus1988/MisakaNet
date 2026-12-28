@@ -1,6 +1,6 @@
 ---
 title: "KUKA KRC5, KSS 8.7.10, Ethernet/IP + CIPSafe (KRC is EIP slave, PLC owns the cor"
-domain: "mcp"
+domain: "automation"
 tags:
   - "kuka"
   - "krc5"

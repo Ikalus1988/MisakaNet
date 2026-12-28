@@ -1,6 +1,6 @@
 ---
 title: "Fault code 10125 randomly stopping program execution on ABB IRC5 / IRB1600 (Mult"
-domain: "mcp"
+domain: "automation"
 tags:
   - "fault"
   - "code"

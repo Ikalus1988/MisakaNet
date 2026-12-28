@@ -1,6 +1,6 @@
 ---
 title: "Yaskawa 机器人零点标定从零开始：缺少对齐标记，且各轴标定不匹配。 Root Cause 无原始对齐标记时需重新建立基准；关键在于底座调平精度（数字水平仪"
-domain: "mcp"
+domain: "automation"
 tags:
   - "yaskawa"
 status: "published"

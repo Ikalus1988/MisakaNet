@@ -1,6 +1,6 @@
 ---
 title: "Stäubli CS8C 控制器七段数码管显示 U，无法正常运行。 Root Cause 双通道急停回路接线不正确（仅通道1触发）或示教器急停未复位。 Fix"
-domain: "mcp"
+domain: "automation"
 tags:
   - "st"
   - "ubli"

@@ -1,6 +1,6 @@
 ---
 title: "Nachi AW + SC35F 控制器：每次按 Servo On 就报 \"E0131 The collision sensor was actuated\"，伺"
-domain: "mcp"
+domain: "automation"
 tags:
   - "nachi"
   - "aw"

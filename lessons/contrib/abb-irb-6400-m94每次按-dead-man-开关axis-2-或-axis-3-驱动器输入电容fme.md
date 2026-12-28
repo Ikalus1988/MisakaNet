@@ -1,6 +1,6 @@
 ---
 title: "ABB IRB 6400 + M94：每次按 dead-man 开关，Axis 2 或 Axis 3 驱动器输入电容（FME 261KE）烧毁。 Root Ca"
-domain: "mcp"
+domain: "automation"
 tags:
   - "abb"
   - "irb"

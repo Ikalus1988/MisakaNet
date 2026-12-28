@@ -1,6 +1,6 @@
 ---
 title: "ABB IRB 1400 M94A + S4 控制器：想从 RobotWare 2.0 升级到 RW 2.1 & Advanced Functions，需要 E"
-domain: "mcp"
+domain: "automation"
 tags:
   - "abb"
   - "irb"

@@ -1,6 +1,6 @@
 ---
 title: "Yaskawa XRC + UP130：需要 cmos.bin 文件（CMOS 参数备份），Yaskawa 无法提供文件，报价 $4962 换机型。 Root"
-domain: "mcp"
+domain: "automation"
 tags:
   - "yaskawa"
   - "xrc"

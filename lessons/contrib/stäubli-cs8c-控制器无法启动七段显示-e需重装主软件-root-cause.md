@@ -1,6 +1,6 @@
 ---
 title: "Stäubli CS8C 控制器无法启动，七段显示 E，需重装主软件。 Root Cause 控制器主软件损坏，需从底层恢复（CS8C 运行 VxWorks）。"
-domain: "mcp"
+domain: "automation"
 tags:
   - "st"
   - "ubli"

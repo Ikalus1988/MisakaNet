@@ -1,6 +1,6 @@
 ---
 title: "Stäubli CS8C controller does not come up: 7-segment display shows \"E\" and the co"
-domain: "mcp"
+domain: "automation"
 tags:
   - "st"
   - "ubli"

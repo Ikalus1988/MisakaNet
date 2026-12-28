@@ -1,6 +1,6 @@
 ---
 title: "ABB S4C+ 6650 robots raising Error 38665 \"Motor/Cables for joint 4 have a short"
-domain: "mcp"
+domain: "automation"
 tags:
   - "abb"
   - "s4c"

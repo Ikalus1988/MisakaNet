@@ -1,6 +1,6 @@
 ---
 title: "KUKA 平衡缸保养要求 ISO VG 46 无锌油（类似 ARAM VITAL GF 46 / Shell Tellus S3 V 46），问为什么必须无锌。"
-domain: "mcp"
+domain: "automation"
 tags:
   - "kuka"
   - "iso"
