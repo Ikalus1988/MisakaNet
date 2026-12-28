@@ -66,7 +66,7 @@ def code_only(script: str) -> str:
     return "\n".join(re.sub(r"//.*$", "", line) for line in script.splitlines())
 
 
-def replay(tmp_path: Path, *, check_runs, workflow_runs, pulls=None, existing_issues=None) -> dict:
+def replay(tmp_path: Path, *, check_runs, workflow_runs, pulls=None, existing_issues=None, mergeable=True) -> dict:
     spec = {
         "pulls": pulls if pulls is not None else [
             {"number": 6870, "title": "Fix #6868: held PR", "head": {"sha": HEAD_6870}},
@@ -75,6 +75,7 @@ def replay(tmp_path: Path, *, check_runs, workflow_runs, pulls=None, existing_is
         "checkRuns": check_runs,
         "workflowRuns": workflow_runs,
         "commitDate": OLD_COMMIT,
+        "mergeable": mergeable,
     }
     script_file = tmp_path / "script.js"
     script_file.write_text(load_script(), encoding="utf-8")
@@ -175,6 +176,17 @@ def test_a_present_dco_check_run_is_not_reported(tmp_path: Path) -> None:
     )
     assert result["missingCount"] == 0, result
     assert result["createdIssueCount"] == 0, result
+
+
+@requires_node
+@pytest.mark.parametrize("mergeable, marked", [(False, True), (True, False), (None, False)])
+def test_a_conflicted_pull_request_is_reported_with_its_cause(tmp_path: Path, mergeable, marked) -> None:
+    """A conflicted head gets no `pull_request` run: still listed, and marked with the remedy."""
+    result = replay(tmp_path, check_runs=[], workflow_runs=[], mergeable=mergeable)
+    assert result["missingCount"] == 1, result
+    body = result["createdIssueBodies"][0]
+    entry = next(line for line in body.splitlines() if line.startswith("- **#6870**"))
+    assert ("**merge conflict**" in entry) is marked, entry
 
 
 # ── code shape: the fix is real, not merely commented ────────────────────────────────────────────

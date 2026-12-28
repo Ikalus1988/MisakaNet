@@ -57,7 +57,12 @@ const github = {
     return [];
   },
   rest: {
-    pulls: { list: pullsList },
+    pulls: {
+      list: pullsList,
+      get: async (args) => ({
+        data: { mergeable: spec.mergeable === undefined ? true : spec.mergeable, number: args.pull_number },
+      }),
+    },
     issues: {
       listForRepo: issuesList,
       create: async (args) => { writes.createdIssues.push(args); return { data: { number: 999 } }; },

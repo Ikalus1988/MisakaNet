@@ -187,12 +187,19 @@ jobs:
                 held.push({ number: pr.number, title: pr.title, sha, ageMin });
                 continue;
               }
-              missing.push({ number: pr.number, title: pr.title, sha, ageMin });
+              // GitHub starts no `pull_request` run while a pull request conflicts with its base, so
+              // the DCO job cannot report until the conflict is resolved (issue #6996, #7085). It is
+              // still missing, and still listed; the entry just names the remedy. Only `pulls.get`
+              // carries `mergeable`, and `null` (not computed yet) is not read as a conflict.
+              const { data: detail } = await github.rest.pulls.get({ ...context.repo, pull_number: pr.number });
+              const conflicted = detail.mergeable === false;
+              missing.push({ number: pr.number, title: pr.title, sha, ageMin, conflicted });
             }
 
             const lines = missing.length
               ? missing.map((m) => `- **#${m.number}** — no \`${CONTEXT}\` check run on \`${m.sha.slice(0, 7)}\``
-                + ` for ${m.ageMin.toFixed(0)} min — ${m.title}`)
+                + ` for ${m.ageMin.toFixed(0)} min — ${m.title}`
+                + (m.conflicted ? ' — **merge conflict**: resolve it and push' : ''))
               : '_Every open pull request carries the required DCO context._';
 
             // The list lives in the step summary first: it belongs with the measurement.
@@ -229,6 +236,9 @@ jobs:
               'The context is the job name of the `DCO / Signed-off-by` job in `pr-checks.yml` (a',
               '`pull_request` run), so GitHub writes it; a pull request without one either never got',
               'a `pull_request` run or the workflow itself failed to start.',
+              '',
+              'An entry marked **merge conflict** cannot get a run: GitHub starts no `pull_request`',
+              'workflow until the conflict with the base branch is resolved. Resolve it and push.',
               '',
               'Before acting: was that head commit pushed with `GITHUB_TOKEN` rather than a PAT? GitHub',
               'creates no **workflow run** for such a push, so the head looks empty and the entry above',
