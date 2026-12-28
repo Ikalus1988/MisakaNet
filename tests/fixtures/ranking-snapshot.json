@@ -700,39 +700,39 @@
         },
         {
           "path": "lessons/contrib/websocket-onerror-logs-nothing-useful-handlers-that-print-er.md",
-          "score": 0.735799
+          "score": 0.693164
         },
         {
           "path": "lessons/core/node-sqlite-shim-undeclared-named-parameters.md",
-          "score": 0.672518
+          "score": 0.536744
         },
         {
           "path": "lessons/contrib/postgresql-connection-pool-exhaustion-ar.md",
-          "score": 0.641635
-        },
-        {
-          "path": "lessons/contrib/git-push-to-github-hangs-then-recv-failure-connection-reset.md",
-          "score": 0.597906
+          "score": 0.465175
         },
         {
           "path": "lessons/contrib/nodejs-missing-require-inside-try-catch.md",
-          "score": 0.592817
+          "score": 0.460356
         },
         {
-          "path": "lessons/contrib/bare-workers-dev-blocked-node-fetch-fails-curl-and-custom-domain-work.md",
-          "score": 0.562694
-        },
-        {
-          "path": "lessons/contrib/nodejs-zstd-decompress-first-frame-only.md",
-          "score": 0.529138
-        },
-        {
-          "path": "lessons/contrib/webcrypto-fallback-consistency-node-worker.md",
-          "score": 0.515892
+          "path": "lessons/contrib/git-push-to-github-hangs-then-recv-failure-connection-reset.md",
+          "score": 0.436382
         },
         {
           "path": "lessons/core/js-regex-literal-dollar-vs-end-of-line-anchor.md",
-          "score": 0.514556
+          "score": 0.432734
+        },
+        {
+          "path": "lessons/contrib/nodejs-zstd-decompress-first-frame-only.md",
+          "score": 0.418427
+        },
+        {
+          "path": "lessons/contrib/bare-workers-dev-blocked-node-fetch-fails-curl-and-custom-domain-work.md",
+          "score": 0.393443
+        },
+        {
+          "path": "lessons/contrib/webcrypto-fallback-consistency-node-worker.md",
+          "score": 0.382381
         }
       ]
     },
