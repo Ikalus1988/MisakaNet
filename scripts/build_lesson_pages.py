@@ -1322,6 +1322,44 @@ def read_redirect_sources(root: Path = REPO) -> dict[str, str]:
     return table
 
 
+def assign_slugs(lessons: list, known_slugs: dict[str, str] | None = None,
+                 known_titles: dict[str, str] | None = None) -> dict[str, str]:
+    """The lesson-id -> page-slug map, without rendering a single page.
+
+    Extracted from :func:`plan_with_slugs` so every consumer of the public URLs —
+    the page generator and ``scripts/build_llms_full.py`` — resolves slugs with the same
+    sticky-URL rule (id pin first, then title pin, then a fresh title-derived slug). A second
+    implementation of this assignment would be a second answer to "which URL does this lesson
+    have", and the drift would only show up as dead links in a generated index.
+    """
+    known = dict(known_slugs or {})
+    previous_titles = dict(known_titles or {})
+    by_title: dict[str, str] = {}
+    for previous_id, previous_slug in known.items():
+        previous_title = previous_titles.get(previous_id)
+        if previous_title and previous_title not in by_title:
+            by_title[previous_title] = previous_slug
+
+    seen_slugs: dict[str, str] = {}
+    assigned: dict[str, str] = {}
+    for lesson in lessons:                      # pass 1: keep the existing URL
+        lesson_id = lesson.get("id", "")
+        title = lesson.get("title", "")
+        if not title:
+            continue
+        keep = known.get(lesson_id) or by_title.get(title)
+        if keep and keep not in seen_slugs:
+            seen_slugs[keep] = title
+            assigned[lesson_id] = keep
+    for lesson in lessons:                      # pass 2: fresh lessons
+        lesson_id = lesson.get("id", "")
+        title = lesson.get("title", "")
+        if not title or lesson_id in assigned:
+            continue
+        assigned[lesson_id] = unique_slug(title, seen_slugs)
+    return assigned
+
+
 def plan_with_slugs(lessons: list, known_slugs: dict[str, str] | None = None,
                     root: Path = REPO, known_titles: dict[str, str] | None = None
                     ) -> tuple[dict[str, dict], dict[str, str]]:
@@ -1345,32 +1383,8 @@ def plan_with_slugs(lessons: list, known_slugs: dict[str, str] | None = None,
     edited in the same commit is a new page (neither key matches) — and that is the honest
     limit of a pin that lives outside the lesson file.
     """
-    known = dict(known_slugs or {})
-    previous_titles = dict(known_titles or {})
-    by_title: dict[str, str] = {}
-    for previous_id, previous_slug in known.items():
-        previous_title = previous_titles.get(previous_id)
-        if previous_title and previous_title not in by_title:
-            by_title[previous_title] = previous_slug
+    assigned = assign_slugs(lessons, known_slugs, known_titles)
     blocks = shared_markup(root)
-
-    seen_slugs: dict[str, str] = {}
-    assigned: dict[str, str] = {}
-    for lesson in lessons:                      # pass 1: keep the existing URL
-        lesson_id = lesson.get("id", "")
-        title = lesson.get("title", "")
-        if not title:
-            continue
-        keep = known.get(lesson_id) or by_title.get(title)
-        if keep and keep not in seen_slugs:
-            seen_slugs[keep] = title
-            assigned[lesson_id] = keep
-    for lesson in lessons:                      # pass 2: fresh lessons
-        lesson_id = lesson.get("id", "")
-        title = lesson.get("title", "")
-        if not title or lesson_id in assigned:
-            continue
-        assigned[lesson_id] = unique_slug(title, seen_slugs)
 
     lesson_pages: dict[str, str] = {}
     lesson_slugs: list[str] = []
