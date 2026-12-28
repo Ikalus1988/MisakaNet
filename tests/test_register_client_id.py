@@ -8,6 +8,7 @@ otherwise.
 """
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -27,6 +28,15 @@ def store(monkeypatch):
     monkeypatch.setattr(
         status, "_registered_tokens",
         lambda: {r["node_id"]: r["token"] for r in records if r.get("token")},
+    )
+    monkeypatch.setattr(
+        status, "_registered_client_tokens",
+        lambda: {
+            r["client_id"]: r["token"]
+            for r in records
+            if r.get("client_id") and r.get("token")
+            and r["node_id"] != status._node_id_for_client(r["client_id"])
+        },
     )
     return records
 
@@ -100,3 +110,84 @@ def test_knowing_a_client_id_is_enough_to_be_handed_its_token(store):
         "the stored token is handed back to anyone who presents the client_id — which is why the "
         "docs call it a credential"
     )
+
+
+def test_derived_node_ids_do_not_collide_across_ten_thousand_plus_clients():
+    """The old 8-hex-digit mod 100000 derivation collided at the 336th client."""
+    seen: dict[str, str] = {}
+    for i in range(12_000):
+        client_id = f"client-{i:08d}"
+        node_id = status._node_id_for_client(client_id)
+        assert re.fullmatch(r"Misaka\d{16}", node_id), node_id
+        assert node_id not in seen, (
+            f"node id collision: {client_id} and {seen[node_id]} both -> {node_id}"
+        )
+        seen[node_id] = client_id
+    assert len(seen) == 12_000
+    assert status._node_id_for_client("client-00000031") != status._node_id_for_client(
+        "client-00000335"
+    )
+
+
+def test_old_colliding_client_pair_gets_separate_nodes_and_tokens(store):
+    """On the old code both clients derived Misaka79162 and B reused A's token."""
+    first = status.handle_register({"client_id": "client-00000031"})
+    second = status.handle_register({"client_id": "client-00000335"})
+
+    assert first["node_id"] != second["node_id"]
+    assert second["token"] != first["token"], "B was handed A's stored token"
+    assert "reused" not in second
+    second_record = next(r for r in store if r["client_id"] == "client-00000335")
+    assert second_record["token"] != first["token"]
+
+
+def test_legacy_colliding_node_record_does_not_leak_to_another_client(monkeypatch):
+    """Even if the old node-id map still carries A's token, B mints its own."""
+    legacy_node = status._legacy_node_id_for_client("client-00000031")
+    assert legacy_node == "Misaka79162", "legacy derivation compatibility pin"
+    saved: list[dict] = []
+    monkeypatch.setattr(status, "_save_registration", saved.append)
+    monkeypatch.setattr(
+        status, "_registered_client_tokens",
+        lambda: {"client-00000031": "mcp_legacy_A"},
+    )
+    monkeypatch.setattr(status, "_registered_tokens", lambda: {legacy_node: "mcp_legacy_A"})
+
+    other = status.handle_register({"client_id": "client-00000335"})
+    assert other["token"] != "mcp_legacy_A"
+    assert "reused" not in other
+    assert other["node_id"] != legacy_node
+
+
+def test_legacy_misaka_five_digit_record_is_reused_by_client_id_and_stays_readable(monkeypatch):
+    """Upgrade path: pre-existing records keep working and are migrated on next call."""
+    import scripts.usage_meter as usage_meter
+
+    legacy_record = {
+        "action": "register",
+        "node_id": "Misaka79162",
+        "token": "mcp_legacy_A",
+        "client_id": "client-00000031",
+        "agent_type": "dsh",
+    }
+    monkeypatch.setattr(usage_meter, "_load_records", lambda: [legacy_record])
+    saved: list[dict] = []
+    monkeypatch.setattr(status, "_save_registration", saved.append)
+
+    # Old record with its Misaka##### node id is still readable.
+    assert status._registered_tokens().get("Misaka79162") == "mcp_legacy_A"
+    assert status._registered_client_tokens().get("client-00000031") == "mcp_legacy_A"
+
+    again = status.handle_register({"agent_type": "dsh", "client_id": "client-00000031"})
+    assert again["token"] == "mcp_legacy_A", "existing local token must not be lost"
+    assert again["reused"] is True
+    assert again["node_id"] == status._node_id_for_client("client-00000031")
+    assert again["node_id"] != "Misaka79162", "registration moved to the wider namespace"
+    assert saved and saved[0]["token"] == "mcp_legacy_A"
+    assert saved[0]["node_id"] == again["node_id"]
+    assert saved[0]["client_id"] == "client-00000031"
+
+    # A different client must not inherit the legacy token through the old id.
+    other = status.handle_register({"client_id": "client-00000335"})
+    assert other["token"] != "mcp_legacy_A"
+    assert "reused" not in other

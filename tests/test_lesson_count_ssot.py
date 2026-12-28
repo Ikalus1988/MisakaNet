@@ -223,6 +223,51 @@ def test_stale_value_is_reported_with_its_line(tmp_path):
     assert any(problem.startswith("README.md:2:") for problem in problems), problems
 
 
+def test_the_served_llms_copy_matches_the_canonical_one():
+    """One logical surface, two served paths: `.well-known` is generated from docs/llms.txt."""
+    assert slc.llms_copy_problems(REPO) == []
+
+
+def _llms_pair_root(tmp_path: Path) -> Path:
+    root = tmp_path / "repo"
+    (root / "data").mkdir(parents=True)
+    (root / "docs" / ".well-known").mkdir(parents=True)
+    (root / "data" / "lessons.json").write_text(
+        json.dumps([{"id": f"l{i}"} for i in range(120)]), encoding="utf-8")
+    meta = "120 indexed failure-recovery lessons"
+    (root / "docs" / "index.html").write_text(
+        f"<meta name='description' content='{meta}'>\n"
+        f"<meta property='og:description' content='{meta}'>\n"
+        f"<script type='application/ld+json'>{{\"name\":\"{meta}\"}}</script>\n",
+        encoding="utf-8")
+    llms = (
+        "# MisakaNet\n\n## Data\n\n- 120 indexed failure lessons\n\n"
+        "## Collection boundary\n\n"
+        "What we collect: https://misakanet.org/collection-boundary/\n"
+    )
+    (root / "docs" / "llms.txt").write_text(llms, encoding="utf-8")
+    (root / "docs" / ".well-known" / "llms.txt").write_text(llms, encoding="utf-8")
+    (root / "docs" / "_lessons_count.txt").write_text("120\n", encoding="utf-8")
+    return root
+
+
+def test_served_llms_copy_drift_is_reported_and_synced(tmp_path, capsys):
+    root = _llms_pair_root(tmp_path)
+    served = root / "docs" / ".well-known" / "llms.txt"
+    source = root / "docs" / "llms.txt"
+    served.write_text(
+        source.read_text(encoding="utf-8").replace(
+            "## Collection boundary\n\nWhat we collect: https://misakanet.org/collection-boundary/\n",
+            ""),
+        encoding="utf-8", newline="\n")
+    assert slc.main(["--check", "--metric", "lessons", "--root", str(root)]) == 1
+    err = capsys.readouterr().err
+    assert "served llms.txt copy drift" in err and ".well-known" in err
+    assert slc.main(["--metric", "lessons", "--root", str(root)]) == 0
+    assert served.read_text(encoding="utf-8") == source.read_text(encoding="utf-8")
+    assert slc.llms_copy_problems(root) == []
+
+
 def test_cli_check_passes_on_this_repo():
     # PYTHONIOENCODING: the CLI prints ✅/❌, and on Windows a pipe defaults to the
     # locale codec (cp1252) — the child would die with UnicodeEncodeError and this

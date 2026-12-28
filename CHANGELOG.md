@@ -7,6 +7,27 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.49.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.48.0...v3.49.0) (2026-12-27)
+
+
+### Features
+
+* **lessons:** intake batch 2026-12-27 ([#7161](https://github.com/Ikalus1988/MisakaNet/issues/7161)) ([db5e9db](https://github.com/Ikalus1988/MisakaNet/commit/db5e9db74f45e2677641d139d6bf1dffda766e5f))
+
+## [3.48.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.47.0...v3.48.0) (2026-12-27)
+
+
+### Features
+
+* **lessons:** intake batch 2026-12-27 ([#7128](https://github.com/Ikalus1988/MisakaNet/issues/7128)) ([f5c0387](https://github.com/Ikalus1988/MisakaNet/commit/f5c0387052e6b65f712f23fbe7e2c8cf45b85c5e))
+
+
+### Bug Fixes
+
+* **docs:** sync served llms.txt copy and correct Claude Code tool counts ([#7156](https://github.com/Ikalus1988/MisakaNet/issues/7156)) ([3c0672a](https://github.com/Ikalus1988/MisakaNet/commit/3c0672ad9a714d9c9777eabc19f92e8118855379))
+* key L1 search cache on full corpus content and canonicalize draft domains ([#7154](https://github.com/Ikalus1988/MisakaNet/issues/7154)) ([6cd216c](https://github.com/Ikalus1988/MisakaNet/commit/6cd216c2a3d02f9a969c9a80765ec0d3d617fc97))
+* widen local node-id namespace and reject non-finite trust scores ([#7155](https://github.com/Ikalus1988/MisakaNet/issues/7155)) ([32268cc](https://github.com/Ikalus1988/MisakaNet/commit/32268ccba47eaee4bd8df5baa2f01d5f26d41103))
+
 ## [3.47.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.46.0...v3.47.0) (2026-12-27)
 
 

@@ -82,6 +82,31 @@ def test_trust_score_is_robust_to_bad_input():
     assert trust_score(-3, "E4") == 0.0
 
 
+@pytest.mark.parametrize(
+    "quality",
+    [float("nan"), "nan", " NaN ", float("inf"), float("-inf"), "inf", "-inf"],
+)
+def test_non_finite_quality_never_inflates_trust(quality):
+    """NaN/inf are corrupt input, not perfect quality.
+
+    Python's min/max return 1.0 for NaN (every comparison is False), which used
+    to give trust_score(float("nan"), "E4") == 1.0.
+    """
+    assert trust_score(quality, "E4") == 0.0
+    assert trust_score(quality, "E0") == 0.0
+
+
+def test_finite_quality_clamp_and_rounding_are_unchanged():
+    assert trust_score(0.0, "E4") == 0.0
+    assert trust_score(0.5, "E4") == 0.5
+    assert trust_score(1.0, "E4") == 1.0
+    assert trust_score(0.8, "E0") == 0.56
+    assert trust_score(5.0, "E4") == 1.0
+    assert trust_score(-3, "E4") == 0.0
+    assert trust_score(None, "E4") == 0.0
+    assert trust_score("nonsense", "E4") == 0.0
+
+
 def test_describe_gives_a_ui_everything_it_needs():
     info = describe("e2")
     assert info["evidence_level"] == "E2"

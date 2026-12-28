@@ -108,14 +108,14 @@ when the committed table stops matching the corpus, so it cannot rot the way a h
 
 | Level | Lessons | Share |
 |---|---|---|
-| **E0** | 67 | 4.9% |
-| **E1** (declared) | 891 | 64.5% |
-| **E2** (declared) | 94 | 6.8% |
-| **E3** (declared) | 16 | 1.2% |
+| **E0** | 67 | 4.8% |
+| **E1** (declared) | 903 | 64.8% |
+| **E2** (declared) | 94 | 6.7% |
+| **E3** (declared) | 16 | 1.1% |
 | **E4** (declared) | 0 | 0.0% |
 
-- Total lessons: **1381**
-- At **E0** in total (declared + default): **380** (27.5%) — of which **313** declare no level at all
+- Total lessons: **1393**
+- At **E0** in total (declared + default): **380** (27.3%) — of which **313** declare no level at all
 - At **E4** (*observed reuse by two or more distinct clients*): **0**
 
 Three things this says that the definitions above do not:
@@ -153,7 +153,7 @@ Three things this says that the definitions above do not:
 trust_score = quality_score × (0.7 + 0.3 × evidence_weight)
 ```
 
-So an E0 lesson keeps 70% of its quality score and an E4 lesson keeps all of it. The scorer also prints the corpus distribution (`E0=344 E1=0 …`), which is the honest current picture: everything starts self-reported until maintainers begin promoting.
+So an E0 lesson keeps 70% of its quality score and an E4 lesson keeps all of it. A non-finite quality score (`NaN`, `+inf`, `-inf`, including `"nan"`/`"inf"` strings) is malformed input and normalises to `0.0`, never full trust; finite values keep the `[0, 1]` clamp. The scorer also prints the corpus distribution (`E0=344 E1=0 …`), which is the honest current picture: everything starts self-reported until maintainers begin promoting.
 
 ### Where it shows up
 
