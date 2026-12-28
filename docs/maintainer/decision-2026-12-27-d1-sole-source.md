@@ -136,6 +136,10 @@
     kv_store 都是 0 个）——这也最可能是全量导入卡在 ~20,401 语句（正好在 lesson_usage 里）的原因。
     演练的本地重放改为只重放语料表（lessons+lesson_source），完整归档的完整性仍由按表导入 D1 +
     manifest 断言 + 语料表逐行校验覆盖；运营表（含 lesson_usage）留快照内，恢复时需处理 NUL。
+  - **第三次真跑（#7231 后）**：导入/manifest 断言/本地重放/逐行校验全部跑通，唯一“失败”是
+    `missing_in_d1=12`——快照 04:20 UTC 落后 07:30 UTC 的 git checkout 12 篇（仓库每天新增若干篇）。
+    快照是时间点，拿它对比更新的 git 只会把漂移报成损坏；演练改用 `--selfcontained`（每行
+    reconstruct 后哈希 == 存储的 source_sha256），`git` 对比模式留给对生产 D1 的手动验证。
 
 ## 分阶段执行与验收
 

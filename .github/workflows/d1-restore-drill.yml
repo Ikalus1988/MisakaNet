@@ -206,8 +206,13 @@ jobs:
           con.close()
           print("replayed schema + lessons + lesson_source into /tmp/replay.db")
           PY
+          # `--selfcontained`: a snapshot is a point in time. Measured 2026-12-28: the 04:20 UTC
+          # snapshot trailed the 07:30 UTC git checkout by 12 lessons (the repo gains several lessons
+          # a day), and the git-comparing mode reported those 12 as `missing_in_d1` — drift dressed
+          # as damage. Every row still has to reconstruct to its stored source_sha256 byte-for-byte
+          # (and once Stage 5 deletes lessons/ this is the only mode left).
           PYTHONUTF8=1 python3 scripts/verify_source_roundtrip.py \
-            --sqlite /tmp/replay.db --report /tmp/drill-evidence/roundtrip.json
+            --sqlite /tmp/replay.db --selfcontained --report /tmp/drill-evidence/roundtrip.json
 
       - name: Drop the scratch database
         if: always()
