@@ -1,14 +1,21 @@
 {
-  "generated_at": "2026-12-28T04:57:30.217397+00:00",
+  "generated_at": "2026-12-28T11:55:11.926663+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "feat(lessons): intake batch 2026-12-28",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7212",
-      "timestamp": "2026-12-28T04:56:52Z",
+      "title": "fix(d1): drill verifies the snapshot against itself, not against a newer git",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7244",
+      "timestamp": "2026-12-28T08:04:08Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "fix(d1): drill's SQLite replay loads only corpus tables (lesson_usage has NUL bytes)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7231",
+      "timestamp": "2026-12-28T07:28:37Z",
       "source": "github"
     },
     {
@@ -105,30 +112,23 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore: auto-update lessons.json, public counts and generated pages",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7198",
-      "timestamp": "2026-12-28T04:56:47Z",
+      "title": "docs(d1): record the green restore-drill run and B3/B4 verified state",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7246",
+      "timestamp": "2026-12-28T08:34:56Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(main): release 3.51.1",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7211",
-      "timestamp": "2026-12-28T04:26:15Z",
+      "title": "chore(main): release 3.52.3",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7245",
+      "timestamp": "2026-12-28T08:34:34Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "ci(d1): daily R2 snapshots (B3) + scheduled restore drill (B4)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7186",
-      "timestamp": "2026-12-28T03:55:25Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "docs(handoff): vol 74 — overnight M-repo handoff (#7159 resolved, deps/robots merged, 3 PRs pending)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7183",
-      "timestamp": "2026-12-28T03:52:05Z",
+      "title": "chore(main): release 3.52.2",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7243",
+      "timestamp": "2026-12-28T08:00:51Z",
       "source": "github"
     }
   ]
