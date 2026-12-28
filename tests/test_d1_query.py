@@ -84,3 +84,62 @@ def test_mcporter_query_accepts_list_or_rows_object(monkeypatch):
     for stdout in (json.dumps(rows), json.dumps({"rows": rows})):
         monkeypatch.setattr(dq.subprocess, "run", lambda *a, s=stdout, **k: _Proc(0, s))
         assert dq.d1_query("db", "SELECT id FROM lessons") == rows
+
+# --- the opt-in wrangler backend (MISAKANET_D1_WRANGLER=1) ------------------------------------
+#
+# A maintainer machine with `wrangler login` but no D1 API token could otherwise not run the
+# production verifiers at all (2026-12-28). The backend is env-gated so CI and the mcporter tests
+# above keep exactly the behaviour they had; these tests pin that the gate works and that the
+# wrangler path fails closed like the other two.
+
+def _wrangler_env(monkeypatch):
+    monkeypatch.delenv("CLOUDFLARE_API_TOKEN", raising=False)
+    monkeypatch.setenv("MISAKANET_D1_WRANGLER", "1")
+
+
+def test_wrangler_backend_is_opt_in(monkeypatch):
+    monkeypatch.delenv("CLOUDFLARE_API_TOKEN", raising=False)
+    monkeypatch.delenv("MISAKANET_D1_WRANGLER", raising=False)
+    calls = []
+    monkeypatch.setattr(dq, "_wrangler_query", lambda *a, **k: calls.append(1))
+    # Without the gate the mcporter path is taken; wrangler must never be consulted.
+    monkeypatch.setattr(dq.subprocess, "run", lambda *a, **k: _Proc(0, "", ""))
+    assert dq.d1_query("db", "SELECT 1") is None
+    assert calls == []
+
+
+def test_wrangler_backend_returns_rows(monkeypatch):
+    _wrangler_env(monkeypatch)
+    monkeypatch.setattr(dq.shutil, "which", lambda name: "/usr/bin/npx")
+    payload = json.dumps([{"results": [{"id": "a"}], "success": True}])
+    monkeypatch.setattr(dq.subprocess, "run", lambda *a, **k: _Proc(0, payload, ""))
+    assert dq.d1_query("db", "SELECT id FROM lessons") == [{"id": "a"}]
+
+
+def test_wrangler_backend_tolerates_progress_lines_before_the_json(monkeypatch):
+    _wrangler_env(monkeypatch)
+    monkeypatch.setattr(dq.shutil, "which", lambda name: "/usr/bin/npx")
+    payload = "├ Checking\n│ 🌀 Uploading\n" + json.dumps([{"results": [], "success": True}])
+    monkeypatch.setattr(dq.subprocess, "run", lambda *a, **k: _Proc(0, payload, ""))
+    assert dq.d1_query("db", "SELECT id FROM lessons") == []
+
+
+def test_wrangler_backend_fails_closed(monkeypatch):
+    _wrangler_env(monkeypatch)
+    monkeypatch.setattr(dq.shutil, "which", lambda name: "/usr/bin/npx")
+    for proc in (
+        _Proc(1, "", "command line too long"),                       # nonzero exit
+        _Proc(0, "not-json", ""),                                    # unparseable
+        _Proc(0, json.dumps({"results": [{"id": "a"}]}), ""),        # not a list of result sets
+        _Proc(0, json.dumps([{"success": False}]), ""),              # query did not succeed
+        _Proc(0, json.dumps([{"success": True}]), ""),               # no results key
+        _Proc(0, json.dumps([{"success": True, "results": "nope"}]), ""),  # results not a list
+    ):
+        monkeypatch.setattr(dq.subprocess, "run", lambda *a, p=proc, **k: p)
+        assert dq.d1_query("db", "SELECT id FROM lessons") is None, proc
+
+
+def test_wrangler_backend_needs_npx(monkeypatch):
+    _wrangler_env(monkeypatch)
+    monkeypatch.setattr(dq.shutil, "which", lambda name: None)
+    assert dq.d1_query("db", "SELECT 1") is None

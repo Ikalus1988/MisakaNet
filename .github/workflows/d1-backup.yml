@@ -1,36 +1,55 @@
 name: D1 backup
 
-# A logical export of the served corpus, kept outside D1.
+# A daily logical export of the served corpus, snapshotted into a **private** R2 bucket.
 #
-# Why this exists next to Time Travel (which is on, free, and restores to any minute in the last 30
-# days): Time Travel is a *restore* mechanism, not an export. It cannot be read from outside D1, it
-# cannot be diffed, and it expires. Measured 2026-09-24, `wrangler d1 info misakanet-db` is the fact
-# this workflow also prints, because a database on the legacy `alpha` storage backend does *not* have
-# Time Travel at all — it has the older snapshot API. So the two cover different failures:
+# Why daily, and why R2: Time Travel (on, free, restores to any minute in the last 30 days) is a
+# *restore* mechanism, not an export — it cannot be read from outside D1, cannot be diffed, and
+# expires. Since the 2026-12-27 owner decision (docs/maintainer/decision-2026-12-27-d1-sole-source.md)
+# D1 is the **only** authoritative corpus — git `lessons/**` stops being the long-term backup once
+# Stage 5 lands — so the durable copy has to be something D1-independent, versioned, verifiable and
+# restorable:
 #
 #   * a bad migration / a DELETE without a WHERE, discovered today   -> Time Travel bookmark
-#   * a corrupt or missing database, discovered in six weeks         -> one of these dumps
-#   * "what did the corpus look like when that lesson was written?"  -> a dump, by definition
+#   * a corrupt or missing database, discovered in six weeks        -> one of these snapshots
+#   * "what did the corpus look like when that lesson was written?"  -> a snapshot, by definition
 #
-# The dump is an artifact, not a commit: a ~14 MB SQL file has no business in git history, and the
-# artifact store already has the retention and access control for it.
+# Layout in `misakanet-d1-backup` (private by default; this workflow never attaches a domain and
+# never enables the r2.dev public host — both are asserted on every run):
 #
-# Credential: `automation` (no required reviewers, branch-restricted to `main`), whose Cloudflare token
-# carries **D1:Edit and Workers R2 Storage:Edit** — the same reviewer-free environment the two
-# scheduled syncs use, and the reason an unattended weekly job is acceptable here. Only the D1 half is
-# used; the other is listed because the scope has to be the token's, not this job's. That scope, and
-# the rotation procedure,
-# are documented in docs/maintainer/credentials-and-environments.md §4. A backup behind a required
-# reviewer is not a backup: it waits.
+#   d1/<YYYY-MM-DD>/db.sql        the misakanet-db dump (data-only, one file per table append)
+#   d1/<YYYY-MM-DD>/ops.sql       the misakanet-ops dump (counters + search_signals)
+#   d1/<YYYY-MM-DD>/manifest.json sha256/bytes per file, COUNT(*), MAX(synced_at), lesson_source
+#                                 row count + digest, schema sha256, source commit
+#   tmp/<run_id>/...              staging keys; promoted after a read-back hash check, then deleted
+#
+# Immutability: a dated snapshot is never overwritten. A same-day re-run verifies the existing
+# object's hash instead — equal means "already backed up today", different means stop and ask a
+# human, because rewriting a citation-worthy snapshot is how backups quietly stop being trustworthy.
+# Retention (30 days + the earliest snapshot of each month, forever) lives in
+# scripts/d1_backup_retention.py and runs in this workflow; the restore drill that proves the
+# snapshots are actually restorable is `.github/workflows/d1-restore-drill.yml`.
+#
+# The old weekly artifact upload is gone, on purpose: 30 daily ~14 MB artifacts × 90-day retention
+# would be ~1.3 GB of copies nobody diffs, and an artifact is neither versioned, checksummed, nor
+# readable by the drill. R2 is the store now, and the drill is the proof it works.
+#
+# Credential: `automation` (no required reviewers, branch-restricted to `main`), whose Cloudflare
+# token `misakanet-automation-d1` carries **D1:Edit and Workers R2 Storage:Edit** — the export needs
+# the first, the upload the second, and no new secret or scope was added for this workflow (the R2
+# half has been on the token since 2026-09-19; see docs/maintainer/credentials-and-environments.md
+# §3b for how that fact was nearly lost, and §4 for the rotation procedure). A backup behind a
+# required reviewer is not a backup: it waits.
 on:
   schedule:
-    # Weekly, Monday 04:10 UTC — after the daily corpus sync (03:00) has settled, and off the hour so
-    # it does not contend with the other scheduled jobs.
-    - cron: "10 4 * * 1"
+    # Daily, 04:10 UTC — after the daily corpus sync (03:00) has settled, and off the hour so it
+    # does not contend with the other scheduled jobs. A missed slot costs one day of retention
+    # horizon, not the instrument; `workflow_dispatch` is the backstop.
+    - cron: "10 4 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
+  issues: write      # the alert job opens one issue when the snapshot did not land
 
 concurrency:
   group: d1-backup
@@ -40,9 +59,12 @@ jobs:
   export:
     environment: automation
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: 6b92325b505f2b76aec49e9fe4195d31
+      ACCOUNT_ID: 6b92325b505f2b76aec49e9fe4195d31
+      BUCKET: misakanet-d1-backup
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
@@ -68,6 +90,8 @@ jobs:
           # The split is honest: these are the rows git does not hold, the schema is versioned in
           # `workers/d1/schema.sql` (the file `sync-d1.yml` applies), and the FTS5 table is derived from
           # `lessons` and rebuilt by the worker, so a dump that omits it loses nothing.
+          # `lesson_source` (B2, #7148) is the byte-exact archive that makes D1 lossless — losing it
+          # from the dump would re-open the hole B2 closed.
           TABLES="lessons lesson_source lesson_sync_log lesson_drafts lesson_usage questions kv_store"
           : > "/tmp/misakanet-db-$STAMP.sql"
           for t in $TABLES; do
@@ -118,25 +142,198 @@ jobs:
           echo "bytes=$SIZE" >> "$GITHUB_OUTPUT"
           echo "inserts=$INSERTS" >> "$GITHUB_OUTPUT"
 
-          # For the record, side by side with the dump: what the database itself says it holds.
-          wrangler d1 execute misakanet-db --remote --json --command \
-            "SELECT COUNT(*) AS lessons, SUM(instr(frontmatter, 'evidence_level') > 0) AS with_evidence_level FROM lessons;" || true
-
-          # The two facts that decide whether this dump is the *only* safety net: which storage
+          # The two facts that decide whether this snapshot is the *only* safety net: which storage
           # backend the database is on (Time Travel needs `production`), and the bookmark a restore
           # would use right now — worth knowing before an incident rather than during one.
           echo "== storage backend (Time Travel needs version: production) =="
           wrangler d1 info misakanet-db || true
           echo "== the bookmark to restore to, right now =="
-          wrangler d1 time-travel info misakanet-db || echo "(time travel unavailable — this dump is the only restore path)"
+          wrangler d1 time-travel info misakanet-db || echo "(time travel unavailable — this snapshot is the only restore path)"
 
-      - name: Upload the dump
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
-        with:
-          name: d1-dump-${{ steps.export.outputs.stamp }}
-          path: /tmp/misakanet-*.sql
-          # The artifact store is not a backup system either: 90 days is the ceiling, so at most ~13
-          # weekly dumps are ever retained. Beyond that horizon the data lives in git (lessons/**) and
-          # in Time Travel, which is the honest answer rather than a promise this job cannot keep.
-          retention-days: 90
-          if-no-files-found: error
+      - name: Build the manifest
+        id: manifest
+        env:
+          STAMP: ${{ steps.export.outputs.stamp }}
+        run: |
+          set -euo pipefail
+          # The corpus fingerprint comes from the database itself, not from the dump: COUNT(*) and
+          # MAX(synced_at) are what the drill re-asserts against a restored copy, and the
+          # lesson_source digest (scripts/d1_backup_manifest.py digest) pins the byte-exact archive
+          # B2 added — the thing that makes "D1 is lossless" checkable rather than believed.
+          (cd workers \
+            && wrangler d1 execute misakanet-db --remote --json --command \
+                 "SELECT COUNT(*) AS lessons, MAX(synced_at) AS max_synced_at FROM lessons;" \
+                 > /tmp/lessons.json \
+            && wrangler d1 execute misakanet-db --remote --json --command \
+                 "SELECT COUNT(*) AS lesson_source_rows FROM lesson_source;" \
+                 > /tmp/source_count.json \
+            && wrangler d1 execute misakanet-db --remote --json --command \
+                 "SELECT path, source_sha256 FROM lesson_source ORDER BY path;" \
+                 > /tmp/source_rows.json)
+          python3 scripts/d1_backup_manifest.py build \
+            --date "$STAMP" \
+            --source-commit "${GITHUB_SHA}" \
+            --created-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --schema workers/d1/schema.sql \
+            --dump "/tmp/misakanet-db-$STAMP.sql" \
+            --ops "/tmp/misakanet-ops-$STAMP.sql" \
+            --lessons-json /tmp/lessons.json \
+            --source-count-json /tmp/source_count.json \
+            --source-rows-json /tmp/source_rows.json \
+            --out /tmp/manifest.json
+          cat /tmp/manifest.json
+
+      - name: Ensure the bucket exists and stays private
+        run: |
+          set -euo pipefail
+          # Idempotent: an existing bucket answers 10004 ("already exists"), which is the expected
+          # state on every run after the first, not a failure. (Measured 2026-12-28: the automation
+          # token creates a new bucket without a 403 — the risk the decision doc flagged is closed.)
+          code=$(curl -sS -o /tmp/bucket.json -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/r2/buckets" \
+            -d "{\"name\":\"$BUCKET\"}")
+          if [ "$code" = "200" ]; then
+            echo "created $BUCKET"
+          elif grep -q '"code":10004' /tmp/bucket.json; then
+            echo "$BUCKET already exists"
+          elif [ "$code" = "403" ]; then
+            echo "::error::CF_API_TOKEN cannot write R2 (403). The \`automation\` environment's token must carry \"Workers R2 Storage:Edit\"; add the permission on the token, not in this file. Response: $(cat /tmp/bucket.json)"
+            exit 1
+          else
+            echo "::error::bucket create failed ($code): $(cat /tmp/bucket.json)"
+            exit 1
+          fi
+          # A backup bucket is private or it is a leak. If either public surface is ever switched
+          # on (a stray dashboard click, an older workflow edit), refuse to write into it — the
+          # corpus is public elsewhere by design, but this bucket also holds telemetry rows.
+          # An API hiccup is a warning, not a verdict: don't fail backups on a flaky read.
+          if code=$(curl -sSf -o /tmp/managed.json -w '%{http_code}' \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/r2/buckets/$BUCKET/domains/managed"); then
+            if grep -q '"enabled":true' /tmp/managed.json; then
+              echo "::error::$BUCKET has the r2.dev public host enabled — a backup bucket must never be publicly served. Disable it before re-running."
+              exit 1
+            fi
+          else
+            echo "::warning::could not read the r2.dev state (HTTP $code) — continuing, but check the bucket is not public"
+          fi
+          if code=$(curl -sSf -o /tmp/custom.json -w '%{http_code}' \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/r2/buckets/$BUCKET/domains/custom"); then
+            if grep -q '"domain"' /tmp/custom.json; then
+              echo "::error::$BUCKET has a custom domain attached — a backup bucket must never be publicly served. Remove it before re-running."
+              exit 1
+            fi
+          else
+            echo "::warning::could not read custom domains (HTTP $code) — continuing, but check the bucket is not public"
+          fi
+
+      - name: Upload today's snapshot
+        env:
+          STAMP: ${{ steps.export.outputs.stamp }}
+        run: |
+          set -euo pipefail
+          DUMP="/tmp/misakanet-db-$STAMP.sql"
+          OPS="/tmp/misakanet-ops-$STAMP.sql"
+          RUN_ID="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          STAGE="tmp/$RUN_ID"
+
+          # Immutability first: if today's snapshot already exists, verify it instead of rewriting it.
+          # (Hash equal → the day is done, and the manifest must be present too, since it is the
+          # pointer the drill reads. Hash different → a human decides; a dated snapshot that can be
+          # silently replaced is not a record.)
+          if wrangler r2 object get "$BUCKET/d1/$STAMP/db.sql" --file /tmp/existing.sql --remote >/dev/null 2>&1; then
+            if [ "$(sha256sum /tmp/existing.sql | awk '{print $1}')" = "$(sha256sum "$DUMP" | awk '{print $1}')" ]; then
+              echo "a snapshot for $STAMP already exists with identical bytes — nothing to do"
+              if ! wrangler r2 object get "$BUCKET/d1/$STAMP/manifest.json" --file /tmp/existing-manifest.json --remote >/dev/null 2>&1; then
+                echo "its manifest.json is missing (a promote died mid-way) — re-promoting the manifest only"
+                wrangler r2 object put "$BUCKET/d1/$STAMP/manifest.json" \
+                  --file /tmp/manifest.json --content-type application/json --remote
+              fi
+              exit 0
+            fi
+            echo "::error::a snapshot for $STAMP already exists with DIFFERENT bytes. Dated snapshots are immutable: inspect \`d1/$STAMP/\` in $BUCKET and decide with a human before replacing anything."
+            exit 1
+          fi
+
+          # Stage, then promote. R2's PUT is atomic, so the dated key is never a half-written file;
+          # what staging buys is proof the bytes crossed the wire intact before anything immutable
+          # is created: the staged copy is read back and its hash compared before the promote.
+          wrangler r2 object put "$BUCKET/$STAGE/db.sql" --file "$DUMP" \
+            --content-type application/sql --remote
+          wrangler r2 object put "$BUCKET/$STAGE/ops.sql" --file "$OPS" \
+            --content-type application/sql --remote
+          wrangler r2 object get "$BUCKET/$STAGE/db.sql" --file /tmp/verify-db.sql --remote
+          wrangler r2 object get "$BUCKET/$STAGE/ops.sql" --file /tmp/verify-ops.sql --remote
+          for pair in "db.sql:/tmp/verify-db.sql:$DUMP" "ops.sql:/tmp/verify-ops.sql:$OPS"; do
+            name="${pair%%:*}"; rest="${pair#*:}"
+            got="${rest%%:*}"; want="${rest#*:}"
+            if [ "$(sha256sum "$got" | awk '{print $1}')" != "$(sha256sum "$want" | awk '{print $1}')" ]; then
+              echo "::error::the staged $name read back with a different hash — upload did not land intact; refusing to promote"
+              exit 1
+            fi
+          done
+          echo "staged copy verified byte-for-byte"
+
+          wrangler r2 object put "$BUCKET/d1/$STAMP/db.sql" --file "$DUMP" \
+            --content-type application/sql --remote
+          wrangler r2 object put "$BUCKET/d1/$STAMP/ops.sql" --file "$OPS" \
+            --content-type application/sql --remote
+          # The manifest is promoted last: its presence is the "this snapshot is complete" marker.
+          wrangler r2 object put "$BUCKET/d1/$STAMP/manifest.json" \
+            --file /tmp/manifest.json --content-type application/json --remote
+          echo "promoted d1/$STAMP/{db.sql,ops.sql,manifest.json}"
+
+          wrangler r2 object delete "$BUCKET/$STAGE/db.sql" --remote
+          wrangler r2 object delete "$BUCKET/$STAGE/ops.sql" --remote
+
+      - name: Apply the retention policy
+        run: |
+          set -euo pipefail
+          # 30 daily snapshots + the earliest snapshot of each month, forever; stale staging keys
+          # from dead runs (older than 7 days) are swept too. The script is fail-closed: a listing
+          # it cannot read means nothing is deleted, and this job goes red so somebody looks —
+          # a prune that silently never runs is how the bucket grows and how trust in "the old
+          # snapshots are still there" rots (the lessons of feedback_monitor-must-be-proven apply
+          # to deletion just as much as to alerts).
+          python3 scripts/d1_backup_retention.py \
+            --bucket "$BUCKET" --account "$ACCOUNT_ID" --keep-days 30 --tmp-days 7
+
+  alert:
+    name: Alert on a missing snapshot
+    needs: export
+    if: failure()
+    # Declared for the same reason every job in this file declares it (see test_secret_scoping):
+    # a workflow that reads CF_API_TOKEN anywhere keeps every job's credential story explicit. The
+    # alert reads no Cloudflare secret — `github.token` comes from the job context, not the env.
+    environment: automation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # `github.token`, not a PAT (same lesson as d1-cost.yml, twice: the PAT has *fewer* scopes and
+      # silently dropped issue writes for days while every read step stayed green).
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Open or extend the tracking issue
+        run: |
+          set -euo pipefail
+          TITLE="[d1-backup] the daily D1 snapshot did not land"
+          BODY="The daily backup workflow failed at $(date -u +%Y-%m-%dT%H:%M:%SZ).
+
+          Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+          Until a run succeeds, the newest restorable snapshot in \`misakanet-d1-backup\` is one day
+          older every morning — Time Travel still covers the last 30 days, but the durable copy is
+          falling behind. Usual causes: the export guard refused a bad dump (see the run log), the
+          R2 upload hit a 403 (token scope, not code), or the bucket was found public and the run
+          refused to write into it."
+
+          EXISTING=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 50 \
+                     --search '"[d1-backup]" in:title' --json number \
+                     --jq '.[0].number // empty')
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" --body "$BODY"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY" --label automation-digest
+          fi

@@ -44,7 +44,7 @@
 | `dco-context-watch.yml` | DCO Missing Context Watch（监控：head commit 上**根本没有** `DCO / Signed-off-by` check run 的开放 PR 超过 1 小时 → 摘要 + 注解 + 一个跟踪 issue。**不再补发**——补发路径已失效：dispatch 出来的 job 的 check run 落在 dispatch 的 ref 上，补不到 PR 的 head）| 定时, 手动, run后+types | `17,47 * * * *` —— 旧的 `reconcile-dco.yml` 是「每 30 分钟补发一次」，实测它 8–22 小时才跑一次且会整段丢窗口，而且它补的是症状不是根因；现在它只负责**看见**缺报 |
 | `shadow-branch.yml` | Shadow Branch - External Agent Isolation | PR |  |
 
-## 数据/索引（30）
+## 数据/索引（31）
 
 | workflow | 用途 | 触发 | 定时 |
 |---|---|---|---|
@@ -65,7 +65,8 @@
 | `intake-salvage-digest.yml` | Intake Salvage Digest（另跑 `scripts/done_but_open.py`：工作已在 `main`、issue 还开着的 intake，非空才写进 digest 议题；**只报告，不关单**）| 定时, 手动 | `0 8 * * *` |
 | `issue-intake-triage.yml` | MCP Intake Triage | issues, 手动 |  |
 | `sync-d1.yml` | Sync Lessons to D1 (PRD ④) | push, 定时, 手动 | `0 3 * * *` |
-| `d1-backup.yml` | D1 backup（每周一次 `d1 export` 存档 + 打印 storage backend 与 Time Travel bookmark；artifact 保留 90 天）| 定时, 手动 | `10 4 * * 1` |
+| `d1-backup.yml` | D1 backup（**每天** `d1 export` 到私有 R2 桶 `misakanet-d1-backup`：`d1/<日期>/{db.sql,ops.sql,manifest.json}`，manifest 带 sha256/字节/COUNT(*)/MAX(synced_at)/lesson_source 行数+摘要；先传 `tmp/<run_id>/` 校验哈希再提升，**日期快照不可覆盖**，同日重跑只校验；每次运行断言桶保持私有（r2.dev 关、无自定义域）；保留策略 30 天 + 每月最早一份（`scripts/d1_backup_retention.py`，fail-closed）；另打印 storage backend 与 Time Travel bookmark；失败开 issue；替代旧的每周 artifact（B3，决策文档条目 2）| 定时, 手动 | `10 4 * * *` |
+| `d1-restore-drill.yml` | D1 restore drill（**证明备份可恢复**：取 `misakanet-d1-backup` 快照 → 校验 sha256 对 manifest → 建 scratch D1 库先 apply `schema.sql` 再导入 dump → 断言 COUNT(*)/MAX(synced_at)/lesson_source 行数+摘要 == manifest → 同一 dump 本地 SQLite 重放跑 `verify_source_roundtrip.py --sqlite` 逐行校验；scratch 库 `always()` 删除；证据（manifest/compare/verifier 报告）无论成败都传 artifact；失败开 issue）（B4）| 定时, 手动 | `40 4 * * 1` |
 | `apply-d1-schema.yml` | Apply D1 schema | 手动 |  |
 | `d1-counters-report.yml` | D1 counters report | 手动 |  |
 | `lesson-authors.yml` | Lesson Authors（每日扫已合并的 lesson PR，把 **GitHub 自己填的** `user.login` 写进 `misakanet-ops` 的 `contributions`：`node_id=gh:<login>`、`kind=lesson`、`ref=pr-<n>`。login 形状校验、跳过 bot 与本仓机器、幂等 upsert；选每日巡检而不是 `pull_request` 事件，因为 fork PR 拿不到 secrets）| 定时, 手动 | `20 3 * * *` |
