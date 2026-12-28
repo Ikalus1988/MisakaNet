@@ -140,6 +140,11 @@
     `missing_in_d1=12`——快照 04:20 UTC 落后 07:30 UTC 的 git checkout 12 篇（仓库每天新增若干篇）。
     快照是时间点，拿它对比更新的 git 只会把漂移报成损坏；演练改用 `--selfcontained`（每行
     reconstruct 后哈希 == 存储的 source_sha256），`git` 对比模式留给对生产 D1 的手动验证。
+  - **第四次真跑（#7244 后，run 52253343174）：全绿。** manifest 哈希核对（69,144,208 字节）→
+    scratch D1 按表导入（lessons 1397 / lesson_source 1431，秒级）→ `restored corpus matches the
+    manifest` → 本地 SQLite 重放 + self-contained 逐行校验 `verified=1431 blocking=0`；证据
+    artifact 保留；耗时约 40 秒。B3 与 B4 至此都在 CI 实测通过。提醒：GitHub schedule 延迟显著
+    （往周的 `10 4 * * 1` 在 11:43 UTC 才出现），“当天 04:11 没看到 run”不代表 cron 坏了。
 
 ## 分阶段执行与验收
 
