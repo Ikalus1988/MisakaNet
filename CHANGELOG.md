@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.52.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.52.0...v3.52.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **d1:** restore the corpus per table in the drill; alert on cancelled too ([#7216](https://github.com/Ikalus1988/MisakaNet/issues/7216)) ([e90936d](https://github.com/Ikalus1988/MisakaNet/commit/e90936dd3e3235b78ced80b317d1850d3832f1f8))
+
 ## [3.52.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.51.1...v3.52.0) (2026-12-28)
 
 
