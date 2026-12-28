@@ -107,7 +107,10 @@ def test_a_red_backup_has_an_issue_reader():
     data = workflow()
     alert = data["jobs"].get("alert")
     assert alert, "a backup that fails must produce an issue a human reads, not a red square"
-    assert alert.get("if") == "failure()"
+    assert alert.get("if") == "failure() || cancelled()", (
+        "a timeout/cancel is reported as `cancelled`, not `failure` — a backup that did not finish "
+        "must still open its issue")
+    assert "cancelled()" in alert.get("if")
     assert alert.get("needs") == "export"
     perms = alert.get("permissions") or data.get("permissions") or {}
     assert perms.get("issues") == "write"

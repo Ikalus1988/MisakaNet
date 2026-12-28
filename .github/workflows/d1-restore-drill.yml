@@ -136,17 +136,29 @@ jobs:
           echo "uuid=$UUID" >> "$GITHUB_OUTPUT"
           echo "created scratch database $NAME ($UUID)"
 
-      - name: Restore into the scratch database (schema first, then the dump)
+      - name: Restore the corpus into the scratch database (schema first, then per-table imports)
         env:
           SCRATCH: ${{ steps.scratch.outputs.name }}
         run: |
           set -euo pipefail
+          # Measured 2026-12-28 (first real drill): importing the whole 69 MB / 172,322-statement
+          # dump in ONE `d1 execute --file` advanced to "Processed 20401 queries" in seconds and
+          # then stalled for the remaining ~55 minutes until the 60-minute job timeout cancelled
+          # it. The dump is 60% operational tables (kv_store ~41 MB, lesson_usage, questions) —
+          # per-run caches and telemetry the worker rebuilds, not the corpus. So the drill restores
+          # the corpus tables (lessons + lesson_source) as two small imports; the operational
+          # tables stay in the snapshot and are restorable individually by an operator from the
+          # split files the step below produces.
+          python3 scripts/d1_dump_split.py             --dump /tmp/drill-db.sql --tables lessons,lesson_source             --out /tmp/drill-tables --evidence /tmp/drill-evidence/split.txt
           cd workers
           # Schema first — the dump is data-only by design (the schema is versioned here, and the
           # FTS5 index is rebuilt by the worker), so an import without this file restores an empty
           # corpus that "succeeds".
           wrangler d1 execute "$SCRATCH" --remote --file=d1/schema.sql
-          wrangler d1 execute "$SCRATCH" --remote --file=/tmp/drill-db.sql
+          for t in lessons lesson_source; do
+            echo "importing $t ($(wc -c < "/tmp/drill-tables/$t.sql") bytes)"
+            wrangler d1 execute "$SCRATCH" --remote --file="/tmp/drill-tables/$t.sql"
+          done
 
       - name: Assert the restored corpus against the manifest
         env:
@@ -222,7 +234,11 @@ jobs:
   alert:
     name: Alert on a failed drill
     needs: drill
-    if: failure()
+    # `cancelled()` too, not just `failure()`: a job timeout is reported by GitHub as `cancelled`,
+    # and the first real drill (2026-12-28) timed out at 60 min — `failure()` alone would have
+    # let "the restore never finished" pass silently, which is the one outcome a drill must never
+    # keep quiet about.
+    if: failure() || cancelled()
     # Same reasoning as d1-backup.yml's alert: the environment declaration is about the workflow's
     # credential story being explicit, not about this job reading a Cloudflare secret.
     environment: automation

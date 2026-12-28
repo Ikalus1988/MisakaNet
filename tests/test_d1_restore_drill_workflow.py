@@ -59,18 +59,38 @@ def test_the_manifest_is_hash_checked_before_anything_is_restored():
     fetch = step_by_prefix("Fetch the snapshot and check its manifest")["run"]
     assert "sha256" in fetch and "does not match the manifest" in fetch
     assert fetch.index("manifest.json") < fetch.index("db.sql")
-    restore = text().index("Restore into the scratch database")
+    restore = text().index("Restore the corpus into the scratch database")
     assert text().index("Fetch the snapshot and check its manifest") < restore, (
         "never restore bytes that have not been checked against the manifest")
 
 
-def test_the_restore_applies_the_schema_before_the_dump():
-    restore = step_by_prefix("Restore into the scratch database")["run"]
+def test_the_restore_applies_the_schema_before_the_corpus_imports():
+    restore = step_by_prefix("Restore the corpus into the scratch database")["run"]
     schema_at = restore.index("--file=d1/schema.sql")
-    dump_at = restore.index("--file=/tmp/drill-db.sql")
-    assert schema_at < dump_at, (
+    lessons_at = restore.index('--file="/tmp/drill-tables/$t.sql"')
+    assert schema_at < lessons_at, (
         "the dump is data-only: importing it without the schema restores an empty corpus that "
         '"succeeds"')
+
+
+def test_the_restore_imports_the_corpus_per_table_not_the_whole_dump():
+    """Measured 2026-12-28: the whole 69 MB / 172k-statement dump stalled at 20,401 queries for
+    ~55 minutes until the job timeout. The drill must not go back to one all-or-nothing import."""
+    restore = step_by_prefix("Restore the corpus into the scratch database")["run"]
+    assert "scripts/d1_dump_split.py" in restore
+    assert "--tables lessons,lesson_source" in restore
+    assert "--dump /tmp/drill-db.sql" in restore
+    assert 'for t in lessons lesson_source' in restore
+    assert '--file=/tmp/drill-db.sql' not in restore, (
+        "importing the raw whole dump is the thing that stalled — it is not the drill's path anymore")
+    assert "split.txt" in restore, "the split summary belongs in the evidence"
+
+
+def test_a_cancelled_drill_alerts_too():
+    """A timeout is reported as `cancelled`, not `failure` — `if: failure()` alone let the first
+    timed-out drill pass with no issue at all."""
+    alert = workflow()["jobs"]["alert"]
+    assert "cancelled()" in alert.get("if", ""), alert.get("if")
 
 
 def test_the_restored_corpus_is_asserted_against_the_manifest():
@@ -115,7 +135,7 @@ def test_a_manual_snapshot_input_is_validated_before_it_becomes_a_key():
 
 def test_a_failed_drill_has_an_issue_reader():
     alert = workflow()["jobs"].get("alert")
-    assert alert and alert.get("if") == "failure()" and alert.get("needs") == "drill"
+    assert alert and alert.get("if") == "failure() || cancelled()" and alert.get("needs") == "drill"
     run = next(s for s in alert["steps"] if s.get("name"))["run"]
     assert "[d1-restore-drill]" in run and "gh issue create" in run
     assert "not proven" in run, "the alert must say what a failed drill actually means"

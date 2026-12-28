@@ -303,7 +303,9 @@ jobs:
   alert:
     name: Alert on a missing snapshot
     needs: export
-    if: failure()
+    # `cancelled()` too: a job timeout (or a manual cancel) is reported as `cancelled`, not
+    # `failure`, and a backup that did not finish is exactly the case the issue is for.
+    if: failure() || cancelled()
     # Declared for the same reason every job in this file declares it (see test_secret_scoping):
     # a workflow that reads CF_API_TOKEN anywhere keeps every job's credential story explicit. The
     # alert reads no Cloudflare secret — `github.token` comes from the job context, not the env.
