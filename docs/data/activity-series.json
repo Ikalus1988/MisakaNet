@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-28T18:51:13Z",
+  "generated_at": "2026-12-28T22:44:42Z",
   "series": [
     {
       "calls": {
@@ -63,13 +63,13 @@
     },
     {
       "calls": {
-        "agent": 96,
-        "crawler": 240,
-        "mcp": 9984,
-        "pageview": 580
+        "agent": 117,
+        "crawler": 259,
+        "mcp": 11569,
+        "pageview": 828
       },
       "date": "2026-12-28",
-      "total": 10900
+      "total": 12773
     }
   ],
   "source": "https://misakanet.org/api/activity/history",
