@@ -110,3 +110,18 @@ test('the stream closes after the frame', async () => {
   assert.equal(seen.length, 2, seen);
   assert.ok(seen[1].includes('"result"'));
 });
+
+test('an error frame carries the request id, so the client can fail the right call (#5773)', async () => {
+  const works = [
+    async () => { throw new Error('boom'); },
+    async () => new Response('<html>nope</html>'),
+    async () => jsonResponse({ jsonrpc: '2.0', error: { code: -32000, message: 'Unauthorized' } }, 401),
+    async () => jsonResponse({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'too large' } }, 413),
+  ];
+  for (const work of works) {
+    const all = (await chunks(mcpSseStreamedResponse(work, null, 7), 8)).join('');
+    const body = JSON.parse(all.split('event: message\ndata: ')[1]);
+    assert.equal(body.id, 7);
+    assert.ok(body.error.message);
+  }
+});

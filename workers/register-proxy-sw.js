@@ -7871,16 +7871,19 @@ function mcpSseResponse(body, status = 200, extraHeaders = {}) {
  * `notifications/initialized` (#5694). Batch requests are not notifications, so they stay on the
  * streamed path.
  */
-async function isJsonRpcNotification(request) {
+async function peekJsonRpcMessage(request) {
   try {
     const parsed = JSON.parse(await request.clone().text());
-    return Boolean(parsed) && typeof parsed === "object" && !Array.isArray(parsed) && parsed.id === undefined;
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
-function mcpSseStreamedResponse(work, preflight = null) {
+// `requestId` is stamped on error replies that lack one. A client matches a reply to its pending
+// request by `id`; an error frame without it is unroutable, so the call hangs until the client's
+// own timeout and the real reason is lost (#5773).
+function mcpSseStreamedResponse(work, preflight = null, requestId = null) {
   if (typeof preflight === "function") {
     const rejected = preflight();
     if (rejected) return rejected;
@@ -7936,6 +7939,9 @@ function mcpSseStreamedResponse(work, preflight = null) {
       } catch (error) {
         body = { jsonrpc: "2.0", id: null,
                  error: { code: -32603, message: `internal error: ${String(error && error.message || error)}` } };
+      }
+      if (requestId !== null && body?.error && (body.id === undefined || body.id === null)) {
+        body = { ...body, id: requestId };
       }
       send(`event: message\ndata: ${JSON.stringify(body)}\n\n`);
       try {
@@ -15144,13 +15150,15 @@ export default {
         // A notification has no answer at all (202, empty body). Wrapping that in a stream would force
         // the status to 200 and, worse, turn "nothing" into a `-32603` message frame — so it takes the
         // JSON path even when the client advertised SSE (#5694).
-        if (await isJsonRpcNotification(request)) {
+        const message = await peekJsonRpcMessage(request);
+        if (message && message.id === undefined) {
           return handleMcpRequest(request, env, false, ctx);
         }
         // Streamed so the first byte escapes the buffer (#4072); the work itself runs in JSON mode and
         // its response is re-framed as the SSE `message` event.
         return mcpSseStreamedResponse(() => handleMcpRequest(request, env, false, ctx),
-                                      () => mcpSsePreflight(request, env));
+                                      () => mcpSsePreflight(request, env),
+                                      message?.id ?? null);
       }
       return handleMcpRequest(request, env, false, ctx);
     }
