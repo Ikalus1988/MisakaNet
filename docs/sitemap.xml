@@ -3,16 +3,16 @@
   <url><loc>https://misakanet.org/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
   <url><loc>https://misakanet.org/search/</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
   <url><loc>https://misakanet.org/dataset/</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://misakanet.org/topics/</loc><lastmod>2026-12-27</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://misakanet.org/topics/</loc><lastmod>2026-12-28</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/security/</loc><lastmod>2026-10-25</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/testing/</loc><lastmod>2026-11-17</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/api/</loc><lastmod>2026-11-22</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/devops/</loc><lastmod>2026-12-12</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/agent-network/</loc><lastmod>2026-06-05</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/dsh/</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://misakanet.org/topics/fanuc/</loc><lastmod>2026-12-27</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://misakanet.org/topics/fanuc/</loc><lastmod>2026-12-28</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/python/</loc><lastmod>2026-12-09</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://misakanet.org/topics/mcp/</loc><lastmod>2026-12-27</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://misakanet.org/topics/mcp/</loc><lastmod>2026-12-28</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/nodejs/</loc><lastmod>2026-11-08</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/development/</loc><lastmod>2026-12-27</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://misakanet.org/topics/cloudflare-worker/</loc><lastmod>2026-10-19</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
@@ -165,6 +165,7 @@
   <url><loc>https://misakanet.org/lessons/abb-irc5-flexpendant-dsqc-679-3hac028357-001-after-a-drop-the-display-ribbon/</loc><lastmod>2026-12-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/abb-irc5-robotware-6161-ran-fine-in-production-testing-then-was-powered-down/</loc><lastmod>2026-12-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/abb-s4c-6650-robots-raising-error-38665-motorcables-for-joint-4-have-a-short/</loc><lastmod>2026-12-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/abb-s4c-plus-irb-2400上电后屏幕停留在-startup-in-progress-并持续计数电源-led-绿色cr2032-电池/</loc><lastmod>2026-12-28</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/accepted-is-not-executed-measure-readiness-at-the-layer-that-will-do-the-work/</loc><lastmod>2026-11-18</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/accidental-pycache-commit/</loc><lastmod>2026-08-11</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/symptom-一次会话里的临时扫描数字on0-1679-个文件命中chgd-约-14-台反相-10sso-3被写进对外-issue-评/</loc><lastmod>2026-11-19</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -527,6 +528,7 @@
   <url><loc>https://misakanet.org/lessons/fanuc-roboguide-虚拟机器人用-com-moveto-直驱接口createindependentpositionsetitemmoveto/</loc><lastmod>2026-12-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/fanuc-robot-with-mi-fap-tool-change-app-executing-changetool-call-mi02-tch7n/</loc><lastmod>2026-12-07</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/fanuc-running-time-is-system-timenrun-tot-inside-sysvarssv-in-minutes-not-in-dg/</loc><lastmod>2026-10-25</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/fanuc-scara-机器人axis-14全新安装调试时所有轴报-srvo-062-bzal零点标定数据丢失-root-cause-编码器电池在/</loc><lastmod>2026-12-28</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/fanuc-spot-wear-max-lookup/</loc><lastmod>2026-07-16</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/fanuc-tcp-tool-configuration-standards/</loc><lastmod>2026-07-14</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/向-fanuc-虚拟控制器frvrc-v940ftp-上传-cm-命令文件到-md-时报-550-no-destination-device-or/</loc><lastmod>2026-11-16</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -709,6 +711,7 @@
   <url><loc>https://misakanet.org/lessons/knowledge-graph-ux-patterns-from-high-star-projects/</loc><lastmod>2026-07-06</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/ktrans-v940-写-karel几处按通用语言直觉写的代码编译不过或运行时把任务打死报错位置不指向真因症状1-routine-as-s/</loc><lastmod>2026-12-24</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/kubernetes-crashloopbackoff-debugging/</loc><lastmod>2026-07-28</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/kuka-kr-20-r1810-2-krc4-壁挂机器人刮圆柱容器内壁连续-360-圆弧先顺后逆时-iiqworkssim-报-kss01211/</loc><lastmod>2026-12-28</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/kuka-kr-c4-motherboard-fujitsu-d3445-k1-skylake-will-not-boot-from-the-interna/</loc><lastmod>2026-12-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/kuka-kr10-r1100-2-krc4-compact-kss-858-rsi-409rsi-工程中-object-stop-偶发返回/</loc><lastmod>2026-12-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/kuka-kr15-krc1-pm6-600-开机-tp-报-error-1-emergency-stop-与-error-200-unprepare/</loc><lastmod>2026-12-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -1131,6 +1134,7 @@
   <url><loc>https://misakanet.org/lessons/关掉控制器数据桥后车速冻在最后一个读数stop-只停轮询没清派生状态/</loc><lastmod>2026-10-31</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/problem-某飞书文档-mcp-的-doc-updateselect-匹配-replaceinsertdelete在改结构化文档时大面积no/</loc><lastmod>2026-11-16</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/stäubli-cs8c-控制器七段数码管显示-u无法正常运行-root-cause-双通道急停回路接线不正确仅通道1触发或示教器急停未复位-fix/</loc><lastmod>2026-12-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/stäubli-cs8c-控制器无法启动七段显示-e需重装主软件-root-cause-控制器主软件损坏需从底层恢复cs8c-运行-vxworks/</loc><lastmod>2026-12-28</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/stäubli-cs9-安全系统固件crc-校验不匹配控制器无法正常通过安全校验controller-cs9-val3-s8182-cs9-bs/</loc><lastmod>2026-12-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/stäubli-cs9-安全系统固件crc-校验不匹配控制器无法正常通过安全校验案例背景controller-cs9-val3-s8182-cs9/</loc><lastmod>2026-12-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/suggested-lesson-title-a-two-line-config-question-turned-into-asar-archaeology/</loc><lastmod>2026-11-22</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
