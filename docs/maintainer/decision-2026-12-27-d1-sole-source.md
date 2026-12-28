@@ -145,6 +145,14 @@
     manifest` → 本地 SQLite 重放 + self-contained 逐行校验 `verified=1431 blocking=0`；证据
     artifact 保留；耗时约 40 秒。B3 与 B4 至此都在 CI 实测通过。提醒：GitHub schedule 延迟显著
     （往周的 `10 4 * * 1` 在 11:43 UTC 才出现），“当天 04:11 没看到 run”不代表 cron 坏了。
+  - **同日重跑缺陷修复与实测（#7272，2026-12-28）**：首跑时 04:20 手动 dispatch 的快照与 12:58 的
+    scheduled 运行字节不同，触发“日期快照不可覆盖”报错并开 issue #7266。修法：同日首次仍为
+    `d1/<date>/`，同日重跑字节不同则落到 `d1/<date>/v<run_id>-<attempt>/`（同样暂存→校验→提升、
+    manifest 最后、永不覆盖）；retention 的日期前缀正则天然把版本收在日期下；drill 按
+    `(date, version)` 取最新。实测：同日两次 dispatch 均成功（`v52373204035-1`、`v52373670665-1`，
+    根快照未动、无告警），retention 保留 3 组 0 删除，drill 选最新版本全绿（1463/1463 blocking=0，
+    证据 artifact 名带版本 label）。**仍待观察**：一次干净的 scheduled 周期（12-29 04:10 UTC 起
+    的 cron 在修好的 workflow 上首跑）。
 
 - **同日重跑修复（#7266）**：2026-12-28 延迟的定时 run 与早前手动 run 落在同一 UTC 日期、字节不同，
   旧逻辑直接报错开 issue。现保留首份快照路径 `d1/<日期>/` 不变，同日字节不同写入版本目录
