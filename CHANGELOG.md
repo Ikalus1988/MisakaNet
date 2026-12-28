@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.53.3](https://github.com/Ikalus1988/MisakaNet/compare/v3.53.2...v3.53.3) (2026-12-28)
+
+
+### Bug Fixes
+
+* **d1:** version same-day backup snapshots and drill the newest version ([#7266](https://github.com/Ikalus1988/MisakaNet/issues/7266)) ([#7272](https://github.com/Ikalus1988/MisakaNet/issues/7272)) ([e2aea2f](https://github.com/Ikalus1988/MisakaNet/commit/e2aea2f866228b3ed9584a6cdae1a68487519808))
+
 ## [3.53.2](https://github.com/Ikalus1988/MisakaNet/compare/v3.53.1...v3.53.2) (2026-12-28)
 
 
