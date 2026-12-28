@@ -197,6 +197,9 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Verify D1 lesson_source roundtrip against Git")
     ap.add_argument("--db", default="misakanet-db", help="D1 database name")
     ap.add_argument("--sqlite", help="verify a local SQLite dump-replay instead of live D1")
+    ap.add_argument("--selfcontained", action="store_true",
+                    help="check each row against its stored source_sha256, not against the git "
+                         "checkout (a snapshot is a point in time; git moves ahead of it)")
     ap.add_argument("--report", help="write JSON report to this path (default: stdout)")
     args = ap.parse_args()
 
@@ -219,7 +222,7 @@ def main() -> int:
         if not sources:
             print("Verify cannot run: the replayed database has no lesson_source rows", file=sys.stderr)
             return 2
-        if LESSONS_DIR.is_dir() and all_lesson_files(LESSONS_DIR):
+        if not args.selfcontained and LESSONS_DIR.is_dir() and all_lesson_files(LESSONS_DIR):
             report = verify(LESSONS_DIR, REPO, sources)
         else:
             report = verify_selfcontained(sources)

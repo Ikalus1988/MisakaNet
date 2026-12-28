@@ -105,6 +105,9 @@ def test_the_archive_is_verified_row_by_row_via_the_b2_verifier():
     assert "executescript" in verify_step, "the dump must be replayed into local SQLite"
     assert "verify_source_roundtrip.py" in verify_step and "--sqlite /tmp/replay.db" in verify_step
     assert "--report" in verify_step, "the verifier report is the evidence"
+    # `--selfcontained`: the git checkout is today's main, newer than the snapshot — comparing
+    # against it reports drift as `missing_in_d1` (measured: 12 lessons on 2026-12-28).
+    assert "--selfcontained" in verify_step
     # The whole dump must NOT be replayed: lesson_usage carries NUL bytes (measured 2026-12-28) and
     # Python's sqlite3 refuses SQL text with NUL. Only the corpus table files go in.
     assert 'open("/tmp/drill-db.sql"' not in verify_step

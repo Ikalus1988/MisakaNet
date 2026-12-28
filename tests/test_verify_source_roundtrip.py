@@ -217,6 +217,19 @@ def test_selfcontained_mode_verifies_the_archive_without_git(tmp_path, monkeypat
     assert verify.main() == 1
 
 
+def test_selfcontained_flag_wins_over_a_git_corpus_that_moved_ahead(tmp_path, monkeypatch):
+    # The drill's situation: git has lessons the snapshot predates. Without the flag those show up
+    # as missing_in_d1 (drift reported as damage); with it, rows are checked against their own
+    # source_sha256 and newer git files are irrelevant.
+    root, rows = _fixture(tmp_path, monkeypatch)
+    db = _sqlite_with(list(rows.values()), tmp_path / "replay.db")
+    monkeypatch.setattr(sys, "argv", ["verify_source_roundtrip.py", "--sqlite", str(db)])
+    assert verify.main() == 1, "git mode must flag the newer file in the fixture as missing"
+    monkeypatch.setattr(sys, "argv",
+                        ["verify_source_roundtrip.py", "--sqlite", str(db), "--selfcontained"])
+    assert verify.main() == 0
+
+
 def test_sqlite_mode_refuses_an_empty_archive(tmp_path, monkeypatch):
     root, _rows = _fixture(tmp_path, monkeypatch)
     empty = _sqlite_with([], tmp_path / "replay.db")
