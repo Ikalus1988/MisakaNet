@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.53.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.53.0...v3.53.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **auto-merge:** allow the generated docs/llms-full.txt in lesson batch PRs ([#7275](https://github.com/Ikalus1988/MisakaNet/issues/7275)) ([120cd07](https://github.com/Ikalus1988/MisakaNet/commit/120cd07e755c14a8771f8888363c49093fc74d5f))
+
 ## [3.53.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.52.4...v3.53.0) (2026-12-28)
 
 
