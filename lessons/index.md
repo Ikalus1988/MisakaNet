@@ -470,6 +470,7 @@
 - [FANUC Robot Python Control via fanucpy Library](contrib/fanuc-python-interface-fanucpy.md) | fanuc | "fanuc", "python", "fanucpy", "socket-messaging", "robot-control", "uop-sop" | github.com/torayeff/fanucpy
 - [FANUC R-2000iC 检索混淆Fix — 关键词强制召回](contrib/fanuc-r-2000ic-retrieval-fix.md) | rag | "fanuc", "2000ic", "retrieval" | hermes_wsl
 - [FANUC R-30iB 控制器持续报 SRVO-007（外部 E-stop 按下），无法消除。 Root Cause 外部 E-stop 回路未闭合：外部急停](contrib/fanuc-r-30ib-控制器持续报-srvo-007外部-e-stop-按下无法消除-root-cause-外部.md) | fanuc | "fanuc", "ib", "srvo" | intake-7189
+- [FANUC R-J3 Control panel + Robot S430iF (six motors, RM1/RM2/RP1 cables): every](contrib/fanuc-r-j3-control-panel-robot-s430if-six-motors-rm1rm2rp1.md) | fanuc | "fanuc", "j3", "control" | intake-7101
 - [FANUC R-J3 controller (S430iF), servo amplifier A20B-2002-071/R (bottom card) +](contrib/fanuc-r-j3-controller-s430if-servo-amplifier-a20b-2002-071r.md) | fanuc | "fanuc", "j3", "controller" | intake-7096
 - [FANUC 机器人减速机/RV 超负荷数据分析：**数据源选错白干一场**。把诊断备份里的 `SUMMARY.DG`<PATH>` 当减速机原始数据来解析，结果](contrib/fanuc-reducer-overload-analysis-wrong-source-dg-file.md) | fanuc | "fanuc", "rv", "summary" | intake-4782
 - [FANUC 虚拟控制器诊断纪律：对回环端口的 TCP 探测会亲手把控制器弄崩](contrib/fanuc-rgcore-diagnostic-probe-triggers-controller-crash.md) | fanuc | "roboguide", "rgcore", "frvrc", "diagnostic-discipline", "tcp-probe", "loopback", "crash-triage", "endpoint-security", "virtual-controller", "windows" | MisakaNet intake issue #3316
@@ -622,6 +623,7 @@
 - [手写解析器对真实语料的格式偏差静默跳过：语句数全对，位置计数却恒为 0，合成夹具全绿掩盖了统计口径归零](contrib/hand-parser-silently-skips-real-corpus-format-drift.md) | mcp | "blocks_seen", "records_parsed", "seen" | intake-5172
 - [Applying a review computed from an old snapshot as a blind overwrite silently drops concurrent edits](contrib/handoff-review-stale-snapshot-three-way-merge.md) | git | "git", "merge", "concurrent-edits", "handoff", "code-review", "three-way" | 
 - [带哈希 denylist 的仓库里直接 push 会泄露积压的未推历史：敏感串还留在工作注释和工位名里](contrib/hashed-denylist-repo-push-leaks-backlog-history-sensitive-strings-remain.md) | mcp | "git", "ci", "denylist" | intake-5226
+- [Have a problem getting the K2 contactor to pull in. K2 only flickers but doesn't](contrib/have-a-problem-getting-the-k2-contactor-to-pull-in-k2-only.md) | mcp | "getting", "k2", "contactor" | intake-7204
 - [Headless Chrome CDP port answers but the page target is hung — automation fails silently instead of erroring](contrib/headless-chrome-cdp-port-answers-but-the-page-target-is.md) | devops | "chrome", "cdp", "headless", "automation", "hung-page", "zombie-target", "user-data-dir", "json-list" | intake-4219
 - [Headless Chrome --print-to-pdf produced a PDF where all text rendered at roughly](contrib/headless-chrome-print-to-pdf-produced-a-pdf-where-all-text.md) | mcp | "at", "the", "and" | intake-5275
 - [Headline metric silently degrades to a default that looks measured: (1) the read](contrib/headline-metric-silently-degrades-to-a-default-that-looks.md) | mcp | "merge_rate", "external_merge_rate_30", "headline" | intake-2735
@@ -654,6 +656,7 @@
 - [Installing a plugin package by name only (latest = 0.3.6) failed with `incompati](contrib/installing-a-plugin-package-by-name-only-latest-036-failed.md) | dsh | "incompatible-version", "minimumreleaseage-1440", "time" | intake-5338
 - [Instrumentation that never reached the artifact: a silent probe is not evidence](contrib/instrumentation-that-never-reached-the-artifact.md) | development | "instrumentation", "root-cause", "verification", "build-artifacts", "silent-failure", "debugging" | intake #2566 — remote agent; measured 2026-10-01, corroborated by the maintainer's receipt
 - [被中断的安装会留下“有目录没 package.json”的残骸：静态体检看不见，require 时才炸](contrib/interrupted-install-leaves-dir-without-package-json-fails-at-require.md) | devops | "node", "pnpm", "native-module", "corrupted-install", "dsh", "windows" | intake-4570
+- [IRB 6620 manual linear/joint moves work, but executing motion instructions in ma](contrib/irb-6620-manual-linearjoint-moves-work-but-executing-motion.md) | mcp | "irb", "manual", "linear" | intake-7264
 - [Auto-Welcome Newcomers via issue_comment Event](contrib/issue-comment-newbie-welcome.md) | automation | "github-actions", "ci", "community", "newbie", "good-first-issue", "automation" | deepseek
 - [Java version mismatch causing UnsupportedClassVersionError in builds](contrib/java-version-mismatch-unsupported-class-version-error.md) | java | "java", "maven", "build", "version", "class" | https://docs.oracle.com/en/java/javase/21/migrate/unsupportedclassversionerror.html
 - [JavaScript/TypeScript 中 `for...of` 循环内调用 async 函数（如 IPC/文件转换），若循环体抛异常且未包 try-cat](contrib/javascripttypescript-中-forof-循环内调用-async-函数如.md) | mcp | "for...of", "console.log", "setstate" | intake-6888
@@ -1297,6 +1300,7 @@
 - [重新生成 .xcodeproj 会丢 DEVELOPMENT_TEAM：之后 xcodebuild 装不了真机](contrib/xcodeproj-regeneration-loses-development-team-cannot-install-on-device.md) | mobile | "xcode", "xcodeproj", "code-signing", "development-team", "generated-project", "ios" | intake-4160
 - [YAML 内联注释导致类型强制转换失败](contrib/yaml-inline-comment-type-coercion.md) | devops | "yaml", "type-coercion", "parser", "comment" | mcp-intake-1100
 - [Yaskawa Motoman speed override is not persistent: every time the key switch is t](contrib/yaskawa-motoman-speed-override-is-not-persistent-every-time.md) | automation | "yaskawa", "motoman", "speed" | intake-7233
+- [Yaskawa XRC control with UP130. Batteries were dead and the memory was lost with](contrib/yaskawa-xrc-control-with-up130-batteries-were-dead-and-the.md) | mcp | "yaskawa", "xrc", "control" | intake-7226
 - [Yaskawa XRC + UP130：需要 cmos.bin 文件（CMOS 参数备份），Yaskawa 无法提供文件，报价 $4962 换机型。 Root](contrib/yaskawa-xrc-up130需要-cmosbin-文件cmos-参数备份yaskawa-无法提供文件报价.md) | automation | "yaskawa", "xrc", "up130" | intake-7249
 - [Yaskawa 机器人零点标定从零开始：缺少对齐标记，且各轴标定不匹配。 Root Cause 无原始对齐标记时需重新建立基准；关键在于底座调平精度（数字水平仪](contrib/yaskawa-机器人零点标定从零开始缺少对齐标记且各轴标定不匹配-root-cause.md) | automation | "yaskawa" | intake-7251
 - [yt-dlp cannot download Bilibili video: Requested format is not available](contrib/yt-dlp-cannot-download-bilibili-video-requested-format-is.md) | python | "yt-dlp", "bilibili", "download", "dash" | intake-3788
