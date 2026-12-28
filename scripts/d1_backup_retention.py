@@ -88,7 +88,6 @@ def list_objects(bucket: str, account: str, token: str) -> list[dict]:
 def decide(objects: list[dict], *, today: dt.date, keep_days: int, tmp_days: int) -> dict:
     """Return ``{"keep": [...], "delete": [...]}`` — the policy, pure and unit-testable."""
     by_date: dict[dt.date, list[str]] = {}
-    other_d1: list[str] = []
     tmp: dict[str, str] = {}
     untouched: list[str] = []
 

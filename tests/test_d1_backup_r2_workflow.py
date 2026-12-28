@@ -58,7 +58,6 @@ def test_the_export_still_covers_lesson_source():
 
 def test_the_manifest_is_built_from_the_live_database_before_upload():
     manifest = step_by_prefix("Build the manifest")["run"]
-    upload = step_by_prefix("Upload today's snapshot")["run"]
     assert "d1_backup_manifest.py build" in manifest
     for needle in ("COUNT(*) AS lessons", "MAX(synced_at)", "lesson_source_rows",
                    "source_sha256 FROM lesson_source"):

@@ -88,7 +88,6 @@ def test_the_archive_is_verified_row_by_row_via_the_b2_verifier():
 
 
 def test_the_scratch_database_is_always_dropped():
-    data = workflow()
     drop = next(s for s in steps() if (s.get("name") or "").startswith("Drop the scratch database"))
     assert drop.get("if") == "always()", (
         "a failed drill that leaks its scratch database costs real money and pollutes the account")
@@ -98,7 +97,6 @@ def test_the_scratch_database_is_always_dropped():
 
 
 def test_evidence_is_kept_whatever_the_outcome():
-    data = workflow()
     keep = next(s for s in steps() if (s.get("name") or "").startswith("Keep the evidence"))
     assert keep.get("if") == "always()"
     assert keep.get("uses", "").startswith("actions/upload-artifact")
