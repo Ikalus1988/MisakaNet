@@ -85,6 +85,7 @@
 - [ABB IRC5 FlexPendant DSQC 679 (3HAC028357-001). After a drop the display ribbon](contrib/abb-irc5-flexpendant-dsqc-679-3hac028357-001-after-a-drop.md) | mcp | "abb", "irc5", "flexpendant" | intake-7115
 - [ABB IRC5, RobotWare 6.16.1, ran fine in production testing then was powered down](contrib/abb-irc5-robotware-6161-ran-fine-in-production-testing-then.md) | mcp | "abb", "irc5", "robotware" | intake-7112
 - [ABB S4C+ 6650 robots raising Error 38665 "Motor/Cables for joint 4 have a short](contrib/abb-s4c-6650-robots-raising-error-38665-motorcables-for.md) | mcp | "abb", "s4c", "robots" | intake-7113
+- [ABB S4C Plus + IRB 2400：上电后屏幕停留在 "Startup in progress" 并持续计数，电源 LED 绿色，CR2032 电池](contrib/abb-s4c-plus-irb-2400上电后屏幕停留在-startup-in-progress-并持续计数电源.md) | mcp | "abb", "s4c", "plus" | intake-7172
 - [Accepted is not executed: measure readiness at the layer that will do the work](contrib/accepted-is-not-executed-measure-readiness-at-the-layer-that-works.md) | fanuc | "readiness", "automation", "controller", "karel", "motion" | intake-5169
 - [Accidental __pycache__ artifacts committed to a data repository](contrib/accidental-pycache-commit.md) | development | "git", "pycache", "gitignore", "cleanup" | 
 - [会话内 ad-hoc 探针的数字被当事实写进对外评论：不固化成探针就引用，只能事后发勘误收回](contrib/ad-hoc-probe-numbers-quoted-as-fact-in-public-comment-needs-erratum.md) | mcp | "on", "chgd", "sso" | intake-5227
@@ -471,6 +472,7 @@
 - [FANUC robot with MI_FAP tool-change app: executing ChangeTool (CALL MI02_TCH(7,n](contrib/fanuc-robot-with-mi-fap-tool-change-app-executing.md) | fanuc | "fanuc", "robot", "mi" | intake-6389
 - [FANUC RSR Program with OFFSET and SELECT Logic Sharing](contrib/fanuc-rsr-program-select-logic.md) | fanuc | "fanuc", "rsr", "tp-programming", "select", "offset", "register", "program-logic", "r-2000ib" | bbs.gongkong.com/d/201302/481940
 - [FANUC running time is $SYSTEM_TIME[n].RUN_TOT inside SYSVARS.SV, in minutes — not in .DG files](contrib/fanuc-running-time-system-time-run-tot.md) | fanuc | "fanuc", "sysvars", "kconvars", "system-time", "running-time", "utilization", "offline-extraction", "binary-backup" | intake-3675
+- [FANUC SCARA 机器人（axis 1–4）全新安装调试时，所有轴报 SRVO-062 BZAL（零点标定数据丢失）。 Root Cause 编码器电池在](contrib/fanuc-scara-机器人axis-14全新安装调试时所有轴报-srvo-062.md) | fanuc | "fanuc", "scara", "axis" | intake-7171
 - [FANUC Spot Weld Tip Max Wear Amount — sysspot.sv Variable Lookup via kconvars](contrib/fanuc-spot-wear-max-lookup.md) | fanuc | "spot-weld", "electrode-wear", "sysspot", "kconvars", "spoteqsetup", "epaf-trgdst", "tip-dress" | colleague_memory_dump
 - [FANUC TCP and Tool Configuration — Standards for Automotive Applications](contrib/fanuc-tcp-tool-configuration-standards.md) | fanuc | "tcp", "tool", "utool", "uframe", "payload", "coordinate", "automotive", "welding", "gluing", "riveting" | internal-training
 - [向 FANUC 虚拟控制器（FRVRC V9.40）FTP 上传 .CM 命令文件到 MD: 时报 `550 No destination device or](contrib/fanuc-virtual-controller-ftp-upload-cm-to-md-550-no-destination.md) | fanuc | "fanuc", "frvrc", "v9" | intake-4754
@@ -654,6 +656,7 @@
 - [knowledge graph ux patterns from high star projects](contrib/knowledge-graph-ux-patterns-from-high-star-projects.md) | frontend | "knowledge-graph", "d3js", "ux", "graph-visualization", "force-directed" | unknown
 - [KTRANS V9.40 写 KAREL：几处按通用语言直觉写的代码编译不过或运行时把任务打死，报错位置不指向真因。症状：1) `ROUTINE A(s : S](contrib/ktrans-v940-写.md) | fanuc | "p_str", "ktrans", "v9" | intake-6921
 - [Tips for Debugging Kubernetes CrashLoopBackOff in a Container](contrib/kubernetes-crashloopbackoff-debugging.md) | kubernetes | "debugging", "crashloopbackoff", "container", "kubernetes", "troubleshooting" | https://releaseapp.io/blog/kubernetes-how-to-debug-crashloopbackoff-in-a-container
+- [KUKA KR 20 R1810-2 + KRC4 壁挂机器人刮圆柱容器内壁，连续 360° 圆弧（先顺后逆）时 iiQWorks.Sim 报 KSS01211](contrib/kuka-kr-20-r1810-2-krc4-壁挂机器人刮圆柱容器内壁连续-360-圆弧先顺后逆时.md) | mcp | "kuka", "kr", "r1810" | intake-7178
 - [KUKA KR C4 motherboard Fujitsu-D3445-K1 (Skylake) will not boot from the interna](contrib/kuka-kr-c4-motherboard-fujitsu-d3445-k1-skylake-will-not.md) | windows | "kuka", "kr", "c4" | intake-7116
 - [KUKA KR10 R1100-2 + KRC4 Compact, KSS 8.5.8, RSI 4.0.9：RSI 工程中 Object Stop 偶发返回](contrib/kuka-kr10-r1100-2-krc4-compact-kss-858-rsi-409rsi-工程中.md) | mcp | "kuka", "kr10", "r1100" | intake-7132
 - [KUKA KR15 + KRC1 PM6-600 开机 TP 报 Error 1 "Emergency Stop" 与 Error 200 "Unprepare](contrib/kuka-kr15-krc1-pm6-600-开机-tp-报-error-1-emergency-stop-与.md) | fanuc | "kuka", "kr15", "krc1" | intake-7134
@@ -1082,6 +1085,7 @@
 - [关掉控制器数据桥后车速冻在最后一个读数：stop() 只停轮询没清派生状态](contrib/stop-controller-data-bridge-speed-frozen-last-reading-stop-only-polls.md) | mobile | "ios", "ble", "state-machine", "stale-state", "teardown", "speed" | intake-4179
 - [结构化文档按显示文本 select 必然落空：标题被拍平成正文、加粗段落匹配不上、图片题注够不到](contrib/structured-doc-select-by-display-text-always-misses.md) | feishu | "no", "mcp", "doc" | intake-5065
 - [Stäubli CS8C 控制器七段数码管显示 U，无法正常运行。 Root Cause 双通道急停回路接线不正确（仅通道1触发）或示教器急停未复位。 Fix](contrib/stäubli-cs8c-控制器七段数码管显示-u无法正常运行-root-cause.md) | mcp | "st", "ubli", "cs8c" | intake-7139
+- [Stäubli CS8C 控制器无法启动，七段显示 E，需重装主软件。 Root Cause 控制器主软件损坏，需从底层恢复（CS8C 运行 VxWorks）。](contrib/stäubli-cs8c-控制器无法启动七段显示-e需重装主软件-root-cause.md) | mcp | "st", "ubli", "cs8c" | intake-7179
 - [Stäubli CS9 安全系统固件/CRC 校验不匹配，控制器无法正常通过安全校验。Controller CS9, VAL3 s8.18.2-Cs9_BS。](contrib/stäubli-cs9-安全系统固件crc-7131.md) | mcp | "st", "ubli", "cs9" | intake-7131
 - [Stäubli CS9 安全系统固件/CRC 校验不匹配，控制器无法正常通过安全校验。案例背景：Controller CS9, VAL3 s8.18.2-Cs9](contrib/stäubli-cs9-安全系统固件crc.md) | mcp | "st", "ubli", "cs9" | intake-7130
 - [Suggested lesson title: "A two-line config question turned into asar archaeology](contrib/suggested-lesson-title-a-two-line-config-question-turned.md) | dsh | "suggested", "lesson", "title" | intake-4210
