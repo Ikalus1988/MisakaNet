@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.53.2](https://github.com/Ikalus1988/MisakaNet/compare/v3.53.1...v3.53.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **lessons:** correct 38 robot-forum lessons mislabelled mcp/windows to automation ([#7280](https://github.com/Ikalus1988/MisakaNet/issues/7280)) ([a47285d](https://github.com/Ikalus1988/MisakaNet/commit/a47285ddb42ebcd8b01570b419f663e5b616984a))
+
 ## [3.53.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.53.0...v3.53.1) (2026-12-28)
 
 
