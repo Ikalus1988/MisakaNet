@@ -1,21 +1,21 @@
 {
-  "generated_at": "2026-12-28T16:58:50.646987+00:00",
+  "generated_at": "2026-12-28T18:51:11.701742+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "feat(lessons): intake batch 2026-12-28",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7230",
-      "timestamp": "2026-12-28T16:58:34Z",
+      "title": "fix(lessons): correct 38 robot-forum lessons mislabelled as mcp/windows to automation",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7280",
+      "timestamp": "2026-12-28T18:46:56Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "fix(search): map CJK connection-reset phrase to econnreset",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7269",
-      "timestamp": "2026-12-28T16:08:24Z",
+      "title": "fix(auto-merge): allow generated docs/llms-full.txt in lesson batch PRs",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7275",
+      "timestamp": "2026-12-28T17:59:35Z",
       "source": "github"
     },
     {
@@ -31,7 +31,7 @@
       "title": "ABB IRB 140 / IRC5（黑塑驱动 3HAC025338）报 controller 与 cfg data 不匹配，每两小时就需更新转数计数器（rev",
       "url": "lessons/contrib/abb-irb-140-irc5黑塑驱动-3hac025338报-controller-与-cfg-data.md",
       "timestamp": "2026-12-28",
-      "domain": "mcp",
+      "domain": "automation",
       "source": "lessons"
     },
     {
@@ -39,7 +39,7 @@
       "title": "ABB IRB 1400 M94A + S4 控制器：想从 RobotWare 2.0 升级到 RW 2.1 & Advanced Functions，需要 E",
       "url": "lessons/contrib/abb-irb-1400-m94a-s4-控制器想从-robotware-20-升级到-rw-21-advanced.md",
       "timestamp": "2026-12-28",
-      "domain": "mcp",
+      "domain": "automation",
       "source": "lessons"
     },
     {
@@ -47,7 +47,7 @@
       "title": "ABB IRB 6400 + M94：每次按 dead-man 开关，Axis 2 或 Axis 3 驱动器输入电容（FME 261KE）烧毁。 Root Ca",
       "url": "lessons/contrib/abb-irb-6400-m94每次按-dead-man-开关axis-2-或-axis-3-驱动器输入电容fme.md",
       "timestamp": "2026-12-28",
-      "domain": "mcp",
+      "domain": "automation",
       "source": "lessons"
     },
     {
@@ -112,23 +112,23 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore(main): release 3.52.4",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7270",
-      "timestamp": "2026-12-28T16:39:55Z",
+      "title": "chore(main): release 3.53.1",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7282",
+      "timestamp": "2026-12-28T18:45:57Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7265",
-      "timestamp": "2026-12-28T12:20:19Z",
+      "title": "chore: auto-update lessons.json, public counts and generated pages",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7277",
+      "timestamp": "2026-12-28T18:36:38Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(main): release 3.52.3",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7245",
-      "timestamp": "2026-12-28T08:34:34Z",
+      "title": "docs(d1): Planner Stage-2 readiness assessment + handoff vol 75",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7271",
+      "timestamp": "2026-12-28T18:16:01Z",
       "source": "github"
     }
   ]
