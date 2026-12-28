@@ -64,6 +64,48 @@ def verdict_of(payload_obj) -> tuple[str, str]:
 
 
 # ── the happy path ───────────────────────────────────────────────────────────
+def test_a_batch_pr_that_regenerates_the_full_llms_index_merges():
+    """#7230: `update_lessons_json.py` refreshes docs/llms-full.txt on every corpus change.
+
+    The path was added to `check_dist_diff.MAIN_SIDE` (#7159) but missed from this gate's generated
+    allowlist, so the intake batch PR was refused for a file the batch generator itself wrote while
+    every required check was green.
+    """
+    verdict, reason = verdict_of(
+        payload(
+            files=["lessons/contrib/a.md", "docs/llms-full.txt"],
+            file_stats={"lessons/contrib/a.md": [40, 0], "docs/llms-full.txt": [2, 1]},
+        )
+    )
+    assert verdict == lpm.MERGE, reason
+
+
+def test_every_dist_diff_generated_path_is_allowed_by_the_gate():
+    """Guard against the exact drift that blocked #7230: a new generated path lands in
+    `check_dist_diff.PUBLISHED` (and is rewritten by lesson PR generators) without joining
+    `GENERATED_PATHS`/`GENERATED_PREFIXES`."""
+    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    import check_dist_diff as cdd  # noqa: PLC0415
+
+    missed = []
+    for path in cdd.PUBLISHED:
+        if path.startswith(lpm.LESSONS_DIR):
+            continue
+        if path.endswith("/**"):
+            if path[:-3].rstrip("/") + "/" not in lpm.GENERATED_PREFIXES:
+                missed.append(path)
+            continue
+        verdict, reason = verdict_of(
+            payload(
+                files=["lessons/contrib/a.md", path],
+                file_stats={"lessons/contrib/a.md": [40, 0]},
+            )
+        )
+        if verdict != lpm.MERGE:
+            missed.append(f"{path} ({reason})")
+    assert not missed, f"check_dist_diff generated paths refused by the lesson auto-merge gate: {missed}"
+
+
 def test_all_green_lessons_only_merges():
     verdict, reason = verdict_of(payload())
     assert verdict == lpm.MERGE

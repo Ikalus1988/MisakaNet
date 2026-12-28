@@ -151,6 +151,29 @@
   `d1/<日期>/v<run_id>-<attempt>/`（同样暂存→读回校验→提升，manifest 最后），任何快照对象都不覆盖；
   演练按 manifest 候选选出最新日期的最新版本，artifact 名用 `/`→`-` 的 label。
 
+## 阶段 2 进门前置与待 owner 拍板（Planner 评估，2026-12-29）
+
+**结论：conditional-go。** 阶段 2 的隔离设计/实现/演练（fixture + 非生产 D1）可以开工；**生产 D1 的写入/审核 API 与阶段 2 验收暂不允许开启**，先满足以下最小必要条件（可验收）：
+
+1. **B3 同日重跑修复**（首跑发现：2026-12-28 的首次 scheduled run 因当天已有不同字节的快照而失败并开了 issue #7266——cron 延迟/手动 dispatch 同日常见，守卫应允许同日多个不可覆盖版本，不能降级为 warning 丢新数据）：保留不可覆盖原则，同日多版本落独立键；联动 `d1_backup_retention.py`、`d1-restore-drill.yml`（选同日最新版本）、`scripts/d1_backup_manifest.py`、workflow 形状测试。验收：同日两次 dispatch 都成功无告警，retention 不误删，drill 能恢复最新版本。
+2. **一次干净的 scheduled 备份周期**：至少一次没有手动 dispatch 干扰的 scheduled B3 成功 + retention 正常 + B4 对那份快照全绿并留证据。
+3. **owner 批准审核/发布鉴权与审核面**（见下面待拍板）。
+4. **revision + 审计数据模型**：新建 append-only revision/audit 表（不改写 create-only 旧表）；审核绑定候选 revision + 全字段内容摘要（含 `lesson_source` 摘要）；旧 revision 批准被拒、并发/重试幂等、每次发布留 `lesson_id + revision/digest + reviewer + 时间 + 决策`。
+5. **门禁服务端化 parity**：质量/去重/脱敏/注入扫描/来源许可/回执逐项对照 + fixture 测试；硬门禁无绕过；`check_provenance.py --strict-new` 这类依赖外网的放到审核 job/服务，不在同步路径里硬塞。
+6. **冻结开关与单写者演练**：必须覆盖 `sync-d1`（**不冻结的话它每日 03:00 会把 Git 内容 upsert 覆盖 D1 写入**）与 `update-lessons` / `build-feed` / `publish-dist` / `intake-batch-convert` / `auto-merge-lessons` / `auto-draft`；保留 `d1-backup`/`d1-restore-drill` 与 intake 收件；验收：演练期无 Git/D1 课程写入、`submit_intake` 仍收件留痕、解冻/回滚可执行。
+7. **隔离库端到端 + 备份覆盖**：在非生产 D1 跑通「提交→审核→发布→读取→roundtrip」；新增的 audit/revision 表必须进 B3 的导出 `TABLES` 和 B4 的 manifest 断言。
+
+**必须先问 owner、不要替 owner 拍板：**
+
+- 审核/发布权限归谁、用什么稳定可吊销的身份/通道（自注册、30 天过期的化名 MCP token 不能当审核凭据）；审核面是 GitHub issue 人审、维护者 API，还是两者并存（决策条 3 与阶段 2 表述需对齐）。
+- 发布冻结的窗口/范围、何时关闭 `lessons/` PR 流程，存量 PR（#7230/#7085）与冻结期 intake 积压/回执延迟怎么办。
+- revision/audit 保留多久、是否保存每次完整历史内容、取证/删改（隐私、takedown、纠错回溯）怎么做。
+- 同日多次备份的保留语义（每次重跑都留 vs 只留一份）如何影响 30 天/月首策略。
+- 匿名/化名投稿 token 是否继续作投稿凭据；`misakanet_write_lesson` 是否保持 `issue-N` 响应契约或做不兼容升级。
+- 哪些门禁是硬阻断、谁可 override；来源/许可与 E0/E1 标准是否随服务端审核收紧。
+
+**已知风险（领进门先记住）**：`sync-d1.yml` 会覆盖 D1 写入；`schema.sql` 每次同步重放（不能 ALTER 旧表，只能新表）；服务端写入必须产出与现有 `lessons` 投影/检索相同的字段并维护 `lesson_source` 摘要与 `synced_at`（否则索引不刷新 / roundtrip 坏）；旧 `audit_git_d1_lossless.py` 在 D1 可编辑后不再适合作健康门（改用 `verify_source_roundtrip.py --selfcontained` + revision 审计）；B3 修键布局别让 retention 的正则匹配不到（会被当 untouched 永久保留）或让 drill 选不到同日最新版。
+
 ## 分阶段执行与验收
 
 - **阶段 0（立即）**：`sync_lessons_to_d1.py` 缺目录/空语料拒绝；`--prune` 无 D1 基线或删除比例
