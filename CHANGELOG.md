@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.53.5](https://github.com/Ikalus1988/MisakaNet/compare/v3.53.4...v3.53.5) (2026-12-29)
+
+
+### Bug Fixes
+
+* **ci:** only read logs from jobs that actually failed when searching lessons ([#7279](https://github.com/Ikalus1988/MisakaNet/issues/7279)) ([41965aa](https://github.com/Ikalus1988/MisakaNet/commit/41965aa2e7ce2a75ca6e3624e3b4eb00322512c5))
+
 ## [3.53.4](https://github.com/Ikalus1988/MisakaNet/compare/v3.53.3...v3.53.4) (2026-12-29)
 
 
