@@ -1,28 +1,21 @@
 {
-  "generated_at": "2026-12-29T03:43:30.791374+00:00",
+  "generated_at": "2026-12-29T07:26:47.700666+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
+      "title": "feat(d1): isolated revision + audit model for D1-authored lessons (stage 2 prereq #4)",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7312",
+      "timestamp": "2026-12-29T07:14:49Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
       "title": "feat(lessons): intake batch 2026-12-29",
       "url": "https://github.com/Ikalus1988/MisakaNet/pull/7292",
       "timestamp": "2026-12-29T03:43:13Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "fix(ci): only read logs from jobs that actually failed when searching lessons",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7279",
-      "timestamp": "2026-12-29T02:21:02Z",
-      "source": "github"
-    },
-    {
-      "type": "merged_pr",
-      "title": "fix(ci): raise the audit job timeout from 30 to 45 minutes",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7291",
-      "timestamp": "2026-12-29T01:30:43Z",
       "source": "github"
     },
     {
@@ -119,16 +112,23 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore(main): release 3.53.5",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7294",
-      "timestamp": "2026-12-29T02:47:57Z",
+      "title": "chore: auto-update lessons.json, public counts and generated pages",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7297",
+      "timestamp": "2026-12-29T04:24:35Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(main): release 3.53.4",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7293",
-      "timestamp": "2026-12-29T02:01:05Z",
+      "title": "chore(main): release 3.54.0",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7296",
+      "timestamp": "2026-12-29T04:12:31Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "chore(data): sync lessons.json + refresh feed",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7295",
+      "timestamp": "2026-12-29T04:04:34Z",
       "source": "github"
     }
   ]
