@@ -7,6 +7,14 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.53.4](https://github.com/Ikalus1988/MisakaNet/compare/v3.53.3...v3.53.4) (2026-12-29)
+
+
+### Bug Fixes
+
+* **ci:** raise the audit job timeout from 30 to 45 minutes ([#7291](https://github.com/Ikalus1988/MisakaNet/issues/7291)) ([191a432](https://github.com/Ikalus1988/MisakaNet/commit/191a4323fd47f5627e5698708dc7a7a9d29cf3c3))
+* **intake:** stop reading the MCP footer as a domain and prose words as commands ([#7278](https://github.com/Ikalus1988/MisakaNet/issues/7278)) ([4b78e03](https://github.com/Ikalus1988/MisakaNet/commit/4b78e0333b919f2386d55a213685e4f7c4ad1e56))
+
 ## [3.53.3](https://github.com/Ikalus1988/MisakaNet/compare/v3.53.2...v3.53.3) (2026-12-28)
 
 
