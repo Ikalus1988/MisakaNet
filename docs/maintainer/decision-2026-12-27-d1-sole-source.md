@@ -172,6 +172,8 @@
      `tests/test_d1_revisions.py`；生产写入/审核端点未开启；B3 导出 `TABLES` 已纳入新表，B4 manifest 断言与隔离库 e2e 留前置 7。
 5. **门禁服务端化 parity**：质量/去重/脱敏/注入扫描/来源许可/回执逐项对照 + fixture 测试；硬门禁无绕过；`check_provenance.py --strict-new` 这类依赖外网的放到审核 job/服务，不在同步路径里硬塞。
 6. **冻结开关与单写者演练**：必须覆盖 `sync-d1`（**不冻结的话它每日 03:00 会把 Git 内容 upsert 覆盖 D1 写入**）与 `update-lessons` / `build-feed` / `publish-dist` / `intake-batch-convert` / `auto-merge-lessons` / `auto-draft`；保留 `d1-backup`/`d1-restore-drill` 与 intake 收件；验收：演练期无 Git/D1 课程写入、`submit_intake` 仍收件留痕、解冻/回滚可执行。
+   - 2026-12-29 第一步已实现：7 个 workflow 的作业级 `if:` 加 `vars.CORPUS_FREEZE != '1'` 守卫（仅精确 `1` 冻结，缺省/空/`0`/`false` 照常运行），形状测试 `tests/test_corpus_freeze.py`，操作说明见 `docs/agents/repo-operations.md` §3「语料写入冻结开关」。
+   - 本轮**未开启冻结**（未设置 `CORPUS_FREEZE` variable）；实际冻结/解冻演练与单写者验证待 owner 确认后执行。
 7. **隔离库端到端 + 备份覆盖**：在非生产 D1 跑通「提交→审核→发布→读取→roundtrip」；新增的 audit/revision 表必须进 B3 的导出 `TABLES` 和 B4 的 manifest 断言。
 
 **必须先问 owner、不要替 owner 拍板：**

@@ -1,5 +1,7 @@
 name: Update lessons.json
 
+# corpus write freeze switch — see docs/agents/repo-operations.md
+
 # Why `push` on `lessons/**` (2026-09-30)
 # ---------------------------------------
 # A merged lesson is searchable within minutes — `sync-d1.yml` is triggered by this same push —
@@ -64,9 +66,10 @@ jobs:
     # wake-up (a merge) and drops the self-triggered one; a `push`/`schedule`/`dispatch` payload has
     # no `workflow_run` at all, and the first branch keeps those paths untouched.
     if: >-
-      github.event_name != 'workflow_run'
+      (github.event_name != 'workflow_run'
       || (github.event.workflow_run.head_repository.full_name == github.repository
-          && github.event.workflow_run.conclusion == 'success')
+          && github.event.workflow_run.conclusion == 'success'))
+      && vars.CORPUS_FREEZE != '1'
     permissions:
       contents: write
       pull-requests: write   # the regeneration lands through the auto-merging PR, not a push

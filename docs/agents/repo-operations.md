@@ -238,6 +238,27 @@ python3 scripts/bench_production_recall.py --json     # 机器可读
 | 版本发布 | release-please 自动开 release PR | **不要手改** `.release-please-manifest.json`；PyPI 另走 `release-pypi.yml` 的 workflow_dispatch。**合并后加一步**：`python3 scripts/doctor.py --deploy-freshness` —— 一次被 **cancelled** 的 `deploy-worker.yml` 在 PR 上不留任何红色，`approval-watch` 也只有"等批准"这一种状态可报；实测 2026-11-23，线上 `commit_sha` 停在 11-18，05:06 那次部署是 **cancelled**、13:47 那次在等批准，中间 3 个提交（含 3.20.0 的版本注解）都没上线，全程只有 `deploy-freshness` 一条日报在红 |
 | CF MCP 凭证（查 worker 日志等）| `python3 scripts/cf_mcp_auth.py --server cloudflare-observability [--refresh\|--verify]` | 一键完成 discovery/DCR/PKCE/换 token/验证 |
 
+### 语料写入冻结开关（`vars.CORPUS_FREEZE`）
+
+`vars.CORPUS_FREEZE` 是仓库级 variable（不是 secret），作业级 `if:` 只在它**精确等于 `'1'`** 时跳过。
+未设置、空、`0`、`false` 均不冻结——拼写错误不会悄悄停掉写入面；只有 `1` 是冻结。
+
+```bash
+gh variable set CORPUS_FREEZE --body 1   # 开启冻结
+gh variable list                          # 查看当前值
+gh variable delete CORPUS_FREEZE          # 解冻（删除即恢复）
+```
+
+- **冻结范围（7 个）**：`sync-d1.yml`（`sync`）、`update-lessons.yml`（`update`）、
+  `build-feed.yml`（`build-feed`）、`publish-dist.yml`（`publish`）、
+  `intake-batch-convert.yml`（`convert`）、`auto-merge-lessons.yml`（`auto-merge-lessons`）、
+  `auto-draft.yml`（`auto-draft`）。
+- **`sync-d1` 必须纳入**：它每日 03:00 按 Git 内容 upsert 语料，不冻结就会把审核写入覆盖掉。
+- **冻结期间手动 dispatch 也会被跳过**（作业级 `if:` 优先级高于触发方式）；需要跑其中任何一个，先解冻。
+- **冻结不阻止 intake 与备份**：worker 的 `submit_intake` 收件路径不改；`d1-backup.yml` /
+  `d1-restore-drill.yml` 不含 `CORPUS_FREEZE`，仍按 cron / 手动 dispatch 正常执行。
+- 形状由 `tests/test_corpus_freeze.py` 钉住（守卫、原条件保留、备份不受影响、fail-safe 方向）。
+
 ### 部署后的验证习惯
 
 - 主 worker：改完可 `curl https://misakanet.org/api/health`；MCP 改动直接发一次 JSON-RPC 探针

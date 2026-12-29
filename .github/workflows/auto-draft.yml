@@ -1,5 +1,7 @@
 name: Auto-Draft from Crash Tombstone
 
+# corpus write freeze switch — see docs/agents/repo-operations.md
+
 # 路线A闭环：崩溃墓碑 → draft lesson → 自动提 PR
 # 触发方式：
 #   - workflow_dispatch: 手动传入墓碑 JSON 或仓库内文件路径
@@ -24,6 +26,7 @@ on:
 
 jobs:
   auto-draft:
+    if: vars.CORPUS_FREEZE != '1'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

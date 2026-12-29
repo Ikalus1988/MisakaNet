@@ -1,5 +1,7 @@
 name: Intake Batch Convert
 
+# corpus write freeze switch — see docs/agents/repo-operations.md
+
 # The scheduled half of the intake flywheel (docs/maintainer/intake-flywheel.md).
 #
 # What it does: asks the converter to turn every open `mcp-intake` report into a lesson, regenerates
@@ -37,6 +39,7 @@ concurrency:
 
 jobs:
   convert:
+    if: vars.CORPUS_FREEZE != '1'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

@@ -1,5 +1,7 @@
 name: Build Live Feed
 
+# corpus write freeze switch — see docs/agents/repo-operations.md
+
 on:
   # The cadence is also the snapshots' freshness: `scripts/sync_site_activity.py` and
   # `scripts/sync_activity_series.py` read live endpoints, so nothing in the tree can trigger them —
@@ -31,6 +33,7 @@ concurrency:
 
 jobs:
   build-feed:
+    if: vars.CORPUS_FREEZE != '1'
     runs-on: ubuntu-latest
     # A job with no bound holds its runner until the platform default (six hours).
     timeout-minutes: 15
