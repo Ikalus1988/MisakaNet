@@ -6,6 +6,7 @@
 
 | Lesson | Domain | Tags | Source |
 |--------|--------|------|--------|
+- [3 台 FANUC 机器人各连 flame treatment 控制器。断电重上电后 Robot 3 报 PRIO-350 EtherNet/IP Scanne](contrib/3-台-fanuc-机器人各连-flame-treatment-控制器断电重上电后-robot-3-报-prio.md) | fanuc | "fanuc", "flame", "treatment" | intake-7304
 - [3DEXPERIENCE（CATIA V6）草图编辑器的「旋转定义」弹窗中，角度「值」框、「步骤模式」等全部灰色不可点击，无法输入旋转角度；用户](contrib/3dexperiencecatia-6573.md) | mcp | "dexperience", "catia", "v6" | intake-6573
 - [3DEXPERIENCE（CATIA V6）草图编辑器中，几何元素"点选不了"或"点一下图像就隐藏了"，想删草图圆角留下的残余线段（小尾巴）时无](contrib/3dexperiencecatia.md) | mcp | "dexperience", "catia", "v6" | intake-6495
 - [对拍 405 行 0 偏差仍全错：golden 与提取层同源，只锁公式层不锁输入](contrib/405-row-diff-zero-deviation-because-golden-shares-extractor.md) | mcp | "problem", "excel", "bug" | intake-4490
@@ -87,11 +88,15 @@
 - [ABB IRB 1400 M94A + S4 控制器：想从 RobotWare 2.0 升级到 RW 2.1 & Advanced Functions，需要 E](contrib/abb-irb-1400-m94a-s4-控制器想从-robotware-20-升级到-rw-21-advanced.md) | automation | "abb", "irb", "m94a" | intake-7252
 - [ABB IRB 6400 + M94：每次按 dead-man 开关，Axis 2 或 Axis 3 驱动器输入电容（FME 261KE）烧毁。 Root Ca](contrib/abb-irb-6400-m94每次按-dead-man-开关axis-2-或-axis-3-驱动器输入电容fme.md) | automation | "abb", "irb", "m94" | intake-7193
 - [ABB IRB 6620（RobotWare 6.03.00.00，带 SafeMove 与 7th 轴）手动线性/轴运动正常，但手动模式执行运动指令报 416](contrib/abb-irb-6620robotware-6030000带-safemove-与-7th.md) | fanuc | "abb", "irb", "robotware" | intake-7261
+- [ABB IRB1400（S4 M94A，板卡 DSQC256A/223/260）换内存电池后冷启动要 Disk 1，加载 abb_ioc.000 时报 "Cou](contrib/abb-irb1400s4-m94a板卡-dsqc256a223260换内存电池后冷启动要-disk-1加载-abb.md) | automation | "abb", "irb1400", "s4" | intake-7307
+- [ABB IRB1600（IRC5，CIP Safety，配 AB 5069-L330ERMS2 PLC）切 Auto 报 90205 "Auto Stop op](contrib/abb-irb1600irc5cip-safety配-ab-5069-l330erms2-plc切-auto-报.md) | automation | "abb", "irb1600", "irc5" | intake-7299
 - [ABB IRB2600 (~20k hours, painting robot history) slowly developed a clunk/rattle](contrib/abb-irb2600-20k-hours-painting-robot-history-slowly.md) | automation | "abb", "irb2600", "hours" | intake-7117
 - [ABB IRB4400 + S4C+ M2000（Micrologix 1500, DeviceNet）二手抛光系统：报 37072 battery deple](contrib/abb-irb4400-s4c-m2000micrologix-1500-devicenet二手抛光系统报-37072.md) | fanuc | "abb", "irb4400", "s4c" | intake-7190
 - [ABB IRB4400 with S4C/S4C+ controller. After a quick power blip the robot reboote](contrib/abb-irb4400-with-s4cs4c-controller-after-a-quick-power-blip.md) | automation | "abb", "irb4400", "s4c" | intake-7109
+- [ABB IRB4600 with IRC5 M2004 (2011, metal amplifier) refused to leave Motors Off](contrib/abb-irb4600-with-irc5-m2004-2011-metal-amplifier-refused-to.md) | automation | "abb", "irb4600", "irc5" | intake-7318
 - [ABB IRC5 FlexPendant DSQC 679 (3HAC028357-001). After a drop the display ribbon](contrib/abb-irc5-flexpendant-dsqc-679-3hac028357-001-after-a-drop.md) | automation | "abb", "irc5", "flexpendant" | intake-7115
 - [ABB IRC5, RobotWare 6.16.1, ran fine in production testing then was powered down](contrib/abb-irc5-robotware-6161-ran-fine-in-production-testing-then.md) | automation | "abb", "irc5", "robotware" | intake-7112
+- [ABB IRC5 + 外部旋转变位机，用 RoboDK 生成多面加工 RAPID 程序。真机跑报 40512 "Some active external axi](contrib/abb-irc5-外部旋转变位机用-robodk-生成多面加工-rapid-程序真机跑报-40512-some.md) | automation | "abb", "irc5", "robodk" | intake-7303
 - [ABB IRC5 报错误 34406。已检查 24V 电压正常、通信电缆正常；驱动为金属罩型（金属壳放大器），内部有红灯亮。 Root Cause 金属罩放大器](contrib/abb-irc5-报错误-34406已检查-24v.md) | automation | "abb", "irc5" | intake-7259
 - [ABB S4C+ 6650 robots raising Error 38665 "Motor/Cables for joint 4 have a short](contrib/abb-s4c-6650-robots-raising-error-38665-motorcables-for.md) | automation | "abb", "s4c", "robots" | intake-7113
 - [ABB S4C+ controller error 38600 "incoming voltage to DC-link too low to DC link](contrib/abb-s4c-controller-error-38600-incoming-voltage-to-dc-link.md) | automation | "abb", "s4c", "controller" | intake-7114
@@ -479,7 +484,9 @@
 - [FANUC Robot Python Control via fanucpy Library](contrib/fanuc-python-interface-fanucpy.md) | fanuc | "fanuc", "python", "fanucpy", "socket-messaging", "robot-control", "uop-sop" | github.com/torayeff/fanucpy
 - [FANUC R-2000iC 检索混淆Fix — 关键词强制召回](contrib/fanuc-r-2000ic-retrieval-fix.md) | rag | "fanuc", "2000ic", "retrieval" | hermes_wsl
 - [FANUC R-30iB (V8.30) M-410iC/315: $SCR_GRP[1].$MCH_POS_X does not change when th](contrib/fanuc-r-30ib-v830-m-410ic315-scr-grp1mch-pos-x-does-not.md) | fanuc | "fanuc", "ib", "v8" | intake-7094
+- [FANUC R-30iB 主程序运行中随机停机报 SYST-011 Failed to run task / SYST-010 Max num task rea](contrib/fanuc-r-30ib-主程序运行中随机停机报-syst-011-failed-to-run-task-syst.md) | fanuc | "fanuc", "ib", "syst" | intake-7298
 - [FANUC R-30iB 控制器持续报 SRVO-007（外部 E-stop 按下），无法消除。 Root Cause 外部 E-stop 回路未闭合：外部急停](contrib/fanuc-r-30ib-控制器持续报-srvo-007外部-e-stop-按下无法消除-root-cause-外部.md) | fanuc | "fanuc", "ib", "srvo" | intake-7189
+- [FANUC R-J2 robot throws SRVO-073 CMAL alarm on axis J2 during operation (not at](contrib/fanuc-r-j2-robot-throws-srvo-073-cmal-alarm-on-axis-j2.md) | fanuc | "fanuc", "j2", "robot" | intake-7325
 - [FANUC R-J3 Control panel + Robot S430iF (six motors, RM1/RM2/RP1 cables): every](contrib/fanuc-r-j3-control-panel-robot-s430if-six-motors-rm1rm2rp1.md) | fanuc | "fanuc", "j3", "control" | intake-7101
 - [FANUC R-J3 controller (S430iF), servo amplifier A20B-2002-071/R (bottom card) +](contrib/fanuc-r-j3-controller-s430if-servo-amplifier-a20b-2002-071r.md) | fanuc | "fanuc", "j3", "controller" | intake-7096
 - [FANUC 机器人减速机/RV 超负荷数据分析：**数据源选错白干一场**。把诊断备份里的 `SUMMARY.DG`<PATH>` 当减速机原始数据来解析，结果](contrib/fanuc-reducer-overload-analysis-wrong-source-dg-file.md) | fanuc | "fanuc", "rv", "summary" | intake-4782
@@ -495,6 +502,8 @@
 - [FANUC robot with MI_FAP tool-change app: executing ChangeTool (CALL MI02_TCH(7,n](contrib/fanuc-robot-with-mi-fap-tool-change-app-executing.md) | fanuc | "fanuc", "robot", "mi" | intake-6389
 - [FANUC RSR Program with OFFSET and SELECT Logic Sharing](contrib/fanuc-rsr-program-select-logic.md) | fanuc | "fanuc", "rsr", "tp-programming", "select", "offset", "register", "program-logic", "r-2000ib" | bbs.gongkong.com/d/201302/481940
 - [FANUC running time is $SYSTEM_TIME[n].RUN_TOT inside SYSVARS.SV, in minutes — not in .DG files](contrib/fanuc-running-time-system-time-run-tot.md) | fanuc | "fanuc", "sysvars", "kconvars", "system-time", "running-time", "utilization", "offline-extraction", "binary-backup" | intake-3675
+- [Fanuc S-700 (A05B-1120-B913) with R-H controller (A05B-2061-B001), CMOS board A1](contrib/fanuc-s-700-a05b-1120-b913-with-r-h-controller-a05b-2061.md) | fanuc | "fanuc", "a05b", "b913" | intake-7317
+- [FANUC SCARA SR-3iA（R-30iB Compact Plus）Ethernet/IP 通信正常，T1 测试通过。切 AUTO 输入确认号后，从](contrib/fanuc-scara-sr-3iar-30ib-compact-plusethernetip-通信正常t1.md) | fanuc | "fanuc", "scara", "sr" | intake-7300
 - [FANUC SCARA 机器人（axis 1–4）全新安装调试时，所有轴报 SRVO-062 BZAL（零点标定数据丢失）。 Root Cause 编码器电池在](contrib/fanuc-scara-机器人axis-14全新安装调试时所有轴报-srvo-062.md) | fanuc | "fanuc", "scara", "axis" | intake-7171
 - [FANUC Spot Weld Tip Max Wear Amount — sysspot.sv Variable Lookup via kconvars](contrib/fanuc-spot-wear-max-lookup.md) | fanuc | "spot-weld", "electrode-wear", "sysspot", "kconvars", "spoteqsetup", "epaf-trgdst", "tip-dress" | colleague_memory_dump
 - [FANUC TCP and Tool Configuration — Standards for Automotive Applications](contrib/fanuc-tcp-tool-configuration-standards.md) | fanuc | "tcp", "tool", "utool", "uframe", "payload", "coordinate", "automotive", "welding", "gluing", "riveting" | internal-training
@@ -689,6 +698,7 @@
 - [Killing a PID by 'has a connection to the LLM API' inference terminated the agent's own running turn](contrib/kill-pid-by-llm-api-inference-terminates-own-turn.md) | devops | "process-management", "agent-safety", "pid-kill", "inference-mistake", "destructive-action", "identity-unavailable" | 
 - [knowledge graph ux patterns from high star projects](contrib/knowledge-graph-ux-patterns-from-high-star-projects.md) | frontend | "knowledge-graph", "d3js", "ux", "graph-visualization", "force-directed" | unknown
 - [KR C2 Ed 05: RDW configuration error and RCDSafe disable. Root Cause RDW configu](contrib/kr-c2-ed-05-rdw-configuration-error-and-rcdsafe-disable.md) | automation | "kr", "c2", "ed" | intake-7224
+- [KRC4 KSS 8.3.33 经 EtherNet/IP 连 Omron NX1P2-9024DT1 v1.14（EDS KRC4ScannerAdapter](contrib/krc4-kss-8333-经-ethernetip-连-omron-nx1p2-9024dt1-v114eds.md) | automation | "krc4", "kss", "ethernet" | intake-7306
 - [KSS01074 Command motor torque on multiple axis while doing a linear motion in AU](contrib/kss01074-command-motor-torque-on-multiple-axis-while-doing.md) | automation | "kss01074", "command", "motor" | intake-7209
 - [KTRANS V9.40 写 KAREL：几处按通用语言直觉写的代码编译不过或运行时把任务打死，报错位置不指向真因。症状：1) `ROUTINE A(s : S](contrib/ktrans-v940-写.md) | fanuc | "p_str", "ktrans", "v9" | intake-6921
 - [Tips for Debugging Kubernetes CrashLoopBackOff in a Container](contrib/kubernetes-crashloopbackoff-debugging.md) | kubernetes | "debugging", "crashloopbackoff", "container", "kubernetes", "troubleshooting" | https://releaseapp.io/blog/kubernetes-how-to-debug-crashloopbackoff-in-a-container
@@ -696,14 +706,20 @@
 - [KUKA KR 20 R1810-2 + KRC4 壁挂机器人刮圆柱容器内壁，连续 360° 圆弧（先顺后逆）时 iiQWorks.Sim 报 KSS01211](contrib/kuka-kr-20-r1810-2-krc4-壁挂机器人刮圆柱容器内壁连续-360-圆弧先顺后逆时.md) | automation | "kuka", "kr", "r1810" | intake-7178
 - [KUKA KR C2 ed05, KSS V5.2.14. After editing $SOFTN_END/$SOFTP_END in R1\MADA\$MA](contrib/kuka-kr-c2-ed05-kss-v5214-after-editing-softn-endsoftp-end.md) | automation | "kuka", "kr", "c2" | intake-7093
 - [KUKA KR C4 motherboard Fujitsu-D3445-K1 (Skylake) will not boot from the interna](contrib/kuka-kr-c4-motherboard-fujitsu-d3445-k1-skylake-will-not.md) | automation | "kuka", "kr", "c4" | intake-7116
+- [KUKA KR C5 KSS 8.7.9: WorkVisual reports no errors but KSS shows "Illegal or unk](contrib/kuka-kr-c5-kss-879-workvisual-reports-no-errors-but-kss.md) | automation | "kuka", "kr", "c5" | intake-7323
 - [KUKA KR10 R1100-2 + KRC4 Compact, KSS 8.5.8, RSI 4.0.9：RSI 工程中 Object Stop 偶发返回](contrib/kuka-kr10-r1100-2-krc4-compact-kss-858-rsi-409rsi-工程中.md) | automation | "kuka", "kr10", "r1100" | intake-7132
+- [KUKA KR120 R3100-2 with KSS 8.6.5: after jogging to premastering position and co](contrib/kuka-kr120-r3100-2-with-kss-865-after-jogging-to.md) | automation | "kuka", "kr120", "r3100" | intake-7322
 - [KUKA KR15 + KRC1 PM6-600 开机 TP 报 Error 1 "Emergency Stop" 与 Error 200 "Unprepare](contrib/kuka-kr15-krc1-pm6-600-开机-tp-报-error-1-emergency-stop-与.md) | fanuc | "kuka", "kr15", "krc1" | intake-7134
 - [KUKA KR150, KR C2 ed05, KSS V5.2.14. After editing $SOFTN_END/$SOFTP_END in R1\M](contrib/kuka-kr150-kr-c2-ed05-kss-v5214-after-editing-softn.md) | automation | "kuka", "kr150", "kr" | intake-7102
 - [KUKA KR150（KRC2）经 WAGO 750-306 耦合器集成 VFD 主轴（模块 750-306/504/402/550/600）：模拟输出正常，但](contrib/kuka-kr150krc2经-wago-750-306-耦合器集成-vfd-主轴模块-750.md) | automation | "kuka", "kr150", "krc2" | intake-7262
 - [KUKA KR6 R900 sixx 大修后回装不动作：TRAFONAME/ROBTRAFO 处理后仍无法 T1 移动；换 KRC5 microcab 测试同样](contrib/kuka-kr6-r900-sixx-大修后回装不动作trafonamerobtrafo-处理后仍无法-t1-移动换.md) | fanuc | "kuka", "kr6", "r900" | intake-7257
 - [KUKA KRC1 (year 2000) with KSS V4.1.7 SP08 / Windows 95, KR150/2 TJ. MFC outputs](contrib/kuka-krc1-year-2000-with-kss-v417-sp08-windows-95-kr1502-tj.md) | automation | "kuka", "krc1", "year" | intake-7119
+- [KUKA KRC4 Compact KSS 8.3.42: after deleting the SIB SR Safety module to move sa](contrib/kuka-krc4-compact-kss-8342-after-deleting-the-sib-sr-safety.md) | automation | "kuka", "krc4", "compact" | intake-7324
 - [KUKA KRC4, KSS 8.3: SmartPAD hangs on "HMI connecting..." then reports an RDP co](contrib/kuka-krc4-kss-83-smartpad-hangs-on-hmi-connecting-then.md) | automation | "kuka", "krc4", "kss" | intake-7097
+- [KUKA KRC4（KSS 8.3.28，Profinet KRC-Nexxt 3.2，ATI 快换）夹爪/伺服枪 dock 后耦合 Profinet 设备（U](contrib/kuka-krc4kss-8328profinet-krc-nexxt-32ati-快换夹爪伺服枪-dock-后耦合.md) | automation | "kuka", "krc4", "kss" | intake-7302
 - [KUKA KRC5, KSS 8.7.10, Ethernet/IP + CIPSafe (KRC is EIP slave, PLC owns the cor](contrib/kuka-krc5-kss-8710-ethernetip-cipsafe-krc-is-eip-slave-plc.md) | automation | "kuka", "krc5", "kss" | intake-7104
+- [KUKA KRC5 reports "CrossMeld - 1000108 Error de entrada segura 5 desde el dispos](contrib/kuka-krc5-reports-crossmeld-1000108-error-de-entrada-segura.md) | automation | "kuka", "krc5", "reports" | intake-7319
+- [KUKA KRL 自定义 MsgDialog 子程序在 OfficeLite/仿真（KSS 8.6.2）无错，真机运行报 runtime error "nAns](contrib/kuka-krl-自定义-msgdialog-子程序在-officelite仿真kss-862无错真机运行报.md) | automation | "kuka", "krl", "msgdialog" | intake-7301
 - [KUKA 平衡缸保养要求 ISO VG 46 无锌油（类似 ARAM VITAL GF 46 / Shell Tellus S3 V 46），问为什么必须无锌。](contrib/kuka-平衡缸保养要求-iso-vg-46-无锌油类似-aram-vital-gf-46-shell-tellus.md) | automation | "kuka", "iso", "vg" | intake-7250
 - [Git Push to Fork Repo: 'Permission Denied to Other User' — Wrong PAT Selected by Helper](contrib/lesson-06-git-push-credential-helper-403.md) | devops | "meta", "lesson", "push", "credential", "helper" | unknown
 - [Ubuntu WSL Python venv Missing pip — uv venv --seed Fixes Without sudo](contrib/lesson-07-uv-venv-seed-fix-no-pip.md) | devops | "meta", "lesson", "venv", "seed" | unknown
@@ -752,6 +768,7 @@
 - [长上下文污染 — 独立任务优先派给子代理，主上下文只留决策与验收](contrib/long-context-pollution-delegate-subagents-keep-main-context-for-decisions.md) | agent | "context-management", "subagent", "delegation", "context-pollution", "agent-tooling", "orchestration", "priority-p0", "priority-highest" | intake-2738
 - [Long context pollution — delegate independent tasks to subagents, keep only decisions in the main context](contrib/long-context-pollution-delegate-to-subagents-keep-only-decisions.md) | agent | "context-management", "subagent", "delegation", "context-pollution", "orchestration" | 
 - [自动化监控 GUI 向导类长任务时，用「目标进程的窗口还在」当「构建进行中」判据——结果把**「已完成、坐在完成对话框上待命」误判成「还在干活」](contrib/long-gui-wizard-monitor-window-exists-means-still-working-wrong.md) | mcp | "gui" | intake-4742
+- [LR Mate 200iD + R-30iB：Leica 激光跟踪仪自定义标定后更新 mastering + DH 参数，精度提升但 DCS Position/](contrib/lr-mate-200id-r-30ibleica-激光跟踪仪自定义标定后更新-mastering-dh.md) | fanuc | "lr", "mate", "id" | intake-7305
 - [Machine has been running fine. Had a really quick power blip and when it reboote](contrib/machine-has-been-running-fine-had-a-really-quick-power-blip.md) | automation | "machine", "been", "running" | intake-7201
 - [macOS App Tamper Protection Blocks Finder Copy via DesktopServicesHelper](contrib/macos-app-tamper-protection-blocks-finder-copy-desktopserviceshelper.md) | security | "macos", "security", "tamper-protection", "finder", "codesign", "launchd" | 
 - [macOS 自带 bash 3.2 两个雷：set -u 下展开空数组、变量后紧跟全角括号](contrib/macos-bash-3-2-two-traps-empty-array-and-fullwidth-paren.md) | devops | "bash", "macos", "bash3", "set-u", "array", "unbound-variable", "encoding" | intake-4157
@@ -760,6 +777,7 @@
 - [macOS Homebrew Python: pip install Blocked by PEP 668 externally-managed-environment](contrib/macos-homebrew-python-pip-install-blocked-by-pep-668-externa.md) | devops | "python", "pip", "homebrew", "macos", "pep-668", "venv", "pyyaml" | Real incident, running validate.py on macOS Homebrew Python 3.14 (2026-07-09)
 - [A disabled NSOpenPanel/NSSavePanel is usually the sandbox, not your code — and how to read entitlements](contrib/macos-sandbox-panel-needs-the-entitlement-in-the-signature.md) | development | "macos", "swift", "appkit", "sandbox", "entitlements", "codesign", "nssavepanel" | intake-2616
 - [macOS: os.listxattr missing and OCR returns empty for transparent PNG](contrib/macos-xattr-ocr-transparent-png.md) | python | "macos", "xattr", "ocr", "tesseract", "png", "transparent", "python" | 
+- [macOS 辅助功能授权卡死：adhoc 签名应用（Freefall.app）自检一直报 accessibility=false，系统设置「系统与App保护覆盖](contrib/macos-辅助功能授权卡死adhoc-签名应用freefallapp自检一直报.md) | development | "macos", "adhoc", "freefall" | intake-7311
 - [Maintainer Feedback Iteration — Address Blockers, Not Just Comments](contrib/maintainer-feedback-iteration.md) | meta | "contrib", "maintainer", "feedback", "iteration", "pr" | Multiple PR review cycles
 - [MAMapType.naviNight 挂在普通 MAMapView 上白屏，只剩左下角 logo](contrib/mamaptype-navinight-on-plain-mapview-blank-screen.md) | mobile | "amap", "ios", "mkmapview", "maptype", "blank-screen", "enum-misuse" | intake-4146
 - [MAMapViewDelegate.rendererFor 在 add() 时同步回调：先 add 再登记会让所有折线同色](contrib/mamapview-delegate-rendererfor-synchronous-callback-all-lines-one-color.md) | mobile | "amap", "ios", "mkmapview", "overlay", "renderer", "synchronous-callback" | intake-4142
@@ -812,6 +830,7 @@
 - [NAS → Trip 手工映射漏字段（movingMs）：从 NAS 恢复的行程「骑行均速」永远是 --](contrib/nas-to-trip-manual-mapping-missing-movingms-average-speed-dash.md) | mobile | "ios", "persistence", "json-mapping", "optional-field", "data-integrity", "movingms" | intake-4166
 - [net session 判断管理员身份导致自提权脚本无限循环](contrib/net-session-判断管理员身份导致自提权脚本无限循环.md) | windows | "powershell", "windows", "uac", "elevation", "net-session" | intake-5964
 - [新功能上线后，用户实测报「某字段恒显示 N/A」。翻代码一看，解析函数写得没问题，单测也绿（用的是手工构造的输入）。但在真实备份里，那个数据源文](contrib/new-feature-field-constantly-n-a-parser-fine-unit-test-green-real-backup.md) | mcp | "summary.dg", "null", "isanalyzefile-name" | intake-3891
+- [New iiQKA robot with KSS 9.2.3: all cables connected but robot cannot jog. Start](contrib/new-iiqka-robot-with-kss-923-all-cables-connected-but-robot.md) | automation | "new", "iiqka", "robot" | intake-7321
 - [New Install - Error Codes SPOT-474 and SPOT-476 on FANUC R-30iB during commissio](contrib/new-install-error-codes-spot-474-and-spot-476-on-fanuc-r.md) | fanuc | "new", "install", "codes" | intake-7219
 - [新建的课程文件对检索与生成器「隐身」：文件已在磁盘上、内容正确，但 search_knowledge 里搜不到、update_lessons_json/buil](contrib/new-lesson-file-invisible-to-search-and-generators.md) | mcp | "search", "knowledge", "update" | intake-4328
 - [加新 lesson 后按生成器链重算派生产物（update_lessons_json / export_okf / export_public_vocabula](contrib/new-lesson-requires-regenerating-derived-artifacts-chain.md) | mcp | "lesson", "update", "lessons" | intake-4413
@@ -845,6 +864,8 @@
 - [偏航重算用 calcRoute 会「每次从新起点重新规划」：旧路线瞬间消失，像重新开始导航](contrib/off-route-recalc-calcroute-restarts-from-new-origin.md) | mobile | "amap", "ios", "navigation", "reroute", "recalculate", "route-clearing" | intake-4167
 - [偏航阈值是几何下限，不能再靠调参变快（离线仿真实测：50/30/精度35 是上限）](contrib/off-route-threshold-is-geometric-floor-tuning-cannot-help.md) | mobile | "amap", "ios", "navigation", "off-route", "threshold", "simulation", "gps" | intake-4170
 - [旧副本每次写回都抹掉新版本加的字段：未知字段要原样带回，关键数据要独立落盘](contrib/old-copy-writeback-erases-new-fields-carry-unknown-fields-back.md) | development | "rust", "serde", "backward-compatibility" | intake-4611
+- [Old Kuka KR3 DSE initialisation error, DSE 1 Does not start. Two old orange KR3](contrib/old-kuka-kr3-dse-initialisation-error-dse-1-does-not-start.md) | automation | "old", "kuka", "kr3" | intake-7316
+- [OMRON NX Safety PLC to KUKA KSS 8.7 (EtherNet/IP MS V5.1.3) CIP Safety setup fai](contrib/omron-nx-safety-plc-to-kuka-kss-87-ethernetip-ms-v513-cip.md) | automation | "omron", "nx", "safety" | intake-7320
 - [On a FANUC ROBOGUIDE virtual controller (V9.40P), the teach pendant display went](contrib/on-a-fanuc-roboguide-virtual-controller-v940p-the-teach.md) | fanuc | "on", "fanuc", "roboguide" | intake-7061
 - [On macOS, chrome-devtools-mcp1.12.0 autoConnect list_pages timed out while the n](contrib/on-macos-chrome-devtools-mcp1120-autoconnect-list-pages.md) | development | "on", "macos", "chrome" | intake-4473
 - [On Windows, `python -m pip install <pkg>` fails with `ERROR: Could not install p](contrib/on-windows-python-m-pip-install-pkg-fails-with-error-could.md) | windows | "python", "info.requires_dist", "zipfile" | intake-6103
