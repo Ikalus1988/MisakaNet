@@ -169,9 +169,14 @@
 
 **结论：conditional-go。** 阶段 2 的隔离设计/实现/演练（fixture + 非生产 D1）可以开工；**生产 D1 的写入/审核 API 与阶段 2 验收暂不允许开启**，先满足以下最小必要条件（可验收）：
 
+> **2026-12-29 更新（owner 授权 Planner 代裁）**：7 条前置已满足（逐条见下）；Planner 裁定阶段 2 生产写入/审核 API 可开门，顺序：① 完成 24h 冻结演练 → ② 接线审核 workflow 与生产审核/发布端点 → ③ 生产单篇 canary（提交→审核→发布→读取→roundtrip→备份断言）。6 个决策点裁决见「owner 决策（Planner 代裁，2026-12-29）」。
+
+
 1. **B3 同日重跑修复**（首跑发现：2026-12-28 的首次 scheduled run 因当天已有不同字节的快照而失败并开了 issue #7266——cron 延迟/手动 dispatch 同日常见，守卫应允许同日多个不可覆盖版本，不能降级为 warning 丢新数据）：保留不可覆盖原则，同日多版本落独立键；联动 `d1_backup_retention.py`、`d1-restore-drill.yml`（选同日最新版本）、`scripts/d1_backup_manifest.py`、workflow 形状测试。验收：同日两次 dispatch 都成功无告警，retention 不误删，drill 能恢复最新版本。
 2. **一次干净的 scheduled 备份周期**：至少一次没有手动 dispatch 干扰的 scheduled B3 成功 + retention 正常 + B4 对那份快照全绿并留证据。
+   - 2026-12-29 已满足：12-29 12:25 UTC 干净 scheduled `d1-backup` 成功（run 52520146649，提升 `d1/2026-12-29/{db.sql,ops.sql,manifest.json}`，manifest schema 2 含 `revisions` 三计数 0/0/0，retention 2 dirs / delete 0）；B4 对这份快照全绿（run 52553265465）：manifest 断言通过、roundtrip 1524/1524 blocking=0 extra_in_d1=0、空的可选 revision 表跳过、证据 artifact `restore-drill-2026-12-29-1`。
 3. **owner 批准审核/发布鉴权与审核面**（见下面待拍板）。
+   - 2026-12-29 owner 授权 Planner 代裁：审核/发布权限只归 owner，身份 = GitHub 账号 + GitHub Actions environment 审批；审核面以 GitHub issue 人审为主（`misakanet_write_lesson`/intake 落 issue → 维护者 approval workflow 调用 `d1_revisions`），维护者静态 token API 仅作应急通道；30 天化名 MCP token 永不作审核凭据，只进 `submitted_by`。
 4. **revision + 审计数据模型**：新建 append-only revision/audit 表（不改写 create-only 旧表）；审核绑定候选 revision + 全字段内容摘要（含 `lesson_source` 摘要）；旧 revision 批准被拒、并发/重试幂等、每次发布留 `lesson_id + revision/digest + reviewer + 时间 + 决策`。
    - 2026-12-29 隔离数据模型已落地：`scripts/d1_revisions.py` + `workers/d1/schema.sql` 三张 append-only 表
      （`lesson_revisions` / `lesson_revision_decisions` / `lesson_audit_log`）+ sqlite fixture 测试
@@ -183,18 +188,23 @@
    - **尚未接线到 `d1_revisions` 审批路径 / 生产端点**；D1 语料去重适配与审核 job 接线留下一步。
 6. **冻结开关与单写者演练**：必须覆盖 `sync-d1`（**不冻结的话它每日 03:00 会把 Git 内容 upsert 覆盖 D1 写入**）与 `update-lessons` / `build-feed` / `publish-dist` / `intake-batch-convert` / `auto-merge-lessons` / `auto-draft`；保留 `d1-backup`/`d1-restore-drill` 与 intake 收件；验收：演练期无 Git/D1 课程写入、`submit_intake` 仍收件留痕、解冻/回滚可执行。
    - 2026-12-29 第一步已实现：7 个 workflow 的作业级 `if:` 加 `vars.CORPUS_FREEZE != '1'` 守卫（仅精确 `1` 冻结，缺省/空/`0`/`false` 照常运行），形状测试 `tests/test_corpus_freeze.py`，操作说明见 `docs/agents/repo-operations.md` §3「语料写入冻结开关」。
-   - 本轮**未开启冻结**（未设置 `CORPUS_FREEZE` variable）；实际冻结/解冻演练与单写者验证待 owner 确认后执行。
+   - 2026-12-29 15:35:19 UTC 按 Planner 代裁开启冻结演练：`gh variable set CORPUS_FREEZE --body 1`，计划 24h（覆盖 12-30 03:00 UTC `sync-d1` schedule）；手动 dispatch `sync-d1`（run 52553913200）实测 `skipped` 证明守卫生效。待观察：12-30 03:00 UTC 的 7 个守卫 workflow 跳过、`d1-backup`/`d1-restore-drill` 照常、`submit_intake` 仍收件留痕；任一异常（intake 不可收件 / 备份演练被误伤 / 出现非预期课程写入）立即 `gh variable delete CORPUS_FREEZE` 回滚。24h 观察通过后解除演练冻结；正式切换冻结在审核发布上线前再开。
 7. **隔离库端到端 + 备份覆盖**：在非生产 D1 跑通「提交→审核→发布→读取→roundtrip」；新增的 audit/revision 表必须进 B3 的导出 `TABLES` 和 B4 的 manifest 断言。
-   - 2026-12-29：manifest 已覆盖 revision/audit 三表（schema 2，旧快照 `revisions: null` 跳过；备份在表不存在时仍成功、表存在后自动断言），B4 导入/断言同步，隔离 e2e 测试 `tests/test_d1_stage2_isolated_e2e.py`；**生产 D1 尚未应用三张新表**（apply-d1-schema 在等 owner 审批 / 下次 sync-d1 自动应用），所以 manifest 的三表计数断言要等那之后才第一次在真备份上生效。
+   - 2026-12-29：manifest 已覆盖 revision/audit 三表（schema 2，旧快照 `revisions: null` 跳过；备份在表不存在时仍成功、表存在后自动断言），B4 导入/断言同步，隔离 e2e 测试 `tests/test_d1_stage2_isolated_e2e.py`；生产三表已由 `sync-d1` 重放 `schema.sql` 建好（原手动 dispatch `apply-d1-schema` run 52494042389 等环境审批已取消）；12-29 真备份 manifest 首次带上 `revisions` 三计数 0/0/0，B4 恢复演练对其断言通过。
 
-**必须先问 owner、不要替 owner 拍板：**
+**owner 决策（Planner 代裁，2026-12-29；owner 明确授权「其他待拍板的，可以让 Planner 代替我拍板」）：**
 
-- 审核/发布权限归谁、用什么稳定可吊销的身份/通道（自注册、30 天过期的化名 MCP token 不能当审核凭据）；审核面是 GitHub issue 人审、维护者 API，还是两者并存（决策条 3 与阶段 2 表述需对齐）。
-- 发布冻结的窗口/范围、何时关闭 `lessons/` PR 流程，存量 PR（#7230/#7085）与冻结期 intake 积压/回执延迟怎么办。
-- revision/audit 保留多久、是否保存每次完整历史内容、取证/删改（隐私、takedown、纠错回溯）怎么做。
-- 同日多次备份的保留语义（每次重跑都留 vs 只留一份）如何影响 30 天/月首策略。
-- 匿名/化名投稿 token 是否继续作投稿凭据；`misakanet_write_lesson` 是否保持 `issue-N` 响应契约或做不兼容升级。
-- 哪些门禁是硬阻断、谁可 override；来源/许可与 E0/E1 标准是否随服务端审核收紧。
+1. **审核/发布权限与身份**：只归 owner（维护者）一人。身份使用 GitHub 账号 + GitHub Actions environment 人工审批，不新增账户体系。审核面以 **GitHub issue 人审为主**（候选由 `misakanet_write_lesson`/intake 落 issue；维护者在该 issue 上经 `author_association ∈ {OWNER, MEMBER, COLLABORATOR}` 校验 + environment 审批的 workflow 触发 approve/reject 并调用 `d1_revisions` 发布，沿用现有 `release` environment 与 secrets）。**维护者静态 token API 作应急通道**（沿用 worker 既有维护者校验，仅 owner 持有可轮换）。自注册 30 天过期化名 MCP token **永远**不能出现在 `lesson_revision_decisions.reviewer` 或作审核鉴权，只能标记 `submitted_by`。吊销 = 移除 collaborator/environment 审批人或轮换静态 token；每次 approve 必须带 `revision_id + digest`。
+2. **冻结窗口/范围、`lessons/` PR 与 intake 积压**：冻结分两段——**演练冻结（本次）立即执行 24h**（`CORPUS_FREEZE=1`，覆盖次日 03:00 `sync-d1`；验证 7 个 workflow skipped、备份/演练正常、intake 仍收件留痕、无 Git 来源 upsert 写入）；**切换冻结**在首次正式生产审核发布开启前再开，且在阶段 3 完成、确认 `sync-d1` 不再用 Git 覆盖 D1 前不解除。`lessons/` PR 流程在切换冻结开启日关闭；存量 PR **#7230/#7085** 在切换冻结前 48h 内由 owner 逐条决定合入或关闭，到期未合入即关闭并评论引导改用 `misakanet_write_lesson` / `submit_intake` 重投（不静默迁移）。冻结期 intake 照常收件与 issue 留痕，回执/状态标 `pending_review`，不丢件不改契约；解冻后优先清理积压，超过 7 天转 `needs-human-review`。
+3. **revision/audit 保留、全文与删改**：三表**永久保留**，不做定期删除。每次完整历史内容都保存（`content_full`、`frontmatter_raw`，每次修改产生新 revision，不改旧行；`lesson_source` 只留当前发布态）。取证/回溯走 `lesson_id + revision_id/digest + reviewer + 时间 + 决策`。纠错 = 追加新 revision 发布；隐私/授权 takedown = 追加脱敏 revision 发布 + 公共读取面下架，**禁止删 `lesson_audit_log`/决策行**，只记 `content_purged` 审计事件；确需物理清除正文时仅 owner 可一次性 purge（清空该 revision 全文与对应 `lesson_source`，保留 digest/元数据/审计并留操作记录，普通审核不得走该通道）。
+4. **同日多版本备份保留语义**：**30 天窗口内同日所有版本全留**（布局与 retention 日期前缀天然兼容，不改行为）；**窗口外月首检查点只留该日期根快照**，其下额外 `v<run>-<attempt>/` 版本纳入删除（避免数月后膨胀）；drill 仍按 `(date, 最新 version)` 选择。需补小改动：retention 对超 30 天的月首日期只保留根目录/最早一份，删除前 dry-run 断言不误删日期根；保持 fail-closed。
+5. **投稿凭据与 `misakanet_write_lesson` 契约**：匿名/化名 token **继续作投稿凭据**（Bearer 化名 token，仅用于 `submitted_by` 归属与限流，不赋审核/发布权）。**不做不兼容升级**：保持 `issue-N` 作为 `lesson_id`/`intake_id` 响应契约及去重、回执、`me_inbox` 路径不变；只做增量字段（响应/issue 追加 `revision_id`、`digest`、`review_status`，内部把 `issue-N` 映到 revision）。下一次破坏性改动只随 stdio MCP 移除的同一 major。
+6. **硬门禁 / override / 来源许可**：**硬阻断（不可 override，owner 也不能放行）**：`secrets` 任意命中、`injection` high、`structure` 非 `[warn]` 失败、`provenance_offline` 失败及 fail-closed 配置缺失——必须修改重投。**可 override（仅 owner，须记理由并写审计 `lesson_audit_log`、decision `reason`）**：`structure` 的非安全质量规则、`provenance_offline` 的枚举/来源强度判断。**非阻断**：`redaction` 仅 advisory；`provenance_network` 保持 `requires_review_job`（异步审核 job 解析 URL，结果作审核人可见提示，不自动阻断同步路径）。`lesson-security.yml` 的 shell 正则 `ci_only_unported`，随 `lessons/` PR 流程关闭退役，不进服务端硬门禁。E0/E1 标准**不收紧**（沿用 `check_provenance.py` tier 2a，来源/许可以离线规则 + 审核人人工确认为准）。
+
+**执行事项裁决**：
+- **A（冻结演练）**：立即执行，24h（已在 2026-12-29 15:35:19 UTC 开启，见前置 6）。
+- **B（开门）**：前置 1-7 视为满足（前置 6 以 A 演练补齐、前置 3 以本裁决补齐），阶段 2 生产写入/审核 API 可开门，顺序：A 演练留证 → 接线审核 workflow + 生产审核/发布端点（`evaluate_candidate` → `d1_revisions.submit/approve/publish`）→ 生产三表确认 + 单篇 canary（提交→审核→发布→读取→roundtrip→备份断言，失败可停）。
+- **C（`lesson_gate_server.py` 接线前要求）**：响应需区分 `non_overridable` 与 `overrideable` 门禁类别（当前只有统一 `blocking` 布尔）；`redaction` 保持 warn 非阻断；`provenance_network` 保持 `requires_review_job` 不计同步阻断；保留现有 fail-closed 语义（缺 `domains.json`/`public-vocabulary.json`/`provenance-baseline.json`/`corpus_root` 必 fail）不降级为 warning；明确 `ci_only_unported`；服务端评估不得新增网络或 git 调用。
 
 **已知风险（领进门先记住）**：`sync-d1.yml` 会覆盖 D1 写入；`schema.sql` 每次同步重放（不能 ALTER 旧表，只能新表）；服务端写入必须产出与现有 `lessons` 投影/检索相同的字段并维护 `lesson_source` 摘要与 `synced_at`（否则索引不刷新 / roundtrip 坏）；旧 `audit_git_d1_lossless.py` 即使已把 blocking 重定义为 `lesson_source` 覆盖 + 摘要（2026-12-29），仍只适合迁移期人工跑（全量读 D1，不是 cron/CI 健康门）；D1 可编辑后的健康门仍改用 `verify_source_roundtrip.py --selfcontained` + revision 审计；B3 修键布局别让 retention 的正则匹配不到（会被当 untouched 永久保留）或让 drill 选不到同日最新版。
 
