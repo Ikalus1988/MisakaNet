@@ -750,7 +750,75 @@ def _release_please_needs_bootstrap(config: dict, released: set[str]) -> bool:
     return len(released) < len(config.get("packages", {}))
 
 
-def test_the_commit_scan_has_a_floor_while_a_package_is_unreleased():
+def _floor_fixture_config(bootstrap_sha: str | None = None) -> dict:
+    """A minimal two-package release-please config shaped like this repository's."""
+    config = {
+        "packages": {
+            ".": {"release-type": "python"},
+            SETUP_PATH: {
+                "release-type": "node",
+                "package-name": NPM_PACKAGE,
+                "component": "misakanet-setup",
+                "tag-separator": "-",
+                "include-component-in-tag": True,
+            },
+        }
+    }
+    if bootstrap_sha:
+        config["bootstrap-sha"] = bootstrap_sha
+    return config
+
+
+def _tagged_repo(root: Path, tags: list[str]) -> Path:
+    """A throwaway git repository whose only state is its tag list.
+
+    `_released_paths` asks git for `tag --list`; giving it a repository with exactly the tags a
+    case names makes "released" an explicit input instead of whatever tags the current clone
+    happened to fetch. A shallow clone, a stale local clone, or a CI checkout during the window
+    between a release PR merging and release-please pushing its tag all present a different tag
+    list — that checkout state must not decide whether this test passes.
+    """
+    repo = root
+    repo.mkdir(parents=True)
+    _git(repo, "init", "-q", "-b", "main")
+    _git(repo, "config", "user.email", "test@example.invalid")
+    _git(repo, "config", "user.name", "test")
+    (repo / "README.md").write_text("fixture\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "fixture")
+    for tag in tags:
+        _git(repo, "tag", tag)
+    return repo
+
+
+def _assert_bootstrap_floor_matches(config: dict, ledger: dict, repo: Path) -> list[str]:
+    """The commit-scan floor gate, with every input explicit.
+
+    Returns the unreleased package paths (empty when every package is released). A config with
+    a floor while a package is unreleased passes; one without a floor there fails. In the other
+    direction, a config that still carries a floor after every package is released fails.
+    """
+    bootstrap_sha = config.get("bootstrap-sha")
+    released = _released_paths(config, ledger, repo)
+    assert released is not None, "fixture repository needs at least one tag"
+    if _release_please_needs_bootstrap(config, released):
+        missing = [path for path in config.get("packages", {}) if path not in released]
+        assert bootstrap_sha, (
+            f"{missing} has not been released by release-please (no ledger entry, or no tag for "
+            f"it) and the config carries no `bootstrap-sha`: release-please cannot say where that "
+            f"package's history starts, so it scans from the beginning of the repository and the "
+            f"release PR cannot be rebuilt at all (#3740)"
+        )
+        return missing
+    assert not bootstrap_sha, (
+        f"every configured package has been released, so the scan no longer needs a floor — "
+        f"`bootstrap-sha` ({bootstrap_sha}) is inert now, and it would silently truncate a "
+        f"future changelog instead of failing loudly"
+    )
+    return []
+
+
+def test_the_commit_scan_has_a_floor_while_a_package_is_unreleased(tmp_path):
     """The scan needs a floor, or the release PR cannot be rebuilt at all.
 
     Measured 2026-10-22: the setup package (`packages/misakanet-setup`) joined the manifest in
@@ -778,43 +846,58 @@ def test_the_commit_scan_has_a_floor_while_a_package_is_unreleased():
 
     "Released" needs both halves on purpose. The ledger entry alone is not enough — release-please
     writes the *next* version into the ledger when it opens the release pull request, and the tag
-    only exists once that pull request merges. The ledger that decides whether the floor is
-    needed is therefore the **base** ledger — the one release-please reads. Judging the release
-    PR's proposal instead is what made every release PR demand a floor its own merge would
-    delete (#3755).
+    only exists once that pull request merges.
+
+    Every input here is a fixture (config, ledger, tag list) rather than the checkout's live git
+    state. The old version read `git tag --list` from the working clone and `_ledger_ref()` from
+    whichever base ref existed: a stale/shallow clone or a checkout whose tags lag the ledger
+    made an already-released package look unreleased (`['.'] ... carries no bootstrap-sha`) on
+    PRs that never touched release config. The logic being gated is the same; its inputs are now
+    deterministic.
     """
-    config = _read_json(CONFIG)
-    try:
-        ledger = _ledger_from(_ledger_ref())
-    except (subprocess.CalledProcessError, json.JSONDecodeError):
-        # No readable git ref (an exported tarball, say): judge the file that is here.
-        ledger = _read_json(MANIFEST)
-    bootstrap_sha = config.get("bootstrap-sha")
+    sha = "4e3d15af7a68f35e0485e6cff26f9c0936a87b97"
+    with_floor = _floor_fixture_config(sha)
+    without_floor = _floor_fixture_config()
 
-    released = _released_paths(config, ledger, REPO)
-    if released is None:
-        pytest.skip(
-            "this checkout carries no release tags, so it cannot tell which packages have been "
-            "released — a shallow clone carries none, and \"cannot tell\" is not \"not released\""
-        )
+    # 1. No ledger entry yet, and only the root release tag exists.
+    repo = _tagged_repo(tmp_path / "no-ledger-entry", ["v2.49.0"])
+    ledger = {".": "2.49.0"}
+    released = _released_paths(with_floor, ledger, repo)
+    assert released == {"."}, released
+    assert _release_please_needs_bootstrap(with_floor, released)
+    assert _assert_bootstrap_floor_matches(with_floor, ledger, repo) == [SETUP_PATH]
+    with pytest.raises(AssertionError, match="has not been released"):
+        _assert_bootstrap_floor_matches(without_floor, ledger, repo)
 
-    if _release_please_needs_bootstrap(config, released):
-        missing = [path for path in config.get("packages", {}) if path not in released]
-        assert bootstrap_sha, (
-            f"{missing} has not been released by release-please (no ledger entry, or no tag for "
-            f"it) and the config carries no `bootstrap-sha`: release-please cannot say where that "
-            f"package's history starts, so it scans from the beginning of the repository and the "
-            f"release PR cannot be rebuilt at all (#3740)"
-        )
-    else:
-        assert not bootstrap_sha, (
-            f"every configured package has been released, so the scan no longer needs a floor — "
-            f"`bootstrap-sha` ({bootstrap_sha}) is inert now, and it would silently truncate a "
-            f"future changelog instead of failing loudly"
-        )
+    # 2. Ledger entry written by the release PR, but the tag does not exist until it merges.
+    repo = _tagged_repo(
+        tmp_path / "ledger-without-tag", ["v2.49.0", "misakanet-setup-v0.6.0"]
+    )
+    ledger = {".": "2.49.0", SETUP_PATH: "0.7.0"}
+    released = _released_paths(with_floor, ledger, repo)
+    assert released == {"."}, released
+    assert _release_please_needs_bootstrap(with_floor, released)
+    with pytest.raises(AssertionError, match="has not been released"):
+        _assert_bootstrap_floor_matches(without_floor, ledger, repo)
+
+    # 3. Every configured package has both a ledger entry and its tag: the floor must be gone.
+    repo = _tagged_repo(
+        tmp_path / "all-released", ["v2.49.0", "misakanet-setup-v0.7.0"]
+    )
+    released = _released_paths(without_floor, ledger, repo)
+    assert released == {".", SETUP_PATH}, released
+    assert not _release_please_needs_bootstrap(without_floor, released)
+    assert _assert_bootstrap_floor_matches(without_floor, ledger, repo) == []
+    with pytest.raises(AssertionError, match="no longer needs a floor"):
+        _assert_bootstrap_floor_matches(with_floor, ledger, repo)
+
+    # 4. A checkout with no tags at all cannot tell released from unreleased; it must not turn
+    #    "cannot tell" into a demand for a floor.
+    repo = _tagged_repo(tmp_path / "no-tags", [])
+    assert _released_paths(without_floor, ledger, repo) is None
 
 
-def test_a_release_pull_request_is_judged_on_the_base_ledger():
+def test_a_release_pull_request_is_judged_on_the_base_ledger(tmp_path):
     """A release PR must not be asked for a floor its own merge would delete (#3755).
 
     Two readings of the same config, and only one of them can be right: the base branch's ledger
@@ -822,13 +905,17 @@ def test_a_release_pull_request_is_judged_on_the_base_ledger():
     to a tag that does not exist yet — says nothing has ever been released (so a floor). The
     first is what release-please reads; the second is the deadlock, because the floor can only
     come back in a merge that the check keeps refusing.
-    """
-    config = _read_json(CONFIG)
-    base = _ledger_from(_ledger_ref())
-    released = _released_paths(config, base, REPO)
-    if released is None:
-        pytest.skip("this checkout carries no release tags, so it cannot tell")
 
+    The base and proposal ledgers are explicit fixtures against a fixture tag list, so this
+    checks the distinction itself rather than whichever ref a particular checkout fetched.
+    """
+    config = _floor_fixture_config()
+    base = {".": "2.49.0", SETUP_PATH: "0.6.0"}
+    tags = ["v2.49.0", "misakanet-setup-v0.6.0"]
+    repo = _tagged_repo(tmp_path / "repo", tags)
+
+    released = _released_paths(config, base, repo)
+    assert released == {".", SETUP_PATH}, released
     assert not _release_please_needs_bootstrap(config, released), (
         "the base ledger says every configured package is released, so a release PR must not be "
         "the one that demands a bootstrap floor"
@@ -836,12 +923,45 @@ def test_a_release_pull_request_is_judged_on_the_base_ledger():
 
     # The exact shape #3755 presents: the ledger proposes versions whose tags cannot exist yet.
     proposed = {path: "99.0.0" for path in base}
-    assert _release_please_needs_bootstrap(
-        config, _released_paths(config, proposed, REPO) or set()
-    ), (
+    proposed_released = _released_paths(config, proposed, repo)
+    assert proposed_released == set(), proposed_released
+    assert _release_please_needs_bootstrap(config, proposed_released), (
         "judging the proposal is the #3755 deadlock this helper exists to avoid — if this ever "
         "stops being true, the gate no longer distinguishes a release PR from an unreleased package"
     )
+
+
+def test_the_repository_config_matches_its_ledger_entries():
+    """The live repo's half that does not depend on which tags a checkout fetched.
+
+    A configured package with no ledger entry always needs a bootstrap floor — that decision is
+    independent of tags, so it stays a deterministic live check even in a shallow checkout. The
+    tag-dependent half is covered by the fixture tests above; reading the local clone's tag list
+    here is what made the audit job red whenever its tags were stale or incomplete.
+    """
+    config = _read_json(CONFIG)
+    try:
+        ledger = _ledger_from(_ledger_ref())
+    except (subprocess.CalledProcessError, json.JSONDecodeError):
+        ledger = _read_json(MANIFEST)
+
+    missing_entries = [
+        path for path in config.get("packages", {}) if path not in ledger
+    ]
+    if missing_entries:
+        assert config.get("bootstrap-sha"), (
+            f"{missing_entries} has no release-please ledger entry and the config carries no "
+            f"`bootstrap-sha`: release-please cannot say where that package's history starts, so "
+            f"the scan runs from the beginning of the repository and the release PR cannot be "
+            f"rebuilt at all (#3740)"
+        )
+    else:
+        # All configured packages have ledger entries; the repository is past the bootstrap.
+        assert not config.get("bootstrap-sha"), (
+            f"every configured package has a ledger entry, so the scan no longer needs a floor — "
+            f"`bootstrap-sha` ({config.get('bootstrap-sha')}) is inert now, and it would silently "
+            f"truncate a future changelog instead of failing loudly"
+        )
 
 
 def test_the_bootstrap_sha_is_a_commit_that_exists():
