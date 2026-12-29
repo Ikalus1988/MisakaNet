@@ -88,6 +88,12 @@
   已知有损列，**B2 的 `lesson_source` 字节级归档已闭合它**——该审计的 blocking 定义写在
   `lesson_source` 存在之前，阶段 5 删 Git 语料前需要重新定义（例如：frontmatter_reserialized 不
   再 blocking，改由 lesson_source 的 roundtrip 全绿担责）。这是遗留项，不是本轮改动。
+- **2026-12-29 重定义已落地**：`scripts/audit_git_d1_lossless.py` 的 blocking 改为
+  `missing_in_lesson_source` + `source_sha256_mismatch` 两类，由 `lesson_source` 全量候选字节归档
+  （canonical + mirrors，`source_sha256` 口径同 `sync_lessons_to_d1.py`）担责；旧 8 类保留为
+  informational（`LEGACY_CATEGORIES`），不计入 blocking。逐字节重建仍由
+  `scripts/verify_source_roundtrip.py` 负责。单测覆盖见 `tests/test_audit_git_d1_lossless.py`
+  （全用 fake rows/零网络）；live 验证需带 D1 凭据手动跑，本轮未跑生产。
 
 ## 阶段 1 B3/B4 进展（2026-12-28）
 
@@ -185,7 +191,7 @@
 - 匿名/化名投稿 token 是否继续作投稿凭据；`misakanet_write_lesson` 是否保持 `issue-N` 响应契约或做不兼容升级。
 - 哪些门禁是硬阻断、谁可 override；来源/许可与 E0/E1 标准是否随服务端审核收紧。
 
-**已知风险（领进门先记住）**：`sync-d1.yml` 会覆盖 D1 写入；`schema.sql` 每次同步重放（不能 ALTER 旧表，只能新表）；服务端写入必须产出与现有 `lessons` 投影/检索相同的字段并维护 `lesson_source` 摘要与 `synced_at`（否则索引不刷新 / roundtrip 坏）；旧 `audit_git_d1_lossless.py` 在 D1 可编辑后不再适合作健康门（改用 `verify_source_roundtrip.py --selfcontained` + revision 审计）；B3 修键布局别让 retention 的正则匹配不到（会被当 untouched 永久保留）或让 drill 选不到同日最新版。
+**已知风险（领进门先记住）**：`sync-d1.yml` 会覆盖 D1 写入；`schema.sql` 每次同步重放（不能 ALTER 旧表，只能新表）；服务端写入必须产出与现有 `lessons` 投影/检索相同的字段并维护 `lesson_source` 摘要与 `synced_at`（否则索引不刷新 / roundtrip 坏）；旧 `audit_git_d1_lossless.py` 即使已把 blocking 重定义为 `lesson_source` 覆盖 + 摘要（2026-12-29），仍只适合迁移期人工跑（全量读 D1，不是 cron/CI 健康门）；D1 可编辑后的健康门仍改用 `verify_source_roundtrip.py --selfcontained` + revision 审计；B3 修键布局别让 retention 的正则匹配不到（会被当 untouched 永久保留）或让 drill 选不到同日最新版。
 
 ## 分阶段执行与验收
 
