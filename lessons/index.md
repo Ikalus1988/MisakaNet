@@ -87,11 +87,15 @@
 - [ABB IRB 1400 M94A + S4 控制器：想从 RobotWare 2.0 升级到 RW 2.1 & Advanced Functions，需要 E](contrib/abb-irb-1400-m94a-s4-控制器想从-robotware-20-升级到-rw-21-advanced.md) | automation | "abb", "irb", "m94a" | intake-7252
 - [ABB IRB 6400 + M94：每次按 dead-man 开关，Axis 2 或 Axis 3 驱动器输入电容（FME 261KE）烧毁。 Root Ca](contrib/abb-irb-6400-m94每次按-dead-man-开关axis-2-或-axis-3-驱动器输入电容fme.md) | automation | "abb", "irb", "m94" | intake-7193
 - [ABB IRB 6620（RobotWare 6.03.00.00，带 SafeMove 与 7th 轴）手动线性/轴运动正常，但手动模式执行运动指令报 416](contrib/abb-irb-6620robotware-6030000带-safemove-与-7th.md) | fanuc | "abb", "irb", "robotware" | intake-7261
+- [ABB IRB2600 (~20k hours, painting robot history) slowly developed a clunk/rattle](contrib/abb-irb2600-20k-hours-painting-robot-history-slowly.md) | automation | "abb", "irb2600", "hours" | intake-7117
 - [ABB IRB4400 + S4C+ M2000（Micrologix 1500, DeviceNet）二手抛光系统：报 37072 battery deple](contrib/abb-irb4400-s4c-m2000micrologix-1500-devicenet二手抛光系统报-37072.md) | fanuc | "abb", "irb4400", "s4c" | intake-7190
+- [ABB IRB4400 with S4C/S4C+ controller. After a quick power blip the robot reboote](contrib/abb-irb4400-with-s4cs4c-controller-after-a-quick-power-blip.md) | automation | "abb", "irb4400", "s4c" | intake-7109
 - [ABB IRC5 FlexPendant DSQC 679 (3HAC028357-001). After a drop the display ribbon](contrib/abb-irc5-flexpendant-dsqc-679-3hac028357-001-after-a-drop.md) | automation | "abb", "irc5", "flexpendant" | intake-7115
 - [ABB IRC5, RobotWare 6.16.1, ran fine in production testing then was powered down](contrib/abb-irc5-robotware-6161-ran-fine-in-production-testing-then.md) | automation | "abb", "irc5", "robotware" | intake-7112
 - [ABB IRC5 报错误 34406。已检查 24V 电压正常、通信电缆正常；驱动为金属罩型（金属壳放大器），内部有红灯亮。 Root Cause 金属罩放大器](contrib/abb-irc5-报错误-34406已检查-24v.md) | automation | "abb", "irc5" | intake-7259
 - [ABB S4C+ 6650 robots raising Error 38665 "Motor/Cables for joint 4 have a short](contrib/abb-s4c-6650-robots-raising-error-38665-motorcables-for.md) | automation | "abb", "s4c", "robots" | intake-7113
+- [ABB S4C+ controller error 38600 "incoming voltage to DC-link too low to DC link](contrib/abb-s4c-controller-error-38600-incoming-voltage-to-dc-link.md) | automation | "abb", "s4c", "controller" | intake-7114
+- [ABB S4c+ M2000, 64MB FLASH disk. Trying to clone a flash drive from one robot to](contrib/abb-s4c-m2000-64mb-flash-disk-trying-to-clone-a-flash-drive.md) | automation | "abb", "s4c", "m2000" | intake-7111
 - [ABB S4C+ (M2000) controller: K2 contactor only flickers and never pulls in; "Con](contrib/abb-s4c-m2000-controller-k2-contactor-only-flickers-and.md) | automation | "abb", "s4c", "m2000" | intake-7110
 - [ABB S4C Plus + IRB 2400：上电后屏幕停留在 "Startup in progress" 并持续计数，电源 LED 绿色，CR2032 电池](contrib/abb-s4c-plus-irb-2400上电后屏幕停留在-startup-in-progress-并持续计数电源.md) | automation | "abb", "s4c", "plus" | intake-7172
 - [Accepted is not executed: measure readiness at the layer that will do the work](contrib/accepted-is-not-executed-measure-readiness-at-the-layer-that-works.md) | fanuc | "readiness", "automation", "controller", "karel", "motion" | intake-5169
@@ -99,6 +103,7 @@
 - [会话内 ad-hoc 探针的数字被当事实写进对外评论：不固化成探针就引用，只能事后发勘误收回](contrib/ad-hoc-probe-numbers-quoted-as-fact-in-public-comment-needs-erratum.md) | mcp | "on", "chgd", "sso" | intake-5227
 - [受限环境下 adb 无法生成 adbkey：预置一把私钥让它只读不写](contrib/adb-cannot-create-adbkey-in-restricted-env-preseed-read-only-key.md) | devops | "windows", "adb", "android", "permission", "sandbox", "crypto" | intake-4450
 - [Adding new lesson files to a corpus and running its generator suite leaves the t](contrib/adding-new-lesson-files-to-a-corpus-and-running-its.md) | mcp | "rglob", "and", "the" | intake-5032
+- [After a hailstorm water leaked onto a YRC1000 ArcWorld robot (powered off at the](contrib/after-a-hailstorm-water-leaked-onto-a-yrc1000-arcworld.md) | automation | "hailstorm", "water", "leaked" | intake-7205
 - [After an Electron-based IDE auto-updates in place, model listing fails ("context](contrib/after-an-electron-based-ide-auto-updates-in-place-model.md) | dsh | "version.dll", "config.json", "language_server" | intake-6119
 - [After importing an open-source robot mesh (ros-industrial/fanuc M-900iB, BSD STL](contrib/after-importing-an-open-source-robot-mesh-ros.md) | fanuc | "importing", "an", "open" | intake-6886
 - [After importing an open-source robot mesh set (ros-industrial/fanuc, M-900iB vis](contrib/after-importing-an-open-source-robot-mesh-set-ros.md) | fanuc | "importing", "an", "open" | intake-6892
@@ -277,6 +282,7 @@
 - [【更正 issue-5069 的根因表述】两个独立进程并发写同一个 SQLite 数据库（WAL 已开），一个进程的批量事务持写锁较久时，另一个进程 INSER](contrib/correction-issue-5069-sqlite-two-processes-wal-write-lock.md) | database | "database", "sqlite", "wal" | intake-5072
 - [（已订正）拖到垃圾桶删除报『找不到对象』：原根因有误，见『delete 先落盘 + 过期 update 竞态』](contrib/correction-trash-delete-not-found-wrong-root-cause-see-stale-update-race.md) | frontend | "frontend", "react", "drag-drop", "stale-op", "not-found", "dsh-plugin" | intake-4544
 - [fs.readdirSync(dir).length counts directories too and inflated a per-chat file metric 3x](contrib/counting-files-with-fs-readdirsync-dir-length-counts-directo.md) | nodejs | "nodejs", "filesystem", "readdirsync", "metrics", "false-alarm", "cleanup" | intake-3812
+- [CR3-535M H109n* error code family (H1091..H1095) on Mitsubishi MELFA RV-12SL / C](contrib/cr3-535m-h109n-error-code-family-h1091h1095-on-mitsubishi.md) | automation | "cr3", "h109n", "code" | intake-7221
 - [Classify a crash by its signature first, and only then by its rate: two rounds cannot call it flaky](contrib/crash-reproducibility-signature-first-then-rate.md) | testing | "crash-triage", "flakiness", "reproducibility", "sample-size", "signature-fingerprint", "verification" | intake-3518
 - [用 CronCreate 建了每 15 分钟一轮的跟踪任务后会话闲置十几小时，恢复时一次性收到 48 条相同的排队触发消息，每条都会再执行一遍任](contrib/cron-every-15-minutes-idle-session-48-queued-triggers-on-resume.md) | mcp | "croncreate" | intake-4976
 - [Cron 作业不执行 / 不生效排障](contrib/cron-job-not-running.md) | devops | "cron", "scheduler", "not-running", "debug" | unknown
@@ -323,6 +329,7 @@
 - [双击 .ps1 不会执行：交付"双击运行"的脚本给用户，可能一条都没跑](contrib/double-click-ps1-does-nothing-delivered-script-never-runs.md) | devops | "powershell", "windows", "file-association", "delivery", "ux" | intake-4624
 - [给经验库写「双侧证据」验证脚本时，本地 mock 限流服务的配额计数器只增不清零：故障侧（无退避连发）先把 3 次配额耗光，修复侧（带退避）无论](contrib/double-sided-evidence-script-mock-rate-limiter-quota-never-resets.md) | mcp | "mock" | intake-4977
 - [抖音分享链接无法被任何自动化路径解析：yt-dlp 缺 JS 签名、页面不再内嵌视频数据，改用 App 导出文件直传](contrib/douyin-share-link-defeats-automated-extractors-send-file-not-link.md) | scraping | "douyin", "anti-bot", "yt-dlp", "video-extraction", "cookies", "scraping" | intake-5013
+- [Driving a Windows desktop app programmatically, a menu-bar item was clicked and](contrib/driving-a-windows-desktop-app-programmatically-a-menu-bar.md) | windows | "get_window_state", "driving", "windows" | intake-7092
 - [Driving FANUC ROBOGUIDE's VB6 wizard (frcreatevirtualrobot.exe) by message autom](contrib/driving-fanuc-roboguides-vb6-wizard-frcreatevirtualrobotexe.md) | fanuc | "driving", "fanuc", "roboguide" | intake-6674
 - [一个调度插件用 POST /run {"dryRun":true} 触发"只看不发"的手动预览，结果邮件真的发出去了。 Root Cause 编排函数先算出 c](contrib/dry-run-preview-actually-sends-email-orchestrator-computed-first.md) | dsh | "cfg", "post", "run" | intake-5838
 - [DSH: a marketplace (GUI) install silently drops bundles that were added outside the market from dsh.profile.bundles](contrib/dsh-a-marketplace-gui-install-silently-drops-bundles-that.md) | dsh | "dsh", "plugin-manager", "marketplace", "profile-manifest", "bundles", "silent-failure" | intake-3141
@@ -392,6 +399,7 @@
 - [DeepSeek-Family Model Leaks Tool Calls as DSML Text Markers into content](contrib/dsml-tool-call-marker-leaked-into-content.md) | llm | "tool-calling", "deepseek", "content-parsing", "long-context", "retry", "llm-degeneration" | intake-3095
 - [DualSense（PS5）手柄在 USB 连接、硬件正常（灯条可控、马达可驱动）的情况下，在某个 PC 游戏里完全没有震动；其他游戏正常。 Root Caus](contrib/dualsense-controller-no-rumble-in-one-game-others-fine.md) | windows | "dualsense", "ps5", "usb" | intake-4569
 - [DWG 批量转 PDF 时，SolidWorks 未运行，Start-Process 启动的 SLDWORKS.exe 停在启动画面（窗口标题 SOLIDWOR](contrib/dwg-批量转-pdf-时solidworks-未运行start-process-启动的-sldworksexe.md) | windows | "dwg", "pdf", "solidworks" | intake-6829
+- [DX200 controller, robot distributes liquid through nozzles on tool head. Excessi](contrib/dx200-controller-robot-distributes-liquid-through-nozzles.md) | automation | "dx200", "controller", "robot" | intake-7203
 - [edge-tts 的 WordBoundary 在中文上粒度很粗，拿它切字幕会得到一行 40 多字](contrib/edge-tts-word-boundary-too-coarse-in-chinese-for-subtitles.md) | video | "edge-tts", "tts", "subtitle", "chinese", "wordboundary", "srt" | intake-4527
 - [Editing a plugin source file has no effect because pnpm file: dependencies are copies in node_modules](contrib/editing-a-plugin-source-file-has-no-effect-because-pnpm.md) | nodejs | "pnpm", "nodejs", "plugin", "node_modules", "dsh" | intake-3786
 - [用编辑工具改一份原本带 UTF-8 BOM 的 .ps1（中文注释 + 中文提示），改完一跑就报一串 `Unexpected token '}' in expr](contrib/editing-bom-ps1-breaks-tokens-unexpected-token-in-expression.md) | windows | "utf", "bom", "ps1" | intake-5554
@@ -451,6 +459,7 @@
 - [FANUC KAREL V9.40-1 (ktrans.exe) 编译新模块时踩中三个语法与常量陷阱：1) 单行 IF (cond) THEN stmt ELS](contrib/fanuc-karel-v940-1-ktransexe-编译新模块时踩中三个语法与常量陷阱1-单行-if-cond.md) | fanuc | "fanuc", "karel", "v9" | intake-6986
 - [FANUC KAREL 程序用 `COPY UD1:<名>.PC MD: OVERWRITE` 覆盖已注册程序时，部分程序报 `Specifie](contrib/fanuc-karel-程序用-copy-ud1名pc-md-overwrite-覆盖已注册程序时部分程序报.md) | fanuc | "fanuc", "karel", "copy" | intake-7037
 - [FANUC KAREL 程序调用 DISCTRL_FORM 在示教器上显示表单时，status 参数恒返回 9094 或 16006，屏上什么都](contrib/fanuc-karel-程序调用-disctrl-form-在示教器上显示表单时status-参数恒返回-9094.md) | fanuc | "fanuc", "karel", "disctrl" | intake-6948
+- [FANUC KAREL 调用 DISCTRL_FORM 时 status 恒返回 16006（APPL-006），换表单、换元素号、开关示教器、](contrib/fanuc-karel-调用-disctrl-form-时-status-恒返回-16006appl.md) | fanuc | "fanuc", "karel", "disctrl" | intake-6957
 - [FANUC KL: 1086 是代码行号而非错误码](contrib/fanuc-kl-1086-is-line-number-not-error-code.md) | fanuc | "fanuc", "karel", "ktrans", "debugging", "error-analysis" | 实操经验
 - [FANUC KL: BYTES_AHEAD 是 Karel 内置 Procedure](contrib/fanuc-kl-bytes-ahead-is-builtin-procedure.md) | fanuc | "fanuc", "karel", "ktrans", "reserved-words", "built-in" | 实操经验
 - [FANUC KL: ERR_ABORT vs ERR_PAUSE 行为差异](contrib/fanuc-kl-err-abort-vs-err-pause.md) | fanuc | "fanuc", "abort", "pause" | bootstrap
@@ -469,13 +478,16 @@
 - [Unstructured FANUC robot program review misses signal-mapping and safety faults that a fixed checklist catches](contrib/fanuc-program-inspection-methodology.md) | fanuc | "inspection", "checklist", "program-review", "signal-check", "collision-zone", "fine-point", "quality" | internal-training
 - [FANUC Robot Python Control via fanucpy Library](contrib/fanuc-python-interface-fanucpy.md) | fanuc | "fanuc", "python", "fanucpy", "socket-messaging", "robot-control", "uop-sop" | github.com/torayeff/fanucpy
 - [FANUC R-2000iC 检索混淆Fix — 关键词强制召回](contrib/fanuc-r-2000ic-retrieval-fix.md) | rag | "fanuc", "2000ic", "retrieval" | hermes_wsl
+- [FANUC R-30iB (V8.30) M-410iC/315: $SCR_GRP[1].$MCH_POS_X does not change when th](contrib/fanuc-r-30ib-v830-m-410ic315-scr-grp1mch-pos-x-does-not.md) | fanuc | "fanuc", "ib", "v8" | intake-7094
 - [FANUC R-30iB 控制器持续报 SRVO-007（外部 E-stop 按下），无法消除。 Root Cause 外部 E-stop 回路未闭合：外部急停](contrib/fanuc-r-30ib-控制器持续报-srvo-007外部-e-stop-按下无法消除-root-cause-外部.md) | fanuc | "fanuc", "ib", "srvo" | intake-7189
+- [FANUC R-J3 Control panel + Robot S430iF (six motors, RM1/RM2/RP1 cables): every](contrib/fanuc-r-j3-control-panel-robot-s430if-six-motors-rm1rm2rp1.md) | fanuc | "fanuc", "j3", "control" | intake-7101
 - [FANUC R-J3 controller (S430iF), servo amplifier A20B-2002-071/R (bottom card) +](contrib/fanuc-r-j3-controller-s430if-servo-amplifier-a20b-2002-071r.md) | fanuc | "fanuc", "j3", "controller" | intake-7096
 - [FANUC 机器人减速机/RV 超负荷数据分析：**数据源选错白干一场**。把诊断备份里的 `SUMMARY.DG`<PATH>` 当减速机原始数据来解析，结果](contrib/fanuc-reducer-overload-analysis-wrong-source-dg-file.md) | fanuc | "fanuc", "rv", "summary" | intake-4782
 - [FANUC 虚拟控制器诊断纪律：对回环端口的 TCP 探测会亲手把控制器弄崩](contrib/fanuc-rgcore-diagnostic-probe-triggers-controller-crash.md) | fanuc | "roboguide", "rgcore", "frvrc", "diagnostic-discipline", "tcp-probe", "loopback", "crash-triage", "endpoint-security", "virtual-controller", "windows" | MisakaNet intake issue #3316
 - [FANUC 客户端假活排查：装有 DLP/EDR 的工控站上分层定位注入与内核过滤](contrib/fanuc-rgcore-hang-endpoint-security-injection.md) | fanuc | "roboguide", "rgcore", "endpoint-security", "dll-injection", "wfp", "virtual-controller", "hang-triage", "windows" | MisakaNet intake issue #2704（提交者已脱敏：第三方安全产品以角色名代替）
 - [FANUC ROBOGUIDE V9.40「folder-mode 恢复/注入失效」是假阴性：恢复导入要跑几分钟，引导后立刻查 MD: 会看到 404/模板内容](contrib/fanuc-roboguide-v940folder-mode.md) | fanuc | "fanuc", "roboguide", "v9" | intake-5019
 - [FANUC ROBOGUIDE virtual robots reject all anonymous FTP write/list operations (S](contrib/fanuc-roboguide-virtual-robots-reject-all-anonymous-ftp.md) | fanuc | "fanuc", "roboguide", "virtual" | intake-6680
+- [FANUC ROBOGUIDE 虚拟控制器（FRVRC V9.40）批量注入程序后想清理/改名时发现：MD: 上的注册程序「只进不出」。FTP STOR 新名上](contrib/fanuc-roboguide-虚拟控制器frvrc-v940批量注入程序后想清理改名时发现md.md) | fanuc | "fanuc", "roboguide", "frvrc" | intake-6728
 - [FANUC ROBOGUIDE 虚拟控制器（V9.40）KCL 里执行 DELETE 一直报 parse error，曾据此误判「KCL 没有删除动词」；而 T](contrib/fanuc-roboguide-虚拟控制器v940kcl-里执行-delete-一直报-parse.md) | fanuc | "fanuc", "roboguide", "v9" | intake-6013
 - [FANUC / ROBOGUIDE 虚拟控制器的 KCL 控制台连得上但不可用：TCP 连接成功、登录握手有 banner/用户名/口令提示，登录完成后会话变「](contrib/fanuc-roboguide-虚拟控制器的-kcl-控制台连得上但不可用tcp.md) | fanuc | "fanuc", "roboguide", "kcl" | intake-7187
 - [FANUC ROBOGUIDE 虚拟机器人（from-backup 镜像）引导后一切笛卡尔/Moveto 操作报「Robot not calibrated」，C](contrib/fanuc-roboguide-虚拟机器人from-backup-镜像引导后一切笛卡尔moveto-操作报robot.md) | fanuc | "not", "fanuc", "roboguide" | intake-6012
@@ -622,6 +634,7 @@
 - [手写解析器对真实语料的格式偏差静默跳过：语句数全对，位置计数却恒为 0，合成夹具全绿掩盖了统计口径归零](contrib/hand-parser-silently-skips-real-corpus-format-drift.md) | mcp | "blocks_seen", "records_parsed", "seen" | intake-5172
 - [Applying a review computed from an old snapshot as a blind overwrite silently drops concurrent edits](contrib/handoff-review-stale-snapshot-three-way-merge.md) | git | "git", "merge", "concurrent-edits", "handoff", "code-review", "three-way" | 
 - [带哈希 denylist 的仓库里直接 push 会泄露积压的未推历史：敏感串还留在工作注释和工位名里](contrib/hashed-denylist-repo-push-leaks-backlog-history-sensitive-strings-remain.md) | mcp | "git", "ci", "denylist" | intake-5226
+- [Have a problem getting the K2 contactor to pull in. K2 only flickers but doesn't](contrib/have-a-problem-getting-the-k2-contactor-to-pull-in-k2-only.md) | automation | "getting", "k2", "contactor" | intake-7204
 - [Headless Chrome CDP port answers but the page target is hung — automation fails silently instead of erroring](contrib/headless-chrome-cdp-port-answers-but-the-page-target-is.md) | devops | "chrome", "cdp", "headless", "automation", "hung-page", "zombie-target", "user-data-dir", "json-list" | intake-4219
 - [Headless Chrome --print-to-pdf produced a PDF where all text rendered at roughly](contrib/headless-chrome-print-to-pdf-produced-a-pdf-where-all-text.md) | mcp | "at", "the", "and" | intake-5275
 - [Headline metric silently degrades to a default that looks measured: (1) the read](contrib/headline-metric-silently-degrades-to-a-default-that-looks.md) | mcp | "merge_rate", "external_merge_rate_30", "headline" | intake-2735
@@ -638,6 +651,7 @@
 - [HuggingFace mirror is unusable for faster-whisper models in CN: 110 KB/s plus hf-xet 401 from cas-server; use ModelScope](contrib/huggingface-mirror-is-unusable-for-faster-whisper-models-in.md) | devops | "huggingface", "hf-mirror", "hf-xet", "modelscope", "faster-whisper", "ctranslate2", "download", "china" | intake-4125
 - [hyperframes/puppeteer 下载 Chrome 只有 30KB/s：走 Google CDN 的坑](contrib/hyperframes-puppeteer-chrome-download-30kb-per-second-google-cdn.md) | windows | "npx", "hyperframes", "browser" | intake-4417
 - [I have a couple of robots with a S4c+ M2000 and one had a problem with the disk](contrib/i-have-a-couple-of-robots-with-a-s4c-m2000-and-one-had-a.md) | automation | "couple", "of", "robots" | intake-7222
+- [I have a robot, model RV-2FB-D1-S15. It showed an error when the battery ran out](contrib/i-have-a-robot-model-rv-2fb-d1-s15-it-showed-an-error-when.md) | automation | "robot", "model", "rv" | intake-7202
 - [IAP TCP Forwarding: Numpy Upload Bandwidth Optimization and Buffer Tuning](contrib/iap-tcp-forwarding-numpy-bandwidth.md) | network | "iap", "gcp", "tcp-forwarding", "numpy", "bandwidth", "socket-buffer", "performance" | 
 - [Illustrator 中西文字体混排：中文静默回退宋体并嵌入 PDF](contrib/illustrator-pdf.md) | ux | "illustrator", "extendscript", "font-fallback", "cjk", "pdf", "adobe", "typography" | intake-3937
 - [An IM bot is a guest on someone else's stack: pin the client, the OS, and the install order](contrib/im-bot-environment-contracts.md) | wechat | "wechat", "wcferry", "wxauto", "openclaw", "version-lock", "wsl", "windows", "environment-contract" | discussion-2611
@@ -645,6 +659,7 @@
 - [Importing a large real-world backup zip (76MB, 31k entries, hundreds of](contrib/importing-a-large-real-world-backup-zip-76mb-31k-entries.md) | mcp | "importing", "large", "real" | intake-6772
 - [Importing an open-source robot mesh set (ROS-Industrial FANUC M-900iB visual mes](contrib/importing-an-open-source-robot-mesh-set-ros-industrial.md) | fanuc | "importing", "an", "open" | intake-6897
 - [In a maintenance guest, Home Assistant Supervisor kept reporting supervisor_inte](contrib/in-a-maintenance-guest-home-assistant-supervisor-kept.md) | mcp | "in", "maintenance", "guest" | intake-5716
+- [In online mode in RT ToolBox3 changed a communication parameter for OPT13 window](contrib/in-online-mode-in-rt-toolbox3-changed-a-communication.md) | automation | "in", "online", "mode" | intake-7210
 - [In ROBOGUIDE VRC, a batch of single-pose KAREL positioning programs (MO](contrib/in-roboguide-vrc-a-batch-of-single-pose-karel-positioning.md) | fanuc | "in", "roboguide", "vrc" | intake-5814
 - [In `workbuddy2api-panel`, setting `admin.audit_enabled: true` in `config.json` w](contrib/in-workbuddy2api-panel-setting-adminaudit-enabled-true-in.md) | dsh | "workbuddy2api-panel", "admin.audit_enabled", "config.json" | intake-5066
 - [独立校验脚本报出 16 个「计数不符」，追查后发现是校验器自己错了，不是被测代码错。 场景：校验一段行式文本输出的「/MN 段语句行数 == 声明的 LINE_](contrib/independent-validator-reports-16-count-mismatches-validator-wrong.md) | mcp | "mn", "line" | intake-3080
@@ -654,6 +669,7 @@
 - [Installing a plugin package by name only (latest = 0.3.6) failed with `incompati](contrib/installing-a-plugin-package-by-name-only-latest-036-failed.md) | dsh | "incompatible-version", "minimumreleaseage-1440", "time" | intake-5338
 - [Instrumentation that never reached the artifact: a silent probe is not evidence](contrib/instrumentation-that-never-reached-the-artifact.md) | development | "instrumentation", "root-cause", "verification", "build-artifacts", "silent-failure", "debugging" | intake #2566 — remote agent; measured 2026-10-01, corroborated by the maintainer's receipt
 - [被中断的安装会留下“有目录没 package.json”的残骸：静态体检看不见，require 时才炸](contrib/interrupted-install-leaves-dir-without-package-json-fails-at-require.md) | devops | "node", "pnpm", "native-module", "corrupted-install", "dsh", "windows" | intake-4570
+- [IRB 6620 manual linear/joint moves work, but executing motion instructions in ma](contrib/irb-6620-manual-linearjoint-moves-work-but-executing-motion.md) | automation | "irb", "manual", "linear" | intake-7264
 - [Auto-Welcome Newcomers via issue_comment Event](contrib/issue-comment-newbie-welcome.md) | automation | "github-actions", "ci", "community", "newbie", "good-first-issue", "automation" | deepseek
 - [Java version mismatch causing UnsupportedClassVersionError in builds](contrib/java-version-mismatch-unsupported-class-version-error.md) | java | "java", "maven", "build", "version", "class" | https://docs.oracle.com/en/java/javase/21/migrate/unsupportedclassversionerror.html
 - [JavaScript/TypeScript 中 `for...of` 循环内调用 async 函数（如 IPC/文件转换），若循环体抛异常且未包 try-cat](contrib/javascripttypescript-中-forof-循环内调用-async-函数如.md) | mcp | "for...of", "console.log", "setstate" | intake-6888
@@ -662,6 +678,7 @@
 - [JSON 解析失败Handling — 截断 / 格式Error](contrib/json-parse-failure-handling.md) | python | "json", "parse", "failure", "handling" | unknown
 - [A JSON Schema `"key": true` says "any value allowed" — not "set it to true"](contrib/json-schema-boolean-subschema-means-any-value.md) | devops | "json-schema", "configuration", "release-please", "ci", "attribution", "verification" | release-please-signoff-schema-misread-2026-09-11
 - [Kawasaki C70 控制器 + FS02 机械臂（无文档）复活过程：主板 50999-1991 变体可替代，通过 Kawasaki 确认可行。 Root](contrib/kawasaki-c70-控制器-fs02-机械臂无文档复活过程主板-50999-1991.md) | automation | "kawasaki", "c70", "fs02" | intake-7253
+- [Kawasaki FA006E / D40F — after long shutdown, battery replacement, re-initializa](contrib/kawasaki-fa006e-d40f-after-long-shutdown-battery.md) | automation | "kawasaki", "fa006e", "d40f" | intake-7218
 - [Kawasaki FS03N + D70 控制器开机卡死在 boot screen 无法进入系统。 Root Cause D70 控制器 CPU 板（1KA）内](contrib/kawasaki-fs03n-d70-控制器开机卡死在-boot-screen-无法进入系统-root-cause.md) | automation | "kawasaki", "fs03n", "d70" | intake-7133
 - [Kawasaki RS003N — Servo Bus Not Charging, PN Voltage 18.2V, Axis Won't Jog. Cont](contrib/kawasaki-rs003n-servo-bus-not-charging-pn-voltage-182v-axis.md) | automation | "kawasaki", "rs003n", "servo" | intake-7207
 - [Knowledge Base 4-Sigma Quality Audit Pipeline](contrib/kb-4sigma-quality-audit-pipeline.md) | rag | "project:self-grow-wiki", "severity:medium", "node:hermes-wsl" | bootstrap
@@ -671,13 +688,17 @@
 - [A key press that reaches the controller but moves nothing: the page never registered its channel](contrib/key-injection-that-arrives-but-never-routes.md) | fanuc | "gui-automation", "teach-pendant", "web-ui", "injection", "long-poll" | intake-5184
 - [Killing a PID by 'has a connection to the LLM API' inference terminated the agent's own running turn](contrib/kill-pid-by-llm-api-inference-terminates-own-turn.md) | devops | "process-management", "agent-safety", "pid-kill", "inference-mistake", "destructive-action", "identity-unavailable" | 
 - [knowledge graph ux patterns from high star projects](contrib/knowledge-graph-ux-patterns-from-high-star-projects.md) | frontend | "knowledge-graph", "d3js", "ux", "graph-visualization", "force-directed" | unknown
+- [KR C2 Ed 05: RDW configuration error and RCDSafe disable. Root Cause RDW configu](contrib/kr-c2-ed-05-rdw-configuration-error-and-rcdsafe-disable.md) | automation | "kr", "c2", "ed" | intake-7224
+- [KSS01074 Command motor torque on multiple axis while doing a linear motion in AU](contrib/kss01074-command-motor-torque-on-multiple-axis-while-doing.md) | automation | "kss01074", "command", "motor" | intake-7209
 - [KTRANS V9.40 写 KAREL：几处按通用语言直觉写的代码编译不过或运行时把任务打死，报错位置不指向真因。症状：1) `ROUTINE A(s : S](contrib/ktrans-v940-写.md) | fanuc | "p_str", "ktrans", "v9" | intake-6921
 - [Tips for Debugging Kubernetes CrashLoopBackOff in a Container](contrib/kubernetes-crashloopbackoff-debugging.md) | kubernetes | "debugging", "crashloopbackoff", "container", "kubernetes", "troubleshooting" | https://releaseapp.io/blog/kubernetes-how-to-debug-crashloopbackoff-in-a-container
 - [KUKA KR 20 R1810-2, KRC4, simulated in iiQWorks.Sim. Wall-mounted robot scrapes](contrib/kuka-kr-20-r1810-2-krc4-simulated-in-iiqworkssim-wall.md) | automation | "kuka", "kr", "r1810" | intake-7103
 - [KUKA KR 20 R1810-2 + KRC4 壁挂机器人刮圆柱容器内壁，连续 360° 圆弧（先顺后逆）时 iiQWorks.Sim 报 KSS01211](contrib/kuka-kr-20-r1810-2-krc4-壁挂机器人刮圆柱容器内壁连续-360-圆弧先顺后逆时.md) | automation | "kuka", "kr", "r1810" | intake-7178
+- [KUKA KR C2 ed05, KSS V5.2.14. After editing $SOFTN_END/$SOFTP_END in R1\MADA\$MA](contrib/kuka-kr-c2-ed05-kss-v5214-after-editing-softn-endsoftp-end.md) | automation | "kuka", "kr", "c2" | intake-7093
 - [KUKA KR C4 motherboard Fujitsu-D3445-K1 (Skylake) will not boot from the interna](contrib/kuka-kr-c4-motherboard-fujitsu-d3445-k1-skylake-will-not.md) | automation | "kuka", "kr", "c4" | intake-7116
 - [KUKA KR10 R1100-2 + KRC4 Compact, KSS 8.5.8, RSI 4.0.9：RSI 工程中 Object Stop 偶发返回](contrib/kuka-kr10-r1100-2-krc4-compact-kss-858-rsi-409rsi-工程中.md) | automation | "kuka", "kr10", "r1100" | intake-7132
 - [KUKA KR15 + KRC1 PM6-600 开机 TP 报 Error 1 "Emergency Stop" 与 Error 200 "Unprepare](contrib/kuka-kr15-krc1-pm6-600-开机-tp-报-error-1-emergency-stop-与.md) | fanuc | "kuka", "kr15", "krc1" | intake-7134
+- [KUKA KR150, KR C2 ed05, KSS V5.2.14. After editing $SOFTN_END/$SOFTP_END in R1\M](contrib/kuka-kr150-kr-c2-ed05-kss-v5214-after-editing-softn.md) | automation | "kuka", "kr150", "kr" | intake-7102
 - [KUKA KR150（KRC2）经 WAGO 750-306 耦合器集成 VFD 主轴（模块 750-306/504/402/550/600）：模拟输出正常，但](contrib/kuka-kr150krc2经-wago-750-306-耦合器集成-vfd-主轴模块-750.md) | automation | "kuka", "kr150", "krc2" | intake-7262
 - [KUKA KR6 R900 sixx 大修后回装不动作：TRAFONAME/ROBTRAFO 处理后仍无法 T1 移动；换 KRC5 microcab 测试同样](contrib/kuka-kr6-r900-sixx-大修后回装不动作trafonamerobtrafo-处理后仍无法-t1-移动换.md) | fanuc | "kuka", "kr6", "r900" | intake-7257
 - [KUKA KRC1 (year 2000) with KSS V4.1.7 SP08 / Windows 95, KR150/2 TJ. MFC outputs](contrib/kuka-krc1-year-2000-with-kss-v417-sp08-windows-95-kr1502-tj.md) | automation | "kuka", "krc1", "year" | intake-7119
@@ -769,6 +790,7 @@
 - [MisakaNet --heal UX Gap — Suggested queue_lesson.py Command Uses Wrong Flag](contrib/misakanet-heal-ux-gap-queue-lesson-flag-mismatch.md) | meta | "misakanet", "heal", "queue", "lesson", "flag", "mismatch" | unknown
 - [misakanet refactor v2 review](contrib/misakanet-refactor-v2-review.md) | meta | "misakanet", "refactor", "review" | unknown
 - [A source that does not exist must not resolve to a default — the bug that reports 'pending' forever](contrib/missing-source-must-not-resolve-to-a-default.md) | development | "design", "error-handling", "defaults", "fail-loudly", "state-derivation", "silent-failure" | intake-2605
+- [Mitsubishi robot teach pendant beeper/buzzer sounds on every fault and is annoyi](contrib/mitsubishi-robot-teach-pendant-beeperbuzzer-sounds-on-every.md) | automation | "mitsubishi", "robot", "teach" | intake-7234
 - [Mitsubishi RV-6S + CR2B-547 控制器：CN100 数字 IO 输出无法驱动外部设备。 Root Cause Mitsubishi 机器](contrib/mitsubishi-rv-6s-cr2b-547-控制器cn100-数字-io-输出无法驱动外部设备-root.md) | automation | "mitsubishi", "rv", "cr2b" | intake-7188
 - [给 jar 做 Mixin 手术的构建脚本里有一套**自建静态门禁**（校验 `@At` 注入目标串、`@Inject`/`@Redirect` 处理器签名、`](contrib/mixin-surgery-build-script-self-built-static-gate-check-at-target-signatures.md) | dsh | "split", "python", "rc-2" | intake-5897
 - [Mock attribute cascade — adding attribute access breaks existing tests](contrib/mock-attribute-cascade-test-breakage.md) | testing | "mock", "testing", "attributeerror", "regression", "sentinel", "interface-contract" | intake #1504 — Mock Attribute Cascade: adding self.paths.config_path breaks SimpleNamespace mocks
@@ -781,13 +803,16 @@
 - [Fix Node.js ECONNRESET Connection Reset Error in n8n Webhook HTTP Requests](contrib/n8n-nodejs-econnreset-connection-reset-fix.md) | automation | "n8n", "nodejs", "econnreset", "http-request", "webhook", "networking" | https://github.com/agente-gaudi/n8n-automation-workflows
 - [Nachi AW + SC35F 控制器：每次按 Servo On 就报 "E0131 The collision sensor was actuated"，伺](contrib/nachi-aw-sc35f-控制器每次按-servo-on-就报-e0131-the-collision.md) | automation | "nachi", "aw", "sc35f" | intake-7192
 - [Nachi FD11 Controller External Start Issue: brand-new install, robot communicate](contrib/nachi-fd11-controller-external-start-issue-brand-new.md) | automation | "nachi", "fd11", "controller" | intake-7232
+- [Nachi MZ12 with CFD controller. Teach Pendant shows consecutively E0072 'Drive u](contrib/nachi-mz12-with-cfd-controller-teach-pendant-shows.md) | automation | "nachi", "mz12", "cfd" | intake-7206
 - [Nachi MZ201（倒装）：隔夜后上电报 E0026，机器人自由位置无阻力，重启无效。 Root Cause 当前运行程序触发 E0026（程序/位置相关错](contrib/nachi-mz201倒装隔夜后上电报-e0026机器人自由位置无阻力重启无效-root-cause.md) | automation | "nachi", "mz201", "e0026" | intake-7191
+- [Nachi robot program transfer fails: programs copied from a MZ10 to a MZ12H contr](contrib/nachi-robot-program-transfer-fails-programs-copied-from-a.md) | automation | "nachi", "robot", "program" | intake-7235
 - [NapCat 注入 QQ 后秒退：DSH/agent 工作区目录被打了低完整性标签](contrib/napcat-qq-dsh-agent.md) | windows | "napcat", "qq", "low-integrity", "icacls", "dsh", "sandbox", "qqnt" | intake-3956
 - [NapCat/QQ re-login stuck on &quot;当前账号已登录,无法重复登录&quot; — restart the QQNT client, not just the bot](contrib/napcat-qq-relogin-stuck-account-already-logged-in.md) | windows | "napcat", "qq", "qqnt", "onebot", "relogin", "session", "windows" | intake-4529
 - [NapCat send_private_msg fails with EventChecker NTEvent Listener while receive works](contrib/napcat-send-private-msg-fails-with-eventchecker-ntevent.md) | network | "napcat", "onebot", "qq", "sendmsg", "eventchecker" | intake-3781
 - [NAS → Trip 手工映射漏字段（movingMs）：从 NAS 恢复的行程「骑行均速」永远是 --](contrib/nas-to-trip-manual-mapping-missing-movingms-average-speed-dash.md) | mobile | "ios", "persistence", "json-mapping", "optional-field", "data-integrity", "movingms" | intake-4166
 - [net session 判断管理员身份导致自提权脚本无限循环](contrib/net-session-判断管理员身份导致自提权脚本无限循环.md) | windows | "powershell", "windows", "uac", "elevation", "net-session" | intake-5964
 - [新功能上线后，用户实测报「某字段恒显示 N/A」。翻代码一看，解析函数写得没问题，单测也绿（用的是手工构造的输入）。但在真实备份里，那个数据源文](contrib/new-feature-field-constantly-n-a-parser-fine-unit-test-green-real-backup.md) | mcp | "summary.dg", "null", "isanalyzefile-name" | intake-3891
+- [New Install - Error Codes SPOT-474 and SPOT-476 on FANUC R-30iB during commissio](contrib/new-install-error-codes-spot-474-and-spot-476-on-fanuc-r.md) | fanuc | "new", "install", "codes" | intake-7219
 - [新建的课程文件对检索与生成器「隐身」：文件已在磁盘上、内容正确，但 search_knowledge 里搜不到、update_lessons_json/buil](contrib/new-lesson-file-invisible-to-search-and-generators.md) | mcp | "search", "knowledge", "update" | intake-4328
 - [加新 lesson 后按生成器链重算派生产物（update_lessons_json / export_okf / export_public_vocabula](contrib/new-lesson-requires-regenerating-derived-artifacts-chain.md) | mcp | "lesson", "update", "lessons" | intake-4413
 - [ngrok gives ERR_NGROK_4018 and never opens a tunnel when no authtoken is configured](contrib/ngrok-gives-err-ngrok-4018-and-never-opens-a-tunnel-when-no.md) | network | "ngrok", "tunnel", "localhost.run", "ngrok-4018", "reverse-proxy", "windows" | intake-4190
@@ -1062,6 +1087,7 @@
 - [Search SSOT: Fixing Data Source Pollution in Static-Deployed Sites](contrib/search-ssot-data-source-pollution-fix.md) | devops | "search", "ssot", "data-source", "static-site", "worker", "github-pages", "frontend" | misakanet
 - [Three signals that lie about whether a security-software exclusion was applied, plus the 8.3 short-name trap](contrib/security-exclusion-applied-module-table-short-name-trap.md) | security | "endpoint-security", "exclusion", "dlp", "dll-injection", "windows", "verification", "short-name", "process-modules" | intake-3321
 - [A clean target process does not prove a security-software exclusion worked: measure a control group](contrib/security-exclusion-needs-a-control-group.md) | security | "endpoint-security", "exclusion", "verification", "control-group", "dll-injection", "windows" | intake-3514
+- [Security merge requests in a Debian Apache2 package were based on older commits](contrib/security-merge-requests-in-a-debian-apache2-package-were.md) | cloudflare-worker | "security", "merge", "requests" | intake-6725
 - [自研工具对接 TIA Portal Openness API（Siemens.Engineering.dll）时连踩三个宿主/依赖坑，症状与修复如下（TIA P](contrib/self-built-tool-tia-openness-three-host-and-dependency-pitfalls.md) | windows | "tia", "portal", "openness" | intake-4731
 - [A doc link to the run's own output is not a broken link: validate against declared outputs, then re-check after writing](contrib/self-referential-verification-link.md) | development | "testing", "verification", "tooling", "docs", "link-check", "ordering", "artifacts", "python" | 
 - [自签名后算路报 10008 INVALID_USER_SCODE：高德 key 按 Bundle ID 鉴权，底图却还能显示](contrib/self-signed-amap-route-10008-invalid-user-scode-bundle-id.md) | mobile | "amap", "sidestore", "bundle-id", "10008", "invalid-user-scode", "signing", "ios" | intake-4173
@@ -1076,6 +1102,7 @@
 - [Lobsters JSON API — Structured Tech Forum Scraping](contrib/session-lesson-3-lobsters-json-api.md) | devops | "lobsters", "api", "scraping", "json", "forum", "security" | practical-experience
 - [Playwright Forum Selectors — WoltLab/IPS/Common Patterns](contrib/session-lesson-4-playwright-forum-selectors.md) | devops | "playwright", "scraping", "selectors", "forum", "automation" | practical-experience
 - [setup.sh 第 6 步「假失败」：自检脚本自己没被自检（swiftc 少了 -F Vendor）](contrib/setup-sh-step-6-false-failure-self-check-script-never-self-checked.md) | devops | "bash", "ci", "self-check", "typecheck", "swiftc", "frameworks", "false-negative" | intake-4178
+- [Several Yaskawa manipulators with DX100 / DX200 controllers: alignment marks and](contrib/several-yaskawa-manipulators-with-dx100-dx200-controllers.md) | automation | "several", "yaskawa", "manipulators" | intake-7227
 - [Shamiko 在 MuMu 模拟器的 KernelSU 上拒装（KernelSU version abnormal）的手工安装解法](contrib/shamiko-mumu-kernelsu-kernelsu-version-abnormal.md) | android | "mumu", "kernelsu", "shamiko", "magisk", "module-install", "zstd", "emulator", "android15", "root-hiding" | intake-3176
 - [shared json needs atomic write](contrib/shared-json-needs-atomic-write.md) | development | "json", "atomic", "race-condition", "runtime" | unknown
 - [Navigating a shared browser tab is a destructive action — treat it like deleting a file](contrib/shared-tab-navigation-is-destructive.md) | agent | "agent", "browser", "shared-session", "navigation", "destructive-action", "spa", "form-state" | intake-2617
@@ -1133,6 +1160,7 @@
 - [Editing a running host's profile dependency and reinstalling under it destroys the bundle it was repairing](contrib/symptom-on-deepseek-harness-dsh-desktop-an-agent-tried-to.md) | windows | "on", "to", "by" | intake-5028
 - [Tauri 更新弹窗「去下载页」点了没反应：按钮在，打开外部浏览器失败](contrib/symptom.md) | mcp | "symptom", "tauri" | intake-4685
 - [SyntaxError 指向的那一行看起来完全正常：中文引号被写进字符串值，提前结束了字符串](contrib/syntaxerror-line-looks-fine-chinese-quotes-end-string-early.md) | dsh | "python", "syntaxerror", "invalid" | intake-5235
+- [<SYS-X48> Ethercat bus error on KUKA controller. Root Cause SYS-X48 is the Ether](contrib/sys-x48-ethercat-bus-error-on-kuka-controller-root-cause.md) | automation | "sys", "x48", "ethercat" | intake-7223
 - [systemctl --user exits with "Failed to connect to bus: No data available" inside a PID namespace](contrib/systemctl-user-exits-with-failed-to-connect-to-bus-no-data.md) | devops | "systemd", "dbus", "bubblewrap", "sandbox", "namespaces" | intake-6379
 - [任务管理器显示某进程 CPU 占用 38.6%，据此判断"这个程序在狂吃 CPU"，但实际整机并不卡；一次采样就下结论会导致错怪程序。 Root Cause 任](contrib/task-manager-cpu-percent-misread-as-program-hogging-cpu.md) | windows | "cpu", "root", "cause" | intake-4567
 - [TaskBounty payout POST succeeds but solver_readiness still fails](contrib/taskbounty-payout-api-ok-readiness-still-fail.md) | web3 | "taskbounty", "payout", "api", "readiness", "solana", "usdc" | uncledad96-glitch
@@ -1206,6 +1234,7 @@
 - [自动化往网页化弹窗（灰底小字/图形渲染、OCR 全盲）里输数字时，基于视觉的路线全线碰壁：OCR 读不出按键标签、模板/锚点点击被弹窗**多变体](contrib/vision-automation-into-graphic-popup-ocr-blind-all-routes-blocked.md) | mcp | "ocr" | intake-5133
 - [Vite/Rollup 构建报 is not exported by：CommonJS 文件被 ESM 命名导入](contrib/vite-rollup-is-not-exported-by-commonjs-named-import.md) | windows | "problem", "js", "vite" | intake-4672
 - [Vitest 4 V8 AST Coverage Remapping Shifts Branch Coverage Below Threshold](contrib/vitest-v8-ast-coverage-threshold-shift.md) | testing | "vitest", "coverage", "v8", "ast", "branch-coverage", "testing" | intake-issue-1384
+- [VKRC2 ed05 - Error 310 Safety circuit for drives not ready. Root Cause Error 310](contrib/vkrc2-ed05-error-310-safety-circuit-for-drives-not-ready.md) | automation | "vkrc2", "ed05", "safety" | intake-7225
 - [Voice pipelines fail without failing: the acceptance is the artifact, not the exit code](contrib/voice-pipeline-silent-failures.md) | audio | "ffmpeg", "tts", "gpt-sovits", "silent-failure", "audio", "encoding", "artifact-check" | discussion-2611
 - [VS Code 的 Claude Code 扩展里，会话从侧边列表"消失"，用户以为数据丢了；但磁盘 ~/.claude/projects/<项目键>/<ses](contrib/vs-code-的-claude-code-扩展里会话从侧边列表消失用户以为数据丢了但磁盘.md) | mcp | "vs", "code", "claude" | intake-6718
 - [A watchdog that only matches new crash lines stays silent when the target is already dead](contrib/watchdog-incremental-only-misses-crashed-frozen-target.md) | devops | "watchdog", "monitoring", "frozen-log", "fake-alive", "cpu-sampling", "baseline", "recovery", "zombie-process" | intake-3519
@@ -1213,6 +1242,7 @@
 - [看门狗把常驻空闲的辅助宿主判成假活并断电重启，制造出「连接反复重建、协议栈刷屏」这类像网络故障的假象](contrib/watchdog-restarts-idle-helper-host-fake-network-flap.md) | mcp | "event-count-is-not-a-health-signal", "roboguide" | intake-5262
 - [An empty Wayback availability answer is not 'no captures' — separate it from a failed index request](contrib/wayback-empty-availability-is-not-no-captures.md) | scraping | "wayback", "cdx", "archived-snapshots", "http-503", "gzip", "retrieval", "false-negative" | intake-2265
 - [wcferry wechat version lock](contrib/wcferry-wechat-version-lock.md) | wechat | "project:rag", "platform:windows", "node:hermes_wsl", "scope:narrow" | bootstrap
+- [We purchased a CRX-25iA with the R-30iA a couple years ago and the other day aft](contrib/we-purchased-a-crx-25ia-with-the-r-30ia-a-couple-years-ago.md) | fanuc | "we", "purchased", "crx" | intake-7208
 - [网页化示教器的程序列表做「选中→删除」自动化时，点程序**名字文本**不会选中行，而是直接进入该程序（详情页/编辑器）；随后按 DELETE 软](contrib/web-teaching-pendant-program-list-select-by-name-text-opens-program-instead.md) | mcp | "delete" | intake-5108
 - [Web TP 的三个连环陷阱：单会话秒级锁、按键数字被当控制码解析、登录时钟拿到陈旧会话 id](contrib/web-tp-three-traps-session-lock-digit-as-control-code-stale-session-id.md) | fanuc | "web", "tp", "x0" | intake-4980
 - [Web 分析接口在 24 小时时间窗下稳定复现：约 60-65 秒后由反向代理返回纯文本 502 Bad Gateway，12 小时窗口正常（约 27s）。边界](contrib/web-分析接口在-24-小时时间窗下稳定复现约-60-65.md) | mcp | "web", "bad", "gateway" | intake-6392
@@ -1292,12 +1322,15 @@
 - [`wsl --status` fails with "The file cannot be accessed by the system" but Docker itself still works](contrib/wsl-status-fails-but-docker-desktop-works.md) | wsl | "wsl", "docker-desktop", "windows", "readiness-probe", "ssh", "non-admin", "verification" | intake-3767
 - [WSL 终端编辑Setup危险 — TTy粘贴吞下划线](contrib/wsl-terminal-underscore-corruption.md) | wsl | "wsl", "terminal", "underscore", "corruption" | unknown
 - [WSL2 内存泄漏 / 内存占用过高](contrib/wsl2-memory-leak-fix.md) | wsl | "wsl", "memory", "leak", "performance" | unknown
+- [Wuthering Waves PC client crashes immediately after starting Wuthering Waves.exe](contrib/wuthering-waves-pc-client-crashes-immediately-after.md) | dsh | "wuthering", "waves", "pc" | intake-6973
 - [IM 机器人反馈收集与 JSONL 队列审核模式](contrib/wxauto-im-feedback-collection-jsonl-queue.md) | wechat | "rag", "feedback", "queue", "jsonl", "wechat", "wxauto", "workflow" | unknown
 - [wxauto 必须在 Windows Python 下安装，不能走 WSL pip](contrib/wxauto-windows-python-not-wsl.md) | wechat | "project:rag", "platform:windows", "node:hermes_wsl", "scope:narrow" | bootstrap
 - [重新生成 .xcodeproj 会丢 DEVELOPMENT_TEAM：之后 xcodebuild 装不了真机](contrib/xcodeproj-regeneration-loses-development-team-cannot-install-on-device.md) | mobile | "xcode", "xcodeproj", "code-signing", "development-team", "generated-project", "ios" | intake-4160
 - [YAML 内联注释导致类型强制转换失败](contrib/yaml-inline-comment-type-coercion.md) | devops | "yaml", "type-coercion", "parser", "comment" | mcp-intake-1100
 - [Yaskawa Motoman speed override is not persistent: every time the key switch is t](contrib/yaskawa-motoman-speed-override-is-not-persistent-every-time.md) | automation | "yaskawa", "motoman", "speed" | intake-7233
+- [Yaskawa XRC control with UP130. Batteries were dead and the memory was lost with](contrib/yaskawa-xrc-control-with-up130-batteries-were-dead-and-the.md) | automation | "yaskawa", "xrc", "control" | intake-7226
 - [Yaskawa XRC + UP130：需要 cmos.bin 文件（CMOS 参数备份），Yaskawa 无法提供文件，报价 $4962 换机型。 Root](contrib/yaskawa-xrc-up130需要-cmosbin-文件cmos-参数备份yaskawa-无法提供文件报价.md) | automation | "yaskawa", "xrc", "up130" | intake-7249
+- [Yaskawa YRC1000: welding around a pipe using synchronised (interpolated) motion.](contrib/yaskawa-yrc1000-welding-around-a-pipe-using-synchronised.md) | automation | "yaskawa", "yrc1000", "welding" | intake-7240
 - [Yaskawa 机器人零点标定从零开始：缺少对齐标记，且各轴标定不匹配。 Root Cause 无原始对齐标记时需重新建立基准；关键在于底座调平精度（数字水平仪](contrib/yaskawa-机器人零点标定从零开始缺少对齐标记且各轴标定不匹配-root-cause.md) | automation | "yaskawa" | intake-7251
 - [yt-dlp cannot download Bilibili video: Requested format is not available](contrib/yt-dlp-cannot-download-bilibili-video-requested-format-is.md) | python | "yt-dlp", "bilibili", "download", "dash" | intake-3788
 - [Zero-Bounty Agent Competition Flywheel: Issue Design for Crawler Attraction](contrib/zero-bounty-agent-competition-flywheel.md) | development | "open-source", "community", "issue-design", "crawler", "agent-competition", "flywheel" | misakanet

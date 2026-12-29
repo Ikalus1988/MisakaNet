@@ -108,14 +108,14 @@ when the committed table stops matching the corpus, so it cannot rot the way a h
 
 | Level | Lessons | Share |
 |---|---|---|
-| **E0** | 67 | 4.7% |
-| **E1** (declared) | 939 | 65.7% |
-| **E2** (declared) | 94 | 6.6% |
+| **E0** | 67 | 4.6% |
+| **E1** (declared) | 972 | 66.5% |
+| **E2** (declared) | 94 | 6.4% |
 | **E3** (declared) | 16 | 1.1% |
 | **E4** (declared) | 0 | 0.0% |
 
-- Total lessons: **1429**
-- At **E0** in total (declared + default): **380** (26.6%) — of which **313** declare no level at all
+- Total lessons: **1462**
+- At **E0** in total (declared + default): **380** (26.0%) — of which **313** declare no level at all
 - At **E4** (*observed reuse by two or more distinct clients*): **0**
 
 Three things this says that the definitions above do not:
