@@ -627,7 +627,7 @@ async function callHostedTool(toolName, args, callId, options) {
     const detail = clip(redact(errorDetailOf(error, '网络调用失败')), 300);
     const err = new Error(detail);
     err.code = 'MISAKANET_NETWORK';
-    const baseHint = '无法连接 MisakaNet 托管端点（https://misakanet.org/mcp）：' + detail;
+    const baseHint = '无法连接 MisakaNet 托管端点（`https://misakanet.org/mcp`）：' + detail;
     if (irreversible) {
       err.delivery = DELIVERY_UNCERTAIN;
       err.hint = deliveryHint(err.delivery) + baseHint;
