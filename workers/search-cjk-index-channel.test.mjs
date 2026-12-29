@@ -19,10 +19,11 @@
 //      bigram stream mixed into the shared text would move every English score even though no English
 //      token changed. The channel is a separate map with its own lengths, and the test below proves the
 //      English half is byte-identical to a build without the channel.
-//   2. **Index growth.** The row is gzip+base64 in one store row and D1 caps a row at 2 MB — the ceiling
-//      that froze search on 2026-09-26. The last test measures the real corpus and fails if the stored
-//      size approaches that ceiling (the design's answer then is a row of its own, not a thinner
-//      channel).
+//   2. **Index growth.** D1 caps a row at 2 MB — the ceiling that froze search on 2026-09-26. The index
+//      is published through the same sharding writer as the corpus cache: a payload over 1.9 MB is
+//      split into <=1.5 MB rows plus a tiny manifest. The last test measures the real corpus and
+//      proves every row stays under the D1 cap while the full CJK channel survives the round trip
+//      (the answer to growth is sharding/extra rows, never thinning the channel).
 //   3. **A stale build served as if it had the channel.** `INDEX_TEXT_VERSION` 3 → 4, and the index
 //      records it, so `refreshSearchIndex`'s `textChanged` rebuilds instead of serving an English-only
 //      index to a CJK query.
@@ -34,7 +35,22 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
-import { bm25Tokenize, buildBM25Index, cjkBigrams, encodeIndexForStorage, INDEX_TEXT_VERSION, matchTokens } from './register-proxy-sw.js';
+import {
+  BM25_INDEX_KEY,
+  D1_ROW_LIMIT_BYTES,
+  INDEX_CHUNK_BYTES,
+  INDEX_CHUNK_MARK,
+  INDEX_SINGLE_ROW_BYTES,
+  INDEX_TEXT_VERSION,
+  bm25Tokenize,
+  buildBM25Index,
+  cjkBigrams,
+  encodeIndexForStorage,
+  matchTokens,
+  readStoredIndex,
+  utf8Bytes,
+  writeStoredIndex,
+} from './register-proxy-sw.js';
 
 const WORKER = new URL('./register-proxy-sw.js', import.meta.url);
 const SOURCE = readFileSync(WORKER, 'utf8');
@@ -152,10 +168,13 @@ test('no bigram leaked into the English term map', () => {
     'matchTokens stopped keeping CJK runs — the matcher and the shape guard both assume it does');
 });
 
-test('the stored index stays under the row ceiling on the real corpus', () => {
-  // The 2 MB D1 row ceiling is what froze search on 2026-09-26; the stored size is gzip+base64 of the
-  // whole index, so this is the number the PR body has to carry and the number a future change has to
-  // watch. `plainBytes` is printed too: it is what the isolate holds in memory.
+test('every stored index row stays under the D1 ceiling on the real corpus, with the full CJK channel', async () => {
+  // The 2 MB D1 row ceiling is what froze search on 2026-09-26. The encoded index can legitimately be
+  // larger than one row now (it was 2,004,410 bytes at 1,473 lessons): what must stay bounded is each
+  // row the storage writer publishes, not the total payload. The worker's `writeStoredIndex` splits a
+  // payload over 1.9 MB into <=1.5 MB rows plus a small manifest; this test drives that real writer
+  // against a row-capped store so a regression to single-row storage fails like D1 would, and proves
+  // the read path returns the complete CJK channel unchanged (never a thinned channel).
   const corpus = JSON.parse(readFileSync(new URL('../data/lessons.json', import.meta.url), 'utf8'))
     .map((l) => ({
       id: l.id, title: l.title || '', domain: l.domain || '', tags: l.tags || [], path: l.url || '',
@@ -165,14 +184,74 @@ test('the stored index stays under the row ceiling on the real corpus', () => {
   const index = buildBM25Index(corpus);
   const plain = JSON.stringify(index);
   const cjkOnly = JSON.stringify({ ...index, cjk: undefined });
-  return encodeIndexForStorage(plain).then((stored) => {
-    const cjkTerms = Object.keys(index.cjk.terms).length;
-    console.log(`  corpus ${index.docCount} docs · english terms ${Object.keys(index.terms).length} · `
-      + `cjk bigrams ${cjkTerms} · cjk avgDocLen ${index.cjk.avgDocLen}`);
-    console.log(`  plainBytes ${plain.length} (without the channel ${cjkOnly.length}) · storedBytes ${stored.length}`);
-    assert.ok(cjkTerms > 1000, `only ${cjkTerms} bigrams were indexed — the channel is not carrying the corpus`);
-    assert.ok(stored.length < 2_000_000,
-      `the stored index is ${stored.length} bytes, at or over the 2 MB D1 row ceiling. The design's answer is `
-      + 'to give index.cjk a row of its own, not to thin the channel out');
-  });
+  const stored = await encodeIndexForStorage(plain);
+  const storedBytes = utf8Bytes(stored);
+
+  const rows = new Map();
+  const rejected = [];
+  const kv = {
+    async get(key, type) {
+      if (!rows.has(key)) return null;
+      const raw = rows.get(key);
+      return type === 'json' ? JSON.parse(raw) : raw;
+    },
+    async put(key, value) {
+      const raw = String(value);
+      const bytes = utf8Bytes(raw);
+      if (bytes >= D1_ROW_LIMIT_BYTES) {
+        rejected.push({ key: String(key), bytes });
+        throw new Error(`row too large: ${bytes} >= ${D1_ROW_LIMIT_BYTES}`);
+      }
+      rows.set(String(key), raw);
+      return { success: true };
+    },
+    async delete(key) { rows.delete(String(key)); },
+  };
+  const env = { MISAKANET_KV: kv };
+  const result = await writeStoredIndex(env, stored);
+
+  const cjkTerms = Object.keys(index.cjk.terms).length;
+  console.log(`  corpus ${index.docCount} docs · english terms ${Object.keys(index.terms).length} · `
+    + `cjk bigrams ${cjkTerms} · cjk avgDocLen ${index.cjk.avgDocLen}`);
+  console.log(`  plainBytes ${plain.length} (without the channel ${cjkOnly.length}) · `
+    + `storedBytes ${storedBytes} · sharded ${result.sharded} · chunks ${result.chunks}`);
+  assert.ok(cjkTerms > 1000, `only ${cjkTerms} bigrams were indexed — the channel is not carrying the corpus`);
+  assert.equal(result.written, true, `the sharded index did not publish: ${JSON.stringify(result)}`);
+  assert.equal(result.bytes, storedBytes, 'storedBytes must be the full encoded payload, not a truncated slice');
+  assert.deepEqual(rejected, [], `no row may be at or over D1's ${D1_ROW_LIMIT_BYTES}-byte cap`);
+
+  // Every row we wrote — manifest and chunks — is strictly under D1's per-row ceiling.
+  const rowSizes = [...rows.entries()].map(([key, raw]) => ({ key, bytes: utf8Bytes(raw) }));
+  assert.ok(rowSizes.length >= 1, 'the writer published no rows');
+  for (const { key, bytes } of rowSizes) {
+    assert.ok(bytes < D1_ROW_LIMIT_BYTES,
+      `row ${key} is ${bytes} bytes, at or over D1's ${D1_ROW_LIMIT_BYTES}-byte row ceiling`);
+  }
+
+  const manifest = JSON.parse(rows.get(BM25_INDEX_KEY));
+  if (storedBytes > INDEX_SINGLE_ROW_BYTES) {
+    assert.equal(result.sharded, true, JSON.stringify(result));
+    assert.equal(manifest.sharded, true, JSON.stringify(manifest));
+    assert.equal(manifest.chunks, result.chunks, JSON.stringify(manifest));
+    assert.equal(manifest.bytes, storedBytes, JSON.stringify(manifest));
+    assert.ok(result.chunks >= 2, JSON.stringify(result));
+    assert.ok(utf8Bytes(rows.get(BM25_INDEX_KEY)) <= INDEX_SINGLE_ROW_BYTES,
+      'the shard manifest itself must stay a small row');
+    for (let i = 0; i < manifest.chunks; i += 1) {
+      const key = `${BM25_INDEX_KEY}${INDEX_CHUNK_MARK}${manifest.gen}:${i}`;
+      const bytes = utf8Bytes(rows.get(key));
+      assert.ok(bytes <= INDEX_CHUNK_BYTES, `chunk ${key} is ${bytes} bytes, over the ${INDEX_CHUNK_BYTES} chunk budget`);
+      assert.ok(bytes < D1_ROW_LIMIT_BYTES, `chunk ${key} is ${bytes} bytes, over the D1 row ceiling`);
+    }
+  } else {
+    assert.equal(result.sharded, false, JSON.stringify(result));
+  }
+
+  // Reading through the same store returns the complete index — including the CJK channel byte-for-byte.
+  const loaded = await readStoredIndex(env);
+  assert.ok(loaded, 'the stored index did not read back');
+  assert.equal(loaded.docCount, index.docCount, 'document count changed across storage');
+  assert.deepEqual(loaded.cjk, index.cjk,
+    'the CJK channel changed across storage — the shard writer/reader must preserve it, not thin it out');
+  assert.equal(Object.keys(loaded.cjk.terms).length, cjkTerms);
 });
