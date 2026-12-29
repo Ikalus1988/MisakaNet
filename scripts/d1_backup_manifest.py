@@ -16,6 +16,12 @@ what a manifest promises:
 * ``compare`` — recomputes the counts and digest from a *restored* corpus and checks them against
   a manifest; exit 1 on any difference. This is the drill's verdict step.
 
+Manifest ``schema: 2`` adds a top-level ``revisions`` block: ``null`` when the snapshot was taken
+before the stage-2 revision/audit tables existed (or when the caller passes no ``--revisions-json``),
+otherwise the three row counts ``lesson_revisions`` / ``lesson_revision_decisions`` /
+``lesson_audit_log``. ``compare`` skips the check for ``null`` (old snapshots) and requires
+``--revisions-json`` when the manifest carries counts.
+
 Every could-not-run path prints a ``2 ``-prefixed line to stderr and exits 2; a manifest that
 disagrees with the restored corpus exits 1. The split matters: the drill must be able to tell
 "the check says the restore is broken" from "the check itself could not run" — the same
@@ -61,6 +67,37 @@ def _load_result_set(path: Path, label: str) -> list[dict]:
     if not isinstance(rows, list):
         fail(f"{label}: {path} has no results array")
     return rows
+
+
+REVISION_COUNT_KEYS = ("lesson_revisions", "lesson_revision_decisions", "lesson_audit_log")
+
+
+def _load_revisions_facts(path: Path | None, label: str) -> dict | None:
+    """Parse the revision/audit count result set into the manifest's ``revisions`` block.
+
+    ``None`` means the snapshot predates the three tables (a 0-row result set, or no file passed at
+    all). Any other shape is refused fail-closed: one row with exactly the three non-negative
+    integer counts is the only thing this tool will put its name on.
+    """
+    if path is None:
+        return None
+    rows = _load_result_set(path, label)
+    if len(rows) == 0:
+        return None
+    if len(rows) != 1:
+        fail(f"{label}: {path} returned {len(rows)} rows, expected 0 or 1")
+    row = rows[0]
+    if not isinstance(row, dict):
+        fail(f"{label}: {path} row is not an object")
+    facts: dict[str, int] = {}
+    for key in REVISION_COUNT_KEYS:
+        if key not in row:
+            fail(f"{label}: {path} row is missing {key}")
+        value = row[key]
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            fail(f"{label}: {key} must be a non-negative integer, got {value!r}")
+        facts[key] = value
+    return facts
 
 
 def _sha256_file(path: Path) -> str:
@@ -114,14 +151,18 @@ def cmd_build(args: argparse.Namespace) -> int:
     if not schema.is_file():
         fail(f"schema file missing: {schema}")
 
+    revisions = _load_revisions_facts(
+        Path(args.revisions_json) if args.revisions_json else None, "revision counts")
+
     manifest = {
-        "schema": 1,
+        "schema": 2,
         "date": args.date,
         "source_commit": args.source_commit,
         "created_at": args.created_at,
         "schema_sha256": _sha256_file(schema),
         "files": files,
         "corpus": _corpus_facts(lessons_rows, count_rows, source_rows),
+        "revisions": revisions,
     }
     payload = json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
     if args.out:
@@ -148,6 +189,29 @@ def cmd_compare(args: argparse.Namespace) -> int:
 
     diffs = [f"{k}: manifest={corpus[k]!r} restored={facts[k]!r}"
              for k in sorted(facts) if facts[k] != corpus[k]]
+
+    manifest_revisions = manifest.get("revisions") if "revisions" in manifest else None
+    if manifest_revisions is None:
+        # Schema 1 manifests (no `revisions` key) and snapshots taken before the stage-2 tables
+        # existed carry nothing to compare; the drill still checks the rest of the corpus.
+        print("revision tables absent in this snapshot — skipped")
+    else:
+        if not isinstance(manifest_revisions, dict):
+            fail(f"manifest {args.manifest} has an invalid revisions block: "
+                 f"{manifest_revisions!r}")
+        if not args.revisions_json:
+            fail(f"manifest {args.manifest} carries revision counts — --revisions-json is required")
+        restored_revisions = _load_revisions_facts(
+            Path(args.revisions_json), "revision counts")
+        if restored_revisions is None:
+            diffs.append(f"revisions: manifest={manifest_revisions!r} restored=None")
+        else:
+            for key in REVISION_COUNT_KEYS:
+                if restored_revisions.get(key) != manifest_revisions.get(key):
+                    diffs.append(
+                        f"revisions.{key}: manifest={manifest_revisions.get(key)!r} "
+                        f"restored={restored_revisions.get(key)!r}")
+
     if diffs:
         for d in diffs:
             print(f"::error::restored corpus differs from manifest: {d}", file=sys.stderr)
@@ -186,6 +250,9 @@ def main() -> int:
                    help="wrangler --json output of the lesson_source COUNT query")
     b.add_argument("--source-rows-json", required=True,
                    help="wrangler --json output of SELECT path, source_sha256 FROM lesson_source")
+    b.add_argument("--revisions-json",
+                   help="wrangler --json output of the revision/audit count query (optional; "
+                        "a 0-row result records revisions: null)")
     b.add_argument("--out", help="write the manifest here (default: stdout only)")
     b.set_defaults(func=cmd_build)
 
@@ -194,6 +261,9 @@ def main() -> int:
     c.add_argument("--lessons-json", required=True)
     c.add_argument("--source-count-json", required=True)
     c.add_argument("--source-rows-json", required=True)
+    c.add_argument("--revisions-json",
+                   help="wrangler --json output of the revision/audit count query (required when "
+                        "the manifest carries a revisions block)")
     c.set_defaults(func=cmd_compare)
 
     args = ap.parse_args()

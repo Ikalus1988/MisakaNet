@@ -22,6 +22,9 @@ a quote by doubling it (`''`) and have no backslash escapes, so the scanner only
 
 Exit codes: 0 = files written, 2 = could not run (missing dump, unreadable input, a requested table
 that produced no statements — the "an empty import would succeed" trap this suite keeps closing).
+``--optional-tables`` names tables that may legitimately be absent from an older snapshot: when
+they produce no INSERT statements they are not an error, and an empty (0-byte) ``<table>.sql`` is
+still written so the restore loop can skip it explicitly.
 """
 from __future__ import annotations
 
@@ -112,6 +115,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Split a wrangler d1 dump into per-table files")
     ap.add_argument("--dump", required=True, help="the data-only dump to split")
     ap.add_argument("--tables", required=True, help="comma-separated table names to write out")
+    ap.add_argument("--optional-tables", default="",
+                    help="comma-separated table names that may be absent (empty file, exit 0)")
     ap.add_argument("--out", required=True, help="directory for <table>.sql files")
     ap.add_argument("--evidence", help="write a one-line-per-table summary here")
     args = ap.parse_args()
@@ -122,13 +127,16 @@ def main() -> int:
     tables = [t.strip() for t in args.tables.split(",") if t.strip()]
     if not tables:
         fail("--tables is empty")
+    optional = [t.strip() for t in args.optional_tables.split(",") if t.strip()]
+    all_tables = list(dict.fromkeys(tables + optional))
     try:
         text = dump.read_text(encoding="utf-8", errors="replace")
     except OSError as e:
         fail(f"cannot read {dump}: {e}")
 
-    parts = split(text, tables)
-    empty = sorted(t for t, (sql, _n) in parts.items() if not sql)
+    parts = split(text, all_tables)
+    required = set(tables)
+    empty = sorted(t for t, (sql, _n) in parts.items() if not sql and t in required)
     if empty:
         fail(f"these requested tables produced no statements: {empty} — an empty import restores "
              "nothing and still succeeds")
