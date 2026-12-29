@@ -108,7 +108,11 @@ jobs:
       issues: write
       pull-requests: write
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 45, not 30 (2026-12-28): the full suite grew past 8,400 tests. #7278's audit ran 23m37s;
+    # #7283's audit hit the 30-minute bound and was cancelled at exactly 22:49:28->23:19:29 while
+    # still green in progress, making the required check cancelled and blocking the batch PR.
+    # This is a hang guard, not a budget: a superseded run is cancelled by `concurrency` above.
+    timeout-minutes: 45
     steps:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
