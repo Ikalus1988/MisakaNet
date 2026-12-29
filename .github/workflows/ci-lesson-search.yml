@@ -104,6 +104,7 @@ jobs:
             // reports itself as silent (#1825, #1984).
             let readFailures = [];
             let jobsSeen = 0;
+            let failedJobsSeen = 0;
 
             if (manualError) {
               // The manual path does not scrape logs: the caller supplied the error text, which is the
@@ -124,7 +125,16 @@ jobs:
               });
               jobsSeen = jobs.jobs.length;
 
-              for (const job of jobs.jobs) {
+              // Only jobs whose own conclusion is `failure` carry a CI failure verdict. A superseded
+              // matrix run can end with conclusion `failure` while every job that ran succeeded and
+              // the still-queued macOS legs were cancelled (measured 2026-12-28: five such runs on
+              // intake PRs). Reading the successful/cancelled jobs' logs turns ordinary workflow
+              // script lines (`echo "::error::Tests failed — see test_output.txt"`) into fake error
+              // signatures and posts "novel failure"/dry-run comments on green PRs. Cancelled legs
+              // have no log at all, and a run with no failed job has nothing to search.
+              const failedJobs = jobs.jobs.filter(job => job.conclusion === 'failure');
+              failedJobsSeen = failedJobs.length;
+              for (const job of failedJobs) {
                 try {
                   const { data: logs } = await github.rest.actions.downloadJobLogsForWorkflowRun({
                     owner: context.repo.owner,
@@ -182,7 +192,7 @@ jobs:
             // What this run actually saw, before anything decides what happens next. A green run is
             // not evidence unless something in it can differ (#1984), so the difference is written
             // down where a reader will find it.
-            core.info(`ci-lesson-search: run=${runName} (${runUrl}) jobs=${jobsSeen} signatures=${errorSignatures.length} pr=${prNumber || 'none'} read-failures=${readFailures.length}`);
+            core.info(`ci-lesson-search: run=${runName} (${runUrl}) jobs=${jobsSeen} failed-jobs=${failedJobsSeen} signatures=${errorSignatures.length} pr=${prNumber || 'none'} read-failures=${readFailures.length}`);
             for (const failure of readFailures) {
               core.info(`ci-lesson-search: could not read ${failure}`);
             }
@@ -192,7 +202,11 @@ jobs:
             // here reads as "the CI failure was looked at and needed no lesson", which is the one
             // thing that was never established.
             if (triggerConclusion === 'failure' && errorSignatures.length === 0) {
-              if (readFailures.length > 0 || jobsSeen === 0) {
+              if (failedJobsSeen === 0 && jobsSeen > 0) {
+                // A run whose only non-success jobs are `cancelled` is a superseded/queued-leg
+                // artifact, not a failure to search. Say what was seen and stay quiet.
+                core.info(`the triggering run has no failed jobs (${jobsSeen} job(s) were success/cancelled/skipped) — nothing to search`);
+              } else if (readFailures.length > 0 || jobsSeen === 0) {
                 core.setFailed(`the triggering run failed, but no error text could be read from it (${jobsSeen} job(s), ${readFailures.length} read failure(s)) — this capability is blind, not silent`);
               } else {
                 core.warning(`the triggering run failed and its logs were read, but they hold no error line — nothing to search, and no lesson was suggested`);

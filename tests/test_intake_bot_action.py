@@ -112,6 +112,17 @@ def test_pr_number_is_declared_and_wired_through_the_demo_workflow():
     assert called["pr-number"] == "${{ inputs.pr-number || '' }}"
 
 
+def test_the_action_ignores_cancelled_and_successful_jobs_logs():
+    """Same bug as `ci-lesson-search`: a cancelled-only `failure` run has no failed job to read."""
+    script = _step("context")["with"]["script"]
+    assert "job.conclusion === 'failure'" in script, (
+        "the action must read only jobs whose own conclusion is failure")
+    assert "jobs.jobs.slice(0, 3)" not in script, (
+        "slicing all jobs reads successful/cancelled logs and fabricates error signatures")
+    assert "filter: 'latest'" in script, (
+        "the API's jobs filter does not know 'failed' — request latest and filter in JS")
+
+
 # ── the Marketplace contract ───────────────────────────────────────────────────────────────────
 # An `owner/repo@ref` reference publishes and runs exactly one file: the action.yml at the
 # repository root. The bot lived in .github/actions/misaka-intake-bot/ from 2026-09-06, which means

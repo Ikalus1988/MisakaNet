@@ -91,16 +91,24 @@ runs:
             return;
           }
 
-          // Get failed jobs
+          // Get jobs, then keep only the ones whose own conclusion is `failure`. The API's
+          // `filter` only knows `latest`/`all`; and a superseded matrix run can conclude `failure`
+          // with every runnable job green and only queued legs cancelled (2026-12-28). Reading a
+          // successful job's log scrapes echoed workflow script lines as "errors" and spams the PR.
           const { data: jobs } = await github.rest.actions.listJobsForWorkflowRun({
             owner: context.repo.owner,
             repo: context.repo.repo,
             run_id: run.id,
-            filter: 'failed'
+            filter: 'latest'
           });
 
+          const failedJobs = jobs.jobs.filter(job => job.conclusion === 'failure').slice(0, 3);
+          if (failedJobs.length === 0) {
+            core.info('the triggering run has no failed jobs (successful/cancelled legs only) — nothing to search');
+          }
+
           let errorLines = [];
-          for (const job of jobs.jobs.slice(0, 3)) {
+          for (const job of failedJobs) {
             try {
               const { data: logs } = await github.rest.actions.downloadJobLogsForWorkflowRun({
                 owner: context.repo.owner,
