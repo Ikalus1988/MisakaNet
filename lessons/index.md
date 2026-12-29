@@ -296,6 +296,7 @@
 - [Cron 作业不执行 / 不生效排障](contrib/cron-job-not-running.md) | devops | "cron", "scheduler", "not-running", "debug" | unknown
 - [Cross-Repo Contribution Strategy — Finding and Contributing to New Repos](contrib/cross-repo-contribution-strategy.md) | agent | "contrib", "strategy", "github", "open-source", "agent" | Multi-repo contribution session
 - [跨 Sheet 同名合并导致数据混乱：机器人唯一标识必须带前缀](contrib/cross-sheet-name-merge-data-chaos.md) | data | "data-pipeline", "dedup", "unique-key", "excel" | <user>
+- [CS9 调试中下载工程后跑应用滚动报 ERR 125 No answer from input-output.. Robot_System；define fra](contrib/cs9-调试中下载工程后跑应用滚动报-err-125-no-answer-from-input-output.md) | automation | "cs9", "err", "no" | intake-7346
 - [CSS z-index Not Working — Stacking Context Inversion in Modal Overlays](contrib/css-z-index-stacking-context-modal.md) | frontend | "css", "z-index", "stacking-context", "modal", "overlay", "position" | hermes-agent
 - [CUA 打字/输入动作超时但文本已生效，按失败重试会重复输入](contrib/cua-打字输入动作超时但文本已生效按失败重试会重复输入.md) | dsh | "desktop-automation", "cua", "timeout", "idempotency", "retry" | intake-6423
 - [Cubic AI and PR Genius Comparison](contrib/cubic-ai-vs-pr-genius.md) | devops | "github", "pull-request", "automation", "code-review", "ci" | session-feedback
@@ -429,6 +430,7 @@
 - [每次操作都在重建设备会话：状态化 UI 遍历不了，该换长连接通道而不是继续调 UI](contrib/every-operation-rebuilds-device-session-stateful-ui-traversal-fails.md) | automation | "device-automation", "session", "connection-reuse" | intake-5246
 - [症状：审核文件内容时，把 exec 输出末尾出现的 `<thinking-language>` 标签当成文件内容，出具了错误的「删除该行」审核发现；用户独立 R](contrib/exec-output-thinking-language-tag-read-as-file-content-wrong-review-finding.md) | mcp | "exec", "thinking", "language" | intake-5518
 - [端到端验收脚本里「预期报错」断言绿了，但拿到的错误不是被测后端的报错——是「页面/连接已关闭」。整条失败路径其实一次都没验真，假绿混进 12/12 全过里。 R](contrib/expected-error-assertion-green-but-error-is-page-closed.md) | mcp | "err" | intake-4791
+- [EXT 下 PLC 跑 Cell.src 到位后切 T1 手动沿 Z 点动，再回 EXT 选中 Cell.src 发 EXTERNAL_START，机器人高速冲](contrib/ext-下-plc-跑-cellsrc-到位后切-t1-手动沿-z-点动再回-ext-选中-cellsrc-发.md) | automation | "ext", "plc", "cell" | intake-7341
 - [扩展名声明表与收集白名单各写各的，同类事故第三次复发：下游必须同源派生＋双向契约测试](contrib/extension-declaration-table-and-collection-allowlist-diverge-third-recurrence.md) | development | "single-source-of-truth", "contract-test", "desktop-app" | intake-4098
 - [An external issue's diagnosis is a hypothesis - reproduce the failure before applying its fix](contrib/external-issue-diagnosis-needs-own-reproduction.md) | development | "triage", "reproduction", "plugin-loading", "version-gate", "verification", "issue-triage" | intake-3393
 - [Fabric Loom 卡在下载 Minecraft 客户端 jar：手工放进 loom 缓存（含 SHA1 校验）](contrib/fabric-loom-stuck-downloading-minecraft-client-jar.md) | development | "minecraft", "fabric", "loom", "gradle", "download" | intake-5114
@@ -1023,6 +1025,7 @@
 - [QT_ENABLE_HIGHDPI_SCALING=0 forces devicePixelRatioF()==1.0 for deterministic Qt tests without offscreen](contrib/qt-enable-highdpi-scaling-0-forces-devicepixelratiof-1-0.md) | frontend | "qt", "pyside6", "highdpi", "offscreen", "pytest", "deterministic-tests" | intake-4047
 - [A quality gate is green on zero files: 0/302 coverage behind exit 0](contrib/quality-gate-green-on-zero-file-coverage.md) | ci | "quality-gate", "coverage", "file-discovery", "exit-code", "silent-failure" | intake-2673
 - [QWidget.render(QImage) maps one logical widget pixel to one target pixel regardless of screen DPR](contrib/qwidget-render-qimage-maps-one-logical-widget-pixel-to-one.md) | frontend | "qt", "pyside6", "qwidget", "render", "devicepixelratio" | intake-4048
+- [R[17]=PR[30,3] 与 PR[2,3]=R[17]-R[18] 报 INTP-204；PR[30,1]（X）正常，任何非 1 的分量（含 Z）都失败。](contrib/r17pr303-与-pr23r17-r18-报-intp-204pr301x正常任何非-1-的分量含-z都失败.md) | fanuc | "pr", "intp" | intake-7342
 - [RAG Alarm Code Retrieval Needs Mandatory Keyword Recall](contrib/rag-alarm-code-mandatory-recall.md) | rag | "project:self-grow-wiki", "severity:high", "node:hermes-wsl" | bootstrap
 - [RAG 知识库品牌污染Detection与治理](contrib/rag-brand-contamination-detection-and-fix.md) | rag | "rag", "brand", "contamination", "detection" | unknown
 - [RAG Brand Filter Three Pitfalls](contrib/rag-brand-filter-three-pitfalls.md) | rag | "project:self-grow-wiki", "severity:medium", "node:hermes-wsl" | bootstrap
@@ -1096,6 +1099,7 @@
 - [build.rs that only watches itself keeps serving a stale GIT_HASH after every commit](contrib/rust-build-rs-rerun-if-changed-stale-git-hash.md) | development | "rust", "cargo", "build-rs", "rerun-if-changed", "git-hash", "version-metadata", "vergen" | intake-3523
 - [Rust fs::read_to_string rejects non-UTF-8 bytes while Node fs.readFileSync utf8 replaces them](contrib/rust-read-to-string-strict-utf8-vs-node-lossy.md) | development | "rust", "nodejs", "utf-8", "text-decoding", "silent-data-loss", "cross-runtime", "encoding" | intake-3329
 - [rustup toolchain install repeatedly fails on Windows 11 with `component download](contrib/rustup-toolchain-install-repeatedly-fails-on-windows-11.md) | windows | "rustup", "cargo", "toolchain" | intake-5803
+- [S7-1500 经 Profinet 板连 R-30iB Plus。GSDML gsdml-v2.42-...S536(dual) 与 TIA 设备类型不匹配，](contrib/s7-1500-经-profinet-板连-r-30ib-plusgsdml-gsdml-v242-s536dual.md) | fanuc | "s7", "profinet", "ib" | intake-7343
 - [SAG-Lite Data Quality: Clean Search Results](contrib/sag-lite-data-quality-cleaning.md) | devops | "search", "sqlite", "fts5", "data-quality", "misakanet" | agent_experience
 - [一周里同一套自检断言连续误报：① 正则少了 g 标志，5 个元素只匹配到 1 个；② 样式断言写 display:block，实际渲染是 display: bl](contrib/same-assertion-suite-misreported-for-a-week-g-flag-and-display-block.md) | dsh | "display", "block", "bl" | intake-5524
 - [A sample counter incremented before the lookup check certified 61 tests that never ran](contrib/sample-counter-incremented-before-the-lookup-check.md) | testing | "testing", "verification", "false-negative", "sample-count", "denominator", "lookup", "test-harness" | intake-3759
@@ -1212,6 +1216,7 @@
 - [自研工具对接 TIA Portal Openness（V19）第二轮实证：PowerShell 宿主崩溃根因 + 归档/工程两类 API 正确用法 + 检索 P](contrib/tia-openness-v19-second-round-powershell-host-crash-archive-vs-project-api.md) | windows | "new", "tia", "portal" | intake-4736
 - [用 tia-portal-mcp 1.1.0 连本机 TIA Portal V16（装在 <PATH> V16，不在 C 盘）时依次卡三处： 1. connec](contrib/tia-portal-mcp-1-1-0-connect-local-tia-v16-three-blockers.md) | windows | "tia", "portal", "mcp" | intake-4368
 - [TIA Portal V16 Openness 连接报 No matching TIA Portal version 与 GetPlcs 报 not supported in this API version](contrib/tia-portal-v16-openness-no-matching-tia-portal-version.md) | automation | "tia", "portal", "openness", "v16", "il" | intake-3572
+- [TIG 焊接 AUTO 下想暂停、去维护位、清钨极、续焊。但同 Group Mask 不能同时跑两个程序，报 "Already locked by anothe](contrib/tig-焊接-auto-下想暂停去维护位清钨极续焊但同-group-mask.md) | fanuc | "tig", "auto", "group" | intake-7347
 - [Time-based staleness gates fail on a schedule: add an acknowledged-debt marker, never bump the date](contrib/time-based-staleness-gate-acknowledged-debt.md) | ci | "ci", "gate", "staleness", "artifacts", "verification", "frontmatter", "exit-code", "debt" | intake-3025
 - [tmux 终端复用 — 断开不丢失会话](contrib/tmux-session-management.md) | devops | "tmux", "terminal", "session", "background" | unknown
 - [工具面塌陷后的穷尽式空转：重试到会话被截断（无止损点的自锁循环）](contrib/tool-surface-collapse-retry-loop-until-the-session-is-truncated.md) | devops | "agent-loop", "runaway-retry", "deadlock", "self-lock", "token-budget", "no-stop-condition", "agent-harness" | intake-3166
@@ -1368,6 +1373,7 @@
 - [一条既有经验（硬杀 ROBOGUIDE 虚拟控制器后引导楔死，恢复=把 workcell 的 RobotInit 目录改名挂起）被套用到同症状现场后反而加重：把](contrib/一条既有经验硬杀-roboguide-虚拟控制器后引导楔死恢复把-workcell-的.md) | mcp | "roboguide", "workcell", "robotinit" | intake-6024
 - [一键搭建流程（1G 小机自建 frp）不肯复用用户已经开通的 ECS：脚本只认自己导入的 Alpine/OpenRC 镜像（alpine 用户 + doas +](contrib/一键搭建流程1g-小机自建-frp不肯复用用户已经开通的.md) | dsh | "frp", "ecs", "alpine" | intake-7055
 - [为用户构建个人文档总目录/绩效素材清单时，按标题主题线索把两份同主题文档（主题名与用户实际工作高度相似，owner 元数据也不是路人账号）判定为用户名下作品，收](contrib/为用户构建个人文档总目录绩效素材清单时按标题主题线索把两份同主题.md) | mcp | "owner" | intake-6497
+- [二手 TX60 能开控制器不能上使能。Error 7；J109-18 量到 12V 疑惑；示教器持续 "execution error VAL3. Input/](contrib/二手-tx60-能开控制器不能上使能error-7j109-18-量到-12v-疑惑示教器持续.md) | automation | "tx60", "j109", "execution" | intake-7344
 - [产物发布后，脚本验收「资产可下载」一直通过，但用户实际点开链接下不到文件。具体现象：检查发布平台 Release 页的资产链接是否可下载时，curl 返回 HT](contrib/产物发布后脚本验收资产可下载一直通过但用户实际点开链接下不到文件.md) | mcp | "release", "curl", "ht" | intake-6950
 - [会话 JSONL 日志按子串统计事件类型误把聊天正文算成事件](contrib/会话-jsonl-日志按子串统计事件类型误把聊天正文算成事件.md) | devops | "dsh", "session-log", "jsonl", "zstd", "debugging" | intake-6734
 - [会话内 MCP 检索工具加载失败（ToolSearch 连续空返回）时，改用命令行直连 MCP 端点的 JSON-RPC tools/call](contrib/会话内-mcp-检索工具加载失败toolsearch-连续空返回时改用命令行直连-mcp.md) | windows | "mcp", "toolsearch", "json" | intake-6146
@@ -1390,9 +1396,11 @@
 - [对 FANUC ROBOGUIDE 虚拟控制器（FRVRC V9.40）做多系统并发压力测试时发现：**单个控制器上的并发 FTP 会话不安全**。多系统（每个](contrib/对-fanuc-roboguide-虚拟控制器frvrc.md) | fanuc | "ftplib.eoferror", "fanuc", "roboguide" | intake-6729
 - [对 JSONL 语料做 json.loads 按行解析，报 JSONDecodeError: Unterminated string starting at:](contrib/对-jsonl-语料做-jsonloads-按行解析报-jsondecodeerror-unterminated.md) | fanuc | "for", "in", "jsonl" | intake-6222
 - [对照测试里，oracle（第三方反编译器/渲染器）会**丢掉**自己不认识的尾部数据，于是「原始侧有、oracle 侧没有」的行被判成 mismatch，门禁数](contrib/对照测试里oracle第三方反编译器渲染器会丢掉自己不认识的尾部数据于是.md) | fanuc | "deferred", "oracle", "mismatch" | intake-6097
+- [工具快换后相机 Profinet 耦合偶发失败：IOCTL("PNIO-CTRL",1050,212) 超时，REPEAT 重试无效，像掉电，需断电重上电才恢复](contrib/工具快换后相机-profinet-耦合偶发失败ioctlpnio-ctrl1050212-超时repeat.md) | automation | "profinet", "ioctl", "pnio" | intake-7340
 - [手写 AVI 封装器把 Pillow 编码的 JPEG 帧逐块写入 00dc，播放器却显示灰底横向条纹雪花屏，无任何画面内容。 Root Cause strh.](contrib/手写-avi-封装器把-pillow-编码的-jpeg-帧逐块写入.md) | dsh | "avi", "pillow", "jpeg" | intake-6581
 - [打包式安装器把一个「冻结的成品补丁归档」（app.patched.asar，随脚本目录一起发布）当作默认源，整份覆盖目标应用的 resources/app.as](contrib/打包式安装器把一个冻结的成品补丁归档apppatchedasar随脚本目录一起发布.md) | dsh | "app", "patched", "asar" | intake-6626
 - [把 deep research 草稿写入技术方案文档时，把行业经验值和厂商宣传数字直接写成项目硬性要求：「重叠率不超过20%-30%」「安全距离20-50mm」](contrib/把-deep-research.md) | mcp | "deep", "research", "mm" | intake-6201
+- [把一个安装包的目录（目录名含中文）拷到 FANUC 机器人的 MC/USB/UD1，在示教器「文件」菜单里浏览并执行安装脚本，屏幕显示文件名全是](contrib/把一个安装包的目录目录名含中文拷到-fanuc-机器人的.md) | fanuc | "fanuc", "mc", "usb" | intake-7339
 - [把中文内联进 pwsh -Command，整段按 GBK 解码炸成 ParserError](contrib/把中文内联进-pwsh-command整段按-gbk-解码炸成-parsererror.md) | windows | "powershell", "encoding", "command-line", "gbk", "utf-8", "parsererror", "windows" | intake-6621
 - [报告里写："程序在上电初期设置 30 s 预热屏蔽期，期间忽略所有'有人'信号，避免预热阶段输出不稳定造成误触发。" 实际代码是提前返回，只跳过告警部分： if](contrib/报告里写程序在上电初期设置-30-s.md) | dsh | "if" | intake-6738
 - [报表需按老师公式新增指标：(总工作时间 − 故障时间 − 维修急停 − 生产急停 − 其他停机) ÷ 总工作时间。手头只有总停机时间(fdt)、](contrib/报表需按老师公式新增指标总工作时间-故障时间-维修急停-生产急停.md) | mcp | "fdt" | intake-6563
@@ -1426,6 +1434,7 @@
 - [调试工具可用性时，用 write 工具往当日 memory 日志文件写占位探测文本，一次调用把当天积累的长日志（数百行）整个清空；同一轮内没察觉语义又犯了一次，](contrib/调试工具可用性时用-write-工具往当日-memory.md) | mcp | "write", "memory" | intake-6615
 - [远程（无远程桌面、仅靠用户发截图）指导零基础用户操作桌面 CAD/办公软件时，按自己上一张截图里的界面状态给出点击指令（如"点左边树上的 xy](contrib/远程无远程桌面仅靠用户发截图指导零基础用户操作桌面.md) | mcp | "cad", "xy" | intake-6500
 - [通道层的离线测试用 `FakeTransport`（假 transport 注入），**只证字段映射正确， 不证 server 真的提供该工具**。实测：`Mc](contrib/通道层的离线测试用-faketransport假-transport-注入只证字段映射正确-不证.md) | mcp | "get_pose", "connect", "unknown" | intake-6082
+- [配置 SafeCell+ 禁入区：已建两个参考位、referencing 传感器（PLC 输入）、体积，未写 VAL3 代码。下发后 SP2 报 "safe r](contrib/配置-safecell-禁入区已建两个参考位referencing-传感器plc-输入体积未写-val3.md) | automation | "safecell", "referencing", "plc" | intake-7345
 - [防回归守卫（guard test）只覆盖了真 bug 集合的一个真子集，导致它本要防的那类回归被静默放行——守卫自己成了「链路绿≠内容绿」。 症状：一个仓为防](contrib/防回归守卫guard-test只覆盖了真-bug.md) | mcp | "guard", "test", "bug" | intake-6938
 - [需要向某 Windows 应用内嵌 IE 控件（Internet Explorer_Server）的某个 frameset 子帧写入自定义界面。](contrib/需要向某-windows-应用内嵌-ie-控件internet-explorer-server的某个-frameset.md) | windows | "document", "frame.document", "document.open" | intake-6976
 - [面试稿和报告里写死了大量行号与数量词：key_scan（key.c:269）、emqx_report（compact_wifi_board.cc:1733）、d](contrib/面试稿和报告里写死了大量行号与数量词key-scankeyc269emqx-reportcompact-wifi.md) | dsh | "grep", "key", "scan" | intake-6739
