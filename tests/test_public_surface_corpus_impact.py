@@ -135,7 +135,9 @@ def test_the_string_assignment_shape_stays_small(corpus):
     assert changed <= 10, (
         f"the string-assignment shape changes {changed} lesson(s) and stops checking {sorted(lost)}")
     # `p_str` is a KAREL module-level string variable (`p_str = "..."`), not a program name.
-    assert lost <= {"cache", "model_provider", "output", "p_str", "rename_all"}, sorted(lost)
+    # `erroractionpreference` is PowerShell's `$ErrorActionPreference = "Stop"` preference; the
+    # 2026-12-29 Windows submission quotes it and is the first corpus lesson to exercise this shape.
+    assert lost <= {"cache", "erroractionpreference", "model_provider", "output", "p_str", "rename_all"}, sorted(lost)
 
 
 def test_the_function_call_assignment_shape_stays_small(corpus):
