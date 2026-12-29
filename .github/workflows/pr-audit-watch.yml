@@ -26,7 +26,11 @@ on:
 permissions:
   actions: write        # `gh workflow run` (the repair)
   checks: read          # read the check-runs of a PR head
-  contents: read
+  # `write`: fork PRs need a temporary mirror ref in this repository because
+  # `workflow_dispatch` cannot target a ref that exists only in the fork. The watcher creates
+  # `pr-audit-watch/pr-<num>-<sha7>` at the PR head, dispatches against it, and deletes it once the
+  # audit check-run is complete (or the PR is closed / moved to another head).
+  contents: write
   issues: write         # label a fork PR the repair cannot reach
   # `write`, not `read`: this watcher posts the 'the audit did not run for this head' comment
   # on fork PRs (line ~106). With `read` that call 403s and the one message a contributor needs
@@ -54,7 +58,40 @@ jobs:
           now=$(date -u +%s)
           missing=0
           dispatched=0
-          unreachable=0
+          mirrored=0
+
+          # Clean up temporary fork-mirror refs from earlier runs. A ref is safe to delete once its
+          # PR is closed or moved to another head, or once its commit already has a completed
+          # `audit` check-run; keep it while the audit is still queued/running so checkout can
+          # resolve the dispatched ref.
+          gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/pr-audit-watch/" --paginate \
+            --jq '.[].ref' > /tmp/audit-mirrors.txt 2>/dev/null || : > /tmp/audit-mirrors.txt
+          while IFS= read -r refname; do
+            [ -n "$refname" ] || continue
+            mirror="${refname#refs/heads/}"
+            sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/$refname" --jq '.object.sha' 2>/dev/null || true)
+            [ -n "$sha" ] || continue
+            num=$(printf '%s' "$mirror" | sed -n 's|^pr-audit-watch/pr-\([0-9]*\)-.*|\1|p')
+            [ -n "$num" ] || continue
+            state=$(gh pr view "$num" --repo "$GITHUB_REPOSITORY" --json state,headRefOid --jq '"\(.state) \(.headRefOid)"' 2>/dev/null || echo "MISSING ")
+            status=${state%% *}
+            head=${state#* }
+            delete=false
+            if [ "$status" != "OPEN" ] || [ "$head" != "$sha" ]; then
+              delete=true
+            else
+              audit_status=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?per_page=100" --paginate \
+                --jq '.check_runs[] | select(.name == "audit") | .status' 2>/dev/null | head -1 || true)
+              # No audit after a whole watcher interval means the previous dispatch failed before
+              # creating a check-run; drop that stale mirror too.
+              if [ "$audit_status" = "completed" ] || [ -z "$audit_status" ]; then
+                delete=true
+              fi
+            fi
+            if [ "$delete" = true ]; then
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$mirror" >/dev/null 2>&1 || true
+            fi
+          done < /tmp/audit-mirrors.txt
 
           gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 60 \
             --json number,isDraft,headRefName,headRefOid,headRepositoryOwner,createdAt \
@@ -89,32 +126,26 @@ jobs:
             missing=$((missing + 1))
 
             # The auditor has to run on the branch it is auditing: dispatching it at `main` would audit
-            # main and report a green verdict about code nobody asked about.
-            if [ "$owner" != "${GITHUB_REPOSITORY%%/*}" ]; then
-              unreachable=$((unreachable + 1))
-              echo "::warning::PR #$num is from $owner/$branch — workflow_dispatch cannot target a fork, so a maintainer has to start the audit by hand"
-              # Built with printf, every line indented: a line inside this block scalar that starts at
-              # a lower indentation ends the scalar and turns the rest of the file into a syntax error
-              # (the failure `tests/test_workflow_yaml_validity.py` exists to catch).
-              printf '%s\n' \
-                "🔍 **The audit did not run for this PR's head commit** (\`${sha:0:7}\`)." \
-                "" \
-                "The scheduled watcher cannot start it for a fork branch — a maintainer will dispatch it with:" \
-                "" \
-                '```' \
-                "gh workflow run pr-checks.yml --repo $GITHUB_REPOSITORY --ref <branch> -f pr_number=$num" \
-                '```' \
-                "" \
-                "Until then the checks on this PR are only the \`pull_request_target\` ones — they do **not** include the test suite, DCO or the lesson gate." \
-                > /tmp/audit-missing.md
-              gh pr comment "$num" --repo "$GITHUB_REPOSITORY" --body-file /tmp/audit-missing.md
-              continue
-            fi
-
+            # main and report a green verdict about code nobody asked about. Same-repo branches can be
+            # used directly; fork branches cannot be a workflow_dispatch ref, so point a temporary
+            # base-repo mirror ref at the PR head commit and dispatch against that.
             if [ "$dispatched" -lt "$MAX_DISPATCH" ]; then
+              ref="$branch"
+              if [ "$owner" != "${GITHUB_REPOSITORY%%/*}" ]; then
+                ref="pr-audit-watch/pr-${num}-${sha:0:7}"
+                if ! gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" \
+                     -f ref="refs/heads/$ref" -f sha="$sha" >/dev/null 2>&1; then
+                  gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/$ref" \
+                    -f sha="$sha" -f force=true >/dev/null
+                fi
+                mirrored=$((mirrored + 1))
+              fi
               echo "::warning::PR #$num ($branch @ ${sha:0:7}) has no audit check-run — dispatching the auditor"
-              gh workflow run pr-checks.yml --repo "$GITHUB_REPOSITORY" --ref "$branch" -f "pr_number=$num"
-              dispatched=$((dispatched + 1))
+              if gh workflow run pr-checks.yml --repo "$GITHUB_REPOSITORY" --ref "$ref" -f pr_number="$num"; then
+                dispatched=$((dispatched + 1))
+              else
+                echo "::warning::PR #$num dispatch failed; will retry on the next watcher run"
+              fi
             else
               echo "::warning::PR #$num also has no audit run, but the per-run dispatch cap is reached"
             fi
@@ -127,9 +158,9 @@ jobs:
             echo "|---|---|"
             echo "| PRs with no \`audit\` check-run | $missing |"
             echo "| Auditor dispatched by this run | $dispatched |"
-            echo "| Needs a human (fork branch) | $unreachable |"
+            echo "| Fork PRs dispatched through a mirror ref | $mirrored |"
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [ "$missing" -gt 0 ]; then
-            echo "::notice::$missing open PR(s) had no audit check-run; $dispatched dispatched, $unreachable need a human"
+            echo "::notice::$missing open PR(s) had no audit check-run; $dispatched dispatched ($mirrored fork mirror ref(s))"
           fi
