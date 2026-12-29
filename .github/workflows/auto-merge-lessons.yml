@@ -58,6 +58,7 @@ on:
         type: string
 
 permissions:
+  actions: write        # `gh workflow run` after a bot merge (see below)
   contents: write
   pull-requests: write
   checks: read
@@ -363,6 +364,23 @@ jobs:
               # a PR that did not merge would be a lie a human then has to notice.
               if gh pr merge "$PR" --repo "$REPO" --squash; then
                 echo "Merged PR #$PR (squash)."
+                # A merge done with `GITHUB_TOKEN` produces no `push` event (GitHub suppresses
+                # workflow runs caused by that token), so `sync-d1.yml` (push on `lessons/**`) never
+                # starts. `update-lessons.yml`'s `workflow_run` backstop does fire for a merge made
+                # from a `pull_request`-triggered run, but not when the sweeper started this run with
+                # `workflow_dispatch`: measured on #7352 (merged 2026-12-29T13:55:42Z) — no receipt
+                # sweep, no `update-lessons` run, no D1 sync. Dispatch the follow-ups explicitly;
+                # only when the merged PR actually touched `lessons/**`, matching the push filters.
+                if grep -q '"filename": *"lessons/' "$TMP/files.ndjson"; then
+                  if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ]; then
+                    if ! gh workflow run update-lessons.yml --repo "$REPO"; then
+                      echo "::warning::merged PR #$PR but could not dispatch update-lessons.yml"
+                    fi
+                  fi
+                  if ! gh workflow run sync-d1.yml --repo "$REPO"; then
+                    echo "::warning::merged PR #$PR but could not dispatch sync-d1.yml"
+                  fi
+                fi
                 {
                   echo '<!-- auto-merge-lessons -->'
                   echo '### ✅ auto-merge-lessons merged this PR'
