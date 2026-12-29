@@ -97,7 +97,10 @@ jobs:
           # `lessons` and rebuilt by the worker, so a dump that omits it loses nothing.
           # `lesson_source` (B2, #7148) is the byte-exact archive that makes D1 lossless — losing it
           # from the dump would re-open the hole B2 closed.
-          TABLES="lessons lesson_source lesson_sync_log lesson_drafts lesson_usage questions kv_store"
+          # `lesson_revisions` / `lesson_revision_decisions` / `lesson_audit_log` (stage 2 prerequisite 4,
+          # 2026-12-29) are append-only review/audit history an approval cannot be reconstructed from
+          # without — losing them would erase who approved which digest.
+          TABLES="lessons lesson_source lesson_sync_log lesson_drafts lesson_usage questions kv_store lesson_revisions lesson_revision_decisions lesson_audit_log"
           : > "/tmp/misakanet-db-$STAMP.sql"
           for t in $TABLES; do
             wrangler d1 export misakanet-db --remote --no-schema --table "$t" \
