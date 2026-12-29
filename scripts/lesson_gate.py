@@ -540,15 +540,25 @@ def _lesson_body(text: str) -> str:
     return text[end + 4:] if end != -1 else text
 
 
-def validate_public_surface(fm: dict, text: str, repo: Path = REPO) -> list[str]:
+def validate_public_surface(fm: dict, text: str, repo: Path = REPO, *,
+                            vocabulary: set[str] | None = None,
+                            use_git: bool = True,
+                            allow_fallback: bool = True) -> list[str]:
     """Fail when a lesson teaches a command name the public corpus has never seen.
 
     Silence is the failure mode: an unlisted internal CLI reads as ordinary documentation to every
     later reader, and nothing in this repository would ever notice it again.
+
+    `vocabulary` lets a server caller pass the already-loaded corpus vocabulary explicitly (the
+    default path reads it from git/base refs); `allow_fallback=False` makes an absent vocabulary a
+    caller-visible warning instead of falling back to a checkout's copy.
     """
     if str(fm.get("public_analogue") or "").strip():
         return []
-    vocabulary = load_public_vocabulary(repo, base=True)
+    if vocabulary is None:
+        if not allow_fallback:
+            return ["[warn] public-vocabulary.json missing — cannot check command names for public surface"]
+        vocabulary = load_public_vocabulary(repo, base=use_git)
     if vocabulary is None:
         return ["[warn] public-vocabulary.json missing — cannot check command names for public surface"]
     unknown = unknown_surface_names(text, vocabulary, prose_source=_lesson_body(text))
@@ -826,7 +836,8 @@ def is_corpus_path(path: Path) -> bool:
     return "lessons" in Path(path).resolve().parts[:-1]
 
 
-def structured_field_tier(path: Path, repo: Path = REPO, existing: bool = False) -> str:
+def structured_field_tier(path: Path, repo: Path = REPO, existing: bool = False, *,
+                          use_git: bool = True) -> str:
     """Which tier the #1783 fields get for `path`: 'strict' | 'advisory' | 'skip'.
 
     * `existing=True` (--existing, or CI's modified list) → advisory, like every other
@@ -841,6 +852,8 @@ def structured_field_tier(path: Path, repo: Path = REPO, existing: bool = False)
         return "advisory"
     if not is_corpus_path(path):
         return "skip"
+    if not use_git:
+        return "strict"
     return "advisory" if exists_on_base_branch(path, repo) is True else "strict"
 
 
@@ -869,26 +882,30 @@ def allowed_domains(repo: Path = REPO) -> set[str]:
     return {str(d).lower() for d in vocab["canonical"]}
 
 
-def _iter_active_lessons(repo: Path = REPO):
+def _iter_active_lessons(repo: Path = REPO, lessons_dir: Path | None = None):
+    base = Path(lessons_dir) if lessons_dir is not None else Path(repo) / "lessons"
     for sub in ACTIVE_LESSON_SUBDIRS:
-        d = repo / "lessons" / sub
+        d = base / sub
         if d.is_dir():
             yield from d.rglob("*.md")
 
 
-def _iter_lessons_from(repo: Path, dirs: tuple[str, ...] | None = None):
+def _iter_lessons_from(repo: Path, dirs: tuple[str, ...] | None = None,
+                       lessons_dir: Path | None = None):
     """Yield lesson files. `dirs` overrides ACTIVE_LESSON_SUBDIRS; repo is
     always the root that contains a lessons/ directory (tests build a
-    tmp_path/lessons tree and pass tmp_path as repo)."""
+    tmp_path/lessons tree and pass tmp_path as repo). `lessons_dir` points at
+    the lessons tree directly for callers whose corpus lives elsewhere."""
     subs = dirs if dirs is not None else ACTIVE_LESSON_SUBDIRS
-    base = repo / "lessons"
+    base = Path(lessons_dir) if lessons_dir is not None else Path(repo) / "lessons"
     for sub in subs:
         d = base / sub
         if d.is_dir():
             yield from d.rglob("*.md")
 
 
-def find_duplicate_title(title: str, repo: Path = REPO, exclude_file: Path | None = None) -> bool:
+def find_duplicate_title(title: str, repo: Path = REPO, exclude_file: Path | None = None,
+                         lessons_dir: Path | None = None) -> bool:
     if not title:
         return False
     norm = title.strip().lower()
@@ -897,7 +914,8 @@ def find_duplicate_title(title: str, repo: Path = REPO, exclude_file: Path | Non
     # identity, so mirrors are not duplicates — skip same-stem files. Any
     # other same-title file (different stem, any dir) is a real duplicate.
     exclude_stem = Path(exclude_file).stem if exclude_file is not None else None
-    for f in _iter_active_lessons(repo):
+    lessons = _iter_active_lessons(repo) if lessons_dir is None else _iter_active_lessons(repo, lessons_dir)
+    for f in lessons:
         if exclude_file is not None and f.resolve() == Path(exclude_file).resolve():
             continue
         if exclude_stem and f.stem == exclude_stem:
@@ -972,7 +990,8 @@ def intake_claim(fm: dict) -> set[str]:
 
 
 def find_duplicate_intake_claim(issue: str, repo: Path = REPO,
-                                exclude_file: Path | None = None) -> list[str]:
+                                exclude_file: Path | None = None,
+                                lessons_dir: Path | None = None) -> list[str]:
     """Active lessons other than `exclude_file` that already claim intake `issue`.
 
     Mirrors are one conversion, not two: an original and its translation share a stem across
@@ -987,7 +1006,8 @@ def find_duplicate_intake_claim(issue: str, repo: Path = REPO,
     exclude_resolved = Path(exclude_file).resolve() if exclude_file is not None else None
     exclude_stem = Path(exclude_file).stem if exclude_file is not None else None
     others: list[str] = []
-    for other in _iter_active_lessons(repo):
+    lessons = _iter_active_lessons(repo) if lessons_dir is None else _iter_active_lessons(repo, lessons_dir)
+    for other in lessons:
         if exclude_resolved is not None and other.resolve() == exclude_resolved:
             continue
         if exclude_stem and other.stem == exclude_stem:
@@ -1095,6 +1115,9 @@ def similarity_to_existing(
     repo: Path = REPO,
     threshold: float = 0.55,
     dirs: tuple[str, ...] | None = None,
+    *,
+    text: str | None = None,
+    lessons_dir: Path | None = None,
 ) -> list[tuple[str, str, float]]:
     """Find active lessons whose body is near-duplicate of `path`.
 
@@ -1105,14 +1128,19 @@ def similarity_to_existing(
     (used by tests with custom layouts).
     """
     try:
-        fm, my_words, my_sig = _index_lesson(path)
+        if text is not None:
+            fm, _ = parse_frontmatter(text)
+            my_words = _content_words(text)
+            my_sig = _section_signature(text)
+        else:
+            fm, my_words, my_sig = _index_lesson(path)
     except OSError:
         return []
     if len(my_words) < 20:  # too short to judge similarity reliably
         return []
 
     out = []
-    for f in _iter_lessons_from(repo, dirs):
+    for f in _iter_lessons_from(repo, dirs, lessons_dir=lessons_dir):
         if f.resolve() == Path(path).resolve():
             continue
         try:
@@ -1159,17 +1187,21 @@ def detect_fake_verification(text: str) -> str | None:
 
 
 # ── File validation ─────────────────────────────────────────────────
-def _find_lesson_by_id(lesson_id: str, repo: Path = REPO) -> Path | None:
+def _find_lesson_by_id(lesson_id: str, repo: Path = REPO,
+                       lessons_dir: Path | None = None) -> Path | None:
     """Find a lesson file by its ID (filename without .md)."""
-    for f in _iter_active_lessons(repo):
+    lessons = _iter_active_lessons(repo) if lessons_dir is None else _iter_active_lessons(repo, lessons_dir)
+    for f in lessons:
         if f.stem == lesson_id:
             return f
     return None
 
 
-def _has_superseding_lesson(lesson_id: str, repo: Path = REPO, exclude_file: Path | None = None) -> bool:
+def _has_superseding_lesson(lesson_id: str, repo: Path = REPO, exclude_file: Path | None = None,
+                            lessons_dir: Path | None = None) -> bool:
     """Check if any active lesson has supersedes=<lesson_id>."""
-    for f in _iter_active_lessons(repo):
+    lessons = _iter_active_lessons(repo) if lessons_dir is None else _iter_active_lessons(repo, lessons_dir)
+    for f in lessons:
         if exclude_file is not None and f.resolve() == Path(exclude_file).resolve():
             continue
         try:
@@ -1241,6 +1273,30 @@ def validate_file(path: Path, repo: Path = REPO, dirs: tuple[str, ...] | None = 
     stale supersedes targets) predate the PR. All structural findings are
     demoted to warnings so metadata batches aren't blocked by historical debt;
     NEW files (existing=False) keep the strict hard gate (#1506).
+
+    A convenience wrapper around :func:`validate_lesson_text` for a file on disk.
+    """
+    try:
+        text = Path(path).read_text(encoding="utf-8", errors="ignore")
+    except OSError as e:
+        return [f"[warn] cannot read {path}: {e}"] if existing else [f"cannot read {path}: {e}"]
+    return validate_lesson_text(path, text, repo=repo, dirs=dirs, existing=existing)
+
+
+def validate_lesson_text(path: Path, text: str, repo: Path = REPO,
+                         dirs: tuple[str, ...] | None = None,
+                         existing: bool = False, *,
+                         vocabulary: set[str] | None = None,
+                         use_git: bool = True,
+                         allow_vocabulary_fallback: bool = True,
+                         corpus_lessons: Path | None = None) -> list[str]:
+    """Validate a lesson whose bytes are already in `text` — the server-callable core.
+
+    Same rules, messages and `[warn]` semantics as :func:`validate_file`, but no file read for
+    the candidate itself. `use_git=False` skips base-branch classification (the server passes
+    `existing` explicitly and must not spawn git); `vocabulary` supplies the public-surface
+    vocabulary explicitly; `corpus_lessons` optionally points existing-corpus checks at a
+    different lessons tree (the candidate's own layout still follows `repo`).
     """
     errors = []
     if not existing:
@@ -1248,10 +1304,6 @@ def validate_file(path: Path, repo: Path = REPO, dirs: tuple[str, ...] | None = 
         # other rule and then never reaches the index. The order is the message — a contributor
         # should be told where the file is before they are told what is in it.
         errors += validate_location(path, repo)
-    try:
-        text = Path(path).read_text(encoding="utf-8", errors="ignore")
-    except OSError as e:
-        return [f"[warn] cannot read {path}: {e}"] if existing else [f"cannot read {path}: {e}"]
 
     fm, content = parse_frontmatter(text)
     # Say *why* the block is unreadable before listing what it is missing: the two failures look
@@ -1295,7 +1347,7 @@ def validate_file(path: Path, repo: Path = REPO, dirs: tuple[str, ...] | None = 
     # Structured fields (#1783) — tiered independently of the rules above, so no
     # existing rule changes behaviour: strict for a lesson entering the corpus,
     # advisory for one that already exists, not applicable outside a lesson tree.
-    tier = structured_field_tier(path, repo, existing)
+    tier = structured_field_tier(path, repo, existing, use_git=use_git)
     if tier == "strict":
         errors += validate_structured_fields(fm)
     elif tier == "advisory":
@@ -1317,7 +1369,8 @@ def validate_file(path: Path, repo: Path = REPO, dirs: tuple[str, ...] | None = 
                     f"{DOMAIN_VOCAB.relative_to(REPO)} only if it names a topic that is genuinely "
                     "new (docs/domains/*.md is long-form documentation, not the list the gate reads)"
                 )
-        if find_duplicate_title(fm["title"], repo, exclude_file=path):
+        if find_duplicate_title(fm["title"], repo, exclude_file=path,
+                                lessons_dir=corpus_lessons):
             errors.append(f"duplicate title: {fm['title']!r}")
 
     # One intake, one lesson (2026-10-17).
@@ -1338,9 +1391,10 @@ def validate_file(path: Path, repo: Path = REPO, dirs: tuple[str, ...] | None = 
     # which treats every file as new (`existing_on_base_branch` is what tells the two apart; a
     # fixture outside the checkout answers None and stays strict).
     if fm:
-        legacy = existing or exists_on_base_branch(path, repo) is True
+        legacy = existing or (use_git and exists_on_base_branch(path, repo) is True)
         for claim in sorted(intake_claim(fm)):
-            already = find_duplicate_intake_claim(claim, repo, exclude_file=path)
+            already = find_duplicate_intake_claim(claim, repo, exclude_file=path,
+                                                  lessons_dir=corpus_lessons)
             if already:
                 message = (
                     f"intake #{claim} is already claimed by {', '.join(already)} — one intake "
@@ -1354,7 +1408,8 @@ def validate_file(path: Path, repo: Path = REPO, dirs: tuple[str, ...] | None = 
     # that a title check misses. Reported as a warning so maintainers can review
     # but PRs aren't blocked for similar-but-different lessons (2026-08-30).
     if fm and fm.get("title"):
-        for other, _lang, sim in similarity_to_existing(path, repo, dirs=dirs):
+        for other, _lang, sim in similarity_to_existing(
+                path, repo, dirs=dirs, text=text, lessons_dir=corpus_lessons):
             errors.append(
                 f"[warn] near-duplicate content: {sim:.0%} similar to {other}"
                 f" (merge or differentiate; translations are auto-excluded)"
@@ -1371,7 +1426,9 @@ def validate_file(path: Path, repo: Path = REPO, dirs: tuple[str, ...] | None = 
     # tool (allowlist it) or something that should not be published (rewrite it, or declare
     # `public_analogue:`). Checked on the body text, which is what a reader will actually follow.
     if fm:
-        errors += validate_public_surface(fm, text, repo)
+        errors += validate_public_surface(
+            fm, text, repo, vocabulary=vocabulary, use_git=use_git,
+            allow_fallback=allow_vocabulary_fallback)
 
     # Evidence refs validation (Issue #1439)
     if fm and fm.get("evidence_refs"):
@@ -1384,7 +1441,8 @@ def validate_file(path: Path, repo: Path = REPO, dirs: tuple[str, ...] | None = 
             errors.append("supersedes must be a non-empty lesson ID string")
         else:
             # Check that the superseded lesson exists
-            superseded_path = _find_lesson_by_id(supersedes_id.strip(), repo)
+            superseded_path = _find_lesson_by_id(supersedes_id.strip(), repo,
+                                                 lessons_dir=corpus_lessons)
             if not superseded_path:
                 errors.append(
                     f"supersedes target '{supersedes_id}' not found in active lessons"
@@ -1396,7 +1454,8 @@ def validate_file(path: Path, repo: Path = REPO, dirs: tuple[str, ...] | None = 
     # If status is superseded, warn if no lesson references it via supersedes
     if fm and fm.get("status") == "superseded":
         lesson_id = path.stem
-        if not _has_superseding_lesson(lesson_id, repo, exclude_file=path):
+        if not _has_superseding_lesson(lesson_id, repo, exclude_file=path,
+                                       lessons_dir=corpus_lessons):
             errors.append(
                 f"[warn] status=superseded but no active lesson has"
                 f" supersedes='{lesson_id}' — add supersedes to the"

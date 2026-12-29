@@ -28,6 +28,7 @@ from scripts.lesson_gate import (  # noqa: E402
     validate_content_len,
     validate_evidence,
     validate_file,
+    validate_lesson_text,
     validate_required,
     validate_sections,
     validate_status,
@@ -198,6 +199,20 @@ class TestValidateFile:
         p = make_lesson(tmp_path, valid_fm(), long_content())
         errors = validate_file(p, REPO)
         assert errors == []
+
+    def test_validate_lesson_text_matches_validate_file(self, tmp_path):
+        """The extracted text entry point and the file wrapper agree on the verdict."""
+        p = make_lesson(tmp_path, valid_fm(), long_content())
+        text = p.read_text(encoding="utf-8")
+        assert validate_lesson_text(p, text, REPO) == validate_file(p, REPO) == []
+
+    def test_validate_lesson_text_reads_the_supplied_text_not_the_file(self, tmp_path):
+        """A server candidate can be bytes that are not (yet) the file on disk."""
+        p = make_lesson(tmp_path, valid_fm(), long_content())
+        broken = "---\n{not valid json\n---\nshort"
+        errors = validate_lesson_text(p, broken, REPO)
+        assert any("title" in e or "missing required field" in e for e in errors), errors
+        assert validate_file(p, REPO) == []
 
     def test_missing_fields_errors(self, tmp_path):
         fm = valid_fm()

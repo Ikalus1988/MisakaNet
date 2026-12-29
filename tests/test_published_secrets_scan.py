@@ -30,6 +30,7 @@ from scripts.check_published_secrets import (  # noqa: E402
     looks_like_a_credential,
     main,
     scan_file,
+    scan_text,
 )
 
 WORKFLOW = REPO / ".github" / "workflows" / "pr-checks.yml"
@@ -76,6 +77,14 @@ def test_a_flagged_body_anywhere_in_a_file_is_found(tmp_path):
     path = tmp_path / "report.md"
     path.write_text('    "Authorization": "Bearer mcp_' + TOKEN_SHAPED[0] + '",\n', encoding="utf-8")
     assert scan_file(path) == [(1, MCP_RULE.kind)]
+
+
+def test_scan_text_is_the_same_rule_as_scan_file(tmp_path):
+    """The refactor split out the text entry point without changing what is matched."""
+    text = "clean line\nline two\nBearer mcp_" + TOKEN_SHAPED[0] + "\n"
+    path = tmp_path / "report.md"
+    path.write_text(text, encoding="utf-8")
+    assert scan_text(text) == scan_file(path) == [(3, MCP_RULE.kind)]
 
 
 # ── direction 2: it does not catch the corpus ───────────────────────────────────────
