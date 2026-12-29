@@ -7,6 +7,15 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.56.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.55.1...v3.56.0) (2026-12-29)
+
+
+### Features
+
+* **d1:** cover revision/audit tables in backup manifest and stage-2 isolated e2e ([#7332](https://github.com/Ikalus1988/MisakaNet/issues/7332)) ([29f6f51](https://github.com/Ikalus1988/MisakaNet/commit/29f6f51dd8bea065c512fc125cede86ccfab15a5))
+* **lessons:** intake batch 2026-12-29 ([#7313](https://github.com/Ikalus1988/MisakaNet/issues/7313)) ([7103a50](https://github.com/Ikalus1988/MisakaNet/commit/7103a503fe1a55c644e87bdc652d9a9ba5af7e1d))
+* **workflows:** add CORPUS_FREEZE switch for corpus-writing jobs ([#7331](https://github.com/Ikalus1988/MisakaNet/issues/7331)) ([fc41466](https://github.com/Ikalus1988/MisakaNet/commit/fc414666c330eda8bf96a9d741a747a7559d7929))
+
 ## [3.55.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.55.0...v3.55.1) (2026-12-29)
 
 
