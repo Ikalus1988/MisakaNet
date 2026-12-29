@@ -19,9 +19,10 @@ test('buildHeaders/buildSearchRequestBody match the MCP endpoint contract', () =
   assert.equal(headers.Accept, 'application/json');
   assert.equal(headers['MCP-Protocol-Version'], '2025-06-18');
   assert.equal(headers.Origin, 'https://misakanet.org');
-  assert.equal(headers['X-MisakaNet-Client'], 'pi');
+  assert.equal(headers['X-MisakaNet-Client'], 'misakanet-pi-ext');
+  assert.match(headers['X-MisakaNet-Client'], /^[A-Za-z0-9._:-]{8,64}$/);
   assert.equal(headers['X-MisakaNet-Agent'], 'pi');
-  assert.equal(headers['X-MisakaNet-Channel'], 'pi-extension');
+  assert.equal(headers['X-MisakaNet-Channel'], undefined);
   assert.equal(headers['X-MisakaNet-Version'], '0.1.0');
 
   const body = buildSearchRequestBody('query text');
@@ -56,7 +57,8 @@ test('search posts to the canonical endpoint and parses structuredContent', asyn
   assert.equal(captured.init.headers.Origin, 'https://misakanet.org');
   assert.equal(captured.init.headers['MCP-Protocol-Version'], '2025-06-18');
   assert.equal(captured.init.headers.Accept, 'application/json');
-  assert.equal(captured.init.headers['X-MisakaNet-Channel'], 'pi-extension');
+  assert.equal(captured.init.headers['X-MisakaNet-Client'], 'misakanet-pi-ext');
+  assert.equal(captured.init.headers['X-MisakaNet-Channel'], undefined);
   assert.equal(captured.init.headers['X-MisakaNet-Version'], PACKAGE_VERSION);
   const body = JSON.parse(captured.init.body);
   assert.equal(body.params.name, 'misakanet_search');

@@ -46,7 +46,8 @@ test('tool_result hook injects exactly one redacted lesson and preserves the res
   assert.ok(patch.content[1].text.includes('misakanet_get_lesson(id="eacces-fix")'));
   assert.deepEqual(patch.structuredContent, { exit_code: 1 });
   assert.equal(captured.url, 'https://misakanet.org/mcp');
-  assert.equal(captured.init.headers['X-MisakaNet-Channel'], 'pi-extension');
+  assert.equal(captured.init.headers['X-MisakaNet-Client'], 'misakanet-pi-ext');
+  assert.equal(captured.init.headers['X-MisakaNet-Channel'], undefined);
 
   const body = JSON.parse(captured.init.body);
   const sentQuery = body.params.arguments.query;

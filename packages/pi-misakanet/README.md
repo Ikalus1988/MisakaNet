@@ -74,9 +74,9 @@ Pi 1.12.0 的 `tool_result` 事件在工具执行结束后、最终工具结果�
    - `Accept: application/json`
    - `MCP-Protocol-Version: 2025-06-18`
    - `Origin: https://misakanet.org`
-   - `X-MisakaNet-Client: pi`
+   - `X-MisakaNet-Client: misakanet-pi-ext`（服务端要求 8–64 个 `[A-Za-z0-9._:-]` 字符，供 `search_signals.client_hint` 归因）
    - `X-MisakaNet-Agent: pi`
-   - `X-MisakaNet-Channel: pi-extension`
+   - 不发送 `X-MisakaNet-Channel`（服务端仅接受 `community|official`，Pi 扩展不属于这两个安装通道，不发以免误报）
    - `X-MisakaNet-Version: 0.1.0`
    - 不发送 token，也不发 Authorization 头；只发脱敏后的短查询片段，不发送文件、对话原文或完整命令输出。
 5. **命中注入 1 条 lesson**（只取第一条非 FAQ、非 `suspicious` 的 lesson）：
@@ -136,5 +136,5 @@ npm test
 
 - 依据 Pi 1.12.0 文档（`docs/extensions.md` / `docs/packages.md`）：扩展通过 default factory 注册事件；`tool_result` 可返回 `content` / `details` / `structuredContent` / `isError` / `usage` 局部补丁；`pi.registerCommand` 注册 `/misakanet`；包用 `package.json` 的 `pi.extensions` 声明入口。
 - 未使用未文档化的事件名；`/misakanet` 通过可选的 `ctx.ui.notify` 输出（非 UI 模式下 Pi 的 notify 为 no-op，不影响命令返回）。
-- 兼容性说明：`X-MisakaNet-Client: pi` 与 `X-MisakaNet-Channel: pi-extension` 是自报上下文字段，按任务约定发送；服务端若对前者长度或通道白名单有额外校验，字段可能被忽略，不影响检索本身。
+- 兼容性说明：`X-MisakaNet-Client: misakanet-pi-ext` 符合服务端 8–64 字符 `[A-Za-z0-9._:-]` 校验，会被记入 `client_hint`；不发送 `X-MisakaNet-Channel`（服务端白名单仅 `community|official`）。这两个字段都只是自报上下文，不影响检索本身。
 - 发布到 npm、Pi package gallery 收录、Cindy 市场验证均**未进行**，需仓库 owner 后续处理。

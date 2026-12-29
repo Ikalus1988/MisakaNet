@@ -20,9 +20,11 @@ export function buildHeaders(version = PACKAGE_VERSION) {
     'MCP-Protocol-Version': MCP_PROTOCOL_VERSION,
     Origin: 'https://misakanet.org',
     'User-Agent': `misakanet-pi-extension/${version}`,
-    'X-MisakaNet-Client': 'pi',
+    // Server validates X-MisakaNet-Client as 8-64 chars of [A-Za-z0-9._:-]; 'pi' was ignored.
+    'X-MisakaNet-Client': 'misakanet-pi-ext',
     'X-MisakaNet-Agent': 'pi',
-    'X-MisakaNet-Channel': 'pi-extension',
+    // No X-MisakaNet-Channel: server only accepts community|official, and a Pi extension
+    // is neither of those install channels, so declaring one would be misleading.
     'X-MisakaNet-Version': version,
   };
 }
