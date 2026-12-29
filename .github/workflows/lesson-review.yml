@@ -1,0 +1,111 @@
+name: Lesson Review
+
+# Stage 2 human review surface (Planner-on-owner ruling 1, 2026-12-29).
+#
+# Primary path: a maintainer comments `/lesson-review evaluate|approve|reject ...` on a reviewed
+# candidate issue. The job runs behind the `release` environment (required reviewer = owner), checks
+# `author_association` in the workflow guard *and* again in lesson_review.py, converts the issue to the
+# exact candidate path/text, evaluates it with lesson_gate_server.evaluate_candidate, and only then
+# submits/approves/rejects the immutable revision in production D1 through d1_revisions_remote.
+#
+# The static-token reviewer API remains the emergency channel; alias MCP tokens never authenticate a
+# review decision and only appear as `submitted_by`.
+on:
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: "Candidate issue number"
+        required: true
+        type: string
+      decision:
+        description: "evaluate | approve | reject"
+        required: true
+        type: choice
+        options:
+          - evaluate
+          - approve
+          - reject
+        default: evaluate
+      reason:
+        description: "Decision reason (required for reject; recorded in audit)"
+        required: false
+        type: string
+        default: ""
+      override_reason:
+        description: "Owner override reason (required only when the gate reports overrideable findings)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: lesson-review-${{ github.event.issue.number || inputs.issue_number }}
+  cancel-in-progress: false
+
+jobs:
+  review:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'issue_comment' &&
+       contains(fromJSON('["MEMBER", "OWNER", "COLLABORATOR"]'), github.event.comment.author_association) &&
+       (contains(github.event.issue.labels.*.name, 'lesson-submission') ||
+        contains(github.event.issue.labels.*.name, 'needs-human-review')) &&
+       startsWith(github.event.comment.body, '/lesson-review '))
+    environment: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: 6b92325b505f2b76aec49e9fe4195d31
+      EVENT_NAME: ${{ github.event_name }}
+      ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue_number }}
+      RUN_ID: ${{ github.run_id }}
+      REPO_SLUG: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Install wrangler
+        run: npm install -g wrangler
+
+      - name: Fetch candidate issue
+        run: |
+          set -euo pipefail
+          gh api "repos/${REPO_SLUG}/issues/${ISSUE_NUMBER}" > /tmp/lesson-review-issue.json
+
+      - name: Evaluate and review/publish
+        env:
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+        run: |
+          set -euo pipefail
+          set +e
+          python3 scripts/lesson_review.py \
+            --event "$GITHUB_EVENT_PATH" \
+            --event-name "$EVENT_NAME" \
+            --issue-json /tmp/lesson-review-issue.json \
+            --issue-number "$ISSUE_NUMBER" \
+            --repo "$REPO_SLUG" \
+            --run-id "$RUN_ID" \
+            --comment-out /tmp/lesson-review-comment.md \
+            > /tmp/lesson-review-result.json
+          rc=$?
+          set -e
+          cat /tmp/lesson-review-result.json
+          if [ -s /tmp/lesson-review-comment.md ]; then
+            gh issue comment "$ISSUE_NUMBER" --repo "$REPO_SLUG" \
+              --body-file /tmp/lesson-review-comment.md >/dev/null
+          fi
+          exit "$rc"

@@ -59,11 +59,71 @@ GATE_NAMES = (
     "redaction",
     "provenance_offline",
     "provenance_network",
+    "ci_only_unported",
+)
+
+# Planner-on-owner ruling C (2026-12-29): callers need to tell hard failures from quality failures
+# the owner may override with a recorded reason. Every gate result carries one of these categories,
+# and the reason list is split so an approval path can never accidentally override a hard failure.
+NON_OVERRIDABLE = "non_overridable"
+OVERRIDEABLE = "overrideable"
+NON_BLOCKING = "non_blocking"
+REQUIRES_REVIEW_JOB = "requires_review_job"
+CI_ONLY_UNPORTED = "ci_only_unported"
+
+
+def _gate(status: str, blocking: bool, reasons: list[str], *,
+          non_overridable: list[str] | None = None,
+          overrideable: list[str] | None = None,
+          category: str | None = None) -> dict:
+    hard = list(non_overridable or [])
+    soft = list(overrideable or [])
+    if category is None:
+        if hard:
+            category = NON_OVERRIDABLE
+        elif soft:
+            category = OVERRIDEABLE
+        elif status == "requires_review_job":
+            category = REQUIRES_REVIEW_JOB
+        else:
+            category = NON_BLOCKING
+    return {
+        "status": status,
+        "blocking": blocking,
+        "category": category,
+        "reasons": reasons,
+        "non_overridable": hard,
+        "overrideable": soft,
+    }
+
+
+# These structure findings are admission/safety/integrity failures: the candidate cannot be
+# published unchanged. Other non-[warn] structure findings are quality rules the owner may
+# override with an audit-logged reason (Planner ruling C). Fail-closed config and gate crashes
+# always stay in the non-overridable bucket.
+_STRUCTURE_NON_OVERRIDABLE_MARKERS = (
+    "fail-closed:",
+    "gate error:",
+    "a lesson must live in",
+    "is not a lesson directory",
+    "frontmatter is not valid",
+    "frontmatter did not parse",
+    "missing required field:",
+    "title must be a string",
+    "tags must be a list",
+    "status must be one of",
+    "evidence_level must be one of",
+    "is not in the canonical vocabulary",
+    "duplicate title:",
+    "is already claimed by",
+    "command name(s) the public corpus has never used",
+    "evidence_ref",
+    "supersedes",
 )
 
 
-def _gate(status: str, blocking: bool, reasons: list[str]) -> dict:
-    return {"status": status, "blocking": blocking, "reasons": reasons}
+def _structure_error_is_non_overridable(message: str) -> bool:
+    return any(marker in message for marker in _STRUCTURE_NON_OVERRIDABLE_MARKERS)
 
 
 def _normalize_context(context: dict | None) -> dict:
@@ -168,10 +228,24 @@ def _evaluate_structure(path: str, text: str, repo: Path, existing: bool,
         config.append(f"gate error: {type(exc).__name__}: {exc}")
         errors = []
     hard = [e for e in errors if not e.startswith("[warn]")]
-    if config or hard:
-        return _gate("fail", True, config + errors)
-    if errors:
-        return _gate("warn", False, errors)
+    warns = [e for e in errors if e.startswith("[warn]")]
+    non_over = list(config)
+    override = []
+    for error in hard:
+        if _structure_error_is_non_overridable(error):
+            non_over.append(error)
+        else:
+            override.append(error)
+    if non_over:
+        return _gate(
+            "fail", True, non_over + override + warns,
+            non_overridable=non_over, overrideable=override,
+        )
+    if override:
+        return _gate("fail", True, override + warns,
+                     non_overridable=[], overrideable=override)
+    if warns:
+        return _gate("warn", False, warns)
     return _gate("pass", False, [])
 
 
@@ -179,13 +253,14 @@ def _evaluate_injection(path: str, text: str) -> dict:
     try:
         findings = injection_scan.scan_text(text, source=path)
     except Exception as exc:  # noqa: BLE001
-        return _gate("fail", True, [f"gate error: {type(exc).__name__}: {exc}"])
+        return _gate("fail", True, [f"gate error: {type(exc).__name__}: {exc}"],
+                     non_overridable=[f"gate error: {type(exc).__name__}: {exc}"])
     reasons = [
         f"{finding['severity']} {finding['rule']} at line {finding['line']}"
         for finding in findings
     ]
     if injection_scan.has_high(findings):
-        return _gate("fail", True, reasons)
+        return _gate("fail", True, reasons, non_overridable=reasons)
     if findings:
         return _gate("warn", False, reasons)
     return _gate("pass", False, [])
@@ -195,9 +270,11 @@ def _evaluate_secrets(text: str) -> dict:
     try:
         findings = check_published_secrets.scan_text(text)
     except Exception as exc:  # noqa: BLE001
-        return _gate("fail", True, [f"gate error: {type(exc).__name__}: {exc}"])
+        return _gate("fail", True, [f"gate error: {type(exc).__name__}: {exc}"],
+                     non_overridable=[f"gate error: {type(exc).__name__}: {exc}"])
     if findings:
-        return _gate("fail", True, [f"line {number}: {kind}" for number, kind in findings])
+        reasons = [f"line {number}: {kind}" for number, kind in findings]
+        return _gate("fail", True, reasons, non_overridable=reasons)
     return _gate("pass", False, [])
 
 
@@ -254,9 +331,19 @@ def _evaluate_provenance_offline(path: str, text: str, repo: Path, existing: boo
         strict_new = set() if existing else {check_provenance.rel_to_repo(path_obj)}
         failures, advisories = check_provenance.evaluate(rows, baseline, strict_new)
     except Exception as exc:  # noqa: BLE001
-        return _gate("fail", True, config + [f"gate error: {type(exc).__name__}: {exc}"])
-    if config or failures:
-        return _gate("fail", True, config + failures + advisories)
+        reason = f"gate error: {type(exc).__name__}: {exc}"
+        return _gate("fail", True, config + [reason], non_overridable=config + [reason])
+    non_over = list(config)
+    override = []
+    for failure in failures:
+        if ("source is a placeholder, not a citation" in failure
+                or "claims evidence_level" in failure):
+            override.append(failure)
+        else:
+            non_over.append(failure)
+    if non_over or override:
+        return _gate("fail", True, non_over + override + advisories,
+                     non_overridable=non_over, overrideable=override)
     if advisories:
         return _gate("warn", False, advisories)
     return _gate("pass", False, [])
@@ -285,13 +372,31 @@ def evaluate_candidate(path: str, text: str, *, context: dict | None = None) -> 
         "provenance_network": _gate(
             "requires_review_job", False,
             ["network resolution of cited sources is deferred to the review job (requires_review_job)"],
+            category=REQUIRES_REVIEW_JOB,
+        ),
+        # Documented deliberately: the CI-only dangling-shell-command regex is not a server gate.
+        "ci_only_unported": _gate(
+            "not_applicable", False,
+            ["shell regex from lesson-security.yml is ci_only_unported; retired when lessons/ PRs close"],
+            category=CI_ONLY_UNPORTED,
         ),
     }
     blocking = any(gate["blocking"] for gate in gates.values())
+    non_overridable_gates = [
+        name for name, gate in gates.items() if gate["non_overridable"]
+    ]
+    overrideable_gates = [
+        name for name, gate in gates.items() if gate["overrideable"]
+    ]
     return {
         "path": path_str,
         "verdict": "fail" if blocking else "pass",
         "blocking": blocking,
+        "non_overridable": bool(non_overridable_gates),
+        "overrideable": bool(overrideable_gates),
+        "non_overridable_gates": non_overridable_gates,
+        "overrideable_gates": overrideable_gates,
+        "gate_categories": {name: gate["category"] for name, gate in gates.items()},
         "gates": gates,
     }
 

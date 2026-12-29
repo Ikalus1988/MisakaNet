@@ -83,10 +83,10 @@ def test_an_extra_file_in_a_surviving_snapshot_dir_travels_with_its_dir():
     assert set(plan["keep"]) == {"d1/2026-10-03/db.sql", "d1/2026-10-03/extra-notes.txt"}
 
 
-def test_same_day_versioned_snapshots_travel_with_their_date():
+def test_same_day_versioned_snapshots_follow_their_date_with_month_checkpoint_root_only():
     # A snapshot's files are db.sql + ops.sql + manifest.json; same-day re-runs live under
-    # d1/<date>/v<run_id>-<attempt>/ and share the date's fate. Recent dates keep all versions,
-    # the monthly earliest date keeps all its keys, and other old dates delete every version.
+    # d1/<date>/v<run_id>-<attempt>/. Recent dates keep all versions; an old monthly checkpoint
+    # date keeps only its root snapshot (extra old versions are pruned); other old dates delete.
     def files(prefix):
         return [obj(f"{prefix}/{name}") for name in ("db.sql", "ops.sql", "manifest.json")]
 
@@ -101,15 +101,41 @@ def test_same_day_versioned_snapshots_travel_with_their_date():
         + files("d1/2026-11-05/v52223384566-2")
     )
     plan = retention.decide(objects, today=TODAY, keep_days=30, tmp_days=7)
-    kept_versions = [f"d1/2026-12-27/v52223384566-{n}/{name}" for n in (1, 2)
+    kept_recent_versions = [f"d1/2026-12-27/v52223384566-{n}/{name}" for n in (1, 2)
+                            for name in ("db.sql", "ops.sql", "manifest.json")]
+    kept_monthly_root = [f"d1/2026-11-01/{name}"
+                         for name in ("db.sql", "ops.sql", "manifest.json")]
+    deleted_monthly_version = [f"d1/2026-11-01/v52223384566-1/{name}"
+                               for name in ("db.sql", "ops.sql", "manifest.json")]
+    deleted_other = [f"d1/2026-11-05{sfx}/{name}"
+                     for sfx in ("", "/v52223384566-1", "/v52223384566-2")
                      for name in ("db.sql", "ops.sql", "manifest.json")]
-    kept_monthly = [f"d1/2026-11-01{sfx}/{name}" for sfx in ("", "/v52223384566-1")
-                    for name in ("db.sql", "ops.sql", "manifest.json")]
-    deleted = [f"d1/2026-11-05{sfx}/{name}"
-               for sfx in ("", "/v52223384566-1", "/v52223384566-2")
-               for name in ("db.sql", "ops.sql", "manifest.json")]
-    assert all(k in plan["keep"] for k in kept_versions + kept_monthly)
-    assert sorted(plan["delete"]) == sorted(deleted)
+    assert all(k in plan["keep"] for k in kept_recent_versions + kept_monthly_root)
+    assert sorted(plan["delete"]) == sorted(deleted_monthly_version + deleted_other)
+    assert plan["report"]["monthly_pruned_versions"] == 3
+    retention.assert_monthly_roots_safe(objects, plan, today=TODAY, keep_days=30)
+
+
+def test_old_monthly_date_with_only_versions_keeps_earliest_instead_of_whole_month():
+    objects = [
+        obj("d1/2026-11-01/v100-1/db.sql"),
+        obj("d1/2026-11-01/v200-1/db.sql"),
+        obj("d1/2026-11-05/db.sql"),
+    ]
+    plan = retention.decide(objects, today=TODAY, keep_days=30, tmp_days=7)
+    assert "d1/2026-11-01/v100-1/db.sql" in plan["keep"]
+    assert "d1/2026-11-01/v200-1/db.sql" in plan["delete"]
+    assert "d1/2026-11-05/db.sql" in plan["delete"]
+    retention.assert_monthly_roots_safe(objects, plan, today=TODAY, keep_days=30)
+
+
+def test_predelete_assertion_refuses_to_delete_a_monthly_checkpoint_root():
+    objects = [obj("d1/2026-11-01/db.sql")]
+    plan = retention.decide(objects, today=TODAY, keep_days=30, tmp_days=7)
+    bad = {"keep": [], "delete": ["d1/2026-11-01/db.sql"], "report": plan["report"]}
+    with pytest.raises(SystemExit) as exc:
+        retention.assert_monthly_roots_safe(objects, bad, today=TODAY, keep_days=30)
+    assert exc.value.code == 2
 
 
 def test_stale_staging_keys_are_swept_but_fresh_ones_are_not():

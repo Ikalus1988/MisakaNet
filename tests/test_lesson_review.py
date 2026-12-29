@@ -1,0 +1,296 @@
+#!/usr/bin/env python3
+"""Stage 2 review wiring: production D1 adapter + review workflow script.
+
+Everything here runs against a temporary SQLite database standing in for production D1 (the same
+schema ``sync-d1`` applies) and uses synthetic fixture issue text. No network, no wrangler, no
+production credentials.
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+from pathlib import Path
+
+import pytest
+import yaml
+
+from scripts import d1_revisions as rev
+from scripts import d1_revisions_remote as remote
+from scripts import lesson_review as review
+from scripts import sync_lessons_to_d1 as sync
+
+REPO = Path(__file__).resolve().parent.parent
+SCHEMA = REPO / "workers" / "d1" / "schema.sql"
+WORKFLOW = REPO / ".github" / "workflows" / "lesson-review.yml"
+
+
+def _connect() -> sqlite3.Connection:
+    con = sqlite3.connect(":memory:")
+    con.executescript(SCHEMA.read_text(encoding="utf-8"))
+    con.commit()
+    return con
+
+
+def _fake_db(con: sqlite3.Connection):
+    calls = {"writes": 0}
+
+    def fetch_rows(sql: str) -> list[dict]:
+        cur = con.execute(sql)
+        cols = [d[0] for d in cur.description]
+        return [dict(zip(cols, row)) for row in cur.fetchall()]
+
+    def execute_sql(sql_script: str) -> None:
+        calls["writes"] += 1
+        con.executescript(sql_script)
+
+    return fetch_rows, execute_sql, calls
+
+
+LESSON_PATH = "lessons/contrib/stage2-review-fixture.md"
+
+
+def _lesson_text(start: str = "Stage 2 review fixture lesson") -> str:
+    return (
+        "---\n"
+        "title: \"" + start + "\"\n"
+        "domain: \"devops\"\n"
+        "tags:\n  - \"stage2\"\n  - \"review\"\n"
+        "status: \"published\"\n"
+        "evidence_level: \"E1\"\n"
+        "created: \"2026-12-29\"\n"
+        "updated: \"2026-12-29\"\n"
+        "summary_plain: \"A fixture lesson for stage 2 production review wiring.\"\n"
+        "trigger: \"stage2 review fixture\"\n"
+        "verify: \"pytest fixture passes\"\n"
+        "provenance:\n  issue: \"#99001\"\n"
+        "---\n\n"
+        "## Problem\n\n"
+        "A review candidate was approved without binding to its exact content.\n\n"
+        "## Root Cause\n\n"
+        "The approval path compared only a revision id, not the full content digest.\n\n"
+        "## Fix\n\n"
+        "Replay the revision guards and publish only the digest-bound approval.\n\n"
+        "## Verification\n\n"
+        "Run the fixture review flow and confirm prod revision rows and audit events match.\n"
+    )
+
+
+def _issue(number: int = 99001, *, title: str = "Stage 2 review fixture issue",
+           body: str | None = None) -> dict:
+    if body is None:
+        body = (
+            "**Kind:** lesson_submission\n"
+            "**Source:** test\n"
+            f"**Node:** MisakaFixture\n"
+            "**Domain:** devops\n"
+            f"**Title:** {title}\n"
+            "**Tags:** stage2, fixture\n\n"
+            "## Problem\n\n"
+            "A review candidate was approved without binding to its exact content.\n\n"
+            "## Root Cause\n\n"
+            "The approval path compared only a revision id, not the full content digest.\n\n"
+            "## Fix\n\n"
+            "Replay the revision guards and publish only the digest-bound approval.\n\n"
+            "## Verification\n\n"
+            "Run the fixture review flow and confirm prod revision rows and audit events match.\n"
+        )
+    return {
+        "number": number,
+        "title": f"[Lesson] {title}",
+        "body": body,
+        "user": {"login": "submitter-alias"},
+        "created_at": "2026-12-29T00:00:00Z",
+        "labels": [{"name": "lesson-submission"}],
+    }
+
+
+def _comment_event(body: str, *, association: str = "OWNER", login: str = "owner-login",
+                   issue_number: int = 99001) -> dict:
+    return {
+        "event_name": "issue_comment",
+        "issue": {"number": issue_number},
+        "comment": {
+            "id": 12345,
+            "body": body,
+            "author_association": association,
+            "user": {"login": login},
+        },
+    }
+
+
+# ── production D1 adapter ─────────────────────────────────────────────────────────────────────
+
+def test_submit_revision_replays_guards_and_writes_to_production_db():
+    con = _connect()
+    fetch, execute, calls = _fake_db(con)
+    result = remote.submit_revision(
+        LESSON_PATH, _lesson_text(), "submitter-alias", now="2026-12-29T01:00:00Z",
+        fetch_rows=fetch, execute_sql=execute)
+    assert result["deduplicated"] is False
+    assert calls["writes"] == 1
+    assert con.execute("SELECT COUNT(*) FROM lesson_revisions").fetchone()[0] == 1
+    assert con.execute("SELECT COUNT(*) FROM lesson_audit_log").fetchone()[0] == 1
+    assert con.execute("SELECT COUNT(*) FROM lessons").fetchone()[0] == 0
+
+
+def test_approve_revision_publishes_projection_and_is_idempotent_on_replay():
+    con = _connect()
+    fetch, execute, calls = _fake_db(con)
+    submitted = remote.submit_revision(
+        LESSON_PATH, _lesson_text(), "submitter-alias", now="2026-12-29T01:00:00Z",
+        fetch_rows=fetch, execute_sql=execute)
+    approval = remote.decide_revision(
+        submitted["revision_id"], "owner-login", submitted["digest"],
+        "lesson-review:99001:comment:1:approve", "approve",
+        reason="reviewed in issue #99001", now="2026-12-29T01:05:00Z",
+        fetch_rows=fetch, execute_sql=execute)
+    assert approval["decision"] == "approve" and approval["published"] is True
+    assert calls["writes"] == 2
+    lessons = con.execute("SELECT COUNT(*) FROM lessons").fetchone()[0]
+    sources = con.execute("SELECT COUNT(*) FROM lesson_source").fetchone()[0]
+    assert lessons == 1 and sources == 1
+    assert con.execute("SELECT COUNT(*) FROM lesson_revision_decisions").fetchone()[0] == 1
+    assert con.execute("SELECT COUNT(*) FROM lesson_audit_log").fetchone()[0] == 3
+    published = sync.project_lesson(LESSON_PATH, _lesson_text())
+    row = con.execute("SELECT title, checksum, synced_at FROM lessons WHERE id = ?",
+                      (published["id"],)).fetchone()
+    assert row == (published["title"], published["checksum"], "2026-12-29T01:05:00Z")
+
+    replay = remote.decide_revision(
+        submitted["revision_id"], "owner-login", submitted["digest"],
+        "lesson-review:99001:comment:1:approve", "approve",
+        reason="reviewed in issue #99001", now="2026-12-29T01:06:00Z",
+        fetch_rows=fetch, execute_sql=execute)
+    assert replay["idempotent"] is True
+    assert calls["writes"] == 2, "an idempotent replay must not send another SQL batch"
+    assert con.execute("SELECT COUNT(*) FROM lesson_revision_decisions").fetchone()[0] == 1
+
+
+def test_wrong_digest_refuses_before_any_remote_write():
+    con = _connect()
+    fetch, execute, calls = _fake_db(con)
+    submitted = remote.submit_revision(
+        LESSON_PATH, _lesson_text(), "submitter-alias", now="2026-12-29T01:00:00Z",
+        fetch_rows=fetch, execute_sql=execute)
+    with pytest.raises(rev.RevisionError) as exc:
+        remote.decide_revision(
+            submitted["revision_id"], "owner-login", "0" * 64,
+            "lesson-review:99001:comment:2:approve", "approve",
+            fetch_rows=fetch, execute_sql=execute)
+    assert exc.value.code == rev.DIGEST_MISMATCH
+    assert calls["writes"] == 1
+
+
+def test_reject_records_decision_without_publishing():
+    con = _connect()
+    fetch, execute, calls = _fake_db(con)
+    submitted = remote.submit_revision(
+        LESSON_PATH, _lesson_text(), "submitter-alias", now="2026-12-29T01:00:00Z",
+        fetch_rows=fetch, execute_sql=execute)
+    rejected = remote.decide_revision(
+        submitted["revision_id"], "owner-login", submitted["digest"],
+        "lesson-review:99001:comment:3:reject", "reject", reason="needs a clearer verification",
+        now="2026-12-29T01:05:00Z", fetch_rows=fetch, execute_sql=execute)
+    assert rejected["decision"] == "reject" and rejected["published"] is False
+    assert con.execute("SELECT COUNT(*) FROM lessons").fetchone()[0] == 0
+    assert con.execute("SELECT decision, reviewer, reason FROM lesson_revision_decisions").fetchone() == (
+        "reject", "owner-login", "needs a clearer verification")
+
+
+def test_a_failed_production_read_fails_closed():
+    with pytest.raises(remote.RemoteD1Error):
+        remote._fetch_revision_rows(lambda _sql: None, "rev_missing")
+
+
+# ── command gate + review orchestration ──────────────────────────────────────────────────────
+
+def test_command_parser_is_closed_and_extracts_override_reason():
+    assert review.parse_command("/lesson-review evaluate") == {
+        "decision": "evaluate", "reason": "", "override_reason": ""}
+    assert review.parse_command("/lesson-review approve override: typo in title") == {
+        "decision": "approve", "reason": "", "override_reason": "typo in title"}
+    assert review.parse_command("/lesson-review reject not reproducible") == {
+        "decision": "reject", "reason": "not reproducible", "override_reason": ""}
+    with pytest.raises(review.ReviewError):
+        review.parse_command("/approve")
+
+
+def test_only_privileged_commenters_can_invoke_review():
+    issue = _issue()
+    with pytest.raises(review.ReviewError) as exc:
+        review.run_review(_comment_event("/lesson-review evaluate", association="NONE"),
+                          issue)
+    assert exc.value.code == "not_privileged"
+
+
+def test_non_overridable_failure_refuses_even_with_override_reason(monkeypatch):
+    issue = _issue()
+    verdict = {
+        "verdict": "fail", "blocking": True, "non_overridable": True, "overrideable": False,
+        "non_overridable_gates": ["structure"], "overrideable_gates": [],
+        "gates": {"structure": {"category": "non_overridable",
+                                 "non_overridable": ["missing required field: tags"],
+                                 "overrideable": []}},
+    }
+    monkeypatch.setattr(review, "evaluate_candidate_issue",
+                        lambda issue, repo=REPO, existing=False: {
+                            "path": LESSON_PATH, "text": _lesson_text(),
+                            "revision_id": "rev_x", "digest": "d" * 64, "verdict": verdict})
+    result = review.run_review(
+        _comment_event("/lesson-review approve override: please"), issue,
+        fetch_rows=lambda sql: (_ for _ in ()).throw(AssertionError("must not read D1")),
+        execute_sql=lambda sql: (_ for _ in ()).throw(AssertionError("must not write D1")))
+    assert result["status"] == "refused"
+    assert "non-overridable" in result["refusal"]
+
+
+def test_overrideable_failure_requires_and_records_owner_override(monkeypatch):
+    issue = _issue()
+    con = _connect()
+    fetch, execute, calls = _fake_db(con)
+    verdict = {
+        "verdict": "fail", "blocking": True, "non_overridable": False, "overrideable": True,
+        "non_overridable_gates": [], "overrideable_gates": ["structure"],
+        "gates": {"structure": {"category": "overrideable", "non_overridable": [],
+                                 "overrideable": ["content too short (< 400 chars)"]}},
+    }
+    evaluated = {"path": LESSON_PATH, "text": _lesson_text(),
+                 "revision_id": rev.build_candidate(LESSON_PATH, _lesson_text())["revision_id"],
+                 "digest": rev.build_candidate(LESSON_PATH, _lesson_text())["digest"],
+                 "verdict": verdict}
+    monkeypatch.setattr(review, "evaluate_candidate_issue",
+                        lambda issue, repo=REPO, existing=False: evaluated)
+
+    refused = review.run_review(
+        _comment_event("/lesson-review approve"), issue,
+        fetch_rows=fetch, execute_sql=execute)
+    assert refused["status"] == "refused"
+    assert "override: <reason>" in refused["refusal"]
+    assert calls["writes"] == 0
+
+    approved = review.run_review(
+        _comment_event("/lesson-review approve override: short but complete"), issue,
+        fetch_rows=fetch, execute_sql=execute, now="2026-12-29T02:00:00Z")
+    assert approved["status"] == "approved"
+    decision = con.execute(
+        "SELECT reviewer, decision, reason FROM lesson_revision_decisions").fetchone()
+    assert decision[0] == "owner-login" and decision[1] == "approve"
+    assert "owner override: short but complete" in decision[2]
+    audit = con.execute(
+        "SELECT action, actor, detail FROM lesson_audit_log WHERE action='revision_approved'"
+    ).fetchone()
+    assert audit[0] == "revision_approved" and audit[1] == "owner-login"
+    assert "owner override: short but complete" in audit[2]
+
+
+def test_workflow_is_reviewed_environment_and_guards_comment_author_association():
+    spec = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    job = spec["jobs"]["review"]
+    assert job["environment"] == "release"
+    condition = job["if"]
+    assert "github.event.comment.author_association" in condition
+    assert "MEMBER" in condition and "OWNER" in condition and "COLLABORATOR" in condition
+    assert "startsWith(github.event.comment.body, '/lesson-review ')" in condition
+    triggers = spec.get("on") or spec.get(True)
+    assert "issue_comment" in triggers and "workflow_dispatch" in triggers
+    assert spec["permissions"] == {"contents": "read", "issues": "write"}
