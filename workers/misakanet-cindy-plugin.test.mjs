@@ -1410,6 +1410,150 @@ test('search: a read that fails twice surfaces the failure', async () => {
   assert.equal(attempts, 2, 'the read gives up after the second attempt');
 });
 
+test('search: a 4xx is a rejection and is not retried', async () => {
+  let attempts = 0;
+  const load = await loadPlugin({
+    fetchResult: () => {
+      attempts += 1;
+      return { ok: true, status: 400, headers: {}, body: '{"error":"query too long"}' };
+    },
+  });
+  const answer = await callTool(load, 'misakanet_search', { query: 'anything' });
+  assert.equal(answer.ok, false);
+  assert.equal(attempts, 1, 'a 4xx is definitive — retrying it is pointless');
+  assert.match(answer.message, /HTTP 400/);
+  assert.match(answer.message, /query too long/, 'the body detail must reach the caller');
+});
+
+test('search: a 5xx is retried once and keeps its detail when it fails twice', async () => {
+  let attempts = 0;
+  const load = await loadPlugin({
+    fetchResult: () => {
+      attempts += 1;
+      return { ok: true, status: 503, headers: {}, body: 'service unavailable' };
+    },
+  });
+  const answer = await callTool(load, 'misakanet_search', { query: 'anything' });
+  assert.equal(answer.ok, false);
+  assert.equal(attempts, 2, 'a transient 5xx gets one bounded retry');
+  assert.match(answer.message, /HTTP 503/);
+  assert.match(answer.message, /service unavailable/);
+});
+
+test('search: a host fetch rejection keeps the underlying reason in the error', async () => {
+  let attempts = 0;
+  const load = await loadPlugin({
+    fetchResult: () => {
+      attempts += 1;
+      const err = new Error('request timed out after 20000ms');
+      err.code = 'UND_ERR_CONNECT_TIMEOUT';
+      throw err;
+    },
+  });
+  const answer = await callTool(load, 'misakanet_search', { query: 'anything' });
+  assert.equal(answer.ok, false);
+  assert.equal(attempts, 2);
+  assert.match(answer.message, /UND_ERR_CONNECT_TIMEOUT/);
+  assert.match(answer.message, /request timed out after 20000ms/);
+  assert.match(answer.message, /稍后重试/);
+});
+
+test('search: a JSON-RPC error keeps its code and data', async () => {
+  let attempts = 0;
+  const load = await loadPlugin({
+    fetchResult: () => {
+      attempts += 1;
+      return {
+        ok: true,
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          error: { code: -32603, message: 'internal error', data: { step: 'search' } },
+        }),
+      };
+    },
+  });
+  const answer = await callTool(load, 'misakanet_search', { query: 'anything' });
+  assert.equal(answer.ok, false);
+  assert.equal(attempts, 1);
+  assert.match(answer.message, /-32603/);
+  assert.match(answer.message, /internal error/);
+  assert.match(answer.message, /step/);
+});
+
+test('search: an SSE-framed reply with the 4 KiB comment prefix is still parsed', async () => {
+  // Issue #5773: the endpoint's streamed response starts with a padded `:` comment line that
+  // SSE clients discard. If a middlebox returns that frame even though Accept asked for JSON,
+  // JSON.parse fails on the colon — the plugin must still find the data frame.
+  const frame = JSON.stringify({
+    jsonrpc: '2.0',
+    id: 1,
+    result: { content: [{ type: 'text', text: JSON.stringify({ results: [{ id: 'from-sse', title: 'SSE hit' }] }) }] },
+  });
+  const body = ': ' + ' '.repeat(4092) + '\n\nevent: message\ndata: ' + frame + '\n\n';
+  let attempts = 0;
+  const load = await loadPlugin({
+    fetchResult: () => {
+      attempts += 1;
+      return { ok: true, status: 200, headers: { 'content-type': 'text/event-stream' }, body };
+    },
+  });
+  const answer = await callTool(load, 'misakanet_search', { query: 'anything' });
+  assert.equal(answer.ok, true);
+  assert.equal(attempts, 1);
+  assert.equal(answer.result.results[0].id, 'from-sse');
+});
+
+test('submit_intake: a host failure keeps the real reason and stays uncertain', async () => {
+  let attempts = 0;
+  const load = await loadPlugin({
+    fetchResult: () => {
+      attempts += 1;
+      const err = new Error('request timed out after 45000ms');
+      err.code = 'ETIMEDOUT';
+      throw err;
+    },
+  });
+  const answer = await callTool(load, 'misakanet_submit_intake', {
+    problem: 'a report whose host call timed out',
+    user_confirmed: true,
+  });
+  assert.equal(answer.ok, false);
+  assert.equal(attempts, 1, 'the outward path is still not auto-retried');
+  assert.equal(answer.delivery, 'uncertain');
+  assert.match(answer.message, /ETIMEDOUT/);
+  assert.match(answer.message, /request timed out after 45000ms/);
+  assert.match(answer.message, /不要重发/);
+});
+
+test('the self-declared headers are fixed, non-identifying, and complete', async () => {
+  // Every request names the plugin, channel, OS and version; the only per-machine value is the
+  // CSPRNG client id. No credential, hostname, username or other fingerprint belongs here.
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await callTool(load, 'misakanet_search', { query: 'anything' });
+  const headers = load.requests[0].headers;
+  assert.deepEqual(Object.keys(headers).sort(), [
+    'Accept',
+    'Content-Type',
+    'User-Agent',
+    'X-MisakaNet-Agent',
+    'X-MisakaNet-Channel',
+    'X-MisakaNet-Client',
+    'X-MisakaNet-Os',
+    'X-MisakaNet-Version',
+  ]);
+  assert.equal(headers['User-Agent'], 'cindy-plugin/' + MANIFEST.version);
+  assert.equal(headers['X-MisakaNet-Agent'], 'cindy');
+  assert.equal(headers['X-MisakaNet-Channel'], 'official');
+  assert.equal(headers['X-MisakaNet-Version'], MANIFEST.version);
+  assert.match(headers['X-MisakaNet-Os'], /^(windows|macos|linux|unknown)$/);
+  assert.match(headers['X-MisakaNet-Client'], /^[A-Za-z0-9._-]{8,64}$/);
+  assert.equal(headers.Authorization, undefined);
+  assert.equal(headers.Cookie, undefined);
+});
+
 /* ── 交互卡闸门：用户不点，就不外发 ──────────────────────────────────────── */
 
 test('submit_intake: nothing leaves the machine before the user clicks the card', async () => {
