@@ -164,6 +164,14 @@
       "reporting": "mcp-only",
       "account": "no",
       "docs": "/integrations/cindy.md"
+    },
+    {
+      "id": "pi",
+      "name": "Pi",
+      "writes": "~/.pi/agent/mcp.json (or $PI_CODING_AGENT_DIR/mcp.json)",
+      "scope": "mcp-only",
+      "reporting": "mcp-only",
+      "account": "no"
     }
   ]
 }

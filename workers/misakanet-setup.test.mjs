@@ -100,6 +100,9 @@ const PROXY_VARS = [
 function childEnv(overrides = {}) {
   const env = { ...process.env, ...overrides };
   for (const name of PROXY_VARS) delete env[name];
+  // Pi's agent dir is a user-level setting like DSH_HOME; a --home sandbox ignores an outside
+  // value, but pinning the test environment removes a developer-box variable from the equation.
+  delete env.PI_CODING_AGENT_DIR;
   return env;
 }
 
@@ -571,6 +574,10 @@ const BARE_HOMES = {
     mkdirSync(join(home, '.cline', 'data', 'settings'), { recursive: true });
     writeFileSync(join(home, '.cline', 'data', 'settings', 'cline_mcp_settings.json'), '{}\n');
   },
+  pi: (home) => {
+    mkdirSync(join(home, '.pi', 'agent'), { recursive: true });
+    writeFileSync(join(home, '.pi', 'agent', 'mcp.json'), '{}\n');
+  },
 };
 
 /**
@@ -592,6 +599,9 @@ const MCP_ONLY_SHAPES = [
   // Cline CLI's own settings file (docs.cline.bot/mcp/configuring-mcp-servers): remote entry is
   // `{ "type": "streamableHttp", "url", "headers" }`, container `mcpServers`.
   { agent: 'cline', label: 'Cline', rel: '.cline/data/settings/cline_mcp_settings.json', container: 'mcpServers', urlField: 'url', type: 'streamableHttp' },
+  // Pi 1.x native MCP (docs/mcp.md, docs/configuration.md): <agent-dir>/mcp.json (default
+  // ~/.pi/agent), container mcpServers, HTTP entry `url` + `headers`; `type` is optional.
+  { agent: 'pi', label: 'Pi', rel: '.pi/agent/mcp.json', container: 'mcpServers', urlField: 'url' },
 ];
 
 for (const shape of MCP_ONLY_SHAPES) {
@@ -629,6 +639,59 @@ for (const shape of MCP_ONLY_SHAPES) {
     }
   });
 }
+
+// Pi merges into a user-level file that commonly already holds `$schema` and another MCP server
+// (e.g. roboguide). Keep both, write the four X-MisakaNet-* hints, and leave the rest alone on
+// uninstall — the generic shape loop above covers only a synthetic `existing` entry.
+test('pi: merges into an existing roboguide config, verifies the entry, and uninstalls only ours', () => {
+  const home = mkdtempSync(join(tmpdir(), 'mn-pi-'));
+  try {
+    mkdirSync(join(home, '.pi', 'agent'), { recursive: true });
+    const cfgPath = join(home, '.pi', 'agent', 'mcp.json');
+    const original = {
+      $schema: 'https://pi.dev/schemas/mcp.schema.json',
+      mcpServers: {
+        roboguide: { command: 'python', args: ['server.py'], env: { RG_ALLOW_WRITES: '0' } },
+      },
+    };
+    writeFileSync(cfgPath, `${JSON.stringify(original, null, 2)}\n`);
+    mkdirSync(join(home, '.misakanet-agent'), { recursive: true });
+    writeFileSync(join(home, '.misakanet-agent', 'client_id'), 'setup-pi-worker-0001\n');
+
+    const install = runOffline(home, '--only', 'pi');
+    assert.equal(install.status, 0, install.stdout + install.stderr);
+    assert.match(install.stdout, /Pi：注册 MCP/, install.stdout);
+    assert.match(install.stdout, /\/reload|重启 Pi/, install.stdout);
+    const cfg = JSON.parse(readFileSync(cfgPath, 'utf8'));
+    assert.equal(cfg.$schema, original.$schema, 'an existing $schema must survive');
+    assert.deepEqual(cfg.mcpServers.roboguide, original.mcpServers.roboguide,
+      'an existing MCP server must survive');
+    const entry = cfg.mcpServers.misakanet;
+    assert.equal(entry.url, 'https://misakanet.org/mcp');
+    assert.equal(entry.type, undefined, 'Pi selects HTTP from `url`; no type key');
+    assert.equal(entry.headers['X-MisakaNet-Client'], 'setup-pi-worker-0001');
+    assert.equal(entry.headers['X-MisakaNet-Agent'], 'pi');
+    assert.ok(entry.headers['X-MisakaNet-Os']);
+    assert.ok(entry.headers['X-MisakaNet-Version']);
+
+    // Keep the verification offline too: dead loopback endpoint + dead registry, and only assert
+    // the per-client integrity lines (the availability verdict is expected to be NOT READY).
+    const verify = runOfflineWith(home, childEnv({
+      MISAKANET_ENDPOINT: OFFLINE,
+      MISAKANET_REGISTRY_URL: 'http://127.0.0.1:9/latest',
+      MISAKANET_PROBE_TIMEOUT_MS: '500',
+    }), '--only', 'pi', '--verify');
+    assert.match(verify.stdout, /Pi：就绪/, verify.stdout);
+    assert.match(verify.stdout, /Pi：MCP 已注册/, verify.stdout);
+
+    const removed = runOffline(home, '--only', 'pi', '--uninstall');
+    assert.equal(removed.status, 0, removed.stdout + removed.stderr);
+    assert.deepEqual(JSON.parse(readFileSync(cfgPath, 'utf8')), original,
+      'uninstall must restore the original config exactly, keeping roboguide and $schema');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
 
 /**
  * The print-only clients: their install is a precise snippet, never a file write (VS Code's format

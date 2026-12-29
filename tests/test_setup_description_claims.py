@@ -93,6 +93,8 @@ CLIENT_NAMES = (
     # The 13th target (#4238): the installer writes nothing at all for it — the tools come from the
     # plugin the app installs itself — but it is in `AGENTS`, so the roster names it too.
     "Cindy",
+    # Pi coding agent: native MCP, user-level `<agent-dir>/mcp.json` (default `~/.pi/agent`).
+    "Pi",
 )
 
 
