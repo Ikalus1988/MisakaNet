@@ -7,6 +7,19 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.55.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.55.0...v3.55.1) (2026-12-29)
+
+
+### Documentation
+
+* sync agent discovery tool lists with hosted MCP registry ([#7328](https://github.com/Ikalus1988/MisakaNet/issues/7328)) ([c3a2f14](https://github.com/Ikalus1988/MisakaNet/commit/c3a2f14aed97f79e49b14cefa75e20282b1e84d4))
+
+
+### Tests
+
+* make FTS timing and release-floor tests deterministic ([#7327](https://github.com/Ikalus1988/MisakaNet/issues/7327)) ([a8fe358](https://github.com/Ikalus1988/MisakaNet/commit/a8fe3583cf16194e6028ab7ecb9eda54408c94af))
+* **worker:** assert per-row D1 ceiling on the sharded CJK index ([#7330](https://github.com/Ikalus1988/MisakaNet/issues/7330)) ([f68d87f](https://github.com/Ikalus1988/MisakaNet/commit/f68d87f626739a1cce904a93604477494165786e))
+
 ## [3.55.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.54.0...v3.55.0) (2026-12-29)
 
 
