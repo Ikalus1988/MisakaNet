@@ -186,13 +186,17 @@ jobs:
           # the corpus tables (lessons + lesson_source) as two small imports; the operational
           # tables stay in the snapshot and are restorable individually by an operator from the
           # split files the step below produces.
-          python3 scripts/d1_dump_split.py             --dump /tmp/drill-db.sql --tables lessons,lesson_source             --out /tmp/drill-tables --evidence /tmp/drill-evidence/split.txt
+          python3 scripts/d1_dump_split.py --dump /tmp/drill-db.sql --tables lessons,lesson_source --optional-tables lesson_revisions,lesson_revision_decisions,lesson_audit_log --out /tmp/drill-tables --evidence /tmp/drill-evidence/split.txt
           cd workers
           # Schema first — the dump is data-only by design (the schema is versioned here, and the
           # FTS5 index is rebuilt by the worker), so an import without this file restores an empty
           # corpus that "succeeds".
           wrangler d1 execute "$SCRATCH" --remote --file=d1/schema.sql
-          for t in lessons lesson_source; do
+          for t in lessons lesson_source lesson_revisions lesson_revision_decisions lesson_audit_log; do
+            if [ ! -s "/tmp/drill-tables/$t.sql" ]; then
+              echo "skipping $t — no rows in this snapshot"
+              continue
+            fi
             echo "importing $t ($(wc -c < "/tmp/drill-tables/$t.sql") bytes)"
             wrangler d1 execute "$SCRATCH" --remote --file="/tmp/drill-tables/$t.sql"
           done
@@ -211,12 +215,16 @@ jobs:
                  > /tmp/source_count.json \
             && wrangler d1 execute "$SCRATCH" --remote --json --command \
                  "SELECT path, source_sha256 FROM lesson_source ORDER BY path;" \
-                 > /tmp/source_rows.json)
+                 > /tmp/source_rows.json \
+            && wrangler d1 execute "$SCRATCH" --remote --json --command \
+                 "SELECT (SELECT COUNT(*) FROM lesson_revisions) AS lesson_revisions, (SELECT COUNT(*) FROM lesson_revision_decisions) AS lesson_revision_decisions, (SELECT COUNT(*) FROM lesson_audit_log) AS lesson_audit_log;" \
+                 > /tmp/revision-counts.json)
           python3 scripts/d1_backup_manifest.py compare \
             --manifest /tmp/drill-evidence/manifest.json \
             --lessons-json /tmp/lessons.json \
             --source-count-json /tmp/source_count.json \
             --source-rows-json /tmp/source_rows.json \
+            --revisions-json /tmp/revision-counts.json \
             | tee /tmp/drill-evidence/compare.txt
           echo "restored corpus matches the manifest"
 
@@ -239,6 +247,12 @@ jobs:
           con.executescript(open("workers/d1/schema.sql", encoding="utf-8").read())
           for table in ("lessons", "lesson_source"):
               con.executescript(open(f"/tmp/drill-tables/{table}.sql", encoding="utf-8").read())
+          for table in ("lesson_revisions", "lesson_revision_decisions", "lesson_audit_log"):
+              sql = open(f"/tmp/drill-tables/{table}.sql", encoding="utf-8").read()
+              if sql.strip():
+                  con.executescript(sql)
+              else:
+                  print(f"skipping optional table {table} — no rows in this snapshot")
           con.commit()
           con.close()
           print("replayed schema + lessons + lesson_source into /tmp/replay.db")

@@ -244,3 +244,17 @@ def test_a_failed_drill_has_an_issue_reader():
     run = next(s for s in alert["steps"] if s.get("name"))["run"]
     assert "[d1-restore-drill]" in run and "gh issue create" in run
     assert "not proven" in run, "the alert must say what a failed drill actually means"
+
+
+def test_the_restore_and_manifest_assertion_cover_revision_and_audit_tables():
+    restore = step_by_prefix("Restore the corpus into the scratch database")["run"]
+    assert "--optional-tables lesson_revisions,lesson_revision_decisions,lesson_audit_log" in restore
+    assert '[ ! -s "/tmp/drill-tables/$t.sql" ]' in restore
+    assert "skipping $t" in restore
+    assert_step = step_by_prefix("Assert the restored corpus")["run"]
+    for table in ("lesson_revisions", "lesson_revision_decisions", "lesson_audit_log"):
+        assert table in assert_step
+    assert "--revisions-json /tmp/revision-counts.json" in assert_step
+    verify_step = step_by_prefix("Verify the restored archive row by row")["run"]
+    for table in ("lesson_revisions", "lesson_revision_decisions", "lesson_audit_log"):
+        assert table in verify_step

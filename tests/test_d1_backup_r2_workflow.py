@@ -157,3 +157,14 @@ def test_a_red_backup_has_an_issue_reader():
         "the PAT has fewer scopes and silently dropped issue writes before (d1-cost, twice)")
     run = next(s for s in alert["steps"] if s.get("name"))["run"]
     assert "[d1-backup]" in run and "gh issue create" in run
+
+
+def test_the_manifest_covers_the_revision_and_audit_tables():
+    manifest = step_by_prefix("Build the manifest")["run"]
+    assert "sqlite_master" in manifest, (
+        "the backup must probe whether the stage-2 tables exist before querying their counts")
+    for table in ("lesson_revisions", "lesson_revision_decisions", "lesson_audit_log"):
+        assert table in manifest, f"the manifest must record {table}'s count when it exists"
+    assert "--revisions-json /tmp/revision-counts.json" in manifest
+    assert '[{"success": true, "results": []}]' in manifest, (
+        "when the tables do not exist the backup must still write a 0-row result (revisions: null)")

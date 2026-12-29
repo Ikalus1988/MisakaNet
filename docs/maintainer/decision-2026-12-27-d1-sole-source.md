@@ -173,6 +173,7 @@
 5. **门禁服务端化 parity**：质量/去重/脱敏/注入扫描/来源许可/回执逐项对照 + fixture 测试；硬门禁无绕过；`check_provenance.py --strict-new` 这类依赖外网的放到审核 job/服务，不在同步路径里硬塞。
 6. **冻结开关与单写者演练**：必须覆盖 `sync-d1`（**不冻结的话它每日 03:00 会把 Git 内容 upsert 覆盖 D1 写入**）与 `update-lessons` / `build-feed` / `publish-dist` / `intake-batch-convert` / `auto-merge-lessons` / `auto-draft`；保留 `d1-backup`/`d1-restore-drill` 与 intake 收件；验收：演练期无 Git/D1 课程写入、`submit_intake` 仍收件留痕、解冻/回滚可执行。
 7. **隔离库端到端 + 备份覆盖**：在非生产 D1 跑通「提交→审核→发布→读取→roundtrip」；新增的 audit/revision 表必须进 B3 的导出 `TABLES` 和 B4 的 manifest 断言。
+   - 2026-12-29：manifest 已覆盖 revision/audit 三表（schema 2，旧快照 `revisions: null` 跳过；备份在表不存在时仍成功、表存在后自动断言），B4 导入/断言同步，隔离 e2e 测试 `tests/test_d1_stage2_isolated_e2e.py`；**生产 D1 尚未应用三张新表**（apply-d1-schema 在等 owner 审批 / 下次 sync-d1 自动应用），所以 manifest 的三表计数断言要等那之后才第一次在真备份上生效。
 
 **必须先问 owner、不要替 owner 拍板：**
 

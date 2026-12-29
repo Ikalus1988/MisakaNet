@@ -107,3 +107,33 @@ def test_the_split_preserves_the_bytes_of_every_statement():
     # split again: the split output must split identically (idempotent statement boundaries)
     again, count2 = split(sql, ["lessons"])["lessons"]
     assert count2 == 3 and hashlib.sha256(again.encode()).hexdigest() == hashlib.sha256(sql.encode()).hexdigest()
+
+def test_optional_tables_absent_are_written_empty_without_failing(tmp_path):
+    dump = tmp_path / "db.sql"
+    dump.write_text('INSERT INTO "lessons" VALUES (\'a\');\n', encoding="utf-8")
+    proc = run(["--dump", str(dump), "--tables", "lessons",
+                "--optional-tables", "lesson_revisions,lesson_audit_log",
+                "--out", str(tmp_path / "tables")])
+    assert proc.returncode == 0, proc.stderr
+    assert (tmp_path / "tables" / "lessons.sql").read_text(
+        encoding="utf-8").count("INSERT") == 1
+    for table in ("lesson_revisions", "lesson_audit_log"):
+        assert (tmp_path / "tables" / f"{table}.sql").read_bytes() == b""
+    assert "lesson_revisions: 0 statements" in proc.stdout
+
+
+def test_optional_tables_present_are_split_and_required_ones_still_fail(tmp_path):
+    dump = tmp_path / "db.sql"
+    dump.write_text(
+        'INSERT INTO "lessons" VALUES (\'a\');\n'
+        'INSERT INTO "lesson_revisions" VALUES (\'r\');\n', encoding="utf-8")
+    proc = run(["--dump", str(dump), "--tables", "lessons,lesson_source",
+                "--optional-tables", "lesson_revisions",
+                "--out", str(tmp_path / "tables")])
+    assert proc.returncode == 2 and "lesson_source" in proc.stderr
+    proc = run(["--dump", str(dump), "--tables", "lessons",
+                "--optional-tables", "lesson_revisions",
+                "--out", str(tmp_path / "tables")])
+    assert proc.returncode == 0, proc.stderr
+    assert (tmp_path / "tables" / "lesson_revisions.sql").read_text(
+        encoding="utf-8").count("INSERT") == 1

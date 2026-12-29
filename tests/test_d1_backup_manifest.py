@@ -195,3 +195,101 @@ def test_compare_refuses_a_manifest_without_the_corpus_block(ready, tmp_path):
     proc = run(["compare", "--manifest", str(hollow), "--lessons-json", str(lessons),
                 "--source-count-json", str(count), "--source-rows-json", str(rows)])
     assert proc.returncode == 2 and "no corpus." in proc.stderr
+
+
+REVISIONS_OK = result_set([{
+    "lesson_revisions": 2, "lesson_revision_decisions": 1, "lesson_audit_log": 5}])
+
+
+def _build_with_revisions(ready, tmp_path, revisions_payload):
+    dump, lessons, count, rows = ready
+    schema = tmp_path / "schema.sql"
+    schema.write_text("-- schema", encoding="utf-8")
+    revisions = tmp_path / "revisions.json"
+    revisions.write_text(revisions_payload, encoding="utf-8")
+    out = tmp_path / "manifest.json"
+    args = build_args(dump, lessons, count, rows, schema, out=out)
+    args += ["--revisions-json", str(revisions)]
+    proc = run(args)
+    return proc, out, revisions
+
+
+def test_build_schema2_records_revisions_and_omitting_the_flag_records_null(ready, tmp_path):
+    dump, lessons, count, rows = ready
+    schema = tmp_path / "schema.sql"
+    schema.write_text("-- schema", encoding="utf-8")
+    proc = run(build_args(dump, lessons, count, rows, schema))
+    assert proc.returncode == 0, proc.stderr
+    plain = json.loads(proc.stdout)
+    assert plain["schema"] == 2 and plain["revisions"] is None
+
+    proc, out, _ = _build_with_revisions(ready, tmp_path, REVISIONS_OK)
+    assert proc.returncode == 0, proc.stderr
+    manifest = json.loads(out.read_text(encoding="utf-8"))
+    assert manifest["schema"] == 2
+    assert manifest["revisions"] == {
+        "lesson_revisions": 2, "lesson_revision_decisions": 1, "lesson_audit_log": 5}
+
+
+def test_build_records_null_for_a_zero_row_revisions_result_set(ready, tmp_path):
+    proc, out, _ = _build_with_revisions(ready, tmp_path, result_set([]))
+    assert proc.returncode == 0, proc.stderr
+    manifest = json.loads(out.read_text(encoding="utf-8"))
+    assert manifest["schema"] == 2 and manifest["revisions"] is None
+
+
+@pytest.mark.parametrize("payload", [
+    result_set([
+        {"lesson_revisions": 1, "lesson_revision_decisions": 1, "lesson_audit_log": 1},
+        {"lesson_revisions": 1, "lesson_revision_decisions": 1, "lesson_audit_log": 1},
+    ]),
+    result_set([{"lesson_revisions": 1, "lesson_revision_decisions": 1}]),
+    result_set([{"lesson_revisions": "1", "lesson_revision_decisions": 1,
+                 "lesson_audit_log": 1}]),
+    result_set([{"lesson_revisions": -1, "lesson_revision_decisions": 1,
+                 "lesson_audit_log": 1}]),
+    "not json",
+])
+def test_build_refuses_a_malformed_revisions_result_set(ready, tmp_path, payload):
+    proc, out, _ = _build_with_revisions(ready, tmp_path, payload)
+    assert proc.returncode == 2 and proc.stderr.startswith("2 "), proc.stderr
+    assert not out.exists()
+
+
+def test_compare_checks_revisions_and_skips_null_or_schema1_manifests(ready, tmp_path):
+    _, lessons, count, rows = ready
+    proc, out, revisions = _build_with_revisions(ready, tmp_path, REVISIONS_OK)
+    assert proc.returncode == 0, proc.stderr
+    base = ["compare", "--manifest", str(out), "--lessons-json", str(lessons),
+            "--source-count-json", str(count), "--source-rows-json", str(rows)]
+
+    assert run(base + ["--revisions-json", str(revisions)]).returncode == 0
+    missing = run(base)
+    assert missing.returncode == 2 and "--revisions-json is required" in missing.stderr
+
+    changed = tmp_path / "changed.json"
+    changed.write_text(result_set([{
+        "lesson_revisions": 2, "lesson_revision_decisions": 1, "lesson_audit_log": 4}]),
+        encoding="utf-8")
+    proc = run(base + ["--revisions-json", str(changed)])
+    assert proc.returncode == 1
+    assert "::error::restored corpus differs from manifest: revisions.lesson_audit_log" in proc.stderr
+
+    manifest = json.loads(out.read_text(encoding="utf-8"))
+    old = dict(manifest, revisions=None)
+    old_path = tmp_path / "old.json"
+    old_path.write_text(json.dumps(old), encoding="utf-8")
+    skipped = run(["compare", "--manifest", str(old_path), "--lessons-json", str(lessons),
+                   "--source-count-json", str(count), "--source-rows-json", str(rows),
+                   "--revisions-json", str(changed)])
+    assert skipped.returncode == 0, skipped.stderr
+    assert "revision tables absent in this snapshot — skipped" in skipped.stdout
+
+    schema1 = dict(manifest, schema=1)
+    schema1.pop("revisions")
+    schema1_path = tmp_path / "schema1.json"
+    schema1_path.write_text(json.dumps(schema1), encoding="utf-8")
+    skipped = run(["compare", "--manifest", str(schema1_path), "--lessons-json", str(lessons),
+                   "--source-count-json", str(count), "--source-rows-json", str(rows)])
+    assert skipped.returncode == 0, skipped.stderr
+    assert "revision tables absent in this snapshot — skipped" in skipped.stdout

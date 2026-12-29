@@ -178,6 +178,27 @@ jobs:
             && wrangler d1 execute misakanet-db --remote --json --command \
                  "SELECT path, source_sha256 FROM lesson_source ORDER BY path;" \
                  > /tmp/source_rows.json)
+          # The stage-2 revision/audit tables may not exist yet on production until the owner
+          # approves applying schema.sql (decision doc, stage 2 prerequisite 7). Only query their
+          # counts when all three exist; otherwise write a 0-row wrangler result so `build` records
+          # `"revisions": null` and the backup still succeeds. Once the tables exist, the counts
+          # are recorded (schema 2) and the restore drill asserts them.
+          (cd workers \
+            && wrangler d1 execute misakanet-db --remote --json --command \
+                 "SELECT COUNT(*) AS present FROM sqlite_master WHERE type='table' AND name IN ('lesson_revisions','lesson_revision_decisions','lesson_audit_log');" \
+                 > /tmp/revision_tables.json)
+          PRESENT=$(python3 -c 'import json; d=json.load(open("/tmp/revision_tables.json", encoding="utf-8")); r=d[0]["results"]; assert len(r)==1; print(int(r[0]["present"]))')
+          if [ "$PRESENT" = "3" ]; then
+            (cd workers \
+              && wrangler d1 execute misakanet-db --remote --json --command \
+                   "SELECT (SELECT COUNT(*) FROM lesson_revisions) AS lesson_revisions, (SELECT COUNT(*) FROM lesson_revision_decisions) AS lesson_revision_decisions, (SELECT COUNT(*) FROM lesson_audit_log) AS lesson_audit_log;" \
+                   > /tmp/revision-counts.json)
+          else
+            echo "revision/audit tables absent in the production schema (present=$PRESENT) — recording revisions: null"
+            cat > /tmp/revision-counts.json <<'EOF'
+          [{"success": true, "results": []}]
+          EOF
+          fi
           python3 scripts/d1_backup_manifest.py build \
             --date "$STAMP" \
             --source-commit "${GITHUB_SHA}" \
@@ -188,6 +209,7 @@ jobs:
             --lessons-json /tmp/lessons.json \
             --source-count-json /tmp/source_count.json \
             --source-rows-json /tmp/source_rows.json \
+            --revisions-json /tmp/revision-counts.json \
             --out /tmp/manifest.json
           cat /tmp/manifest.json
 
