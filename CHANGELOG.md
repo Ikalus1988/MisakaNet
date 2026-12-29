@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.55.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.54.0...v3.55.0) (2026-12-29)
+
+
+### Features
+
+* **d1:** isolated revision + audit model for D1-authored lessons ([#7312](https://github.com/Ikalus1988/MisakaNet/issues/7312)) ([20d3d28](https://github.com/Ikalus1988/MisakaNet/commit/20d3d28de7cb57412557b061312a8b0140cd3ded))
+
 ## [3.54.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.53.5...v3.54.0) (2026-12-29)
 
 
