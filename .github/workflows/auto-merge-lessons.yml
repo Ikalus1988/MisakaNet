@@ -1,5 +1,7 @@
 name: Auto-Merge Lessons
 
+# corpus write freeze switch — see docs/agents/repo-operations.md
+
 # Issue #1777 — 课程 PR 自动合并通道.
 #
 # A lessons-only pull request that carries the `auto-merge-lesson` label is squash-merged
@@ -86,7 +88,7 @@ jobs:
     # `skipped` with no steps. The label is still enforced, just where it already was: the deciding
     # script re-reads it from the API and answers `wait` (decision table row 2), and a dispatch for a
     # PR without the label therefore costs one script invocation and produces no comment and no merge.
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'auto-merge-lesson')
+    if: (github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'auto-merge-lesson')) && vars.CORPUS_FREEZE != '1'
     steps:
       - name: Checkout the trusted decision script
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7

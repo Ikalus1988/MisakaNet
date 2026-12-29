@@ -1,5 +1,7 @@
 name: Sync Lessons to D1 (PRD ④)
 
+# corpus write freeze switch — see docs/agents/repo-operations.md
+
 on:
   push:
     branches: [main]
@@ -27,6 +29,7 @@ concurrency:
 
 jobs:
   sync:
+    if: vars.CORPUS_FREEZE != '1'
     # Credential: the `automation` environment holds `CF_API_TOKEN` (`misakanet-automation-d1`, expires
     # 2027-03-01), scoped to D1:Edit **and** Workers R2 Storage:Edit — the second one is unused here and
     # was believed not to exist until the owner confirmed it on 2026-11-15

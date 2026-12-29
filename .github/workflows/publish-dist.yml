@@ -1,5 +1,7 @@
 name: Publish generated site artifacts to dist
 
+# corpus write freeze switch — see docs/agents/repo-operations.md
+
 # WHY THIS EXISTS (owner decision, 2026-10-16)
 # --------------------------------------------
 # `main` carries the source, the gates and the worker. It also carried the *generated* site: 485
@@ -73,8 +75,9 @@ jobs:
     # and `workflow_dispatch`, whose payloads have no `workflow_run`: a bare comparison would
     # evaluate to false there and silently skip the primary path.
     if: >-
-      github.event_name != 'workflow_run'
-      || github.event.workflow_run.head_repository.full_name == github.repository
+      (github.event_name != 'workflow_run'
+      || github.event.workflow_run.head_repository.full_name == github.repository)
+      && vars.CORPUS_FREEZE != '1'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
