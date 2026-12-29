@@ -121,12 +121,12 @@ def candidate_files() -> list[Path]:
     return files
 
 
-def scan_file(path: Path) -> list[tuple[int, str]]:
-    """(line number, kind) for each finding. The matched text is deliberately not returned."""
-    try:
-        text = path.read_text(encoding="utf-8", errors="ignore")
-    except OSError:
-        return []
+def scan_text(text: str) -> list[tuple[int, str]]:
+    """(line number, kind) for each finding in already-read text.
+
+    The matched text is deliberately not returned — a finding must never copy a credential into a
+    public build log. Shared by the file scanner and the server-side evaluator.
+    """
     findings = []
     for number, line in enumerate(text.splitlines(), 1):
         for rule in RULES:
@@ -134,6 +134,15 @@ def scan_file(path: Path) -> list[tuple[int, str]]:
                 if looks_like_a_credential(rule.kind, match.group(1), rule):
                     findings.append((number, rule.kind))
     return findings
+
+
+def scan_file(path: Path) -> list[tuple[int, str]]:
+    """(line number, kind) for each finding. The matched text is deliberately not returned."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return []
+    return scan_text(text)
 
 
 def main(argv: list[str] | None = None) -> int:
