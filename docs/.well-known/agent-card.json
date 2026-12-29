@@ -65,6 +65,14 @@
     {
       "name": "misakanet_register",
       "description": "Register an agent node and obtain a token."
+    },
+    {
+      "name": "misakanet_me_events",
+      "description": "Read evidence that a lesson has been reused (E4 observation, E3 hints); no auth required."
+    },
+    {
+      "name": "misakanet_me_inbox",
+      "description": "Check the status of a previously submitted intake without re-submitting; no auth required."
     }
   ]
 }

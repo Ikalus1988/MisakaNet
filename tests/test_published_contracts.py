@@ -20,12 +20,33 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from scripts.sync_lesson_count import (  # noqa: E402
+    documented_hosted_tools,
+    registered_hosted_tools,
+)
+
 ROBOTS = REPO / "docs" / "robots.txt"
 CARD = REPO / "docs" / ".well-known" / "agent.json"
+AGENT_CARD = REPO / "docs" / ".well-known" / "agent-card.json"
+WORKER = REPO / "workers" / "register-proxy-sw.js"
 API_MD = REPO / "API.md"
+
+
+def worker_open_tools() -> set[str]:
+    """The hosted tools the worker lets through without a Bearer token."""
+    source = WORKER.read_text(encoding="utf-8")
+    match = re.search(r"const openTools = \[(.*?)\];", source, re.S)
+    assert match, "workers/register-proxy-sw.js no longer declares openTools — update this gate"
+    names = set(re.findall(r'"(misakanet_[a-z_]+)"', match.group(1)))
+    assert names, "workers/register-proxy-sw.js openTools parsed to an empty list"
+    return names
 
 
 def robots_groups(text: str) -> list[tuple[str, list[str]]]:
@@ -104,16 +125,64 @@ def test_the_static_js_rule_notices_a_group_without_the_disallow():
 
 
 def test_the_agent_card_lists_every_anonymously_readable_tool():
-    """The card is what a client reads to decide whether it needs a token."""
+    """The card is what a client reads to decide whether it needs a token.
+
+    `publicTools` is the set of hosted *tools* the worker's `openTools` gate admits without a
+    Bearer token. Protocol methods (`initialize`, `tools/list`) are not tools and must not be
+    listed here; `misakanet_preflight` is read-only and open (docs/mcp.md, worker openTools), and
+    `misakanet_me_inbox` is an anonymous read path just like `misakanet_me_events`.
+    """
     card = json.loads(CARD.read_text(encoding="utf-8"))
     public = set(card.get("authentication", {}).get("publicTools") or [])
-    # The three read paths AGENTS.md §3.3 documents as anonymous, plus the protocol handshake.
-    for name in ("misakanet_search", "misakanet_get_lesson", "misakanet_me_events",
-                 "initialize", "tools/list"):
+    open_tools = worker_open_tools()
+    hosted = set(registered_hosted_tools())
+    assert open_tools <= hosted, (
+        f"worker openTools names tools that are not in the hosted MCP registry: "
+        f"{sorted(open_tools - hosted)}"
+    )
+    assert public == open_tools, {
+        "missing_from_agent_json": sorted(open_tools - public),
+        "extra_in_agent_json": sorted(public - open_tools),
+    }
+    # Protocol methods are not tools; listing them makes a reader think it can call them as tools.
+    for method in ("initialize", "tools/list"):
+        assert method not in public, f"{method} is an MCP method, not a tool: {sorted(public)}"
+    # …and the card must not promise a write tool for free: it still needs a Bearer token.
+    assert "misakanet_write_lesson" not in public, (
+        "misakanet_write_lesson needs a token and must not be advertised as public"
+    )
+    for name in ("misakanet_me_events", "misakanet_me_inbox", "misakanet_preflight"):
         assert name in public, f"{name} answers anonymously but the agent card omits it: {sorted(public)}"
-    # …and the card must not promise a write tool for free: those still need a Bearer token.
-    for name in ("misakanet_write_lesson", "misakanet_preflight"):
-        assert name not in public, f"{name} needs a token and must not be advertised as public"
+
+
+def test_the_agent_card_skills_match_the_hosted_mcp_registry():
+    """The machine-readable card must advertise every hosted tool under its real name.
+
+    The hosted registry is `workers/register-proxy-sw.js`'s `MCP_TOOLS` (measured), and its
+    documented expectation is `docs/mcp.md`'s hosted derivation. Both must agree with the card's
+    `skills` list: a card missing `misakanet_me_events` / `misakanet_me_inbox` hides two real
+    tools, and a card advertising a removed/renamed tool teaches a call that cannot route.
+    """
+    card = json.loads(AGENT_CARD.read_text(encoding="utf-8"))
+    skills = card.get("skills") or []
+    names = [entry.get("name") for entry in skills]
+    assert all(isinstance(name, str) and name for name in names), card
+    assert len(names) == len(set(names)), f"duplicate skill names in agent-card.json: {names}"
+    assert all(str(entry.get("description", "")).strip() for entry in skills), (
+        f"every skill needs a description: {skills}"
+    )
+    documented = set(documented_hosted_tools())
+    registered = set(registered_hosted_tools())
+    assert set(names) == registered, {
+        "missing_from_agent_card": sorted(registered - set(names)),
+        "not_hosted": sorted(set(names) - registered),
+    }
+    assert set(names) == documented, {
+        "missing_from_agent_card": sorted(documented - set(names)),
+        "not_in_docs_mcp": sorted(set(names) - documented),
+    }
+    for method in ("initialize", "tools/list"):
+        assert method not in names, f"{method} is an MCP method, not a hosted tool"
 
 
 def test_api_md_names_the_arguments_the_tool_actually_has():
