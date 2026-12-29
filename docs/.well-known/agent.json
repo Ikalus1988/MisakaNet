@@ -22,13 +22,13 @@
   "authentication": {
     "type": "bearer-token",
     "publicTools": [
-      "misakanet_register",
-      "misakanet_submit_intake",
-      "initialize",
-      "tools/list",
-      "misakanet_search",
       "misakanet_get_lesson",
-      "misakanet_me_events"
+      "misakanet_me_events",
+      "misakanet_me_inbox",
+      "misakanet_preflight",
+      "misakanet_register",
+      "misakanet_search",
+      "misakanet_submit_intake"
     ]
   }
 }
