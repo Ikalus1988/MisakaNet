@@ -173,7 +173,7 @@ def ci_decision(root: Path, path: Path, text: str, *, existing: bool = False) ->
     }
 
 
-def server_eval(root: Path, path: Path, text: str, *, existing: bool = False) -> dict:
+def server_verdict(root: Path, path: Path, text: str, *, existing: bool = False) -> dict:
     return lesson_gate_server.evaluate_candidate(
         str(path), text, context=context_for(root, existing=existing)
     )
@@ -182,7 +182,7 @@ def server_eval(root: Path, path: Path, text: str, *, existing: bool = False) ->
 def assert_parity(root: Path, text: str, *, existing: bool = False) -> tuple[dict, dict]:
     path = candidate_path(root)
     ci = ci_decision(root, path, text, existing=existing)
-    result = server_eval(root, path, text, existing=existing)
+    result = server_verdict(root, path, text, existing=existing)
     gates = result["gates"]
     any_ci_blocking = bool(
         ci["structure_blocking"] or ci["injection_blocking"]
@@ -213,7 +213,7 @@ def assert_parity(root: Path, text: str, *, existing: bool = False) -> tuple[dic
         assert gates["provenance_offline"]["status"] == "warn"
 
     # deterministic: the same input evaluated twice is byte-for-byte the same result
-    assert server_eval(root, path, text, existing=existing) == result
+    assert server_verdict(root, path, text, existing=existing) == result
     assert set(gates) == set(lesson_gate_server.GATE_NAMES)
     return ci, result
 
@@ -409,7 +409,7 @@ def test_missing_vocabulary_fails_closed(tmp_path):
     (root / "data" / "public-vocabulary.json").unlink()
     path = candidate_path(root)
     path.write_text(valid_text(), encoding="utf-8")
-    result = server_eval(root, path, valid_text())
+    result = server_verdict(root, path, valid_text())
     assert result["verdict"] == "fail"
     assert result["gates"]["structure"]["blocking"] is True
     assert any("public-vocabulary.json" in reason for reason in result["gates"]["structure"]["reasons"])
@@ -420,7 +420,7 @@ def test_missing_domains_fails_closed(tmp_path):
     (root / "data" / "domains.json").unlink()
     path = candidate_path(root)
     path.write_text(valid_text(), encoding="utf-8")
-    result = server_eval(root, path, valid_text())
+    result = server_verdict(root, path, valid_text())
     assert result["verdict"] == "fail"
     assert result["gates"]["structure"]["blocking"] is True
     assert any("domains.json" in reason for reason in result["gates"]["structure"]["reasons"])
@@ -431,7 +431,7 @@ def test_missing_provenance_baseline_fails_closed(tmp_path):
     (root / "data" / "provenance-baseline.json").unlink()
     path = candidate_path(root)
     path.write_text(valid_text(), encoding="utf-8")
-    result = server_eval(root, path, valid_text())
+    result = server_verdict(root, path, valid_text())
     assert result["verdict"] == "fail"
     assert result["gates"]["provenance_offline"]["blocking"] is True
     assert any("provenance-baseline.json" in reason for reason in result["gates"]["provenance_offline"]["reasons"])
@@ -460,7 +460,7 @@ def test_zero_network_and_review_job_isolation(fixture_repo, monkeypatch):
     monkeypatch.setattr(lesson_gate, "load_public_vocabulary", _forbidden)
     monkeypatch.setattr(lesson_gate, "exists_on_base_branch", _forbidden)
 
-    result = server_eval(fixture_repo, path, text)
+    result = server_verdict(fixture_repo, path, text)
     assert result["verdict"] == "pass"
     network_gate = result["gates"]["provenance_network"]
     assert network_gate == {

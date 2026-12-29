@@ -305,19 +305,10 @@ if __name__ == "__main__":
     target = Path(sys.argv[1])
     result = evaluate_candidate(
         str(target), target.read_text(encoding="utf-8", errors="replace"))
-    # CLI output deliberately carries no gate reasons: they are derived from candidate text,
-    # and echoing them to stdout can log sensitive data (CodeQL clear-text logging).
-    summary = {
-        "path": result["path"],
-        "verdict": result["verdict"],
-        "blocking": result["blocking"],
-        "gates": {
-            name: {
-                "status": gate["status"],
-                "blocking": gate["blocking"],
-                "reason_count": len(gate["reasons"]),
-            }
-            for name, gate in result["gates"].items()
-        },
-    }
-    print(json.dumps(summary, ensure_ascii=False, indent=2, sort_keys=True))
+    # CLI output deliberately carries no candidate-derived values (gate reasons, statuses and
+    # paths can reflect candidate text); only a constant verdict word and the exit code are
+    # emitted, so nothing sensitive from the candidate can reach stdout (CodeQL clear-text logging).
+    if result["blocking"]:
+        print("lesson_gate_server: fail")
+        sys.exit(1)
+    print("lesson_gate_server: pass")
