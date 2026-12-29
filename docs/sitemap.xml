@@ -370,6 +370,7 @@
   <url><loc>https://misakanet.org/lessons/用-croncreate-建了每-15-分钟一轮的跟踪任务后会话闲置十几小时恢复时一次性收到-48-条相同的排队触发消息每条都会再执行一遍任/</loc><lastmod>2026-11-21</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/cron-job-not-running/</loc><lastmod>2026-07-06</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/cross-sheet-name-merge-data-chaos/</loc><lastmod>2026-06-25</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/cs9-调试中下载工程后跑应用滚动报-err-125-no-answer-from-input-output-robot-systemdefine-fra/</loc><lastmod>2026-12-29</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/css-z-index-stacking-context-modal/</loc><lastmod>2026-07-21</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/cua-打字输入动作超时但文本已生效按失败重试会重复输入/</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/cubic-ai-vs-pr-genius/</loc><lastmod>2026-08-04</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -502,6 +503,7 @@
   <url><loc>https://misakanet.org/lessons/每次操作都在重建设备会话状态化-ui-遍历不了该换长连接通道而不是继续调-ui/</loc><lastmod>2026-11-21</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/症状审核文件内容时把-exec-输出末尾出现的-thinking-language-标签当成文件内容出具了错误的删除该行审核发现用户独立-r/</loc><lastmod>2026-11-21</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/端到端验收脚本里预期报错断言绿了但拿到的错误不是被测后端的报错是页面连接已关闭整条失败路径其实一次都没验真假绿混进-1212-全过里-r/</loc><lastmod>2026-11-21</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/ext-下-plc-跑-cellsrc-到位后切-t1-手动沿-z-点动再回-ext-选中-cellsrc-发-external-start机器人高速冲/</loc><lastmod>2026-12-29</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/扩展名声明表与收集白名单各写各的同类事故第三次复发下游必须同源派生双向契约测试/</loc><lastmod>2026-11-22</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/an-external-issues-diagnosis-is-a-hypothesis-reproduce-the-failure-before-applyi/</loc><lastmod>2026-10-25</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/fabric-loom-卡在下载-minecraft-客户端-jar手工放进-loom-缓存含-sha1-校验/</loc><lastmod>2026-11-20</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -1075,6 +1077,7 @@
   <url><loc>https://misakanet.org/lessons/qt-enable-highdpi-scaling0-forces-devicepixelratiof10-for-deterministic-qt-tests/</loc><lastmod>2026-10-30</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-quality-gate-is-green-on-zero-files-0302-coverage-behind-exit-0/</loc><lastmod>2026-10-25</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/qwidgetrenderqimage-maps-one-logical-widget-pixel-to-one-target-pixel-regardless/</loc><lastmod>2026-10-30</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/r17pr303-与-pr23r17-r18-报-intp-204pr301x正常任何非-1-的分量含-z都失败/</loc><lastmod>2026-12-29</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/rag-alarm-code-mandatory-recall/</loc><lastmod>2026-05-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/rag-brand-contamination-detection-and-fix/</loc><lastmod>2026-07-06</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/rag-brand-filter-three-pitfalls/</loc><lastmod>2026-07-06</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -1146,6 +1149,7 @@
   <url><loc>https://misakanet.org/lessons/buildrs-that-only-watches-itself-keeps-serving-a-stale-git-hash-after-every-comm/</loc><lastmod>2026-10-25</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/rust-fsread-to-string-rejects-non-utf-8-bytes-while-node-fsreadfilesync-utf8-rep/</loc><lastmod>2026-10-25</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/rustup-toolchain-install-repeatedly-fails-on-windows-11-with-component-download/</loc><lastmod>2026-11-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/s7-1500-经-profinet-板连-r-30ib-plusgsdml-gsdml-v242-s536dual-与-tia-设备类型不匹配/</loc><lastmod>2026-12-29</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/sag-lite-data-quality-cleaning/</loc><lastmod>2026-07-02</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/一周里同一套自检断言连续误报①-正则少了-g-标志5-个元素只匹配到-1-个②-样式断言写-displayblock实际渲染是-display-bl/</loc><lastmod>2026-11-21</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/a-sample-counter-incremented-before-the-lookup-check-certified-61-tests-that-nev/</loc><lastmod>2026-10-24</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -1261,6 +1265,7 @@
   <url><loc>https://misakanet.org/lessons/自研工具对接-tia-portal-opennessv19第二轮实证powershell-宿主崩溃根因-归档工程两类-api-正确用法-检索-p/</loc><lastmod>2026-11-16</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/用-tia-portal-mcp-110-连本机-tia-portal-v16装在-path-v16不在-c-盘时依次卡三处-1-connec/</loc><lastmod>2026-11-09</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/tia-portal-v16-openness-连接报-no-matching-tia-portal-version-与-getplcs-报-not-suppo/</loc><lastmod>2026-10-30</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/tig-焊接-auto-下想暂停去维护位清钨极续焊但同-group-mask-不能同时跑两个程序报-already-locked-by-anothe/</loc><lastmod>2026-12-29</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/time-based-staleness-gates-fail-on-a-schedule-add-an-acknowledged-debt-marker-ne/</loc><lastmod>2026-10-25</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/tmux-session-management/</loc><lastmod>2026-07-06</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/工具面塌陷后的穷尽式空转重试到会话被截断无止损点的自锁循环/</loc><lastmod>2026-10-30</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -1412,6 +1417,7 @@
   <url><loc>https://misakanet.org/lessons/一条既有经验硬杀-roboguide-虚拟控制器后引导楔死恢复把-workcell-的-robotinit-目录改名挂起被套用到同症状现场后反而加重把/</loc><lastmod>2026-12-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/一键搭建流程1g-小机自建-frp不肯复用用户已经开通的-ecs脚本只认自己导入的-alpineopenrc-镜像alpine-用户-doas/</loc><lastmod>2026-12-26</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/为用户构建个人文档总目录绩效素材清单时按标题主题线索把两份同主题文档主题名与用户实际工作高度相似owner-元数据也不是路人账号判定为用户名下作品收/</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/二手-tx60-能开控制器不能上使能error-7j109-18-量到-12v-疑惑示教器持续-execution-error-val3-input/</loc><lastmod>2026-12-29</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/产物发布后脚本验收资产可下载一直通过但用户实际点开链接下不到文件具体现象检查发布平台-release-页的资产链接是否可下载时curl-返回-ht/</loc><lastmod>2026-12-24</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/会话-jsonl-日志按子串统计事件类型误把聊天正文算成事件/</loc><lastmod>2026-12-29</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/会话内-mcp-检索工具加载失败toolsearch-连续空返回时改用命令行直连-mcp-端点的-json-rpc-toolscall/</loc><lastmod>2026-12-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -1434,9 +1440,11 @@
   <url><loc>https://misakanet.org/lessons/对-fanuc-roboguide-虚拟控制器frvrc-v940做多系统并发压力测试时发现单个控制器上的并发-ftp-会话不安全多系统每个/</loc><lastmod>2026-12-15</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/对-jsonl-语料做-jsonloads-按行解析报-jsondecodeerror-unterminated-string-starting-at/</loc><lastmod>2026-12-05</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/对照测试里oracle第三方反编译器渲染器会丢掉自己不认识的尾部数据于是原始侧有oracle-侧没有的行被判成-mismatch门禁数/</loc><lastmod>2026-12-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/工具快换后相机-profinet-耦合偶发失败ioctlpnio-ctrl1050212-超时repeat-重试无效像掉电需断电重上电才恢复/</loc><lastmod>2026-12-29</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/手写-avi-封装器把-pillow-编码的-jpeg-帧逐块写入-00dc播放器却显示灰底横向条纹雪花屏无任何画面内容-root-cause-strh/</loc><lastmod>2026-12-10</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/打包式安装器把一个冻结的成品补丁归档apppatchedasar随脚本目录一起发布当作默认源整份覆盖目标应用的-resourcesappas/</loc><lastmod>2026-12-12</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/把-deep-research-草稿写入技术方案文档时把行业经验值和厂商宣传数字直接写成项目硬性要求重叠率不超过20-30安全距离20-50mm/</loc><lastmod>2026-12-05</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/把一个安装包的目录目录名含中文拷到-fanuc-机器人的-mcusbud1在示教器文件菜单里浏览并执行安装脚本屏幕显示文件名全是/</loc><lastmod>2026-12-29</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/把中文内联进-pwsh-command整段按-gbk-解码炸成-parsererror/</loc><lastmod>2026-12-12</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/报告里写程序在上电初期设置-30-s-预热屏蔽期期间忽略所有有人信号避免预热阶段输出不稳定造成误触发-实际代码是提前返回只跳过告警部分-if/</loc><lastmod>2026-12-15</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/报表需按老师公式新增指标总工作时间-故障时间-维修急停-生产急停-其他停机-总工作时间手头只有总停机时间fdt/</loc><lastmod>2026-12-10</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
@@ -1470,6 +1478,7 @@
   <url><loc>https://misakanet.org/lessons/调试工具可用性时用-write-工具往当日-memory-日志文件写占位探测文本一次调用把当天积累的长日志数百行整个清空同一轮内没察觉语义又犯了一次/</loc><lastmod>2026-12-12</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/远程无远程桌面仅靠用户发截图指导零基础用户操作桌面-cad办公软件时按自己上一张截图里的界面状态给出点击指令如点左边树上的-xy/</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/通道层的离线测试用-faketransport假-transport-注入只证字段映射正确-不证-server-真的提供该工具实测mc/</loc><lastmod>2026-12-03</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://misakanet.org/lessons/配置-safecell-禁入区已建两个参考位referencing-传感器plc-输入体积未写-val3-代码下发后-sp2-报-safe-r/</loc><lastmod>2026-12-29</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/防回归守卫guard-test只覆盖了真-bug-集合的一个真子集导致它本要防的那类回归被静默放行守卫自己成了链路绿内容绿-症状一个仓为防/</loc><lastmod>2026-12-24</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/需要向某-windows-应用内嵌-ie-控件internet-explorer-server的某个-frameset-子帧写入自定义界面/</loc><lastmod>2026-12-25</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://misakanet.org/lessons/面试稿和报告里写死了大量行号与数量词key-scankeyc269emqx-reportcompact-wifi-boardcc1733d/</loc><lastmod>2026-12-15</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
