@@ -92,6 +92,16 @@ def test_an_unknown_domain_is_skipped_with_the_name_in_the_reason():
     assert "quantum-computing" in notes[0]
 
 
+def test_observed_submission_domain_aliases_map_to_canonical_domains():
+    """The 2026-12-29 queue used two topic names the corpus already covers canonically."""
+    for alias, expected in {"data-integrity": "data", "agent-operations": "agent"}.items():
+        lesson, notes = conv.convert(sample(domain=alias), CANONICAL)
+        assert lesson is not None, f"{alias} should map to {expected}"
+        assert expected in CANONICAL
+        assert lesson["domain"] == expected
+        assert any(f"{alias} → {expected}" in note for note in notes), notes
+
+
 def test_a_missing_verification_is_recorded_as_missing_not_invented():
     full = sample()
     body = full["body"].replace("## Verification\nMetadata fetch returns HTTP 200 and the install completes.\n", "")

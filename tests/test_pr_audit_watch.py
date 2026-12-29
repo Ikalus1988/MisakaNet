@@ -46,9 +46,11 @@ def test_the_watcher_repairs_a_missing_audit():
 def test_the_repair_targets_the_branch_being_audited():
     """Dispatching at `main` would audit main and report a green verdict about the wrong code."""
     script = _script()
-    assert '--ref "$branch"' in script, (
+    assert '--ref "$ref"' in script, (
         "the auditor is dispatched without the PR's own ref, so it would audit whatever the default ref "
         "points at instead of the pull request")
+    assert 'ref="$branch"' in script, (
+        "same-repo PRs should still dispatch directly against their branch")
 
 
 def test_the_watcher_waits_and_caps_itself():
@@ -62,12 +64,18 @@ def test_the_watcher_waits_and_caps_itself():
     assert "-lt \"$MAX_DISPATCH\"" in script, "the dispatch cap is defined but never checked"
 
 
-def test_a_fork_pr_gets_a_human_instead_of_a_silent_skip():
-    """`workflow_dispatch` cannot target a fork ref, so the watcher must say so out loud."""
+def test_a_fork_pr_is_audited_through_a_temporary_mirror_ref():
+    """`workflow_dispatch` cannot target a fork ref, so the watcher must create a mirror ref itself."""
     script = _script()
-    assert "gh pr comment" in script and "fork" in script, (
-        "a fork PR whose audit never ran would be skipped silently - the exact failure this watcher exists "
-        "to end")
+    assert "gh api -X POST \"repos/$GITHUB_REPOSITORY/git/refs\"" in script, (
+        "a fork PR cannot be dispatched against its own branch; the watcher must create a base-repo "
+        "mirror ref at the PR head commit")
+    assert 'ref="pr-audit-watch/pr-${num}-${sha:0:7}"' in script, (
+        "fork mirror refs need a deterministic, cleanup-friendly name")
+    assert "gh pr comment" not in script, (
+        "fork PRs should be audited automatically, not handed back to a maintainer as a reminder")
+    assert "matching-refs/heads/pr-audit-watch/" in script and "-X DELETE" in script, (
+        "temporary mirror refs must be cleaned up once their audit completes or the PR closes")
 
 
 def test_the_watcher_does_not_run_on_every_push():

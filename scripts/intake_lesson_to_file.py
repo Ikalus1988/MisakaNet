@@ -69,6 +69,10 @@ DOMAIN_MAP = {
     "qt": "frontend",
     "agent-tooling": "agent",
     "ai-agent": "agent",
+    # Observed in the 2026-12-29 lesson-submission queue: both name a topic the corpus already has
+    # under a canonical domain (`data`, `agent`), so do not make a maintainer add overrides for them.
+    "agent-operations": "agent",
+    "data-integrity": "data",
     "ai": "llm",
     "edge-ai": "llm",
     "design": "ux",

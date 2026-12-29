@@ -115,6 +115,25 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # The `lesson-submission` queue is already written as Problem/Root Cause/Fix; waiting for a
+      # maintainer to convert it is the other half of the same backlog. The converter skips unknown
+      # domains and duplicates and never invents missing sections; `lesson-gate` still judges the
+      # result and the receipt sweep closes the source issues after merge.
+      - name: Convert the lesson-submission queue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 scripts/intake_lesson_to_file.py --fetch --limit 20 --write \
+            --created "$(date -u +%Y-%m-%d)" 2>&1 | tee /tmp/lesson-submission-report.txt
+          {
+            echo
+            echo "### Lesson submissions"
+            echo '```'
+            tail -n 60 /tmp/lesson-submission-report.txt
+            echo '```'
+          } | tee -a /tmp/batch-report.txt >> "$GITHUB_STEP_SUMMARY"
+
       - name: Anything written?
         id: changed
         run: |
