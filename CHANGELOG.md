@@ -7,6 +7,19 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.57.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.56.0...v3.57.0) (2026-12-29)
+
+
+### Features
+
+* **lesson-gate:** server-side parity evaluator for stage-2 review (prereq [#5](https://github.com/Ikalus1988/MisakaNet/issues/5), step 1) ([#7337](https://github.com/Ikalus1988/MisakaNet/issues/7337)) ([a884370](https://github.com/Ikalus1988/MisakaNet/commit/a88437038f8a59a37dfd58ef461fc0f8312e77b6))
+* **lessons:** convert seven lesson submissions (2026-12-29) ([#7336](https://github.com/Ikalus1988/MisakaNet/issues/7336)) ([7c97625](https://github.com/Ikalus1988/MisakaNet/commit/7c9762596dc69e2f3605fe341582f04e49b25e32))
+
+
+### Bug Fixes
+
+* **ci:** audit fork PRs via mirror refs and auto-convert lesson submissions ([#7348](https://github.com/Ikalus1988/MisakaNet/issues/7348)) ([f66cadc](https://github.com/Ikalus1988/MisakaNet/commit/f66cadc621c6113252fd3d2a69f083199f3e4795))
+
 ## [3.56.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.55.1...v3.56.0) (2026-12-29)
 
 
