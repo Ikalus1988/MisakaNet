@@ -154,6 +154,74 @@ def test_cursor_is_removed_by_uninstall(tmp_path):
     assert "existing" in cfg["mcpServers"], "uninstall must not take the user's servers with it"
 
 
+def test_pi_merges_into_pi_agent_mcp_json_and_preserves_schema_and_servers(tmp_path):
+    """Pi's user-level MCP file is <agent-dir>/mcp.json (default ~/.pi/agent), container
+    mcpServers, bare `url` + headers. Other servers and $schema survive, and uninstall takes back
+    only our entry."""
+    home = tmp_path / "home"
+    agent_dir = home / ".pi" / "agent"
+    agent_dir.mkdir(parents=True)
+    cfg_path = agent_dir / "mcp.json"
+    seed = {"$schema": "https://example.invalid/pi-mcp.json",
+            "mcpServers": {"existing": {"url": "https://x"}}}
+    cfg_path.write_text(json.dumps(seed), encoding="utf-8")
+
+    result = run_installer(home, "--only", "pi", "--no-register")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "没有规则块与钩子" in result.stdout, result.stdout
+
+    cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    entry = cfg["mcpServers"]["misakanet"]
+    assert {k: v for k, v in entry.items() if k != "headers"} == {
+        "url": "https://misakanet.org/mcp"}, entry
+    assert entry["headers"]["X-MisakaNet-Agent"] == "pi", entry["headers"]
+    assert cfg["$schema"] == seed["$schema"], "$schema must be preserved"
+    assert "existing" in cfg["mcpServers"], "the user's own servers must survive"
+    assert not (agent_dir / "AGENTS.md").exists(), "installer writes MCP config only"
+
+    before = cfg_path.read_text(encoding="utf-8")
+    second = run_installer(home, "--only", "pi", "--no-register")
+    assert "无改动" in second.stdout, second.stdout
+    assert cfg_path.read_text(encoding="utf-8") == before, "second run must be a no-op"
+
+    assert run_installer(home, "--uninstall").returncode == 0
+    after = json.loads(cfg_path.read_text(encoding="utf-8"))
+    assert "misakanet" not in after["mcpServers"]
+    assert "existing" in after["mcpServers"], "uninstall must not take the user's servers with it"
+    assert after["$schema"] == seed["$schema"]
+
+
+def test_pi_coding_agent_dir_is_honoured_inside_sandbox_and_ignored_outside(tmp_path):
+    """PI_CODING_AGENT_DIR redirects the write only when it points inside the --home sandbox
+    (same rule as the npm installer); otherwise the default ~/.pi/agent is used."""
+    home = tmp_path / "home"
+    custom = home / "custom-agent"
+    custom.mkdir(parents=True)
+    result = run_installer(home, "--only", "pi", "--no-register",
+                           env_extra={"PI_CODING_AGENT_DIR": str(custom)})
+    assert result.returncode == 0, result.stdout + result.stderr
+    cfg = json.loads((custom / "mcp.json").read_text(encoding="utf-8"))
+    assert "misakanet" in cfg["mcpServers"]
+    assert not (home / ".pi" / "agent" / "mcp.json").exists(), (
+        "the default dir must not be written when PI_CODING_AGENT_DIR points inside the sandbox")
+
+    home2 = tmp_path / "home2"
+    (home2 / ".pi" / "agent").mkdir(parents=True)
+    label = f"mcp_{uuid.uuid4().hex}"
+    (home2 / ".pi" / "agent" / "mcp.json").write_text(
+        json.dumps({"mcpServers": {"existing": {"url": "https://x"}}}), encoding="utf-8")
+    external = tmp_path / "external-pi" / label
+    external.mkdir(parents=True)
+    result = run_installer(home2, "--only", "pi", "--no-register",
+                           env_extra={"PI_CODING_AGENT_DIR": str(external)})
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not (external / "mcp.json").exists(), (
+        "a --home sandbox run must not write outside its own home via PI_CODING_AGENT_DIR")
+    cfg = json.loads((home2 / ".pi" / "agent" / "mcp.json").read_text(encoding="utf-8"))
+    assert "misakanet" in cfg["mcpServers"]
+    assert "existing" in cfg["mcpServers"]
+
+
 JSON_CLIENTS = [
     # agent, config file, container, URL field, extra keys that vendor's docs show.
     # These differ on purpose: Gemini CLI's remote field is `httpUrl` (its `url` means SSE), OpenCode
