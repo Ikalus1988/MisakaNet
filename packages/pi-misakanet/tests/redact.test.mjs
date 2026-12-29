@@ -123,3 +123,74 @@ test('redactText returns null only on failure and leaves safe error words intact
   assert.ok(safe.includes('ERESOLVE'));
   assert.ok(safe.includes('could not resolve dependency'));
 });
+
+test('quoted JSON/YAML keys are redacted and caught as residue', () => {
+  const cases = [
+    '{"password": "hunter2"}',
+    "{'token': 'tok_value_123456'}",
+    '{"client_secret": "s3cr3t value with spaces"}',
+    "'password': 'another-secret'",
+    '{"api_key": "key-material-42"}',
+  ];
+  for (const raw of cases) {
+    assert.equal(hasSensitiveResidue(raw, {}), true, `residue missed: ${raw}`);
+    const redacted = redactText(raw, {});
+    assert.equal(redacted.includes('hunter2'), false, redacted);
+    assert.equal(redacted.includes('tok_value_123456'), false, redacted);
+    assert.equal(redacted.includes('s3cr3t'), false, redacted);
+    assert.equal(redacted.includes('another-secret'), false, redacted);
+    assert.equal(redacted.includes('key-material-42'), false, redacted);
+    assert.ok(redacted.includes('[REDACTED:secret]'), redacted);
+    assert.equal(hasSensitiveResidue(redacted, {}), false, redacted);
+  }
+  const result = sanitizeQuery('Error: config {"client_secret": "s3cr3t value"} rejected', {});
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.ok(!result.query.includes('s3cr3t'));
+  assert.equal(hasSensitiveResidue(result.query, {}), false);
+});
+
+test('URL credentials with an empty username are redacted and caught as residue', () => {
+  const raw = 'Error: redis://:s3cr3t@10.0.0.1:6379 connection refused after timeout';
+  assert.equal(hasSensitiveResidue(raw, {}), true);
+  const redacted = redactText(raw, {});
+  assert.ok(!redacted.includes('s3cr3t'), redacted);
+  assert.ok(redacted.includes('[REDACTED:userinfo]@'), redacted);
+  assert.ok(redacted.includes('<REDACTED:private_ip>'), redacted);
+  assert.equal(hasSensitiveResidue(redacted, {}), false);
+
+  const publicHost = redactText('Error: https://:hiddenPass@example.com/api failed', {});
+  assert.ok(!publicHost.includes('hiddenPass'), publicHost);
+  assert.equal(hasSensitiveResidue(publicHost, {}), false, publicHost);
+});
+
+test('space/equals separated CLI credential arguments are redacted and caught as residue', () => {
+  const raw = [
+    'Error: deploy failed --password hunter2 --token abcdef123',
+    '--api-key=keyMaterial99 --secret "my secret" -p supersecret12',
+  ].join(' ');
+  assert.equal(hasSensitiveResidue(raw, {}), true);
+  const redacted = redactText(raw, {});
+  for (const forbidden of ['hunter2', 'abcdef123', 'keyMaterial99', 'my secret', 'supersecret12']) {
+    assert.ok(!redacted.includes(forbidden), `credential leaked ${forbidden}: ${redacted}`);
+  }
+  assert.ok(redacted.includes('--password [REDACTED:secret]'), redacted);
+  assert.ok(redacted.includes('--secret "[REDACTED:secret]"'), redacted);
+  assert.ok(redacted.includes('-p [REDACTED:secret]'), redacted);
+  assert.equal(hasSensitiveResidue(redacted, {}), false);
+
+  assert.equal(hasSensitiveResidue('run --password [REDACTED:secret] now', {}), false);
+  const result = sanitizeQuery('Error: credentials rejected --password hunter2 and --token abcdef123', {});
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.ok(!result.query.includes('hunter2'));
+  assert.ok(!result.query.includes('abcdef123'));
+});
+
+test('residue detector fail-closes on uncleaned credential-shaped text', () => {
+  for (const raw of [
+    '{"password": "hunter2"}',
+    'redis://:s3cr3t@10.0.0.1:6379',
+    'start --api-key hunter222 --secret abcdef12',
+  ]) {
+    assert.equal(hasSensitiveResidue(raw, {}), true, raw);
+  }
+});

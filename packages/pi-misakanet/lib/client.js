@@ -4,29 +4,82 @@
 // never rejects into the agent loop: every failure is returned as a status object that the
 // caller silently ignores.
 
+import { randomBytes } from 'node:crypto';
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { hasSensitiveResidue } from './redact.js';
 import { normalizeLesson } from './format.js';
 import { clipCodePoints } from './text.js';
+import { defaultCacheDir } from './cache.js';
 
 export const PACKAGE_VERSION = '0.1.0';
 export const DEFAULT_ENDPOINT = 'https://misakanet.org/mcp';
 export const DEFAULT_TIMEOUT_MS = 800;
 export const MCP_PROTOCOL_VERSION = '2025-06-18';
+export const CLIENT_ID_FILE = 'client-id';
+export const CLIENT_ID_RE = /^[A-Za-z0-9._:-]{8,64}$/;
 
-export function buildHeaders(version = PACKAGE_VERSION) {
-  return {
+export function generateClientId() {
+  return randomBytes(16).toString('hex');
+}
+
+export function defaultClientIdFile(env = process.env, homeDir = homedir()) {
+  return join(defaultCacheDir(env, homeDir), CLIENT_ID_FILE);
+}
+
+function writeClientIdFile(file, id) {
+  try {
+    mkdirSync(dirname(file), { recursive: true });
+    const temp = `${file}.${process.pid}.tmp`;
+    writeFileSync(temp, id, { encoding: 'utf8', mode: 0o600 });
+    try {
+      renameSync(temp, file);
+    } catch {
+      writeFileSync(file, id, { encoding: 'utf8', mode: 0o600 });
+      try { rmSync(temp, { force: true }); } catch { /* best effort */ }
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Read this installation's stable random client id, creating and persisting one on first use.
+ * It is a pseudonym for distinct-client statistics only; no fingerprint or personal data is
+ * collected, and it lives in its own 0600 state file rather than in cache.json or logs.
+ */
+export function loadOrCreateClientId(file = defaultClientIdFile()) {
+  try {
+    const stored = readFileSync(file, 'utf8').trim();
+    if (CLIENT_ID_RE.test(stored)) return stored;
+  } catch {
+    // Missing/unreadable state regenerates below.
+  }
+  const fresh = generateClientId();
+  writeClientIdFile(file, fresh);
+  return fresh;
+}
+
+export function buildHeaders(version = PACKAGE_VERSION, clientId = '') {
+  const headers = {
     'Content-Type': 'application/json',
     Accept: 'application/json',
     'MCP-Protocol-Version': MCP_PROTOCOL_VERSION,
     Origin: 'https://misakanet.org',
-    'User-Agent': `misakanet-pi-extension/${version}`,
-    // Server validates X-MisakaNet-Client as 8-64 chars of [A-Za-z0-9._:-]; 'pi' was ignored.
-    'X-MisakaNet-Client': 'misakanet-pi-ext',
-    'X-MisakaNet-Agent': 'pi',
+    // Not `misakanet-*`: heartbeat_report.py treats that UA prefix as the repository's own
+    // probes and excludes it from real-user statistics.
+    'User-Agent': `pi-misakanet-ext/${version}`,
     // No X-MisakaNet-Channel: server only accepts community|official, and a Pi extension
     // is neither of those install channels, so declaring one would be misleading.
+    'X-MisakaNet-Agent': 'pi',
     'X-MisakaNet-Version': version,
   };
+  // Server validates X-MisakaNet-Client as 8-64 chars of [A-Za-z0-9._:-]. A stable per-install
+  // random id keeps each installation distinct in search_signals.client_hint (E4 stats).
+  if (CLIENT_ID_RE.test(String(clientId || ''))) headers['X-MisakaNet-Client'] = clientId;
+  return headers;
 }
 
 export function buildSearchRequestBody(query) {
@@ -106,7 +159,12 @@ export function createSearchClient(options = {}) {
   const timeoutMs = Number.isFinite(options.timeoutMs) ? options.timeoutMs : DEFAULT_TIMEOUT_MS;
   const version = options.version || PACKAGE_VERSION;
   const maxQueryChars = Number.isFinite(options.maxQueryChars) ? options.maxQueryChars : 300;
-  const headers = buildHeaders(version);
+  const clientIdFile = options.clientIdFile
+    || (options.stateDir ? join(options.stateDir, CLIENT_ID_FILE) : defaultClientIdFile(options.env, options.homeDir));
+  const clientId = CLIENT_ID_RE.test(String(options.clientId || ''))
+    ? options.clientId
+    : loadOrCreateClientId(clientIdFile);
+  const headers = buildHeaders(version, clientId);
 
   async function search(query, searchOptions = {}) {
     if (typeof query !== 'string') return { status: 'skip', reason: 'empty' };

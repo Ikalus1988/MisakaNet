@@ -27,7 +27,7 @@
     ]
   },
   "scripts": {
-    "test": "node --test test/manifest.test.mjs test/signature.test.mjs test/redact.test.mjs test/cache.test.mjs test/client.test.mjs test/format.test.mjs test/extension.test.mjs"
+    "test": "node --test tests/manifest.test.mjs tests/signature.test.mjs tests/redact.test.mjs tests/cache.test.mjs tests/client.test.mjs tests/format.test.mjs tests/extension.test.mjs"
   },
   "dependencies": {},
   "peerDependencies": {

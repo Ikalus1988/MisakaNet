@@ -68,13 +68,14 @@ Pi 1.12.0 的 `tool_result` 事件在工具执行结束后、最终工具结果�
    - `no_match` 负缓存 TTL 10min；
    - 同签名冷却 60s（失败/超时也写冷却，避免每轮刷请求）；
    - 并发相同失败共享同一个在途请求。
-   缓存文件位于 `<PI_CODING_AGENT_DIR or ~/.pi/agent>/cache/misakanet-pi/cache.json`（可用 `MISAKANET_PI_CACHE_DIR` 覆盖）；**只存 key 哈希与规范化 lesson 字段 `{id,title,gist,path?}`，不存原始错误文本、查询、home 路径或 token**。
+   缓存文件位于 `<PI_CODING_AGENT_DIR or ~/.pi/agent>/cache/misakanet-pi/cache.json`（可用 `MISAKANET_PI_CACHE_DIR` 覆盖）；**只存 key 哈希与规范化 lesson 字段 `{id,title,gist,path?}`，不存原始错误文本、查询、home 路径或 token**。同一目录下的 `client-id` 是单独的随机客户端标识状态文件（见请求头），不写入缓存、日志或错误输出。
 4. **带超时调用 MisakaNet**：`POST https://misakanet.org/mcp`，JSON-RPC `tools/call` → `misakanet_search`（`query` 为脱敏片段，`top: 1`，`detail: "summary"`）。默认超时 **800ms**（`MISAKANET_PI_TIMEOUT_MS` 可调，限制在 100–1000ms）。请求头：
    - `Content-Type: application/json`
    - `Accept: application/json`
    - `MCP-Protocol-Version: 2025-06-18`
    - `Origin: https://misakanet.org`
-   - `X-MisakaNet-Client: misakanet-pi-ext`（服务端要求 8–64 个 `[A-Za-z0-9._:-]` 字符，供 `search_signals.client_hint` 归因）
+   - `User-Agent: pi-misakanet-ext/0.1.0`（不以 `misakanet-` 开头，避免被统计脚本当作自产探针剔除）
+   - `X-MisakaNet-Client: <本地持久随机 client id>`（首次运行生成 32 位 hex 并保存在插件目录的 `client-id` 状态文件，权限 0600；服务端要求 8–64 个 `[A-Za-z0-9._:-]` 字符，用于 `search_signals.client_hint` 统计独立客户端/E4 复用；不存指纹、不收集个人信息，不写入日志或 `cache.json`）
    - `X-MisakaNet-Agent: pi`
    - 不发送 `X-MisakaNet-Channel`（服务端仅接受 `community|official`，Pi 扩展不属于这两个安装通道，不发以免误报）
    - `X-MisakaNet-Version: 0.1.0`
@@ -125,7 +126,7 @@ expand: misakanet_get_lesson(id="<lesson-id>") for the full lesson text.
 
 ```bash
 cd packages/pi-misakanet
-node --test test/manifest.test.mjs test/signature.test.mjs test/redact.test.mjs test/cache.test.mjs test/client.test.mjs test/format.test.mjs test/extension.test.mjs
+node --test tests/manifest.test.mjs tests/signature.test.mjs tests/redact.test.mjs tests/cache.test.mjs tests/client.test.mjs tests/format.test.mjs tests/extension.test.mjs
 # 或
 npm test
 ```
@@ -136,5 +137,5 @@ npm test
 
 - 依据 Pi 1.12.0 文档（`docs/extensions.md` / `docs/packages.md`）：扩展通过 default factory 注册事件；`tool_result` 可返回 `content` / `details` / `structuredContent` / `isError` / `usage` 局部补丁；`pi.registerCommand` 注册 `/misakanet`；包用 `package.json` 的 `pi.extensions` 声明入口。
 - 未使用未文档化的事件名；`/misakanet` 通过可选的 `ctx.ui.notify` 输出（非 UI 模式下 Pi 的 notify 为 no-op，不影响命令返回）。
-- 兼容性说明：`X-MisakaNet-Client: misakanet-pi-ext` 符合服务端 8–64 字符 `[A-Za-z0-9._:-]` 校验，会被记入 `client_hint`；不发送 `X-MisakaNet-Channel`（服务端白名单仅 `community|official`）。这两个字段都只是自报上下文，不影响检索本身。
+- 兼容性说明：`X-MisakaNet-Client` 为每台安装本地持久化的随机 client id，符合服务端 8–64 字符 `[A-Za-z0-9._:-]` 校验，会被记入 `client_hint`（每个安装独立，不再坍缩为同一个常量）；不发送 `X-MisakaNet-Channel`（服务端白名单仅 `community|official`）。这些字段都只是自报上下文，不影响检索本身。
 - 发布到 npm、Pi package gallery 收录、Cindy 市场验证均**未进行**，需仓库 owner 后续处理。

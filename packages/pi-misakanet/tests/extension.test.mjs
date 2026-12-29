@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
 import misakanetPiExtension from '../index.js';
 import { failureEvent, jsonResponse, lessonPayload, makeFakePi, searchResultPayload, tempDir } from './_helpers.mjs';
@@ -25,7 +27,7 @@ function makeRuntime(t, fetchImpl, extra = {}) {
 test('tool_result hook injects exactly one redacted lesson and preserves the result shape', async (t) => {
   let captured;
   const payload = lessonPayload({ id: 'eacces-fix', title: 'Fix EACCES', fix: 'Check directory ownership' });
-  const { pi, logs } = makeRuntime(t, async (url, init) => {
+  const { pi, logs, dir } = makeRuntime(t, async (url, init) => {
     captured = { url, init };
     return jsonResponse(payload);
   });
@@ -46,8 +48,12 @@ test('tool_result hook injects exactly one redacted lesson and preserves the res
   assert.ok(patch.content[1].text.includes('misakanet_get_lesson(id="eacces-fix")'));
   assert.deepEqual(patch.structuredContent, { exit_code: 1 });
   assert.equal(captured.url, 'https://misakanet.org/mcp');
-  assert.equal(captured.init.headers['X-MisakaNet-Client'], 'misakanet-pi-ext');
+  const clientId = readFileSync(join(dir, 'client-id'), 'utf8').trim();
+  assert.match(clientId, /^[0-9a-f]{32}$/);
+  assert.equal(captured.init.headers['X-MisakaNet-Client'], clientId);
+  assert.equal(captured.init.headers['X-MisakaNet-Agent'], 'pi');
   assert.equal(captured.init.headers['X-MisakaNet-Channel'], undefined);
+  assert.equal(captured.init.headers['User-Agent'], 'pi-misakanet-ext/0.1.0');
 
   const body = JSON.parse(captured.init.body);
   const sentQuery = body.params.arguments.query;
@@ -61,6 +67,7 @@ test('tool_result hook injects exactly one redacted lesson and preserves the res
   assert.ok(logText.includes('lookup_hit'));
   assert.ok(!logText.includes('alice'));
   assert.ok(!logText.includes(fakeGithub));
+  assert.ok(!logText.includes(clientId), 'client id must not appear in logs');
 });
 
 test('same failure uses the cache and does not issue another request', async (t) => {

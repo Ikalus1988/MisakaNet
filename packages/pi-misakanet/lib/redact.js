@@ -137,12 +137,72 @@ const SECRET_RULES = [
     replacement: '[REDACTED:jwt]',
   },
   {
-    pattern: /(\b[a-z][a-z0-9+.-]*:\/\/)[^/\s:@]+:[^/\s@]+@/gi,
+    pattern: /(\b[a-z][a-z0-9+.-]*:\/\/)[^/\s:@]*:[^/\s@]+@/gi,
     replacement: '$1[REDACTED:userinfo]@',
   },
 ];
 
-const GENERIC_KEY_VALUE = /(?<![A-Za-z0-9])((?:api[_-]?key|apikey|access[_-]?token|auth[_-]?token|refresh[_-]?token|client[_-]?secret|secret|token|password|passwd|pwd|credential(?:s)?))\s*([:=])\s*["']?([^\s"'&,;]+)/gi;
+// Keys may be quoted (JSON `"password": "…"` / YAML `'token': …`), values may be quoted
+// strings that contain spaces, and separators keep their whitespace so redaction does not
+// rewrite surrounding syntax. Both `redactText` and `hasSensitiveResidue` share this pattern.
+const GENERIC_KEY_VALUE = /(?<![A-Za-z0-9])(["']?)((?:api[_-]?key|apikey|access[_-]?token|auth[_-]?token|refresh[_-]?token|client[_-]?secret|secret|token|password|passwd|pwd|credential(?:s)?))\1(\s*[:=]\s*)(?:"([^"\r\n]*)"|'([^'\r\n]*)'|([^\s"'&,;\r\n]+))/gi;
+
+// Space/`=`-separated CLI credential arguments (`--password hunter2`, `-p secret`,
+// `--api-key=…`), mirrored from the Cindy plugin's `credential_arg` rule.
+const CREDENTIAL_ARG = /(?<![A-Za-z0-9_-])(--?(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?token|auth[_-]?token|refresh[_-]?token|client[_-]?secret|access[_-]?key|private[_-]?key|credential(?:s)?)|-[pP])(\s*=\s*|\s+)(?:"([^"\r\n]*)"|'([^'\r\n]*)'|([^\s"'`\r\n]{4,}))/gi;
+
+const URL_CREDENTIAL = /(\b[a-z][a-z0-9+.-]*:\/\/)([^/\s:@]*):([^/\s@]+)@/gi;
+
+function selectedValue(quoted, single, bare) {
+  if (quoted !== undefined) return { value: quoted, quote: '"' };
+  if (single !== undefined) return { value: single, quote: "'" };
+  return { value: bare ?? '', quote: '' };
+}
+
+function replaceGenericKeyValue(text) {
+  return text.replace(GENERIC_KEY_VALUE, (match, keyQuote, key, sep, quoted, single, bare) => {
+    const { value, quote } = selectedValue(quoted, single, bare);
+    if (!value || isPlaceholderValue(value)) return match;
+    return `${keyQuote}${key}${keyQuote}${sep}${quote}[REDACTED:secret]${quote}`;
+  });
+}
+
+function replaceCredentialArgs(text) {
+  return text.replace(CREDENTIAL_ARG, (match, flag, sep, quoted, single, bare) => {
+    const { value, quote } = selectedValue(quoted, single, bare);
+    if (!value || isPlaceholderValue(value)) return match;
+    return `${flag}${sep}${quote}[REDACTED:secret]${quote}`;
+  });
+}
+
+function hasGenericKeyValueResidue(text) {
+  let hit = false;
+  text.replace(GENERIC_KEY_VALUE, (match, keyQuote, key, sep, quoted, single, bare) => {
+    const { value } = selectedValue(quoted, single, bare);
+    if (value && !isPlaceholderValue(value)) hit = true;
+    return match;
+  });
+  return hit;
+}
+
+function hasCredentialArgResidue(text) {
+  let hit = false;
+  text.replace(CREDENTIAL_ARG, (match, flag, sep, quoted, single, bare) => {
+    const { value } = selectedValue(quoted, single, bare);
+    if (value && !isPlaceholderValue(value)) hit = true;
+    return match;
+  });
+  return hit;
+}
+
+function hasUrlCredentialResidue(text) {
+  let hit = false;
+  text.replace(URL_CREDENTIAL, (match, scheme, user, password) => {
+    if (`${user}:${password}` !== '[REDACTED:userinfo]') hit = true;
+    return match;
+  });
+  return hit;
+}
 
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]*)*\.[A-Za-z]{2,}/g;
 
@@ -186,12 +246,9 @@ export function redactText(input, options = {}) {
       text = text.replace(rule.pattern, rule.replacement);
     }
 
+    text = replaceCredentialArgs(text);
     text = redactUrls(text);
-
-    text = text.replace(GENERIC_KEY_VALUE, (match, key, sep, value) => {
-      if (isPlaceholderValue(value)) return match;
-      return `${key}${sep}[REDACTED:secret]`;
-    });
+    text = replaceGenericKeyValue(text);
 
     text = replaceHomePaths(text, options);
 
@@ -234,14 +291,9 @@ export function hasSensitiveResidue(input, options = {}) {
     if (/\bAKIA[0-9A-Z]{16}\b/.test(text)) return true;
     if (/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/.test(text)) return true;
     if (/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}\b/.test(text)) return true;
-    if (/\b[a-z][a-z0-9+.-]*:\/\/[^/\s:@]+:[^/\s@]+@/i.test(text)) return true;
-
-    let genericHit = false;
-    text.replace(GENERIC_KEY_VALUE, (match, key, sep, value) => {
-      if (!isPlaceholderValue(value)) genericHit = true;
-      return match;
-    });
-    if (genericHit) return true;
+    if (hasUrlCredentialResidue(text)) return true;
+    if (hasCredentialArgResidue(text)) return true;
+    if (hasGenericKeyValueResidue(text)) return true;
 
     if (/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]*)*\.[A-Za-z]{2,}/.test(text)) return true;
     if (/(?<![0-9.])(?:10\.\d{1,3}|127\.\d{1,3}|0\.0\.0\.0|169\.254|172\.(?:1[6-9]|2\d|3[01])|192\.168|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.\d{1,3}\.\d{1,3}(?![0-9])/.test(text)) return true;

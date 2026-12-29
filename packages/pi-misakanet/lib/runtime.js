@@ -76,6 +76,10 @@ export function createRuntime(options = {}) {
     endpoint: options.endpoint,
     timeoutMs,
     version: options.version || PACKAGE_VERSION,
+    env,
+    homeDir: options.homeDir,
+    clientIdFile: options.clientIdFile,
+    stateDir: options.stateDir || cacheDir,
   });
 
   const sanitizeOptions = { env, homeDir: options.homeDir };
