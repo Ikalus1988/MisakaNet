@@ -1,22 +1,39 @@
 {
-  "generated_at": "2026-12-29T07:26:47.700666+00:00",
+  "generated_at": "2026-12-29T10:05:05.922347+00:00",
   "repo": "https://github.com/Ikalus1988/MisakaNet",
   "site": "https://misakanet.org",
   "item_count": 13,
   "items": [
     {
       "type": "merged_pr",
-      "title": "feat(d1): isolated revision + audit model for D1-authored lessons (stage 2 prereq #4)",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7312",
-      "timestamp": "2026-12-29T07:14:49Z",
+      "title": "feat(lessons): intake batch 2026-12-29",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7313",
+      "timestamp": "2026-12-29T10:04:08Z",
       "source": "github"
     },
     {
-      "type": "merged_pr",
-      "title": "feat(lessons): intake batch 2026-12-29",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7292",
-      "timestamp": "2026-12-29T03:43:13Z",
-      "source": "github"
+      "type": "lesson",
+      "title": "3 台 FANUC 机器人各连 flame treatment 控制器。断电重上电后 Robot 3 报 PRIO-350 EtherNet/IP Scanne",
+      "url": "lessons/contrib/3-台-fanuc-机器人各连-flame-treatment-控制器断电重上电后-robot-3-报-prio.md",
+      "timestamp": "2026-12-29",
+      "domain": "fanuc",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "ABB IRB1400（S4 M94A，板卡 DSQC256A/223/260）换内存电池后冷启动要 Disk 1，加载 abb_ioc.000 时报 \"Cou",
+      "url": "lessons/contrib/abb-irb1400s4-m94a板卡-dsqc256a223260换内存电池后冷启动要-disk-1加载-abb.md",
+      "timestamp": "2026-12-29",
+      "domain": "automation",
+      "source": "lessons"
+    },
+    {
+      "type": "lesson",
+      "title": "ABB IRB1600（IRC5，CIP Safety，配 AB 5069-L330ERMS2 PLC）切 Auto 报 90205 \"Auto Stop op",
+      "url": "lessons/contrib/abb-irb1600irc5cip-safety配-ab-5069-l330erms2-plc切-auto-报.md",
+      "timestamp": "2026-12-29",
+      "domain": "automation",
+      "source": "lessons"
     },
     {
       "type": "lesson",
@@ -30,30 +47,6 @@
       "type": "lesson",
       "title": "ABB IRB4400 with S4C/S4C+ controller. After a quick power blip the robot reboote",
       "url": "lessons/contrib/abb-irb4400-with-s4cs4c-controller-after-a-quick-power-blip.md",
-      "timestamp": "2026-12-29",
-      "domain": "automation",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "ABB S4C+ controller error 38600 \"incoming voltage to DC-link too low to DC link",
-      "url": "lessons/contrib/abb-s4c-controller-error-38600-incoming-voltage-to-dc-link.md",
-      "timestamp": "2026-12-29",
-      "domain": "automation",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "ABB S4c+ M2000, 64MB FLASH disk. Trying to clone a flash drive from one robot to",
-      "url": "lessons/contrib/abb-s4c-m2000-64mb-flash-disk-trying-to-clone-a-flash-drive.md",
-      "timestamp": "2026-12-29",
-      "domain": "automation",
-      "source": "lessons"
-    },
-    {
-      "type": "lesson",
-      "title": "After a hailstorm water leaked onto a YRC1000 ArcWorld robot (powered off at the",
-      "url": "lessons/contrib/after-a-hailstorm-water-leaked-onto-a-yrc1000-arcworld.md",
       "timestamp": "2026-12-29",
       "domain": "automation",
       "source": "lessons"
@@ -112,23 +105,30 @@
     },
     {
       "type": "merged_pr",
-      "title": "chore: auto-update lessons.json, public counts and generated pages",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7297",
-      "timestamp": "2026-12-29T04:24:35Z",
+      "title": "chore(main): release 3.55.1",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7329",
+      "timestamp": "2026-12-29T09:31:10Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(main): release 3.54.0",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7296",
-      "timestamp": "2026-12-29T04:12:31Z",
+      "title": "test(worker): assert per-row D1 ceiling on the sharded CJK index",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7330",
+      "timestamp": "2026-12-29T08:58:47Z",
       "source": "github"
     },
     {
       "type": "merged_pr",
-      "title": "chore(data): sync lessons.json + refresh feed",
-      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7295",
-      "timestamp": "2026-12-29T04:04:34Z",
+      "title": "test(contracts): sync agent discovery tool lists with hosted MCP registry",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7328",
+      "timestamp": "2026-12-29T08:39:58Z",
+      "source": "github"
+    },
+    {
+      "type": "merged_pr",
+      "title": "test: make FTS timing and release-floor tests deterministic",
+      "url": "https://github.com/Ikalus1988/MisakaNet/pull/7327",
+      "timestamp": "2026-12-29T08:23:06Z",
       "source": "github"
     }
   ]
