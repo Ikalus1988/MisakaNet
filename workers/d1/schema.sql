@@ -350,3 +350,82 @@ CREATE TABLE IF NOT EXISTS lesson_source (
 );
 
 CREATE INDEX IF NOT EXISTS idx_lesson_source_id ON lesson_source(id);
+
+-- ── Stage 2 prerequisite 4 (decision 2026-12-27): isolated revision + audit data model ─────────
+--
+-- See `docs/maintainer/decision-2026-12-27-d1-sole-source.md` ("阶段 2 进门前置（Planner 评估，
+-- 2026-12-29）" item 4). D1 becomes the sole authoritative corpus source, so a candidate lesson is
+-- stored as an immutable revision bound to a full-content digest, and every review decision / publish
+-- leaves an audit event: `lesson_id + revision/digest + reviewer + time + decision`.
+--
+-- **Append-only**: rows in all three tables are only ever INSERTed — there is no UPDATE or DELETE
+-- path — and **the production write/review endpoints are not enabled** (owner has not decided the
+-- review auth / review surface yet; see the "必须先问 owner" list in the decision doc).
+-- **Create-only**: `schema.sql` is replayed in full on every `sync-d1` run, so new tables arrive as
+-- `CREATE TABLE IF NOT EXISTS`; existing tables are never ALTERed.
+--
+-- The only writer is `scripts/d1_revisions.py` (an isolated model driven by a sqlite3 DB-API
+-- connection in `tests/test_d1_revisions.py`); publishing a revision upserts the same `lessons`
+-- projection and `lesson_source` row the sync script produces, in the same transaction.
+
+-- Immutable candidate snapshot. `revision_id` is a deterministic content-addressed id derived from
+-- `lesson_id + digest`, so re-submitting the same candidate hits the primary key instead of adding a
+-- second row. `digest` is sha256 over canonical JSON of every source field (the six `lesson_source`
+-- fields below) plus every projection field (the `lessons` row parse_lesson derives).
+CREATE TABLE IF NOT EXISTS lesson_revisions (
+  revision_id     TEXT PRIMARY KEY,          -- deterministic content-addressed id (sha256)
+  lesson_path     TEXT NOT NULL,             -- repo-relative path, e.g. lessons/core/foo.md
+  lesson_id       TEXT NOT NULL,             -- file stem
+  content_full    TEXT NOT NULL,             -- body after frontmatter (lossless, same split as lesson_source)
+  frontmatter_raw TEXT NOT NULL DEFAULT '',  -- raw frontmatter block, byte-exact
+  has_frontmatter INTEGER NOT NULL DEFAULT 0,
+  source_sha256   TEXT NOT NULL,             -- sha256 of the whole candidate text
+  digest          TEXT NOT NULL,             -- sha256 over every source + projection field
+  projection_json TEXT NOT NULL,             -- JSON: the `lessons` row fields parse_lesson derives
+  submitted_by    TEXT NOT NULL,
+  submitted_at    TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_lesson_revisions_lesson_submitted
+  ON lesson_revisions(lesson_id, submitted_at);
+-- The staleness guard looks for a newer candidate at the same lesson_path.
+CREATE INDEX IF NOT EXISTS idx_lesson_revisions_path_submitted
+  ON lesson_revisions(lesson_path, submitted_at);
+
+-- Append-only review decision. `digest` is the revision digest the decision is bound to: an approval
+-- names the exact content it approved, so a later re-submission cannot inherit it.
+-- `idempotency_key` is UNIQUE so a retried review request resolves to the recorded decision instead of
+-- adding a second row. `decision` is closed to approve/reject.
+CREATE TABLE IF NOT EXISTS lesson_revision_decisions (
+  decision_id     INTEGER PRIMARY KEY AUTOINCREMENT,
+  revision_id     TEXT NOT NULL,
+  lesson_id       TEXT NOT NULL,
+  digest          TEXT NOT NULL,
+  decision        TEXT NOT NULL CHECK (decision IN ('approve','reject')),
+  reviewer        TEXT NOT NULL,
+  reason          TEXT,
+  decided_at      TEXT NOT NULL,
+  idempotency_key TEXT NOT NULL UNIQUE
+);
+
+CREATE INDEX IF NOT EXISTS idx_lesson_revision_decisions_revision
+  ON lesson_revision_decisions(revision_id);
+
+-- Append-only audit event: who did what, to which lesson/revision/digest, and when.
+-- `action` names the event family: revision_submitted | revision_approved | revision_rejected |
+-- lesson_published. `detail` is a JSON object with the extra evidence (reason, decision_id, path).
+-- `idempotency_key` is UNIQUE (nullable) so a retried publish cannot log the same event twice.
+CREATE TABLE IF NOT EXISTS lesson_audit_log (
+  event_id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  at              TEXT NOT NULL,
+  action          TEXT NOT NULL,
+  lesson_id       TEXT,
+  revision_id     TEXT,
+  digest          TEXT,
+  actor           TEXT NOT NULL,
+  detail          TEXT,
+  idempotency_key TEXT UNIQUE
+);
+
+CREATE INDEX IF NOT EXISTS idx_lesson_audit_log_lesson ON lesson_audit_log(lesson_id, at);
+CREATE INDEX IF NOT EXISTS idx_lesson_audit_log_revision ON lesson_audit_log(revision_id);

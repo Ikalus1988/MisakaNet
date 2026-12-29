@@ -220,10 +220,14 @@ def split_source(text: str) -> tuple[str, str, bool]:
     return "", text, False
 
 
-def parse_lesson(path: Path) -> dict | None:
-    text = path.read_text(encoding="utf-8", errors="replace")
-    if not text.strip():
-        return None
+def project_lesson(rel_path: str, text: str) -> dict:
+    """Derive the `lessons` row projection from a repo-relative path and the file text.
+
+    Split out of ``parse_lesson`` so the stage 2 revision model (``scripts/d1_revisions.py``) can
+    project a candidate that is not a file on disk yet without a second copy of the derivation:
+    there must not be two answers to "what does this lesson become when published".
+    """
+    path = Path(rel_path)
     fm = parse_frontmatter(text)
     # YAML frontmatter may yield non-JSON types (date, etc.) — normalize
     fm = {k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in fm.items()}
@@ -261,7 +265,7 @@ def parse_lesson(path: Path) -> dict | None:
         "status": fm.get("status", "published"),
         "language": fm.get("language", "en"),
         "tags": json.dumps(tags, ensure_ascii=False),
-        "path": path.relative_to(REPO).as_posix(),
+        "path": path.as_posix(),
         "problem": sections["problem"],
         "root_cause": sections["root_cause"],
         "solution": sections["solution"],
@@ -273,6 +277,13 @@ def parse_lesson(path: Path) -> dict | None:
         "updated": fm.get("updated", ""),
         "checksum": lesson_checksum(text),
     }
+
+
+def parse_lesson(path: Path) -> dict | None:
+    text = path.read_text(encoding="utf-8", errors="replace")
+    if not text.strip():
+        return None
+    return project_lesson(path.relative_to(REPO).as_posix(), text)
 
 
 def collect_lessons() -> list[dict]:
