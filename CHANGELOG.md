@@ -7,6 +7,25 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.58.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.57.0...v3.58.0) (2026-12-29)
+
+
+### Features
+
+* **lessons:** intake batch 2026-12-29 ([#7352](https://github.com/Ikalus1988/MisakaNet/issues/7352)) ([22ba3dc](https://github.com/Ikalus1988/MisakaNet/commit/22ba3dcb3dad62679e2ab00fbf97a01f22e20972))
+* **stage2:** gate categories, backup retention, review workflow + production D1 endpoints ([#7365](https://github.com/Ikalus1988/MisakaNet/issues/7365)) ([c5bfd69](https://github.com/Ikalus1988/MisakaNet/commit/c5bfd69536a653a510c50e5c6b0b97a2b6124a33))
+
+
+### Bug Fixes
+
+* **ci:** dispatch update-lessons and sync-d1 after bot lesson merges ([#7356](https://github.com/Ikalus1988/MisakaNet/issues/7356)) ([e249f95](https://github.com/Ikalus1988/MisakaNet/commit/e249f95aa035fc318b907cc74a85337186791b71))
+* **cindy-plugin:** harden submit_intake failures and market keywords ([#7359](https://github.com/Ikalus1988/MisakaNet/issues/7359)) ([24773ff](https://github.com/Ikalus1988/MisakaNet/commit/24773ff5667447776efab584fed6ff8d1c134068))
+
+
+### Tests
+
+* **intake:** sweep every caller-controlled field through redactIntake (GHSA-72x8-jmpv-9ww2) ([#7362](https://github.com/Ikalus1988/MisakaNet/issues/7362)) ([3193449](https://github.com/Ikalus1988/MisakaNet/commit/319344906c67ec038993666af2f85f75d177f5f3))
+
 ## [3.57.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.56.0...v3.57.0) (2026-12-29)
 
 
