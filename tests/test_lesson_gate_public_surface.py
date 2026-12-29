@@ -169,6 +169,37 @@ def test_narrowing_for_those_two_shapes_did_not_stop_checking_real_names():
         assert lesson_gate._is_command_span(span) is True, span
 
 
+def test_capitalised_robot_terms_in_prose_are_not_commands():
+    """The 2026-12-28 robot-forum burst: vendors and signal names are capitalised, not CLIs.
+
+    `yaskawa` / `pvar` used to be flagged from three sentences of plain prose, refusing 45 complete
+    intakes at the batch precheck; these are names, not command invocations.
+    """
+    text = ("Yaskawa YRC1000 needs the shift-to motion.\n"
+            "The Yaskawa controller stores a PVAR value.\n"
+            "A Yaskawa user asked about PVAR offsets.\n")
+    assert lesson_gate.unknown_surface_names(text, VOCAB) == []
+
+
+def test_a_lowercase_word_repeated_mid_sentence_is_not_a_bare_command():
+    """A lowercase adjective repeated mid-sentence is not command-position evidence either.
+
+    Command prose starts a sentence (`mico login …`); `synchronised motion` inside three sentences
+    is ordinary English and must stay quiet (the bare-mention path also requires lowercase).
+    """
+    text = ("The synchronised motion runs in one pass.\n"
+            "The synchronised mode differs from relative.\n"
+            "Use synchronised interpolation for arcs.\n")
+    assert lesson_gate.unknown_surface_names(text, VOCAB) == []
+
+
+def test_a_lowercase_command_repeated_at_sentence_start_is_still_caught():
+    text = ("probequeue login 无效。\n"
+            "probequeue issue rerun 打印原文。\n"
+            "probequeue wiki search 是空的。\n")
+    assert "probequeue" in lesson_gate.unknown_surface_names(text, VOCAB)
+
+
 def test_real_repetition_in_the_prose_still_counts():
     """The other direction: the rule this replaced was not decoration.
 

@@ -184,6 +184,41 @@ def test_a_short_page_is_filtered_to_the_convertible_shape(monkeypatch):
     assert [row["number"] for row in batch.open_intakes(limit=1000)] == [1]
 
 
+# ── domain inference reads content, not the MCP footer (2026-12-28 stress test) ──────────────
+
+def test_domain_inference_ignores_the_mcp_footer_and_source_metadata():
+    """Every robot-forum intake ends in `_Submitted via remote MCP (mimo)_`.
+
+    `infer_domain` used to lowercase the raw body, so after no brand matched, the footer's "MCP"
+    hit the `mcp` rule; KUKA/ABB/Yaskawa lessons were published as `domain: "mcp"` (#7103, #7207).
+    """
+    kuka = (
+        "**Kind:** missing_lesson\n**Source:** mcp\n**Dedup:** abc\n\n"
+        "## Problem\nKUKA KR 20 R1810-2 on KRC4 with KSS01211 software limit A4.\n\n"
+        "## Root Cause\nTool orientation wound A4 past its soft limit.\n\n"
+        "## Fix\nChange TOOL_DATA[2].A and BASE_DATA[1].B.\n\n"
+        "## Verification\nRun the full multi-circle program in iiQWorks.Sim.\n\n"
+        "---\n_Submitted via remote MCP (mimo). No account required._\n"
+    )
+    assert batch.infer_domain(kuka) == "automation"
+
+    abb = (
+        "**Kind:** missing_lesson\n**Source:** mimo\n\n## Problem\n"
+        "ABB IRC5 reports error 34406; source: https://www.robot-forum.com/robotforum/thread/1\n\n"
+        "---\n_Submitted via remote MCP (mimo). No account required._\n"
+    )
+    assert batch.infer_domain(abb) == "automation"
+
+    # FANUC keeps its dedicated domain, checked before the generic industrial brand rule.
+    fanuc = "## Problem\nFANUC R-30iB reports SRVO-007 with KAREL code.\n"
+    assert batch.infer_domain(fanuc) == "fanuc"
+
+    # A real MCP lesson still maps to `mcp`, and source metadata alone does not.
+    real_mcp = "## Problem\nAn MCP server returns a streamable JSON-RPC tool call error.\n"
+    assert batch.infer_domain(real_mcp) == "mcp"
+    assert batch.infer_domain("**Kind:** missing_lesson\n**Source:** mcp\n\n## Problem\nIt broke.\n") == ""
+
+
 # ── the histogram must not merge two different backlogs (2026-11-28) ──────────────────────────
 
 def test_the_missing_section_reason_names_which_section():

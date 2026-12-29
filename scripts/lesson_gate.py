@@ -409,11 +409,24 @@ def command_surface_identifiers(text: str, *, prose_source: str | None = None) -
     # is the right division of labour: `the` and `agent` repeat too, and both are corpus words.
     # The count is over sentences in `prose` (the author's text), not over `text` (which also holds the
     # derived fields); see the docstring.
+    # The 2026-12-28 robot-forum burst showed the heuristic flagging ordinary prose: `Yaskawa
+    # YRC1000` / `PVAR value` / `synchronised motion` repeated in three sentences were treated as a
+    # command named `yaskawa` / `pvar` / `synchronised` — 45 otherwise complete intakes were refused
+    # by the batch precheck alone. Command names are written lowercase, and a prose command mention
+    # starts a sentence (`mico login …`); a Capitalised model/vendor or a lowercase adjective in the
+    # middle of a sentence is not command-position evidence. Code evidence (inline span, shell fence,
+    # prompt) is unaffected above. Measured across the corpus: 921 lessons change only by no longer
+    # emitting words already in the vocabulary; exactly one unknown name stops being flagged
+    # (`uygulamasında`, a Turkish word in a lesson).
     occurrences: dict[str, int] = {}
+    sentence_initial: set[str] = set()
     for sentence in _SENTENCE_RE.split(prose):
+        words = sentence.strip().split()
+        first = words[0].strip('"\'`.,;:!?()[]{}*，。！？；：、').lower() if words else ""
         here: set[str] = set()
         for match in SURFACE_FOLLOW_RE.finditer(sentence):
-            token = match.group(1).lower()
+            raw = match.group(1)
+            token = raw.lower()
             if FILE_EXTENSION_RE.search(token):
                 continue
             # "a pre-converted frame cache" is prose, not a CLI. A command with a hyphen in it is
@@ -422,11 +435,17 @@ def command_surface_identifiers(text: str, *, prose_source: str | None = None) -
             # in a lesson whose only real name was `webm`.
             if _PROSE_PREFIX_RE.match(token):
                 continue
+            # A bare mention must be lowercase as written: `Yaskawa` / `PVAR` / `KRC4` are names and
+            # codes, not command invocations.
+            if raw != token:
+                continue
+            if token == first:
+                sentence_initial.add(token)
             here.add(token)
         for token in here:
             occurrences[token] = occurrences.get(token, 0) + 1
     for token, count in occurrences.items():
-        if count >= 3:
+        if count >= 3 and token in sentence_initial:
             found.add(token)
     return sorted(found)
 
