@@ -4,9 +4,9 @@
 > `pending_review` 与解冻清积压机制。依据：
 > `docs/maintainer/decision-2026-12-27-d1-sole-source.md`（owner 裁决 1/2/3/6）、
 > `docs/maintainer/handoff-2026-12-30-vol79.md` / `vol81.md`。
-> **本轮没有执行任何生产写入**（未创建 issue、未评论 `/lesson-review`、未改 D1、未改 issue
-> 标签、未动 `CORPUS_FREEZE`）。生产写入类验证只给出下面的最小操作集、判据与回滚，需用户批准
-> 后执行。
+> **2026-12-30 07:00–07:15Z 先完成只读审计与本地补验；随后按用户授权于 2026-12-30
+> 13:48–14:10Z 执行生产合成 canary（证据见 §4.0）。全程保持 `CORPUS_FREEZE=1`，只使用全新
+> 合成 canary issue/path，未碰真实 lesson，未做物理 purge，未改 environment 保护/审批。**
 
 ## 1. 只读生产证据（2026-12-30 07:00–07:15Z，现查）
 
@@ -21,8 +21,8 @@
   - 唯一 decision：`approve` / `Ikalus1988` /
     `idempotency_key=lesson-review:7367:comment:8207084418:approve`；
   - 唯一 lesson 的 audit：`revision_submitted` → `revision_approved` → `lesson_published`。
-  - **结论：生产目前只验证了单篇 approve canary（vol79），没有 reject、override、幂等重放或
-    takedown 的生产证据。**
+  - **结论（截至 2026-12-30 07:15Z 执行前）：生产当时只验证了单篇 approve canary（vol79），
+    没有 reject、override、幂等重放或 takedown 的生产证据；执行结果见 §4.0。**
 - 冻结期 intake 只读观测（`gh issue list --state open --limit 1000`，含 `createdAt`/labels）：
   - open 总数 154，其中 intake 家族（`intake`/`mcp-intake`/`lesson-submission`）93：
     - `auto-rejected` 60（全部带 `needs-salvage`）、`needs-info` 40、`question` 11；
@@ -97,11 +97,37 @@
    预算需要人看 dry-run）。最小操作是解冻后先看 `scripts/unfreeze_intake_backlog.py` 的只读计划，
    批准后再 `--apply`。
 
-## 4. 生产写入验证清单（**未执行**；需用户明确批准）
+## 4. 生产写入验证清单（已于 2026-12-30 按授权执行；清单保留供复用）
 
-> 风险边界：只允许使用**全新合成 canary issue/path**，不碰 any 真实 lesson；全程保持
-> `CORPUS_FREEZE=1`（`lesson-review.yml` 直接写 D1 审核表，不受冻结守卫影响；`sync-d1` 被冻结
-> 才不会覆盖）。每一步前先记只读基线：
+### 4.0 执行记录（2026-12-30）
+
+按用户授权于 2026-12-30 13:48–14:10Z 执行；全程 `CORPUS_FREEZE=1`，只用全新合成 canary
+issue/path，未碰真实 lesson，未做物理 purge，未改 environment 保护/审批。
+
+- **reject**：issue `#7445`，path `lessons/contrib/stage2-prod-canary-2026-12-30-reject.md`；
+  decision=`reject`（reviewer `Ikalus1988`，reason=`stage2 production reject verification`），
+  audit 记录 `revision_submitted` / `revision_rejected`，`lessons`/`lesson_source` 该 lesson_id/path
+  行数为 0；dispatch 重放返回 `idempotent=true`，五表计数不变。
+- **override / approve + 幂等**：issue `#7446`，path
+  `lessons/contrib/stage2-prod-canary-2026-12-30-override.md`；evaluate 仅
+  `structure overrideable`，无 override 的 approve 被 `refused` 且零写入，带
+  `override: stage2 production override verification` 获批，decision `reason` 与 audit `detail`
+  记录同一 override 文本；approve 重放返回 `idempotent=true`、五表计数不变。
+- **takedown 脱敏替换**：issue `#7447` 同标题同 path，新 revision `rev_50ddfb…`；旧 revision、
+  旧 decision 与 audit 行仍保留，`lessons` 投影各列与 `lesson_source` 不再含原合成 marker、含
+  `[REDACTED]`，`source_sha256` 与候选全文及 `/api/lessons/raw` 一致；公开
+  `get_lesson`/`search`/`raw` 不含原 marker。
+- **最终 D1 五表计数**：`lessons=1501` / `lesson_source=1535` / `lesson_revisions=4` /
+  `lesson_revision_decisions=4` / `lesson_audit_log=11`（执行前基线 1500/1534/1/1/3）。
+- **审批**：8 次 `lesson-review.yml` run 全部通过 `pending_deployments` API 批准 `release`
+  environment（`current_user_can_approve=true`，无绕过、无网页审批）；三个合成 canary issue 均已
+  关闭并留言留证。
+- **残留状态**：合成 override canary 仍保留在公共投影（内容已脱敏，`status=published`）；未做
+  物理 purge（实现缺口见 §3 第 1 项）。`CORPUS_FREEZE` 最终仍为 1（2026-12-30T13:48:39Z）。
+
+> 风险边界（以下清单保留供复用）：只允许使用**全新合成 canary issue/path**，不碰 any 真实
+> lesson；全程保持 `CORPUS_FREEZE=1`（`lesson-review.yml` 直接写 D1 审核表，不受冻结守卫影响；
+> `sync-d1` 被冻结才不会覆盖）。每一步前先记只读基线：
 >
 > ```bash
 > MISAKANET_D1_WRANGLER=1 python3 - <<'PY'
@@ -205,4 +231,5 @@ node --test workers/intake-freeze.test.mjs
 # 2 pass / 0 fail
 ```
 
-只读生产命令/查询见 §1；未运行任何生产写入、workflow dispatch 或 issue 标签修改。
+只读生产查询见 §1；生产合成 canary 已于 2026-12-30 按 §4.0 执行（其余生产写入项与物理 purge
+仍未做）。
