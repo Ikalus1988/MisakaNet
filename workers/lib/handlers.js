@@ -23,7 +23,10 @@
 
 const GITHUB_API = "https://api.github.com";
 const REPO = "Ikalus1988/MisakaNet";
-const PUBLIC_DATA_BASE = "https://raw.githubusercontent.com/Ikalus1988/MisakaNet/main/data";
+// Stage 3 (2026-12-30): public data JSON is published from D1 by `publish-snapshots.yml` to the
+// already-attached R2 custom host. The worker's degraded snapshots and insights reads share this one
+// base, so there is no Git raw path left in the public data fallback.
+const PUBLIC_DATA_BASE = "https://data.misakanet.org/data";
 
 export {
   GITHUB_API,

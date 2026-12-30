@@ -8879,16 +8879,17 @@ function normaliseSnapshotRows(rows) {
  *
  * Measured 2026-10-17, right after the quota fallback went live: the `data` branch still carries a thin
  * projection (`id/title/domain/tags/summary/updated/url`) that had rotted to **192 lessons**, so a
- * degraded search answered from 38% of the corpus. `main`'s `docs/data/lessons-lite.json` is the file
- * `build-feed` keeps in step with the corpus (501 rows, 257 KB), which is small enough to cache and
- * complete enough to answer from. The data branch stays as the last resort, because a stale answer
- * beats an error when both snapshots are unreachable.
+ * degraded search answered from 38% of the corpus. the D1 projection published to `data.misakanet.org` is the file the fallback reads, and it is
+ * small enough to cache and complete enough to answer from. The old data branch stays as the last
+ * resort only if the public host itself is unreachable, until Stage 5 removes the Git corpus.
  */
 const SNAPSHOT_URLS = {
-  // The listing copy: 501 rows, no bodies, 257 KB.
-  lite: `https://raw.githubusercontent.com/${REPO}/main/docs/data/lessons-lite.json`,
-  // The full corpus: 1.8 MB, and the only copy that carries the body (`preview`) the index ranks on.
-  rich: `https://raw.githubusercontent.com/${REPO}/main/data/lessons.json`,
+  // Stage 3 G4: both snapshots are D1 projections published to the public R2 host by
+  // `publish-snapshots.yml`; `PUBLIC_DATA_BASE` is the same base the worker's other public-data
+  // reads use, so a D1 outage does not fall back to a Git raw path.
+  // The listing copy: no bodies; the full corpus carries the `preview` the index ranks on.
+  lite: `${PUBLIC_DATA_BASE}/lessons-lite.json`,
+  rich: `${PUBLIC_DATA_BASE}/lessons.json`,
 };
 
 const snapshotLessons = (env, { rich = false } = {}) =>

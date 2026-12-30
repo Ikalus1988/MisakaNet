@@ -33,7 +33,7 @@ function refusingD1() {
 function withSnapshotFetch(fn) {
   const real = globalThis.fetch;
   globalThis.fetch = async (url) => {
-    assert.match(String(url), /docs\/data\/lessons-lite\.json/, 'the fallback reads the snapshot');
+    assert.match(String(url), /^https:\/\/data\.misakanet\.org\/data\/lessons-lite\.json/, 'the fallback reads the D1-projected snapshot');
     return { ok: true, status: 200, json: async () => SNAPSHOT };
   };
   return fn().finally(() => { globalThis.fetch = real; });
