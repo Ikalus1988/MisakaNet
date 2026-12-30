@@ -14,10 +14,17 @@ function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/** Strip trailing slashes without a regex: `/[...]+$/` is polynomial on a long run of them. */
+function stripTrailingSlashes(value) {
+  let end = value.length;
+  while (end > 0 && (value[end - 1] === '/' || value[end - 1] === '\\')) end -= 1;
+  return value.slice(0, end);
+}
+
 function uniqueHomeDirs(candidates) {
   const dirs = [];
   for (const candidate of candidates) {
-    const raw = String(candidate || '').trim().replace(/[\\/]+$/, '');
+    const raw = stripTrailingSlashes(String(candidate || '').trim());
     if (!raw) continue;
     if (dirs.some((existing) => existing.toLowerCase() === raw.toLowerCase())) continue;
     dirs.push(raw);
@@ -39,7 +46,7 @@ function resolveHomeDirs(options = {}) {
 function homePathVariants(homeDir) {
   const variants = new Set();
   if (!homeDir) return [];
-  const raw = String(homeDir).replace(/[\\/]+$/, '');
+  const raw = stripTrailingSlashes(String(homeDir));
   if (!raw) return [];
   variants.add(raw);
   variants.add(raw.replace(/\\/g, '/'));
