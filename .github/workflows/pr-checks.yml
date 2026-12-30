@@ -626,6 +626,12 @@ jobs:
         if: steps.scope.outputs.scope == 'full'
         run: node --test tests/frontend.test.js
 
+      # The Pi failure-memory extension is a standalone package under `packages/`; its suite
+      # lives in `packages/pi-misakanet/tests/` so `tests/test_workflow_inventory.py` can see it.
+      - name: Run Pi Extension Test Suite (node)
+        if: steps.scope.outputs.scope == 'full'
+        run: node --test 'packages/pi-misakanet/tests/*.test.mjs'
+
       - name: Upload Coverage to Codecov
         if: steps.scope.outputs.scope == 'full'
         uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32  # v7
