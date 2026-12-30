@@ -7,6 +7,23 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.59.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.58.0...v3.59.0) (2026-12-30)
+
+
+### Features
+
+* **pi:** native failure-memory extension with auto lookup hook ([#7361](https://github.com/Ikalus1988/MisakaNet/issues/7361)) ([8e01776](https://github.com/Ikalus1988/MisakaNet/commit/8e017766c1259ef20a33c9817cb84ca0e77965cd))
+
+
+### Bug Fixes
+
+* **cindy-plugin:** me_inbox keeps the converted lesson pointer ([#7369](https://github.com/Ikalus1988/MisakaNet/issues/7369)) ([8c256e6](https://github.com/Ikalus1988/MisakaNet/commit/8c256e6a26fb55aebfc9bca8487c0cfe9984c8a0))
+
+
+### Documentation
+
+* **readme:** point Pi users at the native failure-memory extension ([#7378](https://github.com/Ikalus1988/MisakaNet/issues/7378)) ([ceb1675](https://github.com/Ikalus1988/MisakaNet/commit/ceb16757bac6817a45c0f8650cfb53fb8d93aeaf))
+
 ## [3.58.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.57.0...v3.58.0) (2026-12-29)
 
 
