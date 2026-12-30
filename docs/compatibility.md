@@ -5,7 +5,7 @@ MisakaNet's DSH plugin declares which `@deepseek-ai/dsh` releases it is tested a
 which host build, by what method — and what was not. A declaration without the measurement behind it is
 the kind of claim this repository removes rather than adds.
 
-Declared today: **`0.1.5-rc.1`**, **`0.1.7-rc.2`** and **`0.2.0-rc.2`** — compatible.
+Declared today: **`0.1.5-rc.1`**, **`0.1.7-rc.2`**, **`0.2.0-rc.2`** and **`0.4.0-rc.1`** — compatible.
 
 ## Verified
 
@@ -14,13 +14,14 @@ Declared today: **`0.1.5-rc.1`**, **`0.1.7-rc.2`** and **`0.2.0-rc.2`** — comp
 | `0.1.5-rc.1` | compatible | ✅ install OK → `dsh.profile.bundles` gains `misakanet` → remove OK → bundles back to the two official ones (verified 2026-09-30) | covered by CI, not here (see below) |
 | `0.1.7-rc.2` | compatible | ✅ install OK → bundles gain `misakanet` → remove OK → back to the two official ones (verified 2026-09-30) | covered by CI, not here |
 | `0.2.0-rc.2` | compatible | ✅ install OK → bundles gain `misakanet` → remove OK → back to the two official ones (verified 2026-09-30) | covered by CI, not here |
+| `0.4.0-rc.1` | compatible | ✅ install OK → bundles gain `misakanet` → remove OK → back to the two official ones (verified 2026-12-30, from the working tree) | covered by CI, not here |
 
 The install rows are real profile installs, not manifest reads — one disposable `DSH_HOME` per line, each
 run through `add` **and** `remove`:
 
 ```sh
 export npm_config_cache=/tmp/npm-cache-dsh
-for V in 0.1.5-rc.1 0.1.7-rc.2 0.2.0-rc.2; do
+for V in 0.1.5-rc.1 0.1.7-rc.2 0.2.0-rc.2 0.4.0-rc.1; do
   export DSH_HOME=/tmp/dsh-home-$V        # the real ~/.dsh is never touched
   npx -y "@deepseek-ai/dsh@$V" plugin --profile web add misakanet
   python3 -c "import json;print(json.load(open('$DSH_HOME/profiles/web/package.json'))['dsh']['profile']['bundles'])"
@@ -30,10 +31,15 @@ for V in 0.1.5-rc.1 0.1.7-rc.2 0.2.0-rc.2; do
 done
 ```
 
-The install resolves the published `misakanet` from npm, so the row is evidence about the **bundle**
-(which is what compatibility is about), not about the working tree. `dsh --version` on the machine that
-produced the `0.2.0-rc.2` row is `0.2.0-rc.2`; the two `0.1.x` rows were produced by
-`npx @deepseek-ai/dsh@<version>`, which is the same binary the host ships.
+Rows produced with `dsh plugin --profile web add misakanet` resolve the published `misakanet` from npm,
+so those rows are evidence about the **bundle** (which is what compatibility is about), not about the
+working tree. `dsh --version` on the machine that produced the `0.2.0-rc.2` row is `0.2.0-rc.2`; the two
+`0.1.x` rows were produced by `npx @deepseek-ai/dsh@<version>`, which is the same binary the host ships.
+The `0.4.0-rc.1` row was produced with `npx -y @deepseek-ai/dsh@0.4.0-rc.1 plugin --profile web add
+<checkout path>` because the published `misakanet@3.61.0` predates this declaration change and is refused
+by the host's install gate; the checkout differs from the published package only in the declaration,
+docs and tests, so the run still exercises the same bundle manifest that will be published — add, remove,
+and the two official rows all behaved as on the older lines.
 
 What is deliberately **not** claimed:
 
@@ -163,19 +169,27 @@ bound can rescue a pre-release; each line has to be named. That is why the decla
 one clause per verified line:
 
 ```
->=0.1.0-rc.8 <0.2.0 || >=0.1.5-rc.1 <0.2.0 || >=0.1.7-rc.1 <0.2.0 || >=0.2.0-rc.1 <0.3.0
+>=0.1.0-rc.8 <0.2.0 || >=0.1.5-rc.1 <0.2.0 || >=0.1.7-rc.1 <0.2.0 || >=0.2.0-rc.1 <0.3.0 || >=0.4.0-rc.1 <0.5.0
 ```
 
-The last clause adds the 0.2.0 line (stable `0.2.x` and its pre-releases); the middle two exist purely
-because `0.1.5-rc.1` and `0.1.7-rc.2` are pre-releases npm will not admit any other way. The 9×3 table of
-npm's own answers is pinned in `tests/test_dsh_plugin_surface.py::test_the_prerelease_rule_matches_npm_semver`,
-and `test_every_declared_release_is_inside_the_optional_peer_range` fails for every spelling tried before
-this one (the original single clause, and the `<0.3.0` widening) — the contradiction cannot come back
-silently, and a new declared line that is not named here fails the test rather than shipping.
+The last clause adds the 0.4.0 line (stable `0.4.x` and its pre-releases); the clause before it adds the
+0.2.0 line (stable `0.2.x` and its pre-releases). The 0.3.x line is deliberately not declared: no 0.3.x
+release was verified, and npm's rule would require naming `>=0.3.0-rc.1 <0.4.0` explicitly if it were.
+The middle two exist purely because `0.1.5-rc.1` and `0.1.7-rc.2` are pre-releases npm will not admit any
+other way. Measured 2026-12-30 before this change, `dsh 0.4.0-rc.1` refused to install `misakanet@3.61.0`
+(`Plugin misakanet@3.61.0 is incompatible with dsh 0.4.0-rc.1`) against the four-clause range; after the
+`>=0.4.0-rc.1 <0.5.0` clause was added the same add → remove run passed. `dsh 0.4.0-rc.1` ships
+`@deepseek-ai/dsh-mcp-client@0.4.0-rc.1`. The 14×4 table of npm's own answers is pinned in
+`tests/test_dsh_plugin_surface.py::test_the_prerelease_rule_matches_npm_semver`, and
+`test_every_declared_release_is_inside_the_optional_peer_range` fails for every spelling tried before this
+one (the original single clause, the `<0.3.0` widening, and the pre-0.4 declaration) — the contradiction
+cannot come back silently, and a new declared line that is not named here fails the test rather than
+shipping.
 
 ## How to re-verify after a host bump
 
-1. `DSH_HOME=$(mktemp -d) dsh plugin --profile web add misakanet` on the new host line;
+1. `DSH_HOME=$(mktemp -d) dsh plugin --profile web add misakanet` on the new host line (or
+   `add <checkout path>` when the declaration change is not published yet);
 2. check `dsh.profile.bundles` gained `misakanet`, then `remove` it and check it is gone;
 3. update this table **and** the manifest in the same change — the test above keeps them in step;
 4. leave the live-call column to CI, which reaches the endpoint this sandbox cannot.
