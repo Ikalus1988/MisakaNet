@@ -204,7 +204,9 @@ function hasUrlCredentialResidue(text) {
   return hit;
 }
 
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]*)*\.[A-Za-z]{2,}/g;
+// Bounded quantifiers (RFC 5321 lengths) keep this linear on hostile input such as a long run
+// of '%' with no '@' (CodeQL js/polynomial-redos); the previous unbounded `+`/`*` rescan.
+const EMAIL = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})*\.[A-Za-z]{2,24}/g;
 
 const PRIVATE_IPV4 = /(?<![0-9.])(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|0\.0\.0\.0|169\.254\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3})(?![0-9])/g;
 
@@ -295,7 +297,7 @@ export function hasSensitiveResidue(input, options = {}) {
     if (hasCredentialArgResidue(text)) return true;
     if (hasGenericKeyValueResidue(text)) return true;
 
-    if (/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]*)*\.[A-Za-z]{2,}/.test(text)) return true;
+    if (/[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})*\.[A-Za-z]{2,24}/.test(text)) return true;
     if (/(?<![0-9.])(?:10\.\d{1,3}|127\.\d{1,3}|0\.0\.0\.0|169\.254|172\.(?:1[6-9]|2\d|3[01])|192\.168|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.\d{1,3}\.\d{1,3}(?![0-9])/.test(text)) return true;
     if (/(?<![0-9a-f:])(?:\[?::1\]?|fe80:[0-9a-f:]+|f[cd][0-9a-f]{2}:[0-9a-f:]+)(?![0-9a-f:])/i.test(text)) return true;
     if (/\blocalhost\b/i.test(text)) return true;

@@ -1,7 +1,9 @@
 // Small pure helpers shared by the extension's redaction, cache and formatting code.
 
 const ANSI_CSI = /\x1b\[[0-?]*[ -/]*[@-~]/g;
-const ANSI_OSC = /\x1b\][^\x07]*(?:\x07|\x1b\\)/g;
+// Exclude ESC from the body as well: an unterminated OSC must fail fast at the next ESC
+// instead of rescanning the rest of the string from every ESC ] (CodeQL js/polynomial-redos).
+const ANSI_OSC = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g;
 
 export function stripAnsi(input) {
   return String(input ?? '').replace(ANSI_OSC, '').replace(ANSI_CSI, '');

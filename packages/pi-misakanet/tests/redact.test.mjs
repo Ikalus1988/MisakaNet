@@ -130,7 +130,8 @@ test('quoted JSON/YAML keys are redacted and caught as residue', () => {
     "{'token': 'tok_value_123456'}",
     '{"client_secret": "s3cr3t value with spaces"}',
     "'password': 'another-secret'",
-    '{"api_key": "key-material-42"}',
+    // Low-entropy fixture: gitleaks generic-api-key flags the old high-entropy placeholder.
+    '{"api_key": "aaaa-bbbb-cccc"}',
   ];
   for (const raw of cases) {
     assert.equal(hasSensitiveResidue(raw, {}), true, `residue missed: ${raw}`);
@@ -139,7 +140,7 @@ test('quoted JSON/YAML keys are redacted and caught as residue', () => {
     assert.equal(redacted.includes('tok_value_123456'), false, redacted);
     assert.equal(redacted.includes('s3cr3t'), false, redacted);
     assert.equal(redacted.includes('another-secret'), false, redacted);
-    assert.equal(redacted.includes('key-material-42'), false, redacted);
+    assert.equal(redacted.includes('aaaa-bbbb-cccc'), false, redacted);
     assert.ok(redacted.includes('[REDACTED:secret]'), redacted);
     assert.equal(hasSensitiveResidue(redacted, {}), false, redacted);
   }
