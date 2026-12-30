@@ -7,6 +7,19 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.63.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.62.0...v3.63.0) (2026-12-30)
+
+
+### Features
+
+* **pi:** add pre-execution high-risk guard before tool calls ([#7428](https://github.com/Ikalus1988/MisakaNet/issues/7428)) ([84da217](https://github.com/Ikalus1988/MisakaNet/commit/84da217309ed5b85fe479350351ea93f927ae4f2))
+* **stage3:** source site pages and data from D1 snapshots ([#7415](https://github.com/Ikalus1988/MisakaNet/issues/7415)) ([c273d55](https://github.com/Ikalus1988/MisakaNet/commit/c273d559dc53197026103afc8d1095e1e598cdb4))
+
+
+### Bug Fixes
+
+* **dsh:** declare 0.4.0 line compatible and admit it in the peer range ([#7411](https://github.com/Ikalus1988/MisakaNet/issues/7411)) ([926bcd2](https://github.com/Ikalus1988/MisakaNet/commit/926bcd257ec0303e2ef2c891744a85c9536a8560))
+
 ## [3.62.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.61.0...v3.62.0) (2026-12-30)
 
 
