@@ -37,3 +37,14 @@ def test_contribution_guide_points_contributors_away_from_git_lesson_prs():
     text = (REPO / "docs" / "agents" / "retrieval-and-contribution.md").read_text(encoding="utf-8")
     assert "Git `lessons/` PR 入口关闭" in text
     assert "misakanet_write_lesson" in text and "submit_intake" in text
+
+
+def test_changed_lesson_files_detection_includes_top_level_lessons_md():
+    spec = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    steps = spec["jobs"]["gate"]["steps"]
+    step = next(s for s in steps if s.get("name") == "Get changed lesson files")
+    patterns = [line.strip() for line in step["with"]["files"].splitlines() if line.strip()]
+    assert "lessons/**/*.md" in patterns
+    assert "lessons/*.md" in patterns, (
+        "top-level lessons/<name>.md must trigger the closed Git lessons/ PR entry guard"
+    )

@@ -44,8 +44,11 @@ jobs:
         id: changed
         uses: tj-actions/changed-files@9426d40962ed5378910ee2e21d5f8c6fcbf2dd96  # v47.0.6
         with:
+          # Both pathspecs: `lessons/**/*.md` needs a directory level, so a top-level
+          # `lessons/<name>.md` would otherwise bypass the closed Git lessons/ PR entry below.
           files: |
             lessons/**/*.md
+            lessons/*.md
 
       - name: Reject Git lessons/ PR entry (D1 sole-source switch freeze)
         if: steps.changed.outputs.any_changed == 'true'
