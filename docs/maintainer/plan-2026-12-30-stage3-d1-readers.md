@@ -18,6 +18,22 @@
 - **G5（不能提前做）**：删 `lessons/` 必须同 PR 改 `sync-d1.yml` 的 `paths: lessons/**`，否则每日
   `sync-d1` 会因缺目录 exit 3 变红；本计划不包含删除 Git 语料（阶段 5）。
 
+## 0.1 切片状态（2026-12-30 更新）
+
+- **#1 `full_content_url`：已完成并线上验证。** PR #7383（commit `f5e980ba3`，04:34:49Z 合并）
+  上线 `GET /api/lessons/raw?path=...`，`full_content_url` 改为该站点路由；`deploy-worker.yml`
+  run `52680010077` success（04:35:56Z），`/api/health` commit_sha=`f5e980ba326...`。
+  线上取 `go-linter-cleanup-go-fix`（`content_length=26435`，`truncated=true`）：
+  `full_content_url=https://misakanet.org/api/lessons/raw?path=lessons%2Fcontrib%2Fgo-linter-cleanup-go-fix.md`，
+  GET 返回 200，`sha256=6010da9e393e8153025bc3976b671e2091dd565cdbc9a0acf311ba45fbd22e1c` 与生产 D1
+  `lesson_source.source_sha256` 字节一致。
+- **Git `lessons/` PR 入口守卫已生效**：`lesson-gate.yml` 必填 `gate` 拒绝任何 `lessons/**/*.md`
+  改动并给出迁移提示；#7085 已关闭并评论；贡献指南更新；新增回归测试 `tests/test_lessons_pr_entry_closed.py`。
+- **扫描器误报清理**：code scanning 告警 #442–#450 是 3 处重复的测试夹具假阳性；PR #7384
+  （commit `c8c2da794`）改写夹具字面量后零命中，告警均已按 false positive 关闭，当前 open 告警 0。
+- **#2–#8 尚未开始**：G4 仍要求先完成快照发布位置（R2/站点）与 `SNAPSHOT_URLS` / `PUBLIC_DATA_BASE`
+  切换，不能停生成 `data/lessons.json` 与 `docs/data/lessons-lite.json`；其余面见下表。
+
 ## 1. 分面清单（现状 → 目标 → 验收 → 回滚）
 
 | # | 读取/派生面 | 当前真源与产出 | 阶段 3 目标 | 验收（必须实际跑） | 回滚 |
