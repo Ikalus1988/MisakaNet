@@ -99,6 +99,23 @@ python scripts/publish_cindy_plugin_version.py
 「先签名、后改源码」——签名与包内容对不上，宿主直接拒装。脚本把版本一致性与签名校验放在发布之前，
 对不上就不往下走。
 
+### 1.1.3 随包 Pi 扩展适配器（`adapters/pi/`）
+
+插件包自带一份 Pi 扩展适配器：`.cindy-plugin/adapters/pi/` 由 `packages/pi-misakanet`（当前 **0.3.0**）按 npm 打包口径生成——来源是它的 `package.json` 的 `files` 列表加上 `package.json` 本身，`tests/` 与未列出的文件不进入；文件逐字节复制，同步时会删掉适配器目录里不再属于这份清单的旧文件。`ghost.json` 顶层声明 `bundledPiPackages`（名称、版本、`dir: "adapters/pi"`——相对插件包内部的安全相对路径，与 `manual[].dir` 同一口径——与对用户的披露）；现行 Cindy v3 清单会保留不认识的顶层字段，旧客户端直接忽略它。
+
+这份适配器只在**高置信工具失败之后**或**执行高风险命令之前**，向 `misakanet.org` 发送脱敏后的查询词（不发送文件、对话或凭据），本地只保留缓存与轮次计数；普通命令不产生网络请求。
+
+同步与漂移守卫：
+
+```bash
+python scripts/sync_cindy_plugin_pi_adapter.py          # 重新生成 .cindy-plugin/adapters/pi/
+python scripts/sync_cindy_plugin_pi_adapter.py --check  # 有漂移时退出码非 0，不写文件
+```
+
+`scripts/release_cindy_plugin.py` 在重建社区包之前会跑**实际同步**（不是 `--check`），所以发版不会带上陈旧的适配器；社区变体由官方真身复制生成，两边的 `adapters/pi/` 与服务端无关、逐字节一致，仍然只差已知的三处。
+
+**降级与限制**：旧版 Cindy 宿主不会自动安装随包适配器。如果 **设置 → Pi 扩展** 里没有自动出现 `@misaka-net/pi-misakanet`，请到 **设置 → Pi 扩展 → 管理扩展** 手动粘贴 `npm:@misaka-net/pi-misakanet`；不装它，社区插件的工具仍照常工作。真正的「安装插件时一键装入并启用」还需要 Cindy 宿主侧支持，目前尚未完成。
+
 ### 1.2 发布者签名与公钥（社区投稿通道）
 
 市场投稿通道的包带**发布者签名**：包内 `cindy-signatures.json` 记录这份包的文件清单
