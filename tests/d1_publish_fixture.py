@@ -70,7 +70,6 @@ def write_synthetic_snapshot(tmp_path: Path) -> tuple[Path, dict]:
         encoding="utf-8")
     snapshot = tmp_path / "snapshot"
     build_test_snapshot(lessons_root, snapshot, repo_root=source_root)
-    import json
     manifest = json.loads((snapshot / "snapshot-manifest.json").read_text(encoding="utf-8"))
     assert manifest["rows"] == 4 and manifest["lessons"] == 3 and manifest["lite"] == 3
     manifest_sha = hashlib.sha256((snapshot / "lessons.json").read_bytes()).hexdigest()
