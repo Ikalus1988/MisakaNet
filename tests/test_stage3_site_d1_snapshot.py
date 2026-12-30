@@ -12,8 +12,9 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from d1_snapshot_fixture import build_test_snapshot  # noqa: E402
+from d1_snapshot_fixture import build_test_snapshot, sources_from_lessons_dir  # noqa: E402
 from scripts import build_lesson_pages as blp  # noqa: E402
+from scripts import d1_lesson_snapshot as d1snap  # noqa: E402
 from scripts import evidence_distribution as ed  # noqa: E402
 from scripts import export_d1_snapshots as es  # noqa: E402
 from scripts import export_okf as okf  # noqa: E402
@@ -124,3 +125,40 @@ def test_generators_fail_closed_on_an_unmarked_git_tree(tmp_path, monkeypatch):
     assert ulj.main([]) == 2
     assert not out.exists()
     assert not (fake_git_root / "data" / "lessons.json").exists()
+
+
+def test_the_two_snapshot_manifests_are_interchangeable(tmp_path):
+    """#7414 (d1_lesson_snapshot) and #7415 (site corpus) read each other's snapshot layout."""
+    # #7414 writer -> #7415 reader
+    lessons_root = tmp_path / "source" / "lessons"
+    (lessons_root / "core").mkdir(parents=True)
+    (lessons_root / "core" / "interop.md").write_text(
+        _lesson("Interop D1 lesson", "devops", "E1"), encoding="utf-8")
+    sources = sources_from_lessons_dir(lessons_root, tmp_path / "source")
+    from_7414 = tmp_path / "from-7414"
+    snap = d1snap.snapshot_from_sources(sources, origin="test-interop")
+    d1snap.write_snapshot(snap, from_7414)
+    assert (from_7414 / "manifest.json").is_file()
+    assert (from_7414 / "snapshot-manifest.json").is_file()
+    assert es.verify_snapshot(from_7414)["rows"] == 1
+    with es.open_corpus_snapshot(str(from_7414)) as root:
+        assert root == from_7414
+
+    # #7415 writer -> #7414 reader
+    from_7415 = tmp_path / "from-7415"
+    es.write_snapshot_bundle(sources, from_7415)
+    loaded = d1snap.load_snapshot_dir(from_7415)
+    assert loaded.files == snap.files
+    assert loaded.entries == snap.entries
+    assert d1snap.load_snapshot(str(from_7415)).entries == snap.entries
+
+
+def test_publish_dist_hands_the_d1_snapshot_to_the_site_generators():
+    """The merged #7414 publisher must feed #7415's snapshot-requiring site scripts."""
+    text = (REPO / ".github" / "workflows" / "publish-dist.yml").read_text(encoding="utf-8")
+    assert "MISAKANET_D1_CORPUS_DIR" in text
+    for script in ("update_lessons_json.py", "build_lesson_pages.py", "export_okf.py",
+                   "gen_ranking_snapshot.py"):
+        assert f"python3 scripts/{script} --corpus-dir \"$SNAPSHOT_DIR\"" in text, script
+    assert "scripts/d1_lesson_snapshot.py" in text
+    assert "scripts/rebuild_lessons_index.py --snapshot-dir" in text

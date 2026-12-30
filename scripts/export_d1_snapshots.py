@@ -111,6 +111,11 @@ def _corpus_digest(files: list[tuple[str, str]]) -> str:
     return digest.hexdigest()
 
 
+#: Public alias for the snapshot-manifest digest helper (also used by the #7414
+#: ``scripts/d1_lesson_snapshot.py`` so there is one digest algorithm).
+corpus_digest = _corpus_digest
+
+
 def write_corpus_snapshot(sources: dict[str, dict], root: Path) -> dict:
     """Materialize verified ``lesson_source`` rows as ``root/lessons/**`` plus a manifest.
 
@@ -154,11 +159,16 @@ def verify_snapshot(root: Path) -> dict:
     """Return the manifest of a D1 materialized snapshot, or raise if it is not one / was altered."""
     root = Path(root)
     manifest_path = root / SNAPSHOT_MANIFEST_NAME
+    if not manifest_path.is_file() and (root / "manifest.json").is_file():
+        # #7414's d1_lesson_snapshot writes manifest.json; it also writes snapshot-manifest.json,
+        # but accepting the alias makes older materialized snapshots readable too.
+        manifest_path = root / "manifest.json"
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise SnapshotExportError(
-            f"not a D1 corpus snapshot ({root}): missing or invalid {SNAPSHOT_MANIFEST_NAME}") from exc
+            f"not a D1 corpus snapshot ({root}): missing or invalid "
+            f"{SNAPSHOT_MANIFEST_NAME}") from exc
     if manifest.get("schema") != SNAPSHOT_SCHEMA or manifest.get("source") != "d1:lesson_source":
         raise SnapshotExportError(
             f"{manifest_path}: unsupported snapshot manifest (schema/source mismatch)")
@@ -253,15 +263,24 @@ def write_snapshot_bundle(sources: dict[str, dict], out_dir: Path) -> dict:
     manifest = write_corpus_snapshot(sources, out_dir)
     entries = ulj.build_entries(out_dir / "lessons")
     lite_rows, rich, lite = _write_projection(out_dir, entries)
+    lessons_sha = hashlib.sha256(rich.encode("utf-8")).hexdigest()
+    lite_sha = hashlib.sha256(lite.encode("utf-8")).hexdigest()
     manifest = {
         **manifest,
+        "origin": "d1:lesson_source",
+        "source": "d1:lesson_source",
+        "source_rows": manifest["rows"],
         "lessons": len(entries),
         "lite": len(lite_rows),
-        "lessons_json_sha256": hashlib.sha256(rich.encode("utf-8")).hexdigest(),
-        "lessons_lite_sha256": hashlib.sha256(lite.encode("utf-8")).hexdigest(),
+        "lessons_sha256": lessons_sha,
+        "lessons_json_sha256": lessons_sha,
+        "lessons_lite_sha256": lite_sha,
     }
-    (out_dir / SNAPSHOT_MANIFEST_NAME).write_text(
-        json.dumps(manifest, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
+    manifest_text = json.dumps(manifest, ensure_ascii=False, sort_keys=True) + "\n"
+    (out_dir / SNAPSHOT_MANIFEST_NAME).write_text(manifest_text, encoding="utf-8")
+    # #7414's d1_lesson_snapshot reads manifest.json; keep both names identical so one snapshot
+    # directory serves the site generators and the derived-index generators.
+    (out_dir / "manifest.json").write_text(manifest_text, encoding="utf-8")
     ids = [row.get("id") for row in entries]
     return {
         "source_rows": len(sources),

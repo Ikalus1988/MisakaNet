@@ -17,27 +17,66 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
+sys.path.insert(0, str(REPO / "tests"))
 
 import export_public_vocabulary as exporter  # noqa: E402
+from d1_snapshot_fixture import repo_snapshot, write_repo_snapshot  # noqa: E402
 
 VOCAB_FILE = REPO / "data" / "public-vocabulary.json"
 
 
-def test_the_committed_vocabulary_matches_a_fresh_build():
+@pytest.fixture(scope="module")
+def snapshot():
+    return repo_snapshot()
+
+
+@pytest.fixture(scope="module")
+def snapshot_dir(tmp_path_factory):
+    return write_repo_snapshot(tmp_path_factory.mktemp("vocab-snapshot"))
+
+
+def test_the_committed_vocabulary_shape_is_intact():
+    """The committed key is a valid answer key: sorted, row-counted, with the hand allowlist."""
     committed = json.loads(VOCAB_FILE.read_text(encoding="utf-8"))
-    fresh = exporter.build()
-    assert committed["corpus"] == fresh["corpus"], (
-        "data/public-vocabulary.json is out of date — run "
-        "`python3 scripts/export_public_vocabulary.py`")
+    assert committed["corpus"] == sorted(set(committed["corpus"])), "corpus must be sorted+unique"
+    assert committed["corpus_rows"] > 0
+    assert "D1 lesson_source snapshot" in committed["generated_from"], committed.get("generated_from")
 
 
-def test_the_allowlist_is_preserved_across_regeneration():
+def test_a_synthetic_snapshot_builds_metadata_and_body_tokens(snapshot):
+    """The generator consumes the verified D1 snapshot: metadata + reconstructed bodies, no Git."""
+    assert exporter.build(snapshot)["corpus_rows"] == len(snapshot.entries)
+    tokens = set(exporter.build(snapshot)["corpus"])
+    # `unzip` is the measured body-only UK example; `pytest` is in metadata+bodies.
+    assert "unzip" in tokens and "pytest" in tokens
+    assert "mico" not in tokens
+
+
+def test_a_projection_only_snapshot_warns_and_uses_projection_tokens(capsys):
+    """JSON-only snapshots are supported but explicitly limited to metadata + preview excerpts."""
+    from scripts.d1_lesson_snapshot import LessonSnapshot
+
+    snap = LessonSnapshot(
+        files={},
+        entries=[{"id": "jsonfixture", "title": "Projection only",
+                  "preview": "previewword", "tags": ["tagword"], "domain": "devops"}],
+        lite=[],
+        origin="json-only",
+    )
+    tokens = set(exporter.build(snap)["corpus"])
+    assert {"jsonfixture", "previewword", "tagword"} <= tokens
+    assert "no lesson bodies" in capsys.readouterr().err
+
+
+def test_the_allowlist_is_preserved_across_regeneration(snapshot):
     """The allowlist is the only hand-edited part; a rebuild must never silently drop it."""
     committed = json.loads(VOCAB_FILE.read_text(encoding="utf-8"))
     assert committed["allowlist"] == sorted(set(committed["allowlist"])), "allowlist must be sorted"
-    assert exporter.build()["allowlist"] == committed["allowlist"], (
+    assert exporter.build(snapshot)["allowlist"] == committed["allowlist"], (
         "regenerating must preserve the allowlist — it is the human-asserted half")
 
 
@@ -51,12 +90,12 @@ def test_the_vocabulary_contains_body_only_words():
     assert "mico" not in tokens
 
 
-def test_check_mode_fails_on_a_tampered_key(tmp_path, monkeypatch, capsys):
+def test_check_mode_fails_on_a_tampered_key(tmp_path, monkeypatch, capsys, snapshot_dir):
     """The gate must go red when someone edits the corpus list by hand."""
     tampered = dict(json.loads(VOCAB_FILE.read_text(encoding="utf-8")))
     tampered["corpus"] = [t for t in tampered["corpus"] if t != "pytest"]
     target = tmp_path / "public-vocabulary.json"
     target.write_text(json.dumps(tampered), encoding="utf-8")
     monkeypatch.setattr(exporter, "TARGET", target)
-    assert exporter.main(["--check"]) == 1
+    assert exporter.main(["--check", "--snapshot-dir", str(snapshot_dir)]) == 1
     assert "out of date" in capsys.readouterr().err
