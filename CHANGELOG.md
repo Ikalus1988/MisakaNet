@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.64.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.64.0...v3.64.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **publish-dist:** percent-encode lesson slug in deployed page probe ([#7444](https://github.com/Ikalus1988/MisakaNet/issues/7444)) ([f492439](https://github.com/Ikalus1988/MisakaNet/commit/f49243978ad2728a4233d42f63821ed453b454b2))
+
 ## [3.64.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.63.0...v3.64.0) (2026-12-30)
 
 
