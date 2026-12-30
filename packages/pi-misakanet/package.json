@@ -1,7 +1,7 @@
 {
   "name": "@misaka-net/pi-misakanet",
   "version": "0.1.0",
-  "description": "Pi extension: automatic MisakaNet failure-lesson lookup on high-confidence tool failures, with fail-closed redaction, local TTL cache, and a bounded 800ms timeout.",
+  "description": "Pi extension: automatic MisakaNet failure-lesson lookup on high-confidence tool failures, with fail-closed redaction, local TTL cache, and a bounded 2500ms timeout.",
   "type": "module",
   "license": "MIT",
   "repository": {
