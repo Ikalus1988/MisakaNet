@@ -7,6 +7,18 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.62.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.61.0...v3.62.0) (2026-12-30)
+
+
+### Features
+
+* **stage3:** drive derived indexes from D1 snapshots and deploy site directly ([#7414](https://github.com/Ikalus1988/MisakaNet/issues/7414)) ([0294539](https://github.com/Ikalus1988/MisakaNet/commit/02945395fcfbfa45a410fbebb06dc07fc321bbe0))
+
+
+### Tests
+
+* **stage2:** cover legacy review paths and unfreeze intake backlog ([#7413](https://github.com/Ikalus1988/MisakaNet/issues/7413)) ([89de1b1](https://github.com/Ikalus1988/MisakaNet/commit/89de1b157672abaa3034017bab0040347913ec93))
+
 ## [3.61.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.60.0...v3.61.0) (2026-12-30)
 
 
