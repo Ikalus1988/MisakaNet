@@ -39,6 +39,14 @@
       }
     ]
   },
+  "bundledPiPackages": [
+    {
+      "name": "@misaka-net/pi-misakanet",
+      "version": "0.3.0",
+      "disclosure": "支持随包 Pi 扩展的 Cindy 版本会在安装本插件时一并装入并启用这个 Pi 扩展：它在工具失败后与执行高风险命令前，会向 misakanet.org 发送脱敏后的查询词（不发文件、对话或凭据）；本地只保留缓存与轮次计数。卸载本插件会移除它自动安装的那一份，你手动安装的同名包不会被删。",
+      "dir": "adapters/pi"
+    }
+  ],
   "tools": [
     {
       "name": "misakanet_search",
