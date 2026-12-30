@@ -7,6 +7,14 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.61.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.60.0...v3.61.0) (2026-12-30)
+
+
+### Features
+
+* **stage3:** export D1 lesson snapshots and publish them to R2 ([#7397](https://github.com/Ikalus1988/MisakaNet/issues/7397)) ([9354881](https://github.com/Ikalus1988/MisakaNet/commit/93548818c5f06de0a946761fb387d3ad58eac3a2))
+* **stage3:** point fallback snapshot reads at D1-projected R2 host ([#7398](https://github.com/Ikalus1988/MisakaNet/issues/7398)) ([34265bc](https://github.com/Ikalus1988/MisakaNet/commit/34265bc003017be4b1e2cecc6771e50b35fea074))
+
 ## [3.60.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.59.1...v3.60.0) (2026-12-30)
 
 
