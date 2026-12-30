@@ -26,13 +26,19 @@ GUARDED = {
     "update-lessons.yml": "update",
     "build-feed.yml": "build-feed",
     "publish-dist.yml": "publish",
-    "intake-batch-convert.yml": "convert",
+    "intake-batch-convert.yml": "convert",  # 唯一被冻结的 intake workflow：只有它会写语料 PR
     "auto-merge-lessons.yml": "auto-merge-lessons",
     "auto-draft.yml": "auto-draft",
 }
 
-# 冻结期间必须仍然可用的 workflow：备份与恢复演练不写语料。
-NOT_GUARDED = ("d1-backup.yml", "d1-restore-drill.yml")
+# 冻结期间必须仍然可用的 workflow：备份/恢复演练不写语料，intake 收件与自动复核必须继续留痕。
+# `intake-batch-convert.yml` 是唯一被冻结的 intake 写语料 workflow（它会开 PR 写 lessons/）。
+NOT_GUARDED = (
+    "d1-backup.yml",
+    "d1-restore-drill.yml",
+    "intake-auto-review.yml",
+    "issue-intake-triage.yml",
+)
 
 FREEZE_GUARD = "vars.CORPUS_FREEZE != '1'"
 

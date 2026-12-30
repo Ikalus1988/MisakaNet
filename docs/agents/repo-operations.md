@@ -255,9 +255,18 @@ gh variable delete CORPUS_FREEZE          # 解冻（删除即恢复）
   `auto-draft.yml`（`auto-draft`）。
 - **`sync-d1` 必须纳入**：它每日 03:00 按 Git 内容 upsert 语料，不冻结就会把审核写入覆盖掉。
 - **冻结期间手动 dispatch 也会被跳过**（作业级 `if:` 优先级高于触发方式）；需要跑其中任何一个，先解冻。
-- **冻结不阻止 intake 与备份**：worker 的 `submit_intake` 收件路径不改；`d1-backup.yml` /
-  `d1-restore-drill.yml` 不含 `CORPUS_FREEZE`，仍按 cron / 手动 dispatch 正常执行。
-- 形状由 `tests/test_corpus_freeze.py` 钉住（守卫、原条件保留、备份不受影响、fail-safe 方向）。
+- **冻结不阻止 intake 与备份**：worker 的 `submit_intake` / `write_lesson` 收件路径不改，仍返回
+  `status: pending_review` 并创建 issue 留痕；`intake-auto-review.yml` / `issue-intake-triage.yml`
+  不含 `CORPUS_FREEZE`，仍可按到达复核打标签；`d1-backup.yml` / `d1-restore-drill.yml` 也不含
+  `CORPUS_FREEZE`，仍按 cron / 手动 dispatch 正常执行。被冻结的唯一 intake 写语料入口是
+  `intake-batch-convert.yml`（它会开 PR 写 `lessons/`）。
+- **解冻后清积压**：删除 `CORPUS_FREEZE` 后，先跑 `python3 scripts/unfreeze_intake_backlog.py`
+  查看只读计划；对 `pending-review` 停留超过 7 天的 intake，默认打 `needs-human-review`、去掉
+  `pending-review`（按最老优先、默认每次最多 50 条，问题类入队由既有 policy 排除）。
+  `--apply` 在 `CORPUS_FREEZE=1` 时会拒绝（exit 2）；实际改 issue 标签前仍需按外部写入确认。
+- 形状由 `tests/test_corpus_freeze.py` 钉住（守卫、原条件保留、备份与 intake 复核不受影响、
+  fail-safe 方向）；本地回归见 `tests/test_unfreeze_intake_backlog.py` 与
+  `workers/intake-freeze.test.mjs`。
 
 ### 部署后的验证习惯
 
