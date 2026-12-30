@@ -32,6 +32,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import urllib.parse
 from pathlib import Path
 
 import pytest
@@ -67,8 +68,9 @@ def _rules() -> dict[str, tuple[str, str]]:
             continue
         m = RULE.match(stripped)
         assert m, f"{REDIRECTS.relative_to(REPO)}:{lineno} is not a rule this parser understands: {line!r}"
-        source, target, code = m.group("source"), m.group("target"), m.group("code")
-        assert source not in parsed, f"duplicate source rule at line {lineno}: {source}"
+        raw_source, target, code = m.group("source"), m.group("target"), m.group("code")
+        source = blp.decode_redirect_path(raw_source)
+        assert source not in parsed, f"duplicate source rule at line {lineno}: {raw_source}"
         parsed[source] = (target, code)
     return parsed
 
@@ -215,7 +217,8 @@ def _parse(text: str) -> dict[str, tuple[str, str]]:
             continue
         m = RULE.match(stripped)
         if m:
-            parsed[m.group("source")] = (m.group("target"), m.group("code"))
+            parsed[blp.decode_redirect_path(m.group("source"))] = (
+                m.group("target"), m.group("code"))
     return parsed
 
 
@@ -273,6 +276,16 @@ def test_every_corpus_alias_is_represented_including_the_non_ascii_ones():
     # still "what the generator emits" — a table that dropped them would 404 URLs that answered 200 for
     # months, and this test is the only thing that would notice.
     expected |= {f"/lessons/{legacy}/" for legacy, _slug in blp.LEGACY_LESSON_ALIASES}
+    assigned = blp.assign_slugs(lessons, blp.load_slug_map(REPO), blp.load_title_map(REPO))
+    historical = blp.load_historical_redirects(REPO)
+    assert historical, "data/lesson_redirects.json is empty — historical old paths would 404 again"
+    for old_path, lesson_id in historical.items():
+        seg = old_path[len("/lessons/"):-1]
+        if not assigned.get(lesson_id):
+            continue
+        if (REPO / "docs" / "lessons" / seg / "index.html").exists():
+            continue
+        expected.add(old_path)
     assert set(rules) == expected, (
         f"{len(rules)} rules but the generator would emit {len(expected)}. "
         f"Missing: {sorted(expected - set(rules))[:5]}. Extra: {sorted(set(rules) - expected)[:5]}. "
@@ -291,6 +304,57 @@ def test_every_corpus_alias_is_represented_including_the_non_ascii_ones():
     )
 
 
+def test_committed_sources_are_ascii_percent_encoded_and_targets_stay_literal():
+    """2026-12-30 live finding: raw UTF-8 sources answered 404 on Cloudflare; encoded sources match.
+
+    ASCII rules must stay byte-identical, non-ASCII sources must be canonical uppercase ``%XX`` UTF-8,
+    and non-ASCII targets stay literal (the live Chinese-target 301s already percent-encode in
+    ``Location``; pre-encoding them is the double-encoding trap).
+    """
+    raw_rules = []
+    for line in REDIRECTS.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        raw_rules.append(stripped.split())
+    encoded_count = 0
+    for raw_source, target, code in raw_rules:
+        logical = urllib.parse.unquote(raw_source)
+        assert all(ord(ch) < 128 for ch in raw_source), (
+            f"non-ASCII source token in committed _redirects: {raw_source!r} — Cloudflare compares "
+            "against the percent-encoded request pathname and answers 404")
+        assert raw_source == blp.encode_redirect_path(logical), (
+            f"source {logical!r} is not canonical percent-encoded UTF-8: {raw_source!r}")
+        if any(ord(ch) > 127 for ch in logical):
+            encoded_count += 1
+            escapes = re.findall(r"%([0-9A-Fa-f]{2})", raw_source)
+            assert escapes and all(code == code.upper() for code in escapes), raw_source
+        else:
+            assert "%" not in raw_source, f"ASCII source changed: {raw_source!r}"
+        if any(ord(ch) > 127 for ch in target):
+            assert "%" not in target, (
+                f"non-ASCII target was percent-encoded: {target!r} — target stays literal UTF-8 "
+                "so Cloudflare encodes Location once")
+        assert code == "301"
+    assert encoded_count > 0, "no encoded non-ASCII sources — the fix lost the Chinese rules"
+    assert blp.read_redirect_sources(REPO), "read_redirect_sources stopped decoding the table"
+
+
+def test_encode_redirect_path_round_trips_and_matches_request_pathname():
+    path = "/lessons/3-台-fanuc-机器人各连-flame-treatment-控制器断电重上电后-robot-3-报-prio/"
+    encoded = blp.encode_redirect_path(path)
+    assert all(ord(ch) < 128 for ch in encoded)
+    assert encoded.startswith("/lessons/3-%E5%8F%B0-fanuc-")
+    assert encoded.endswith("-robot-3-%E6%8A%A5-prio/")
+    assert all(code == code.upper() for code in re.findall(r"%([0-9A-Fa-f]{2})", encoded)), encoded
+    assert encoded == urllib.parse.quote(path, safe="/")
+    assert urllib.parse.unquote(encoded) == path
+    assert blp.encode_redirect_path("/lessons/ascii-id/") == "/lessons/ascii-id/"
+    assert blp.encode_redirect_path("/lessons/a-b_1.2~/") == "/lessons/a-b_1.2~/"
+    table = blp.build_redirects_file([("中文-id", "中文目标")])
+    assert "/lessons/%E4%B8%AD%E6%96%87-id/ /lessons/中文目标/ 301" in table
+
+
 def test_the_parser_rejects_a_malformed_rule_instead_of_guessing():
     """A line that is not a rule must be ignored by `_parse` and rejected by `_rules`.
 
@@ -302,4 +366,3 @@ def test_the_parser_rejects_a_malformed_rule_instead_of_guessing():
     assert _parse("/lessons/a/ /lessons/b/ 200\n") == {
         "/lessons/a/": ("/lessons/b/", "200")}, "the parser is about codes, not about which codes are legal"
     assert _parse("/search /lessons/b/ 301\n") == {}, "only lesson rules are in scope for this table"
-
