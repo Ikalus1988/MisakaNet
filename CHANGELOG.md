@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.64.2](https://github.com/Ikalus1988/MisakaNet/compare/v3.64.1...v3.64.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **lesson-gate:** include top-level lessons/*.md in changed-file detection ([#7455](https://github.com/Ikalus1988/MisakaNet/issues/7455)) ([9d53281](https://github.com/Ikalus1988/MisakaNet/commit/9d53281aa532e953c2aa064ed1214c1a08c6be30))
+
 ## [3.64.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.64.0...v3.64.1) (2026-12-30)
 
 
