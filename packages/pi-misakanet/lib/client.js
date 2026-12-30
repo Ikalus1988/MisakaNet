@@ -1,8 +1,8 @@
 // Minimal JSON-RPC client for the MisakaNet Streamable HTTP endpoint.
 //
-// The client has a hard timeout (default 2500ms — the endpoint p95 is ~2.1s, so 800ms timed out in real Pi), aborts on timeout or caller abort, and
-// never rejects into the agent loop: every failure is returned as a status object that the
-// caller silently ignores.
+// The client has a hard timeout (default 4000ms — real Pi runs measured endpoint lookups up to
+// ~3.3s, and 2500ms missed 1/4 runs), aborts on timeout or caller abort, and never rejects into
+// the agent loop: every failure is returned as a status object that the caller silently ignores.
 
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,9 +13,9 @@ import { normalizeLesson } from './format.js';
 import { clipCodePoints } from './text.js';
 import { defaultCacheDir } from './cache.js';
 
-export const PACKAGE_VERSION = '0.2.0';
+export const PACKAGE_VERSION = '0.3.0';
 export const DEFAULT_ENDPOINT = 'https://misakanet.org/mcp';
-export const DEFAULT_TIMEOUT_MS = 2500;
+export const DEFAULT_TIMEOUT_MS = 4000;
 export const MCP_PROTOCOL_VERSION = '2025-06-18';
 export const CLIENT_ID_FILE = 'client-id';
 export const CLIENT_ID_RE = /^[A-Za-z0-9._:-]{8,64}$/;
@@ -82,20 +82,28 @@ export function buildHeaders(version = PACKAGE_VERSION, clientId = '') {
   return headers;
 }
 
-export function buildSearchRequestBody(query) {
+export function buildToolRequestBody(name, args) {
   return {
     jsonrpc: '2.0',
     id: 1,
     method: 'tools/call',
     params: {
-      name: 'misakanet_search',
-      arguments: {
-        query,
-        top: 1,
-        detail: 'summary',
-      },
+      name,
+      arguments: args,
     },
   };
+}
+
+export function buildSearchRequestBody(query) {
+  return buildToolRequestBody('misakanet_search', {
+    query,
+    top: 1,
+    detail: 'summary',
+  });
+}
+
+export function buildGetLessonRequestBody(target) {
+  return buildToolRequestBody('misakanet_get_lesson', target);
 }
 
 function resultData(payload) {
@@ -153,6 +161,39 @@ export function interpretResponse(payload) {
   };
 }
 
+/**
+ * Parser for a misakanet_get_lesson tools/call response. The endpoint returns
+ * { path, content } possibly plus truncated/content_length/full_content_url.
+ */
+export function interpretLessonResponse(payload) {
+  const parsed = resultData(payload);
+  if (parsed.error) return { status: 'error', reason: parsed.error };
+  const data = parsed.data;
+  if (!data || typeof data !== 'object') return { status: 'error', reason: 'invalid_result' };
+  const content = typeof data.content === 'string' ? data.content : '';
+  if (!content.trim()) return { status: 'empty' };
+  const outcome = {
+    status: 'hit',
+    path: typeof data.path === 'string' ? data.path : '',
+    content,
+  };
+  if (data.truncated === true) outcome.truncated = true;
+  if (Number.isFinite(data.content_length)) outcome.contentLength = data.content_length;
+  if (typeof data.full_content_url === 'string' && data.full_content_url) outcome.fullContentUrl = data.full_content_url;
+  return outcome;
+}
+
+function normalizeLessonTarget(target) {
+  if (typeof target === 'string') target = { id: target };
+  if (!target || typeof target !== 'object') return null;
+  const id = typeof target.id === 'string' ? target.id.trim() : '';
+  if (id && /^[A-Za-z0-9._:-]{1,200}$/.test(id)) return { id };
+  const path = typeof target.path === 'string' ? target.path.trim() : '';
+  if (path && /^[A-Za-z0-9._:/-]{1,300}$/.test(path)
+    && !path.startsWith('/') && !path.includes('..')) return { path };
+  return null;
+}
+
 export function createSearchClient(options = {}) {
   const fetchImpl = options.fetchImpl || globalThis.fetch;
   const endpoint = options.endpoint || DEFAULT_ENDPOINT;
@@ -166,16 +207,10 @@ export function createSearchClient(options = {}) {
     : loadOrCreateClientId(clientIdFile);
   const headers = buildHeaders(version, clientId);
 
-  async function search(query, searchOptions = {}) {
-    if (typeof query !== 'string') return { status: 'skip', reason: 'empty' };
-    const clipped = clipCodePoints(query.trim(), maxQueryChars);
-    if (!clipped) return { status: 'skip', reason: 'empty' };
-    // Defence in depth: the runtime already calls sanitizeQuery; the client refuses again
-    // before any text can reach fetch().
-    if (hasSensitiveResidue(clipped)) return { status: 'skip', reason: 'sensitive_residue' };
+  async function callTool(body, callOptions, parser) {
     if (typeof fetchImpl !== 'function') return { status: 'error', reason: 'fetch_unavailable' };
 
-    const external = searchOptions.signal;
+    const external = callOptions.signal;
     if (external && external.aborted) return { status: 'error', reason: 'aborted' };
 
     const controller = new AbortController();
@@ -185,7 +220,7 @@ export function createSearchClient(options = {}) {
       external.addEventListener('abort', externalListener, { once: true });
     }
 
-    const budget = Number.isFinite(searchOptions.timeoutMs) ? searchOptions.timeoutMs : timeoutMs;
+    const budget = Number.isFinite(callOptions.timeoutMs) ? callOptions.timeoutMs : timeoutMs;
     let timedOut = false;
     let timer;
     const timeoutPromise = new Promise((resolve) => {
@@ -201,7 +236,7 @@ export function createSearchClient(options = {}) {
         const response = await fetchImpl(endpoint, {
           method: 'POST',
           headers,
-          body: JSON.stringify(buildSearchRequestBody(clipped)),
+          body: JSON.stringify(body),
           signal: controller.signal,
         });
         if (!response || typeof response !== 'object') return { status: 'error', reason: 'no_response' };
@@ -217,7 +252,7 @@ export function createSearchClient(options = {}) {
         } else {
           return { status: 'error', reason: 'invalid_response' };
         }
-        return interpretResponse(payload);
+        return parser(payload);
       } catch {
         if (timedOut) return { status: 'error', reason: 'timeout' };
         if (external && external.aborted) return { status: 'error', reason: 'aborted' };
@@ -235,5 +270,21 @@ export function createSearchClient(options = {}) {
     }
   }
 
-  return { search, endpoint, timeoutMs, version };
+  async function search(query, searchOptions = {}) {
+    if (typeof query !== 'string') return { status: 'skip', reason: 'empty' };
+    const clipped = clipCodePoints(query.trim(), maxQueryChars);
+    if (!clipped) return { status: 'skip', reason: 'empty' };
+    // Defence in depth: the runtime already calls sanitizeQuery; the client refuses again
+    // before any text can reach fetch().
+    if (hasSensitiveResidue(clipped)) return { status: 'skip', reason: 'sensitive_residue' };
+    return callTool(buildSearchRequestBody(clipped), searchOptions, interpretResponse);
+  }
+
+  async function getLesson(target, callOptions = {}) {
+    const normalized = normalizeLessonTarget(target);
+    if (!normalized) return { status: 'skip', reason: 'invalid_target' };
+    return callTool(buildGetLessonRequestBody(normalized), callOptions, interpretLessonResponse);
+  }
+
+  return { search, getLesson, endpoint, timeoutMs, version };
 }

@@ -178,15 +178,18 @@ export function classifyRisk(event) {
   return null;
 }
 
-function riskTokens(text) {
+function riskTokens(text, stopTokens = STOP_TOKENS, options = {}) {
   const tokens = new Set();
-  const cleaned = String(text ?? '')
+  let cleaned = String(text ?? '')
     .toLowerCase()
     .replace(/<redacted:[^>]{1,128}>/g, ' ')
     .replace(/\[redacted:[^\]]{1,128}\]/g, ' ');
+  // `git push -f` is semantically `--force`; expand the short flag for relevance checks only so
+  // a lesson titled "...Force Push" matches without lowering the two-token threshold.
+  if (options.expandFlags) cleaned = cleaned.replace(/(^|[\s;])-f(?=[\s;]|$)/g, '$1 force');
   for (const match of cleaned.matchAll(/[a-z][a-z0-9_]{2,30}/g)) {
     const token = match[0];
-    if (!STOP_TOKENS.has(token)) tokens.add(token);
+    if (!stopTokens.has(token)) tokens.add(token);
   }
   return tokens;
 }
@@ -197,7 +200,7 @@ function riskTokens(text) {
  */
 export function isRiskLessonRelevant(query, lesson) {
   if (!lesson || typeof lesson !== 'object') return false;
-  const queryTokens = riskTokens(query);
+  const queryTokens = riskTokens(query, STOP_TOKENS, { expandFlags: true });
   if (queryTokens.size < 2) return false;
   const lessonTokens = riskTokens(`${lesson.title || ''} ${lesson.gist || ''}`);
   let shared = 0;
@@ -205,4 +208,32 @@ export function isRiskLessonRelevant(query, lesson) {
     if (lessonTokens.has(token)) shared += 1;
   }
   return shared >= 2;
+}
+
+// Failure queries carry routine delivery noise (`error`, `command exited with code 1`, `Cannot
+// find module`, `Require stack:`). Ignore those so an unrelated hit cannot pass the relevance
+// gate just because both strings contain the word "error" — but keep real technical tokens
+// (ModuleNotFoundError, TS2322, EACCES, ETIMEDOUT, ...) so a relevant lesson still matches.
+const FAILURE_STOP_TOKENS = new Set([
+  ...STOP_TOKENS,
+  'error', 'errors', 'failed', 'fail', 'failure', 'command', 'exited', 'exit', 'code',
+  'named', 'cannot', 'find', 'found', 'module', 'require', 'stack', 'traceback',
+  'line', 'file', 'files', 'output', 'exception', 'message',
+]);
+
+/**
+ * Failure auto-injection relevance gate: require at least one meaningful technical token in
+ * common between the redacted failure query and the lesson title/gist. Calibrated on real runs:
+ * ModuleNotFoundError + Python lesson shares `modulenotfounderror`; a missing left-pad module
+ * shares nothing with an npm registry TLS lesson, so the latter is no longer injected.
+ */
+export function isFailureLessonRelevant(query, lesson) {
+  if (!lesson || typeof lesson !== 'object') return false;
+  const queryTokens = riskTokens(query, FAILURE_STOP_TOKENS);
+  if (queryTokens.size === 0) return false;
+  const lessonTokens = riskTokens(`${lesson.title || ''} ${lesson.gist || ''}`, FAILURE_STOP_TOKENS);
+  for (const token of queryTokens) {
+    if (lessonTokens.has(token)) return true;
+  }
+  return false;
 }
