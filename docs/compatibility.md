@@ -36,7 +36,8 @@ so those rows are evidence about the **bundle** (which is what compatibility is 
 working tree. `dsh --version` on the machine that produced the `0.2.0-rc.2` row is `0.2.0-rc.2`; the two
 `0.1.x` rows were produced by `npx @deepseek-ai/dsh@<version>`, which is the same binary the host ships.
 The `0.4.0-rc.1` row was produced with `npx -y @deepseek-ai/dsh@0.4.0-rc.1 plugin --profile web add
-<checkout path>` because the published `misakanet@3.61.0` predates this declaration change and is refused
+<checkout path>` because the published `misakanet` package (exact version: the live npm release; the
+version of record is `.release-please-manifest.json`) predates this declaration change and is refused
 by the host's install gate; the checkout differs from the published package only in the declaration,
 docs and tests, so the run still exercises the same bundle manifest that will be published — add, remove,
 and the two official rows all behaved as on the older lines.
@@ -176,8 +177,10 @@ The last clause adds the 0.4.0 line (stable `0.4.x` and its pre-releases); the c
 0.2.0 line (stable `0.2.x` and its pre-releases). The 0.3.x line is deliberately not declared: no 0.3.x
 release was verified, and npm's rule would require naming `>=0.3.0-rc.1 <0.4.0` explicitly if it were.
 The middle two exist purely because `0.1.5-rc.1` and `0.1.7-rc.2` are pre-releases npm will not admit any
-other way. Measured 2026-12-30 before this change, `dsh 0.4.0-rc.1` refused to install `misakanet@3.61.0`
-(`Plugin misakanet@3.61.0 is incompatible with dsh 0.4.0-rc.1`) against the four-clause range; after the
+other way. Measured 2026-12-30 before this change, `dsh 0.4.0-rc.1` refused to install the published
+`misakanet` package (`Plugin misakanet@<current version> is incompatible with dsh 0.4.0-rc.1`) against
+the four-clause range; the literal version of the published package is tracked in
+`.release-please-manifest.json` (and is the current npm release), not copied into this page. After the
 `>=0.4.0-rc.1 <0.5.0` clause was added the same add → remove run passed. `dsh 0.4.0-rc.1` ships
 `@deepseek-ai/dsh-mcp-client@0.4.0-rc.1`. The 14×4 table of npm's own answers is pinned in
 `tests/test_dsh_plugin_surface.py::test_the_prerelease_rule_matches_npm_semver`, and
