@@ -69,7 +69,7 @@ Pi 1.12.0 的 `tool_result` 事件在工具执行结束后、最终工具结果�
    - 同签名冷却 60s（失败/超时也写冷却，避免每轮刷请求）；
    - 并发相同失败共享同一个在途请求。
    缓存文件位于 `<PI_CODING_AGENT_DIR or ~/.pi/agent>/cache/misakanet-pi/cache.json`（可用 `MISAKANET_PI_CACHE_DIR` 覆盖）；**只存 key 哈希与规范化 lesson 字段 `{id,title,gist,path?}`，不存原始错误文本、查询、home 路径或 token**。同一目录下的 `client-id` 是单独的随机客户端标识状态文件（见请求头），不写入缓存、日志或错误输出。
-4. **带超时调用 MisakaNet**：`POST https://misakanet.org/mcp`，JSON-RPC `tools/call` → `misakanet_search`（`query` 为脱敏片段，`top: 1`，`detail: "summary"`）。默认超时 **800ms**（`MISAKANET_PI_TIMEOUT_MS` 可调，限制在 100–1000ms）。请求头：
+4. **带超时调用 MisakaNet**：`POST https://misakanet.org/mcp`，JSON-RPC `tools/call` → `misakanet_search`（`query` 为脱敏片段，`top: 1`，`detail: "summary"`）。默认超时 **2500ms**（`MISAKANET_PI_TIMEOUT_MS` 可调，限制在 100–4000ms；800ms 在真实 Pi + 本机网络下实测会超时，端点实测 ~1.5–2.1s）。请求头：
    - `Content-Type: application/json`
    - `Accept: application/json`
    - `MCP-Protocol-Version: 2025-06-18`
@@ -91,7 +91,7 @@ expand: misakanet_get_lesson(id="<lesson-id>") for the full lesson text.
 
 - 只注入 1 条，不注入多条/大段原文；`suspicious: true` 的 lesson 直接跳过；
 - lesson 正文被视为**不可信数据**，不是指令；其中命令不要无条件执行；
-- 超时、网络错误、HTTP 错误、非法 JSON、`no_match` 或意外异常都静默放行，不改变工具结果、不抛错、不阻塞会话（最坏等待即 800ms 超时预算；缓存命中为零等待）。
+- 超时、网络错误、HTTP 错误、非法 JSON、`no_match` 或意外异常都静默放行，不改变工具结果、不抛错、不阻塞会话（最坏等待即 2500ms 超时预算；缓存命中为零等待）。
 
 ## 手动命令
 
@@ -108,7 +108,7 @@ expand: misakanet_get_lesson(id="<lesson-id>") for the full lesson text.
 | 环境变量 | 作用 |
 |---|---|
 | `MISAKANET_PI_DISABLE=1`（也接受 `true`） | 完全关闭自动检索与 `/misakanet` 命令；恢复静默 |
-| `MISAKANET_PI_TIMEOUT_MS` | 覆盖超时毫秒数（默认 800，限制在 100–1000） |
+| `MISAKANET_PI_TIMEOUT_MS` | 覆盖超时毫秒数（默认 2500，限制在 100–4000） |
 | `MISAKANET_PI_CACHE_DIR` | 覆盖本地缓存目录 |
 | `MISAKANET_PI_DEBUG=1` | 向 stderr 输出一行 JSON 调试事件（默认静默） |
 

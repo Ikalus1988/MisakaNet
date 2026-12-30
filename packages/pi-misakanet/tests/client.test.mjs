@@ -94,7 +94,7 @@ test('search posts to the canonical endpoint and parses structuredContent', asyn
   assert.equal(body.params.arguments.top, 1);
   assert.equal(body.params.arguments.detail, 'summary');
   assert.ok(captured.init.signal instanceof AbortSignal);
-  assert.equal(DEFAULT_TIMEOUT_MS, 800);
+  assert.equal(DEFAULT_TIMEOUT_MS, 2500);
 });
 
 test('interpretResponse accepts content text fallback, skips FAQ and suspicious, and handles no_match', () => {

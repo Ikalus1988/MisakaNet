@@ -1,6 +1,6 @@
 // Minimal JSON-RPC client for the MisakaNet Streamable HTTP endpoint.
 //
-// The client has a hard timeout (default 800ms), aborts on timeout or caller abort, and
+// The client has a hard timeout (default 2500ms — the endpoint p95 is ~2.1s, so 800ms timed out in real Pi), aborts on timeout or caller abort, and
 // never rejects into the agent loop: every failure is returned as a status object that the
 // caller silently ignores.
 
@@ -15,7 +15,7 @@ import { defaultCacheDir } from './cache.js';
 
 export const PACKAGE_VERSION = '0.1.0';
 export const DEFAULT_ENDPOINT = 'https://misakanet.org/mcp';
-export const DEFAULT_TIMEOUT_MS = 800;
+export const DEFAULT_TIMEOUT_MS = 2500;
 export const MCP_PROTOCOL_VERSION = '2025-06-18';
 export const CLIENT_ID_FILE = 'client-id';
 export const CLIENT_ID_RE = /^[A-Za-z0-9._:-]{8,64}$/;
