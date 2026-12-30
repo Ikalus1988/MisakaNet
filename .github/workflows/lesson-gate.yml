@@ -47,6 +47,23 @@ jobs:
           files: |
             lessons/**/*.md
 
+      - name: Reject Git lessons/ PR entry (D1 sole-source switch freeze)
+        if: steps.changed.outputs.any_changed == 'true'
+        run: |
+          {
+            echo "## Git \`lessons/\` PR entry is closed"
+            echo ""
+            echo "The corpus is being moved to D1 as the sole source under the 2026-12-27"
+            echo "D1 sole-source decision (\`CORPUS_FREEZE=1\`). New or changed Git lesson files"
+            echo "cannot be merged through this workflow."
+            echo ""
+            echo "Submit the candidate through \`misakanet_write_lesson\` or \`submit_intake\`"
+            echo "so it enters the D1 review queue with attribution. Existing published"
+            echo "material is unaffected."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::Git lessons/ PRs are closed while CORPUS_FREEZE=1 (D1 sole-source migration). Use misakanet_write_lesson or submit_intake instead."
+          exit 1
+
       - name: Classify added vs modified lesson files
         id: classify
         if: steps.changed.outputs.any_changed == 'true'
