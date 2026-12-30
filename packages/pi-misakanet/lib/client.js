@@ -13,7 +13,7 @@ import { normalizeLesson } from './format.js';
 import { clipCodePoints } from './text.js';
 import { defaultCacheDir } from './cache.js';
 
-export const PACKAGE_VERSION = '0.1.0';
+export const PACKAGE_VERSION = '0.2.0';
 export const DEFAULT_ENDPOINT = 'https://misakanet.org/mcp';
 export const DEFAULT_TIMEOUT_MS = 2500;
 export const MCP_PROTOCOL_VERSION = '2025-06-18';
@@ -185,6 +185,7 @@ export function createSearchClient(options = {}) {
       external.addEventListener('abort', externalListener, { once: true });
     }
 
+    const budget = Number.isFinite(searchOptions.timeoutMs) ? searchOptions.timeoutMs : timeoutMs;
     let timedOut = false;
     let timer;
     const timeoutPromise = new Promise((resolve) => {
@@ -192,7 +193,7 @@ export function createSearchClient(options = {}) {
         timedOut = true;
         controller.abort();
         resolve({ status: 'error', reason: 'timeout' });
-      }, timeoutMs);
+      }, budget);
     });
 
     const work = (async () => {

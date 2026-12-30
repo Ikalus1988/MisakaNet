@@ -11,7 +11,7 @@ const manifest = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
 
 test('manifest declares a Pi package with the expected identity and no bundled host deps', () => {
   assert.equal(manifest.name, '@misaka-net/pi-misakanet');
-  assert.equal(manifest.version, '0.1.0');
+  assert.equal(manifest.version, '0.2.0');
   assert.equal(manifest.version, PACKAGE_VERSION);
   assert.ok(manifest.keywords.includes('pi-package'));
   assert.deepEqual(manifest.pi.extensions, ['./index.js']);
