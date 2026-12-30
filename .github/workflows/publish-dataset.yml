@@ -1,47 +1,20 @@
 name: Publish dataset to R2
 
-# The repository produces a citable dataset (651 lessons + 267 benchmark queries + four run
-# artifacts) and has never published it anywhere but inside a git checkout. `build_dataset_bundle.py`
-# assembles it; this workflow is what makes it a URL.
+# The repository produces a citable dataset (D1 lessons + 267 benchmark queries + four run
+# artifacts). `build_dataset_bundle.py` assembles it from the verified D1 snapshot; this workflow is
+# what makes it a URL.
 #
-# Why CI and not a local script: publishing needs write credentials, and the only copy of them this
-# account keeps is in a protected environment. A maintainer's laptop holding a write-capable
-# Cloudflare token to upload 3 MB of JSON would be a worse trade than a workflow.
+# Stage 3 #4 (2026-12-30): the corpus inputs (`lessons.jsonl`, `lessons.json`) come from the D1
+# `lesson_source` + `lessons` projection (materialized read-only in this job), not from the Git
+# `lessons/` tree or tracked `data/` copies. The version label carries the D1 corpus digest so a
+# same-day rerun of the same commit against different D1 rows cannot overwrite immutable objects.
 #
-# Why not on every lesson commit: `data/okf/lessons.jsonl` is regenerated daily by `update-lessons.yml`,
-# so a push trigger on that path publishes a new version every day even when nobody changed a lesson.
-# That is why the version label is the date: daily versions are the point (a citation can pin one),
-# and the upload is ~3 MB. If that ever becomes noise, switch the trigger to `workflow_dispatch` plus
-# release tags — the version label is the only thing that has to move with it.
-#
-# **It became noise, and this is that switch (2026-11-15).** Measured over two days: eight runs, one
-# per corpus push — and because the job sits behind `release`, each one is a **click**. A lesson pull
-# request merges, and a person is asked to approve a 3 MB upload of a file the merge already
-# regenerated. The reviewer is not reviewing intent here either: the trigger is `push` to `main`, so
-# the code is what somebody already merged; the approval only says "yes, this is main".
-#
-# A daily schedule is the right cadence for one more reason written above: `data/okf/lessons.jsonl` is
-# already regenerated daily, and the version label is the date. So one run a day publishes exactly one
-# dated version, and the dataset lags at most a day.
-#
-# **Which is why this job moved to `automation` (2026-11-15), and not merely to a cron.** A cron behind
-# `release` is two failures at once: it waits for a click every day, and on the day nobody clicks it
-# publishes nothing — which is the `automation`-environment rule `heartbeat.yml` states in its own
-# header ("a cron job that needs a click is not a cron job"). The first draft of this change kept
-# `release` and dropped the clicks from N to 1; `test_secret_scoping` was right to reject that, and the
-# rejection is the reason the credential moved instead of the rule.
-#
-# **No new permission was needed, and that is the part worth reading.** `automation`'s token
-# (`misakanet-automation-d1`) already carried `Workers R2 Storage:Edit` when this change was written
-# (confirmed by the owner, 2026-11-15). Every workflow header that said "D1:Edit only" was describing
-# its own job's need as if it were the token's scope, so this job is the first to *use* a permission the
-# environment has had since 2026-09-19.
-#
-# Those headers and docs/maintainer/credentials-and-environments.md §3 are corrected here, because a
-# reassuring note that is not true is worse than no note: the reviewer-free environment's real blast
-# radius is "any lesson row and any R2 object this token can reach", not "lesson rows only". What it
-# still cannot do is replace the code served at misakanet.org — that line stays with `release`.
-
+# Credential: the `automation` environment holds `CF_API_TOKEN` — the unattended Cloudflare token
+# (`misakanet-automation-d1`), scoped to D1:Edit **and** Workers R2 Storage:Edit for
+# `misakanet-dataset`, which is what the read-only D1 export and the upload below need. It cannot
+# deploy a worker, replace the served code, or touch DNS. No reviewers on purpose: a scheduled job
+# behind an approval gate is a job that stops on the day nobody is around. It is branch-restricted
+# to `main` instead. See docs/maintainer/credentials-and-environments.md.
 on:
   schedule:
     - cron: '20 5 * * *'
@@ -56,21 +29,12 @@ concurrency:
 
 jobs:
   publish:
-    # Credential: the `automation` environment holds `CF_API_TOKEN` — the unattended Cloudflare token
-    # (`misakanet-automation-d1`), scoped to D1:Edit **and** Workers R2 Storage:Edit for
-    # `misakanet-dataset`, which is what the upload below needs. It cannot deploy a worker, replace the
-    # served code, or touch DNS.
-    #
-    # `automation` has no required reviewers on purpose: a scheduled job behind an approval gate is not
-    # a safer job, it is a job that stops on the day nobody is around. It is branch-restricted to
-    # `main` instead — so a `workflow_dispatch` from a feature branch is rejected by the environment,
-    # and testing this file means merging first or pushing to `main`.
-    # See docs/maintainer/credentials-and-environments.md.
     environment: automation
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: 6b92325b505f2b76aec49e9fe4195d31
       ACCOUNT_ID: 6b92325b505f2b76aec49e9fe4195d31
       BUCKET: misakanet-dataset
       PUBLIC_HOST: data.misakanet.org
@@ -78,17 +42,44 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
 
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
+        with:
+          python-version: "3.12"
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7
+        with:
+          node-version: "22"
+
+      - name: Install the declared toolchain
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --audit=false --fund=false
+
+      - name: Install snapshot dependencies
+        run: python3 -m pip install -q pyyaml
+
+      - name: Export the D1 lesson snapshot
+        env:
+          PYTHONPATH: .
+        run: |
+          set -euo pipefail
+          python3 scripts/export_d1_snapshots.py --db misakanet-db --with-corpus \
+            --out-dir dist/d1-snapshot | tee /tmp/snapshot-summary.json
+          cat /tmp/snapshot-summary.json >> "$GITHUB_STEP_SUMMARY"
+
       - name: Build the bundle
         id: bundle
         run: |
           set -euo pipefail
-          # The version is the date PLUS the commit, not the date alone. Measured 2026-10-27: this
-          # workflow triggers on any change to the artifact paths, so two merges in a day published
-          # twice under `v2026-10-27/` and the second silently overwrote the first — while
-          # DATASET.md promises that a version's files never change. A path that can be rewritten
-          # under a citation is worth less than no path, so the commit is part of the label.
-          VERSION="$(date -u +%Y-%m-%d)-${GITHUB_SHA:0:7}"
-          python3 scripts/build_dataset_bundle.py --out dist/dataset --version "$VERSION" | tee /tmp/build.txt
+          CORPUS_SHA=$(python3 -c "import json; print(json.load(open('dist/d1-snapshot/snapshot-manifest.json', encoding='utf-8'))['corpus_sha256'])")
+          # The version is the date PLUS the commit PLUS the D1 corpus digest: measured 2026-10-27,
+          # two merges in a day published twice under the same-date path and silently overwrote the
+          # first; same-commit D1 changes would do the same unless the digest is in the label.
+          VERSION="$(date -u +%Y-%m-%d)-${GITHUB_SHA:0:7}-d1${CORPUS_SHA:0:7}"
+          python3 scripts/build_dataset_bundle.py --corpus-dir dist/d1-snapshot \
+            --out dist/dataset --version "$VERSION" | tee /tmp/build.txt
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Ensure the bucket exists
@@ -105,59 +96,12 @@ jobs:
           elif grep -q '"code":10004' /tmp/bucket.json; then
             echo "$BUCKET already exists"
           elif [ "$code" = "403" ]; then
-            # The likeliest first-run failure, named so nobody has to decode it: the deploy token
-            # carries Workers Scripts:Edit and may not carry Workers R2 Storage:Edit. The fix is a
-            # scope on the token, not a code change.
             echo "::error::CF_API_TOKEN cannot write R2 (403). The `automation` environment's token must carry \"Workers R2 Storage:Edit\" for the misakanet-dataset bucket; add the permission on the token, not in this file. Response: $(cat /tmp/bucket.json)"
             exit 1
           else
             echo "::error::bucket create failed ($code): $(cat /tmp/bucket.json)"
             exit 1
           fi
-
-      - name: Publish this version
-        env:
-          VERSION: ${{ steps.bundle.outputs.version }}
-        run: |
-          set -euo pipefail
-          npx wrangler --version
-          upload() {  # path-in-bundle, content-type
-            local src="dist/dataset/$1" key="v$VERSION/$1"
-            # Every path under v<version>/ is immutable by contract (DATASET.md), so it may be
-            # cached for a year. latest.json is the only moving pointer and gets a short TTL below.
-            npx wrangler r2 object put "$BUCKET/$key" \
-              --file "$src" --content-type "$2" \
-              --cache-control "public, max-age=31536000, immutable" --remote
-          }
-          upload lessons.jsonl application/x-ndjson
-          upload lessons.json application/json
-          upload manifest.json application/json
-          upload LICENSE text/plain
-          upload LICENSE-CC0 text/plain
-          for f in dist/dataset/benchmarks/*; do
-            upload "benchmarks/$(basename "$f")" application/json
-          done
-
-      - name: Point `latest` at this version
-        env:
-          VERSION: ${{ steps.bundle.outputs.version }}
-        run: |
-          set -euo pipefail
-          python3 - "$VERSION" <<'PY'
-          import json, sys
-          version = sys.argv[1]
-          manifest = json.load(open("dist/dataset/manifest.json", encoding="utf-8"))
-          manifest["latest"] = {
-              "version": version,
-              "base": f"v{version}/",
-              "manifest": f"v{version}/manifest.json",
-          }
-          open("dist/dataset/latest.json", "w", encoding="utf-8").write(
-              json.dumps(manifest, ensure_ascii=False, indent=1) + "\n")
-          PY
-          npx wrangler r2 object put "$BUCKET/latest.json" \
-            --file dist/dataset/latest.json --content-type application/json \
-            --cache-control "public, max-age=60, s-maxage=300" --remote
 
       - name: Serve it on the public host
         id: host
@@ -188,37 +132,119 @@ jobs:
             echo "::warning::could not disable r2.dev managed domain (HTTP $code): $(head -c 300 /tmp/managed.json)"
           fi
 
-      - name: Verify the published bytes
+      - name: Publish this version
         env:
           VERSION: ${{ steps.bundle.outputs.version }}
         run: |
           set -euo pipefail
-          # A custom domain attached seconds ago is not serving yet — measured 2026-10-27: the first
-          # run uploaded all ten objects, attached data.misakanet.org, then failed this step with
-          # 403/401 on a bucket that was already correct. The certificate and the route take a
-          # minute, so this polls instead of asking once: a verification step that reports a
-          # transient as a failure is worse than no verification, because it trains the reader to
-          # ignore it.
-          fetch_manifest() {
-            local base="$1" attempt
+          npx --no-install wrangler --version
+          upload() {  # path-in-bundle, content-type
+            local src="dist/dataset/$1" key="v$VERSION/$1"
+            # Every path under v<version>/ is immutable by contract (DATASET.md), so it may be
+            # cached for a year. latest.json is the only moving pointer and gets a short TTL below.
+            npx --no-install wrangler r2 object put "$BUCKET/$key" \
+              --file "$src" --content-type "$2" \
+              --cache-control "public, max-age=31536000, immutable" --remote
+          }
+          upload lessons.jsonl application/x-ndjson
+          upload lessons.json application/json
+          upload manifest.json application/json
+          upload LICENSE text/plain
+          upload LICENSE-CC0 text/plain
+          for f in dist/dataset/benchmarks/*; do
+            upload "benchmarks/$(basename "$f")" application/json
+          done
+
+      - name: Verify published version against the D1 manifest
+        env:
+          VERSION: ${{ steps.bundle.outputs.version }}
+        run: |
+          set -euo pipefail
+          # Compare the remote manifest with the local manifest AND the D1 snapshot manifest before
+          # moving `latest`: a mismatched upload must never become the pointer target.
+          fetch_json() {
+            local url="$1" out="$2" attempt
             for attempt in $(seq 1 12); do
-              if curl -sSf --max-time 30 "$base/v$VERSION/manifest.json" -o /tmp/remote.json 2>/dev/null; then
-                echo "manifest served by $base (attempt $attempt)"; return 0
+              if curl -sSf --max-time 30 "$url" -o "$out" 2>/dev/null; then
+                echo "served $url (attempt $attempt)"; return 0
               fi
-              echo "attempt $attempt: $base not serving yet"; sleep 15
+              echo "attempt $attempt: $url not serving yet"; sleep 15
             done
             return 1
           }
           BASE="https://$PUBLIC_HOST"
-          if ! fetch_manifest "$BASE"; then
-            echo "::error::$PUBLIC_HOST did not serve the manifest after ~3 minutes"
+          if ! fetch_json "$BASE/v$VERSION/manifest.json" /tmp/remote-manifest.json; then
+            echo "::error::$PUBLIC_HOST did not serve v$VERSION/manifest.json after ~3 minutes"
+            exit 1
+          fi
+          if ! fetch_json "$BASE/v$VERSION/lessons.json" /tmp/remote-lessons.json; then
+            echo "::error::$PUBLIC_HOST did not serve v$VERSION/lessons.json after ~3 minutes"
             exit 1
           fi
           python3 - <<'PY'
-          import hashlib, json
-          local = json.load(open("dist/dataset/manifest.json", encoding="utf-8"))
-          remote = json.load(open("/tmp/remote.json", encoding="utf-8"))
-          assert local["files"] == remote["files"], "manifest file list differs from what was uploaded"
-          print(f"verified {len(remote['files'])} file entries against {remote['version']}")
+          import hashlib, json, os
+          from pathlib import Path
+
+          version = os.environ["VERSION"]
+          local = json.loads(Path("dist/dataset/manifest.json").read_text(encoding="utf-8"))
+          remote = json.loads(Path("/tmp/remote-manifest.json").read_text(encoding="utf-8"))
+          snap = json.loads(Path("dist/d1-snapshot/snapshot-manifest.json").read_text(encoding="utf-8"))
+          assert remote["version"] == version, (remote.get("version"), version)
+          assert remote["files"] == local["files"], "remote manifest file list differs from local"
+          assert remote["counts"] == local["counts"], "remote counts differ from local"
+          assert remote["d1"] == local["d1"], "remote D1 counts/digest differ from local"
+          assert local["d1"]["corpus_sha256"] == snap["corpus_sha256"], "bundle vs D1 corpus digest"
+          assert local["d1"]["source_rows"] == snap["rows"] == local["counts"]["source_rows"]
+          assert local["d1"]["lessons"] == snap["lessons"] == local["counts"]["lessons"]
+          remote_lessons = Path("/tmp/remote-lessons.json").read_bytes()
+          assert hashlib.sha256(remote_lessons).hexdigest() == local["d1"]["lessons_json_sha256"]
+          assert hashlib.sha256(remote_lessons).hexdigest() == snap["lessons_sha256"]
+          print(f"verified {len(remote['files'])} files, counts and D1 digest for v{version}")
           PY
           echo "dataset URL: $BASE/v$VERSION/manifest.json" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Point `latest` at this version
+        env:
+          VERSION: ${{ steps.bundle.outputs.version }}
+        run: |
+          set -euo pipefail
+          python3 - "$VERSION" <<'PY'
+          import json, sys
+          version = sys.argv[1]
+          manifest = json.load(open("dist/dataset/manifest.json", encoding="utf-8"))
+          manifest["latest"] = {
+              "version": version,
+              "base": f"v{version}/",
+              "manifest": f"v{version}/manifest.json",
+          }
+          open("dist/dataset/latest.json", "w", encoding="utf-8").write(
+              json.dumps(manifest, ensure_ascii=False, indent=1) + "\n")
+          PY
+          npx --no-install wrangler r2 object put "$BUCKET/latest.json" \
+            --file dist/dataset/latest.json --content-type application/json \
+            --cache-control "public, max-age=60, s-maxage=300" --remote
+
+      - name: Verify latest points at this version
+        env:
+          VERSION: ${{ steps.bundle.outputs.version }}
+        run: |
+          set -euo pipefail
+          BASE="https://$PUBLIC_HOST"
+          for attempt in $(seq 1 12); do
+            if curl -sSf --max-time 30 "$BASE/latest.json" -o /tmp/latest.json 2>/dev/null; then
+              break
+            fi
+            [ "$attempt" = "12" ] && { echo "::error::latest.json not served"; exit 1; }
+            sleep 15
+          done
+          VERSION="$VERSION" python3 - <<'PY'
+          import json, os
+          latest = json.load(open("/tmp/latest.json", encoding="utf-8"))
+          version = os.environ["VERSION"]
+          assert latest["latest"]["version"] == version, latest.get("latest")
+          assert latest["latest"]["manifest"] == f"v{version}/manifest.json"
+          local = json.load(open("dist/dataset/manifest.json", encoding="utf-8"))
+          assert latest["files"] == local["files"]
+          assert latest["d1"] == local["d1"]
+          print(f"latest -> v{version}")
+          PY

@@ -18,23 +18,37 @@ in BigQuery — any Google account can query it, nobody can write to it.
 Idempotent: re-running upserts the dataset and re-inserts rows (streaming inserts, so a second run
 duplicates rows — the script clears the tables first by recreating them).
 
+Stage 3: lesson rows are projected from the verified D1 snapshot (``lesson_source`` + ``lessons``
+projection), including every canonical status (draft/published/superseded), never from the Git
+``lessons/`` tree or tracked ``data/lessons.json``. ``--check`` reconciles row counts and the D1
+snapshot digest without calling gcloud or BigQuery.
+
 Usage
 -----
-    python3 scripts/publish_bigquery.py                    # publish
-    python3 scripts/publish_bigquery.py --check            # print what would be loaded, call nothing
+    python3 scripts/publish_bigquery.py                    # publish from live D1 snapshot
+    python3 scripts/publish_bigquery.py --corpus-dir DIR   # from a verified materialized snapshot
+    python3 scripts/publish_bigquery.py --check            # reconcile, call nothing
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import subprocess
 import sys
 import time
 import urllib.error
 import urllib.request
+from collections import Counter
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from scripts import export_d1_snapshots as snapshot_export  # noqa: E402
+from scripts.d1_snapshot_projection import open_projection  # noqa: E402
+
 DEFAULT_PROJECT = "project-2d6795e4-704d-4a4e-841"
 DEFAULT_DATASET = "misakanet"
 BASE = "https://bigquery.googleapis.com/bigquery/v2"
@@ -88,14 +102,19 @@ def call(token: str, method: str, path: str, body: dict | None = None) -> tuple[
     return 0, {}
 
 
-def lesson_rows() -> list[dict]:
-    lessons = json.loads((REPO / "data/lessons.json").read_text(encoding="utf-8"))
+def _rows_from_entries(lessons: list[dict]) -> list[dict]:
     return [{
         "id": lesson["id"], "title": lesson.get("title", ""), "domain": lesson.get("domain", ""),
         "evidence_level": lesson.get("evidence_level", ""),
         "tags": json.dumps(lesson.get("tags", []), ensure_ascii=False),
         "url": lesson.get("url", ""), "summary": (lesson.get("summary") or "")[:4000],
     } for lesson in lessons]
+
+
+def lesson_rows(corpus_dir: Path | str | None = None) -> list[dict]:
+    """Project the canonical D1 ``lessons`` rows into the BigQuery table shape."""
+    with open_projection(corpus_dir) as projection:
+        return _rows_from_entries(projection.entries)
 
 
 def query_rows() -> list[dict]:
@@ -105,7 +124,63 @@ def query_rows() -> list[dict]:
     return [{k: r.get(k, "") for k in keys} for r in rows]
 
 
-def publish(token: str, project: str, dataset: str, version: str, batch: int = 200) -> dict:
+def _reconcile_projection(projection, rows: list[dict], queries: list[dict]) -> dict:
+    ids = [row["id"] for row in rows]
+    if len(ids) != len(set(ids)) or any(not i for i in ids):
+        raise snapshot_export.SnapshotExportError(
+            "BigQuery lesson rows have duplicate or empty ids")
+    if len(rows) != len(projection.entries):
+        raise snapshot_export.SnapshotExportError(
+            f"BigQuery lesson rows ({len(rows)}) != canonical projection "
+            f"({len(projection.entries)})")
+    declared = projection.manifest.get("lessons")
+    if declared is not None and int(declared) != len(rows):
+        raise snapshot_export.SnapshotExportError(
+            f"D1 manifest declares {declared} lessons, BigQuery rows have {len(rows)}")
+    columns = {field["name"] for field in LESSONS_SCHEMA["fields"]}
+    bad = [row.get("id") for row in rows if set(row) != columns]
+    if bad:
+        raise snapshot_export.SnapshotExportError(
+            f"BigQuery lesson rows do not match LESSONS_SCHEMA: {bad[:3]}")
+    rows_digest = hashlib.sha256(
+        json.dumps(rows, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    statuses = Counter(str(row.get("status", "")) for row in projection.entries)
+    return {
+        "source": "d1:lesson_source",
+        "source_rows": projection.source_rows,
+        "lessons": len(rows),
+        "queries": len(queries),
+        "corpus_sha256": projection.manifest.get("corpus_sha256"),
+        "lessons_json_sha256": hashlib.sha256(projection.lessons_bytes).hexdigest(),
+        "rows_sha256": rows_digest,
+        "statuses": dict(sorted(statuses.items())),
+    }
+
+
+def load_publish_inputs(corpus_dir: Path | str | None = None) -> tuple[list[dict], list[dict], dict]:
+    """Open the verified D1 snapshot once and return (lesson_rows, query_rows, reconciliation)."""
+    with open_projection(corpus_dir) as projection:
+        rows = _rows_from_entries(projection.entries)
+        queries = query_rows()
+        info = _reconcile_projection(projection, rows, queries)
+    return rows, queries, info
+
+
+def reconcile(corpus_dir: Path | str | None = None) -> dict:
+    """Reconcile the BigQuery inputs against the D1 snapshot without any network call."""
+    _, _, info = load_publish_inputs(corpus_dir)
+    return info
+
+
+def publish(token: str, project: str, dataset: str, version: str, batch: int = 200,
+            lesson_rows_data: list[dict] | None = None,
+            query_rows_data: list[dict] | None = None,
+            corpus_dir: Path | str | None = None) -> dict:
+    if lesson_rows_data is None:
+        lesson_rows_data = lesson_rows(corpus_dir)
+    if query_rows_data is None:
+        query_rows_data = query_rows()
     summary: dict[str, object] = {}
     status, body = call(token, "POST", f"/projects/{project}/datasets", {
         "datasetReference": {"projectId": project, "datasetId": dataset},
@@ -116,8 +191,8 @@ def publish(token: str, project: str, dataset: str, version: str, batch: int = 2
     if status not in (200, 409):
         raise SystemExit(f"error: dataset create failed ({status}): {json.dumps(body)[:300]}")
 
-    for table, schema, rows in (("lessons", LESSONS_SCHEMA, lesson_rows()),
-                                ("benchmark_queries", QUERIES_SCHEMA, query_rows())):
+    for table, schema, rows in (("lessons", LESSONS_SCHEMA, lesson_rows_data),
+                                ("benchmark_queries", QUERIES_SCHEMA, query_rows_data)):
         base = f"{table}_v{version}"
         # Versioned base table + a view under the stable name. Three reasons, all measured:
         #   * a table name that has ever held rows and was then deleted cannot be recreated
@@ -190,14 +265,25 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--gcloud", default=str(REPO / ".cache/google-cloud-sdk/bin/gcloud"))
     ap.add_argument("--batch", type=int, default=200)
     ap.add_argument("--version", default=time.strftime("%Y%m%d-%H%M%S"))
-    ap.add_argument("--check", action="store_true", help="print the row counts, call nothing")
+    ap.add_argument("--corpus-dir", "--snapshot-dir", dest="corpus_dir", default=None,
+                    help="root of a verified D1 corpus snapshot (default: "
+                         f"${snapshot_export.CORPUS_DIR_ENV}, else live D1)")
+    ap.add_argument("--check", action="store_true", help="reconcile row counts/digest, call nothing")
     args = ap.parse_args(argv)
 
+    try:
+        rows, queries, info = load_publish_inputs(args.corpus_dir)
+    except snapshot_export.SnapshotExportError as exc:
+        print(f"D1 snapshot unavailable: {exc}", file=sys.stderr)
+        return 2
+
     if args.check:
-        print(f"lessons: {len(lesson_rows())}  benchmark_queries: {len(query_rows())}")
+        print(f"lessons: {len(rows)}  benchmark_queries: {len(queries)}")
+        print(json.dumps(info, ensure_ascii=False, sort_keys=True))
         return 0
 
-    summary = publish(access_token(args.gcloud), args.project, args.dataset, args.version, args.batch)
+    summary = publish(access_token(args.gcloud), args.project, args.dataset, args.version,
+                      args.batch, lesson_rows_data=rows, query_rows_data=queries)
     print(json.dumps(summary, indent=1))
     print(f"query it: bq query --use_legacy_sql=false "
           f"'SELECT domain, COUNT(*) c FROM `{args.project}.{args.dataset}.lessons` GROUP BY domain "
