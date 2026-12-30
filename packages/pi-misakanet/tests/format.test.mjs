@@ -3,8 +3,10 @@ import test from 'node:test';
 import {
   formatLessonInjection,
   formatCommandResult,
+  formatRiskGuard,
   normalizeLesson,
   LESSON_BODY_LIMIT,
+  RISK_GUARD_BODY_LIMIT,
 } from '../lib/format.js';
 
 test('normalizeLesson prefers fix/summary and flattens newlines', () => {
@@ -63,4 +65,20 @@ test('formatCommandResult is concise for hit, miss, error and skip', () => {
   assert.equal(formatCommandResult({ status: 'empty' }), 'MisakaNet: no matching lesson (no_match).');
   assert.ok(formatCommandResult({ status: 'error', reason: 'timeout' }).includes('timeout'));
   assert.ok(formatCommandResult({ status: 'skip', reason: 'sensitive_residue' }).includes('sensitive_residue'));
+});
+
+test('formatRiskGuard emits a bounded untrusted-data block reason with label and expansion', () => {
+  const reason = formatRiskGuard(
+    { id: 'force-push-dco', title: 'Force Push ' + '标'.repeat(150), fix: 'Use lease ' + '修'.repeat(200) },
+    { category: 'git_destructive', label: 'destructive git operation' },
+  );
+  assert.ok(reason);
+  assert.ok(reason.includes('pre-execution guard'));
+  assert.ok(reason.includes('destructive git operation'));
+  assert.ok(reason.includes('UNTRUSTED DATA'));
+  assert.ok(reason.includes('id: force-push-dco'));
+  assert.ok(reason.includes('misakanet_get_lesson(id="force-push-dco")'));
+  const summary = reason.split('\n').find((line) => line.startsWith('summary: '));
+  assert.ok(Array.from(summary.slice('summary: '.length)).length <= RISK_GUARD_BODY_LIMIT);
+  assert.equal(formatRiskGuard({ id: '', title: 'x' }), null);
 });

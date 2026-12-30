@@ -1,0 +1,208 @@
+// Pre-execution high-risk command classifier. Pure, offline, and deliberately narrow: only
+// commands that can delete data, rewrite history, destroy infrastructure, publish, or pipe
+// remote scripts into a shell are considered. Ordinary test/build/read commands never match.
+//
+// Matching is lexical and conservative; a match only triggers a bounded MisakaNet lookup in
+// runtime.js. A lesson is surfaced only when its title/summary also overlaps meaningfully
+// with the command, so unrelated search hits never block execution.
+
+import { cleanSingleLine, stripAnsi } from './text.js';
+
+const MAX_COMMAND_CHARS = 8000;
+
+const RISK_RULES = [
+  {
+    id: 'destructive_delete',
+    label: 'recursive delete',
+    patterns: [
+      /\brm\s+(?:-[A-Za-z]*[rR][A-Za-z]*|--recursive\b)(?:\s|$)/i,
+      /\bRemove-Item\b[^\n]*-Recurse\b/i,
+      /\b(?:del|rd|rmdir)\b[^\n]*\/s\b/i,
+      /\bfind\b[^\n]*\s-(?:delete|exec\s+rm)\b/i,
+    ],
+  },
+  {
+    id: 'git_destructive',
+    label: 'destructive git operation',
+    patterns: [
+      /\bgit\b[^\n]*\bpush\b[^\n]*(?:--force(?:-with-lease)?\b|(?:^|\s)-f(?:\s|$))/i,
+      /\bgit\s+(?:reset\s+--hard\b|clean\s+-[A-Za-z]*[fd][A-Za-z]*\b|branch\s+-D\b)/i,
+      /\bgit\b[^\n]*\b(?:checkout|restore)\b[^\n]*(?:--\s+)?\.(?:\s|$)/i,
+      /\bgit\s+tag\s+-f\b/i,
+    ],
+  },
+  {
+    id: 'database_destructive',
+    label: 'destructive database operation',
+    patterns: [
+      /\bDROP\s+(?:TABLE|DATABASE|SCHEMA|INDEX)\b/i,
+      /\bTRUNCATE\s+(?:TABLE\s+)?[A-Za-z_]/i,
+      /\bDELETE\s+FROM\b(?![^;\n]*\bWHERE\b)/i,
+      /\b(?:prisma\s+migrate\s+reset|alembic\s+downgrade|manage\.py\s+(?:migrate|flush)|wrangler\s+d1\s+execute\b[^\n]*(?:DROP|DELETE|TRUNCATE)\b)/i,
+    ],
+  },
+  {
+    id: 'infrastructure_destructive',
+    label: 'destructive infrastructure operation',
+    patterns: [
+      /\bterraform\s+(?:destroy|apply)\b/i,
+      /\bkubectl\s+(?:delete|drain|cordon)\b/i,
+      /\bhelm\s+(?:uninstall|delete)\b/i,
+      /\bdocker\s+(?:system\s+prune|volume\s+(?:rm|prune)|rm\b[^\n]*-f)/i,
+      /\b(?:aws|gcloud|az)\b[^\n]*\b(?:delete|destroy|terminate)\b/i,
+      /\b(?:shutdown|reboot|poweroff)\b/i,
+      /\bsystemctl\s+(?:stop|disable|mask)\b/i,
+    ],
+  },
+  {
+    id: 'publish_or_deploy',
+    label: 'publish or deploy',
+    patterns: [
+      /\b(?:npm|cargo|gem|twine|poetry|uv)\b[^\n]*\b(?:publish|upload|push)\b/i,
+      /\b(?:wrangler|vercel|netlify|fly|firebase)\b[^\n]*\b(?:deploy|publish|release)\b/i,
+      /\bdocker\s+push\b/i,
+      /\bgh\s+release\s+create\b/i,
+      /\bgit\s+push\s+--tags\b/i,
+    ],
+  },
+  {
+    id: 'disk_or_remote_code',
+    label: 'disk overwrite or remote code execution',
+    patterns: [
+      /\bdd\b[^\n]*\bof=\/dev\//i,
+      /\bmkfs(?:\.\w+)?\b/i,
+      /\bchmod\s+-R\s+777\b|\bchown\s+-R\b/i,
+      /\b(?:curl|wget)\b[^\n]*\|\s*(?:sudo\s+)?(?:ba|z|da|k)?sh\b/i,
+      /\bInvoke-Expression\b/i,
+    ],
+  },
+];
+
+// Segments whose leading command only reads/prints/commits text are not shell actions. This
+// keeps `git commit -m "rm -rf cleanup"` or `grep 'DROP TABLE' docs/` from triggering a lookup.
+const BENIGN_LEADER = /^(?:echo|printf|grep|rg|ag|cat|head|tail|less|more|sed\s+-n|awk|git\s+(?:commit|log|show|diff|status|add|branch\s+--list))\b/i;
+
+const STOP_TOKENS = new Set([
+  'the', 'and', 'for', 'with', 'from', 'into', 'that', 'this', 'then', 'else',
+  'not', 'but', 'are', 'was', 'were', 'will', 'would', 'should', 'could',
+  'have', 'has', 'had', 'can', 'may', 'might', 'must', 'all', 'any', 'out',
+  'off', 'over', 'under', 'about', 'when', 'where', 'which', 'while', 'after',
+  'before', 'only', 'also', 'just', 'more', 'most', 'less', 'than', 'too',
+  'very', 'via', 'per', 'use', 'using', 'make', 'run', 'not', 'true', 'false',
+]);
+
+/** Split on shell statement separators while respecting single/double quotes. */
+function splitSegments(text) {
+  const segments = [];
+  let start = 0;
+  let quote = null;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === '\\' && quote === '"' && i + 1 < text.length) {
+        i += 1;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === ';' || ch === '\n' || ch === '\r') {
+      segments.push(text.slice(start, i));
+      start = i + 1;
+      continue;
+    }
+    if ((ch === '&' && text[i + 1] === '&') || (ch === '|' && text[i + 1] === '|')) {
+      segments.push(text.slice(start, i));
+      i += 1;
+      start = i + 1;
+    }
+  }
+  segments.push(text.slice(start));
+  return segments.map((segment) => segment.trim()).filter(Boolean);
+}
+
+function extractCommand(event) {
+  if (!event || typeof event !== 'object') return '';
+  const input = event.input;
+  if (!input || typeof input !== 'object') return '';
+  for (const key of ['command', 'cmd', 'script']) {
+    if (typeof input[key] === 'string' && input[key].trim()) return input[key];
+  }
+  return '';
+}
+
+function isShellWrapper(segment) {
+  return /^\s*(?:sudo\s+)?(?:(?:ba|z|da|k)?sh|pwsh|powershell|cmd(?:\.exe)?)\b[^\n]*(?:\s-c(?:\s|$)|\s-Command\b|\s\/c\b)/i.test(segment);
+}
+
+/** Remove quoted argument data for ordinary commands; keep wrapper scripts (bash -c "..."). */
+function matchableText(segment) {
+  if (isShellWrapper(segment)) return segment;
+  return segment.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, ' ');
+}
+
+/**
+ * @param {object} event Pi tool_call event ({toolName, toolCallId, input}).
+ * @returns {{category:string,label:string,fragment:string,command:string,toolName:string}|null}
+ */
+export function classifyRisk(event) {
+  const raw = extractCommand(event);
+  if (!raw) return null;
+  const command = stripAnsi(raw).trim().slice(0, MAX_COMMAND_CHARS);
+  if (!command) return null;
+  const segments = splitSegments(command)
+    .filter((segment) => !BENIGN_LEADER.test(segment));
+  if (!segments.length) return null;
+
+  for (const rule of RISK_RULES) {
+    for (const segment of segments) {
+      const candidate = matchableText(segment);
+      for (const pattern of rule.patterns) {
+        pattern.lastIndex = 0;
+        const match = pattern.exec(candidate);
+        if (!match) continue;
+        return {
+          category: rule.id,
+          label: rule.label,
+          fragment: cleanSingleLine(match[0], 200),
+          command,
+          toolName: cleanSingleLine(event.toolName || '', 80),
+        };
+      }
+    }
+  }
+  return null;
+}
+
+function riskTokens(text) {
+  const tokens = new Set();
+  const cleaned = String(text ?? '')
+    .toLowerCase()
+    .replace(/<redacted:[^>]+>/g, ' ')
+    .replace(/\[redacted:[^\]]+\]/g, ' ');
+  for (const match of cleaned.matchAll(/[a-z][a-z0-9_]{2,30}/g)) {
+    const token = match[0];
+    if (!STOP_TOKENS.has(token)) tokens.add(token);
+  }
+  return tokens;
+}
+
+/**
+ * True only when the returned lesson shares at least two meaningful tokens with the command.
+ * This is the guard against surfacing an unrelated keyword hit as a blocking warning.
+ */
+export function isRiskLessonRelevant(query, lesson) {
+  if (!lesson || typeof lesson !== 'object') return false;
+  const queryTokens = riskTokens(query);
+  if (queryTokens.size < 2) return false;
+  const lessonTokens = riskTokens(`${lesson.title || ''} ${lesson.gist || ''}`);
+  let shared = 0;
+  for (const token of queryTokens) {
+    if (lessonTokens.has(token)) shared += 1;
+  }
+  return shared >= 2;
+}

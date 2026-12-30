@@ -1,7 +1,7 @@
 {
   "name": "@misaka-net/pi-misakanet",
-  "version": "0.1.0",
-  "description": "Pi extension: automatic MisakaNet failure-lesson lookup on high-confidence tool failures, with fail-closed redaction, local TTL cache, and a bounded 2500ms timeout.",
+  "version": "0.2.0",
+  "description": "Pi extension: automatic MisakaNet failure-lesson lookup after high-confidence tool failures and a bounded pre-execution guard for high-risk shell commands, with fail-closed redaction and local TTL cache.",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -14,7 +14,8 @@
     "misakanet",
     "pi-extension",
     "failure-memory",
-    "mcp"
+    "mcp",
+    "preflight"
   ],
   "files": [
     "index.js",
@@ -27,7 +28,7 @@
     ]
   },
   "scripts": {
-    "test": "node --test tests/manifest.test.mjs tests/signature.test.mjs tests/redact.test.mjs tests/cache.test.mjs tests/client.test.mjs tests/format.test.mjs tests/extension.test.mjs"
+    "test": "node --test tests/manifest.test.mjs tests/signature.test.mjs tests/redact.test.mjs tests/cache.test.mjs tests/client.test.mjs tests/format.test.mjs tests/risk.test.mjs tests/extension.test.mjs"
   },
   "dependencies": {},
   "peerDependencies": {

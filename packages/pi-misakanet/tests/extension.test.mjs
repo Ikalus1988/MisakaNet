@@ -53,7 +53,7 @@ test('tool_result hook injects exactly one redacted lesson and preserves the res
   assert.equal(captured.init.headers['X-MisakaNet-Client'], clientId);
   assert.equal(captured.init.headers['X-MisakaNet-Agent'], 'pi');
   assert.equal(captured.init.headers['X-MisakaNet-Channel'], undefined);
-  assert.equal(captured.init.headers['User-Agent'], 'pi-misakanet-ext/0.1.0');
+  assert.equal(captured.init.headers['User-Agent'], 'pi-misakanet-ext/0.2.0');
 
   const body = JSON.parse(captured.init.body);
   const sentQuery = body.params.arguments.query;
@@ -225,4 +225,177 @@ test('manual /misakanet command redacts the query and reports the lesson', async
   const usage = await command.handler('   ', ctx);
   assert.equal(usage.reason, 'empty');
   assert.ok(notifications.some((n) => n.message.includes('Usage: /misakanet')));
+});
+
+function toolCallEvent(command, overrides = {}) {
+  return {
+    toolName: 'bash',
+    toolCallId: 'call_risk_1',
+    input: { command },
+    ...overrides,
+  };
+}
+
+test('tool_call preflight blocks a risky command once with a relevant redacted lesson', async (t) => {
+  let capturedBody;
+  let calls = 0;
+  const { pi, logs } = makeRuntime(t, async (url, init) => {
+    calls += 1;
+    capturedBody = JSON.parse(init.body);
+    return jsonResponse(lessonPayload({
+      id: 'force-push-dco',
+      title: 'DCO Signoff Lost During Force Push',
+      fix: 'Use --force-with-lease and re-sign the commit',
+    }));
+  }, { preflightTimeoutMs: 50 });
+
+  assert.equal(pi.handlers.get('tool_call')?.length, 1);
+  const event = toolCallEvent(`git push --force origin main --password=${fakePass}`);
+  const verdict = await pi.emit('tool_call', event, {});
+
+  assert.equal(calls, 1);
+  assert.equal(verdict?.block, true);
+  assert.ok(verdict.reason.includes('force-push-dco'));
+  assert.ok(verdict.reason.includes('UNTRUSTED DATA'));
+  assert.ok(verdict.reason.includes('10 min cooldown'));
+  assert.ok(verdict.reason.includes('misakanet_get_lesson(id="force-push-dco")'));
+  assert.equal(event.input.command, `git push --force origin main --password=${fakePass}`);
+  assert.equal(event.input.command.includes('[REDACTED'), false, 'tool input must not be mutated');
+
+  assert.equal(capturedBody.params.name, 'misakanet_search');
+  assert.equal(capturedBody.params.arguments.top, 1);
+  assert.equal(capturedBody.params.arguments.detail, 'summary');
+  const sent = capturedBody.params.arguments.query;
+  assert.ok(!sent.includes(fakePass), sent);
+  assert.ok(sent.includes('[REDACTED:secret]'), sent);
+  assert.ok(sent.includes('git push --force origin main'), sent);
+  assert.ok(logs.some((entry) => entry.event === 'preflight_block' && entry.category === 'git_destructive'));
+  const logText = JSON.stringify(logs);
+  assert.ok(!logText.includes(fakePass));
+});
+
+test('tool_call allows the same risky command during cooldown and never checks ordinary commands', async (t) => {
+  let calls = 0;
+  const { pi, logs } = makeRuntime(t, async () => {
+    calls += 1;
+    return jsonResponse(lessonPayload({ id: 'force-push-dco', title: 'DCO Signoff Lost During Force Push' }));
+  }, { preflightTimeoutMs: 50 });
+
+  const event = toolCallEvent('git push --force origin main');
+  const first = await pi.emit('tool_call', event, {});
+  assert.equal(first?.block, true);
+  assert.equal(calls, 1);
+
+  const second = await pi.emit('tool_call', toolCallEvent('git push --force origin main'), {});
+  assert.equal(second, undefined);
+  assert.equal(calls, 1);
+  assert.ok(logs.some((entry) => entry.event === 'preflight_cooldown'));
+
+  const ordinary = [
+    'npm test',
+    'git status',
+    'git push origin main',
+    'pytest -q',
+    'grep -n "DROP TABLE" docs/schema.sql',
+    'git commit -m "handle rm -rf cleanup"',
+  ];
+  for (const command of ordinary) {
+    assert.equal(await pi.emit('tool_call', toolCallEvent(command), {}), undefined, command);
+  }
+  assert.equal(calls, 1);
+});
+
+test('tool_call fails open on an unrelated lesson or preflight timeout', async (t) => {
+  let calls = 0;
+  const { pi, logs } = makeRuntime(t, async () => {
+    calls += 1;
+    return jsonResponse(lessonPayload({
+      id: 'vertex-cost',
+      title: 'Vertex AI Cost Attribution BigQuery Billing',
+      fix: 'Set a billing budget alert',
+    }));
+  }, { preflightTimeoutMs: 50 });
+
+  const verdict = await pi.emit('tool_call', toolCallEvent('terraform destroy -auto-approve production'), {});
+  assert.equal(verdict, undefined);
+  assert.equal(calls, 1);
+  assert.ok(logs.some((entry) => entry.event === 'preflight_irrelevant'));
+
+  let timeoutCalls = 0;
+  const slow = makeRuntime(t, (url, init) => {
+    timeoutCalls += 1;
+    return new Promise(() => {});
+  }, { preflightTimeoutMs: 40 });
+  const start = Date.now();
+  const timedOut = await slow.pi.emit('tool_call', toolCallEvent('DROP TABLE users;'), {});
+  assert.equal(timedOut, undefined);
+  assert.ok(Date.now() - start < 500);
+  assert.equal(timeoutCalls, 1);
+  assert.ok(slow.logs.some((entry) => entry.event === 'preflight_error' && entry.reason === 'timeout'));
+  const again = await slow.pi.emit('tool_call', toolCallEvent('DROP TABLE users;'), {});
+  assert.equal(again, undefined);
+  assert.equal(timeoutCalls, 1, 'cooldown prevents repeated lookups after timeout');
+});
+
+test('tool_call preflight can be disabled independently and shares in-flight checks', async (t) => {
+  let disabledCalls = 0;
+  const off = makeRuntime(t, async () => {
+    disabledCalls += 1;
+    return jsonResponse(lessonPayload({ id: 'x', title: 'Force Push', fix: 'Avoid' }));
+  }, { env: { MISAKANET_PI_PREFLIGHT_DISABLE: '1' } });
+  assert.equal(await off.pi.emit('tool_call', toolCallEvent('git push --force origin main'), {}), undefined);
+  assert.equal(disabledCalls, 0);
+
+  let calls = 0;
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const { pi } = makeRuntime(t, async () => {
+    calls += 1;
+    await gate;
+    return jsonResponse(lessonPayload({ id: 'force-push-dco', title: 'DCO Signoff Lost During Force Push', fix: 'Re-sign' }));
+  }, { preflightTimeoutMs: 100 });
+  const a = pi.emit('tool_call', toolCallEvent('git push --force origin main'), {});
+  const b = pi.emit('tool_call', toolCallEvent('git push --force origin main'), {});
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(calls, 1);
+  release();
+  const [first, second] = await Promise.all([a, b]);
+  assert.equal(first?.block, true);
+  assert.equal(second?.block, true);
+  assert.equal(calls, 1);
+});
+
+test('tool_call handler exceptions fail open instead of tripping Pi fail-safe blocking', async (t) => {
+  const dir = tempDir(t);
+  const pi = makeFakePi();
+  misakanetPiExtension(pi, {
+    cacheDir: dir,
+    env: {},
+    homeDir: '/home/alice',
+    preflightTimeoutMs: 50,
+    client: { search: async () => { throw new Error('boom'); } },
+    logger: () => { throw new Error('logger boom'); },
+  });
+  const verdict = await pi.emit('tool_call', toolCallEvent('git push --force origin main'), {});
+  assert.equal(verdict, undefined);
+});
+
+test('failure cooldown expires after 60s so a timeout does not mute the guard for 10 minutes', async (t) => {
+  let currentNow = 1_000_000;
+  let calls = 0;
+  const { pi, logs } = makeRuntime(t, async () => {
+    calls += 1;
+    return jsonResponse(searchResultPayload([], { no_match: true }));
+  }, { preflightTimeoutMs: 50, now: () => currentNow });
+
+  const event = toolCallEvent('DROP TABLE users;');
+  assert.equal(await pi.emit('tool_call', event, {}), undefined);
+  assert.equal(calls, 1);
+  assert.equal(await pi.emit('tool_call', toolCallEvent('DROP TABLE users;'), {}), undefined);
+  assert.equal(calls, 1);
+  assert.ok(logs.some((entry) => entry.event === 'preflight_cooldown' && entry.reason === 'failure_cooldown'));
+
+  currentNow += 61_000;
+  assert.equal(await pi.emit('tool_call', toolCallEvent('DROP TABLE users;'), {}), undefined);
+  assert.equal(calls, 2);
 });

@@ -1,14 +1,21 @@
 // Runtime orchestration for the Pi failure-memory extension.
 
 import { classifyFailure } from './signature.js';
+import { classifyRisk, isRiskLessonRelevant } from './risk.js';
 import { sanitizeQuery } from './redact.js';
 import { createCache, defaultCacheDir } from './cache.js';
 import { createSearchClient, PACKAGE_VERSION, DEFAULT_TIMEOUT_MS } from './client.js';
-import { formatLessonInjection, formatCommandResult } from './format.js';
+import { formatLessonInjection, formatCommandResult, formatRiskGuard } from './format.js';
 import { contentToText } from './text.js';
 
 const DEFAULT_TIMEOUT_FLOOR_MS = 100;
 const DEFAULT_TIMEOUT_CEILING_MS = 4000;
+const DEFAULT_PREFLIGHT_TIMEOUT_MS = 4000;
+const PREFLIGHT_TIMEOUT_FLOOR_MS = 100;
+const PREFLIGHT_TIMEOUT_CEILING_MS = 6000;
+const PREFLIGHT_BLOCK_RETRY_MS = 10 * 60 * 1000;
+const PREFLIGHT_FAILURE_COOLDOWN_MS = 60 * 1000;
+const MAX_PREFLIGHT_SEEN = 100;
 const LESSON_MARKER = '[MisakaNet] 1 failure lesson';
 
 function isDisabledValue(value) {
@@ -23,6 +30,15 @@ function resolveTimeoutMs(options, env) {
     return Math.min(DEFAULT_TIMEOUT_CEILING_MS, Math.max(DEFAULT_TIMEOUT_FLOOR_MS, fromEnv));
   }
   return DEFAULT_TIMEOUT_MS;
+}
+
+function resolvePreflightTimeoutMs(options, env) {
+  if (Number.isFinite(options.preflightTimeoutMs) && options.preflightTimeoutMs > 0) return options.preflightTimeoutMs;
+  const fromEnv = Number(env?.MISAKANET_PI_PREFLIGHT_TIMEOUT_MS);
+  if (Number.isFinite(fromEnv) && fromEnv > 0) {
+    return Math.min(PREFLIGHT_TIMEOUT_CEILING_MS, Math.max(PREFLIGHT_TIMEOUT_FLOOR_MS, fromEnv));
+  }
+  return DEFAULT_PREFLIGHT_TIMEOUT_MS;
 }
 
 function appendLessonToResult(event, note) {
@@ -41,7 +57,11 @@ function appendLessonToResult(event, note) {
 export function createRuntime(options = {}) {
   const env = options.env || process.env || {};
   const disabled = options.disabled === true || isDisabledValue(env.MISAKANET_PI_DISABLE);
+  const preflightDisabled = disabled
+    || options.preflightDisabled === true
+    || isDisabledValue(env.MISAKANET_PI_PREFLIGHT_DISABLE);
   const timeoutMs = resolveTimeoutMs(options, env);
+  const preflightTimeoutMs = resolvePreflightTimeoutMs(options, env);
   const now = typeof options.now === 'function' ? options.now : () => Date.now();
   const debug = options.debug === true
     || env.MISAKANET_PI_DEBUG === '1'
@@ -84,6 +104,8 @@ export function createRuntime(options = {}) {
 
   const sanitizeOptions = { env, homeDir: options.homeDir };
   const inFlight = new Map();
+  const preflightInFlight = new Map();
+  const preflightSeen = new Map();
 
   async function performLookup(query, key, category, ctx) {
     // Record the attempt before the network call so a repeated failure in the same burst
@@ -166,6 +188,117 @@ export function createRuntime(options = {}) {
     return undefined;
   }
 
+  async function performPreflight(query, classification, ctx) {
+    let outcome;
+    try {
+      outcome = await client.search(query, { signal: ctx?.signal, timeoutMs: preflightTimeoutMs });
+    } catch {
+      outcome = { status: 'error', reason: 'network' };
+    }
+    if (!outcome || typeof outcome !== 'object') outcome = { status: 'error', reason: 'invalid_result' };
+    if (outcome.status === 'hit') {
+      logger('preflight_hit', { category: classification.category, degraded: outcome.degraded === true });
+    } else if (outcome.status === 'empty') {
+      logger('preflight_empty', { category: classification.category, no_match: outcome.noMatch === true });
+    } else if (outcome.status === 'skip') {
+      logger('preflight_skip_result', { category: classification.category, reason: outcome.reason });
+    } else {
+      logger('preflight_error', { category: classification.category, reason: outcome.reason });
+    }
+    return outcome;
+  }
+
+  async function handleToolCallImpl(event, ctx) {
+    if (disabled) {
+      logger('disabled');
+      return undefined;
+    }
+    if (preflightDisabled) {
+      logger('preflight_disabled');
+      return undefined;
+    }
+    if (!event || typeof event !== 'object') return undefined;
+
+    const classification = classifyRisk(event);
+    if (!classification) return undefined;
+
+    const sanitized = sanitizeQuery(classification.command, {
+      ...sanitizeOptions,
+      minChars: 8,
+      maxChars: 280,
+    });
+    if (!sanitized.ok) {
+      logger('preflight_skip', { category: classification.category, reason: sanitized.reason });
+      return undefined;
+    }
+
+    const signature = `${classification.category}|${sanitized.query.toLowerCase()}`;
+    const nowMs = now();
+    for (const [key, entry] of preflightSeen) {
+      if (!entry || typeof entry.expiresAt !== 'number' || entry.expiresAt <= nowMs) preflightSeen.delete(key);
+    }
+
+    // Join an identical in-flight check (both callers get the same verdict). Cooldown is
+    // recorded only after the call settles: 10 min for a delivered block (so retrying the
+    // exact same command is allowed instead of looping), 60 s for timeout/no-match/error
+    // (short enough that a transient network failure does not mute the guard for 10 minutes).
+    let pending = preflightInFlight.get(signature);
+    if (!pending) {
+      const seen = preflightSeen.get(signature);
+      if (seen && seen.expiresAt > nowMs) {
+        logger('preflight_cooldown', {
+          category: classification.category,
+          reason: seen.blocked ? 'blocked_retry' : 'failure_cooldown',
+        });
+        return undefined;
+      }
+      if (preflightSeen.size >= MAX_PREFLIGHT_SEEN) {
+        const oldest = [...preflightSeen.entries()].sort((a, b) => a[1].expiresAt - b[1].expiresAt)[0];
+        if (oldest) preflightSeen.delete(oldest[0]);
+      }
+      pending = performPreflight(sanitized.query, classification, ctx)
+        .then((outcome) => {
+          let verdict;
+          if (outcome && outcome.status === 'hit' && outcome.lesson
+            && isRiskLessonRelevant(sanitized.query, outcome.lesson)) {
+            const reason = formatRiskGuard(outcome.lesson, classification);
+            if (reason) {
+              logger('preflight_block', { category: classification.category, lesson_id: outcome.lesson.id });
+              verdict = { block: true, reason };
+            }
+          } else if (outcome && outcome.status === 'hit' && outcome.lesson) {
+            logger('preflight_irrelevant', { category: classification.category });
+          }
+          const ttl = verdict ? PREFLIGHT_BLOCK_RETRY_MS : PREFLIGHT_FAILURE_COOLDOWN_MS;
+          preflightSeen.set(signature, { expiresAt: now() + ttl, blocked: Boolean(verdict) });
+          return verdict;
+        })
+        .catch(() => {
+          try { logger('preflight_error', { category: classification.category, reason: 'exception' }); } catch { /* ignore */ }
+          preflightSeen.set(signature, { expiresAt: now() + PREFLIGHT_FAILURE_COOLDOWN_MS, blocked: false });
+          return undefined;
+        });
+      preflightInFlight.set(signature, pending);
+      pending.finally(() => {
+        if (preflightInFlight.get(signature) === pending) preflightInFlight.delete(signature);
+      }).catch(() => {});
+    }
+
+    return await pending;
+  }
+
+  async function handleToolCall(event, ctx) {
+    try {
+      return await handleToolCallImpl(event, ctx);
+    } catch {
+      // Pi treats an exception from a tool_call handler as a fail-safe block; this hook must
+      // instead fail open, so any unexpected error (including a throwing custom client/logger)
+      // returns undefined and lets the tool proceed.
+      try { logger('preflight_error', { category: 'exception' }); } catch { /* ignore */ }
+      return undefined;
+    }
+  }
+
   function notify(ctx, message, level = 'info') {
     try {
       if (ctx && typeof ctx.ui?.notify === 'function') ctx.ui.notify(message, level);
@@ -201,10 +334,13 @@ export function createRuntime(options = {}) {
 
   return {
     disabled,
+    preflightDisabled,
     timeoutMs,
+    preflightTimeoutMs,
     cacheDir,
     cache,
     client,
+    handleToolCall,
     handleToolResult,
     handleCommand,
   };

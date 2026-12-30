@@ -1,10 +1,14 @@
-// Pi package entry point: a native failure-memory hook for Pi 1.12.x.
+// Pi package entry point: a native failure-memory hook + pre-execution guard for Pi 1.12.x.
 //
-// The extension listens to Pi's `tool_result` event (which can patch a tool result without
-// blocking the session), checks for a high-confidence failure signature, redacts the error
-// fragment, consults a local TTL cache before a bounded (<=800ms) MisakaNet lookup, and
-// appends ONE short lesson hint to the tool result when there is a hit. Everything else
-// stays silent and fails open.
+// Two hooks, both fail-open and bounded:
+// 1. `tool_call` (before a tool runs): only recognized high-risk shell commands trigger a
+//    redacted MisakaNet search (default 4000ms budget). Only a relevant lesson blocks the
+//    call ONCE with a reason; retrying the exact command is allowed after a 10-minute
+//    cooldown, while timeout/no-match/error failures retry after 60 seconds. No lesson and
+//    every error fail open.
+// 2. `tool_result` (after a tool fails): high-confidence failures trigger a redacted,
+//    locally cached (<=2500ms) search and append ONE short lesson hint to the tool result.
+// Ordinary commands, no-match, errors, timeouts, and sensitive queries stay silent.
 
 import { createRuntime } from './lib/runtime.js';
 
@@ -12,6 +16,14 @@ export default function misakanetPiExtension(pi, options = {}) {
   const runtime = createRuntime(options);
 
   if (pi && typeof pi.on === 'function') {
+    pi.on('tool_call', async (event, ctx) => {
+      try {
+        return await runtime.handleToolCall(event, ctx);
+      } catch {
+        // A throw from tool_call is a fail-safe block in Pi; keep redaction/lookup fail-open.
+        return undefined;
+      }
+    });
     pi.on('tool_result', async (event, ctx) => runtime.handleToolResult(event, ctx));
   }
 
@@ -25,6 +37,7 @@ export default function misakanetPiExtension(pi, options = {}) {
 
 export { createRuntime } from './lib/runtime.js';
 export { classifyFailure } from './lib/signature.js';
+export { classifyRisk, isRiskLessonRelevant } from './lib/risk.js';
 export { sanitizeQuery, redactText, hasSensitiveResidue } from './lib/redact.js';
 export { createCache, defaultCacheDir } from './lib/cache.js';
 export {
@@ -36,4 +49,4 @@ export {
   DEFAULT_TIMEOUT_MS,
   PACKAGE_VERSION,
 } from './lib/client.js';
-export { formatLessonInjection, formatCommandResult, normalizeLesson } from './lib/format.js';
+export { formatLessonInjection, formatCommandResult, formatRiskGuard, normalizeLesson } from './lib/format.js';
