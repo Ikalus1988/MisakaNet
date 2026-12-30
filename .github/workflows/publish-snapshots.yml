@@ -38,6 +38,16 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7
+        with:
+          node-version: "22"
+
+      - name: Install the declared toolchain
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --audit=false --fund=false
+
       - name: Install snapshot dependencies
         run: python3 -m pip install -q pyyaml
 
@@ -54,7 +64,7 @@ jobs:
           set -euo pipefail
           upload() {
             local src="$1" key="$2"
-            npx wrangler r2 object put "$BUCKET/$key" --file "$src" \
+            npx --no-install wrangler r2 object put "$BUCKET/$key" --file "$src" \
               --content-type application/json \
               --cache-control "public, max-age=60, s-maxage=300" --remote >/dev/null
           }
