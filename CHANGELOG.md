@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.59.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.59.0...v3.59.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **pi:** raise lookup timeout to 2500ms and align description ([#7381](https://github.com/Ikalus1988/MisakaNet/issues/7381)) ([233c124](https://github.com/Ikalus1988/MisakaNet/commit/233c124515a475664421dc96a821ac4d34c15383))
+
 ## [3.59.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.58.0...v3.59.0) (2026-12-30)
 
 
