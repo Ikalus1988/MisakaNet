@@ -93,6 +93,7 @@ UNATTENDED_SCOPES = {
     "sync-question-answers.yml": "D1:Edit",
     "d1-backup.yml": "D1:Edit",
     "publish-dataset.yml": "Workers R2 Storage:Edit",
+    "publish-snapshots.yml": "Workers R2 Storage:Edit",
 }
 
 # The subset that writes the whole lesson corpus into D1: each is a full import, so two at once is
