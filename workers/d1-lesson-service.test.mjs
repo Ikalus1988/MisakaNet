@@ -12,7 +12,7 @@ const TOKEN = testToken('d1');
 // query shapes used by the worker: full scan, WHERE path=, WHERE id=,
 // structured filters, analytics GROUP BY, and INSERT (run()). Applies
 // LIMIT n from the SQL tail.
-function createD1(rows) {
+function createD1(rows, sourceRows = []) {
   return {
     _usage: [],
     _lastInsert: null,
@@ -22,6 +22,8 @@ function createD1(rows) {
       let matcher;
       if (sql.trim().startsWith('INSERT INTO lesson_usage')) {
         matcher = () => [];
+      } else if (sql.includes('FROM lesson_source')) {
+        matcher = (bound) => sourceRows.filter((r) => r.path === bound[0]);
       } else if (sql.includes('GROUP BY')) {
         // Analytics: aggregate the _usage rows by the grouped column.
         const groupCol = sql.includes('GROUP BY query') ? 'query'
@@ -687,8 +689,43 @@ test('a lesson longer than the cap says it was cut, and how much is missing (#21
   assert.equal(lesson.content_length, LONG_BODY.length);
   assert.equal(lesson.content_returned, 5000);
   assert.equal(lesson.full_content_url,
-    `https://raw.githubusercontent.com/Ikalus1988/MisakaNet/main/${PRODUCTION_ROW.path}`);
+    `https://misakanet.org/api/lessons/raw?path=${encodeURIComponent(PRODUCTION_ROW.path)}`);
   assert.doesNotMatch(lesson.content, /TAIL-MARKER/, 'the cut must be exactly at the cap');
+});
+
+test('full_content_url serves the byte-exact lesson_source archive from D1, not a Git raw path', async () => {
+  const source = {
+    path: PRODUCTION_ROW.path,
+    content_full: '## Problem\n\narchived body that can go past the MCP cap.\n',
+    frontmatter_raw: 'title: "Long shape"\nstatus: "published"',
+    has_frontmatter: 1,
+  };
+  const env = {
+    MCP_TOKEN: TOKEN,
+    MISAKANET_D1: createD1(
+      [{ ...PRODUCTION_ROW, id: 'long-shape', content_md: LONG_BODY }],
+      [source],
+    ),
+    MISAKANET_KV: createKV(),
+  };
+  const lesson = await resultText(await mcpTool('misakanet_get_lesson', { id: 'long-shape' }, env));
+  assert.equal(lesson.full_content_url,
+    `https://misakanet.org/api/lessons/raw?path=${encodeURIComponent(PRODUCTION_ROW.path)}`);
+  const rawUrl = new URL(lesson.full_content_url);
+  const raw = await worker.fetch(new Request(rawUrl.toString()), env);
+  assert.equal(raw.status, 200);
+  assert.match(raw.headers.get('content-type'), /^text\/markdown/);
+  assert.equal(await raw.text(),
+    `---\n${source.frontmatter_raw}\n---${source.content_full}`);
+
+  const invalid = await worker.fetch(new Request(
+    'https://misakanet.org/api/lessons/raw?path=docs/CI.md'), env);
+  assert.equal(invalid.status, 400);
+  const missing = await worker.fetch(new Request(
+    'https://misakanet.org/api/lessons/raw?path=lessons/core/nope.md'), env);
+  assert.equal(missing.status, 404);
+  const noD1 = await worker.fetch(new Request(rawUrl.toString()), { MCP_TOKEN: TOKEN, MISAKANET_KV: createKV() });
+  assert.equal(noD1.status, 503);
 });
 
 test('a lesson of exactly the cap length is not reported as truncated (#2138)', async () => {

@@ -6621,7 +6621,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
               truncated: true,
               content_length: Number(fullLength),
               content_returned: returnedChars,
-              full_content_url: `https://raw.githubusercontent.com/${REPO}/main/${body.path}`,
+              full_content_url: `https://misakanet.org/api/lessons/raw?path=${encodeURIComponent(body.path || "")}`,
             }
           : {}),
         identity: aura,
@@ -13915,6 +13915,52 @@ export default {
     // Cacheable in front of D1 (2026-10-02): the body is a function of the URL alone, so a colo pays
     // the search read once per TTL instead of once per caller. `caches.default` — not the header alone —
     // is what makes the TTL real on a Worker route (same reason `/api/activity` uses it).
+    // GET /api/lessons/raw?path=lessons/<topic>/<slug>.md — raw archived lesson source from D1.
+    // Stage 3 (D1 sole-source): `full_content_url` must not point at a Git raw path once the
+    // corpus moves to D1. `lesson_source` keeps the byte-exact frontmatter + body split, so this
+    // reconstructs the same text the old GitHub raw URL served.
+    if (request.method === "GET" && url.pathname === "/api/lessons/raw") {
+      const rawPath = url.searchParams.get("path") || "";
+      const pathProblem = lessonReferenceProblem(rawPath, "path");
+      if (pathProblem) return jsonResponse({ error: pathProblem }, 400);
+      const d1 = d1Binding(env);
+      if (!d1) {
+        return new Response("D1 lesson source is unavailable.\n", {
+          status: 503,
+          headers: { "content-type": "text/plain;charset=utf-8" },
+        });
+      }
+      try {
+        const { results } = await d1.prepare(
+          "SELECT content_full, frontmatter_raw, has_frontmatter FROM lesson_source WHERE path = ?1 LIMIT 1"
+        ).bind(rawPath).all();
+        const row = results?.[0];
+        if (!row) {
+          return new Response("Lesson not found.\n", {
+            status: 404,
+            headers: { "content-type": "text/plain;charset=utf-8" },
+          });
+        }
+        const hasFm = row.has_frontmatter === 1 || row.has_frontmatter === "1" || row.has_frontmatter === true;
+        const text = hasFm
+          ? `---\n${row.frontmatter_raw || ""}\n---${row.content_full || ""}`
+          : (row.content_full || "");
+        return new Response(text, {
+          status: 200,
+          headers: {
+            "content-type": "text/markdown; charset=utf-8",
+            "cache-control": "public, max-age=300",
+          },
+        });
+      } catch (error) {
+        logInternal("raw lesson source read failed", error);
+        return new Response("Temporary service error. Retry shortly.\n", {
+          status: 503,
+          headers: { "content-type": "text/plain;charset=utf-8" },
+        });
+      }
+    }
+
     if (request.method === "GET" && (url.pathname === "/api/lessons" || url.pathname === "/api/lessons.json")) {
       try {
         const lessonsCache = (typeof caches !== "undefined" && caches.default) ? caches.default : null;
