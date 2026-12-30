@@ -3,7 +3,7 @@
 MisakaNet is a Git-backed failure lesson network for AI coding agents.
 This is the full page index (llms-full.txt). For the curated summary, see llms.txt.
 
-## Lessons (1499)
+## Lessons (1500)
 
 - [Lesson: a-security-fix-that-turns-tests-red-is-the-fix-working-rewrite-the-test-that-enc](https://misakanet.org/lessons/a-security-fix-that-turns-tests-red-is-the-fix-working-rewrite-the-test-that-enc/)
 - [Lesson: agentcap-registry-secret-safe-validation-failure-in-capability-metadata](https://misakanet.org/lessons/agentcap-registry-secret-safe-validation-failure-in-capability-metadata/)
@@ -747,6 +747,7 @@ This is the full page index (llms-full.txt). For the curated summary, see llms.t
 - [Lesson: kuka-kr6-r900-sixx-大修后回装不动作trafonamerobtrafo-处理后仍无法-t1-移动换-krc5-microcab-测试同样](https://misakanet.org/lessons/kuka-kr6-r900-sixx-大修后回装不动作trafonamerobtrafo-处理后仍无法-t1-移动换-krc5-microcab-测试同样/)
 - [Lesson: kuka-krc1-year-2000-with-kss-v417-sp08-windows-95-kr1502-tj-mfc-outputs](https://misakanet.org/lessons/kuka-krc1-year-2000-with-kss-v417-sp08-windows-95-kr1502-tj-mfc-outputs/)
 - [Lesson: kuka-krc4-compact-kss-8342-after-deleting-the-sib-sr-safety-module-to-move-sa](https://misakanet.org/lessons/kuka-krc4-compact-kss-8342-after-deleting-the-sib-sr-safety-module-to-move-sa/)
+- [Lesson: kuka-krc4-invalid-module-error-blocks-touch-up-and-statement-editing](https://misakanet.org/lessons/kuka-krc4-invalid-module-error-blocks-touch-up-and-statement-editing/)
 - [Lesson: kuka-krc4-kss-83-smartpad-hangs-on-hmi-connecting-then-reports-an-rdp-co](https://misakanet.org/lessons/kuka-krc4-kss-83-smartpad-hangs-on-hmi-connecting-then-reports-an-rdp-co/)
 - [Lesson: kuka-krc4kss-8328profinet-krc-nexxt-32ati-快换夹爪伺服枪-dock-后耦合-profinet-设备u](https://misakanet.org/lessons/kuka-krc4kss-8328profinet-krc-nexxt-32ati-快换夹爪伺服枪-dock-后耦合-profinet-设备u/)
 - [Lesson: kuka-krc5-kss-8710-ethernetip-cipsafe-krc-is-eip-slave-plc-owns-the-cor](https://misakanet.org/lessons/kuka-krc5-kss-8710-ethernetip-cipsafe-krc-is-eip-slave-plc-owns-the-cor/)
