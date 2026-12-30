@@ -7,6 +7,18 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.64.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.63.0...v3.64.0) (2026-12-30)
+
+
+### Features
+
+* **stage3:** source dataset and BigQuery publishing from D1 snapshots ([#4](https://github.com/Ikalus1988/MisakaNet/issues/4) [#5](https://github.com/Ikalus1988/MisakaNet/issues/5)) ([#7431](https://github.com/Ikalus1988/MisakaNet/issues/7431)) ([f6702e1](https://github.com/Ikalus1988/MisakaNet/commit/f6702e1d59382b49c19fbc44d5f8d7162d59657e))
+
+
+### Bug Fixes
+
+* **stage3:** percent-encode non-ASCII redirect sources and persist historical old-path map ([#7430](https://github.com/Ikalus1988/MisakaNet/issues/7430)) ([2a2dcdf](https://github.com/Ikalus1988/MisakaNet/commit/2a2dcdfee0317a34b19534e38d6e028b95c38fe9))
+
 ## [3.63.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.62.0...v3.63.0) (2026-12-30)
 
 
