@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""The `dist` split, pinned: which generated paths leave `main`, and who may write them.
+"""The generated-site publisher, pinned: which generated paths leave `main`, and the direct deploy.
 
-The decision is in `docs/maintainer/dist-branch-cutover.md` and the mechanism is
-`.github/workflows/publish-dist.yml`. Three things about them are load-bearing and silent when
-wrong, which is why they are asserted here rather than trusted:
+The original cutover decision is in `docs/maintainer/dist-branch-cutover.md`, and Stage 3 #7 moved
+the mechanism in `.github/workflows/publish-dist.yml` from a `dist` branch to an ephemeral build
+deployed directly with Wrangler. Three things are load-bearing and silent when wrong:
 
 * **The generator order.** `scripts/gen_ranking_snapshot.py` was the sixth generator added to the
   documented sequence and the one that was forgotten — `docs/maintainer/handoff-2026-10-11.md` §80
@@ -110,76 +110,49 @@ def test_the_lesson_gate_runs_the_generators_that_write_main_side_files():
         "wrong one")
 
 
-# ── the branch ───────────────────────────────────────────────────────────────────────────────────
+# ── the direct deploy (Stage 3 #7) ───────────────────────────────────────────────────────────────
 
-def test_it_pushes_dist_and_never_main():
-    scripts = step_scripts(WORKFLOW)
-    assert not any(pushes_to_main(s) for s in scripts), (
-        "this workflow pushes to `main`; `main`'s ruleset refuses it and "
-        "tests/test_no_workflow_pushes_to_main.py exists to catch exactly that")
-    joined = "\n".join(scripts)
-    assert "git push --force origin dist:dist" in joined, (
-        "`dist` is rebuilt from `main`'s HEAD on every run, so the previous `dist` commit is never "
-        "a parent of the new one and the push must not expect a fast-forward")
-
-
-def test_the_commit_message_carries_no_skip_marker():
-    """The `data`-branch precedents use `[skip ci]`; copying it here would disable the deploy.
-
-    `update-badges.yml` and `update-smithery-badge.yml` append it because nothing builds `data`.
-    `dist` exists *to be built* — Cloudflare Workers Builds deploys from it — so a skip marker in
-    the one commit whose job is to trigger that build is the defect, not a convention.
-    """
+def test_the_generated_site_is_built_in_an_ephemeral_workspace_and_deployed_directly():
     text = workflow_text()
-    commit_lines = [line.strip() for line in text.splitlines() if "git commit" in line]
-    assert commit_lines, "no commit command found — the guard is now vacuous"
-    assert not any("[skip ci]" in line for line in commit_lines), (
-        f"a [skip ci] marker is in the commit that has to trigger the Cloudflare build: "
-        f"{commit_lines}")
-
-
-def test_dist_advances_on_every_push_to_main():
-    """`dist` carries `main`'s whole tree, so a source-only push must still move it.
-
-    The six generators are byte-for-byte idempotent on a clean `main` (measured 2026-10-16: an
-    unchanged `git status --porcelain` after all six, ~8 s), which makes a "skip when the
-    regeneration produced no diff" step look like a harmless optimisation. It is not: a push that
-    only edits a hand-written `docs/**` page leaves the generators with nothing to do, and an early
-    exit there would leave `dist` serving the **old** page while the run went green. On today's tree
-    it would additionally mean the branch is never created at all — which is the state the cutover
-    starts from (`docs/maintainer/dist-branch-cutover.md` §4 A2/A3).
-    """
+    data = yaml.safe_load(text)
+    job = data["jobs"]["publish"]
+    assert job.get("environment") == "worker-deploy", (
+        "the site deploy is idempotent per main commit and needs the deploy credential; a reviewed "
+        "environment would queue every push for a click")
     scripts = "\n".join(step_scripts(WORKFLOW))
-    commits = [line.strip() for line in scripts.splitlines() if "git commit" in line]
-    assert commits, "the publish step no longer commits anything"
-    assert any("--allow-empty" in line for line in commits), (
-        f"the publish step no longer commits unconditionally, so a push that changes only source "
-        f"leaves `dist` behind: {commits}")
-    assert "--cached --quiet" not in scripts, (
-        "the publish step gates the commit on the regeneration having produced a diff, which "
-        "freezes `dist` on the previous source for a source-only push")
+    assert "scripts/d1_lesson_snapshot.py" in scripts, (
+        "the Stage 3 derived-index generators need the D1 lesson snapshot, not Git lessons/")
+    assert "scripts/rebuild_lessons_index.py --snapshot-dir" in scripts, (
+        "rebuild_lessons_index reads D1 only; the publisher must hand it the materialized snapshot")
+    assert "npx --no-install wrangler deploy" in scripts, (
+        "the temporary build must be deployed straight to the site worker with the locked Wrangler")
+    assert "npm ci" in scripts, "the Wrangler version must come from package-lock.json"
+    assert "docs/.generated-pages.json" in scripts, (
+        "the sticky-slug manifest must be present before generating; starting empty re-derives URLs")
+    assert "lessons-lite.json" in scripts and "sitemap.xml" in scripts, (
+        "the post-deploy verification must compare the live pages/assets with this build")
 
 
-def test_the_slug_seed_distinguishes_no_branch_from_a_failed_fetch():
-    """An empty slug map is correct on the first run and catastrophic on any other.
-
-    `docs/.generated-pages.json` is the page generator's sticky-slug *state*. Starting without it
-    re-derives every lesson URL from its title, which is how 88 live URLs were orphaned once, so
-    "`dist` does not exist yet" (normal, first run) must be told apart from "I could not reach
-    `origin`" (a transport or credential failure). `git ls-remote --exit-code` exits 2 for the
-    first and 128 for the second; collapsing them (`|| true`) turns a failed fetch into a silent
-    mass re-addressing of the site.
-    """
+def test_it_never_pushes_generated_artifacts_to_a_git_branch():
+    text = workflow_text()
     scripts = "\n".join(step_scripts(WORKFLOW))
-    assert "ls-remote --exit-code --heads origin dist" in scripts, (
-        "the seed step no longer asks whether `dist` exists, so an absent branch and a failed fetch "
-        "take the same path")
-    assert "seeded docs/.generated-pages.json" in scripts, (
-        "the seed step no longer reads the manifest out of the previous dist commit, so the first "
-        "run after the deletion follow-up starts with an empty slug map")
-    assert re.search(r"\*\)[\s\S]{0,500}?exit 1", scripts), (
-        "the seed step has no branch for a real failure — only the `--exit-code` value 2 means an "
-        "empty slug map is correct")
+    assert "git push" not in scripts, "the publisher must not store generated artifacts in Git"
+    assert "git commit" not in scripts, "the publisher must not commit generated artifacts"
+    assert "git checkout -B dist" not in scripts
+    assert "origin dist" not in scripts and "ls-remote" not in scripts, (
+        "the publisher must not depend on the old dist branch, not even to seed the slug map")
+    permissions = yaml.safe_load(text).get("permissions") or {}
+    assert permissions.get("contents") == "read", (
+        "deploying the site no longer needs repository write permission")
+
+
+def test_it_keeps_the_freeze_guard_and_cannot_be_woken_by_a_fork():
+    data = yaml.safe_load(workflow_text())
+    job = data["jobs"]["publish"]
+    condition = str(job.get("if") or "")
+    assert "vars.CORPUS_FREEZE != '1'" in condition, "the corpus freeze must still gate publishing"
+    assert "head_repository.full_name == github.repository" in condition, (
+        "the workflow_run backstop must ignore a run started by a fork")
 
 
 # ── the two path lists ───────────────────────────────────────────────────────────────────────────

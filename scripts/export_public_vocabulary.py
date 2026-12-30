@@ -28,10 +28,14 @@ Two lists, and the split is the point
 An internal tool does not belong in either list — it belongs rewritten, or declared with
 `public_analogue:` in the lesson frontmatter, which is the gate's other accepted answer.
 
+Input is the verified D1 lesson snapshot (``lesson_source`` + ``lessons`` projection), live by
+default or ``--snapshot-dir`` / ``MISAKANET_D1_SNAPSHOT_DIR``; the Git ``lessons/`` tree is not read.
+
 Usage
 -----
-    python3 scripts/export_public_vocabulary.py            # rewrite corpus
-    python3 scripts/export_public_vocabulary.py --check    # fail if out of date (CI)
+    python3 scripts/export_public_vocabulary.py                          # rewrite corpus
+    python3 scripts/export_public_vocabulary.py --snapshot-dir DIR       # from a materialized snapshot
+    python3 scripts/export_public_vocabulary.py --check                  # fail if out of date (CI)
 """
 from __future__ import annotations
 
@@ -42,10 +46,14 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from scripts.d1_lesson_snapshot import (  # noqa: E402
+    SnapshotError,
+    add_snapshot_args,
+    load_snapshot_from_args,
+)
 from scripts.write_if_changed import write_if_changed  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
-LESSONS = REPO / "data" / "lessons.json"
 TARGET = REPO / "data" / "public-vocabulary.json"
 
 # Same shape the worker's extractor accepts (`COMMAND_TOKEN`): a command head is a lowercase word,
@@ -58,28 +66,27 @@ TOKEN = re.compile(r"[a-z][a-z0-9._+-]{1,39}")
 # corpus would make `--check` depend on the whole tree. Documented rather than discovered: the cost
 # is that a word used only deep inside an old lesson body is "unknown" here, i.e. a false positive,
 # which the allowlist or `public_analogue` resolves in one line.
-PROSE_FIELDS = ("id", "title", "problem", "summary", "preview", "domain", "tags", "path",
+PROSE_FIELDS = ("id", "title", "problem", "summary", "preview", "domain", "tags", "path", "url",
                 "summary_plain", "trigger", "triggers", "verify")
 
 
-def corpus_tokens(rows: list[dict]) -> list[str]:
+def corpus_tokens(rows: list[dict], files: dict[str, str]) -> list[str]:
     """Every word the public corpus has used — metadata **and** lesson bodies.
 
-    Bodies matter: built from `data/lessons.json` alone the vocabulary missed ordinary public tools
-    that only appear inside a lesson's text (`unzip`, `copy-item`, `new-item`), and the gate flagged
-    **47 lessons (7.2%)** for writing about public software. With the bodies included that number is
-    zero *on the corpus as it stands* — which is the right shape, because the check is only ever
-    allowed to have teeth on what is being **added**, not on what is already published.
+    Bodies come from the verified D1 snapshot (``snapshot.files``), never from the Git ``lessons/``
+    tree: D1 ``lesson_source`` is the sole authority.  Bodies matter: built from the rich projection
+    alone the vocabulary missed ordinary public tools that only appear inside a lesson's text
+    (`unzip`, `copy-item`, `new-item`), and the gate flagged **47 lessons (7.2%)** for writing about
+    public software. With the bodies included that number is zero *on the corpus as it stands* —
+    which is the right shape, because the check is only ever allowed to have teeth on what is being
+    **added**, not on what is already published.
     """
     tokens: set[str] = set()
     for row in rows:
         blob = " ".join(str(row.get(field) or "") for field in PROSE_FIELDS)
         tokens.update(TOKEN.findall(blob.lower()))
-    for path in sorted((REPO / "lessons").rglob("*.md")):
-        try:
-            tokens.update(TOKEN.findall(path.read_text(encoding="utf-8", errors="ignore").lower()))
-        except OSError:
-            continue
+    for path in sorted(files):
+        tokens.update(TOKEN.findall(files[path].lower()))
     return sorted(tokens)
 
 
@@ -92,8 +99,17 @@ def load_existing() -> dict:
         return {}
 
 
-def build() -> dict:
-    rows = json.loads(LESSONS.read_text(encoding="utf-8"))
+def build(snapshot=None) -> dict:
+    if snapshot is None:
+        snapshot = load_snapshot_from_args(argparse.Namespace(snapshot_dir=None, db=None))
+    files = snapshot.files
+    if not files:
+        print(
+            "warning: snapshot has no lesson bodies; vocabulary is limited to the rich projection "
+            "(metadata + preview excerpts). Export a full materialized snapshot for complete bodies.",
+            file=sys.stderr,
+        )
+    rows = snapshot.entries
     existing = load_existing()
     return {
         "_comment": [
@@ -102,20 +118,26 @@ def build() -> dict:
             "lesson gate stops flagging it. Adding an internal name here is the failure this file",
             "exists to prevent — write the lesson generically instead.",
         ],
-        "generated_from": "data/lessons.json + lessons/**/*.md",
+        "generated_from": "D1 lesson_source snapshot (lessons.json projection + reconstructed lesson bodies)",
         "corpus_rows": len(rows),
-        "corpus": corpus_tokens(rows),
+        "corpus": corpus_tokens(rows, files),
         "allowlist": sorted(set(existing.get("allowlist") or [])),
     }
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    add_snapshot_args(ap)
     ap.add_argument("--check", action="store_true",
                     help="exit 1 when the corpus list is out of date (CI mode)")
     args = ap.parse_args(argv)
 
-    fresh = build()
+    try:
+        snapshot = load_snapshot_from_args(args)
+        fresh = build(snapshot)
+    except SnapshotError as exc:
+        print(f"D1 snapshot load failed: {exc}", file=sys.stderr)
+        return 2
     if args.check:
         current = load_existing()
         if not current:
@@ -136,7 +158,11 @@ def main(argv: list[str] | None = None) -> int:
 
     # Compared before writing: an unchanged corpus must not dirty the tree (2026-12-05).
     write_if_changed(TARGET, json.dumps(fresh, ensure_ascii=False, indent=0) + "\n")
-    print(f"wrote {TARGET.relative_to(REPO)}: {len(fresh['corpus'])} corpus tokens, "
+    try:
+        shown = TARGET.relative_to(REPO)
+    except ValueError:
+        shown = TARGET
+    print(f"wrote {shown}: {len(fresh['corpus'])} corpus tokens, "
           f"{len(fresh['allowlist'])} allowlisted")
     return 0
 
