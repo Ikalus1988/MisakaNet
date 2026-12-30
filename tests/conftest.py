@@ -51,6 +51,20 @@ os.environ.setdefault("MISAKANET_CONTRIBUTION_QUEUE", str(TEST_DATA_DIR / "contr
 # lesson. Redirected at *import* time, before any test module can import the generator.
 os.environ.setdefault("MISAKANET_LESSONS_INDEX", str(TEST_DATA_DIR / "lessons.json"))
 
+# Stage 3: the site/data generators read a verified D1 ``lesson_source`` snapshot and refuse an
+# unmarked corpus directory. Build a real snapshot fixture once per test session from the checked-in
+# corpus so the offline suite exercises the production code path (manifest + digest verification),
+# while tests that need their own snapshot pass ``--corpus-dir``/``MISAKANET_D1_CORPUS_DIR``.
+_TESTS_DIR = Path(__file__).resolve().parent
+if str(_TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TESTS_DIR))
+from d1_snapshot_fixture import build_test_snapshot  # noqa: E402
+
+TEST_D1_SNAPSHOT_DIR = Path(tempfile.mkdtemp(prefix="misakanet-test-d1-snapshot-"))
+build_test_snapshot(Path(__file__).resolve().parents[1] / "lessons", TEST_D1_SNAPSHOT_DIR,
+                    repo_root=Path(__file__).resolve().parents[1])
+os.environ.setdefault("MISAKANET_D1_CORPUS_DIR", str(TEST_D1_SNAPSHOT_DIR))
+
 # The intake path went remote-first on 2026-10-20: `misakanet_submit_intake` files the report on
 # MisakaNet, because the hosted worker is the only place an intake becomes a GitHub issue (the local
 # queue is a staging area nothing drains). That made every test that calls the handler **file a real

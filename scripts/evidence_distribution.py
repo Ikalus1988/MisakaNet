@@ -18,6 +18,10 @@ Usage:
     python3 scripts/evidence_distribution.py --check FILE # exit 1 if FILE is stale
     python3 scripts/evidence_distribution.py --write FILE # replace the block in place
 
+Stage 3: the corpus is read from a verified D1 ``lesson_source`` snapshot
+(``--corpus-dir`` / ``MISAKANET_D1_CORPUS_DIR``, else a live D1 export), never
+from the Git ``lessons/`` tree.
+
 `--check` is what a CI step or a pre-commit hook should use: it fails when the
 committed table no longer matches the corpus, so the number cannot rot silently the
 way a hand-written one does.
@@ -54,15 +58,28 @@ def read_level(text: str) -> str | None:
     return hit.group(1).upper() if hit else None
 
 
-def collect(lessons_root: pathlib.Path | None = None) -> collections.Counter:
+def _collect_lessons(lessons_root: pathlib.Path) -> collections.Counter:
     """Counts keyed by E0-E4 plus `E0 (default)` for lessons that declare nothing."""
     counts: collections.Counter = collections.Counter()
-    for path in canonical_lessons(lessons_root or REPO_ROOT / "lessons"):
+    for path in canonical_lessons(lessons_root):
         if path.name.upper() == "README.MD" or path.name.upper() == "TEMPLATE.MD":
             continue
         level = read_level(path.read_text(encoding="utf-8", errors="replace"))
         counts[level or "E0 (default)"] += 1
     return counts
+
+
+def collect(lessons_root: pathlib.Path | None = None, *,
+            corpus_root: pathlib.Path | None = None) -> collections.Counter:
+    """Counts from an explicit lessons root, a snapshot root, or the resolved D1 snapshot."""
+    if lessons_root is not None:
+        return _collect_lessons(pathlib.Path(lessons_root))
+    if corpus_root is not None:
+        return _collect_lessons(pathlib.Path(corpus_root) / "lessons")
+    from scripts import export_d1_snapshots as d1_snapshot
+
+    with d1_snapshot.open_corpus_snapshot() as snapshot:
+        return _collect_lessons(snapshot / "lessons")
 
 
 def render(counts: collections.Counter) -> str:
@@ -113,7 +130,7 @@ def replace_block(text: str, table: str) -> str:
     return text[:start] + table.strip() + text[end:]
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     ap.add_argument("--check", metavar="FILE",
@@ -121,9 +138,18 @@ def main() -> int:
     ap.add_argument("--write", metavar="FILE",
                     help="replace the generated block in FILE in place (the rest of the file is "
                          "byte-identical afterwards)")
-    args = ap.parse_args()
+    ap.add_argument("--corpus-dir", default=None,
+                    help="root of a verified D1 corpus snapshot (default: MISAKANET_D1_CORPUS_DIR, else live D1)")
+    args = ap.parse_args(argv)
 
-    counts = collect()
+    try:
+        counts = collect(corpus_root=pathlib.Path(args.corpus_dir) if args.corpus_dir else None)
+    except Exception as exc:
+        from scripts import export_d1_snapshots as d1_snapshot
+        if isinstance(exc, d1_snapshot.SnapshotExportError):
+            print(f"error: D1 corpus snapshot unavailable: {exc}", file=sys.stderr)
+            return 2
+        raise
     table = render(counts)
 
     if args.check:

@@ -280,6 +280,16 @@ def canonical_domains(root: Path = REPO) -> int:
     dead ``data/synonyms.json`` copy) is separate work, tracked in the issue.
     """
     values: set[str] = set()
+    if Path(root) == REPO:
+        rows = _canonical_rows(root)
+        for row in rows:
+            domain = row.get("domain") if isinstance(row, dict) else None
+            if isinstance(domain, list):
+                domain = domain[0] if domain else ""
+            if domain:
+                values.add(str(domain).strip().strip('"').strip("'").lower())
+        return len(values)
+    # Explicit custom fixture root (tests): no D1 snapshot/root marker, so scan its lessons tree.
     for sub_dir in ("core", "contrib", "en"):
         for path in sorted((root / "lessons" / sub_dir).rglob("*.md")):
             if path.name == "README.md":
@@ -452,9 +462,21 @@ def sync_llms_copy(root: Path = REPO, *, dry_run: bool = False) -> list[str]:
     return [f"{LLMS_SERVED_COPY}: synced from {LLMS_CANONICAL}"]
 
 
-def canonical_count(root: Path = REPO) -> int:
-    """Lesson count from the single source of truth: data/lessons.json."""
-    data = json.loads((root / LESSONS_JSON).read_text(encoding="utf-8"))
+def _canonical_rows(root: Path = REPO):
+    """The canonical index rows on the production root (a D1-projected ``data/lessons.json``).
+
+    Stage 3: the production root's count/domains come from the D1-projection snapshot that
+    ``update_lessons_json.py`` writes from the verified D1 export — never from the Git
+    ``lessons/`` tree. A custom ``root`` is a test fixture.
+    """
+    root = Path(root)
+    return json.loads((root / LESSONS_JSON).read_text(encoding="utf-8"))
+
+
+def canonical_count(root: Path = REPO, *, index_path: "Path | str | None" = None) -> int:
+    """Lesson count from the single source of truth: the D1-projected index snapshot."""
+    path = Path(index_path) if index_path is not None else Path(root) / LESSONS_JSON
+    data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, list):
         raise TypeError("data/lessons.json root must be a list")
     return len(data)
@@ -619,11 +641,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--metric", choices=("all", "lessons", "domains"), default="all",
                         help="narrow to one metric (default: all)")
     parser.add_argument("--root", type=Path, default=REPO, help=argparse.SUPPRESS)
+    parser.add_argument(
+        "--corpus-dir", default=None,
+        help="optional root of a verified D1 corpus snapshot; its lessons.json is the canonical index")
     args = parser.parse_args(argv)
+    index_path = (Path(args.corpus_dir) / "lessons.json"
+                  if args.corpus_dir and args.root == REPO else None)
 
     # Each metric: (label, canonical reader, managed sites, owns a COUNT_FILE copy).
+    lesson_reader = (lambda root: canonical_count(root, index_path=index_path)) if index_path else canonical_count
     metrics = [
-        ("lesson", canonical_count, SITES, True),
+        ("lesson", lesson_reader, SITES, True),
         # Last: the install page carries both counts in one sentence, and this pass owns the
         # domain half of it.
         ("domain", canonical_domains, DOMAIN_SITES, False),

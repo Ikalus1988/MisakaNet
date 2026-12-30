@@ -863,12 +863,15 @@ def seo_title_for(lesson: dict, title: str) -> str:
 def build_lesson_page(lesson: dict, root: Path = REPO,
                       markup: dict[str, str] | None = None,
                       resolve: "Callable[[str], str | None] | None" = None,
-                      lessons: list | None = None) -> str:
+                      lessons: list | None = None,
+                      corpus_root: Path | None = None) -> str:
     """Generate HTML for a single lesson.
 
     `markup` is the shared token block and link row (see `shared_markup`). It is passed in so a
     571-page run reads the two sources once instead of once per page; a caller that does not have
-    it reads them here.
+    it reads them here. `corpus_root` is where `lesson["url"]` (the full lesson text) is read from;
+    production callers pass the verified D1 snapshot root, while a direct caller/test that passes
+    only `root` keeps the historical fixture behaviour.
     """
     blocks = markup if markup is not None else shared_markup(root)
     title = lesson.get("title", "Untitled")
@@ -946,7 +949,8 @@ def build_lesson_page(lesson: dict, root: Path = REPO,
         # emits its newline, which put a blank line after <body> on all 434 published pages.
         body = banner_html + "\n" + body
 
-    lesson_html = lesson_body_html(lesson, root=root, resolve=resolve)
+    lesson_html = lesson_body_html(lesson, root=corpus_root if corpus_root is not None else root,
+                                   resolve=resolve)
     if lesson_html:
         body += f'\n<div class="lesson-body">\n{lesson_html}\n</div>'
     if source_url:
@@ -1361,7 +1365,8 @@ def assign_slugs(lessons: list, known_slugs: dict[str, str] | None = None,
 
 
 def plan_with_slugs(lessons: list, known_slugs: dict[str, str] | None = None,
-                    root: Path = REPO, known_titles: dict[str, str] | None = None
+                    root: Path = REPO, known_titles: dict[str, str] | None = None,
+                    corpus_root: Path | None = None
                     ) -> tuple[dict[str, dict], dict[str, str]]:
     """Plan every page, and return the lesson-id -> slug map that produced it.
 
@@ -1427,8 +1432,9 @@ def plan_with_slugs(lessons: list, known_slugs: dict[str, str] | None = None,
             when = lesson_lastmod(lesson)
             if when:
                 lesson_dates[slug] = when
-        lesson_pages[slug] = build_lesson_page(lesson, root=root, markup=blocks,
-                                               resolve=resolve_link, lessons=lessons)
+        lesson_pages[slug] = build_lesson_page(
+            lesson, root=root, markup=blocks, resolve=resolve_link, lessons=lessons,
+            corpus_root=corpus_root)
 
     topics, topic_groups = topic_plan(lessons, root=root, markup=blocks)
     # A topic page is generated from the lessons it lists, so its date is the newest date
@@ -1523,9 +1529,11 @@ def plan_with_slugs(lessons: list, known_slugs: dict[str, str] | None = None,
 
 
 def plan(lessons: list, known_slugs: dict[str, str] | None = None,
-         root: Path = REPO, known_titles: dict[str, str] | None = None) -> dict[str, dict]:
+         root: Path = REPO, known_titles: dict[str, str] | None = None,
+         corpus_root: Path | None = None) -> dict[str, dict]:
     """Everything this generator would write, as {relative path: text}."""
-    return plan_with_slugs(lessons, known_slugs, root=root, known_titles=known_titles)[0]
+    return plan_with_slugs(lessons, known_slugs, root=root, known_titles=known_titles,
+                           corpus_root=corpus_root)[0]
 
 
 def load_slug_map(root: Path = REPO) -> dict[str, str]:
@@ -1777,7 +1785,21 @@ def main(argv: list[str] | None = None) -> int:
                         help="report drift without writing; exit 1 if stale")
     parser.add_argument("--quiet", action="store_true", help="silent on success")
     parser.add_argument("--root", type=Path, default=REPO, help=argparse.SUPPRESS)
+    parser.add_argument(
+        "--corpus-dir", default=None,
+        help="root of a verified D1 corpus snapshot (default: MISAKANET_D1_CORPUS_DIR, else live D1)")
     args = parser.parse_args(argv)
+    from scripts import export_d1_snapshots as d1_snapshot
+
+    try:
+        with d1_snapshot.open_corpus_snapshot(args.corpus_dir) as corpus_root:
+            return _run(args, corpus_root)
+    except d1_snapshot.SnapshotExportError as exc:
+        print(f"❌ D1 corpus snapshot unavailable: {exc}", file=sys.stderr)
+        return 2
+
+
+def _run(args: argparse.Namespace, corpus_root: Path) -> int:
 
     lessons = json.loads((args.root / LESSONS_JSON).read_text(encoding="utf-8"))
 
@@ -1801,7 +1823,7 @@ def main(argv: list[str] | None = None) -> int:
     known_slugs = load_slug_map(args.root)
     known_titles = load_title_map(args.root)
     files, slug_map = plan_with_slugs(lessons, known_slugs, root=args.root,
-                                      known_titles=known_titles)
+                                      known_titles=known_titles, corpus_root=corpus_root)
     if not args.quiet:
         print(f"Loaded {len(lessons)} lessons")
         print(f"Planned {sum(1 for p in files if p.startswith('docs/lessons/'))} lesson pages "
