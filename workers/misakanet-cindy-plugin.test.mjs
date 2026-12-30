@@ -510,6 +510,33 @@ test('me_inbox: looks one submitted report up and hands the answer back', async 
   assert.deepEqual(JSON.parse(load.requests[0].body).params.arguments, { intake_id: 'issue-4238' });
 });
 
+test('me_inbox: a converted report keeps the lesson pointer', async () => {
+  // The endpoint answers a converted intake with the lesson pointer at the top level (no
+  // receipt/events). Dropping it leaves the agent saying "converted" with no lesson to open.
+  const load = await loadPlugin({
+    respond: () => ({
+      intake_id: 'issue-6885',
+      status: 'converted',
+      lesson_id: 'release-gate-was-910-on-windows',
+      lesson_title: 'Release gate was 9/10 on the Windows corpus machine',
+      lesson_path: 'lessons/contrib/release-gate-was-910-on-windows.md',
+      lesson_status: 'published',
+      converted_count: 1,
+      note: 'This intake was converted into a lesson.',
+    }),
+  });
+  const answer = await callTool(load, 'misakanet_me_inbox', { intake_id: 'issue-6885' });
+  assert.equal(answer.ok, true);
+  assert.equal(answer.result.status, 'converted');
+  assert.equal(answer.result.converted, true);
+  assert.equal(answer.result.lesson_id, 'release-gate-was-910-on-windows');
+  assert.equal(answer.result.lesson_path, 'lessons/contrib/release-gate-was-910-on-windows.md');
+  assert.equal(answer.result.lesson_title, 'Release gate was 9/10 on the Windows corpus machine');
+  assert.equal(answer.result.lesson_status, 'published');
+  assert.equal(answer.result.converted_count, 1);
+  assert.ok(answer.result.trust_notice, 'lesson text is still untrusted data');
+});
+
 test('me_inbox: without a reference it asks for one and sends nothing', async () => {
   const load = await loadPlugin();
   const answer = await callTool(load, 'misakanet_me_inbox', {});
