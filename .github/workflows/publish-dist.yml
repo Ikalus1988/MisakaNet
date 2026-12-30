@@ -188,3 +188,12 @@ jobs:
                       raise SystemExit(f"deployed site did not match the build: {last}")
                   time.sleep(6)
           PY
+
+      # The 301 table is platform-read, but a rule in the local file is not proof of live behaviour:
+      # non-ASCII sources without percent-encoding answered 404 on 2026-12-30. Probe one ASCII id
+      # alias and one percent-encoded historical alias from the persisted maps.
+      - name: Verify deployed redirects (ASCII and non-ASCII)
+        run: |
+          set -euo pipefail
+          python3 scripts/check_live_redirects.py --base "${SITE_BASE:-https://misakanet.org}" \
+            --attempts 5 --interval 6

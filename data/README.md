@@ -13,6 +13,7 @@
 | 文件 | 生成者 | 消费者 | 频率 |
 |---|---|---|---|
 | `lessons.json` | `scripts/update_lessons_json.py`（**唯一**合法生成器，#1374）| 检索、站点、Worker、agent（本仓最重要的生成物）| CI 每日（`update-lessons.yml`）+ push |
+| `lesson_redirects.json` | 手动固化（2026-12-30 从 git 历史 `docs/_redirects` + `docs/.generated-pages.json` 盘点）| `scripts/build_lesson_pages.py`（把 old path -> 当前 lesson id 解析为当前 slug 写进 `docs/_redirects`）、`scripts/check_live_redirects.py`（部署后抽样探测 301）| 手动（新的历史改名/删页出现时补录）|
 | `domains.json` | `scripts/normalize_domains.py` | `scripts/expand_query.py`、`scripts/lesson_gate.py`、计数门禁 | 手动 / 随语料变更 |
 | `synonyms.json` | 手写维护（`scripts/sync_lesson_count.py` 读）| 检索扩展 | 手动 |
 | `search-floor-queries.jsonl` | 手写维护（40+ 行查询，每条带它必须命中的课程 id）| `workers/search-dual-floor.test.mjs`（英中两个地板）、`workers/search-cjk-recall.test.mjs`（同一份查询集）、`tests/test_search_floor_queries_schema.py`（模式与"body-only"声明的真伪）| 手动（加分/改地板时）|
