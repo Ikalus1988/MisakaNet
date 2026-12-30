@@ -182,8 +182,8 @@ function riskTokens(text) {
   const tokens = new Set();
   const cleaned = String(text ?? '')
     .toLowerCase()
-    .replace(/<redacted:[^>]+>/g, ' ')
-    .replace(/\[redacted:[^\]]+\]/g, ' ');
+    .replace(/<redacted:[^>]{1,128}>/g, ' ')
+    .replace(/\[redacted:[^\]]{1,128}\]/g, ' ');
   for (const match of cleaned.matchAll(/[a-z][a-z0-9_]{2,30}/g)) {
     const token = match[0];
     if (!STOP_TOKENS.has(token)) tokens.add(token);
