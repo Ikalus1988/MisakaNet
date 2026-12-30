@@ -21,10 +21,9 @@ name: Build and deploy generated site artifacts
 #
 # D1 SOURCE
 # ---------
-# The rebuild generators that have already moved to the D1 snapshot read a materialized export of
-# `lesson_source` produced in this job (`scripts/d1_lesson_snapshot.py`); no Git `lessons/` input is
-# handed to them. The legacy generators still read their current inputs until their own Stage 3
-# slices land.
+# All six rebuild generators read the same materialized export of `lesson_source` produced in this
+# job (`scripts/d1_lesson_snapshot.py`, which writes both the #7414 manifest.json and the #7415
+# snapshot-manifest.json); no Git `lessons/` input is handed to them.
 on:
   # Every push, with no `paths:` filter: a hand-edited `docs/**` page or static asset is source too.
   push:
@@ -110,14 +109,16 @@ jobs:
       - name: Regenerate the published artifacts
         env:
           SNAPSHOT_DIR: ${{ runner.temp }}/d1-lesson-snapshot
+          MISAKANET_D1_CORPUS_DIR: ${{ runner.temp }}/d1-lesson-snapshot
         run: |
           set -euo pipefail
-          python3 scripts/update_lessons_json.py
-          python3 scripts/build_lesson_pages.py
-          python3 scripts/export_okf.py
+          echo "D1 corpus snapshot for site generators: $MISAKANET_D1_CORPUS_DIR"
+          python3 scripts/update_lessons_json.py --corpus-dir "$SNAPSHOT_DIR"
+          python3 scripts/build_lesson_pages.py --corpus-dir "$SNAPSHOT_DIR"
+          python3 scripts/export_okf.py --corpus-dir "$SNAPSHOT_DIR"
           python3 scripts/sync_lesson_count.py
           python3 scripts/rebuild_lessons_index.py --snapshot-dir "$SNAPSHOT_DIR"
-          python3 scripts/gen_ranking_snapshot.py
+          python3 scripts/gen_ranking_snapshot.py --corpus-dir "$SNAPSHOT_DIR"
 
       # Deploy the temporary build directly. `--no-install` pins the Wrangler version from
       # package-lock.json; `wrangler.jsonc` names the `misakanet-web` assets worker with `docs/`.

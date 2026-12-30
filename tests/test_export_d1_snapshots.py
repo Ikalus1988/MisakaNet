@@ -100,3 +100,74 @@ def test_a_non_lesson_source_path_is_refused():
     sources = {"docs/CI.md": _row("docs/CI.md")}
     with pytest.raises(es.SnapshotExportError, match="invalid lesson_source path"):
         es.write_snapshots(sources, REPO / "should-never-exist-snapshot-dir")
+
+
+def _bundle_sources() -> dict:
+    return {
+        "lessons/core/alpha.md": _row("lessons/core/alpha.md", "Alpha snapshot lesson"),
+        "lessons/contrib/beta.md": _row("lessons/contrib/beta.md", "Beta snapshot lesson"),
+        "lessons/en/alpha.md": _row("lessons/en/alpha.md", "Alpha mirror lesson"),
+    }
+
+
+def test_snapshot_bundle_materializes_corpus_and_matches_projection_bytes(tmp_path):
+    """The site/data snapshot carries the verified lessons/ tree plus the same rich/lite bytes."""
+    sources = _bundle_sources()
+    bundle = tmp_path / "bundle"
+    summary = es.write_snapshot_bundle(sources, bundle)
+    assert summary["source_rows"] == 3 and summary["corpus_files"] == 3
+    assert summary["lessons"] == 2 and summary["lite"] == 2
+    for raw in sources:
+        assert (bundle / raw).is_file(), raw
+    manifest = es.verify_snapshot(bundle)
+    assert manifest["source"] == "d1:lesson_source" and manifest["rows"] == 3
+    assert manifest["lessons"] == 2 and manifest["lite"] == 2
+
+    snapshots = tmp_path / "snapshots"
+    es.write_snapshots(sources, snapshots)
+    assert (bundle / "lessons.json").read_bytes() == (snapshots / "lessons.json").read_bytes()
+    assert (bundle / "lessons-lite.json").read_bytes() == (snapshots / "lessons-lite.json").read_bytes()
+
+
+def test_verify_snapshot_refuses_a_tampered_or_unmarked_tree(tmp_path):
+    sources = _bundle_sources()
+    bundle = tmp_path / "bundle"
+    es.write_snapshot_bundle(sources, bundle)
+    assert es.verify_snapshot(bundle)["rows"] == 3
+
+    target = bundle / "lessons/core/alpha.md"
+    target.write_text(target.read_text(encoding="utf-8") + "tampered\n", encoding="utf-8")
+    with pytest.raises(es.SnapshotExportError, match="corpus_sha256 mismatch"):
+        es.verify_snapshot(bundle)
+
+    # A plain Git-shaped lessons/ directory carries no manifest and must be refused, never read.
+    git_like = tmp_path / "git-like"
+    (git_like / "lessons/core").mkdir(parents=True)
+    (git_like / "lessons/core/present.md").write_text("---\ntitle: x\n---\nbody\n", encoding="utf-8")
+    with pytest.raises(es.SnapshotExportError, match="not a D1 corpus snapshot"):
+        es.verify_snapshot(git_like)
+
+
+def test_open_snapshot_fails_closed_instead_of_falling_back_to_git(tmp_path, monkeypatch):
+    git_like = tmp_path / "git-like"
+    (git_like / "lessons/core").mkdir(parents=True)
+    (git_like / "lessons/core/present.md").write_text("---\ntitle: x\n---\nbody\n", encoding="utf-8")
+    monkeypatch.setenv(es.CORPUS_DIR_ENV, str(git_like))
+    with pytest.raises(es.SnapshotExportError, match="not a D1 corpus snapshot"):
+        with es.open_corpus_snapshot():
+            pass
+
+    monkeypatch.delenv(es.CORPUS_DIR_ENV)
+    with pytest.raises(es.SnapshotExportError, match="could not read D1 lesson_source"):
+        with es.open_corpus_snapshot(query=lambda db, sql: None):
+            pass
+
+
+def test_cli_with_corpus_writes_the_bundle(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(es, "fetch_source_rows", lambda db_name: _bundle_sources())
+    out = tmp_path / "out"
+    assert es.main(["--out-dir", str(out), "--with-corpus"]) == 0
+    assert (out / "lessons/core/alpha.md").is_file()
+    assert (out / es.SNAPSHOT_MANIFEST_NAME).is_file()
+    assert es.verify_snapshot(out)["rows"] == 3
+    assert "corpus_files" in capsys.readouterr().out

@@ -178,8 +178,9 @@ def test_the_floor_is_the_same_one_the_index_builder_warns_with():
 def test_the_writer_refuses_a_short_export_before_it_writes(tmp_path, monkeypatch, capsys):
     from scripts import export_okf
 
-    monkeypatch.setattr(export_okf, "build_records", lambda domain_filter=None: [{"type": "lesson"}] * 3)
-    monkeypatch.setattr(export_okf, "corpus_size", lambda: 411)
+    monkeypatch.setattr(export_okf, "build_records",
+                        lambda domain_filter=None, corpus_root=None: [{"type": "lesson"}] * 3)
+    monkeypatch.setattr(export_okf, "corpus_size", lambda corpus_root=None: 411)
     monkeypatch.setattr(sys, "argv", ["export_okf.py", "--output", str(tmp_path)])
 
     with pytest.raises(SystemExit) as exit_info:

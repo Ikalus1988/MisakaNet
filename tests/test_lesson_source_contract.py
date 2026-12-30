@@ -44,6 +44,8 @@ from pathlib import Path, PureWindowsPath
 import pytest
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from d1_snapshot_fixture import build_test_snapshot  # noqa: E402
 _spec = importlib.util.spec_from_file_location("lesson_gate", REPO / "scripts" / "lesson_gate.py")
 assert _spec and _spec.loader
 gate = importlib.util.module_from_spec(_spec)
@@ -188,14 +190,17 @@ def test_a_file_already_on_the_base_branch_keeps_whatever_directory_it_has() -> 
 
 def _clean_env() -> dict[str, str]:
     env = dict(os.environ)
-    for name in ("MISAKANET_LESSONS_INDEX", "MISAKANET_DOCS_INDEX"):
+    for name in ("MISAKANET_LESSONS_INDEX", "MISAKANET_DOCS_INDEX", "MISAKANET_D1_CORPUS_DIR"):
         env.pop(name, None)
     return env
 
 
-def _run(*argv: str, cwd: Path) -> subprocess.CompletedProcess:
+def _run(*argv: str, cwd: Path, snapshot: Path | None = None) -> subprocess.CompletedProcess:
+    env = _clean_env()
+    if snapshot is not None:
+        env["MISAKANET_D1_CORPUS_DIR"] = str(snapshot)
     return subprocess.run([sys.executable, *argv], cwd=cwd, capture_output=True,
-                          text=True, encoding="utf-8", errors="replace", timeout=600, env=_clean_env())
+                          text=True, encoding="utf-8", errors="replace", timeout=600, env=env)
 
 
 @pytest.fixture
@@ -226,8 +231,11 @@ def sandbox(tmp_path_factory) -> Path:
     # a clone of HEAD has not seen when this runs on an uncommitted branch. Copied so the sandbox
     # exercises *this* branch rather than the base commit. docs/llms-full.txt is a main-side
     # generator output now, so its working-tree version is the baseline this fixture compares to.
-    for name in ("scripts/lesson_gate.py", "scripts/update_lessons_json.py",
-                 "scripts/build_lesson_pages.py", "scripts/build_llms_full.py",
+    for name in ("scripts/lesson_gate.py", "scripts/export_d1_snapshots.py",
+                 "scripts/update_lessons_json.py", "scripts/build_lesson_pages.py",
+                 "scripts/build_llms_full.py", "scripts/sync_lesson_count.py",
+                 "scripts/export_okf.py", "scripts/gen_ranking_snapshot.py",
+                 "scripts/evidence_distribution.py",
                  "docs/llms-full.txt", ".github/workflows/lesson-gate.yml"):
         target = clone / name
         if (REPO / name).is_file():
@@ -250,14 +258,17 @@ def sandbox(tmp_path_factory) -> Path:
          "commit", "--quiet", "--allow-empty", "-m", "sandbox"],
         cwd=clone, check=True, capture_output=True,
     )
-    return clone
+    snapshot = root / "d1-snapshot"
+    build_test_snapshot(clone / "lessons", snapshot, repo_root=clone)
+    return clone, snapshot
 
 
 def test_the_generators_are_a_no_op_on_an_unchanged_corpus(sandbox: Path) -> None:
     """The baseline. A check that is red on a clean tree is a check nobody will ever satisfy."""
-    assert _run("scripts/update_lessons_json.py", cwd=sandbox).returncode == 0
-    assert _run("scripts/build_lesson_pages.py", cwd=sandbox).returncode == 0
-    dirty = subprocess.run(["git", "status", "--porcelain"], cwd=sandbox,
+    clone, snapshot = sandbox
+    assert _run("scripts/update_lessons_json.py", cwd=clone, snapshot=snapshot).returncode == 0
+    assert _run("scripts/build_lesson_pages.py", cwd=clone, snapshot=snapshot).returncode == 0
+    dirty = subprocess.run(["git", "status", "--porcelain"], cwd=clone,
                            capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.strip()
     assert dirty == "", f"the committed corpus does not match its own generators:\n{dirty}"
 
@@ -268,17 +279,20 @@ def test_a_lesson_without_regenerated_output_is_caught(sandbox: Path) -> None:
     The lesson is committed — `canonical_lessons` reads git-tracked files, so an untracked one is
     invisible to the generator and this would pass for the wrong reason.
     """
-    probe = sandbox / "lessons" / "contrib" / "zz-probe-drift.md"
+    clone, _snapshot = sandbox
+    probe = clone / "lessons" / "contrib" / "zz-probe-drift.md"
     probe.write_text(VALID_LESSON, encoding="utf-8")
     subprocess.run(["git", "add", "lessons/contrib/zz-probe-drift.md"],
-                   cwd=sandbox, check=True, capture_output=True)
+                   cwd=clone, check=True, capture_output=True)
     subprocess.run(["git", "-c", "user.email=t@example.invalid", "-c", "user.name=t",
                     "commit", "--quiet", "-m", "add a lesson, forget the generators"],
-                   cwd=sandbox, check=True, capture_output=True)
+                   cwd=clone, check=True, capture_output=True)
 
-    _run("scripts/update_lessons_json.py", cwd=sandbox)
-    _run("scripts/build_lesson_pages.py", cwd=sandbox)
-    changed = subprocess.run(["git", "status", "--porcelain"], cwd=sandbox,
+    snapshot = clone.parent / "d1-snapshot-with-probe"
+    build_test_snapshot(clone / "lessons", snapshot, repo_root=clone)
+    _run("scripts/update_lessons_json.py", cwd=clone, snapshot=snapshot)
+    _run("scripts/build_lesson_pages.py", cwd=clone, snapshot=snapshot)
+    changed = subprocess.run(["git", "status", "--porcelain"], cwd=clone,
                              capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
     assert changed.strip(), "the generators produced nothing for a new lesson — this check is blind"
     for expected in ("data/lessons.json", "docs/data/lessons.json"):
@@ -286,7 +300,7 @@ def test_a_lesson_without_regenerated_output_is_caught(sandbox: Path) -> None:
     # The lesson gate is happy with the same file, which is the point: nothing else caught this.
     gate_result = subprocess.run(
         [sys.executable, "scripts/lesson_gate.py", "lessons/contrib/zz-probe-drift.md"],
-        cwd=sandbox, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300,
+        cwd=clone, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300,
     )
     assert gate_result.returncode == 0, (
         f"the content gate accepts it, so the generator check is the only thing standing between "
@@ -302,20 +316,23 @@ def test_regenerating_first_makes_the_tree_clean(sandbox: Path) -> None:
     dependency into the code — and, once the sandbox stopped being shared, would have turned this
     test into a permanent skip that reports green while checking nothing.
     """
-    probe = sandbox / "lessons" / "contrib" / "zz-probe-drift.md"
+    clone, _snapshot = sandbox
+    probe = clone / "lessons" / "contrib" / "zz-probe-drift.md"
     probe.write_text(VALID_LESSON, encoding="utf-8")
     subprocess.run(["git", "add", "lessons/contrib/zz-probe-drift.md"],
-                   cwd=sandbox, check=True, capture_output=True)
+                   cwd=clone, check=True, capture_output=True)
     subprocess.run(["git", "-c", "user.email=t@example.invalid", "-c", "user.name=t",
                     "commit", "--quiet", "-m", "add a lesson, forget the generators"],
-                   cwd=sandbox, check=True, capture_output=True)
-    _run("scripts/update_lessons_json.py", cwd=sandbox)
-    _run("scripts/build_lesson_pages.py", cwd=sandbox)
-    subprocess.run(["git", "add", "-A"], cwd=sandbox, check=True, capture_output=True)
+                   cwd=clone, check=True, capture_output=True)
+    snapshot = clone.parent / "d1-snapshot-with-probe"
+    build_test_snapshot(clone / "lessons", snapshot, repo_root=clone)
+    _run("scripts/update_lessons_json.py", cwd=clone, snapshot=snapshot)
+    _run("scripts/build_lesson_pages.py", cwd=clone, snapshot=snapshot)
+    subprocess.run(["git", "add", "-A"], cwd=clone, check=True, capture_output=True)
     subprocess.run(["git", "-c", "user.email=t@example.invalid", "-c", "user.name=t",
-                    "commit", "--quiet", "-m", "regenerate"], cwd=sandbox, check=True,
+                    "commit", "--quiet", "-m", "regenerate"], cwd=clone, check=True,
                    capture_output=True)
-    changed = subprocess.run(["git", "status", "--porcelain"], cwd=sandbox,
+    changed = subprocess.run(["git", "status", "--porcelain"], cwd=clone,
                              capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.strip()
     assert changed == "", f"the commands the gate prints did not make the tree clean:\n{changed}"
 

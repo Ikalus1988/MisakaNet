@@ -133,14 +133,26 @@ def from_sqlite(db_path: Path) -> LessonSnapshot:
 def _manifest(entries: list[dict], lite: list[dict], files: dict[str, str], origin: str) -> dict:
     rich = json.dumps(entries, ensure_ascii=False, indent=2) + "\n"
     lite_text = json.dumps(lite, ensure_ascii=False, separators=(",", ":"))
+    digest_pairs = [
+        (rel, hashlib.sha256(text.encode("utf-8")).hexdigest())
+        for rel, text in files.items()
+    ]
+    lessons_sha = hashlib.sha256(rich.encode("utf-8")).hexdigest()
+    lite_sha = hashlib.sha256(lite_text.encode("utf-8")).hexdigest()
     return {
         "schema": 1,
+        "source": "d1:lesson_source",
         "origin": origin,
+        "rows": len(files),
+        "files": len(files),
         "source_rows": len(files),
+        "corpus_bytes": sum(len(text.encode("utf-8")) for text in files.values()),
+        "corpus_sha256": snapshot_export.corpus_digest(digest_pairs),
         "lessons": len(entries),
         "lite": len(lite),
-        "lessons_sha256": hashlib.sha256(rich.encode("utf-8")).hexdigest(),
-        "lessons_lite_sha256": hashlib.sha256(lite_text.encode("utf-8")).hexdigest(),
+        "lessons_sha256": lessons_sha,
+        "lessons_json_sha256": lessons_sha,
+        "lessons_lite_sha256": lite_sha,
     }
 
 
@@ -160,8 +172,11 @@ def write_snapshot(snapshot: LessonSnapshot, out_dir: Path) -> dict:
     (out_dir / "lessons.json").write_bytes(rich.encode("utf-8"))
     (out_dir / "lessons-lite.json").write_bytes(lite.encode("utf-8"))
     manifest = _manifest(snapshot.entries, snapshot.lite, snapshot.files, snapshot.origin)
-    (out_dir / "manifest.json").write_bytes(
-        (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+    manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    (out_dir / "manifest.json").write_bytes(manifest_bytes)
+    # Stage 3 #3 site generators verify ``snapshot-manifest.json`` (schema/source/corpus_sha256);
+    # write the same manifest under both names so one snapshot serves #7414 and #7415.
+    (out_dir / "snapshot-manifest.json").write_bytes(manifest_bytes)
     return manifest
 
 
@@ -200,6 +215,8 @@ def load_snapshot_dir(path: Path) -> LessonSnapshot:
         raise SnapshotError(f"cannot read snapshot JSON from {root}: {exc}") from exc
 
     manifest_path = root / "manifest.json"
+    if not manifest_path.is_file():
+        manifest_path = root / "snapshot-manifest.json"
     if manifest_path.is_file():
         try:
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))

@@ -17,6 +17,10 @@ Why it is here
 
 Determinism — every environment-dependent input, and how it is handled
     1. No network, no model, no worker. ``_rank_docs`` reads ``lessons/`` from disk.
+       Stage 3: the corpus input is a verified D1 ``lesson_source`` snapshot
+       (``--corpus-dir`` / ``MISAKANET_D1_CORPUS_DIR``, else a live D1 export), not the Git
+       ``lessons/`` tree. The snapshot carries the same ``lessons/...`` paths, so the pinned
+       result paths stay stable.
     2. Corpus order is ``misakanet.lesson_index.canonical_lessons()``, which sorts
        directories (core/contrib priority, then name) and files — not filesystem order.
     3. The mix weights are passed in explicitly (``PINNED_WEIGHTS``) rather than read from
@@ -47,7 +51,6 @@ import os
 import hashlib
 import json
 import sys
-from dataclasses import replace
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -102,7 +105,7 @@ def load_queries() -> list[tuple[str, str]]:
     return pairs
 
 
-def corpus_fingerprint(docs) -> str:
+def corpus_fingerprint(docs, corpus_root: Path = REPO) -> str:
     """sha256 over the sorted (repo-relative path, content) pairs of the indexed corpus.
 
     Recorded for diagnosis only — it is *not* asserted, because a new lesson that does not
@@ -110,22 +113,58 @@ def corpus_fingerprint(docs) -> str:
     tells the reader at a glance whether the corpus or the code moved.
     """
     digest = hashlib.sha256()
-    for doc in sorted(docs, key=lambda d: d.filepath.relative_to(REPO).as_posix()):
-        rel = doc.filepath.relative_to(REPO).as_posix()
+    for doc in sorted(docs, key=lambda d: d.filepath.relative_to(corpus_root).as_posix()):
+        rel = doc.filepath.relative_to(corpus_root).as_posix()
         digest.update(rel.encode("utf-8"))
         digest.update(b"\0")
         digest.update(hashlib.sha256(doc.content.encode("utf-8")).digest())
     return "sha256:" + digest.hexdigest()
 
 
-def _load_pinned_docs():
-    """Load the corpus with the recency boost pinned off (docstring #4)."""
-    from misakanet.search.engine import LESSONS, _load_docs
+def _load_pinned_docs(corpus_root: Path = REPO):
+    """Load ``corpus_root/lessons`` the way the Python engine does, with the recency boost pinned off.
 
-    return [replace(doc, mtime=0.0) for doc in _load_docs(LESSONS, is_lesson=True)]
+    The engine's cached loader always reads its module-level ``REPO/lessons`` (and its SQLite cache
+    is keyed by repo-relative paths), so the Stage 3 snapshot path uses the same parsing rules here
+    without touching the engine's global corpus or its `.cache/` database.
+    """
+    from misakanet.lesson_index import EXCLUDED_LESSON_FILES, canonical_lessons
+    from misakanet.search.engine import (
+        CachedDoc,
+        _parse_json_frontmatter,
+        _parse_yaml_frontmatter,
+    )
+
+    lessons_root = Path(corpus_root) / "lessons"
+    docs = []
+    for f in canonical_lessons(lessons_root):
+        if f.name.startswith(".") or f.name in EXCLUDED_LESSON_FILES:
+            continue
+        if not f.is_file():
+            continue
+        content = f.read_text(encoding="utf-8", errors="replace")
+        if not content.strip():
+            continue
+        doc = CachedDoc(filename=f.name, filepath=f, content=content, mtime=0.0, is_lesson=True)
+        meta = _parse_json_frontmatter(content) or _parse_yaml_frontmatter(content)
+        doc.title = meta.get("title", f.stem)
+        doc.domain = meta.get("domain", "")
+        if isinstance(doc.domain, list):
+            doc.domain = doc.domain[0] if doc.domain else ""
+        doc.status = meta.get("status", "")
+        doc.reference = meta.get("reference", "")
+        doc.scope = meta.get("scope", "")
+        doc.source = meta.get("source", "")
+        doc.language = meta.get("language", "")
+        raw_tags = meta.get("tags", "")
+        doc.tags = raw_tags if isinstance(raw_tags, list) else []
+        ev = meta.get("evidence_level", "")
+        doc.evidence_level = str(ev) if ev else ""
+        docs.append(doc)
+    return docs
 
 
-def rank(query: str, docs) -> list[dict]:
+def rank(query: str, docs, corpus_root: Path = REPO) -> list[dict]:
     """Top-N ``{path, score}`` above ``MIN_SCORE`` for one query (the pinned call)."""
     from misakanet.search.engine import _rank_docs
 
@@ -135,7 +174,7 @@ def rank(query: str, docs) -> list[dict]:
         if score < MIN_SCORE:
             continue
         hits.append({
-            "path": doc.filepath.relative_to(REPO).as_posix(),
+            "path": doc.filepath.relative_to(corpus_root).as_posix(),
             "score": round(float(score), 6),
         })
         if len(hits) >= TOP_N:
@@ -143,9 +182,8 @@ def rank(query: str, docs) -> list[dict]:
     return hits
 
 
-def collect_snapshot() -> dict:
-    """The full snapshot payload, exactly as written to the fixture."""
-    docs = _load_pinned_docs()
+def _collect_from_root(corpus_root: Path) -> dict:
+    docs = _load_pinned_docs(corpus_root)
     queries = load_queries()
     return {
         "_comment": [
@@ -190,13 +228,23 @@ def collect_snapshot() -> dict:
         ],
         "corpus": {
             "lesson_count": len(docs),
-            "fingerprint": corpus_fingerprint(docs),
+            "fingerprint": corpus_fingerprint(docs, corpus_root),
         },
         "queries": [
-            {"query": query, "source": source, "results": rank(query, docs)}
+            {"query": query, "source": source, "results": rank(query, docs, corpus_root)}
             for query, source in queries
         ],
     }
+
+
+def collect_snapshot(corpus_root: Path | None = None) -> dict:
+    """The full snapshot payload, exactly as written to the fixture."""
+    if corpus_root is not None:
+        return _collect_from_root(Path(corpus_root))
+    from scripts import export_d1_snapshots as d1_snapshot
+
+    with d1_snapshot.open_corpus_snapshot() as snapshot:
+        return _collect_from_root(snapshot)
 
 
 def write_fixture(payload: dict) -> None:
@@ -213,6 +261,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="compare against the committed fixture instead of writing it")
     parser.add_argument("--allow-windows", action="store_true",
                         help="write the fixture on Windows anyway (see the refusal below)")
+    parser.add_argument("--corpus-dir", default=None,
+                        help="root of a verified D1 corpus snapshot (default: MISAKANET_D1_CORPUS_DIR, else live D1)")
     args = parser.parse_args(argv)
 
     # Writing this fixture on Windows produces two things CI rejects, both measured 2026-11-18 while
@@ -230,7 +280,14 @@ def main(argv: list[str] | None = None) -> int:
             "or pass --allow-windows if you have compared both outputs yourself."
         )
 
-    payload = collect_snapshot()
+    try:
+        payload = collect_snapshot(Path(args.corpus_dir) if args.corpus_dir else None)
+    except Exception as exc:
+        from scripts import export_d1_snapshots as d1_snapshot
+        if isinstance(exc, d1_snapshot.SnapshotExportError):
+            print(f"error: D1 corpus snapshot unavailable: {exc}", file=sys.stderr)
+            return 2
+        raise
     if args.check:
         if not FIXTURE.exists():
             print(f"missing fixture: {FIXTURE}", file=sys.stderr)

@@ -34,9 +34,11 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from scripts import check_docs_data_copy as cdc  # noqa: E402
 from scripts import update_lessons_json as gen  # noqa: E402
+from d1_snapshot_fixture import build_test_snapshot  # noqa: E402
 
 CANONICAL = REPO / "data" / "lessons.json"
 PUBLISHED = REPO / "docs" / "data" / "lessons.json"
@@ -179,6 +181,9 @@ def test_the_generator_writes_the_site_copy_too(tmp_path, monkeypatch):
 
     canonical = tmp_path / "data" / "lessons.json"
     published = tmp_path / "docs" / "data" / "lessons.json"
+    snapshot = tmp_path / "d1-snapshot"
+    build_test_snapshot(tmp_path / "lessons", snapshot, repo_root=tmp_path)
+    monkeypatch.setenv("MISAKANET_D1_CORPUS_DIR", str(snapshot))
     # The generator writes into the checkout's `data/`, which exists; a fixture has to make it.
     canonical.parent.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(gen, "LESSONS_DIR", tmp_path / "lessons")
@@ -230,6 +235,9 @@ def test_a_redirected_generator_run_leaves_the_site_copy_alone(tmp_path, monkeyp
     site_copy = tmp_path / "docs" / "data" / "lessons.json"
     site_copy.parent.mkdir(parents=True)
     site_copy.write_text("[]\n", encoding="utf-8")
+    snapshot = tmp_path / "d1-snapshot"
+    build_test_snapshot(tmp_path / "lessons", snapshot, repo_root=tmp_path)
+    monkeypatch.setenv("MISAKANET_D1_CORPUS_DIR", str(snapshot))
     monkeypatch.setattr(gen, "LESSONS_DIR", tmp_path / "lessons")
     monkeypatch.setattr(gen, "OUTPUT", elsewhere)
     monkeypatch.setattr(gen, "DOCS_INDEX", site_copy)
