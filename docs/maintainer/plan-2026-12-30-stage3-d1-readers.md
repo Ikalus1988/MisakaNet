@@ -31,8 +31,17 @@
   改动并给出迁移提示；#7085 已关闭并评论；贡献指南更新；新增回归测试 `tests/test_lessons_pr_entry_closed.py`。
 - **扫描器误报清理**：code scanning 告警 #442–#450 是 3 处重复的测试夹具假阳性；PR #7384
   （commit `c8c2da794`）改写夹具字面量后零命中，告警均已按 false positive 关闭，当前 open 告警 0。
-- **#2–#8 尚未开始**：G4 仍要求先完成快照发布位置（R2/站点）与 `SNAPSHOT_URLS` / `PUBLIC_DATA_BASE`
-  切换，不能停生成 `data/lessons.json` 与 `docs/data/lessons-lite.json`；其余面见下表。
+- **#2 降级快照（G4）：已完成并线上验证。** PR #7397（commit `93548818c`，06:03:39Z 合并）上线
+  `scripts/export_d1_snapshots.py` 与 `publish-snapshots.yml`（`automation` 环境、每 6h + 手动，
+  D1 `lesson_source` 逐行验 sha 后经同一投影生成 rich/lite，上传 R2 后回读字节校验）；手动触发
+  workflow run `52693764744` success（06:21:21Z）。PR #7398（commit `34265bc00`，05:37:29Z 合并）
+  将 `PUBLIC_DATA_BASE` 与 `SNAPSHOT_URLS` 指向 `https://data.misakanet.org/data`；
+  `deploy-worker.yml` run `52688171656` success（05:38:10Z），生产 `/api/health` commit_sha=`34265bc003...`。
+  快照导出 1534 source rows → 1500 lessons / 1500 lite（含 stage2 canary），线上
+  `data.misakanet.org/data/lessons.json` 200 5,112,783 B、`lessons-lite.json` 200 782,796 B，均 1500 行；
+  worker 全量 node 测试 1565 pass / 0 fail / 6 skipped，相关 Python 75 passed。G4 三处已全部切换。
+- **#3–#8 尚未开始**：站点页/#3 仍从 Git 生成 `docs/data/lessons.json` 与
+  `docs/data/lessons-lite.json`，在 #3 完成前继续生成；阶段 5 前不删 Git 语料与快照 JSON；其余面见下表。
 
 ## 1. 分面清单（现状 → 目标 → 验收 → 回滚）
 
