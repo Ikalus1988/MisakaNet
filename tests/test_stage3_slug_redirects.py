@@ -54,11 +54,12 @@ def test_malformed_historical_map_is_an_error_not_a_silent_drop(tmp_path):
     (data / "lesson_redirects.json").write_text("{not json", encoding="utf-8")
     with pytest.raises(ValueError, match="not valid JSON"):
         blp.load_historical_redirects(tmp_path)
-    (data / "lesson_redirects.json").write_text(json.dumps({"schema": 1, "aliases": "nope"}))
+    (data / "lesson_redirects.json").write_text(
+        json.dumps({"schema": 1, "aliases": "nope"}), encoding="utf-8")
     with pytest.raises(ValueError, match="aliases must be an object"):
         blp.load_historical_redirects(tmp_path)
     (data / "lesson_redirects.json").write_text(json.dumps({
-        "schema": 1, "aliases": {"https://evil.example/": "x"}}))
+        "schema": 1, "aliases": {"https://evil.example/": "x"}}), encoding="utf-8")
     with pytest.raises(ValueError, match="bad old path"):
         blp.load_historical_redirects(tmp_path)
 
