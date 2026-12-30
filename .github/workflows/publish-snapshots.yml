@@ -1,0 +1,126 @@
+name: Publish D1 lesson snapshots to R2
+
+# Stage 3 G4: the worker's degraded fallback snapshots must come from D1, not from Git raw paths.
+# This job exports `lesson_source` from D1, runs the same projection as update_lessons_json.py, and
+# publishes `data/lessons.json` + `data/lessons-lite.json` (plus the public data JSON files that
+# `PUBLIC_DATA_BASE` serves) to the already-attached R2 custom host `data.misakanet.org`.
+#
+# Environment: automation (no required reviewer, branch-restricted to main). The credential is the
+# unattended Cloudflare token `misakanet-automation-d1` (`CF_API_TOKEN`), scoped to D1:Edit for the
+# read-only export and Workers R2 Storage:Edit to upload into `misakanet-dataset`. Rotation and the
+# reviewer-free boundary are documented in docs/maintainer/credentials-and-environments.md §3.
+on:
+  schedule:
+    - cron: '15 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-snapshots
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    environment: automation
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: 6b92325b505f2b76aec49e9fe4195d31
+      BUCKET: misakanet-dataset
+      PUBLIC_HOST: data.misakanet.org
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
+        with:
+          python-version: "3.12"
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7
+        with:
+          node-version: "22"
+
+      - name: Install the declared toolchain
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --audit=false --fund=false
+
+      - name: Install snapshot dependencies
+        run: python3 -m pip install -q pyyaml
+
+      - name: Export D1 snapshots
+        env:
+          PYTHONPATH: .
+        run: |
+          set -euo pipefail
+          python3 scripts/export_d1_snapshots.py --out-dir dist/snapshots | tee /tmp/snapshot-summary.json
+          cat /tmp/snapshot-summary.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish snapshots and public data JSON to R2
+        run: |
+          set -euo pipefail
+          upload() {
+            local src="$1" key="$2"
+            npx --no-install wrangler r2 object put "$BUCKET/$key" --file "$src" \
+              --content-type application/json \
+              --cache-control "public, max-age=60, s-maxage=300" --remote >/dev/null
+          }
+          upload dist/snapshots/lessons.json data/lessons.json
+          upload dist/snapshots/lessons-lite.json data/lessons-lite.json
+          for f in data/*.json; do
+            base="$(basename "$f")"
+            case "$base" in
+              lessons.json|lessons-lite.json) continue ;;
+            esac
+            upload "$f" "data/$base"
+          done
+
+      - name: Verify snapshots are served and byte-equal
+        env:
+          PYTHONPATH: .
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, urllib.request
+
+          base = f"https://{os.environ['PUBLIC_HOST']}/data"
+          stamp = os.environ.get("GITHUB_SHA", "local")[:12]
+
+          def fetch(name):
+              url = f"{base}/{name}?v={stamp}"
+              req = urllib.request.Request(url, headers={"User-Agent": "misakanet-snapshot-check"})
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  if resp.status != 200:
+                      raise SystemExit(f"{url}: HTTP {resp.status}")
+                  return resp.read()
+
+          remote_rich = fetch("lessons.json")
+          remote_lite = fetch("lessons-lite.json")
+          local_rich = open("dist/snapshots/lessons.json", "rb").read()
+          local_lite = open("dist/snapshots/lessons-lite.json", "rb").read()
+          for name, remote, local in (
+              ("lessons.json", remote_rich, local_rich),
+              ("lessons-lite.json", remote_lite, local_lite),
+          ):
+              if hashlib.sha256(remote).hexdigest() != hashlib.sha256(local).hexdigest():
+                  raise SystemExit(f"{name}: served bytes differ from the exported snapshot")
+          rich = json.loads(remote_rich)
+          lite = json.loads(remote_lite)
+          if not rich or len(rich) != len(lite):
+              raise SystemExit(f"snapshot shape mismatch: rich={len(rich)} lite={len(lite)}")
+          ids = [row.get("id") for row in rich]
+          if len(ids) != len(set(ids)):
+              raise SystemExit("snapshot has duplicate lesson ids")
+          summary = {
+              "public_base": base,
+              "lessons": len(rich),
+              "lite": len(lite),
+              "sha256": hashlib.sha256(remote_rich).hexdigest(),
+          }
+          print(json.dumps(summary))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+              fh.write(f"\nVerified snapshot served: {summary['lessons']} lessons at {base}/lessons.json\n")
+          PY

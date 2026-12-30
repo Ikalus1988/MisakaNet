@@ -542,7 +542,13 @@ def mirror_lite_projection(source: Path | None = None) -> bool:
     return True
 
 
-def main():
+def build_entries(lessons_dir=None):
+    """Build the public lesson index rows from a corpus directory (default: repo ``lessons/``).
+
+    Extracted from ``main()`` so the Stage 3 D1 exporter can feed a reconstructed snapshot tree
+    through the exact same projection instead of keeping a second, drifting parser.
+    """
+    lessons_dir = Path(lessons_dir) if lessons_dir is not None else LESSONS_DIR
     # Audit T2.2/T2.5 "图书馆" policy: index every lessons/ subdir with real
     # content, deduplicated by stem (canonical_lessons: core > contrib >
     # other dirs), so mirror/translation copies (e.g. en/) don't show up
@@ -552,7 +558,7 @@ def main():
     entries = []
     # canonical_lessons returns dir-major canonical order (core, contrib,
     # then the rest alphabetically) — keeps the historic prefix stable.
-    for f in canonical_lessons(LESSONS_DIR):
+    for f in canonical_lessons(lessons_dir):
         dir_name = f.parent.name
         if f.name.startswith(".") or f.name in EXCLUDED_LESSON_FILES:
             continue
@@ -570,7 +576,7 @@ def main():
         status = status_for_frontmatter(meta)
         summary = meta.get("summary", "") or get_summary(content)
         preview = get_preview(content)
-        rel_path = f.relative_to(LESSONS_DIR).as_posix()
+        rel_path = f.relative_to(lessons_dir).as_posix()
         # Check for Verification section (badge-only verified semantics)
         verified = bool(re.search(r"##\s*(Verify|Verification)", content, re.IGNORECASE))
         # Evidence level (#786): frontmatter wins when present; legacy
@@ -620,7 +626,11 @@ def main():
             "trust_score": trust_score(confidence, evidence_level),
             "contributor": meta.get("contributor", ""),  # Issue #1342
         })
+    return entries
 
+
+def main():
+    entries = build_entries(LESSONS_DIR)
     atomic_write(OUTPUT, json.dumps(entries, ensure_ascii=False, indent=2) + "\n")
     print(f"OK lessons.json updated: {len(entries)} entries")
     # The count surfaces say "N indexed failure-recovery lessons about `data/lessons.json`". Refreshing
