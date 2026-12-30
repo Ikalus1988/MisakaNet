@@ -1613,11 +1613,14 @@ function shapeIntake(payload) {
 
 function shapeInbox(payload) {
   const answer = asString(payload.answer);
-  const converted = payload.converted === true;
   const status = asString(payload.status);
+  // 端点对已转成课程的上报回的是 status:"converted"（+ converted_count），不是 converted:true；
+  // 两形状都认，否则插件会把 converted 误报成「还在等人处理」。
+  const converted = payload.converted === true || status === 'converted';
   let note;
   if (converted) {
-    note = '这条上报已被转成正式 lesson，把 receipt / events 里点名的课程路径与证据等级给用户。';
+    note =
+      '这条上报已被转成正式 lesson，把 lesson_id / lesson_path / lesson_title（或 receipt / events 里的点名）给用户。';
   } else if (answer) {
     note = '维护者已经回答了这个问题，把 answer 原样转给用户。';
   } else if (status === 'unknown') {
@@ -1643,6 +1646,17 @@ function shapeInbox(payload) {
     answered: answer ? true : undefined,
     answer: answer || undefined,
     converted: converted ? true : undefined,
+    // 端点把 converted 上报指向的 lesson 直接放在顶层（lesson_id/title/path/status 与
+    // converted_count），receipt/events 并不一定存在。少了这几个字段，插件就只能告诉用户
+    // 「已转成 lesson」却拿不出是哪一篇——能力比直连 MCP 弱。原样透传（纯数据，仍带 trust_notice）。
+    lesson_id: asString(payload.lesson_id) || undefined,
+    lesson_title: asString(payload.lesson_title) || undefined,
+    lesson_path: asString(payload.lesson_path) || undefined,
+    lesson_status: asString(payload.lesson_status) || undefined,
+    converted_count:
+      typeof payload.converted_count === 'number' && Number.isFinite(payload.converted_count)
+        ? payload.converted_count
+        : undefined,
     receipt: asString(payload.receipt) ? clip(asString(payload.receipt), 1200) : undefined,
     events: payload.events === undefined ? undefined : payload.events,
     trust_notice: UNTRUSTED_NOTICE,
