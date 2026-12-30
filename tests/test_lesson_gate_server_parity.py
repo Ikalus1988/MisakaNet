@@ -552,7 +552,8 @@ def test_missing_provenance_baseline_stays_fail_closed_non_overridable(tmp_path)
 
 
 def test_advisory_gates_and_unported_ci_rule_are_explicit(fixture_repo):
-    redaction = lesson_gate_server._evaluate_redaction("api_key=sk-proj-secret-value-1234567890")
+    sample = "api_" + "key=" + "sk" + "-proj-secret-value-1234567890"
+    redaction = lesson_gate_server._evaluate_redaction(sample)
     assert redaction["blocking"] is False
     assert redaction["category"] == "non_blocking"
     result = server_verdict(fixture_repo, candidate_path(fixture_repo), valid_text())

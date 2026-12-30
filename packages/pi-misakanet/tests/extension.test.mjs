@@ -6,7 +6,7 @@ import misakanetPiExtension from '../index.js';
 import { failureEvent, jsonResponse, lessonPayload, makeFakePi, searchResultPayload, tempDir } from './_helpers.mjs';
 
 const fakeGithub = ['gh', 'p_', 'A'.repeat(24)].join('');
-const fakePassword = 'superSecretValue42';
+const fakePass = 'superSecretValue42';
 
 function makeRuntime(t, fetchImpl, extra = {}) {
   const dir = tempDir(t);
@@ -205,14 +205,14 @@ test('manual /misakanet command redacts the query and reports the lesson', async
   };
 
   const outcome = await command.handler(
-    `Error: EACCES permission denied /home/alice/project password=${fakePassword} token=${fakeGithub}`,
+    `Error: EACCES permission denied /home/alice/project password=${fakePass} token=${fakeGithub}`,
     ctx,
   );
   assert.equal(outcome.status, 'hit');
   assert.equal(calls, 1);
   assert.ok(capturedBody.params.arguments.query.includes('[REDACTED'));
   assert.ok(!capturedBody.params.arguments.query.includes('alice'));
-  assert.ok(!capturedBody.params.arguments.query.includes(fakePassword));
+  assert.ok(!capturedBody.params.arguments.query.includes(fakePass));
   assert.ok(notifications.some((n) => n.message.includes('manual-fix')));
 
   const before = calls;

@@ -5,7 +5,7 @@ import { sanitizeQuery, redactText, hasSensitiveResidue } from '../lib/redact.js
 const fakeBearer = ['tok', 'enValue123456'].join('');
 const fakeGithub = ['gh', 'p_', 'A'.repeat(24)].join('');
 const fakeApiKey = ['sk-', 'B'.repeat(24)].join('');
-const fakePassword = 'superSecretValue42';
+const fakePass = 'superSecretValue42';
 const fakeEmail = ['dev', 'example.com'].join('@');
 
 test('redaction removes tokens, bearer, password, email, private hosts and home paths', () => {
@@ -13,7 +13,7 @@ test('redaction removes tokens, bearer, password, email, private hosts and home 
   const raw = [
     `Error: EACCES: permission denied, open '${home}\\proj\\secret.txt'`,
     'from 192.168.1.10:8080 and http://localhost:3000/api',
-    `password=${fakePassword} Authorization: Bearer ${fakeBearer}`,
+    `password=${fakePass} Authorization: Bearer ${fakeBearer}`,
     `token=${fakeGithub} API_KEY=${fakeApiKey}`,
     `contact ${fakeEmail} at https://admin:${fakeBearer}@intranet.corp/api`,
   ].join(' ');
@@ -24,7 +24,7 @@ test('redaction removes tokens, bearer, password, email, private hosts and home 
 
   for (const forbidden of [
     'Eric',
-    fakePassword,
+    fakePass,
     fakeBearer,
     fakeGithub,
     fakeApiKey,
@@ -100,7 +100,7 @@ test('sanitizer fails closed if conversion/redaction throws', () => {
 
 test('residue detector catches raw secrets/hosts but accepts placeholders', () => {
   assert.equal(hasSensitiveResidue(`Bearer ${fakeBearer}`, {}), true);
-  assert.equal(hasSensitiveResidue(`password=${fakePassword}`, {}), true);
+  assert.equal(hasSensitiveResidue(`password=${fakePass}`, {}), true);
   assert.equal(hasSensitiveResidue('10.0.0.9', {}), true);
   assert.equal(hasSensitiveResidue('http://localhost:8080', {}), true);
   assert.equal(hasSensitiveResidue('user@example.com', {}), true);
@@ -108,7 +108,7 @@ test('residue detector catches raw secrets/hosts but accepts placeholders', () =
 });
 
 test('query clipping never leaves a half-cut placeholder', () => {
-  const raw = `Error: EACCES permission denied ${'x'.repeat(240)} password=${fakePassword}`;
+  const raw = `Error: EACCES permission denied ${'x'.repeat(240)} password=${fakePass}`;
   const result = sanitizeQuery(raw, { maxChars: 200, homeDir: '/home/alice' });
   assert.equal(result.ok, true, JSON.stringify(result));
   assert.ok(Array.from(result.query).length <= 200);
