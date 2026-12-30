@@ -8,7 +8,7 @@ import { formatLessonInjection, formatCommandResult } from './format.js';
 import { contentToText } from './text.js';
 
 const DEFAULT_TIMEOUT_FLOOR_MS = 100;
-const DEFAULT_TIMEOUT_CEILING_MS = 1000;
+const DEFAULT_TIMEOUT_CEILING_MS = 4000;
 const LESSON_MARKER = '[MisakaNet] 1 failure lesson';
 
 function isDisabledValue(value) {
