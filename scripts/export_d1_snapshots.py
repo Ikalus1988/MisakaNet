@@ -111,8 +111,10 @@ def write_snapshots(sources: dict[str, dict], out_dir: Path) -> dict:
     rich = json.dumps(entries, ensure_ascii=False, indent=2) + "\n"
     lite_rows = ulj.build_lite_projection(entries)
     lite = json.dumps(lite_rows, ensure_ascii=False, separators=(",", ":"))
-    (out_dir / "lessons.json").write_text(rich, encoding="utf-8")
-    (out_dir / "lessons-lite.json").write_text(lite, encoding="utf-8")
+    # write_bytes, not write_text: a Windows checkout would turn LF into CRLF and change the
+    # snapshot bytes (and its sha) without changing a single JSON value.
+    (out_dir / "lessons.json").write_bytes(rich.encode("utf-8"))
+    (out_dir / "lessons-lite.json").write_bytes(lite.encode("utf-8"))
     return {
         "source_rows": len(sources),
         "lessons": len(entries),
