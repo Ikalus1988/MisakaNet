@@ -7,6 +7,18 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.60.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.59.1...v3.60.0) (2026-12-30)
+
+
+### Features
+
+* **stage3:** close Git lessons PR entry, plan D1 readers, serve raw source from D1 ([#7383](https://github.com/Ikalus1988/MisakaNet/issues/7383)) ([f5e980b](https://github.com/Ikalus1988/MisakaNet/commit/f5e980ba326cc8bf418e358e13393713dbd7a8ce))
+
+
+### Tests
+
+* avoid secret-shaped literals in redaction fixtures and gate parity test ([#7384](https://github.com/Ikalus1988/MisakaNet/issues/7384)) ([c8c2da7](https://github.com/Ikalus1988/MisakaNet/commit/c8c2da794121d7bd24d7c55cd903ff60f034011f))
+
 ## [3.59.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.59.0...v3.59.1) (2026-12-30)
 
 
