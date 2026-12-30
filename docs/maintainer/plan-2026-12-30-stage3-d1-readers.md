@@ -18,7 +18,7 @@
 - **G5（不能提前做）**：删 `lessons/` 必须同 PR 改 `sync-d1.yml` 的 `paths: lessons/**`，否则每日
   `sync-d1` 会因缺目录 exit 3 变红；本计划不包含删除 Git 语料（阶段 5）。
 
-## 0.1 切片状态（2026-12-30 更新）
+## 0.1 切片状态（2026-12-31 更新）
 
 - **#1 `full_content_url`：已完成并线上验证。** PR #7383（commit `f5e980ba3`，04:34:49Z 合并）
   上线 `GET /api/lessons/raw?path=...`，`full_content_url` 改为该站点路由；`deploy-worker.yml`
@@ -40,8 +40,43 @@
   快照导出 1534 source rows → 1500 lessons / 1500 lite（含 stage2 canary），线上
   `data.misakanet.org/data/lessons.json` 200 5,112,783 B、`lessons-lite.json` 200 782,796 B，均 1500 行；
   worker 全量 node 测试 1565 pass / 0 fail / 6 skipped，相关 Python 75 passed。G4 三处已全部切换。
-- **#3–#8 尚未开始**：站点页/#3 仍从 Git 生成 `docs/data/lessons.json` 与
-  `docs/data/lessons-lite.json`，在 #3 完成前继续生成；阶段 5 前不删 Git 语料与快照 JSON；其余面见下表。
+- **#3 站点页与站点数据：已合并并线上验证。** PR #7415（commit `c273d559d`，08:31:30Z 合并）把
+  `update_lessons_json.py` / `build_lesson_pages.py` / `export_okf.py` / `evidence_distribution.py` /
+  `gen_ranking_snapshot.py` / `sync_lesson_count.py` 统一切到 D1 快照（`--corpus-dir` /
+  `MISAKANET_D1_CORPUS_DIR`，缺失或篡改即 fail-closed，不回退 Git）；与 #7414 的发布链整合后由
+  #7444（commit `f49243978`）修正部署后探测非 ASCII lesson slug 的百分号编码。`publish-dist` run
+  `52768433556`（head `f49243978`）success，实际部署了 D1 派生的站点产物。
+- **#4 Dataset R2 发布：已合并并线上验证。** PR #7431（commit `f6702e1d5`，10:33:32Z 合并）让
+  `build_dataset_bundle.py` 从 D1 快照生成 bundle；`publish-dataset` 定时 run `52754007016`
+  （head `a8d73a88d`）success，版本 `v2026-12-30-a8d73a8-d1d359125`，线上
+  `data.misakanet.org/latest.json` 实测 `source_rows=1534 / lessons=1500 / lite=1500`，远端 manifest/
+  lessons/latest 对账通过。该次运行早于 12-30 13:48–14:10Z 的 stage2 合成 canary；当前生产 D1 为
+  `lessons=1501 / lesson_source=1535`，下一次定时发布会自然带上 canary 行。
+- **#5 BigQuery 发布：已合并并完成只读对账。** PR #7431 把 `publish_bigquery.py` 输入改源 D1
+  快照；2026-12-30T16:40Z 前后（本地 12-31 00:40）以
+  `MISAKANET_D1_WRANGLER=1 python3 scripts/publish_bigquery.py --check` 实测
+  `lessons=1501 / benchmark_queries=267 / source_rows=1535`，statuses
+  `draft=36 / published=1462 / superseded=3`，并记录 `corpus_sha256` / `lessons_json_sha256` /
+  `rows_sha256`（完整值见 `evidence-2026-12-31-stage3-closeout.md`）。仍无 workflow，发布保持手工/受控。
+- **#6 派生索引/词表：已合并。** PR #7414（commit `02945395f`，07:46:26Z 合并）新增
+  `scripts/d1_lesson_snapshot.py`，`rebuild_lessons_index.py` / `export_public_vocabulary.py` /
+  `build_sag_index.py` / `build_worker_index.py` / `sync_index_to_kv.py` 统一读 D1 快照（或 live D1）；
+  `data/public-vocabulary.json` 已由 D1 快照重生（1500 rows / 36044 tokens）；相关测试 157 + 1129 passed
+  （PR 自述）及 `tests/test_stage3_d1_derived_indexes.py` 覆盖 fail-closed。
+- **#7 `dist` 发布：已合并并线上验证。** PR #7414 让 `publish-dist.yml` 在临时 runner workspace
+  物化 D1 快照、按顺序生成站点并直接用锁版本 `wrangler deploy`（`worker-deploy` 环境）部署 `docs/`，
+  不再 push/依赖 `dist` 分支；保留 `CORPUS_FREEZE` 与 fork 守卫。run `52768433556` success 即该路径的
+  实际发布；#7444 修正了部署后非 ASCII lesson slug 探测的编码。
+- **#8 slug 映射与 301：已合并并线上验证。** PR #7430（commit `2a2dcdfee`，10:30:12Z 合并）+ #7444
+  修正 `_redirects` 非 ASCII source 百分号编码，并固化 `data/lesson_redirects.json` 历史旧路径映射
+  （245 条），`scripts/check_live_redirects.py` 接入 `publish-dist` 部署后校验；手动
+  `check_live_redirects.py --attempts 3 --interval 2` 两个探针 `status=301 / match=true`。
+- **阶段 3 收口验证（2026-12-31 00:40–00:46 +08）**：BigQuery `--check` 只读对账通过；非空
+  revision/audit 表恢复演练通过——新备份 `d1/2026-12-30/v52794342148-1`（manifest schema 2，
+  `revisions=4/4/11`）→ `d1-restore-drill` run `52794763550` success，scratch D1 对 manifest 断言一致、
+  本地 SQLite selfcontained `verified=1535 blocking=0 extra_in_d1=0`；证据 artifact
+  `restore-drill-2026-12-30-v52794342148-1-1`。详见 `evidence-2026-12-31-stage3-closeout.md`。
+  阶段 5 前仍不删 Git 语料与快照 JSON。
 
 ## 1. 分面清单（现状 → 目标 → 验收 → 回滚）
 
