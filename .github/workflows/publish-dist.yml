@@ -137,7 +137,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import hashlib, json, os, time, urllib.request
+          import hashlib, json, os, time, urllib.parse, urllib.request
           from pathlib import Path
 
           base = os.environ.get("SITE_BASE", "https://misakanet.org")
@@ -166,7 +166,8 @@ jobs:
               if not slugs:
                   raise OSError("no generated lesson slugs to probe")
               slug = next(iter(slugs.values()))
-              page = fetch(f"/lessons/{slug}/").decode("utf-8", "replace")
+              slug_url = urllib.parse.quote(slug, safe="")
+              page = fetch(f"/lessons/{slug_url}/").decode("utf-8", "replace")
               local_page = Path(f"docs/lessons/{slug}/index.html").read_text(encoding="utf-8")
               marker = "<title>" + local_page.split("<title>", 1)[1].split("</title>", 1)[0] + "</title>"
               if marker not in page:
