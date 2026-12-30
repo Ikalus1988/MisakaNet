@@ -20,8 +20,10 @@ deployed directly with Wrangler. Three things are load-bearing and silent when w
 """
 from __future__ import annotations
 
+import json
 import re
 import sys
+import textwrap
 from pathlib import Path
 
 import pytest
@@ -201,3 +203,70 @@ def test_the_main_side_check_ignores_what_dist_owns():
 
 def test_the_main_side_check_does_not_fire_on_a_clean_tree():
     assert cdd.main_side_dirty("") == []
+
+
+def test_deployed_page_probe_percent_encodes_non_ascii_slug(tmp_path, monkeypatch, capsys):
+    """The first slug in the manifest can be Chinese; the probe URL must be percent-encoded.
+
+    2026-12-30 publish-dist run 52762252685: the step picked `3-台-fanuc-...` and put raw UTF-8
+    in the URL, failing on the runner with `'ascii' codec can't encode character '\u53f0'`.
+    The local page path must still use the unencoded directory name (`local_page = Path(.../{slug}/...)`).
+    """
+    import time
+    import urllib.request
+
+    text = workflow_text()
+    step = text.split("Verify the deployed pages and assets", 1)[1]
+    match = re.search(r"python3 - <<'PY'\n(.*?)\n\s+PY\n", step, re.S)
+    assert match, "could not extract the inline Verify-deployed-pages Python block"
+    snippet = textwrap.dedent(match.group(1))
+    assert "urllib.parse.quote(slug" in snippet and 'local_page = Path(f"docs/lessons/{slug}/index.html")' in snippet
+
+    slug = "3-台-fanuc-测试页"
+    encoded_slug = "3-%E5%8F%B0-fanuc-%E6%B5%8B%E8%AF%95%E9%A1%B5"
+    (tmp_path / "docs" / "data").mkdir(parents=True)
+    (tmp_path / "docs" / "lessons" / slug).mkdir(parents=True)
+    lite = b'[{"id": "probe"}]'
+    sitemap = b"<urlset/>"
+    page_html = "<html><head><title>测试标题</title></head></html>"
+    (tmp_path / "docs" / "data" / "lessons-lite.json").write_bytes(lite)
+    (tmp_path / "docs" / "sitemap.xml").write_bytes(sitemap)
+    (tmp_path / "docs" / ".generated-pages.json").write_text(
+        json.dumps({"slugs": {"probe": slug}}, ensure_ascii=False), encoding="utf-8")
+    (tmp_path / "docs" / "lessons" / slug / "index.html").write_text(page_html, encoding="utf-8")
+
+    requested = []
+
+    class Response:
+        status = 200
+        def __init__(self, body):
+            self._body = body
+        def read(self):
+            return self._body
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+
+    def fake_urlopen(req, timeout=30):
+        url = req.full_url
+        requested.append(url)
+        assert url.isascii(), f"non-ASCII URL reached urllib: {url!r}"
+        if url.startswith("https://example.test/data/lessons-lite.json"):
+            return Response(lite)
+        if url.startswith("https://example.test/sitemap.xml"):
+            return Response(sitemap)
+        if url.startswith(f"https://example.test/lessons/{encoded_slug}/"):
+            return Response(page_html.encode("utf-8"))
+        raise AssertionError(f"unexpected probe URL: {url}")
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("SITE_BASE", "https://example.test")
+    monkeypatch.setenv("GITHUB_SHA", "abcdef123456")
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(time, "sleep", lambda _s: None)
+    exec(compile(snippet, "publish-dist-verify", "exec"), {"__name__": "__main__"})
+
+    assert any(f"/lessons/{encoded_slug}/" in url for url in requested), requested
+    out = capsys.readouterr().out
+    assert '"probed_page": "/lessons/3-台-fanuc-测试页/"' in out or f"/lessons/{slug}/" in out
