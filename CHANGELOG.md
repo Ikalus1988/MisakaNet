@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.65.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.64.2...v3.65.0) (2026-12-30)
+
+
+### Features
+
+* **pi:** add model-callable lesson tools, relevance gate and npm publish path ([#7450](https://github.com/Ikalus1988/MisakaNet/issues/7450)) ([8a1a71a](https://github.com/Ikalus1988/MisakaNet/commit/8a1a71abf239f542d103e41a6308d0e8687dbf1b))
+
 ## [3.64.2](https://github.com/Ikalus1988/MisakaNet/compare/v3.64.1...v3.64.2) (2026-12-30)
 
 
