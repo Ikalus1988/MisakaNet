@@ -46,9 +46,21 @@ export function lessonPayload(lesson) {
   return searchResultPayload([lesson]);
 }
 
+export function lessonTextPayload(data) {
+  return {
+    jsonrpc: '2.0',
+    id: 1,
+    result: {
+      content: [{ type: 'text', text: JSON.stringify(data) }],
+      resultType: 'complete',
+    },
+  };
+}
+
 export function makeFakePi() {
   const handlers = new Map();
   const commands = new Map();
+  const tools = new Map();
   return {
     on(name, handler) {
       const list = handlers.get(name) || [];
@@ -58,8 +70,12 @@ export function makeFakePi() {
     registerCommand(name, options) {
       commands.set(name, options);
     },
+    registerTool(definition) {
+      tools.set(definition.name, definition);
+    },
     handlers,
     commands,
+    tools,
     async emit(name, event, ctx) {
       let result;
       for (const handler of handlers.get(name) || []) {

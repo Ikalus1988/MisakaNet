@@ -82,7 +82,7 @@
 | `lesson-review.yml` | Lesson Review（stage 2 人审/发布：issue_comment `/lesson-review evaluate|approve|reject` 或 workflow_dispatch，`release` 环境审批 + OWNER/MEMBER/COLLABORATOR 校验；`evaluate_candidate` 类别拆分后经 `d1_revisions` 提交/批准/拒绝并写入生产 D1）| issue_comment, 手动 |  |
 | `nightly-mirror-consistency.yml` | Nightly Mirror Consistency（镜像一致性）| 定时 |  |
 
-## 发布/部署（14）
+## 发布/部署（15）
 
 | workflow | 用途 | 触发 | 定时 |
 |---|---|---|---|
@@ -92,6 +92,7 @@
 | `publish-dist.yml` | Publish generated site artifacts to dist（把生成站点发到 `dist`：`dist` = `main` 的树 + 生成物，Cloudflare Workers Builds 的 production branch 指向它，**尚未切换**）。只推 `dist`、不推 `main`；提交信息里**故意没有** `[skip ci]`——那会抑制它唯一要触发的部署。切换/验证/回滚见 `docs/maintainer/dist-branch-cutover.md` | push, 手动 |  |
 | `fatal-guard-publish.yml` | Publish @misaka-net/fatal-guard | push |  |
 | `fatal-guard.yml` | fatal-guard CI | PR, push, 手动 |  |
+| `pi-misakanet-publish.yml` | Publish @misaka-net/pi-misakanet（Pi 扩展；release-please tag `pi-misakanet-v*` 或手动触发，npm trusted publishing OIDC，无长期 token；已在 npm 上的版本跳过）| tag push, 手动 |  |
 | `publish-container.yml` | Publish Container to GHCR | 手动, release |  |
 | `release-please.yml` | Release Please | push |  |
 | `release-pypi.yml` | Release to PyPI | push |  |

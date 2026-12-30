@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { classifyRisk, isRiskLessonRelevant } from '../lib/risk.js';
+import { classifyRisk, isRiskLessonRelevant, isFailureLessonRelevant } from '../lib/risk.js';
 
 function event(command) {
   return { toolName: 'bash', toolCallId: 'call_1', input: { command } };
@@ -78,6 +78,33 @@ test('classifyRisk ignores ordinary commands, quoted data and non-destructive gi
   }
   assert.equal(classifyRisk({ toolName: 'read', input: { path: 'README.md' } }), null);
   assert.equal(classifyRisk(null), null);
+});
+
+test('isFailureLessonRelevant gates F1-style matches in and unrelated hits out', () => {
+  assert.equal(isFailureLessonRelevant(
+    `ModuleNotFoundError: No module named 'tiktoken' Command exited with code 1`,
+    {
+      id: 'fehler-python-modul-nicht-gefunden',
+      title: 'ModuleNotFoundError in Python trotz pip install',
+      gist: '**1. Identify which Python and pip are in use** Ensure python and pip point to the same version. **2. Use a virtual environment correctly**',
+    },
+  ), true);
+  assert.equal(isFailureLessonRelevant(
+    `Error: Cannot find module 'left-pad' Require stack:`,
+    {
+      id: 'npmjs-registry-unreachable-pin-a-mirror-never-disable-tls',
+      title: 'npmjs registry unreachable from this host (self-signed/expired cert): pin a mirror, never disable TLS',
+      gist: 'Confirm the failure is transport-layer, not package-layer: curl -vI https://registry.npmjs.org/ expect SSL certificate problem',
+    },
+  ), false, 'routine error words must not make an npm TLS lesson relevant to a missing package');
+  assert.equal(isFailureLessonRelevant('ERROR: Could not find a version that satisfies the requirement foo', {
+    title: 'pip resolution failure for requirement foo',
+    gist: 'Pin the version',
+  }), true);
+  assert.equal(isFailureLessonRelevant('ETIMEDOUT registry', { title: 'Unrelated lesson', gist: 'Nothing' }), false);
+  assert.equal(isFailureLessonRelevant('error command exited with code 1', { title: 'Error handling guide', gist: 'Command output' }), false);
+  assert.equal(isFailureLessonRelevant('EACCES permission denied', { title: 'Fix EACCES', gist: 'Permissions' }), true);
+  assert.equal(isFailureLessonRelevant('EACCES permission denied', null), false);
 });
 
 test('isRiskLessonRelevant requires at least two shared meaningful tokens', () => {

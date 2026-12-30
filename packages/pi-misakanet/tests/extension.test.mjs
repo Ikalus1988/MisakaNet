@@ -53,7 +53,7 @@ test('tool_result hook injects exactly one redacted lesson and preserves the res
   assert.equal(captured.init.headers['X-MisakaNet-Client'], clientId);
   assert.equal(captured.init.headers['X-MisakaNet-Agent'], 'pi');
   assert.equal(captured.init.headers['X-MisakaNet-Channel'], undefined);
-  assert.equal(captured.init.headers['User-Agent'], 'pi-misakanet-ext/0.2.0');
+  assert.equal(captured.init.headers['User-Agent'], 'pi-misakanet-ext/0.3.0');
 
   const body = JSON.parse(captured.init.body);
   const sentQuery = body.params.arguments.query;
@@ -74,7 +74,7 @@ test('same failure uses the cache and does not issue another request', async (t)
   let calls = 0;
   const { pi } = makeRuntime(t, async () => {
     calls += 1;
-    return jsonResponse(lessonPayload({ id: 'cached-lesson', title: 'Cached', fix: 'From cache' }));
+    return jsonResponse(lessonPayload({ id: 'cached-lesson', title: 'TypeScript TS2322 string vs number', fix: 'From cache' }));
   });
   const text = 'src/app.ts(12,5): error TS2322: Type string is not assignable to type number.';
 
@@ -174,7 +174,7 @@ test('concurrent identical failures share one in-flight lookup', async (t) => {
   const { pi } = makeRuntime(t, async () => {
     calls += 1;
     await gate;
-    return jsonResponse(lessonPayload({ id: 'shared', title: 'Shared', fix: 'One lookup' }));
+    return jsonResponse(lessonPayload({ id: 'shared', title: 'AssertionError expected 1 got 2', fix: 'One lookup' }));
   });
   const text = 'FAILED tests/test_a.py::test_x - AssertionError: expected 1 got 2\n1 failed';
 

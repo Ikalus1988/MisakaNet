@@ -11,7 +11,7 @@ const manifest = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
 
 test('manifest declares a Pi package with the expected identity and no bundled host deps', () => {
   assert.equal(manifest.name, '@misaka-net/pi-misakanet');
-  assert.equal(manifest.version, '0.2.0');
+  assert.equal(manifest.version, '0.3.0');
   assert.equal(manifest.version, PACKAGE_VERSION);
   assert.ok(manifest.keywords.includes('pi-package'));
   assert.deepEqual(manifest.pi.extensions, ['./index.js']);
@@ -30,5 +30,5 @@ test('manifest declares a Pi package with the expected identity and no bundled h
   }
   assert.equal(manifest.peerDependencies['@earendil-works/pi-coding-agent'], '*');
   assert.ok(!manifest.dsh, 'the Pi package must not claim to be the DSH plugin');
-  assert.deepEqual(manifest.files, ['index.js', 'lib/', 'README.md']);
+  assert.deepEqual(manifest.files, ['index.js', 'lib/', 'README.md', 'CHANGELOG.md']);
 });

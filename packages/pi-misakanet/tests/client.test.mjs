@@ -21,18 +21,18 @@ const SAFE_QUERY = 'error TS2322: Type string is not assignable to type number';
 
 test('buildHeaders/buildSearchRequestBody match the MCP endpoint contract', () => {
   const clientId = generateClientId();
-  const headers = buildHeaders('0.2.0', clientId);
+  const headers = buildHeaders('0.3.0', clientId);
   assert.equal(headers['Content-Type'], 'application/json');
   assert.equal(headers.Accept, 'application/json');
   assert.equal(headers['MCP-Protocol-Version'], '2025-06-18');
   assert.equal(headers.Origin, 'https://misakanet.org');
-  assert.equal(headers['User-Agent'], 'pi-misakanet-ext/0.2.0');
+  assert.equal(headers['User-Agent'], 'pi-misakanet-ext/0.3.0');
   assert.equal(headers['User-Agent'].startsWith('misakanet-'), false);
   assert.equal(headers['X-MisakaNet-Client'], clientId);
   assert.match(headers['X-MisakaNet-Client'], /^[A-Za-z0-9._:-]{8,64}$/);
   assert.equal(headers['X-MisakaNet-Agent'], 'pi');
   assert.equal(headers['X-MisakaNet-Channel'], undefined);
-  assert.equal(headers['X-MisakaNet-Version'], '0.2.0');
+  assert.equal(headers['X-MisakaNet-Version'], '0.3.0');
 
   const body = buildSearchRequestBody('query text');
   assert.equal(body.jsonrpc, '2.0');
@@ -65,7 +65,7 @@ test('search posts to the canonical endpoint and parses structuredContent', asyn
       return jsonResponse(payload);
     },
     timeoutMs: 100,
-    version: '0.2.0',
+    version: '0.3.0',
     clientIdFile,
   });
   assert.equal(client.endpoint, DEFAULT_ENDPOINT);
@@ -85,7 +85,7 @@ test('search posts to the canonical endpoint and parses structuredContent', asyn
   const persistedClientId = readFileSync(clientIdFile, 'utf8').trim();
   assert.match(persistedClientId, CLIENT_ID_RE);
   assert.equal(captured.init.headers['X-MisakaNet-Client'], persistedClientId);
-  assert.equal(captured.init.headers['User-Agent'], 'pi-misakanet-ext/0.2.0');
+  assert.equal(captured.init.headers['User-Agent'], 'pi-misakanet-ext/0.3.0');
   assert.equal(captured.init.headers['X-MisakaNet-Channel'], undefined);
   assert.equal(captured.init.headers['X-MisakaNet-Version'], PACKAGE_VERSION);
   const body = JSON.parse(captured.init.body);
@@ -94,7 +94,7 @@ test('search posts to the canonical endpoint and parses structuredContent', asyn
   assert.equal(body.params.arguments.top, 1);
   assert.equal(body.params.arguments.detail, 'summary');
   assert.ok(captured.init.signal instanceof AbortSignal);
-  assert.equal(DEFAULT_TIMEOUT_MS, 2500);
+  assert.equal(DEFAULT_TIMEOUT_MS, 4000);
 });
 
 test('interpretResponse accepts content text fallback, skips FAQ and suspicious, and handles no_match', () => {

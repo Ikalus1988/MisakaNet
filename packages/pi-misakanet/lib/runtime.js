@@ -1,11 +1,17 @@
 // Runtime orchestration for the Pi failure-memory extension.
 
 import { classifyFailure } from './signature.js';
-import { classifyRisk, isRiskLessonRelevant } from './risk.js';
+import { classifyRisk, isRiskLessonRelevant, isFailureLessonRelevant } from './risk.js';
 import { sanitizeQuery } from './redact.js';
 import { createCache, defaultCacheDir } from './cache.js';
 import { createSearchClient, PACKAGE_VERSION, DEFAULT_TIMEOUT_MS } from './client.js';
-import { formatLessonInjection, formatCommandResult, formatRiskGuard } from './format.js';
+import {
+  formatLessonInjection,
+  formatCommandResult,
+  formatRiskGuard,
+  formatSearchToolResult,
+  formatLessonToolResult,
+} from './format.js';
 import { contentToText } from './text.js';
 
 const DEFAULT_TIMEOUT_FLOOR_MS = 100;
@@ -162,6 +168,10 @@ export function createRuntime(options = {}) {
           logger('cache_hit_no_match', { category: classification.category });
           return undefined;
         }
+        if (!isFailureLessonRelevant(sanitized.query, cached.lesson)) {
+          logger('lookup_irrelevant', { category: classification.category, source: 'cache' });
+          return undefined;
+        }
         const note = formatLessonInjection(cached.lesson);
         if (!note) return undefined;
         logger('cache_hit_lesson', { category: classification.category });
@@ -181,6 +191,10 @@ export function createRuntime(options = {}) {
     const outcome = await pending;
 
     if (outcome && outcome.status === 'hit') {
+      if (!isFailureLessonRelevant(sanitized.query, outcome.lesson)) {
+        logger('lookup_irrelevant', { category: classification.category });
+        return undefined;
+      }
       const note = formatLessonInjection(outcome.lesson);
       if (!note) return undefined;
       return appendLessonToResult(event, note);
@@ -299,6 +313,62 @@ export function createRuntime(options = {}) {
     }
   }
 
+  async function handleSearchTool(params, ctx) {
+    if (disabled) {
+      logger('tool_search_disabled');
+      return {
+        content: [{ type: 'text', text: 'MisakaNet Pi extension is disabled (MISAKANET_PI_DISABLE=1).' }],
+        details: { status: 'skip', reason: 'disabled' },
+      };
+    }
+    const raw = params && typeof params.query === 'string' ? params.query.trim() : '';
+    // Model queries are often short natural phrases ("force pushing git"); the manual-command
+    // 20-char floor would reject most proactive pre-action searches, so use a small floor here.
+    const sanitized = sanitizeQuery(raw, { ...sanitizeOptions, minChars: 4 });
+    if (!sanitized.ok) {
+      logger('tool_search_skip', { reason: sanitized.reason });
+      return {
+        content: [{ type: 'text', text: `MisakaNet: query rejected (${sanitized.reason}); nothing was sent.` }],
+        details: { status: 'skip', reason: sanitized.reason },
+      };
+    }
+    logger('tool_search');
+    let outcome;
+    try {
+      outcome = await client.search(sanitized.query, { signal: ctx?.signal });
+    } catch {
+      outcome = { status: 'error', reason: 'network' };
+    }
+    const text = formatSearchToolResult(outcome);
+    const details = { status: outcome?.status || 'error' };
+    if (outcome?.status === 'hit' && outcome.lesson?.id) details.lessonId = outcome.lesson.id;
+    return { content: [{ type: 'text', text }], details };
+  }
+
+  async function handleGetLessonTool(params, ctx) {
+    if (disabled) {
+      logger('tool_get_lesson_disabled');
+      return {
+        content: [{ type: 'text', text: 'MisakaNet Pi extension is disabled (MISAKANET_PI_DISABLE=1).' }],
+        details: { status: 'skip', reason: 'disabled' },
+      };
+    }
+    const target = params && typeof params === 'object' ? { id: params.id, path: params.path } : {};
+    logger('tool_get_lesson');
+    let outcome;
+    try {
+      outcome = typeof client.getLesson === 'function'
+        ? await client.getLesson(target, { signal: ctx?.signal })
+        : { status: 'error', reason: 'unavailable' };
+    } catch {
+      outcome = { status: 'error', reason: 'network' };
+    }
+    const text = formatLessonToolResult(outcome);
+    const details = { status: outcome?.status || 'error' };
+    if (outcome?.status === 'hit' && outcome.path) details.lessonPath = outcome.path;
+    return { content: [{ type: 'text', text }], details };
+  }
+
   function notify(ctx, message, level = 'info') {
     try {
       if (ctx && typeof ctx.ui?.notify === 'function') ctx.ui.notify(message, level);
@@ -343,5 +413,7 @@ export function createRuntime(options = {}) {
     handleToolCall,
     handleToolResult,
     handleCommand,
+    handleSearchTool,
+    handleGetLessonTool,
   };
 }
