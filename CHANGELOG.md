@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.66.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.65.0...v3.66.0) (2026-12-30)
+
+
+### Features
+
+* **cindy-plugin:** bundle the Pi extension as a generated adapter ([#7459](https://github.com/Ikalus1988/MisakaNet/issues/7459)) ([035da6a](https://github.com/Ikalus1988/MisakaNet/commit/035da6ad601c8703e23cb1ccea2accf076d1d4cf))
+
 ## [3.65.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.64.2...v3.65.0) (2026-12-30)
 
 
