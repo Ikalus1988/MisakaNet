@@ -64,7 +64,7 @@ const faqReads = (statements) => statements.filter((sql) => /FROM questions/i.te
 // worker falls back to the public GitHub snapshot; keep the test offline by answering that one
 // URL with an empty deterministic snapshot (so the search still reaches the FAQ read) and
 // refusing every other outbound request.
-const EMPTY_SNAPSHOT = 'https://raw.githubusercontent.com/Ikalus1988/MisakaNet/main/docs/data/lessons-lite.json';
+const EMPTY_SNAPSHOT = 'https://data.misakanet.org/data/lessons-lite.json';
 async function withoutNetwork(fn) {
   const previous = globalThis.fetch;
   globalThis.fetch = async (input) => {
