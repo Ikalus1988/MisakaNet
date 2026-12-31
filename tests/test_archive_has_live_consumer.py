@@ -36,7 +36,10 @@ def test_every_archived_file_is_named_by_a_live_consumer():
 
     haystack_parts = []
     for rel in tracked:
-        if rel.startswith("archive/"):
+        # Only live consumers count: a dated note or doc that mentions a path is not a reader.
+        if not (rel.startswith("data/") or rel.startswith("tests/")):
+            continue
+        if rel.startswith("archive/") or rel == "tests/test_archive_has_live_consumer.py":
             continue
         path = REPO / rel
         try:
@@ -47,6 +50,6 @@ def test_every_archived_file_is_named_by_a_live_consumer():
 
     missing = [p for p in archived if p not in haystack]
     assert not missing, (
-        "these archived files are named by no tracked file outside archive/; per archive/README.md "
-        "they belong in git history, not the tree:\n  - " + "\n  - ".join(missing)
+        "these archived files are named by no live consumer in data/ or tests/; per "
+        "archive/README.md they belong in git history, not the tree:\n  - " + "\n  - ".join(missing)
     )

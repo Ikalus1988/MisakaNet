@@ -9,12 +9,13 @@ record. "We might want it later" is what git history is for, and this directory 
 
 ## Contents (the complete list)
 
-- `dead/scripts/batch_lesson_upgrade.py` — `data/query-aliases.json` cites it as the writer behind an
-  alias entry; `tests/test_query_aliases.py` checks that citation remains tracked.
-- `_merged/pip-install-failure-fix.md` — cited by `data/query-aliases.json` as evidence for an alias.
+- `dead/scripts/batch_lesson_upgrade.py` — `data/query-aliases.json` cites it as `alias_evidence`
+  for the `合并冲突` alias; `tests/test_query_aliases.py` checks that citation remains tracked.
+- `_merged/pip-install-failure-fix.md` — cited as `alias_evidence` for the `venv` alias in
+  `data/query-aliases.json`.
 
 `tests/test_archive_has_live_consumer.py` enforces that every file here other than this README is
-named by a tracked file outside `archive/`.
+named by a live consumer in `data/` or `tests/` (a dated maintainer note does not count).
 
 ## What was removed, and why
 

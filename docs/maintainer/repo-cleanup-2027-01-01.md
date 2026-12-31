@@ -18,9 +18,9 @@ Kept exactly two cited files:
 - `archive/dead/scripts/batch_lesson_upgrade.py` — cited by `data/query-aliases.json`
 - `archive/_merged/pip-install-failure-fix.md` — cited by `data/query-aliases.json`
 
-Updated `archive/README.md`, `data/README.md` (removed dead-path claims), `pyproject.toml`/test
-comments about the retired `_fix.py`, and added `tests/test_archive_has_live_consumer.py` to keep the
-bar enforced.
+Updated `archive/README.md`, `data/README.md` (removed dead-path claims), `pyproject.toml` and the
+test comments about `archive/`/retired `_fix.py`, and added `tests/test_archive_has_live_consumer.py`
+(restricted to live `data/` + `tests/` references) to keep the bar enforced.
 
 ## Release-please observation + narrow fix
 
@@ -29,7 +29,8 @@ the repo except excluded prefixes, so plugin-only commits bumped `3.x` / PyPI / 
 release notes for surfaces that did not change in the published artifact. Examples measured from
 git:
 - 3.69.1, 3.70.0, 3.70.1, 3.70.2 — cindy-plugin commits only/dominated
-- 3.72.0 — the #7587 benchmark commit (scripts/docs/tests only; no `misakanet/` package code)
+- 3.72.0 — the #7587 benchmark commit (`scripts/`, `docs/`, `tests/`, `tasks/`; no `misakanet/`
+  package code)
 
 Added `.cindy-plugin` and `.cindy-plugin-community` to the root package's `exclude-paths` (with
 regression tests) so pure plugin-only commits no longer bump the root release. Note the limitation:
