@@ -1,26 +1,33 @@
 #!/usr/bin/env python3
-"""`@misaka-net/pi-misakanet` must have a release/publish path, or the extension stays a local install.
+"""The Pi extension ships inside the published root package `misakanet`.
 
-Pins the same facts as test_fatal_guard_release_automation.py:
-* release-please owns packages/pi-misakanet and the manifest matches package.json;
-* its tag is `pi-misakanet-v<version>` and cannot collide with the PyPI `v*` line;
-* pi-misakanet-publish.yml triggers on that tag, uses npm trusted publishing (OIDC, no token),
-  and runs under the unattended `npm-release` environment;
-* the package stays a `pi-package` with its extension entry declared.
+The independent `@misaka-net/pi-misakanet` npm package is retired. `packages/pi-misakanet/`
+remains the source/dev package identity (for `pi -e ./packages/pi-misakanet` and the Cindy
+adapter sync), while the already-published root package carries the `pi-package` keyword,
+an explicit `pi.extensions` manifest path, the nested extension files, and the Pi host as an
+optional peer dependency. No separate release-please entry or publish workflow may come back.
 """
 from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+ROOT_PACKAGE = REPO / "package.json"
 CONFIG = REPO / "release-please-config.json"
 MANIFEST = REPO / ".release-please-manifest.json"
 PACKAGE_DIR = REPO / "packages" / "pi-misakanet"
 PACKAGE = PACKAGE_DIR / "package.json"
 WORKFLOW = REPO / ".github" / "workflows" / "pi-misakanet-publish.yml"
 PACKAGE_PATH = "packages/pi-misakanet"
+PI_HOST = "@earendil-works/pi-coding-agent"
+EXTENSION_ENTRY = "./packages/pi-misakanet/index.js"
+
+
+def root_package() -> dict:
+    return json.loads(ROOT_PACKAGE.read_text(encoding="utf-8"))
 
 
 def config() -> dict:
@@ -35,42 +42,75 @@ def package() -> dict:
     return json.loads(PACKAGE.read_text(encoding="utf-8"))
 
 
-def test_release_please_owns_the_pi_package():
-    block = config()["packages"].get(PACKAGE_PATH)
-    assert block, "release-please does not declare packages/pi-misakanet"
-    assert block["release-type"] == "node"
-    assert block["package-name"] == "@misaka-net/pi-misakanet"
-    assert block["component"] == "pi-misakanet"
-    assert block.get("include-component-in-tag") is True
-    assert block.get("tag-separator", "-") == "-"
+def test_root_package_is_discoverable_as_a_pi_package():
+    pkg = root_package()
+    assert pkg["name"] == "misakanet"
+    assert "pi-package" in pkg["keywords"]
+    assert pkg["pi"]["extensions"] == [EXTENSION_ENTRY]
+    assert (PACKAGE_DIR / "index.js").is_file()
+    assert "changelog" not in pkg["pi"], (
+        "the root Pi manifest must keep the default root CHANGELOG.md, not point at the stale "
+        "nested packages/pi-misakanet/CHANGELOG.md"
+    )
 
 
-def test_the_manifest_tracks_the_pi_package_version():
-    assert manifest()[PACKAGE_PATH] == package()["version"]
+def test_root_package_ships_the_nested_extension_files():
+    files = root_package().get("files", [])
+    for required in (
+        "packages/pi-misakanet/index.js",
+        "packages/pi-misakanet/lib/",
+        "packages/pi-misakanet/README.md",
+    ):
+        assert required in files, f"root npm files whitelist is missing {required!r}"
+    assert not any(
+        item.startswith("packages/pi-misakanet/tests") for item in files
+    ), "the extension tests must not be shipped in the root npm package"
+    assert "packages/pi-misakanet/CHANGELOG.md" not in files
+    assert "packages/pi-misakanet/package.json" not in files
+    assert (PACKAGE_DIR / "lib" / "runtime.js").is_file()
 
 
-def test_the_pi_tag_cannot_collide_with_the_pypi_line():
-    block = config()["packages"][PACKAGE_PATH]
-    tag = f"{block['component']}{block.get('tag-separator', '-')}v{package()['version']}"
-    assert tag == "pi-misakanet-v" + package()["version"]
-    assert not tag.startswith("v")
+def test_root_package_declares_the_pi_host_as_optional_peer():
+    pkg = root_package()
+    assert pkg["peerDependencies"][PI_HOST] == "*"
+    assert pkg["peerDependenciesMeta"][PI_HOST]["optional"] is True
+    assert PI_HOST not in pkg.get("dependencies", {})
 
 
-def test_the_publish_workflow_listens_for_the_pi_tag_and_uses_oidc():
-    text = WORKFLOW.read_text(encoding="utf-8")
-    assert re.search(r"tags:\s*\n\s*-\s*\"pi-misakanet-v\*\"", text), (
-        "the publish workflow must trigger on the tag release-please creates")
-    assert re.search(r"^\s*id-token:\s*write\b", text, re.M)
-    assert re.search(r"^\s*environment:\s*npm-release\s*$", text, re.M), (
-        "unattended publish needs the reviewer-free npm-release environment")
-    assert "npm publish --access public" in text
-    assert "NODE_AUTH_TOKEN" in text and "NPM_TOKEN" in text, "must refuse token shadowing of OIDC"
-    assert not re.search(r"^\s*env:\s*\n\s*NPM_TOKEN:", text, re.M)
-
-
-def test_package_is_discoverable_as_a_pi_package():
+def test_source_package_remains_a_dependency_free_dev_package():
     pkg = package()
+    assert pkg["name"] == "@misaka-net/pi-misakanet"
     assert "pi-package" in pkg["keywords"]
     assert pkg["pi"]["extensions"] == ["./index.js"]
     assert (PACKAGE_DIR / "index.js").exists()
     assert pkg.get("dependencies", {}) == {}
+    assert PI_HOST not in pkg.get("dependencies", {})
+
+
+def test_release_please_no_longer_owns_a_separate_pi_package():
+    packages = config()["packages"]
+    assert PACKAGE_PATH not in packages
+    assert "." in packages and "packages/misakanet-setup" in packages, (
+        "the release-please config still declares the other release lines"
+    )
+    assert "@misaka-net/pi-misakanet" not in CONFIG.read_text(encoding="utf-8")
+    assert PACKAGE_PATH not in manifest()
+    assert manifest()["."] == root_package()["version"]
+
+
+def test_the_independent_publish_workflow_is_gone():
+    assert not WORKFLOW.exists(), "pi-misakanet-publish.yml is back; the package is retired"
+    for path in sorted((REPO / ".github" / "workflows").glob("*.y*ml")):
+        text = path.read_text(encoding="utf-8")
+        assert not re.search(
+            r"^\s*-\s*[\"']?pi-misakanet-v\*[\"']?\s*$", text, re.M
+        ), f"{path.name} still triggers on the retired pi-misakanet-v* tag line"
+
+
+def test_release_notes_has_no_separate_pi_package():
+    sys.path.insert(0, str(REPO / "scripts"))
+    import release_notes  # noqa: PLC0415
+
+    assert {"root", "setup", "fatal-guard"} <= set(release_notes.PACKAGES)
+    assert "pi-misakanet" not in release_notes.PACKAGES
+    assert "pi-misakanet" not in getattr(release_notes, "ALIASES", {})

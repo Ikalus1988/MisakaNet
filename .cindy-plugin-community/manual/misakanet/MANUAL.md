@@ -354,7 +354,7 @@ A 层**不要**泛化，命中率才是目标。
 
 支持随包 Pi 扩展的新版 Cindy 会在安装本插件时一并装入并启用随包的 Pi 扩展 `@misaka-net/pi-misakanet`（插件包里的 `adapters/pi/`，由 `packages/pi-misakanet` 的 npm 打包文件同步生成）。它只在**高置信工具失败之后**或**执行高风险命令之前**，向 `misakanet.org` 发送**脱敏后的查询词**（不发送文件、对话或凭据）；本地只保留缓存与轮次计数。普通命令不会产生任何网络请求。
 
-**旧版 Cindy 宿主**不会自动安装随包适配器：如果 **设置 → Pi 扩展** 里没有自动出现 `@misaka-net/pi-misakanet`，请到 **设置 → Pi 扩展 → 管理扩展**，手动粘贴 `npm:@misaka-net/pi-misakanet` 安装。即使不装它，本插件的工具仍照常工作，只是少了 Pi 执行层的自动失败检索与高风险命令守卫。
+**旧版 Cindy 宿主**不会自动安装随包适配器：如果 **设置 → Pi 扩展** 里没有自动出现 `@misaka-net/pi-misakanet`，请到 **设置 → Pi 扩展 → 管理扩展**，手动粘贴 `npm:misakanet` 安装（根 npm 包已随附这份 Pi 扩展，根 `package.json` 显式声明 `pi.extensions` 指向 `packages/pi-misakanet/index.js`；`@misaka-net/pi-misakanet` 只是随包适配器的内部名字，不再单独发布到 npm）。即使不装它，本插件的工具仍照常工作，只是少了 Pi 执行层的自动失败检索与高风险命令守卫。
 
 ## 6. 可信边界（重要）
 

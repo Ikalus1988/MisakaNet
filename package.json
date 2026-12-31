@@ -11,6 +11,9 @@
     "index.d.ts",
     "icon.svg",
     "lib/client.js",
+    "packages/pi-misakanet/index.js",
+    "packages/pi-misakanet/lib/",
+    "packages/pi-misakanet/README.md",
     "cordis.patch.yml",
     ".codex-plugin/**",
     "locale/"
@@ -56,17 +59,27 @@
     "failure-memory",
     "mcp",
     "skill",
-    "lessons"
+    "lessons",
+    "pi-package"
   ],
+  "pi": {
+    "extensions": [
+      "./packages/pi-misakanet/index.js"
+    ]
+  },
   "peerDependencies": {
     "@deepseek-ai/dsh-mcp-client": ">=0.1.0-rc.8 <0.2.0 || >=0.1.5-rc.1 <0.2.0 || >=0.1.7-rc.1 <0.2.0 || >=0.2.0-rc.1 <0.3.0 || >=0.4.0-rc.1 <0.5.0",
-    "@deepseek-ai/schemastery": ">=3.0.0"
+    "@deepseek-ai/schemastery": ">=3.0.0",
+    "@earendil-works/pi-coding-agent": "*"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh-mcp-client": {
       "optional": true
     },
     "@deepseek-ai/schemastery": {
+      "optional": true
+    },
+    "@earendil-works/pi-coding-agent": {
       "optional": true
     }
   },

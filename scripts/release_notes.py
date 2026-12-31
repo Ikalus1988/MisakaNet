@@ -115,19 +115,7 @@ FATAL_GUARD = Package(
     ),
 )
 
-PI_MISAKANET = Package(
-    key="pi-misakanet",
-    distribution="@misaka-net/pi-misakanet",
-    ecosystem="npm / Pi package gallery",
-    changelog=REPO / "packages" / "pi-misakanet" / "CHANGELOG.md",
-    changelog_path="packages/pi-misakanet/CHANGELOG.md",
-    release_url="https://www.npmjs.com/package/@misaka-net/pi-misakanet/v/{version}",
-    install=(
-        "pi install npm:@misaka-net/pi-misakanet",
-    ),
-)
-
-PACKAGES = {package.key: package for package in (ROOT, SETUP, FATAL_GUARD, PI_MISAKANET)}
+PACKAGES = {package.key: package for package in (ROOT, SETUP, FATAL_GUARD)}
 
 #: The name `release-please-config.json` gives each package, for the two that differ from `key`.
 #:
