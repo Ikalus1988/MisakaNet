@@ -265,3 +265,81 @@ def test_relative_link_checker_fails_on_broken_link(tmp_path):
     resolved = (doc.parent / unquoted).resolve()
     assert not resolved.exists()
 
+
+# The matrix and integration pages used to carry `api.misakanet.com` with `type: "sse"` long after the
+# endpoint moved to `https://misakanet.org/mcp` (Streamable HTTP), and rows said "docs here: —" months
+# after the client pages were added. These two gates keep those two kinds of rot from returning.
+_STATUS_CLIENT_DOCS = {
+    "Codex": "codex.md",
+    "Hermes Agent": "hermes.md",
+    "OpenClaw": "openclaw.md",
+    "Codewhale": "codewhale.md",
+    "Gemini CLI": "gemini-cli.md",
+    "Windsurf": "windsurf.md",
+    "GitHub Copilot": "copilot.md",
+    "OpenCode": "opencode.md",
+    "Kiro": "kiro.md",
+    "Google Antigravity": "antigravity.md",
+    "Oh-my-Pi": "oh-my-pi.md",
+    "Cline": "cline.md",
+    "Zed": "zed.md",
+}
+
+
+def _rows(text: str) -> list[str]:
+    return [line for line in text.splitlines() if line.startswith("| **")]
+
+
+def status_matrix_doc_link_problems(status_text: str) -> list[str]:
+    problems = []
+    rows = _rows(status_text)
+    for client, slug in _STATUS_CLIENT_DOCS.items():
+        row = next((line for line in rows if line.startswith(f"| **{client}**")), None)
+        if row is None:
+            problems.append(f"missing status row for {client}")
+        elif f"[{slug}]({slug})" not in row:
+            problems.append(f"{client} row does not link {slug}")
+    return problems
+
+
+def retired_endpoint_host_lines(path: Path) -> list[str]:
+    text = path.read_text(encoding="utf-8")
+    return [
+        f"{path.name}:{lineno}: {line.strip()}"
+        for lineno, line in enumerate(text.splitlines(), 1)
+        if "misakanet.com" in line
+    ]
+
+
+def test_status_matrix_links_the_client_docs_it_has():
+    status = REPO / "docs" / "integrations" / "status.md"
+    problems = status_matrix_doc_link_problems(status.read_text(encoding="utf-8"))
+    assert not problems, (
+        "the compatibility matrix must link the integration page that exists for each client "
+        "(#1944):\n  " + "\n  ".join(problems)
+    )
+
+
+def test_retired_endpoint_host_check_fixture():
+    """The positive and negative halves of the retired-host rule."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as td:
+        scratch = Path(td)
+        good = scratch / "good.md"
+        good.write_text("Use `https://misakanet.org/mcp` for the hosted endpoint.\n", encoding="utf-8")
+        assert retired_endpoint_host_lines(good) == []
+        bad = scratch / "bad.md"
+        bad.write_text('  "url": "https://api.misakanet.com/mcp"\n', encoding="utf-8")
+        assert retired_endpoint_host_lines(bad), "the rule must catch the retired host"
+
+
+def test_integration_docs_never_point_at_the_retired_endpoint_host():
+    directory = REPO / "docs" / "integrations"
+    problems = []
+    for path in sorted(directory.glob("*.md")):
+        problems.extend(retired_endpoint_host_lines(path))
+    assert not problems, (
+        "`misakanet.com` is a retired host; the hosted endpoint is https://misakanet.org/mcp:\n  "
+        + "\n  ".join(problems)
+    )
