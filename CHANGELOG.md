@@ -7,6 +7,14 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.70.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.69.3...v3.70.0) (2026-12-31)
+
+
+### Features
+
+* **cindy-plugin:** community 1.9.0 merges auto-lookup and drafts onto 1.6.35 ([5d0fb34](https://github.com/Ikalus1988/MisakaNet/commit/5d0fb346884bcdebb294c9d05869fd25e9ba31b4))
+* **cindy-plugin:** community 1.9.0 merges failure auto-lookup and drafts onto 1.6.35 source ([7f0a4d6](https://github.com/Ikalus1988/MisakaNet/commit/7f0a4d6f0199178cfd9311f4d1e22c81712f57ef))
+
 ## [3.69.3](https://github.com/Ikalus1988/MisakaNet/compare/v3.69.2...v3.69.3) (2026-12-31)
 
 
