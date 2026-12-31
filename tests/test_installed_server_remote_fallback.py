@@ -153,6 +153,10 @@ def test_local_stdio_read_paths_use_a_relative_d1_snapshot(monkeypatch, tmp_path
     assert preflight_resp["index_status"] == "ok", preflight_resp
     assert preflight_check("alphaword", data_lessons=snapshot / "lessons.json")["index_status"] == "ok"
 
+    monkeypatch.setenv("MISAKANET_SERVER_LOCAL_ONLY", "1")
+    local_preflight_resp = handle_preflight({"intent": "alphaword"})
+    assert local_preflight_resp["index_status"] == "ok", local_preflight_resp
+
 
 # ── AC2: installed mode forwards validated search arguments ─────────────────—─
 

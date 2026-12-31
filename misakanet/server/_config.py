@@ -52,7 +52,7 @@ def snapshot_corpus_root() -> Path | None:
 def local_corpus_root(root: Path | None = None) -> Path:
     """Root that owns the local ``lessons/`` tree used by the stdio handlers.
 
-    Prefer a checkout's legacy ``lessons/`` tree, then a verified D1 snapshot named by
+    Prefer a checkout's legacy ``lessons/`` tree, then a materialized D1 snapshot named by
     ``MISAKANET_D1_CORPUS_DIR`` (only for the real repo/package root, so monkeypatched test
     fixtures keep their own semantics). Falls back to ``root`` when neither is present.
     """
