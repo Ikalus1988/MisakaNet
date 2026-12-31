@@ -147,7 +147,7 @@ DeepSeek Harness では、インストーラーが書くのはルールファイ
 - 2026-12-02 の再実行：同じ 267 クエリを今日のデプロイに対して実行し、R@1 0.667、`no_match` 0.041 で目標を達成しました。上の 0.446 と直接比べないでください。前回は 300 レッスンの eval コーパスで 2 アーム、今回は 1200 行で 1 アームで、その間にランキングも 3 回変わっています。ローカルで BM25 だけを実行すると R@1 0.356 / `no_match` 0.506 で、差はベクトル経路から来ています。→ [レポート](docs/benchmarks/retrieval-l1-267-2026-12-02.md)
 - 復唱：`lesson_hit_rate` は、注入したレッスンのコマンドが回答に再現された割合です。RAG の復唱側を測るもので、MisakaNet が役立つために必要ではありますが、検索が何かを見つけられる証拠ではありません。このベンチマークは検索を呼ばず、正しさも検証しません。実行は停止中で、最後のスナップショットは [`docs/benchmarks/latest.json`](docs/benchmarks/latest.json) です。→ [推移](docs/benchmarks/recitation-trend.md)
 
-指標の定義は `METRIC_DEFINITION`（[`scripts/benchmark_workers_ai.py`](scripts/benchmark_workers_ai.py)）、推移表は [`scripts/update_readme_benchmark.py`](scripts/update_readme_benchmark.py) が生成します。
+指標の定義は `METRIC_DEFINITION`（[`scripts/benchmark_workers_ai.py`](scripts/benchmark_workers_ai.py)）、推移表は [`scripts/benchmarks/update_readme_benchmark.py`](scripts/benchmarks/update_readme_benchmark.py) が生成します。
 
 ## 参加する
 

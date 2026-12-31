@@ -74,9 +74,9 @@ jobs:
           # The event payload carries the suite's own `head_sha`, so the event path never guesses which
           # commit to look at; the scheduled path asks for the tip of the branch that deploys the site.
           if [ "${GITHUB_EVENT_NAME}" = "check_suite" ]; then
-            python3 scripts/workers_builds_watch.py \
+            python3 scripts/ci/workers_builds_watch.py \
               --repo "${GITHUB_REPOSITORY}" --event "${GITHUB_EVENT_PATH}"
           else
-            python3 scripts/workers_builds_watch.py \
+            python3 scripts/ci/workers_builds_watch.py \
               --repo "${GITHUB_REPOSITORY}" --branch dist
           fi

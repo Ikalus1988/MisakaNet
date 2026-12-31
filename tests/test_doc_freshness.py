@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for scripts/check_doc_freshness.py (#2082).
+"""Tests for scripts/ci/check_doc_freshness.py (#2082).
 
 Verifies the freshness gate catches stale numbers and passes clean docs.
 """
@@ -14,7 +14,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 def test_script_runs_without_error():
     """The script should exit 0 on the current repo state."""
     result = subprocess.run(
-        [sys.executable, "scripts/check_doc_freshness.py", "--check"],
+        [sys.executable, "scripts/ci/check_doc_freshness.py", "--check"],
         capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO_ROOT,
     )
     assert result.returncode == 0, f"Script failed: {result.stdout}\n{result.stderr}"
@@ -23,7 +23,7 @@ def test_script_runs_without_error():
 def test_json_output_has_expected_keys():
     """JSON output should include ssot values and pass status."""
     result = subprocess.run(
-        [sys.executable, "scripts/check_doc_freshness.py", "--json"],
+        [sys.executable, "scripts/ci/check_doc_freshness.py", "--json"],
         capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO_ROOT,
     )
     assert result.returncode == 0
@@ -40,7 +40,7 @@ def test_json_output_has_expected_keys():
 def test_reverse_test_detects_bad_number():
     """The reverse-test should detect an injected bad number."""
     result = subprocess.run(
-        [sys.executable, "scripts/check_doc_freshness.py", "--reverse-test"],
+        [sys.executable, "scripts/ci/check_doc_freshness.py", "--reverse-test"],
         capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO_ROOT,
     )
     assert result.returncode == 0, f"Reverse test failed: {result.stdout}"
@@ -50,7 +50,7 @@ def test_reverse_test_detects_bad_number():
 def test_no_errors_in_current_sections():
     """No error-severity issues should exist in current doc sections."""
     result = subprocess.run(
-        [sys.executable, "scripts/check_doc_freshness.py", "--json"],
+        [sys.executable, "scripts/ci/check_doc_freshness.py", "--json"],
         capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO_ROOT,
     )
     data = json.loads(result.stdout)
@@ -67,7 +67,7 @@ def _count_pattern():
     import importlib.util
 
     spec = importlib.util.spec_from_file_location(
-        "check_doc_freshness", REPO_ROOT / "scripts" / "check_doc_freshness.py")
+        "check_doc_freshness", REPO_ROOT / "scripts" / "ci" / "check_doc_freshness.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module._COUNT_PATTERN

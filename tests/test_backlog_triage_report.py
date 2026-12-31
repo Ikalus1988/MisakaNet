@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for `scripts/backlog_triage_report.py` — offline, read-only backlog triage report.
+"""Tests for `scripts/benchmarks/backlog_triage_report.py` — offline, read-only backlog triage report.
 
 The report's job is to make the 2026-12-18 cleanup plan executable without touching GitHub:
 classify the five priority label dimensions, keep question-family issues out of direct-close
@@ -18,7 +18,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from scripts import backlog_triage_report as btr  # noqa: E402  (需要先插入仓库根目录)
+from scripts.benchmarks import backlog_triage_report as btr  # noqa: E402  (需要先插入仓库根目录)
 
 
 def issue(number, *labels, title="t", **extra):
@@ -511,7 +511,7 @@ def test_offline_mode_never_spawns_a_subprocess_at_all(tmp_path, capsys, monkeyp
 def test_script_source_stays_read_only_and_has_no_apply_or_gh_write_commands():
     import ast
 
-    source = (REPO / "scripts" / "backlog_triage_report.py").read_text(encoding="utf-8")
+    source = (REPO / "scripts" / "benchmarks" / "backlog_triage_report.py").read_text(encoding="utf-8")
     tree = ast.parse(source)
     docstring_nodes: set[int] = set()
     for node in ast.walk(tree):

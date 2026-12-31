@@ -16,7 +16,7 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
-from scripts import unfreeze_intake_backlog as ub  # noqa: E402
+from scripts.migrations import unfreeze_intake_backlog as ub  # noqa: E402
 
 NOW = datetime(2026, 12, 30, 7, 0, 0, tzinfo=UTC)
 

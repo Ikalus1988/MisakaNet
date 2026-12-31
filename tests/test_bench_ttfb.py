@@ -20,7 +20,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-spec = importlib.util.spec_from_file_location("bench_ttfb", REPO / "scripts" / "bench_ttfb.py")
+spec = importlib.util.spec_from_file_location("bench_ttfb", REPO / "scripts" / "benchmarks" / "bench_ttfb.py")
 bt = importlib.util.module_from_spec(spec)
 # Registered before exec: `@dataclass` resolves the module by name through `sys.modules`, and a
 # module that was never registered trips it with `AttributeError: 'NoneType' has no '__dict__'`.

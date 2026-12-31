@@ -69,7 +69,7 @@
   实际发布；#7444 修正了部署后非 ASCII lesson slug 探测的编码。
 - **#8 slug 映射与 301：已合并并线上验证。** PR #7430（commit `2a2dcdfee`，10:30:12Z 合并）+ #7444
   修正 `_redirects` 非 ASCII source 百分号编码，并固化 `data/lesson_redirects.json` 历史旧路径映射
-  （245 条），`scripts/check_live_redirects.py` 接入 `publish-dist` 部署后校验；手动
+  （245 条），`scripts/ci/check_live_redirects.py` 接入 `publish-dist` 部署后校验；手动
   `check_live_redirects.py --attempts 3 --interval 2` 两个探针 `status=301 / match=true`。
 - **阶段 3 收口验证（2026-12-31 00:40–00:46 +08）**：BigQuery `--check` 只读对账通过；非空
   revision/audit 表恢复演练通过——新备份 `d1/2026-12-30/v52794342148-1`（manifest schema 2，

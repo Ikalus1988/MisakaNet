@@ -31,7 +31,7 @@
   - 自冻结开启（2026-12-29T16:31:29Z）以来新 intake **28** 条：
     - `auto-rejected`+`needs-salvage` 10、`needs-info` 18，另有 type/priority 路由标签；
     - 没有丢件，说明冻结没有阻断 intake 收件与 issue 留痕。
-- 只读解冻计划（`python3 scripts/unfreeze_intake_backlog.py --json`）：
+- 只读解冻计划（`python3 scripts/migrations/unfreeze_intake_backlog.py --json`）：
   `examined=0`、`pending_review_total=0`、`due=0`——当前没有停留在 `pending-review` 标签上的
   open issue；清积压规则对今天是空集，但脚本与规则已由本地 fixture 钉住。
 - 生产 `lesson-review.yml` 最近运行均为其它事件的 `skipped`；唯一成功 review 运行见 vol79
@@ -65,7 +65,7 @@
 - `tests/test_corpus_freeze.py`（扩展）
   - 7 个语料写 workflow 仍冻结；`intake-auto-review.yml` / `issue-intake-triage.yml` 与备份/恢复
     演练一样**不得**被冻结；`intake-batch-convert.yml` 是唯一被冻结的 intake 写语料入口。
-- `scripts/unfreeze_intake_backlog.py` + `tests/test_unfreeze_intake_backlog.py`（新）
+- `scripts/migrations/unfreeze_intake_backlog.py` + `tests/test_unfreeze_intake_backlog.py`（新）
   - 解冻清积压的确定性计划：只选 open、非 PR、带 `pending-review` 的 intake issue；问题家族
     （`question`/`type:question`/`needs-answer`）、已带 `needs-human-review`、已关闭、无时间戳
     的一律不选；严格 `age > 7` 天；最老优先，默认每次最多 50 条，超出部分在
@@ -94,7 +94,7 @@
 3. **解冻机制目前是人工 dry-run/--apply，不是自动调度。**
    `intake-batch-convert.yml` 在删除 `CORPUS_FREEZE` 后按 cron 恢复；但“超过 7 天转
    needs-human-review”没有自动 workflow（这是有意的：给 issue 改标签是外部写入，且有 50 条
-   预算需要人看 dry-run）。最小操作是解冻后先看 `scripts/unfreeze_intake_backlog.py` 的只读计划，
+   预算需要人看 dry-run）。最小操作是解冻后先看 `scripts/migrations/unfreeze_intake_backlog.py` 的只读计划，
    批准后再 `--apply`。
 
 ## 4. 生产写入验证清单（已于 2026-12-30 按授权执行；清单保留供复用）
@@ -212,9 +212,9 @@ issue/path，未碰真实 lesson，未做物理 purge，未改 environment 保�
 2. 判据：issue 存在、API 响应契约未变；随后可按测试探针约定关闭/评论留痕；不改 `CORPUS_FREEZE`。
 3. 解冻清积压（需单独批准解冻 + 外部标签写入）：
    - 先删 `CORPUS_FREEZE`；运行
-     `python3 scripts/unfreeze_intake_backlog.py --json` 记录 `examined`、`pending_review_total`、
+     `python3 scripts/migrations/unfreeze_intake_backlog.py --json` 记录 `examined`、`pending_review_total`、
      `due`、`deferred_over_limit`；
-   - 审核 dry-run 后执行 `python3 scripts/unfreeze_intake_backlog.py --apply`（脚本在冻结值为
+   - 审核 dry-run 后执行 `python3 scripts/migrations/unfreeze_intake_backlog.py --apply`（脚本在冻结值为
      `1` 时拒绝）；判据：仅 `due` 中 issue 增加 `needs-human-review` 并移除 `pending-review`，
      `deferred_over_limit` 未动；问题家族/已升级/已关闭 issue 未动；
    - 回滚：对误改 issue 去掉 `needs-human-review`、加回 `pending-review`，并复查清单；不删任何

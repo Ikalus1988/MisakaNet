@@ -163,7 +163,7 @@ python3 scripts/intake_lesson_to_file.py --issues-json /tmp/issues.json \
 - `data/domains.json` 的 `canonical` 有 **50** 个值（`data/domains.json:4-55`）。gate 只读这一半
   （`scripts/lesson_gate.py:610-626`）。
 - 不在表里 = 硬失败（`:1051-1056`）。**aliases 不是合法值**：它只被
-  `normalize_domains.py --write` 消费去改语料（`scripts/normalize_domains.py:88-98`），`--check` 把
+  `normalize_domains.py --write` 消费去改语料（`scripts/migrations/normalize_domains.py:88-98`），`--check` 把
   仍带别名的文件算作"非 canonical"（`:158-175`）。课后想改 domain 就走那条 `--write`。
 - 转换器有**自己一张** `DOMAIN_MAP`（`scripts/intake_lesson_to_file.py:60-74`），不读 aliases。
   实测：`**Domain:** ops`（`domains.json` 里是 `devops` 的别名）会被跳过，报
@@ -189,7 +189,7 @@ Stage 4 / S4-3（2026-12-31）后 Git `lessons/` PR 流程已关，`gate` 不再
 | `data/public-vocabulary.json` | `scripts/export_public_vocabulary.py` | **只有** `tests/test_public_vocabulary.py:26-31` |
 | `docs/lessons/**`、`docs/topics/**`、`docs/sitemap.xml`、`docs/_redirects`、`docs/.generated-pages.json` | `scripts/build_lesson_pages.py` | `tests/test_lesson_page_generator.py:39` |
 | `tests/fixtures/ranking-snapshot.json` | `python3 scripts/gen_ranking_snapshot.py` | `tests/test_ranking_snapshot.py`（31 个查询的 top-N 与分数逐条钉住） |
-| `docs/trust-semantics.md` 的 E0–E4 分布表 | `python3 scripts/evidence_distribution.py`（**只打印，要自己粘进去**），再用 `--check docs/trust-semantics.md` 验 | `tests/test_evidence_distribution.py` |
+| `docs/trust-semantics.md` 的 E0–E4 分布表 | `python3 scripts/benchmarks/evidence_distribution.py`（**只打印，要自己粘进去**），再用 `--check docs/trust-semantics.md` 验 | `tests/test_evidence_distribution.py` |
 
 五条容易踩的（后两条是批量 3 用 CI 换来的：第一次跑时 `evidence_distribution` 与
 `gen_ranking_snapshot` 都不在清单里，三条测试腿一起红——语料一变，这两处**必然**跟着变，因为它们的
@@ -214,8 +214,8 @@ python3 scripts/export_okf.py
 python3 scripts/rebuild_lessons_index.py
 python3 scripts/build_lesson_pages.py
 python3 scripts/gen_ranking_snapshot.py                       # 排名快照：语料一变，分数就变
-python3 scripts/evidence_distribution.py                      # 打印 E0–E4 分布（粘进 docs/trust-semantics.md）
-python3 scripts/evidence_distribution.py --check docs/trust-semantics.md
+python3 scripts/benchmarks/evidence_distribution.py                      # 打印 E0–E4 分布（粘进 docs/trust-semantics.md）
+python3 scripts/benchmarks/evidence_distribution.py --check docs/trust-semantics.md
 python3 scripts/export_public_vocabulary.py                   # 最后：输入是语料本身
 python3 scripts/sync_lesson_count.py --check
 git status --porcelain                                        # 生成物必须已提交，不是"已生成"

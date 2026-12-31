@@ -19,7 +19,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-spec = importlib.util.spec_from_file_location("probe_mcp_body", REPO / "scripts" / "probe_mcp_body.py")
+spec = importlib.util.spec_from_file_location("probe_mcp_body", REPO / "scripts" / "ci" / "probe_mcp_body.py")
 pmb = importlib.util.module_from_spec(spec)
 sys.modules["probe_mcp_body"] = pmb
 spec.loader.exec_module(pmb)

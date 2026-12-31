@@ -17,7 +17,7 @@ tasteful — the same three that make the rest of #3541 a convergence problem:
 
 The icons are **Lucide** (0.460.0, ISC), taken from the published SVGs rather than drawn from
 memory: a path that was typed by hand is a path nobody can review, and the whole point of the
-Y batch is that the icon set is a *system* with one source. `scripts/check_design_convergence.py`
+Y batch is that the icon set is a *system* with one source. `scripts/ci/check_design_convergence.py`
 gates it — an emoji left in the markup fails the build, and so does an `<svg>` whose shape is not
 in this file.
 

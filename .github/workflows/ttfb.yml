@@ -1,5 +1,5 @@
 name: MCP first-byte
-# Time-to-first-byte against the live MCP endpoint, judged structurally (see scripts/bench_ttfb.py).
+# Time-to-first-byte against the live MCP endpoint, judged structurally (see scripts/benchmarks/bench_ttfb.py).
 #
 # Why this is not a per-PR check: every run makes ~25 HTTPS requests to production, and a runner's
 # network varies by region and time of day, so a per-PR assertion would be noise in the way of review.
@@ -13,7 +13,7 @@ name: MCP first-byte
 # they mute.
 #
 # The second half of the run asks the other axis (#5245): does the body that arrives still match the
-# length the server announced? `scripts/probe_mcp_body.py` answers that, with the same inconclusive
+# length the server announced? `scripts/ci/probe_mcp_body.py` answers that, with the same inconclusive
 # guard — a body cut short by a dropping link and a body cut short by the worker are the same bytes to
 # a client, so the probe reports the count and lets the reader judge instead of guessing.
 
@@ -30,8 +30,8 @@ on:
   pull_request:
     paths:
       - 'workers/register-proxy-sw.js'
-      - 'scripts/bench_ttfb.py'
-      - 'scripts/probe_mcp_body.py'
+      - 'scripts/benchmarks/bench_ttfb.py'
+      - 'scripts/ci/probe_mcp_body.py'
       - '.github/workflows/ttfb.yml'
 
 permissions:
@@ -68,7 +68,7 @@ jobs:
           set -o pipefail
           # The script's own exit code is the verdict (1 = fail, 0 = pass/inconclusive). It writes the
           # table to stdout so the summary and the log are the same artefact.
-          python3 scripts/bench_ttfb.py --samples "$SAMPLES" --json-out ttfb-report.json \
+          python3 scripts/benchmarks/bench_ttfb.py --samples "$SAMPLES" --json-out ttfb-report.json \
             | tee ttfb-report.md
 
       - name: Measure body integrity
@@ -84,7 +84,7 @@ jobs:
           set -o pipefail
           # Same contract as the step above: the script's exit code is the verdict
           # (1 = a body stopped before its announced end, 0 = pass or inconclusive).
-          python3 scripts/probe_mcp_body.py --samples "$SAMPLES" --check \
+          python3 scripts/ci/probe_mcp_body.py --samples "$SAMPLES" --check \
             --json-out body-report.json | tee body-report.md
 
       - name: Verdict in the job summary

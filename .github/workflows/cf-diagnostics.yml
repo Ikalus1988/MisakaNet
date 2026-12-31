@@ -540,7 +540,7 @@ jobs:
           #
           # The `80540341` failure is also the reason the watcher pagination fix shipped alongside this
           # comment: that commit carries 187 check-runs, the Workers Builds run was not on page 1, and
-          # `scripts/workers_builds_watch.py` was reading one unfiltered page — so it stayed silent through
+          # `scripts/ci/workers_builds_watch.py` was reading one unfiltered page — so it stayed silent through
           # a genuinely red site build. A scan that reads "most commits" where it used to read "every
           # commit" is partly this same blind spot, which is why the scan above filters by `check_name`
           # server-side rather than paging in Python.

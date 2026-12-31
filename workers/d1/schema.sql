@@ -100,7 +100,7 @@ CREATE INDEX IF NOT EXISTS idx_usage_event_created ON lesson_usage(event, create
 -- submit; a sync (scripts/sync_answered_questions.py / cron) flips answered
 -- rows and stores the maintainer's answer; re-submitting the same question
 -- returns the answer, and misakanet_search surfaces answered rows as FAQ
--- hits — pull-based delivery, no push channel (see docs/prd/05 §9).
+-- hits — pull-based delivery, no push channel.
 CREATE TABLE IF NOT EXISTS questions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   issue_number INTEGER UNIQUE NOT NULL,

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Both directions of `scripts/check_field_reports.py` (issue #2042).
+"""Both directions of `scripts/ci/check_field_reports.py` (issue #2042).
 
 Why this file exists
 --------------------
@@ -33,7 +33,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parent.parent
-SCRIPT = REPO / "scripts" / "check_field_reports.py"
+SCRIPT = REPO / "scripts" / "ci" / "check_field_reports.py"
 CORPUS = REPO / "docs" / "field-reports"
 
 

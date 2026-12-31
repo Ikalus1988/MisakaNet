@@ -75,8 +75,8 @@ published reports each carry their own method and limitations section. The two r
 2026-10-27 are reproducible with the scripts in `scripts/`:
 
 ```bash
-python3 scripts/bench_zh_crosslingual.py --attempts 5   # live path, 64 Chinese queries
-python3 scripts/embedding_ab_metrics.py --dir .cache/embed-ab   # offline cosine arms
+python3 scripts/benchmarks/bench_zh_crosslingual.py --attempts 5   # live path, 64 Chinese queries
+python3 scripts/benchmarks/embedding_ab_metrics.py --dir .cache/embed-ab   # offline cosine arms
 ```
 
 ## What this dataset is not

@@ -32,7 +32,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location(
-    "audit_dependencies", REPO / "scripts" / "audit_dependencies.py"
+    "audit_dependencies", REPO / "scripts" / "ci" / "audit_dependencies.py"
 )
 assert _spec and _spec.loader
 audit = importlib.util.module_from_spec(_spec)
@@ -193,7 +193,7 @@ def test_npm_audit_json_that_is_not_json_yields_nothing_rather_than_raising():
 
 def test_offline_mode_reports_both_as_unavailable():
     proc = subprocess.run(
-        [sys.executable, str(REPO / "scripts" / "audit_dependencies.py"), "--digest", "--offline"],
+        [sys.executable, str(REPO / "scripts" / "ci" / "audit_dependencies.py"), "--digest", "--offline"],
         capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO,
     )
     assert proc.returncode == 0, proc.stderr

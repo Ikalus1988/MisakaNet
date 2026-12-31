@@ -58,9 +58,9 @@
 ## Files Changed
 
 - scripts/check_lesson_quality.py
-- scripts/auto_fix_lessons.py (new)
-- scripts/fix_frontmatter_mix.py (new)
-- scripts/generate_verification.py (new)
+- scripts/migrations/auto_fix_lessons.py (new)
+- scripts/migrations/fix_frontmatter_mix.py (new)
+- scripts/migrations/generate_verification.py (new)
 - scripts/clean_empty_verification.py (new)
 - 200+ lessons in lessons/contrib/
 - docs/reviews/2026-08-25-lesson-quality-scan.md (new)

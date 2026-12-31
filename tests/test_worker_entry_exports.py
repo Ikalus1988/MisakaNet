@@ -27,7 +27,7 @@ the Worker starts.
 **How it reads the file.** With a regular expression, the export list is not a list: a `/*` inside
 a regular-expression literal starts a "comment" that swallows the rest of the file — which is how
 an earlier version of this gate found **zero** exports in a file with 130 of them and passed
-silently. So the JavaScript is read with `scripts/check_page_scripts.py`'s tokenizer, the same one
+silently. So the JavaScript is read with `scripts/ci/check_page_scripts.py`'s tokenizer, the same one
 that keeps `/[&<>"']/g` from swallowing the file it is in. Only the *import specifiers* come from a
 line-anchored pattern, because a tokenizer cannot hand back the contents of a string literal and a
 line that begins with `import` is not a coincidence in this repository.
@@ -56,7 +56,7 @@ REPO = Path(__file__).resolve().parent.parent
 # The JavaScript tokenizer, borrowed from the page gate. It is the one thing in this repository
 # that already reads hand-written JavaScript correctly.
 _spec = importlib.util.spec_from_file_location(
-    "check_page_scripts", REPO / "scripts" / "check_page_scripts.py"
+    "check_page_scripts", REPO / "scripts" / "ci" / "check_page_scripts.py"
 )
 assert _spec and _spec.loader
 _pages = importlib.util.module_from_spec(_spec)

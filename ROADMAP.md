@@ -28,9 +28,8 @@ Last updated: 2026-12-05（上一版：2026-11-23，原文保留在下方，未�
 > 逐条状态裁定（已完成 / 已过时 / 已放弃 + 理由 + 证据）写在 09-16 那节的「旧条目状态裁定」里。
 >
 > **本文是唯一对外路线图**：`README.md`（Roadmap 节）、`README.zh-CN.md`、`README.ja.md`、
-> `CONTRIBUTING.md` 都只链接 `ROADMAP.md`。`docs/roadmap/` 下的四个文件与
-> `docs/rfc-280-90-day-roadmap.md` 是历史材料（提案、任务拆分、bounty 描述），没有对外入口链接，
-> 且已被本轮内容取代。
+> `CONTRIBUTING.md` 都只链接 `ROADMAP.md`。`docs/rfc-280-90-day-roadmap.md` 是历史材料，
+> 没有对外入口链接；更早的提案/任务拆分已在 git 历史中。
 
 This roadmap covers August-November 2026. It is biased toward one practical
 flywheel. The November section integrates competitive analysis findings from
@@ -324,7 +323,7 @@ curl -s https://misakanet.org/api/analytics | head -c 400
   （[`docs/benchmarks/retrieval-zh-crosslingual-2026-10-27.md`](docs/benchmarks/retrieval-zh-crosslingual-2026-10-27.md)）。
   CJK 分词（#2355–#2358）已上线，`index.cjk` 在索引里。
 - 第二半 **未满足**：同日 production 的 English floor bench 是 **15/20 hit@1，floor 16**——
-  hit@3 19/20 刚好压线（[`scripts/bench_production_recall.py`](scripts/bench_production_recall.py)）。
+  hit@3 19/20 刚好压线（[`scripts/benchmarks/bench_production_recall.py`](scripts/benchmarks/bench_production_recall.py)）。
 
 **裁定：③ 不宣布完成。** 它停在一个可引用的数字上，但"不回退"这条没守住。补法**不是**降全局
 `SEMANTIC_MIN_SCORE`——那会拿一个桶的收益换另一个桶的精度，而是**按语言分桶设闸门**，
@@ -376,8 +375,8 @@ gh issue view 3963 --json state,title
 gh issue view 3964 --json state,title
 
 # 二、③ 的验收两半
-python3 scripts/bench_zh_crosslingual.py --attempts 5     # zh->zh R@1（第一半）
-python3 scripts/bench_production_recall.py                # English floor：floor 16 / 19
+python3 scripts/benchmarks/bench_zh_crosslingual.py --attempts 5     # zh->zh R@1（第一半）
+python3 scripts/benchmarks/bench_production_recall.py                # English floor：floor 16 / 19
 
 # 三、三条工作线
 curl -s https://data.misakanet.org/latest.json | head -c 300
@@ -831,7 +830,7 @@ grep -n "await kvPut(env," workers/register-proxy-sw.js   # 7 处：6 处直写 
 - **October 写"v2.18/v3.0 readiness"，November 又写"v2.18"**，而 v2.18.0 在 2026-08-21 就已发布（见基线节）。
 - **~~README 的路线图表与本文其余部分不一致~~ —— ✅ 已于 2026-10-06 修复。**
   这条自查笔记说 README 里还列着 "Q1 2027 | Hub Federation, i18n | 📋 Planned"，
-  而 `docs/roadmap/long-term.md` 记着 "2026-08-31: … Hub was retired the same day"。
+  而当时的 long-term 路线图记着 "2026-08-31: … Hub was retired the same day"。
   **两个前提现在都不成立**：那一行 2026-09-20 就删掉了（`26fc0eeb`），
   同一批里 `README.zh-CN.md` 那张停在 "v2.9.x / v3.0" 的版本表也已删除，
   三个 README 现在一律只链到本文。

@@ -146,7 +146,7 @@ npx wrangler d1 execute misakanet-ops --remote --command \
 
 `python3 scripts/search_hit_rate.py` 会把这张直方图打进文本报告，并在出现 `s_30_60` / `gt_60s` 时
 单独警告——那是客户端读成 `fetch failed` 的形状。要复现**客户端**的视角，用
-`python3 scripts/bench_search_latency.py --remote`（它把冷启动那一次单独报成 `cold_ms`，不混进 p50）。
+`python3 scripts/benchmarks/bench_search_latency.py --remote`（它把冷启动那一次单独报成 `cold_ms`，不混进 p50）。
 
 ## 4. 这个数字是什么、不是什么
 
@@ -276,6 +276,6 @@ agent。于是飞轮里最要紧的一步**「检索了，然后有没有把课�
 - `tests/test_search_hit_rate.py` — 聚合算术与 CLI 契约（离线）
 - `workers/search-signals.test.mjs` — 检索路径写行、kill switch、失败不影响检索、端点契约（含延迟直方图）
 - `scripts/search_to_read.py` — 检索 → 取全文的配对读数（§7.5）；`tests/test_search_to_read.py` 钉住「0%」与「测不出」两个方向
-- `scripts/bench_search_latency.py` — 客户端视角的延迟测量；`--remote` 把冷启动那次单独报成 `cold_ms`
+- `scripts/benchmarks/bench_search_latency.py` — 客户端视角的延迟测量；`--remote` 把冷启动那次单独报成 `cold_ms`
 - `tests/test_bench_search_latency.py` — 远程测量的算术、错误计数与退出码（离线）
 - `docs/maintainer/blueprint-and-strategy-review-2026-09-16.md` §4.3 — "能提效"的成色评估（本 issue 的由来）

@@ -1,6 +1,6 @@
 # LessonReuseBench
 
-> **Status (implemented 2027-01-01):** `scripts/lesson_reuse_bench.py` now reads the real task pairs in
+> **Status (implemented 2027-01-01):** `scripts/benchmarks/lesson_reuse_bench.py` now reads the real task pairs in
 > [`tasks/reuse/`](../tasks/reuse) and accepts any adapter command via `--agent-cmd`. No concrete agent has
 > been scored yet, so any score below is an illustration, not a measurement.
 
@@ -76,13 +76,13 @@ why a no-op adapter (`--agent-cmd 'true'`) produces an all-zero report instead o
 
 ```bash
 # Validate the task files and list pairs with their source files (no network, no API keys).
-python3 scripts/lesson_reuse_bench.py --dry-run --tasks tasks/reuse/
+python3 scripts/benchmarks/lesson_reuse_bench.py --dry-run --tasks tasks/reuse/
 
 # Run one adapter command over the task pairs.
-python3 scripts/lesson_reuse_bench.py --agent-cmd '<command>' --tasks tasks/reuse/
+python3 scripts/benchmarks/lesson_reuse_bench.py --agent-cmd '<command>' --tasks tasks/reuse/
 
 # Compare with and without the lesson pool (writes benchmark_results.json).
-python3 scripts/lesson_reuse_bench.py --agent-cmd '<command>' --tasks tasks/reuse/ --compare
+python3 scripts/benchmarks/lesson_reuse_bench.py --agent-cmd '<command>' --tasks tasks/reuse/ --compare
 ```
 
 ### Adapter contract (`--agent-cmd`)
@@ -93,7 +93,7 @@ task prompt on stdin and these environment variables:
 | Variable | Meaning |
 |----------|---------|
 | `LESSON_REUSE_TASK_FILE` | path to the redacted task JSON copy (no answer key) |
-| `LESSON_REUSE_HARNESS` | absolute path to `scripts/lesson_reuse_bench.py` (for the `--search` helper) |
+| `LESSON_REUSE_HARNESS` | absolute path to `scripts/benchmarks/lesson_reuse_bench.py` (for the `--search` helper) |
 | `LESSON_REUSE_PAIR` / `LESSON_REUSE_PHASE` | pair name and `A` / `B` |
 | `LESSON_REUSE_WITH_LESSONS` | `1` in the with-lessons arm, `0` in the without-lessons arm |
 | `LESSON_REUSE_WORKDIR` | fresh workspace directory to act in |

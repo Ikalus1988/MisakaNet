@@ -89,10 +89,10 @@ git clone https://github.com/Ikalus1988/MisakaNet.git
 cd MisakaNet
 
 # Validate the task pairs (no API keys needed)
-python3 scripts/lesson_reuse_bench.py --dry-run --tasks tasks/reuse/
+python3 scripts/benchmarks/lesson_reuse_bench.py --dry-run --tasks tasks/reuse/
 
 # Run your adapter command with and without the lesson pool (no agent has been scored yet)
-python3 scripts/lesson_reuse_bench.py --agent-cmd '<command>' --tasks tasks/reuse/ --compare
+python3 scripts/benchmarks/lesson_reuse_bench.py --agent-cmd '<command>' --tasks tasks/reuse/ --compare
 ```
 
 ## What We've Learned So Far

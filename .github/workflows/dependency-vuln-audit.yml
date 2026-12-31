@@ -18,7 +18,7 @@ name: Dependency Vulnerability Audit
 # find-or-updating one digest issue. It never edits a manifest and never opens a pull request, because
 # what to do about a vulnerable dependency is a maintainer decision.
 #
-# Script: scripts/audit_dependencies.py
+# Script: scripts/ci/audit_dependencies.py
 on:
   schedule:
     # Weekly Tuesday 05:41 UTC. Deliberately off the hour, and away from the Monday 06:00–07:11
@@ -58,9 +58,9 @@ jobs:
         id: audit
         run: |
           set -o pipefail
-          python3 scripts/audit_dependencies.py --digest | tee /tmp/audit_digest.md
+          python3 scripts/ci/audit_dependencies.py --digest | tee /tmp/audit_digest.md
 
-          # The exact sentence scripts/audit_dependencies.py defines as CLEAN_LINE, emoji included,
+          # The exact sentence scripts/ci/audit_dependencies.py defines as CLEAN_LINE, emoji included,
           # so there is one string rather than two that can drift. Asserted in
           # tests/test_dependency_audit_digest.py::test_the_digest_is_what_the_workflow_greps_for —
           # which caught exactly that drift the first time this file was written.

@@ -100,9 +100,9 @@ jobs:
           set -o pipefail
           BASE="${{ steps.base.outputs.base }}"
           if [ -n "$BASE" ]; then
-            python3 scripts/check_field_reports.py --base "$BASE" 2>&1 | tee "$RUNNER_TEMP/field-reports.txt"
+            python3 scripts/ci/check_field_reports.py --base "$BASE" 2>&1 | tee "$RUNNER_TEMP/field-reports.txt"
           else
-            python3 scripts/check_field_reports.py 2>&1 | tee "$RUNNER_TEMP/field-reports.txt"
+            python3 scripts/ci/check_field_reports.py 2>&1 | tee "$RUNNER_TEMP/field-reports.txt"
           fi
 
       - name: Verdict in the job summary
@@ -118,5 +118,5 @@ jobs:
             echo
             echo "Gating: reports this run changed, plus FR1 (a non-\`misakanet.org\` host) anywhere."
             echo "\`legacy:\` lines are advisory findings in files this run did not change."
-            echo "Rules and the reasoning behind them: \`scripts/check_field_reports.py\` docstring."
+            echo "Rules and the reasoning behind them: \`scripts/ci/check_field_reports.py\` docstring."
           } >> "$GITHUB_STEP_SUMMARY"

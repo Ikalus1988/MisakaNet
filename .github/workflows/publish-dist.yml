@@ -228,5 +228,5 @@ jobs:
       - name: Verify deployed redirects (ASCII and non-ASCII)
         run: |
           set -euo pipefail
-          python3 scripts/check_live_redirects.py --base "${SITE_BASE:-https://misakanet.org}" \
+          python3 scripts/ci/check_live_redirects.py --base "${SITE_BASE:-https://misakanet.org}" \
             --attempts 5 --interval 6

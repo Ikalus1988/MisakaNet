@@ -11,7 +11,7 @@ review") and the registry kept the old name, and `misakanet_memory_context` /
 through Glama saw five tools that do not work.
 
 The detector for the registry half of that already existed and had **no caller**:
-`scripts/verify-glama-listing.py` exits 1 and prints the stale list, and nothing in `.github/` or
+`scripts/ci/verify-glama-listing.py` exits 1 and prints the stale list, and nothing in `.github/` or
 `tests/` invoked it. It needs the network, so it cannot sit in the merge path;
 `.github/workflows/registry-drift-watch.yml` runs it on a schedule instead.
 
@@ -39,7 +39,7 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 WORKER = REPO / "workers" / "register-proxy-sw.js"
 STATUS_DOC = REPO / "docs" / "integrations" / "status.md"
-DETECTOR = REPO / "scripts" / "verify-glama-listing.py"
+DETECTOR = REPO / "scripts" / "ci" / "verify-glama-listing.py"
 
 # Path spellings relative to the repo root, because a gate message is read in a CI log where a
 # bare filename is not clickable and cannot be opened.
@@ -55,7 +55,7 @@ DOC_CLAIM = re.compile(r"tools/list`?\s*with\s*\**(\d+)\**\s+tools?\b")
 
 
 def _load_detector() -> ModuleType:
-    """`scripts/verify-glama-listing.py` as a module.
+    """`scripts/ci/verify-glama-listing.py` as a module.
 
     The filename is not importable the ordinary way (hyphens), and the extraction it owns is the
     authoritative one: `re.findall(r'name:\\s*"misakanet_(\\w+)"', text)` over the worker. A second
@@ -148,7 +148,7 @@ def test_the_worker_exposes_tools_the_extraction_can_see():
     names = worker_tool_names()
     assert names, (
         f"no `misakanet_` tool names were found in {WORKER_REL}. The MCP tool definitions moved, "
-        f"so the extraction in scripts/verify-glama-listing.py no longer sees them — update the "
+        f"so the extraction in scripts/ci/verify-glama-listing.py no longer sees them — update the "
         f"pattern there rather than in one place, or every count derived from it is silently zero."
     )
     assert all(name.startswith("misakanet_") for name in names), names

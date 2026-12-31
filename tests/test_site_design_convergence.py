@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The convergence gate must be able to fail — and must not count the wrong things.
 
-`scripts/check_design_convergence.py` is #3541's acceptance table, executable. It reads the
+`scripts/ci/check_design_convergence.py` is #3541's acceptance table, executable. It reads the
 *rendered* CSS of the hand-written pages, so a gate that counted the wrong things would be worse
 than no gate: it would turn "the pages are converged" into a claim nobody checked.
 
@@ -31,7 +31,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts"))
 
-from scripts import check_design_convergence as cdc  # noqa: E402
+from scripts.ci import check_design_convergence as cdc  # noqa: E402
 from scripts import site_page_scope  # noqa: E402
 from scripts import sync_design_tokens as sdt  # noqa: E402
 
@@ -88,13 +88,18 @@ def test_the_generated_pages_are_inside_the_gate():
 def test_the_partition_rule_is_defined_in_exactly_one_place():
     """"Two authors, one rule" is the bug class handoff §122.3 names, and the partition was
     written out three times — once per script. One definition, imported by all three."""
-    for name in ("check_design_convergence.py", "sync_design_tokens.py", "sync_site_partials.py"):
-        text = (REPO / "scripts" / name).read_text(encoding="utf-8")
-        assert "site_page_scope" in text, f"{name} does not import the shared partition"
+    paths = (
+        REPO / "scripts" / "ci" / "check_design_convergence.py",
+        REPO / "scripts" / "sync_design_tokens.py",
+        REPO / "scripts" / "sync_site_partials.py",
+    )
+    for path in paths:
+        text = path.read_text(encoding="utf-8")
+        assert "site_page_scope" in text, f"{path} does not import the shared partition"
         for fragment in ('"lessons" in rel.parts', '"_partials" in rel.parts',
                          "'lessons' in rel.parts", "'_partials' in rel.parts"):
             assert fragment not in text, (
-                f"{name} re-implements the partition ({fragment!r}) — the rule lives in "
+                f"{path} re-implements the partition ({fragment!r}) — the rule lives in "
                 "scripts/site_page_scope.py")
 
 

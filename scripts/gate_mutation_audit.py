@@ -102,7 +102,7 @@ HARD_GATES_DOC = REPO / "docs" / "ci-gates.md"
 DCO_ACTION = REPO / ".github" / "actions" / "dco-audit" / "action.yml"
 CROSS_PLATFORM_WORKFLOW = REPO / ".github" / "workflows" / "ci-cross-platform.yml"
 PR_CHECKS_WORKFLOW = REPO / ".github" / "workflows" / "pr-checks.yml"
-CHECK_FIELD_REPORTS = REPO / "scripts" / "check_field_reports.py"
+CHECK_FIELD_REPORTS = REPO / "scripts" / "ci" / "check_field_reports.py"
 
 # Node's test reporter changed with v23.0.0: on a non-TTY stdout the default reporter went from
 # `tap` to `spec`, and the summary lines changed their prefix from `#` to `ℹ` (U+2139). The audit

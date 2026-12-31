@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """`registry-drift-watch.yml` must be able to report the drift it exists to detect.
 
-The workflow has never done so. `scripts/verify-glama-listing.py` exits 1 today (13 tools on the
+The workflow has never done so. `scripts/ci/verify-glama-listing.py` exits 1 today (13 tools on the
 Glama listing, 8 served), the last runs are all `success` (2026-10-10 … 2026-10-15), the step's own
 log ends `##[error]Process completed with exit code 1.` with no `### Attempt` line and no
 `::warning::attempt … was not OK` ever executed, and
@@ -58,7 +58,7 @@ yaml = pytest.importorskip("yaml", reason="the step body is read out of the work
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 DEFAULT_WORKFLOW = REPO / ".github" / "workflows" / "registry-drift-watch.yml"
-PROBE = "scripts/verify-glama-listing.py"
+PROBE = "scripts/ci/verify-glama-listing.py"
 
 sys.path.insert(0, str(REPO / "tests"))
 from posix_shell import candidates, works  # noqa: E402
@@ -128,7 +128,7 @@ def _outputs(text: str) -> dict:
 def _run_body(tmp_path: pathlib.Path, body: str, probe_exit: int):
     """Execute a step body the way Actions does: `bash -e`, real `$GITHUB_OUTPUT`, a stub probe."""
     root = tmp_path / f"repo-exit-{probe_exit}"
-    (root / "scripts").mkdir(parents=True)
+    (root / PROBE).parent.mkdir(parents=True)
     (root / PROBE).write_text(_STUB_PROBE, encoding="utf-8")
 
     # The retry budget is two 30-second pauses on the all-fail path; the subject here is the

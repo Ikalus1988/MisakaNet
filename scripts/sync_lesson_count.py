@@ -37,7 +37,7 @@ lessons").
 Deliberately NOT managed
 ------------------------
 Historical snapshots keep the number they were written with: ``docs/blog/**``,
-``docs/releases/**``, ``docs/reviews/**``, ``docs/prd/**``,
+``docs/releases/**``, ``docs/reviews/**``,
 ``docs/maintainer/handoff-*.md``, course bodies (``lessons/**``) and dated audit
 reports. So does *testimony* (``docs/community/voices.json`` quotes a user
 saying "200+ lessons") and any metric that is not the lesson total or the node

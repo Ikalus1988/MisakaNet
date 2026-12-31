@@ -30,9 +30,9 @@ FILES="install_misakanet_agent.py checkpoint_reminder.py checkpoint_reminder.mjs
 # mirrors exist for, the primary is unreachable, and a checksum that cannot be fetched verifies
 # nothing. They are computed over line endings normalised to LF (CRLF is folded first), so a Windows
 # checkout matches what raw.githubusercontent serves.
-# `scripts/update_install_checksums.py --write` rewrites the block and
+# `scripts/migrations/update_install_checksums.py --write` rewrites the block and
 # `tests/test_bootstrap_checksums.py` fails when it and the files disagree — a bump is a reviewed diff.
-# >>> CHECKSUMS (generated: python3 scripts/update_install_checksums.py --write) >>>
+# >>> CHECKSUMS (generated: python3 scripts/migrations/update_install_checksums.py --write) >>>
 CHECKSUMS="
 44b1d53494990bdd3559d6a4feb90d3e15fab543872e2cb0cb55b254384d269f  install_misakanet_agent.py
 b7d6d40462fd040c64449b79b7c00e8845f8486e62a46aad5e9f934d92a92237  checkpoint_reminder.py

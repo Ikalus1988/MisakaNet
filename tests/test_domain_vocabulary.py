@@ -35,7 +35,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
 from scripts import lesson_gate  # noqa: E402
-from scripts import normalize_domains  # noqa: E402
+from scripts.migrations import normalize_domains  # noqa: E402
 
 VOCAB = json.loads((REPO / "data" / "domains.json").read_text(encoding="utf-8"))
 
@@ -92,7 +92,7 @@ def test_notes_only_describe_known_values():
 @pytest.mark.live_corpus
 def test_every_lesson_domain_is_canonical():
     """The gate CI runs, run here so a bad domain fails in the test suite too."""
-    proc = subprocess.run([sys.executable, str(REPO / "scripts" / "normalize_domains.py"), "--check"],
+    proc = subprocess.run([sys.executable, str(REPO / "scripts" / "migrations" / "normalize_domains.py"), "--check"],
                           cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert proc.returncode == 0, proc.stdout + proc.stderr
 

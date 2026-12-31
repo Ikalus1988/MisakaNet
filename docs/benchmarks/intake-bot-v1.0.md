@@ -1,7 +1,7 @@
 # intake-bot v1.0 决策基准（2026-09-07）
 
 > 替代"外部试点"的内部离线基准（外部爬虫流量不足；离线基准可重复、可进 CI）。
-> 生成器/运行器：`scripts/gen_intake_benchmark.py`、`scripts/intake_benchmark.py`；
+> 生成器/运行器：`scripts/benchmarks/gen_intake_benchmark.py`、`scripts/benchmarks/intake_benchmark.py`；
 > 数据：`tests/benchmarks/intake_benchmark.json`；CI：`intake-benchmark.yml`（路径触发 + dispatch）。
 
 ## 方法

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for `scripts/reconcile_bug_backlog.py` (offline, strictly read-only bug reconciliation).
+"""Tests for `scripts/migrations/reconcile_bug_backlog.py` (offline, strictly read-only bug reconciliation).
 
 The core contract is anti-false-positive: stronger closing evidence must be separated from bare
 mentions, cross-repo references and squash-merge PR tails must never mark an issue fixed, protected
@@ -17,7 +17,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from scripts import reconcile_bug_backlog as rbb  # noqa: E402
+from scripts.migrations import reconcile_bug_backlog as rbb  # noqa: E402
 
 
 def issue(number, *labels, title="bug title", **extra):
@@ -453,7 +453,7 @@ def test_json_output_is_byte_identical_and_order_independent(tmp_path, capsys):
 
 
 def test_source_has_no_write_surface_or_apply_flag():
-    source = (REPO / "scripts" / "reconcile_bug_backlog.py").read_text(encoding="utf-8").lower()
+    source = (REPO / "scripts" / "migrations" / "reconcile_bug_backlog.py").read_text(encoding="utf-8").lower()
     for forbidden in ("--apply", "issue close", "issue edit", "issue comment",
                       "gh issue close", "gh issue edit", "gh issue comment"):
         assert forbidden not in source, f"read-only script contains forbidden text: {forbidden}"

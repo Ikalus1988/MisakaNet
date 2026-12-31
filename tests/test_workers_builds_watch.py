@@ -7,7 +7,7 @@ the build command is not in this repository — so the first failing build (2026
 merge) went unnoticed while ~25 commits landed and the live site stayed byte-identical to the commit
 before it (`7fcebbf2a`).
 
-`scripts/workers_builds_watch.py` turns that red check into an issue. Which means the watcher's own
+`scripts/ci/workers_builds_watch.py` turns that red check into an issue. Which means the watcher's own
 failure modes are the interesting part, and they are the mirror image of the bug it fixes:
 
 * **silence** — a watcher that decides "nothing to do" on the state it exists to catch (a queued build
@@ -35,7 +35,7 @@ import yaml
 from subprocess_env import child_env  # tests/subprocess_env.py
 
 REPO = Path(__file__).resolve().parent.parent
-SCRIPT = REPO / "scripts" / "workers_builds_watch.py"
+SCRIPT = REPO / "scripts" / "ci" / "workers_builds_watch.py"
 WORKFLOW = REPO / ".github" / "workflows" / "workers-builds-watch.yml"
 
 OWNER_REPO = "Ikalus1988/MisakaNet"
@@ -48,7 +48,7 @@ DETAILS = (f"https://dash.cloudflare.com/6b92325b505f2b76aec49e9fe4195d31/worker
 
 
 def sys_path_setup():
-    sys.path.insert(0, str(REPO / "scripts"))
+    sys.path.insert(0, str(REPO / "scripts" / "ci"))
 
 
 def load_module():

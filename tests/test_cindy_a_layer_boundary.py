@@ -17,7 +17,7 @@ install came from* — a local build is `_ns__local__misakanet`, a marketplace i
 is another directory, so nothing carries over. The plugin cannot prevent it.
 
 So the deliverable is a criterion a person can run on a real machine, and
-`scripts/cindy_a_layer_boundary.py` is it. What this file tests is the criterion's *own* failure
+`scripts/ci/cindy_a_layer_boundary.py` is it. What this file tests is the criterion's *own* failure
 modes, which are the ones that matter: a snapshot tool that silently reports "fine" when it
 measured nothing is the exact shape `tests/test_deploy_freshness.py` names.
 
@@ -43,7 +43,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-SCRIPT = REPO / "scripts" / "cindy_a_layer_boundary.py"
+SCRIPT = REPO / "scripts" / "ci" / "cindy_a_layer_boundary.py"
 
 INSTANCE = "_ns__local__misakanet"
 

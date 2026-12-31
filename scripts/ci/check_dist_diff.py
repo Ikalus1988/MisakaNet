@@ -75,7 +75,7 @@ MAIN_SIDE: tuple[str, ...] = (
     # scripts/export_public_vocabulary.py — `lesson_gate.load_public_vocabulary()` reads it at gate
     # time, i.e. inside a required check; the daily metadata refresh rebuilds it from D1 only.
     "data/public-vocabulary.json",
-    # scripts/evidence_distribution.py — generated evidence block in `docs/trust-semantics.md`.
+    # scripts/benchmarks/evidence_distribution.py — generated evidence block in `docs/trust-semantics.md`.
     "docs/trust-semantics.md",
 )
 #: Every path a generator owns. The publisher may differ from `main` in these and nowhere else.

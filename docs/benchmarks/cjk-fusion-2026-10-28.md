@@ -73,8 +73,8 @@ Two things follow, and the second was a bug:
 ## Reproduction
 
 ```bash
-python3 scripts/bench_zh_crosslingual.py --attempts 5      # the 64-query buckets above
-python3 scripts/bench_production_recall.py --attempts 5    # the floor bench (stable, see #3984)
+python3 scripts/benchmarks/bench_zh_crosslingual.py --attempts 5      # the 64-query buckets above
+python3 scripts/benchmarks/bench_production_recall.py --attempts 5    # the floor bench (stable, see #3984)
 ```
 
 `--attempts 5` is not optional on a flaky path: with the default of 3 this bench produced 15, 14 and

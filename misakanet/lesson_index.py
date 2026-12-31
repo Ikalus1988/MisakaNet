@@ -77,7 +77,7 @@ def tracked_lesson_files(lessons_root: Path) -> list[Path] | None:
     paths inside quotes, so a CJK filename becomes a path that does not exist and the lesson disappears
     from the index. This repository currently has **no** non-ASCII tracked path (an independent review
     counted 0 of 2511 on 2026-10-02), so the flag is one character of insurance rather than a fix for a
-    present defect — `scripts/push_preflight.py` records the same lesson, and a test pins it with a
+    present defect — `scripts/ci/push_preflight.py` records the same lesson, and a test pins it with a
     synthetic non-ASCII filename.
 
     `errors="surrogateescape"` is not optional either: `git ls-files` writes raw bytes, `text=True`

@@ -9,7 +9,7 @@ three lines below a paragraph explaining exactly what the metric is and is not.
 
 Making it generated could not be done immediately, and the reason is the part worth recording:
 **`latest.json` had no timestamp on any run.** `scripts/benchmark_workers_ai.py` now stamps `run_at`
-at write time, and `scripts/update_readme_benchmark.py` aggregates on that. Before the stamp, the
+at write time, and `scripts/benchmarks/update_readme_benchmark.py` aggregates on that. Before the stamp, the
 only record of which week a run belonged to was the *filename* of the weekly snapshot it was copied
 into — a set #2893 prunes to four. So the "weekly" grouping was never in the data; it was in the
 filesystem.
@@ -50,7 +50,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-GENERATOR = REPO_ROOT / "scripts" / "update_readme_benchmark.py"
+GENERATOR = REPO_ROOT / "scripts" / "benchmarks" / "update_readme_benchmark.py"
 BENCH_SCRIPT = REPO_ROOT / "scripts" / "benchmark_workers_ai.py"
 # The generated block moved off the README on 2026-11-26; the README keeps a stub and this page
 # owns the block. Both are read here so the block can neither go stale nor come back a second time.
@@ -111,7 +111,7 @@ def test_the_trend_block_is_current():
     """The half that keeps the second source of truth from returning."""
     result = _run("--check")
     assert result.returncode == 0, (
-        "docs/benchmarks/recitation-trend.md is stale — run `python3 scripts/update_readme_benchmark.py`. "
+        "docs/benchmarks/recitation-trend.md is stale — run `python3 scripts/benchmarks/update_readme_benchmark.py`. "
         f"stdout: {result.stdout.strip()} stderr: {result.stderr.strip()}"
     )
 

@@ -359,7 +359,7 @@ def test_the_watcher_pages_through_check_runs() -> None:
     assert re.search(r"batch\.length\s*<\s*PER_PAGE", body) and "total_count" not in body.split("PER_PAGE")[1][:600], (
         "the loop must stop on a **short page**, not on `total_count`: `?? 0` made an absent count "
         "mean 'we have everything' and stopped after page 1, which is the truncation this loop "
-        "exists to prevent (cf. scripts/workers_builds_watch.py, which says the same)")
+        "exists to prevent (cf. scripts/ci/workers_builds_watch.py, which says the same)")
 
 
 def _call_arguments(source: str, callee: str) -> str:

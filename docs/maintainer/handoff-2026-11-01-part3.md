@@ -94,7 +94,7 @@ D1。修好（`#4310`）+ 加了门禁 `tests/test_workflow_permissions_cover_wr
 ## 4. 下一轮入口
 
 1. **F4 按正确定义做**（§1 第 2 条）：缓存 `canonical_lessons()` 的文件清单，别在读 L1 前先做 765 次 `stat`。
-   先量 `scripts/bench_search_latency.py` 的当前值，再改，改完同一条命令复量。
+   先量 `scripts/benchmarks/bench_search_latency.py` 的当前值，再改，改完同一条命令复量。
 2. **F3 要方案不要补丁**：`register-proxy-entry.js` 已经存在，拆分是把路由/处理器搬进 `workers/*.mjs`，
    每搬一块跑 `node --test 'workers/**/*.test.mjs'` + 部署后验一次搜索。
 3. **F5/F7/F9/F11** 一起决定（它们都是"要不要把它变成门禁"），别一条一条改。
