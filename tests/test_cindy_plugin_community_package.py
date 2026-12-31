@@ -34,7 +34,7 @@ def test_the_community_package_is_a_package_this_repository_ships():
     assert entry["schemaVersion"] == 3
     assert entry["id"] == "misakanet"
     assert re.fullmatch(r"\d+\.\d+\.\d+", entry["version"]), entry["version"]
-    # 1.6.37 / 1.9.2 uses an autonomous-network grant for failure auto-lookup (structured
+    # 1.6.38 / 1.9.3 uses an autonomous-network grant for failure auto-lookup (structured
     # signals only); both channels must declare the same single host and no wider access.
     assert entry.get("network") == {"hosts": ["misakanet.org"]}, entry.get("network")
     names = [tool["name"] for tool in entry["tools"]]
@@ -45,8 +45,6 @@ def test_the_community_package_is_a_package_this_repository_ships():
         "misakanet_preflight",
         "misakanet_submit_intake",
         "misakanet_me_inbox",
-        "misakanet_me_events",
-        "misakanet_drafts",
     } <= set(names)
     for tool in entry["tools"]:
         assert tool.get("description"), tool["name"]
@@ -85,7 +83,7 @@ def test_the_read_retry_only_covers_reads():
         source = (base / "main.js").read_text(encoding="utf-8")
         assert "callReadTool" in source, f"{base.name} lost the read retry"
         read_calls = source.count("callReadTool(TOOLS.misakanet_")
-        assert read_calls >= 5, read_calls
+        assert read_calls >= 4, read_calls
         # No upload path may go through the retry helper.
         assert "callReadTool(TOOLS.misakanet_submit_intake" not in source
 

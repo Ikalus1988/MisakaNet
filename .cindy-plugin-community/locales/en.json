@@ -1,7 +1,7 @@
 {
   "name": "MisakaNet Failure Memory",
-  "description": "Default on: failed tools send structured signals only + inject a lesson; local memory sends filtered error/command/fix/path to selected model; settings toggle both. Bundled Pi extension (if on) sends redacted error/command text on failure/risky commands, ignoring settings. Drafts local.",
-  "whenToUse": "Use on errors, exceptions, CI failure, build failure, dependency conflicts, tool crashes, or preflight before high-risk migration/bulk imports; tool failures auto-lookup and inject a failure lesson. Only misakanet.org; local drafts stay local; public posting needs confirmation.",
+  "description": "Default on: failed tools send structured signals only + inject a lesson; local memory sends filtered error/command/fix/path to selected model; settings toggle both. Bundled Pi extension (if on) sends redacted error/command text on failure/risky commands, ignoring settings.",
+  "whenToUse": "Use on errors, exceptions, CI failure, build failure, dependency conflicts, tool crashes, or preflight before high-risk migration/bulk imports; tool failures auto-lookup and inject a failure lesson. Only misakanet.org; local memory stays local; public posting needs confirmation.",
   "tools": {
     "misakanet_search": {
       "description": "Search the public MisakaNet lesson library (`https://misakanet.org/mcp`) once, anonymously and read-only, returning ranked lesson summaries. Only misakanet.org is contacted; query text is sent verbatim; no credential, no external write. The random client id and OS tag go to the endpoint on every request to count distinct clients. The turn counter and local memory (error text, commands, fixes, paths; credentials filtered; unknown projects skipped) stay in the plugin private directory, never sent to misakanet.org or the public corpus. Local memory is on by default and is injected into the selected model's context; disable in settings. Results also include **your own local lessons for this project**. If the bundled Pi extension is separately enabled, it sends redacted error/command fragments to misakanet.org on tool failures/before high-risk commands, independent of plugin settings. Shortlist here, then misakanet_get_lesson for full text. On zero hits, follow the endpoint's kind suggestion and intake guidance.",
@@ -85,28 +85,6 @@
         },
         "/properties/dedup_key": {
           "description": "The 8-character dedup_key returned by the submission. One of intake_id or dedup_key."
-        }
-      }
-    },
-    "misakanet_me_events": {
-      "description": "Check the reuse evidence (E4) for one lesson: helpful votes, retrieval sources and distinct-client reuse counts, plus the current evidence level (E0/E3/E4). E4 comes only from at least two distinct clients actually retrieving the lesson in search_signals; votes, benchmark citations and the lesson's own verified-by line are only E3 hints and cannot replace observed reuse. Pass lesson_id (filename without .md) or lesson_path (repository-relative path); at least one is required, and lesson_id wins when both are given. The only network target is misakanet.org; read-only, no credential, nothing written to external systems.",
-      "parameters": {
-        "/properties/lesson_id": {
-          "description": "Lesson id (filename stem without .md), e.g. dco-auto-fix-workflow. At least one of lesson_id or lesson_path."
-        },
-        "/properties/lesson_path": {
-          "description": "Repository-relative path, e.g. lessons/core/dco-auto-fix-workflow.md. At least one of lesson_id or lesson_path; lesson_id wins when both are given."
-        }
-      }
-    },
-    "misakanet_drafts": {
-      "description": "List or manage structured drafts kept on this machine during unattended runs (drafts.json): tool family, error kind, error identifiers and clues only; no raw error, command or free text. Deduplicated by clues, at most 20 per day, one per tool+kind per hour, at most 100 total. Local only; no network or external writes. action=list lists pending drafts; discard drops them; mark_ready marks them ready (local state only; publishing still requires the confirmation card).",
-      "parameters": {
-        "/properties/action": {
-          "description": "list pending drafts (default); discard them; or mark_ready to mark them ready."
-        },
-        "/properties/ids": {
-          "description": "Draft ids to process for discard / mark_ready (from list). Not needed for list."
         }
       }
     }

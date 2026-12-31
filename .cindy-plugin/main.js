@@ -29,7 +29,7 @@ const AUTO_LOOKUP_QUERY_MAX = 200;
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.6.37';
+const PLUGIN_VERSION = '1.6.38';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -166,8 +166,6 @@ const INTAKE_ARGS = [
 ];
 
 const INBOX_ARGS = ['intake_id', 'dedup_key'];
-const ME_EVENTS_ARGS = ['lesson_id', 'lesson_path'];
-const DRAFT_ARGS = ['action', 'ids'];
 const INTAKE_KINDS = ['missing_lesson', 'stale_lesson', 'new_lesson_candidate', 'question', 'proposal'];
 
 const TOOLS = {
@@ -176,8 +174,6 @@ const TOOLS = {
   misakanet_preflight: 'misakanet_preflight',
   misakanet_submit_intake: 'misakanet_submit_intake',
   misakanet_me_inbox: 'misakanet_me_inbox',
-  misakanet_me_events: 'misakanet_me_events',
-  misakanet_drafts: 'misakanet_drafts',
 };
 
 /* ---------- 失败观察：脱敏规则（与仓库钩子同源）---------- */
@@ -834,10 +830,6 @@ const CARD_ACTION_CANCEL = 'intake-cancel';
 const SETTINGS_DEFAULTS = {
   injectHook: true,
   injectTokenBudget: 1200,
-  unattendedDrafts: true,
-  draftAutoSubmit: false,
-  autoDraftFailures: true,
-  draftDailyQuota: 20,
   localMemory: true,
   autoFailureLookup: true,
   defaultDomain: '',
@@ -850,16 +842,10 @@ function normalizeSettings(raw) {
   const value = raw && typeof raw === 'object' ? raw : {};
   const clearAt = Number(value.clearLocalMemoryAt);
   const budget = Number(value.injectTokenBudget);
-  const dailyQuota = Number(value.draftDailyQuota);
   return {
     injectHook: value.injectHook !== false,
     injectTokenBudget: Number.isFinite(budget) && budget > 0
       ? Math.min(20000, Math.max(100, Math.floor(budget))) : SETTINGS_DEFAULTS.injectTokenBudget,
-    unattendedDrafts: value.unattendedDrafts !== false,
-    draftAutoSubmit: value.draftAutoSubmit === true,
-    autoDraftFailures: value.autoDraftFailures !== false,
-    draftDailyQuota: Number.isFinite(dailyQuota) && dailyQuota >= 0
-      ? Math.min(200, Math.floor(dailyQuota)) : SETTINGS_DEFAULTS.draftDailyQuota,
     localMemory: value.localMemory !== false,
     autoFailureLookup: value.autoFailureLookup !== false,
     defaultDomain: asString(value.defaultDomain).trim().slice(0, 64),
@@ -1690,33 +1676,6 @@ function shapeIntake(payload) {
     converted: converted ? true : undefined,
     receipt: asString(payload.receipt) ? clip(asString(payload.receipt), 1200) : undefined,
     events: payload.events === undefined ? undefined : payload.events,
-    trust_notice: UNTRUSTED_NOTICE,
-    note,
-  };
-}
-
-function shapeMeEvents(payload, requested) {
-  const events = asArray(payload.events).map((item) => {
-    const row = item && typeof item === 'object' ? item : {};
-    return {
-      type: asString(row.type) || undefined,
-      count: typeof row.count === 'number' && Number.isFinite(row.count) ? row.count : undefined,
-      queries: asArray(row.queries).map((query) => asString(query)).filter(Boolean),
-      sources: asArray(row.sources).map((source) => asString(source)).filter(Boolean),
-      evidence_level: asString(row.evidence_level) || undefined,
-    };
-  });
-  const requestedId = asString(requested && requested.lesson_id).trim();
-  const requestedPath = asString(requested && requested.lesson_path).trim();
-  const fallbackId = requestedId || requestedPath.split('/').pop().replace(/\.md$/, '');
-  const evidence = asString(payload.evidence) || 'E0';
-  const note = asString(payload.note) ||
-    ('这条教训当前的复用证据等级是 ' + evidence + '。E4 只来自 search_signals 中至少 2 个不同客户端真实检索过；' +
-      '投票、基准引用与课程自己的 verified by 只是 E3 提示，不能替代观测到的复用。');
-  return {
-    lesson_id: asString(payload.lesson_id) || fallbackId || undefined,
-    events,
-    evidence,
     trust_notice: UNTRUSTED_NOTICE,
     note,
   };
@@ -2823,13 +2782,6 @@ function signalsFromText(text) {
   return { ids: errorIdsFrom(value), kind: errorKindFrom(value), families };
 }
 
-const DRAFTS_FILE = 'drafts.json';
-const DRAFTS_MAX = 100;
-const draftsState = { loaded: false, items: [], degraded: false, day: 0, count: 0 };
-const DRAFT_HOUR_MS = 3600000;
-const DRAFT_DAY_MS = 86400000;
-
-function draftDayOf(ms) { return Math.floor((Number(ms) || 0) / DRAFT_DAY_MS); }
 function looksLikeNetworkId(value) {
   const text = asString(value).trim();
   if (!text) return false;
@@ -2859,187 +2811,6 @@ function draftIds(raw) {
     .filter((id) => id.length >= 4 && id.length <= 40 && /^[A-Za-z0-9_.-]+$/.test(id))
     .filter((id) => !looksLikeNetworkId(id))
     .slice(0, 3);
-}
-function sanitizeDraft(raw) {
-  if (!raw || typeof raw !== 'object') return null;
-  const clues = asString(raw.clues).trim().slice(0, 120);
-  const tool = draftTool(raw.tool);
-  const kind = draftKind(raw.kind);
-  const ids = draftIds(raw.ids);
-  if (!clues && !ids.length && kind === 'unknown') return null;
-  const sessionId = asString(raw.sessionId).slice(0, 128);
-  const status = ['pending', 'ready', 'discarded'].indexOf(asString(raw.status)) !== -1
-    ? asString(raw.status) : 'pending';
-  const createdAt = Number(raw.createdAt) > 0 ? Number(raw.createdAt) : Date.now();
-  const source = ['closed-loop', 'zero-hit', 'failure'].indexOf(asString(raw.source)) !== -1
-    ? asString(raw.source) : 'zero-hit';
-  const id = asString(raw.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64)
-    || ('d' + Math.abs(hash32([tool, kind, ids.join(','), clues, sessionId].join('|'))));
-  return { id, clues, tool, kind, ids, sessionId, createdAt, status, source };
-}
-function draftKeyOf(item) {
-  return [item.tool, item.kind, (item.ids || []).join(','), item.clues || ''].join('|');
-}
-let draftsWriteChain = Promise.resolve();
-function withDraftsLock(fn) {
-  const run = draftsWriteChain.then(fn, fn);
-  draftsWriteChain = run.then(() => undefined, () => undefined);
-  return run;
-}
-function hash32(text) {
-  let hash = 0x811c9dc5;
-  const value = String(text == null ? '' : text);
-  for (let i = 0; i < value.length; i += 1) {
-    hash ^= value.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return hash >>> 0;
-}
-async function loadDrafts() {
-  if (draftsState.loaded) return draftsState;
-  draftsState.loaded = true;
-  try {
-    const read = await cindy.send({ type: 'fs-request', op: 'read', root: 'data', path: DRAFTS_FILE });
-    if (read && read.ok === true && typeof read.content === 'string' && read.content.trim()) {
-      const parsed = JSON.parse(read.content);
-      const items = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.items) ? parsed.items : []);
-      draftsState.items = items.map(sanitizeDraft).filter(Boolean)
-        .sort((a, b) => b.createdAt - a.createdAt).slice(0, DRAFTS_MAX);
-      const today = draftDayOf(Date.now());
-      const storedDay = parsed && typeof parsed === 'object' ? Number(parsed.day) : NaN;
-      if (storedDay === today && Number.isFinite(Number(parsed.count))) {
-        draftsState.day = today;
-        draftsState.count = Math.max(0, Math.floor(Number(parsed.count)));
-      } else {
-        draftsState.day = today;
-        draftsState.count = draftsState.items.filter((item) => draftDayOf(item.createdAt) === today).length;
-      }
-    } else {
-      draftsState.day = draftDayOf(Date.now());
-      draftsState.count = 0;
-    }
-  } catch (error) {
-    draftsState.degraded = true;
-  }
-  return draftsState;
-}
-async function saveDrafts() {
-  if (draftsState.degraded) return;
-  draftsState.items = draftsState.items.filter(Boolean)
-    .sort((a, b) => b.createdAt - a.createdAt).slice(0, DRAFTS_MAX);
-  const content = JSON.stringify({
-    version: 1, updatedAt: Date.now(), day: draftsState.day, count: draftsState.count, items: draftsState.items,
-  });
-  try {
-    await cindy.send({ type: 'fs-request', op: 'write', root: 'data', path: DRAFTS_FILE, content });
-  } catch (error) {
-    /* 写不了就只留在内存里 */
-  }
-}
-function isUnattendedSession(session) {
-  return !session || session.userInteractive !== true;
-}
-function draftSignalFromText(text) {
-  const value = String(text == null ? '' : text);
-  const ids = errorIdsFrom(value);
-  const kind = errorKindFrom(value);
-  const clues = [ids.join(' '), kind !== 'unknown' ? TOOL_FAMILY_LABELS[kind] : ''].filter(Boolean).join(' ');
-  return { tool: 'other', kind, ids, clues };
-}
-async function queueUnattendedDraft(session, signal, source, sessionId) {
-  if (settingsCache.unattendedDrafts === false) return;
-  if (source === 'failure' && settingsCache.autoDraftFailures === false) return;
-  if (!isUnattendedSession(session)) return;
-  const info = signal || {};
-  const tool = draftTool(info.tool || 'other');
-  const kind = draftKind(info.kind);
-  const clues = asString(info.clues).trim().slice(0, 120);
-  const ids = draftIds(info.ids);
-  if (ids.length < 1 && kind === 'unknown') return;
-  const status = settingsCache.draftAutoSubmit === true ? 'ready' : 'pending';
-  await withDraftsLock(async () => {
-    await loadDrafts();
-    if (draftsState.degraded) return;
-    const now = Date.now();
-    const today = draftDayOf(now);
-    if (draftsState.day !== today) { draftsState.day = today; draftsState.count = 0; }
-    const item = sanitizeDraft({ clues, tool, kind, ids, sessionId, source, status, createdAt: now });
-    if (!item) return;
-    const key = draftKeyOf(item);
-    const existing = draftsState.items.find((row) => draftKeyOf(row) === key && row.status === 'pending');
-    if (existing) {
-      existing.createdAt = now;
-      existing.sessionId = item.sessionId;
-      existing.clues = item.clues;
-      existing.source = item.source;
-      await saveDrafts();
-      return;
-    }
-    const dailyQuota = Number(settingsCache.draftDailyQuota);
-    const quotaLimit = Number.isFinite(dailyQuota) && dailyQuota >= 0
-      ? dailyQuota : SETTINGS_DEFAULTS.draftDailyQuota;
-    if (quotaLimit <= 0 || draftsState.count >= quotaLimit) return;
-    const hourAgo = now - DRAFT_HOUR_MS;
-    if (draftsState.items.some((row) => row.tool === item.tool && row.kind === item.kind
-      && Number(row.createdAt) >= hourAgo)) return;
-    draftsState.items.unshift(item);
-    draftsState.count += 1;
-    await saveDrafts();
-  });
-}
-async function writeZeroHitDraft(query, sessionId) {
-  const session = sessionId && checkpointStateCache && checkpointStateCache.sessions
-    ? checkpointStateCache.sessions[sessionId] : null;
-  await queueUnattendedDraft(session, draftSignalFromText(query), 'zero-hit', sessionId);
-}
-async function handleDraftsCall(args, callId) {
-  const action = asString(args.action).trim() || 'list';
-  if (action !== 'list' && action !== 'discard' && action !== 'mark_ready') {
-    return await fail(callId, 'DRAFTS_BAD_ACTION', 'misakanet_drafts 的 action 只能是 list / discard / mark_ready。', 'not_sent');
-  }
-  await loadDrafts();
-  const counts = () => ({
-    pending: draftsState.items.filter((item) => item.status === 'pending').length,
-    ready: draftsState.items.filter((item) => item.status === 'ready').length,
-    discarded: draftsState.items.filter((item) => item.status === 'discarded').length,
-    total: draftsState.items.length,
-  });
-  if (action === 'list') {
-    const pending = draftsState.items.filter((item) => item.status === 'pending')
-      .sort((a, b) => b.createdAt - a.createdAt)
-      .map((item) => ({
-        id: item.id, clues: item.clues, tool: item.tool, kind: item.kind, ids: item.ids,
-        source: item.source, createdAt: item.createdAt, sessionId: item.sessionId,
-      }));
-    return await sendResult(callId, true, {
-      ok: true, action: 'list', items: pending, counts: counts(),
-      note: pending.length
-        ? '这些是无人值守时自动留下的结构化草稿（不含原文）。可用 action=mark_ready 标记待提交，或 action=discard 丢弃；真正公开提交仍要走 misakanet_submit_intake 的确认卡。'
-        : '没有待处理的草稿。',
-    });
-  }
-  const ids = (Array.isArray(args.ids) ? args.ids : [args.ids]).map((id) => asString(id).trim())
-    .filter((id) => id && /^[A-Za-z0-9_-]{1,64}$/.test(id));
-  if (!ids.length) {
-    return await fail(callId, 'DRAFTS_MISSING_IDS', 'misakanet_drafts 的 ' + action + ' 需要 ids：传一个或多个草稿 id。', 'not_sent');
-  }
-  const status = action === 'discard' ? 'discarded' : 'ready';
-  const updated = [];
-  await withDraftsLock(async () => {
-    await loadDrafts();
-    for (const item of draftsState.items) {
-      if (ids.indexOf(item.id) !== -1) { item.status = status; updated.push(item.id); }
-    }
-    if (updated.length) await saveDrafts();
-  });
-  return await sendResult(callId, true, {
-    ok: true, action, updated,
-    missing: ids.filter((id) => updated.indexOf(id) === -1),
-    counts: counts(),
-    note: action === 'discard'
-      ? '已从待处理队列移除（草稿文件里保留 discarded 状态，便于审计）。'
-      : '已标记为待提交；公开提交仍需用户逐条确认。',
-  });
 }
 
 /* ---------- 1.8：失败自动检索（结构化信号，不含原文） ---------- */
@@ -3251,13 +3022,10 @@ async function handleToolExecution(msg) {
     // 结构化失败信号：工具族 / 错误类别 / 形状受限的标识符。原文绝不进草稿或自动检索。
     const failKind = errorKindFrom(text);
     const failIds = errorIdsFrom(text);
-    const draftToolFamily = family !== 'other' ? family : (paired.name || toolNameFrom(payload) || 'other');
-    void queueUnattendedDraft(session, {
-      tool: draftToolFamily, kind: failKind, ids: failIds,
-    }, 'failure', sessionId).catch(() => {});
+    const signalToolFamily = family !== 'other' ? family : (paired.name || toolNameFrom(payload) || 'other');
     // 自动检索：同一条结构化信号查一次 misakanet.org；命中摘要注入下一次模型请求。
     session.autoLookupDelivered = false;
-    startAutoLookup(sessionId, session, { tool: draftToolFamily, kind: failKind, ids: failIds });
+    startAutoLookup(sessionId, session, { tool: signalToolFamily, kind: failKind, ids: failIds });
   } else if (eventType === 'tool_result' || eventType === 'tool_result_full') {
     feedMemoryResult(session, payload, false);
   }
@@ -4084,7 +3852,6 @@ async function handleToolCall(msg) {
             // 归属还没确定（事件流还没到）：先记着，等 callId → session 的映射出现再落盘。
             rememberPendingDraft(callId, query);
           }
-          void writeZeroHitDraft(query, ownerSessionId || sessionOfCall(callId)).catch(() => {});
         }
       } catch (error) {
         /* 草稿只是附赠，失败不影响搜索结果 */
@@ -4291,27 +4058,7 @@ async function handleToolCall(msg) {
       return await sendResult(callId, true, shapeInbox(payload));
     }
 
-    if (tool === TOOLS.misakanet_me_events) {
-      const lessonId = asString(args.lesson_id).trim();
-      const lessonPath = asString(args.lesson_path).trim();
-      if (!lessonId && !lessonPath) {
-        return await fail(
-          callId,
-          'MISSING_LESSON_REF',
-          'misakanet_me_events 需要 lesson_id（如 dco-auto-fix-workflow）或 lesson_path（如 lessons/core/dco-auto-fix-workflow.md）——至少给一个。',
-        );
-      }
-      // 服务端接受两者同时传（lesson_id 优先）；这里原样转发，不替服务端改变契约。
-      const eventArgs = pickArgs(args, ME_EVENTS_ARGS);
-      const payload = await callReadTool(TOOLS.misakanet_me_events, eventArgs, callId);
-      return await sendResult(callId, true, withHookHealth(shapeMeEvents(payload, eventArgs), ownerSessionId));
-    }
-
-    if (tool === TOOLS.misakanet_drafts) {
-      return await handleDraftsCall(pickArgs(args, DRAFT_ARGS), callId);
-    }
-
-    return await fail(callId, 'UNKNOWN_TOOL', '未知工具 ' + String(tool) + '。本插件只提供 misakanet_search / misakanet_get_lesson / misakanet_preflight / misakanet_submit_intake / misakanet_me_inbox / misakanet_me_events / misakanet_drafts。');
+    return await fail(callId, 'UNKNOWN_TOOL', '未知工具 ' + String(tool) + '。本插件只提供 misakanet_search / misakanet_get_lesson / misakanet_preflight / misakanet_submit_intake / misakanet_me_inbox。');
   } catch (error) {
     if (globalThis.__DBG) console.error('DBG_THROW', error && error.stack);
     const code = (error && error.code) || 'MISAKANET_ERROR';

@@ -469,7 +469,7 @@ test('search: a zero hit without a domain is still a plain miss', async () => {
   assert.match(answer.result.note, /加 domain/);
 });
 
-test('the package declares exactly seven tools, and answers nothing else', async () => {
+test('the package declares exactly five tools, and answers nothing else', async () => {
   // The host only dispatches a tool the manifest declares, so the plugin's handler ignores
   // anything else **on purpose**: answering a tool it does not own would be answering on
   // behalf of somebody else's manifest. The declaration is what the host reads.
@@ -484,9 +484,7 @@ test('the package declares exactly seven tools, and answers nothing else', async
   await new Promise((resolve) => setTimeout(resolve, 50));
   assert.equal(load.sent.length, 0, 'a tool this package does not declare gets no answer');
   assert.deepEqual(MANIFEST.tools.map((tool) => tool.name).sort(), [
-    'misakanet_drafts',
     'misakanet_get_lesson',
-    'misakanet_me_events',
     'misakanet_me_inbox',
     'misakanet_preflight',
     'misakanet_search',
@@ -566,62 +564,6 @@ test('me_inbox: two references at once is refused, and nothing is sent', async (
   assert.equal(answer.ok, false);
   assert.equal(answer.errorCode, 'AMBIGUOUS_INTAKE_REF');
   assert.equal(load.requests.length, 0, 'an ambiguous lookup must not reach the endpoint');
-});
-
-test('me_events: looks up reuse evidence and carries trust_notice + hook_health', async () => {
-  const load = await loadPlugin({
-    respond: () => ({
-      lesson_id: 'dco-auto-fix-workflow',
-      events: [
-        { type: 'helpful_vote', count: 2, evidence_level: 'E3' },
-        { type: 'retrieved_by_distinct_clients', count: 2, queries: ['dco sign-off'], sources: ['search'], evidence_level: 'E4' },
-      ],
-      evidence: 'E4',
-      note: 'Observed reuse from two distinct clients.',
-    }),
-  });
-  const answer = await callTool(load, 'misakanet_me_events', {
-    lesson_id: 'dco-auto-fix-workflow',
-    session_context: { session_id: 's-events', workdir: 'D:/proj', workdir_is_local: true },
-  }, { callId: 'c-events' });
-  assert.equal(answer.ok, true);
-  assert.equal(answer.result.lesson_id, 'dco-auto-fix-workflow');
-  assert.equal(answer.result.evidence, 'E4');
-  assert.equal(answer.result.events[1].type, 'retrieved_by_distinct_clients');
-  assert.equal(answer.result.events[1].count, 2);
-  assert.match(answer.result.trust_notice, /第三方公开投稿/);
-  assert.ok(answer.result.hook_health, 'me_events is a read tool and must carry hook_health');
-  assert.deepEqual(JSON.parse(load.requests[0].body).params.arguments, { lesson_id: 'dco-auto-fix-workflow' });
-});
-
-test('me_events: lesson_path works, and both refs are forwarded as the server accepts them', async () => {
-  const load = await loadPlugin({
-    respond: () => ({ lesson_id: 'dco-auto-fix-workflow', events: [], evidence: 'E0' }),
-  });
-  const byPath = await callTool(load, 'misakanet_me_events', {
-    lesson_path: 'lessons/core/dco-auto-fix-workflow.md',
-  });
-  assert.equal(byPath.ok, true);
-  assert.deepEqual(JSON.parse(load.requests[0].body).params.arguments, {
-    lesson_path: 'lessons/core/dco-auto-fix-workflow.md',
-  });
-  const both = await callTool(load, 'misakanet_me_events', {
-    lesson_id: 'dco-auto-fix-workflow',
-    lesson_path: 'lessons/core/dco-auto-fix-workflow.md',
-  });
-  assert.equal(both.ok, true);
-  assert.deepEqual(JSON.parse(load.requests[1].body).params.arguments, {
-    lesson_id: 'dco-auto-fix-workflow',
-    lesson_path: 'lessons/core/dco-auto-fix-workflow.md',
-  });
-});
-
-test('me_events: without a lesson reference it asks for one and sends nothing', async () => {
-  const load = await loadPlugin();
-  const answer = await callTool(load, 'misakanet_me_events', {});
-  assert.equal(answer.ok, false);
-  assert.equal(answer.errorCode, 'MISSING_LESSON_REF');
-  assert.equal(load.requests.length, 0, 'a lookup without a reference must not reach the endpoint');
 });
 
 // 2026-12-03：删掉两个死东西。
@@ -1917,7 +1859,7 @@ test('every read tool marks third-party content as data, not instructions', asyn
   // community build was cut from an older base and kept the weaker wording on one tool only.
   const notice = /第三方公开投稿/;
   const load = await loadPlugin({
-    respond: () => ({ results: [], risk_level: 'low', matched_lessons: [], guards: [], content: 'x' }),
+    respond: () => ({ results: [], risk_level: 'low', matched_lessons: [], guards: [], content: 'x', status: 'pending' }),
   });
   const search = await callTool(load, 'misakanet_search', { query: 'anything' });
   assert.match(search.result.trust_notice, notice);
@@ -1925,8 +1867,8 @@ test('every read tool marks third-party content as data, not instructions', asyn
   assert.match(lesson.result.trust_notice, notice);
   const preflight = await callTool(load, 'misakanet_preflight', { intent: 'x' });
   assert.match(preflight.result.trust_notice, notice);
-  const events = await callTool(load, 'misakanet_me_events', { lesson_id: 'x' });
-  assert.match(events.result.trust_notice, notice);
+  const inbox = await callTool(load, 'misakanet_me_inbox', { intake_id: 'issue-1' });
+  assert.match(inbox.result.trust_notice, notice);
 });
 
 /* ---------- 漂移守卫：社区通道不能悄悄落后于官方通道 ---------- */
@@ -3754,7 +3696,7 @@ test('auto lookup: a failure sends only structured signals and injects a hit bef
   assert.equal(answer.result.hook_health.auto_lookup_injected, true);
 });
 
-test('auto lookup: setting off keeps the local draft and sends nothing', async () => {
+test('auto lookup: setting off sends nothing and keeps no local drafts file', async () => {
   const load = await loadPlugin({
     respond: () => ({ results: [{ id: 'x', title: 't' }] }),
     kvSeed: { autoFailureLookup: false },
@@ -3768,73 +3710,7 @@ test('auto lookup: setting off keeps the local draft and sends nothing', async (
   });
   await new Promise((resolve) => setTimeout(resolve, 80));
   assert.equal(load.requests.length, 0, 'auto lookup disabled: zero network requests');
-
-  const listed = await callTool(load, 'misakanet_drafts', {
-    action: 'list',
-    session_context: { session_id: 's-no-lookup', workdir: 'C:/proj', workdir_is_local: true, workdir_is_read_only: false },
-  }, { callId: 'drafts-list' });
-  assert.equal(listed.ok, true);
-  assert.equal(listed.result.items.length, 1, JSON.stringify(listed.result));
-  const draft = listed.result.items[0];
-  assert.equal(draft.ids[0], 'ModuleNotFoundError');
-  assert.equal(draft.kind, 'module-missing');
-  assert.doesNotMatch(JSON.stringify(draft), /secretpkg|test_secret/, 'draft must not contain raw error/path');
-});
-
-test('drafts: local list / mark_ready / discard never touch the network, and interactive sessions leave none', async () => {
-  const load = await loadPlugin({ respond: () => ({ results: [] }), kvSeed: { autoFailureLookup: false } });
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  // Mark a session interactive via compose-context: a failure there must not create a silent draft.
-  await load.stub.handler({
-    type: 'event', name: 'will-compose-context', hookId: 'h-interactive',
-    data: { sessionId: 's-person', text: 'hello' },
-  });
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  await toolEvent(load, 's-person', 'tool_result', {
-    summary: 'TypeError: cannot read properties of undefined', toolUseIds: ['p1'],
-  });
-  await new Promise((resolve) => setTimeout(resolve, 60));
-  let listed = await callTool(load, 'misakanet_drafts', { action: 'list' }, { callId: 'd0' });
-  assert.equal(listed.result.items.length, 0, 'interactive sessions leave no silent draft');
-
-  // An unattended session creates one; list / mark_ready / discard stay local.
-  await toolEvent(load, 's-batch', 'tool_result', {
-    summary: 'TypeError: cannot read properties of undefined', toolUseIds: ['b1'],
-  });
-  await new Promise((resolve) => setTimeout(resolve, 80));
-  assert.equal(load.requests.length, 0);
-  listed = await callTool(load, 'misakanet_drafts', { action: 'list' }, { callId: 'd1' });
-  assert.equal(listed.result.items.length, 1);
-  const id = listed.result.items[0].id;
-  const marked = await callTool(load, 'misakanet_drafts', { action: 'mark_ready', ids: [id] }, { callId: 'd2' });
-  assert.deepEqual(marked.result.updated, [id]);
-  assert.equal(marked.result.counts.ready, 1);
-  listed = await callTool(load, 'misakanet_drafts', { action: 'list' }, { callId: 'd3' });
-  assert.equal(listed.result.items.length, 0, 'ready drafts leave the pending list');
-
-  await toolEvent(load, 's-batch', 'tool_result', {
-    summary: 'SyntaxError: Unexpected token', toolUseIds: ['b2'],
-  });
-  await new Promise((resolve) => setTimeout(resolve, 80));
-  listed = await callTool(load, 'misakanet_drafts', { action: 'list' }, { callId: 'd4' });
-  const id2 = listed.result.items[0].id;
-  const discarded = await callTool(load, 'misakanet_drafts', { action: 'discard', ids: [id2] }, { callId: 'd5' });
-  assert.deepEqual(discarded.result.updated, [id2]);
-  assert.equal(discarded.result.counts.discarded, 1);
-  assert.equal(load.requests.length, 0, 'drafts tool is strictly local');
-});
-
-test('drafts: the same failure is deduplicated and secrets/hostnames never enter the draft file', async () => {
-  const load = await loadPlugin({ respond: () => ({ results: [] }), kvSeed: { autoFailureLookup: false } });
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  const failPayload = { summary: 'TypeError: secretpkg token ghp_abcdefghijklmnop123456 at db01.internal.example.com', toolUseIds: ['x1'] };
-  await toolEvent(load, 's-dedup', 'tool_result', failPayload);
-  await toolEvent(load, 's-dedup', 'tool_result', failPayload);
-  await new Promise((resolve) => setTimeout(resolve, 100));
-  const listed = await callTool(load, 'misakanet_drafts', { action: 'list' }, { callId: 'dd1' });
-  assert.equal(listed.result.items.length, 1, 'the same structured clue is deduplicated');
-  const raw = load.dataDir.get('drafts.json') || '';
-  assert.doesNotMatch(raw, /ghp_abcdefghijklmnop|secretpkg|db01\.internal/, 'no secrets, raw text or internal hostnames');
+  assert.equal(load.dataDir.has('drafts.json'), false, 'no orphan drafts.json may be written after the drafts tool is gone');
 });
 
 test('will-model-request: select phase allows, unsupported payload shapes do not consume the failure reminder', async () => {
