@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.68.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.68.0...v3.68.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **container:** drop deleted lessons/ from Dockerfile COPY ([#7533](https://github.com/Ikalus1988/MisakaNet/issues/7533)) ([4c9b4b5](https://github.com/Ikalus1988/MisakaNet/commit/4c9b4b576831cedf2ea2c333a3515aeb61979b4c))
+
 ## [3.68.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.67.0...v3.68.0) (2026-12-31)
 
 
