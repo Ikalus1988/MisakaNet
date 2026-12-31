@@ -1,6 +1,21 @@
 # 决策：D1 成为课程唯一源，仓库停止分发；仅保留 Streamable HTTP MCP（2026-12-27）
 
-状态：**已由 owner 拍板**（2026-12-27）。本记录是后续阶段拆分的依据。
+状态：**已由 owner 拍板**（2026-12-29 前）；**2026-12-31 Stage 4 文档口径已同步**。本记录是后续阶段拆分的依据。
+
+## 当前文档口径与迁移入口（2026-12-31 Stage 4）
+
+- **仓库不再分发课程**：D1 是唯一可编辑的权威课程源；`lessons/` 只是只读归档，Stage 5 才删除，
+  不要把它当贡献入口或新增/修改它。Git `lessons/` PR 入口已关闭（`lesson-gate.yml` 的入口守卫
+  会拒绝并提示改用 MCP）。
+- **贡献路径**：`misakanet_write_lesson` 或 `misakanet_submit_intake` → GitHub issue 人审
+  （维护者评论 `/lesson-review evaluate|approve|reject`，`lesson-review.yml` 走 `release` 环境审批与
+  `author_association` 校验）→ D1 发布。没有 Git 课程 PR，也没有“合并进 `lessons/`”这一步。
+- **写入冻结**：当前保持 `CORPUS_FREEZE=1`；7 个旧 Git→D1/发布 workflow 被跳过，intake 收件、
+  `lesson-review.yml` 直接写 D1 审核表和备份/演练不受影响。开关、解冻与回滚命令见
+  `docs/agents/repo-operations.md` §「语料写入冻结开关（`vars.CORPUS_FREEZE`）」；执行切片与 Stage 5
+  出口判据见 `docs/maintainer/plan-2026-12-31-stage4-stage5.md`。
+- **面向贡献者的 runbook**：`CONTRIBUTING.md` 的 *Submitting Lessons* 与
+  `docs/agents/retrieval-and-contribution.md`。
 
 ## 背景
 
