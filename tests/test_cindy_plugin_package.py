@@ -41,6 +41,7 @@ EXPECTED_TOOLS = {
     # The MANUAL and the integration page both promise this one; it was missing from the subset
     # check, so a manifest that dropped it would have passed.
     "misakanet_me_inbox",
+    "misakanet_me_events",
 }
 
 
@@ -96,6 +97,18 @@ def test_the_manifest_is_a_package_this_repository_ships():
     for tool in entry["tools"]:
         assert tool.get("description"), f"{tool['name']} has no description"
         assert tool.get("parameters", {}).get("type") == "object", tool["name"]
+
+
+def test_bundled_pi_disclosure_states_actual_local_data_and_no_turn_counter():
+    entry = manifest()["bundledPiPackages"][0]
+    disclosure = entry["disclosure"]
+    assert disclosure.startswith("支持随包 Pi 扩展")
+    assert "没有轮次计数" in disclosure
+    assert "只保留缓存与轮次计数" not in disclosure
+    assert "随机客户端标识" in disclosure
+    assert "查询缓存" in disclosure
+    assert "2 个只读工具" in disclosure
+    assert "npm:misakanet" in disclosure
 
 
 def test_every_file_the_manifest_names_exists():

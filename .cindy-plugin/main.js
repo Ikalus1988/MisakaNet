@@ -158,6 +158,7 @@ const INTAKE_ARGS = [
 ];
 
 const INBOX_ARGS = ['intake_id', 'dedup_key'];
+const ME_EVENTS_ARGS = ['lesson_id', 'lesson_path'];
 
 const TOOLS = {
   misakanet_search: 'misakanet_search',
@@ -165,6 +166,7 @@ const TOOLS = {
   misakanet_preflight: 'misakanet_preflight',
   misakanet_submit_intake: 'misakanet_submit_intake',
   misakanet_me_inbox: 'misakanet_me_inbox',
+  misakanet_me_events: 'misakanet_me_events',
 };
 
 /* ---------- 失败观察：脱敏规则（与仓库钩子同源）---------- */
@@ -1606,6 +1608,33 @@ function shapeIntake(payload) {
     converted: converted ? true : undefined,
     receipt: asString(payload.receipt) ? clip(asString(payload.receipt), 1200) : undefined,
     events: payload.events === undefined ? undefined : payload.events,
+    trust_notice: UNTRUSTED_NOTICE,
+    note,
+  };
+}
+
+function shapeMeEvents(payload, requested) {
+  const events = asArray(payload.events).map((item) => {
+    const row = item && typeof item === 'object' ? item : {};
+    return {
+      type: asString(row.type) || undefined,
+      count: typeof row.count === 'number' && Number.isFinite(row.count) ? row.count : undefined,
+      queries: asArray(row.queries).map((query) => asString(query)).filter(Boolean),
+      sources: asArray(row.sources).map((source) => asString(source)).filter(Boolean),
+      evidence_level: asString(row.evidence_level) || undefined,
+    };
+  });
+  const requestedId = asString(requested && requested.lesson_id).trim();
+  const requestedPath = asString(requested && requested.lesson_path).trim();
+  const fallbackId = requestedId || requestedPath.split('/').pop().replace(/\.md$/, '');
+  const evidence = asString(payload.evidence) || 'E0';
+  const note = asString(payload.note) ||
+    ('这条教训当前的复用证据等级是 ' + evidence + '。E4 只来自 search_signals 中至少 2 个不同客户端真实检索过；' +
+      '投票、基准引用与课程自己的 verified by 只是 E3 提示，不能替代观测到的复用。');
+  return {
+    lesson_id: asString(payload.lesson_id) || fallbackId || undefined,
+    events,
+    evidence,
     trust_notice: UNTRUSTED_NOTICE,
     note,
   };
@@ -3444,7 +3473,23 @@ async function handleToolCall(msg) {
       return await sendResult(callId, true, shapeInbox(payload));
     }
 
-    return await fail(callId, 'UNKNOWN_TOOL', '未知工具 ' + String(tool) + '。本插件只提供 misakanet_search / misakanet_get_lesson / misakanet_preflight / misakanet_submit_intake / misakanet_me_inbox。');
+    if (tool === TOOLS.misakanet_me_events) {
+      const lessonId = asString(args.lesson_id).trim();
+      const lessonPath = asString(args.lesson_path).trim();
+      if (!lessonId && !lessonPath) {
+        return await fail(
+          callId,
+          'MISSING_LESSON_REF',
+          'misakanet_me_events 需要 lesson_id（如 dco-auto-fix-workflow）或 lesson_path（如 lessons/core/dco-auto-fix-workflow.md）——至少给一个。',
+        );
+      }
+      // 服务端接受两者同时传（lesson_id 优先）；这里原样转发，不替服务端改变契约。
+      const eventArgs = pickArgs(args, ME_EVENTS_ARGS);
+      const payload = await callReadTool(TOOLS.misakanet_me_events, eventArgs, callId);
+      return await sendResult(callId, true, withHookHealth(shapeMeEvents(payload, eventArgs), ownerSessionId));
+    }
+
+    return await fail(callId, 'UNKNOWN_TOOL', '未知工具 ' + String(tool) + '。本插件只提供 misakanet_search / misakanet_get_lesson / misakanet_preflight / misakanet_submit_intake / misakanet_me_inbox / misakanet_me_events。');
   } catch (error) {
     if (globalThis.__DBG) console.error('DBG_THROW', error && error.stack);
     const code = (error && error.code) || 'MISAKANET_ERROR';

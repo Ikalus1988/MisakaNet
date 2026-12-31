@@ -87,6 +87,17 @@
           "description": "The 8-character dedup_key returned by the submission. One of intake_id or dedup_key."
         }
       }
+    },
+    "misakanet_me_events": {
+      "description": "Check the reuse evidence (E4) for one lesson: helpful votes, retrieval sources and distinct-client reuse counts, plus the current evidence level (E0/E3/E4). E4 comes only from at least two distinct clients actually retrieving the lesson in search_signals; votes, benchmark citations and the lesson's own verified-by line are only E3 hints and cannot replace observed reuse. Pass lesson_id (filename without .md) or lesson_path (repository-relative path); at least one is required, and lesson_id wins when both are given. The only network target is misakanet.org; read-only, no credential, nothing written to external systems.",
+      "parameters": {
+        "/properties/lesson_id": {
+          "description": "Lesson id (filename stem without .md), e.g. dco-auto-fix-workflow. At least one of lesson_id or lesson_path."
+        },
+        "/properties/lesson_path": {
+          "description": "Repository-relative path, e.g. lessons/core/dco-auto-fix-workflow.md. At least one of lesson_id or lesson_path; lesson_id wins when both are given."
+        }
+      }
     }
   }
 }

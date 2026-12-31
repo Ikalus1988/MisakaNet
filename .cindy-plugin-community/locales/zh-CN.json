@@ -87,6 +87,17 @@
           "description": "上报时返回的 8 位 dedup_key。与 intake_id 二选一。"
         }
       }
+    },
+    "misakanet_me_events": {
+      "description": "查一条教训被真实复用的证据（E4）：返回 helpful 票、检索来源、复用计数等事件与当前证据等级（E0/E3/E4）。E4 只看 search_signals 里至少 2 个不同客户端真实检索过；投票、基准引用与课程自己的 verified by 只是 E3 提示，不能替代观测到的复用。传 lesson_id（文件名去掉 .md）或 lesson_path（仓库相对路径）至少一个；两者都给时端点以 lesson_id 为准。联网目标只有 misakanet.org；只读、无凭证、不写任何外部系统、不读写用户的本地文件。",
+      "parameters": {
+        "/properties/lesson_id": {
+          "description": "教训 id（文件名去掉 .md），如 dco-auto-fix-workflow。与 lesson_path 至少给一个。"
+        },
+        "/properties/lesson_path": {
+          "description": "仓库相对路径，如 lessons/core/dco-auto-fix-workflow.md。与 lesson_id 至少给一个；两者都给时以 lesson_id 为准。"
+        }
+      }
     }
   }
 }

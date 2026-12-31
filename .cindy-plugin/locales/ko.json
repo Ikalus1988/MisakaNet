@@ -17,6 +17,9 @@
     },
     "misakanet_me_inbox": {
       "description": "보낸 보고 한 건의 상태를 확인합니다. 유지자가 답변했는지, 교훈이 되었는지 봅니다. intake_id(예 issue-4238 또는 4238)나 dedup_key(8자) 중 하나만 넘기세요. 확인을 위해 원래 problem을 다시 보내지 마세요(그건 submit_intake의 재확인 경로입니다). 연결 대상은 misakanet.org 하나뿐이며 읽기 전용, 자격 증명 없음, 외부 시스템에 쓰지 않습니다. 엔드포인트가 상세를 찾는 범위는 질문, 교훈, 중복 제거 저장소뿐입니다. proposal은 status=unknown(확인 불가 ≠ 발생하지 않음)으로 돌아오므로 GitHub에서 해당 이슈를 확인하세요."
+    },
+    "misakanet_me_events": {
+      "description": "lesson 하나의 재사용 증거(E4)를 확인합니다. helpful 투표, 검색 출처, 서로 다른 클라이언트의 재사용 횟수와 현재 증거 등급(E0/E3/E4)을 돌려줍니다. E4는 search_signals에서 서로 다른 클라이언트가 최소 2개 이상 실제로 그 lesson을 검색한 경우에만 성립합니다. 투표, 벤치마크 인용, lesson 자체의 verified by 줄은 E3 힌트일 뿐 관측된 재사용을 대신할 수 없습니다. lesson_id(.md를 뺀 파일명) 또는 lesson_path(저장소 상대 경로)를 최소 하나 넘기세요. 둘 다 있으면 lesson_id가 우선합니다. 연결 대상은 misakanet.org 하나뿐이며 읽기 전용, 자격 증명 없음, 외부 시스템에 쓰지 않습니다."
     }
   }
 }

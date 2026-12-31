@@ -17,6 +17,9 @@
     },
     "misakanet_me_inbox": {
       "description": "送信した 1 件の現状を確認します。保守者が回答したか、lesson になったかを調べます。intake_id（例 issue-4238 や 4238）か dedup_key（8 文字）のどちらか一方を渡してください。確認のために元の problem を再送しないでください（それは submit_intake の再確認経路です）。接続先は misakanet.org のみ、読み取り専用、認証情報なし、外部システムへの書き込みなし。端点が詳細を見つけられるのは質問・教訓・重複排除ストアの範囲だけです。proposal は status=unknown（判別できない ≠ 起きなかった）として返るため、GitHub で issue を確認してください。"
+    },
+    "misakanet_me_events": {
+      "description": "1 件の lesson の再利用証拠（E4）を確認します。helpful 票、検索ソース、異なるクライアントによる再利用件数、現在の証拠レベル（E0/E3/E4）を返します。E4 は search_signals で少なくとも 2 つの異なるクライアントが実際にその lesson を検索した場合にだけ成立します。票・ベンチマーク引用・lesson 自身の verified by は E3 のヒントにすぎず、観測された再利用の代わりにはなりません。lesson_id（.md を除いたファイル名）か lesson_path（リポジトリ相対パス）を少なくとも 1 つ渡してください。両方ある場合は lesson_id を優先します。接続先は misakanet.org のみ、読み取り専用、認証情報なし、外部システムへの書き込みなし。"
     }
   }
 }
