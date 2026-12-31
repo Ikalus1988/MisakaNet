@@ -181,6 +181,27 @@ def test_a_sibling_directory_sharing_a_prefix_is_not_swept_in():
     assert _should_include(["docs/maintainer-notes/notes.md"], configured_exclude_paths(), ".")
 
 
+def test_plugin_only_commit_is_excluded_from_the_root_release():
+    paths = configured_exclude_paths()
+    plugin_only = [
+        ".cindy-plugin/ghost.json",
+        ".cindy-plugin/main.js",
+        ".cindy-plugin-community/ghost.json",
+        ".cindy-plugin-community/main.js",
+    ]
+    assert not _should_include(plugin_only, paths, "."), (
+        f"plugin-only changes still bump the root release/CHANGELOG: exclude-paths={paths}"
+    )
+
+
+def test_plugin_commit_that_also_changes_root_code_still_releases():
+    paths = configured_exclude_paths()
+    mixed = [".cindy-plugin/main.js", "misakanet/cli/search.py"]
+    assert _should_include(mixed, paths, "."), (
+        "a plugin commit that also changes the root package payload was excluded"
+    )
+
+
 def test_other_docs_still_count_toward_the_changelog():
     paths = configured_exclude_paths()
     for files in (["docs/lessons/a.md"], ["docs/data/feed.json"], ["docs/benchmarks/latest.json"]):

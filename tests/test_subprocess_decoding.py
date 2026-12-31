@@ -38,8 +38,8 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 
 #: The trees the gate covers. Adding a tree means sweeping it first.
-#: Every maintained tree that spawns a child. `archive/` is excluded — it is the dead-code
-#: graveyard (`pyproject.toml` excludes it from ruff for the same reason). `bench/` and
+#: Every maintained tree that spawns a child. `archive/` is excluded — it is retired material kept
+#: only for live citations (`pyproject.toml` excludes it from ruff for the same reason). `bench/` and
 #: `integrations/` joined on 2026-11-30, when the same four sites were found there.
 SCOPED = ("scripts", "misakanet", "tests", "bench", "integrations")
 

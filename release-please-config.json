@@ -101,7 +101,9 @@
         }
       ],
       "exclude-paths": [
-        "docs/maintainer"
+        "docs/maintainer",
+        ".cindy-plugin",
+        ".cindy-plugin-community"
       ]
     },
     "packages/misakanet-setup": {

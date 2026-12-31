@@ -2,7 +2,9 @@
 """Every generated file must name a generator that exists, and a consumer someone can point at.
 
 `data/README.md` described five files out of 26, and one of the five named a generator that is **not
-in this repository**: `batch_lesson_upgrade.py`. The real generator of `data/lessons.json` is
+in this repository at that path**: `scripts/batch_lesson_upgrade.py` (only the archived copy
+survives as `archive/dead/scripts/batch_lesson_upgrade.py`). The real generator of
+`data/lessons.json` is
 `scripts/update_lessons_json.py`, and getting that wrong is the whole subject of #1374 ("用
 `misakanet-index.py` 会静默回滚线上统计") — a reader who believed the table would have gone looking
 for a script that does not exist.
@@ -148,7 +150,7 @@ def test_a_ghost_row_is_caught():
 
 
 def test_a_generator_that_is_not_in_the_tree_is_caught(tmp_path):
-    """The defect that was really there: `batch_lesson_upgrade.py` is not in this repository."""
+    """The defect that was really there: `scripts/batch_lesson_upgrade.py` is not in this tree."""
     (tmp_path / "scripts").mkdir()
     (tmp_path / "scripts" / "update_lessons_json.py").write_text("", encoding="utf-8")
     head = "| 文件 | 生成者 | 消费者 | 频率 |\n|---|---|---|---|\n"
