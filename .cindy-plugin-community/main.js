@@ -29,7 +29,7 @@ const AUTO_LOOKUP_QUERY_MAX = 200;
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.9.0';
+const PLUGIN_VERSION = '1.9.1';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -875,8 +875,6 @@ async function loadSettings() {
   } catch (error) {
     /* 读不到就用默认值 */
   }
-  // 设置页可能在上次运行期间点了「清空本地经验」。
-  void clearMemoryIfRequested().catch(() => {});
   return settingsCache;
 }
 
@@ -2381,6 +2379,9 @@ async function saveMemoryState() {
       content: JSON.stringify({
         version: 1,
         updatedAt: Date.now(),
+        // 已执行过的「清空本地经验」请求时间戳。不一起存的话，重启看到 kv 里仍是旧
+        // clearLocalMemoryAt，就会把清空后新积累的经验再删一遍。
+        clearedAt: Number(memoryState.clearedAt) || 0,
         scopes: memoryState.scopes,
         // 因为「看起来像凭据」而被丢掉的条数：这一类丢失是静默的，得有个数能看见。
         dropped: Number(memoryState.dropped) || 0,
@@ -2416,15 +2417,27 @@ async function loadMemoryState() {
         memoryDegraded = true;
         return memoryState;
       }
-      if (clearAt && clearAt > (Number(parsed.updatedAt) || 0)) {
-        // 这份已经被要求清空了：不读回来。
+      const persistedClearedAt = parsed && typeof parsed === 'object'
+        ? Number(parsed.clearedAt) || 0 : 0;
+      const fileUpdatedAt = parsed && typeof parsed === 'object'
+        ? Number(parsed.updatedAt) || 0 : 0;
+      memoryState.clearedAt = persistedClearedAt;
+      let persistClearedAt = false;
+      // 1.9.0 及更早的旧文件没有 clearedAt：只要文件是在清空请求之后写下的，
+      // 它就已经是清空后的新经验，认作清空已处理，避免迁移时被再删一次。
+      if (clearAt && clearAt > persistedClearedAt && fileUpdatedAt > clearAt) {
         memoryState.clearedAt = clearAt;
+        persistClearedAt = true;
+      }
+      if (clearAt && clearAt > persistedClearedAt && fileUpdatedAt <= clearAt) {
+        // 这份旧数据早于清空请求：不读回来，留给 clearMemoryIfRequested 删除并落新状态。
         return memoryState;
       }
       if (parsed && typeof parsed === 'object' && parsed.scopes && typeof parsed.scopes === 'object') {
         memoryState.scopes = parsed.scopes;
         memoryState.dropped = Number(parsed.dropped) || 0;
       }
+      if (persistClearedAt) await saveMemoryState();
     }
   } catch (error) {
     /* 没有就从空开始 */
@@ -2444,6 +2457,8 @@ async function clearMemoryIfRequested() {
   } catch (error) {
     /* 删不掉就靠下一次写覆盖 */
   }
+  // 用户主动清空时，即便之前读到过半写文件，也应以这次新写的空状态为准。
+  memoryDegraded = false;
   await saveMemoryState();
 }
 
@@ -4318,9 +4333,12 @@ async function handleToolCall(msg) {
 
 // 启动即预热状态与设置（钩子要零 await 地读它们）。
 void warmCheckpointState();
-void loadSettings();
-// A 层（本地私有经验）：启动就把本机那份读进内存，钩子里零 await 地用。
-void loadMemoryState().then(() => clearMemoryIfRequested()).catch(() => {});
+// 先读设置，再读经验并处理清空请求：loadMemoryState 需要 settingsCache 里的清空时间戳，
+// 顺序反了会在设置到达前把旧经验当成正常数据读回来。
+void loadSettings()
+  .then(() => loadMemoryState())
+  .then(() => clearMemoryIfRequested())
+  .catch(() => {});
 // 设置页保存后热生效（设置页与电子脑同源，共用一个频道名）。
 try {
   const channel = new BroadcastChannel('misakanet');

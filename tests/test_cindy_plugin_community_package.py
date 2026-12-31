@@ -34,7 +34,7 @@ def test_the_community_package_is_a_package_this_repository_ships():
     assert entry["schemaVersion"] == 3
     assert entry["id"] == "misakanet"
     assert re.fullmatch(r"\d+\.\d+\.\d+", entry["version"]), entry["version"]
-    # 1.6.35 / 1.5.45 uses an autonomous-network grant for failure auto-lookup (structured
+    # 1.6.36 / 1.9.1 uses an autonomous-network grant for failure auto-lookup (structured
     # signals only); both channels must declare the same single host and no wider access.
     assert entry.get("network") == {"hosts": ["misakanet.org"]}, entry.get("network")
     names = [tool["name"] for tool in entry["tools"]]
@@ -95,6 +95,15 @@ def test_both_channels_bundle_the_same_agent_skill():
     community = manifest(COMMUNITY).get("skill", {})
     assert official.get("items"), "official package lost its bundled Agent Skill"
     assert official == community, "the community package must carry the same bundled skills"
+
+
+def test_the_community_release_notes_carry_the_rejection_fixes():
+    notes = manifest(COMMUNITY)["releaseNotes"]
+    for needle in (
+        "清空本地经验", "clearedAt", "updatedAt", "Pi 扩展", "脱敏报错或命令片段",
+        "不受 Cindy 设置开关控制", "本地经验", "所选模型上下文",
+    ):
+        assert needle in notes, f"community releaseNotes must mention {needle!r}"
 
 
 def test_the_two_channels_keep_separate_version_slots():
