@@ -209,6 +209,7 @@ def test_get_lesson_empty_input_reports_required():
         assert resp.get("error") == "path or id is required", resp
 
 
+@pytest.mark.live_corpus
 def test_get_lesson_still_reads_valid_lesson():
     lesson = REPO_ROOT / "lessons" / "core" / "a-security-fix-that-turns-tests-red-is-the-fix-working.md"
     assert lesson.exists(), f"fixture lesson missing: {lesson}"

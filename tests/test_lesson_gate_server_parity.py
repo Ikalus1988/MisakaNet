@@ -562,3 +562,61 @@ def test_advisory_gates_and_unported_ci_rule_are_explicit(fixture_repo):
     assert result["gates"]["redaction"]["category"] == "non_blocking"
     assert result["gate_categories"]["provenance_network"] == "requires_review_job"
     assert set(result["gates"]) == set(lesson_gate_server.GATE_NAMES)
+
+# ── Stage 4 / S4-3: empty results are never green ───────────────────────────────
+
+def test_empty_candidate_text_fails_closed_non_overridable(fixture_repo):
+    """An empty candidate/empty parse result must fail the hard gate, never pass or warn."""
+    result = server_verdict(fixture_repo, candidate_path(fixture_repo), "")
+    assert result["verdict"] == "fail" and result["blocking"] is True
+    assert result["non_overridable"] is True
+    gate = result["gates"]["structure"]
+    assert gate["category"] == "non_overridable"
+    assert gate["non_overridable"]
+
+
+def test_empty_corpus_tree_fails_closed(tmp_path):
+    """A context.corpus_root that exists but has no lessons/ tree is missing config, not a pass."""
+    root = make_fixture(tmp_path / "fixture")
+    empty = tmp_path / "empty-corpus"
+    empty.mkdir()
+    path = candidate_path(root)
+    result = lesson_gate_server.evaluate_candidate(
+        str(path), valid_text(),
+        context={"repo": root, "existing": False, "corpus_root": empty, "offline": True},
+    )
+    assert result["verdict"] == "fail"
+    assert result["non_overridable"] is True
+    gate = result["gates"]["structure"]
+    assert gate["category"] == "non_overridable"
+    assert any("fail-closed" in reason and "corpus_root" in reason
+               for reason in gate["non_overridable"])
+
+
+def test_empty_explicit_vocabulary_fails_closed(tmp_path):
+    root = make_fixture(tmp_path / "fixture")
+    path = candidate_path(root)
+    result = lesson_gate_server.evaluate_candidate(
+        str(path), valid_text(),
+        context={"repo": root, "existing": False, "corpus_root": root, "offline": True,
+                 "vocabulary": {"corpus": [], "allowlist": []}},
+    )
+    assert result["verdict"] == "fail"
+    assert result["non_overridable"] is True
+    gate = result["gates"]["structure"]
+    assert gate["category"] == "non_overridable"
+    assert any("fail-closed" in reason for reason in gate["non_overridable"])
+
+
+def test_empty_domain_vocabulary_file_fails_closed(tmp_path):
+    root = make_fixture(tmp_path / "fixture")
+    (root / "data" / "domains.json").write_text(
+        json.dumps({"version": 1, "canonical": []}, indent=2), encoding="utf-8")
+    path = candidate_path(root)
+    result = server_verdict(root, path, valid_text())
+    assert result["verdict"] == "fail"
+    assert result["non_overridable"] is True
+    gate = result["gates"]["structure"]
+    assert gate["category"] == "non_overridable"
+    assert any("fail-closed" in reason and "domains.json" in reason
+               for reason in gate["non_overridable"])

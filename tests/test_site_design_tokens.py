@@ -23,6 +23,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
@@ -102,6 +104,7 @@ def test_write_brings_the_page_back_to_the_source(tmp_path):
     assert sdt.check(root) == [], "write did not reconcile the copy"
 
 
+@pytest.mark.live_corpus
 def test_the_generated_pages_carry_the_block_too():
     """The generated pages are part of the site's design system (2026-10-21).
 

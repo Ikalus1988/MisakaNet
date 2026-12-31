@@ -190,6 +190,7 @@ Something.
     assert fm["tags"] == ["catia"]
 
 
+@pytest.mark.live_corpus
 def test_no_yaml_lesson_is_indexed_with_slug_or_dir_metadata(parse_frontmatter):
     """Every YAML-frontmatter lesson in the corpus, not just one sampled file.
 

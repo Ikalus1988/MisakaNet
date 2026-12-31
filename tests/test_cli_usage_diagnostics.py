@@ -32,6 +32,8 @@ import re
 import subprocess
 import sys
 
+import pytest
+
 REPO = pathlib.Path(__file__).resolve().parents[1]
 CLI = REPO / "scripts" / "misakanet_cli.py"
 
@@ -47,6 +49,7 @@ def run(*args: str) -> tuple:
     return done.returncode, json.loads(done.stdout) if done.stdout.strip() else {}
 
 
+@pytest.mark.live_corpus
 def test_smoke_needs_no_arguments():
     """The question #2858 actually asked."""
     code, body = run("smoke")

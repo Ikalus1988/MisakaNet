@@ -34,6 +34,8 @@ sys.path.insert(0, str(REPO / "scripts"))
 import lesson_markdown  # noqa: E402
 from build_lesson_pages import build_lesson_page  # noqa: E402
 
+pytestmark = pytest.mark.live_corpus
+
 CORPUS = REPO / "data" / "lessons.json"
 BODY_OPEN = '<div class="lesson-body">'
 BODY_RE = re.compile(r'<div class="lesson-body">(?P<body>[\s\S]*?)</div>')

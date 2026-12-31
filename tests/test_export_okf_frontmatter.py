@@ -137,6 +137,7 @@ def test_the_guard_sees_an_issue_spelling_the_regex_never_learned(tmp_path):
     assert _declaring_issue_paths([md]) == {md}
 
 
+@pytest.mark.live_corpus
 def test_every_lesson_that_declares_an_issue_exports_it(exported):
     """The defect as a corpus invariant — this is the test that would have caught #3004."""
     by_path = {r["path"]: r for r in exported}
@@ -149,6 +150,7 @@ def test_every_lesson_that_declares_an_issue_exports_it(exported):
     )
 
 
+@pytest.mark.live_corpus
 def test_the_export_is_reproducible_from_the_tracked_sources(exported):
     """A one-line parser change that alters the corpus must be visible as a diff, not a surprise."""
     r = subprocess.run([sys.executable, str(REPO / "scripts" / "export_okf.py"), "--check"],

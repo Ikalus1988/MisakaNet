@@ -47,6 +47,8 @@ import pytest  # noqa: E402
 from misakanet.server.handlers.get_lesson import handle_get_lesson  # noqa: E402
 from misakanet.server.handlers.search import handle_search  # noqa: E402
 
+pytestmark = pytest.mark.live_corpus
+
 # Real error strings, not synthetic ones: these are the shapes an agent actually
 # pastes into a search box, and the ones that used to crash the server.
 REAL_ERROR_STRINGS = [

@@ -24,6 +24,7 @@ def _maps():
     return manifest, historical
 
 
+@pytest.mark.live_corpus
 def test_persisted_historical_map_is_valid_and_complete_for_current_lessons():
     manifest, payload = _maps()
     assert payload["schema"] == 1 and isinstance(payload["aliases"], dict)

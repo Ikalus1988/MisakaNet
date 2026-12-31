@@ -39,6 +39,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
@@ -83,6 +85,7 @@ def _cold_cache_env(cache_dir: Path) -> dict[str, str]:
     return {**os.environ, "MISAKANET_CACHE_DIR": str(cache_dir)}
 
 
+@pytest.mark.live_corpus
 def test_the_mcp_stdio_stream_stays_pure_json_on_a_cold_cache(tmp_path):
     """The one that corrupts a protocol, not just a payload: JSON-RPC, one line per message."""
     env = _cold_cache_env(tmp_path / "l2")
@@ -173,6 +176,15 @@ def test_the_l2_loader_itself_writes_nothing_to_stdout(tmp_path, monkeypatch):
     monkeypatch.setattr(engine, "_CACHE_DIR", cache_dir)
     monkeypatch.setattr(engine, "_CACHE_DB", cache_dir / "search_cache.db")
     monkeypatch.setattr(engine, "_L2_CONN", None)
+    lessons = tmp_path / "lessons" / "core"
+    lessons.mkdir(parents=True)
+    for i in range(3):
+        (lessons / f"doc{i}.md").write_text(
+            "---\n" + '{"title": "Doc ' + str(i) + '", "domain": "devops"}' + "\n---\n\nBody\n",
+            encoding="utf-8",
+        )
+    monkeypatch.setattr(engine, "LESSONS", tmp_path / "lessons")
+    monkeypatch.setattr(engine, "REPO", tmp_path)
 
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -195,6 +207,7 @@ def test_the_l2_loader_itself_writes_nothing_to_stdout(tmp_path, monkeypatch):
     )
 
 
+@pytest.mark.live_corpus
 def test_the_documented_json_command_stays_parseable_when_the_profile_upgrades():
     """The profile notice is one-shot, so this sets the counter one below the threshold itself.
 

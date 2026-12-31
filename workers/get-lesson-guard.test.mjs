@@ -180,7 +180,10 @@ function lessonFiles() {
   return out;
 }
 
-test('every lesson file in this checkout passes the path guard', async () => {
+const LIVE_CORPUS = process.env.MISAKANET_LIVE_CORPUS === '1';
+const LIVE_CORPUS_SKIP = LIVE_CORPUS ? false : 'set MISAKANET_LIVE_CORPUS=1 to probe the real Git corpus';
+
+test('every lesson file in this checkout passes the path guard', { skip: LIVE_CORPUS_SKIP }, async () => {
   const files = lessonFiles();
   assert.ok(files.length > 400, `the corpus probe found ${files.length} lessons — it is broken, not the guard`);
   const refused = [];
@@ -191,7 +194,7 @@ test('every lesson file in this checkout passes the path guard', async () => {
   assert.deepEqual(refused, [], `the guard refuses lessons that exist: ${refused.slice(0, 5).join(', ')}`);
 });
 
-test('every id in the public index passes the id guard', async () => {
+test('every id in the public index passes the id guard', { skip: LIVE_CORPUS_SKIP }, async () => {
   const index = JSON.parse(readFileSync(path.join(REPO, 'data', 'lessons.json'), 'utf8'));
   const ids = [...new Set(index.map((row) => row.id).filter(Boolean))];
   assert.ok(ids.length > 300, `the index probe found ${ids.length} ids — it is broken, not the guard`);

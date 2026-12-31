@@ -182,6 +182,7 @@ class TestRepoChecks:
         assert "mcp" in domains  # lessons/core uses mcp
         assert "network" in domains  # docs/domains has network.md
 
+    @pytest.mark.live_corpus
     def test_duplicate_title_detected(self, tmp_path):
         p = make_lesson(tmp_path, valid_fm(), long_content())
         existing = "DCO Auto-Fix Workflow — /fix-dco Command Design & Implementation"
@@ -230,6 +231,7 @@ class TestValidateFile:
         errors = validate_file(p, REPO)
         assert any("domain" in e for e in errors)
 
+    @pytest.mark.live_corpus
     def test_duplicate_title_fails(self, tmp_path):
         fm = valid_fm()
         fm["title"] = "DCO Auto-Fix Workflow — /fix-dco Command Design & Implementation"
@@ -396,6 +398,7 @@ class TestMirrorDuplicateTitles:
     DCO_TITLE = "DCO Auto-Fix Workflow — /fix-dco Command Design & Implementation"
     DCO_STEM = "dco-auto-fix-workflow"  # core/ + en/ mirror pair on main
 
+    @pytest.mark.live_corpus
     def test_same_stem_mirror_not_duplicate(self):
         """core/dco-auto-fix-workflow.md vs en/dco-auto-fix-workflow.md is an
         i18n mirror pair (same stem) — canonical dedupe handles it."""
@@ -403,6 +406,7 @@ class TestMirrorDuplicateTitles:
         assert core.exists()
         assert not find_duplicate_title(self.DCO_TITLE, REPO, exclude_file=core)
 
+    @pytest.mark.live_corpus
     def test_different_stem_same_title_cross_dir_still_duplicate(self):
         """A NEW lesson with the DCO title but a different stem must still be
         flagged as a duplicate even if it lives in a different subdir."""
@@ -522,18 +526,23 @@ def test_quoting_the_value_removes_the_diagnostic(tmp_path):
 def test_the_no_lesson_annotation_says_the_check_verified_nothing():
     """The workflow's green tick must not read as certification of a deliverable.
 
-    `lesson-gate.yml` runs on every PR so it can be a required check, and reports success when no
-    `lessons/**/*.md` matches (#1920). On 2026-09-26 two PRs claiming a *question-bounty* issue — whose
-    task is a lesson under `lessons/` — carried that check green while adding no lesson at all: one
-    patched `scripts/check_provenance.py`, the other added `solutions/issue_2283_solution.ts`. Nothing
-    can make the job fail there without breaking the required-check property, so what has to be true is
-    that the run *says* it verified nothing, in the annotation a reviewer sees.
+    `lesson-gate.yml` runs on every PR so it can be a required check, and after Stage 4 / S4-3
+    reports success when no `lessons/**/*.md` matches (#1920) while the retired Git quality gate's
+    annotation explains that the Git `lessons/` PR flow is closed and candidates go through D1
+    (`misakanet_write_lesson` / `submit_intake`). Nothing can make the job fail there without
+    breaking the required-check property, so what has to be true is that the run *says* what it did
+    and did not verify, in the annotation a reviewer sees.
     """
     text = (REPO / ".github" / "workflows" / "lesson-gate.yml").read_text(encoding="utf-8")
     assert "::warning title=Lesson Quality Gate verified nothing::" in text, (
         "the no-lesson branch no longer annotates the run"
     )
-    assert "says nothing about a lesson" in text, "the annotation no longer states what it does not mean"
+    assert "legacy Git lessons/ quality gate is retired" in text, (
+        "the annotation no longer states that the Git lessons/ quality gate is retired"
+    )
+    assert "misakanet_write_lesson" in text and "submit_intake" in text, (
+        "the annotation no longer points contributors at the D1 review entry points"
+    )
     assert "still reports success on purpose" in text, (
         "the reason the job cannot simply fail (a required check must report) must stay written down"
     )
@@ -719,6 +728,7 @@ class TestOneIntakeOneLesson:
         assert any("#1553" in e for e in errors), (
             "the pre-fix corpus pair claiming one intake was accepted: " + repr(errors))
 
+    @pytest.mark.live_corpus
     def test_the_rule_can_go_red_on_the_committed_corpus(self):
         """The corpus itself carries the duplicates the rule is about, read through the function.
 

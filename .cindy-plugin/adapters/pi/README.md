@@ -8,40 +8,41 @@ Pi 原生扩展，提供两个执行层钩子 + 两个模型可调用的只读�
 
 **它不是通用 memory/知识库 hook**：不记对话、不记文件、不注入正常回合，也不在每次工具调用时都联网。普通命令（测试/构建/读取/普通 `git push` 等）0 联网；没有命中、命中不相关、网络失败、超时、查询被脱敏门禁拒绝或任何异常时，全部静默放行。守卫只返回拦截理由，**不修改 `event.input`**，不把教训内容当命令执行。
 
-> 状态：**已配 release-please 与 npm trusted-publishing workflow（`pi-misakanet-publish.yml`），但尚未真正发布到 npm / gallery**。首次发布仍需仓库 owner 在 npmjs.com 完成一次性操作（登录本地 `npm publish --access public`，或先建包/配置 trusted publisher）。发布后普通 Pi 用户即可一条命令 `pi install npm:@misaka-net/pi-misakanet` 安装并从 Pi gallery 发现，不再依赖本地路径。本包当前在仓库 `packages/pi-misakanet/` 开发与测试。
+> 状态：**Pi 扩展已随根 npm 包 `misakanet` 发布**：根 `package.json` 的 `pi-package` keyword 与 `pi.extensions`（显式指向 `./packages/pi-misakanet/index.js`）让用户用一条命令 `pi install npm:misakanet` 安装并从 Pi gallery 发现。`packages/pi-misakanet/` 保留为源码目录与本地开发包身份（供 `pi -e ./packages/pi-misakanet` 和 Cindy 适配器同步），**不再单独发布到 npm**，也没有独立的发布工作流。
 
 ## 安装 / 加载
 
-发布后的目标用法（一条命令，无需本地路径）：
+发布用法（一条命令，无需本地路径）：
 
 ```bash
-pi install npm:@misaka-net/pi-misakanet
+pi install npm:misakanet
 ```
 
-首次发布前，仓库 owner 需要在 `packages/pi-misakanet` 下 `npm login` 后执行 `npm publish --access public`，并在 npmjs.com 为该包配置 Trusted Publisher（user `Ikalus1988`、repo `MisakaNet`、workflow `pi-misakanet-publish.yml`、允许 direct publish）；之后 release-please 的 `pi-misakanet-v*` tag 会触发 workflow 自动发布。`pi-package` keyword 使 npm 包自动具备 Pi gallery（pi.dev/packages）收录资格。
+扩展打包在根包 `misakanet` 内，根 `package.json` 的 `pi` 清单显式指向 `./packages/pi-misakanet/index.js`，根 `files` 同时包含 `packages/pi-misakanet/index.js`、`packages/pi-misakanet/lib/` 与 `packages/pi-misakanet/README.md`。
 
-当前仓库内本地试用：
+当前仓库内本地试用（源码目录仍保留自己的 `package.json`，仅供 `pi -e` 与 Cindy 适配器同步使用）：
 
 ```bash
 pi -e ./packages/pi-misakanet
 ```
 
-`package.json` 按 Pi packages 约定声明：
+根 `package.json` 按 Pi packages 约定声明：
 
 ```json
 {
-  "name": "@misaka-net/pi-misakanet",
-  "version": "0.3.0",
+  "name": "misakanet",
   "keywords": ["pi-package"],
-  "pi": { "extensions": ["./index.js"] }
+  "pi": { "extensions": ["./packages/pi-misakanet/index.js"] }
 }
 ```
 
-宿主提供的包只写在 `peerDependencies`（`"*"`，optional），不放进 `dependencies`，也不打包。本扩展运行时不直接 import `@earendil-works/pi-coding-agent`，只依赖 Pi 传入的 `ExtensionAPI`（`pi.on` / `pi.registerTool` / `pi.registerCommand`）契约。
+源码目录 `packages/pi-misakanet/package.json` 保留内部包身份 `@misaka-net/pi-misakanet` 与等价的相对清单 `pi.extensions: ["./index.js"]`，只服务本地 `pi -e` 与 Cindy 适配器同步，不单独发布。
+
+宿主提供的包只写在 `peerDependencies`（`"*"`，optional），不放进 `dependencies`，也不打包；根 `package.json` 与源码包都如此声明 `@earendil-works/pi-coding-agent`。本扩展运行时不直接 import `@earendil-works/pi-coding-agent`，只依赖 Pi 传入的 `ExtensionAPI`（`pi.on` / `pi.registerTool` / `pi.registerCommand`）契约。
 
 ### Cindy 内置 Pi
 
-Cindy 内置的 Pi 使用独立的 **`pi-agent-home`** 作为 agent 目录（即 `PI_CODING_AGENT_DIR`），不是桌面上默认的 `~/.pi/agent`。在 Cindy 中使用本包需要走 **Cindy 自己的安装引导/插件通道**，不要假设在普通终端跑一次全局 `pi install` 就会进入 Cindy 的 Pi 运行时。本包发布到 npm 后，Cindy 侧应改用 `npm:@misaka-net/pi-misakanet` 源而不是本地 worktree 路径；这一步仍需 Cindy 宿主支持 npm 源并验证，当前未完成。
+Cindy 内置的 Pi 使用独立的 **`pi-agent-home`** 作为 agent 目录（即 `PI_CODING_AGENT_DIR`），不是桌面上默认的 `~/.pi/agent`。在 Cindy 中使用本扩展需要走 **Cindy 自己的安装引导/插件通道**，不要假设在普通终端跑一次全局 `pi install` 就会进入 Cindy 的 Pi 运行时。旧版 Cindy 宿主的手动兜底来源是根 npm 包 `npm:misakanet`（根包已随附这份扩展，显式 `pi.extensions` 指向 `./packages/pi-misakanet/index.js`）；随包适配器（`adapters/pi/`）仍是内部 `packages/pi-misakanet` 的同步副本，不会要求安装未单独发布的 `@misaka-net/pi-misakanet`。这一步仍需 Cindy 宿主支持 npm 源并验证。
 
 ## 执行前高风险守卫（`tool_call`）
 
@@ -182,4 +183,4 @@ npm test
 - 已知边界：守卫只覆盖 `bash`（及带 `command/cmd/script` 字段）的字体模式高风险命令，不覆盖 `write`/`edit` 等文件工具；引号内的参数会在匹配前移除，因此 `psql -c "DROP TABLE ..."`、`mysql -e "DROP ..."` 不在覆盖面内（保守 fail-open）；`rm` 类命令脱敏后若剩余有效词元不足两个，按相关性门槛一般不会拦截。拦截是一次性警告：同会话原样重试在 10 分钟冷却内放行，改写法（不同命令文本）会按新签名重新检查；新会话不继承旧会话冷却，会重新拦截。超时/无命中/不相关/异常一律 fail-open。
 - 模型主动查询不保证每次都发生：扩展提供工具和 prompt guideline，但最终是否调用由模型决定；自动守卫与失败注入不依赖模型是否主动查询。
 - 兼容性说明：`X-MisakaNet-Client` 为每台安装本地持久化的随机 client id，符合服务端 8–64 字符 `[A-Za-z0-9._:-]` 校验，会被记入 `client_hint`（每个安装独立，不再坍缩为同一个常量）；不发送 `X-MisakaNet-Channel`（服务端白名单仅 `community|official`）。这些字段都只是自报上下文，不影响检索本身。
-- 发布到 npm、Pi package gallery 收录、Cindy 市场验证均**未进行**；已添加 release-please 配置与 OIDC workflow，首次发布与 trusted-publisher 配置仍需仓库 owner 一次性操作。
+- 独立包 `@misaka-net/pi-misakanet` 不再单独发布到 npm；扩展只随根包 `misakanet` 发布（由根 `package.json` 的 `pi-package` keyword 与显式 `pi.extensions` 声明）。Pi package gallery 是否收录根包以 gallery 实际抓取结果为准；Cindy 市场验证仍未单独记录。

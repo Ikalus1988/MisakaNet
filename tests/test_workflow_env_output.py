@@ -349,16 +349,6 @@ SAFE_WRITES: dict[str, tuple[tuple[str, str], ...]] = {
             'a literal `true`/`false`',
         ),
     ),
-    "pi-misakanet-publish.yml": (
-        (
-            '$(node -p "require(\'./package.json\').version")',
-            "a semver read from `packages/pi-misakanet/package.json` on a tag or dispatch run — not PR text; the next step's `npm view` compares it to the registry and a value carrying a second line would fail that comparison instead of becoming an env var",
-        ),
-        (
-            '$ALREADY',
-            'a literal `true`/`false`',
-        ),
-    ),
     "field-report-schema.yml": (
         (
             '$BASE',
@@ -449,20 +439,6 @@ SAFE_WRITES: dict[str, tuple[tuple[str, str], ...]] = {
         (
             '$status',
             'a literal word from the case branch',
-        ),
-    ),
-    "lesson-gate.yml": (
-        (
-            '$ADDED',
-            'a newline-delimited list of file paths - one path per line, which is the format it is read in (`mapfile`)',
-        ),
-        (
-            '$MODIFIED',
-            'the same',
-        ),
-        (
-            '$GATE_EXIT',
-            'an integer exit code',
         ),
     ),
     "lesson-quality.yml": (

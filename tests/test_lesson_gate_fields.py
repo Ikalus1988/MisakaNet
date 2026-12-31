@@ -263,6 +263,7 @@ def test_a_file_outside_a_lesson_tree_is_not_covered(tmp_path):
     assert not [e for e in validate_file(path, REPO) if "structured field" in e]
 
 
+@pytest.mark.live_corpus
 def test_an_existing_corpus_lesson_is_advisory_not_failing():
     """The command a maintainer actually runs — the bare CLI on a lesson that has been in the corpus
     for months — must not start failing because of #1783.

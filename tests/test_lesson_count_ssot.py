@@ -28,6 +28,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts import sync_lesson_count as slc  # noqa: E402
@@ -42,6 +44,7 @@ _BODY = slc.Site("README.md", r"(?P<n>\d{2,4}) lessons in the index",
                  "{n} lessons in the index", "fixture body line")
 
 
+@pytest.mark.live_corpus
 def test_repo_count_surface_is_consistent():
     """The gate: every managed surface == data/lessons.json, nothing reworded."""
     problems = slc.stale_entries(slc.canonical_count(REPO), root=REPO)
@@ -223,6 +226,7 @@ def test_stale_value_is_reported_with_its_line(tmp_path):
     assert any(problem.startswith("README.md:2:") for problem in problems), problems
 
 
+@pytest.mark.live_corpus
 def test_the_served_llms_copy_matches_the_canonical_one():
     """One logical surface, two served paths: `.well-known` is generated from docs/llms.txt."""
     assert slc.llms_copy_problems(REPO) == []
@@ -268,6 +272,7 @@ def test_served_llms_copy_drift_is_reported_and_synced(tmp_path, capsys):
     assert slc.llms_copy_problems(root) == []
 
 
+@pytest.mark.live_corpus
 def test_cli_check_passes_on_this_repo():
     # PYTHONIOENCODING: the CLI prints ✅/❌, and on Windows a pipe defaults to the
     # locale codec (cp1252) — the child would die with UnicodeEncodeError and this

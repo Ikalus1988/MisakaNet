@@ -83,6 +83,7 @@ def test_split_sections_multilingual(
     assert sections["verification"] == expected_verif
 
 
+@pytest.mark.live_corpus
 def test_existing_localized_lessons_parse_non_empty():
     """Assert existing localized lessons in the repository extract non-empty sections."""
     sample_files = [

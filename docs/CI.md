@@ -2,7 +2,7 @@
 
 > 审计 2026-09-05（T2.3）：`.github/workflows/` 当时共 **53 个** workflow，本页为其完整
 > 索引，之后新增的门禁按同一格式补录（最近一次：`indexnow.yml`，2026-11-15；
-> 目录现为 98 个文件，`tests/test_workflow_inventory.py` 会使本页与目录逐条对齐）。
+> 目录现为 100 个文件，`tests/test_workflow_inventory.py` 会使本页与目录逐条对齐）。
 > 触发条件建议以各
 > workflow 文件内的 `on:` 为准；分类是维护性归类，非强制。
 >
@@ -90,7 +90,7 @@
 | `lesson-review.yml` | Lesson Review（stage 2 人审/发布：issue_comment `/lesson-review evaluate|approve|reject` 或 workflow_dispatch，`release` 环境审批 + OWNER/MEMBER/COLLABORATOR 校验；`evaluate_candidate` 类别拆分后经 `d1_revisions` 提交/批准/拒绝并写入生产 D1）| issue_comment, 手动 |  |
 | `nightly-mirror-consistency.yml` | Nightly Mirror Consistency（镜像一致性）| 定时 |  |
 
-## 发布/部署（15）
+## 发布/部署（14）
 
 | workflow | 用途 | 触发 | 定时 |
 |---|---|---|---|
@@ -100,12 +100,11 @@
 | `publish-dist.yml` | Publish generated site artifacts to dist（把生成站点发到 `dist`：`dist` = `main` 的树 + 生成物，Cloudflare Workers Builds 的 production branch 指向它，**尚未切换**）。只推 `dist`、不推 `main`；提交信息里**故意没有** `[skip ci]`——那会抑制它唯一要触发的部署。切换/验证/回滚见 `docs/maintainer/dist-branch-cutover.md` | push, 手动 |  |
 | `fatal-guard-publish.yml` | Publish @misaka-net/fatal-guard | push |  |
 | `fatal-guard.yml` | fatal-guard CI | PR, push, 手动 |  |
-| `pi-misakanet-publish.yml` | Publish @misaka-net/pi-misakanet（Pi 扩展；release-please tag `pi-misakanet-v*` 或手动触发，npm trusted publishing OIDC，无长期 token；已在 npm 上的版本跳过）| tag push, 手动 |  |
 | `publish-container.yml` | Publish Container to GHCR | 手动, release |  |
 | `release-please.yml` | Release Please | push |  |
 | `release-pypi.yml` | Release to PyPI | push |  |
 | `pypi-wheel-smoke.yml` | PyPI Wheel Smoke（wheel 安装冒烟）| PR, push, 手动 |  |
-| `misakanet-publish.yml` | Publish misakanet（npm；`package.json`/`.codex-plugin/plugin.json` 自 2026-09-30 归 release-please，发布前用版本守卫拒绝对不上的树；release 事件 + release-please 派发 + 手动 tag 三条入口，已在 npm 上的版本直接跳过）| release, tag push, 手动 |  |
+| `misakanet-publish.yml` | Publish misakanet（npm；`package.json`/`.codex-plugin/plugin.json` 自 2026-09-30 归 release-please，发布前用版本守卫拒绝对不上的树；根包同时携带 Pi 扩展（显式 `pi.extensions` 指向 `packages/pi-misakanet/index.js`）；release 事件 + release-please 派发 + 手动 tag 三条入口，已在 npm 上的版本直接跳过）| release, tag push, 手动 |  |
 | `misakanet-setup-publish.yml` | Publish @misaka-net/misakanet-setup | tag push, 手动 |  |
 | `publish-mcp-registry.yml` | Publish to MCP Registry（等 PyPI 落地后发布）| 手动 |  |
 | `publish-dataset.yml` | Publish dataset to R2（把 `data/okf/lessons.jsonl` + benchmark 产物打成带 manifest 的版本，推到 `misakanet-dataset`，`v<日期>/` 不可变、`latest.json` 可变；上传后回读远端 manifest 与本地比对才算成功。用 `automation` 环境（无审批，凭据 = `misakanet-automation-d1` + R2 写；此前在 `release`，每次都要人点一下，2026-11-15 改为每日 cron）| 每日 cron, 手动 | `20 5 * * *` |

@@ -22,8 +22,10 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[1]
 
+# `lesson-gate.yml`'s sticky comment was retired with the Git `lessons/` PR quality gate (Stage 4 /
+# S4-3): the required `gate` check now only rejects Git `lessons/` PR entry and reports the
+# no-lessons migration notice in its step summary/annotation instead of posting a PR comment.
 CASES = [
-    (".github/workflows/lesson-gate.yml", "<!-- gate-comment:lesson-quality -->"),
     (".github/workflows/provenance-gate.yml", "<!-- gate-comment:provenance -->"),
 ]
 

@@ -25,7 +25,10 @@ import sys
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[1]
+pytestmark = pytest.mark.live_corpus
 sys.path.insert(0, str(REPO / "scripts"))
 
 from build_lesson_pages import (  # noqa: E402  (after sys.path)

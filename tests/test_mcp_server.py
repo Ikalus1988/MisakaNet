@@ -17,6 +17,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
@@ -122,6 +124,7 @@ def test_tool_descriptions_are_agent_friendly():
         check(f"{tool['name']} describes operating contract", not missing, f"missing: {missing}")
 
 
+@pytest.mark.live_corpus
 def test_search():
     print("\n-- tools/call: misakanet_search --")
     resp = rpc("tools/call", {
@@ -150,6 +153,7 @@ def test_search():
         print("  WARN No results returned (index may be empty)")
 
 
+@pytest.mark.live_corpus
 def test_get_lesson():
     print("\n-- tools/call: misakanet_get_lesson --")
     # Find a real lesson file
@@ -382,6 +386,7 @@ def _search_pinned(state, query: str, detail: str) -> dict:
     return json.loads(text)
 
 
+@pytest.mark.live_corpus
 def test_search_scope_and_drafts():
     """What this surface tells a caller about drafts — on every backend, reproducibly.
 

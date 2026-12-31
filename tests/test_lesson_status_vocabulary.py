@@ -28,6 +28,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 
@@ -167,6 +169,7 @@ def test_trust_semantics_documents_the_statuses_the_gate_enforces() -> None:
     )
 
 
+@pytest.mark.live_corpus
 def test_the_contributor_template_lists_the_statuses_the_gate_enforces() -> None:
     """`lessons/TEMPLATE.md` is what a new contributor copies; it must not over-promise."""
     line = next(

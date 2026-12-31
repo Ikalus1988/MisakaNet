@@ -41,6 +41,8 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 import build_lesson_pages as blp  # noqa: E402
 
+pytestmark = pytest.mark.live_corpus
+
 REDIRECTS = REPO / "docs" / "_redirects"
 
 # Cloudflare Workers Static Assets, "Redirects": 2,000 static redirects per file, 1,000 characters per

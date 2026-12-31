@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import os
 import pathlib
+import shlex
 import shutil
 import subprocess
 import sys
@@ -114,10 +115,17 @@ def _sandbox(tmp_path: pathlib.Path, dirty: bool) -> pathlib.Path:
     (root / "scripts").mkdir(parents=True)
     (root / "lessons" / "core").mkdir(parents=True)
     shutil.copy2(REPO / "scripts" / "lesson_lint.py", root / "scripts" / "lesson_lint.py")
-    # A lesson that passes every rule, so the clean case is clean for a reason.
-    shutil.copy2(
-        REPO / "lessons" / "core" / "allowlist-must-be-tested-against-the-corpus.md",
-        root / "lessons" / "core" / "good.md",
+    # A synthetic lesson that passes every lint rule, so the clean case is clean for a reason.
+    (root / "lessons" / "core" / "good.md").write_text(
+        "---\n"
+        'title: "Synthetic clean lint fixture"\n'
+        "domain: devops\n"
+        "---\n\n"
+        "## Problem\n\nA fixture body line.\n\n"
+        "## Root Cause\n\nThe root cause.\n\n"
+        "## Solution\n\nThe solution.\n\n"
+        "## Verification\n\nRun the check.\n",
+        encoding="utf-8",
     )
     if dirty:
         (root / "lessons" / "core" / "zz-no-frontmatter.md").write_text(
@@ -138,8 +146,17 @@ def _run_step(tmp_path: pathlib.Path, root: pathlib.Path, body: str):
     # suite so the result does not depend on what happens to be first on this machine's PATH.
     shim = work / "bin"
     shim.mkdir()
-    (shim / "python").symlink_to(sys.executable)
-    (shim / "python3").symlink_to(sys.executable)
+    for name in ("python", "python3"):
+        target = shim / name
+        try:
+            target.symlink_to(sys.executable)
+        except OSError:
+            # Windows without developer mode may refuse symlinks, and the store-python alias
+            # cannot be copied; a tiny POSIX launcher gives the bash step the same interpreter.
+            target.write_bytes(
+                ("#!/bin/sh\nexec " + shlex.quote(sys.executable) + ' "$@"\n').encode("utf-8")
+            )
+            target.chmod(0o755)
 
     outputs = work / "gh_output"
     summary = work / "gh_summary"

@@ -101,15 +101,25 @@ def test_it_runs_the_generators_in_the_documented_order():
         f"{[name for _, name in sorted(positions)]}")
 
 
-def test_the_lesson_gate_runs_the_generators_that_write_main_side_files():
-    """The gate must keep checking what `main` keeps, without the work it no longer owns."""
+def test_the_lesson_gate_no_longer_runs_main_side_generators():
+    """Stage 4 / S4-3 retired the main-side generator check from the Git lessons/ PR gate.
+
+    Those generators now run in the ephemeral `publish-dist` build from the D1 snapshot; keeping
+    them in the pull-request gate would keep CI logic alive for a closed `lessons/` PR flow (and
+    would read Git `lessons/` as the authority again).
+    """
     scripts = "\n".join(step_scripts(LESSON_GATE))
-    assert "check_dist_diff.py main-side" in scripts, (
-        "the pull-request gate no longer asserts the files that stay on `main`")
-    assert "scripts/build_lesson_pages.py" not in scripts, (
-        "`build_lesson_pages.py` writes the generated site, which does not live on `main` any more "
-        "— running it here makes the checkout dirty for the right reason and the gate red for the "
-        "wrong one")
+    for retired in (
+        "check_dist_diff.py main-side",
+        "scripts/update_lessons_json.py",
+        "scripts/export_okf.py",
+        "scripts/sync_lesson_count.py",
+        "scripts/rebuild_lessons_index.py",
+        "scripts/build_lesson_pages.py",
+    ):
+        assert retired not in scripts, (
+            f"the retired Git lessons/ PR gate still runs {retired!r}; main-side freshness belongs "
+            "to the ephemeral publish-dist build / server gate")
 
 
 # ── the direct deploy (Stage 3 #7) ───────────────────────────────────────────────────────────────

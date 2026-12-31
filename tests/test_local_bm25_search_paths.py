@@ -37,6 +37,7 @@ def bm25_only(monkeypatch):
     monkeypatch.setattr(search_mod, "_get_search_state", lambda: BM25_ONLY)
 
 
+@pytest.mark.live_corpus
 def test_memory_context_returns_lessons_on_the_bm25_path(bm25_only):
     out = memctx_mod.handle_memory_context({"task": "pip install timeout behind corporate proxy"})
     assert "error" not in out
@@ -44,12 +45,14 @@ def test_memory_context_returns_lessons_on_the_bm25_path(bm25_only):
     assert out["lessons"][0]["path"]
 
 
+@pytest.mark.live_corpus
 def test_memory_context_applies_domain_on_the_bm25_path(bm25_only):
     out = memctx_mod.handle_memory_context({"task": "DCO sign-off failed", "domain": "feishu"})
     assert out["lessons"], "expected at least one feishu lesson"
     assert {r["domain"] for r in out["lessons"]} == {"feishu"}
 
 
+@pytest.mark.live_corpus
 def test_search_applies_domain_on_the_bm25_path():
     # Twice: the second call is served from `_search_cached`'s L1 cache, which keeps only the
     # top 20, so a filter applied after ranking would find nothing there.
@@ -63,6 +66,7 @@ def test_search_applies_domain_on_the_bm25_path():
         assert {r["domain"] for r in out["results"]} == {"feishu"}
 
 
+@pytest.mark.live_corpus
 def test_search_with_unknown_domain_returns_nothing():
     out = search_mod.handle_search(
         {"query": "DCO sign-off failed", "domain": "no-such-domain", "top": 3},
@@ -84,6 +88,7 @@ def test_usage_count_still_routes_to_evidence(query):
     assert search_mod._detect_kind(query) == "evidence"
 
 
+@pytest.mark.live_corpus
 def test_query_with_usage_still_returns_lessons():
     out = search_mod.handle_search(
         {"query": "docker disk usage full", "top": 3}, search_state=BM25_ONLY
@@ -93,6 +98,7 @@ def test_query_with_usage_still_returns_lessons():
     assert not out.get("no_match")
 
 
+@pytest.mark.live_corpus
 def test_bm25_results_carry_tags_for_related():
     out = search_mod.handle_search(
         {"query": "security fix turns tests red credential leak", "top": 3, "detail": "summary"},

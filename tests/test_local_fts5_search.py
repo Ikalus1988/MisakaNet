@@ -93,6 +93,7 @@ def _reset_local_fts_state_for_fresh_build(cache_dir: Path) -> None:
     engine._LOCAL_FTS_GENERATION = 0
 
 
+@pytest.mark.live_corpus
 def test_first_build_and_incremental_second_load_on_canonical_corpus(tmp_path):
     """Build timing is judged by medians over independent cold builds, not one noisy sample.
 
@@ -323,6 +324,7 @@ def test_multiline_tags_are_stored_filterable_and_sorted(tmp_path):
     assert filtered_scores == sorted(filtered_scores, reverse=True), alphabeta
 
 
+@pytest.mark.live_corpus
 def test_canonical_corpus_tags_are_populated_not_dropped():
     engine.build_local_fts_index()
     rows = engine._l2().execute("SELECT tags FROM local_fts_docs").fetchall()
@@ -339,6 +341,7 @@ def test_canonical_corpus_tags_are_populated_not_dropped():
     )
 
 
+@pytest.mark.live_corpus
 def test_cli_format_hook_tags_filter_uses_multiline_tags(tmp_path):
     env = {"MISAKANET_CACHE_DIR": str(tmp_path / "cache"), **{
         k: v for k, v in __import__("os").environ.items()
@@ -395,6 +398,7 @@ def test_incremental_update_add_and_keep_cjk_bigram_column(tmp_path):
     assert all(not r["path"].endswith("two.md") for r in gone), gone
 
 
+@pytest.mark.live_corpus
 def test_chinese_query_uses_cjk_bigram_column_and_finds_lesson():
     engine.build_local_fts_index()
     results = engine.search_local_fts("中文乱码怎么解决", top=5)
@@ -504,6 +508,7 @@ def test_hot_query_median_under_two_ms():
     assert median_ms < 0.5, f"hot query cache p50 target missed: {median_ms:.3f} ms"
 
 
+@pytest.mark.live_corpus
 def test_top5_recall_does_not_regress_against_old_local_bm25():
     engine.build_local_fts_index()
     docs = engine._load_docs(engine.LESSONS, is_lesson=True)
@@ -552,6 +557,7 @@ def test_search_local_fts_excludes_inactive_statuses_and_never_auto_applies(tmp_
         assert rows[0]["auto_apply"] is False, rows[0]
 
 
+@pytest.mark.live_corpus
 def test_cli_no_fts_status_draft_never_auto_applies(tmp_path):
     env = {"MISAKANET_CACHE_DIR": str(tmp_path / "cache"), **os.environ}
     cli = REPO / "search_knowledge.py"
@@ -641,6 +647,7 @@ def test_file_cache_preserves_evidence_level_and_migrates_old_schema(tmp_path, m
     )
 
 
+@pytest.mark.live_corpus
 def test_cli_format_hook_keeps_domain_when_flag_value_equals_query(tmp_path):
     env = {"MISAKANET_CACHE_DIR": str(tmp_path / "cache"), **os.environ}
     cli = REPO / "search_knowledge.py"
@@ -702,6 +709,7 @@ def test_cli_format_hook_terminator_ignores_later_mode_flags(tmp_path):
 
 
 
+@pytest.mark.live_corpus
 def test_cli_hook_does_not_double_expand_query(tmp_path):
     env = {"MISAKANET_CACHE_DIR": str(tmp_path / "cache"), **os.environ}
     cli = REPO / "search_knowledge.py"
@@ -757,6 +765,7 @@ def test_local_fts_falls_back_to_memory_when_cache_dir_unwritable(tmp_path, monk
     assert not (blocker / "search_cache.db").exists(), "an unwritable cache must stay untouched"
 
 
+@pytest.mark.live_corpus
 def test_cli_no_fts_format_hook_twice_preserves_evidence_levels(tmp_path):
     env = {"MISAKANET_CACHE_DIR": str(tmp_path / "cache"), **os.environ}
     cli = REPO / "search_knowledge.py"
@@ -804,6 +813,7 @@ def test_cli_format_hook_and_rollback_no_fts(tmp_path):
             assert row["auto_apply"] is False, row
 
 
+@pytest.mark.live_corpus
 def test_local_fts_result_cache_respects_query_alias_switch(monkeypatch):
     engine.build_local_fts_index()
     monkeypatch.delenv("MISAKANET_QUERY_ALIASES", raising=False)

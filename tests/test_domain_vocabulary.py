@@ -89,6 +89,7 @@ def test_notes_only_describe_known_values():
         assert value in known, f"note for unknown value {value!r}"
 
 
+@pytest.mark.live_corpus
 def test_every_lesson_domain_is_canonical():
     """The gate CI runs, run here so a bad domain fails in the test suite too."""
     proc = subprocess.run([sys.executable, str(REPO / "scripts" / "normalize_domains.py"), "--check"],
@@ -128,6 +129,7 @@ def test_gate_rejects_a_domain_outside_the_vocabulary(tmp_path):
     assert any("totally-made-up" in e for e in errors), errors
 
 
+@pytest.mark.live_corpus
 def test_public_domain_count_is_derived_from_the_vocabulary():
     """The published number counts canonical values in use — nothing else.
 
@@ -153,6 +155,7 @@ def test_public_domain_count_is_derived_from_the_vocabulary():
     assert slc.canonical_domains(REPO) == len(counted)
 
 
+@pytest.mark.live_corpus
 def test_a_reserved_slot_must_state_why_it_is_reserved():
     """A canonical value no lesson uses has to say, in the vocabulary itself, why it is there.
 

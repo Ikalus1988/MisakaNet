@@ -52,17 +52,17 @@ os.environ.setdefault("MISAKANET_CONTRIBUTION_QUEUE", str(TEST_DATA_DIR / "contr
 os.environ.setdefault("MISAKANET_LESSONS_INDEX", str(TEST_DATA_DIR / "lessons.json"))
 
 # Stage 3: the site/data generators read a verified D1 ``lesson_source`` snapshot and refuse an
-# unmarked corpus directory. Build a real snapshot fixture once per test session from the checked-in
-# corpus so the offline suite exercises the production code path (manifest + digest verification),
-# while tests that need their own snapshot pass ``--corpus-dir``/``MISAKANET_D1_CORPUS_DIR``.
+# unmarked corpus directory. Build a synthetic snapshot fixture once per test session (never the
+# repository's Git ``lessons/`` tree) so the offline suite exercises the production code path
+# (manifest + digest verification) and still passes in a checkout where ``lessons/`` is absent;
+# tests that need their own snapshot pass ``--corpus-dir``/``MISAKANET_D1_CORPUS_DIR``.
 _TESTS_DIR = Path(__file__).resolve().parent
 if str(_TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(_TESTS_DIR))
-from d1_snapshot_fixture import build_corpus_snapshot  # noqa: E402
+from d1_snapshot_fixture import build_session_snapshot  # noqa: E402
 
 TEST_D1_SNAPSHOT_DIR = Path(tempfile.mkdtemp(prefix="misakanet-test-d1-snapshot-"))
-build_corpus_snapshot(Path(__file__).resolve().parents[1] / "lessons", TEST_D1_SNAPSHOT_DIR,
-                      repo_root=Path(__file__).resolve().parents[1])
+build_session_snapshot(TEST_D1_SNAPSHOT_DIR)
 os.environ.setdefault("MISAKANET_D1_CORPUS_DIR", str(TEST_D1_SNAPSHOT_DIR))
 
 # The intake path went remote-first on 2026-10-20: `misakanet_submit_intake` files the report on
@@ -99,6 +99,33 @@ def _published_surface_stamps() -> dict[str, tuple[int, int] | None]:
         else:
             stamps[rel] = (stat.st_size, stat.st_mtime_ns)
     return stamps
+
+
+# ── live-corpus integration tests are explicit opt-in ───────────────────────────────────────
+# Tests that assert relations against the checked-in real corpus (``lessons/``) or the tracked
+# content-derived artifacts (``data/lessons.json``, ``docs/lessons/**`` …) are marked
+# ``@pytest.mark.live_corpus``. They do not run in the default offline suite; opt in with
+# ``MISAKANET_LIVE_CORPUS=1 pytest tests/...`` on a checkout that still carries the corpus.
+LIVE_CORPUS = os.environ.get("MISAKANET_LIVE_CORPUS") == "1"
+
+
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers",
+        "live_corpus: requires the checked-in real lessons/ corpus and tracked derived artifacts; "
+        "opt in with MISAKANET_LIVE_CORPUS=1",
+    )
+
+
+def pytest_collection_modifyitems(config, items):
+    if LIVE_CORPUS:
+        return
+    skip = pytest.mark.skip(
+        reason="live-corpus integration test — opt in with MISAKANET_LIVE_CORPUS=1"
+    )
+    for item in items:
+        if "live_corpus" in item.keywords:
+            item.add_marker(skip)
 
 
 @pytest.fixture(autouse=True)

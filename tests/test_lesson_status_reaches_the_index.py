@@ -261,6 +261,7 @@ def test_a_non_string_status_neither_crashes_the_index_nor_gets_published(label,
 
 
 # ── the committed corpus ──────────────────────────────────────────────────────────────────────
+@pytest.mark.live_corpus
 def test_no_lesson_reaches_the_index_with_an_invented_status():
     """Every status in the corpus is either published or a status that means 'not finished'.
 
@@ -375,6 +376,7 @@ def test_main_writes_every_status_spelling_correctly_end_to_end(tmp_path):
     )
 
 
+@pytest.mark.live_corpus
 def test_the_two_corpus_copies_agree_on_every_status():
     """`docs/data/lessons.json` is what the site reads; `data/lessons.json` is what CI reads.
 

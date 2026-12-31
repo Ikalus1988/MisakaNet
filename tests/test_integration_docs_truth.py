@@ -222,6 +222,7 @@ def test_the_readmes_installer_managed_list_equals_the_installers_targets():
     )
 
 
+@pytest.mark.live_corpus
 def test_relative_links_across_all_docs_resolve():
     problems = []
     for path in DOCS:

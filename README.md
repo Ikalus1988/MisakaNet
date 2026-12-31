@@ -143,11 +143,13 @@ An install only matters once your first search works. None of these needs an acc
 For DeepSeek Harness, the installer writes only the rules file (`$DSH_HOME/AGENTS.md`). The tools
 come from the plugin in the table above; the installer prints that as the one manual step.
 
-**Pi** users can try the native failure-memory extension locally today:
-`pi -e ./packages/pi-misakanet` — it hooks `tool_result`, looks up high-confidence failures
+**Pi** users can install the native failure-memory extension from the root npm package:
+`pi install npm:misakanet` — the root `package.json` declares `pi.extensions` pointing at
+`./packages/pi-misakanet/index.js`. It hooks `tool_result`, looks up high-confidence failures
 (compile / dependency / network / permission / CI test errors) and appends at most one lesson to
-the failed tool result. npm publication is pending local validation; trial feedback and bug
-reports go to [#7377](https://github.com/Ikalus1988/MisakaNet/issues/7377).
+the failed tool result. For local development in this repo, run `pi -e ./packages/pi-misakanet`;
+trial feedback and bug reports go to
+[#7377](https://github.com/Ikalus1988/MisakaNet/issues/7377).
 
 Update the plugin with `dsh plugin --profile web update misakanet@latest`, or update the installer
 with `npx @misaka-net/misakanet-setup@latest`. Prerequisites, and the [two-package trap](docs/quickstart.md#the-two-package-trap-it-cost-a-real-install-failure-1849) that decides which of the five packages you actually want, are in the [quickstart](docs/quickstart.md).

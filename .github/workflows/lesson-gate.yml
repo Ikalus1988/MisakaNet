@@ -10,17 +10,19 @@ name: Lesson Quality Gate
 # "Expected — waiting for status to be reported" forever. Measured on 2026-09-21: the gate did not
 # exist at all on a `scripts/`-only PR, which is exactly how it stayed advisory while looking like a
 # gate. The filtering now happens *inside* the job, which still reports a result.
+#
+# Stage 4 / S4-3 (2026-12-31): D1 is the sole corpus source and the Git `lessons/` PR flow is
+# closed (`CORPUS_FREEZE=1`). The legacy Git lesson quality-gate branches, the `lesson_gate.py`
+# diff classification and the main-side generator check belonged to that retired PR flow and are
+# stopped here. What remains is the anti-backflow guard (any Git `lessons/` change fails this
+# required check with migration guidance) and the always-report behavior for PRs that touch no
+# lessons: a required status check cannot skip itself or hold a PR at "Expected" (#1920).
 on:
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-  pull-requests: write
-  # Sticky 评论走 `POST /issues/{n}/comments`，这个端点要的是 Issues 写权限；只给
-  # `pull-requests: write` 时实测 403（2026-12-14T06:43Z，PR #6645，"Resource not accessible
-  # by integration"），而这一步是 continue-on-error，job 仍报 success，于是一条 marker 都没发出来。
-  issues: write
 
 jobs:
   gate:
@@ -38,7 +40,7 @@ jobs:
           python-version: '3.12'
 
       - name: Install lesson gate dependencies
-        run: python3 -m pip install -q pyyaml
+        run: python3 -m pip install -q pyyaml pytest
 
       - name: Get changed lesson files
         id: changed
@@ -67,197 +69,26 @@ jobs:
           echo "::error::Git lessons/ PRs are closed while CORPUS_FREEZE=1 (D1 sole-source migration). Use misakanet_write_lesson or submit_intake instead."
           exit 1
 
-      - name: Classify added vs modified lesson files
-        id: classify
-        if: steps.changed.outputs.any_changed == 'true'
-        run: |
-          git fetch origin "${{ github.event.pull_request.base.sha }}" --depth=1 2>/dev/null || true
-          BASE="${{ github.event.pull_request.base.sha }}"
-          # NEW files get the strict gate; files that already exist on the base
-          # branch (metadata/provenance/retag touches) are advisory so legacy
-          # debt never blocks metadata batches (#1506).
-          # `'lessons/**/*.md'` needs at least one directory level, so a file at
-
-          # `lessons/<name>.md` was invisible to this step. Measured 2026-10-07:
-
-          #   'lessons/**/*.md' -> lessons/core/x.md          (top-level file missed)
-
-          #   'lessons/*.md'    -> both
-
-          # It is not exploitable today — `discover_lesson_dirs` only collects
-
-          # subdirectories, so a top-level .md is not a lesson and never reaches the
-
-          # corpus — but the two would have to change together, and this side failing
-
-          # silently is the worse outcome. Same two-pathspec shape as
-
-          # `.github/workflows/pr-checks.yml`.
-
-          ADDED=$(git -c core.quotepath=false diff --name-only --diff-filter=A "$BASE" HEAD -- 'lessons/**/*.md' 'lessons/*.md' | tr '\n' ' ')
-          MODIFIED=$(git -c core.quotepath=false diff --name-only --diff-filter=MR "$BASE" HEAD -- 'lessons/**/*.md' 'lessons/*.md' | tr '\n' ' ')
-          echo "added=$ADDED" >> "$GITHUB_OUTPUT"
-          echo "modified=$MODIFIED" >> "$GITHUB_OUTPUT"
-
-      - name: Run lesson quality gate (strict — NEW files)
-        if: steps.classify.outputs.added != ''
-        id: gate
-        env:
-          # Passed as an environment variable, never interpolated into the script.
-          #
-          # an Actions expression inside a `run:` block is substituted *before* bash parses the
-          # script, and bash performs command substitution inside double quotes. So
-          # an interpolated `FILES=` assignment meant a file named
-          # `lessons/core/$(id).md` ran `id` on the runner: verified 2026-10-07 by
-          # creating that file and watching `uid=1000(...)` land in the variable.
-          # GitHub's documented remedy is exactly this — hand the value over through
-          # `env:` so the shell receives it as data, not as script text.
-          ADDED_FILES: ${{ steps.classify.outputs.added }}
-        run: |
-          # Split into an argument list without pathname expansion. Unquoted `$FILES`
-          # would let a path containing a glob character expand against the
-          # filesystem; a lesson path is never a glob, so disable it outright.
-          IFS=' ' read -r -a FILES <<< "$ADDED_FILES"
-          # bash -e would abort before the report and exit code are captured.
-          set +e
-          python3 scripts/lesson_gate.py "${FILES[@]}" > gate_report.txt 2>&1
-          GATE_EXIT=$?
-          set -e
-          cat gate_report.txt
-          echo "gate_exit=$GATE_EXIT" >> "$GITHUB_OUTPUT"
-          if [ "$GATE_EXIT" -ne 0 ]; then
-            echo "❌ Lesson quality gate FAILED (new file) — see report below."
-            exit 1
-          fi
-
-      - name: Run lesson quality gate (advisory — modified existing files)
-        if: steps.classify.outputs.modified != ''
-        env:
-          # Same reason as the step above: data, not script text.
-          MODIFIED_FILES: ${{ steps.classify.outputs.modified }}
-        run: |
-          IFS=' ' read -r -a FILES <<< "$MODIFIED_FILES"
-          set +e
-          python3 scripts/lesson_gate.py --existing "${FILES[@]}" > gate_report_existing.txt 2>&1
-          GATE_EXIT=$?
-          set -e
-          cat gate_report_existing.txt
-          # advisory mode never fails the job; findings are warnings for review
-          echo "modified-files findings reported above (advisory)."
-          cat gate_report_existing.txt >> gate_report.txt 2>/dev/null || true
-
-      # The generators, run rather than trusted.
-      #
-      # A pull request that adds a lesson without re-running the generators is not *wrong* — the
-      # lesson is fine and the gate above says so. It is **incomplete**, and incompleteness is the
-      # one thing nothing else here reports: `data/lessons.json`, the count surfaces, the OKF export,
-      # `lessons/index.md` and the generated site are all derived from `lessons/`, and the index only
-      # ever lists what the last committed run produced. The symptom arrived days later as a conflict
-      # with the next lesson pull request — three were stuck on exactly this in one day, each a
-      # complete, well-written lesson by a contributor who was told nothing.
-      #
-      # Run them and look at the tree, rather than asking a generator for a `--check` mode. A dry run
-      # has to either re-implement the write path — a second answer to "what would this produce",
-      # free to drift from the one that ships — or write and restore, which `tests/conftest.py`
-      # refuses by name because a restored file still has a new mtime and the damage lands in
-      # whichever test reads it next. The checkout here is disposable, so the honest question —
-      # *would running this change anything?* — is answerable by running it.
-      #
-      # **This step changed when the generated site moved to `dist` (2026-10-16).** It used to run
-      # `update_lessons_json.py` + `build_lesson_pages.py` and fail on any `git diff` — which cannot
-      # survive `docs/lessons/**` leaving `main`: after the cutover, `build_lesson_pages.py` writes
-      # files that are *not supposed* to be in the pull request, and a rule demanding them would be
-      # demanding the churn the move exists to remove. So the assertion is now split by where the file
-      # lives: the generators that write files `main` keeps are run here, and only those files are
-      # required to be fresh (`scripts/ci/check_dist_diff.py` holds the two lists, and
-      # `docs/maintainer/dist-branch-cutover.md` holds the evidence for each path).
-      #
-      # The generated site is not unguarded by this: while it is still on `main`,
-      # `tests/test_lesson_page_generator.py::test_repo_pages_match_the_index` (required status check
-      # `test (ubuntu-latest, 3.11)`) and `docs.yml`'s push check both fail on a stale page, which is
-      # the same merge-blocking power this step had. After the cutover the publisher regenerates the
-      # site on every push to `main`, so it cannot be stale at all.
-      #
-      # `gen_ranking_snapshot.py` is deliberately not run here: it needs `misakanet-core`, which this
-      # job does not install (it is the fast gate — `pyyaml` only), and
-      # `tests/test_ranking_snapshot.py` already fails on a stale fixture in the required test matrix
-      # with a message that names the regenerate command.
-      - name: Main-side generated files must match the corpus
-        if: steps.changed.outputs.any_changed == 'true'
-        run: |
-          python3 scripts/update_lessons_json.py
-          python3 scripts/export_okf.py
-          python3 scripts/sync_lesson_count.py
-          python3 scripts/rebuild_lessons_index.py
-          python3 scripts/ci/check_dist_diff.py main-side
-
-      # Always run: now that the job fires on every PR, this is the only step that proves the gate
-      # itself can still fail. It used to rely on the path filter to guarantee a lesson-related
-      # change; the job no longer has that guarantee, and a gate whose own tests never run is how
-      # this repository keeps finding gates that cannot go red (#1984, #1822).
+      # The server-side gate (`scripts/lesson_gate_server.py`) is the authoritative quality gate now
+      # that lesson review happens against D1. Running its library/parity tests on every PR keeps
+      # the retired CI gate's rules and the server verdict pinned (no network, no git in the server).
       - name: Run unit tests for the gate
         run: |
-          pip install -q pytest
-          python3 -m pytest tests/test_lesson_gate.py -q
+          python3 -m pytest tests/test_lesson_gate.py tests/test_lesson_gate_server_parity.py -q
 
       - name: No lesson changes — nothing for this gate to check
         if: steps.changed.outputs.any_changed != 'true'
         run: |
-          # `success` from this job means "there was nothing to check", not "the deliverable is
-          # fine" — and on a bounty PR those two are not the same thing. Measured 2026-09-26: two
-          # PRs claiming a *question-bounty* issue (whose task is a lesson under `lessons/`) carried
-          # this check green while adding no lesson at all — one patched `scripts/check_provenance.py`
-          # and the other added an essay at `solutions/issue_2283_solution.ts`. The annotation below is
-          # what a reviewer sees in the diff and on the check summary; the job still reports success
+          # `success` from this job means "the Git lessons/ PR flow is closed and this PR changes no
+          # Git lesson file", not "the deliverable passed a content quality gate" — and on a bounty
+          # PR those two are not the same thing. Measured 2026-09-26: two PRs claiming a
+          # *question-bounty* issue (whose task is a lesson under `lessons/`) carried this check
+          # green while adding no lesson at all. The legacy Git quality gate that caught those was
+          # retired with the D1 sole-source switch (Stage 4 / S4-3), so the annotation below is what
+          # a reviewer sees in the diff and on the check summary; the job still reports success
           # because a required status check must always report (#1920).
-          echo "::warning title=Lesson Quality Gate verified nothing::This PR changes no lessons/**/*.md file, so this check says nothing about a lesson. If it claims a bounty whose task is 'a lesson under lessons/', the deliverable is missing until a lesson file appears."
-          echo "This PR changes no `lessons/**/*.md` file, so the lesson gate has nothing to verify."
+          echo "::warning title=Lesson Quality Gate verified nothing::This PR changes no lessons/**/*.md file and the legacy Git lessons/ quality gate is retired (D1 is the sole source). New or changed lessons go through misakanet_write_lesson or submit_intake into the D1 review queue; Git lessons/ PRs are rejected."
+          echo "This PR changes no `lessons/**/*.md` file, so the retired Git lesson gate has nothing to check."
+          echo "New/changed lessons are submitted through misakanet_write_lesson or submit_intake (D1 review); Git lessons/ PRs are closed."
           echo "The job still reports success on purpose: a required status check must always report,"
           echo "or GitHub holds the PR at 'Expected — waiting for status to be reported' indefinitely."
-
-      - name: Comment gate result on PR
-        if: steps.changed.outputs.any_changed == 'true'
-        continue-on-error: true
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9
-        with:
-          script: |
-            const fs = require('fs');
-            let report = '✅ **Lesson Quality Gate passed.**';
-            let icon = '✅';
-            try {
-              const gateReport = fs.readFileSync('gate_report.txt', 'utf8');
-              if (gateReport.includes('FAIL')) {
-                icon = '❌';
-                report = '❌ **Lesson Quality Gate failed.** Check the report below.';
-              }
-              report += '\n\n```\n' + gateReport + '\n```';
-            } catch (e) {}
-            // One comment per pull request, updated in place (#6492, measured 2026-12-14: **630**
-            // "Lesson Quality Gate" comments on one bot PR — a comment per run, so the count grew
-            // with the number of pushes, not with the number of findings). The marker is what makes
-            // the update possible; a run that finds its own marker replaces it, and only the first
-            // run on a PR creates one.
-            const MARKER = '<!-- gate-comment:lesson-quality -->';
-            const body = MARKER + '\n' + report;
-            const comments = await github.paginate(github.rest.issues.listComments, {
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              per_page: 100,
-            });
-            const existing = comments.find((c) => (c.body || '').includes(MARKER));
-            if (existing) {
-              await github.rest.issues.updateComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                comment_id: existing.id,
-                body,
-              });
-            } else {
-              await github.rest.issues.createComment({
-                issue_number: context.issue.number,
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                body,
-              });
-            }

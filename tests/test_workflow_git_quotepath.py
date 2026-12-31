@@ -47,4 +47,4 @@ def test_the_scan_actually_sees_the_call_sites():
     """Guard the guard: a pattern that matches nothing would make the test vacuously green."""
     lines = list(_diff_lines())
     assert len(lines) >= 4, [f"{p.name}:{n}" for p, n, _ in lines]
-    assert any("lesson-gate.yml" == p.name for p, _n, _l in lines)
+    assert any("provenance-gate.yml" == p.name for p, _n, _l in lines)

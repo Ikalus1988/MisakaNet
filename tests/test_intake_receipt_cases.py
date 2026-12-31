@@ -40,6 +40,8 @@ from scripts.intake_receipt import (  # noqa: E402
     render,
 )
 
+pytestmark = pytest.mark.live_corpus
+
 CASES = load_cases()
 POSITIVE = [c for c in CASES if c["expected"]["emitted"]]
 NEGATIVE = [c for c in CASES if not c["expected"]["emitted"]]

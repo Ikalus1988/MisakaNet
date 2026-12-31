@@ -25,12 +25,14 @@ def test_non_md_blocked():
     assert "error" in result
 
 
+@pytest.mark.live_corpus
 def test_valid_lesson_allowed():
     """Valid lesson paths should be allowed."""
     result = handle_get_lesson({"path": "lessons/core/dco-auto-fix-workflow.md"})
     assert "content" in result
 
 
+@pytest.mark.live_corpus
 def test_lesson_id_allowed():
     """Lesson ID lookup should work."""
     result = handle_get_lesson({"id": "dco-auto-fix-workflow"})

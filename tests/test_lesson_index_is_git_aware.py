@@ -95,6 +95,7 @@ def test_a_non_ascii_filename_is_not_octal_escaped(repository: Path):
         "a non-ASCII lesson name was escaped into a path that does not exist")
 
 
+@pytest.mark.live_corpus
 def test_a_stubbed_subprocess_does_not_empty_the_index(monkeypatch):
     """The failure CI found on this change, pinned.
 

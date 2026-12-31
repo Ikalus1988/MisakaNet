@@ -114,7 +114,7 @@ python scripts/sync_cindy_plugin_pi_adapter.py --check  # 有漂移时退出码�
 
 `scripts/release_cindy_plugin.py` 在重建社区包之前会跑**实际同步**（不是 `--check`），所以发版不会带上陈旧的适配器；社区变体由官方真身复制生成，两边的 `adapters/pi/` 与服务端无关、逐字节一致，仍然只差已知的三处。
 
-**降级与限制**：旧版 Cindy 宿主不会自动安装随包适配器。如果 **设置 → Pi 扩展** 里没有自动出现 `@misaka-net/pi-misakanet`，请到 **设置 → Pi 扩展 → 管理扩展** 手动粘贴 `npm:@misaka-net/pi-misakanet`；不装它，社区插件的工具仍照常工作。真正的「安装插件时一键装入并启用」还需要 Cindy 宿主侧支持，目前尚未完成。
+**降级与限制**：旧版 Cindy 宿主不会自动安装随包适配器。如果 **设置 → Pi 扩展** 里没有自动出现 `@misaka-net/pi-misakanet`，请到 **设置 → Pi 扩展 → 管理扩展** 手动粘贴 `npm:misakanet`（根 npm 包已随附这份 Pi 扩展，根 `package.json` 显式声明 `pi.extensions` 指向 `packages/pi-misakanet/index.js`；随包适配器来源仍是 `packages/pi-misakanet`，但该内部包不再单独发布到 npm）；不装它，社区插件的工具仍照常工作。真正的「安装插件时一键装入并启用」还需要 Cindy 宿主侧支持，目前尚未完成。
 
 ### 1.2 发布者签名与公钥（社区投稿通道）
 

@@ -46,6 +46,8 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
 
 # The shipped client's own constants. `lib/client.js` is what the DSH plugin, the web
@@ -222,6 +224,7 @@ def _corpus_fields() -> set[str]:
     return set(items[0])
 
 
+@pytest.mark.live_corpus
 def test_type_is_in_neither_the_index_nor_the_response() -> None:
     """Keep the premise of the check above true, or the check is guarding a fiction.
 
