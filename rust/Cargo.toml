@@ -1,0 +1,11 @@
+[workspace]
+name = "misaka-rs"
+resolver = "2"
+members = [
+    "misakanet",
+]
+
+[workspace.profile.release]
+opt-level = 3
+lto = false
+codegen-units = 1

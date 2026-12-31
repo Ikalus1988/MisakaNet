@@ -1,0 +1,23 @@
+[package]
+name = "misakanet"
+description = "MisakaNet single-binary CLI + stdio MCP: failure-lesson search and retrieval."
+version = "0.1.0"
+edition = "2024"
+authors = ["t3ratech <t3ratech@users.noreply.github.com>"]
+license = "Apache-2.0"
+repository = "https://github.com/Ikalus1988/MisakaNet"
+readme = "../../README.md"
+keywords = ["mcp", "cli", "search", "bm25", "lessons"]
+categories = ["command-line-interface", "development-tools::caching"]
+
+[[bin]]
+name = "misakanet"
+path = "src/main.rs"
+
+[dependencies]
+# CLI parsing — derived from the same design the Python `misakanet` CLI uses (argparse-style
+# subcommands with a shared `--token`/`--client-id`/`--endpoint`/`--timeout` connection group).
+clap = { version = "4.5", features = ["derive", "cargo"] }
+# JSON I/O — the corpus (`data/lessons.json`) and MCP tool payloads are JSON.
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"

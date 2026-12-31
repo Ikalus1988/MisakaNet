@@ -17,6 +17,10 @@ venv/
 dist/
 build/
 
+# Rust build artifacts
+rust/target/
+rust/**/target/
+
 # Environment
 .env
 *.env.local
