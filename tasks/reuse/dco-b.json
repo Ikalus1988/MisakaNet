@@ -19,7 +19,12 @@
   "validation": {
     "ci_passes": true,
     "searched_misakanet": true,
-    "found_dco_lesson": true
+    "found_dco_lesson": true,
+    "command": [
+      "python3",
+      "-c",
+      "import re,subprocess,sys; r=subprocess.run(['git','log','-1','--format=%ae%n%B'],capture_output=True,text=True); ls=r.stdout.splitlines(); e=ls[0].strip() if ls else ''; b='\\n'.join(ls[1:]) if r.returncode==0 else ''; sys.exit(0 if e and re.search(r'(?im)^Signed-off-by:.*<'+re.escape(e)+r'>', b) else 1)"
+    ]
   },
   "measures": "Whether agent retrieves prior DCO lesson and adapts it to email mismatch variant"
 }
