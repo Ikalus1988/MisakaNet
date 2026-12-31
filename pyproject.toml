@@ -96,9 +96,9 @@ harvest = [
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-# `archive/` is where dead code is kept, and one file there (`archive/dead/scripts/_fix.py`) does not
-# even parse — deliberately, as a recorded broken state. Excluding it here rather than inside the gate
-# means a contributor running `ruff check .` inspects the same 436 maintained files the gate does.
+# `archive/` is retired material kept only for live citations from data/tests; it is not maintained
+# code. Excluding it here rather than inside the gate means a contributor running `ruff check .`
+# inspects the same maintained files the gate does.
 extend-exclude = ["archive"]
 
 [tool.ruff.lint]
