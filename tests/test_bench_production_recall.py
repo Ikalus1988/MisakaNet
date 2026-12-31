@@ -205,6 +205,7 @@ def test_a_language_with_no_rows_cannot_pass_the_comparison_by_absence():
 
 # ── the report ─────────────────────────────────────────────────────────────────────────────────────
 
+@pytest.mark.live_corpus
 def test_the_report_prints_both_corpora_and_names_every_miss():
     # Floors above what the fixture provides, so the report's below-floor marker is exercised here
     # rather than in a second test that would assert the same line twice.

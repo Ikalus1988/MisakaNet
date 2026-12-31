@@ -21,10 +21,14 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "scripts"))
 
 from build_lesson_pages import build_lesson_page, slugify  # noqa: E402  (after sys.path)
+
+pytestmark = pytest.mark.live_corpus
 
 CORPUS = REPO / "data" / "lessons.json"
 BANNER = '<div class="draft-banner"'

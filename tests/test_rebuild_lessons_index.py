@@ -59,22 +59,20 @@ def test_deterministic_output(snapshot_dir, tmp_path):
 
 
 def test_all_corpus_files_covered(snapshot_dir, tmp_path):
-    """Every .md lesson file (except skips) appears in the rebuilt index."""
+    """Every .md lesson file in the synthetic snapshot (except skips) appears in the rebuilt index."""
     index = tmp_path / "index.md"
     assert run("--snapshot-dir", str(snapshot_dir), "--index", str(index)).returncode == 0
     index_content = index.read_text(encoding="utf-8")
     skip = {"README.md", "index.md", "TEMPLATE.md", "CONTRIBUTING.md"}
-    for subdir in ("core", "contrib", "en"):
-        d = REPO / "lessons" / subdir
-        if not d.is_dir():
+    snapshot_lessons = snapshot_dir / "lessons"
+    seen = 0
+    for md in sorted(snapshot_lessons.rglob("*.md")):
+        if md.name in skip:
             continue
-        for md in sorted(d.glob("*.md")):
-            if md.name in skip:
-                continue
-            # `as_posix()`: the index stores these as URL paths, generated the same way on every
-            # platform (2026-12-05 — `str(Path)` produced `core\x.md` on Windows).
-            rel = md.relative_to(REPO / "lessons").as_posix()
-            assert rel in index_content, f"missing from index: {rel}"
+        rel = md.relative_to(snapshot_lessons).as_posix()
+        assert rel in index_content, f"missing from index: {rel}"
+        seen += 1
+    assert seen > 0, "synthetic snapshot fixture produced no lesson files"
 
 
 def test_it_requires_a_d1_snapshot_not_git_lessons(tmp_path):

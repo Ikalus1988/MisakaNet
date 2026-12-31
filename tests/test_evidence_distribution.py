@@ -31,6 +31,7 @@ def _run(*args: str) -> subprocess.CompletedProcess:
     )
 
 
+@pytest.mark.live_corpus
 def test_the_published_distribution_matches_the_corpus():
     """The committed table is what the corpus says today, not what it said once."""
     result = _run("--check", str(DOC))

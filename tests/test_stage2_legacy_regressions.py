@@ -95,6 +95,7 @@ def _rows(con: sqlite3.Connection, sql: str, params: tuple = ()) -> list[dict]:
     return [dict(zip(cols, row)) for row in cur.fetchall()]
 
 
+@pytest.mark.live_corpus
 def test_overrideable_real_gate_requires_owner_override_then_records_decision_and_audit():
     con = _connect()
     fetch, execute, calls = _fake_db(con)
@@ -128,6 +129,7 @@ def test_overrideable_real_gate_requires_owner_override_then_records_decision_an
     assert _count(con, "lessons") == 1 and _count(con, "lesson_source") == 1
 
 
+@pytest.mark.live_corpus
 def test_non_overridable_real_gate_refuses_even_with_override_reason():
     con = _connect()
     fetch, execute, calls = _fake_db(con)
@@ -146,6 +148,7 @@ def test_non_overridable_real_gate_refuses_even_with_override_reason():
     assert _count(con, "lesson_revision_decisions") == 0
 
 
+@pytest.mark.live_corpus
 def test_reject_through_review_is_recorded_without_publish_and_replay_is_idempotent():
     con = _connect()
     fetch, execute, calls = _fake_db(con)

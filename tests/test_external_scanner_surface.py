@@ -36,6 +36,8 @@ import re
 import tomllib
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
 CONFIG = REPO / ".plugin-scanner.toml"
 
@@ -267,6 +269,7 @@ def test_every_reviewed_finding_is_still_earned():
         )
 
 
+@pytest.mark.live_corpus
 def test_the_scanner_config_covers_the_corpus_and_names_only_real_paths():
     """`.plugin-scanner.toml` is the scanner's own out-of-scope list, so it has to stay true.
 

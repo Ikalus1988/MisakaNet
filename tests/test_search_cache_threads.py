@@ -27,9 +27,18 @@ def test_eight_threads_loading_at_once_all_succeed(monkeypatch, tmp_path):
     cache = tmp_path / "search_cache.db"
     monkeypatch.setattr(engine, "_CACHE_DB", cache)
     monkeypatch.setattr(engine, "_L2_CONN", None)
+    monkeypatch.setattr(engine, "LESSONS", tmp_path / "lessons")
+    monkeypatch.setattr(engine, "REPO", tmp_path)
+    lessons = tmp_path / "lessons" / "core"
+    lessons.mkdir(parents=True)
+    for i in range(3):
+        (lessons / f"doc{i}.md").write_text(
+            "---\n" + '{"title": "Doc ' + str(i) + '", "domain": "devops"}' + "\n---\n\nBody\n",
+            encoding="utf-8",
+        )
 
     def load(_):
-        return len(engine._load_docs_cached(REPO / "lessons", is_lesson=True))
+        return len(engine._load_docs_cached(tmp_path / "lessons", is_lesson=True))
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         results = list(pool.map(load, range(8)))

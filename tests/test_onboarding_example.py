@@ -33,6 +33,8 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 from misakanet.search.engine import MisakaNetSearchEngine
 
 REPO = Path(__file__).resolve().parent.parent
@@ -76,6 +78,7 @@ def test_the_examples_are_not_copied_back_into_the_messages():
             )
 
 
+@pytest.mark.live_corpus
 def test_the_corpus_answers_every_onboarding_example_with_a_lesson_about_it():
     engine = MisakaNetSearchEngine()
     for query in EXPECTED_QUERIES:

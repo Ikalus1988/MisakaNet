@@ -124,6 +124,7 @@ def problems(lessons: Path = LESSONS, declared: dict[str, str] | None = None) ->
     return found
 
 
+@pytest.mark.live_corpus
 def test_no_lesson_is_hidden_at_the_root_or_outside_the_published_dirs():
     found = problems()
     assert found == [], "\n  - ".join([""] + found)

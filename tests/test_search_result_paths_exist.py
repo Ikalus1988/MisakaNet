@@ -21,6 +21,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
 CLI = REPO / "search_knowledge.py"
 PRINTED_PATH = re.compile(r"📄\s+((?:lessons|reference)/\S+\.md)")
@@ -49,6 +51,7 @@ def _printed_paths() -> tuple[str, ...]:
     return tuple(sorted(found))
 
 
+@pytest.mark.live_corpus
 def test_the_parser_sees_paths_at_all():
     """Guards the guard: `test_every_printed_path_exists` is vacuously green over an empty set,
     so a change to the output format or to the regex would silently retire the check."""
@@ -57,6 +60,7 @@ def test_the_parser_sees_paths_at_all():
         "test_every_printed_path_exists would now pass without checking anything")
 
 
+@pytest.mark.live_corpus
 def test_every_printed_path_exists():
     missing = [p for p in _printed_paths() if not (REPO / p).exists()]
     assert not missing, (
@@ -64,6 +68,7 @@ def test_every_printed_path_exists():
         "answer it found:\n" + "\n".join(f"  {p}" for p in missing))
 
 
+@pytest.mark.live_corpus
 def test_a_subdirectory_lesson_keeps_its_directory():
     """The specific regression: `core/`, `contrib/` and `en/` were all silently dropped."""
     from misakanet.search.engine import CachedDoc, _display_path

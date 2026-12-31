@@ -131,6 +131,7 @@ def test_the_report_lands_in_the_digest_the_audit_already_watches():
 
 
 # ── the flag the wiring depends on ──────────────────────────────────────────────────
+@pytest.mark.live_corpus
 def test_json_out_gives_both_forms_from_one_call(tmp_path, capsys):
     """The workflow needs the human report for the issue body and a structural count for the branch."""
     from scripts.done_but_open import main

@@ -36,6 +36,7 @@ LESSONS = [
 ]
 
 
+@pytest.mark.live_corpus
 def test_repo_pages_match_the_index():
     """The gate: every generated page equals what the CLI would write.
 
@@ -286,6 +287,7 @@ def test_the_alias_is_absent_from_the_sitemap():
     assert f"/lessons/{blp.slugify(lessons[0]['title'])}/" in sitemap, sitemap[:400]
 
 
+@pytest.mark.live_corpus
 def test_every_lesson_id_has_a_generated_page_on_disk():
     """The property the live site needs: after `build_lesson_pages.py`, every id resolves.
 
@@ -312,6 +314,7 @@ def test_every_lesson_id_has_a_generated_page_on_disk():
         f"build_lesson_pages.py): {missing[:5]}")
 
 
+@pytest.mark.live_corpus
 def test_every_redirect_rule_points_at_a_page_that_exists():
     """The other direction, and the one that bites in production: a rule to a 404 is worse than no rule.
 

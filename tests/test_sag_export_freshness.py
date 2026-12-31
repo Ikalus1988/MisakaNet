@@ -42,6 +42,7 @@ def _records_for(paths) -> list[dict]:
 
 
 # ── the measurement itself ──────────────────────────────────────────────────────────
+@pytest.mark.live_corpus
 def test_the_corpus_denominator_excludes_readmes():
     """A fresh export skips READMEs and templates; counting them would make every export look stale."""
     corpus = corpus_lesson_files()
@@ -49,6 +50,7 @@ def test_the_corpus_denominator_excludes_readmes():
     assert not any(p.endswith("/README.md") for p in corpus), sorted(corpus)[:3]
 
 
+@pytest.mark.live_corpus
 def test_a_complete_export_does_not_warn():
     corpus = corpus_lesson_files()
     records = _records_for(corpus)
@@ -56,6 +58,7 @@ def test_a_complete_export_does_not_warn():
     assert warn_if_export_is_stale(records) is False
 
 
+@pytest.mark.live_corpus
 def test_the_committed_export_of_2026_07_07_would_have_been_flagged():
     """The real shape of the defect, as a fixture: 194 rows naming 179 corpus files (39%).
 
@@ -80,6 +83,7 @@ def test_the_threshold_sits_between_the_two_measured_populations():
     )
 
 
+@pytest.mark.live_corpus
 @pytest.mark.parametrize("ratio,expected", [(0.79, True), (0.81, False), (1.0, False)])
 def test_the_boundary_behaves(ratio, expected):
     corpus = sorted(corpus_lesson_files())
@@ -97,6 +101,7 @@ def test_an_unknown_corpus_does_not_warn(capsys, monkeypatch, tmp_path):
     assert capsys.readouterr().out == ""
 
 
+@pytest.mark.live_corpus
 def test_the_warning_names_the_cause_and_the_command(capsys):
     corpus = sorted(corpus_lesson_files())
     warn_if_export_is_stale(_records_for(corpus[:10]))
@@ -117,6 +122,7 @@ def _write_export(directory: Path, paths: list[str]) -> Path:
     return okf
 
 
+@pytest.mark.live_corpus
 def test_building_from_a_stale_export_warns_at_the_point_of_use(tmp_path, capsys):
     """Every other test here calls `warn_if_export_is_stale` directly, so deleting the call from
     `build_index` left the suite green — the function was tested, the wiring was not."""
@@ -129,6 +135,7 @@ def test_building_from_a_stale_export_warns_at_the_point_of_use(tmp_path, capsys
     assert "export_okf.py" in out, out
 
 
+@pytest.mark.live_corpus
 def test_building_from_a_complete_export_stays_quiet(tmp_path, capsys):
     """The positive control: a healthy checkout must not print a warning, or the warning is noise.
 

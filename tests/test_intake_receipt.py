@@ -7,6 +7,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = REPO / "scripts" / "emit_intake_receipt.py"
 
@@ -35,6 +37,7 @@ def run(*args, log=None):
     )
 
 
+@pytest.mark.live_corpus
 def test_check_passes_once_the_log_covers_the_corpus(tmp_path):
     """--check is 0 when every lesson that cites an issue has a receipt.
 
@@ -53,6 +56,7 @@ def test_check_passes_once_the_log_covers_the_corpus(tmp_path):
     assert r.returncode == 0, f"expected 0 after seeding, got {r.returncode}\n{r.stderr}"
 
 
+@pytest.mark.live_corpus
 def test_a_test_run_does_not_touch_the_tracked_receipt_log(tmp_path):
     """The guard for #5551 itself: the tracked log is byte-identical after a seeded run.
 
@@ -271,6 +275,7 @@ def test_provenance_issue_is_a_receipt_key_too():
     assert mod._issue_from_provenance({}) == ""
 
 
+@pytest.mark.live_corpus
 def test_the_scan_sees_the_lessons_that_carry_provenance_issue():
     """A guard on the corpus, not on a fixture: if this number collapses, the key changed again."""
     mod = load_module()

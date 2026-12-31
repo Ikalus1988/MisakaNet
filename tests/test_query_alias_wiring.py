@@ -144,6 +144,7 @@ def test_the_cli_and_the_engine_use_the_same_expansion(monkeypatch):
         assert search_knowledge._scoring_query(query) == engine._expand_query(query)
 
 
+@pytest.mark.live_corpus
 def test_the_cli_ranking_is_what_the_offline_eval_measures(docs):
     """`search_knowledge.py` expands at its query entry and hands that string to
     `_rank_docs`, which expands too (the engine is the entry point for every other
@@ -218,6 +219,7 @@ def test_the_expansion_does_not_match_inside_a_longer_word():
 
 # ── the regression fixtures ─────────────────────────────────────────────────
 
+@pytest.mark.live_corpus
 def test_regression_fixtures_still_find_their_lessons(docs, monkeypatch):
     """`data/regression_queries.json` is the repo's curated "these must stay findable"
     set. Expansion may not drop a fixture lesson or cut the result count below its floor.
@@ -237,6 +239,7 @@ def test_regression_fixtures_still_find_their_lessons(docs, monkeypatch):
                 f"{item['id']}: {expected} is no longer retrievable"
 
 
+@pytest.mark.live_corpus
 def test_regression_fixtures_do_not_lose_expected_lessons_with_expansion(docs, monkeypatch):
     """The switch-on run must not find fewer fixture lessons than the switch-off run."""
     fixtures = json.loads((REPO / "data" / "regression_queries.json").read_text(encoding="utf-8"))

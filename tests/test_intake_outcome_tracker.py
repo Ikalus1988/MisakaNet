@@ -5,6 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import pytest
+
 from scripts.intake_outcome_tracker import REPO_ROOT, compute_outcomes, load_queue
 
 
@@ -120,6 +122,7 @@ class TestConversionRateIsHonest(unittest.TestCase):
         self.assertEqual(outcomes["conversion_rate"], 1.0)
         self.assertEqual(outcomes["conversion_rate_note"], "measured from the queue")
 
+    @pytest.mark.live_corpus
     def test_the_corpus_side_count_matches_what_the_lessons_say(self):
         """The number that *is* checkable — derived from the corpus, not from a ledger."""
         from scripts.intake_outcome_tracker import corpus_conversions
@@ -131,6 +134,7 @@ class TestConversionRateIsHonest(unittest.TestCase):
         # every one of them and undercounted (7 instead of 17, found while writing this).
         self.assertIn("1069", corpus["intake_ids"], corpus["intake_ids"])
 
+    @pytest.mark.live_corpus
     def test_the_queue_and_the_corpus_disagree_by_design(self):
         """If these ever agree, either the ledger got maintained or the corpus stopped converting."""
         outcomes = compute_outcomes(load_queue(Path(REPO_ROOT) / "data" / "contribution_queue.jsonl"))

@@ -38,6 +38,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
 TASKS = REPO / "tasks"
 INDEX = TASKS / "index.json"
@@ -53,6 +55,7 @@ def unresolved(rows: list[dict], repo: Path = REPO) -> list[str]:
     return out
 
 
+@pytest.mark.live_corpus
 def test_every_index_row_names_a_lesson_that_exists():
     rows = json.loads(INDEX.read_text(encoding="utf-8"))
     assert rows, "tasks/index.json parsed as an empty list — that is a failure, not a pass"

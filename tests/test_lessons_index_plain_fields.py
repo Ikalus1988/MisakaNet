@@ -40,6 +40,8 @@ from scripts.update_lessons_json import (  # noqa: E402
     plain_fields,
 )
 
+pytestmark = pytest.mark.live_corpus
+
 LESSONS_DIR = REPO / "lessons"
 INDEX = REPO / "data" / "lessons.json"
 WORKER = REPO / "workers" / "register-proxy-sw.js"

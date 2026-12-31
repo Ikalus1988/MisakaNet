@@ -350,6 +350,7 @@ def test_cjk_ratio_counts_cjk_among_non_whitespace_only():
     assert ab.cjk_ratio("   \n\t ") == 0.0
 
 
+@pytest.mark.live_corpus
 def test_cross_lingual_buckets_use_the_target_lessons_own_language(tmp_path):
     zh_path = REPO / REAL_ZH_LESSON
     en_path = REPO / REAL_EN_LESSON
@@ -394,6 +395,7 @@ def test_cross_lingual_buckets_use_the_target_lessons_own_language(tmp_path):
     }
 
 
+@pytest.mark.live_corpus
 def test_a_target_missing_from_the_corpus_is_classified_from_its_target_url():
     """The L1-267 set has one such row: `proxy-corporativo-curl-timeout` has no corpus entry, so it
     can never be retrieved, but its body is still readable through `target_url`. Classifying it beats

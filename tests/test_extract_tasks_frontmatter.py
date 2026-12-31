@@ -78,6 +78,7 @@ def test_a_lesson_with_no_frontmatter_is_not_an_error(et, tmp_path):
     assert et.extract_frontmatter(path) is None
 
 
+@pytest.mark.live_corpus
 def test_a_real_corpus_lesson_keeps_its_domain(et):
     """The end-to-end claim: a real lesson's domain survives extraction.
 
@@ -93,6 +94,7 @@ def test_a_real_corpus_lesson_keeps_its_domain(et):
     )
 
 
+@pytest.mark.live_corpus
 def test_the_extraction_uses_real_domains_across_the_corpus(et):
     """The measured shape, so the regression is visible as a distribution rather than one file.
 
@@ -140,6 +142,7 @@ def test_no_duplicate_task_ids_are_reported(et):
     ]) == []
 
 
+@pytest.mark.live_corpus
 def test_the_real_corpus_has_no_truncation_only_collisions(et):
     """Real collisions must still be genuine cross-language pairs, not filename-prefix artifacts.
 

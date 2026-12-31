@@ -26,6 +26,8 @@ import re
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "scripts"))
 
@@ -42,6 +44,9 @@ def backing_file(path: str) -> Path | None:
     if rel.endswith("/"):
         return DOCS / rel / "index.html"
     return DOCS / rel
+
+
+pytestmark = pytest.mark.live_corpus
 
 
 def test_every_static_sitemap_entry_is_backed_by_a_file():

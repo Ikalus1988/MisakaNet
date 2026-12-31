@@ -28,6 +28,8 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[1]
 GATE = REPO / "scripts" / "lesson_gate.py"
 TEMPLATE = REPO / "lessons" / "TEMPLATE.md"
@@ -79,6 +81,7 @@ def test_pr_template_states_the_title_bounds():
     )
 
 
+@pytest.mark.live_corpus
 def test_template_states_the_structured_field_limits():
     """`lessons/TEMPLATE.md` is the file a contributor copies, so the limit belongs on the field."""
     text = TEMPLATE.read_text(encoding="utf-8")
@@ -90,6 +93,7 @@ def test_template_states_the_structured_field_limits():
     assert not missing, f"lessons/TEMPLATE.md does not state: {', '.join(missing)}"
 
 
+@pytest.mark.live_corpus
 def test_template_states_the_title_range():
     lo, hi = _title_bounds()
     text = TEMPLATE.read_text(encoding="utf-8")

@@ -34,6 +34,8 @@ import sys
 import pytest
 
 import scripts.sync_lessons_to_d1 as sync
+
+pytestmark = pytest.mark.live_corpus
 from scripts.sync_lessons_to_d1 import REPO, collect_lessons, upsert_sql
 
 

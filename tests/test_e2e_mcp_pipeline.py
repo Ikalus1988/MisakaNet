@@ -194,6 +194,7 @@ def test_search_returns_results():
     assert results, f"no results for 'git push': {result}"
 
 
+@pytest.mark.live_corpus
 def test_search_returns_results_locally(monkeypatch):
     """Basic search should return results for known topics (in-process handler)."""
     monkeypatch.syspath_prepend(str(REPO_ROOT))
