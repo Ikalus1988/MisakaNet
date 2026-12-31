@@ -1,5 +1,5 @@
 {
-  "name": "Distributed Compute Network",
+  "name": "MisakaNet Failure Memory",
   "description": "MisakaNet failure lessons: check before re-debugging. Covers errors, exceptions, CI/build failures, dependency conflicts, tool crashes. Queries only touch misakanet.org; submit_intake publishes to GitHub after you confirm. Fixes and the turn counter stay local; search also returns your own lessons.",
   "whenToUse": "Use on an error, exception, CI failure, build failure, dependency conflict, tool crash or strange environment behaviour to check public failure lessons; look up past failures for a stack or platform; check past answers; or ask for misakanet_preflight before migrations or risky operations.",
   "tools": {

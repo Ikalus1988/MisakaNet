@@ -1,7 +1,7 @@
 # Cindy Integration
 
 > **状态（2026-11-03）**：Cindy 是第 **13** 个宿主，也是第一个**安装器不写任何文件**的宿主。
-> 它的工具来自 Cindy 自己安装的插件包 `misakanet`（公开市场名「分布式衍算网络」）；
+> 它的工具来自 Cindy 自己安装的插件包 `misakanet`（公开市场名「MisakaNet 故障记忆」）；
 > 安装器只做两件事：**检测到这台机器上有 Cindy**，然后把这条手动步骤**打印出来**。
 > `--verify` 对它回答**「查不了」**——插件装没装只在应用内可见，本进程读不到；这个答案是
 > **退出码 2**（未知），不是 1（坏了）。
@@ -33,7 +33,7 @@
 > 已经用 `.cindy` 文件装过的，**卸掉再从市场装一次**，之后就自动更新了。
 > 插件自己也会在会话第一轮提醒这件事，并把「你用的是哪个版本」写进首轮提示。
 
-在 Cindy 的**插件列表 / 市场**里安装 **分布式衍算网络**（插件 id `misakanet`）。安装器会把这一句打印
+在 Cindy 的**插件列表 / 市场**里安装 **MisakaNet 故障记忆**（插件 id `misakanet`）。安装器会把这一句打印
 出来：
 
 ```bash
@@ -41,7 +41,7 @@ npx @misaka-net/misakanet-setup --only cindy
 ```
 
 ```text
-! Cindy：工具来自应用内插件「分布式衍算网络」（id: misakanet），安装器不写任何文件 →
+! Cindy：工具来自应用内插件「MisakaNet 故障记忆」（id: misakanet），安装器不写任何文件 →
   在 Cindy 的插件/市场里安装该插件；装好后在对话里让它调用 misakanet_search 复核
 ```
 
@@ -225,7 +225,7 @@ npx @misaka-net/misakanet-setup --only cindy --verify
 
 ## 4. 卸载
 
-在 Cindy 的插件列表里移除「分布式衍算网络」即可。安装器对 Cindy **没有写过文件**，所以
+在 Cindy 的插件列表里移除「MisakaNet 故障记忆」即可。安装器对 Cindy **没有写过文件**，所以
 `--uninstall` 不需要为它做任何清理（它也不会假装清理）。
 
 ## 5. 证据等级
