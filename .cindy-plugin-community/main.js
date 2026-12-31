@@ -24,12 +24,22 @@ const AUTO_LOOKUP_FETCH_TIMEOUT_MS = 8000;
 const AUTO_HOOK_WAIT_MS = 600;
 const AUTO_LOOKUP_TTL_MS = 10 * 60 * 1000;
 const AUTO_LOOKUP_QUERY_MAX = 200;
+// 每会话自动检索次数上限（2027-01-01 P0-1）：修好 fullText 之后，bash 失败也会触发检索，
+// 外发量会明显上升，所以每个会话最多自动查 3 次（同一签名的 10 分钟负缓存照旧）。
+const AUTO_LOOKUP_PER_SESSION_MAX = 3;
+// 失败正文（stderr/stdout 全量）在本机保留的上限。宿主自己限到 1 万字，这里再兜一层。
+const FAILURE_BODY_MAX = 4000;
+// 失败「摘头」：最多几行、单行化后多长。
+const FAILURE_HEADLINE_MAX_LINES = 4;
+const FAILURE_HEADLINE_MAX_CHARS = 300;
+// 一次工具调用最多留 16 条「结果已处理」的记录（宿主对一次调用发 3 条事件，需要按调用去重）。
+const CALL_OUTCOME_MAX = 16;
 // 读路径的单次尝试预算与退避基数。实测这个端点从部分客户端链路会间歇性极慢甚至完全无响应
 // （5 次采样里有 1 次 60s 零字节），所以只读调用允许**一次**重试；上报类工具绝不自动重试——
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
 const READ_TIMEOUT_MS = 20000;
 const READ_RETRY_BACKOFF_MS = 400;
-const PLUGIN_VERSION = '1.9.3';
+const PLUGIN_VERSION = '1.9.4';
 
 /* 客户端标识：每台机器一个稳定 id。
  * 端点会把 X-MisakaNet-Client salt-hash 进 search_signals.client_hint，而 client_hint 是
@@ -832,6 +842,9 @@ const SETTINGS_DEFAULTS = {
   injectTokenBudget: 1200,
   localMemory: true,
   autoFailureLookup: true,
+  // D 级兜底（只有工具族、没有 stderr 时的家族式查询）默认关：族名在 BM25 上噪声大，
+  // 命中多半是跨领域 FAQ，反而稀释「自动检索」这口气（2027-01-01 P0-1 设计 §2.3）。
+  autoFailureLookupFallback: false,
   defaultDomain: '',
   contributor: '',
   clearLocalMemoryAt: 0,
@@ -848,6 +861,7 @@ function normalizeSettings(raw) {
       ? Math.min(20000, Math.max(100, Math.floor(budget))) : SETTINGS_DEFAULTS.injectTokenBudget,
     localMemory: value.localMemory !== false,
     autoFailureLookup: value.autoFailureLookup !== false,
+    autoFailureLookupFallback: value.autoFailureLookupFallback === true,
     defaultDomain: asString(value.defaultDomain).trim().slice(0, 64),
     contributor: asString(value.contributor).trim().slice(0, 200),
     clearLocalMemoryAt: Number.isFinite(clearAt) && clearAt > 0 ? clearAt : 0,
@@ -1974,9 +1988,400 @@ const MEMORY_INJECT_MAX = 2000;   // 整段注入上限（字符）
 const MEMORY_CHANGE_MAX = 300;    // 一条经验里「改了什么」最多存多少字符（够认出那次改动，不是备份文件）
 const MEMORY_MAX_CHANGE_BLOCKS = 3;  // 一次 edit 往往改好几处：最多取前几处
 
-const memoryState = { loaded: false, scopes: {}, clearedAt: 0, dropped: 0 };
+const MEMORY_EXPORT_FORMAT = 'misakanet-a-layer';
+const MEMORY_EXPORT_MAX_BYTES = 512 * 1024;
+const MEMORY_EXPORT_MAX_ENTRIES = 2000;
+const MEMORY_EXPORT_MAX_SCOPES = 200;
+const MEMORY_REQ_DEDUPE_TTL_MS = 5 * 60 * 1000;
+
+const memoryState = {
+  loaded: false, scopes: {}, clearedAt: 0, dropped: 0, updatedAt: 0, storage: 'data',
+};
 //: 读到一个写了一半的经验文件：先不写（别用空状态去覆盖一个可能是好的文件）。
 let memoryDegraded = false;
+//: Library 优先、旧宿主 data 回退；这里缓存启动时探测到的后端能力。
+let memoryBackendKind = 'data';
+let memoryBackendChecked = false;
+let memoryBackendStatus = { library: 'unsupported', reason: '' };
+let memoryLoadPromise = null;
+let memoryMigrationInfo = null;
+let settingsReadyPromise = null;
+
+function warmSettings() {
+  if (!settingsReadyPromise) settingsReadyPromise = loadSettings();
+  return settingsReadyPromise;
+}
+
+function memoryLibraryApi() {
+  try {
+    if (typeof cindy !== 'undefined' && cindy && typeof cindy.library === 'function') {
+      return cindy.library.bind(cindy);
+    }
+  } catch (error) {
+    /* 老宿主没有 cindy.library */
+  }
+  return null;
+}
+
+async function memoryLibraryRequest(req) {
+  const api = memoryLibraryApi();
+  if (!api) return { ok: false, errorCode: 'NOT_DECLARED', message: '当前宿主没有 library 能力' };
+  try {
+    const result = await api(req);
+    return result && typeof result === 'object'
+      ? result
+      : { ok: false, errorCode: 'INVALID_RESPONSE', message: 'Library 返回形状无效' };
+  } catch (error) {
+    return {
+      ok: false,
+      errorCode: 'TRANSPORT_ERROR',
+      message: (error && error.message) || 'Library 请求失败',
+    };
+  }
+}
+
+/** 探测 Library 可用性；只在启动时跑一次，失败/不可用都回退 data，不覆盖原库。 */
+async function detectMemoryBackend() {
+  if (memoryBackendChecked) return memoryBackendKind;
+  memoryBackendChecked = true;
+  if (!memoryLibraryApi()) {
+    memoryBackendKind = 'data';
+    memoryBackendStatus = { library: 'unsupported', reason: '' };
+    return memoryBackendKind;
+  }
+  let opened = await memoryLibraryRequest({ op: 'open' });
+  if (!opened || opened.ok !== true) {
+    memoryBackendStatus = {
+      library: 'unavailable',
+      reason: (opened && (opened.reason || opened.errorCode)) || 'open-failed',
+    };
+    memoryBackendKind = 'data';
+    return memoryBackendKind;
+  }
+  let status = await memoryLibraryRequest({ op: 'status' });
+  if (!status || status.ok !== true) status = opened;
+  const state = status && status.ok === true ? status.state : undefined;
+  const reason = asString(status && status.reason);
+  if (state === 'ready') {
+    memoryBackendStatus = { library: 'ready', reason };
+    memoryBackendKind = 'library';
+  } else if (state === 'readonly' || state === 'unavailable') {
+    memoryBackendStatus = { library: state, reason };
+    memoryBackendKind = 'data';
+  } else {
+    memoryBackendStatus = { library: 'unsupported', reason: reason || 'unknown-state' };
+    memoryBackendKind = 'data';
+  }
+  return memoryBackendKind;
+}
+
+async function memoryReadRaw(kind) {
+  if (kind === 'library') {
+    if (!memoryLibraryApi()) return { status: 'error', code: 'NOT_DECLARED' };
+    const result = await memoryLibraryRequest({ op: 'read', path: MEMORY_FILE, encoding: 'utf8' });
+    if (result && result.ok === true && typeof result.content === 'string') {
+      return { status: 'ok', content: result.content };
+    }
+    if (result && result.ok === false
+      && (result.errorCode === 'NOT_FOUND' || result.reason === 'NOT_FOUND')) {
+      return { status: 'absent' };
+    }
+    return {
+      status: 'error',
+      code: (result && (result.errorCode || result.reason)) || 'READ_FAILED',
+      message: asString(result && result.message),
+    };
+  }
+  try {
+    const read = await cindy.send({ type: 'fs-request', op: 'read', root: 'data', path: MEMORY_FILE });
+    if (read && read.ok === true && typeof read.content === 'string') {
+      return { status: 'ok', content: read.content };
+    }
+    return { status: 'absent' };
+  } catch (error) {
+    return { status: 'absent' };
+  }
+}
+
+async function memoryWriteRaw(kind, content) {
+  if (kind === 'library') {
+    const result = await memoryLibraryRequest({ op: 'write', path: MEMORY_FILE, content, encoding: 'utf8' });
+    return Boolean(result && result.ok === true);
+  }
+  try {
+    const result = await cindy.send({
+      type: 'fs-request', op: 'write', root: 'data', path: MEMORY_FILE, content,
+    });
+    return !(result && typeof result === 'object' && result.ok === false);
+  } catch (error) {
+    return false;
+  }
+}
+
+async function memoryDeleteRaw(kind) {
+  if (kind === 'library') {
+    if (!memoryLibraryApi()) return false;
+    const result = await memoryLibraryRequest({ op: 'delete', path: MEMORY_FILE });
+    return Boolean(result && result.ok === true);
+  }
+  try {
+    const result = await cindy.send({
+      type: 'fs-request', op: 'delete', root: 'data', path: MEMORY_FILE,
+    });
+    return !(result && typeof result === 'object' && result.ok === false);
+  } catch (error) {
+    return false;
+  }
+}
+
+function memoryEntryKey(entry) {
+  if (entry && typeof entry.id === 'string' && entry.id) return 'id:' + entry.id;
+  return 'sig:' + asString(entry && entry.error_sig);
+}
+
+function cloneMemoryEntry(entry) {
+  try {
+    return JSON.parse(JSON.stringify(entry));
+  } catch (error) {
+    return Object.assign({}, entry);
+  }
+}
+
+function normalizeMemoryPayload(value) {
+  const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const scopes = source.scopes && typeof source.scopes === 'object' && !Array.isArray(source.scopes)
+    ? source.scopes : {};
+  return {
+    version: 1,
+    updatedAt: Number(source.updatedAt) || 0,
+    clearedAt: Number(source.clearedAt) || 0,
+    dropped: Number(source.dropped) || 0,
+    scopes,
+  };
+}
+
+/** 合并同一坑的两种修法；`variants` 去重后最多保留 MEMORY_MAX_VARIANTS 条。 */
+function mergeMemoryVariants(left, right) {
+  const merged = [];
+  const seen = new Set();
+  for (const list of [left, right]) {
+    for (const variant of Array.isArray(list) ? list : []) {
+      if (!variant || typeof variant !== 'object') continue;
+      const key = asString(variant.working_approach) + '\u0000'
+        + asString(variant.session) + '\u0000' + String(Number(variant.at) || variant.at || '');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push(cloneMemoryEntry(variant));
+    }
+  }
+  return merged.slice(-MEMORY_MAX_VARIANTS);
+}
+
+function mergeMemoryEntries(left, right) {
+  const leftAt = Number(left && left.updatedAt) || 0;
+  const rightAt = Number(right && right.updatedAt) || 0;
+  // 时间相同优先保留主副本（Library / 本地现有数据）。
+  const base = rightAt > leftAt ? right : left;
+  const other = rightAt > leftAt ? left : right;
+  const out = cloneMemoryEntry(base || {});
+  if (!out.id && other && other.id) out.id = other.id;
+  out.updatedAt = Math.max(leftAt, rightAt);
+  out.hits = Math.max(Number(left && left.hits) || 0, Number(right && right.hits) || 0);
+  const variants = mergeMemoryVariants(left && left.variants, right && right.variants);
+  if (variants.length) out.variants = variants;
+  else delete out.variants;
+  return out;
+}
+
+function pruneMemoryPayload(payload) {
+  const target = payload && typeof payload === 'object' ? payload : memoryState;
+  if (!target.scopes || typeof target.scopes !== 'object') target.scopes = {};
+  const entriesOf = (key) => {
+    const scope = target.scopes[key];
+    return scope && Array.isArray(scope.entries) ? scope.entries : [];
+  };
+  let total = 0;
+  for (const key of Object.keys(target.scopes)) {
+    const entries = entriesOf(key);
+    if (entries.length > MEMORY_MAX_ENTRIES) {
+      entries.sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+      target.scopes[key].entries = entries.slice(0, MEMORY_MAX_ENTRIES);
+    }
+    total += entriesOf(key).length;
+  }
+  while (total > MEMORY_MAX_ENTRIES && Object.keys(target.scopes).length > 1) {
+    let oldest = '';
+    let oldestAt = Infinity;
+    for (const key of Object.keys(target.scopes)) {
+      const entries = entriesOf(key);
+      const newest = entries.length ? Number(entries[0].updatedAt) || 0 : 0;
+      if (newest < oldestAt) {
+        oldestAt = newest;
+        oldest = key;
+      }
+    }
+    if (!oldest) break;
+    total -= entriesOf(oldest).length;
+    delete target.scopes[oldest];
+  }
+  while (Object.keys(target.scopes).length > MEMORY_MAX_SCOPES) {
+    let oldest = '';
+    let oldestAt = Infinity;
+    for (const key of Object.keys(target.scopes)) {
+      const newest = Number(target.scopes[key].updatedAt) || 0;
+      if (newest < oldestAt) {
+        oldestAt = newest;
+        oldest = key;
+      }
+    }
+    if (!oldest) break;
+    delete target.scopes[oldest];
+  }
+  return target;
+}
+
+/**
+ * 合并两份 A 层载荷（Library 与旧 data 文件，或导入与本地）。纯函数，不碰磁盘。
+ * 规则：clearedAt 取最大并丢弃 `updatedAt <= clearedAt`（水位线优先）；按 scope 并集；
+ * 条目按 id（老条目用 error_sig）归并，取较新的 updatedAt，变体合并去重并截到 3；
+ * hits / dropped 取较大值；最后跑现有 prune（120 条 / 20 分片）。
+ */
+function mergeMemoryPayloads(primary, secondary) {
+  const a = normalizeMemoryPayload(primary);
+  const b = normalizeMemoryPayload(secondary);
+  const clearedAt = Math.max(a.clearedAt, b.clearedAt);
+  const result = {
+    version: 1,
+    updatedAt: Math.max(a.updatedAt, b.updatedAt),
+    clearedAt,
+    dropped: Math.max(a.dropped, b.dropped),
+    scopes: {},
+  };
+  const scopeKeys = [];
+  const seenKeys = new Set();
+  for (const source of [a, b]) {
+    for (const key of Object.keys(source.scopes)) {
+      if (!seenKeys.has(key)) {
+        seenKeys.add(key);
+        scopeKeys.push(key);
+      }
+    }
+  }
+  for (const key of scopeKeys) {
+    const sa = a.scopes[key] && typeof a.scopes[key] === 'object' ? a.scopes[key] : {};
+    const sb = b.scopes[key] && typeof b.scopes[key] === 'object' ? b.scopes[key] : {};
+    const mergedEntries = new Map();
+    const take = (entries) => {
+      for (const entry of Array.isArray(entries) ? entries : []) {
+        if (!entry || typeof entry !== 'object') continue;
+        const ts = Number(entry.updatedAt) || 0;
+        // clearedAt=0 表示从未清空：老文件里没有 updatedAt 的条目也应当保留。
+        if (clearedAt > 0 && ts <= clearedAt) continue;
+        const entryKey = memoryEntryKey(entry);
+        if (mergedEntries.has(entryKey)) {
+          mergedEntries.set(entryKey, mergeMemoryEntries(mergedEntries.get(entryKey), entry));
+        } else {
+          mergedEntries.set(entryKey, cloneMemoryEntry(entry));
+        }
+      }
+    };
+    take(sa.entries);
+    take(sb.entries);
+    const entries = [...mergedEntries.values()].sort(
+      (x, y) => (Number(y.updatedAt) || 0) - (Number(x.updatedAt) || 0),
+    );
+    if (!entries.length) continue;
+    const newerScope = (Number(sb.updatedAt) || 0) > (Number(sa.updatedAt) || 0) ? sb : sa;
+    const dir = asString(newerScope.dir) || asString(sa.dir) || asString(sb.dir);
+    const updatedAt = Math.max(
+      Number(sa.updatedAt) || 0,
+      Number(sb.updatedAt) || 0,
+      ...entries.map((entry) => Number(entry.updatedAt) || 0),
+    );
+    result.scopes[key] = { dir, updatedAt, entries };
+  }
+  return pruneMemoryPayload(result);
+}
+
+function memoryPayloadFromState() {
+  return {
+    version: 1,
+    updatedAt: Number(memoryState.updatedAt) || 0,
+    clearedAt: Number(memoryState.clearedAt) || 0,
+    dropped: Number(memoryState.dropped) || 0,
+    scopes: memoryState.scopes,
+  };
+}
+
+function applyPayloadToState(payload) {
+  const normalized = normalizeMemoryPayload(payload);
+  memoryState.scopes = normalized.scopes || {};
+  memoryState.clearedAt = normalized.clearedAt;
+  memoryState.dropped = normalized.dropped;
+  memoryState.updatedAt = normalized.updatedAt;
+}
+
+function memoryPayloadFingerprint(payload) {
+  const normalized = normalizeMemoryPayload(payload);
+  const scopes = {};
+  for (const key of Object.keys(normalized.scopes).sort()) {
+    const scope = normalized.scopes[key] || {};
+    const entries = (Array.isArray(scope.entries) ? scope.entries : []).slice().sort((a, b) => {
+      const ka = memoryEntryKey(a);
+      const kb = memoryEntryKey(b);
+      return ka < kb ? -1 : ka > kb ? 1 : 0;
+    });
+    scopes[key] = {
+      dir: asString(scope.dir), updatedAt: Number(scope.updatedAt) || 0, entries,
+    };
+  }
+  return JSON.stringify({
+    version: 1, clearedAt: normalized.clearedAt, dropped: normalized.dropped, scopes,
+  });
+}
+
+function parseMemoryRaw(raw) {
+  if (!raw || raw.status === 'absent') return { state: 'absent' };
+  if (raw.status === 'error') {
+    return { state: 'error', code: raw.code || 'READ_FAILED', message: raw.message || '' };
+  }
+  let parsed = null;
+  try {
+    parsed = JSON.parse(raw.content);
+  } catch (error) {
+    return { state: 'broken' };
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { state: 'broken' };
+  return { state: 'ok', payload: normalizeMemoryPayload(parsed) };
+}
+
+function applyClearRulesToPayload(parsed, clearAt) {
+  const payload = normalizeMemoryPayload(parsed);
+  const persistedClearedAt = payload.clearedAt;
+  const fileUpdatedAt = payload.updatedAt;
+  if (clearAt && clearAt > persistedClearedAt) {
+    // 1.9.0 及更早的旧文件没有 clearedAt：只要文件是在清空请求之后写下的，
+    // 它就已经是清空后的新经验，认作清空已处理，避免迁移时被再删一次。
+    if (fileUpdatedAt > clearAt) {
+      payload.clearedAt = clearAt;
+      return { payload, raised: true, stale: false };
+    }
+    // 这份旧数据早于清空请求：不读回来，留给 clearMemoryIfRequested 删除并落新状态。
+    return { payload, raised: false, stale: true };
+  }
+  return { payload, raised: false, stale: false };
+}
+
+function utf8ByteLength(text) {
+  const value = String(text == null ? '' : text);
+  try {
+    if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(value).length;
+  } catch (error) {
+    /* fall through */
+  }
+  return value.length * 3;
+}
+
 
 /** 稳定的短哈希：项目路径 → 分片名。沙箱里没有 crypto，用 FNV-1a（只做分桶，不做安全）。 */
 function hashScope(text) {
@@ -2228,6 +2633,8 @@ function feedMemoryResult(session, payload, failed, failText) {
     }
   }
   if (!failed) return;
+  // A 层滑窗里的失败原文用**摘头**（命中错误模式的那几行），不是整段 stderr：
+  // 整段会被路径与堆栈填满，而闭环判定真正需要的是「哪一类错」。
   const text = clipFragment(redact(failText || failureTextFrom(payload)), 300);
   if (!text) return;
   window.push({ k: 'fail', id: '', cmd: failedCmd, files: [], text, ok: false, at: Date.now() });
@@ -2282,143 +2689,649 @@ function memoryEntries(scopeKey) {
 }
 
 function pruneMemory() {
-  const keys = Object.keys(memoryState.scopes);
-  let total = 0;
-  for (const key of keys) {
-    const entries = memoryEntries(key);
-    if (entries.length > MEMORY_MAX_ENTRIES) {
-      entries.sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
-      memoryState.scopes[key].entries = entries.slice(0, MEMORY_MAX_ENTRIES);
-    }
-    total += memoryEntries(key).length;
-  }
-  // 条目太多时，从最旧的项目分片开始整片淘汰。
-  while (total > MEMORY_MAX_ENTRIES && Object.keys(memoryState.scopes).length > 1) {
-    let oldest = '';
-    let oldestAt = Infinity;
-    for (const key of Object.keys(memoryState.scopes)) {
-      const entries = memoryEntries(key);
-      const newest = entries.length ? Number(entries[0].updatedAt) || 0 : 0;
-      if (newest < oldestAt) {
-        oldestAt = newest;
-        oldest = key;
-      }
-    }
-    if (!oldest) break;
-    total -= memoryEntries(oldest).length;
-    delete memoryState.scopes[oldest];
-  }
-  while (Object.keys(memoryState.scopes).length > MEMORY_MAX_SCOPES) {
-    let oldest = '';
-    let oldestAt = Infinity;
-    for (const key of Object.keys(memoryState.scopes)) {
-      const newest = Number(memoryState.scopes[key].updatedAt) || 0;
-      if (newest < oldestAt) {
-        oldestAt = newest;
-        oldest = key;
-      }
-    }
-    if (!oldest) break;
-    delete memoryState.scopes[oldest];
-  }
+  return pruneMemoryPayload(memoryState);
 }
 
 async function saveMemoryState() {
   pruneMemory();
   if (memoryDegraded) {
-    // 文件可能是好的，只是我们读到了一半：**先别写**。
-    return;
+    // 文件可能是好的，只是读到一半或 Library 不可用：**先别写**，绝不覆盖原库。
+    return false;
   }
-  try {
-    await cindy.send({
-      type: 'fs-request',
-      op: 'write',
-      root: 'data',
-      path: MEMORY_FILE,
-      content: JSON.stringify({
-        version: 1,
-        updatedAt: Date.now(),
-        // 已执行过的「清空本地经验」请求时间戳。不一起存的话，重启看到 kv 里仍是旧
-        // clearLocalMemoryAt，就会把清空后新积累的经验再删一遍。
-        clearedAt: Number(memoryState.clearedAt) || 0,
-        scopes: memoryState.scopes,
-        // 因为「看起来像凭据」而被丢掉的条数：这一类丢失是静默的，得有个数能看见。
-        dropped: Number(memoryState.dropped) || 0,
-      }),
-    });
-  } catch (error) {
-    /* 写不了就只在内存里留着 */
-  }
+  const now = Date.now();
+  const content = JSON.stringify({
+    version: 1,
+    updatedAt: now,
+    // 已执行过的「清空本地经验」请求时间戳。不一起存的话，重启看到 kv 里仍是旧
+    // clearLocalMemoryAt，就会把清空后新积累的经验再删一遍。
+    clearedAt: Number(memoryState.clearedAt) || 0,
+    scopes: memoryState.scopes,
+    // 因为「看起来像凭据」而被丢掉的条数：这一类丢失是静默的，得有个数能看见。
+    dropped: Number(memoryState.dropped) || 0,
+  });
+  const saved = await memoryWriteRaw(memoryBackendKind, content);
+  if (saved) memoryState.updatedAt = now;
+  return saved;
 }
 
 async function loadMemoryState() {
   if (memoryState.loaded) return memoryState;
+  if (memoryLoadPromise) return memoryLoadPromise;
   memoryState.loaded = true;
-  let broken = false;
-  try {
-    const read = await cindy.send({ type: 'fs-request', op: 'read', root: 'data', path: MEMORY_FILE });
-    if (read && read.ok === true && typeof read.content === 'string') {
-      let parsed = null;
-      try {
-        parsed = JSON.parse(read.content);
-      } catch (error) {
-        broken = true;
-      }
+  memoryLoadPromise = (async () => {
+    try {
+      await detectMemoryBackend();
       const clearAt = Number(settingsCache.clearLocalMemoryAt) || 0;
-      if (broken) {
-        /*
-         * 读到了一个**写了一半**的经验文件。
-         *
-         * 典型场景：插件更新或重启时，上一个实例正写到一半。经验文件不是状态文件——
-         * 它是用户自己的排障经验，丢了就没了。所以：**不要**用空状态去覆盖它，
-         * 先不写盘（degraded），把原样留着。
-         */
+
+      if (memoryBackendKind === 'library') {
+        const libRaw = await memoryReadRaw('library');
+        const dataRaw = await memoryReadRaw('data');
+        const lib = parseMemoryRaw(libRaw);
+        const data = parseMemoryRaw(dataRaw);
+        const libNorm = lib.state === 'ok' ? applyClearRulesToPayload(lib.payload, clearAt) : null;
+        const dataNorm = data.state === 'ok' ? applyClearRulesToPayload(data.payload, clearAt) : null;
+
+        if (lib.state === 'broken' || lib.state === 'error') {
+          // Library 文件坏/读不到：不要当空库、不要覆盖；旧 data 只能临时只读提供注入。
+          memoryDegraded = true;
+          memoryState.storage = 'library-degraded';
+          if (dataNorm && !dataNorm.stale) applyPayloadToState(dataNorm.payload);
+          return memoryState;
+        }
+
+        if (lib.state === 'absent') {
+          memoryState.storage = 'library';
+          if (dataNorm && !dataNorm.stale) {
+            applyPayloadToState(dataNorm.payload);
+            const saved = await saveMemoryState();
+            if (saved) memoryMigrationInfo = { from: 'data', at: Date.now() };
+            else {
+              memoryDegraded = true;
+              memoryState.storage = 'library-degraded';
+            }
+          }
+          return memoryState;
+        }
+
+        const libUsable = libNorm && !libNorm.stale;
+        const dataUsable = dataNorm && !dataNorm.stale;
+        if (!libUsable && !dataUsable) return memoryState;
+        if (!libUsable && dataUsable) {
+          // Library 文件早于待执行的清空请求：不给旧数据复活的机会，等 clearMemoryIfRequested。
+          return memoryState;
+        }
+        const base = normalizeMemoryPayload(libNorm.payload);
+        let merged = base;
+        let needWrite = Boolean(libNorm.raised);
+        if (dataUsable) {
+          merged = mergeMemoryPayloads(base, dataNorm.payload);
+          needWrite = needWrite || memoryPayloadFingerprint(merged) !== memoryPayloadFingerprint(base);
+          memoryMigrationInfo = { from: 'data', at: Date.now() };
+        } else if (dataNorm && dataNorm.raised) {
+          // data 里有清空后新写的数据但没有条目时，水位线也要合并。
+          merged = mergeMemoryPayloads(base, dataNorm.payload);
+          needWrite = needWrite || memoryPayloadFingerprint(merged) !== memoryPayloadFingerprint(base);
+        }
+        applyPayloadToState(merged);
+        memoryState.storage = 'library';
+        if (needWrite) {
+          const saved = await saveMemoryState();
+          if (!saved) {
+            memoryDegraded = true;
+            memoryState.storage = 'library-degraded';
+          }
+        }
+        return memoryState;
+      }
+
+      // data 后端：旧宿主没有 cindy.library 时完全保持原有行为。
+      const libraryState = memoryBackendStatus.library;
+      if (libraryState === 'unavailable') {
+        // Library 不可用 ≠ 空库；只读回退旧 data，写暂停（memoryDegraded），等位置恢复后合并。
         memoryDegraded = true;
+        memoryState.storage = 'data-fallback';
+        const dataRaw = await memoryReadRaw('data');
+        const data = parseMemoryRaw(dataRaw);
+        if (data.state === 'ok') {
+          const dataNorm = applyClearRulesToPayload(data.payload, clearAt);
+          if (!dataNorm.stale) applyPayloadToState(dataNorm.payload);
+        }
         return memoryState;
       }
-      const persistedClearedAt = parsed && typeof parsed === 'object'
-        ? Number(parsed.clearedAt) || 0 : 0;
-      const fileUpdatedAt = parsed && typeof parsed === 'object'
-        ? Number(parsed.updatedAt) || 0 : 0;
-      memoryState.clearedAt = persistedClearedAt;
-      let persistClearedAt = false;
-      // 1.9.0 及更早的旧文件没有 clearedAt：只要文件是在清空请求之后写下的，
-      // 它就已经是清空后的新经验，认作清空已处理，避免迁移时被再删一次。
-      if (clearAt && clearAt > persistedClearedAt && fileUpdatedAt > clearAt) {
-        memoryState.clearedAt = clearAt;
-        persistClearedAt = true;
-      }
-      if (clearAt && clearAt > persistedClearedAt && fileUpdatedAt <= clearAt) {
-        // 这份旧数据早于清空请求：不读回来，留给 clearMemoryIfRequested 删除并落新状态。
+
+      const dataRaw = await memoryReadRaw('data');
+      const data = parseMemoryRaw(dataRaw);
+      if (data.state === 'broken') {
+        memoryDegraded = true;
+        memoryState.storage = 'data';
         return memoryState;
       }
-      if (parsed && typeof parsed === 'object' && parsed.scopes && typeof parsed.scopes === 'object') {
-        memoryState.scopes = parsed.scopes;
-        memoryState.dropped = Number(parsed.dropped) || 0;
+      memoryState.storage = libraryState === 'readonly' ? 'data-fallback' : 'data';
+      let payload = data.state === 'ok' ? data.payload : normalizeMemoryPayload({});
+      let dataNorm = data.state === 'ok' ? applyClearRulesToPayload(payload, clearAt) : null;
+      if (dataNorm && dataNorm.stale) {
+        dataNorm = null;
+        payload = normalizeMemoryPayload({});
       }
-      if (persistClearedAt) await saveMemoryState();
+      let needWrite = Boolean(dataNorm && dataNorm.raised);
+      if (dataNorm) payload = dataNorm.payload;
+      if (libraryState === 'readonly' && memoryLibraryApi()) {
+        const libRaw = await memoryReadRaw('library');
+        const lib = parseMemoryRaw(libRaw);
+        if (lib.state === 'ok') {
+          const libNorm = applyClearRulesToPayload(lib.payload, clearAt);
+          if (!libNorm.stale) {
+            const merged = mergeMemoryPayloads(payload, libNorm.payload);
+            needWrite = needWrite
+              || libNorm.raised
+              || memoryPayloadFingerprint(merged) !== memoryPayloadFingerprint(payload);
+            payload = merged;
+          }
+        }
+      }
+      applyPayloadToState(payload);
+      if (needWrite || (dataNorm && dataNorm.raised)) await saveMemoryState();
+      return memoryState;
+    } catch (error) {
+      memoryDegraded = true;
+      return memoryState;
     }
-  } catch (error) {
-    /* 没有就从空开始 */
-  }
-  return memoryState;
+  })();
+  return memoryLoadPromise;
 }
 
-/** 设置页点了「清空本地经验」：抹掉本机私有目录里的那份文件，别的什么都不动。 */
+/** 设置页点了「清空本地经验」：清掉 data 与 Library 两个后端并持久化 clearedAt。 */
 async function clearMemoryIfRequested() {
   const stamp = Number(settingsCache.clearLocalMemoryAt) || 0;
   if (!stamp) return;
   if (memoryState.clearedAt && stamp <= memoryState.clearedAt) return;
+  if (!memoryState.loaded) await loadMemoryState();
   memoryState.clearedAt = stamp;
   memoryState.scopes = {};
-  try {
-    await cindy.send({ type: 'fs-request', op: 'delete', root: 'data', path: MEMORY_FILE });
-  } catch (error) {
-    /* 删不掉就靠下一次写覆盖 */
-  }
-  // 用户主动清空时，即便之前读到过半写文件，也应以这次新写的空状态为准。
+  memoryState.updatedAt = Date.now();
+  await memoryDeleteRaw('data');
+  if (memoryLibraryApi()) await memoryDeleteRaw('library');
+  // 用户主动清空时，即便之前读到过半写文件/降级，也应以这次新写的空状态为准。
   memoryDegraded = false;
+  memoryBackendKind = memoryBackendStatus.library === 'ready' ? 'library' : 'data';
+  memoryState.storage = memoryBackendKind === 'library'
+    ? 'library'
+    : (memoryBackendStatus.library === 'readonly' ? 'data-fallback' : 'data');
   await saveMemoryState();
+}
+
+/* ---------- 设置页导出 / 导入 A 层（zero 权限；只走本机 BroadcastChannel） ---------- */
+
+function memoryPayloadStats(payload) {
+  const normalized = normalizeMemoryPayload(payload);
+  let entries = 0;
+  for (const key of Object.keys(normalized.scopes)) {
+    const scope = normalized.scopes[key];
+    if (scope && Array.isArray(scope.entries)) entries += scope.entries.length;
+  }
+  return { scopeCount: Object.keys(normalized.scopes).length, entryCount: entries };
+}
+
+function memoryExportFailure(errorCode, message, reqId) {
+  return { ok: false, errorCode, message, ...(reqId === undefined ? {} : { reqId }) };
+}
+
+function validateMemoryExport(raw) {
+  let parsed = raw;
+  if (typeof raw === 'string') {
+    if (utf8ByteLength(raw) > MEMORY_EXPORT_MAX_BYTES) {
+      return memoryExportFailure('TOO_LARGE', '导入文件超过 512KB 上限');
+    }
+    try {
+      parsed = JSON.parse(raw);
+    } catch (error) {
+      return memoryExportFailure('INVALID_JSON', '内容不是合法 JSON');
+    }
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return memoryExportFailure('INVALID_FORMAT', '导入内容必须是 JSON 对象');
+  }
+  let payload = parsed;
+  if (parsed.format !== undefined) {
+    if (parsed.format !== MEMORY_EXPORT_FORMAT) {
+      return memoryExportFailure('INVALID_FORMAT', 'format 不是 ' + MEMORY_EXPORT_FORMAT);
+    }
+    if (Number(parsed.version) !== 1) {
+      return memoryExportFailure('UNSUPPORTED_VERSION', '只支持 version 1 的导出文件');
+    }
+    if (!parsed.payload || typeof parsed.payload !== 'object' || Array.isArray(parsed.payload)) {
+      return memoryExportFailure('INVALID_PAYLOAD', '导出文件缺少 payload 对象');
+    }
+    payload = parsed.payload;
+  }
+  if (!payload.scopes || typeof payload.scopes !== 'object' || Array.isArray(payload.scopes)) {
+    return memoryExportFailure('INVALID_PAYLOAD', 'payload 缺少 scopes 对象');
+  }
+  const scopeKeys = Object.keys(payload.scopes);
+  if (scopeKeys.length > MEMORY_EXPORT_MAX_SCOPES) {
+    return memoryExportFailure('TOO_MANY_SCOPES', '项目分片数超过上限');
+  }
+  let totalEntries = 0;
+  for (const key of scopeKeys) {
+    const scope = payload.scopes[key];
+    if (!scope || typeof scope !== 'object' || Array.isArray(scope)) {
+      return memoryExportFailure('INVALID_PAYLOAD', '项目分片形状非法');
+    }
+    if (!Array.isArray(scope.entries)) {
+      return memoryExportFailure('INVALID_PAYLOAD', '项目分片缺少 entries 数组');
+    }
+    totalEntries += scope.entries.length;
+  }
+  if (totalEntries > MEMORY_EXPORT_MAX_ENTRIES) {
+    return memoryExportFailure('TOO_MANY_ENTRIES', '条目数超过 2000 上限');
+  }
+
+  const scrub = (value) => (typeof value === 'string' ? redactSecrets(value) : value);
+  const looksSecretEntry = (entry) => {
+    const fields = ['error_sig', 'working_approach', 'anti_pattern', 'verify_cmd', 'id'];
+    for (const field of fields) {
+      if (typeof entry[field] === 'string' && looksLikeSecret(entry[field])) return true;
+    }
+    if (Array.isArray(entry.target_scope)) {
+      for (const item of entry.target_scope) {
+        if (typeof item === 'string' && looksLikeSecret(item)) return true;
+      }
+    }
+    if (Array.isArray(entry.variants)) {
+      for (const variant of entry.variants) {
+        if (!variant || typeof variant !== 'object') continue;
+        for (const field of ['working_approach', 'anti_pattern', 'verify_cmd']) {
+          if (typeof variant[field] === 'string' && looksLikeSecret(variant[field])) return true;
+        }
+        if (Array.isArray(variant.target_scope)) {
+          for (const item of variant.target_scope) {
+            if (typeof item === 'string' && looksLikeSecret(item)) return true;
+          }
+        }
+      }
+    }
+    return false;
+  };
+  const scrubDeep = (value, depth) => {
+    if (depth > 8) return value;
+    if (typeof value === 'string') return scrub(value);
+    if (Array.isArray(value)) return value.map((item) => scrubDeep(item, depth + 1));
+    if (value && typeof value === 'object') {
+      const out = {};
+      for (const key of Object.keys(value)) out[key] = scrubDeep(value[key], depth + 1);
+      return out;
+    }
+    return value;
+  };
+  const deepHasSecret = (value, depth) => {
+    if (depth > 8) return false;
+    if (typeof value === 'string') return looksLikeSecret(value);
+    if (Array.isArray(value)) return value.some((item) => deepHasSecret(item, depth + 1));
+    if (value && typeof value === 'object') {
+      return Object.keys(value).some((key) => deepHasSecret(value[key], depth + 1));
+    }
+    return false;
+  };
+  const entryFieldLimits = {
+    error_sig: 400, working_approach: 400, anti_pattern: 400, verify_cmd: 200,
+  };
+  let skippedBySecret = 0;
+  let entriesSkipped = 0;
+  const sanitizedScopes = {};
+  for (const key of scopeKeys) {
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(key)) {
+      return memoryExportFailure('INVALID_SCOPE_KEY', '项目分片 key 非法');
+    }
+    const scope = payload.scopes[key];
+    if (typeof scope.dir !== 'undefined' && (typeof scope.dir !== 'string' || scope.dir.length > 500)) {
+      return memoryExportFailure('INVALID_PAYLOAD', '项目目录字段非法');
+    }
+    const outEntries = [];
+    for (const rawEntry of scope.entries) {
+      if (!rawEntry || typeof rawEntry !== 'object' || Array.isArray(rawEntry)) {
+        entriesSkipped += 1;
+        continue;
+      }
+      let bad = false;
+      for (const [field, limit] of Object.entries(entryFieldLimits)) {
+        const value = rawEntry[field];
+        if (value !== undefined && value !== null) {
+          if (typeof value !== 'string') {
+            bad = true;
+            break;
+          }
+          if (value.length > limit) {
+            return memoryExportFailure('FIELD_TOO_LONG', '条目的 ' + field + ' 超过上限');
+          }
+        }
+      }
+      if (bad) {
+        entriesSkipped += 1;
+        continue;
+      }
+      if (rawEntry.target_scope !== undefined && !Array.isArray(rawEntry.target_scope)) {
+        entriesSkipped += 1;
+        continue;
+      }
+      if (rawEntry.variants !== undefined && !Array.isArray(rawEntry.variants)) {
+        entriesSkipped += 1;
+        continue;
+      }
+      const entry = Object.assign({}, rawEntry);
+      for (const field of Object.keys(entryFieldLimits)) {
+        if (typeof entry[field] === 'string') entry[field] = scrub(entry[field]);
+      }
+      if (typeof entry.id === 'string') entry.id = scrub(entry.id);
+      if (Array.isArray(entry.target_scope)) {
+        entry.target_scope = entry.target_scope.slice(0, 5).map((item) => {
+          if (typeof item !== 'string' || item.length > 500) return null;
+          return scrub(item);
+        });
+        if (entry.target_scope.some((item) => item === null)) {
+          entriesSkipped += 1;
+          continue;
+        }
+      } else {
+        entry.target_scope = [];
+      }
+      if (Array.isArray(entry.variants)) {
+        const variants = [];
+        for (const rawVariant of entry.variants) {
+          if (!rawVariant || typeof rawVariant !== 'object' || Array.isArray(rawVariant)) {
+            entriesSkipped += 1;
+            continue;
+          }
+          const variant = Object.assign({}, rawVariant);
+          for (const field of ['working_approach', 'anti_pattern', 'verify_cmd']) {
+            if (typeof variant[field] === 'string') {
+              if (variant[field].length > 400) {
+                return memoryExportFailure('FIELD_TOO_LONG', '条目的变体字段超过上限');
+              }
+              variant[field] = scrub(variant[field]);
+            }
+          }
+          if (Array.isArray(variant.target_scope)) {
+            variant.target_scope = variant.target_scope.slice(0, 5).map((item) => (
+              typeof item === 'string' && item.length <= 500 ? scrub(item) : null
+            ));
+            if (variant.target_scope.some((item) => item === null)) {
+              entriesSkipped += 1;
+              continue;
+            }
+          }
+          variants.push(variant);
+        }
+        entry.variants = variants.slice(-MEMORY_MAX_VARIANTS);
+      }
+      const updatedAt = entry.updatedAt === undefined ? 0 : Number(entry.updatedAt);
+      if (!Number.isFinite(updatedAt)) {
+        entriesSkipped += 1;
+        continue;
+      }
+      entry.updatedAt = updatedAt;
+      if (entry.createdAt !== undefined) {
+        const createdAt = Number(entry.createdAt);
+        entry.createdAt = Number.isFinite(createdAt) ? createdAt : updatedAt;
+      }
+      if (entry.hits !== undefined) {
+        const hits = Number(entry.hits);
+        entry.hits = Number.isFinite(hits) ? Math.max(0, Math.floor(hits)) : 0;
+      }
+      if (looksSecretEntry(entry)) {
+        skippedBySecret += 1;
+        continue;
+      }
+      // 再跑一次：旧版本写的条目里可能还留着凭据形态（含未来字段）；整条跳过，绝不带进新库。
+      const scrubbedAgain = scrubDeep(entry, 0);
+      if (looksSecretEntry(scrubbedAgain) || deepHasSecret(scrubbedAgain, 0)) {
+        skippedBySecret += 1;
+        continue;
+      }
+      outEntries.push(scrubbedAgain);
+    }
+    if (outEntries.length) {
+      sanitizedScopes[key] = {
+        dir: typeof scope.dir === 'string' ? scope.dir : '',
+        updatedAt: Number(scope.updatedAt) || 0,
+        entries: outEntries,
+      };
+    }
+  }
+  const cleaned = normalizeMemoryPayload({
+    version: 1,
+    updatedAt: Number(payload.updatedAt) || 0,
+    clearedAt: Number(payload.clearedAt) || 0,
+    dropped: Number(payload.dropped) || 0,
+    scopes: sanitizedScopes,
+  });
+  cleanMemoryPayloadInPlace(cleaned);
+  return {
+    ok: true,
+    payload: cleaned,
+    entriesSkipped,
+    skippedBySecret,
+  };
+}
+
+/** 去掉条目里的空字段/非法时间，保持落盘 schema 不变。 */
+function cleanMemoryPayloadInPlace(payload) {
+  const scopes = payload.scopes || {};
+  for (const key of Object.keys(scopes)) {
+    const scope = scopes[key];
+    if (!scope || typeof scope !== 'object') {
+      delete scopes[key];
+      continue;
+    }
+    scope.entries = (Array.isArray(scope.entries) ? scope.entries : []).filter(
+      (entry) => entry && typeof entry === 'object' && !Array.isArray(entry),
+    );
+    if (!scope.entries.length) delete scopes[key];
+  }
+  return payload;
+}
+
+async function buildMemoryExport() {
+  await warmSettings();
+  await loadMemoryState();
+  const payload = memoryPayloadFromState();
+  const stats = memoryPayloadStats(payload);
+  return {
+    format: MEMORY_EXPORT_FORMAT,
+    version: 1,
+    exportedAt: Date.now(),
+    source: {
+      pluginVersion: PLUGIN_VERSION,
+      channel: buildHeaders(null)['X-MisakaNet-Channel'],
+      storage: memoryState.storage || (memoryBackendKind === 'library' ? 'library' : 'data'),
+      degraded: memoryDegraded,
+    },
+    payload: payload,
+    scopeCount: stats.scopeCount,
+    entryCount: stats.entryCount,
+  };
+}
+
+function flattenMemoryEntries(payload) {
+  const out = new Map();
+  const scopes = normalizeMemoryPayload(payload).scopes;
+  for (const scopeKey of Object.keys(scopes)) {
+    const scope = scopes[scopeKey] || {};
+    for (const entry of Array.isArray(scope.entries) ? scope.entries : []) {
+      out.set(scopeKey + '|' + memoryEntryKey(entry), entry);
+    }
+  }
+  return out;
+}
+
+async function mergeMemoryImport(payload, { dryRun = false } = {}) {
+  await warmSettings();
+  await loadMemoryState();
+  const zero = {
+    ok: false, dryRun: Boolean(dryRun), scopesAdded: 0, scopesUpdated: 0,
+    entriesAdded: 0, entriesUpdated: 0, entriesSkipped: 0, skippedBySecret: 0, skippedByClearedAt: 0,
+  };
+  if (memoryDegraded) {
+    return Object.assign(zero, {
+      errorCode: 'MEMORY_DEGRADED',
+      message: '本地经验存储当前处于降级/不可用状态，暂停导入以免覆盖原数据',
+    });
+  }
+  const local = memoryPayloadFromState();
+  const localClearedAt = Number(local.clearedAt) || 0;
+  const imported = normalizeMemoryPayload(payload);
+  const finalClearedAt = Math.max(localClearedAt, imported.clearedAt);
+  let skippedByClearedAt = 0;
+  if (finalClearedAt > 0) {
+    for (const scope of Object.values(imported.scopes)) {
+      if (!scope || !Array.isArray(scope.entries)) continue;
+      for (const entry of scope.entries) {
+        if ((Number(entry.updatedAt) || 0) <= finalClearedAt) skippedByClearedAt += 1;
+      }
+    }
+  }
+  const beforeEntries = flattenMemoryEntries(local);
+  const beforeScopes = new Set(Object.keys(normalizeMemoryPayload(local).scopes));
+  const localBefore = normalizeMemoryPayload(local);
+  const mergeInput = Object.assign({}, imported, { clearedAt: finalClearedAt });
+  const merged = mergeMemoryPayloads(local, mergeInput);
+  const afterEntries = flattenMemoryEntries(merged);
+  const afterScopes = new Set(Object.keys(merged.scopes));
+  let scopesAdded = 0;
+  let scopesUpdated = 0;
+  for (const key of afterScopes) {
+    if (!beforeScopes.has(key)) scopesAdded += 1;
+    else if (memoryPayloadFingerprint({ scopes: { [key]: merged.scopes[key] }, clearedAt: 0 })
+      !== memoryPayloadFingerprint({ scopes: { [key]: localBefore.scopes[key] }, clearedAt: 0 })) scopesUpdated += 1;
+  }
+  let entriesAdded = 0;
+  let entriesUpdated = 0;
+  for (const [key, entry] of afterEntries.entries()) {
+    if (!beforeEntries.has(key)) entriesAdded += 1;
+    else if (JSON.stringify(beforeEntries.get(key)) !== JSON.stringify(entry)) entriesUpdated += 1;
+  }
+  const result = {
+    ok: true,
+    dryRun: Boolean(dryRun),
+    scopesAdded,
+    scopesUpdated,
+    entriesAdded,
+    entriesUpdated,
+    entriesSkipped: Number(payload && payload.__entriesSkipped) || 0,
+    skippedBySecret: Number(payload && payload.__skippedBySecret) || 0,
+    skippedByClearedAt,
+    clearedAt: finalClearedAt,
+    scopeCount: afterScopes.size,
+    entryCount: afterEntries.size,
+    storage: memoryState.storage || (memoryBackendKind === 'library' ? 'library' : 'data'),
+  };
+  if (dryRun) return result;
+  applyPayloadToState(merged);
+  const saved = await saveMemoryState();
+  if (!saved) {
+    return Object.assign(result, {
+      ok: false,
+      errorCode: 'WRITE_FAILED',
+      message: '写入本地经验存储失败，原数据保持不变',
+    });
+  }
+  result.storage = memoryState.storage;
+  return result;
+}
+
+function memoryRequestCacheKey(type, reqId) {
+  return type + ':' + reqId;
+}
+
+function memoryChannelPruneCache(cache, now) {
+  for (const [key, value] of cache.entries()) {
+    if (now - value.at > MEMORY_REQ_DEDUPE_TTL_MS) cache.delete(key);
+  }
+  while (cache.size > 200) {
+    const first = cache.keys().next().value;
+    if (first === undefined) break;
+    cache.delete(first);
+  }
+}
+
+async function handleMemoryChannelRequest(data, channel) {
+  const type = asString(data && data.type);
+  const reqId = asString(data && data.reqId);
+  if (!reqId) return;
+  const cache = handleMemoryChannelRequest.cache || (handleMemoryChannelRequest.cache = new Map());
+  const now = Date.now();
+  memoryChannelPruneCache(cache, now);
+  const cacheKey = memoryRequestCacheKey(type, reqId);
+  if (cache.has(cacheKey)) {
+    const cached = cache.get(cacheKey);
+    channel.postMessage(cached.response);
+    return cached.response;
+  }
+  let response;
+  if (type === 'memory-export-request') {
+    try {
+      const built = await buildMemoryExport();
+      const json = JSON.stringify({
+        format: built.format,
+        version: built.version,
+        exportedAt: built.exportedAt,
+        source: built.source,
+        payload: built.payload,
+      });
+      response = {
+        type: 'memory-export-response',
+        reqId,
+        ok: true,
+        json,
+        bytes: utf8ByteLength(json),
+        scopeCount: built.scopeCount,
+        entryCount: built.entryCount,
+        storage: built.source.storage,
+        degraded: Boolean(built.source.degraded),
+      };
+    } catch (error) {
+      response = {
+        type: 'memory-export-response', reqId, ok: false,
+        errorCode: 'EXPORT_FAILED',
+        message: (error && error.message) || '导出失败',
+      };
+    }
+  } else if (type === 'memory-import-request') {
+    try {
+      await warmSettings();
+      await loadMemoryState();
+      if (data.mode !== undefined && data.mode !== 'merge') {
+        response = {
+          type: 'memory-import-response', reqId, ok: false,
+          errorCode: 'INVALID_MODE', message: '设置页导入只支持 merge 模式',
+        };
+      } else {
+        const validated = validateMemoryExport(data.payload);
+        if (!validated.ok) {
+          response = {
+            type: 'memory-import-response', reqId, ok: false,
+            errorCode: validated.errorCode, message: validated.message,
+          };
+        } else {
+          const payloadWithCounts = Object.assign({}, validated.payload, {
+            __entriesSkipped: validated.entriesSkipped,
+            __skippedBySecret: validated.skippedBySecret,
+          });
+          const merged = await mergeMemoryImport(payloadWithCounts, { dryRun: data.dryRun === true });
+          response = Object.assign({ type: 'memory-import-response', reqId }, merged);
+        }
+      }
+    } catch (error) {
+      response = {
+        type: 'memory-import-response', reqId, ok: false,
+        errorCode: 'IMPORT_FAILED', message: (error && error.message) || '导入失败',
+      };
+    }
+  } else {
+    return;
+  }
+  cache.set(cacheKey, { at: Date.now(), response });
+  channel.postMessage(response);
+  return response;
 }
 
 /** 会话 → 项目分片。优先用宿主铸的工作目录，没有就从命令里的绝对路径推。 */
@@ -2672,6 +3585,39 @@ const ERROR_KIND_QUERY_TERMS = {
   network: 'ECONNREFUSED connection refused', conflict: 'merge conflict',
   disk: 'No space left on device',
 };
+
+/*
+ * C 级兜底用的**固定词表**（2027-01-01 P0-1）。
+ *
+ * 用途：当失败正文既认不出错误类别、也认不出标识符时（stderr 里只有「npm ERR!」「Killed」
+ * 这类没有标准异常名的信息），仍然能从正文里认出**一两个安全的固定词**去查一次。
+ *
+ * 口径不变：外发的仍然是**固定词表里的词**，不是从原文自由抽取的片段——
+ * 所以「正文永不出网」这条依然成立。
+ */
+const FAMILY_FALLBACK_TERMS = [
+  'npm ERR', 'command not found', 'Permission denied', 'No such file or directory',
+  'Cannot find module', 'No module named', 'Segmentation fault', 'core dumped',
+  'Killed', 'Too many open files', 'Broken pipe', 'Read-only file system',
+  'Connection refused', 'Address already in use', 'Out of memory',
+];
+
+/**
+ * 从失败正文里认出**固定词表**里的词（≤2 个）。
+ *
+ * 返回的是词表里的规范写法，不是正文里的原样片段——所以返回值可以直接进查询。
+ */
+function fallbackTermsFrom(text) {
+  const value = String(text == null ? '' : text);
+  if (!value.trim()) return [];
+  const lower = value.toLowerCase();
+  const out = [];
+  for (const term of FAMILY_FALLBACK_TERMS) {
+    if (out.length >= 2) break;
+    if (lower.indexOf(term.toLowerCase()) !== -1) out.push(term);
+  }
+  return out;
+}
 const SHELL_FAMILIES = new Set(['bash', 'sh', 'zsh', 'pwsh', 'powershell', 'cmd']);
 const COMMAND_PREFIXES = new Set(['cd', 'pushd', 'popd', 'export', 'set', 'setx', 'unset', 'source', '.', 'sudo', 'doas', 'env', 'time', 'command', 'builtin', 'exec', 'nohup', 'nice', 'setsid', 'timeout']);
 const COMMAND_RUNNERS = new Set(['uv', 'uvx', 'poetry', 'pipenv', 'pdm', 'rye', 'conda', 'npx', 'pnpx', 'bunx']);
@@ -2835,19 +3781,44 @@ function autoLookupFields(signal) {
   const tool = draftTool(raw.tool || 'other');
   const kind = draftKind(raw.kind || 'unknown');
   const ids = draftIds(raw.ids || []);
-  return { tool, kind, ids, signature: tool + '|' + kind + '|' + ids.join(',') };
+  // C 级兜底的词元：来自**固定白名单**，不是从原文自由抽的（外发口径：只发白名单词）。
+  const fallback = (Array.isArray(raw.fallback) ? raw.fallback : [])
+    .filter((term) => typeof term === 'string' && FAMILY_FALLBACK_TERMS.indexOf(term) !== -1)
+    .slice(0, 2);
+  const stderr = raw.stderr === true;
+  const signature = tool + '|' + kind + '|' + ids.join(',')
+    + (fallback.length ? '|' + fallback.join(',') : '');
+  return { tool, kind, ids, fallback, stderr, signature };
 }
 function autoLookupQuery(fields) {
   if (!fields) return '';
-  const parts = [];
-  if (fields.ids.length) parts.push.apply(parts, fields.ids);
+  const ids = fields.ids || [];
   const term = ERROR_KIND_QUERY_TERMS[fields.kind] || '';
+  const tool = fields.tool && fields.tool !== 'other' ? fields.tool : '';
+  if (!ids.length && !term) {
+    /*
+     * A 级（ids）与 B 级（类别词）都没有 → 往下走两级兜底。
+     *
+     * C 级：拿得到 stderr（失败正文）时，从**固定白名单**里挑词元。
+     * 白名单里的词是写死的字符串，绝不从原文自由抽取——外发的仍然只有结构化信号。
+     *
+     * D 级：连 stderr 都没有（只剩 summary:"failed"）→ 工具族 + 一个固定失败词。
+     * 这一级噪声大（族名在 BM25 上命中率低、命中多半是跨领域 FAQ），**默认关**，
+     * 用户可以在设置页打开（`autoFailureLookupFallback`）。
+     */
+    const fallback = (fields.fallback || []).slice(0, 2);
+    if (fallback.length) return fallback.join(' ').slice(0, AUTO_LOOKUP_QUERY_MAX).trim();
+    if (fields.stderr) return '';
+    if (settingsCache.autoFailureLookupFallback !== true || !tool) return '';
+    return (tool + ' failed').slice(0, AUTO_LOOKUP_QUERY_MAX).trim();
+  }
+  const parts = [];
+  if (ids.length) parts.push.apply(parts, ids);
   if (term) parts.push(term);
-  if (!fields.ids.length && fields.tool && fields.tool !== 'other') parts.push(fields.tool);
+  if (!ids.length && tool) parts.push(tool);
   const tokens = uniqueQueryTokens(parts);
   const query = tokens.join(' ').slice(0, AUTO_LOOKUP_QUERY_MAX).trim();
   if (!query) return '';
-  if (!fields.ids.length && !term) return '';
   return query;
 }
 async function runAutoLookup(query) {
@@ -2888,6 +3859,19 @@ function startAutoLookup(sessionId, session, signal) {
     if (prev.status === 'error' && now - Number(prev.at || 0) < AUTO_LOOKUP_TTL_MS) return;
     if (prev.status === 'empty' && now - Number(prev.at || 0) < AUTO_LOOKUP_TTL_MS) return;
   }
+  /*
+   * 每会话外发预算（2027-01-01 P0-1）。
+   *
+   * 修好 fullText 之后，bash 失败也会真的触发检索——外发量会明显上升。
+   * 同一签名有 10 分钟负缓存，但**不同**签名不受它管；所以再加一道「每会话最多 N 次」的闸：
+   * 超了就不发（失败仍然被记住、仍然提醒 agent 自己去查）。
+   */
+  const sent = Number(session.autoLookupSent) || 0;
+  if (sent >= AUTO_LOOKUP_PER_SESSION_MAX) {
+    session.autoLookupBudget = 'per-session-limit';
+    return;
+  }
+  session.autoLookupSent = sent + 1;
   const record = { signature: fields.signature, query, status: 'pending', at: now, injected: false };
   session.autoLookup = record;
   const promise = runAutoLookup(query).then((result) => {
@@ -2995,42 +3979,90 @@ async function handleToolExecution(msg) {
     return;
   }
 
+  /*
+   * 调用级去重（2027-01-01 P0-1）。
+   *
+   * 宿主对**一次**工具调用发三条事件：tool_use / tool_result_full / tool_result。
+   * `tool_result_full` 带 `isError` 与完整输出（`fullText`），`tool_result` 只带一个
+   * summary（Pi 引擎下就是 "failed"/"done"）。两条都是**同一次调用的结果**，
+   * 都要处理就会把一次失败记两遍、把 A 层滑窗的 ok 翻回 true、重复触发检索。
+   *
+   * 所以：同一次调用只处理第一条结果事件，后到的整段跳过。
+   */
+  const isResultEvent = eventType === 'tool_result' || eventType === 'tool_result_full';
+  const callKey = isResultEvent ? resultCallKey(payload) : '';
+  if (callKey && session.callOutcome && session.callOutcome[callKey]) {
+    // 这条结果已经在另一条事件里处理过了。
+    return;
+  }
+
   const text = failureTextFrom(payload);
+  // **headline 而不是整段正文**：Python traceback 的有效信息在末尾，整段取会把结论切掉。
+  const headline = failureHeadline(text);
+  // stderr 级别的正文（`tool_result_full.fullText` 等）：C 级兜底只看这一段。
+  const stderrText = failureStderrFrom(payload);
   const failed = eventType === 'error'
-    || ((eventType === 'tool_result' || eventType === 'tool_result_full') && looksLikeFailure(payload));
-  if (failed && text) {
-    const paired = pairWithToolUse(session, payload);
+    || (isResultEvent && looksLikeFailure(payload));
+  if (failed) {
+    if (callKey) noteCallOutcome(session, callKey, true);
+    const paired = pairWithToolUse(session, payload, headline);
     const family = paired.name
       ? toolFamilyForUse(paired.name, paired.command || commandTextFrom(payload))
       : familyOfTool(paired.name || toolNameFrom(payload) || 'tool');
-    const failureText = text && text.length > String(paired.text || '').length
-      ? text : (paired.text || text);
-    rememberFailure(
-      session,
-      family !== 'other' ? family : (paired.name || toolNameFrom(payload) || 'tool'),
-      failureText,
-    );
-    // 把「还有一次失败没人查过」记在会话上：下一轮装配上下文时提醒 agent 自己查。
-    session.searchDue = session.failures.length;
-    session.agentSearched = false;
-    // 又失败了一次 → 重新武装提醒（提醒仍然只给一次）；同一轮再次失败也应重新注入，
-    // 所以清掉「本轮已注入过的 block」记录。
-    session.nudgeInjected = false;
-    session.lastInjection = null;
-    session.failureTurn = Number(session.turns) || 0;
-    feedMemoryResult(session, payload, true, paired.text || text);
-    // 结构化失败信号：工具族 / 错误类别 / 形状受限的标识符。原文绝不进草稿或自动检索。
-    const failKind = errorKindFrom(text);
-    const failIds = errorIdsFrom(text);
-    const signalToolFamily = family !== 'other' ? family : (paired.name || toolNameFrom(payload) || 'other');
-    // 自动检索：同一条结构化信号查一次 misakanet.org；命中摘要注入下一次模型请求。
-    session.autoLookupDelivered = false;
-    startAutoLookup(sessionId, session, { tool: signalToolFamily, kind: failKind, ids: failIds });
-  } else if (eventType === 'tool_result' || eventType === 'tool_result_full') {
+    // 失败正文：**配对文本优先**（工具名 + 失败行 + 命令片段），没有配对才用摘头/整段。
+    const failureText = paired.text || headline || text;
+    if (failureText) {
+      rememberFailure(
+        session,
+        family !== 'other' ? family : (paired.name || toolNameFrom(payload) || 'tool'),
+        failureText,
+      );
+      // 把「还有一次失败没人查过」记在会话上：下一轮装配上下文时提醒 agent 自己查。
+      session.searchDue = session.failures.length;
+      session.agentSearched = false;
+      // 又失败了一次 → 重新武装提醒（提醒仍然只给一次）；同一轮再次失败也应重新注入，
+      // 所以清掉「本轮已注入过的 block」记录。
+      session.nudgeInjected = false;
+      session.lastInjection = null;
+      session.failureTurn = Number(session.turns) || 0;
+      feedMemoryResult(session, payload, true, failureText);
+      // 结构化失败信号：工具族 / 错误类别 / 形状受限的标识符。原文绝不进草稿或自动检索。
+      const failKind = errorKindFrom(headline);
+      const failIds = errorIdsFrom(headline);
+      const signalToolFamily = family !== 'other' ? family : (paired.name || toolNameFrom(payload) || 'other');
+      // 自动检索：同一条结构化信号查一次 misakanet.org；命中摘要注入下一次模型请求。
+      session.autoLookupDelivered = false;
+      startAutoLookup(sessionId, session, {
+        tool: signalToolFamily,
+        kind: failKind,
+        ids: failIds,
+        // C 级兜底：从失败正文里认出的**固定白名单词元**（不是原文自由抽取）。
+        fallback: fallbackTermsFrom(stderrText),
+        stderr: Boolean(stderrText),
+      });
+    }
+  } else if (isResultEvent) {
+    if (callKey) noteCallOutcome(session, callKey, false);
     feedMemoryResult(session, payload, false);
   }
   // 闭环检测：FAIL → 写 → 校验通过 成立就落一条本地经验（只有这时才写盘）。
   await maybeRecordClosedLoop(session, sessionId);
+}
+
+/**
+ * 记下「这次调用的结果已经处理过」（按调用 id）。
+ * 上限 16 条：宿主对一次调用发多条结果事件，但一个会话里同时活跃的调用不会超过十几个。
+ */
+function noteCallOutcome(session, callKey, failed) {
+  if (!session || !callKey) return;
+  session.callOutcome = session.callOutcome || {};
+  session.callOutcome[callKey] = { failed: failed === true, at: Date.now() };
+  const keys = Object.keys(session.callOutcome);
+  if (keys.length > CALL_OUTCOME_MAX) {
+    for (const stale of keys.slice(0, keys.length - CALL_OUTCOME_MAX)) {
+      delete session.callOutcome[stale];
+    }
+  }
 }
 
 /** 记住一次工具调用（工具名 + 输入片段），按调用 id 索引。 */
@@ -3065,8 +4097,11 @@ function rememberToolUse(session, payload) {
 /**
  * 把 tool_result 配上它对应的 tool_use：工具名 + 命令片段 + 结果摘要。
  * 配不上就用结果摘要本身（宁可信息少，也不要错配）。
+ *
+ * `bodyText` 是失败正文的**摘头**（`failureHeadline()`）：宿主在 `tool_result_full` 里给的是
+ * 完整输出（可能上万字），直接用会把工具名与命令片段挤出 120 字的截断窗口。
  */
-function pairWithToolUse(session, payload) {
+function pairWithToolUse(session, payload, bodyText) {
   const result = { name: '', text: '' };
   if (!payload || typeof payload !== 'object') return result;
   const ids = Array.isArray(payload.toolUseIds)
@@ -3078,7 +4113,8 @@ function pairWithToolUse(session, payload) {
     const use = id ? uses[id] : null;
     if (!use) continue;
     result.name = use.name || result.name;
-    const summary = asString(payload.summary).trim();
+    // summary 优先；没有 summary 时用失败正文的摘头（`tool_result_full` 只有 fullText）。
+    const summary = asString(payload.summary).trim() || asString(bodyText).trim();
     // 顺序很重要：整段失败文本会被 rememberFailure 截到 120 字，**summary 必须排在前面**——
     // 它是宿主替我们总结的「哪儿错了」；命令行片段放后面，超长就让它先被截掉。
     const parts = [];
@@ -3092,23 +4128,139 @@ function pairWithToolUse(session, payload) {
   return result;
 }
 
-/** 从引擎给的各种形状里挖出「像错误文本」的那一段。 */
+/**
+ * 从引擎给的各种形状里挖出「像错误文本」的那一段。
+ *
+ * 2027-01-01（P0-1）：键表里加了 `fullText`。
+ *
+ * 宿主对**每次**工具调用发 3 条事件（tool_use / tool_result_full / tool_result），
+ * 而带错误正文的那条是 `tool_result_full`，载荷是 `{toolUseId, fullText, isError}`——
+ * **只有一个有信息的键**。不认它，插件就永远只看得见 `summary:"failed"` 这种碎片：
+ * 类别认不出、标识符认不出，自动检索因此从不触发（真机读数：64 次失败只有 7 次命中）。
+ *
+ * 顺序：先 redact() 再截断。反过来的话 `-----END … PRIVATE KEY-----` 会被切掉，
+ * 而那条规则要求 BEGIN 与 END 成对出现——截断在前，整条私钥就永远不会被识别。
+ */
 function failureTextFrom(payload) {
-  if (typeof payload === 'string') return payload.trim();
+  if (typeof payload === 'string') return clipFailureBody(redact(payload.trim()));
   if (!payload || typeof payload !== 'object') return '';
   // 宿主的 tool_result 载荷实测只有 {summary, toolUseIds} —— 失败与否、以及失败的那段文本，
   // 都在 summary 里。summary 优先：它是宿主已经替我们总结过的那一段。
-  const errorKeys = ['summary', 'error', 'output', 'stderr', 'stdout', 'message', 'result', 'text', 'content'];
+  const errorKeys = ['summary', 'fullText', 'error', 'output', 'stderr', 'stdout', 'message', 'result', 'text', 'content'];
   const commandKeys = ['command', 'cmd', 'tool_input', 'toolInput', 'input'];
   for (const key of [...errorKeys, ...commandKeys]) {
     const value = payload[key];
-    if (typeof value === 'string' && value.trim()) return value.trim();
+    if (typeof value === 'string' && value.trim()) return clipFailureBody(redact(value.trim()));
     if (value && typeof value === 'object') {
       for (const inner of [...errorKeys, ...commandKeys]) {
         const candidate = value[inner];
-        if (typeof candidate === 'string' && candidate.trim()) return candidate.trim();
+        if (typeof candidate === 'string' && candidate.trim()) return clipFailureBody(redact(candidate.trim()));
       }
     }
+  }
+  return '';
+}
+
+/**
+ * 失败正文（stderr/stdout 全量）在本机的上限：宿主自己限到 1 万字，这里再兜一层。
+ * 掐头留尾——Python traceback 的结论在**末尾**，掐尾会把 `ModuleNotFoundError` 那一行切掉。
+ */
+function clipFailureBody(text) {
+  const value = String(text == null ? '' : text);
+  if (value.length <= FAILURE_BODY_MAX) return value;
+  const head = Math.floor(FAILURE_BODY_MAX * 0.5);
+  const tail = FAILURE_BODY_MAX - head;
+  return value.slice(0, head) + '\n…\n' + value.slice(value.length - tail);
+}
+
+/**
+ * 失败正文里「像错误」的那几行（最多 4 行，单行化）。
+ *
+ * 为什么不能取头部：Python traceback 的有效信息在末尾（`ModuleNotFoundError: …`），
+ * 取头部只会拿到 `Traceback (most recent call last):` 和一堆文件路径。
+ * 口径与 `packages/pi-misakanet/lib/signature.js` 的 `classifyText()` 一致（那里有 68 条测试兜底）。
+ */
+function failureHeadline(text) {
+  const value = String(text == null ? '' : text);
+  if (!value.trim()) return '';
+  const lines = value.replace(/\r\n?/g, '\n').split('\n')
+    .map((line) => line.trim()).filter(Boolean);
+  if (!lines.length) return '';
+  const picked = [];
+  for (const line of lines) {
+    if (picked.length >= FAILURE_HEADLINE_MAX_LINES) break;
+    if (!looksLikeErrorLine(line)) continue;
+    picked.push(clipErrorLine(line));
+  }
+  // 一行都没命中：取第一行（摘要型载荷的正文通常就一行）。
+  const chosen = picked.length ? picked : [clipErrorLine(lines[0])];
+  return clipFragment(chosen.join(' ').replace(/\s+/g, ' ').trim(), FAILURE_HEADLINE_MAX_CHARS);
+}
+
+/**
+ * 一行太长时（宿主把整份 stderr 压成一行），取**错误词周围**的一段，
+ * 而不是头部——错误词往往在这一行的中后段。
+ */
+function clipErrorLine(line) {
+  const value = String(line == null ? '' : line);
+  if (value.length <= FAILURE_HEADLINE_MAX_CHARS) return value;
+  const at = firstErrorOffset(value);
+  if (at < 0) return value.slice(0, FAILURE_HEADLINE_MAX_CHARS);
+  const start = Math.max(0, at - 40);
+  return (start > 0 ? '…' : '') + value.slice(start, start + FAILURE_HEADLINE_MAX_CHARS);
+}
+
+/** 这一行里第一个「像错误」的位置（没有就 -1）。 */
+function firstErrorOffset(line) {
+  const value = String(line == null ? '' : line);
+  let best = -1;
+  for (const [, re] of ERROR_KINDS) {
+    const match = re.exec(value);
+    if (match && (best < 0 || match.index < best)) best = match.index;
+  }
+  for (const re of ERROR_ID_RES) {
+    const match = re.exec(value);
+    if (match && (best < 0 || match.index < best)) best = match.index;
+  }
+  return best;
+}
+
+/** 这一行像不像「错误的那一行」？用现有的类别表与标识符表判，不另造一套词表。 */
+function looksLikeErrorLine(line) {
+  const value = asString(line);
+  if (!value) return false;
+  for (const [, re] of ERROR_KINDS) {
+    if (re.test(value)) return true;
+  }
+  for (const re of ERROR_ID_RES) {
+    if (re.test(value)) return true;
+  }
+  return false;
+}
+
+/**
+ * 失败正文里「有没有一段是 stderr 级别的」——只有这一段才够得上 C 级兜底
+ * （白名单词元）。`summary` 只是宿主的总结，不算。
+ */
+function failureStderrFrom(payload) {
+  if (!payload || typeof payload !== 'object') return '';
+  const stderrKeys = ['fullText', 'stderr', 'stdout', 'output', 'error'];
+  for (const key of stderrKeys) {
+    const value = payload[key];
+    if (typeof value === 'string' && value.trim()) return clipFailureBody(redact(value.trim()));
+  }
+  return '';
+}
+
+/** 这次工具调用结果的唯一标识（用于调用级去重）。 */
+function resultCallKey(payload) {
+  if (!payload || typeof payload !== 'object') return '';
+  const single = asString(payload.toolUseId || payload.tool_use_id || '');
+  if (single) return single;
+  const list = Array.isArray(payload.toolUseIds) ? payload.toolUseIds : [];
+  for (const raw of list) {
+    const id = asString(raw);
+    if (id) return id;
   }
   return '';
 }
@@ -3599,7 +4751,19 @@ async function handleTurnEnd(msg) {
   session.updatedAt = Date.now();
   state.sessions[sessionId] = session;
   pruneSessions(state);
+  // Pi 会话的确定性守卫提示：每个插件版本、每台机器只提示一次；dropped 重置会话计数也不清掉它。
+  const agent = asString(data.agent).toLowerCase();
+  if (!state.meta || typeof state.meta !== 'object') state.meta = {};
+  const piGuardHint = agent === 'pi' && state.meta.piGuardHintedVersion !== PLUGIN_VERSION;
+  if (piGuardHint) state.meta.piGuardHintedVersion = PLUGIN_VERSION;
   await writeCheckpointState(state);
+  if (piGuardHint) {
+    await notify(
+      'Pi 确定性守卫（可选）：当前宿主不会自动安装随包扩展；要“高风险命令执行前拦截 + 失败同轮注入”，' +
+      '请到 设置 → Pi 扩展 → 管理扩展 粘贴 npm:misakanet。不装也能用工具与技能。',
+      'info',
+    );
+  }
 
   // agent 已经提交了 → 「要不要沉淀」那个备选办完，别再问（**只收这个会话的**）。
   if (session.agentSubmitted === true) {
@@ -4078,11 +5242,21 @@ async function handleToolCall(msg) {
   }
 }
 
+/** 旧版本留下的孤儿 drafts.json：启动时一次性删除；不存在/删不掉都静默，不影响启动。 */
+async function cleanupOrphanDrafts() {
+  try {
+    await cindy.send({ type: 'fs-request', op: 'delete', root: 'data', path: 'drafts.json' });
+  } catch (error) {
+    /* 不存在或宿主的删除失败都不该影响启动 */
+  }
+}
+
 // 启动即预热状态与设置（钩子要零 await 地读它们）。
 void warmCheckpointState();
+void cleanupOrphanDrafts();
 // 先读设置，再读经验并处理清空请求：loadMemoryState 需要 settingsCache 里的清空时间戳，
 // 顺序反了会在设置到达前把旧经验当成正常数据读回来。
-void loadSettings()
+void warmSettings()
   .then(() => loadMemoryState())
   .then(() => clearMemoryIfRequested())
   .catch(() => {});
@@ -4095,6 +5269,10 @@ try {
       settingsCache = normalizeSettings(data.config);
       // 设置页点了「清空本地经验」：把本机那份删掉。
       void clearMemoryIfRequested().catch(() => {});
+      return;
+    }
+    if (data.type === 'memory-export-request' || data.type === 'memory-import-request') {
+      void handleMemoryChannelRequest(data, channel).catch(() => {});
     }
   };
   // 在 Node/测试环境里这个频道会顶住事件循环；沙箱里 unref 不存在，判断一下。

@@ -21,6 +21,8 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 PLUGIN = REPO / ".cindy-plugin"
+OFFICIAL = PLUGIN
+COMMUNITY = REPO / ".cindy-plugin-community"
 MANIFEST = PLUGIN / "ghost.json"
 #: Where each page states the plugin version, and the sentence that carries it. Scoped to the
 #: sentence rather than the file: `status.md` legitimately names other clients' versions (v1.3.1,
@@ -383,3 +385,105 @@ def test_the_bundle_workflow_is_gone():
     assert not (REPO / ".github" / "workflows" / "cindy-plugin-bundle.yml").exists(), (
         "the workflow that auto-created one release per plugin bump is back; the marketplace is the "
         "only update channel now")
+
+
+# ── 2027-01-01 P1-2 / P1-3 / P1-4 / P2-5 package disclosures ────────────────
+
+def test_both_channels_declare_the_persistent_library_and_disclose_its_lifecycle():
+    terms = {
+        "zh-CN": ("持久作品库", "卸载不删", "设置中可删除"),
+        "en": ("persistent library", "survives uninstall", "delete in settings"),
+        "ja": ("永続ライブラリ", "アンインストール", "設定で削除可能"),
+        "ko": ("영구 라이브러리", "제거해도 유지", "설정에서 삭제"),
+    }
+    for base in (OFFICIAL, COMMUNITY):
+        entry = json.loads((base / "ghost.json").read_text(encoding="utf-8"))
+        assert entry.get("library") is True, f"{base.name}: must declare library:true"
+        assert entry.get("minCindyVersion"), f"{base.name}: minCindyVersion must stay declared"
+        for lang, needles in terms.items():
+            doc = json.loads((base / "locales" / f"{lang}.json").read_text(encoding="utf-8"))
+            for needle in needles:
+                assert needle in doc["description"], f"{base.name}/{lang}: description missing {needle!r}"
+        zh = json.loads((base / "locales" / "zh-CN.json").read_text(encoding="utf-8"))
+        assert entry["description"] == zh["description"]
+        settings = (base / "settings.html").read_text(encoding="utf-8")
+        for needle in ("持久作品库", "卸载不删", "设置中删除", "旧宿主"):
+            assert needle in settings, f"{base.name}: settings must disclose {needle!r}"
+    source = (OFFICIAL / "main.js").read_text(encoding="utf-8")
+    assert "typeof cindy.library === 'function'" in source, "old hosts must fall back to data"
+    assert "let memoryDegraded = false;" in source
+
+
+def test_pi_guard_card_is_honest_and_never_claims_auto_install_or_enabled():
+    for base in (OFFICIAL, COMMUNITY):
+        settings = (base / "settings.html").read_text(encoding="utf-8")
+        for needle in (
+            "Pi 确定性守卫（可选）",
+            "当前宿主不会自动代装",
+            "设置 → Pi 扩展 → 管理扩展",
+            "npm:misakanet",
+            "不装也能用",
+            "/misakanet",
+            "旧 worktree",
+            "不会显示「已启用」",
+        ):
+            assert needle in settings, f"{base.name}: Pi guard card missing {needle!r}"
+        assert "一键自动启用" not in settings
+        source = (base / "main.js").read_text(encoding="utf-8")
+        assert "piGuardHintedVersion" in source, f"{base.name}: Pi hint needs a per-version marker"
+        assert "agent === 'pi'" in source, f"{base.name}: Pi hint must target Pi sessions only"
+        assert "Pi 确定性守卫（可选）" in source
+
+
+def test_a_layer_transfer_ui_and_brain_protocol_are_present_without_new_network_targets():
+    for base in (OFFICIAL, COMMUNITY):
+        settings_html = (base / "settings.html").read_text(encoding="utf-8")
+        for needle in ("导出为 JSON", "预览导入", "确认导入", "含本机私有排障内容", "memoryTransfer"):
+            assert needle in settings_html, f"{base.name}: transfer UI missing {needle!r}"
+        settings_js = (base / "settings.js").read_text(encoding="utf-8")
+        for needle in (
+            "memory-export-request", "memory-export-response",
+            "memory-import-request", "memory-import-response",
+            "dryRun: true", "dryRun: false", "BroadcastChannel('misakanet')",
+            "fetch('/wake')", "navigator.clipboard",
+        ):
+            assert needle in settings_js, f"{base.name}: settings protocol missing {needle!r}"
+        assert "https://" not in settings_js, f"{base.name}: transfer UI must not add network requests"
+        source = (base / "main.js").read_text(encoding="utf-8")
+        for needle in (
+            "mergeMemoryPayloads",
+            "MEMORY_EXPORT_FORMAT = 'misakanet-a-layer'",
+            "memory-export-response",
+            "memory-import-response",
+            "MEMORY_REQ_DEDUPE_TTL_MS",
+            "validateMemoryExport",
+            "mergeMemoryImport",
+            "path: 'drafts.json'",
+        ):
+            assert needle in source, f"{base.name}: main.js missing {needle!r}"
+
+
+def test_manual_skill_and_docs_describe_the_new_behaviour_accurately():
+    for base in (OFFICIAL, COMMUNITY):
+        manual = (base / "manual" / "misakanet" / "MANUAL.md").read_text(encoding="utf-8")
+        for needle in (
+            "持久作品库", "卸载不删", "设置中删除",
+            "导出 / 导入", "cindy_a_layer_transfer.py",
+            "当前宿主不自动代装", "设置 → Pi 扩展 → 管理扩展",
+            "npm:misakanet", "/misakanet", "旧 worktree", "不会显示「已启用」",
+        ):
+            assert needle in manual, f"{base.name}: MANUAL missing {needle!r}"
+        assert "活不过一次卸载重装" not in manual
+        assert "卸载重装即丢" not in manual
+        skill = (base / "skills" / "misakanet-failure-memory" / "SKILL.md").read_text(encoding="utf-8")
+        for needle in ("设置 → Pi 扩展 → 管理扩展", "npm:misakanet", "never claim the Pi guard is active"):
+            assert needle in skill, f"{base.name}: SKILL missing {needle!r}"
+    docs = (REPO / "docs" / "integrations" / "cindy.md").read_text(encoding="utf-8")
+    for needle in (
+        "持久作品库", "卸载不删", "设置中删除", "导出 / 导入",
+        "cindy_a_layer_transfer.py", "20 项权限", "5 个工具",
+        "设置 → Pi 扩展 → 管理扩展", "npm:misakanet",
+    ):
+        assert needle in docs, f"docs/integrations/cindy.md missing {needle!r}"
+    assert "6 个工具" not in docs
+    assert "卸载重装即丢" not in docs

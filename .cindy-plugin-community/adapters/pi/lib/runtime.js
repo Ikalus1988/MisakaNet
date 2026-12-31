@@ -106,6 +106,8 @@ export function createRuntime(options = {}) {
     homeDir: options.homeDir,
     clientIdFile: options.clientIdFile,
     stateDir: options.stateDir || cacheDir,
+    userDataDir: options.userDataDir,
+    pluginClientId: options.pluginClientId,
   });
 
   const sanitizeOptions = { env, homeDir: options.homeDir };

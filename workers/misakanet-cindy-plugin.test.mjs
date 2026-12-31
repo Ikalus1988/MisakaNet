@@ -42,11 +42,14 @@ const COMMUNITY_PACKAGE = resolve(dirname(fileURLToPath(import.meta.url)), '..',
  */
 let loads = 0;
 
-async function loadPlugin({ respond, fetchResult, packageDir = PACKAGE, failWrites = false, failCards = false, failCardAfterFirst = false, failToolResults = false, kvSeed = {}, dataSeed = {} } = {}) {
+async function loadPlugin({ respond, fetchResult, packageDir = PACKAGE, failWrites = false, failCards = false, failCardAfterFirst = false, failToolResults = false, kvSeed = {}, dataSeed = {}, library = null, failNotify = false, fakeChannel = false, failDeletePaths = [] } = {}) {
   const sent = [];
   const requests = [];
   const kv = Object.assign({}, kvSeed);
   const dataDir = new Map(Object.entries(dataSeed || {}));
+  const fsDeletes = [];
+  const libraryFiles = new Map(Object.entries((library && library.files) || {}));
+  const libraryOps = [];
   let writeAttempts = 0;
   const stub = {
     handler: null,
@@ -79,6 +82,8 @@ async function loadPlugin({ respond, fetchResult, packageDir = PACKAGE, failWrit
           return { ok: true, op: 'read', path: payload.path, content: dataDir.get(payload.path) };
         }
         if (payload.op === 'delete') {
+          fsDeletes.push(payload.path);
+          if (failDeletePaths.includes(payload.path)) throw new Error('delete rejected');
           dataDir.delete(payload.path);
           return { ok: true, op: 'delete', path: payload.path };
         }
@@ -86,6 +91,7 @@ async function loadPlugin({ respond, fetchResult, packageDir = PACKAGE, failWrit
       sent.push(payload);
       // 宿主供不出交互卡时它会拒绝（真机上就是 unknown-call）→ 插件必须停止发送，不能直发。
       if (failCards && payload.type === 'card-update') return { ok: false, errorCode: 'UNKNOWN_CALL' };
+      if (failNotify && payload.type === 'notify') throw new Error('notify rejected');
       return { ok: true };
     },
     async fetch(req) {
@@ -112,6 +118,55 @@ async function loadPlugin({ respond, fetchResult, packageDir = PACKAGE, failWrit
       };
     },
   };
+  if (library) {
+    const libState = library.state || 'ready';
+    stub.library = async (req) => {
+      libraryOps.push(req);
+      const op = req && req.op;
+      if (op === 'open' || op === 'status') {
+        if (library.throwOnOpen) throw new Error('library unavailable');
+        return {
+          ok: true, op, state: libState, reason: library.reason,
+          usedBytes: 0, fileCount: libraryFiles.size,
+        };
+      }
+      if (op === 'read') {
+        if (library.failReads || libState === 'unavailable') {
+          return { ok: false, op: 'read', errorCode: 'LIBRARY_UNAVAILABLE', reason: 'LIBRARY_UNAVAILABLE', message: 'library unavailable' };
+        }
+        if (!libraryFiles.has(req.path)) {
+          return { ok: false, op: 'read', errorCode: 'NOT_FOUND', message: 'not found: ' + req.path };
+        }
+        const content = libraryFiles.get(req.path);
+        return { ok: true, op: 'read', path: req.path, content, encoding: req.encoding || 'utf8', bytes: content.length, sha256: '' };
+      }
+      if (op === 'write') {
+        if (library.failWrites || libState === 'readonly' || libState === 'unavailable') {
+          return {
+            ok: false, op: 'write',
+            errorCode: libState === 'readonly' ? 'LIBRARY_READONLY' : 'LIBRARY_UNAVAILABLE',
+            message: 'library not writable',
+          };
+        }
+        libraryFiles.set(req.path, String(req.content));
+        return { ok: true, op: 'write', path: req.path, bytes: String(req.content).length, sha256: '' };
+      }
+      if (op === 'delete') {
+        if (library.failDeletes || libState === 'unavailable') {
+          return { ok: false, op: 'delete', errorCode: 'LIBRARY_UNAVAILABLE', message: 'library unavailable' };
+        }
+        const existed = libraryFiles.delete(req.path);
+        return { ok: true, op: 'delete', path: req.path, existed };
+      }
+      if (op === 'saveAs') {
+        if (!libraryFiles.has(req.path)) {
+          return { ok: false, op: 'saveAs', errorCode: 'NOT_FOUND', message: 'not found' };
+        }
+        return { ok: true, op: 'saveAs', cancelled: false, path: req.path, bytes: libraryFiles.get(req.path).length };
+      }
+      return { ok: false, errorCode: 'INVALID_REQUEST', message: 'unsupported op' };
+    };
+  }
   globalThis.cindy = stub;
   // 电子脑读设置走宿主保留路径 `/kv`（手册 §4.8：设置页/面板/电子脑同源共用，读写都走
   // `fetch('/kv')`）——它不是网络请求，所以走全局 fetch 而不是 cindy.fetch。
@@ -126,9 +181,47 @@ async function loadPlugin({ respond, fetchResult, packageDir = PACKAGE, failWrit
     }
     throw new Error('unexpected fetch in tests: ' + url);
   };
+  let fakeChannelInstance = null;
+  const previousBroadcastChannel = globalThis.BroadcastChannel;
+  if (fakeChannel) {
+    globalThis.BroadcastChannel = class FakeBroadcastChannel {
+      constructor(name) {
+        this.name = name;
+        this.onmessage = null;
+        this.inbox = [];
+        fakeChannelInstance = this;
+      }
+      postMessage(message) { this.inbox.push(message); }
+      close() {}
+      unref() {}
+    };
+  }
   loads += 1;
-  await import(`${pathToFileURL(join(packageDir, 'main.js')).href}?load=${loads}`);
-  return { stub, sent, requests, dataDir, get writeAttempts() { return writeAttempts; } };
+  try {
+    await import(`${pathToFileURL(join(packageDir, 'main.js')).href}?load=${loads}`);
+  } finally {
+    if (fakeChannel) globalThis.BroadcastChannel = previousBroadcastChannel;
+  }
+  return {
+    stub, sent, requests, dataDir, fsDeletes, libraryFiles, libraryOps,
+    channel: fakeChannelInstance,
+    deliverChannel(data) {
+      return fakeChannelInstance && fakeChannelInstance.onmessage
+        ? fakeChannelInstance.onmessage({ data })
+        : undefined;
+    },
+    get writeAttempts() { return writeAttempts; },
+  };
+}
+
+async function waitFor(predicate, timeoutMs = 1500) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const value = predicate();
+    if (value) return value;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  return predicate();
 }
 
 /** Hand the plugin a tool-call and wait for its answer. */
@@ -3751,4 +3844,686 @@ test('will-model-request: select phase allows, unsupported payload shapes do not
   const good = verdicts.find((v) => v.hookId === 'good-shape');
   assert.equal(good.action, 'transform', 'the reminder survived the unsupported shape');
   assert.match(String(good.request.system), /misakanet_search/);
+});
+
+/* ── P2-5: orphan drafts.json cleanup ─────────────────────────────────────── */
+
+test('startup deletes an orphan drafts.json once, and tolerates missing or failing deletes', async () => {
+  const withDraft = await loadPlugin({ dataSeed: { 'drafts.json': '{"drafts":[{"old":true}]}' } });
+  await waitFor(() => withDraft.fsDeletes.includes('drafts.json'));
+  assert.equal(withDraft.dataDir.has('drafts.json'), false, 'the orphan drafts file must be deleted');
+  assert.ok(withDraft.fsDeletes.includes('drafts.json'));
+  const answer = await callTool(withDraft, 'misakanet_search', { query: 'anything' });
+  assert.equal(answer.ok, true, 'cleanup must not block the plugin');
+
+  const missing = await loadPlugin();
+  await waitFor(() => missing.fsDeletes.includes('drafts.json'));
+  assert.equal(missing.dataDir.has('drafts.json'), false, 'deleting a missing file is silent');
+
+  const failing = await loadPlugin({ failDeletePaths: ['drafts.json'] });
+  await waitFor(() => failing.fsDeletes.includes('drafts.json'));
+  const stillWorks = await callTool(failing, 'misakanet_search', { query: 'still alive' });
+  assert.equal(stillWorks.ok, true, 'a rejected cleanup delete must not break startup');
+});
+
+/* ── P1-2: Pi deterministic guard guidance (per-version, Pi-only) ────────── */
+
+test('Pi guard hint is shown once per plugin version in Pi sessions only', async () => {
+  const piNotices = (load) => load.sent.filter((m) => m.type === 'notify'
+    && /Pi 确定性守卫/.test(String(m.text || '')));
+  const load = await loadPlugin();
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 'pi-1', agent: 'pi' } });
+  await waitFor(() => piNotices(load).length >= 1);
+  assert.equal(piNotices(load).length, 1, 'one hint on the first Pi turn');
+  assert.match(piNotices(load)[0].text, /设置 → Pi 扩展 → 管理扩展/);
+  assert.match(piNotices(load)[0].text, /npm:misakanet/);
+  assert.match(piNotices(load)[0].text, /不装也能用/);
+
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 'pi-2', agent: 'pi' } });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(piNotices(load).length, 1, 'a second Pi session must not repeat the hint');
+
+  // A dropped event batch resets turn counts for the session, not the top-level version marker.
+  await load.stub.handler({
+    type: 'event', name: 'did-turn-end', data: { sessionId: 'pi-1', agent: 'pi' }, dropped: 3,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(piNotices(load).length, 1, 'dropped must not clear the per-version marker');
+  const checkpoint = JSON.parse(load.dataDir.get('checkpoint.json'));
+  assert.equal(checkpoint.meta.piGuardHintedVersion, MANIFEST.version);
+
+  const other = await loadPlugin();
+  for (const agent of ['claude-code', 'codex', 'acp']) {
+    await other.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 's-' + agent, agent } });
+  }
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  assert.equal(piNotices(other).length, 0, 'non-Pi engines must not see the Pi hint');
+
+  const restart = await loadPlugin({
+    dataSeed: { 'checkpoint.json': load.dataDir.get('checkpoint.json') },
+  });
+  await restart.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 'pi-3', agent: 'pi' } });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(piNotices(restart).length, 0, 'the persisted marker survives restarts');
+
+  const oldMarker = JSON.parse(load.dataDir.get('checkpoint.json'));
+  oldMarker.meta.piGuardHintedVersion = '0.0.1';
+  const upgraded = await loadPlugin({
+    dataSeed: { 'checkpoint.json': JSON.stringify(oldMarker) },
+  });
+  await upgraded.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 'pi-4', agent: 'pi' } });
+  await waitFor(() => piNotices(upgraded).length >= 1);
+  assert.equal(piNotices(upgraded).length, 1, 'a new plugin version hints once again');
+});
+
+test('a rejected Pi hint notify does not break the turn or lose the marker', async () => {
+  const load = await loadPlugin({ failNotify: true });
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 'pi-fail', agent: 'pi' } });
+  await waitFor(() => {
+    const raw = load.dataDir.get('checkpoint.json');
+    if (!raw) return false;
+    try {
+      return JSON.parse(raw).meta
+        && JSON.parse(raw).meta.piGuardHintedVersion === MANIFEST.version
+        && load.sent.some((m) => m.type === 'notify' && /Pi 确定性守卫/.test(m.text));
+    } catch { return false; }
+  });
+  assert.ok(load.sent.some((m) => m.type === 'notify' && /Pi 确定性守卫/.test(m.text)));
+  // The next turn still works (notify never rejects out of handleTurnEnd).
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 'pi-fail', agent: 'pi' } });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+});
+
+/* ── P1-3: A-layer Library persistence, merge, export / import ────────────── */
+
+const MEMORY_PATH = 'memory/local.json';
+
+function memoryEntry(id, updatedAt, overrides = {}) {
+  return Object.assign({
+    id,
+    error_sig: 'pytest failed ' + id,
+    target_scope: ['C:/proj/app.py'],
+    working_approach: 'fix ' + id,
+    anti_pattern: 'old ' + id,
+    verify_cmd: 'pytest -q',
+    createdAt: updatedAt,
+    updatedAt,
+    hits: 0,
+    variants: [{
+      working_approach: 'fix ' + id,
+      anti_pattern: 'old ' + id,
+      verify_cmd: 'pytest -q',
+      target_scope: ['C:/proj/app.py'],
+      at: updatedAt,
+      session: 's-' + id,
+    }],
+  }, overrides);
+}
+
+function memoryFile(entries, extra = {}) {
+  return Object.assign({
+    version: 1,
+    updatedAt: entries.reduce((max, e) => Math.max(max, Number(e.updatedAt) || 0), 0),
+    clearedAt: 0,
+    dropped: 0,
+    scopes: {
+      s1: {
+        dir: 'C:/proj',
+        updatedAt: entries.reduce((max, e) => Math.max(max, Number(e.updatedAt) || 0), 0),
+        entries,
+      },
+    },
+  }, extra);
+}
+
+function memoryRawEntries(raw) {
+  if (!raw) return [];
+  const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  return Object.values(parsed.scopes || {}).flatMap((scope) => scope.entries || []);
+}
+
+test('library persistence: legacy data migrates into the Library and stays as a backup', async () => {
+  const legacy = memoryFile([memoryEntry('legacy-a', 900)]);
+  const legacyRaw = JSON.stringify(legacy);
+  const load = await loadPlugin({
+    library: { files: {} },
+    dataSeed: { [MEMORY_PATH]: legacyRaw },
+  });
+  await waitFor(() => load.libraryFiles.has(MEMORY_PATH));
+  const migrated = JSON.parse(load.libraryFiles.get(MEMORY_PATH));
+  assert.equal(memoryRawEntries(migrated).length, 1, 'the legacy lesson moved into the library');
+  assert.equal(migrated.scopes.s1.entries[0].id, 'legacy-a');
+  assert.equal(load.dataDir.get(MEMORY_PATH), legacyRaw, 'legacy file is kept as a read-only backup');
+  assert.equal(load.requests.length, 0, 'library migration makes no network requests');
+
+});
+
+test('both backends present: merge keeps newer entries, variants and respects clearedAt', async () => {
+  const libPayload = memoryFile([
+    memoryEntry('same', 1200, {
+      working_approach: 'lib fix',
+      variants: [{ working_approach: 'lib fix', anti_pattern: 'old', verify_cmd: 'pytest', target_scope: [], at: 1200, session: 's-lib' }],
+    }),
+    memoryEntry('stale-lib', 1000),
+  ], { clearedAt: 1000, updatedAt: 1500 });
+  const dataPayload = memoryFile([
+    memoryEntry('same', 1800, {
+      working_approach: 'data fix',
+      variants: [{ working_approach: 'data fix', anti_pattern: 'old', verify_cmd: 'pytest', target_scope: [], at: 1800, session: 's-data' }],
+    }),
+    memoryEntry('stale-data', 800),
+    memoryEntry('new-data', 2000),
+  ], { clearedAt: 500, updatedAt: 2000 });
+  const libRaw = JSON.stringify(libPayload);
+  const dataRaw = JSON.stringify(dataPayload);
+  const load = await loadPlugin({
+    library: { files: { [MEMORY_PATH]: libRaw } },
+    dataSeed: { [MEMORY_PATH]: dataRaw },
+  });
+  await waitFor(() => {
+    const raw = load.libraryFiles.get(MEMORY_PATH);
+    if (!raw) return false;
+    return memoryRawEntries(raw).some((e) => e.id === 'new-data');
+  });
+  const merged = JSON.parse(load.libraryFiles.get(MEMORY_PATH));
+  assert.equal(merged.clearedAt, 1000, 'clearedAt takes the higher watermark');
+  const ids = memoryRawEntries(merged).map((entry) => entry.id).sort();
+  assert.deepEqual(ids, ['new-data', 'same'], 'entries at/below clearedAt (or stale) are dropped');
+  const same = memoryRawEntries(merged).find((entry) => entry.id === 'same');
+  assert.equal(same.working_approach, 'data fix', 'the newer entry wins');
+  assert.equal(same.updatedAt, 1800);
+  const variantSessions = (same.variants || []).map((variant) => variant.session).sort();
+  assert.deepEqual(variantSessions, ['s-data', 's-lib'], 'both fixes survive as variants');
+  assert.equal(load.dataDir.get(MEMORY_PATH), dataRaw, 'legacy data stays untouched as backup');
+});
+
+test('library unavailable does not create/overwrite the library and pauses writes; recovery merges', async () => {
+  const libPayload = memoryFile([memoryEntry('lib-kept', 1000)]);
+  const libRaw = JSON.stringify(libPayload);
+  const dataRaw = JSON.stringify(memoryFile([memoryEntry('data-kept', 1000)]));
+  const load = await loadPlugin({
+    library: { files: { [MEMORY_PATH]: libRaw }, state: 'unavailable' },
+    dataSeed: { [MEMORY_PATH]: dataRaw },
+    fakeChannel: true,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  await feedClosedLoop(load, 's-unavail', 'u');
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  assert.equal(load.libraryFiles.get(MEMORY_PATH), libRaw, 'unavailable library must not be overwritten as empty');
+  assert.equal(load.dataDir.get(MEMORY_PATH), dataRaw, 'writes stay paused while library is unavailable');
+
+  load.deliverChannel({ type: 'memory-export-request', reqId: 'exp-unavail' });
+  const response = await waitFor(() => load.channel.inbox.find((m) => m.reqId === 'exp-unavail'));
+  assert.equal(response.ok, true);
+  assert.equal(response.degraded, true, 'degraded state is reported truthfully');
+
+  // Recovery: the next start sees the library ready and merges both copies.
+  const recovered = await loadPlugin({
+    library: { files: { [MEMORY_PATH]: libRaw }, state: 'ready' },
+    dataSeed: { [MEMORY_PATH]: dataRaw },
+  });
+  await waitFor(() => {
+    const raw = recovered.libraryFiles.get(MEMORY_PATH);
+    return raw && memoryRawEntries(raw).length >= 2;
+  });
+  const ids = memoryRawEntries(recovered.libraryFiles.get(MEMORY_PATH)).map((e) => e.id).sort();
+  assert.deepEqual(ids, ['data-kept', 'lib-kept']);
+});
+
+test('a broken library file is never treated as an empty library or overwritten', async () => {
+  const broken = '{"scopes":{"s1":{"entries":[{"error_sig":"x';
+  const dataRaw = JSON.stringify(memoryFile([memoryEntry('legacy-ok', 1000)]));
+  const load = await loadPlugin({
+    library: { files: { [MEMORY_PATH]: broken } },
+    dataSeed: { [MEMORY_PATH]: dataRaw },
+    fakeChannel: true,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  await feedClosedLoop(load, 's-broken-lib', 'b');
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  assert.equal(load.libraryFiles.get(MEMORY_PATH), broken, 'broken library file must stay intact');
+  assert.equal(load.dataDir.get(MEMORY_PATH), dataRaw, 'legacy backup must not be overwritten either');
+
+  load.deliverChannel({ type: 'memory-export-request', reqId: 'exp-broken' });
+  const response = await waitFor(() => load.channel.inbox.find((m) => m.reqId === 'exp-broken'));
+  assert.equal(response.ok, true);
+  assert.equal(response.degraded, true);
+});
+
+test('clearing local memory wipes both backends, persists clearedAt, and does not resurrect old data', async () => {
+  const clearAt = Date.now() - 1000;
+  const oldLib = JSON.stringify(memoryFile([memoryEntry('old-lib', clearAt - 2000)], { updatedAt: clearAt - 2000 }));
+  const oldData = JSON.stringify(memoryFile([memoryEntry('old-data', clearAt - 2000)], { updatedAt: clearAt - 2000 }));
+  const first = await loadPlugin({
+    library: { files: { [MEMORY_PATH]: oldLib } },
+    dataSeed: { [MEMORY_PATH]: oldData },
+    kvSeed: { clearLocalMemoryAt: clearAt },
+  });
+  await waitFor(() => {
+    const raw = first.libraryFiles.get(MEMORY_PATH);
+    if (!raw) return false;
+    try { return JSON.parse(raw).clearedAt === clearAt; } catch { return false; }
+  });
+  const clearedLib = JSON.parse(first.libraryFiles.get(MEMORY_PATH));
+  assert.equal(clearedLib.clearedAt, clearAt);
+  assert.equal(memoryRawEntries(clearedLib).length, 0, 'the library was cleared');
+  assert.equal(first.dataDir.has(MEMORY_PATH), false, 'the legacy data file was deleted');
+
+  await feedClosedLoop(first, 's-after-clear', 'n');
+  const accumulatedRaw = first.libraryFiles.get(MEMORY_PATH);
+  assert.equal(memoryRawEntries(accumulatedRaw).length, 1, 'new lessons are kept after the clear');
+  const restart = await loadPlugin({
+    library: { files: { [MEMORY_PATH]: accumulatedRaw } },
+    kvSeed: { clearLocalMemoryAt: clearAt },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  const restarted = JSON.parse(restart.libraryFiles.get(MEMORY_PATH));
+  assert.equal(restarted.clearedAt, clearAt);
+  assert.equal(memoryRawEntries(restarted).length, 1, 'a restart must not re-run an already processed clear');
+});
+
+test('settings export/import: dryRun preview, secret filtering, clearedAt watermark, dedupe and size limits', async () => {
+  const localPayload = memoryFile([memoryEntry('keep', 2500, { working_approach: 'local fix' })], { clearedAt: 2000, updatedAt: 2500 });
+  const load = await loadPlugin({
+    library: { files: { [MEMORY_PATH]: JSON.stringify(localPayload) } },
+    fakeChannel: true,
+  });
+  await waitFor(() => load.libraryOps.some((req) => req.op === 'read'));
+
+  load.deliverChannel({ type: 'memory-export-request', reqId: 'exp-1' });
+  const exportResponse = await waitFor(() => load.channel.inbox.find((m) => m.reqId === 'exp-1'));
+  assert.equal(exportResponse.type, 'memory-export-response');
+  assert.equal(exportResponse.ok, true);
+  assert.equal(exportResponse.storage, 'library');
+  assert.equal(exportResponse.degraded, false);
+  assert.equal(exportResponse.scopeCount, 1);
+  assert.equal(exportResponse.entryCount, 1);
+  assert.ok(exportResponse.bytes > 0);
+  const exported = JSON.parse(exportResponse.json);
+  assert.equal(exported.format, 'misakanet-a-layer');
+  assert.equal(exported.version, 1);
+  assert.equal(exported.source.storage, 'library');
+  assert.equal(exported.payload.scopes.s1.entries[0].id, 'keep');
+  assert.equal(load.requests.length, 0, 'no network request is added');
+
+  const importPayload = {
+    version: 1,
+    updatedAt: 3100,
+    clearedAt: 1000,
+    dropped: 0,
+    scopes: {
+      s1: {
+        dir: 'C:/proj',
+        updatedAt: 3100,
+        entries: [
+          memoryEntry('keep', 3000, { working_approach: 'imported fix' }),
+          memoryEntry('new', 3000),
+          memoryEntry('stale', 1500),
+          memoryEntry('leaky', 3000, { working_approach: 'A'.repeat(32) }),
+          memoryEntry('redact-me', 3000, { working_approach: 'deploy --password hunter2secret' }),
+          'not-an-object',
+        ],
+      },
+    },
+  };
+  const rawImport = JSON.stringify(importPayload);
+
+  load.deliverChannel({ type: 'memory-import-request', reqId: 'imp-dry', payload: rawImport, mode: 'merge', dryRun: true });
+  const dry = await waitFor(() => load.channel.inbox.find((m) => m.reqId === 'imp-dry'));
+  assert.equal(dry.ok, true);
+  assert.equal(dry.dryRun, true);
+  assert.equal(dry.entriesAdded, 2, 'new entries previewed');
+  assert.equal(dry.entriesUpdated, 1, 'newer existing entry previewed');
+  assert.equal(dry.skippedBySecret, 1, 'credential-looking entry skipped');
+  assert.equal(dry.skippedByClearedAt, 1, 'entry below clearedAt skipped');
+  assert.equal(dry.entriesSkipped, 1, 'malformed entry skipped');
+  assert.equal(dry.clearedAt, 2000, 'the local clearedAt is not moved backwards');
+  assert.equal(memoryRawEntries(load.libraryFiles.get(MEMORY_PATH)).length, 1, 'dryRun writes nothing');
+
+  load.deliverChannel({ type: 'memory-import-request', reqId: 'imp-1', payload: rawImport, mode: 'merge', dryRun: false });
+  const imported = await waitFor(() => load.channel.inbox.find((m) => m.reqId === 'imp-1'));
+  assert.equal(imported.type, 'memory-import-response');
+  assert.equal(imported.ok, true);
+  assert.equal(imported.reqId, 'imp-1');
+  assert.equal(imported.entriesAdded, 2);
+  assert.equal(imported.entriesUpdated, 1);
+  const afterImport = JSON.parse(load.libraryFiles.get(MEMORY_PATH));
+  assert.equal(afterImport.clearedAt, 2000, 'imported clearedAt never lowers the watermark');
+  const importedIds = memoryRawEntries(afterImport).map((entry) => entry.id).sort();
+  assert.deepEqual(importedIds, ['keep', 'new', 'redact-me'], 'stale and secret entries never enter the library');
+  const keep = memoryRawEntries(afterImport).find((entry) => entry.id === 'keep');
+  assert.equal(keep.working_approach, 'imported fix');
+  const redacted = memoryRawEntries(afterImport).find((entry) => entry.id === 'redact-me');
+  assert.match(redacted.working_approach, /\[REDACTED:credential\]/);
+  assert.doesNotMatch(JSON.stringify(afterImport), /hunter2secret/);
+  assert.doesNotMatch(JSON.stringify(afterImport), /AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/);
+
+  // Same reqId within 5 minutes is idempotent: it returns the cached receipt even if the payload differs.
+  const beforeCached = load.libraryFiles.get(MEMORY_PATH);
+  const altered = JSON.parse(rawImport);
+  altered.scopes.s1.entries = [memoryEntry('should-not-apply', 3500)];
+  load.deliverChannel({ type: 'memory-import-request', reqId: 'imp-1', payload: JSON.stringify(altered), mode: 'merge', dryRun: false });
+  const cached = await waitFor(() => load.channel.inbox.filter((m) => m.reqId === 'imp-1')[1]);
+  assert.deepEqual(cached, imported, 'the cached receipt is returned');
+  assert.equal(load.libraryFiles.get(MEMORY_PATH), beforeCached, 'a repeated reqId does not apply twice');
+
+  // Error shapes never crash the brain; a subsequent valid request still works.
+  load.deliverChannel({ type: 'memory-import-request', reqId: 'imp-bad', payload: '{not json', mode: 'merge' });
+  const bad = await waitFor(() => load.channel.inbox.find((m) => m.reqId === 'imp-bad'));
+  assert.equal(bad.ok, false);
+  assert.equal(bad.errorCode, 'INVALID_JSON');
+  load.deliverChannel({ type: 'memory-import-request', reqId: 'imp-big', payload: 'x'.repeat(512 * 1024 + 10), mode: 'merge' });
+  const big = await waitFor(() => load.channel.inbox.find((m) => m.reqId === 'imp-big'));
+  assert.equal(big.ok, false);
+  assert.equal(big.errorCode, 'TOO_LARGE');
+  load.deliverChannel({ type: 'memory-import-request' });
+  load.deliverChannel({ type: 'unknown-type', reqId: 'noop' });
+  assert.equal(load.channel.inbox.some((m) => m.reqId === 'noop'), false);
+});
+
+test('old host without cindy.library keeps the data backend and rejects direct library calls', async () => {
+  const load = await loadPlugin({ fakeChannel: true, dataSeed: { [MEMORY_PATH]: JSON.stringify(memoryFile([memoryEntry('data-only', 1000)])) } });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  load.deliverChannel({ type: 'memory-export-request', reqId: 'exp-data' });
+  const response = await waitFor(() => load.channel.inbox.find((m) => m.reqId === 'exp-data'));
+  assert.equal(response.ok, true);
+  assert.equal(response.storage, 'data');
+  const exported = JSON.parse(response.json);
+  assert.equal(exported.source.storage, 'data');
+  assert.equal(exported.payload.scopes.s1.entries[0].id, 'data-only');
+  assert.equal(load.libraryFiles.size, 0);
+});
+
+/* ── 2027-01-01 P0-1: tool_result_full / headline / 调用级去重 / 兜底 / 预算 ──────────── */
+
+const FULLTEXT_TRACEBACK = [
+  'Traceback (most recent call last):',
+  '  File "<stdin>", line 3, in <module>',
+  "ModuleNotFoundError: No module named 'secretpkg'",
+].join('\n');
+
+/** 让 did-turn-end 把会话状态落盘，再把这一份会话读回来（checkpoint.json 是唯一出口）。 */
+async function flushSession(load, sessionId) {
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId } });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  const raw = load.dataDir.get('checkpoint.json') || '{"sessions":{}}';
+  const state = JSON.parse(raw);
+  return (state.sessions || {})[sessionId] || null;
+}
+
+/** 问一次 will-model-request（payload 相），把那一次的裁决收下来。 */
+async function modelRequestVerdict(load, sessionId, hookId) {
+  const verdicts = [];
+  const originalSend = load.stub.send;
+  load.stub.send = async (payload) => {
+    if (payload && payload.type === 'event-verdict') verdicts.push(payload);
+    return originalSend(payload);
+  };
+  await load.stub.handler({
+    type: 'event', name: 'will-model-request', hookId,
+    data: {
+      sessionId, phase: 'payload',
+      request: { system: 'base', messages: [{ role: 'user', content: 'continue' }] },
+    },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  load.stub.send = originalSend;
+  return verdicts.find((v) => v.hookId === hookId);
+}
+
+test('P0-1 T1: tool_result_full 的 fullText 让失败被认出，并按结构化信号自动检索', async () => {
+  const load = await loadPlugin({
+    respond: () => ({ results: [{ id: 'module-missing-lesson', title: 'Fix missing module', summary_plain: 'Install the package.' }] }),
+  });
+  await toolEvent(load, 's-t1', 'tool_result_full', {
+    toolUseId: 't1-call', isError: true, fullText: FULLTEXT_TRACEBACK,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+
+  assert.equal(load.requests.length, 1, '一次失败发一次自动检索');
+  const sent = requestToolArgs(load, 0);
+  assert.equal(sent.name, 'misakanet_search');
+  assert.equal(sent.arguments.query, 'ModuleNotFoundError');
+  assert.doesNotMatch(JSON.stringify(sent.arguments), /secretpkg|Traceback|File \"/, '原文/路径不得外发');
+
+  const session = await flushSession(load, 's-t1');
+  assert.equal(session.failures.length, 1);
+  assert.match(session.failures[0].text, /ModuleNotFoundError/);
+  assert.equal(session.autoLookup.query, 'ModuleNotFoundError');
+  assert.ok(['hit', 'empty'].includes(session.autoLookup.status));
+});
+
+test('P0-1 T2: 同一调用的 tool_result 晚到时不重复记失败、不重复检索', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await toolEvent(load, 's-t2', 'tool_result_full', {
+    toolUseId: 't2-call', isError: true, fullText: FULLTEXT_TRACEBACK,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const before = load.requests.length;
+  assert.equal(before, 1);
+
+  await toolEvent(load, 's-t2', 'tool_result', { summary: 'failed', toolUseIds: ['t2-call'] });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(load.requests.length, before, '第二条事件不增加外发请求');
+
+  const session = await flushSession(load, 's-t2');
+  assert.equal(session.failures.length, 1, '一次调用只记一条失败');
+  const fails = (session.loopWindow || []).filter((item) => item.k === 'fail');
+  assert.equal(fails.length, 1, 'A 层滑窗只出现一条 fail');
+});
+
+test('P0-1 T3: 成功结果不会被当成失败（isError:false 的 fullText 不记失败、不检索）', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await toolEvent(load, 's-t3', 'tool_result_full', {
+    toolUseId: 't3-call', isError: false, fullText: 'ok',
+  });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.equal(load.requests.length, 0, '成功调用不外发');
+  const session = await flushSession(load, 's-t3');
+  assert.equal((session.failures || []).length, 0, '成功调用不记失败');
+});
+
+test('P0-1 T4: 十万字符的 fullText 不崩、落盘片段 ≤120 字、外发体不含原文', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  const marker = 'ZZTOPSECRETMARKER';
+  const huge = FULLTEXT_TRACEBACK + '\n' + marker + ' ' + 'A'.repeat(100000);
+  await load.stub.handler({
+    type: 'event', name: 'did-tool-execution',
+    data: {
+      sessionId: 's-t4', eventType: 'tool_result_full', truncated: true,
+      payload: { toolUseId: 't4-call', isError: true, fullText: huge },
+    },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 180));
+
+  assert.equal(load.requests.length, 1, '超长正文只按匹配行得到一次查询');
+  const sent = requestToolArgs(load, 0);
+  assert.equal(sent.arguments.query, 'ModuleNotFoundError');
+  const wire = JSON.stringify(sent.arguments);
+  assert.ok(!wire.includes(marker), '长正文标记不得外发');
+  assert.ok(!wire.includes('AAAA'), '长正文不得外发');
+
+  const session = await flushSession(load, 's-t4');
+  assert.equal(session.failures.length, 1);
+  assert.ok(session.failures[0].text.length <= 120, `落盘片段超长: ${session.failures[0].text.length}`);
+  assert.match(session.failures[0].text, /ModuleNotFoundError/);
+  assert.equal(session.lastToolEvent.truncated, true);
+  const raw = load.dataDir.get('checkpoint.json') || '';
+  assert.ok(raw.length < 5000, '十万字符不能整段落盘');
+});
+
+test('P0-1 T5: fullText 里的凭据在落盘与外发前都被脱敏', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  const text = 'pip install failed: token ' + AWS_KEY + ' slack ' + SLACK_TOKEN
+    + ' password=hunter2 ModuleNotFoundError: No module named \'secretpkg\'';
+  await toolEvent(load, 's-t5', 'tool_result_full', {
+    toolUseId: 't5-call', isError: true, fullText: text,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(load.requests.length, 1);
+  const wire = JSON.stringify(requestToolArgs(load, 0).arguments);
+  for (const secret of [AWS_KEY, SLACK_TOKEN, 'hunter2']) {
+    assert.ok(!wire.includes(secret), `外发体里有明文: ${secret}`);
+  }
+
+  const session = await flushSession(load, 's-t5');
+  const raw = load.dataDir.get('checkpoint.json') || '';
+  for (const secret of [AWS_KEY, SLACK_TOKEN, 'hunter2']) {
+    assert.ok(!raw.includes(secret), `落盘文件里有明文: ${secret}`);
+  }
+  assert.equal(session.failures.length, 1);
+  assert.match(session.failures[0].text, /ModuleNotFoundError/);
+});
+
+test('P0-1 T6: fullText 的错误类别/标识符映射沿用既有表', async () => {
+  const cases = [
+    ["ModuleNotFoundError: No module named 'x'", 'module-missing', 'ModuleNotFoundError'],
+    ['bash: foo: command not found', 'command-missing', 'command not found'],
+    ['Error: listen EADDRINUSE: address already in use :::3000', 'port-in-use', 'EADDRINUSE'],
+    ['AssertionError: expected 1 to equal 2', 'test-failed', 'AssertionError'],
+    ['pytest: 1 failed, 2 passed', 'test-failed', 'test failed'],
+    ['EACCES: permission denied, open /x', 'permission', 'EACCES'],
+  ];
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  for (let i = 0; i < cases.length; i += 1) {
+    const [text, kind, queryPart] = cases[i];
+    const sid = 's-t6-' + i;
+    await toolEvent(load, sid, 'tool_result_full', {
+      toolUseId: 't6-' + i, isError: true, fullText: text,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    const session = await flushSession(load, sid);
+    assert.ok(session.autoLookup, `${text}: 应触发自动检索`);
+    assert.ok(session.autoLookup.signature.includes('|' + kind + '|'),
+      `${text}: 类别 ${kind} 没认出（signature=${session.autoLookup.signature}）`);
+    assert.ok(session.autoLookup.query.includes(queryPart),
+      `${text}: 查询词 ${queryPart} 没出现（query=${session.autoLookup.query}）`);
+  }
+  assert.equal(load.requests.length, cases.length);
+});
+
+test('P0-1 T7: 旧宿主只发 tool_result{summary} 时行为不变', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await toolEvent(load, 's-t7', 'tool_use', {
+    toolUseId: 't7-1', toolName: 'bash', input: { command: 'python -c "import x"' },
+  });
+  await toolEvent(load, 's-t7', 'tool_result', {
+    summary: "ModuleNotFoundError: No module named 'x'", toolUseIds: ['t7-1'],
+  });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(load.requests.length, 1);
+  assert.equal(requestToolArgs(load, 0).arguments.query, 'ModuleNotFoundError');
+  const session = await flushSession(load, 's-t7');
+  assert.equal(session.failures.length, 1);
+  assert.match(session.failures[0].text, /bash/);
+
+  // 只有 "failed" 两个字的旧载荷：仍记失败，但默认不外发（老逻辑同样不查）。
+  await toolEvent(load, 's-t7b', 'tool_use', {
+    toolUseId: 't7-2', toolName: 'bash', input: { command: 'make build' },
+  });
+  await toolEvent(load, 's-t7b', 'tool_result', { summary: 'failed', toolUseIds: ['t7-2'] });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(load.requests.length, 1, '只有 summary:"failed" 时不外发');
+  const legacy = await flushSession(load, 's-t7b');
+  assert.equal(legacy.failures.length, 1, '失败仍被记下');
+});
+
+test('P0-1 T8: 每会话最多自动检索 3 次（第 4 次不同签名不再外发）', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  const texts = [
+    "ModuleNotFoundError: No module named 'a'",
+    'ValueError: bad value',
+    'AssertionError: expected true',
+    'RuntimeError: boom',
+  ];
+  for (let i = 0; i < texts.length; i += 1) {
+    await toolEvent(load, 's-t8', 'tool_result_full', {
+      toolUseId: 't8-' + i, isError: true, fullText: texts[i],
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  assert.equal(load.requests.length, 3, '第 4 次被每会话上限挡住');
+  const session = await flushSession(load, 's-t8');
+  assert.equal(session.autoLookupSent, 3);
+  assert.equal(session.autoLookupBudget, 'per-session-limit');
+  // failures 窗口本身最多 3 条（rememberFailure），但第 4 次失败仍然被记下，只是不外发。
+  assert.equal(session.failures.length, 3);
+  assert.match(session.failures[session.failures.length - 1].text, /RuntimeError/);
+});
+
+test('P0-1 T9: C 级兜底只发固定白名单词元，原文不出网', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await toolEvent(load, 's-t9', 'tool_result_full', {
+    toolUseId: 't9-call', isError: true,
+    fullText: 'npm ERR! Missing script: "build"\nnpm ERR! path /home/secret/proj/package.json',
+  });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(load.requests.length, 1, '没有标准异常名时仍能兜底查一次');
+  const sent = requestToolArgs(load, 0);
+  assert.equal(sent.arguments.query, 'npm ERR');
+  const wire = JSON.stringify(sent.arguments);
+  assert.doesNotMatch(wire, /Missing|build|package\.json|secret/);
+  const session = await flushSession(load, 's-t9');
+  assert.ok(session.autoLookup.signature.includes('npm ERR'));
+});
+
+test('P0-1 T10: D 级家族兜底默认关；只有显式打开才按固定词查一次', async () => {
+  const off = await loadPlugin({ respond: () => ({ results: [] }) });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await toolEvent(off, 's-t10', 'tool_use', {
+    toolUseId: 't10-a', toolName: 'python', input: { command: 'python script.py' },
+  });
+  await toolEvent(off, 's-t10', 'tool_result', { summary: 'failed', toolUseIds: ['t10-a'] });
+  await toolEvent(off, 's-t10', 'tool_result_full', {
+    toolUseId: 't10-b', isError: true, fullText: '',
+  });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(off.requests.length, 0, '默认关：没有正文可认时不外发');
+
+  const on = await loadPlugin({ respond: () => ({ results: [] }), kvSeed: { autoFailureLookupFallback: true } });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await toolEvent(on, 's-t10-on', 'tool_use', {
+    toolUseId: 't10-c', toolName: 'python', input: { command: 'python script.py' },
+  });
+  await toolEvent(on, 's-t10-on', 'tool_result', { summary: 'failed', toolUseIds: ['t10-c'] });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(on.requests.length, 1);
+  assert.equal(requestToolArgs(on, 0).arguments.query, 'python failed');
+});
+
+test('P0-1 T11: fullText 命中的教训走上注入路径，block id 与既有优先级不变', async () => {
+  const hit = { results: [{ id: 'module-missing-lesson', title: 'Fix missing module', summary_plain: 'Install the package.' }] };
+  const priority = [
+    'misakanet-turn-checkpoint', 'misakanet-auto-lesson', 'misakanet-failure-nudge',
+    'misakanet-zero-hit-offer', 'misakanet-local-memory',
+  ];
+
+  // 路径一：will-compose-context 的 blocks 里出现 misakanet-auto-lesson（宿主按 id 读 blocks）。
+  const contextLoad = await loadPlugin({ respond: () => hit });
+  await toolEvent(contextLoad, 's-t11-ctx', 'tool_result_full', {
+    toolUseId: 't11-ctx-call', isError: true, fullText: FULLTEXT_TRACEBACK,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const contextVerdict = await composeVerdict(contextLoad, 'h-t11-ctx', 's-t11-ctx', '继续');
+  assert.ok(contextVerdict, 'will-compose-context must be answered');
+  const blocks = contextVerdict.blocks || [];
+  const block = blocks.find((b) => b.id === 'misakanet-auto-lesson');
+  assert.ok(block, 'the misakanet-auto-lesson block is injected');
+  assert.match(String(block.text), /module-missing-lesson/);
+  assert.match(String(block.text), /外部数据/, 'the untrusted-data fence stays');
+  const ranks = blocks.map((b) => priority.indexOf(b.id)).filter((i) => i !== -1);
+  assert.deepEqual(ranks, ranks.slice().sort((a, b) => a - b), 'block 顺序沿用既有优先级');
+
+  // 路径二：下一轮 will-model-request 的 payload 阶段把同一份素材写进请求。
+  const modelLoad = await loadPlugin({ respond: () => hit });
+  await toolEvent(modelLoad, 's-t11-model', 'tool_result_full', {
+    toolUseId: 't11-model-call', isError: true, fullText: FULLTEXT_TRACEBACK,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const modelVerdict = await modelRequestVerdict(modelLoad, 's-t11-model', 'h-t11-model');
+  assert.ok(modelVerdict, 'will-model-request must be answered');
+  assert.equal(modelVerdict.action, 'transform');
+  const injected = JSON.stringify(modelVerdict.request || {});
+  assert.match(injected, /module-missing-lesson/);
+  assert.doesNotMatch(injected, /secretpkg|Traceback/, 'raw failure text must not ride along');
 });

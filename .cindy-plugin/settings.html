@@ -11,12 +11,22 @@
     <input id="injectHook" type="checkbox" style="width:16px;height:16px">
     启用（关掉后不订阅注入钩子）
   </label>
-  <label style="display:flex;align-items:flex-start;gap:8px;margin-bottom:14px">
+  <label style="display:flex;align-items:flex-start;gap:8px;margin-bottom:8px">
     <input id="autoFailureLookup" type="checkbox" style="width:16px;height:16px;margin-top:2px">
     <span>失败时自动检索并注入命中教训（默认开）<br>
       <span style="color:var(--text-secondary,#6b6b6b);font-size:12px">
       工具失败后，插件只把结构化失败信号（工具族 / 错误类别 / 错误标识符，不含报错原文、命令或路径）发往 misakanet.org 自动查一次；命中后把 1 条教训摘要注入下一次模型请求。失败或超时静默放行，不影响会话。
+      每个会话最多自动查 3 次（外发预算）。
       <b>此开关只控制本插件的结构化自动检索。</b>若另行启用随包 Pi 扩展（<code>adapters/pi</code>），它会在工具失败/高风险命令前向 misakanet.org 发送脱敏报错或命令片段，不受本页开关控制。
+      </span></span>
+  </label>
+  <label style="display:flex;align-items:flex-start;gap:8px;margin-bottom:14px">
+    <input id="autoFailureLookupFallback" type="checkbox" style="width:16px;height:16px;margin-top:2px">
+    <span>失败检索的家族兜底（默认关）<br>
+      <span style="color:var(--text-secondary,#6b6b6b);font-size:12px">
+      失败正文里既认不出错误类别、也认不出错误标识符时（例如只剩一句 <code>failed</code>），
+      开启后插件会用「工具族 + failed」这类**固定词**再查一次。
+      家族词在 BM25 上噪声大（命中多半是跨领域的 FAQ），所以默认关；打开也只是多发一次短查询，报错原文仍然不外发。
       </span></span>
   </label>
 
@@ -27,10 +37,20 @@
   <input id="injectTokenBudget" type="number" min="100" max="20000" step="100" value="1200"
     style="width:120px;box-sizing:border-box;padding:4px 6px;margin-bottom:14px;background:var(--surface,#fff);color:inherit;border:1px solid var(--border-default,#e4e4e0);border-radius:6px">
 
+  <div style="font-weight:600;margin-bottom:2px">Pi 确定性守卫（可选）</div>
+  <div style="border:1px solid var(--border-default,#e4e4e0);border-radius:8px;padding:10px;margin-bottom:14px;font-size:12px;color:var(--text-secondary,#6b6b6b)">
+    <div style="margin-bottom:6px"><b>当前宿主不会自动代装</b>随包 Pi 扩展。要获得「高风险命令执行前拦截 + 失败同轮注入」，请手动安装一次：打开 <b>设置 → Pi 扩展 → 管理扩展</b>，粘贴 <code>npm:misakanet</code>。</div>
+    <div style="margin-bottom:6px"><b>不装也能用</b>：本插件的 5 个工具、随包 Agent Skill、本地 A 层经验、确认卡都照常工作；只少 Pi 执行层的确定性守卫与同轮失败注入。</div>
+    <div style="margin-bottom:6px"><b>生效自检</b>：在 Pi 会话里执行 <code>/misakanet &lt;任意查询&gt;</code>，能返回检索结果即已加载。</div>
+    <div style="margin-bottom:6px"><b>旧安装失效排查</b>：若管理扩展里看到的是本地路径或旧 worktree 路径且该路径已不存在，先移除那一条，再添加 <code>npm:misakanet</code>。</div>
+    <div>插件设置页无法读取 Pi 扩展状态（沙箱边界），所以这里只给步骤，不会显示「已启用」。</div>
+  </div>
+
   <div style="font-weight:600;margin-bottom:2px">本地经验记忆</div>
   <div style="color:var(--text-secondary,#6b6b6b);font-size:12px;margin-bottom:6px">
-    <b>默认开启。</b>当一轮里出现「报错 → 改文件 → 校验通过」时，插件把这次的报错特征、命令、改法片段与动过的路径记在这台电脑的插件私有目录里，
+    <b>默认开启。</b>当一轮里出现「报错 → 改文件 → 校验通过」时，插件把这次的报错特征、命令、改法片段与动过的路径记在这台电脑的<b>持久作品库</b>里（旧宿主没有 Library 时回退到插件私有目录），
     以后你在这个项目里再遇到同一个坑，下一轮会把参考资料注入<b>本次会话所选模型的上下文</b>（模型可能在本机或云端）。
+    <b>持久作品库卸载不删</b>，重装后仍保留；不想保留时可在 Cindy 设置中删除（需另行确认），或点下面的「清空本地经验」。
     它不发给 misakanet.org、不进公开语料；保存前会先过滤凭据，过滤后仍然像凭据的整条丢弃；
     认不出项目就不记，也不会跨项目复用。可在这里关闭，关闭后既不记录也不再注入。
   </div>
@@ -48,6 +68,21 @@
     </button>
     <span id="clearStatus" style="font-size:12px;color:var(--text-secondary,#6b6b6b)"></span>
   </div>
+
+  <div style="font-weight:600;margin-bottom:2px">本地经验：导出 / 导入</div>
+  <div style="color:var(--text-secondary,#6b6b6b);font-size:12px;margin-bottom:6px">
+    导出的 JSON <b>含本机私有排障内容（路径、命令）</b>，不要公开贴出或提交；换通道或备份时用下面的导出/导入手动搬运（不会自动覆盖已有条目）。
+  </div>
+  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px">
+    <button id="exportMemory" style="padding:5px 12px;border-radius:6px;border:1px solid var(--border-default,#e4e4e0);background:var(--surface,#fff);color:inherit;cursor:pointer">导出为 JSON</button>
+    <button id="copyMemory" disabled style="padding:5px 12px;border-radius:6px;border:1px solid var(--border-default,#e4e4e0);background:var(--surface,#fff);color:inherit;cursor:pointer">复制</button>
+    <button id="previewImport" style="padding:5px 12px;border-radius:6px;border:1px solid var(--border-default,#e4e4e0);background:var(--surface,#fff);color:inherit;cursor:pointer">预览导入</button>
+    <button id="confirmImport" disabled style="padding:5px 12px;border-radius:6px;border:1px solid var(--border-default,#e4e4e0);background:var(--surface,#fff);color:inherit;cursor:pointer">确认导入</button>
+  </div>
+  <textarea id="memoryTransfer" rows="5" placeholder="点「导出为 JSON」显示结果，或在这里粘贴导出的 JSON / memory/local.json 内容再点「预览导入」"
+    style="width:100%;box-sizing:border-box;padding:6px;margin-bottom:6px;background:var(--surface,#fff);color:inherit;border:1px solid var(--border-default,#e4e4e0);border-radius:6px;font-family:monospace;font-size:12px"></textarea>
+  <div id="importPreviewResult" style="font-size:12px;color:var(--text-secondary,#6b6b6b);margin-bottom:4px"></div>
+  <div id="memoryTransferStatus" style="font-size:12px;color:var(--text-secondary,#6b6b6b);margin-bottom:14px"></div>
 
   <div style="font-weight:600;margin-bottom:2px">默认领域</div>
   <div style="color:var(--text-secondary,#6b6b6b);font-size:12px;margin-bottom:6px">
@@ -71,11 +106,11 @@
   <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border-default,#e4e4e0);color:var(--text-secondary,#6b6b6b);font-size:12px">
     <div style="font-weight:600;color:inherit;margin-bottom:4px">这个插件会做什么</div>
     <ul style="margin:0;padding-left:18px">
-      <li>只访问 <b>misakanet.org</b> 一个域名，<b>不保存任何凭证</b>；</li>
+      <li>只访问 <b>misakanet.org</b> 一个域名，<b>不保存任何凭证</b>；导出/导入只在本机设置页与插件之间经 BroadcastChannel 传输，不新增网络请求；</li>
       <li>发给端点的是查询词与自报标签（客户端名、版本、系统、随机客户端 id，用于统计独立客户端）；工具失败后按设置自动发送结构化失败信号（工具族 / 错误类别 / 标识符，不含报错原文、命令或路径）；</li>
-      <li>若另行启用随包 Pi 扩展（<code>adapters/pi</code>），它还会在工具失败/高风险命令前向 misakanet.org 发送脱敏报错或命令片段，且不受本页开关控制；</li>
+      <li>随包 Pi 扩展是<b>可选安装</b>（当前宿主不自动代装，需在 设置 → Pi 扩展 → 管理扩展 粘贴 <code>npm:misakanet</code>）；启用后它会在工具失败/高风险命令前向 misakanet.org 发送脱敏报错或命令片段，且不受本页开关控制；</li>
       <li>订阅宿主的<b>工具执行</b>事件与<b>模型请求</b>钩子，用来识别失败并在下一次请求前注入提示/命中教训（可在上面关闭）；按会话的轮次计数只留在本机，不上传；</li>
-      <li><b>本机私有目录</b>里会留几份东西：会话计数状态，和默认开启的本地经验（报错特征、命令、改法片段与路径；保存前过滤凭据）——本地经验会注入当前所选模型上下文，可在上面关闭；</li>
+      <li><b>本机存储</b>里会留几份东西：会话计数状态（私有目录），和默认开启的本地经验（报错特征、命令、改法片段与路径；保存前过滤凭据）——本地经验存在<b>持久作品库</b>，<b>卸载不删</b>，可在 Cindy 设置中删除；旧宿主回退插件私有目录；它只注入当前所选模型上下文，可在上面关闭，也可在这里导出/导入；</li>
       <li>只有你在确认卡上点「确认提交」之后，才会把那段文本公开发布到 GitHub（发出后不可撤回）。</li>
     </ul>
   </div>
