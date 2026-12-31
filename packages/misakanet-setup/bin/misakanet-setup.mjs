@@ -137,7 +137,9 @@ const AGENTS = ['claude', 'codex', 'hermes', 'openclaw', 'codewhale',
                 'mcode', 'dsh',
                 // A plugin-bundle host with no user-level config and no rules file: the whole
                 // target is a printed instruction (see `installCindy`).
-                'cindy'];
+                'cindy',
+                // Pi coding agent: native MCP, user-level config file (see MCP_ONLY_TARGETS.pi).
+                'pi'];
 
 /**
  * The three line lists, and what every line knows about itself.
@@ -560,6 +562,28 @@ const MCP_ONLY_TARGETS = {
       + 'Configure MCP Servers 打开，再把它里面的 mcpServers.misakanet 加上（本安装器只写了 CLI 的 '
       + '~/.cline/data/settings/cline_mcp_settings.json）',
     verifyHint: '在 Cline 的 MCP Servers 面板复核（或用 `cline config mcp`）',
+  },
+  // Pi coding agent — native MCP (verified against Pi 1.12.0's bundled docs, docs/mcp.md and
+  // docs/configuration.md). User-level servers live in `<agent-dir>/mcp.json`; `<agent-dir>`
+  // defaults to `~/.pi/agent` and is overridden by `PI_CODING_AGENT_DIR` (or `--agent-dir` at
+  // runtime, which this installer does not pass). Contract: top-level `mcpServers`; HTTP servers
+  // use `url` + `headers`; `type` is optional because `url` selects streamable HTTP (and `sse` is
+  // rejected); `$schema` is optional and preserved when the user's file already has it.
+  // Cindy's bundled Pi uses its own `pi-agent-home`, not this user-level directory — it stays on
+  // the Cindy plugin path; this target only writes the user's Pi agent dir (or PI_CODING_AGENT_DIR).
+  pi: {
+    label: 'Pi',
+    detect: ['.pi/agent'],
+    config: (home) => join(piAgentDir(home), 'mcp.json'),
+    container: 'mcpServers',
+    urlField: 'url',
+    entry: (bearer) => ({ url: ENDPOINT, headers: mcpHeaders(bearer, 'pi') }),
+    rules: '它读 <agent-dir>/AGENTS.md 与项目 AGENTS.md / CLAUDE.md，安装器只写 MCP 配置、不写规则块',
+    ruleHint: '想让 Pi 主动去查，把规则块加进 <agent-dir>/AGENTS.md（默认 ~/.pi/agent/AGENTS.md）或项目的 AGENTS.md',
+    manual: '重启 Pi 会话，或在会话里 `/reload`，再跑 `pi mcp list` 复核 misakanet 是否已连接'
+      + '（本安装器只写用户级 <agent-dir>/mcp.json，默认 ~/.pi/agent/mcp.json，PI_CODING_AGENT_DIR 可改路径；'
+      + 'Cindy 内置的 Pi 用独立的 pi-agent-home，不在这份配置里，仍走 Cindy 插件）',
+    verifyHint: '跑 `pi mcp list` 或在会话里用 `/mcp` 复核',
   },
   // The four below are print-only on purpose: writing a guessed path is the failure this installer
   // exists to avoid ("looks installed, registers nothing"), and each has a reason a fixed write is
@@ -1940,6 +1964,9 @@ function detect(agent) {
   if (agent === 'dsh') return existsSync(dshHome());
   // Same shape: Cindy's home is the one path evidence we have (its plugin store is inside the app).
   if (agent === 'cindy') return existsSync(cindyHome());
+  // Pi's agent directory may live outside $HOME via PI_CODING_AGENT_DIR; either it or the default
+  // ~/.pi/agent is evidence. The write path still resolves through piAgentDir().
+  if (agent === 'pi') return piEvidenceDirs(HOME).some((p) => existsSync(p));
   const paths = {
     claude: ['.claude.json', '.claude'],
     codex: ['.codex'],
@@ -2661,6 +2688,30 @@ function dshHome(home = HOME) {
   const real = homedir();
   if (process.env.DSH_HOME && resolve(home) === resolve(real)) return process.env.DSH_HOME;
   return join(home, '.dsh');
+}
+
+/**
+ * Where Pi keeps its agent directory: `PI_CODING_AGENT_DIR` (Pi 1.x docs/configuration.md and
+ * docs/environment-variables.md) wins, `<home>/.pi/agent` otherwise.
+ *
+ * Like `DSH_HOME` and `MINIMAX_DATA_DIR`, this is a *user* setting: a `--home <sandbox>` run must
+ * not be redirected outside the sandbox by a shell-exported variable. A value pointing inside the
+ * sandbox is honoured — it cannot leak a write and makes the resolution testable offline.
+ */
+function piAgentDir(home = HOME, env = process.env) {
+  const explicit = String(env.PI_CODING_AGENT_DIR || '').trim();
+  if (explicit) {
+    const target = resolve(explicit);
+    const sandboxed = resolve(home) !== resolve(homedir());
+    const inside = target === resolve(home) || target.startsWith(resolve(home) + sep);
+    if (!sandboxed || inside) return target;
+  }
+  return join(home, '.pi', 'agent');
+}
+
+/** Every directory whose existence is evidence Pi lives here (explicit dir and the default). */
+function piEvidenceDirs(home = HOME, env = process.env) {
+  return [...new Set([piAgentDir(home, env), join(home, '.pi', 'agent')])];
 }
 
 /**

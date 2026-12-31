@@ -68,7 +68,9 @@ AGENTS = ("claude", "codex", "hermes", "openclaw", "codewhale",
           "mcode", "dsh",
           # A plugin-bundle host with no user-level config and no rules file: the target only
           # prints the step it cannot take — see install_cindy.
-          "cindy")
+          "cindy",
+          # Pi coding agent: native MCP, user-level config file (see MCP_ONLY_TARGETS["pi"]).
+          "pi")
 
 
 def _force_utf8_io() -> None:
@@ -412,6 +414,26 @@ MCP_ONLY_TARGETS: dict[str, dict] = {
                   "~/.cline/data/settings/cline_mcp_settings.json）",
         "verify_hint": "在 Cline 的 MCP Servers 面板复核（或用 `cline config mcp`）",
     },
+    # Pi coding agent — native MCP, mirroring the npm installer's pi target. User-level servers
+    # live in <agent-dir>/mcp.json; <agent-dir> defaults to ~/.pi/agent and is overridden by
+    # PI_CODING_AGENT_DIR (honoured only inside a --home sandbox, like the npm installer).
+    # Container `mcpServers`, HTTP entry takes a bare `url` plus `headers` (no `type`), and other
+    # servers in the file survive. Cindy's bundled Pi uses its own pi-agent-home and is not this
+    # target.
+    "pi": {
+        "label": "Pi",
+        "detect": ".pi/agent",
+        "config": (".pi", "agent", "mcp.json"),
+        "container": "mcpServers",
+        "url_field": "url",
+        "rules": "它读 <agent-dir>/AGENTS.md 与项目 AGENTS.md / CLAUDE.md，安装器只写 MCP 配置、不写规则块",
+        "rule_hint": "想让 Pi 主动去查，把规则块加进 <agent-dir>/AGENTS.md（默认 ~/.pi/agent/AGENTS.md）或项目的 AGENTS.md",
+        "manual": "重启 Pi 会话，或在会话里 `/reload`，再跑 `pi mcp list` 复核 misakanet 是否已连接"
+                  "（本安装器只写用户级 <agent-dir>/mcp.json，默认 ~/.pi/agent/mcp.json，"
+                  "PI_CODING_AGENT_DIR 可改路径；Cindy 内置的 Pi 用独立的 pi-agent-home，"
+                  "不在这份配置里，仍走 Cindy 插件）",
+        "verify_hint": "跑 `pi mcp list` 或在会话里用 `/mcp` 复核",
+    },
     # The four below are print-only on purpose, the same choice the npm installer made: a guessed
     # path is the failure both installers exist to avoid ("looks installed, registers nothing").
     # VS Code's Copilot MCP config is mid-migration (the portable ~/.copilot/mcp-config.json is the
@@ -474,7 +496,32 @@ MCP_ONLY_TARGETS: dict[str, dict] = {
 }
 
 
+def _pi_agent_dir(home: Path) -> Path:
+    """Where Pi keeps its agent directory: PI_CODING_AGENT_DIR wins, ~/.pi/agent otherwise.
+
+    Like DSH_HOME in the npm installer, this is a user setting: a `--home <sandbox>` run must not
+    be redirected outside the sandbox by a shell-exported variable. A value pointing inside the
+    sandbox is honoured — it cannot leak a write and makes the resolution testable offline.
+    """
+    explicit = os.environ.get("PI_CODING_AGENT_DIR", "").strip()
+    if explicit:
+        target = Path(explicit).expanduser().resolve()
+        sandbox = home.expanduser().resolve()
+        sandboxed = sandbox != Path.home().resolve()
+        inside = target == sandbox or str(target).startswith(str(sandbox) + os.sep)
+        if not sandboxed or inside:
+            return target
+    return home / ".pi" / "agent"
+
+
+def _pi_evidence_dirs(home: Path) -> list[Path]:
+    """Every directory whose existence is evidence Pi lives here (explicit dir and the default)."""
+    return list(dict.fromkeys([_pi_agent_dir(home), home / ".pi" / "agent"]))
+
+
 def _mcp_only_config(home: Path, agent: str) -> Path:
+    if agent == "pi":
+        return _pi_agent_dir(home) / "mcp.json"
     return home.joinpath(*MCP_ONLY_TARGETS[agent]["config"])
 
 
@@ -651,7 +698,7 @@ def _mcp_only_entry(agent: str, token: str, home: Path) -> dict:
     elif agent == "cline":
         entry["type"] = "streamableHttp"
         entry["url"] = ENDPOINT
-    else:                                    # cursor, kiro
+    else:                                    # cursor, kiro, pi
         entry["url"] = ENDPOINT
     headers = _context_headers(agent, home)
     if token:
@@ -789,6 +836,10 @@ def install_mcode(home: Path, dry: bool, rep: Report) -> None:
 
 
 def detect(home: Path, agent: str) -> bool:
+    # Pi's agent directory may live outside $HOME via PI_CODING_AGENT_DIR; either it or the
+    # default ~/.pi/agent is evidence. The write path still resolves through _pi_agent_dir().
+    if agent == "pi":
+        return any(p.exists() for p in _pi_evidence_dirs(home))
     checks = {
         # cc-haha / claude-haha is a Claude Code fork that reads ~/.claude (its adapters
         # README points at ~/.claude/adapters.json and it honours CLAUDE_CONFIG_DIR), so a
@@ -798,7 +849,8 @@ def detect(home: Path, agent: str) -> bool:
         "hermes": [home / ".hermes"],
         "openclaw": [home / ".openclaw"],
         "codewhale": [home / ".codewhale"],
-        **{a: [home / s["detect"]] for a, s in MCP_ONLY_TARGETS.items()},
+        **{a: [home / s["detect"]] for a, s in MCP_ONLY_TARGETS.items() if a != "pi"},
+        "pi": [],  # handled above
         # Both names are in circulation: `~/.minimax` is the current directory, `~/.minimax-code`
         # the older one some installs still have (issue #3777).
         "mcode": [home / ".minimax", home / ".minimax-code"],

@@ -7,7 +7,7 @@ integrate.
 
 For Claude Code / Codex / Hermes / OpenClaw / codewhale / Cursor / Gemini CLI / Copilot CLI /
 OpenCode / Kiro / VS Code (Copilot) / Windsurf / Cline / Continue / Zed / MiniMax Code /
-DeepSeek Harness / Cindy — the same eighteen the installer wires
+DeepSeek Harness / Cindy / Pi — the same nineteen the installer wires
 (`AGENTS` in `packages/misakanet-setup/bin/misakanet-setup.mjs`). The installer writes the MCP
 endpoint into each assistant's own config; for DeepSeek Harness it writes the rules block instead
 and prints `dsh plugin --profile web add misakanet` for the tools; for Cindy it writes nothing at

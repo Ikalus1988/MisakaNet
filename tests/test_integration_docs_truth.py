@@ -64,6 +64,7 @@ AGENT_DISPLAY = {
     # installs itself. The README's row has to name it like every other target, and the integration
     # doc has to explain what the installer does *not* do.
     "cindy": "Cindy",
+    "pi": "Pi",
 }
 
 

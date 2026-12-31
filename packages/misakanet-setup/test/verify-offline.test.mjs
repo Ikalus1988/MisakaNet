@@ -49,6 +49,7 @@ function childEnv(overrides = {}) {
   delete env.MISAKANET_ENDPOINT;
   delete env.MISAKANET_PROBE_TIMEOUT_MS;
   delete env.MISAKANET_AGENT_DIR;
+  delete env.PI_CODING_AGENT_DIR;
   return { ...env, ...overrides };
 }
 
