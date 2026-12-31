@@ -7,7 +7,7 @@ three places, and this script is what keeps them that way:
 
 1. `X-MisakaNet-Channel: official` → `community` — which version line the endpoint compares against;
 2. `PLUGIN_VERSION` / `ghost.json` `version` — the two lines are deliberately offset (official 1.6.x,
-   community 1.5.x) so neither channel takes the other's version slot;
+   community 1.9.x on the market line) so neither channel takes the other's version slot;
 3. `releaseNotes` — each channel's own release story.
 
 Why a script at all, and why this one
@@ -50,8 +50,8 @@ TARGET = REPO / ".cindy-plugin-community"
 
 #: The community channel's version line. Deliberately offset from the official one (1.6.x) so the
 #: two channels never take the same version slot on the same plugin id. Bump it when the community
-#: package is published; keep it below the official line.
-COMMUNITY_VERSION = "1.9.0"  # market is already at 1.8.0 (approved 2026-12-30); this update merges the 1.8 capabilities onto the 1.6.35 source line, so it must use a version above the market's 1.8.0
+#: package is published; it must be higher than the market's listed version and may diverge from the official line.
+COMMUNITY_VERSION = "1.9.1"  # 1.9.0 was rejected (accepted review keeps its version slot); fix the review findings and resubmit above the market's 1.8.0
 
 #: The community channel's own release story. The official package carries the official one.
 #: TODO（2026-11-29，用户决定「以后版本顺手带上」）：1.5.25 是带着旧文案提审的
@@ -59,7 +59,7 @@ COMMUNITY_VERSION = "1.9.0"  # market is already at 1.8.0 (approved 2026-12-30);
 #:  但那个工作流已经被删掉——发布者私钥只在本机，不能进 CI）。下一次提审时顺手改掉这一句，
 #: 不要为它单独提一个版本。源码里的文案已经是对的，这份文案是给已提审的 1.5.25 留的账。
 COMMUNITY_RELEASE_NOTES = (
-    '1.9.0：在 1.8.0 的「失败自动检索 + 结构化本地草稿」基础上并入 1.6.34/1.6.35 主线能力。相对市场 1.8.0：新增只读工具 misakanet_me_events（复用证据 E0–E4），随插件自动交付 Agent Skill（无需任务勾选），保留并整合本地 A 层经验、sessionContext 会话归属、点击票据确认卡、并发与脱敏加固、locale 长度修复和 preflight 提示；submit_intake 新增本地 kind 枚举与 lesson 形状前置校验。保留 1.8.0 的失败自动检索（仅结构化信号，不含报错原文/命令/路径，可关闭）、misakanet_drafts、自动检索命中教训注入与设置开关；清单声明 network.hosts=misakanet.org 与 will-model-request 钩子（defaultOn，安装确认会单列展示）。'
+    '1.9.1：修复市场审核退回的两项问题。①「清空本地经验」后重启误删新经验：经验文件持久化已处理的清除时间戳 clearedAt，并兼容旧文件按 updatedAt 判断清空前/后的数据；②补齐数据流披露：随包 Pi 扩展启用后会在工具失败/高风险命令前向 misakanet.org 发送脱敏报错或命令片段，且不受 Cindy 设置开关控制；默认开启的本地经验会记录报错、命令、改法与路径（保存前过滤凭据）并注入当前会话所选模型上下文，可在设置页关闭。相对市场 1.8.0 仍包含 1.9.0 的整合：新增只读工具 misakanet_me_events、随包 Agent Skill、会话归属、点击票据确认卡、脱敏/并发/预检提示和 submit_intake 本地 kind/形状校验；保留失败自动检索（仅结构化信号，不含原文，可关）、misakanet_drafts 与 will-model-request 注入，网络仅 misakanet.org，Pi 扩展路径见上且不受插件开关控制。'
 )
 
 #: The three substitutions, as (label, file, pattern, replacement).

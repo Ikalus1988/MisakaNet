@@ -92,7 +92,7 @@ def test_the_manifest_is_a_package_this_repository_ships():
     assert entry["schemaVersion"] == 3, "the Cindy manifest schema moved; update this gate with it"
     assert entry["id"] == "misakanet"
     assert re.fullmatch(r"\d+\.\d+\.\d+", entry["version"]), entry["version"]
-    # 1.6.35 re-adds the autonomous-network grant for failure auto-lookup (structured failure
+    # 1.6.36 keeps the autonomous-network grant for failure auto-lookup (structured failure
     # signals only, no raw text; can be disabled in settings). It must stay limited to the one
     # endpoint, and the disclosure must say so.
     assert entry.get("network") == {"hosts": ["misakanet.org"]}, entry.get("network")
@@ -157,6 +157,55 @@ def test_bundled_agent_skills_declare_the_same_name_and_description_as_their_ski
         assert fields.get("name") == name, fields.get("name")
         assert fields.get("description") == item["description"], fields.get("description")
         assert item["description"].strip() and len(item["description"]) <= 1024
+
+
+def test_the_copy_discloses_local_memory_and_bundled_pi_extension_data_paths():
+    """Market review 2026-12-31: the copy must disclose both added data paths.
+
+    (a) the bundled adapters/pi extension sends redacted error/command fragments on failures and
+    before high-risk commands, independent of the Cindy plugin's settings; (b) local memory is on
+    by default, records error/command/fix/path material and injects it into the selected model's
+    context (and can be disabled in settings).
+    """
+    entry = manifest()
+    description = entry["description"]
+    for needle in (
+        "默认开启", "本地经验", "报错", "命令", "改法", "路径", "所选模型上下文",
+        "Pi 扩展", "脱敏报错或命令片段", "不受 Cindy 设置开关控制",
+    ):
+        assert needle in description, f"manifest description must disclose {needle!r}"
+    notes = entry["releaseNotes"]
+    for needle in (
+        "清空本地经验", "clearedAt", "Pi 扩展", "脱敏报错或命令片段",
+        "不受 Cindy 设置开关控制", "本地经验", "所选模型上下文",
+    ):
+        assert needle in notes, f"releaseNotes must cover {needle!r}"
+    tools = {tool["name"]: tool["description"] for tool in entry["tools"]}
+    for tool_name in ("misakanet_search", "misakanet_preflight"):
+        assert "Pi 扩展" in tools[tool_name], f"{tool_name} must disclose the Pi extension path"
+        assert "不受本插件设置开关控制" in tools[tool_name], tool_name
+    assert "本地经验默认开启" in tools["misakanet_search"]
+    assert "所选模型的上下文" in tools["misakanet_search"]
+    settings = (PLUGIN / "settings.html").read_text(encoding="utf-8")
+    for needle in (
+        "默认开启", "报错特征、命令、改法片段与路径", "所选模型的上下文",
+        "Pi 扩展", "不受本页开关控制",
+    ):
+        assert needle in settings, f"settings page must disclose {needle!r}"
+    local_terms = {
+        "zh-CN": ("本地经验", "Pi 扩展"),
+        "en": ("local memory", "Pi extension"),
+        "ja": ("ローカル経験", "Pi 拡張"),
+        "ko": ("로컬 경험", "Pi 확장"),
+    }
+    for lang, (local_word, pi_word) in local_terms.items():
+        doc = json.loads((PLUGIN / "locales" / f"{lang}.json").read_text(encoding="utf-8"))
+        assert len(doc["description"]) <= 300, f"{lang}.description is {len(doc['description'])}"
+        assert len(doc["whenToUse"]) <= 300, f"{lang}.whenToUse is {len(doc['whenToUse'])}"
+        assert local_word in doc["description"], f"{lang}.description must disclose local memory"
+        assert pi_word in doc["description"], f"{lang}.description must disclose the Pi extension path"
+        for tool_name in ("misakanet_search", "misakanet_preflight"):
+            assert pi_word in doc["tools"][tool_name]["description"], (lang, tool_name)
 
 
 def test_every_file_the_manifest_names_exists():

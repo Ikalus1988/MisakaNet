@@ -2850,6 +2850,80 @@ test('the settings page can clear the local memory', async () => {
   }
 });
 
+function memoryEntryCount(raw) {
+  if (!raw) return 0;
+  const parsed = JSON.parse(raw);
+  return Object.values(parsed.scopes || {}).reduce((all, scope) => all + ((scope && scope.entries) || []).length, 0);
+}
+
+test('a processed clear timestamp is persisted so later local lessons survive a restart', async () => {
+  const clearAt = Date.now() - 1000;
+  const oldFile = {
+    version: 1,
+    updatedAt: clearAt - 1000,
+    scopes: {
+      sold: {
+        dir: 'C:/old',
+        updatedAt: clearAt - 1000,
+        entries: [{ id: 'old', error_sig: 'old failure', working_approach: 'old fix', anti_pattern: 'old', verify_cmd: 'pytest', target_scope: [] }],
+      },
+    },
+    dropped: 0,
+  };
+  const first = await loadPlugin({
+    respond: () => ({ results: [] }),
+    kvSeed: { clearLocalMemoryAt: clearAt },
+    dataSeed: { 'memory/local.json': JSON.stringify(oldFile) },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  const cleared = JSON.parse(first.dataDir.get('memory/local.json'));
+  assert.equal(cleared.clearedAt, clearAt, 'the processed clear timestamp must be persisted');
+  assert.equal(memoryEntryCount(first.dataDir.get('memory/local.json')), 0, 'the old lesson is cleared');
+
+  await feedClosedLoop(first, 's-after-clear', 'z');
+  const accumulated = first.dataDir.get('memory/local.json');
+  assert.equal(memoryEntryCount(accumulated), 1, 'new local lessons are stored after the clear');
+
+  // Restart while /kv still carries the same (old) clearLocalMemoryAt. Before this fix,
+  // clearMemoryIfRequested saw no in-memory clearedAt and wiped the newly accumulated lesson.
+  const restart = await loadPlugin({
+    respond: () => ({ results: [] }),
+    kvSeed: { clearLocalMemoryAt: clearAt },
+    dataSeed: { 'memory/local.json': accumulated },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(memoryEntryCount(restart.dataDir.get('memory/local.json')), 1,
+    'a restart must not re-run an already processed clear request');
+  const parsed = JSON.parse(restart.dataDir.get('memory/local.json'));
+  assert.equal(parsed.clearedAt, clearAt);
+});
+
+test('a legacy 1.9.0 memory file written after the clear request is preserved and stamped', async () => {
+  const clearAt = Date.now() - 1000;
+  const seed = {
+    version: 1,
+    updatedAt: clearAt + 100,
+    scopes: {
+      slegacy: {
+        dir: 'C:/proj',
+        updatedAt: clearAt + 100,
+        entries: [{ id: 'legacy', error_sig: 'pytest timeout', working_approach: 'fixed in code', anti_pattern: 'retry', verify_cmd: 'pytest', target_scope: ['C:/proj/app.py'] }],
+      },
+    },
+    dropped: 0,
+  };
+  const load = await loadPlugin({
+    respond: () => ({ results: [] }),
+    kvSeed: { clearLocalMemoryAt: clearAt },
+    dataSeed: { 'memory/local.json': JSON.stringify(seed) },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  const parsed = JSON.parse(load.dataDir.get('memory/local.json'));
+  assert.equal(parsed.clearedAt, clearAt, 'the migrated file records the processed clear timestamp');
+  assert.equal(memoryEntryCount(load.dataDir.get('memory/local.json')), 1,
+    'newer data written after the clear request must not be wiped during migration');
+});
+
 /* ── 市场审核退回的三条意见（2026-12-01，1.5.28 被退回） ─────────────────────── */
 
 test('a command with a space-separated password is never stored verbatim', async () => {
