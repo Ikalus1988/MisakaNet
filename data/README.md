@@ -12,6 +12,7 @@
 
 | 文件 | 生成者 | 消费者 | 频率 |
 |---|---|---|---|
+| `lesson-pages-manifest.json` | `scripts/update_lesson_pages_manifest.py`（从已验证 D1 快照刷新；当前值由旧 `.generated-pages.json` 盘入）| `scripts/build_lesson_pages.py`（持久粘性 slug/标题状态）、`scripts/check_live_redirects.py`、`.github/workflows/publish-dist.yml`、`.github/workflows/refresh-static-metadata.yml` | 每日 / 随语料变更 |
 | `lesson_redirects.json` | 手动固化（2026-12-30 从 git 历史 `docs/_redirects` + `docs/.generated-pages.json` 盘点）| `scripts/build_lesson_pages.py`（把 old path -> 当前 lesson id 解析为当前 slug 写进 `docs/_redirects`）、`scripts/check_live_redirects.py`（部署后抽样探测 301）| 手动（新的历史改名/删页出现时补录）|
 | `domains.json` | `scripts/normalize_domains.py` | `scripts/expand_query.py`、`scripts/lesson_gate.py`、计数门禁 | 手动 / 随语料变更 |
 | `synonyms.json` | 手写维护（`scripts/sync_lesson_count.py` 读）| 检索扩展 | 手动 |
