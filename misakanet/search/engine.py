@@ -378,7 +378,7 @@ def _load_docs_cached_locked(directory: Path, is_lesson: bool = True) -> list[Ca
     from misakanet.lesson_index import EXCLUDED_LESSON_FILES, canonical_lessons
 
     if is_lesson:
-        files = canonical_lessons(LESSONS)
+        files = canonical_lessons(directory)
     else:
         files = sorted(directory.glob("**/*.md"))
     for f in files:
@@ -390,7 +390,11 @@ def _load_docs_cached_locked(directory: Path, is_lesson: bool = True) -> list[Ca
             st = f.stat()
         except OSError:
             continue
-        rel = str(f.relative_to(REPO))
+        try:
+            rel = str(f.relative_to(REPO))
+        except ValueError:
+            # A materialized D1 snapshot outside the checkout is still cached by its absolute path.
+            rel = f.as_posix()
         cached = known.get(rel)
         if cached and cached[0] == st.st_mtime and cached[1] == st.st_size:
             row = conn.execute(

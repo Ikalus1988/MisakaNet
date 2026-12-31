@@ -139,8 +139,9 @@ for CI smoke tests, isolated trials, or Claude Desktop MCP config.
 
 > **Source-tree local search.** `python3 search_knowledge.py` in a checkout defaults to a legacy local
 > BM25 mode that reads a `lessons/` tree; Stage 5 retired that tree from Git, so a fresh checkout has
-> none. `--remote` fetches the hosted API instead. Snapshot tooling driven by
-> `MISAKANET_D1_CORPUS_DIR` serves site/data generator scripts, not the CLI search path.
+> none. `--remote` fetches the hosted API instead. A verified D1 snapshot via
+> `MISAKANET_D1_CORPUS_DIR` is read by the local stdio MCP server and site/data generator scripts —
+> not by the CLI search path.
 
 > **Windows user?** Run this once to avoid vim popping up during `git pull` / rebase:
 > ```powershell

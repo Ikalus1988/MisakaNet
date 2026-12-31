@@ -539,13 +539,13 @@ def handle_search(args: dict, search_state=None) -> dict:
         source = "sag-lite"
     elif HAS_BM25:
         from misakanet.search.engine import (
-            LESSONS,
             _load_docs_cached,
             _score_breakdown,
             _search_cached,
         )
 
-        docs = _load_docs_cached(LESSONS, is_lesson=True)
+        lessons_dir = _config.local_corpus_root(_repo_root()) / "lessons"
+        docs = _load_docs_cached(lessons_dir, is_lesson=True)
         # Filter before ranking, as SAG and the fallback do. Filtering the ranked list would
         # make recall depend on the size of `_L1_CACHE`'s cached prefix.
         if domain:

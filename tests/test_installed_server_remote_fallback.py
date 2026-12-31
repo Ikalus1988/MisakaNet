@@ -19,6 +19,7 @@ if str(REPO_ROOT) not in sys.path:
 from misakanet import remote  # noqa: E402
 from misakanet.server import _config  # noqa: E402
 from misakanet.server.handlers import get_lesson as get_lesson_mod  # noqa: E402
+from misakanet.server.handlers import memory_context as memctx_mod  # noqa: E402
 from misakanet.server.handlers import preflight as preflight_mod  # noqa: E402
 from misakanet.server.handlers import search as search_mod  # noqa: E402
 from misakanet.server.handlers.get_lesson import handle_get_lesson  # noqa: E402
@@ -96,6 +97,42 @@ def test_has_local_corpus_true_for_data_lessons_json_only(monkeypatch, tmp_path)
     (tmp_path / "data" / "lessons.json").write_text("[]", encoding="utf-8")
     monkeypatch.setattr(_config, "REPO_ROOT", tmp_path)
     assert _config.has_local_corpus() is True
+
+
+def test_local_stdio_search_get_and_context_read_a_d1_snapshot(monkeypatch, tmp_path):
+    """A materialized D1 snapshot is a real local corpus for the stdio read path.
+
+    The checkout has no Git lessons/ tree after Stage 5; local BM25, get_lesson and memory_context
+    must all read the snapshot instead of mis-detecting a local corpus and returning empty hits.
+    """
+    from tests.d1_snapshot_fixture import build_session_snapshot
+
+    snapshot = tmp_path / "d1-snapshot"
+    build_session_snapshot(snapshot)
+    monkeypatch.setenv("MISAKANET_D1_CORPUS_DIR", str(snapshot))
+    monkeypatch.delenv("MISAKANET_SERVER_LOCAL_ONLY", raising=False)
+    monkeypatch.setattr(_config, "REPO_ROOT", REPO_ROOT)
+
+    assert _config.has_local_corpus() is True
+    _forbid_remote(monkeypatch)
+    bm25_only = (False, None, True, None)
+    monkeypatch.setattr(search_mod, "_get_search_state", lambda: bm25_only)
+    monkeypatch.setattr(memctx_mod, "_get_search_state", lambda: bm25_only)
+
+    search_resp = handle_search({"query": "alphaword", "top": 5})
+    assert search_resp["source"] == "bm25"
+    assert any(r["title"] == "Alpha D1 lesson" for r in search_resp["results"])
+
+    context_resp = memctx_mod.handle_memory_context({"task": "alphaword"})
+    assert context_resp["lesson_count"] > 0
+    assert any(r["title"] == "Alpha D1 lesson" for r in context_resp["lessons"])
+
+    by_id = handle_get_lesson({"id": "alpha"})
+    assert Path(by_id["path"]) == Path("lessons/core/alpha.md")
+    assert "alphaword" in by_id["content"]
+    by_path = handle_get_lesson({"path": "lessons/core/alpha.md"})
+    assert Path(by_path["path"]) == Path("lessons/core/alpha.md")
+    assert "alphaword" in by_path["content"]
 
 
 # ── AC2: installed mode forwards validated search arguments ─────────────────—─

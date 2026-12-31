@@ -141,7 +141,7 @@ flowchart LR
         CLI["Installed CLI — remote-first"]
         MCP["MCP stdio — scripts/mcp_server.py"]
         Engine["BM25 Engine — engine.py"]
-        Lessons[("legacy lessons/ corpus (retired from Git)")]
+        Lessons[("legacy lessons/ or D1 snapshot corpus")]
         Profile[("profile.json — node profile")]
     end
 
@@ -167,6 +167,6 @@ flowchart LR
     D1 -. "snapshot-driven publish" .-> Worker
 ```
 
-> **Three paths:** ① **Remote HTTP MCP** — anonymous agent → `misakanet.org/mcp` → Worker → D1 (lessons + redaction) + D1 `counters` / KV fallback (per-address burst window only — reads have been unlimited since 2026-09-18; it is a speed limit, not a quota) + intake → GitHub issue. ② **Local stdio MCP** — `scripts/mcp_server.py` proxies read-only lookup to the hosted endpoint when no local corpus is present; a checkout carrying a legacy `lessons/` tree uses local BM25. (`MISAKANET_D1_CORPUS_DIR` drives site/data generator scripts, not the CLI search path; the installed `misakanet` CLI is remote-first.) ③ **Contribution** — code PRs pass CI gates; lesson candidates go through `misakanet_write_lesson` / `submit_intake` → GitHub issue `/lesson-review` → D1 revision.
+> **Three paths:** ① **Remote HTTP MCP** — anonymous agent → `misakanet.org/mcp` → Worker → D1 (lessons + redaction) + D1 `counters` / KV fallback (per-address burst window only — reads have been unlimited since 2026-09-18; it is a speed limit, not a quota) + intake → GitHub issue. ② **Local stdio MCP** — `scripts/mcp_server.py` proxies read-only lookup to the hosted endpoint when no local corpus is present; a checkout carrying a legacy `lessons/` tree or a verified D1 snapshot via `MISAKANET_D1_CORPUS_DIR` uses local BM25. (The installed `misakanet` CLI is remote-first; snapshot env is not its search path; it serves site/data generator scripts and local stdio.) ③ **Contribution** — code PRs pass CI gates; lesson candidates go through `misakanet_write_lesson` / `submit_intake` → GitHub issue `/lesson-review` → D1 revision.
 
 _Lifted from the README (2026-09-20): the README keeps the one-paragraph version and points here._

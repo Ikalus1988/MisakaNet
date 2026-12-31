@@ -250,8 +250,9 @@ def test_public_surfaces_do_not_call_the_count_verified_lessons(surface: str):
     assert not hits, f"{surface} calls a scale claim {hits}; use 'indexed lessons' instead"
 
 
-#: Surfaces that tell readers how to search or contribute. Stage 5 retired the Git lessons PR flow
-#: and local search needs a D1 snapshot (`MISAKANET_D1_CORPUS_DIR`), not a bare `git clone`.
+#: Surfaces that tell readers how to search or contribute. Stage 5 retired the Git lessons PR flow;
+#: a bare `git clone` no longer carries a local corpus (stdio can read a D1 snapshot via
+#: `MISAKANET_D1_CORPUS_DIR`; the CLI is remote-first).
 POST_STAGE5_FLOW_SURFACES = (
     "README.md",
     "README.zh-CN.md",

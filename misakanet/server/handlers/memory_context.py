@@ -293,9 +293,11 @@ def handle_memory_context(args: dict) -> dict:
     if HAS_SAG:
         results = sag_search(SAG_DB, task, domain=domain, top=fetch_n)
     elif HAS_BM25:
-        from misakanet.search.engine import LESSONS, _load_docs_cached, _search_cached
+        from misakanet.search.engine import _load_docs_cached, _search_cached
+        from misakanet.server import _config
 
-        docs = _load_docs_cached(LESSONS, is_lesson=True)
+        lessons_dir = _config.local_corpus_root() / "lessons"
+        docs = _load_docs_cached(lessons_dir, is_lesson=True)
         if domain:
             docs = [d for d in docs if (d.domain or "").lower() == domain.lower()]
         scored = _search_cached(task, docs)
