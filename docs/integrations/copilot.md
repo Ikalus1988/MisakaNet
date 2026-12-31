@@ -17,8 +17,8 @@ GitHub Copilot supports MCP across **three incompatible configuration surfaces**
 {
   "servers": {
     "misakanet": {
-      "type": "sse",
-      "url": "https://api.misakanet.com/mcp",
+      "type": "http",
+      "url": "https://misakanet.org/mcp",
       "headers": {
         "Authorization": "Bearer YOUR_TOKEN"
       }
@@ -56,8 +56,8 @@ GitHub Copilot supports MCP across **three incompatible configuration surfaces**
 {
   "mcpServers": {
     "misakanet": {
-      "type": "sse",
-      "url": "https://api.misakanet.com/mcp",
+      "type": "http",
+      "url": "https://misakanet.org/mcp",
       "headers": {
         "Authorization": "Bearer YOUR_TOKEN"
       }
@@ -80,7 +80,7 @@ GitHub Copilot supports MCP across **three incompatible configuration surfaces**
 }
 ```
 
-**Verification status:** ✅ Verified — `copilot mcp list` shows the server and tools are discoverable.
+**Verification status:** 🟡 Recipe — the installer writes `type: "http"` + `url` and its tests cover the shape; a live `copilot mcp list` output against `https://misakanet.org/mcp` is not recorded in this repository.
 
 **Source:** [GitHub Copilot CLI MCP docs](https://docs.github.com/en/copilot/using-github-copilot/using-copilot-coding-agent-in-the-cli)
 
@@ -96,8 +96,8 @@ GitHub Copilot supports MCP across **three incompatible configuration surfaces**
 {
   "mcpServers": {
     "misakanet": {
-      "type": "sse",
-      "url": "https://api.misakanet.com/mcp",
+      "type": "http",
+      "url": "https://misakanet.org/mcp",
       "headers": {
         "Authorization": "Bearer COPILOT_MCP_MISAKANET_TOKEN"
       }

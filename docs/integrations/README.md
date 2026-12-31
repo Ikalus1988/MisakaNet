@@ -15,6 +15,9 @@ Connect MisakaNet to your AI coding tool. Search indexed failure-recovery lesson
 | **Continue.dev** | ✅ Ready | [Setup Guide](continue.md) |
 | **OpenCode** | ✅ Ready | [Setup Guide](opencode.md) |
 | **Kiro** | ✅ Ready | [Setup Guide](kiro.md) |
+| **Gemini CLI** | 🟡 Recipe | [Setup Guide](gemini-cli.md) |
+| **GitHub Copilot** | 🟡 Recipe | [Setup Guide](copilot.md) |
+| **Google Antigravity** | 🟡 Recipe | [Setup Guide](antigravity.md) |
 | **MiniMax Code** | 🟡 Recipe | [Setup Guide](mcode.md) |
 | **DeepSeek Harness** | ✅ Ready | [Setup Guide](dsh.md) |
 | **Cindy** | 🟡 Recipe | [Setup Guide](cindy.md) |
