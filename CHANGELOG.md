@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.69.3](https://github.com/Ikalus1988/MisakaNet/compare/v3.69.2...v3.69.3) (2026-12-31)
+
+
+### Bug Fixes
+
+* **worker:** make preflight match like search and never rate risky intents low ([d32146d](https://github.com/Ikalus1988/MisakaNet/commit/d32146d5c3875b2d9101be2ab1834323026fbb1e))
+
 ## [3.69.2](https://github.com/Ikalus1988/MisakaNet/compare/v3.69.1...v3.69.2) (2026-12-31)
 
 
