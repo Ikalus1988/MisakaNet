@@ -103,6 +103,7 @@ def test_preflight_does_not_call_an_unchecked_operation_safe(tmp_path, monkeypat
     assert "unreadable" in result["recommendation"].lower()
 
 
+@pytest.mark.live_corpus
 def test_the_shipped_index_is_reported_ok():
     # Guards against a fix that satisfies the corrupt cases by never reading the index.
     result = pf.preflight_check(INTENT)

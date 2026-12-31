@@ -56,7 +56,11 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { testToken } from './_test-token.mjs';
+import { LIVE_CORPUS, LIVE_SKIP } from './_live-corpus.mjs';
 
+if (!LIVE_CORPUS) {
+  test('real-corpus retrieval suite (requires live corpus)', { skip: LIVE_SKIP }, () => {});
+} else {
 const WORKER = new URL('./register-proxy-sw.js', import.meta.url);
 const SOURCE = readFileSync(WORKER, 'utf8');
 const ANCHOR = /const RELEVANCE_MIN_COVERAGE = ([\d.]+);/.exec(SOURCE);
@@ -250,3 +254,4 @@ test('the sweep is actually varying the constant', () => {
     `all three thresholds produced identical results (${[...prints][0]}), which means the patch did not `
     + 'take effect — this file would then be asserting nothing about the constant');
 });
+}

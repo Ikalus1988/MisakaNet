@@ -173,16 +173,6 @@ SAFE_OUTPUTS: dict[str, tuple[tuple[str, str], ...]] = {
     "update-badges.yml": (
         ("${{ steps.count.outputs.lessons }}", "a lesson count"),
     ),
-    "auto-draft.yml": (
-        (
-            "${{ steps.draft.outputs.draft_file }}",
-            "the producing step does `ls -t lessons/drafts/draft-*.md | head -1`, so the "
-            "value is a path on disk rather than raw input; and the workflow only runs on "
-            "`workflow_dispatch` and `repository_dispatch`, both of which need a token "
-            "with `contents: write`. Anyone able to trigger it can already push a "
-            "workflow file, so a crafted filename is not an escalation.",
-        ),
-    ),
     # Note what is *not* on this list, because the two differ in exactly that privilege:
     # `lesson-gate.yml`, `provenance-gate.yml` and `lesson-quality.yml` all run on
     # `pull_request`, which a fork can trigger, and all three interpolate a list of

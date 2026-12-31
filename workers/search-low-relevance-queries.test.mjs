@@ -19,7 +19,11 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import worker, { buildBM25Index, BM25_INDEX_KEY } from './register-proxy-sw.js';
 import { testToken } from './_test-token.mjs';
+import { LIVE_CORPUS, LIVE_SKIP } from './_live-corpus.mjs';
 
+if (!LIVE_CORPUS) {
+  test('real-corpus retrieval suite (requires live corpus)', { skip: LIVE_SKIP }, () => {});
+} else {
 const TOKEN = testToken('low-relevance');
 
 const CORPUS = JSON.parse(readFileSync(new URL('../data/lessons.json', import.meta.url), 'utf8'))
@@ -111,3 +115,4 @@ test('still answers a query the corpus does cover', async () => {
   assert.ok(ids.includes('pip-install-proxy-timeout'),
     `the covered query must find its lesson, got: ${ids.slice(0, 5).join(', ')}`);
 });
+}

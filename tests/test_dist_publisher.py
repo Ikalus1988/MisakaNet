@@ -139,8 +139,10 @@ def test_the_generated_site_is_built_in_an_ephemeral_workspace_and_deployed_dire
     assert "npx --no-install wrangler deploy" in scripts, (
         "the temporary build must be deployed straight to the site worker with the locked Wrangler")
     assert "npm ci" in scripts, "the Wrangler version must come from package-lock.json"
+    assert "data/lesson-pages-manifest.json" in scripts, (
+        "the persistent sticky-slug manifest must be present before generating; starting empty re-derives URLs")
     assert "docs/.generated-pages.json" in scripts, (
-        "the sticky-slug manifest must be present before generating; starting empty re-derives URLs")
+        "the ephemeral build still writes/reads its generated manifest for verification")
     assert "lessons-lite.json" in scripts and "sitemap.xml" in scripts, (
         "the post-deploy verification must compare the live pages/assets with this build")
 
@@ -166,8 +168,9 @@ def test_it_keeps_the_publish_freeze_guard_and_cannot_be_woken_by_a_fork():
         "the independent site publish freeze must gate publishing")
     assert "vars.CORPUS_FREEZE" not in condition and "vars.CORPUS_WRITE_FREEZE" not in condition, (
         "publishing reads D1 and writes no main files; the Git->D1 write freeze must not stop it")
-    assert "head_repository.full_name == github.repository" in condition, (
-        "the workflow_run backstop must ignore a run started by a fork")
+    assert "workflow_run" not in condition, (
+        "Stage 5 removed the retired notebook/Auto-Merge Lessons workflow_run backstop; publishing "
+        "follows push and the three-hourly schedule")
 
 
 # ── the two path lists ───────────────────────────────────────────────────────────────────────────
@@ -180,11 +183,15 @@ def test_the_lists_are_disjoint_and_cover_every_generator():
     # the publisher fail on the very artifact it exists to publish.
     for pattern in ("docs/lessons/**", "docs/topics/**", "docs/sitemap.xml", "docs/_redirects",
                     "docs/.generated-pages.json", "docs/data/lessons.json",
-                    "docs/data/lessons-lite.json", "data/lessons.json", "data/okf/lessons.jsonl",
+                    "docs/data/lessons-lite.json", "data/lesson-pages-manifest.json",
                     "docs/index.html", "docs/llms.txt", "docs/.well-known/llms.txt",
-                    "docs/_lessons_count.txt", "lessons/index.md",
-                    "tests/fixtures/ranking-snapshot.json"):
+                    "docs/_lessons_count.txt", "data/public-vocabulary.json",
+                    "docs/trust-semantics.md"):
         assert pattern in cdd.PUBLISHED, f"{pattern} is not published by anything"
+    for removed in ("data/lessons.json", "data/okf/lessons.jsonl", "docs/llms-full.txt",
+                    "lessons/index.md", "tests/fixtures/ranking-snapshot.json"):
+        assert removed not in cdd.PUBLISHED, (
+            f"{removed} is no longer tracked on main after Stage 5 and must not be a generator-owned path")
 
 
 # ── the guard can go red ─────────────────────────────────────────────────────────────────────────
@@ -192,8 +199,10 @@ def test_the_lists_are_disjoint_and_cover_every_generator():
 def test_an_unowned_path_fails_the_publisher():
     found = cdd.problems([("M", "scripts/update_lessons_json.py")])
     assert found and "no generator owns it" in found[0], found
-    # …and a generated path does not.
-    assert cdd.problems([("M", "docs/lessons/x/index.html"), ("A", "data/lessons.json")]) == []
+    # …and a generated path in the ephemeral publish workspace does not.
+    assert cdd.problems([("M", "docs/lessons/x/index.html")]) == []
+    # Stage 5: a tracked corpus index is not owned by the site publisher either.
+    assert cdd.problems([("A", "data/lessons.json")]) != []
 
 
 def test_a_deletion_fails_the_publisher():
@@ -204,14 +213,14 @@ def test_a_deletion_fails_the_publisher():
 
 def test_the_main_side_check_ignores_what_dist_owns():
     porcelain = (
-        " M data/lessons.json\n"
+        " M data/lesson-pages-manifest.json\n"
         "?? docs/lessons/brand-new/index.html\n"
         " M docs/data/lessons.json\n"
         "?? docs/data/lessons-lite.json\n"
         " M README.md\n"
     )
     found = cdd.main_side_dirty(porcelain)
-    assert found == ["data/lessons.json (M)"], found
+    assert found == ["data/lesson-pages-manifest.json (M)"], found
 
 
 def test_the_main_side_check_does_not_fire_on_a_clean_tree():

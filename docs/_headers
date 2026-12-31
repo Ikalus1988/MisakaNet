@@ -108,3 +108,9 @@
 # static child qualifies. Widening this to `/journey/*` turns the gate red.
 /journey/http-mcp/*
   Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; img-src 'self' data:; style-src 'unsafe-inline'
+
+/blog/*
+  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; img-src 'self' data:; style-src 'unsafe-inline'
+
+/dataset/*
+  Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; img-src 'self' data:; style-src 'unsafe-inline'

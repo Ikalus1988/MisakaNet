@@ -106,7 +106,6 @@ def test_the_surface_the_leak_was_on_is_actually_scanned():
         "docs/field-reports/ is not scanned — that is exactly where #1982's two tokens were"
     )
     assert any("/docs/integrations/" in f for f in scanned), "docs/integrations/ is not scanned"
-    assert any("/lessons/" in f for f in scanned), "lessons/ (published knowledge) is not scanned"
     for name in ("README.md", "AGENTS.md"):
         assert any(f.endswith("/" + name) for f in scanned), f"{name} is not scanned"
 

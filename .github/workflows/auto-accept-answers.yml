@@ -8,8 +8,8 @@ name: Auto-accept answer quarantine
 # dry-run the daily pass against live rows (`promote_apply=true` writes); `issue_comment` still
 # never reaches that step.
 #
-# The table this job writes is created by `sync-d1.yml` (a lessons push or the daily 03:00Z run) or
-# by the manual `apply-d1-schema.yml`, not by merging `schema.sql`. `auto_accept_answers.py` checks
+# The table this job writes is created by `apply-d1-schema.yml` (or the D1 setup workflows), not by
+# merging `schema.sql`. `auto_accept_answers.py` checks
 # `sqlite_master` before writing; when the table is not there it prints one warning and exits 0,
 # so an `issue_comment` run during that ordering gap is not a red job every day.
 #

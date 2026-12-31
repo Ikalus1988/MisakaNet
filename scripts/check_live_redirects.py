@@ -35,6 +35,7 @@ except ImportError:  # … `import scripts.x` puts the repo root there instead.
     from scripts.console_utf8 import force_utf8_streams
 
 MANIFEST = Path("docs") / ".generated-pages.json"
+STICKY_MANIFEST = Path("data") / "lesson-pages-manifest.json"
 HISTORICAL = Path("data") / "lesson_redirects.json"
 
 
@@ -55,7 +56,10 @@ def fetch_status(url: str, timeout: int = 30) -> tuple[int, str | None]:
 
 def load_maps(root: Path = REPO) -> tuple[dict[str, str], dict[str, str]]:
     try:
-        manifest = json.loads((root / MANIFEST).read_text(encoding="utf-8"))
+        manifest_path = root / MANIFEST
+        if not manifest_path.is_file():
+            manifest_path = root / STICKY_MANIFEST
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         historical_payload = json.loads((root / HISTORICAL).read_text(encoding="utf-8"))
     except (OSError, JSONDecodeError) as exc:
         raise SystemExit(f"missing/invalid redirect inputs: {exc}")

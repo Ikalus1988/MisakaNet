@@ -3,12 +3,13 @@
 > `AGENTS.md` 只保留**每次会话都必须知道**的红线；这里是完整细节——改代码、跑测试、
 > 部署、排错时按需查阅。使用方 agent（只是来检索/贡献知识）不需要读本文件。
 >
-> **当前语料口径（Stage 4，2026-12-31）**：D1 是唯一可编辑的权威课程源；仓库不再分发课程，
-> `lessons/` 只是只读归档，Stage 5 才删除；Git `lessons/` PR 入口关闭（`lesson-gate.yml` 的入口
-> 守卫会拒绝变更并提示改用 MCP）。新/改课程走 `misakanet_write_lesson` / `misakanet_submit_intake`
-> → GitHub issue 人审（`lesson-review.yml` 上 `/lesson-review evaluate|approve|reject`）→ D1 发布。
-> 当前 `CORPUS_FREEZE=1` 保持 Git→D1 写回冻结；`publish-dist.yml` 使用独立
-> `SITE_PUBLISH_FREEZE`（§3「写回与站点发布冻结开关」），写回冻结期间仍可从 D1 发布站点。迁移决策见
+> **当前语料口径（Stage 5，2026-12-31）**：D1 是唯一可编辑的权威课程源；Stage 5 已删除 Git
+> `lessons/` 与课程内容派生产物，旧 Git→D1 写回 workflow 已退役，`lesson-gate.yml` 的必填 `gate`
+> 是防回流硬门禁（拒绝恢复 `lessons/**`、内容派生产物或旧写回 workflow，并提示改用 MCP）。新/改课程走
+> `misakanet_write_lesson` / `misakanet_submit_intake` → GitHub issue 人审
+> （`lesson-review.yml` 上 `/lesson-review evaluate|approve|reject`）→ D1 发布。站点、feed/活动
+> 快照与静态元数据均由 D1 快照在 `publish-dist.yml` / `refresh-static-metadata.yml` 中生成；
+> `publish-dist` 只受独立 `SITE_PUBLISH_FREEZE` 控制（§「写回与站点发布冻结开关」）。迁移决策见
 > `docs/maintainer/decision-2026-12-27-d1-sole-source.md`，执行计划见
 > `docs/maintainer/plan-2026-12-31-stage4-stage5.md`，贡献 runbook 见
 > `docs/agents/retrieval-and-contribution.md`。
@@ -41,8 +42,8 @@ npm install                            # devDep: wrangler（部署 worker 用）
 | `workers/**/*.test.mjs` | worker 的 `node:test` 测试（无框架依赖，直接 `node --test`）；文件数会随新增测试漂移，用 `ls workers/*.test.mjs workers/*/*.test.mjs \| wc -l` 自己数，含嵌套的 `workers/email-register/email-utils.test.mjs` |
 | `workers/email-register/` | 邮件 intake worker（独立部署） |
 | `scripts/` | 维护/分析脚本（`lesson_gate.py`、`injection_scan.py`、`cf_mcp_auth.py`、`doctor.py` …） |
-| `lessons/` | **只读课程归档**（迁移前语料；仓库不再分发，Stage 5 删除；不是贡献入口——新课程走 MCP → issue 人审 → D1） |
-| `data/` | 生成物：`lessons.json`、`leaderboard*.json` 等（`counter.json` 已于 2026-09-28 删除，连同它的镜像 workflow；那个数字的单一来源是 worker 的 D1/KV 计数器）|
+| `lessons/` | **已删除**（Stage 5；迁移前只读归档。D1 是唯一权威源；恢复会触发 `lesson-gate` 防回流） |
+| `data/` | `leaderboard*.json` 等静态数据与持久元数据（`lesson-pages-manifest.json`、`public-vocabulary.json`）；课程索引不再入库（Stage 5）|
 | `docs/` | 站点静态资源（`docs/` 就是 misakanet-web 的 assets 目录）+ 面向人的文档 |
 | `.github/workflows/` | CI（门禁见 §2） |
 
@@ -74,23 +75,11 @@ LD_LIBRARY_PATH=/snap/chromium/current/usr/lib/x86_64-linux-gnu \
 # 每个断言都必须能变红：--inject 会故意破坏一条承诺并要求对应检查失败
 node packages/misakanet-setup/scripts/e2e-packaged-install.mjs --prefix /tmp/mn-prefix --inject leftover-temp
 
-# 只读归档/迁移检查（不是贡献入口；新/改课程走 MCP → issue 人审 → D1，Git lessons PR 会被拒）
-python3 scripts/lesson_gate.py lessons/contrib/your-lesson.md
-python3 scripts/injection_scan.py --dir lessons        # high 级发现 → 退出码 1
+## 历史 Git 课程归档检查已不再适用（Stage 5 删除了 `lessons/`；新/改课程走 MCP → issue 人审 → D1，
+## Git `lessons/` PR 会被 `lesson-gate` 防回流拒绝）
 
-# 提交前的本地钩子（`.pre-commit-config.yaml`）：**只管异物**，风格类只打 warning
-# 硬编码家目录、别人的用户名、废弃项目前缀、缺必填字段 → 挡提交；命名/中文标题/Verification 形态 → 不挡
-# （2026-11-30 重新划定的理由见文件开头的 #6028 说明；判据全在一张 `ERROR_CODES` 表里）
-python3 scripts/check_lesson_quality.py lessons/contrib/your-lesson.md
-
-# 改了任何公开计数 / 站点文案：计数 SSOT 门禁（快，无依赖）
+# 改了任何公开计数 / 站点文案：计数 SSOT 门禁（`main` 的静态计数面由 D1 快照刷新）
 python3 scripts/sync_lesson_count.py --check
-
-# 改了 legacy 课程生成物 / data/lessons.json：生成页面门禁（Stage 4 迁移期仍保留，Stage 5 删除/改构建生成）
-python3 scripts/build_lesson_pages.py --check    # 不一致时：跑不带 --check 的同一命令
-
-# 改了 legacy 课程生成物 / data/lessons.json：全量页面索引门禁（每条课程 URL 必须有本地页、计数==canonical）
-python3 scripts/build_llms_full.py --check      # 不一致时：跑不带 --check 的同一命令
 
 # 改 workflow：YAML 解析 + 内嵌 JS 语法
 python3 -c "import yaml; yaml.safe_load(open('.github/workflows/x.yml'))"
@@ -101,8 +90,8 @@ python3 -m pytest tests/test_no_workflow_pushes_to_main.py -q
 ```
 
 **上线后（需要线上服务，不进 CI）**：检索改动合并并部署后，用同一份基准表对**线上**跑一遍，看
-它和本地地板差多少——地板的语料是仓内 `data/lessons.json`（418 课、`summary+preview`），线上是 D1
-的 426 课、`rich` 投影，**两者本来就不该相等**。实测 2026-09-28：线上英文 13/20 · 18/20、中文
+它和本地基准差多少——本地真实语料基准通过 `MISAKANET_LIVE_CORPUS=1` + 本地快照副本的
+`data/lessons.json` opt-in；线上是 D1 的 `rich` 投影，**两者本来就不该相等**。实测 2026-09-28：线上英文 13/20 · 18/20、中文
 11/22 · 14/22，对应地板 16/19 与 11/15。
 
 ```bash
@@ -114,8 +103,8 @@ python3 scripts/bench_production_recall.py --json     # 机器可读
 > 与 `requirements.txt` 不符），不是代码坏了——以 CI 为准。
 
 > **测试不得改写仓库里已发布的面**（2026-09-26）：`tests/conftest.py` 在 import 期把索引生成器的输出
-> 重定向到临时目录，并在**每个测试**前后对「已发布面」（计数 SSOT 注册表里的文件 + `data/lessons.json`
-> + `docs/_lessons_count.txt`）取 `(size, mtime_ns)` 快照；谁改了就以**测试 nodeid** 报错。写测试时
+> 重定向到临时目录，并在**每个测试**前后对「已发布面」（计数 SSOT 注册表里的静态文件）取
+> `(size, mtime_ns)` 快照；谁改了就以**测试 nodeid** 报错。写测试时
 > 不要「快照-还原」——那会掩盖写入；要么给它一个重定向路径（env / `tmp_path`），要么把调用打桩。
 
 ### PR 上的硬阻断门禁
@@ -238,71 +227,38 @@ python3 scripts/bench_production_recall.py --json     # 机器可读
 |---|---|---|
 | `misakanet-register-proxy`（主 worker，含 `/mcp`）| **push main 自动部署** | `deploy-worker.yml`：wrangler + `workers/wrangler.toml`（含 `[triggers]` cron 定义）。部署时带 `--var COMMIT_SHA:${GITHUB_SHA}`，落到 `/api/health` 的 `commit_sha`（#2779）——**判断线上新不新鲜要读这个 SHA，不要读版本号**：release-please 只在发版时 bump，所以 `fix:`/`feat:` 提交期间线上和 main 长期同号，同号不等于新 |
 | 部署新鲜度（不是部署，是**看住部署**）| `deploy-freshness.yml`（每日 04:53 UTC）| 跑 `python3 scripts/doctor.py --deploy-freshness`：把 `/api/health` 的 `commit_sha` 与 checkout 的 HEAD 比，不一致就报"线上落后 N 个提交"。**这一条是 #2779 的关键**：post-deploy 校验只能发现"部署错了"，发现不了"部署压根没发生"——而 `deploy-worker.yml` 的 `environment: release` 需人工审批 + `concurrency.cancel-in-progress: true`（新 push 会取消上一条还在等审批的 run）正是"三天没人知道"的成因。`commit_sha` 为 `unknown`（本地 `make deploy-api` 部署的）报**无法验证**而不是报新 |
-| `misakanet-web`（站点，assets = `docs/`）| **自动**：Cloudflare **Workers Builds**（Git 集成，**任何 push `dist` 都触发**，不是 GitHub Actions；2026-10-17 起，此前是 `main`） | 结果看 commit 上的 `Workers Builds: misakanet-web` check-run（由 Cloudflare app 发出，含 Version ID）；配置在 CF 控制台，不在仓库里。手工 `npx wrangler deploy`（根 `wrangler.jsonc`）只当应急/本地预览用。**这条流水线不在规则集必查项里，check-run 又不带日志与 annotations** → 它红了没人必须看：`workers-builds-watch.yml` 在它红时开 issue（标签 `site-build-red`，只报**状态变化**、不刷屏；它只看 `dist`）；要读构建日志则 dispatch `cf-diagnostics`（其中 `Workers Builds` 步骤打印 trigger + 最近构建 + 失败构建的日志，凭据见 credentials 文档 §4.4/§4.5）。**已切换（2026-10-17）**：production branch = `dist`；`publish-dist.yml` 每次 push `main` 重生成并 force-push `dist` 一棵新树；清单/验证/回滚见 `docs/maintainer/dist-branch-cutover.md` |
+| `misakanet-web`（站点，assets = `docs/`）| **自动**：`publish-dist.yml` 从 D1 快照在临时 runner 构建 `docs/` 并用 `wrangler deploy` 直接部署（Stage 3 #7；不再推 `dist` 分支，也不写 `main`） | push `main`、每 3 小时定时与手动 dispatch；只受 `SITE_PUBLISH_FREEZE` 控制。部署后验证线上页面/assets/301 探针；清单与历史见 `docs/maintainer/dist-branch-cutover.md` |
 | `email-register` worker | `npm run deploy:email` | 独立 worker |
 | `Makefile` 的 `deploy-api` / `deploy-email`（本地手工）| `make deploy-api` / `make deploy-email`（`make deploy` = 两者 + 一条警告）| **本地直推生产、不经 CI**（审计 A10）：`deploy-api` 跑的就是 `deploy-worker.yml` 那份 `workers/wrangler.toml`，但它不读 PR 门禁。站点**没有** `make deploy-web`：`web/` **曾存在**（`web/package.json`、`web/package-lock.json`、`web/vitest.config.js`、`web/wrangler.jsonc`，见 `v2.23.0`），**2026-08-31 由 739cae4d9 删除**（"drop web/ shell"，含在 v2.23.1 / v2.24.0 / misakanet-v2.30.0 等 14 个 tag 里），`deploy-web` 是**残留目标**。`git log origin/main -- web/` 为空**不代表它从未存在**：共享 checkout 是 **shallow**（`.git/shallow`，`git rev-parse --is-shallow-repository` 为 `true`），这个 ref 的历史被截断了；完整 clone 里能看到删除提交，GitHub compare API 给出的 merge base 就是 `739cae4d9`（main 有 **4,638** 个提交、根提交 2026-05-20，**从未被压平**）。要查旧历史用 `git log --all` 或具体 tag。`deploy:web` / 死掉的 `deploy:api` 路径在 npm 侧由 #2150 修掉，Makefile 侧同批修；`tests/test_makefile_targets_resolve.py` 是这两类引用的门禁 |
-| `docs/lessons/`（生成页）、`docs/topics/**`、`docs/sitemap.xml` | `python3 scripts/build_lesson_pages.py`（幂等；`--check` 是门禁；Stage 4 迁移期仍保留，Stage 5 删除/改构建生成） | **生成物自己的清单**是 `docs/.generated-pages.json`：脚本只会删自己生成的页面（带 `Back to MisakaNet` 标记），手写文件永不删除。接线前它没人跑，站点因此有 205/378 个课程页、88 个失效页、主题页计数停在 176（实际 330）——见 handoff-2026-09-12。**页面地址靠钉子粘住**，钉子按 `id`（= 文件名 stem）与 **标题** 两个键匹配（标题键于 2026-11-30 补上）：只有「同一个提交里又改名又改标题」才会换 URL。所以批量改文件名后要**对比 `docs/.generated-pages.json` 的 `slugs` 是否逐条不变**——判据与理由见 `docs/maintainer/lesson-url-pinning.md`（修之前 325 个改名里换了 36 条 URL，修之后是 0） |
-| `data/lessons.json` | `python3 scripts/update_lessons_json.py` | **不要**用 `scripts/misakanet-index.py`：它缺 `preview/triggers/verified` 等字段，会静默回滚线上统计（#1374；CI 已有 schema 校验） |
-| `docs/llms-full.txt`（`agent.json` 的 `endpoints.llmsFull`）| `python3 scripts/build_llms_full.py`（幂等；`--check` 是门禁） | 由 `update_lessons_json.py` 在已发布索引分支自动调用（`update-lessons.yml` / `publish-dist.yml` / `lesson-gate.yml` 均覆盖）；`--check` 校验每条 lesson URL 对应 `docs/lessons/<slug>/index.html`、标题计数等于 canonical count、指南/Section 目标存在。计数不手写，slug 复用 `build_lesson_pages.assign_slugs()` 的粘性规则；说明见 `docs/maintainer/llms-full-index-generator-2026-12-28.md` |
-| 公开计数：只有 `docs/index.html`（meta + 首屏降级）与两份 `llms.txt` 保留字面 | `python3 scripts/sync_lesson_count.py`（幂等）· 门禁 `--check` | `docs/.well-known/llms.txt` 是 `docs/llms.txt` 的生成副本（整文件同步，非计数段落如 Collection boundary 也不再漂移）；由 `update_lessons_json.py` 在每日 `update-lessons.yml` 里自动跑；其余表面（README×3、ARCHITECTURE、ROADMAP、JOIN、skill.md、integrations、`.well-known/*.json`、issue 模板…）改**指向**：GitHub 渲染的用 shields 动态徽章，其余在散文里写来源。`tests/test_lesson_count_ssot.py` 锁住"能重复刷新"、"改写就报错"、**面数上限**（8 行 / 3 文件，防止面数再长回去）与"已去数字的表面不得把数字写回来"四条不变量；要加面先改那个上限并写明理由 |
+| `docs/lessons/**`、`docs/topics/**`、`docs/sitemap.xml`、`docs/_redirects`、`docs/data/lessons*.json`、`docs/llms-full.txt` | **仅临时构建生成**（Stage 5 已从 `main` 删除；`publish-dist.yml` 从 D1 快照在临时 runner 生成并直接部署） | 不在 Git 跟踪；`lesson-gate.yml` 的防回流硬门禁拒绝恢复。**页面地址靠钉子粘住**：持久粘性状态在 `data/lesson-pages-manifest.json`（按 `id` 与标题匹配），由 `scripts/update_lesson_pages_manifest.py` 从 D1 快照刷新；`publish-dist` 在生成前 fail-closed 校验该 manifest 存在。判据与理由见 `docs/maintainer/lesson-url-pinning.md` |
+| `data/lessons.json`、`data/okf/lessons.jsonl`、`tests/fixtures/ranking-snapshot.json` | **仅临时构建生成**（Stage 5 已从 `main` 删除） | 生成器仍读 D1 快照（`--corpus-dir` / `--snapshot-dir`），不再默认读 Git `lessons/`；离线测试用合成 fixture，真实语料基准用 `MISAKANET_LIVE_CORPUS=1` opt-in |
+| 公开静态元数据：`data/public-vocabulary.json`、`data/lesson-pages-manifest.json`、`docs/trust-semantics.md` 生成块、计数面（`docs/index.html`、两份 `llms.txt`、`docs/_lessons_count.txt`）| `refresh-static-metadata.yml` 每日从已验证 D1 快照刷新并经 `land_change.py` 自合并落地（`sync_lesson_count.py --corpus-dir` 等） | 不读 Git `lessons/`、不写课程内容/页面/索引；`data/public-vocabulary.json` 保留 gate 词表与 allowlist，fail-closed |
 | `data/badges/*.json` | 由各 badge workflow 生成到 `data` 分支 | 例：计数徽章由 `update-badges.yml` 产出（`update-smithery-badge.yml` 曾产出 smithery 徽章，列表 404 后于 2026-11-14 删除；没有 README 引用它） |
 | 版本发布 | release-please 自动开 release PR | **不要手改** `.release-please-manifest.json`；PyPI 另走 `release-pypi.yml` 的 workflow_dispatch。**合并后加一步**：`python3 scripts/doctor.py --deploy-freshness` —— 一次被 **cancelled** 的 `deploy-worker.yml` 在 PR 上不留任何红色，`approval-watch` 也只有"等批准"这一种状态可报；实测 2026-11-23，线上 `commit_sha` 停在 11-18，05:06 那次部署是 **cancelled**、13:47 那次在等批准，中间 3 个提交（含 3.20.0 的版本注解）都没上线，全程只有 `deploy-freshness` 一条日报在红 |
 | CF MCP 凭证（查 worker 日志等）| `python3 scripts/cf_mcp_auth.py --server cloudflare-observability [--refresh\|--verify]` | 一键完成 discovery/DCR/PKCE/换 token/验证 |
 
-### 写回与站点发布冻结开关（`vars.CORPUS_FREEZE` / `CORPUS_WRITE_FREEZE` / `SITE_PUBLISH_FREEZE`）
+### 写回与站点发布冻结开关（`vars.SITE_PUBLISH_FREEZE`）
 
-两个语义、两套独立守卫（都是仓库级 variable，不是 secret）；每个作业级 `if:` 只在对应变量**精确
-等于 `'1'`** 时跳过，未设置/空/`0`/`false` 均不冻结——拼写错误不会悄悄停掉对应面。
+Stage 5 已删除全部旧 Git→D1 写回 workflow（`sync-d1.yml`、`update-lessons.yml`、`build-feed.yml`、
+`intake-batch-convert.yml`、`auto-merge-lessons.yml`、`auto-draft.yml`、`auto-merge-sweep.yml`），
+因此 `main` 上已没有受 `CORPUS_FREEZE` / `CORPUS_WRITE_FREEZE` 守卫的写回任务；保留的写回防回流
+由 `lesson-gate.yml` 的必填 `gate` 硬拒绝（恢复 retired workflow 或内容派生产物会红）。
 
-- **Git→D1 写回冻结**：检查 `vars.CORPUS_FREEZE != '1' && vars.CORPUS_WRITE_FREEZE != '1'`，任一个为 `1`
-  就冻结 6 个仍会写 Git/D1 语料的旧 workflow：`sync-d1.yml`（`sync`）、`update-lessons.yml`
-  （`update`）、`build-feed.yml`（`build-feed`）、`intake-batch-convert.yml`（`convert`）、
-  `auto-merge-lessons.yml`（`auto-merge-lessons`）、`auto-draft.yml`（`auto-draft`）。
-  `CORPUS_WRITE_FREEZE` 是新名字；旧 `CORPUS_FREEZE` 继续被检查，保证当前生产值
-  `CORPUS_FREEZE=1` 在滚动发布期间仍 fail-closed 地挡住写回（**2026-12-31 Stage 4 现状**）。
-- **D1→站点发布冻结**：只检查 `vars.SITE_PUBLISH_FREEZE != '1'`，仅作用于 `publish-dist.yml`
-  （`publish`）。它不检查写回变量，因为该 workflow 只读已校验的 D1 snapshot、在临时 runner 构建并
-  直接部署站点，**不写 `main`**；写回冻结期间发布仍可独立运行。
-- **当前生产变量**：`CORPUS_FREEZE=1`（写回冻结，自 2026-12-29），`SITE_PUBLISH_FREEZE` 未设置
-  （站点发布可用）。只有确认 D1 审核发布链可用、且 `sync-d1` 不再用 Git 覆盖 D1 后才解冻写回
-  （见 `docs/maintainer/decision-2026-12-27-d1-sole-source.md`、
-  `docs/maintainer/plan-2026-12-31-stage4-stage5.md`）。
-
-```bash
-gh variable set CORPUS_WRITE_FREEZE --body 1   # 新写回冻结开关（推荐逐步迁移到此名）
-gh variable set CORPUS_FREEZE --body 1        # 旧写回冻结开关（当前生产值，继续生效）
-gh variable set SITE_PUBLISH_FREEZE --body 1  # 单独暂停站点发布
-gh variable list                               # 查看当前值
-gh variable delete CORPUS_WRITE_FREEZE         # 解冻写回（若旧变量仍为 1 则仍冻结）
-gh variable delete SITE_PUBLISH_FREEZE         # 恢复站点发布
-```
-
-- **迁移命名**：先设 `CORPUS_WRITE_FREEZE=1`，再按 owner 授权删除旧 `CORPUS_FREEZE`；在删除旧变量前
-  两者任一为 `1` 都冻结，避免删除旧变量时意外打开写回。
-- **`sync-d1` 必须纳入写回冻结**：它每日 03:00 按 Git 内容 upsert 语料，不冻结就会把审核写入覆盖掉。
-- **冻结期间手动 dispatch 也会被跳过**（作业级 `if:` 优先级高于触发方式）；需要跑其中任何一个，先解冻。
-- **冻结不阻止 intake、审核发布、备份与 D1 发布**：worker 的 `submit_intake` / `write_lesson` 收件路径不改，
-  仍返回 `status: pending_review` 并创建 issue 留痕；`intake-auto-review.yml` /
-  `issue-intake-triage.yml`、`lesson-review.yml`（直接写 D1 审核表/发布）、`d1-backup.yml` /
-  `d1-restore-drill.yml`、`publish-snapshots.yml` 均不含任何冻结变量，仍可正常执行；
-  `publish-dist.yml` 只受 `SITE_PUBLISH_FREEZE` 控制。被写回冻结的唯一 intake 写语料入口是
-  `intake-batch-convert.yml`（它会开 PR 写只读归档 `lessons/`）。
-- **Git `lessons/` PR 入口关闭**：`lesson-gate.yml` 的入口守卫独立于变量值，任何变更只读归档的 PR
-  都会被拒绝并提示改用 `misakanet_write_lesson` / `submit_intake`；不是“冻结时才关”的临时提示。
-- **解冻流程**：仅在 D1 审核发布链验证通过、且 `sync-d1` 不再把 Git 旧版覆盖 D1 之后（Stage 5 出口
-  判据）执行 `gh variable delete CORPUS_FREEZE` 与 `gh variable delete CORPUS_WRITE_FREEZE`（或设为
-  `0`）；这是仓库级共享状态变更，需按 owner 授权执行。解冻后先跑
-  `python3 scripts/unfreeze_intake_backlog.py` 查看只读计划，对 `pending-review`
-  停留超过 7 天的 intake 默认打 `needs-human-review`、去掉 `pending-review`（按最老优先、默认每次
-  最多 50 条，问题类入队由既有 policy 排除）。`--apply` 在 `CORPUS_FREEZE=1` 或
-  `CORPUS_WRITE_FREEZE=1` 时会拒绝（exit 2）；实际改 issue 标签前仍需按外部写入确认。若解冻后出现
-  非预期课程写入，立即 `gh variable set CORPUS_WRITE_FREEZE --body 1`（或旧名）回滚写回冻结。
-- **一键全停 / 回滚**：写回与发布都需要暂停时，同时设置 `CORPUS_FREEZE=1`（或
-  `CORPUS_WRITE_FREEZE=1`）与 `SITE_PUBLISH_FREEZE=1`。若本解耦改动出问题，revert 对应提交即可
-  恢复单一 `CORPUS_FREEZE` 守卫（原先 `CORPUS_FREEZE=1` 会一并停掉写回与发布）。
-- 形状由 `tests/test_corpus_freeze.py` 钉住（两组守卫、解耦、原条件保留、备份/演练/审核不受影响、
-  fail-safe 方向）；本地回归见 `tests/test_unfreeze_intake_backlog.py` 与
-  `workers/intake-freeze.test.mjs`。
+- **D1→站点发布冻结**：`publish-dist.yml` 的作业级 `if:` 只检查
+  `vars.SITE_PUBLISH_FREEZE != '1'`，仅在变量**精确等于 `'1'`** 时跳过；未设置/空/`0`/`false`
+  均继续发布。设置 `gh variable set SITE_PUBLISH_FREEZE --body 1` 可单独暂停站点发布；
+  `gh variable delete SITE_PUBLISH_FREEZE` 恢复。
+- **不受发布冻结影响**：`d1-backup.yml`、`d1-restore-drill.yml`、`intake-auto-review.yml`、
+  `issue-intake-triage.yml`、`publish-snapshots.yml`、`lesson-review.yml`、
+  `refresh-static-metadata.yml` 不含任何冻结变量，仍可执行备份、恢复演练、D1 快照发布、审核与静态
+  元数据刷新。
+- **旧变量清理**：`CORPUS_FREEZE=1` 是 Stage 4 写回冻结期的历史变量；Stage 5 合并后已无 workflow
+  读取它，owner 可按授权清理（`gh variable delete CORPUS_FREEZE`）。如仍需暂停写回，不要靠变量——
+  防回流硬门禁会拒绝任何恢复旧写回 workflow 的 PR。若要回滚到旧行为，revert 对应 PR。
+- **一键暂停发布 / 回滚**：设 `SITE_PUBLISH_FREEZE=1` 暂停发布；revert Stage 5 PR 可恢复 Git 历史
+  文件（不重写历史、不 force push），D1/R2 快照与备份不动。
+- 形状由 `tests/test_corpus_freeze.py`、`tests/test_sync_d1_retirement_prereqs.py`、
+  `tests/test_stage5_d1_sole_source.py` 钉住。
 
 ### 部署后的验证习惯
 
@@ -377,7 +333,7 @@ done
 | release PR 的 DCO / audit 永远红 | release-please 生成的提交默认**不带 `Signed-off-by:`**，而 DCO 是硬门禁 → 每个 release PR 必红。`release-please-config.json` 顶层的 `signoff` 必须是**字符串** `"misakanet-bot <bot@misakanet.dev>"`（PR #1628 + `03f66f86d`）。⚠️ **不要**写成 `true`：schema 里那个 `"signoff": true` 是 JSON Schema 的**布尔子模式**（"任意值合法"），不是推荐值；填 `true` 会让 main 上每次 push 都 `release-please failed: The format of 'true' is not a valid email address with display name`（连挂四次）。改完这个文件**立刻看它自己的下一次运行**。临时救急可在 PR 里评论 `/fix-dco`（同仓 PR 会 rebase --signoff 后 force-push） |
 | 贡献者排行榜不更新：Workers Logs 里没有 `[leaderboard]` 成功行，或出现 `[leaderboard] failed` | 排行榜已不由 workflow 维护（`leaderboard-watch.yml` 于 2026-10-15 删除，#1919），现在由 Worker 的每日 cron（`workers/wrangler.toml` 的 `17 3 * * *`）自己算、自己写 D1，**失败只进日志**：`refreshContributorLeaderboard` 返回摘要而不抛错，外层 `.catch` 只打一行，所以 CI 全绿而 `GET /api/leaderboard/state` 停在旧值。**三种形状分开看**：① 一行 `[leaderboard]` 都没有 → cron 被 `hasDurableStore(env)` 挡住（既无 `MISAKANET_D1` 绑定也无 `MISAKANET_KV`），它连跑都没跑；② `[leaderboard] failed <message>` → 抛错，`message` 一般是 GitHub GraphQL/REST 的 `HTTP <status>` 或超时；③ `[leaderboard] {"ok":false,...}` → 返回的失败摘要，即 `REGISTER_TOKEN not configured` 或 `computed an empty leaderboard`。**查两样东西**：`REGISTER_TOKEN`（GitHub PAT，需 `issues:write`——它既是走 commit/PR 历史的凭据，也是榜首换人时开 issue 的凭据，缺失时整轮直接返回）和 D1 绑定 `MISAKANET_D1`；正常形状是 `[leaderboard] {"ok":true,"entries":N,...}` |
 | 每日 `update-lessons.yml` 在 `Commit and push` 步骤失败：`refusing to allow a GitHub App to create or update workflow ... without \`workflows\` permission` | 该 job 的提交里含 `.github/workflows/**` 文件。`GITHUB_TOKEN` **永远**没有 `workflows` 权限（设计如此），所以"用 bot 维持 workflow 文件里的某个值"必然在值变化的那天炸——而且整个重新生成都会被丢弃。修法：把值从 workflow 里搬走，改成运行时读（如 `docs/_lessons_count.txt`，见 `pr-thank-you.yml`），或给该 job 换带 `workflows` 权限的 PAT/App（属安全决策）。计数 SSOT 已把这个文件从注册表移除并写明原因 |
-| 站点课程页/主题页缺失或计数陈旧（例：`docs/topics/contrib` 写 176、实际 330） | `python3 scripts/build_lesson_pages.py --check` 看清单，再跑一次不带 `--check` 的生成。生成物由每日 job 维护；**不要手改** `docs/lessons/`、`docs/topics/**`、`docs/sitemap.xml`（`docs.yml` 的 push 门禁会红）；Stage 4 迁移期这些生成物仍保留，Stage 5 删除/改构建生成 |
+| Stage 5 后仓库里没有 `docs/lessons/`、`docs/topics/**`、`docs/sitemap.xml` 是**预期**（不是缺页） | 这些页面由 `publish-dist.yml` 在临时 runner 从已校验 D1 快照生成并直接部署，不入 Git；本地验证用 `python3 scripts/build_lesson_pages.py --corpus-dir <snapshot>`。防回流门禁会拒绝把这些内容派生产物提交回 `main` |
 | **只加了 lesson 的 PR** 上 `test_repo_pages_match_the_index` 红，报 `generated pages drifted from data/lessons.json`，且点名的是**这个 PR 刚加的那几篇**页 | **不是页面漂移，是测试在写仓库**（2026-09-26 查明）：`tests/test_frontmatter_writers_agree.py` 把 `git push` 打桩成 `returncode=0`，而 `queue_lesson.write_lesson` 的**成功分支**会 `from update_lessons_json import main` 重建 `data/lessons.json`（并连带刷新 20+ 个受管计数面，实测一次套件跑完改写 **25 个 tracked 文件**）。于是**后运行**的页面门禁拿被改写的索引去比对 → 11 个"漂移"路径；**只在 PR 新增 lesson 时出现**，而 CI 的字母序保证每次都会撞上。**别照报错跑 `build_lesson_pages.py`**——那会把索引里根本没有的课程页提交上去，真因仍在。已修：生成器认 `MISAKANET_LESSONS_INDEX`（`conftest` import 期重定向，重定向时不同步计数面），`conftest` 另有逐测试的已发布面戳检查会点出**写入者**；`tests/test_no_test_writes_repo_data.py` 用 digest 锁住这两个方向 |
 | 需要看某个脚本的用途 | `ls scripts/` + `<script> --help`；`scripts/doctor.py` 做整体自检 |
 | 线上 `misakanet_search` 搜不到**今天刚合入的课**（但 `misakanet_get_lesson` 按 id 能取到）| **先看 `GET https://misakanet.org/api/search-index`**：`docCount` 是**已发布**的索引条数，`lastRefresh.corpusCount` 是**上一次刷新看到**的语料条数，两者不等就是「索引冻结」，`behindBy` 直接给出差值、`lastRefresh.reason` 给出原因（`storage write failed` = 行没写进去）。索引与语料都在一个 `kv_store` 行里，而 D1 单行上限 **2 MB**（实测生产形状的 rich 索引 1.63 MB ≈ 86% 上限），KV 兜底自 2026-09-22 起预算耗尽 → 写失败时**旧索引继续服务**、`builtAt` 冻结，而 `stale` 仍为 `false`（阈值 20 小时）。2026-09-26 实测：`docCount 411 / builtAt 08:16Z` 对 D1 里 417 篇。已改：索引 gzip+base64 存（1.63 MB → 0.24 MB），刷新结果写进**独立的** `worker_search_index_health` 行并作为 `lastRefresh` 暴露——诊断不能存放在「会写失败的那一行」里 |

@@ -21,8 +21,10 @@ name: Build and deploy generated site artifacts
 #
 # WHAT THIS DOES NOT DO
 # ---------------------
-# It does not delete the generated files from `main` (that is the later cleanup phase); the
-# generators still refresh them in the workspace, and the built `docs/` tree is what gets deployed.
+# Stage 5 removed the generated corpus/derived files from `main`; this job regenerates them in the
+# ephemeral workspace from the verified D1 snapshot and deploys the built `docs/` tree. Sticky URL
+# state (`data/lesson-pages-manifest.json`) and static count/vocabulary metadata stay on `main` and
+# are refreshed by `refresh-static-metadata.yml`.
 #
 # D1 SOURCE
 # ---------
@@ -33,13 +35,11 @@ on:
   # Every push, with no `paths:` filter: a hand-edited `docs/**` page or static asset is source too.
   push:
     branches: [main]
+  # Feed/activity snapshots used to be refreshed by `build-feed.yml` every three hours; after
+  # Stage 5 they ride this ephemeral build/deploy, so the schedule keeps that freshness bound.
+  schedule:
+    - cron: "23 */3 * * *"
   workflow_dispatch:  # republish by hand
-
-  # Auto-merge lane merges with GITHUB_TOKEN, which produces no `push` event run (measured
-  # 2026-12-06: bot merges had zero workflow runs). This backstop fires on the lane's completion.
-  workflow_run:
-    workflows: ["Auto-Merge Lessons"]
-    types: [completed]
 
 permissions:
   contents: read
@@ -51,11 +51,7 @@ concurrency:
 
 jobs:
   publish:
-    # Keep the fork guard: the workflow_run listener runs with base-repository secrets.
-    if: >-
-      (github.event_name != 'workflow_run'
-      || github.event.workflow_run.head_repository.full_name == github.repository)
-      && vars.SITE_PUBLISH_FREEZE != '1'
+    if: vars.SITE_PUBLISH_FREEZE != '1'
     # Idempotent per commit (the newest run supersedes older ones, branch policy is protected
     # branches, and the code already passed the required checks on main), so the deploy credential
     # lives in the reviewer-free deploy environment rather than behind an approval.
@@ -87,16 +83,23 @@ jobs:
           pip install -r requirements.txt
           npm ci --ignore-scripts --audit=false --fund=false
 
-      # The page generator's sticky-slug *state* is `docs/.generated-pages.json`. Until the slug map
-      # has its own persistent home (Stage 3 #8), fail closed if it is missing rather than starting
-      # from an empty map and re-deriving every live lesson URL.
-      - name: Require the sticky-slug manifest
+      # The page generator's sticky-slug state has a persistent home on main after Stage 5:
+      # `data/lesson-pages-manifest.json`. Fail closed if it is missing rather than starting from an
+      # empty map and re-deriving every live lesson URL. The ephemeral run still writes
+      # `docs/.generated-pages.json` for pruning and post-deploy verification.
+      - name: Require the persistent sticky-slug manifest
         run: |
           set -euo pipefail
-          if [ ! -f docs/.generated-pages.json ]; then
-            echo "::error title=Missing sticky-slug manifest::docs/.generated-pages.json is absent from main; publishing without it would re-derive every lesson URL. Stage 3 #8 must provide the persistent slug mapping before this file leaves main."
+          if [ ! -s data/lesson-pages-manifest.json ]; then
+            echo "::error title=Missing sticky-slug manifest::data/lesson-pages-manifest.json is absent from main; publishing without it would re-derive every lesson URL."
             exit 1
           fi
+          python3 - <<'PY'
+          import json
+          data = json.load(open("data/lesson-pages-manifest.json", encoding="utf-8"))
+          if not data.get("slugs"):
+              raise SystemExit("data/lesson-pages-manifest.json carries no slugs map")
+          PY
 
       # Stage 3 #6: materialize the verified D1 lesson snapshot once and hand it to the derived
       # index generators. Read-only against D1; the snapshot lives only in this ephemeral runner.
@@ -121,9 +124,33 @@ jobs:
           python3 scripts/update_lessons_json.py --corpus-dir "$SNAPSHOT_DIR"
           python3 scripts/build_lesson_pages.py --corpus-dir "$SNAPSHOT_DIR"
           python3 scripts/export_okf.py --corpus-dir "$SNAPSHOT_DIR"
-          python3 scripts/sync_lesson_count.py
+          python3 scripts/sync_lesson_count.py --corpus-dir "$SNAPSHOT_DIR"
           python3 scripts/rebuild_lessons_index.py --snapshot-dir "$SNAPSHOT_DIR"
           python3 scripts/gen_ranking_snapshot.py --corpus-dir "$SNAPSHOT_DIR"
+          python3 scripts/build_llms_full.py
+
+      # Activity/feed files are no longer tracked on main. Seed the last successfully published
+      # snapshots from the live site so a failed counter fetch preserves them (the scripts never
+      # write a zero/partial snapshot); then build the feed from the freshly generated index.
+      - name: Seed feed/activity fallbacks from the live site
+        run: |
+          set -euo pipefail
+          mkdir -p docs/data
+          for name in activity.json activity-series.json; do
+            curl -fsS --max-time 20 "https://misakanet.org/data/$name" -o "docs/data/$name" \
+              || echo "::warning::could not seed previous $name from the live site"
+          done
+
+      - name: Build feed and refresh activity snapshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/build_feed.py
+          python3 scripts/sync_site_activity.py || \
+            echo "::warning::the activity snapshot could not be refreshed; the previous file is unchanged"
+          python3 scripts/sync_activity_series.py || \
+            echo "::warning::the activity series could not be refreshed; the previous file is unchanged"
 
       # Deploy the temporary build directly. `--no-install` pins the Wrangler version from
       # package-lock.json; `wrangler.jsonc` names the `misakanet-web` assets worker with `docs/`.

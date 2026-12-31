@@ -9,7 +9,7 @@ name: D1 restore drill
 # of scratch**:
 #
 #   1. a scratch D1 database created and dropped in the live account — schema first
-#      (`workers/d1/schema.sql`, the same file `sync-d1.yml` applies), then the dump — and asserts
+#      (`workers/d1/schema.sql`, applied by `apply-d1-schema.yml`), then the dump — and asserts
 #      COUNT(*), MAX(synced_at), the lesson_source row count and the source digest against the
 #      manifest. This is the real restore path an incident would take (`wrangler d1 execute`).
 #   2. a local SQLite replay of the same dump, run through the B2 roundtrip verifier

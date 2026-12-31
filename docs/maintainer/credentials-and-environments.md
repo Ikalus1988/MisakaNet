@@ -95,10 +95,10 @@ gate moved from memory to a visible click), and the **`npm-release`** environmen
    drops one is a `publish-dataset` run that fails at *Ensure the bucket exists* a day later (§3b § 3).
 2. GitHub → Settings → Environments → `automation` → update `CF_API_TOKEN`.
 3. **Prove it with a run**, because GitHub never reveals a secret's value — a green run is the only
-   evidence that the right value is installed: `gh workflow run sync-d1.yml` (or Actions →
-   *Sync Lessons to D1* → Run workflow) and check that the upsert step succeeded.
-4. Update the expiry date in this file and in the note at the top of `sync-d1.yml` /
-   `sync-question-answers.yml` (and `publish-dataset.yml`, which shares the token since 2026-11-15).
+   evidence that the right value is installed: `gh workflow run publish-snapshots.yml` (or Actions →
+   *Publish D1 lesson snapshots to R2* → Run workflow) and check that the export/upload step succeeded.
+4. Update the expiry date in this file and the notes in the workflows that use the token
+   (`apply-d1-schema.yml`, `publish-snapshots.yml`, `publish-dataset.yml`, `d1-backup.yml`).
 
 The expiry is also tracked as issue **#1886**, labelled `keep` so the stale bot leaves it alone, because
 a date in a document is easy to miss.

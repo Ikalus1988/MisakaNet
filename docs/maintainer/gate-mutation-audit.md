@@ -108,8 +108,9 @@ issue 也指出，它是硬门里最重的一个。
 3. 在 `GATES` 里加一条 `Gate(...)`：
    - `check=` 填 `docs/ci-gates.md` 硬门表里的 context 原文；**非硬门填 `None` 并写 `why=`**，
      说清为什么仍值得证明；
-   - `prepare` 决定拿什么**有效样本**（默认是
-     `BASELINE_LESSON = lessons/contrib/docker-build-exit-137-multistage-oom.md`，它必须通过严格档）；
+   - `prepare` 决定拿什么**有效样本**（课程门禁默认把内嵌的合成 baseline
+     `BASELINE_LESSON_TEXT` 写进临时 `lessons/contrib/gate-mutation-audit-baseline.md`；Stage 5 删除
+     Git 语料后不再从仓库读真实课程，合成文本必须通过严格档）；
    - 独立脚本用 `command(路径, online)`；workflow 驱动用 `_workflow_gate_command("新名字")`，
      并在 `_DRIVERS` 里注册对应的 `_drive_xxx`。
 4. 别把门禁的**判据**和它的**落点**分开：`_drive_*` 里用 `_require_text(...)` 钉住"谁的 false
@@ -129,8 +130,9 @@ issue 也指出，它是硬门里最重的一个。
    否则 `tests/test_workflow_inventory.py::test_the_ci_inventory_equals_the_workflow_directory` 会红。
 
 选择样本课程（`BASELINE_LESSON`）时的坑：它必须通过严格档。仓库形状也有用——
-`lessons/<子目录>/<名>.md` 这个形状会让 lesson-gate 只对"课程树里的文件"套用严格档，
-而且同 stem 的文件被当作翻译镜像，所以复制一份不会撞上重复标题检查（否则误报）。
+`lessons/<子目录>/<名>.md` 这个临时路径会让 lesson-gate 只对"课程树里的文件"套用严格档，
+而且同 stem 的文件被当作翻译镜像，所以不会撞上重复标题检查（否则误报）。Stage 5 之后样本由
+脚本内嵌的合成文本生成，不进入 Git。
 
 ## 多久跑一次 · 谁负责
 

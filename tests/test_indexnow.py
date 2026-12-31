@@ -308,10 +308,9 @@ def test_the_key_file_itself_is_not_a_page() -> None:
 
 
 def test_a_cjk_lesson_slug_is_percent_encoded() -> None:
-    # Slugs are Chinese for a large part of the corpus (measured 2026-11-15); the protocol asks for
-    # escaped RFC 3986 URLs, and an unescaped one is not a valid URI.
-    slug = next(path.name for path in (DOCS / "lessons").iterdir()
-                if any(ord(character) > 127 for character in path.name))
+    # Slugs can be Chinese; the protocol asks for escaped RFC 3986 URLs, and an unescaped one is not
+    # a valid URI. Stage 5 removed tracked lesson pages, so pin the helper with a CJK path directly.
+    slug = "3-台-fanuc-测试页"
     urls = ix.canonical_urls_for_paths(REPO, [f"docs/lessons/{slug}/index.html"])
     assert len(urls) == 1
     assert "%" in urls[0]
@@ -340,16 +339,21 @@ def test_changed_paths_answers_none_without_a_usable_range() -> None:
     assert ix.changed_paths("a" * 40, "") is None
 
 
-def test_without_a_range_the_sitemap_is_the_fallback() -> None:
-    urls, source, _expected_empty = ix.urls_for_run("", "", root=REPO, log=lambda _message: None)
+def test_without_a_range_the_sitemap_is_the_fallback(tmp_path) -> None:
+    # Stage 5 generates docs/sitemap.xml only at publish time; drive the fallback against a fixture
+    # root so the mechanics stay pinned without depending on a tracked generated tree.
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "sitemap.xml").write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        '<url><loc>https://misakanet.org/</loc></url>'
+        '<url><loc>https://misakanet.org/lessons/alpha/</loc></url>'
+        '</urlset>', encoding="utf-8")
+    urls, source, _expected_empty = ix.urls_for_run("", "", root=tmp_path, log=lambda _message: None)
     assert source == "sitemap"
-    assert len(urls) > 900, "the fallback is the site's own advertised set, not a handful of pages"
-    # Parse rather than `startswith`: a prefix check on a URL is the shape CodeQL reports as
-    # incomplete sanitization (`https://misakanet.org.example/` would pass it), and the host is what
-    # this asserts anyway.
+    assert urls == ["https://misakanet.org/", "https://misakanet.org/lessons/alpha/"]
     hosts = {urllib.parse.urlsplit(url).netloc for url in urls}
     assert hosts == {"misakanet.org"}, f"the fallback submitted another host: {hosts}"
-    assert any(url == "https://misakanet.org/" for url in urls), "the homepage is in the set"
 
 
 # ── exit codes: attempted vs never attempted ──────────────────────────────────────────────────

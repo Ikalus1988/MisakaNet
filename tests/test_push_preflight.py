@@ -181,19 +181,20 @@ def test_the_count_badge_lines_are_managed():
 
 # ── non-ASCII paths ─────────────────────────────────────────────────────────
 
-def test_tracked_paths_are_not_octal_escaped():
+def test_tracked_paths_are_not_octal_escaped(tmp_path, monkeypatch):
     """`git ls-files` quotes non-ASCII paths unless `core.quotepath=false`.
 
-    Without the flag every CJK lesson filename becomes a fabricated "only local" finding — a mistake
-    made while writing the tool, so it is pinned here rather than remembered.
+    Stage 5 removed the CJK lesson filenames; pin the flag with a tiny temporary git repo instead.
     """
+    import subprocess
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    (tmp_path / "课程.md").write_text("# fixture\n", encoding="utf-8")
+    subprocess.run(["git", "add", "课程.md"], cwd=tmp_path, check=True)
+    monkeypatch.setattr(pp, "REPO", tmp_path)
     tracked = pp.tracked_paths()
+    assert "课程.md" in tracked, tracked
     escaped = [p for p in tracked if p.startswith('"') or re.search(r"\\[0-7]{3}", p)]
     assert not escaped, f"{len(escaped)} path(s) came back quoted/escaped, e.g. {escaped[:3]}"
-    # The corpus has non-ASCII filenames; if it ever stops, this test should be reconsidered rather
-    # than silently passing for the wrong reason.
-    non_ascii = [p for p in tracked if any(ord(c) > 0x2FFF for c in p)]
-    assert non_ascii, "expected at least one non-ASCII tracked path to make this test meaningful"
 
 
 # ── the network here is flaky, and a preflight that fails spuriously gets skipped ──

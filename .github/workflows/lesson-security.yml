@@ -25,6 +25,10 @@ jobs:
 
       - name: Scan lessons for dangerous patterns
         run: |
+          if [ ! -d lessons ]; then
+            echo "lessons/ was retired in Stage 5 (D1 sole source); no Git corpus to scan."
+            exit 0
+          fi
           echo "🔍 Scanning lessons for suspicious content..."
           EXIT_CODE=0
           PATTERNS=(
@@ -90,6 +94,10 @@ jobs:
       # Exit code 1 = at least one high-severity finding → the job fails for review.
       - name: Scan lessons for prompt-injection / transcript pollution
         run: |
+          if [ ! -d lessons ]; then
+            echo "lessons/ was retired in Stage 5 (D1 sole source); the Git corpus scan is not applicable."
+            exit 0
+          fi
           echo "🔍 Injection & pollution scan (high severity fails this job)..."
           python3 scripts/injection_scan.py --dir lessons
 

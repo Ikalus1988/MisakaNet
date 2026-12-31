@@ -216,8 +216,9 @@ node --test 'workers/**/*.test.mjs'              # 引号必须保留：不加�
   由 `scripts/sync_lesson_count.py` 统一维护；改了受管句子的措辞要同步更新脚本里的 `SITES` 注册表。
 - **push main 即自动部署**：改 worker → `deploy-worker.yml`；改 `docs/` → Cloudflare **Workers Builds**。
   两者都不用手工 `wrangler deploy`，但**部署是异步的，改完要验证**线上结果。
-- `data/lessons.json` **只能**由 `update_lessons_json.py` 生成（用 `misakanet-index.py` 会静默回滚
-  线上统计，见 #1374）；不要手改 `.release-please-manifest.json`（release 账本由 release-please 维护）。
+- 语料派生产物自 Stage 5 起不再入库，D1 是唯一可编辑权威源；索引生成器仍必须走
+  `scripts/update_lessons_json.py`（用 `misakanet-index.py` 会静默回滚线上统计，见 #1374）。
+  不要手改 `.release-please-manifest.json`（release 账本由 release-please 维护）。
 
 ## 7. 📚 文档索引
 

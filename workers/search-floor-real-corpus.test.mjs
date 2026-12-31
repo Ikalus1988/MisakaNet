@@ -19,7 +19,11 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import worker, { buildBM25Index, BM25_INDEX_KEY } from './register-proxy-sw.js';
 import { testToken } from './_test-token.mjs';
+import { LIVE_CORPUS, LIVE_SKIP } from './_live-corpus.mjs';
 
+if (!LIVE_CORPUS) {
+  test('real-corpus retrieval suite (requires live corpus)', { skip: LIVE_SKIP }, () => {});
+} else {
 const TOKEN = testToken('real-corpus');
 
 // Production builds `indexText` from D1's rich projection (summary + problem +
@@ -115,3 +119,4 @@ test('real corpus: the index covers every lesson', () => {
   assert.equal(index.docCount, CORPUS.length);
   assert.ok(Object.keys(index.terms).length > 2000, 'expected a real vocabulary');
 });
+}

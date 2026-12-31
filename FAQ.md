@@ -179,7 +179,7 @@ corresponding raw file when you are working outside the checkout:
 
 ```bash
 python3 search_knowledge.py "DCO sign-off" --json --top=3
-curl -sS https://raw.githubusercontent.com/Ikalus1988/MisakaNet/main/lessons/core/dco-auto-fix-workflow.md
+curl -sS https://misakanet.org/mcp -H 'Content-Type: application/json' -H 'Accept: application/json' -H 'MCP-Protocol-Version: 2025-06-18' -H 'Origin: https://misakanet.org' -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"misakanet_get_lesson","arguments":{"path":"lessons/core/dco-auto-fix-workflow.md"}}}'
 ```
 
 Review the **Problem**, **Root Cause**, **Solution**, and **Verification**

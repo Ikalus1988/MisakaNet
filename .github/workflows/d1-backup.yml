@@ -93,7 +93,7 @@ jobs:
           # tables does.
           #
           # The split is honest: these are the rows git does not hold, the schema is versioned in
-          # `workers/d1/schema.sql` (the file `sync-d1.yml` applies), and the FTS5 table is derived from
+          # `workers/d1/schema.sql` (applied by `apply-d1-schema.yml`), and the FTS5 table is derived from
           # `lessons` and rebuilt by the worker, so a dump that omits it loses nothing.
           # `lesson_source` (B2, #7148) is the byte-exact archive that makes D1 lossless — losing it
           # from the dump would re-open the hole B2 closed.

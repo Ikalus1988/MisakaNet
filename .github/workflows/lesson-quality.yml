@@ -28,6 +28,15 @@ jobs:
       - name: Run lesson lint
         id: lint
         run: |
+          if [ ! -d lessons ]; then
+            echo "lessons/ was retired in Stage 5 (D1 sole source); there is no Git corpus to lint."
+            echo "high=0" >> "$GITHUB_OUTPUT"
+            echo "medium=0" >> "$GITHUB_OUTPUT"
+            echo "low=0" >> "$GITHUB_OUTPUT"
+            echo "### Lesson Lint Report" >> "$GITHUB_STEP_SUMMARY"
+            echo "Skipped: Git lessons/ was retired in Stage 5 (D1 is the sole source)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           # `2>&1` is gone on purpose. This file is JSON and the counts below parse it, so folding
           # stderr into it corrupts the parse — and the old `|| echo "0"` on every count then
           # turned that corruption into "High: 0": a lint that had crashed reported a clean corpus
@@ -110,7 +119,7 @@ jobs:
           # one expand against the filesystem would read files the PR never mentioned.
           IFS=$'\n' read -r -d '' -a CHANGED_FILES <<< "$ALL_CHANGED_FILES" || true
           for file in "${CHANGED_FILES[@]}"; do
-            if [[ "$file" == lessons/*.md ]]; then
+            if [[ "$file" == lessons/*.md && -f "$file" ]]; then
               SCORE=$(python3 scripts/quality_scorer.py "$file" --json 2>/dev/null | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('total_score') if d.get('total_score') is not None else (d.get('lessons') or [{}])[0].get('total_score') or (d.get('lessons') or [{}])[0].get('score',0)/100)" 2>/dev/null || echo "0")
               SCORES="$SCORES\n$file: $SCORE"
               if (( $(echo "$SCORE < $THRESHOLD" | bc -l) )); then

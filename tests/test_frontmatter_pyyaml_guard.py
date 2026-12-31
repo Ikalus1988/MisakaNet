@@ -371,7 +371,7 @@ def test_every_workflow_running_a_yaml_importing_script_installs_dependencies():
         + "\n  - ".join(needs_install)
     )
     # Guard the guard: a broken glob/regex would make the assertion above vacuous.
-    assert {"update-lessons.yml", "sync-d1.yml"} <= detected, (
+    assert {"lesson-quality.yml", "lesson-review.yml"} <= detected, (
         f"the scan stopped detecting the known offenders — found {sorted(detected)}"
     )
 

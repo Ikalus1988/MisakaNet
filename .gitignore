@@ -161,3 +161,21 @@ packages/misakanet-setup/voice/
 /.neon_inbox/
 # Harness bookkeeping written by the Cindy client.
 /.cm_id.txt
+
+# Stage 5: D1 is the sole corpus source. These content-derived paths are generated only in the
+# ephemeral publish workspace; keeping them ignored prevents a local generator run from resurrecting
+# them as untracked files on main.
+/lessons/
+/docs/lessons/
+/docs/topics/
+/docs/sitemap.xml
+/docs/_redirects
+/docs/.generated-pages.json
+/docs/data/lessons.json
+/docs/data/lessons-lite.json
+/docs/data/feed.json
+/docs/data/activity.json
+/docs/data/activity-series.json
+/docs/llms-full.txt
+/data/lessons.json
+/data/okf/lessons.jsonl

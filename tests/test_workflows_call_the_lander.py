@@ -42,8 +42,7 @@ import land_change  # noqa: E402  (path inserted above)
 
 # workflow → the branch the lander must be told to use.
 EXPECTED_BRANCH = {
-    "update-lessons.yml": "bot/update-lessons",
-    "build-feed.yml": "bot/build-feed",
+    "refresh-static-metadata.yml": "bot/static-metadata",
     "benchmark-workers-ai.yml": "bot/benchmark-workers-ai",
     "d1-bootstrap.yml": "bot/d1-bootstrap",
     "release-please.yml": "bot/release-version-sync",

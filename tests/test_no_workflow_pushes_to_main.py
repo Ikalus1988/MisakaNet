@@ -64,8 +64,7 @@ MAIN_PUSHERS = {
 # were deleted together: `/api/counter` reads D1 (KV as the fallback) and answers 503 when neither
 # is available, instead of serving a copy that could be months old (#1820).
 CONVERTED = (
-    "update-lessons.yml",
-    "build-feed.yml",
+    "refresh-static-metadata.yml",
     "benchmark-workers-ai.yml",
     "d1-bootstrap.yml",
     "release-please.yml",
@@ -183,7 +182,7 @@ def test_the_scan_sees_the_repository_s_workflows():
     assert len(list(WORKFLOWS.glob("*.y*ml"))) > 50
     # A converted workflow with several steps, so the ">= 3" fixture has something to read: the
     # file this pointed at (`sync-node-counter.yml`) was deleted on 2026-09-28.
-    assert len(step_scripts(WORKFLOWS / "update-lessons.yml")) >= 3
+    assert len(step_scripts(WORKFLOWS / "refresh-static-metadata.yml")) >= 3
 
 
 def test_only_the_documented_exceptions_push_to_main():

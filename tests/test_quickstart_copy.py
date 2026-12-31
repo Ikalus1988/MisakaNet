@@ -621,7 +621,10 @@ def test_the_language_toggle_is_one_segmented_control_and_help_is_separate():
 
 
 def test_the_topic_count_is_inside_the_pill_not_beside_it():
-    page = INDEX.read_text(encoding="utf-8")
+    from scripts.build_lesson_pages import inject_search_browse_topics
+    page = inject_search_browse_topics(
+        INDEX.read_text(encoding="utf-8"), [("mcp", "MCP", 10)], [("alpha", "Alpha")],
+        collapsible=True)
     inside = re.search(r'<a href="/topics/[^"]+">[^<]+<span class="n">\d+</span></a>', page)
     assert inside, "the topic count must be inside the link, so one pill is one visual unit"
     assert not re.search(r"</a>\s*<span class=\"n\">", page), (
@@ -630,7 +633,10 @@ def test_the_topic_count_is_inside_the_pill_not_beside_it():
 
 
 def test_the_lesson_links_are_an_equal_two_column_grid_with_a_marker():
-    page = INDEX.read_text(encoding="utf-8")
+    from scripts.build_lesson_pages import inject_search_browse_topics
+    page = inject_search_browse_topics(
+        INDEX.read_text(encoding="utf-8"), [("mcp", "MCP", 10)], [("alpha", "Alpha")],
+        collapsible=True)
     tokens = (REPO / "docs" / "_partials" / "design-tokens.html").read_text(encoding="utf-8")
     assert 'class="arrow" aria-hidden="true">→</span>' in page, "every lesson row needs its scan anchor"
     assert "grid-template-columns: repeat(2, minmax(0, 1fr))" in tokens, (

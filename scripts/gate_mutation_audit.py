@@ -189,7 +189,51 @@ def missing_hard_gates(gates: Sequence["Gate"] | None = None) -> tuple[str, ...]
 # base branch and applies the new-lesson rules: required sections, >= 400 chars, and the #1783
 # structured fields). If it ever stops passing, the control run goes red and this audit says so —
 # point the constant at another lesson rather than weakening the check.
-BASELINE_LESSON = "lessons/contrib/docker-build-exit-137-multistage-oom.md"
+BASELINE_LESSON = "lessons/contrib/gate-mutation-audit-baseline.md"
+BASELINE_LESSON_TEXT = """---
+title: "Synthetic baseline fixture for the gate mutation audit"
+domain: devops
+tags: [ci, fixture]
+status: published
+created: '2026-01-01'
+updated: '2026-01-01'
+source: "intake #1 — synthetic fixture for the gate mutation audit"
+evidence_level: E3
+provenance:
+  source: "intake"
+  issue: "#1"
+summary_plain: "A synthetic baseline fixture used only by the gate mutation audit."
+trigger: "synthetic baseline fixture for the gate mutation audit"
+verify: "the gate mutation audit control run accepts the synthetic baseline fixture"
+---
+
+## Problem
+
+The gate mutation audit needs a valid lesson-shaped artifact to mutate in a throwaway directory, and
+the repository no longer ships a Git lesson corpus. This synthetic fixture supplies only the structure
+the gate checks, without quoting any published course content. It is long enough to satisfy the content
+floor and contains no private identifiers or external links. Every section is deliberately generic and
+contains no executable commands.
+
+## Root Cause
+
+A control run needs an artifact that passes every strict gate rule before each single mutation breaks
+exactly one rule, so a red mutation demonstrates the gate can fail rather than an already-broken
+fixture. Keeping a copy of a real lesson would reintroduce corpus content after Stage 5 deleted Git
+`lessons/`, so the fixture is generated from synthetic text.
+
+## Solution
+
+Write the synthetic fixture into `lessons/contrib/` inside the temporary run directory and run the real
+gate scripts against that path. Each mutation edits only this temporary copy. No repository file is
+created or modified by the audit, and no network access is required for the offline mutations.
+
+## Verification
+
+The unmutated fixture exits zero under both the lesson gate and the provenance gate. Each offline
+mutation makes its gate exit non-zero, and the audit report marks every one of them red. The repository
+working tree remains unchanged after the run.
+"""
 
 # A fabricated source: `<owner>`/`<repo>` is a placeholder by construction, so the provenance gate
 # can see it without touching the network (`classify()` decides this before any fetch).
@@ -1084,14 +1128,9 @@ def _prepare_baseline_lesson(run_dir: Path) -> Path:
     a duplicate title. The copy lives in a temp directory outside the repository, which is also
     why the gate applies the strict new-lesson rules rather than the advisory legacy ones.
     """
-    source = REPO / BASELINE_LESSON
-    if not source.is_file():
-        raise AuditError(
-            f"baseline lesson {BASELINE_LESSON} does not exist — point BASELINE_LESSON at a lesson "
-            f"that passes the strict lesson gate (see docs/maintainer/gate-mutation-audit.md)")
     target = run_dir / BASELINE_LESSON
     target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(source, target)
+    target.write_text(BASELINE_LESSON_TEXT, encoding="utf-8", newline="\n")
     return target
 
 

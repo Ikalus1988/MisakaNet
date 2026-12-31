@@ -146,19 +146,13 @@ def test_check_mode_reports_a_missing_export_as_missing(tmp_path):
 
 # ── the writer, so the relation has a mechanism rather than a habit ─────────────────
 def test_the_daily_job_regenerates_the_export():
-    """#2185's first ask: give the file a writer. Without one this gate would only tell the maintainer that
-    the file is stale, which is what the issue was."""
-    jobs = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]
+    """Stage 5: data/okf/lessons.jsonl is generated in the ephemeral publish-dist build."""
+    workflow = REPO / ".github" / "workflows" / "publish-dist.yml"
+    jobs = yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"]
     steps = next(iter(jobs.values()))["steps"]
     runs = [str(step.get("run") or "") for step in steps]
     assert any("export_okf.py" in run for run in runs), (
-        "nothing in update-lessons.yml regenerates data/okf/lessons.jsonl, so it is a tracked file with no "
-        "writer again — the state #2185 describes")
-    assert any("land_change.py" in run for run in runs), (
-        "the regenerated export must land through the self-merging pull request like every other artifact "
-        "this job produces, or the work is discarded by the ruleset on main")
-    assert "lessons.jsonl" in WORKFLOW.read_text(encoding="utf-8"), (
-        "the lander's note should name the file it now lands")
+        "publish-dist no longer regenerates the OKF export from the D1 snapshot")
 
 
 def test_the_floor_is_the_same_one_the_index_builder_warns_with():
@@ -239,12 +233,18 @@ def test_the_writer_still_writes_the_real_export(tmp_path):
 def test_a_domain_filter_is_exempt_from_the_floor(tmp_path):
     """`--domain` is partial by construction, so the floor cannot apply to it — and the exemption has to
     be *wired*, not assumed: reading a filtered export as a short one would make the option unusable."""
+    all_out = tmp_path / "all"
+    proc_all = subprocess.run([sys.executable, str(SCRIPT), "--output", str(all_out)],
+                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
+    assert proc_all.returncode == 0, proc_all.stdout + proc_all.stderr
     proc = subprocess.run([sys.executable, str(SCRIPT), "--domain", "python", "--output", str(tmp_path)],
                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
     assert proc.returncode == 0, proc.stdout + proc.stderr
     filtered = [line for line in (tmp_path / "lessons.jsonl").read_text(encoding="utf-8").splitlines()
                 if line.strip()]
-    assert 0 < len(filtered) < len(tracked_records()), (
-        f"--domain python exported {len(filtered)} of {len(tracked_records())} records — the filter is "
+    total = [line for line in (all_out / "lessons.jsonl").read_text(encoding="utf-8").splitlines()
+             if line.strip()]
+    assert 0 < len(filtered) < len(total), (
+        f"--domain python exported {len(filtered)} of {len(total)} records — the filter is "
         "not filtering, so this test would not notice the floor being applied to it")
     assert all(json.loads(line)["domain"] == "python" for line in filtered), filtered[:1]

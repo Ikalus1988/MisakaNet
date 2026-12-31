@@ -35,6 +35,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
+import { LIVE_SKIP } from './_live-corpus.mjs';
 import {
   BM25_INDEX_KEY,
   D1_ROW_LIMIT_BYTES,
@@ -168,7 +169,7 @@ test('no bigram leaked into the English term map', () => {
     'matchTokens stopped keeping CJK runs — the matcher and the shape guard both assume it does');
 });
 
-test('every stored index row stays under the D1 ceiling on the real corpus, with the full CJK channel', async () => {
+test('every stored index row stays under the D1 ceiling on the real corpus, with the full CJK channel', { skip: LIVE_SKIP }, async () => {
   // The 2 MB D1 row ceiling is what froze search on 2026-09-26. The encoded index can legitimately be
   // larger than one row now (it was 2,004,410 bytes at 1,473 lessons): what must stay bounded is each
   // row the storage writer publishes, not the total payload. The worker's `writeStoredIndex` splits a

@@ -12,11 +12,11 @@ name: Lesson Quality Gate
 # gate. The filtering now happens *inside* the job, which still reports a result.
 #
 # Stage 4 / S4-3 (2026-12-31): D1 is the sole corpus source and the Git `lessons/` PR flow is
-# closed (`CORPUS_FREEZE=1`). The legacy Git lesson quality-gate branches, the `lesson_gate.py`
-# diff classification and the main-side generator check belonged to that retired PR flow and are
-# stopped here. What remains is the anti-backflow guard (any Git `lessons/` change fails this
-# required check with migration guidance) and the always-report behavior for PRs that touch no
-# lessons: a required status check cannot skip itself or hold a PR at "Expected" (#1920).
+# closed. Stage 5 (2026-12-31) removed the Git corpus, the content-derived artifacts, and the
+# retired writeback workflows; this required check is the hard anti-backflow gate. Any PR that
+# restores `lessons/**`, a content-derived generated path, or a retired Git->D1 workflow fails with
+# migration guidance. PRs that touch none of those still report success (a required status check
+# must always report, #1920).
 on:
   pull_request:
   workflow_dispatch:
@@ -42,31 +42,56 @@ jobs:
       - name: Install lesson gate dependencies
         run: python3 -m pip install -q pyyaml pytest
 
-      - name: Get changed lesson files
+      - name: Get blocked corpus/derived/workflow changes
         id: changed
         uses: tj-actions/changed-files@9426d40962ed5378910ee2e21d5f8c6fcbf2dd96  # v47.0.6
         with:
-          # Both pathspecs: `lessons/**/*.md` needs a directory level, so a top-level
-          # `lessons/<name>.md` would otherwise bypass the closed Git lessons/ PR entry below.
           files: |
-            lessons/**/*.md
-            lessons/*.md
+            lessons/**
+            docs/lessons/**
+            docs/topics/**
+            docs/sitemap.xml
+            docs/_redirects
+            docs/.generated-pages.json
+            docs/data/lessons.json
+            docs/data/lessons-lite.json
+            docs/data/feed.json
+            docs/data/activity.json
+            docs/data/activity-series.json
+            docs/llms-full.txt
+            data/lessons.json
+            data/okf/lessons.jsonl
+            tests/fixtures/ranking-snapshot.json
+            .github/workflows/sync-d1.yml
+            .github/workflows/update-lessons.yml
+            .github/workflows/build-feed.yml
+            .github/workflows/intake-batch-convert.yml
+            .github/workflows/auto-draft.yml
+            .github/workflows/auto-merge-lessons.yml
+            .github/workflows/auto-merge-sweep.yml
 
-      - name: Reject Git lessons/ PR entry (D1 sole-source switch freeze)
+      - name: Reject Git corpus/derived artifacts or retired writeback workflows
         if: steps.changed.outputs.any_changed == 'true'
+        env:
+          ALL_CHANGED_FILES: ${{ steps.changed.outputs.all_changed_files }}
         run: |
           {
-            echo "## Git \`lessons/\` PR entry is closed"
+            echo "## D1 唯一源防回流：这个 PR 改动了已退役的 Git 语料面"
             echo ""
-            echo "The corpus is being moved to D1 as the sole source under the 2026-12-27"
-            echo "D1 sole-source decision (\`CORPUS_FREEZE=1\`). New or changed Git lesson files"
-            echo "cannot be merged through this workflow."
+            echo "D1 是唯一权威语料源（2026-12-27 决策，Stage 5 已删除 Git \`lessons/\`）。"
+            echo "以下路径不允许在 PR 中新增/恢复/修改：\`lessons/**\`、课程内容派生产物"
+            echo "（\`docs/lessons/**\`、\`docs/topics/**\`、\`data/lessons.json\` 等）、以及已退役的"
+            echo "Git→D1 写回 workflow（\`sync-d1.yml\`、\`update-lessons.yml\`、\`build-feed.yml\` 等）。"
             echo ""
-            echo "Submit the candidate through \`misakanet_write_lesson\` or \`submit_intake\`"
-            echo "so it enters the D1 review queue with attribution. Existing published"
-            echo "material is unaffected."
+            echo "新/改课程请通过 \`misakanet_write_lesson\` 或 \`submit_intake\` 进入 D1 审核队列；"
+            echo "站点生成物由 \`publish-dist.yml\` 从 D1 快照在临时构建中生成，不入 Git。"
+            echo ""
+            echo "触发的路径："
+            echo '\`\`\`'
+            echo "$ALL_CHANGED_FILES"
+            echo '\`\`\`'
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "::error::Git lessons/ PRs are closed while CORPUS_FREEZE=1 (D1 sole-source migration). Use misakanet_write_lesson or submit_intake instead."
+          echo "::error::D1 sole-source anti-backflow gate: restore/submit lessons via misakanet_write_lesson or submit_intake; generated artifacts and retired Git->D1 workflows must not be added to Git."
           exit 1
 
       # The server-side gate (`scripts/lesson_gate_server.py`) is the authoritative quality gate now
@@ -76,19 +101,14 @@ jobs:
         run: |
           python3 -m pytest tests/test_lesson_gate.py tests/test_lesson_gate_server_parity.py -q
 
-      - name: No lesson changes — nothing for this gate to check
+      - name: No protected changes — nothing for this gate to check
         if: steps.changed.outputs.any_changed != 'true'
         run: |
-          # `success` from this job means "the Git lessons/ PR flow is closed and this PR changes no
-          # Git lesson file", not "the deliverable passed a content quality gate" — and on a bounty
-          # PR those two are not the same thing. Measured 2026-09-26: two PRs claiming a
-          # *question-bounty* issue (whose task is a lesson under `lessons/`) carried this check
-          # green while adding no lesson at all. The legacy Git quality gate that caught those was
-          # retired with the D1 sole-source switch (Stage 4 / S4-3), so the annotation below is what
-          # a reviewer sees in the diff and on the check summary; the job still reports success
-          # because a required status check must always report (#1920).
-          echo "::warning title=Lesson Quality Gate verified nothing::This PR changes no lessons/**/*.md file and the legacy Git lessons/ quality gate is retired (D1 is the sole source). New or changed lessons go through misakanet_write_lesson or submit_intake into the D1 review queue; Git lessons/ PRs are rejected."
-          echo "This PR changes no `lessons/**/*.md` file, so the retired Git lesson gate has nothing to check."
-          echo "New/changed lessons are submitted through misakanet_write_lesson or submit_intake (D1 review); Git lessons/ PRs are closed."
+          # A required status check must always report (#1920). This branch means the PR touched
+          # none of the protected Git corpus/derived/workflow paths; it is not a content quality
+          # verdict. New/changed lessons go through misakanet_write_lesson / submit_intake.
+          echo "::warning title=Lesson Quality Gate verified nothing::This PR changes no protected Git corpus/derived path; the legacy Git lessons/ quality gate is retired (D1 is the sole source). New or changed lessons go through misakanet_write_lesson or submit_intake into the D1 review queue."
+          echo "This PR changes no protected Git corpus/derived/workflow path, so the anti-backflow gate has nothing to reject."
+          echo "New/changed lessons are submitted through misakanet_write_lesson or submit_intake (D1 review); Git lessons/ and generated content paths are closed."
           echo "The job still reports success on purpose: a required status check must always report,"
           echo "or GitHub holds the PR at 'Expected — waiting for status to be reported' indefinitely."

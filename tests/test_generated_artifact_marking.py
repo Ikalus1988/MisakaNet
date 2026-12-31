@@ -35,7 +35,7 @@ ATTRIBUTES = REPO / ".gitattributes"
 # The artifacts `data/README.md` and `docs/.generated-pages.json` describe as generated, and which a
 # reader would otherwise scroll past in a diff. Not the whole list — the file may mark more — but these
 # three must be in it: the largest, the most frequently rewritten, and the manifest itself.
-MUST_BE_MARKED = ("data/lessons.json", "docs/sitemap.xml", "docs/.generated-pages.json")
+MUST_BE_MARKED = ("docs/_lessons_count.txt",)
 
 
 def tracked_paths() -> list[str]:
@@ -124,10 +124,8 @@ def test_the_auto_merge_channels_cannot_swallow_a_dependency_bump():
         "the allowlist no longer checks for `docs/` at all — if this gate was rewritten, re-derive what "
         "it can merge and update this test with the answer"
     )
-    lessons_gate = (WORKFLOWS / "auto-merge-lessons.yml").read_text(encoding="utf-8")
-    assert "auto-merge-lesson" in lessons_gate, (
-        "auto-merge-lessons.yml no longer requires its opt-in label — then nothing distinguishes a "
-        "lesson PR from a dependency bump there either"
+    assert not (WORKFLOWS / "auto-merge-lessons.yml").exists(), (
+        "Stage 5 retired the Git lessons auto-merge channel; it must not be reintroduced"
     )
 
 
