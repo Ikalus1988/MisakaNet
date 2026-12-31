@@ -7,6 +7,24 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.67.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.66.0...v3.67.0) (2026-12-31)
+
+
+### Features
+
+* ship the Pi extension inside the root misakanet package ([#7476](https://github.com/Ikalus1988/MisakaNet/issues/7476)) ([0d98ab2](https://github.com/Ikalus1988/MisakaNet/commit/0d98ab2a5427341c28410c1b08583f508b1046cc))
+* **stage4:** retire Git lessons PR gate branches and CI shell regex (S4-3) ([#7473](https://github.com/Ikalus1988/MisakaNet/issues/7473)) ([b14d7b4](https://github.com/Ikalus1988/MisakaNet/commit/b14d7b41be02fb38c811e2a8c0e067134a61b37f))
+
+
+### Documentation
+
+* **stage4:** retire Git lesson PR contribution path for MCP review flow ([#7471](https://github.com/Ikalus1988/MisakaNet/issues/7471)) ([ea44ae4](https://github.com/Ikalus1988/MisakaNet/commit/ea44ae4bf0dc40b551af74768d9962793fc1357b))
+
+
+### Tests
+
+* decouple offline fixtures from the git lessons corpus (S4-2) ([#7488](https://github.com/Ikalus1988/MisakaNet/issues/7488)) ([be99a48](https://github.com/Ikalus1988/MisakaNet/commit/be99a481651d2e7417e039a9b02e82bd66b493d4))
+
 ## [3.66.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.65.0...v3.66.0) (2026-12-30)
 
 
