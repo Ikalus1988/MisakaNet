@@ -124,7 +124,7 @@ Una instalación solo sirve cuando la primera búsqueda funciona. Nada de esto n
 | **DeepSeek Harness** | `dsh plugin --profile web add misakanet` — o escribe `misakanet` en **Add plugin** |
 | **Claude Code** | `/plugin marketplace add Ikalus1988/MisakaNet` y luego `/plugin install misakanet@misakanet` |
 | **Cindy** | instala el plugin **MisakaNet** (id `misakanet`) desde la lista de plugins de Cindy |
-| Gestionado por el instalador | Claude Code · Codex · Hermes · OpenClaw · codewhale · Cursor · Gemini CLI · Copilot CLI · OpenCode · Kiro · MiniMax Code · DeepSeek Harness · Cindy |
+| Gestionado por el instalador | Claude Code · Codex · Hermes · OpenClaw · codewhale · Cursor · Gemini CLI · Copilot CLI · OpenCode · Kiro · MiniMax Code · DeepSeek Harness · Cindy · Pi |
 | **Cualquier otro cliente MCP** | apúntalo a `https://misakanet.org/mcp` — endpoint público, lecturas anónimas |
 | **Tu propio código** | `pip install misakanet-core` (biblioteca) · `pip install misakanet` (servidor stdio) |
 

@@ -71,6 +71,8 @@ DISPLAY = {
     "dsh": "DeepSeek Harness",
     # The 13th target: the Quickstart's intro has to name it like the other twelve.
     "cindy": "Cindy",
+    # The 14th target: Pi coding agent, wired as a normal MCP-only target.
+    "pi": "Pi",
 }
 
 # Dated snapshots and benchmark payloads quote whatever was true when they were written; a file
