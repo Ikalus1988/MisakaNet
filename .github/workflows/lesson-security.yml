@@ -78,22 +78,9 @@ jobs:
           fi
           exit $EXIT_CODE
 
-      - name: Scan for dangling shell commands outside code blocks
-        run: |
-          echo "🔍 Checking for unescaped shell commands..."
-          EXIT_CODE=0
-          while IFS= read -r file; do
-            # Look for lines starting with $ or % that aren't in code blocks
-            # Simple heuristic: check if backtick-wrapped
-            while IFS= read -r line; do
-              if echo "$line" | grep -Eq '^\s*\$[^$]' && \
-                 ! echo "$line" | grep -Eq '^\s*```'; then
-                # This might be a shell command outside a code block
-                echo "ℹ️  Review: $file → $line"
-              fi
-            done < "$file"
-          done < <(find lessons -name "*.md" -type f | sort)
-          echo "✅ Scan complete."
+      # Stage 4 / S4-3 (2026-12-31): the "dangling shell commands outside code blocks" shell
+      # regex (server gate id `ci_only_unported`) was retired with the Git `lessons/` PR flow
+      # (D1 sole-source switch). It never blocked a server verdict and now has no PR entry to run on.
 
       # Lessons are read by agents (via misakanet_search / misakanet_get_lesson), so
       # instruction-shaped text in a lesson is aimed at the *reading agent*, not at the
