@@ -174,7 +174,8 @@ def test_docs_and_shipped_manuals_document_the_manual_fallback():
     assert "scripts/sync_cindy_plugin_pi_adapter.py" in cindy_doc
     assert "--check" in cindy_doc
     assert "设置 → Pi 扩展 → 管理扩展" in cindy_doc
-    assert "npm:@misaka-net/pi-misakanet" in cindy_doc
+    assert "npm:misakanet" in cindy_doc
+    assert "npm:@misaka-net/pi-misakanet" not in cindy_doc
     assert "宿主侧支持" in cindy_doc
 
     for base in (OFFICIAL, COMMUNITY):
@@ -183,7 +184,8 @@ def test_docs_and_shipped_manuals_document_the_manual_fallback():
         assert "支持随包 Pi 扩展" in manual
         assert "设置 → Pi 扩展" in manual
         assert "设置 → Pi 扩展 → 管理扩展" in manual
-        assert "npm:@misaka-net/pi-misakanet" in manual
+        assert "npm:misakanet" in manual
+        assert "npm:@misaka-net/pi-misakanet" not in manual
         assert "普通命令不会产生任何网络请求" in manual
 
 
