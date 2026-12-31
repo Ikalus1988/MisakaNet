@@ -7,6 +7,14 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.70.2](https://github.com/Ikalus1988/MisakaNet/compare/v3.70.1...v3.70.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* **cindy-plugin:** keep Pi risky-command guard blocking on repeats (1.9.2) ([f53c3b6](https://github.com/Ikalus1988/MisakaNet/commit/f53c3b65e550402bf18884c09bf3e805a2b0e518))
+* **cindy-plugin:** keep Pi risky-command guard blocking on repeats (1.9.2) ([07d8b34](https://github.com/Ikalus1988/MisakaNet/commit/07d8b344163d9e36caa4964e8f6c82f94117e237))
+
 ## [3.70.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.70.0...v3.70.1) (2026-12-31)
 
 
