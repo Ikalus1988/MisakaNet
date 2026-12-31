@@ -45,6 +45,7 @@ def corpus_size() -> int:
 
 
 # ── the relation ────────────────────────────────────────────────────────────────────
+@pytest.mark.live_corpus
 def test_the_tracked_export_covers_the_corpus():
     covered, total = len(tracked_records()), corpus_size()
     assert total > 0, "no lessons found — the probe is broken, not the export"
@@ -57,6 +58,7 @@ def test_the_tracked_export_covers_the_corpus():
         "supposed to keep it fresh, so this failing usually means that step stopped working.")
 
 
+@pytest.mark.live_corpus
 def test_every_tracked_record_is_about_a_lesson_that_still_exists():
     """A stale export does not only miss lessons; it keeps naming the ones that were deleted or renamed."""
     live = {r["path"] for r in _fresh_records()}
@@ -76,6 +78,7 @@ def test_the_export_is_deterministic():
     assert _fresh_records() == _fresh_records()
 
 
+@pytest.mark.live_corpus
 def test_the_fresh_export_matches_the_tracked_bytes():
     """Not a contributor-facing gate (a lesson PR does not have to regenerate this) — a check on the writer:
     if the tracked file disagrees with a fresh export *while covering the same corpus*, the daily job is
@@ -113,12 +116,14 @@ def test_the_export_does_not_infer_a_domain_from_a_path_separator():
         "`Path.parts` or the frontmatter:\n" + "\n".join(offenders))
 
 
+@pytest.mark.live_corpus
 def test_check_mode_passes_on_the_current_export():
     proc = subprocess.run([sys.executable, str(SCRIPT), "--check"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "up to date" in proc.stdout, proc.stdout
 
 
+@pytest.mark.live_corpus
 def test_check_mode_fails_on_a_stale_copy(tmp_path):
     """Replayed on the historical state: the tracked file truncated to the 194 records it had."""
     stale = tmp_path / "okf"
@@ -209,6 +214,7 @@ def test_the_floor_sits_where_the_index_builder_states_it():
         "the caller's environment, not a corpus that shrank")
 
 
+@pytest.mark.live_corpus
 def test_the_writers_denominator_is_the_corpus_this_file_counts():
     """One denominator, or the floor moves without anyone noticing what it moved to."""
     from scripts.export_okf import corpus_size as writer_corpus_size
@@ -218,6 +224,7 @@ def test_the_writers_denominator_is_the_corpus_this_file_counts():
         "floor would then be a different fraction in the writer and in the gate")
 
 
+@pytest.mark.live_corpus
 def test_the_writer_still_writes_the_real_export(tmp_path):
     """The other direction: the guard must not block the healthy path the daily job takes."""
     proc = subprocess.run([sys.executable, str(SCRIPT), "--output", str(tmp_path)],

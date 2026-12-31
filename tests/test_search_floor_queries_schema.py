@@ -27,9 +27,13 @@ from __future__ import annotations
 
 import json
 import re
+
+import pytest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+pytestmark = pytest.mark.live_corpus
+
 JSONL = REPO / "data" / "search-floor-queries.jsonl"
 LESSONS = REPO / "data" / "lessons.json"
 BENCH = REPO / "workers" / "search-dual-floor.test.mjs"

@@ -33,6 +33,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[1]
 DOCS = REPO / "docs"
 
@@ -81,6 +83,7 @@ def stale_citations(docs: Path = DOCS, repo: Path = REPO) -> list[str]:
     return found
 
 
+@pytest.mark.live_corpus
 def test_the_scan_covers_the_documents_it_claims_to():
     """A glob that matched nothing (or two files) would make the gate below vacuous."""
     docs = maintained_docs()
@@ -92,6 +95,7 @@ def test_the_scan_covers_the_documents_it_claims_to():
     assert citations >= 10, f"only {citations} lesson citations found — the pattern moved"
 
 
+@pytest.mark.live_corpus
 def test_every_cited_lesson_path_exists():
     stale = stale_citations()
     assert stale == [], (

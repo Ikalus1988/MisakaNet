@@ -1,6 +1,9 @@
+import pytest
+
 from scripts.mcp_deepseek_adapter import handle_deepseek_smoke
 
 
+@pytest.mark.live_corpus
 def test_deepseek_recovery_smoke_passes():
     result = handle_deepseek_smoke({})
 

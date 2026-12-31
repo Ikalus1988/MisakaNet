@@ -182,6 +182,7 @@ class TestRepoChecks:
         assert "mcp" in domains  # lessons/core uses mcp
         assert "network" in domains  # docs/domains has network.md
 
+    @pytest.mark.live_corpus
     def test_duplicate_title_detected(self, tmp_path):
         p = make_lesson(tmp_path, valid_fm(), long_content())
         existing = "DCO Auto-Fix Workflow — /fix-dco Command Design & Implementation"
@@ -230,6 +231,7 @@ class TestValidateFile:
         errors = validate_file(p, REPO)
         assert any("domain" in e for e in errors)
 
+    @pytest.mark.live_corpus
     def test_duplicate_title_fails(self, tmp_path):
         fm = valid_fm()
         fm["title"] = "DCO Auto-Fix Workflow — /fix-dco Command Design & Implementation"
@@ -396,6 +398,7 @@ class TestMirrorDuplicateTitles:
     DCO_TITLE = "DCO Auto-Fix Workflow — /fix-dco Command Design & Implementation"
     DCO_STEM = "dco-auto-fix-workflow"  # core/ + en/ mirror pair on main
 
+    @pytest.mark.live_corpus
     def test_same_stem_mirror_not_duplicate(self):
         """core/dco-auto-fix-workflow.md vs en/dco-auto-fix-workflow.md is an
         i18n mirror pair (same stem) — canonical dedupe handles it."""
@@ -403,6 +406,7 @@ class TestMirrorDuplicateTitles:
         assert core.exists()
         assert not find_duplicate_title(self.DCO_TITLE, REPO, exclude_file=core)
 
+    @pytest.mark.live_corpus
     def test_different_stem_same_title_cross_dir_still_duplicate(self):
         """A NEW lesson with the DCO title but a different stem must still be
         flagged as a duplicate even if it lives in a different subdir."""
@@ -719,6 +723,7 @@ class TestOneIntakeOneLesson:
         assert any("#1553" in e for e in errors), (
             "the pre-fix corpus pair claiming one intake was accepted: " + repr(errors))
 
+    @pytest.mark.live_corpus
     def test_the_rule_can_go_red_on_the_committed_corpus(self):
         """The corpus itself carries the duplicates the rule is about, read through the function.
 

@@ -93,6 +93,7 @@ def test_no_entry_is_a_token_level_no_op(table):
         assert adds, f"{e['alias']!r} -> {e['canonical']!r} adds nothing"
 
 
+@pytest.mark.live_corpus
 def test_aliases_are_grounded_in_the_repository(table):
     """Every entry points at a real file AND its quoted sighting is really in that file,
     so a reviewer can re-run the grep the entry was built from. Typo entries may lack an
@@ -162,6 +163,7 @@ def test_evidence_never_cites_a_generated_file(table):
     )
 
 
+@pytest.mark.live_corpus
 def test_canonical_forms_exist_in_the_corpus(table, lesson_corpus):
     """The whole point: an expansion that is not in the corpus retrieves nothing."""
     corpus_tokens = set(expand_query.tokenize(lesson_corpus))
@@ -186,6 +188,7 @@ def test_worker_tokenizer_matches_the_worker_implementation():
         "dco", "sign", "off", "failed", "signoff"]
 
 
+@pytest.mark.live_corpus
 def test_chinese_natural_language_query_expands_into_corpus_terms(table, lesson_corpus):
     """The headline gap: a Chinese question is invisible to the production tokenizer
     (zero query terms) but must come out of expansion as real corpus terms."""
@@ -204,6 +207,7 @@ def test_chinese_natural_language_query_expands_into_corpus_terms(table, lesson_
     assert expand_query.worker_tokens(rep["expanded"])
 
 
+@pytest.mark.live_corpus
 def test_expansion_is_bidirectional_safe(table, lesson_corpus):
     """For a two-way entry the reverse direction must be just as expandable, and for
     a one-way entry expanding the canonical must not pull the alias back in — that
@@ -259,6 +263,7 @@ def _run(*args: str) -> subprocess.CompletedProcess:
                           capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=str(REPO))
 
 
+@pytest.mark.live_corpus
 def test_cli_check_passes_on_the_real_table():
     res = _run("--check")
     assert res.returncode == 0, res.stdout + res.stderr

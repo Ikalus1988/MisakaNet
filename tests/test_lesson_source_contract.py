@@ -46,6 +46,8 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from d1_snapshot_fixture import build_test_snapshot  # noqa: E402
+
+pytestmark = pytest.mark.live_corpus
 _spec = importlib.util.spec_from_file_location("lesson_gate", REPO / "scripts" / "lesson_gate.py")
 assert _spec and _spec.loader
 gate = importlib.util.module_from_spec(_spec)

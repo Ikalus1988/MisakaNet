@@ -14,6 +14,8 @@ Maintainer decisions:
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from misakanet.lesson_index import (  # noqa: E402
@@ -27,6 +29,7 @@ REPO = Path(__file__).resolve().parent.parent
 LESSONS = REPO / "lessons"
 
 
+@pytest.mark.live_corpus
 def test_discovery_includes_all_content_dirs():
     dirs = {d.name for d in discover_lesson_dirs(LESSONS)}
     # Real content lives in all of these today
@@ -58,6 +61,7 @@ def test_new_published_dir_needs_no_code_change(tmp_path):
     assert found == {"core", "verified"}
 
 
+@pytest.mark.live_corpus
 def test_engine_loader_uses_discovery(tmp_path):
     """misakanet.search.engine loads docs from discovered dirs (en/ included)
     and never from excluded ones or README/index files."""
@@ -107,6 +111,7 @@ def test_canonical_dedupes_mirror_copies(tmp_path):
     assert order == ["core/topic-b.md", "contrib/topic-a.md", "en/unique-c.md"]
 
 
+@pytest.mark.live_corpus
 def test_the_git_call_pins_utf8_instead_of_the_locale_codec():
     """`text=True` without `encoding=` decodes git's UTF-8 paths with the *locale* codec.
 

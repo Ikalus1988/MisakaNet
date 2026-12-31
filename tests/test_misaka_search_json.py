@@ -7,7 +7,11 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+import pytest
+
 from scripts import misaka_search_json
+
+pytestmark = pytest.mark.live_corpus
 
 
 class TestMisakaSearchJson(unittest.TestCase):

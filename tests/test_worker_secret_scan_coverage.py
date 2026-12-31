@@ -248,7 +248,10 @@ def test_a_dangling_symlink_is_not_reported_as_clean(tmp_path):
     workers = tmp_path / "workers"
     workers.mkdir()
     dangling = workers / "dangling.js"
-    dangling.symlink_to(workers / "gone.js")
+    try:
+        dangling.symlink_to(workers / "gone.js")
+    except OSError as exc:
+        pytest.skip(f"this host cannot create symlinks without extra privilege: {exc}")
 
     assert dangling in set(secret_scan_files(tmp_path))
     with pytest.raises(UnreadableScanTarget):

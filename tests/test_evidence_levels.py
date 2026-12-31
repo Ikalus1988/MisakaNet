@@ -191,11 +191,14 @@ def test_index_generator_infers_evidence_and_trust(tmp_path):
     assert by_id["explicit-frontmatter"]["trust_score"] > by_id["legacy-no-frontmatter"]["trust_score"]
 
 
-def test_scorer_reports_evidence_without_changing_the_quality_gate(tmp_path):
+def test_scorer_reports_evidence_without_changing_the_quality_gate(tmp_path, monkeypatch):
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
-    from scripts.score_lessons import score_lesson
+    from scripts import score_lessons
 
-    lesson = REPO_ROOT / "lessons" / "core" / "_evidence_probe.md"
+    monkeypatch.setattr(score_lessons, "REPO", tmp_path)
+    score_lesson = score_lessons.score_lesson
+    lesson = tmp_path / "lessons" / "core" / "_evidence_probe.md"
+    lesson.parent.mkdir(parents=True)
     frontmatter = {"title": "Probe lesson", "domain": "devops", "status": "published"}
     body = (
         "## Problem\n\nx\n\n## Root Cause\n\nThe error message says exit code 1.\n\n"
@@ -213,6 +216,8 @@ def test_scorer_reports_evidence_without_changing_the_quality_gate(tmp_path):
         e4 = score_lesson(lesson)
     finally:
         lesson.unlink(missing_ok=True)
+        lesson.parent.rmdir()
+        (tmp_path / "lessons").rmdir()
 
     assert e0["evidence_level"] == "E0"
     assert e4["evidence_level"] == "E4"

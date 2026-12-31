@@ -57,6 +57,7 @@ def lesson(lid: str, **fields) -> dict:
 
 # ── the repository half ────────────────────────────────────────────────────────────────────────
 
+@pytest.mark.live_corpus
 def test_the_site_copy_carries_the_same_lessons_as_the_canonical_index():
     """The gate itself: one corpus, shipped twice, currently the same."""
     problems = cdc.compare_index_copies(CANONICAL, PUBLISHED)
@@ -68,6 +69,7 @@ def test_the_site_copy_carries_the_same_lessons_as_the_canonical_index():
     )
 
 
+@pytest.mark.live_corpus
 def test_the_repo_gate_is_not_vacuous_on_two_empty_files():
     """Two empty files would also be "in sync" — pin that the real corpus is not empty."""
     canonical = cdc.load_index(CANONICAL)

@@ -43,6 +43,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parent.parent
+pytestmark = pytest.mark.live_corpus
 LESSONS = REPO / "docs" / "lessons"
 TOPICS = REPO / "docs" / "topics"
 LANDING = REPO / "docs" / "index.html"

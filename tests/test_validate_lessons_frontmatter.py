@@ -20,6 +20,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
@@ -102,6 +104,7 @@ def test_yaml_frontmatter_still_parses(tmp_path):
     assert fm["domain"] == "devops"
 
 
+@pytest.mark.live_corpus
 def test_every_json_frontmatter_lesson_in_the_corpus_reads_its_title():
     """Scan rather than hardcode, so the corpus can move without breaking this."""
     checked = 0

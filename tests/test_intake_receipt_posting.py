@@ -12,6 +12,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "scripts"))
 
@@ -56,6 +58,7 @@ def test_a_failed_close_says_the_comment_landed():
     assert not ok and "close failed" in detail, detail
 
 
+@pytest.mark.live_corpus
 def test_the_sweep_finds_an_open_intake_whose_lesson_exists():
     lesson = intake_receipt.lessons_citing(1130)
     assert lesson, "the case corpus pins #1130 as converted; if this fails the shape map moved"

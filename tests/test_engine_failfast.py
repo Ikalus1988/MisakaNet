@@ -107,6 +107,7 @@ def test_ranking_path_propagates_the_failure(exploding_bm25):
         engine._rank_docs("timeout behind proxy", docs)
 
 
+@pytest.mark.live_corpus
 def test_search_handler_surfaces_the_failure_instead_of_a_no_match(exploding_bm25):
     """The MCP boundary must not flatten an engine crash into "no results".
 

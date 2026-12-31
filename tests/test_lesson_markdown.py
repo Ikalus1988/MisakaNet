@@ -162,6 +162,7 @@ def test_frontmatter_is_not_rendered():
 
 
 # ── the corpus as a fixture ───────────────────────────────────────────────────────────────────
+@pytest.mark.live_corpus
 def test_every_lesson_renders_without_raising_and_without_inventing_markup():
     """The whole corpus, not a sample: 988 files is 2 seconds and it is the real surface."""
     offenders = []
@@ -173,6 +174,7 @@ def test_every_lesson_renders_without_raising_and_without_inventing_markup():
     assert not offenders, f"these lessons produced markup the renderer never emits: {offenders}"
 
 
+@pytest.mark.live_corpus
 @pytest.mark.parametrize("filename", ["contrib/symptom.md"])
 def test_a_file_that_is_mostly_metadata_still_renders(filename):
     """The thinnest lesson in the corpus used to render 112 bytes; it must still render something."""
@@ -245,6 +247,7 @@ def test_a_fenced_block_inside_a_checklist_item_stays_one_block():
     assert "<li><strong>second</strong></li>" in html, html
 
 
+@pytest.mark.live_corpus
 def test_no_fence_marker_leaks_outside_a_code_block():
     """A coarse sweep over the corpus: a marker in prose means the parser lost a fence."""
     leaks = []

@@ -16,6 +16,8 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[1]
 import sys
 
@@ -111,6 +113,7 @@ def test_seo_fields_are_carried_but_empty_or_non_string_values_emit_nothing():
     assert ulj.seo_fields({}) == {}
 
 
+@pytest.mark.live_corpus
 def test_every_lesson_page_has_a_description_and_no_scaffolding():
     missing, bad = [], []
     for page in sorted(LESSONS_DIR.glob("*/index.html")):
@@ -126,6 +129,7 @@ def test_every_lesson_page_has_a_description_and_no_scaffolding():
     assert not bad, f"{len(bad)} lesson page(s) still carry scaffolding descriptions: {bad[:5]}"
 
 
+@pytest.mark.live_corpus
 def test_non_published_pages_are_exactly_the_sitemap_omissions():
     lessons = json.loads(LESSONS_JSON.read_text(encoding="utf-8"))
     slug_map = blp.load_slug_map(REPO)
@@ -148,6 +152,7 @@ def test_non_published_pages_are_exactly_the_sitemap_omissions():
     assert sitemap_slugs <= page_slugs, "sitemap lists a lesson with no generated page"
 
 
+@pytest.mark.live_corpus
 def test_homepage_head_carries_public_wording_and_positioning():
     html = (REPO / "docs" / "index.html").read_text(encoding="utf-8")
     head = html.split("</head>", 1)[0]

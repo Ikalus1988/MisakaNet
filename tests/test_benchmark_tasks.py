@@ -4,6 +4,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from misakanet.search.engine import REPO
 
@@ -52,6 +54,7 @@ class TestBenchmarkTasks:
             assert "fake" not in task["failure"].lower()
             assert "random" not in task["expected_action"].lower()
 
+    @pytest.mark.live_corpus
     def test_lesson_refs_exist(self):
         tasks = _load_tasks()
         for task in tasks:

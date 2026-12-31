@@ -36,11 +36,15 @@ import re
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts"))
 
 import build_lesson_pages as blp  # noqa: E402
+
+pytestmark = pytest.mark.live_corpus
 
 BLOCK = re.compile(r'<script type="application/ld\+json">(.*?)</script>', re.S)
 # The page says whether it is a draft; that is the same signal a crawler gets, so the test does

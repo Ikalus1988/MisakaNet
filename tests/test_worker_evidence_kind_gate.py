@@ -101,6 +101,7 @@ def test_a_missing_level_is_not_evidence():
     assert _call([{}]) == [False]
 
 
+@pytest.mark.live_corpus
 def test_every_level_the_corpus_actually_uses_is_handled():
     levels = {row.get("evidence_level") for row in json.loads(CORPUS.read_text(encoding="utf-8"))}
     assert levels, "could not read the corpus"

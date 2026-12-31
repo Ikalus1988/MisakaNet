@@ -76,6 +76,7 @@ def _two_lesson_root(tmp_path: Path) -> Path:
 
 # ── the repository gate ──────────────────────────────────────────────────────────────────────────
 
+@pytest.mark.live_corpus
 def test_repo_llms_full_matches_generator_and_every_url_resolves():
     canonical = slc.canonical_count(REPO)
     assert blf.problems(REPO) == [], (
@@ -212,6 +213,7 @@ def test_reference_guides_and_sections_resolve_without_false_positives(tmp_path)
     assert any("guide-one" in issue and "no local source page" in issue for issue in issues), issues
 
 
+@pytest.mark.live_corpus
 def test_cli_check_passes_on_this_repo():
     proc = subprocess.run(
         [sys.executable, str(SCRIPT), "--check"],
@@ -221,6 +223,7 @@ def test_cli_check_passes_on_this_repo():
 
 # ── wiring + advertised path ────────────────────────────────────────────────────────────────────
 
+@pytest.mark.live_corpus
 def test_agent_surfaces_advertise_the_generated_served_path():
     expected = "https://misakanet.org/llms-full.txt"
     agent = json.loads(

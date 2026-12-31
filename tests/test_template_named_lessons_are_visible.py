@@ -19,10 +19,14 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
 from scripts import evidence_distribution, intake_receipt, pipeline_status  # noqa: E402
+
+pytestmark = pytest.mark.live_corpus
 
 
 def _template_named_lessons() -> list[Path]:

@@ -10,6 +10,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
@@ -65,6 +67,7 @@ def test_the_report_names_the_lesson_and_the_age():
     assert "回执" in text, "the report must say what to do, not only what it found"
 
 
+@pytest.mark.live_corpus
 def test_it_finds_a_real_one_in_the_real_corpus():
     """Against the live corpus, an intake whose lesson exists must be reported.
 

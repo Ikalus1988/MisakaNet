@@ -112,7 +112,7 @@ def test_the_explanation_of_the_removal_is_not_itself_flagged():
         "the comment explaining why the message is gone must stay in the file")
 
 
-@pytest.mark.skipif(not LESSONS.exists(), reason="needs data/lessons.json (the local corpus)")
+@pytest.mark.live_corpus
 def test_the_documented_local_command_works_with_an_exhausted_quota_file():
     """End-to-end: the command a new user types, with the file that used to block it."""
     original = QUOTA_FILE.read_text(encoding="utf-8") if QUOTA_FILE.exists() else None

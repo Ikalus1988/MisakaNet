@@ -99,7 +99,7 @@ def test_the_contradiction_rule_notices_a_tracked_ignored_file(tmp_path):
     assert tracked_but_ignored(scratch) == ["state.json"], "the rule must flag the contradiction"
 
 
-@pytest.mark.skipif(not LESSONS.exists(), reason="needs data/lessons.json (the local corpus)")
+@pytest.mark.live_corpus
 def test_a_search_leaves_no_tracked_file_modified():
     """End-to-end: the documented command must not dirty the tree it runs in."""
     before = tracked_content(REPO)

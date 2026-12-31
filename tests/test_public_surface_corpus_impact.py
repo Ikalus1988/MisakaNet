@@ -28,6 +28,8 @@ sys.path.insert(0, str(REPO / "scripts"))
 
 import lesson_gate  # noqa: E402
 
+pytestmark = pytest.mark.live_corpus
+
 LESSONS = sorted((REPO / "lessons").rglob("*.md"))
 
 

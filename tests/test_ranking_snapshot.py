@@ -38,17 +38,28 @@ from scripts.gen_ranking_snapshot import (  # noqa: E402
 )
 
 REGENERATE = "python3 scripts/gen_ranking_snapshot.py"
+#: Offline fixture generated from the synthetic session snapshot (no Git corpus dependency).
+SYNTHETIC_FIXTURE = REPO / "tests" / "fixtures" / "ranking-snapshot.synthetic.json"
 
 
 # ── fixtures ─────────────────────────────────────────────────────────────────
 
 @pytest.fixture(scope="module")
 def committed() -> dict:
-    """The fixture as committed to the repository."""
+    """The real-corpus fixture as committed to the repository (live-corpus tests only)."""
     assert FIXTURE.exists(), (
         f"{FIXTURE.relative_to(REPO)} is missing — generate it with: {REGENERATE}"
     )
     return json.loads(FIXTURE.read_text(encoding="utf-8"))
+
+
+@pytest.fixture(scope="module")
+def synthetic() -> dict:
+    """The offline fixture generated from the synthetic D1 snapshot."""
+    assert SYNTHETIC_FIXTURE.exists(), (
+        f"{SYNTHETIC_FIXTURE.relative_to(REPO)} is missing — regenerate it from the synthetic fixture"
+    )
+    return json.loads(SYNTHETIC_FIXTURE.read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="module")
@@ -57,29 +68,7 @@ def live() -> dict:
     return collect_snapshot()
 
 
-def _by_query(payload: dict) -> dict[str, dict]:
-    return {entry["query"]: entry for entry in payload["queries"]}
-
-
-def _diagnosis(committed: dict, live: dict) -> str:
-    """Corpus context for a failure message: did the corpus or the code move?"""
-    c, l = committed["corpus"], live["corpus"]
-    same = c["fingerprint"] == l["fingerprint"]
-    line = (
-        f"corpus: committed {c['lesson_count']} lessons, current {l['lesson_count']} lessons, "
-        f"content {'unchanged' if same else 'CHANGED'}"
-    )
-    if not same:
-        line += " — a lesson was added/edited/removed; that alone can reorder results."
-    else:
-        line += " — the corpus is identical, so the ranking *code/weights* moved."
-    return line
-
-
-# ── the pinned behaviour ─────────────────────────────────────────────────────
-
-def test_ranking_topn_order_matches_snapshot(committed: dict, live: dict) -> None:
-    """The headline gate: same top-N lesson paths, in the same order, for every query."""
+def _assert_ranking_matches(committed: dict, live: dict) -> None:
     before, now = _by_query(committed), _by_query(live)
 
     assert set(before) == set(now), (
@@ -104,36 +93,61 @@ def test_ranking_topn_order_matches_snapshot(committed: dict, live: dict) -> Non
         + "".join(problems)
     )
 
-
-def test_ranking_scores_match_snapshot(committed: dict, live: dict) -> None:
-    """Scores too: catches a weight move that reorders nothing but still changes ranking."""
-    before, now = _by_query(committed), _by_query(live)
-
     for query in now:
         expected = [(r["path"], r["score"]) for r in before[query]["results"]]
         actual = [(r["path"], r["score"]) for r in now[query]["results"]]
-        assert [p for p, _ in expected] == [p for p, _ in actual], (
-            f"path list differs for {query!r} — see test_ranking_topn_order_matches_snapshot"
-        )
         for (path, want), (_, got) in zip(expected, actual):
-            # 5e-6, not 1e-6: the snapshot pins six decimals, and a float sum can land *on* the
-            # boundary — measured 2026-11-16, 0.561832 committed against 0.561833 computed, a
-            # 1e-6 difference that `abs=1e-6` rejects by a hair. A real ranking change (a weight
-            # move, a corpus edit) moves a score by far more than the last decimal.
-            assert got == pytest.approx(want, abs=5e-6), (                f"score moved for {query!r} / {path}: committed {want}, current {got}\n"
+            assert got == pytest.approx(want, abs=5e-6), (
+                f"score moved for {query!r} / {path}: committed {want}, current {got}\n"
                 + _diagnosis(committed, live)
                 + f"\nIf this is intended, regenerate:\n  {REGENERATE}"
             )
 
 
-def test_snapshot_is_not_trivially_empty(committed: dict) -> None:
+def _by_query(payload: dict) -> dict[str, dict]:
+    return {entry["query"]: entry for entry in payload["queries"]}
+
+
+def _diagnosis(committed: dict, live: dict) -> str:
+    """Corpus context for a failure message: did the corpus or the code move?"""
+    c, l = committed["corpus"], live["corpus"]
+    same = c["fingerprint"] == l["fingerprint"]
+    line = (
+        f"corpus: committed {c['lesson_count']} lessons, current {l['lesson_count']} lessons, "
+        f"content {'unchanged' if same else 'CHANGED'}"
+    )
+    if not same:
+        line += " — a lesson was added/edited/removed; that alone can reorder results."
+    else:
+        line += " — the corpus is identical, so the ranking *code/weights* moved."
+    return line
+
+
+# ── the pinned behaviour ─────────────────────────────────────────────────────
+
+def test_ranking_topn_order_matches_snapshot(synthetic: dict, live: dict) -> None:
+    """The headline gate: same top-N lesson paths, in the same order, for every query."""
+    _assert_ranking_matches(synthetic, live)
+
+
+@pytest.mark.live_corpus
+def test_live_ranking_topn_order_matches_real_snapshot(committed: dict) -> None:
+    """The real-corpus fixture, opt-in because it reads ``lessons/``."""
+    _assert_ranking_matches(committed, collect_snapshot(REPO))
+
+
+def test_ranking_scores_match_snapshot(synthetic: dict, live: dict) -> None:
+    """Scores too: catches a weight move that reorders nothing but still changes ranking."""
+    _assert_ranking_matches(synthetic, live)
+
+
+def test_snapshot_is_not_trivially_empty(synthetic: dict) -> None:
     """A broken ranker returning nothing must not be able to satisfy the snapshot."""
-    assert committed["queries"], "the fixture pins no queries"
-    for entry in committed["queries"]:
+    assert synthetic["queries"], "the fixture pins no queries"
+    for entry in synthetic["queries"]:
         results = entry["results"]
-        assert len(results) == TOP_N, (
-            f"{entry['query']!r} pins {len(results)} results, expected {TOP_N} — "
-            f"regenerate:\n  {REGENERATE}"
+        assert 0 < len(results) <= TOP_N, (
+            f"{entry['query']!r} pins {len(results)} results, expected 1..{TOP_N}"
         )
         for row in results:
             assert row["path"].startswith("lessons/"), f"not a lesson path: {row['path']!r}"
@@ -142,14 +156,26 @@ def test_snapshot_is_not_trivially_empty(committed: dict) -> None:
             )
 
 
+@pytest.mark.live_corpus
+def test_real_snapshot_is_not_trivially_empty(committed: dict) -> None:
+    """The real fixture must pin the full TOP_N results per query."""
+    assert committed["queries"], "the fixture pins no queries"
+    for entry in committed["queries"]:
+        results = entry["results"]
+        assert len(results) == TOP_N, (
+            f"{entry['query']!r} pins {len(results)} results, expected {TOP_N} — "
+            f"regenerate:\n  {REGENERATE}"
+        )
+
+
 # ── the snapshot's own inputs, so drift in *those* is not silent ─────────────
 
-def test_fixture_pins_the_generator_constants(committed: dict) -> None:
+def test_fixture_pins_the_generator_constants(synthetic: dict) -> None:
     """If TOP_N/MIN_SCORE/weights move in the generator, the fixture must be regenerated."""
-    assert committed["schema_version"] == gen_ranking_snapshot.SCHEMA_VERSION
-    assert committed["top_n"] == TOP_N
-    assert committed["min_score"] == MIN_SCORE
-    assert committed["pinned_weights"] == PINNED_WEIGHTS
+    assert synthetic["schema_version"] == gen_ranking_snapshot.SCHEMA_VERSION
+    assert synthetic["top_n"] == TOP_N
+    assert synthetic["min_score"] == MIN_SCORE
+    assert synthetic["pinned_weights"] == PINNED_WEIGHTS
 
 
 def test_pinned_weights_are_the_shipped_search_config_defaults() -> None:

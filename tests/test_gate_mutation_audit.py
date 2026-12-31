@@ -191,6 +191,7 @@ def test_the_planted_token_is_assembled_at_run_time_and_the_plant_still_carries_
         "at run time instead, so the repository is not reported against itself")
 
 
+@pytest.mark.live_corpus
 def test_audit_passes_for_the_current_gates():
     """Every covered gate goes red under its (non-network) mutations, and nothing is touched."""
     if gma._find_bash() is None:
@@ -235,6 +236,7 @@ def test_audit_passes_for_the_current_gates():
         str(path) for path in watched if after[path] != before[path])
 
 
+@pytest.mark.live_corpus
 def test_network_mutations_are_skipped_offline_without_failing_the_audit():
     """A mutation that needs the network is skipped, never silently counted as a pass."""
     declared = [m for gate in gma.GATES.values() for m in gate.mutations if m.network]

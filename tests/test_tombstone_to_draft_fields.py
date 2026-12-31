@@ -13,6 +13,8 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 from misakanet.search.engine import MisakaNetSearchEngine
 from scripts.lesson_gate import parse_frontmatter, validate_file
 from scripts.tombstone_to_draft import (
@@ -131,6 +133,7 @@ def test_the_lesson_gate_still_rejects_a_generated_draft(tmp_path):
     assert "structured field" in joined
 
 
+@pytest.mark.live_corpus
 def test_an_eacces_crash_finds_a_lesson_about_permissions():
     """The point of carrying the error text: the search finds *that* lesson.
 

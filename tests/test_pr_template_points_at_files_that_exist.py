@@ -21,6 +21,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
 TEMPLATE = REPO / ".github" / "PULL_REQUEST_TEMPLATE.md"
 
@@ -29,6 +31,7 @@ def text() -> str:
     return TEMPLATE.read_text(encoding="utf-8")
 
 
+@pytest.mark.live_corpus
 def test_every_linked_repository_path_exists():
     dead = [path for path in re.findall(r"blob/main/([^)\s]+)", text())
             if not (REPO / path).exists()]
