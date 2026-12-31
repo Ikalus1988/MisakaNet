@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
@@ -8,8 +8,11 @@ import {
   buildHeaders,
   buildSearchRequestBody,
   defaultClientIdFile,
+  findPluginClientId,
   generateClientId,
   loadOrCreateClientId,
+  resolveClientId,
+  CLIENT_ID_ENV,
   CLIENT_ID_RE,
   DEFAULT_ENDPOINT,
   DEFAULT_TIMEOUT_MS,
@@ -234,4 +237,175 @@ test('per-call timeout override bounds a preflight search without changing the d
   assert.ok(Date.now() - start < 500);
   assert.equal(signal.aborted, true);
   assert.equal(client.timeoutMs, 1000);
+});
+
+// --- 2027-01-01 P0-2: client-id 统一（U1–U8） ---------------------------------------------
+// 同一台机器上，Cindy 插件与随包 Pi 扩展应该是**一个**客户端（同一条 distinct-client 计数）。
+// 解析顺序：显式入参 > MISAKANET_CLIENT_ID 环境变量 > 活跃插件实例的 client_id > 自己的文件 > 新生成。
+
+const PLUGIN_CLIENT_ID = 'cindy-fji7635q1olgl3l0';
+const OWN_CLIENT_ID = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+function writeCindyInstanceState(root, owner, instances) {
+  const stateDir = join(root, 'owners', owner, 'ghost-install-state');
+  mkdirSync(stateDir, { recursive: true });
+  writeFileSync(
+    join(stateDir, 'plugin-instances.v2.json'),
+    JSON.stringify({ schemaVersion: 2, instances }),
+  );
+}
+
+function writePluginClientId(root, owner, instanceKey, value) {
+  const dir = join(root, 'owners', owner, 'ghost-fs', instanceKey);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'client_id'), value);
+}
+
+/** Build a fake Cindy user-data tree; returns its root and the owner directory. */
+function cindyFixture(t, { instances, clientIds = {} } = {}) {
+  const root = tempDir(t, 'misakanet-pi-cindy-');
+  const owner = 'owner-test';
+  writeCindyInstanceState(root, owner, instances || {
+    _ns__local__misakanet: { instanceKey: '_ns__local__misakanet', ghostId: 'misakanet', active: true },
+  });
+  for (const [key, id] of Object.entries(clientIds)) {
+    writePluginClientId(root, owner, key, id);
+  }
+  return { root, owner };
+}
+
+const RESOLVE_BASE = { env: {}, homeDir: '/home/x' };
+
+test('U1: a valid active plugin client id is adopted and written into our own file', (t) => {
+  const { root } = cindyFixture(t, { clientIds: { _ns__local__misakanet: PLUGIN_CLIENT_ID } });
+  const own = join(tempDir(t), 'client-id');
+
+  const resolved = resolveClientId({ ...RESOLVE_BASE, clientIdFile: own, userDataDir: root });
+  assert.equal(resolved, PLUGIN_CLIENT_ID);
+  assert.equal(readFileSync(own, 'utf8').trim(), PLUGIN_CLIENT_ID, 'adopted id is written back');
+  assert.equal(
+    findPluginClientId({ ...RESOLVE_BASE, userDataDir: root }),
+    PLUGIN_CLIENT_ID,
+    'the directory probe itself resolves the same instance',
+  );
+});
+
+test('U2: no plugin present — our own file wins and stays stable across runs', (t) => {
+  const root = tempDir(t, 'misakanet-pi-cindy-empty-');
+  const own = join(tempDir(t), 'client-id');
+  writeFileSync(own, OWN_CLIENT_ID);
+
+  const first = resolveClientId({ ...RESOLVE_BASE, clientIdFile: own, userDataDir: root });
+  const second = resolveClientId({ ...RESOLVE_BASE, clientIdFile: own, userDataDir: root });
+  assert.equal(first, OWN_CLIENT_ID);
+  assert.equal(second, OWN_CLIENT_ID, 'never regenerates an existing id');
+  assert.equal(readFileSync(own, 'utf8').trim(), OWN_CLIENT_ID);
+});
+
+test('U3: an invalid plugin client id is ignored and our own file is used', (t) => {
+  for (const bad of ['short', 'has spaces', '', 'x'.repeat(80)]) {
+    const { root } = cindyFixture(t, { clientIds: { _ns__local__misakanet: bad } });
+    const own = join(tempDir(t), 'client-id');
+    writeFileSync(own, OWN_CLIENT_ID);
+    assert.equal(
+      resolveClientId({ ...RESOLVE_BASE, clientIdFile: own, userDataDir: root }),
+      OWN_CLIENT_ID,
+      JSON.stringify(bad),
+    );
+    assert.equal(readFileSync(own, 'utf8').trim(), OWN_CLIENT_ID);
+  }
+});
+
+test('U4: MISAKANET_CLIENT_ID wins over the plugin id and our own file', (t) => {
+  const { root } = cindyFixture(t, { clientIds: { _ns__local__misakanet: PLUGIN_CLIENT_ID } });
+  const own = join(tempDir(t), 'client-id');
+  writeFileSync(own, OWN_CLIENT_ID);
+  const env = { [CLIENT_ID_ENV]: 'env-forced-client-01' };
+
+  assert.equal(
+    resolveClientId({ env, homeDir: '/home/x', clientIdFile: own, userDataDir: root }),
+    'env-forced-client-01',
+  );
+  assert.equal(readFileSync(own, 'utf8').trim(), OWN_CLIENT_ID, 'env override does not rewrite our file');
+
+  // An invalid env value must not shadow the real sources.
+  assert.equal(
+    resolveClientId({ env: { [CLIENT_ID_ENV]: 'bad' }, homeDir: '/home/x', clientIdFile: own, userDataDir: root }),
+    PLUGIN_CLIENT_ID,
+  );
+});
+
+test('U5: multiple active instances resolve deterministically', (t) => {
+  const instances = {
+    _root__misakanet: { instanceKey: '_root__misakanet', ghostId: 'misakanet', active: true },
+    _ns__local__misakanet: { instanceKey: '_ns__local__misakanet', ghostId: 'misakanet', active: true },
+  };
+  const clientIds = {
+    _root__misakanet: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    _ns__local__misakanet: PLUGIN_CLIENT_ID,
+  };
+  const { root } = cindyFixture(t, { instances, clientIds });
+  const own = join(tempDir(t), 'client-id');
+
+  const first = resolveClientId({ ...RESOLVE_BASE, clientIdFile: own, userDataDir: root });
+  const second = resolveClientId({ ...RESOLVE_BASE, clientIdFile: own, userDataDir: root });
+  assert.equal(first, second);
+  // Sorted by instance key: `_ns__local__misakanet` sorts before `_root__misakanet`.
+  assert.equal(first, PLUGIN_CLIENT_ID);
+});
+
+test('U6: an unreadable plugin directory throws nothing and falls back to our file', (t) => {
+  const own = join(tempDir(t), 'client-id');
+  writeFileSync(own, OWN_CLIENT_ID);
+  const unreadableFs = {
+    existsSync: () => { throw new Error('EACCES: permission denied'); },
+    readFileSync: () => { throw new Error('EACCES: permission denied'); },
+    readdirSync: () => { throw new Error('EACCES: permission denied'); },
+  };
+  const resolved = resolveClientId({ ...RESOLVE_BASE, clientIdFile: own, fs: unreadableFs });
+  assert.equal(resolved, OWN_CLIENT_ID);
+
+  // A corrupt manifest is also a silent fallback, not a crash.
+  const root = tempDir(t, 'misakanet-pi-corrupt-');
+  mkdirSync(join(root, 'owners', 'owner-test', 'ghost-install-state'), { recursive: true });
+  writeFileSync(join(root, 'owners', 'owner-test', 'ghost-install-state', 'plugin-instances.v2.json'), '{not json');
+  assert.equal(
+    resolveClientId({ ...RESOLVE_BASE, clientIdFile: own, userDataDir: root }),
+    OWN_CLIENT_ID,
+  );
+});
+
+test('U7: legacy user migrates onto the plugin id and sends it in X-MisakaNet-Client', async (t) => {
+  const { root } = cindyFixture(t, { clientIds: { _ns__local__misakanet: PLUGIN_CLIENT_ID } });
+  const own = join(tempDir(t), 'client-id');
+  writeFileSync(own, OWN_CLIENT_ID);
+
+  let captured;
+  const client = createSearchClient({
+    fetchImpl: async (url, init) => {
+      captured = { url, init };
+      return jsonResponse(lessonPayload({ id: 'x', title: 'X', fix: 'Y' }));
+    },
+    timeoutMs: 100,
+    env: {},
+    homeDir: '/home/x',
+    clientIdFile: own,
+    userDataDir: root,
+  });
+  const outcome = await client.search(SAFE_QUERY);
+  assert.equal(outcome.status, 'hit');
+  assert.equal(captured.init.headers['X-MisakaNet-Client'], PLUGIN_CLIENT_ID);
+  assert.equal(readFileSync(own, 'utf8').trim(), PLUGIN_CLIENT_ID, 'migration is persisted');
+});
+
+test('U8: after the plugin is uninstalled the adopted id is kept, not regenerated', (t) => {
+  const { root } = cindyFixture(t, { clientIds: { _ns__local__misakanet: PLUGIN_CLIENT_ID } });
+  const own = join(tempDir(t), 'client-id');
+  assert.equal(resolveClientId({ ...RESOLVE_BASE, clientIdFile: own, userDataDir: root }), PLUGIN_CLIENT_ID);
+
+  // The whole plugin tree disappears.
+  rmSync(root, { recursive: true, force: true });
+  const after = resolveClientId({ ...RESOLVE_BASE, clientIdFile: own, userDataDir: root });
+  assert.equal(after, PLUGIN_CLIENT_ID, 'no new distinct-client hint is created');
+  assert.equal(readFileSync(own, 'utf8').trim(), PLUGIN_CLIENT_ID);
 });

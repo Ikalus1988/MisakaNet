@@ -24,6 +24,16 @@ const AUTO_LOOKUP_FETCH_TIMEOUT_MS = 8000;
 const AUTO_HOOK_WAIT_MS = 600;
 const AUTO_LOOKUP_TTL_MS = 10 * 60 * 1000;
 const AUTO_LOOKUP_QUERY_MAX = 200;
+// 每会话自动检索次数上限（2027-01-01 P0-1）：修好 fullText 之后，bash 失败也会触发检索，
+// 外发量会明显上升，所以每个会话最多自动查 3 次（同一签名的 10 分钟负缓存照旧）。
+const AUTO_LOOKUP_PER_SESSION_MAX = 3;
+// 失败正文（stderr/stdout 全量）在本机保留的上限。宿主自己限到 1 万字，这里再兜一层。
+const FAILURE_BODY_MAX = 4000;
+// 失败「摘头」：最多几行、单行化后多长。
+const FAILURE_HEADLINE_MAX_LINES = 4;
+const FAILURE_HEADLINE_MAX_CHARS = 300;
+// 一次工具调用最多留 16 条「结果已处理」的记录（宿主对一次调用发 3 条事件，需要按调用去重）。
+const CALL_OUTCOME_MAX = 16;
 // 读路径的单次尝试预算与退避基数。实测这个端点从部分客户端链路会间歇性极慢甚至完全无响应
 // （5 次采样里有 1 次 60s 零字节），所以只读调用允许**一次**重试；上报类工具绝不自动重试——
 // 它按不可逆外发处理，不确定态只能提示先核对远端状态。
@@ -832,6 +842,9 @@ const SETTINGS_DEFAULTS = {
   injectTokenBudget: 1200,
   localMemory: true,
   autoFailureLookup: true,
+  // D 级兜底（只有工具族、没有 stderr 时的家族式查询）默认关：族名在 BM25 上噪声大，
+  // 命中多半是跨领域 FAQ，反而稀释「自动检索」这口气（2027-01-01 P0-1 设计 §2.3）。
+  autoFailureLookupFallback: false,
   defaultDomain: '',
   contributor: '',
   clearLocalMemoryAt: 0,
@@ -848,6 +861,7 @@ function normalizeSettings(raw) {
       ? Math.min(20000, Math.max(100, Math.floor(budget))) : SETTINGS_DEFAULTS.injectTokenBudget,
     localMemory: value.localMemory !== false,
     autoFailureLookup: value.autoFailureLookup !== false,
+    autoFailureLookupFallback: value.autoFailureLookupFallback === true,
     defaultDomain: asString(value.defaultDomain).trim().slice(0, 64),
     contributor: asString(value.contributor).trim().slice(0, 200),
     clearLocalMemoryAt: Number.isFinite(clearAt) && clearAt > 0 ? clearAt : 0,
@@ -2228,6 +2242,8 @@ function feedMemoryResult(session, payload, failed, failText) {
     }
   }
   if (!failed) return;
+  // A 层滑窗里的失败原文用**摘头**（命中错误模式的那几行），不是整段 stderr：
+  // 整段会被路径与堆栈填满，而闭环判定真正需要的是「哪一类错」。
   const text = clipFragment(redact(failText || failureTextFrom(payload)), 300);
   if (!text) return;
   window.push({ k: 'fail', id: '', cmd: failedCmd, files: [], text, ok: false, at: Date.now() });
@@ -2672,6 +2688,39 @@ const ERROR_KIND_QUERY_TERMS = {
   network: 'ECONNREFUSED connection refused', conflict: 'merge conflict',
   disk: 'No space left on device',
 };
+
+/*
+ * C 级兜底用的**固定词表**（2027-01-01 P0-1）。
+ *
+ * 用途：当失败正文既认不出错误类别、也认不出标识符时（stderr 里只有「npm ERR!」「Killed」
+ * 这类没有标准异常名的信息），仍然能从正文里认出**一两个安全的固定词**去查一次。
+ *
+ * 口径不变：外发的仍然是**固定词表里的词**，不是从原文自由抽取的片段——
+ * 所以「正文永不出网」这条依然成立。
+ */
+const FAMILY_FALLBACK_TERMS = [
+  'npm ERR', 'command not found', 'Permission denied', 'No such file or directory',
+  'Cannot find module', 'No module named', 'Segmentation fault', 'core dumped',
+  'Killed', 'Too many open files', 'Broken pipe', 'Read-only file system',
+  'Connection refused', 'Address already in use', 'Out of memory',
+];
+
+/**
+ * 从失败正文里认出**固定词表**里的词（≤2 个）。
+ *
+ * 返回的是词表里的规范写法，不是正文里的原样片段——所以返回值可以直接进查询。
+ */
+function fallbackTermsFrom(text) {
+  const value = String(text == null ? '' : text);
+  if (!value.trim()) return [];
+  const lower = value.toLowerCase();
+  const out = [];
+  for (const term of FAMILY_FALLBACK_TERMS) {
+    if (out.length >= 2) break;
+    if (lower.indexOf(term.toLowerCase()) !== -1) out.push(term);
+  }
+  return out;
+}
 const SHELL_FAMILIES = new Set(['bash', 'sh', 'zsh', 'pwsh', 'powershell', 'cmd']);
 const COMMAND_PREFIXES = new Set(['cd', 'pushd', 'popd', 'export', 'set', 'setx', 'unset', 'source', '.', 'sudo', 'doas', 'env', 'time', 'command', 'builtin', 'exec', 'nohup', 'nice', 'setsid', 'timeout']);
 const COMMAND_RUNNERS = new Set(['uv', 'uvx', 'poetry', 'pipenv', 'pdm', 'rye', 'conda', 'npx', 'pnpx', 'bunx']);
@@ -2835,19 +2884,44 @@ function autoLookupFields(signal) {
   const tool = draftTool(raw.tool || 'other');
   const kind = draftKind(raw.kind || 'unknown');
   const ids = draftIds(raw.ids || []);
-  return { tool, kind, ids, signature: tool + '|' + kind + '|' + ids.join(',') };
+  // C 级兜底的词元：来自**固定白名单**，不是从原文自由抽的（外发口径：只发白名单词）。
+  const fallback = (Array.isArray(raw.fallback) ? raw.fallback : [])
+    .filter((term) => typeof term === 'string' && FAMILY_FALLBACK_TERMS.indexOf(term) !== -1)
+    .slice(0, 2);
+  const stderr = raw.stderr === true;
+  const signature = tool + '|' + kind + '|' + ids.join(',')
+    + (fallback.length ? '|' + fallback.join(',') : '');
+  return { tool, kind, ids, fallback, stderr, signature };
 }
 function autoLookupQuery(fields) {
   if (!fields) return '';
-  const parts = [];
-  if (fields.ids.length) parts.push.apply(parts, fields.ids);
+  const ids = fields.ids || [];
   const term = ERROR_KIND_QUERY_TERMS[fields.kind] || '';
+  const tool = fields.tool && fields.tool !== 'other' ? fields.tool : '';
+  if (!ids.length && !term) {
+    /*
+     * A 级（ids）与 B 级（类别词）都没有 → 往下走两级兜底。
+     *
+     * C 级：拿得到 stderr（失败正文）时，从**固定白名单**里挑词元。
+     * 白名单里的词是写死的字符串，绝不从原文自由抽取——外发的仍然只有结构化信号。
+     *
+     * D 级：连 stderr 都没有（只剩 summary:"failed"）→ 工具族 + 一个固定失败词。
+     * 这一级噪声大（族名在 BM25 上命中率低、命中多半是跨领域 FAQ），**默认关**，
+     * 用户可以在设置页打开（`autoFailureLookupFallback`）。
+     */
+    const fallback = (fields.fallback || []).slice(0, 2);
+    if (fallback.length) return fallback.join(' ').slice(0, AUTO_LOOKUP_QUERY_MAX).trim();
+    if (fields.stderr) return '';
+    if (settingsCache.autoFailureLookupFallback !== true || !tool) return '';
+    return (tool + ' failed').slice(0, AUTO_LOOKUP_QUERY_MAX).trim();
+  }
+  const parts = [];
+  if (ids.length) parts.push.apply(parts, ids);
   if (term) parts.push(term);
-  if (!fields.ids.length && fields.tool && fields.tool !== 'other') parts.push(fields.tool);
+  if (!ids.length && tool) parts.push(tool);
   const tokens = uniqueQueryTokens(parts);
   const query = tokens.join(' ').slice(0, AUTO_LOOKUP_QUERY_MAX).trim();
   if (!query) return '';
-  if (!fields.ids.length && !term) return '';
   return query;
 }
 async function runAutoLookup(query) {
@@ -2888,6 +2962,19 @@ function startAutoLookup(sessionId, session, signal) {
     if (prev.status === 'error' && now - Number(prev.at || 0) < AUTO_LOOKUP_TTL_MS) return;
     if (prev.status === 'empty' && now - Number(prev.at || 0) < AUTO_LOOKUP_TTL_MS) return;
   }
+  /*
+   * 每会话外发预算（2027-01-01 P0-1）。
+   *
+   * 修好 fullText 之后，bash 失败也会真的触发检索——外发量会明显上升。
+   * 同一签名有 10 分钟负缓存，但**不同**签名不受它管；所以再加一道「每会话最多 N 次」的闸：
+   * 超了就不发（失败仍然被记住、仍然提醒 agent 自己去查）。
+   */
+  const sent = Number(session.autoLookupSent) || 0;
+  if (sent >= AUTO_LOOKUP_PER_SESSION_MAX) {
+    session.autoLookupBudget = 'per-session-limit';
+    return;
+  }
+  session.autoLookupSent = sent + 1;
   const record = { signature: fields.signature, query, status: 'pending', at: now, injected: false };
   session.autoLookup = record;
   const promise = runAutoLookup(query).then((result) => {
@@ -2995,42 +3082,90 @@ async function handleToolExecution(msg) {
     return;
   }
 
+  /*
+   * 调用级去重（2027-01-01 P0-1）。
+   *
+   * 宿主对**一次**工具调用发三条事件：tool_use / tool_result_full / tool_result。
+   * `tool_result_full` 带 `isError` 与完整输出（`fullText`），`tool_result` 只带一个
+   * summary（Pi 引擎下就是 "failed"/"done"）。两条都是**同一次调用的结果**，
+   * 都要处理就会把一次失败记两遍、把 A 层滑窗的 ok 翻回 true、重复触发检索。
+   *
+   * 所以：同一次调用只处理第一条结果事件，后到的整段跳过。
+   */
+  const isResultEvent = eventType === 'tool_result' || eventType === 'tool_result_full';
+  const callKey = isResultEvent ? resultCallKey(payload) : '';
+  if (callKey && session.callOutcome && session.callOutcome[callKey]) {
+    // 这条结果已经在另一条事件里处理过了。
+    return;
+  }
+
   const text = failureTextFrom(payload);
+  // **headline 而不是整段正文**：Python traceback 的有效信息在末尾，整段取会把结论切掉。
+  const headline = failureHeadline(text);
+  // stderr 级别的正文（`tool_result_full.fullText` 等）：C 级兜底只看这一段。
+  const stderrText = failureStderrFrom(payload);
   const failed = eventType === 'error'
-    || ((eventType === 'tool_result' || eventType === 'tool_result_full') && looksLikeFailure(payload));
-  if (failed && text) {
-    const paired = pairWithToolUse(session, payload);
+    || (isResultEvent && looksLikeFailure(payload));
+  if (failed) {
+    if (callKey) noteCallOutcome(session, callKey, true);
+    const paired = pairWithToolUse(session, payload, headline);
     const family = paired.name
       ? toolFamilyForUse(paired.name, paired.command || commandTextFrom(payload))
       : familyOfTool(paired.name || toolNameFrom(payload) || 'tool');
-    const failureText = text && text.length > String(paired.text || '').length
-      ? text : (paired.text || text);
-    rememberFailure(
-      session,
-      family !== 'other' ? family : (paired.name || toolNameFrom(payload) || 'tool'),
-      failureText,
-    );
-    // 把「还有一次失败没人查过」记在会话上：下一轮装配上下文时提醒 agent 自己查。
-    session.searchDue = session.failures.length;
-    session.agentSearched = false;
-    // 又失败了一次 → 重新武装提醒（提醒仍然只给一次）；同一轮再次失败也应重新注入，
-    // 所以清掉「本轮已注入过的 block」记录。
-    session.nudgeInjected = false;
-    session.lastInjection = null;
-    session.failureTurn = Number(session.turns) || 0;
-    feedMemoryResult(session, payload, true, paired.text || text);
-    // 结构化失败信号：工具族 / 错误类别 / 形状受限的标识符。原文绝不进草稿或自动检索。
-    const failKind = errorKindFrom(text);
-    const failIds = errorIdsFrom(text);
-    const signalToolFamily = family !== 'other' ? family : (paired.name || toolNameFrom(payload) || 'other');
-    // 自动检索：同一条结构化信号查一次 misakanet.org；命中摘要注入下一次模型请求。
-    session.autoLookupDelivered = false;
-    startAutoLookup(sessionId, session, { tool: signalToolFamily, kind: failKind, ids: failIds });
-  } else if (eventType === 'tool_result' || eventType === 'tool_result_full') {
+    // 失败正文：**配对文本优先**（工具名 + 失败行 + 命令片段），没有配对才用摘头/整段。
+    const failureText = paired.text || headline || text;
+    if (failureText) {
+      rememberFailure(
+        session,
+        family !== 'other' ? family : (paired.name || toolNameFrom(payload) || 'tool'),
+        failureText,
+      );
+      // 把「还有一次失败没人查过」记在会话上：下一轮装配上下文时提醒 agent 自己查。
+      session.searchDue = session.failures.length;
+      session.agentSearched = false;
+      // 又失败了一次 → 重新武装提醒（提醒仍然只给一次）；同一轮再次失败也应重新注入，
+      // 所以清掉「本轮已注入过的 block」记录。
+      session.nudgeInjected = false;
+      session.lastInjection = null;
+      session.failureTurn = Number(session.turns) || 0;
+      feedMemoryResult(session, payload, true, failureText);
+      // 结构化失败信号：工具族 / 错误类别 / 形状受限的标识符。原文绝不进草稿或自动检索。
+      const failKind = errorKindFrom(headline);
+      const failIds = errorIdsFrom(headline);
+      const signalToolFamily = family !== 'other' ? family : (paired.name || toolNameFrom(payload) || 'other');
+      // 自动检索：同一条结构化信号查一次 misakanet.org；命中摘要注入下一次模型请求。
+      session.autoLookupDelivered = false;
+      startAutoLookup(sessionId, session, {
+        tool: signalToolFamily,
+        kind: failKind,
+        ids: failIds,
+        // C 级兜底：从失败正文里认出的**固定白名单词元**（不是原文自由抽取）。
+        fallback: fallbackTermsFrom(stderrText),
+        stderr: Boolean(stderrText),
+      });
+    }
+  } else if (isResultEvent) {
+    if (callKey) noteCallOutcome(session, callKey, false);
     feedMemoryResult(session, payload, false);
   }
   // 闭环检测：FAIL → 写 → 校验通过 成立就落一条本地经验（只有这时才写盘）。
   await maybeRecordClosedLoop(session, sessionId);
+}
+
+/**
+ * 记下「这次调用的结果已经处理过」（按调用 id）。
+ * 上限 16 条：宿主对一次调用发多条结果事件，但一个会话里同时活跃的调用不会超过十几个。
+ */
+function noteCallOutcome(session, callKey, failed) {
+  if (!session || !callKey) return;
+  session.callOutcome = session.callOutcome || {};
+  session.callOutcome[callKey] = { failed: failed === true, at: Date.now() };
+  const keys = Object.keys(session.callOutcome);
+  if (keys.length > CALL_OUTCOME_MAX) {
+    for (const stale of keys.slice(0, keys.length - CALL_OUTCOME_MAX)) {
+      delete session.callOutcome[stale];
+    }
+  }
 }
 
 /** 记住一次工具调用（工具名 + 输入片段），按调用 id 索引。 */
@@ -3065,8 +3200,11 @@ function rememberToolUse(session, payload) {
 /**
  * 把 tool_result 配上它对应的 tool_use：工具名 + 命令片段 + 结果摘要。
  * 配不上就用结果摘要本身（宁可信息少，也不要错配）。
+ *
+ * `bodyText` 是失败正文的**摘头**（`failureHeadline()`）：宿主在 `tool_result_full` 里给的是
+ * 完整输出（可能上万字），直接用会把工具名与命令片段挤出 120 字的截断窗口。
  */
-function pairWithToolUse(session, payload) {
+function pairWithToolUse(session, payload, bodyText) {
   const result = { name: '', text: '' };
   if (!payload || typeof payload !== 'object') return result;
   const ids = Array.isArray(payload.toolUseIds)
@@ -3078,7 +3216,8 @@ function pairWithToolUse(session, payload) {
     const use = id ? uses[id] : null;
     if (!use) continue;
     result.name = use.name || result.name;
-    const summary = asString(payload.summary).trim();
+    // summary 优先；没有 summary 时用失败正文的摘头（`tool_result_full` 只有 fullText）。
+    const summary = asString(payload.summary).trim() || asString(bodyText).trim();
     // 顺序很重要：整段失败文本会被 rememberFailure 截到 120 字，**summary 必须排在前面**——
     // 它是宿主替我们总结的「哪儿错了」；命令行片段放后面，超长就让它先被截掉。
     const parts = [];
@@ -3092,23 +3231,139 @@ function pairWithToolUse(session, payload) {
   return result;
 }
 
-/** 从引擎给的各种形状里挖出「像错误文本」的那一段。 */
+/**
+ * 从引擎给的各种形状里挖出「像错误文本」的那一段。
+ *
+ * 2027-01-01（P0-1）：键表里加了 `fullText`。
+ *
+ * 宿主对**每次**工具调用发 3 条事件（tool_use / tool_result_full / tool_result），
+ * 而带错误正文的那条是 `tool_result_full`，载荷是 `{toolUseId, fullText, isError}`——
+ * **只有一个有信息的键**。不认它，插件就永远只看得见 `summary:"failed"` 这种碎片：
+ * 类别认不出、标识符认不出，自动检索因此从不触发（真机读数：64 次失败只有 7 次命中）。
+ *
+ * 顺序：先 redact() 再截断。反过来的话 `-----END … PRIVATE KEY-----` 会被切掉，
+ * 而那条规则要求 BEGIN 与 END 成对出现——截断在前，整条私钥就永远不会被识别。
+ */
 function failureTextFrom(payload) {
-  if (typeof payload === 'string') return payload.trim();
+  if (typeof payload === 'string') return clipFailureBody(redact(payload.trim()));
   if (!payload || typeof payload !== 'object') return '';
   // 宿主的 tool_result 载荷实测只有 {summary, toolUseIds} —— 失败与否、以及失败的那段文本，
   // 都在 summary 里。summary 优先：它是宿主已经替我们总结过的那一段。
-  const errorKeys = ['summary', 'error', 'output', 'stderr', 'stdout', 'message', 'result', 'text', 'content'];
+  const errorKeys = ['summary', 'fullText', 'error', 'output', 'stderr', 'stdout', 'message', 'result', 'text', 'content'];
   const commandKeys = ['command', 'cmd', 'tool_input', 'toolInput', 'input'];
   for (const key of [...errorKeys, ...commandKeys]) {
     const value = payload[key];
-    if (typeof value === 'string' && value.trim()) return value.trim();
+    if (typeof value === 'string' && value.trim()) return clipFailureBody(redact(value.trim()));
     if (value && typeof value === 'object') {
       for (const inner of [...errorKeys, ...commandKeys]) {
         const candidate = value[inner];
-        if (typeof candidate === 'string' && candidate.trim()) return candidate.trim();
+        if (typeof candidate === 'string' && candidate.trim()) return clipFailureBody(redact(candidate.trim()));
       }
     }
+  }
+  return '';
+}
+
+/**
+ * 失败正文（stderr/stdout 全量）在本机的上限：宿主自己限到 1 万字，这里再兜一层。
+ * 掐头留尾——Python traceback 的结论在**末尾**，掐尾会把 `ModuleNotFoundError` 那一行切掉。
+ */
+function clipFailureBody(text) {
+  const value = String(text == null ? '' : text);
+  if (value.length <= FAILURE_BODY_MAX) return value;
+  const head = Math.floor(FAILURE_BODY_MAX * 0.5);
+  const tail = FAILURE_BODY_MAX - head;
+  return value.slice(0, head) + '\n…\n' + value.slice(value.length - tail);
+}
+
+/**
+ * 失败正文里「像错误」的那几行（最多 4 行，单行化）。
+ *
+ * 为什么不能取头部：Python traceback 的有效信息在末尾（`ModuleNotFoundError: …`），
+ * 取头部只会拿到 `Traceback (most recent call last):` 和一堆文件路径。
+ * 口径与 `packages/pi-misakanet/lib/signature.js` 的 `classifyText()` 一致（那里有 68 条测试兜底）。
+ */
+function failureHeadline(text) {
+  const value = String(text == null ? '' : text);
+  if (!value.trim()) return '';
+  const lines = value.replace(/\r\n?/g, '\n').split('\n')
+    .map((line) => line.trim()).filter(Boolean);
+  if (!lines.length) return '';
+  const picked = [];
+  for (const line of lines) {
+    if (picked.length >= FAILURE_HEADLINE_MAX_LINES) break;
+    if (!looksLikeErrorLine(line)) continue;
+    picked.push(clipErrorLine(line));
+  }
+  // 一行都没命中：取第一行（摘要型载荷的正文通常就一行）。
+  const chosen = picked.length ? picked : [clipErrorLine(lines[0])];
+  return clipFragment(chosen.join(' ').replace(/\s+/g, ' ').trim(), FAILURE_HEADLINE_MAX_CHARS);
+}
+
+/**
+ * 一行太长时（宿主把整份 stderr 压成一行），取**错误词周围**的一段，
+ * 而不是头部——错误词往往在这一行的中后段。
+ */
+function clipErrorLine(line) {
+  const value = String(line == null ? '' : line);
+  if (value.length <= FAILURE_HEADLINE_MAX_CHARS) return value;
+  const at = firstErrorOffset(value);
+  if (at < 0) return value.slice(0, FAILURE_HEADLINE_MAX_CHARS);
+  const start = Math.max(0, at - 40);
+  return (start > 0 ? '…' : '') + value.slice(start, start + FAILURE_HEADLINE_MAX_CHARS);
+}
+
+/** 这一行里第一个「像错误」的位置（没有就 -1）。 */
+function firstErrorOffset(line) {
+  const value = String(line == null ? '' : line);
+  let best = -1;
+  for (const [, re] of ERROR_KINDS) {
+    const match = re.exec(value);
+    if (match && (best < 0 || match.index < best)) best = match.index;
+  }
+  for (const re of ERROR_ID_RES) {
+    const match = re.exec(value);
+    if (match && (best < 0 || match.index < best)) best = match.index;
+  }
+  return best;
+}
+
+/** 这一行像不像「错误的那一行」？用现有的类别表与标识符表判，不另造一套词表。 */
+function looksLikeErrorLine(line) {
+  const value = asString(line);
+  if (!value) return false;
+  for (const [, re] of ERROR_KINDS) {
+    if (re.test(value)) return true;
+  }
+  for (const re of ERROR_ID_RES) {
+    if (re.test(value)) return true;
+  }
+  return false;
+}
+
+/**
+ * 失败正文里「有没有一段是 stderr 级别的」——只有这一段才够得上 C 级兜底
+ * （白名单词元）。`summary` 只是宿主的总结，不算。
+ */
+function failureStderrFrom(payload) {
+  if (!payload || typeof payload !== 'object') return '';
+  const stderrKeys = ['fullText', 'stderr', 'stdout', 'output', 'error'];
+  for (const key of stderrKeys) {
+    const value = payload[key];
+    if (typeof value === 'string' && value.trim()) return clipFailureBody(redact(value.trim()));
+  }
+  return '';
+}
+
+/** 这次工具调用结果的唯一标识（用于调用级去重）。 */
+function resultCallKey(payload) {
+  if (!payload || typeof payload !== 'object') return '';
+  const single = asString(payload.toolUseId || payload.tool_use_id || '');
+  if (single) return single;
+  const list = Array.isArray(payload.toolUseIds) ? payload.toolUseIds : [];
+  for (const raw of list) {
+    const id = asString(raw);
+    if (id) return id;
   }
   return '';
 }

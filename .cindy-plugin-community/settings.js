@@ -5,6 +5,7 @@ const DEFAULTS = {
   injectHook: true,
   injectTokenBudget: 1200,
   autoFailureLookup: true,
+  autoFailureLookupFallback: false,
   localMemory: true,
   defaultDomain: '',
   contributor: '',
@@ -27,6 +28,7 @@ function applyConfig(cfg) {
   clearStamp = Number(loadedConfig.clearLocalMemoryAt) || 0;
   $('injectHook').checked = loadedConfig.injectHook !== false;
   $('autoFailureLookup').checked = loadedConfig.autoFailureLookup !== false;
+  $('autoFailureLookupFallback').checked = loadedConfig.autoFailureLookupFallback === true;
   $('injectTokenBudget').value = String(normalizeBudget(loadedConfig.injectTokenBudget));
   $('localMemory').checked = loadedConfig.localMemory !== false;
   $('defaultDomain').value = String(loadedConfig.defaultDomain || '');
@@ -38,6 +40,7 @@ function readForm() {
     injectHook: $('injectHook').checked,
     injectTokenBudget: normalizeBudget($('injectTokenBudget').value),
     autoFailureLookup: $('autoFailureLookup').checked,
+    autoFailureLookupFallback: $('autoFailureLookupFallback').checked,
     localMemory: $('localMemory').checked,
     defaultDomain: $('defaultDomain').value.trim().slice(0, 64),
     contributor: $('contributor').value.trim().slice(0, 200),

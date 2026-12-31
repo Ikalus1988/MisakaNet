@@ -5,7 +5,7 @@
 // the agent loop: every failure is returned as a status object that the caller silently ignores.
 
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { hasSensitiveResidue } from './redact.js';
@@ -19,6 +19,10 @@ export const DEFAULT_TIMEOUT_MS = 4000;
 export const MCP_PROTOCOL_VERSION = '2025-06-18';
 export const CLIENT_ID_FILE = 'client-id';
 export const CLIENT_ID_RE = /^[A-Za-z0-9._:-]{8,64}$/;
+// The env override is the escape hatch for operators and tests (2027-01-01 P0-2).
+export const CLIENT_ID_ENV = 'MISAKANET_CLIENT_ID';
+// The plugin instance id we look for inside the Cindy user data directory.
+export const CINDY_PLUGIN_ID = 'misakanet';
 
 export function generateClientId() {
   return randomBytes(16).toString('hex');
@@ -60,6 +64,141 @@ export function loadOrCreateClientId(file = defaultClientIdFile()) {
   const fresh = generateClientId();
   writeClientIdFile(file, fresh);
   return fresh;
+}
+
+/**
+ * The Cindy plugin instance's own client id, if a Cindy plugin instance is installed
+ * and it is the active one.
+ *
+ * Why this direction (Pi → plugin, not plugin → Pi): the plugin runs in a sandbox whose
+ * filesystem roots are per-instance (`data` / `workdir` / `save` / `picked`), and both the
+ * `library` capability and `ghost-kv` are keyed by instance as well. There is therefore no
+ * cross-instance store the plugin could write to. The Pi extension, by contrast, is a plain
+ * Node process with normal user permissions — so it is the side that can look the plugin up.
+ *
+ * Layout (verified on Windows, 2027-01-01):
+ *   <userData>/owners/<ownerKey>/ghost-install-state/plugin-instances.v2.json
+ *   <userData>/owners/<ownerKey>/ghost-fs/<instanceKey>/client_id
+ *
+ * Every probe is best-effort: an unreadable directory, a missing file, or a malformed
+ * manifest all mean "no plugin id found", never an exception.
+ */
+export function findPluginClientId(options = {}) {
+  const env = options.env || process.env;
+  const homeDir = options.homeDir || homedir();
+  const fs = options.fs || { existsSync, readFileSync, readdirSync };
+  const root = options.userDataDir || cindyUserDataDir(env, homeDir);
+  if (!root) return '';
+  let owners = [];
+  try {
+    owners = fs.readdirSync(join(root, 'owners'));
+  } catch {
+    return '';
+  }
+  // Deterministic order: several owner directories may exist (one per account).
+  for (const owner of owners.slice().sort()) {
+    const instance = findActiveMisakaInstance(fs, join(root, 'owners', owner));
+    if (!instance) continue;
+    let stored = '';
+    try {
+      stored = fs.readFileSync(
+        join(root, 'owners', owner, 'ghost-fs', instance, 'client_id'),
+        'utf8',
+      ).trim();
+    } catch {
+      continue;
+    }
+    if (CLIENT_ID_RE.test(stored)) return stored;
+  }
+  return '';
+}
+
+/** The active `misakanet` instance key of one owner directory ('' when there is none). */
+function findActiveMisakaInstance(fs, ownerDir) {
+  let parsed = null;
+  try {
+    parsed = JSON.parse(fs.readFileSync(
+      join(ownerDir, 'ghost-install-state', 'plugin-instances.v2.json'),
+      'utf8',
+    ));
+  } catch {
+    return '';
+  }
+  const instances = parsed && typeof parsed === 'object' && parsed.instances;
+  if (!instances || typeof instances !== 'object') return '';
+  const keys = Object.keys(instances).sort();
+  for (const key of keys) {
+    const entry = instances[key];
+    if (!entry || typeof entry !== 'object') continue;
+    if (entry.ghostId !== CINDY_PLUGIN_ID) continue;
+    if (entry.active !== true) continue;
+    return typeof entry.instanceKey === 'string' && entry.instanceKey ? entry.instanceKey : key;
+  }
+  return '';
+}
+
+/** The Cindy user data directory for this platform (may not exist; that is fine). */
+export function cindyUserDataDir(env = process.env, homeDir = homedir()) {
+  const appData = String(env?.APPDATA || '').trim();
+  if (appData) return join(appData, 'Cindy');
+  const xdg = String(env?.XDG_CONFIG_HOME || '').trim();
+  if (xdg) return join(xdg, 'Cindy');
+  if (process.platform === 'darwin') return join(homeDir, 'Library', 'Application Support', 'Cindy');
+  return join(homeDir, '.config', 'Cindy');
+}
+
+/**
+ * The client id this installation should use.
+ *
+ * Resolution order (2027-01-01 P0-2):
+ *   1. an explicit `clientId` argument (a caller's deliberate choice wins);
+ *   2. `MISAKANET_CLIENT_ID` from the environment (operator/test override);
+ *   3. the active Cindy plugin instance's client id — so the plugin and the Pi extension
+ *      on the same machine look like one client to the endpoint;
+ *   4. this extension's own persisted id;
+ *   5. a freshly generated id.
+ *
+ * When (3) wins, the adopted id is written back into this extension's own state file
+ * (atomically, 0600). That keeps the id stable after the plugin is uninstalled — without
+ * the write-back, uninstalling the plugin would make the Pi extension grow a *new* client
+ * id, which the endpoint would count as one more distinct client.
+ *
+ * Every step is best-effort: a missing or unreadable file falls through to the next one,
+ * and a failure to persist never breaks the caller.
+ */
+export function resolveClientId(options = {}) {
+  const env = options.env || process.env;
+  const homeDir = options.homeDir || homedir();
+  const file = options.clientIdFile || defaultClientIdFile(env, homeDir);
+
+  const explicit = String(options.clientId || '').trim();
+  if (CLIENT_ID_RE.test(explicit)) return explicit;
+
+  const fromEnv = String(env?.[CLIENT_ID_ENV] || '').trim();
+  if (CLIENT_ID_RE.test(fromEnv)) return fromEnv;
+
+  const pluginId = options.pluginClientId !== undefined
+    ? String(options.pluginClientId || '').trim()
+    : findPluginClientId({ env, homeDir, fs: options.fs, userDataDir: options.userDataDir });
+  if (CLIENT_ID_RE.test(pluginId)) {
+    // Adopt the plugin's id and remember it, so the id survives the plugin being removed.
+    let current = '';
+    try {
+      current = readFileSync(file, 'utf8').trim();
+    } catch {
+      // No state file yet: write one below.
+    }
+    if (current !== pluginId) {
+      try {
+        writeClientIdFile(file, pluginId);
+      } catch {
+        // An unwritable state file is not fatal: the adopted id is still used for this run.
+      }
+    }
+    return pluginId;
+  }
+
+  return loadOrCreateClientId(file);
 }
 
 export function buildHeaders(version = PACKAGE_VERSION, clientId = '') {
@@ -202,9 +341,15 @@ export function createSearchClient(options = {}) {
   const maxQueryChars = Number.isFinite(options.maxQueryChars) ? options.maxQueryChars : 300;
   const clientIdFile = options.clientIdFile
     || (options.stateDir ? join(options.stateDir, CLIENT_ID_FILE) : defaultClientIdFile(options.env, options.homeDir));
-  const clientId = CLIENT_ID_RE.test(String(options.clientId || ''))
-    ? options.clientId
-    : loadOrCreateClientId(clientIdFile);
+  const clientId = resolveClientId({
+    clientId: options.clientId,
+    clientIdFile,
+    env: options.env,
+    homeDir: options.homeDir,
+    fs: options.fs,
+    userDataDir: options.userDataDir,
+    pluginClientId: options.pluginClientId,
+  });
   const headers = buildHeaders(version, clientId);
 
   async function callTool(body, callOptions, parser) {
