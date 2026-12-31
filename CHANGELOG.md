@@ -7,6 +7,23 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.72.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.72.0...v3.72.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **cindy-plugin:** fix P0 failure lookup and P1 persistence/Pi guidance (1.9.4) ([#7594](https://github.com/Ikalus1988/MisakaNet/issues/7594)) ([6624ec4](https://github.com/Ikalus1988/MisakaNet/commit/6624ec46fd99c60d56b9fb95212a5d4f81a46a85))
+
+
+### Documentation
+
+* **integrations:** sync status matrix and fix stale endpoint recipes ([#7595](https://github.com/Ikalus1988/MisakaNet/issues/7595)) ([62ecf79](https://github.com/Ikalus1988/MisakaNet/commit/62ecf79fed57e62d443ec3cc6a26adecca0af3cd))
+
+
+### Tests
+
+* **integrations:** replace CodeQL-flagged endpoint substring check ([#7596](https://github.com/Ikalus1988/MisakaNet/issues/7596)) ([1eded1e](https://github.com/Ikalus1988/MisakaNet/commit/1eded1e0da075cf313d715f699fd60bf61f500c4))
+
 ## [3.72.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.71.0...v3.72.0) (2026-12-31)
 
 
