@@ -156,6 +156,11 @@ jobs:
           # on 2026-10-07: without `pipefail` the step took `tee`'s status, and
           # `echo "exit=$?"` then wrote that same `tee` status into the report, so a corpus
           # full of dead sources produced a report reading `exit=0`.
+          if [ ! -d lessons ]; then
+            echo "lessons/ was retired in Stage 5 (D1 sole source); scheduled provenance sweep is not applicable." | tee provenance_report.txt
+            echo "exit=0" >> provenance_report.txt
+            exit 0
+          fi
           set +e
           python3 scripts/check_provenance.py --check --list | tee provenance_report.txt
           RC=${PIPESTATUS[0]}

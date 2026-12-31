@@ -40,6 +40,12 @@ jobs:
       - name: Check data/docs mirror
         id: check
         run: |
+          if [ ! -d lessons ]; then
+            echo "lessons/ was retired in Stage 5 (D1 sole source); the data/docs mirror check is no longer applicable." > mirror-report.txt
+            cat mirror-report.txt
+            echo "exit=0" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           set +e
           # The script's own exit code is the verdict; record it *before* the step fails, or the
           # reporting step below has nothing to branch on.

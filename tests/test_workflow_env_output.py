@@ -435,6 +435,10 @@ SAFE_WRITES: dict[str, tuple[tuple[str, str], ...]] = {
     ),
     "lesson-quality.yml": (
         (
+            '0',
+            'a literal zero emitted on the branch where Git lessons/ was retired (Stage 5)',
+        ),
+        (
             '$PASS',
             'a literal `true`/`false`',
         ),
@@ -482,6 +486,10 @@ SAFE_WRITES: dict[str, tuple[tuple[str, str], ...]] = {
         ),
     ),
     "nightly-mirror-consistency.yml": (
+        (
+            '0',
+            'a literal zero exit on the branch where Git lessons/ was retired (Stage 5)',
+        ),
         (
             '$RC',
             'an integer exit code',
