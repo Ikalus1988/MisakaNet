@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.69.2](https://github.com/Ikalus1988/MisakaNet/compare/v3.69.1...v3.69.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* **cindy-plugin:** restore MisakaNet failure-memory display name ([#7566](https://github.com/Ikalus1988/MisakaNet/issues/7566)) ([d051fa2](https://github.com/Ikalus1988/MisakaNet/commit/d051fa22b1eff7fcaa3b79b0cb6cdb8858feaa65))
+
 ## [3.69.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.69.0...v3.69.1) (2026-12-31)
 
 
