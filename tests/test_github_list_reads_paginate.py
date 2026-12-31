@@ -481,7 +481,7 @@ def test_prose_and_other_endpoints_are_not_swept_in():
     learn to disable is worse than no rule. And `issues`/`pulls` reads with a small `per_page` are
     deliberate top-N fetches — `workers_builds_watch.py:182` asks for the 10 newest open issues
     carrying a label, and paginating that would answer a different question than the one asked."""
-    real = (REPO / "scripts" / "workers_builds_watch.py").read_text(encoding="utf-8")
+    real = (REPO / "scripts" / "ci" / "workers_builds_watch.py").read_text(encoding="utf-8")
     prose = _prose_lines(real)
     lines = real.splitlines()
 

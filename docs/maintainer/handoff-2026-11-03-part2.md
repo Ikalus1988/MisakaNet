@@ -96,7 +96,7 @@
 
 ## 5. 下一轮入口（按优先级，逐条可独立开工）
 
-1. **`#4052` 搜索偶发 35–62s**：先量再改。`scripts/bench_search_latency.py` 是唯一测量入口。
+1. **`#4052` 搜索偶发 35–62s**：先量再改。`scripts/benchmarks/bench_search_latency.py` 是唯一测量入口。
 2. **173 条 intake 的根因补写**：模型起草 + 人终审；表单侧不用再改。
 3. **50 条 question 的答复**：不需要 PR，答复即回执。
 4. **11-14 strict 切换**：到点执行 §3.1 第一条。
@@ -120,7 +120,7 @@
   0 次 ≥30s、20/20 `source=worker-bm25`。尾巴是偶发的，当天没复现。
 * **插桩了**（#4384、#4386，均已合并 + 已部署并验证）：`search_signals.latency_ms` 现在真的有值；
   `GET /api/search-signals/stats` 返回 `latency` 直方图（桶，不是 p95，因为这个分布是双峰的）；
-  `scripts/bench_search_latency.py --remote` 量客户端视角并把冷启动单列成 `cold_ms`。
+  `scripts/benchmarks/bench_search_latency.py --remote` 量客户端视角并把冷启动单列成 `cold_ms`。
 * **根因仍未定位**，issue 保持打开。下一次尾巴出现时，看 `latency.s_30_60` / `gt_60s` 与 `servedBy`、
   `builtAt`、`lastRefresh`，就能区分「冷 isolate 的索引加载」「D1/KV 抖动」「边缘节点」三种候选。
 

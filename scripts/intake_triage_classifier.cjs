@@ -137,7 +137,7 @@ module.exports = async function classifyIntake({ github, core, context }) {
   // drained (221 open on the 2026-12-09 audit). The label means "a human must read this before it
   // becomes a lesson", and the owner's ruling is that nobody has the time to walk that queue;
   // `pending-review` is the corpus queue a maintainer actually reads. The approve branch of
-  // `intake-auto-review.yml` and `scripts/rescore_rejected_intakes.py` dropped the same label.
+  // `intake-auto-review.yml` and `scripts/migrations/rescore_rejected_intakes.py` dropped the same label.
   const labelsToAdd = ['intake', 'mcp-intake', 'pending-review'];
   // Labels the fresh classification contradicts, removed on re-triage. The question
   // branch has always done this; the proposal branch needs it because #4251 already

@@ -44,7 +44,7 @@ The most pervasive critical issue. A broken `'{"title":...}` JSON pattern is inj
 - `wsl-proxy-setup.md`, `wsl-terminal-underscore-corruption.md`
 - `wsl-terminal-underscore-missing.md`
 
-**Fix:** Run `scripts/fix_lesson_quality_v2.py` to convert JSON frontmatter to YAML. The script already handles single-line JSON; needs extension for the multi-line `'{"title":` pattern.
+**Fix:** Run `scripts/migrations/fix_lesson_quality_v2.py` to convert JSON frontmatter to YAML. The script already handles single-line JSON; needs extension for the multi-line `'{"title":` pattern.
 
 ### 2. Security: Hardcoded Secrets (1 file)
 - `hub-credential-gateway-vs-hub.md` — Contains plaintext `FEISHU_SECRET` and `shared_secret "looF ehT"` in lesson content.

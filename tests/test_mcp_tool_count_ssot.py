@@ -26,7 +26,7 @@ different numbers fails with both numbers and their lines named.
 What is deliberately *not* read: occurrences that record a measurement rather than make a claim —
 `CHANGELOG.md`, the dated handoffs under `docs/maintainer/`, the Claude Code / Hermes rows of
 `docs/integrations/status.md` (what *those clients* reported at the time), the Glama status line in
-`docs/mcp-quickstart.md` (a third party's surface, which `scripts/verify-glama-listing.py` owns),
+`docs/mcp-quickstart.md` (a third party's surface, which `scripts/ci/verify-glama-listing.py` owns),
 and RFCs marked 历史文档. Rewriting those would not be a fix, it would be a fake measurement.
 
 The `docs/mcp.md` row reader now refuses a *duplicated* surface label for the same reason. The table

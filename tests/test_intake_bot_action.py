@@ -208,11 +208,11 @@ def test_the_script_is_found_without_reaching_the_network():
         "the network fetch is a fallback and must come after the local candidates"
     )
     assert (REPO / "scripts" / "intake_bot.py").exists()
-    assert (REPO / "scripts" / "sample_report.py").exists(), (
-        "sample_report.py moved next to it; ${GITHUB_ACTION_PATH}/scripts/sample_report.py is how "
+    assert (REPO / "scripts" / "benchmarks" / "sample_report.py").exists(), (
+        "sample_report.py moved next to it; ${GITHUB_ACTION_PATH}/scripts/benchmarks/sample_report.py is how "
         "the action invokes it"
     )
-    assert "${GITHUB_ACTION_PATH:-.}/scripts/sample_report.py" in code
+    assert "${GITHUB_ACTION_PATH:-.}/scripts/benchmarks/sample_report.py" in code
 
 
 def test_the_how_to_doc_names_the_reference_external_users_can_actually_use():

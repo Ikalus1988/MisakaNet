@@ -23,7 +23,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
-from scripts import bench_search_latency as bench  # noqa: E402
+from scripts.benchmarks import bench_search_latency as bench  # noqa: E402
 
 
 def fake_call(*, seconds, source="worker-bm25", error=""):

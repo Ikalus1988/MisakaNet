@@ -320,7 +320,7 @@ A 层**不要**泛化，命中率才是目标。
   - **离线兜底脚本**：`python scripts/cindy_a_layer_transfer.py --export <file>` /
     `--import <file> [--mode merge|replace] [--dry-run]` / `--verify <file>`（`replace` 先留
     `local.json.bak-*`；导入前先退出 Cindy，避免与运行中的插件竞态）。
-  - **旧边界判据仍可用**：`scripts/cindy_a_layer_boundary.py` 先 `--snapshot` 再 `--verify`，
+  - **旧边界判据仍可用**：`scripts/ci/cindy_a_layer_boundary.py` 先 `--snapshot` 再 `--verify`，
     用于旧宿主回退路径或核对文件是否还在（`0`=没丢、`2`=文件没了、`3`=内容变了）。
   - **值得给别人的经验要先升格**：A 层只在你这台机器上；真要留存就用 `misakanet_submit_intake`
     走一遍评审，让它变成公开语料（B 层）。

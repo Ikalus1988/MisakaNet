@@ -3,8 +3,8 @@
 
 Why a parity test rather than two independent unit tests
 --------------------------------------------------------
-The live arm is Python (`scripts/bench_live_267.py`) and the offline arm is Node
-(`scripts/bench_local_267.mjs`). Both now split their rates by `lang` and `overlap_bucket` for the
+The live arm is Python (`scripts/benchmarks/bench_live_267.py`) and the offline arm is Node
+(`scripts/benchmarks/bench_local_267.mjs`). Both now split their rates by `lang` and `overlap_bucket` for the
 2026-12-02 replay (#6139), because the original 2026-10-27 report published that split and dropping
 it turned a two-population result into one average.
 
@@ -37,7 +37,7 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
-from scripts import bench_live_267 as live  # noqa: E402
+from scripts.benchmarks import bench_live_267 as live  # noqa: E402
 
 NODE = shutil.which("node")
 
@@ -59,7 +59,7 @@ FIXTURE = [
 ]
 
 NODE_SCRIPT = """
-import { bucketRates } from './scripts/bench_267_buckets.mjs';
+import { bucketRates } from './scripts/benchmarks/bench_267_buckets.mjs';
 const rows = JSON.parse(process.argv[1]);
 process.stdout.write(JSON.stringify(bucketRates(rows)));
 """

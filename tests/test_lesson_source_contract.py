@@ -237,7 +237,7 @@ def sandbox(tmp_path_factory) -> Path:
                  "scripts/update_lessons_json.py", "scripts/build_lesson_pages.py",
                  "scripts/build_llms_full.py", "scripts/sync_lesson_count.py",
                  "scripts/export_okf.py", "scripts/gen_ranking_snapshot.py",
-                 "scripts/evidence_distribution.py",
+                 "scripts/benchmarks/evidence_distribution.py",
                  "docs/llms-full.txt", ".github/workflows/lesson-gate.yml"):
         target = clone / name
         if (REPO / name).is_file():

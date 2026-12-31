@@ -219,7 +219,7 @@ runs:
         # External pilots collect these into a ≥N-sample report; every line is
         # redaction-safe (error text already capped by intake_bot) and carries
         # the source + decision + lesson/intake references for the flywheel.
-        SAMPLE=$(python3 "${GITHUB_ACTION_PATH:-.}/scripts/sample_report.py" "$RESULT")
+        SAMPLE=$(python3 "${GITHUB_ACTION_PATH:-.}/scripts/benchmarks/sample_report.py" "$RESULT")
         echo "sample=$SAMPLE" >> "$GITHUB_OUTPUT"
         echo "### MisakaNet intake-bot sample" >> "$GITHUB_STEP_SUMMARY"
         echo "\`\`\`json" >> "$GITHUB_STEP_SUMMARY"

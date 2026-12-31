@@ -54,7 +54,7 @@
 // The floors here are measured over the *repository* corpus. Production is a different corpus (426 rows
 // in D1's `rich` projection when these floors were last raised, against `data/lessons.json`'s 418), so
 // the live numbers legitimately differ: measured 2026-09-28 they were 13/20 · 18/20 and 11/22 · 14/22.
-// `scripts/bench_production_recall.py` prints both sides at once. Never move these floors to match it —
+// `scripts/benchmarks/bench_production_recall.py` prints both sides at once. Never move these floors to match it —
 // that deletes the measurement instead of the gap.
 //
 // The corpus here is the WHOLE file, drafts included, and that is deliberate (#2766). The search path

@@ -42,7 +42,7 @@ REPO = Path(__file__).resolve().parent.parent
 LESSONS_DIR = REPO / "lessons"
 # Both are module globals on purpose (not just locals in `main`): the helpers below read them, and a
 # caller that drives the module directly can repoint them at a temp tree — the same shape
-# `scripts/check_docs_data_copy.py` uses for its two index paths.
+# `scripts/ci/check_docs_data_copy.py` uses for its two index paths.
 RECEIPT_LOG = REPO / "data" / "intake_receipts.jsonl"
 
 # gh accepts an issue by number (with --repo) or by full URL — NOT by the

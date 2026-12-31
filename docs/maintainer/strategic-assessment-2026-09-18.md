@@ -61,7 +61,7 @@ success = with_misakanet  # Placeholder — real implementation needed
 ```
 
 有/无 MisakaNet 两组的"成功率"是**同一个布尔变量**，历史 run 里 `attempts: 1`、`duration_ms: 0.0`。
-`scripts/lesson_reuse_bench.py:4` import 一个不存在的 `agents.YourAgent`，`:42-43` 的分数同样是占位符。
+`scripts/benchmarks/lesson_reuse_bench.py:4` import 一个不存在的 `agents.YourAgent`，`:42-43` 的分数同样是占位符。
 ——**这两个文件目前只能用来证明"我们打算做对照实验"，不能用来证明任何效果。**
 
 **3.2 README 的 21%→43% / 42%→73% 量的不是任务成功率。**

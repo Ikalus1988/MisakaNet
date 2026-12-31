@@ -99,7 +99,7 @@ def _tracked_markdown() -> list[Path]:
 # paths by design, and `lessons/xxx.md` in `lessons/contrib/` is an illustrative placeholder, not
 # a reference. Editing submitted lessons to satisfy a maintainer's gate is also the wrong
 # bargain. Living documentation is the scope; these are records.
-ARCHIVE_PREFIXES = ("lessons/", "docs/reviews/", "docs/field-reports/", "docs/openclaw-pr/")
+ARCHIVE_PREFIXES = ("lessons/", "docs/reviews/", "docs/field-reports/")
 
 # Dated records are excluded by filename, not by directory: `handoff-2026-09-15.md` and
 # `capability-inventory-*-2026-09-18.md` record what was true *on that date*. Correcting their

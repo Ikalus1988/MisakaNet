@@ -13,9 +13,9 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from scripts import reconcile_bounty_backlog as rbb  # noqa: E402
+from scripts.migrations import reconcile_bounty_backlog as rbb  # noqa: E402
 
-SCRIPT = REPO / "scripts" / "reconcile_bounty_backlog.py"
+SCRIPT = REPO / "scripts" / "migrations" / "reconcile_bounty_backlog.py"
 
 ISSUES_JSONL = [
     {

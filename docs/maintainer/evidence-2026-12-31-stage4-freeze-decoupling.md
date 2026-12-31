@@ -68,7 +68,7 @@ D1 snapshot 发布。S4-5 改为两组独立守卫（都只在变量**精确等�
 - `.github/workflows/publish-dist.yml`：发布守卫改为独立 `SITE_PUBLISH_FREEZE`，不再检查写回变量。
 - `docs/agents/repo-operations.md`、`docs/agents/retrieval-and-contribution.md`、`docs/CI.md`：
   记录双开关语义、当前生产变量、解冻/回滚与发布解耦。
-- `scripts/unfreeze_intake_backlog.py` + `tests/test_unfreeze_intake_backlog.py`：`--apply`
+- `scripts/migrations/unfreeze_intake_backlog.py` + `tests/test_unfreeze_intake_backlog.py`：`--apply`
   在 `CORPUS_FREEZE=1` 或 `CORPUS_WRITE_FREEZE=1` 时都拒绝。
 - `tests/test_corpus_freeze.py`：重写为两组守卫（写回合取、发布独立、不误伤备份/演练/审核、
   fail-safe 方向、原条件保留）。

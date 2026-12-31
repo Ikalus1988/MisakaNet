@@ -10,7 +10,7 @@ requesting a rescan. The two that *are* repository work are here:
 * **the trigger that worked is written down** — `docs/integrations/glama-listing.md`, linked
   from the Glama row of `docs/integrations/status.md`, so the next reader does not have to
   guess again;
-* **the version is verified by the probe** — `scripts/verify-glama-listing.py` now compares the
+* **the version is verified by the probe** — `scripts/ci/verify-glama-listing.py` now compares the
   version Glama publishes against the version this repository declares, and it distinguishes
   three outcomes instead of two.
 
@@ -55,7 +55,7 @@ from pathlib import Path
 from types import ModuleType
 
 REPO = Path(__file__).resolve().parents[1]
-DETECTOR = REPO / "scripts" / "verify-glama-listing.py"
+DETECTOR = REPO / "scripts" / "ci" / "verify-glama-listing.py"
 PLAYBOOK = REPO / "docs" / "integrations" / "glama-listing.md"
 STATUS = REPO / "docs" / "integrations" / "status.md"
 
@@ -75,7 +75,7 @@ TRIGGER_HEADING = re.compile(r"^##\s+.*\btrigger\b.*$", re.M | re.I)
 
 
 def _load_probe(path: Path = DETECTOR) -> ModuleType:
-    """`scripts/verify-glama-listing.py` as a module.
+    """`scripts/ci/verify-glama-listing.py` as a module.
 
     The filename is not importable the ordinary way (hyphens), and its `main()` is behind
     `if __name__ == "__main__"`, so loading it has no side effect.
@@ -380,8 +380,8 @@ def _probe_tree(tmp_path: Path, *replacements: tuple[str, str]) -> ModuleType:
         target = root / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO / rel, target)
-    (root / "scripts").mkdir(parents=True, exist_ok=True)
-    target = root / "scripts" / "verify-glama-listing.py"
+    target = root / "scripts" / "ci" / "verify-glama-listing.py"
+    target.parent.mkdir(parents=True, exist_ok=True)
 
     text = DETECTOR.read_text(encoding="utf-8")
     for old, new in replacements:

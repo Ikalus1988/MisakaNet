@@ -58,7 +58,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/export_public_vocabulary.py --snapshot-dir dist/d1-snapshot
-          python3 scripts/evidence_distribution.py --corpus-dir dist/d1-snapshot --write docs/trust-semantics.md
+          python3 scripts/benchmarks/evidence_distribution.py --corpus-dir dist/d1-snapshot --write docs/trust-semantics.md
           python3 scripts/update_lesson_pages_manifest.py --snapshot-dir dist/d1-snapshot
           python3 scripts/sync_lesson_count.py --corpus-dir dist/d1-snapshot
 

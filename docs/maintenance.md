@@ -54,7 +54,7 @@
 - `templates/`（脚手架）与 `_archive/`（退役）永不索引；`lesson_gate.py` 单独负责 PR 编辑门禁（含镜像目录）
 
 ## 3. 例行清理清单（发布前 5 分钟）
-1. `git status` 无意外 untracked（历史垃圾目录已被 `.gitignore` + `scripts/hygiene_check.sh` 拦截）
+1. `git status` 无意外 untracked（历史垃圾目录已被 `.gitignore` + `scripts/ci/hygiene_check.sh` 拦截）
 2. `python3 scripts/update_lessons_json.py` 刷新计数；`make doctor` 全绿（或明确记录唯一失败项）
 3. 数据分支镜像与 D1 与仓库一致：跑一次 `sync-d1.yml`（`workflow_dispatch`），`--reconcile` 对比
 4. 删除本地临时物：`scripts/mhs_watch*` 等会话残留若不再使用可移除；`.audit-reports-*/` 已 gitignore，按需归档到 `~/audit_reports`

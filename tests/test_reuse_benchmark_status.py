@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-SCRIPT = REPO / "scripts" / "lesson_reuse_bench.py"
+SCRIPT = REPO / "scripts" / "benchmarks" / "lesson_reuse_bench.py"
 DESIGN = REPO / "docs" / "lesson-reuse-benchmark.md"
 CHALLENGE = REPO / "docs" / "benchmark-challenge.md"
 ARTICLE = REPO / "docs" / "articles" / "can-agents-learn-from-failures.md"

@@ -46,10 +46,9 @@ MANGLED = re.compile(r"stdlib-only(?=[A-Za-z])")
 HISTORY = (
     "CHANGELOG.md",
     "archive/", "data/", "lessons/", "tasks/", "tests/",
-    "docs/adr/", "docs/agents/crawler-intake-bot.md", "docs/baseline/", "docs/benchmarks/", "docs/blog/",
-    "docs/bounty-notes/", "docs/data/", "docs/field-reports/", "docs/journey-reports/", "docs/lessons/",
-    "docs/maintainer/", "docs/openclaw-pr/", "docs/prd/", "docs/releases/", "docs/reports/",
-    "docs/reviews/", "docs/roadmap/",
+    "docs/adr/", "docs/agents/crawler-intake-bot.md", "docs/benchmarks/", "docs/blog/",
+    "docs/bounty-notes/", "docs/data/", "docs/field-reports/", "docs/journey-reports/",
+    "docs/lessons/", "docs/maintainer/", "docs/releases/", "docs/reviews/",
 )
 
 # The glossary is where the retirement itself is recorded, so the phrase must appear there.
@@ -89,7 +88,7 @@ def _tracked_files(repo: Path) -> list[Path]:
     not even UTF-8 — so this gate either crashed with a bare `UnicodeDecodeError` (naming nothing) or
     would have gone red over copies of old releases. CI is green only because a fresh checkout has none
     of those directories. `-z` keeps git from quoting non-ASCII names (the lesson already recorded in
-    `scripts/push_preflight.py`), and `os.fsdecode` handles the platform encoding.
+    `scripts/ci/push_preflight.py`), and `os.fsdecode` handles the platform encoding.
     """
     out = subprocess.run(["git", "-C", str(repo), "ls-files", "-z"],
                          capture_output=True, check=True).stdout

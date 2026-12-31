@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The parity bench must measure the page's scorer — without executing code at run time.
 
-`scripts/bench_search_parity.mjs` exists to answer "which ranking should the search box use", and for that it
+`scripts/benchmarks/bench_search_parity.mjs` exists to answer "which ranking should the search box use", and for that it
 has to run **the page's own scorer** rather than a reimplementation of it; comparing a copy against the
 original and calling the difference "drift" is exactly the failure it was written to avoid.
 
@@ -29,7 +29,7 @@ if str(REPO) not in sys.path:
 
 from scripts import build_page_scorer as extractor  # noqa: E402
 
-BENCH = REPO / "scripts" / "bench_search_parity.mjs"
+BENCH = REPO / "scripts" / "benchmarks" / "bench_search_parity.mjs"
 MODULE = REPO / "scripts" / "page_scorer.mjs"
 
 # The primitives that made the alert fire: dynamic evaluation and the `Function` constructor are what a
@@ -77,9 +77,9 @@ def test_the_bench_does_not_construct_or_evaluate_code():
     text = BENCH.read_text(encoding="utf-8")
     offenders = [pattern.pattern for pattern in FORBIDDEN if pattern.search(text)]
     assert not offenders, (
-        f"scripts/bench_search_parity.mjs contains dynamic-execution primitives {offenders}; the extracted "
+        f"scripts/benchmarks/bench_search_parity.mjs contains dynamic-execution primitives {offenders}; the extracted "
         "module exists so the bench never needs them (alert #290)")
-    assert "from './page_scorer.mjs'" in text, (
+    assert "from '../page_scorer.mjs'" in text, (
         "the bench must import the extracted scorer instead of rebuilding it")
 
 

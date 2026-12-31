@@ -41,10 +41,10 @@ DOCS = REPO / "docs"
 # Documents that describe the repository as it is *today*. Dated snapshots, reviews, handoffs, PRDs and
 # reports are records: their paths belong to the day they were written.
 HISTORICAL = (
-    "docs/maintainer/handoff-", "docs/reviews/", "docs/blog/", "docs/releases/", "docs/prd/",
-    "docs/journey-reports/", "docs/bounty-notes/", "docs/roadmap/", "docs/benchmarks/",
-    "docs/field-reports/", "docs/reports/", "docs/data/", "docs/archive/", "docs/community/",
-    "docs/articles/", "docs/adr/", "docs/baseline/", "docs/analytics/", "docs/topics/",
+    "docs/maintainer/handoff-", "docs/reviews/", "docs/blog/", "docs/releases/",
+    "docs/bounty-notes/", "docs/benchmarks/",
+    "docs/field-reports/", "docs/journey-reports/", "docs/data/", "docs/community/",
+    "docs/articles/", "docs/adr/", "docs/analytics/", "docs/topics/",
     "docs/lessons/", "docs/maintainer/capability-inventory-", "docs/maintainer/state-of-the-repo.md",
     "docs/maintainer/handoff", "docs/agents/ci-failure-pattern-analysis-",
 )

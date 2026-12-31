@@ -8,7 +8,7 @@
     "                                            attribute deleted, an asset added to the HTML",
     "                                            without being registered here, or this file",
     "                                            drifting from the markup.",
-    "  scripts/check_external_asset_integrity.py  online, weekly. Catches the CDN serving different",
+    "  scripts/ci/check_external_asset_integrity.py  online, weekly. Catches the CDN serving different",
     "                                            bytes than we pinned — the supply-chain case that no",
     "                                            offline check can see.",
     "",

@@ -198,7 +198,7 @@ def main():
     runs = load_all_results()
     if not runs:
         print("⚠️  No bench results found in bench_results/")
-        print("   Run: python3 scripts/bench_orchestrator.py --include-drafts")
+        print("   Run: python3 scripts/benchmarks/bench_orchestrator.py --include-drafts")
         return
 
     leaderboard = aggregate_by_agent(runs)

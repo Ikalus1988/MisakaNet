@@ -62,7 +62,7 @@ Post-fix checks:
 
 - `python scripts/sync_lesson_count.py --check` -> `✅ every managed lesson count == 1381`,
   `✅ every managed domain count == 50`; `diff -u docs/llms.txt docs/.well-known/llms.txt` -> no diff.
-- `python scripts/check_docs_data_copy.py` -> OK; `python scripts/check_doc_freshness.py --check`
+- `python scripts/ci/check_docs_data_copy.py` -> OK; `python scripts/ci/check_doc_freshness.py --check`
   -> only the pre-existing historical `ROADMAP.md:1002` warning.
 - `python -m pytest tests/test_collection_boundary_page.py tests/test_mcp_tool_count_ssot.py
   tests/test_lesson_count_ssot.py tests/test_site_pages_are_reachable.py tests/test_docs_data_copy.py

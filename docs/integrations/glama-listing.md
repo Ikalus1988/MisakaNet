@@ -235,15 +235,15 @@ made yet, and that is deliberately out of scope here:
 - accept that the listing describes the stdio server and say so in the public docs, **or**
 - publish the hosted worker under its own Glama entry, next to the stdio one.
 
-`scripts/verify-glama-listing.py` reports the difference between the two surfaces rather
+`scripts/ci/verify-glama-listing.py` reports the difference between the two surfaces rather
 than hiding it: the tools the listing advertises that the hosted worker does not serve are
 printed with the note that they belong to the stdio server.
 
 ## How to verify the listing
 
 ```bash
-python3 scripts/verify-glama-listing.py          # human-readable
-python3 scripts/verify-glama-listing.py --json   # machine-readable
+python3 scripts/ci/verify-glama-listing.py          # human-readable
+python3 scripts/ci/verify-glama-listing.py --json   # machine-readable
 ```
 
 Exit codes — three outcomes, and they are not allowed to blur into one another:
@@ -278,7 +278,7 @@ Every number on this page, and the command that produces it:
 export no_proxy=127.0.0.1,localhost NO_PROXY=127.0.0.1,localhost
 
 # the listing's tools, the version it publishes, and its two timestamps
-python3 scripts/verify-glama-listing.py --json
+python3 scripts/ci/verify-glama-listing.py --json
 
 # the API needs a key (401)
 curl -sS -o /dev/null -w '%{http_code}\n' \

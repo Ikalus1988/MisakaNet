@@ -146,7 +146,7 @@ def test_refresh_static_metadata_is_snapshot_driven_and_lands_through_the_lander
     assert "scripts/export_d1_snapshots.py --out-dir dist/d1-snapshot --with-corpus" in scripts
     for expected in (
         "scripts/export_public_vocabulary.py --snapshot-dir dist/d1-snapshot",
-        "scripts/evidence_distribution.py --corpus-dir dist/d1-snapshot --write docs/trust-semantics.md",
+        "scripts/benchmarks/evidence_distribution.py --corpus-dir dist/d1-snapshot --write docs/trust-semantics.md",
         "scripts/update_lesson_pages_manifest.py --snapshot-dir dist/d1-snapshot",
         "scripts/sync_lesson_count.py --corpus-dir dist/d1-snapshot",
         "scripts/ci/land_change.py",

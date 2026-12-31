@@ -65,14 +65,14 @@ Points stored in `data/contributor-points.json`:
 
 ```bash
 # Add points for lesson merge
-python scripts/update_contributor_points.py --user alice --action lesson_merge
+python scripts/migrations/update_contributor_points.py --user alice --action lesson_merge
 
 # Record a helpful vote
-python scripts/update_contributor_points.py --user alice --action helpful_vote \
+python scripts/migrations/update_contributor_points.py --user alice --action helpful_vote \
   --detail '{"lesson_id":"lesson-1","voter":"bob"}'
 
 # Record a search hit
-python scripts/update_contributor_points.py --user alice --action search_hit \
+python scripts/migrations/update_contributor_points.py --user alice --action search_hit \
   --detail '{"lesson_id":"lesson-1","query":"python mcp"}'
 ```
 

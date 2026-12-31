@@ -47,7 +47,7 @@ jobs:
           set +e
           # The script's own exit code is the verdict; record it *before* the step fails, or the
           # reporting step below has nothing to branch on.
-          PYTHONIOENCODING=utf-8 python3 scripts/check_external_asset_integrity.py > integrity-report.txt 2>&1
+          PYTHONIOENCODING=utf-8 python3 scripts/ci/check_external_asset_integrity.py > integrity-report.txt 2>&1
           RC=$?
           echo "exit=$RC" >> "$GITHUB_OUTPUT"
           cat integrity-report.txt

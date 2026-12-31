@@ -33,7 +33,7 @@
 | `1` | **NOT READY** —— **机器**问题：`verify: NOT READY`，包括 `open-items > 0`、**一个受支持的助手都没检测到**（零目标 = 什么都没装）、文件没写/写不了、MCP 条目指错、端点真的 `unreachable` 或 `non-mcp` | 红：**机器**不健康。YAML 的 `open-items-detail` 里每条都带修法，照着修 |
 | `2` | **没能验证** —— 工具给不出机器判定。两种入口：① 报告**根本没生成**（工具崩了，stdout 里没有 YAML，stderr 一行原因）；② 探测**超时**或 `inconclusive-proxy`（配了代理而这台 Node 用不上它）—— 这时报告**照常打印**，`endpoint-probe` 写着是哪一种 | 红：**网络/代理**（`timeout` / `inconclusive-proxy`）或**工具**（没有 YAML）的问题，**不是机器不健康**。先看 `endpoint-probe`，再决定修代理还是修工具 |
 
-这与本仓既有的约定一致（`scripts/check_workflow_scripts.py` 的
+这与本仓既有的约定一致（`scripts/ci/check_workflow_scripts.py` 的
 `0 = no findings, 1 = findings, 2 = cannot run`）。三档分开的意义就是这一句话：
 **"环境不健康"要修环境，"说不清"要修网络/代理，"检查器跑不起来"要修检查器** ——
 混成一个码，CI 只会告诉你"红了"。特别地：

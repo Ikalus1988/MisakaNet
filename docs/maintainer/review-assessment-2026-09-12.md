@@ -65,7 +65,7 @@ DCO、pytest、worker 套件、计数/页面/版本门禁、SARIF（现在 0 开
 
 1. **把 workflow 的 step 变成可在本地跑的测试**：凡是 workflow 里带 `run: |` 的关键脚本，
    抽出来 + stub 掉外部命令 + `bash -e` 跑一遍。今天已落地一例（salvage digest）；
-   建议下一步做成通用检查（`scripts/check_workflow_scripts.py`），覆盖 `update-lessons`、`register`、
+   建议下一步做成通用检查（`scripts/ci/check_workflow_scripts.py`），覆盖 `update-lessons`、`register`、
    `issue-quality-gate` 等每日/每 PR 跑的脚本。
 2. **把外部平台状态变成"声明 + 定期核对"**：dsh.so / DSH STORE 的裁决、
    `registry/candidates.json` 的 `latestCommit`/`status`、registry 的 `isLatest`。
@@ -127,7 +127,7 @@ bounty #1528 引来了 **4 份实现（3 位作者）**。这不是作者的问�
 
 | 候选 | 为什么适合赏金 | 验收方式 |
 |---|---|---|
-| **`scripts/check_workflow_scripts.py`**：把"workflow 里的关键脚本能在本地跑"变成通用检查 | 规格明确、纯机械、正是今天暴露的缺口 | 新测试对每个含 `run:` 的 workflow 做静态+可执行检查；把三处 bug 放回会红 |
+| **`scripts/ci/check_workflow_scripts.py`**：把"workflow 里的关键脚本能在本地跑"变成通用检查 | 规格明确、纯机械、正是今天暴露的缺口 | 新测试对每个含 `run:` 的 workflow 做静态+可执行检查；把三处 bug 放回会红 |
 | **`docs/data/lessons.json` 镜像 nightly 检查** | 小、边界清楚（§12.14） | 一个 nightly workflow + 失败即开 issue |
 | **把 #1617（error-signature index）收口** | 已有实现，只差 DCO/复核 —— **不宜另开赏金**，应把它推完 | 通过语料质量检查 + 基准指标对比 |
 | ~~salvage 4 条课程化~~ | 需要领域判断 | 不发赏金，维护者做 |
@@ -173,7 +173,7 @@ bounty #1528 引来了 **4 份实现（3 位作者）**。这不是作者的问�
 
 ### F. 建议新增（来自本次评审）
 
-- **Tier 1 通用化**：`scripts/check_workflow_scripts.py`（见 §3.3），把今天这一课变成仓库的常设检查；
+- **Tier 1 通用化**：`scripts/ci/check_workflow_scripts.py`（见 §3.3），把今天这一课变成仓库的常设检查；
 - **每周巡检**：schedule workflow 结论 + 告警计数 + 外部平台状态，3 行结论贴进最近一期 handoff。
 
 ---
@@ -212,7 +212,7 @@ CI 脚本）各给出：**一个假阴性、一个假阳性、一条"修了但�
 
 ### ④ 赏金：新建 1 个、收口 1 个
 
-- **新建 #1640**：`scripts/check_workflow_scripts.py` —— 把"workflow 的 shell 步骤能在本地跑"变成常设检查。
+- **新建 #1640**：`scripts/ci/check_workflow_scripts.py` —— 把"workflow 的 shell 步骤能在本地跑"变成常设检查。
   规格按"可判定"写：5 条静态规则（各带 rule id）、可执行冒烟白名单、**必须双向证明**
   （每个规则各一个反例 fixture 必须报出、真实仓库必须 0 findings、三层历史 bug 各还原一次要分别命中
   `W2-gh-token`/`W5-date-quote`/`W4-backtick`），并明确列出"直接关闭、不进入评审"的形态（占位实现、手改生成物、缺 DCO、只贴 CI 绿灯）。

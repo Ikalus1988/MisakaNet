@@ -12,7 +12,7 @@ git (an installed package, an exported tarball, a fixture that is not a reposito
 Both halves matter, and both are tested here — including the flag that is easy to forget:
 `-c core.quotepath=false`. Without it git octal-escapes non-ASCII paths inside quotes, so a CJK lesson
 filename turns into a path that does not exist and the lesson silently vanishes from the index.
-`scripts/push_preflight.py` records the same lesson. (This repository has no non-ASCII tracked path
+`scripts/ci/push_preflight.py` records the same lesson. (This repository has no non-ASCII tracked path
 today — an independent review counted 0 of 2511 — so the rule is insurance, not a present defect.)
 
 And `errors="surrogateescape"`: `git ls-files` emits raw bytes, and a `text=True` decode without it

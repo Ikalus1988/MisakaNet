@@ -1,6 +1,6 @@
 // The monitoring stack's own traffic must not land in the statistics about what people ask for.
 //
-// `scripts/bench_ttfb.py` (time to first byte) and `scripts/probe_mcp_body.py` (body completeness)
+// `scripts/benchmarks/bench_ttfb.py` (time to first byte) and `scripts/ci/probe_mcp_body.py` (body completeness)
 // ask the worker the same real question every day — "wsl2 landlock 文件系统沙箱" — because a probe
 // needs a query whose answer it knows. They identify themselves (`X-MisakaNet-Client:
 // misakanet-ttfb-bench` / `misakanet-body-probe`), and the worker now drops their requests from the
@@ -40,8 +40,8 @@ const QUERY = 'wsl2 landlock 文件系统沙箱';
 
 // The two probe scripts, and the constant each of them sends the id in.
 const PROBE_SCRIPTS = [
-  ['scripts/bench_ttfb.py', 'BENCH_CLIENT_ID'],
-  ['scripts/probe_mcp_body.py', 'CLIENT_ID'],
+  ['scripts/benchmarks/bench_ttfb.py', 'BENCH_CLIENT_ID'],
+  ['scripts/ci/probe_mcp_body.py', 'CLIENT_ID'],
 ];
 
 const REAL_CLIENT = 'agent-alpha';

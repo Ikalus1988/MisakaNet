@@ -38,7 +38,7 @@
 3. `scripts/submit_lesson.py:228,255-258` — **PAT 拼进 git remote URL + shell=True**，PAT 明文持久化进 `.git/config`；`GIT_Afailure-memory protocolASS` 变量名损坏（应为 `GIT_ASKPASS`）。→ 去 shell=True、凭据走环境变量。
 4. `hub/master/master_cli.py:88,96,402` — **Master 解锁答案"贾恒龙"明文在公开源码**；token 无盐 SHA-256 存低熵 secret。→ 真正密钥交换。
 5. `hub/federation/sync_protocol.py:180,239,243,248` — peer manifest 的 lesson_id 未清洗直接拼写路径 → **路径遍历任意文件写**（潜伏，仅测试调用）。
-6. `scripts/verify_task.py:52-59` / `misaka_verify.py:61-68` — tasks/*.json 的 test_cmd 以 shell=True/无白名单执行 → 命令注入。
+6. `scripts/ci/verify_task.py:52-59` / `misaka_verify.py:61-68` — tasks/*.json 的 test_cmd 以 shell=True/无白名单执行 → 命令注入。
 7. `scripts/build_lesson_pages.py:256` — domain 未清洗作目录名，恶意 frontmatter 可写仓库外。
 8. `hub/sync/feishu_notifier.py:21` — **文件损坏**（`return Falsewebhook_url` NameError、无 class），飞书推送链路整体 ImportError。
 

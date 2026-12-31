@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "definition": "Canonical topic vocabulary for lesson frontmatter `domain`. A domain names the *topic* a lesson is about, never where the file lives. `lesson_gate.py` accepts only these values and `scripts/normalize_domains.py --check` fails when a lesson carries anything else.",
+  "definition": "Canonical topic vocabulary for lesson frontmatter `domain`. A domain names the *topic* a lesson is about, never where the file lives. `lesson_gate.py` accepts only these values and `scripts/migrations/normalize_domains.py --check` fails when a lesson carries anything else.",
   "canonical": [
     "agent",
     "agent-network",

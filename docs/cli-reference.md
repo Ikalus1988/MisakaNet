@@ -214,7 +214,7 @@ thresholds, not a guarantee for every filesystem or machine.
 | `python3 scripts/new_lesson.py` | Interactive lesson generator |
 | `python3 scripts/queue_lesson.py` | Queue a lesson via CLI args |
 | `python3 scripts/tombstone_to_draft.py --from-file <f>` | fatal-guard tombstone → draft lesson |
-| `python3 scripts/bench_orchestrator.py [--include-drafts]` | Agent benchmark runner (Phase B/C) |
+| `python3 scripts/benchmarks/bench_orchestrator.py [--include-drafts]` | Agent benchmark runner (Phase B/C) |
 | `python3 scripts/contribute.py --wizard` | 7-step interactive lesson creation wizard |
 | `python3 scripts/check_worker_secrets.py` | Scan workers/ for hardcoded secrets |
 | `python3 scripts/site_health_check.py [--write] [--strict]` | Public site + Worker health snapshot (read-only probes) |

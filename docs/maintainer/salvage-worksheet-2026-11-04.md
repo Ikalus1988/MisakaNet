@@ -13,7 +13,7 @@
 
 ## 先说三个测量结论（决定了怎么用这张表）
 
-1. `scripts/rescore_rejected_intakes.py` 刚跑过：**44 条全部仍然低于 40**——这不是「旧评分器误杀」，逐条判断是必要的。
+1. `scripts/migrations/rescore_rejected_intakes.py` 刚跑过：**44 条全部仍然低于 40**——这不是「旧评分器误杀」，逐条判断是必要的。
 2. 拒绝理由里 **44/44 都有 `No frontmatter` 与 `No code blocks`**：intake 是 GitHub issue，本来就没有 frontmatter。**format 维度对 issue 结构性拿不到分**——意味着 40 分门槛实际靠 completeness/generalization/verification/detail/uniqueness 五维撑，别在 frontmatter 上浪费时间。
 3. 最可批量修的缺口：`error missing` **26** 条、`No verification …` **22** 条、`fix missing` **18** 条。**加一行 `Error:` 是最便宜的动作。**
 

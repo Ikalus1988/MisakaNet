@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-SCRIPT = REPO / "scripts" / "rescore_rejected_intakes.py"
+SCRIPT = REPO / "scripts" / "migrations" / "rescore_rejected_intakes.py"
 WORKFLOW = REPO / ".github" / "workflows" / "intake-auto-review.yml"
 
 

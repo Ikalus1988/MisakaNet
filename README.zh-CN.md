@@ -149,7 +149,7 @@ DeepSeek Harness 这边，安装器只写规则文件（`$DSH_HOME/AGENTS.md`）
 - 2026-12-02 重跑：同 267 条查询打到今天的部署，R@1 0.667、`no_match` 0.041，达标。不要拿它和上面的 0.446 直接比较：那次是两套臂跑 300 篇的 eval 语料，这次是单臂跑 1200 行，而且排序在这中间改了三次。本地只跑 BM25 时是 R@1 0.356 / `no_match` 0.506，差距来自向量路径。→ [报告](docs/benchmarks/retrieval-l1-267-2026-12-02.md)
 - 复述：`lesson_hit_rate` 衡量的是被注入 lesson 里的命令有多大比例出现在回答里。它测的是 RAG 的复述那一半。这对 MisakaNet 有帮助是必要的，但并不能证明检索能找到东西：这项基准不做检索调用，也不检查正确性。项目已经暂停，最后一次快照在 [`docs/benchmarks/latest.json`](docs/benchmarks/latest.json)。→ [趋势](docs/benchmarks/recitation-trend.md)
 
-指标定义在 `METRIC_DEFINITION`（[`scripts/benchmark_workers_ai.py`](scripts/benchmark_workers_ai.py)）；趋势表由 [`scripts/update_readme_benchmark.py`](scripts/update_readme_benchmark.py) 生成。
+指标定义在 `METRIC_DEFINITION`（[`scripts/benchmark_workers_ai.py`](scripts/benchmark_workers_ai.py)）；趋势表由 [`scripts/benchmarks/update_readme_benchmark.py`](scripts/benchmarks/update_readme_benchmark.py) 生成。
 
 ## 参与共创
 

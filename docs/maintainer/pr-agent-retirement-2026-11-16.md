@@ -56,5 +56,5 @@ worked for days before anyone noticed.
 
 A reviewer whose failure mode is distinguishable from its success without a second workflow explaining
 it, and whose key is owned by something that notices when it expires. The measurement that made this
-retirement a decision rather than a guess is in `scripts/growth_funnel_snapshot.py`'s spirit: a red
+retirement a decision rather than a guess is in `scripts/benchmarks/growth_funnel_snapshot.py`'s spirit: a red
 check that has never once blocked anything is not a gate, it is decoration that costs a key.

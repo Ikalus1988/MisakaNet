@@ -46,10 +46,9 @@ REPO = Path(__file__).resolve().parent.parent
 HISTORY = (
     "CHANGELOG.md",
     "archive/", "data/", "lessons/", "tasks/", "tests/",
-    "docs/adr/", "docs/agents/crawler-intake-bot.md", "docs/baseline/", "docs/benchmarks/", "docs/blog/",
-    "docs/bounty-notes/", "docs/data/", "docs/field-reports/", "docs/journey-reports/", "docs/lessons/",
-    "docs/maintainer/", "docs/openclaw-pr/", "docs/prd/", "docs/releases/", "docs/reports/",
-    "docs/reviews/", "docs/roadmap/",
+    "docs/adr/", "docs/agents/crawler-intake-bot.md", "docs/benchmarks/", "docs/blog/",
+    "docs/bounty-notes/", "docs/data/", "docs/field-reports/", "docs/journey-reports/",
+    "docs/lessons/", "docs/maintainer/", "docs/releases/", "docs/reviews/",
 )
 
 # Files that are the version of record. A literal version is their job.

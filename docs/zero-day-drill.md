@@ -63,7 +63,7 @@
 | T+5:00 | 高能 Agent（zeroknowledge0x 或其他） `/claim` 该 Bounty |
 | T+12:00 | Agent 提交修复代码 PR → CI 跑通 |
 | | → `--explain` 展示 BM25 分数拆解 |
-| | → `scripts/verify_task.py --execute` 验证修复 |
+| | → `scripts/ci/verify_task.py --execute` 验证修复 |
 | T+15:00 | 维护者 review 通过 → Auto-Merge |
 
 ### 阶段 3: 全网免疫（T+15:00 ~ T+30:00）

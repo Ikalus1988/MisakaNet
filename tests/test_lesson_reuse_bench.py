@@ -12,7 +12,7 @@ import threading
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-SCRIPT = REPO / "scripts" / "lesson_reuse_bench.py"
+SCRIPT = REPO / "scripts" / "benchmarks" / "lesson_reuse_bench.py"
 REAL_TASKS = REPO / "tasks" / "reuse"
 
 

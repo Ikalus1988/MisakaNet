@@ -36,7 +36,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from scripts import check_docs_data_copy as cdc  # noqa: E402
+from scripts.ci import check_docs_data_copy as cdc  # noqa: E402
 from scripts import update_lessons_json as gen  # noqa: E402
 from d1_snapshot_fixture import build_test_snapshot  # noqa: E402
 
@@ -154,7 +154,7 @@ def test_a_missing_file_is_a_problem_not_a_crash(tmp_path):
 
 
 def test_the_cli_exit_code_is_the_gate(tmp_path):
-    """`scripts/check_docs_data_copy.py` is runnable standalone; its exit code is the verdict."""
+    """`scripts/ci/check_docs_data_copy.py` is runnable standalone; its exit code is the verdict."""
     a = write_index(tmp_path / "data" / "lessons.json", [lesson("a"), lesson("b")])
     b = write_index(tmp_path / "docs" / "data" / "lessons.json", [lesson("a"), lesson("b")])
     assert cdc.main(["--canonical", str(a), "--published", str(b)]) == 0

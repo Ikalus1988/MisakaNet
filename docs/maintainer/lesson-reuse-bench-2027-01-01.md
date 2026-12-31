@@ -2,7 +2,7 @@
 
 ## What changed
 
-- `scripts/lesson_reuse_bench.py` is no longer a stub:
+- `scripts/benchmarks/lesson_reuse_bench.py` is no longer a stub:
   - no `from agents import YourAgent`; the integration point is `--agent-cmd '<command>'`;
   - reads the real 10 files in `tasks/reuse/`, groups them by `pair` into 5 A/B pairs
     (`anti-crawl`, `db-lock`, `dco`, `fanuc-payload`, `secret-scan`), and validates required fields;
@@ -33,9 +33,9 @@
 
 ## Acceptance evidence (run 2027-01-01 CST)
 
-- `python3 scripts/lesson_reuse_bench.py --dry-run --tasks tasks/reuse/` → exit 0, prints
+- `python3 scripts/benchmarks/lesson_reuse_bench.py --dry-run --tasks tasks/reuse/` → exit 0, prints
   `5 pairs loaded` with each pair and both source filenames.
-- `python3 scripts/lesson_reuse_bench.py --agent-cmd '<python -c pass>' --tasks tasks/reuse/
+- `python3 scripts/benchmarks/lesson_reuse_bench.py --agent-cmd '<python -c pass>' --tasks tasks/reuse/
   --compare --output ...` → exit 0, report has 5 pairs, `task_b_pass=false` on all,
   `total_score=0.0`, `delta_vs_no_lesson=0.0`.
 - `pytest tests/test_lesson_reuse_bench.py tests/test_reuse_benchmark_status.py -q` → 12 passed;
