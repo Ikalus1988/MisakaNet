@@ -7,6 +7,14 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.70.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.70.0...v3.70.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **cindy-plugin:** persist clearedAt and disclose local-memory/Pi data paths (1.9.1) ([065a7da](https://github.com/Ikalus1988/MisakaNet/commit/065a7da787d2e2c5fa08f6596b621ada60fca6d2))
+* **cindy-plugin:** persist clearedAt and disclose local-memory/Pi data paths (1.9.1) ([0c0d57d](https://github.com/Ikalus1988/MisakaNet/commit/0c0d57defdabb38c8893e3bfb5cf975fec1237bc))
+
 ## [3.70.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.69.3...v3.70.0) (2026-12-31)
 
 
