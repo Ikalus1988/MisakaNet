@@ -4,10 +4,6 @@
 const DEFAULTS = {
   injectHook: true,
   injectTokenBudget: 1200,
-  unattendedDrafts: true,
-  draftAutoSubmit: false,
-  autoDraftFailures: true,
-  draftDailyQuota: 20,
   autoFailureLookup: true,
   localMemory: true,
   defaultDomain: '',
@@ -17,18 +13,13 @@ const DEFAULTS = {
 
 const $ = (id) => document.getElementById(id);
 
-// The "clear the local memory" stamp and hidden fields (autoDraftFailures / draftDailyQuota)
-// live in /kv too; keep them when saving other settings.
+// The "clear the local memory" stamp lives in /kv too; keep it when saving other settings.
 let clearStamp = 0;
 let loadedConfig = Object.assign({}, DEFAULTS);
 
 function normalizeBudget(value) {
   const num = Number(value);
   return Number.isFinite(num) && num > 0 ? Math.min(20000, Math.max(100, Math.floor(num))) : DEFAULTS.injectTokenBudget;
-}
-function normalizeQuota(value) {
-  const num = Number(value);
-  return Number.isFinite(num) && num >= 0 ? Math.min(200, Math.floor(num)) : DEFAULTS.draftDailyQuota;
 }
 
 function applyConfig(cfg) {
@@ -37,8 +28,6 @@ function applyConfig(cfg) {
   $('injectHook').checked = loadedConfig.injectHook !== false;
   $('autoFailureLookup').checked = loadedConfig.autoFailureLookup !== false;
   $('injectTokenBudget').value = String(normalizeBudget(loadedConfig.injectTokenBudget));
-  $('unattendedDrafts').checked = loadedConfig.unattendedDrafts !== false;
-  $('draftAutoSubmit').checked = loadedConfig.draftAutoSubmit === true;
   $('localMemory').checked = loadedConfig.localMemory !== false;
   $('defaultDomain').value = String(loadedConfig.defaultDomain || '');
   $('contributor').value = String(loadedConfig.contributor || '');
@@ -48,10 +37,6 @@ function readForm() {
   return {
     injectHook: $('injectHook').checked,
     injectTokenBudget: normalizeBudget($('injectTokenBudget').value),
-    unattendedDrafts: $('unattendedDrafts').checked,
-    draftAutoSubmit: $('draftAutoSubmit').checked,
-    autoDraftFailures: loadedConfig.autoDraftFailures !== false,
-    draftDailyQuota: normalizeQuota(loadedConfig.draftDailyQuota),
     autoFailureLookup: $('autoFailureLookup').checked,
     localMemory: $('localMemory').checked,
     defaultDomain: $('defaultDomain').value.trim().slice(0, 64),
