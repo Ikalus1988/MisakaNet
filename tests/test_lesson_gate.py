@@ -522,18 +522,23 @@ def test_quoting_the_value_removes_the_diagnostic(tmp_path):
 def test_the_no_lesson_annotation_says_the_check_verified_nothing():
     """The workflow's green tick must not read as certification of a deliverable.
 
-    `lesson-gate.yml` runs on every PR so it can be a required check, and reports success when no
-    `lessons/**/*.md` matches (#1920). On 2026-09-26 two PRs claiming a *question-bounty* issue — whose
-    task is a lesson under `lessons/` — carried that check green while adding no lesson at all: one
-    patched `scripts/check_provenance.py`, the other added `solutions/issue_2283_solution.ts`. Nothing
-    can make the job fail there without breaking the required-check property, so what has to be true is
-    that the run *says* it verified nothing, in the annotation a reviewer sees.
+    `lesson-gate.yml` runs on every PR so it can be a required check, and after Stage 4 / S4-3
+    reports success when no `lessons/**/*.md` matches (#1920) while the retired Git quality gate's
+    annotation explains that the Git `lessons/` PR flow is closed and candidates go through D1
+    (`misakanet_write_lesson` / `submit_intake`). Nothing can make the job fail there without
+    breaking the required-check property, so what has to be true is that the run *says* what it did
+    and did not verify, in the annotation a reviewer sees.
     """
     text = (REPO / ".github" / "workflows" / "lesson-gate.yml").read_text(encoding="utf-8")
     assert "::warning title=Lesson Quality Gate verified nothing::" in text, (
         "the no-lesson branch no longer annotates the run"
     )
-    assert "says nothing about a lesson" in text, "the annotation no longer states what it does not mean"
+    assert "legacy Git lessons/ quality gate is retired" in text, (
+        "the annotation no longer states that the Git lessons/ quality gate is retired"
+    )
+    assert "misakanet_write_lesson" in text and "submit_intake" in text, (
+        "the annotation no longer points contributors at the D1 review entry points"
+    )
     assert "still reports success on purpose" in text, (
         "the reason the job cannot simply fail (a required check must report) must stay written down"
     )

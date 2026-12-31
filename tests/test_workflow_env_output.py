@@ -451,20 +451,6 @@ SAFE_WRITES: dict[str, tuple[tuple[str, str], ...]] = {
             'a literal word from the case branch',
         ),
     ),
-    "lesson-gate.yml": (
-        (
-            '$ADDED',
-            'a newline-delimited list of file paths - one path per line, which is the format it is read in (`mapfile`)',
-        ),
-        (
-            '$MODIFIED',
-            'the same',
-        ),
-        (
-            '$GATE_EXIT',
-            'an integer exit code',
-        ),
-    ),
     "lesson-quality.yml": (
         (
             '$PASS',

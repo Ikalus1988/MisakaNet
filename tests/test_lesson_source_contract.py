@@ -372,21 +372,16 @@ def test_the_sandbox_is_not_shared_across_tests() -> None:
 
 # ── the rule is actually wired up ────────────────────────────────────────────────────────────────
 
-def test_the_generator_check_is_wired_into_the_lesson_gate(monkeypatch, capsys) -> None:
-    """A rule nothing runs documents an intention.
+def test_the_generator_check_is_retired_from_the_lesson_gate(monkeypatch, capsys) -> None:
+    """Stage 4 / S4-3 retired the generator freshness check from the Git lessons/ PR gate.
 
     Read off the parsed workflow's `run:` blocks rather than by substring over the file:
     `tests/test_workflow_env_is_used.py` records that a comment in a workflow satisfied a substring
     assertion five times in this repository, and this test is written after that was learned.
 
-    **Rewritten 2026-10-16, with the `dist` split.** The gate used to run `update_lessons_json.py`
-    + `build_lesson_pages.py` and fail on any `git diff`. That rule cannot survive the generated
-    site leaving `main`: `build_lesson_pages.py` writes `docs/lessons/**`, which after the cutover
-    must *not* be in the pull request, and `git diff` is blind to the untracked files it writes — so
-    the old rule would have gone permanently green while checking nothing, which is the failure mode
-    this whole file exists for one level up. The assertion is now "no generated file that stays on
-    `main` is stale", computed by `scripts/ci/check_dist_diff.py main-side`; the two path lists live
-    in that script, and `docs/maintainer/dist-branch-cutover.md` §1 is the evidence for each entry.
+    `scripts/ci/check_dist_diff.py main-side` itself still works (asserted below) for maintainers,
+    but the closed Git `lessons/` PR flow no longer runs main-side generators: derived outputs are
+    built from the D1 snapshot in `publish-dist`, and the server gate evaluates candidates.
     """
     yaml = pytest.importorskip("yaml", reason="PyYAML reads the workflow")
     workflow = yaml.safe_load(
@@ -394,20 +389,13 @@ def test_the_generator_check_is_wired_into_the_lesson_gate(monkeypatch, capsys) 
     )
     job = next(j for j in workflow["jobs"].values() if "steps" in j)
     runs = "\n".join(step.get("run", "") for step in job["steps"])
-    assert "update_lessons_json.py" in runs, "the index generator is not run by the gate"
-    assert "check_dist_diff.py main-side" in runs, (
-        "running the generators is not the check; the check is whether they changed a file that "
-        "stays on `main`"
-    )
-    assert "build_lesson_pages.py" not in runs, (
-        "the page generator writes the generated site, which belongs to `dist` after the cutover — "
-        "running it here makes the checkout dirty for the right reason and the gate red for the "
-        "wrong one"
-    )
+    for retired in ("update_lessons_json.py", "check_dist_diff.py main-side",
+                    "build_lesson_pages.py", "export_okf.py", "sync_lesson_count.py",
+                    "rebuild_lessons_index.py"):
+        assert retired not in runs, (
+            f"the retired Git lessons/ PR gate still runs {retired!r}; D1 is the sole corpus source")
 
-    # The verdict and the fix moved into the script the step calls. Both halves are still required:
-    # a check that cannot go red is not a check, and a failure that does not say what to do is the
-    # round trip this contract exists to remove.
+    # The helper script's own behavior stays pinned for maintainers who invoke it directly.
     sys.path.insert(0, str(REPO / "scripts" / "ci"))
     import check_dist_diff as cdd  # noqa: PLC0415  (path inserted above)
 
