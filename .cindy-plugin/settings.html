@@ -27,23 +27,6 @@
   <input id="injectTokenBudget" type="number" min="100" max="20000" step="100" value="1200"
     style="width:120px;box-sizing:border-box;padding:4px 6px;margin-bottom:14px;background:var(--surface,#fff);color:inherit;border:1px solid var(--border-default,#e4e4e0);border-radius:6px">
 
-  <div style="font-weight:600;margin-bottom:2px">无人值守草稿</div>
-  <div style="color:var(--text-secondary,#6b6b6b);font-size:12px;margin-bottom:6px">
-    无人值守会话里，把工具失败 / 零命中留成结构化线索到本机草稿（不含原文，最多 100 条）。
-    草稿只是本地结构化记录，不代表公开、也不会自动外发；公开提交仍需用户逐条确认。
-  </div>
-  <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-    <input id="unattendedDrafts" type="checkbox" style="width:16px;height:16px">
-    启用无人值守草稿（默认开）
-  </label>
-  <label style="display:flex;align-items:flex-start;gap:8px;margin-bottom:14px">
-    <input id="draftAutoSubmit" type="checkbox" style="width:16px;height:16px;margin-top:2px">
-    <span>草稿自动提交（预留开关，当前版本不发送）<br>
-      <span style="color:var(--text-secondary,#6b6b6b);font-size:12px">
-      仅本地结构化草稿，不代表公开、不会自动外发，也不联网；真正公开提交仍必须走 misakanet_submit_intake 的确认卡并由用户点击。
-      </span></span>
-  </label>
-
   <div style="font-weight:600;margin-bottom:2px">本地经验记忆</div>
   <div style="color:var(--text-secondary,#6b6b6b);font-size:12px;margin-bottom:6px">
     <b>默认开启。</b>当一轮里出现「报错 → 改文件 → 校验通过」时，插件把这次的报错特征、命令、改法片段与动过的路径记在这台电脑的插件私有目录里，
@@ -92,7 +75,7 @@
       <li>发给端点的是查询词与自报标签（客户端名、版本、系统、随机客户端 id，用于统计独立客户端）；工具失败后按设置自动发送结构化失败信号（工具族 / 错误类别 / 标识符，不含报错原文、命令或路径）；</li>
       <li>若另行启用随包 Pi 扩展（<code>adapters/pi</code>），它还会在工具失败/高风险命令前向 misakanet.org 发送脱敏报错或命令片段，且不受本页开关控制；</li>
       <li>订阅宿主的<b>工具执行</b>事件与<b>模型请求</b>钩子，用来识别失败并在下一次请求前注入提示/命中教训（可在上面关闭）；按会话的轮次计数只留在本机，不上传；</li>
-      <li><b>本机私有目录</b>里会留几份东西：会话计数状态、结构化草稿（不含原文）、和默认开启的本地经验（报错特征、命令、改法片段与路径；保存前过滤凭据）——本地经验会注入当前所选模型上下文，可在上面关闭；结构化草稿可在「misakanet_drafts」工具里查看/丢弃；</li>
+      <li><b>本机私有目录</b>里会留几份东西：会话计数状态，和默认开启的本地经验（报错特征、命令、改法片段与路径；保存前过滤凭据）——本地经验会注入当前所选模型上下文，可在上面关闭；</li>
       <li>只有你在确认卡上点「确认提交」之后，才会把那段文本公开发布到 GitHub（发出后不可撤回）。</li>
     </ul>
   </div>

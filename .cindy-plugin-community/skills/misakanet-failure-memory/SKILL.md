@@ -22,8 +22,6 @@ Do **not** search for routine code completion, feature design, or ordinary docum
 3. **When a hit looks relevant**: call `misakanet_get_lesson` with the returned `id` or `path` to read the full lesson. Check freshness, evidence level, platform, and version before applying it. When you rely on a lesson, mention its evidence level/freshness in one short sentence: `E0`/`E3` are clues, not proof.
 4. **On zero hits**: follow the endpoint's `kind` suggestion. Ask the user before submitting anything public; only after the user explicitly confirms, call `misakanet_submit_intake` with `user_confirmed=true` and the suggested fields. Never use `missing_lesson` for plans or product requests; pass `kind="proposal"` for those.
 5. **Check a submission**: call `misakanet_me_inbox` with either `intake_id` or `dedup_key` (not both).
-6. **Check reuse evidence**: call `misakanet_me_events` with `lesson_id` and/or `lesson_path`. `E4` requires at least two distinct clients actually retrieving the lesson; votes and citations are only `E3` hints.
-7. **Review local drafts**: `misakanet_drafts` lists/discards/marks local structured drafts that contain no raw text; marking ready is local only and never authorizes publishing.
 
 ## Privacy and safety rules
 
