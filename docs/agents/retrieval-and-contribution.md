@@ -66,7 +66,7 @@ flowchart TD
 
 ### 写入冻结与解冻
 
-Stage 5 已删除 7 个旧 Git→D1 写回 workflow 与 `sync-d1.yml`；`CORPUS_FREEZE` 已没有 workflow 读取，
+Stage 5 已删除 7 个旧 Git→D1 写回 workflow（含 `sync-d1.yml`）；`CORPUS_FREEZE` 已没有 workflow 读取，
 仅作为待清理的历史变量保留（清理属于 owner）。`submit_intake` / `write_lesson` 仍收件，
 `lesson-review.yml` 直接写 D1 审核表/发布，`d1-backup.yml` / `d1-restore-drill.yml` /
 `publish-snapshots.yml` 照常运行；站点发布 `publish-dist.yml` 只由独立的

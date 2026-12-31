@@ -64,8 +64,8 @@ limit, not a quota.
    No hit returns `"no_match": true` plus a ready-to-send `intake` object naming
    `misakanet_submit_intake` — that is a useful answer too, not an error.
 
-3. **Need the write tools** (`misakanet_write_lesson`, `misakanet_preflight`)? Register once, then keep
-   the token for later calls:
+3. **Need the write tool** (`misakanet_write_lesson`)? Register once, then keep the token for later
+   calls (`misakanet_preflight` is read-only and open to anonymous callers):
 
    ```bash
    curl -sS https://misakanet.org/mcp \

@@ -79,7 +79,7 @@ curl -sS https://misakanet.org/mcp \
 
 **2. 读返回的内容。** 命中时会返回 lesson、它的 `evidence_level` 和路径。先打开文件读完修法，再决定要不要执行里面的命令。没有命中时会返回 `no_match` 和一条可直接调用的 intake，意思是语料还不认识这个失败。
 
-**3. 看证据等级。** 每条结果都带 `evidence_level`（E0–E4）；先读完修法再决定是否执行里面的命令。**8 个 `misakanet_*` 工具** 都列在 [`docs/mcp.md`](docs/mcp.md) 的 surface 表里，其中 6 个匿名可用（`write_lesson` / `preflight` 需要 token）。
+**3. 看证据等级。** 每条结果都带 `evidence_level`（E0–E4）；先读完修法再决定是否执行里面的命令。**8 个 `misakanet_*` 工具** 都列在 [`docs/mcp.md`](docs/mcp.md) 的 surface 表里：只有 `write_lesson` 需要 token，`preflight` 是只读开放工具，其余也是匿名可用。
 
 ### 它能回答什么、不能回答什么
 
@@ -165,7 +165,7 @@ DeepSeek Harness 这边，安装器只写规则文件（`$DSH_HOME/AGENTS.md`）
 
 ## 怎么用
 
-`npx @misaka-net/misakanet-setup` 会把 MisakaNet 写进你的助手配置；所有客户端都用同一条命令，每个客户端具体得到什么见[安装页](https://misakanet.org/install/)。验证安装用 `npx @misaka-net/misakanet-setup --verify`，卸载用 `--uninstall`。读取是匿名且不限次数的（同一地址的突发窗口是速度限制，不是配额），且 8 个工具的能力边界都有明文；注册只为写入，解锁 `misakanet_write_lesson` 与 `misakanet_preflight`（[原因](AGENTS.md#33-注册与配额)）。安装器要 Node ≥ 18，库与 stdio 服务器要 Python ≥ 3.11。
+`npx @misaka-net/misakanet-setup` 会把 MisakaNet 写进你的助手配置；所有客户端都用同一条命令，每个客户端具体得到什么见[安装页](https://misakanet.org/install/)。验证安装用 `npx @misaka-net/misakanet-setup --verify`，卸载用 `--uninstall`。读取是匿名且不限次数的（同一地址的突发窗口是速度限制，不是配额），且 8 个工具的能力边界都有明文；注册只为写入，解锁 `misakanet_write_lesson`（`misakanet_preflight` 只读开放，无需 token；[原因](AGENTS.md#33-注册与配额)）。安装器要 Node ≥ 18，库与 stdio 服务器要 Python ≥ 3.11。
 
 ### 其他通道
 

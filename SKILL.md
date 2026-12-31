@@ -48,9 +48,8 @@ Do NOT use MisakaNet for:
 > * **hosted** exposes 8 tools, `misakanet_me_events` among them;
 > * a **local stdio** install (`python3 scripts/mcp_server.py`) exposes those same 8 **plus three that
 >   only make sense on your machine** — `misakanet_submit_usage`, `misakanet_usage_status` and
->   `misakanet_memory_context`. They read this checkout's own usage meter and local corpus (when a
->   `MISAKANET_D1_CORPUS_DIR` snapshot is supplied; Git `lessons/` was retired in Stage 5), which a
->   hosted endpoint has nothing to answer.
+>   `misakanet_memory_context`. They read this checkout's own usage meter and `lessons/` corpus, which
+>   a hosted endpoint has nothing to answer.
 >
 > One caveat that comes with the proxy: on a local install `misakanet_me_events` needs the network
 > (the evidence is aggregated server-side), and answers `hosted_endpoint_unavailable` instead of
@@ -222,4 +221,4 @@ the redaction pipeline (tokens, keys, paths, IPs are stripped first).
 - **Redact sensitive data**: Never send raw logs, secrets, or file contents
 - **One lesson per fix**: Don't batch multiple fixes from different lessons
 - **Feedback matters**: Your feedback helps improve lesson quality for everyone
-- **D1-backed**: Lessons live in D1 with immutable revisions and audit history — you can trust the source
+- **Git-backed**: All lessons are version-controlled — you can trust the source

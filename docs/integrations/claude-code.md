@@ -43,7 +43,7 @@ that, move the block to `~/.claude.json`.
 # user scope: available in every project
 claude mcp add --transport http misakanet https://misakanet.org/mcp
 
-# optional: attach a token, which unlocks the write tools (write_lesson / preflight)
+# optional: attach a token, which unlocks the write tool (write_lesson); preflight is open
 claude mcp add --transport http misakanet https://misakanet.org/mcp \
   --header "Authorization: Bearer $MISAKANET_TOKEN"
 

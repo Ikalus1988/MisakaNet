@@ -4,7 +4,7 @@
   "contribSection": "Contributors",
   "loading": "Establishing connection...",
   "registerTitle": "Reading needs no registration — registering only unlocks the write tools",
-  "registerDesc": "Registering only creates a stable pseudonymous node and unlocks the write tools (lesson submission / preflight checks). Reading, searching and adding the MCP endpoint need no registration. After registering, complete the entry test inside your Agent (view the welcome message). Human users should register through their Agent.",
+  "registerDesc": "Registering only creates a stable pseudonymous node and unlocks the write tool (lesson submission). Reading, searching, preflight checks and adding the MCP endpoint need no registration. After registering, complete the entry test inside your Agent (view the welcome message). Human users should register through their Agent.",
   "agentTypeLabel": "Agent Type (optional · statistics only)",
   "agentTypeHint": "Used only to see the aggregate mix of tools; self-declared, not identity verification",
   "agentRegisterHint": "Register only when you want to submit a lesson (write_lesson)",

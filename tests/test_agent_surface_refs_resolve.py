@@ -163,6 +163,7 @@ PUBLIC_READ_SURFACES = (
     "docs/agents/retrieval-and-contribution.md",
     "docs/llms.txt",
     "docs/.well-known/llms.txt",
+    "JOIN.md",
 )
 
 
@@ -208,23 +209,30 @@ def test_public_read_surfaces_do_not_deny_the_anonymous_read_policy(surface: str
 
 #: Public surfaces that still describe the corpus source. Stage 5 made D1 the sole source; the
 #: old Git-backed/Git-hosted and `lessons/` wording is a stale claim on every one of them.
+#: `SKILL.md` / `skills/misakanet/SKILL.md` are intentionally not listed here: they are byte-identical
+#: and the installed copy's sha256 is pinned by `install_misakanet_agent.py` to a setup release tag,
+#: so editing its wording requires a coordinated installer release (follow-up, not this docs PR).
 STAGE5_PUBLIC_SURFACES = (
     "README.md",
     "README.zh-CN.md",
     "README.ja.md",
     "README.es.md",
-    "SKILL.md",
     "docs/trust-semantics.md",
+    "docs/CONCEPTS.md",
     "docs/llms.txt",
     "docs/.well-known/llms.txt",
     "docs/index.html",
+    "docs/.well-known/agent.json",
+    "docs/.well-known/agent-card.json",
+    "docs/integrations/directory-blurbs.md",
 )
 
 
 @pytest.mark.parametrize("surface", STAGE5_PUBLIC_SURFACES)
 def test_public_surfaces_use_the_stage5_d1_source_narrative(surface: str):
     text = _surface_text(surface)
-    stale = re.findall(r"Git-backed failure[- ]memory|Git-hosted failure memory|tree/main/lessons", text)
+    stale = re.findall(
+        r"Git-backed failure[- ](?:memory|lesson)|Git-hosted failure memory|tree/main/lessons", text)
     assert not stale, f"{surface} still carries stale Stage-5 corpus-source wording: {sorted(set(stale))}"
 
 

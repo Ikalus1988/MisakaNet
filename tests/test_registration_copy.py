@@ -183,8 +183,8 @@ def test_the_title_says_reading_needs_no_registration(page: str) -> None:
 
 def test_the_description_describes_registration_correctly() -> None:
     zh, en = locale("zh")["registerDesc"], locale("en")["registerDesc"]
-    assert "写入类工具" in zh and "都无需注册" in zh
-    assert "write tools" in en and "need no registration" in en
+    assert "写入工具" in zh and "都无需注册" in zh
+    assert "write tool" in en and "need no registration" in en
     # It used to promise "access to the knowledge base", which registration no longer gates.
     assert "访问权限" not in zh
     assert "access to the Misaka Network knowledge base" not in en
