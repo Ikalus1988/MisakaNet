@@ -7,9 +7,40 @@
   <div style="color:var(--text-secondary,#6b6b6b);font-size:12px;margin-bottom:6px">
     下一轮动手前，把「先查一次语料」的提示注入给 agent。关掉后插件只剩纯工具，不再主动提醒。
   </div>
-  <label style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
+  <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
     <input id="injectHook" type="checkbox" style="width:16px;height:16px">
-    启用（关掉后不订阅任何钩子）
+    启用（关掉后不订阅注入钩子）
+  </label>
+  <label style="display:flex;align-items:flex-start;gap:8px;margin-bottom:14px">
+    <input id="autoFailureLookup" type="checkbox" style="width:16px;height:16px;margin-top:2px">
+    <span>失败时自动检索并注入命中教训（默认开）<br>
+      <span style="color:var(--text-secondary,#6b6b6b);font-size:12px">
+      工具失败后，插件只把结构化失败信号（工具族 / 错误类别 / 错误标识符，不含报错原文、命令或路径）发往 misakanet.org 自动查一次；命中后把 1 条教训摘要注入下一次模型请求。失败或超时静默放行，不影响会话。
+      </span></span>
+  </label>
+
+  <div style="font-weight:600;margin-bottom:2px">单次注入预算</div>
+  <div style="color:var(--text-secondary,#6b6b6b);font-size:12px;margin-bottom:6px">
+    每次模型请求最多注入多少 token（默认 1200，约 4800 字符）。优先级：轮次检查点 &gt; 自动检索命中 &gt; 失败提醒 &gt; 零命中提醒 &gt; 本地经验；超出会截断。
+  </div>
+  <input id="injectTokenBudget" type="number" min="100" max="20000" step="100" value="1200"
+    style="width:120px;box-sizing:border-box;padding:4px 6px;margin-bottom:14px;background:var(--surface,#fff);color:inherit;border:1px solid var(--border-default,#e4e4e0);border-radius:6px">
+
+  <div style="font-weight:600;margin-bottom:2px">无人值守草稿</div>
+  <div style="color:var(--text-secondary,#6b6b6b);font-size:12px;margin-bottom:6px">
+    无人值守会话里，把工具失败 / 零命中留成结构化线索到本机草稿（不含原文，最多 100 条）。
+    草稿只是本地结构化记录，不代表公开、也不会自动外发；公开提交仍需用户逐条确认。
+  </div>
+  <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+    <input id="unattendedDrafts" type="checkbox" style="width:16px;height:16px">
+    启用无人值守草稿（默认开）
+  </label>
+  <label style="display:flex;align-items:flex-start;gap:8px;margin-bottom:14px">
+    <input id="draftAutoSubmit" type="checkbox" style="width:16px;height:16px;margin-top:2px">
+    <span>草稿自动提交（预留开关，当前版本不发送）<br>
+      <span style="color:var(--text-secondary,#6b6b6b);font-size:12px">
+      仅本地结构化草稿，不代表公开、不会自动外发，也不联网；真正公开提交仍必须走 misakanet_submit_intake 的确认卡并由用户点击。
+      </span></span>
   </label>
 
   <div style="font-weight:600;margin-bottom:2px">本地经验记忆</div>
@@ -53,9 +84,9 @@
     <div style="font-weight:600;color:inherit;margin-bottom:4px">这个插件会做什么</div>
     <ul style="margin:0;padding-left:18px">
       <li>只访问 <b>misakanet.org</b> 一个域名，<b>不保存任何凭证</b>；</li>
-      <li>发给端点的只有查询词与自报标签（客户端名、版本、系统、随机客户端 id，用于统计独立客户端）；</li>
-      <li>订阅宿主的<b>工具执行</b>事件，用来识别「刚才哪个工具失败了」；按会话的轮次计数只留在本机，不上传；</li>
-      <li><b>本机私有目录</b>里会留两份东西：会话计数状态，和（开启时）你自己的修法经验——都不联网，都可在上面清空；</li>
+      <li>发给端点的只有查询词与自报标签（客户端名、版本、系统、随机客户端 id，用于统计独立客户端）；另在工具失败后按设置自动发送结构化失败信号（工具族 / 错误类别 / 标识符，不含报错原文、命令或路径）；</li>
+      <li>订阅宿主的<b>工具执行</b>事件与<b>模型请求</b>钩子，用来识别失败并在下一次请求前注入提示/命中教训（可在上面关闭）；按会话的轮次计数只留在本机，不上传；</li>
+      <li><b>本机私有目录</b>里会留几份东西：会话计数状态、结构化草稿（不含原文）、和（开启时）你自己的修法经验——都不联网，结构化草稿可在「misakanet_drafts」工具里查看/丢弃；</li>
       <li>只有你在确认卡上点「确认提交」之后，才会把那段文本公开发布到 GitHub（发出后不可撤回）。</li>
     </ul>
   </div>

@@ -1,7 +1,7 @@
 {
   "name": "MisakaNet Failure Memory",
-  "description": "MisakaNet failure lessons: check before re-debugging. Covers errors, exceptions, CI/build failures, dependency conflicts, tool crashes. Queries only touch misakanet.org; submit_intake publishes to GitHub after you confirm. Fixes and the turn counter stay local; search also returns your own lessons.",
-  "whenToUse": "Use on an error, exception, CI failure, build failure, dependency conflict, tool crash or strange environment behaviour to check public failure lessons; look up past failures for a stack or platform; check past answers; or ask for misakanet_preflight before migrations or risky operations.",
+  "description": "MisakaNet failure memory: failure lessons for errors, exceptions, CI failure or build failure, dependency conflicts or tool crashes. Only misakanet.org is contacted; failed tools auto-send structured signals (no raw text) to look up and inject a lesson (can disable); local drafts stay on-device.",
+  "whenToUse": "Use on errors, CI failure or build failure, dependency conflicts, tool crashes or odd environment behaviour for failure lesson lookup, past answers, or preflight before high-risk migration/bulk imports; tool failures auto-lookup and inject a lesson.",
   "tools": {
     "misakanet_search": {
       "description": "Run one anonymous read-only search against the public MisakaNet lesson library (`https://misakanet.org/mcp`) and return ranked summaries: title, problem excerpt, plain-language summary (summary_plain, safe to repeat as-is), domain, freshness, evidence level and score. The only network target is misakanet.org and the query text is sent to it verbatim; nothing is written externally and your own files are never touched (the random client id and OS tag go to the endpoint with every request, so it can count distinct clients; the turn counter and your own fixes (error text, commands, paths) stay in the plugin private directory, never uploaded, credentials filtered). No credential is used. Use it to shortlist candidates, then misakanet_get_lesson for the full text. The result also carries **lessons you hit yourself in this project** — local private memory, stays here. On zero hits the endpoint decides question vs knowledge gap and returns its suggestion plus intake arguments — follow the kind it gives.",
@@ -96,6 +96,17 @@
         },
         "/properties/lesson_path": {
           "description": "Repository-relative path, e.g. lessons/core/dco-auto-fix-workflow.md. At least one of lesson_id or lesson_path; lesson_id wins when both are given."
+        }
+      }
+    },
+    "misakanet_drafts": {
+      "description": "List or manage structured drafts kept on this machine during unattended runs (drafts.json): tool family, error kind, error identifiers and clues only; no raw error, command or free text. Deduplicated by clues, at most 20 per day, one per tool+kind per hour, at most 100 total. Local only; no network or external writes. action=list lists pending drafts; discard drops them; mark_ready marks them ready (local state only; publishing still requires the confirmation card).",
+      "parameters": {
+        "/properties/action": {
+          "description": "list pending drafts (default); discard them; or mark_ready to mark them ready."
+        },
+        "/properties/ids": {
+          "description": "Draft ids to process for discard / mark_ready (from list). Not needed for list."
         }
       }
     }

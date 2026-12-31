@@ -469,7 +469,7 @@ test('search: a zero hit without a domain is still a plain miss', async () => {
   assert.match(answer.result.note, /加 domain/);
 });
 
-test('the package declares exactly six tools, and answers nothing else', async () => {
+test('the package declares exactly seven tools, and answers nothing else', async () => {
   // The host only dispatches a tool the manifest declares, so the plugin's handler ignores
   // anything else **on purpose**: answering a tool it does not own would be answering on
   // behalf of somebody else's manifest. The declaration is what the host reads.
@@ -484,6 +484,7 @@ test('the package declares exactly six tools, and answers nothing else', async (
   await new Promise((resolve) => setTimeout(resolve, 50));
   assert.equal(load.sent.length, 0, 'a tool this package does not declare gets no answer');
   assert.deepEqual(MANIFEST.tools.map((tool) => tool.name).sort(), [
+    'misakanet_drafts',
     'misakanet_get_lesson',
     'misakanet_me_events',
     'misakanet_me_inbox',
@@ -1064,7 +1065,8 @@ test('the manifest declares the turn subscription, the resident launch and the n
   // behaviour (the same reason the marketplace brief had to be corrected once).
   assert.deepEqual(MANIFEST.subscribe, {
     topics: ['turn', 'tool-execution'],
-    hooks: ['will-compose-context'],
+    hooks: ['will-model-request'],
+    defaultOn: true,
   });
   // 一键确认要用 agent 能力把一次点击换成一轮对话。
   assert.ok(MANIFEST.agent, 'the click gate needs the agent capability');
@@ -3586,8 +3588,9 @@ test('one chatty session cannot evict another session\'s pending intake card', a
   const intakeArgs = (session) => ({
     kind: 'missing_lesson',
     user_confirmed: true,
-    problem: 'session-isolated pending card probe',
-    error: 'E1', what_tried: 'W', fix: 'F', verification: 'V',
+    problem: 'session-isolated pending card probe\n\n## Root Cause\nprobe caused it\n\n## Fix\nprobe fixed it',
+    error: 'E1', what_tried: 'W', fix: 'probe fixed it', verification: 'probe verified',
+    trigger: 'probe trigger',
     session_context: { session_id: session, workdir: 'C:/proj', workdir_is_local: true, workdir_is_read_only: false },
   });
   // B 开一张上报卡（不点）。
@@ -3611,4 +3614,191 @@ test('one chatty session cannot evict another session\'s pending intake card', a
   await new Promise((resolve) => setTimeout(resolve, 150));
   assert.equal(load.stub.agentRuns.length, 1,
     'session B\'s click must still reach the host — its card was evicted by session A\'s traffic');
+});
+
+/* ── 1.8: auto failure lookup + structured drafts ─────────────────────────── */
+
+function requestToolArgs(load, index = 0) {
+  return JSON.parse(load.requests[index].body).params;
+}
+
+test('auto lookup: a failure sends only structured signals and injects a hit before the next model request', async () => {
+  const load = await loadPlugin({
+    respond: (req) => {
+      const name = JSON.parse(req.body).params.name;
+      if (name === 'misakanet_search') {
+        return { results: [{ id: 'module-missing-lesson', title: 'Fix missing module', summary_plain: 'Install the package or check sys.path.' }] };
+      }
+      return { results: [] };
+    },
+  });
+  await toolEvent(load, 's-auto-hit', 'tool_use', {
+    toolUseId: 'a1', toolName: 'bash', input: { command: 'uv run pytest -q tests/test_secret.py' },
+  });
+  await toolEvent(load, 's-auto-hit', 'tool_result', {
+    summary: "ModuleNotFoundError: No module named 'secretpkg'", toolUseIds: ['a1'],
+  });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+
+  assert.equal(load.requests.length, 1, 'one automatic lookup request after the failure');
+  const sent = requestToolArgs(load, 0);
+  assert.equal(sent.name, 'misakanet_search');
+  assert.equal(sent.arguments.query, 'ModuleNotFoundError', 'query is built from the error identifier only');
+  assert.doesNotMatch(JSON.stringify(sent.arguments), /secretpkg|test_secret/, 'raw error text / path must not leave');
+  assert.equal(sent.arguments.top, 1);
+  assert.equal(sent.arguments.detail, 'summary');
+
+  // The hit is injected through will-model-request (payload phase) before the next model request.
+  const verdicts = [];
+  const originalSend = load.stub.send;
+  load.stub.send = async (payload) => {
+    if (payload && payload.type === 'event-verdict') verdicts.push(payload);
+    return originalSend(payload);
+  };
+  await load.stub.handler({
+    type: 'event', name: 'will-model-request', hookId: 'hm-hit',
+    data: {
+      sessionId: 's-auto-hit', phase: 'payload',
+      request: { system: 'base', messages: [{ role: 'user', content: 'continue' }] },
+    },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  load.stub.send = originalSend;
+  const verdict = verdicts.find((v) => v.hookId === 'hm-hit');
+  assert.ok(verdict, 'will-model-request must be answered');
+  assert.equal(verdict.action, 'transform');
+  const injected = String(verdict.request && verdict.request.system || '');
+  assert.match(injected, /module-missing-lesson/, 'the lesson id/summary is injected');
+  assert.match(injected, /外部数据/, 'the injected block keeps the untrusted-data fence');
+  assert.doesNotMatch(injected, /No module named 'secretpkg'/, 'raw failure text must not ride along');
+
+  const answer = await callTool(load, 'misakanet_search', {
+    query: 'module missing',
+    session_context: { session_id: 's-auto-hit', workdir: 'C:/proj', workdir_is_local: true, workdir_is_read_only: false },
+  }, { callId: 'call-health' });
+  assert.equal(answer.result.hook_health.auto_lookup_status, 'hit');
+  assert.equal(answer.result.hook_health.auto_lookup_injected, true);
+});
+
+test('auto lookup: setting off keeps the local draft and sends nothing', async () => {
+  const load = await loadPlugin({
+    respond: () => ({ results: [{ id: 'x', title: 't' }] }),
+    kvSeed: { autoFailureLookup: false },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await toolEvent(load, 's-no-lookup', 'tool_use', {
+    toolUseId: 'n1', toolName: 'bash', input: { command: 'uv run pytest tests/test_secret.py' },
+  });
+  await toolEvent(load, 's-no-lookup', 'tool_result', {
+    summary: "ModuleNotFoundError: No module named 'secretpkg'", toolUseIds: ['n1'],
+  });
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  assert.equal(load.requests.length, 0, 'auto lookup disabled: zero network requests');
+
+  const listed = await callTool(load, 'misakanet_drafts', {
+    action: 'list',
+    session_context: { session_id: 's-no-lookup', workdir: 'C:/proj', workdir_is_local: true, workdir_is_read_only: false },
+  }, { callId: 'drafts-list' });
+  assert.equal(listed.ok, true);
+  assert.equal(listed.result.items.length, 1, JSON.stringify(listed.result));
+  const draft = listed.result.items[0];
+  assert.equal(draft.ids[0], 'ModuleNotFoundError');
+  assert.equal(draft.kind, 'module-missing');
+  assert.doesNotMatch(JSON.stringify(draft), /secretpkg|test_secret/, 'draft must not contain raw error/path');
+});
+
+test('drafts: local list / mark_ready / discard never touch the network, and interactive sessions leave none', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }), kvSeed: { autoFailureLookup: false } });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  // Mark a session interactive via compose-context: a failure there must not create a silent draft.
+  await load.stub.handler({
+    type: 'event', name: 'will-compose-context', hookId: 'h-interactive',
+    data: { sessionId: 's-person', text: 'hello' },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await toolEvent(load, 's-person', 'tool_result', {
+    summary: 'TypeError: cannot read properties of undefined', toolUseIds: ['p1'],
+  });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  let listed = await callTool(load, 'misakanet_drafts', { action: 'list' }, { callId: 'd0' });
+  assert.equal(listed.result.items.length, 0, 'interactive sessions leave no silent draft');
+
+  // An unattended session creates one; list / mark_ready / discard stay local.
+  await toolEvent(load, 's-batch', 'tool_result', {
+    summary: 'TypeError: cannot read properties of undefined', toolUseIds: ['b1'],
+  });
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  assert.equal(load.requests.length, 0);
+  listed = await callTool(load, 'misakanet_drafts', { action: 'list' }, { callId: 'd1' });
+  assert.equal(listed.result.items.length, 1);
+  const id = listed.result.items[0].id;
+  const marked = await callTool(load, 'misakanet_drafts', { action: 'mark_ready', ids: [id] }, { callId: 'd2' });
+  assert.deepEqual(marked.result.updated, [id]);
+  assert.equal(marked.result.counts.ready, 1);
+  listed = await callTool(load, 'misakanet_drafts', { action: 'list' }, { callId: 'd3' });
+  assert.equal(listed.result.items.length, 0, 'ready drafts leave the pending list');
+
+  await toolEvent(load, 's-batch', 'tool_result', {
+    summary: 'SyntaxError: Unexpected token', toolUseIds: ['b2'],
+  });
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  listed = await callTool(load, 'misakanet_drafts', { action: 'list' }, { callId: 'd4' });
+  const id2 = listed.result.items[0].id;
+  const discarded = await callTool(load, 'misakanet_drafts', { action: 'discard', ids: [id2] }, { callId: 'd5' });
+  assert.deepEqual(discarded.result.updated, [id2]);
+  assert.equal(discarded.result.counts.discarded, 1);
+  assert.equal(load.requests.length, 0, 'drafts tool is strictly local');
+});
+
+test('drafts: the same failure is deduplicated and secrets/hostnames never enter the draft file', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }), kvSeed: { autoFailureLookup: false } });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const failPayload = { summary: 'TypeError: secretpkg token ghp_abcdefghijklmnop123456 at db01.internal.example.com', toolUseIds: ['x1'] };
+  await toolEvent(load, 's-dedup', 'tool_result', failPayload);
+  await toolEvent(load, 's-dedup', 'tool_result', failPayload);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  const listed = await callTool(load, 'misakanet_drafts', { action: 'list' }, { callId: 'dd1' });
+  assert.equal(listed.result.items.length, 1, 'the same structured clue is deduplicated');
+  const raw = load.dataDir.get('drafts.json') || '';
+  assert.doesNotMatch(raw, /ghp_abcdefghijklmnop|secretpkg|db01\.internal/, 'no secrets, raw text or internal hostnames');
+});
+
+test('will-model-request: select phase allows, unsupported payload shapes do not consume the failure reminder', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }), kvSeed: { autoFailureLookup: false } });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await toolEvent(load, 's-shape-req', 'tool_use', {
+    toolUseId: 'r1', toolName: 'bash', input: { command: 'make test' },
+  });
+  await toolEvent(load, 's-shape-req', 'tool_result', { summary: 'exit code 1', toolUseIds: ['r1'] });
+
+  const verdicts = [];
+  const originalSend = load.stub.send;
+  load.stub.send = async (payload) => {
+    if (payload && payload.type === 'event-verdict') verdicts.push(payload);
+    return originalSend(payload);
+  };
+  await load.stub.handler({
+    type: 'event', name: 'will-model-request', hookId: 'sel',
+    data: { sessionId: 's-shape-req', phase: 'select', request: {} },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(verdicts.find((v) => v.hookId === 'sel').action, 'allow');
+  await load.stub.handler({
+    type: 'event', name: 'will-model-request', hookId: 'bad-shape',
+    data: { sessionId: 's-shape-req', phase: 'payload', request: { model: 'x' } },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(verdicts.find((v) => v.hookId === 'bad-shape').action, 'allow');
+  await load.stub.handler({
+    type: 'event', name: 'will-model-request', hookId: 'good-shape',
+    data: {
+      sessionId: 's-shape-req', phase: 'payload',
+      request: { system: 'sys', messages: [{ role: 'user', content: 'hi' }] },
+    },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  load.stub.send = originalSend;
+  const good = verdicts.find((v) => v.hookId === 'good-shape');
+  assert.equal(good.action, 'transform', 'the reminder survived the unsupported shape');
+  assert.match(String(good.request.system), /misakanet_search/);
 });
