@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.69.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.68.1...v3.69.0) (2026-12-31)
+
+
+### Features
+
+* **cindy-plugin:** bundle failure-memory Agent Skill for all engines ([#7534](https://github.com/Ikalus1988/MisakaNet/issues/7534)) ([c59edb7](https://github.com/Ikalus1988/MisakaNet/commit/c59edb74d8bad57907c072a3f266ac28a4394075))
+
 ## [3.68.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.68.0...v3.68.1) (2026-12-31)
 
 
