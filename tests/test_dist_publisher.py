@@ -158,11 +158,14 @@ def test_it_never_pushes_generated_artifacts_to_a_git_branch():
         "deploying the site no longer needs repository write permission")
 
 
-def test_it_keeps_the_freeze_guard_and_cannot_be_woken_by_a_fork():
+def test_it_keeps_the_publish_freeze_guard_and_cannot_be_woken_by_a_fork():
     data = yaml.safe_load(workflow_text())
     job = data["jobs"]["publish"]
     condition = str(job.get("if") or "")
-    assert "vars.CORPUS_FREEZE != '1'" in condition, "the corpus freeze must still gate publishing"
+    assert "vars.SITE_PUBLISH_FREEZE != '1'" in condition, (
+        "the independent site publish freeze must gate publishing")
+    assert "vars.CORPUS_FREEZE" not in condition and "vars.CORPUS_WRITE_FREEZE" not in condition, (
+        "publishing reads D1 and writes no main files; the Git->D1 write freeze must not stop it")
     assert "head_repository.full_name == github.repository" in condition, (
         "the workflow_run backstop must ignore a run started by a fork")
 

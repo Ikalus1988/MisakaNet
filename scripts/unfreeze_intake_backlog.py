@@ -215,12 +215,13 @@ def load_offline_issues(path: str) -> list[dict]:
 
 
 def apply_plan(plan: dict, *, freeze_value: str | None,
+               write_freeze_value: str | None = None,
                editor=None) -> list[dict]:
-    """Apply the bounded plan; refuses while the corpus freeze is active."""
-    if str(freeze_value or "") == "1":
+    """Apply the bounded plan; refuses while either writeback freeze is active."""
+    if str(freeze_value or "") == "1" or str(write_freeze_value or "") == "1":
         raise ReadError(
-            "CORPUS_FREEZE=1 — the freeze is still active; refusing to move the intake backlog. "
-            "Delete the repository variable first, then re-run.")
+            "CORPUS_FREEZE=1 / CORPUS_WRITE_FREEZE=1 — the freeze is still active; refusing to move "
+            "the intake backlog. Delete the repository variable first, then re-run.")
     editor = editor or _gh_edit
     applied = []
     for row in plan.get("due") or []:
@@ -265,8 +266,9 @@ def render_markdown(plan: dict) -> str:
         lines += ["", f"## Deferred over cap ({len(plan['deferred_over_limit'])})", ""]
         lines += [f"- #{row['number']} ({row['age_days']:.1f}d)"
                   for row in plan["deferred_over_limit"]]
-    lines += ["", "Apply only after the freeze is removed (`CORPUS_FREEZE` unset/delete) and with an "
-              "explicit `--apply`. This script never closes issues or edits lesson corpus rows."]
+    lines += ["", "Apply only after the writeback freeze is removed (`CORPUS_FREEZE` / "
+              "`CORPUS_WRITE_FREEZE` unset/delete) and with an explicit `--apply`. This script never "
+              "closes issues or edits lesson corpus rows."]
     return "\n".join(lines)
 
 
@@ -288,6 +290,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.apply:
             applied = apply_plan(
                 plan, freeze_value=os.environ.get("CORPUS_FREEZE"),
+                write_freeze_value=os.environ.get("CORPUS_WRITE_FREEZE"),
                 editor=lambda number, add, remove: _gh_edit(
                     number, add, remove, repo=args.repo))
             plan["applied"] = applied

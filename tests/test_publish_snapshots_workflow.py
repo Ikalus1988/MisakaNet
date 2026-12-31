@@ -29,6 +29,8 @@ def test_workflow_exports_from_d1_and_publishes_to_the_public_r2_host():
 
 def test_snapshot_export_is_not_guarded_by_the_git_write_freeze():
     # It reads D1 and writes only the public R2 snapshot bucket; it must keep refreshing during the
-    # D1 sole-source switch freeze (unlike the seven Git-corpus writers).
+    # D1 sole-source switch freeze (unlike the six Git-corpus writers and the separate site publisher).
     text = WORKFLOW.read_text(encoding="utf-8")
     assert "CORPUS_FREEZE" not in text
+    assert "CORPUS_WRITE_FREEZE" not in text
+    assert "SITE_PUBLISH_FREEZE" not in text

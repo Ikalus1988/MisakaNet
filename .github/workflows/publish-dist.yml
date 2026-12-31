@@ -1,7 +1,12 @@
 name: Build and deploy generated site artifacts
 
-# corpus write freeze switch — see docs/agents/repo-operations.md
-
+# D1 -> site publish freeze switch — see docs/agents/repo-operations.md
+#
+# This workflow is intentionally independent of the Git -> D1 write freeze (`CORPUS_FREEZE` /
+# `CORPUS_WRITE_FREEZE`): it reads the verified D1 snapshot, builds in an ephemeral workspace and
+# deploys directly; it never writes main, so publishing stays available while Git corpus writes are
+# frozen. Use `vars.SITE_PUBLISH_FREEZE=1` to pause publishing independently.
+#
 # Stage 3 #7 (2026-12-30): the generated site is built in a temporary job workspace and deployed
 # directly to Cloudflare — no Git branch (`dist`) stores generated artifacts any more.
 #
@@ -50,7 +55,7 @@ jobs:
     if: >-
       (github.event_name != 'workflow_run'
       || github.event.workflow_run.head_repository.full_name == github.repository)
-      && vars.CORPUS_FREEZE != '1'
+      && vars.SITE_PUBLISH_FREEZE != '1'
     # Idempotent per commit (the newest run supersedes older ones, branch policy is protected
     # branches, and the code already passed the required checks on main), so the deploy credential
     # lives in the reviewer-free deploy environment rather than behind an approval.

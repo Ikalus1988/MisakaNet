@@ -7,7 +7,8 @@
 > `lessons/` 只是只读归档，Stage 5 才删除；Git `lessons/` PR 入口关闭（`lesson-gate.yml` 的入口
 > 守卫会拒绝变更并提示改用 MCP）。新/改课程走 `misakanet_write_lesson` / `misakanet_submit_intake`
 > → GitHub issue 人审（`lesson-review.yml` 上 `/lesson-review evaluate|approve|reject`）→ D1 发布。
-> 当前 `CORPUS_FREEZE=1` 保持写入冻结（§3「语料写入冻结开关」）。迁移决策见
+> 当前 `CORPUS_FREEZE=1` 保持 Git→D1 写回冻结；`publish-dist.yml` 使用独立
+> `SITE_PUBLISH_FREEZE`（§3「写回与站点发布冻结开关」），写回冻结期间仍可从 D1 发布站点。迁移决策见
 > `docs/maintainer/decision-2026-12-27-d1-sole-source.md`，执行计划见
 > `docs/maintainer/plan-2026-12-31-stage4-stage5.md`，贡献 runbook 见
 > `docs/agents/retrieval-and-contribution.md`。
@@ -248,41 +249,58 @@ python3 scripts/bench_production_recall.py --json     # 机器可读
 | 版本发布 | release-please 自动开 release PR | **不要手改** `.release-please-manifest.json`；PyPI 另走 `release-pypi.yml` 的 workflow_dispatch。**合并后加一步**：`python3 scripts/doctor.py --deploy-freshness` —— 一次被 **cancelled** 的 `deploy-worker.yml` 在 PR 上不留任何红色，`approval-watch` 也只有"等批准"这一种状态可报；实测 2026-11-23，线上 `commit_sha` 停在 11-18，05:06 那次部署是 **cancelled**、13:47 那次在等批准，中间 3 个提交（含 3.20.0 的版本注解）都没上线，全程只有 `deploy-freshness` 一条日报在红 |
 | CF MCP 凭证（查 worker 日志等）| `python3 scripts/cf_mcp_auth.py --server cloudflare-observability [--refresh\|--verify]` | 一键完成 discovery/DCR/PKCE/换 token/验证 |
 
-### 语料写入冻结开关（`vars.CORPUS_FREEZE`）
+### 写回与站点发布冻结开关（`vars.CORPUS_FREEZE` / `CORPUS_WRITE_FREEZE` / `SITE_PUBLISH_FREEZE`）
 
-`vars.CORPUS_FREEZE` 是仓库级 variable（不是 secret），作业级 `if:` 只在它**精确等于 `'1'`** 时跳过。
-未设置、空、`0`、`false` 均不冻结——拼写错误不会悄悄停掉写入面；只有 `1` 是冻结。
-**2026-12-31 Stage 4 当前保持 `CORPUS_FREEZE=1`（D1 sole-source 切换冻结）**；只有确认 D1
-审核发布链可用且 `sync-d1` 不再用 Git 覆盖 D1 后才解冻（见
-`docs/maintainer/decision-2026-12-27-d1-sole-source.md`、`docs/maintainer/plan-2026-12-31-stage4-stage5.md`）。
+两个语义、两套独立守卫（都是仓库级 variable，不是 secret）；每个作业级 `if:` 只在对应变量**精确
+等于 `'1'`** 时跳过，未设置/空/`0`/`false` 均不冻结——拼写错误不会悄悄停掉对应面。
+
+- **Git→D1 写回冻结**：检查 `vars.CORPUS_FREEZE != '1' && vars.CORPUS_WRITE_FREEZE != '1'`，任一个为 `1`
+  就冻结 6 个仍会写 Git/D1 语料的旧 workflow：`sync-d1.yml`（`sync`）、`update-lessons.yml`
+  （`update`）、`build-feed.yml`（`build-feed`）、`intake-batch-convert.yml`（`convert`）、
+  `auto-merge-lessons.yml`（`auto-merge-lessons`）、`auto-draft.yml`（`auto-draft`）。
+  `CORPUS_WRITE_FREEZE` 是新名字；旧 `CORPUS_FREEZE` 继续被检查，保证当前生产值
+  `CORPUS_FREEZE=1` 在滚动发布期间仍 fail-closed 地挡住写回（**2026-12-31 Stage 4 现状**）。
+- **D1→站点发布冻结**：只检查 `vars.SITE_PUBLISH_FREEZE != '1'`，仅作用于 `publish-dist.yml`
+  （`publish`）。它不检查写回变量，因为该 workflow 只读已校验的 D1 snapshot、在临时 runner 构建并
+  直接部署站点，**不写 `main`**；写回冻结期间发布仍可独立运行。
+- **当前生产变量**：`CORPUS_FREEZE=1`（写回冻结，自 2026-12-29），`SITE_PUBLISH_FREEZE` 未设置
+  （站点发布可用）。只有确认 D1 审核发布链可用、且 `sync-d1` 不再用 Git 覆盖 D1 后才解冻写回
+  （见 `docs/maintainer/decision-2026-12-27-d1-sole-source.md`、
+  `docs/maintainer/plan-2026-12-31-stage4-stage5.md`）。
 
 ```bash
-gh variable set CORPUS_FREEZE --body 1   # 开启冻结
-gh variable list                          # 查看当前值
-gh variable delete CORPUS_FREEZE          # 解冻（删除即恢复）
+gh variable set CORPUS_WRITE_FREEZE --body 1   # 新写回冻结开关（推荐逐步迁移到此名）
+gh variable set CORPUS_FREEZE --body 1        # 旧写回冻结开关（当前生产值，继续生效）
+gh variable set SITE_PUBLISH_FREEZE --body 1  # 单独暂停站点发布
+gh variable list                               # 查看当前值
+gh variable delete CORPUS_WRITE_FREEZE         # 解冻写回（若旧变量仍为 1 则仍冻结）
+gh variable delete SITE_PUBLISH_FREEZE         # 恢复站点发布
 ```
 
-- **冻结范围（7 个）**：`sync-d1.yml`（`sync`）、`update-lessons.yml`（`update`）、
-  `build-feed.yml`（`build-feed`）、`publish-dist.yml`（`publish`）、
-  `intake-batch-convert.yml`（`convert`）、`auto-merge-lessons.yml`（`auto-merge-lessons`）、
-  `auto-draft.yml`（`auto-draft`）。
-- **`sync-d1` 必须纳入**：它每日 03:00 按 Git 内容 upsert 语料，不冻结就会把审核写入覆盖掉。
+- **迁移命名**：先设 `CORPUS_WRITE_FREEZE=1`，再按 owner 授权删除旧 `CORPUS_FREEZE`；在删除旧变量前
+  两者任一为 `1` 都冻结，避免删除旧变量时意外打开写回。
+- **`sync-d1` 必须纳入写回冻结**：它每日 03:00 按 Git 内容 upsert 语料，不冻结就会把审核写入覆盖掉。
 - **冻结期间手动 dispatch 也会被跳过**（作业级 `if:` 优先级高于触发方式）；需要跑其中任何一个，先解冻。
-- **冻结不阻止 intake、审核发布与备份**：worker 的 `submit_intake` / `write_lesson` 收件路径不改，
+- **冻结不阻止 intake、审核发布、备份与 D1 发布**：worker 的 `submit_intake` / `write_lesson` 收件路径不改，
   仍返回 `status: pending_review` 并创建 issue 留痕；`intake-auto-review.yml` /
   `issue-intake-triage.yml`、`lesson-review.yml`（直接写 D1 审核表/发布）、`d1-backup.yml` /
-  `d1-restore-drill.yml` 均不含 `CORPUS_FREEZE`，仍可正常执行。被冻结的唯一 intake 写语料入口是
+  `d1-restore-drill.yml`、`publish-snapshots.yml` 均不含任何冻结变量，仍可正常执行；
+  `publish-dist.yml` 只受 `SITE_PUBLISH_FREEZE` 控制。被写回冻结的唯一 intake 写语料入口是
   `intake-batch-convert.yml`（它会开 PR 写只读归档 `lessons/`）。
 - **Git `lessons/` PR 入口关闭**：`lesson-gate.yml` 的入口守卫独立于变量值，任何变更只读归档的 PR
   都会被拒绝并提示改用 `misakanet_write_lesson` / `submit_intake`；不是“冻结时才关”的临时提示。
 - **解冻流程**：仅在 D1 审核发布链验证通过、且 `sync-d1` 不再把 Git 旧版覆盖 D1 之后（Stage 5 出口
-  判据）执行 `gh variable delete CORPUS_FREEZE`（或设为 `0`）；这是仓库级共享状态变更，需按 owner
-  授权执行。解冻后先跑 `python3 scripts/unfreeze_intake_backlog.py` 查看只读计划，对 `pending-review`
+  判据）执行 `gh variable delete CORPUS_FREEZE` 与 `gh variable delete CORPUS_WRITE_FREEZE`（或设为
+  `0`）；这是仓库级共享状态变更，需按 owner 授权执行。解冻后先跑
+  `python3 scripts/unfreeze_intake_backlog.py` 查看只读计划，对 `pending-review`
   停留超过 7 天的 intake 默认打 `needs-human-review`、去掉 `pending-review`（按最老优先、默认每次
-  最多 50 条，问题类入队由既有 policy 排除）。`--apply` 在 `CORPUS_FREEZE=1` 时会拒绝（exit 2）；
-  实际改 issue 标签前仍需按外部写入确认。若解冻后出现非预期课程写入，立即
-  `gh variable set CORPUS_FREEZE --body 1` 回滚冻结。
-- 形状由 `tests/test_corpus_freeze.py` 钉住（守卫、原条件保留、备份与 intake 复核不受影响、
+  最多 50 条，问题类入队由既有 policy 排除）。`--apply` 在 `CORPUS_FREEZE=1` 或
+  `CORPUS_WRITE_FREEZE=1` 时会拒绝（exit 2）；实际改 issue 标签前仍需按外部写入确认。若解冻后出现
+  非预期课程写入，立即 `gh variable set CORPUS_WRITE_FREEZE --body 1`（或旧名）回滚写回冻结。
+- **一键全停 / 回滚**：写回与发布都需要暂停时，同时设置 `CORPUS_FREEZE=1`（或
+  `CORPUS_WRITE_FREEZE=1`）与 `SITE_PUBLISH_FREEZE=1`。若本解耦改动出问题，revert 对应提交即可
+  恢复单一 `CORPUS_FREEZE` 守卫（原先 `CORPUS_FREEZE=1` 会一并停掉写回与发布）。
+- 形状由 `tests/test_corpus_freeze.py` 钉住（两组守卫、解耦、原条件保留、备份/演练/审核不受影响、
   fail-safe 方向）；本地回归见 `tests/test_unfreeze_intake_backlog.py` 与
   `workers/intake-freeze.test.mjs`。
 

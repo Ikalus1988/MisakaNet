@@ -130,4 +130,5 @@ def test_publisher_probes_redirects_after_deploy():
     assert "scripts/check_live_redirects.py" in workflow
     assert "data/lesson_redirects.json" in (REPO / "scripts" / "check_live_redirects.py").read_text(
         encoding="utf-8")
-    assert "vars.CORPUS_FREEZE != '1'" in workflow
+    assert "vars.SITE_PUBLISH_FREEZE != '1'" in workflow
+    assert "vars.CORPUS_FREEZE" not in workflow and "vars.CORPUS_WRITE_FREEZE" not in workflow
