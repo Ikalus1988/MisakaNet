@@ -88,6 +88,13 @@ def test_the_read_retry_only_covers_reads():
         assert "callReadTool(TOOLS.misakanet_submit_intake" not in source
 
 
+def test_both_channels_bundle_the_same_agent_skill():
+    official = manifest(OFFICIAL).get("skill", {})
+    community = manifest(COMMUNITY).get("skill", {})
+    assert official.get("items"), "official package lost its bundled Agent Skill"
+    assert official == community, "the community package must carry the same bundled skills"
+
+
 def test_the_two_channels_keep_separate_version_slots():
     """The versions are deliberately offset: one channel must never take the other's slot."""
     official = manifest(OFFICIAL)["version"]

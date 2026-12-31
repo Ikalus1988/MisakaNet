@@ -56,6 +56,10 @@ def named_paths(entry: dict) -> dict[str, Path]:
     paths.update({
         f"manual:{item['name']}": PLUGIN / item["dir"] for item in entry["manual"]["items"]
     })
+    paths.update({
+        f"skill:{item['name']}": PLUGIN / item["dir"]
+        for item in entry.get("skill", {}).get("items", [])
+    })
     return paths
 
 
@@ -109,6 +113,49 @@ def test_bundled_pi_disclosure_states_actual_local_data_and_no_turn_counter():
     assert "查询缓存" in disclosure
     assert "2 个只读工具" in disclosure
     assert "npm:misakanet" in disclosure
+
+
+def _skill_frontmatter(text: str) -> dict[str, str]:
+    assert text.startswith("---\n"), "SKILL.md must start with YAML frontmatter"
+    end = text.find("\n---\n", 4)
+    assert end != -1, "SKILL.md frontmatter is not closed"
+    fields = {}
+    for line in text[4:end].splitlines():
+        if ":" in line:
+            key, value = line.split(":", 1)
+            fields[key.strip()] = value.strip()
+    return fields
+
+
+def test_bundled_agent_skills_declare_the_same_name_and_description_as_their_skill_file():
+    """Cindy projects bundled Agent Skills to Claude, Codex and Pi without task selection.
+
+    The manifest item and the SKILL.md frontmatter are both shown/read by users and agents; the host
+    rejects a package where they differ, so the repository gate must catch it first.
+    """
+    items = manifest().get("skill", {}).get("items", [])
+    assert items, "the plugin should ship its automatic failure-recall Agent Skill"
+    assert len(items) <= 4
+    seen_names, seen_dirs = set(), set()
+    for item in items:
+        assert set(item) == {"dir", "name", "description"}, item
+        name = item["name"]
+        assert re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name) and len(name) <= 64, name
+        assert name not in seen_names and item["dir"] not in seen_dirs
+        seen_names.add(name)
+        seen_dirs.add(item["dir"])
+        directory = (PLUGIN / item["dir"]).resolve()
+        assert directory.is_relative_to(PLUGIN.resolve())
+        skill_md = directory / "SKILL.md"
+        assert skill_md.is_file(), f"{item['dir']}/SKILL.md is missing"
+        raw = skill_md.read_bytes()
+        assert len(raw) <= 64 * 1024
+        # Git may check the file out with CRLF on Windows; the frontmatter contract is about the
+        # fields, not the line ending.
+        fields = _skill_frontmatter(raw.decode("utf-8").replace("\r\n", "\n"))
+        assert fields.get("name") == name, fields.get("name")
+        assert fields.get("description") == item["description"], fields.get("description")
+        assert item["description"].strip() and len(item["description"]) <= 1024
 
 
 def test_every_file_the_manifest_names_exists():

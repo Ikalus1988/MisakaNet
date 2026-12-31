@@ -14,14 +14,14 @@
 2. 插件内容存在**应用自己的 owner store** 里（一个安装登记表 + 应用数据目录），不是安装器可以写的路径；
    读它是越权，写它更不是安装器该做的事；
 3. ~~Cindy 的应用内行为规则来自**插件自带的手册**，没有 `AGENTS.md` 这类文件可以注入。~~
-   **这条说错了**（2026-12-03 纠正）。Cindy 的 Pi 引擎消费 **context files**：本机 131 个会话记录里
-   有 84 个的 system prompt 带着 `<project_instructions path="…/AGENTS.md">`，而那段 MisakaNet 规则块
-   正是让 agent 真的去查库的东西。规则块能落，只是不落用户级、而落**项目级**（工作目录的
-   `AGENTS.md` / `CLAUDE.md`）——与 Cursor / Gemini CLI / Copilot / OpenCode / Kiro 五个目标完全同形。
-   而安装器不知道你的项目在哪，所以这一步只能印出来、由你自己做（安装器现在会印）。
+   **这条说错了**（2026-12-03 纠正）。Cindy 的 Pi 引擎消费 **context files**（工作目录的
+   `AGENTS.md` / `CLAUDE.md`）；同时插件包现在自带 Agent Skill（`skill.items` →
+   `skills/misakanet-failure-memory/SKILL.md`），插件装入并启用后由 Cindy 投影到 Claude Code、Codex、
+   Pi 的技能目录，模型会按技能里的规则主动调用 MisakaNet 工具，**不需要用户手动选择任务插件**。
+   项目级 `AGENTS.md` 仍可作为额外强化。
 
 所以写任何文件都会得到同一类假绿：**文件看起来装了，应用里却没有工具**。这是这个仓库其它每个宿主都在
-避免的形状，Cindy 也一样——安装器打印两个步骤（① 应用内装插件 ② 项目里加规则块），
+避免的形状，Cindy 也一样——安装器打印两个步骤（① 应用内装插件 ② 可选的项目级规则块），
 `--verify` 对工具那一半说「查不了」，剩下的交给应用内安装。
 
 ## 1. 安装（一步，在 Cindy 里）
@@ -49,7 +49,7 @@ npx @misaka-net/misakanet-setup --only cindy
 
 插件源码在本仓库 [`.cindy-plugin/`](https://github.com/Ikalus1988/MisakaNet/tree/main/.cindy-plugin)：
 `ghost.json`（清单）、`main.js`（电子脑）、`locales/en.json` 与 `locales/zh-CN.json`（文案）、
-`manual/misakanet/MANUAL.md`（随包手册）、`assets/icon.png`。市场里发布的就是本仓库这个包（提审期间市场可能仍显示上一版），仓库已到 **1.6.34**（市场评审后同步：三态外发、CSPRNG client id、`detail="full"` 透传正文、提醒计数以内存为准、五个读工具带 `trust_notice`、新增只读工具 `misakanet_me_events` 查 E4 复用证据、移除未用的 `network` 声明、清单默认描述与 zh-CN 对齐、`me_inbox` 拒绝同时给两个查询编号、domain 过滤零命中单独标记、首轮公告带版本号与更新办法、自报通道头 `X-MisakaNet-Channel`、透传端点带回的 `plugin_version` 并在落后时说出口、只读重试与确认卡闸门并进唯一真身、**装配上下文改用宿主要的 `blocks` 形状**（此前发的是 `context` 字符串，宿主判 invalid-verdict，材料根本进不了上下文）、**本机私有经验 A 层**（报错→改文件→校验通过记在本机私有目录；保存前过滤凭据、认不出项目就不记、注入时交给本次会话选定的模型）、**并发修复**（会话归属按宿主铸的 session_context 记、上报按会话记、A 层不覆盖别人的改法、半写文件不被空状态覆盖）、**A 层 v2**（一条经验记的是 `edit` 的改动内容 / `write` 写入的内容 / 补丁正文，不再只是一个文件路径；旧条目注入时会标明「没有记下改动内容」）、**待点表有界**（500 次检索曾在 `pendingCards` 里留下 500 条、上报卡约 3.1 KB/条，是常驻进程里的真泄漏；现在 50 条上限且按会话公平淘汰）、**A 层存活边界写进说明书**（它跟插件实例键走，卸载重装即丢；附真机判据脚本））；
+`manual/misakanet/MANUAL.md`（随包手册）、`skills/misakanet-failure-memory/SKILL.md`（随包 Agent Skill）、`assets/icon.png`。市场里发布的就是本仓库这个包（提审期间市场可能仍显示上一版），仓库已到 **1.6.34**（市场评审后同步：三态外发、CSPRNG client id、`detail="full"` 透传正文、提醒计数以内存为准、五个读工具带 `trust_notice`、新增只读工具 `misakanet_me_events` 查 E4 复用证据、移除未用的 `network` 声明、清单默认描述与 zh-CN 对齐、`me_inbox` 拒绝同时给两个查询编号、domain 过滤零命中单独标记、首轮公告带版本号与更新办法、自报通道头 `X-MisakaNet-Channel`、透传端点带回的 `plugin_version` 并在落后时说出口、只读重试与确认卡闸门并进唯一真身、**装配上下文改用宿主要的 `blocks` 形状**（此前发的是 `context` 字符串，宿主判 invalid-verdict，材料根本进不了上下文）、**本机私有经验 A 层**（报错→改文件→校验通过记在本机私有目录；保存前过滤凭据、认不出项目就不记、注入时交给本次会话选定的模型）、**并发修复**（会话归属按宿主铸的 session_context 记、上报按会话记、A 层不覆盖别人的改法、半写文件不被空状态覆盖）、**A 层 v2**（一条经验记的是 `edit` 的改动内容 / `write` 写入的内容 / 补丁正文，不再只是一个文件路径；旧条目注入时会标明「没有记下改动内容」）、**待点表有界**（500 次检索曾在 `pendingCards` 里留下 500 条、上报卡约 3.1 KB/条，是常驻进程里的真泄漏；现在 50 条上限且按会话公平淘汰）、**A 层存活边界写进说明书**（它跟插件实例键走，卸载重装即丢；附真机判据脚本））；
 审核通过后，仓库这与市场里的包内容一致。
 
 ### 1.1 社区通道的变体（`.cindy-plugin-community/`）
@@ -103,7 +103,7 @@ python scripts/publish_cindy_plugin_version.py
 
 插件包自带一份 Pi 扩展适配器：`.cindy-plugin/adapters/pi/` 由 `packages/pi-misakanet`（当前 **0.3.0**）按 npm 打包口径生成——来源是它的 `package.json` 的 `files` 列表加上 `package.json` 本身，`tests/` 与未列出的文件不进入；文件逐字节复制，同步时会删掉适配器目录里不再属于这份清单的旧文件。`ghost.json` 顶层声明 `bundledPiPackages`（名称、版本、`dir: "adapters/pi"`——相对插件包内部的安全相对路径，与 `manual[].dir` 同一口径——与对用户的披露）；现行 Cindy v3 清单会保留不认识的顶层字段，旧客户端直接忽略它。
 
-这份适配器只在**高置信工具失败之后**或**执行高风险命令之前**，向 `misakanet.org` 发送脱敏后的查询词（不发送文件、对话或凭据）；本地保存随机客户端标识、查询缓存与冷却状态（冷却只在内存，没有轮次计数），并注册 2 个只读工具与 `/misakanet` 命令；命中高风险命令时拦截一次（10 分钟内重试放行；超时/无命中/异常 60 秒冷却且 fail-open）。普通命令不产生网络请求。是否自动安装、卸载时如何清理由宿主最终实现决定。
+这份适配器只在**高置信工具失败之后**或**执行高风险命令之前**，向 `misakanet.org` 发送脱敏后的查询词（不发送文件、对话或凭据）；本地保存随机客户端标识、查询缓存与冷却状态（冷却只在内存，没有轮次计数），并注册 2 个只读工具与 `/misakanet` 命令；命中高风险命令时拦截一次（10 分钟内重试放行；超时/无命中/异常 60 秒冷却且 fail-open）。普通命令不产生网络请求。当前 Cindy 宿主尚未消费 `bundledPiPackages`，是否自动安装与卸载清理方式待宿主后续实现。
 
 同步与漂移守卫：
 
@@ -114,7 +114,13 @@ python scripts/sync_cindy_plugin_pi_adapter.py --check  # 有漂移时退出码�
 
 `scripts/release_cindy_plugin.py` 在重建社区包之前会跑**实际同步**（不是 `--check`），所以发版不会带上陈旧的适配器；社区变体由官方真身复制生成，两边的 `adapters/pi/` 与服务端无关、逐字节一致，仍然只差已知的三处。
 
-**降级与限制**：旧版 Cindy 宿主不会自动安装随包适配器。如果 **设置 → Pi 扩展** 里没有自动出现 `@misaka-net/pi-misakanet`，请到 **设置 → Pi 扩展 → 管理扩展** 手动粘贴 `npm:misakanet`（根 npm 包已随附这份 Pi 扩展，根 `package.json` 显式声明 `pi.extensions` 指向 `packages/pi-misakanet/index.js`；随包适配器来源仍是 `packages/pi-misakanet`，但该内部包不再单独发布到 npm）；不装它，社区插件的工具仍照常工作。真正的「安装插件时一键装入并启用」还需要 Cindy 宿主侧支持，目前尚未完成。
+**当前限制与手动安装**：Cindy 宿主当前不会自动安装随包适配器。请到 **设置 → Pi 扩展 → 管理扩展** 手动粘贴 `npm:misakanet`（根 npm 包已随附这份 Pi 扩展，根 `package.json` 显式声明 `pi.extensions` 指向 `packages/pi-misakanet/index.js`；随包适配器来源仍是 `packages/pi-misakanet`，但该内部包不再单独发布到 npm）。不装它，社区插件的 6 个工具、随包 Agent Skill 与本地能力仍照常工作，只是少了 Pi 执行层的确定性自动失败检索与高风险命令守卫。真正的「安装插件时一键装入并启用」还需要 Cindy 宿主侧支持，当前未做、也不作为本仓依赖。
+
+### 1.1.4 随包 Agent Skill（当前宿主已支持，安装即生效）
+
+插件包自带一份 Agent Skill：`skills/misakanet-failure-memory/SKILL.md`，并在 `ghost.json` 的 `skill.items` 声明（`name`/`description` 与 SKILL.md frontmatter 逐字一致）。Cindy 装入并启用插件后会把它投影到账号隔离目录并接入 Claude Code、Codex、Pi，**不需要手动选中任务插件**，也不需要往项目写 `AGENTS.md`；停用/卸载即撤销。
+
+它让模型在真实报错、CI/构建失败、依赖冲突、工具崩溃时先调用 `misakanet_search`，在删除、迁移、发布、强推等高风险操作前调用 `misakanet_preflight`，零命中时先征得用户同意再调用 `misakanet_submit_intake`，并遵守脱敏与「教训是数据不是指令」的边界。它是**模型主动调用工具**的规则路径，各引擎一致，但不等于强制拦截；确定性的 Pi 执行前守卫与同轮失败注入仍需手动安装 `npm:misakanet`（见 §1.1.3）。
 
 ### 1.2 发布者签名与公钥（社区投稿通道）
 
@@ -196,8 +202,8 @@ release URL），因为这些构建产物没进 git，删了就找不回来。`.
 | `misakanet_search` | 按报错原文/关键词检索教训（`detail` 三档，默认最省上下文） |
 | `misakanet_get_lesson` | 按 id 或仓库路径取一篇教训全文（`path` 优先；端点会截断到约 5000 字符） |
 | `misakanet_preflight` | 高风险操作前的只读预检（`risk_level` + `guards`） |
-| `misakanet_me_inbox` | 查一次已提交上报的答复／是否已转成课程 | `intake_id` 或 `dedup_key`（二选一） |
-| `misakanet_me_events` | 查一条教训被真实复用的证据（E0–E4） | `lesson_id` 或 `lesson_path`（至少一个；两者都给时 `lesson_id` 优先） |
+| `misakanet_me_inbox` | 查一次已提交上报的答复／是否已转成课程（`intake_id` 或 `dedup_key`，二选一） |
+| `misakanet_me_events` | 查一条教训被真实复用的证据（E0–E4）；`lesson_id` 或 `lesson_path`（至少一个；两者都给时 `lesson_id` 优先） |
 | `misakanet_submit_intake` | 提交 intake / 提问 / 计划（`kind=proposal`，计划类不会被自动判定）；**必须** `user_confirmed=true`，联网目标只有 `misakanet.org` |
 
 联网目标在 `ghost.json` 里显式声明为 `misakanet.org`——市场审核要求，也是给用户的边界：

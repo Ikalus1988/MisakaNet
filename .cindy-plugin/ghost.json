@@ -39,11 +39,20 @@
       }
     ]
   },
+  "skill": {
+    "items": [
+      {
+        "dir": "skills/misakanet-failure-memory",
+        "name": "misakanet-failure-memory",
+        "description": "On failures or before destructive operations, recall MisakaNet lessons and preflight risk using the installed plugin tools."
+      }
+    ]
+  },
   "bundledPiPackages": [
     {
       "name": "@misaka-net/pi-misakanet",
       "version": "0.3.0",
-      "disclosure": "支持随包 Pi 扩展的 Cindy 版本会在安装本插件时一并装入并启用这个 Pi 扩展：它在高置信工具失败后与执行高风险命令前，会向 misakanet.org 发送脱敏后的查询词（不发文件、对话或凭据）；本地保存随机客户端标识、查询缓存与冷却状态（冷却只在内存，没有轮次计数），并注册 2 个只读工具与 /misakanet 命令；命中高风险命令时拦截一次（10 分钟内重试放行；超时/无命中/异常 60 秒冷却且 fail-open）。是否自动安装、卸载时如何清理由宿主最终实现决定；旧版宿主可手动安装 npm:misakanet。",
+      "disclosure": "支持随包 Pi 扩展的 Cindy 版本会在安装本插件时一并装入并启用这个 Pi 扩展：它在高置信工具失败后与执行高风险命令前，会向 misakanet.org 发送脱敏后的查询词（不发文件、对话或凭据）；本地保存随机客户端标识、查询缓存与冷却状态（冷却只在内存，没有轮次计数），并注册 2 个只读工具与 /misakanet 命令；命中高风险命令时拦截一次（10 分钟内重试放行；超时/无命中/异常 60 秒冷却且 fail-open）。当前 Cindy 宿主尚未内置自动代装，可在 设置 → Pi 扩展 → 管理扩展 手动安装 npm:misakanet；是否自动安装与卸载清理方式由宿主后续实现决定。",
       "dir": "adapters/pi"
     }
   ],
