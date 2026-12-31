@@ -7,6 +7,20 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.68.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.67.0...v3.68.0) (2026-12-31)
+
+
+### Features
+
+* **misakanet-setup:** add Pi coding agent host ([#7357](https://github.com/Ikalus1988/MisakaNet/issues/7357)) ([0ec8a66](https://github.com/Ikalus1988/MisakaNet/commit/0ec8a664b119aceca0098d5a5283300de674b24e))
+* **stage4:** decouple site publishing from Git-&gt;D1 write freeze (S4-5) ([#7490](https://github.com/Ikalus1988/MisakaNet/issues/7490)) ([6046a33](https://github.com/Ikalus1988/MisakaNet/commit/6046a3346d148cb47ff67d4c997c737f73897eef))
+* **stage5:** remove Git corpus and make D1 the sole source ([#7529](https://github.com/Ikalus1988/MisakaNet/issues/7529)) ([cf6c9d9](https://github.com/Ikalus1988/MisakaNet/commit/cf6c9d9631987be8cd73f1a29c3c9db71cb955ee))
+
+
+### Bug Fixes
+
+* **cindy-plugin:** close P0 parity gaps and add me_events tool ([#7530](https://github.com/Ikalus1988/MisakaNet/issues/7530)) ([4327de6](https://github.com/Ikalus1988/MisakaNet/commit/4327de68b805a8bba117bc38cffb637c44ecfac6))
+
 ## [3.67.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.66.0...v3.67.0) (2026-12-31)
 
 
