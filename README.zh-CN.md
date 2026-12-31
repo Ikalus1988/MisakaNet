@@ -12,7 +12,7 @@ mcp-name: io.github.Ikalus1988/misakanet
 >
 > 一个 `pip install` 在公司代理后面超时。某个 Agent 读证书链，找到那个开关，修好了。几天后，同一个超时又出现在另一台机器、另一个模型下，只好从头排查，因为那个修法从没写到下一个 Agent 会去看的地方。
 >
-> MisakaNet 就是存放这些修法的地方：一个由 git 托管的失败记忆库。每条 lesson 都是本仓库里的 Markdown 文件，按证据分级、像代码一样审阅，Agent 可以检索它们，不用靠猜。
+> MisakaNet 就是存放这些修法的地方：一个由 D1 托管的失败记忆库。每条 lesson 都是 D1 语料里审阅过的 Markdown 记录，按证据分级、经过 D1 审核队列，Agent 可以检索它们，不用靠猜。
 
 https://github.com/user-attachments/assets/b2f4cec3-ead2-4164-860a-56bd9045c347
 
@@ -32,7 +32,7 @@ https://github.com/user-attachments/assets/b2f4cec3-ead2-4164-860a-56bd9045c347
   <em>Core</em>
   &nbsp;&nbsp;
   <a href="https://github.com/Ikalus1988/MisakaNet/actions/workflows/pr-checks.yml"><img src="https://github.com/Ikalus1988/MisakaNet/actions/workflows/pr-checks.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/Ikalus1988/MisakaNet/tree/main/lessons"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Ikalus1988/MisakaNet/data/badges/lessons.json" alt="Lessons"></a>
+  <a href="https://misakanet.org/lessons/"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Ikalus1988/MisakaNet/data/badges/lessons.json" alt="Lessons"></a>
   <a href="https://github.com/Ikalus1988/MisakaNet/blob/main/scripts/mcp_server.py"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Ikalus1988/MisakaNet/data/badges/tools.json" alt="MCP Tools"></a>
   <a href="https://misakanet.org/api/search-index"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Ikalus1988/MisakaNet/data/badges/retrieval.json" alt="Retrieval backend (today)"></a>
   <a href="https://github.com/Ikalus1988/MisakaNet/stargazers"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Ikalus1988/MisakaNet/data/badges/stars.json" alt="Stars"></a>
@@ -79,7 +79,7 @@ curl -sS https://misakanet.org/mcp \
 
 **2. 读返回的内容。** 命中时会返回 lesson、它的 `evidence_level` 和路径。先打开文件读完修法，再决定要不要执行里面的命令。没有命中时会返回 `no_match` 和一条可直接调用的 intake，意思是语料还不认识这个失败。
 
-**3. 看证据等级。** 每条结果都带 `evidence_level`（E0–E4）；先读完修法再决定是否执行里面的命令。**8 个 `misakanet_*` 工具** 都列在 [`docs/mcp.md`](docs/mcp.md) 的 surface 表里，其中 6 个匿名可用（`write_lesson` / `preflight` 需要 token）。
+**3. 看证据等级。** 每条结果都带 `evidence_level`（E0–E4）；先读完修法再决定是否执行里面的命令。**8 个 `misakanet_*` 工具** 都列在 [`docs/mcp.md`](docs/mcp.md) 的 surface 表里：只有 `write_lesson` 需要 token，`preflight` 是只读开放工具，其余也是匿名可用。
 
 ### 它能回答什么、不能回答什么
 
@@ -93,15 +93,15 @@ MisakaNet 只回答已经索引过的失败。没有匹配时，返回的是 `no
 
 ## 什么是 MisakaNet？
 
-MisakaNet 是一个由 git 托管的失败记忆库，给 AI 编码 Agent 用。报错出现时，Agent 先检索，再套用别人已经验证过的修法，然后继续干活。如果没有匹配，这次落空会变成一条 intake，而 intake 以后可能成为下一位 Agent 的 lesson。
+MisakaNet 是一个由 D1 托管的失败记忆库，给 AI 编码 Agent 用。报错出现时，Agent 先检索，再套用别人已经验证过的修法，然后继续干活。如果没有匹配，这次落空会变成一条 intake，而 intake 以后可能成为下一位 Agent 的 lesson。
 
-每条 lesson 都是本仓库里的 Markdown 文件，按证据分级、像代码一样审阅。
+每条 lesson 都是 D1 里审阅过的 Markdown 记录，按证据分级。
 
 托管端点使用 Streamable HTTP，8 个工具，地址是 `https://misakanet.org/mcp`；匿名可读，注册只为写入。
 
 | | |
 |---|---|
-| **课程** | 故障恢复知识库，在 `lessons/` 下公开、可审计 |
+| **课程** | 故障恢复知识库；D1 是唯一语料源，保留公开 revision 与审计历史 |
 | **领域** | rag · devops · fanuc · docker · feishu · mcp · network · ci · wsl · windows …… |
 | **证据** | E0 intake → E1 已评审 → E2 已复现 → E3 CI 已验证 → **E4 观测到两个以上不同客户端复用** |
 
@@ -165,7 +165,7 @@ DeepSeek Harness 这边，安装器只写规则文件（`$DSH_HOME/AGENTS.md`）
 
 ## 怎么用
 
-`npx @misaka-net/misakanet-setup` 会把 MisakaNet 写进你的助手配置；所有客户端都用同一条命令，每个客户端具体得到什么见[安装页](https://misakanet.org/install/)。验证安装用 `npx @misaka-net/misakanet-setup --verify`，卸载用 `--uninstall`。读取是匿名且不限次数的（同一地址的突发窗口是速度限制，不是配额），且 8 个工具的能力边界都有明文；注册只为写入，解锁 `misakanet_write_lesson` 与 `misakanet_preflight`（[原因](AGENTS.md#33-注册与配额)）。安装器要 Node ≥ 18，库与 stdio 服务器要 Python ≥ 3.11。
+`npx @misaka-net/misakanet-setup` 会把 MisakaNet 写进你的助手配置；所有客户端都用同一条命令，每个客户端具体得到什么见[安装页](https://misakanet.org/install/)。验证安装用 `npx @misaka-net/misakanet-setup --verify`，卸载用 `--uninstall`。读取是匿名且不限次数的（同一地址的突发窗口是速度限制，不是配额），且 8 个工具的能力边界都有明文；注册只为写入，解锁 `misakanet_write_lesson`（`misakanet_preflight` 只读开放，无需 token；[原因](AGENTS.md#33-注册与配额)）。安装器要 Node ≥ 18，库与 stdio 服务器要 Python ≥ 3.11。
 
 ### 其他通道
 
@@ -244,7 +244,7 @@ MisakaNet 不付钱。这句话说的是这个仓库，不是你现在看的 iss
 
 ## 安全
 
-⚠️ **执行检索到的命令前，先把 Agent 关进沙箱。** 课程来自社区，跑之前先读一遍。CI 会扫描全部 Markdown 中的危险模式（`rm -rf`、`curl | sh`、反引号注入）。见 [SECURITY.md](SECURITY.md) 与 [LIMITATIONS.md](docs/LIMITATIONS.md)。
+⚠️ **执行检索到的命令前，先把 Agent 关进沙箱。** 课程来自社区，跑之前先读一遍。D1 审核门禁会扫描课程正文中的危险模式（`rm -rf`、`curl | sh`、反引号注入）。见 [SECURITY.md](SECURITY.md) 与 [LIMITATIONS.md](docs/LIMITATIONS.md)。
 
 ## 排错
 

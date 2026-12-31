@@ -17,7 +17,7 @@ Add this to your main HTML template (e.g., `templates/base.html` or `layout.html
       "@type": "WebSite",
       "name": "MisakaNet",
       "url": "https://misakanet.org",
-      "description": "Git-backed failure-memory for AI coding agents. No third-party packages. No server. No database.",
+      "description": "D1-backed failure-memory for AI coding agents. Stdlib BM25 locally; hosted MCP reads from D1.",
       "potentialAction": {
         "@type": "SearchAction",
         "target": {
@@ -69,7 +69,7 @@ Add this to your main HTML template (e.g., `templates/base.html` or `layout.html
 
 <!-- Open Graph Meta Tags -->
 <meta property="og:title" content="MisakaNet - Failure-Memory for AI Agents" />
-<meta property="og:description" content="Git-backed failure-memory for AI coding agents. N indexed failure lessons." />
+<meta property="og:description" content="D1-backed failure-memory for AI coding agents. N indexed failure lessons." />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://misakanet.org" />
 <meta property="og:image" content="https://misakanet.org/assets/og-card.jpg" />
@@ -77,7 +77,7 @@ Add this to your main HTML template (e.g., `templates/base.html` or `layout.html
 <!-- Twitter Card Meta Tags -->
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="MisakaNet - Failure-Memory for AI Agents" />
-<meta name="twitter:description" content="Git-backed failure-memory for AI coding agents. N indexed failure lessons." />
+<meta name="twitter:description" content="D1-backed failure-memory for AI coding agents. N indexed failure lessons." />
 <meta name="twitter:image" content="https://misakanet.org/assets/og-card.jpg" />
 
 <!-- AI Agent Support Headers -->

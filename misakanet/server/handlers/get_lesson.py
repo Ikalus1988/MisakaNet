@@ -114,7 +114,7 @@ def handle_get_lesson(args: dict) -> dict:
             remote_args = {"id": path_or_id}
         return _remote_get_lesson(remote_args)
 
-    root = _repo_root()
+    root = _config.local_corpus_root(_repo_root())
 
     # Helper: check if path is within allowed lessons directory
     def _is_allowed_lesson_path(p):

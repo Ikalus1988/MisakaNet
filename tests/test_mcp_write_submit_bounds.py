@@ -29,6 +29,7 @@ import pytest
 
 from misakanet import remote
 from misakanet.mcp_reply import McpReplyUnreadable, McpRpcError
+from misakanet.server import _config
 from misakanet.server.handlers.me_events import handle_me_events
 from misakanet.server.handlers.preflight import handle_preflight
 from misakanet.server.handlers.submit import (
@@ -383,7 +384,11 @@ def test_preflight_valid_call_still_routes_to_the_checker():
         result = handle_preflight({"intent": "build a RAG pipeline", "context": "WSL, 8GB"})
 
     assert result == expected
-    check.assert_called_once_with("build a RAG pipeline", "WSL, 8GB")
+    check.assert_called_once()
+    assert check.call_args.args == ("build a RAG pipeline", "WSL, 8GB")
+    kwargs = check.call_args.kwargs
+    if kwargs:
+        assert kwargs == {"data_lessons": _config.local_corpus_root() / "lessons.json"}
 
 
 # ── non-object arguments are a structured error for all four handlers ───────────────────────────

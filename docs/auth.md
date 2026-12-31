@@ -28,9 +28,9 @@ renewed token; without it, every call mints a new node and your reuse evidence s
 
 What the token unlocks:
 
-- `misakanet_write_lesson` (structured submissions) and `misakanet_preflight` (risk checks) — both
-  refuse anonymous callers with `401` + `recovery: misakanet_register`;
-- a higher ceiling than the anonymous burst window.
+- `misakanet_write_lesson` (structured submissions) — it refuses anonymous callers with `401` +
+  `recovery: misakanet_register`; `misakanet_preflight` is read-only and open to anonymous callers;
+- exemption from the anonymous per-address burst window (a known node, not a purchased quota).
 
 Note that `npx @misaka-net/misakanet-setup` calls `misakanet_register` for you and writes the token
 into each assistant's config — the installer path needs no manual step.
@@ -54,6 +54,7 @@ registers on its own. Use it when a person, rather than an agent, is the one aut
   (burst-limited, see above)
 - `misakanet_register` — node registration
 - `misakanet_submit_intake` — failure intake / questions (rate-limited, no account required)
+- `misakanet_preflight` — read-only risk check (open, burst-limited like reads)
 
 ## Notes
 

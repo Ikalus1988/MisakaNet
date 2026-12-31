@@ -144,8 +144,27 @@ def test_the_reader_is_not_vacuous():
 #: The `≤N` form must be followed by `free` — `AGENTS.md` also says `单次 ≤5000 字符` about lesson
 #: body size, which is a different number entirely and must not trip this rule.
 QUOTA_DENIAL = re.compile(
-    r"≤\s*\d+\s*free|\d+\s*free\s*/\s*day|\d+\s+free (?:reads|queries|calls)?\s*per day",
+    r"≤\s*\d+\s*free|\d+\s*free\s*/\s*day|\d+\s+free (?:reads|searches|queries|calls)?\s*per\s+(?:day|clone)|"
+    r"\d+\s*次\s*/\s*(?:天|日)",
     re.IGNORECASE)
+
+#: Public/release surfaces that repeat the read policy to a user; none may deny the unlimited-read
+#: policy. (The release footer is deliberately included: release-please appends it to every release.
+#: The historical ROADMAP and field reports quote the old policy as history and are not included.)
+PUBLIC_READ_SURFACES = (
+    ".github/release-notes-footer.md",
+    "docs/agent-benchmark.md",
+    "README.md",
+    "README.zh-CN.md",
+    "README.ja.md",
+    "README.es.md",
+    "SKILL.md",
+    "docs/auth.md",
+    "docs/agents/retrieval-and-contribution.md",
+    "docs/llms.txt",
+    "docs/.well-known/llms.txt",
+    "JOIN.md",
+)
 
 
 @pytest.mark.parametrize("surface", ALL_SURFACES)
@@ -166,11 +185,136 @@ def test_no_surface_denies_the_anonymous_read_policy(surface: str):
 
 
 def test_the_quota_pattern_would_catch_the_defect_it_was_written_for():
-    """Positive control: the exact text that shipped, and the correct text that must not fire."""
+    """Positive control: the exact texts that shipped, and the correct text that must not fire."""
     shipped = "| `misakanet_search` | ≤5 free/day remote | Search lessons |"
     assert QUOTA_DENIAL.search(shipped), "the pattern no longer catches the shipped defect"
+    footer = "读不需要注册（匿名 5 次/天/IP）；安装器会顺手注册一个匿名节点"
+    assert QUOTA_DENIAL.search(footer), "the pattern no longer catches the Chinese release-footer defect"
+    old_doc = "Search quota: 5 free searches per clone. Contributing a lesson resets quota."
+    assert QUOTA_DENIAL.search(old_doc), "the pattern no longer catches the per-clone quota defect"
     correct = ("| `misakanet_search` | open (anonymous, unlimited; per-address burst window) | Search |")
     assert not QUOTA_DENIAL.search(correct), "the pattern fires on the current, correct policy"
+
+
+@pytest.mark.parametrize("surface", PUBLIC_READ_SURFACES)
+def test_public_read_surfaces_do_not_deny_the_anonymous_read_policy(surface: str):
+    """The release footer / READMEs / auth docs must repeat the current unlimited-read policy."""
+    text = _surface_text(surface)
+    denials = [m.group(0) for m in QUOTA_DENIAL.finditer(text)]
+    assert not denials, (
+        f"{surface} states a read quota ({', '.join(map(repr, denials))}). Reads have been "
+        "anonymous and unlimited since 2026-09-18; update the surface rather than reintroducing the quota."
+    )
+
+
+#: Public surfaces that still describe the corpus source. Stage 5 made D1 the sole source; the
+#: old Git-backed/Git-hosted and `lessons/` wording is a stale claim on every one of them.
+#: `SKILL.md` / `skills/misakanet/SKILL.md` are intentionally not listed here: they are byte-identical
+#: and the installed copy's sha256 is pinned by `install_misakanet_agent.py` to a setup release tag,
+#: so editing its wording requires a coordinated installer release (follow-up, not this docs PR).
+STAGE5_PUBLIC_SURFACES = (
+    "README.md",
+    "README.zh-CN.md",
+    "README.ja.md",
+    "README.es.md",
+    "docs/trust-semantics.md",
+    "docs/CONCEPTS.md",
+    "docs/llms.txt",
+    "docs/.well-known/llms.txt",
+    "docs/index.html",
+    "docs/.well-known/agent.json",
+    "docs/.well-known/agent-card.json",
+    "docs/integrations/directory-blurbs.md",
+    "docs/robots.txt",
+    "ARCHITECTURE.md",
+    "docs/quickstart.md",
+    "docs/skill.md",
+)
+
+
+@pytest.mark.parametrize("surface", STAGE5_PUBLIC_SURFACES)
+def test_public_surfaces_use_the_stage5_d1_source_narrative(surface: str):
+    text = _surface_text(surface)
+    stale = re.findall(
+        r"Git-backed failure[- ](?:memory|lesson)|Git-hosted failure memory|tree/main/lessons", text)
+    assert not stale, f"{surface} still carries stale Stage-5 corpus-source wording: {sorted(set(stale))}"
+
+
+@pytest.mark.parametrize("surface", STAGE5_PUBLIC_SURFACES)
+def test_public_surfaces_do_not_call_the_count_verified_lessons(surface: str):
+    """`docs/trust-semantics.md`: a scale claim is "indexed lessons", never "N verified lessons"."""
+    text = _surface_text(surface)
+    # `docs/trust-semantics.md` carries the forbidden wording as a negative example (`❌ ...`).
+    checked = "\n".join(line for line in text.splitlines() if "❌" not in line)
+    hits = re.findall(r"\b\d[\d,]*\+?\s+verified\s+(?:failure\s+)?lessons\b", checked)
+    assert not hits, f"{surface} calls a scale claim {hits}; use 'indexed lessons' instead"
+
+
+#: Surfaces that tell readers how to search or contribute. Stage 5 retired the Git lessons PR flow;
+#: a bare `git clone` no longer carries a local corpus (stdio can read a D1 snapshot via
+#: `MISAKANET_D1_CORPUS_DIR`; the CLI is remote-first).
+POST_STAGE5_FLOW_SURFACES = (
+    "README.md",
+    "README.zh-CN.md",
+    "README.ja.md",
+    "README.es.md",
+    "JOIN.md",
+    "ARCHITECTURE.md",
+    "docs/quickstart.md",
+    "docs/skill.md",
+    "docs/trust-semantics.md",
+    "docs/CONCEPTS.md",
+    "docs/index.html",
+)
+
+
+@pytest.mark.parametrize("surface", POST_STAGE5_FLOW_SURFACES)
+def test_public_flow_surfaces_do_not_send_readers_to_the_retired_git_lesson_flow(surface: str):
+    text = _surface_text(surface)
+    stale = re.findall(
+        r"queue_lesson\.py|git add lessons/contrib|create a Markdown file under `lessons/contrib/"
+        r"|git push origin fix/|open PR on GitHub targeting[^\n]*main",
+        text, re.IGNORECASE)
+    assert not stale, f"{surface} still documents the retired Git lessons flow: {sorted(set(stale))}"
+
+
+#: Surfaces that state the MCP auth policy. Only `misakanet_write_lesson` needs the node token;
+#: `misakanet_preflight` is read-only and open, and registration must not be framed as unlocking it.
+PREFLIGHT_AUTH_SURFACES = (
+    "README.zh-CN.md",
+    "docs/auth.md",
+    "docs/quickstart.md",
+    "docs/skill.md",
+    "docs/register/index.html",
+    "docs/integrations/mcp-remote.md",
+    "docs/integrations/claude-code.md",
+    "docs/integration/deepseek-harness.md",
+    "docs/locales/en.json",
+    "docs/locales/zh.json",
+)
+
+PREFLIGHT_TOKEN_CLAIM = re.compile(
+    r"\|\s*`?misakanet_preflight`?\s*\|\s*Required\b"
+    r"|misakanet_preflight[^\n]{0,80}(?:needs? a token|requires? a token|需要\s*token)"
+    r"|写入类工具[^\n]{0,30}风险检查")
+
+
+@pytest.mark.parametrize("surface", PREFLIGHT_AUTH_SURFACES)
+def test_preflight_is_not_framed_as_a_token_gated_write_tool(surface: str):
+    hits = [m.group(0) for m in PREFLIGHT_TOKEN_CLAIM.finditer(_surface_text(surface))]
+    assert not hits, (
+        f"{surface} frames preflight as token-gated: {hits}. `misakanet_preflight` is read-only "
+        "and anonymous; only `misakanet_write_lesson` needs a token.")
+
+
+def test_retired_flow_and_preflight_guards_catch_the_shipped_defects():
+    assert PREFLIGHT_TOKEN_CLAIM.search("| `misakanet_preflight` | Required | Check risk |")
+    assert PREFLIGHT_TOKEN_CLAIM.search("| `mcp__misakanet__misakanet_preflight` | risk check (needs a token) |")
+    assert PREFLIGHT_TOKEN_CLAIM.search("解锁写入类工具（提交课程 / 风险检查）")
+    assert not PREFLIGHT_TOKEN_CLAIM.search(
+        "| `misakanet_preflight` | Not required | Read-only risk check |")
+    assert re.search(r"queue_lesson\.py", "python3 scripts/queue_lesson.py ...")
+    assert not re.search(r"queue_lesson\.py", "提交走 `misakanet_submit_intake` 或 `misakanet_write_lesson`")
 
 
 # ── 3. the tool tables name tools the code actually registers ────────────────────────────────────

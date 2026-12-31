@@ -5,6 +5,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
+from . import _config
 from ._config import REPO_ROOT
 
 # Directories under ``lessons/`` that hold unpublished drafts. They stay out of
@@ -69,7 +70,7 @@ def _canonical_lesson_files() -> list[Path]:
     """
     from misakanet.lesson_index import canonical_lessons
 
-    lessons_root = REPO_ROOT / "lessons"
+    lessons_root = _config.local_corpus_root(REPO_ROOT) / "lessons"
     files: list[Path] = []
     for f in canonical_lessons(lessons_root):
         try:
@@ -147,10 +148,11 @@ def handle_resources_read(uri: str) -> dict:
     if uri == "misaka://lessons/index":
         # Audit T2.5: canonical (deduped) lesson set — mirrors excluded.
         lessons = []
+        corpus_root = _config.local_corpus_root(REPO_ROOT)
         for f in _canonical_lesson_files():
             lessons.append({
                 "id": f.stem,
-                "path": str(f.relative_to(REPO_ROOT)),
+                "path": str(f.relative_to(corpus_root)),
                 "category": f.parent.name,
             })
         return {"lessons": lessons, "count": len(lessons)}
@@ -210,6 +212,7 @@ def handle_resources_read(uri: str) -> dict:
         lesson_id = uri[len("misakanet://lessons/"):]
         if not _is_valid_lesson_id(lesson_id):
             return {"error": f"Invalid lesson id: {lesson_id}"}
+        corpus_root = _config.local_corpus_root(REPO_ROOT)
         for f in _canonical_lesson_files():
             if f.stem == lesson_id:
                 try:
@@ -221,7 +224,7 @@ def handle_resources_read(uri: str) -> dict:
                 meta = _parse_frontmatter(content_text)
                 return {
                     "id": f.stem,
-                    "path": str(f.relative_to(REPO_ROOT)),
+                    "path": str(f.relative_to(corpus_root)),
                     "title": _extract_title(content_text, meta, f.stem),
                     "domain": meta.get("domain") or f.parent.name,
                     "content": content_text[:8000],

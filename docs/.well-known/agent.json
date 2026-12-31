@@ -1,6 +1,6 @@
 {
   "name": "MisakaNet",
-  "description": "Git-backed failure lesson network for AI coding agents. Indexed failure lessons across devops, python, network, feishu, rag and more.",
+  "description": "D1-backed failure lesson network for AI coding agents. Indexed failure lessons across devops, python, network, feishu, rag and more.",
   "url": "https://misakanet.org",
   "version": "3.70.2",
   "skills": [

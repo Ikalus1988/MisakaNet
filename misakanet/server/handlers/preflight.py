@@ -1,6 +1,8 @@
 """Preflight check handler for MisakaNet MCP server."""
 from __future__ import annotations
 
+from pathlib import Path
+
 from .. import _config
 
 
@@ -60,8 +62,19 @@ def handle_preflight(args: dict) -> dict:
     except ImportError:
         pass
 
+    def _snapshot_index() -> Path | None:
+        root = _config.local_corpus_root()
+        repo_root = Path(_config.REPO_ROOT).expanduser().resolve()
+        if root == repo_root:
+            return None
+        index = root / "lessons.json"
+        return index if index.is_file() else None
+
     if _config.local_only():
         if preflight_check is not None:
+            snapshot_index = _snapshot_index()
+            if snapshot_index is not None:
+                return preflight_check(raw_intent, context, data_lessons=snapshot_index)
             return preflight_check(raw_intent, context)
         return {
             "error": (
@@ -73,6 +86,12 @@ def handle_preflight(args: dict) -> dict:
         }
 
     if _config.has_local_corpus() and preflight_check is not None:
-        return preflight_check(raw_intent, context)
+        root = _config.local_corpus_root()
+        repo_root = Path(_config.REPO_ROOT).expanduser().resolve()
+        if root == repo_root:
+            return preflight_check(raw_intent, context)
+        snapshot_index = _snapshot_index()
+        if snapshot_index is not None:
+            return preflight_check(raw_intent, context, data_lessons=snapshot_index)
 
     return _remote_preflight(raw_intent, context)

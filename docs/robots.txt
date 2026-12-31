@@ -76,4 +76,4 @@ Sitemap: https://misakanet.org/sitemap.xml
 # Content Signals — 明确 AI 内容使用策略
 Content-Signal: ai-train=yes, search=yes, ai-input=yes
 
-# MisakaNet — Git-backed failure lesson network for AI agents
+# MisakaNet — D1-backed failure lesson network for AI agents
