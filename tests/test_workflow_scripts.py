@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for scripts/check_workflow_scripts.py (W1-W5) - Bounty #1640"""
+"""Tests for scripts/ci/check_workflow_scripts.py (W1-W5) - Bounty #1640"""
 import os
 import subprocess
 import sys
@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parent.parent
-SCRIPT = REPO / "scripts" / "check_workflow_scripts.py"
+SCRIPT = REPO / "scripts" / "ci" / "check_workflow_scripts.py"
 
 def run_checker(content: str) -> tuple[int, str]:
     """Write content to temp workflow file and run checker, return (exit_code, output)"""

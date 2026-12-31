@@ -96,7 +96,7 @@ echo "exit=$?"     # 0 READY / 1 NOT READY / 2 跑不起来
 字段含义、以及**这两个留白字段**（`tools-visible` / `live-call-evidence` 是人手填的，工具从不回读、
 也从不参与退出码）见 `docs/maintainer/setup-health-ci.md`。
 
-### 退出码（沿用 #1782 的约定，与 `scripts/check_workflow_scripts.py` 一致）
+### 退出码（沿用 #1782 的约定，与 `scripts/ci/check_workflow_scripts.py` 一致）
 
 | 码 | 含义 | 编排里怎么处理 |
 |---|---|---|

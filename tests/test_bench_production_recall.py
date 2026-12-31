@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`scripts/bench_production_recall.py` — the parts that can be checked without the live service.
+"""`scripts/benchmarks/bench_production_recall.py` — the parts that can be checked without the live service.
 
 Why a test for a probe script
 -----------------------------
@@ -26,7 +26,7 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
-from scripts import bench_production_recall as bench  # noqa: E402
+from scripts.benchmarks import bench_production_recall as bench  # noqa: E402
 
 
 def rows() -> list[dict]:

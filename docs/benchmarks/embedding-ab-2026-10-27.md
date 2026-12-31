@@ -135,13 +135,13 @@ python3 scripts/embed_vertex.py --in .cache/embed-ab/queries.json \
   --out .cache/embed-ab/vectors-queries.jsonl --field query --id-field lesson_id --dims 3072
 
 # 2) score both arms
-python3 scripts/embedding_ab_metrics.py --dir .cache/embed-ab
-python3 scripts/embedding_ab_metrics.py --dir .cache/embed-ab \
+python3 scripts/benchmarks/embedding_ab_metrics.py --dir .cache/embed-ab
+python3 scripts/benchmarks/embedding_ab_metrics.py --dir .cache/embed-ab \
   --lesson-vectors .cache/embed-ab/vectors-lessons-1024.jsonl \
   --query-vectors .cache/embed-ab/vectors-queries-1024.jsonl
 
 # 3) what the misses actually look like
-python3 scripts/zh_latin_token_analysis.py --json
+python3 scripts/benchmarks/zh_latin_token_analysis.py --json
 ```
 
 The corpus is built from `data/lessons.json`'s `url` field, not from a glob over `lessons/`: 30
@@ -158,7 +158,7 @@ and is why the corpus now joins on `url`.
   client (stdlib only).
 - [`scripts/embed_workers_ai.py`](../../scripts/embed_workers_ai.py) — the same for Workers AI
   `bge-m3`, the arm production already runs.
-- [`scripts/embedding_ab_metrics.py`](../../scripts/embedding_ab_metrics.py) — cosine top-k scoring
+- [`scripts/benchmarks/embedding_ab_metrics.py`](../../scripts/benchmarks/embedding_ab_metrics.py) — cosine top-k scoring
   and bucketing (stdlib only; the full 267×651×3072 matrix scores in ~11 s).
-- [`scripts/zh_latin_token_analysis.py`](../../scripts/zh_latin_token_analysis.py) — the miss-shape
+- [`scripts/benchmarks/zh_latin_token_analysis.py`](../../scripts/benchmarks/zh_latin_token_analysis.py) — the miss-shape
   analysis behind §2.

@@ -400,7 +400,7 @@ jobs:
             echo "No pull_request base — nothing to gate (workflow_dispatch)."
             exit 0
           fi
-          python3 scripts/check_field_reports.py --base "$BASE_SHA"
+          python3 scripts/ci/check_field_reports.py --base "$BASE_SHA"
 
       # ── Security Checks (full scope, non-blocking advisory) ──
       - name: Security Advisory Checks

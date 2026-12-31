@@ -53,10 +53,10 @@ dist = main 的树 + 生成物（唯一的差异）
 | 3 | `docs/sitemap.xml` | `build_lesson_pages.py` | `tests/test_sitemap_urls_resolve.py:148`（`test_the_committed_sitemap_matches_its_generator` 读**已提交**的那份） | **可离开**（该断言搬到发布器：它本来就每个 run 重新生成） |
 | 4 | `docs/_redirects` | `build_lesson_pages.py` | `scripts/build_lesson_pages.py:521`（`read_redirect_sources`，被 `corpus_page_problems` 用来判断 id→slug 是否解析）· `tests/test_lesson_id_redirects.py:2` | **可离开**（它是 slug map 的**产物**，没有连续性负担） |
 | 5 | `docs/.generated-pages.json` | `build_lesson_pages.py` | `scripts/build_lesson_pages.py:647`（`load_slug_map`：**这是状态，不只是产物**——sticky slug 的权威）· `tests/test_site_pages_are_reachable.py:226` · `tests/test_generated_artifact_marking.py:38,151`（`MUST_BE_MARKED` + `.gitattributes` 里每条规则必须匹配到树里的东西） | **可离开，但有前置条件**：发布器必须先播种 slug map（已实现，见 §2.3） |
-| 6 | `docs/data/lessons.json` | `update_lessons_json.py` | `tests/test_docs_data_copy.py:60`（`compare_index_copies(CANONICAL, PUBLISHED)`）· `scripts/check_docs_data_copy.py:49` | **可离开**（比较关系搬到 dist 侧） |
-| 7 | `docs/data/lessons-lite.json` | `update_lessons_json.py` | `tests/test_docs_data_copy.py:284`（`compare_lite_projection(cdc.CANONICAL, cdc.LITE)`）· `scripts/check_docs_data_copy.py:50` | **可离开**（同上） |
+| 6 | `docs/data/lessons.json` | `update_lessons_json.py` | `tests/test_docs_data_copy.py:60`（`compare_index_copies(CANONICAL, PUBLISHED)`）· `scripts/ci/check_docs_data_copy.py:49` | **可离开**（比较关系搬到 dist 侧） |
+| 7 | `docs/data/lessons-lite.json` | `update_lessons_json.py` | `tests/test_docs_data_copy.py:284`（`compare_lite_projection(cdc.CANONICAL, cdc.LITE)`）· `scripts/ci/check_docs_data_copy.py:50` | **可离开**（同上） |
 | 8 | `docs/index.html` | `sync_lesson_count.py` **只写 meta 里那一个数字** | 本体是**手写源码**：`tests/test_version_consistency.py:357,377`（版本徽章）· `tests/test_site_csp.py:5` · `tests/test_site_accessibility.py:4` · `.github/workflows/auto-merge-docs.yml:124`（**永不**自动合并）· 计数行 `scripts/sync_lesson_count.py:197`（`_META`，`min_matches=3`）· `tests/test_lesson_count_ssot.py:248` | **留**（源码 + 受管计数，同一个文件；它跟 485 个纯生成页不是一类） |
-| 9 | `docs/llms.txt` | `sync_lesson_count.py` | `scripts/sync_lesson_count.py:215,366` · `tests/test_lesson_count_ssot.py:249` · `scripts/check_doc_freshness.py:37` | **留**（必需 `audit` 作业跑 `sync_lesson_count.py --check`，`pr-checks.yml:564`） |
+| 9 | `docs/llms.txt` | `sync_lesson_count.py` | `scripts/sync_lesson_count.py:215,366` · `tests/test_lesson_count_ssot.py:249` · `scripts/ci/check_doc_freshness.py:37` | **留**（必需 `audit` 作业跑 `sync_lesson_count.py --check`，`pr-checks.yml:564`） |
 | 10 | `docs/.well-known/llms.txt` | `sync_lesson_count.py` | `scripts/sync_lesson_count.py:217,368` · `tests/test_lesson_count_ssot.py:250` | **留**（同上，同一逻辑面的第二份） |
 | 11 | `docs/_lessons_count.txt` | `sync_lesson_count.py` | `scripts/sync_lesson_count.py:131`（`COUNT_FILE`）· `tests/conftest.py:69`（**每个测试前后**对「已发布面」取戳）· `.github/workflows/pr-thank-you.yml:43`（**运行期**从 main 读） | **留**（运行期消费者在 `main`） |
 | 12 | `data/lessons.json` | `update_lessons_json.py` | `scripts/sync_lesson_count.py:376`（`canonical_count()` = 计数 SSOT 的源头）· `.github/workflows/pr-checks.yml:572`（schema 校验，必需 `audit`）· `tests/test_lesson_count_ssot.py:46` · `tests/conftest.py:69` | **留**（SSOT；它一旦不在 `main`，计数门禁本身无从比较） |
@@ -291,7 +291,7 @@ update_lessons_json.py → build_lesson_pages.py → export_okf.py
       Workers Builds 的 preview 构建对所有分支生效（切换前 `dist` 自己就有过一条 preview 构建），
       所以判据是"`dist` 的新构建存在且是 production 部署"，不是"`main` 上一条都没有"。
 - [ ] C3. 确认 `Site build watch` 在切到 `dist` 后仍然会喊：手动跑一次
-      `python3 scripts/workers_builds_watch.py --branch dist --dry-run`，应看到
+      `python3 scripts/ci/workers_builds_watch.py --branch dist --dry-run`，应看到
       `site build: green …`（不是 `absent`→red）。**这一步必须做**——watcher 若仍看 `main`，
       它会在站点停更时保持沉默，而那正是 #2136 的失败形态。
 - [ ] C4. 观察一个完整周期（至少跨一次 `lessons/**` 合并）：课程页面在合并后几分钟内上线，
@@ -498,7 +498,7 @@ docs/data/lessons-lite.json
 | 3 | `tests/test_sitemap_urls_resolve.py:148`（`test_the_committed_sitemap_matches_its_generator`） | 删掉"和已提交文件比对"这半，保留 `generate_sitemap()` 自身的静态条目自检；提交物比对交给发布器（它在 `dist` 上提交那一刻就已经重新生成过） | `main` 上不再有已提交的 sitemap 可比 |
 | 4 | `tests/test_lesson_id_redirects.py`（读 `docs/_redirects`） | 改成对着 `build_redirects_file(...)` 的输出断言（生成器侧的纯函数），或移到 dist 侧 | 不再需要 `main` 上的 `_redirects` |
 | 5 | `tests/test_site_pages_are_reachable.py:226` + `tests/test_generated_artifact_marking.py:38,151` | 前者改读 `DIST_ONLY` 的清单；后者把"标记的路径必须匹配到树里的东西"改成"匹配到树里的东西**或** `scripts/ci/check_dist_diff.DIST_ONLY` 里的模式"——`.gitattributes` 的行**必须保留**，否则 `dist` 上那 537 个文件的 diff 会全部展开 | 两条规则都不再要求 `main` 上有这些文件，同时 `.gitattributes` 仍然生效于 `dist` |
-| 6 | `tests/test_docs_data_copy.py:60,284` + `scripts/check_docs_data_copy.py` | 断言改成"生成器一次运行同时写出 canonical 与 site copy"（`MISAKANET_LESSONS_INDEX` 重定向路径已有），即**生产者**属性；"两份一致"的**结果**属性由发布器每次 push 重新生成来保证 | 不再需要 `main` 上存在 site copy |
+| 6 | `tests/test_docs_data_copy.py:60,284` + `scripts/ci/check_docs_data_copy.py` | 断言改成"生成器一次运行同时写出 canonical 与 site copy"（`MISAKANET_LESSONS_INDEX` 重定向路径已有），即**生产者**属性；"两份一致"的**结果**属性由发布器每次 push 重新生成来保证 | 不再需要 `main` 上存在 site copy |
 | 7 | 旧 `update-lessons.yml` 第 88-89 行（`build_lesson_pages.py` 那一步；Stage 5 已删除该 workflow） | **删掉这一步** | 否则这个每天运行的作业会把生成页面重新加回 `main`，churn 原样回来 |
 | 8 | `.github/workflows/docs.yml:66`（`build_lesson_pages.py --check`，push 门禁） | 删掉该步（`sync_lesson_count --check` 保留） | 该门禁读的就是 `main` 上的生成页面 |
 | 9 | `.gitattributes` | **保留** `docs/lessons/**`、`docs/topics/**`、`docs/sitemap.xml`、`docs/.generated-pages.json`、`docs/data/**` 的 `linguist-generated=true` 行 | 它们仍然描述 `dist` 的树；删掉它们会让 `dist` 的 diff 全展开（就是当初加它们的理由） |

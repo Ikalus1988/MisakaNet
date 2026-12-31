@@ -166,7 +166,7 @@
 
 本次一并落地：
 
-- `scripts/evidence_distribution.py` + `tests/test_evidence_distribution.py`：把 §3 第 9 条要的
+- `scripts/benchmarks/evidence_distribution.py` + `tests/test_evidence_distribution.py`：把 §3 第 9 条要的
   分布做成**可重跑 + 有门禁**，而不是又一张会腐烂的数字表。实测结果见 `docs/trust-semantics.md`
   新增小节——**481 门课里 302 门根本没有写 `evidence_level`（按规则读作 E0），且 E4 为 0**。
 - `docs/frontend-status.md` 刷到 v2.42.3，并逐条重新实测（该文档自己声明"逐条实测"，那就重测，

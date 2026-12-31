@@ -133,9 +133,9 @@ def test_a_lesson_pr_and_a_code_bounty_are_both_left_alone():
         ["lessons/contrib/macos-chrome-headless-pdf-supervision.md"], {2283: QUESTION_BOUNTY_BODY},
         "Fixes #2283") == []
     # A *code* bounty (no question marker) is not this rule's business: #2274 asked for a fix to
-    # scripts/push_preflight.py and nothing else.
+    # scripts/ci/push_preflight.py and nothing else.
     assert question_bounty_without_a_lesson(
-        ["scripts/push_preflight.py"], {2274: "# push_preflight 的判据不区分方向"}, "Fixes #2274") == []
+        ["scripts/ci/push_preflight.py"], {2274: "# push_preflight 的判据不区分方向"}, "Fixes #2274") == []
     # A lesson at the repository root of `lessons/` is *not* indexed (INDEXED_DIRS), so it is still a
     # missing deliverable — the failure mode PR #2293 shipped.
     assert question_bounty_without_a_lesson(

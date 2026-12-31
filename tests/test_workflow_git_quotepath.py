@@ -8,7 +8,7 @@ tokens to a script produces `cannot read "lessons/contrib/\\345…"`, which is w
 of 47 lessons (the first with CJK file stems at volume) did to `lesson-gate`, `provenance-gate` and
 `pr-checks` at once.
 
-`scripts/push_preflight.py` had already learned this for `git ls-files` (its docstring says so); the
+`scripts/ci/push_preflight.py` had already learned this for `git ls-files` (its docstring says so); the
 workflows had not, because until 2026-10-31 every lesson file stem was ASCII.
 
 The fix is one flag per call site, and this test is what keeps the next call site from forgetting it.

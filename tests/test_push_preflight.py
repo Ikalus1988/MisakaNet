@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`scripts/push_preflight.py` must catch a value revert and must not cry wolf at an edit.
+"""`scripts/ci/push_preflight.py` must catch a value revert and must not cry wolf at an edit.
 
 Why the tool exists is in its own docstring: `gh_push_via_api.py` writes local bytes, so a working copy
 that is one release behind silently reverts whatever main gained, and the branch looks internally
@@ -29,7 +29,7 @@ import pytest
 REPO = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from scripts import push_preflight as pp  # noqa: E402
+from scripts.ci import push_preflight as pp  # noqa: E402
 
 
 # ── the pure pieces ─────────────────────────────────────────────────────────
@@ -360,7 +360,7 @@ def test_named_file_absent_locally_fails(stubbed):
 
 def test_named_new_file_passes(stubbed):
     stubbed["remote"] = {}
-    assert pp.main(["scripts/push_preflight.py"]) == 0
+    assert pp.main(["scripts/ci/push_preflight.py"]) == 0
 
 
 def test_named_file_with_a_value_revert_fails(stubbed):

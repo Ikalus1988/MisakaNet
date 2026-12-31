@@ -12,7 +12,7 @@ rather than a warning — so the page would stop sanitising with no commit that 
 
 This test is the offline half: the markup and `data/external_assets.json` must agree, and no
 external script may exist outside that manifest. It cannot tell you whether the CDN still serves
-those bytes; `scripts/check_external_asset_integrity.py` answers that, weekly, from the network.
+those bytes; `scripts/ci/check_external_asset_integrity.py` answers that, weekly, from the network.
 A consistent wrong pair passes here, which is why the manifest records *why* each hash is what it
 is rather than only what it is.
 """
@@ -162,7 +162,7 @@ def test_the_checked_in_script_exists_and_its_self_test_passes() -> None:
     two readers parse differently means one of them is checking a different list.
     """
     spec = importlib.util.spec_from_file_location(
-        "check_external_asset_integrity", REPO / "scripts" / "check_external_asset_integrity.py"
+        "check_external_asset_integrity", REPO / "scripts" / "ci" / "check_external_asset_integrity.py"
     )
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)

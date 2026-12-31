@@ -462,7 +462,7 @@ POST https://misakanet.org/mcp   tools/list
 
 **试用者是对的，门禁是错的。**
 
-`scripts/check_field_reports.py` 把端点的工具数**写死成 7**，而 `misakanet_me_inbox` 是
+`scripts/ci/check_field_reports.py` 把端点的工具数**写死成 7**，而 `misakanet_me_inbox` 是
 **#3259**（`24c22590`，2026-09-21）加进 worker 的；门禁的常量写于 **#2051**，**从此再没跟上**。
 
 **后果比"多一条遗留提示"严重**：FR2 是 `truth` 级规则，它**把如实引用端点的报告判成假话**，

@@ -102,7 +102,7 @@ HARD_GATES_DOC = REPO / "docs" / "ci-gates.md"
 DCO_ACTION = REPO / ".github" / "actions" / "dco-audit" / "action.yml"
 CROSS_PLATFORM_WORKFLOW = REPO / ".github" / "workflows" / "ci-cross-platform.yml"
 PR_CHECKS_WORKFLOW = REPO / ".github" / "workflows" / "pr-checks.yml"
-CHECK_FIELD_REPORTS = REPO / "scripts" / "check_field_reports.py"
+CHECK_FIELD_REPORTS = REPO / "scripts" / "ci" / "check_field_reports.py"
 
 # Node's test reporter changed with v23.0.0: on a non-TTY stdout the default reporter went from
 # `tap` to `spec`, and the summary lines changed their prefix from `#` to `ℹ` (U+2139). The audit
@@ -566,11 +566,12 @@ def _prepare_audit_field_reports(run_dir: Path) -> Path:
     exit 2 and the audit would be judging a crash.
     """
     scenario = _scenario(run_dir)
-    scripts = scenario / "scripts"
-    scripts.mkdir(parents=True, exist_ok=True)
+    rel = CHECK_FIELD_REPORTS.relative_to(REPO)
+    target = scenario / rel
+    target.parent.mkdir(parents=True, exist_ok=True)
     if not CHECK_FIELD_REPORTS.is_file():
         raise AuditError(f"the field-report checker {_rel(CHECK_FIELD_REPORTS)} is missing")
-    shutil.copyfile(CHECK_FIELD_REPORTS, scripts / CHECK_FIELD_REPORTS.name)
+    shutil.copyfile(CHECK_FIELD_REPORTS, target)
     _write_text(scenario / "docs" / "field-reports" / "clean-report.md",
                 "# A field report\n\nNo host, no path, nothing for the gate to find.\n")
     env = _git_env(scenario)
@@ -951,8 +952,9 @@ def _drive_audit_secret_scan(scenario: Path) -> int:
 
 def _drive_audit_field_reports(scenario: Path) -> int:
     """Execute the audit job's `Field Report Gate` step over a scenario checkout."""
-    if not (scenario / "scripts" / CHECK_FIELD_REPORTS.name).is_file():
-        raise CriterionUnavailable(f"the scenario is missing scripts/{CHECK_FIELD_REPORTS.name}")
+    rel = CHECK_FIELD_REPORTS.relative_to(REPO)
+    if not (scenario / rel).is_file():
+        raise CriterionUnavailable(f"the scenario is missing {rel.as_posix()}")
     body = _workflow_step_body(PR_CHECKS_WORKFLOW, "audit", AUDIT_FIELD_REPORT_STEP)
     # A step that swallows its own red leaves the required `audit` context green for a leaked path,
     # which is the whole failure this gate was added for. Pin the absence, not just the step.

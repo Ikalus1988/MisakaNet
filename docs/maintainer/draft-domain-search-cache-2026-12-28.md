@@ -65,7 +65,7 @@ passing. After the fix: `13 passed`.
 Related suites: `227 passed` across cache/thread/TTL/watcher/harvest/tombstone/domain/
 lesson_gate/local BM25/query-alias/fail-fast tests, plus `105 passed` across the remaining
 tombstone/search suites; `scripts/sync_lesson_count.py --check` and
-`scripts/check_docs_data_copy.py` both pass.
+`scripts/ci/check_docs_data_copy.py` both pass.
 
 ## Scope and rollback
 

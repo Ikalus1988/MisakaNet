@@ -23,7 +23,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location(
-    "verify_question_population", REPO / "scripts" / "verify_question_population.py")
+    "verify_question_population", REPO / "scripts" / "ci" / "verify_question_population.py")
 vqp = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(vqp)
 

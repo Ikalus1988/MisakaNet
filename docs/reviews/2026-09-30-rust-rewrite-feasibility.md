@@ -72,7 +72,7 @@
 |---|---|---|---|
 | **A. 全仓重写** | 无（见 §1.2） | 重写 ~47k 行 Python + 23k 行 JS；重写/放弃 148 个测试文件与 588 个 node 用例；语料与 77 个门禁工作流是**另一种**工作量 | ✗ 明确不做 |
 | **B. Worker → Rust/WASM** | 类型安全、内存占用 | 实测 CPU 压力≈0（索引构建 22 ms/15 分钟一次；每请求检索是 ~1 s 网络延迟里的零头）。**技术上可行**：体积上限已放宽到 64 MiB，D1/KV/Cache/`scheduled` 均有 workers-rs 绑定（§4）；但 `workers-rs` 仍 pre-1.0（v0.8.7、188 open issues、自述"rough edges"），且 **588 个 node 测试作废**、迭代从"改一行跑 4 秒"换成 Rust 编译链 | ✗ 收益不抵成本（可用 §6.3 的低成本替代） |
-| **C. 检索核心 → Rust（PyO3/maturin）** | 单机检索 47 ms → ~1 ms（**用户不可感知**）；跨语言复用（Python/Node/WASM 同一内核） | 需重实现自定义流水线（分词、CJK bigram、RRF 融合、别名扩展、IDF 地板）并**用现有 recall bench 重新证明**（本仓有 `scripts/bench_production_recall.py` + 生产地板）；wheel 矩阵（manylinux/musllinux/macOS/Windows）与 CI 时间；`misakanet-core` 的"纯标准库"承诺被打破（供应链面变大） | △ 只有"未来要支持 Node/WASM 同核"时才值得 |
+| **C. 检索核心 → Rust（PyO3/maturin）** | 单机检索 47 ms → ~1 ms（**用户不可感知**）；跨语言复用（Python/Node/WASM 同一内核） | 需重实现自定义流水线（分词、CJK bigram、RRF 融合、别名扩展、IDF 地板）并**用现有 recall bench 重新证明**（本仓有 `scripts/benchmarks/bench_production_recall.py` + 生产地板）；wheel 矩阵（manylinux/musllinux/macOS/Windows）与 CI 时间；`misakanet-core` 的"纯标准库"承诺被打破（供应链面变大） | △ 只有"未来要支持 Node/WASM 同核"时才值得 |
 | **D. CLI / 本地 MCP → Rust 单二进制** | **唯一的产品级收益**：去掉"Python ≥ 3.10 前提"（正是 intake #2486 第 2 条的痛点）；启动 16 ms→~1 ms；无解释器/无依赖分发 | 交叉编译矩阵 + macOS 签名/公证 + Windows AV 误报；本地 stdio MCP 的 9→10 个工具与 schema 需与 Python 版**对齐**（本仓有 `test_mcp_capability_parity.py` 可复用为对照）；两条分发通道并行期成本 | ✓ 可作为**附加通道**试点 |
 | **E. 140 个维护脚本 → Rust** | 无 | 它们的工作是"调 GitHub API + 改 Markdown/JSON + 跑 CI"，本就是 I/O 与字符串处理；Rust 只会拉长迭代（编译 vs `python3 -c`）；且这些脚本是门禁的实现体（§1.4） | ✗✗ 明确不做 |
 

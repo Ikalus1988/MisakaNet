@@ -105,8 +105,8 @@ Repo gates:
 
 ```
 python scripts/sync_lesson_count.py --check   # every managed count/domain == 1381 / 50
-python scripts/check_docs_data_copy.py        # docs/data copies match data/lessons.json
-python scripts/check_doc_freshness.py         # only pre-existing ROADMAP historical warning
+python scripts/ci/check_docs_data_copy.py        # docs/data copies match data/lessons.json
+python scripts/ci/check_doc_freshness.py         # only pre-existing ROADMAP historical warning
 ```
 
 Pre-fix code run in isolation (old `status.py` / `evidence.py` from `HEAD`) produced red

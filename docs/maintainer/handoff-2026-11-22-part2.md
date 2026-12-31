@@ -32,10 +32,10 @@
 ### 1.2 加课会把两个"总数"弄红，其中一个藏在测试里
 
 显式的那个是语料条数与生成的页面；**藏着的那个**是 `docs/trust-semantics.md` 里那张 E0–E4
-分布表——它是手抄的生成物，`tests/test_evidence_distribution.py` 会拿 `scripts/evidence_distribution.py
+分布表——它是手抄的生成物，`tests/test_evidence_distribution.py` 会拿 `scripts/benchmarks/evidence_distribution.py
 --check` 对着它跑。三篇 E1 课把 E1 从 630 推到 633，表不动就红。
 
-**判据**：改完课程、跑全量测试之前，先跑 `scripts/evidence_distribution.py` 看那张表。
+**判据**：改完课程、跑全量测试之前，先跑 `scripts/benchmarks/evidence_distribution.py` 看那张表。
 
 全量测试（1183 个用例）里**只有这一个**失败是本次改动造成的；另外 10 个在干净的 main 克隆上
 同样红（代理环境变量、bash voice hook、`gh` 输出的引号转义、intake kind 判定）。
@@ -123,7 +123,7 @@ GITHUB_TOKEN= PYTHONUTF8=1 PYTHONIOENCODING=utf-8 python scripts/intake_lesson_t
 git add -A lessons/
 wsl -e bash -lc 'cd /mnt/d/MD/misakanet/MisakaNet && for s in update_lessons_json build_lesson_pages \
 sync_lesson_count export_okf rebuild_lessons_index export_public_vocabulary gen_ranking_snapshot; do \
-python3 scripts/$s.py || break; done && python3 scripts/evidence_distribution.py'
+python3 scripts/$s.py || break; done && python3 scripts/benchmarks/evidence_distribution.py'
 ```
 
 ---

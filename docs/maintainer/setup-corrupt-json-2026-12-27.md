@@ -62,8 +62,8 @@ silently rebuilt from defaults and lost user data:
 - `npm test` in `packages/misakanet-setup` (runs `workers/misakanet-setup.test.mjs` +
   `packages/misakanet-setup/test/verify-offline.test.mjs`): 196 tests, 194 pass, 0 fail, 2 skipped.
 - `python scripts/sync_lesson_count.py --check` — all managed counts OK (1381 lessons / 50 domains).
-- `python scripts/check_docs_data_copy.py` — OK.
-- `python scripts/check_doc_freshness.py` — only the pre-existing `ROADMAP.md:1002` historical
+- `python scripts/ci/check_docs_data_copy.py` — OK.
+- `python scripts/ci/check_doc_freshness.py` — only the pre-existing `ROADMAP.md:1002` historical
   `377 lessons` warning.
 - `python -m pytest tests/test_agent_surface_refs_resolve.py tests/test_docs_data_copy.py -q`
   — 43 passed.

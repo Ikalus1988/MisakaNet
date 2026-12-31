@@ -153,7 +153,7 @@ it uses, and why the series changed.
 | 能不能说"当时答没答" | 不能：`lesson_usage` 混着 `search`/`no_match`/`get_lesson`/`intent`/`intake_gate` 五种事件 | 能：每行一次检索，带 `solved` 和 `top_id`（给出答案的那一课） |
 | 能不能减掉我们自己的探针 | **不能**：当前 worker 从不写 `lesson_usage.user_agent`（`trackUsage` 只带 `query`），行级没有调用方身份 | **能**：`client_hint` 是客户端 id 的加盐哈希，读侧按名单扣掉 |
 
-第三行是最硬的一条：我们的两个探针（`scripts/bench_ttfb.py`、`scripts/probe_mcp_body.py`）每天问**同一个
+第三行是最硬的一条：我们的两个探针（`scripts/benchmarks/bench_ttfb.py`、`scripts/ci/probe_mcp_body.py`）每天问**同一个
 固定问题**，不扣掉的话它们会永远坐在复发清单的第一行——那不是别人的失败，是我们的心跳自己。
 
 **现在的口径（一个数字，代码里只有一处定义）**

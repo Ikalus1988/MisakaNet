@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`scripts/embedding_ab_metrics.py` — the scoring half of the offline embedding A/B.
+"""`scripts/benchmarks/embedding_ab_metrics.py` — the scoring half of the offline embedding A/B.
 
 Why a test for a scorer
 -----------------------
@@ -35,7 +35,7 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
-from scripts import embedding_ab_metrics as ab  # noqa: E402
+from scripts.benchmarks import embedding_ab_metrics as ab  # noqa: E402
 
 # Two real lessons, used only by the cross-lingual test. Both are asserted to exist before use: a
 # rename should fail this test loudly rather than turn the split into `unknown` and pass.

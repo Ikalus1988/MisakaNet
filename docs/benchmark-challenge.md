@@ -1,6 +1,6 @@
 # Benchmark Challenge: Can Your Agent Learn from Failures?
 
-The harness now runs: `python3 scripts/lesson_reuse_bench.py --dry-run --tasks tasks/reuse/` validates the task pairs, and `--agent-cmd '<command>' --compare` scores your adapter. No concrete agent has been scored yet; the design is in [lesson-reuse-benchmark.md](lesson-reuse-benchmark.md).
+The harness now runs: `python3 scripts/benchmarks/lesson_reuse_bench.py --dry-run --tasks tasks/reuse/` validates the task pairs, and `--agent-cmd '<command>' --compare` scores your adapter. No concrete agent has been scored yet; the design is in [lesson-reuse-benchmark.md](lesson-reuse-benchmark.md).
 
 We're inviting agent developers and AI engineers to run LessonReuseBench and share results.
 
@@ -19,8 +19,8 @@ If your agent can't reuse prior debugging experience, it's stuck in an infinite 
 ```bash
 git clone https://github.com/Ikalus1988/MisakaNet.git
 cd MisakaNet
-python3 scripts/lesson_reuse_bench.py --dry-run --tasks tasks/reuse/
-python3 scripts/lesson_reuse_bench.py --agent-cmd '<command>' --tasks tasks/reuse/ --compare
+python3 scripts/benchmarks/lesson_reuse_bench.py --dry-run --tasks tasks/reuse/
+python3 scripts/benchmarks/lesson_reuse_bench.py --agent-cmd '<command>' --tasks tasks/reuse/ --compare
 ```
 
 See the adapter contract in [lesson-reuse-benchmark.md](lesson-reuse-benchmark.md).

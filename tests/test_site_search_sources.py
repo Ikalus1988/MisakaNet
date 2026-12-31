@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Which ranking the search box uses, and when — the split that step 3's measurement decided.
 
-Measured 2026-09-30 by `scripts/bench_search_parity.mjs` (it executes the page's own scorer): the local
+Measured 2026-09-30 by `scripts/benchmarks/bench_search_parity.mjs` (it executes the page's own scorer): the local
 scorer is a **substring** match over four metadata fields, so it never returns fewer than five rows and its
 extra hits are mostly false positives; it cannot see lesson bodies. The server ranks by BM25/IDF over the
 bodies too, but this worker shares **one** anti-burst window (20 reads / 60 s) across every read entry

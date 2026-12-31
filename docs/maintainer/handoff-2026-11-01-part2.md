@@ -68,7 +68,7 @@
 **部署后实测（`2f7555e0` 已在线上，765 篇，`docCount` 与语料一致）**：
 
 ```bash
-python3 scripts/bench_production_recall.py --json
+python3 scripts/benchmarks/bench_production_recall.py --json
 # en: hit1 18/20 · hit3 20/20（地板 16/19）   zh: hit1 18/22 · hit3 20/22（地板 11/18）
 ```
 

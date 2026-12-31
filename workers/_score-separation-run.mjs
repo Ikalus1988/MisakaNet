@@ -1,4 +1,4 @@
-// The retrieval half of `scripts/bench_relevance_separation.py` (#2790).
+// The retrieval half of `scripts/benchmarks/bench_relevance_separation.py` (#2790).
 //
 // WHY THIS FILE EXISTS SEPARATELY. The measurement has to go through the worker's real
 // search path — `misakanet_search` over the MCP handler, with the index the worker builds

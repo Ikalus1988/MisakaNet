@@ -22,7 +22,7 @@ Read that way on 2026-09-29, the gates that block a merge are the rows below —
 | **test (ubuntu-latest, 3.11)** | `ci-cross-platform.yml` | The pytest suite on the `ubuntu-latest` + 3.11 leg of that workflow's matrix — every other Linux/macOS leg is *not* required, so none of them can hold a merge |
 | **test (windows-latest, 3.11)** | `ci-cross-platform.yml` | Required since 2026-11-01. The same suite on the platform most of this project's users run, at the Python floor the package now requires (3.0.0 is `>=3.11`). One leg, not three: the 3.12/3.13 Windows legs still report and still do not block |
 | **gate** | `lesson-gate.yml` | The lesson gate (structure, quality, injection). It deliberately has **no `paths:` filter**, because a required check that sometimes does not run blocks every PR that does not trigger it (#1920) |
-| **audit** | `pr-checks.yml` | The audit verdict: DCO audit, secret scan (three scanners: `scripts/check_worker_secrets.py`, `scripts/check_published_secrets.py`, and pinned `gitleaks` over the whole tree since #2741), dependency audit, the worker `node --test` suite, a `pytest --cov-fail-under=20` run, and the field-report gate (`scripts/check_field_reports.py --base` over the published docs this PR touched — home paths and endpoint hosts; it rides this context because the workflow that runs it is not required, which is how #6525 published an unredacted path and merged anyway). This is the job that turns a test failure into a blocked merge |
+| **audit** | `pr-checks.yml` | The audit verdict: DCO audit, secret scan (three scanners: `scripts/check_worker_secrets.py`, `scripts/check_published_secrets.py`, and pinned `gitleaks` over the whole tree since #2741), dependency audit, the worker `node --test` suite, a `pytest --cov-fail-under=20` run, and the field-report gate (`scripts/ci/check_field_reports.py --base` over the published docs this PR touched — home paths and endpoint hosts; it rides this context because the workflow that runs it is not required, which is how #6525 published an unredacted path and merged anyway). This is the job that turns a test failure into a blocked merge |
 
 Two notes on **what those commands actually measure** (both fixed 2026-10-02 after an audit found the
 gates naming scope they did not have):
@@ -178,7 +178,7 @@ So the copies are gone. One copy lives in **`docs/js/site.js`**, every page load
 module is a **classic script**, not an ES module: a module's scope is not visible to the pages'
 classic inline scripts, and a module script is deferred, so it would run *after* them.
 
-Two rules are enforced, both by `scripts/check_page_scripts.py`:
+Two rules are enforced, both by `scripts/ci/check_page_scripts.py`:
 
 * **missing** — a page calls a name it does not define, and no script it loads defines it. This is
   the #3694 shape, and it is what the script was written for.
@@ -188,7 +188,7 @@ Two rules are enforced, both by `scripts/check_page_scripts.py`:
   teaches maintainers to ignore it.
 
 The script runs inside `tests/test_check_page_scripts.py`, which rides on the existing **`audit`**
-context, so no ruleset change was needed. It is not decoration: `scripts/check_page_scripts.py
+context, so no ruleset change was needed. It is not decoration: `scripts/ci/check_page_scripts.py
 --reverse-test` injects both shapes and asserts each is caught — and asserts that the pages which
 are *right* stay quiet (a page that defines its own helper in a tree with no shared module; a page
 that loads the module; a page that shadows the name inside a function). The canonical semantics are

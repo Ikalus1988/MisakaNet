@@ -1,4 +1,4 @@
-// `scripts/bench_267_buckets.mjs` — the bucketed half of the L1-267 replay, tested without a network.
+// `scripts/benchmarks/bench_267_buckets.mjs` — the bucketed half of the L1-267 replay, tested without a network.
 //
 // The 2026-10-27 report split its R@1 by overlap bucket because the 267 queries are *synthetic*
 // (generated from each lesson's own text): `high` rows are near-paraphrases, `low` rows are the only
@@ -18,7 +18,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { bucketRates, BUCKET_KEYS, renderBuckets } from '../scripts/bench_267_buckets.mjs';
+import { bucketRates, BUCKET_KEYS, renderBuckets } from '../scripts/benchmarks/bench_267_buckets.mjs';
 
 /** `h(...)` is a hit at `rank`; `m(...)` a miss; `x()` a transport failure. */
 const h = (lang, overlap, rank = 1) => ({ lang, overlap_bucket: overlap, rank, no_match: false, ok: true, ids: ['hit'] });

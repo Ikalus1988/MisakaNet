@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`scripts/bench_zh_crosslingual.py` — everything except the network.
+"""`scripts/benchmarks/bench_zh_crosslingual.py` — everything except the network.
 
 Why a test for a probe script
 -----------------------------
@@ -27,7 +27,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
-from scripts import bench_zh_crosslingual as probe  # noqa: E402
+from scripts.benchmarks import bench_zh_crosslingual as probe  # noqa: E402
 
 ZH_LESSON = """---
 title: 飞书 callout 写入静默丢内容

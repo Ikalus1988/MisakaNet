@@ -1,7 +1,7 @@
 {
  "_meta": {
   "purpose": "intake_bot decision benchmark (offline, deterministic)",
-  "generator": "scripts/gen_intake_benchmark.py",
+  "generator": "scripts/benchmarks/gen_intake_benchmark.py",
   "note": "hit samples are lesson-derived — benchmarks decision logic, not retrieval (#1527)"
  },
  "corpus": [

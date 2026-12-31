@@ -47,12 +47,12 @@ def test_the_digests_match_the_committed_files():
     for name, recorded in _block().items():
         assert _digest(name) == recorded, (
             f"{name} changed without bumping the CHECKSUMS block — run "
-            "`python3 scripts/update_install_checksums.py --write` and review the diff")
+            "`python3 scripts/migrations/update_install_checksums.py --write` and review the diff")
 
 
 def test_the_generator_agrees():
     """The test does not own the format; the script that rewrites it does."""
-    result = subprocess.run([sys.executable, str(REPO / "scripts" / "update_install_checksums.py"),
+    result = subprocess.run([sys.executable, str(REPO / "scripts" / "migrations" / "update_install_checksums.py"),
                              "--check"], capture_output=True, text=True, encoding="utf-8", errors="replace")
     assert result.returncode == 0, result.stderr
 

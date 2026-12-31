@@ -11,7 +11,7 @@ name: Registry Drift Watch
 # (`misakanet/server/tools.py`, 10 tools), never in the worker. Anyone who installed MisakaNet
 # through Glama got five tools that do not work, and the endpoint itself was fine the whole time.
 #
-# `scripts/verify-glama-listing.py` detects exactly this — it exits 1 and prints the stale list —
+# `scripts/ci/verify-glama-listing.py` detects exactly this — it exits 1 and prints the stale list —
 # and until this workflow nothing in `.github/` or `tests/` called it. A correct detector that
 # nothing runs is a belief, not a check, which is the shape this repository keeps rediscovering.
 #
@@ -100,7 +100,7 @@ jobs:
           status=1
           attempt=0
           for attempt in $(seq 1 "$ATTEMPTS"); do
-            python3 scripts/verify-glama-listing.py > "glama-attempt-$attempt.txt" 2>&1
+            python3 scripts/ci/verify-glama-listing.py > "glama-attempt-$attempt.txt" 2>&1
             status=$?
 
             echo "### Attempt $attempt/$ATTEMPTS — exit $status" >> "$GITHUB_STEP_SUMMARY"
@@ -166,7 +166,7 @@ jobs:
               marker,
               '## The registry advertises tools that do not exist',
               '',
-              '`scripts/verify-glama-listing.py` compared the live Glama listing for this server',
+              '`scripts/ci/verify-glama-listing.py` compared the live Glama listing for this server',
               'against the tools the hosted worker defines, and they disagree.',
               '',
               `Reported after ${attempts} attempt(s) of 3. The raw comparison:`,
@@ -200,7 +200,7 @@ jobs:
               '`publish-mcp-registry.yml` publishes the **stdio** entry in `server.json`',
               '(`python3 -m misakanet.server`), not the hosted worker — so re-running that job will',
               'not correct this listing. Confirm the endpoint with',
-              '`python3 scripts/verify-glama-listing.py` once the registry side is updated.',
+              '`python3 scripts/ci/verify-glama-listing.py` once the registry side is updated.',
               '',
               '_Opened by `registry-drift-watch.yml`. Re-running the workflow refreshes this issue;',
               'closing it while the drift persists will just reopen it on the next run._',

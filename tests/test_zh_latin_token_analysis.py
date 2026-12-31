@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for `scripts/zh_latin_token_analysis.py` — the definitions, not the live probe.
+"""Tests for `scripts/benchmarks/zh_latin_token_analysis.py` — the definitions, not the live probe.
 
 Why these tests exist
 ---------------------
@@ -27,7 +27,7 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
-from scripts import zh_latin_token_analysis as analysis  # noqa: E402
+from scripts.benchmarks import zh_latin_token_analysis as analysis  # noqa: E402
 
 # ── token extraction: the pattern, the stoplist, and what counts as "present" ──────────────────
 

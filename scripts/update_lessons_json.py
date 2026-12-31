@@ -67,7 +67,7 @@ OUTPUT = Path(os.environ.get("MISAKANET_LESSONS_INDEX") or PUBLISHED_INDEX)
 # comes from the job that owns the corpus: this same generator writes both files, so a daily
 # `update-lessons.yml` run cannot land a canonical index without its published copy.
 # `tests/test_docs_data_copy.py` pins that (both the copy and the comparison), and
-# `scripts/check_docs_data_copy.py` is the standalone gate the audit job runs.
+# `scripts/ci/check_docs_data_copy.py` is the standalone gate the audit job runs.
 DOCS_INDEX = REPO / "docs" / "data" / "lessons.json"
 INDEXED_DIRS = ("core", "contrib")
 # Non-lesson markdown that must never be indexed (mirrors sync_lessons_to_d1.py).
@@ -103,7 +103,7 @@ SEO_FIELD_KEYS = ("seo_title", "seo_description")
 # destination with O_TRUNC, so the file a reader is using is already gone by the time the first byte
 # is written — a `kill -9`, a full disk or any exception between open and close leaves
 # `data/lessons.json` half a JSON document, and the next thing to read it is the site's search page or
-# `scripts/check_docs_data_copy.py`. Measured 2026-10-07 in this repository, on a different file: an
+# `scripts/ci/check_docs_data_copy.py`. Measured 2026-10-07 in this repository, on a different file: an
 # unrelated edit opened a 255-line document with `open(path, "wb")` and raised before writing, which
 # truncated it to zero bytes; only git had a copy.
 #
@@ -526,7 +526,7 @@ def mirror_lite_projection(source: Path | None = None) -> bool:
     WHY (2026-09-30): both pages downloaded the whole corpus (1.27 MB raw, 418 KB transferred) to run a
     local search over six fields. The projection is ~5-7× smaller, which removes the largest object the
     site makes a visitor fetch — and it is written *here*, in the job that owns the corpus, so it cannot
-    drift from it (`scripts/check_docs_data_copy.py` asserts the id sets match).
+    drift from it (`scripts/ci/check_docs_data_copy.py` asserts the id sets match).
 
     Same byte-compare rule as `mirror_published_index`: a no-op regeneration must not manufacture a diff,
     because `land_change.py` opens a pull request for any change in the tree.

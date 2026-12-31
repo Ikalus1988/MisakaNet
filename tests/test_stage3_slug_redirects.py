@@ -15,7 +15,7 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts"))
 
 from scripts import build_lesson_pages as blp  # noqa: E402
-from scripts import check_live_redirects as clr  # noqa: E402
+from scripts.ci import check_live_redirects as clr  # noqa: E402
 
 
 def _maps():
@@ -127,8 +127,8 @@ def test_live_probe_checks_ascii_and_non_ascii_old_urls():
 
 def test_publisher_probes_redirects_after_deploy():
     workflow = (REPO / ".github" / "workflows" / "publish-dist.yml").read_text(encoding="utf-8")
-    assert "scripts/check_live_redirects.py" in workflow
-    assert "data/lesson_redirects.json" in (REPO / "scripts" / "check_live_redirects.py").read_text(
+    assert "scripts/ci/check_live_redirects.py" in workflow
+    assert "data/lesson_redirects.json" in (REPO / "scripts" / "ci" / "check_live_redirects.py").read_text(
         encoding="utf-8")
     assert "vars.SITE_PUBLISH_FREEZE != '1'" in workflow
     assert "vars.CORPUS_FREEZE" not in workflow and "vars.CORPUS_WRITE_FREEZE" not in workflow

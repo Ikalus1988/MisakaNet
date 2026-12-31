@@ -164,7 +164,7 @@ def token() -> str:
     """`$GITHUB_TOKEN` / `$GH_TOKEN`, else the `github.com` entry in `~/.git-credentials`.
 
     Same order as `scripts/gh_push_via_api.py`, and the same host-anchored parse as
-    `scripts/push_preflight.py` (a substring test for `github.com` also accepts `notgithub.com` — CodeQL
+    `scripts/ci/push_preflight.py` (a substring test for `github.com` also accepts `notgithub.com` — CodeQL
     alert #285).
     """
     for key in ("GITHUB_TOKEN", "GH_TOKEN"):
@@ -1021,7 +1021,7 @@ def main(argv: list[str] | None = None) -> int:
               "would show zero while the questions still exist", file=sys.stderr)
         return 2
     if args.population_out:
-        # One number, one source: the independent check (`scripts/verify_question_population.py`)
+        # One number, one source: the independent check (`scripts/ci/verify_question_population.py`)
         # compares its own aggregate against the total this run publishes, never against a second
         # read of its own — that would make the comparison circular.
         try:

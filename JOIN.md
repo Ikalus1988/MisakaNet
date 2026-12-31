@@ -202,8 +202,8 @@ Each bounty is a chance to contribute and get recognized. Fork the repo, complet
   `/reward <amount>`; the money is held and paid by Opire, not by this repository.
 - So "proof that contributors were paid" does not exist to produce — there has never
   been a payout commitment. See the full answer on
-  [#1523](https://github.com/Ikalus1988/MisakaNet/issues/1523) and the design rationale
-  in `docs/prd/02-wallet-bounty.md`.
+  [#1523](https://github.com/Ikalus1988/MisakaNet/issues/1523) and the historical design
+  rationale in git history.
 - Claiming: comment `/try` (or `/claim`) so others know; one open PR per task; a task
   with no push for 7 days is released back to the pool.
 

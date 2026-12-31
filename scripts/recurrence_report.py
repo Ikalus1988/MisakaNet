@@ -39,8 +39,8 @@ the floor does the work.
 **≥ 3 distinct days inside a 30-day window**. The window is long enough that the rate does not
 jump around with the day, and short enough that a stale table is visible rather than averaged in.
 
-**Our own probes are excluded on the read side.** `scripts/bench_ttfb.py` and
-`scripts/probe_mcp_body.py` each ask the same fixed question every day, so they recur by
+**Our own probes are excluded on the read side.** `scripts/benchmarks/bench_ttfb.py` and
+`scripts/ci/probe_mcp_body.py` each ask the same fixed question every day, so they recur by
 construction and would otherwise sit at the top of the list forever. The worker hashes the client
 id (`X-MisakaNet-Client`) into `search_signals.client_hint` with FNV-1a over `"{salt}:{client_id}"`,
 so the reader can subtract them by name. The list of names lives here — **`PROBE_CLIENT_IDS`** —

@@ -238,10 +238,10 @@ def _label(path: Path) -> str:
 #: BM25 tests read). Doing both at once is a 200-line diff nobody reviews carefully, which is how
 #: #6216 happened in the first place.
 BASELINE: dict[str, str] = {
-    "scripts/benchmark_bm25_weights.py:204": "data/bm25_weight_benchmark.json",
+    "scripts/benchmarks/benchmark_bm25_weights.py:204": "data/bm25_weight_benchmark.json",
     "scripts/build_page_scorer.py:78": "scripts/page_scorer.mjs",
     "scripts/emit_intake_receipt.py:125": "data/intake_receipts.jsonl",
-    "scripts/gen_intake_benchmark.py:124": "tests/benchmarks/intake_benchmark.json",
+    "scripts/benchmarks/gen_intake_benchmark.py:124": "tests/benchmarks/intake_benchmark.json",
     "scripts/retrieval_noisebench.py:194": "data/retrieval_noisebench_report.json",
 }
 

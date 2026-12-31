@@ -25,7 +25,7 @@
 ## 3. 合入 main 的改动（按逻辑分组）
 
 ### 快速修复（QW1–6）
-- `a1b64de4c` 根目录卫生：删 12 垃圾目录 + `.gitignore` glob + pre-commit hook（`scripts/hygiene_check.sh`）
+- `a1b64de4c` 根目录卫生：删 12 垃圾目录 + `.gitignore` glob + pre-commit hook（`scripts/ci/hygiene_check.sh`）
 - `0d26c9a7c` **QW4**：engine 新增公共门面 `MisakaNetSearchEngine`（MCP/HTTP 的 `HAS_BM25` 恢复为 True；
   SAG 兼容 dict 输出）
 - `cd9bf4476` **QW5**：`search_knowledge --heal` 默认 dry-run（`--heal --write` 才写 fixture）
@@ -80,7 +80,7 @@
 ## 5. 新文件清单（合入后）
 
 `misakanet/lesson_index.py`、`misakanet/cli/{__init__,heal,remote,typo,graphql_repl,harvest}.py`、
-`scripts/doctor.py`、`scripts/align_versions.py`、`scripts/hygiene_check.sh`、
+`scripts/doctor.py`、`scripts/align_versions.py`、`scripts/ci/hygiene_check.sh`、
 `tests/test_lesson_index_discovery.py`、`tests/test_version_consistency.py`、
 `docs/CI.md`、`docs/maintenance.md`、`docs/_lessons_count.txt`；修改：engine.py、search_knowledge.py、
 update_lessons_json.py、sync_lessons_to_d1.py、export_okf.py、mcp_http_server.py、server/resources.py、

@@ -158,7 +158,7 @@ BM25 scoring uses `idf = ln((N − df + 0.5) / (df + 0.5) + 1)`, rounded to 4 de
   when meta was never written). Completed MCP searches append `termPostingsBytes`,
   `termPostingsBuckets`, and `top5Parity` as Analytics Engine doubles `double8..10`.
 - **Offline core and benchmark**: `workers/lib/term-postings.js` implements packing/unpacking and an
-  in-memory store; `scripts/bench_term_postings.mjs` is an offline synthetic benchmark
+  in-memory store; `scripts/benchmarks/bench_term_postings.mjs` is an offline synthetic benchmark
   (`evidence_source: "offline-synthetic-mock"`), not a measurement of production D1 or Worker
   memory/latency.
 

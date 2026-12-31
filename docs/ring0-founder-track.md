@@ -66,7 +66,7 @@ notify_channel: issue    # ping on release
 
 ## Implementation Plan
 
-1. Update `docs/plans/ring-system.md` with new definitions
+1. Record the new ring definitions in `docs/glossary.md`
 2. Add Ring-0 label to GitHub (label: `ring:0`)
 3. Update claim-enforcer.yml with checkpoint logic
 4. Add timezone hint in claim UI: "Window closes at <local-time> for your timezone"

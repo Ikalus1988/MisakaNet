@@ -4,7 +4,7 @@
 Three readers filtered lessons with `"TEMPLATE" in name.upper()` — a substring test meant to skip
 `lessons/TEMPLATE.md`. It also skipped every lesson whose slug happens to contain the word:
 
-* `scripts/evidence_distribution.py` → the trust page said **746** lessons while `docs/_lessons_count.txt`
+* `scripts/benchmarks/evidence_distribution.py` → the trust page said **746** lessons while `docs/_lessons_count.txt`
   said **749** (the audit's F13 numbers that disagree, with a concrete cause);
 * `scripts/intake_receipt.py` → those lessons were invisible to the provenance resolver, so an intake
   cited only by one of them could never receive a receipt, and `done_but_open` would never see it
@@ -24,7 +24,8 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from scripts import evidence_distribution, intake_receipt, pipeline_status  # noqa: E402
+from scripts.benchmarks import evidence_distribution  # noqa: E402
+from scripts import intake_receipt, pipeline_status  # noqa: E402  # noqa: E402
 
 pytestmark = pytest.mark.live_corpus
 

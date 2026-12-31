@@ -1206,7 +1206,7 @@ function degradedState(payload) {
 
 /** The *committed* query goes to the Worker; typing stays local.
  *
- * WHY (2026-09-30, measured by `scripts/bench_search_parity.mjs`): the local scorer is a substring match
+ * WHY (2026-09-30, measured by `scripts/benchmarks/bench_search_parity.mjs`): the local scorer is a substring match
  * over four metadata fields — it always returns five rows (its extra hits are mostly false positives) and
  * it cannot see lesson **bodies**. The server ranks by BM25/IDF over the bodies too. The two rankings
  * disagree on most queries, so this is a visible change, and it is split deliberately: `input` keeps using

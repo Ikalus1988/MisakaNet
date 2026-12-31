@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from d1_snapshot_fixture import build_test_snapshot, sources_from_lessons_dir  # noqa: E402
 from scripts import build_lesson_pages as blp  # noqa: E402
 from scripts import d1_lesson_snapshot as d1snap  # noqa: E402
-from scripts import evidence_distribution as ed  # noqa: E402
+from scripts.benchmarks import evidence_distribution as ed  # noqa: E402
 from scripts import export_d1_snapshots as es  # noqa: E402
 from scripts import export_okf as okf  # noqa: E402
 from scripts import gen_ranking_snapshot as grs  # noqa: E402

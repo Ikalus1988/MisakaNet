@@ -59,7 +59,7 @@ $ python3 scripts/ae_query.py --days 1        # 需要 CLOUDFLARE_API_TOKEN + CL
 |---|---|---|
 | intake 正文 / 查询 | 服务端 `redactSecrets()`（`workers/email-register/src/index.js`） | **只有密钥**：`ghp_`/`gho_`/`github_pat_`、`sk-`、`AKIA`、私钥块、`password=`、`token=` |
 | 崩溃墓碑 stderr | `misakanet/guard.py:_redact` | 同样只有密钥 |
-| 仓内课程文件 | `scripts/check_field_reports.py` FR3 | **只检测不改写**：`C:\Users\<name>`、`/mnt/<d>/Users/<name>`、`/home/<name>` |
+| 仓内课程文件 | `scripts/ci/check_field_reports.py` FR3 | **只检测不改写**：`C:\Users\<name>`、`/mnt/<d>/Users/<name>`、`/home/<name>` |
 
 所以 owner 那个未跟踪课程文件里的 `/home/<user>` **不归任何自动脱敏管**：它走的是"文件"路径，
 而文件路径只有检测器。它没被 CI 拦到的唯一原因是**未跟踪**（CI 看不到）。

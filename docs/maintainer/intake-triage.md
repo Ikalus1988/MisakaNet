@@ -95,7 +95,7 @@
   **没有 marker 的人话不会被当成任何一题的答案**（#6383 的形状：回执被读成答案）；marker 里的 8 位若在
   该线程里没有对应提问，则哪里都不写、只在运行输出里报出来。两条人工判据：**marker 是契约，位置不是**
   （提示语写“第一行”，但写在别处也认）；**写权限 + 不是 `[bot]`**（OWNER/MEMBER/COLLABORATOR）。
-  粗查两张表是否对得上：`python3 scripts/verify_question_population.py --digest-github --expected N`。
+  粗查两张表是否对得上：`python3 scripts/ci/verify_question_population.py --digest-github --expected N`。
 - **服务端 auto-rejected 噪音**：保留标签，不占用维护者时间。但要救的时候，三条判据先记住
   （2026-11-04 那张 44 条的救回工作表上的实测，原文件已归档到
   [salvage-worksheet-2026-11-04.md](salvage-worksheet-2026-11-04.md)）：

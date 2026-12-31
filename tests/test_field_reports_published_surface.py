@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parent.parent
-SCRIPT = REPO / "scripts" / "check_field_reports.py"
+SCRIPT = REPO / "scripts" / "ci" / "check_field_reports.py"
 
 
 def _load_checker():

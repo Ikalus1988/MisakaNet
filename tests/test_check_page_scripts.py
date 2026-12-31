@@ -40,7 +40,7 @@ import pytest
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location(
-    "check_page_scripts", REPO / "scripts" / "check_page_scripts.py"
+    "check_page_scripts", REPO / "scripts" / "ci" / "check_page_scripts.py"
 )
 assert _spec and _spec.loader
 checker = importlib.util.module_from_spec(_spec)
@@ -263,7 +263,7 @@ def test_a_local_shadow_of_a_shared_helper_is_not_a_second_copy(tmp_path):
 
 
 def test_the_reverse_test_covers_both_kinds_of_finding():
-    """`scripts/check_page_scripts.py --reverse-test` is the proof that the gate can go red.
+    """`scripts/ci/check_page_scripts.py --reverse-test` is the proof that the gate can go red.
 
     It has two legs — a name called and never defined, and a second copy of a shared helper —
     and it has to keep both: a gate that can only go red one way is a gate whose green is

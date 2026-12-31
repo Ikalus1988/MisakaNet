@@ -68,9 +68,6 @@ data/sag.db
 .agent-reach-home/
 .cursor/mcp.json
 
-# Session handoff doc (contains credential hints — keep local)
-docs/prd/HANDOFF.md
-
 # Local status snapshot (deliberately removed from repo in ed0316f9)
 # Root-anchored on purpose: a bare `STATUS.md` also matches `docs/integrations/status.md`
 # case-insensitively, hiding a file this repository tracks and publishes on macOS/Windows

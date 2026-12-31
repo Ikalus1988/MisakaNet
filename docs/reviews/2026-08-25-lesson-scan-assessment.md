@@ -12,7 +12,7 @@
 | 删除重复 lesson | 3 个 | ✅ 已删除（data-quality、macos-homebrew-pep668、wsl-ntfs-sqlite，均与 contrib/ 逐字重复） |
 | 修复 frontmatter 混排 | 19 个 | ✅ 已修复（provenance 移出 JSON，含我之前修的 6 个） |
 
-- 附带新增 `scripts/fix_frontmatter_mix.py` 批量修复脚本
+- 附带新增 `scripts/migrations/fix_frontmatter_mix.py` 批量修复脚本
 - 我的本地提交（a65331a1）在 rebase 时被 git 自动合并吸收（远端已覆盖相同修复），最终 main 与 origin/main 完全同步（0 差距）
 
 ## 二、全量扫描真实分布（707 错误 + 320 警告）
@@ -82,7 +82,7 @@
 
 **52 个 lesson 的 Verification 是 `echo "Verification commands for: <标题>"`** —— 只打印标题，不验证任何内容，属"为过门禁而填充"的伪修复。
 
-`scripts/generate_verification.py` 按关键词启发式猜测命令：
+`scripts/migrations/generate_verification.py` 按关键词启发式猜测命令：
 - 82 个塞入 `curl -sS http://localhost:8080/health`（与场景无关）
 - 106 个塞入 `python3 -c "print('Python check passed')"`（无意义）
 - 68 个塞入 `git status`、11 个 `docker ps`、34 个 `echo 'Verification passed'`

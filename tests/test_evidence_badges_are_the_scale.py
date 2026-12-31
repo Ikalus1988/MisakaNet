@@ -23,7 +23,7 @@ So this file pins the two copies that are left, against the one that is the sour
 * neither file may reintroduce the retired wording.
 
 Deliberately not pinned here: the colours. They are the design-convergence gate's business
-(`scripts/check_design_convergence.py`, which reads the same SVG files), and a scale is a
+(`scripts/ci/check_design_convergence.py`, which reads the same SVG files), and a scale is a
 ramp — repainting it is a design decision, not a truth claim.
 """
 from __future__ import annotations

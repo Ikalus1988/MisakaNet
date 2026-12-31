@@ -50,7 +50,7 @@
      The `integrity` hash is not decoration and it does not maintain itself. Both halves are now
      checked: `tests/test_external_asset_integrity.py` (offline — this tag's URL, version and
      declared hash agree with data/external_assets.json) and
-     `scripts/check_external_asset_integrity.py` (online — the CDN still serves bytes hashing to what
+     `scripts/ci/check_external_asset_integrity.py` (online — the CDN still serves bytes hashing to what
      we declared, run weekly by external-asset-integrity.yml). Before this, nothing in the repository
      would have noticed a wrong hash, a version bump without a hash, or a `integrity` attribute
      quietly deleted.
@@ -3714,7 +3714,7 @@ function refreshStats() {
  * 2026-09-30：这里原本是整库 `data/lessons.json`（1.32 MB raw / 418 KB 传输），而这个页面的本地检索
  * 只用到 title/summary/domain/tags 四个字段；`data/lessons-lite.json` 就是这四个字段的投影
  * （149 KB raw / 60 KB gzip，小 7 倍），由写语料的同一环生成（不会漂移，见
- * `scripts/check_docs_data_copy.py`）。整库仍作兜底：投影缺失或损坏时退回它。
+ * `scripts/ci/check_docs_data_copy.py`）。整库仍作兜底：投影缺失或损坏时退回它。
  */
 
 /** 一次主源、一次兜底（**不是** per-item 扇出：`tests/test_site_request_fanout.py` 有明确规则）。

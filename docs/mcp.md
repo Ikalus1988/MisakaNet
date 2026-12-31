@@ -242,7 +242,7 @@ What to do with that knowledge:
 * **do not** conclude the endpoint is down, and do not degrade to "I could not find anything" — that
   is a different claim from "the search did not answer in time".
 * the server-side numbers are in `GET /api/search-signals/stats` (`latency` histogram, buckets
-  `<1s / 1–3s / 3–10s / 10–30s / 30–60s / ≥60s`), and `python3 scripts/bench_search_latency.py
+  `<1s / 1–3s / 3–10s / 10–30s / 30–60s / ≥60s`), and `python3 scripts/benchmarks/bench_search_latency.py
   --remote` reproduces the client's own view in one command.
 
 ## Resources

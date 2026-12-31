@@ -150,5 +150,5 @@ from misakanet_core import BM25, tokenize
 |------|--------|
 | アーキテクチャを理解する | `docs/CONCEPTS.md` |
 | フェデレーションノードをセットアップする | `AGENTS.md` §3.3 |
-| ベンチマークスイートを実行する | `scripts/bench_orchestrator.py` |
+| ベンチマークスイートを実行する | `scripts/benchmarks/bench_orchestrator.py` |
 | ネットワークに参加する | `JOIN.md` |

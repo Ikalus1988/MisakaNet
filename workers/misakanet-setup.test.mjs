@@ -2799,7 +2799,7 @@ test('--report leaks neither the token nor the home path', () => {
 // One report, two contracts. The default form must stay exit-0 (people paste it into issues and
 // pipe it into logs); the strict form is the gate: 0 = READY, 1 = NOT READY (including
 // `open-items > 0`), 2 = the report could not be produced at all. That is deliberately the same
-// 0/1/2 convention as scripts/check_workflow_scripts.py ("0 = fine, 1 = found problems,
+// 0/1/2 convention as scripts/ci/check_workflow_scripts.py ("0 = fine, 1 = found problems,
 // 2 = could not run"). `run()` points the endpoint at a dead port, so NOT READY here is a
 // property of the fixture, not of the network.
 test('--report exits 0 even when the machine is NOT READY (the paste-safe default)', () => {

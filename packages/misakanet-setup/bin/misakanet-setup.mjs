@@ -4271,7 +4271,7 @@ if (mode === 'report') {
     verdict = await report(REPORT_JSON);
   } catch (err) {
     // A crash is not a health verdict. 2 follows the "0 = fine, 1 = found problems, 2 = could not
-    // run" convention used by scripts/check_workflow_scripts.py, and it matters that this is not
+    // run" convention used by scripts/ci/check_workflow_scripts.py, and it matters that this is not
     // 1: claiming NOT READY from a stack trace would assert something about the machine that was
     // never actually checked. (Before #1782 an unexpected throw here exited 1 with a stack trace,
     // i.e. indistinguishable from a real verdict.)

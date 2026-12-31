@@ -91,7 +91,7 @@ const KEEPALIVE_FAIL_ALERT_AFTER = 3;
 
 // ── The monitoring stack's own traffic ─────────────────────────────────────────────────────────────
 //
-// `scripts/bench_ttfb.py` (time to first byte) and `scripts/probe_mcp_body.py` (body
+// `scripts/benchmarks/bench_ttfb.py` (time to first byte) and `scripts/ci/probe_mcp_body.py` (body
 // completeness) send `X-MisakaNet-Client: misakanet-ttfb-bench` / `misakanet-body-probe` on every
 // request, and both ask the same real question — "wsl2 landlock 文件系统沙箱" — because a probe
 // needs a query whose answer it knows. They measure the service; they are not a human need.
@@ -112,8 +112,8 @@ const KEEPALIVE_FAIL_ALERT_AFTER = 3;
 // probe's id — which only ever removes that caller from the demand statistics and fabricates
 // nothing, so the direction of the mistake is safe.
 const PROBE_CLIENT_IDS = Object.freeze([
-  "misakanet-ttfb-bench",   // scripts/bench_ttfb.py — time to first byte
-  "misakanet-body-probe",   // scripts/probe_mcp_body.py — body completeness
+  "misakanet-ttfb-bench",   // scripts/benchmarks/bench_ttfb.py — time to first byte
+  "misakanet-body-probe",   // scripts/ci/probe_mcp_body.py — body completeness
 ]);
 
 /**
@@ -10110,7 +10110,7 @@ async function fetchPublicJson(path) {
 // Contributor reputation leaderboard (Issue #908)
 //
 // The source of truth is data/contributor-points.json, the same non-transferable
-// point ledger used by scripts/update_contributor_points.py. Period filters are
+// point ledger used by scripts/migrations/update_contributor_points.py. Period filters are
 // calculated from its history so the public view does not confuse all-time
 // totals with recent activity.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -12366,7 +12366,7 @@ function declaredClientName(params, request) {
  *
  * Order is `User-Agent`, then the caller's own `client_id` pseudonym, then nothing. The UA comes
  * first on purpose: it is what every client sends on every request, so a row's name does not depend
- * on whether the caller passed a pseudonym. `scripts/bench_ttfb.py` and `scripts/probe_mcp_body.py`
+ * on whether the caller passed a pseudonym. `scripts/benchmarks/bench_ttfb.py` and `scripts/ci/probe_mcp_body.py`
  * both present a `misakanet-` UA, which is what makes them subtractable instead of invisible.
  */
 function declaredClientLabel(args, request) {
@@ -14218,7 +14218,7 @@ export default {
         // them to the first anonymous caller that missed.
         const audienceKey = `insights:analytics:7d:v2:${maintainer ? "maintainer" : "anonymous"}`;
         const payload = await getWithCache(env, audienceKey, async () => {
-          // Our own probes are not demand. `scripts/bench_ttfb.py` and `scripts/probe_mcp_body.py`
+          // Our own probes are not demand. `scripts/benchmarks/bench_ttfb.py` and `scripts/ci/probe_mcp_body.py`
           // search against production, and until 2026-12-04 they sent no `User-Agent`, so every run
           // landed in `lesson_usage` as an anonymous caller: the single query
           // `wsl2 landlock 文件系统沙箱` held 4,315 of a 7-day top-searches window whose runner-up
