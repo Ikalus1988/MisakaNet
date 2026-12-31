@@ -70,6 +70,7 @@ jobs:
       || (github.event.workflow_run.head_repository.full_name == github.repository
           && github.event.workflow_run.conclusion == 'success'))
       && vars.CORPUS_FREEZE != '1'
+      && vars.CORPUS_WRITE_FREEZE != '1'
     permissions:
       contents: write
       pull-requests: write   # the regeneration lands through the auto-merging PR, not a push

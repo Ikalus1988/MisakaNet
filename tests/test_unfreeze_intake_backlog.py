@@ -102,6 +102,15 @@ def test_apply_refuses_while_corpus_freeze_is_active():
     assert calls == []
 
 
+def test_apply_refuses_while_corpus_write_freeze_is_active():
+    plan = ub.plan_backlog([_issue(62, age_days=10)], now=NOW)
+    calls = []
+    with pytest.raises(ub.ReadError, match="CORPUS_WRITE_FREEZE=1"):
+        ub.apply_plan(plan, freeze_value=None, write_freeze_value="1",
+                      editor=lambda *a: calls.append(a))
+    assert calls == []
+
+
 def test_apply_edits_only_due_rows_and_is_idempotent_on_repeat():
     issues = [_issue(71, age_days=10), _issue(72, age_days=2)]
     plan = ub.plan_backlog(issues, now=NOW)
@@ -140,3 +149,15 @@ def test_apply_cli_refuses_when_env_freeze_is_one(tmp_path, monkeypatch, capsys)
     rc = ub.main(["--input", str(path), "--apply", "--now", "2026-12-30T07:00:00Z"])
     assert rc == 2
     assert "CORPUS_FREEZE=1" in capsys.readouterr().err
+
+
+def test_apply_cli_refuses_when_env_write_freeze_is_one(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "issues.json"
+    path.write_text(json.dumps([_issue(92, age_days=9)]), encoding="utf-8")
+    monkeypatch.delenv("CORPUS_FREEZE", raising=False)
+    monkeypatch.setenv("CORPUS_WRITE_FREEZE", "1")
+    monkeypatch.setattr(ub, "_gh_edit", lambda *a, **k: (_ for _ in ()).throw(
+        AssertionError("must not apply while write-frozen")))
+    rc = ub.main(["--input", str(path), "--apply", "--now", "2026-12-30T07:00:00Z"])
+    assert rc == 2
+    assert "CORPUS_WRITE_FREEZE=1" in capsys.readouterr().err

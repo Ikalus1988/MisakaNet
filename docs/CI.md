@@ -14,8 +14,9 @@
 > 课程；`lessons/` 只是只读归档，Stage 5 才删除。新/改课程走 `misakanet_write_lesson` /
 > `misakanet_submit_intake` → GitHub issue 人审（`lesson-review.yml` 上
 > `/lesson-review evaluate|approve|reject`）→ D1 发布，Git `lessons/` PR 入口已关闭（`lesson-gate.yml`
-> 入口守卫会拒绝并提示改用 MCP）。当前 `CORPUS_FREEZE=1` 冻结 7 个旧 Git→D1/发布 workflow；
-> 开关、解冻与回滚流程见 `docs/agents/repo-operations.md` §「语料写入冻结开关」，迁移决策见
+> 入口守卫会拒绝并提示改用 MCP）。当前 `CORPUS_FREEZE=1` 冻结 6 个旧 Git→D1 写回 workflow；
+> `publish-dist.yml` 由独立的 `SITE_PUBLISH_FREEZE` 守卫，写回冻结期间仍可从 D1 snapshot 发布站点；
+> 开关、解冻与回滚流程见 `docs/agents/repo-operations.md` §「写回与站点发布冻结开关」，迁移决策见
 > `docs/maintainer/decision-2026-12-27-d1-sole-source.md`。
 
 
@@ -97,7 +98,7 @@
 | `d1-bootstrap.yml` | D1 Bootstrap (PRD ④) | 手动 |  |
 | `deploy-worker.yml` | Deploy Cloudflare Worker（`workers/register-proxy-sw.js` **和** `workers/wrangler.toml` 变更都触发；部署后按 config 校对 keepalive cron，不一致即失败） | push, 手动 |  |
 | `docs.yml` | Deploy Documentation | PR, push |  |
-| `publish-dist.yml` | Publish generated site artifacts to dist（把生成站点发到 `dist`：`dist` = `main` 的树 + 生成物，Cloudflare Workers Builds 的 production branch 指向它，**尚未切换**）。只推 `dist`、不推 `main`；提交信息里**故意没有** `[skip ci]`——那会抑制它唯一要触发的部署。切换/验证/回滚见 `docs/maintainer/dist-branch-cutover.md` | push, 手动 |  |
+| `publish-dist.yml` | Publish generated site artifacts（Stage 3 #7：读已校验 D1 snapshot，在临时 runner 构建并直接 `wrangler deploy` 站点，不写 `main`/不推 `dist`；只受独立 `SITE_PUBLISH_FREEZE` 控制，写回冻结期间仍可发布。发布/验证见 workflow 内与 `docs/maintainer/plan-2026-12-30-stage3-d1-readers.md`）| push, 手动 |  |
 | `fatal-guard-publish.yml` | Publish @misaka-net/fatal-guard | push |  |
 | `fatal-guard.yml` | fatal-guard CI | PR, push, 手动 |  |
 | `publish-container.yml` | Publish Container to GHCR | 手动, release |  |

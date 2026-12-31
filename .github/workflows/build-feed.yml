@@ -33,7 +33,7 @@ concurrency:
 
 jobs:
   build-feed:
-    if: vars.CORPUS_FREEZE != '1'
+    if: vars.CORPUS_FREEZE != '1' && vars.CORPUS_WRITE_FREEZE != '1'
     runs-on: ubuntu-latest
     # A job with no bound holds its runner until the platform default (six hours).
     timeout-minutes: 15

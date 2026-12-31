@@ -26,7 +26,7 @@ on:
 
 jobs:
   auto-draft:
-    if: vars.CORPUS_FREEZE != '1'
+    if: vars.CORPUS_FREEZE != '1' && vars.CORPUS_WRITE_FREEZE != '1'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

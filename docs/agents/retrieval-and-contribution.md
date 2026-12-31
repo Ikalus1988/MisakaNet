@@ -62,11 +62,13 @@ flowchart TD
 
 ### 写入冻结与解冻
 
-当前保持 `CORPUS_FREEZE=1`：7 个旧 Git→D1/发布 workflow 被跳过，`submit_intake` / `write_lesson`
-仍收件，`lesson-review.yml` 直接写 D1 审核表/发布（不受冻结守卫影响），`d1-backup.yml` /
-`d1-restore-drill.yml` 照常运行。开关、解冻与回滚命令见
-[repo-operations](repo-operations.md) 的「语料写入冻结开关（`vars.CORPUS_FREEZE`）」一节。在 D1
-审核发布验证通过且 `sync-d1` 不再用 Git 覆盖 D1 之前，不得解除冻结。
+当前保持 `CORPUS_FREEZE=1`（Git→D1 写回冻结）：6 个旧写回 workflow 被跳过，`submit_intake` /
+`write_lesson` 仍收件，`lesson-review.yml` 直接写 D1 审核表/发布（不受冻结守卫影响），
+`d1-backup.yml` / `d1-restore-drill.yml` / `publish-snapshots.yml` 照常运行；站点发布
+`publish-dist.yml` 改由独立的 `SITE_PUBLISH_FREEZE` 控制，写回冻结期间仍可从 D1 snapshot 发布。
+开关、解冻与回滚命令见 [repo-operations](repo-operations.md)
+的「写回与站点发布冻结开关」一节。在 D1 审核发布验证通过且 `sync-d1` 不再用 Git 覆盖 D1 之前，
+不得解除写回冻结。
 
 ## 只读 / 反馈 / 许可（应急说明）
 
