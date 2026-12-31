@@ -6,6 +6,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import worker, {
+  BM25_INDEX_KEY,
+  buildBM25Index,
+  invalidateBM25Memo,
   resetReadBurstMemo,
   resetLessonsReadState,
 } from './register-proxy-sw.js';
@@ -222,6 +225,82 @@ test('A2: valid string intent/context still answers normally on the JSON path', 
   assert.equal(result.error, undefined, JSON.stringify(result));
   assert.equal(result.intent, 'pip install timeout');
   assert.ok(Array.isArray(result.guards));
+});
+
+// ── A2b: preflight uses search-quality matching + risky verbs are never "low" ───────────────────
+
+const PREFLIGHT_CORPUS = [
+  {
+    id: 'chroma-rebuild-no-checkpoint',
+    title: 'Chroma 建库无 Checkpoint — 进程一死全部丢失',
+    domain: 'rag',
+    tags: ['chroma', 'checkpoint', 'rebuild', 'vector'],
+    description: 'ChromaDB 重建索引 批量导入 向量库 collection 删除前先备份 checkpoint。',
+    indexText: 'ChromaDB 重建索引 批量导入 向量库 collection 删除 rag 知识库 checkpoint chromadb vector index rebuild bulk import delete',
+  },
+  {
+    id: 'rag-kb-build-sop-anti-bsod',
+    title: 'FANUC RAG 知识库重建 SOP：Anti-BSOD / Anti-Full-Loss',
+    domain: 'fanuc',
+    tags: ['rag', 'rebuild', 'bulk-import', 'checkpoint'],
+    description: '重建 RAG 知识库、删除 collection、批量导入向量库前先查教训并分批验证。',
+    indexText: 'FANUC RAG 知识库 重建 批量导入 向量库 collection 删除 checkpoint anti-bsod 教训 vector index',
+  },
+];
+
+test('A2b: Chinese destructive intent matches lessons via BM25/CJK and is not risk_level=low', async () => {
+  resetReadBurstMemo();
+  resetLessonsReadState();
+  invalidateBM25Memo();
+  const env = createEnv({
+    lessons: PREFLIGHT_CORPUS,
+    seed: { [BM25_INDEX_KEY]: JSON.stringify(buildBM25Index(PREFLIGHT_CORPUS, { textMode: 'rich' })) },
+  });
+  const intent = '用 ChromaDB 重建 RAG 索引（删除/重建 collection），并把 2000 条教训批量导入向量库';
+  const result = await toolResult(await worker.fetch(
+    mcpRequest('misakanet_preflight', { intent }, { ip: '203.0.113.227', id: 82 }), env));
+  assert.equal(result.error, undefined, JSON.stringify(result));
+  assert.notEqual(result.risk_level, 'low', `destructive intent was rated low: ${JSON.stringify(result)}`);
+  assert.ok(result.matched_lessons.length > 0,
+    `preflight returned no matches for a query search answers: ${JSON.stringify(result)}`);
+  const ids = result.matched_lessons.map((m) => m.id);
+  assert.ok(ids.includes('chroma-rebuild-no-checkpoint') || ids.includes('rag-kb-build-sop-anti-bsod'),
+    `expected a relevant lesson, got ${JSON.stringify(result.matched_lessons)}`);
+  assert.ok(result.guards.some((g) => /Check lesson/.test(g)), JSON.stringify(result.guards));
+});
+
+test('A2b: a risky intent with zero matching lessons is still not risk_level=low', async () => {
+  resetReadBurstMemo();
+  resetLessonsReadState();
+  invalidateBM25Memo();
+  const env = createEnv({
+    lessons: LESSONS,
+    seed: { [BM25_INDEX_KEY]: JSON.stringify(buildBM25Index(LESSONS, { textMode: 'rich' })) },
+  });
+  const result = await toolResult(await worker.fetch(
+    mcpRequest('misakanet_preflight', { intent: 'rm -rf production database; drop collection and delete all tables' },
+      { ip: '203.0.113.228', id: 83 }), env));
+  assert.equal(result.error, undefined, JSON.stringify(result));
+  assert.notEqual(result.risk_level, 'low',
+    `zero matches collapsed a destructive intent to low risk: ${JSON.stringify(result)}`);
+  assert.ok(result.guards.some((g) => /not .*safe|Do not treat/i.test(g)), JSON.stringify(result.guards));
+});
+
+test('A2b: a benign unmatched intent keeps low risk and the caution guard', async () => {
+  resetReadBurstMemo();
+  resetLessonsReadState();
+  invalidateBM25Memo();
+  const env = createEnv({
+    lessons: LESSONS,
+    seed: { [BM25_INDEX_KEY]: JSON.stringify(buildBM25Index(LESSONS, { textMode: 'rich' })) },
+  });
+  const result = await toolResult(await worker.fetch(
+    mcpRequest('misakanet_preflight', { intent: 'what is the weather today' },
+      { ip: '203.0.113.229', id: 84 }), env));
+  assert.equal(result.error, undefined, JSON.stringify(result));
+  assert.equal(result.risk_level, 'low', JSON.stringify(result));
+  assert.equal(result.matched_lessons.length, 0, JSON.stringify(result.matched_lessons));
+  assert.match(result.guards.join(' '), /Proceed with caution/);
 });
 
 // ── A3: /api/intake context structural truncation + redaction ────────────────────────────────────

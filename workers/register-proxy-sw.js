@@ -7777,32 +7777,43 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     const contextLower = (context || "").toLowerCase();
     const combined = `${intentLower} ${contextLower}`;
 
-    // Simple keyword matching against lesson titles and domains
-    const matches = [];
-    for (const lesson of lessons) {
-      const title = (lesson.title || "").toLowerCase();
-      const domain = (lesson.domain || "").toLowerCase();
-      const tags = (lesson.tags || []).map(t => t.toLowerCase());
-      const keywords = [title, domain, ...tags].join(" ");
-      // Check if any significant word from intent appears in lesson keywords
-      const intentWords = combined.split(/\s+/).filter(w => w.length > 3);
-      const matchCount = intentWords.filter(w => keywords.includes(w)).length;
-      if (matchCount >= 2) {
-        matches.push({
-          id: lesson.id || lesson.name,
-          title: lesson.title || lesson.name,
-          domain: lesson.domain || "",
-          relevance: matchCount,
-        });
+    // Use the same retrieval path as misakanet_search (query alias expansion + BM25/CJK
+    // ranking, with the naive matcher as fallback). The previous implementation split the
+    // intent on whitespace and required two literal words from the title/domain/tags; CJK
+    // intents have no spaces and matched nothing, so a destructive "delete/rebuild collection
+    // + bulk import" intent was reported as low risk with zero matched lessons.
+    const scoringQuery = scoringQueryFor(combined, env);
+    let matches = [];
+    try {
+      const bm25Index = await loadBM25Index(env);
+      if (bm25Index) {
+        matches = searchLessonsBM25(
+          bm25Index, scoringQuery, null, 5, combined, null, lessonStatusMap(lessons),
+        );
       }
+      if (!matches.length) {
+        matches = searchLessons(lessons, scoringQuery, null, 5, combined);
+      }
+    } catch (e) {
+      debugLog(env, 1, "preflight matching failed", { error: String((e && e.message) || e) });
     }
+    const topMatches = matches.slice(0, 3).map((m) => ({
+      id: m.id || m.name || "",
+      title: m.title || m.name || "",
+      domain: m.domain || "",
+      relevance: Number.isFinite(Number(m.score)) ? Math.round(Number(m.score) * 100) / 100 : 0,
+    }));
 
-    matches.sort((a, b) => b.relevance - a.relevance);
-    const topMatches = matches.slice(0, 3);
+    // A zero-match lookup is not evidence of low risk. Destructive / hard-to-reverse
+    // operations must never receive "low" from this advisory check, and a truly unmatched
+    // low-risk intent keeps its explicit "proceed with caution" guard.
+    const HIGH_RISK_INTENT = /(删除|清空|重建|覆盖|批量导入|迁移|强推|强制|重置|格式化|部署|发布|写库|写入生产|\bdrop\s+(?:table|collection|database)\b|\bdelete\b|\bremove\b|\btruncat(?:e|ing)\b|\brebuild\b|\bbulk\s+import\b|\bmigrat(?:e|ion)\b|\bforce[ -]*push\b|\bdeploy\b|\bpublish\b|\boverwrite\b|\breset\s+--hard\b|\brm\s+-rf\b)/iu;
+    const highRisk = HIGH_RISK_INTENT.test(combined);
 
     let riskLevel = "low";
     if (topMatches.length >= 3) riskLevel = "high";
-    else if (topMatches.length >= 1) riskLevel = "medium";
+    else if (topMatches.length >= 1) riskLevel = highRisk ? "high" : "medium";
+    else if (highRisk) riskLevel = "medium";
 
     return {
       risk_level: riskLevel,
@@ -7810,7 +7821,9 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       matched_lessons: topMatches,
       guards: topMatches.length > 0
         ? topMatches.map(m => `Check lesson "${m.title}" before proceeding.`)
-        : ["No matching lessons found. Proceed with caution."],
+        : highRisk
+          ? ["No matching lessons found for a high-risk operation. Do not treat this as safe: re-check the intent keywords before proceeding with caution."]
+          : ["No matching lessons found. Proceed with caution."],
     };
   }
 
