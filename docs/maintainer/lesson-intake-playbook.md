@@ -176,8 +176,9 @@ python3 scripts/intake_lesson_to_file.py --issues-json /tmp/issues.json \
 
 ## 6. 生成物：谁写、谁守、PR 必须带哪些
 
-lesson PR 的 `gate` 会在跑完生成器后断言"`main` 保留的生成物没有一个是脏的"
-（`.github/workflows/lesson-gate.yml:161-168`，清单在 `scripts/ci/check_dist_diff.py:64-84`）。
+Stage 4 / S4-3（2026-12-31）后 Git `lessons/` PR 流程已关，`gate` 不再跑生成器或校验
+"`main` 保留的生成物没有一个是脏的"（`.github/workflows/lesson-gate.yml:14-19`、`55-70`；
+历史清单见 `scripts/ci/check_dist_diff.py:64-84`）。下表是历史生成物归属，保留作迁移/防回流参考。
 
 | 文件 | 生成器 | 谁守 |
 |---|---|---|
@@ -194,8 +195,8 @@ lesson PR 的 `gate` 会在跑完生成器后断言"`main` 保留的生成物没
 `gen_ranking_snapshot` 都不在清单里，三条测试腿一起红——语料一变，这两处**必然**跟着变，因为它们的
 输入都是整个语料）：
 
-1. **`public-vocabulary.json` 不在 lesson-gate 的步骤里**（`.github/workflows/lesson-gate.yml:161-168`），
-   它的门禁只有那条逐字节比对的测试。它必须**最后**跑：输入是整个语料，先跑就会漏掉刚加的课。
+1. **`public-vocabulary.json` 不在 lesson-gate 的步骤里**（`.github/workflows/lesson-gate.yml:14-19`，
+   S4-3 已停用旧生成器步骤），它的门禁只有那条逐字节比对的测试。它必须**最后**跑：输入是整个语料，先跑就会漏掉刚加的课。
 2. **`docs/**` 的页面现在仍在 `main` 上被追踪**（751 个文件），所以要跑 `build_lesson_pages.py` 并提交；
    `check_dist_diff.py:48-62` 的 `DIST_ONLY` 已经把它们划给 `dist`，切过去之后由 `publish-dist.yml` 重生成。
    在那之前，漏跑它会让必需测试 `test_repo_pages_match_the_index` 红。
@@ -229,8 +230,9 @@ git status --porcelain                                        # 生成物必须�
 `DCO / Signed-off-by`、`test (ubuntu-latest, 3.11)`、`test (windows-latest, 3.11)`、`gate`、`audit`。
 `docs/agents/repo-operations.md` 里的清单是文档，不是判据。
 
-- **`gate`**：新增文件严格（`.github/workflows/lesson-gate.yml:99`），既有文件 advisory（`:117`），
-  然后跑生成器 + main-side（`:161-168`），最后自测 `tests/test_lesson_gate.py`（`:177`）。
+- **`gate`**：Git `lessons/` PR 入口已关（`.github/workflows/lesson-gate.yml:55-70`）；旧 strict/advisory
+  质量门与生成器/main-side 校验已随 S4-3 停用（`:14-19`），保留 gate 库 + 服务端 parity 自测（`:75-77`），
+  无 `lessons/` 变更时仍始终报告 success 并给出迁移提示（`:79-94`）。
 - **`audit`** 跑 `pytest tests/`，§6 那几条生成物测试都在里面。
 - **`lesson-security`** 跑 `scripts/injection_scan.py --dir lessons`（high → 1）。它不是必需上下文，
   但红了别合。
