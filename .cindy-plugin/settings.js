@@ -1,10 +1,14 @@
 // Settings page for the MisakaNet plugin. Same origin as the electronic brain, so the shared
 // config is the host's `/kv` object (see 手册 §4.8): read once on load, whole-object PUT on save.
-//
-// Why every field falls back to a default here: `/kv` starts as `{}`, and a half-filled object must
-// mean "use the built-in behaviour", not "turn everything off".
+// No external requests.
 const DEFAULTS = {
   injectHook: true,
+  injectTokenBudget: 1200,
+  unattendedDrafts: true,
+  draftAutoSubmit: false,
+  autoDraftFailures: true,
+  draftDailyQuota: 20,
+  autoFailureLookup: true,
   localMemory: true,
   defaultDomain: '',
   contributor: '',
@@ -13,22 +17,42 @@ const DEFAULTS = {
 
 const $ = (id) => document.getElementById(id);
 
-// The "clear the local memory" stamp lives in /kv too, so it survives restarts; without it the
-// plugin would clear the same file again on every launch.
+// The "clear the local memory" stamp and hidden fields (autoDraftFailures / draftDailyQuota)
+// live in /kv too; keep them when saving other settings.
 let clearStamp = 0;
+let loadedConfig = Object.assign({}, DEFAULTS);
+
+function normalizeBudget(value) {
+  const num = Number(value);
+  return Number.isFinite(num) && num > 0 ? Math.min(20000, Math.max(100, Math.floor(num))) : DEFAULTS.injectTokenBudget;
+}
+function normalizeQuota(value) {
+  const num = Number(value);
+  return Number.isFinite(num) && num >= 0 ? Math.min(200, Math.floor(num)) : DEFAULTS.draftDailyQuota;
+}
 
 function applyConfig(cfg) {
-  const merged = Object.assign({}, DEFAULTS, cfg || {});
-  clearStamp = Number(merged.clearLocalMemoryAt) || 0;
-  $('injectHook').checked = merged.injectHook !== false;
-  $('localMemory').checked = merged.localMemory !== false;
-  $('defaultDomain').value = String(merged.defaultDomain || '');
-  $('contributor').value = String(merged.contributor || '');
+  loadedConfig = Object.assign({}, DEFAULTS, cfg || {});
+  clearStamp = Number(loadedConfig.clearLocalMemoryAt) || 0;
+  $('injectHook').checked = loadedConfig.injectHook !== false;
+  $('autoFailureLookup').checked = loadedConfig.autoFailureLookup !== false;
+  $('injectTokenBudget').value = String(normalizeBudget(loadedConfig.injectTokenBudget));
+  $('unattendedDrafts').checked = loadedConfig.unattendedDrafts !== false;
+  $('draftAutoSubmit').checked = loadedConfig.draftAutoSubmit === true;
+  $('localMemory').checked = loadedConfig.localMemory !== false;
+  $('defaultDomain').value = String(loadedConfig.defaultDomain || '');
+  $('contributor').value = String(loadedConfig.contributor || '');
 }
 
 function readForm() {
   return {
     injectHook: $('injectHook').checked,
+    injectTokenBudget: normalizeBudget($('injectTokenBudget').value),
+    unattendedDrafts: $('unattendedDrafts').checked,
+    draftAutoSubmit: $('draftAutoSubmit').checked,
+    autoDraftFailures: loadedConfig.autoDraftFailures !== false,
+    draftDailyQuota: normalizeQuota(loadedConfig.draftDailyQuota),
+    autoFailureLookup: $('autoFailureLookup').checked,
     localMemory: $('localMemory').checked,
     defaultDomain: $('defaultDomain').value.trim().slice(0, 64),
     contributor: $('contributor').value.trim().slice(0, 200),
@@ -51,7 +75,6 @@ async function load() {
     const res = await fetch('/kv');
     applyConfig(await res.json());
   } catch (error) {
-    // 读不到就用默认值，不要卡在一个空白页上。
     applyConfig({});
   }
 }

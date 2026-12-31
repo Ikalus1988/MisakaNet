@@ -51,7 +51,7 @@ TARGET = REPO / ".cindy-plugin-community"
 #: The community channel's version line. Deliberately offset from the official one (1.6.x) so the
 #: two channels never take the same version slot on the same plugin id. Bump it when the community
 #: package is published; keep it below the official line.
-COMMUNITY_VERSION = "1.5.44"  # 1.5.15 / 1.5.28 / 1.5.38 被审核退回（版本号已烧掉）→ 这一版走 1.5.39
+COMMUNITY_VERSION = "1.9.0"  # market is already at 1.8.0 (approved 2026-12-30); this update merges the 1.8 capabilities onto the 1.6.35 source line, so it must use a version above the market's 1.8.0
 
 #: The community channel's own release story. The official package carries the official one.
 #: TODO（2026-11-29，用户决定「以后版本顺手带上」）：1.5.25 是带着旧文案提审的
@@ -59,10 +59,7 @@ COMMUNITY_VERSION = "1.5.44"  # 1.5.15 / 1.5.28 / 1.5.38 被审核退回（版�
 #:  但那个工作流已经被删掉——发布者私钥只在本机，不能进 CI）。下一次提审时顺手改掉这一句，
 #: 不要为它单独提一个版本。源码里的文案已经是对的，这份文案是给已提审的 1.5.25 留的账。
 COMMUNITY_RELEASE_NOTES = (
-    '**名字改回「MisakaNet 故障记忆」，并带上随包 Agent Skill（相对已上架的 1.5.43）。**\n\n'
-    '插件 id 仍是 `misakanet`。这一版补上只读工具 `misakanet_me_events`、修正随包 Pi 扩展披露，'
-    '并随插件自动交付一份 Agent Skill（遇到报错/高风险操作时按规则调用检索与预检，无需手动选中任务插件）；'
-    '简介、工具、权限与上一版一致，没有新增后台网络。'
+    '1.9.0：在 1.8.0 的「失败自动检索 + 结构化本地草稿」基础上并入 1.6.34/1.6.35 主线能力。相对市场 1.8.0：新增只读工具 misakanet_me_events（复用证据 E0–E4），随插件自动交付 Agent Skill（无需任务勾选），保留并整合本地 A 层经验、sessionContext 会话归属、点击票据确认卡、并发与脱敏加固、locale 长度修复和 preflight 提示；submit_intake 新增本地 kind 枚举与 lesson 形状前置校验。保留 1.8.0 的失败自动检索（仅结构化信号，不含报错原文/命令/路径，可关闭）、misakanet_drafts、自动检索命中教训注入与设置开关；清单声明 network.hosts=misakanet.org 与 will-model-request 钩子（defaultOn，安装确认会单列展示）。'
 )
 
 #: The three substitutions, as (label, file, pattern, replacement).

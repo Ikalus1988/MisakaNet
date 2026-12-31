@@ -3,10 +3,10 @@
   "minCindyVersion": "0.1.144",
   "id": "misakanet",
   "name": "MisakaNet 故障记忆",
-  "description": "让你的 Agent 更聪明——它把大家踩过的坑和修法记在心里，遇到报错、异常、CI 失败、构建失败、依赖冲突或工具崩溃时，先替你查一遍公开故障教训再动手。\n\n发给端点的，只有你的查询词、插件/系统标签和一串随机客户端 id 之类认不出你的东西；轮次计数只留本机。你的文件、对话、密码，一概不发。",
-  "whenToUse": "遇到报错、异常、CI 失败、构建失败、依赖冲突、工具崩溃或环境诡异行为时找我，先查这个坑是否已有公开故障教训；也想查某个技术栈、工具或平台的既往故障与修法时找我；用户之前提过问题、想知道维护者答没答时找我；执行迁移、批量导入等高风险操作之前，也可以找我做一次只读迁移风险预检（misakanet_preflight）。",
-  "version": "1.6.34",
-  "releaseNotes": "**名字改回「MisakaNet 故障记忆」，并带上随包 Agent Skill。**\n\n插件 id 仍是 `misakanet`。这次更新补上只读工具 `misakanet_me_events`、把随包 Pi 扩展披露改成真话，并随插件自动交付一份 Agent Skill（遇到报错/高风险操作时按规则调用检索与预检，无需手动选中任务插件）；简介、工具、权限与上一版一致，没有新增后台网络。",
+  "description": "让你的 Agent 更聪明——它把大家踩过的坑和修法记在心里，遇到报错、异常、CI 失败、构建失败、依赖冲突或工具崩溃时，先替你查一遍公开故障教训再动手。工具失败时只把结构化失败信号（工具族/错误类别/标识符，不含原文）自动发往 misakanet.org 查一次并在下一次请求前注入命中教训（可在设置关闭）；本地结构化草稿只留本机。\n\n发给端点的，只有你的查询词、插件/系统标签和一串随机客户端 id 之类认不出你的东西；轮次计数只留本机。你的文件、对话、密码，一概不发。",
+  "whenToUse": "遇到报错、异常、CI 失败、构建失败、依赖冲突、工具崩溃或环境诡异行为时找我，先查这个坑是否已有公开故障教训；也想查某个技术栈、工具或平台的既往故障与修法时找我；用户之前提过问题、想知道维护者答没答时找我；执行迁移、批量导入等高风险操作之前，也可以找我做一次只读迁移风险预检（misakanet_preflight）；工具失败时会自动检索并注入命中教训。",
+  "version": "1.6.35",
+  "releaseNotes": "1.6.35：新增「失败自动检索并注入命中教训」与无人值守结构化本地草稿。工具失败后只用结构化失败信号（工具族/错误类别/标识符，不含报错原文、命令或路径）自动向 misakanet.org 查一次；命中后把 1 条教训摘要注入下一次模型请求，失败/超时静默回落原有提醒；可在设置关闭。新增 misakanet_drafts 只读本地工具查看/丢弃/标记结构化草稿（不含原文）；清单声明 network.hosts=misakanet.org 与 will-model-request 钩子。保留既有 Agent Skill、me_events、确认卡闸门与预检修复提示；submit_intake 增加本地 kind 枚举与 lesson 形状前置校验。",
   "author": "Ikalus1988",
   "entry": "main.js",
   "command": "misakanet",
@@ -20,8 +20,9 @@
       "tool-execution"
     ],
     "hooks": [
-      "will-compose-context"
-    ]
+      "will-model-request"
+    ],
+    "defaultOn": true
   },
   "icon": "assets/icon.png",
   "locales": {
@@ -264,9 +265,42 @@
         },
         "additionalProperties": false
       }
+    },
+    {
+      "name": "misakanet_drafts",
+      "description": "查看或管理无人值守时留在本机的结构化草稿（drafts.json）：只含工具族、错误类别、错误标识符与线索，不含报错原文/命令原文/自由文本；按线索去重、每天最多 20 条、同 tool+kind 每小时最多 1 条、总量最多 100 条。纯本地、不联网、不写外部系统。action=list 列出待处理草稿；discard 丢弃；mark_ready 标记待提交（仅本地状态，公开仍走确认卡）。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "list",
+              "discard",
+              "mark_ready"
+            ],
+            "description": "list 列出待处理草稿（默认）；discard 丢弃；mark_ready 标记待提交。"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "maxItems": 100,
+            "description": "discard / mark_ready 要处理的草稿 id（来自 list）；list 时不用。"
+          }
+        },
+        "additionalProperties": false
+      }
     }
   ],
   "card": {},
   "agent": {},
-  "settingsHtml": "settings.html"
+  "settingsHtml": "settings.html",
+  "network": {
+    "hosts": [
+      "misakanet.org"
+    ]
+  }
 }

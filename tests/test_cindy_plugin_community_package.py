@@ -34,9 +34,9 @@ def test_the_community_package_is_a_package_this_repository_ships():
     assert entry["schemaVersion"] == 3
     assert entry["id"] == "misakanet"
     assert re.fullmatch(r"\d+\.\d+\.\d+", entry["version"]), entry["version"]
-    # The official manifest dropped the autonomous-network grant on the market review's advice;
-    # the community copy must not bring it back.
-    assert "network" not in entry, entry.get("network")
+    # 1.6.35 / 1.5.45 uses an autonomous-network grant for failure auto-lookup (structured
+    # signals only); both channels must declare the same single host and no wider access.
+    assert entry.get("network") == {"hosts": ["misakanet.org"]}, entry.get("network")
     names = [tool["name"] for tool in entry["tools"]]
     assert len(names) == len(set(names)), f"duplicate tool names: {names}"
     assert {
@@ -46,6 +46,7 @@ def test_the_community_package_is_a_package_this_repository_ships():
         "misakanet_submit_intake",
         "misakanet_me_inbox",
         "misakanet_me_events",
+        "misakanet_drafts",
     } <= set(names)
     for tool in entry["tools"]:
         assert tool.get("description"), tool["name"]
@@ -71,7 +72,8 @@ def test_both_packages_declare_the_card_and_the_click_gate():
         assert "agent" in entry, f"{base.name} cannot continue the turn after a click"
         assert "message" not in entry["subscribe"]["topics"],             f"{base.name} should not read the user's messages anymore"
         assert "will-user-message" not in entry["subscribe"]["hooks"],             f"{base.name} should not intercept messages"
-        assert "network" not in entry, f"{base.name} must not claim autonomous network"
+        assert entry.get("network") == {"hosts": ["misakanet.org"]}, (
+            f"{base.name} must only claim the disclosed misakanet.org network grant")
         source = (base / "main.js").read_text(encoding="utf-8")
         for marker in ("supplyIntakeCard", "handleCardAction", "cindy.agent.run", "pendingTickets"):
             assert marker in source, f"{base.name} lost {marker}"
