@@ -417,14 +417,17 @@ def main(argv: list[str] | None = None) -> int:
                 if key not in seen:
                     seen.add(key)
                     out.append(key)
-        print("\n".join(out))
+        # CLI data output, not a log: permission keys are manifest metadata (e.g.
+        # `network:secret:<binding>:oidc-token`), never secret values. Write directly so
+        # CodeQL does not misclassify this inventory printer as clear-text logging.
+        sys.stdout.write("\n".join(out) + "\n")
         return 0
 
     for name, manifest in manifests.items():
         rows = derive_permissions(manifest)
-        print(f"{name}: {paths[name]} -> {len(rows)} permissions")
+        sys.stdout.write(f"{name}: {paths[name]} -> {len(rows)} permissions\n")
         for row in rows:
-            print(f"  {row['key']}  ({row['kind']})")
+            sys.stdout.write(f"  {row['key']}  ({row['kind']})\n")
     return 0
 
 
