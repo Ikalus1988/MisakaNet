@@ -110,7 +110,7 @@ test('batch: risk classifier separates dangerous commands from ordinary ones', a
   assert.equal(calls, riskyCalls, 'ordinary batch triggered zero network lookups');
 });
 
-test('batch: each session blocks independently; same-session retry is cooled down; cross-session cache works', async (t) => {
+test('batch: each session blocks independently; same-session retry stays blocked; cross-session cache works', async (t) => {
   const dir = tempDir(t);
   let calls = 0;
   const fetchLesson = async () => {
@@ -118,13 +118,14 @@ test('batch: each session blocks independently; same-session retry is cooled dow
     return jsonResponse(lessonPayload({ id: 'force-push-dco', title: 'DCO Signoff Lost During Force Push', fix: 'Use --force-with-lease' }));
   };
 
-  // Session A blocks once, then allows the exact retry in the same session.
+  // Session A blocks, then keeps blocking the exact retry in the same session.
   const a = makeSession(dir, fetchLesson);
   assert.equal((await a.pi.emit('tool_call', toolCall('git push --force origin main'), {}))?.block, true);
   assert.equal(calls, 1);
-  assert.equal(await a.pi.emit('tool_call', toolCall('git push --force origin main'), {}), undefined);
+  const retry = await a.pi.emit('tool_call', toolCall('git push --force origin main'), {});
+  assert.equal(retry?.block, true, 'same-session retry must stay blocked');
   assert.equal(calls, 1);
-  assert.ok(a.logs.some((entry) => entry.event === 'preflight_cooldown' && entry.reason === 'blocked_retry'));
+  assert.ok(a.logs.some((entry) => entry.event === 'preflight_block_repeat'));
 
   // Session B is a fresh extension runtime/process: it must NOT inherit session A's cooldown.
   const b = makeSession(dir, fetchLesson);

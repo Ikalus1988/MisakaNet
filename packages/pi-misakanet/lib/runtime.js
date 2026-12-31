@@ -19,9 +19,9 @@ const DEFAULT_TIMEOUT_CEILING_MS = 4000;
 const DEFAULT_PREFLIGHT_TIMEOUT_MS = 4000;
 const PREFLIGHT_TIMEOUT_FLOOR_MS = 100;
 const PREFLIGHT_TIMEOUT_CEILING_MS = 6000;
-const PREFLIGHT_BLOCK_RETRY_MS = 10 * 60 * 1000;
 const PREFLIGHT_FAILURE_COOLDOWN_MS = 60 * 1000;
 const MAX_PREFLIGHT_SEEN = 100;
+const MAX_PREFLIGHT_BLOCKED = 100;
 const LESSON_MARKER = '[MisakaNet] 1 failure lesson';
 
 function isDisabledValue(value) {
@@ -112,6 +112,9 @@ export function createRuntime(options = {}) {
   const inFlight = new Map();
   const preflightInFlight = new Map();
   const preflightSeen = new Map();
+  // Delivered block verdicts live for the lifetime of this runtime/session. Repeating the same
+  // risky command must keep returning the block instead of turning into an allow after a timer.
+  const preflightBlocked = new Map();
 
   async function performLookup(query, key, category, ctx) {
     // Record the attempt before the network call so a repeated failure in the same burst
@@ -252,17 +255,27 @@ export function createRuntime(options = {}) {
       if (!entry || typeof entry.expiresAt !== 'number' || entry.expiresAt <= nowMs) preflightSeen.delete(key);
     }
 
+    // A delivered block is sticky for this runtime/session: the model cannot bypass it by calling
+    // the same command again, even after a long delay. Only timeout/no-match/error entries use a
+    // short 60 s cooldown so transient lookup failures do not mute the guard indefinitely.
+    const blocked = preflightBlocked.get(signature);
+    if (blocked) {
+      logger('preflight_block_repeat', {
+        category: classification.category,
+        lesson_id: blocked.lessonId || '',
+      });
+      return { block: true, reason: blocked.reason };
+    }
+
     // Join an identical in-flight check (both callers get the same verdict). Cooldown is
-    // recorded only after the call settles: 10 min for a delivered block (so retrying the
-    // exact same command is allowed instead of looping), 60 s for timeout/no-match/error
-    // (short enough that a transient network failure does not mute the guard for 10 minutes).
+    // recorded only after a failed/empty/irrelevant lookup settles.
     let pending = preflightInFlight.get(signature);
     if (!pending) {
       const seen = preflightSeen.get(signature);
       if (seen && seen.expiresAt > nowMs) {
         logger('preflight_cooldown', {
           category: classification.category,
-          reason: seen.blocked ? 'blocked_retry' : 'failure_cooldown',
+          reason: 'failure_cooldown',
         });
         return undefined;
       }
@@ -283,13 +296,26 @@ export function createRuntime(options = {}) {
           } else if (outcome && outcome.status === 'hit' && outcome.lesson) {
             logger('preflight_irrelevant', { category: classification.category });
           }
-          const ttl = verdict ? PREFLIGHT_BLOCK_RETRY_MS : PREFLIGHT_FAILURE_COOLDOWN_MS;
-          preflightSeen.set(signature, { expiresAt: now() + ttl, blocked: Boolean(verdict) });
+          if (verdict) {
+            if (preflightBlocked.size >= MAX_PREFLIGHT_BLOCKED) {
+              const oldest = [...preflightBlocked.entries()].sort((a, b) => a[1].at - b[1].at)[0];
+              if (oldest) preflightBlocked.delete(oldest[0]);
+            }
+            preflightBlocked.set(signature, {
+              reason: verdict.reason,
+              lessonId: outcome.lesson && outcome.lesson.id ? outcome.lesson.id : '',
+              at: now(),
+            });
+            // A delivered block replaces any earlier failure cooldown entry for this signature.
+            preflightSeen.delete(signature);
+          } else {
+            preflightSeen.set(signature, { expiresAt: now() + PREFLIGHT_FAILURE_COOLDOWN_MS });
+          }
           return verdict;
         })
         .catch(() => {
           try { logger('preflight_error', { category: classification.category, reason: 'exception' }); } catch { /* ignore */ }
-          preflightSeen.set(signature, { expiresAt: now() + PREFLIGHT_FAILURE_COOLDOWN_MS, blocked: false });
+          preflightSeen.set(signature, { expiresAt: now() + PREFLIGHT_FAILURE_COOLDOWN_MS });
           return undefined;
         });
       preflightInFlight.set(signature, pending);

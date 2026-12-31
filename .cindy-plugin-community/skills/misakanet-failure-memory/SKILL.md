@@ -17,7 +17,7 @@ Do **not** search for routine code completion, feature design, or ordinary docum
 
 ## Workflow
 
-1. **Before a risky operation**: call `misakanet_preflight` with a short intent and context, and also call `misakanet_search` using the same intent keywords. If either returns relevant lessons or guards, summarize them to the user and ask for confirmation before proceeding. A `low` preflight with zero matched lessons is **not** proof of safety — never treat zero hits as permission; preflight is advisory and does not grant permission.
+1. **Before a risky operation**: call `misakanet_preflight` with a short intent and context, and also call `misakanet_search` using the same intent keywords. If either returns relevant lessons or guards, summarize them to the user and ask for confirmation before proceeding. A `low` preflight with zero matched lessons is **not** proof of safety — never treat zero hits as permission; preflight is advisory and does not grant permission. If the Pi `tool_call` guard blocks a command, do **not** retry that exact command: it stays blocked for the session, and a retry is never user confirmation. Explain the block and lesson to the user and choose a safer alternative or let the user handle it directly; there is no host-verifiable confirmation handshake that unlocks the block.
 2. **On a failure**: call `misakanet_search` with a short, redacted query built from the error signature or keywords (for example `ReadTimeoutError pip install` or `DCO sign-off failed`). Use `domain` only when you know the right domain. Results may include the user's own local lessons for this project.
 3. **When a hit looks relevant**: call `misakanet_get_lesson` with the returned `id` or `path` to read the full lesson. Check freshness, evidence level, platform, and version before applying it. When you rely on a lesson, mention its evidence level/freshness in one short sentence: `E0`/`E3` are clues, not proof.
 4. **On zero hits**: follow the endpoint's `kind` suggestion. Ask the user before submitting anything public; only after the user explicitly confirms, call `misakanet_submit_intake` with `user_confirmed=true` and the suggested fields. Never use `missing_lesson` for plans or product requests; pass `kind="proposal"` for those.
@@ -30,4 +30,5 @@ Do **not** search for routine code completion, feature design, or ordinary docum
 - Redact secrets, tokens, passwords, emails, absolute paths, and internal addresses before any search or report.
 - Do not paste whole conversation transcripts or unrelated business context.
 - Do not auto-submit public reports, and do not set `user_confirmed=true` without the user's explicit confirmation.
+- Never retry a blocked high-risk command to try to bypass the Pi pre-execution guard; repeated identical calls remain blocked.
 - If the endpoint is unavailable or times out, continue the main task; report the failure briefly and do not block on MisakaNet.

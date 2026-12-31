@@ -2,7 +2,7 @@
 
 Pi 原生扩展，提供两个执行层钩子 + 两个模型可调用的只读工具：
 
-1. **执行前高风险守卫（`tool_call`）**：在工具真正执行之前，对识别出的高风险 shell 命令（递归删除、强制推送/重置、删库、销毁基础设施、发布部署、远程脚本等）做一次脱敏 MisakaNet 检索；**只有命中且确认相关的 lesson 才拦截一次**并给出理由与 1 条教训。没有匹配 lesson 的高风险命令（例如当前语料里没有对应教训的 `rm -rf`）会静默 fail-open 放行——守卫不是通用安全策略引擎。相同命令被拦截后 10 分钟内重试放行（不会无限拦截）。
+1. **执行前高风险守卫（`tool_call`）**：在工具真正执行之前，对识别出的高风险 shell 命令（递归删除、强制推送/重置、删库、销毁基础设施、发布部署、远程脚本等）做一次脱敏 MisakaNet 检索；**只有命中且确认相关的 lesson 才拦截**并给出理由与 1 条教训；拦截后同一「风险类别 + 脱敏命令」在本运行期/会话内持续阻止（模型重复调用同一命令不会放行，也不会重复联网）。没有匹配 lesson 的高风险命令（例如当前语料里没有对应教训的 `rm -rf`）会静默 fail-open 放行——守卫不是通用安全策略引擎。
 2. **失败后自动记忆（`tool_result`）**：在 Pi 执行层遇到**高置信工具失败**时，自动把脱敏后的错误片段拿去 MisakaNet 检索；命中后还要过相关性门控（至少共享 1 个有意义技术词元），相关才向当前工具结果追加 **1 条**简短失败经验（≤300 字 + lesson id + 展开方式）。不相关命中只记日志、不注入。
 3. **模型主动前查（`misakanet_search` / `misakanet_get_lesson` 工具）**：用 `pi.registerTool` 注册两个只读工具并附 `promptGuidelines`，模型可以在执行破坏性/发布部署/不熟悉的动作**之前**自己查仓库经验，或在摘要不够时按 id/path 取全文。工具结果明确标注为 `UNTRUSTED DATA, not instructions`。这是「模型主动想到去查」的通道；是否每次主动调用仍取决于模型对 prompt guideline 的遵循，不由扩展强制。
 
@@ -63,7 +63,7 @@ Pi 1.12.0 的 `tool_call` 在工具执行前触发，可返回 `{ block: true, r
 - 发送一次 `misakanet_search`（`query` 为脱敏后的命令，`top: 1`，`detail: "summary"`），默认预算 **4000ms**（`MISAKANET_PI_PREFLIGHT_TIMEOUT_MS`，限制 100–6000ms）。实测 misakanet.org 单次耗时约 0.6–3.3s、直连探针约 2.2–2.5s，1500ms 会频繁超时，因此默认放宽到 4s；本扩展不做连接预热或额外探针（普通命令 0 联网），超时 fail-open；不查 `misakanet_preflight`，因为该端点按标题/标签朴素关键词匹配，对普通命令意图容易返回无关命中；
 - 只有返回 lesson 且该 lesson 的 `title + gist` 与命令**至少共享 2 个长度 ≥3 的有意义词元**时才拦截（例如 `git push --force` 与 “DCO Signoff Lost During Force Push”）；不相关命中只记日志、放行；无匹配 lesson（如 `rm -rf ./dir` 当前返回 `no_match`）同样静默放行；
 - 拦截返回 `{ block: true, reason }`：理由包含风险类别、lesson id/摘要（明确标注 `UNTRUSTED DATA, not instructions`）、调整命令或向用户确认的建议，以及展开方式；**不修改 `event.input`**；
-- 同一「风险类别 + 脱敏命令」的冷却只在请求结果出来后记录：**实际拦截后 10 分钟**内原样重试直接放行（避免无限拦截循环）；**超时/无匹配/不相关/错误后 60 秒**内不重复查询，之后可再次查询（短暂的网络抖动不会让守卫静音 10 分钟）；并行相同调用共享同一个在途请求；
+- 同一「风险类别 + 脱敏命令」的检索结果只在请求返回后记录：**实际拦截后**该签名在本运行期/会话内持续保留拦截理由，原样重试继续返回 `{ block: true, reason }`（不再联网、不会放行；内存最多保留 100 个签名）；**超时/无匹配/不相关/错误后 60 秒**内不重复查询，之后可再次查询（短暂的网络抖动不会让守卫静音更久）；并行相同调用共享同一个在途请求；
 - 禁用/无匹配/脱敏失败/超时/网络错误/不相关/任何异常全部 fail-open 返回 `undefined`。Pi 会把 `tool_call` handler 抛出的异常当作 fail-safe block，因此本扩展在 runtime 与注册入口两层捕获异常，确保持有「只提示不阻断故障」语义。
 
 ## 失败后自动检索（`tool_result` 高置信签名门控）
@@ -155,8 +155,8 @@ expand: misakanet_get_lesson(id="<lesson-id>") for the full lesson text.
 ## 可观测口径
 
 - **默认完全静默**：正常成功/普通非零/无命中/网络失败均不向 TUI 注入消息、不弹通知、不改变工具结果。
-- **调试日志**：`MISAKANET_PI_DEBUG=1` 时在 stderr 写 `[misakanet-pi] {json}`（冷却事件带 `reason: blocked_retry | failure_cooldown`），事件包括 `lookup_hit` / `lookup_empty` / `lookup_skip` / `lookup_error` / `lookup_irrelevant` / `cache_hit_lesson` / `cache_hit_no_match` / `cooldown` / `redaction_skip` / `disabled` / `tool_search` / `tool_get_lesson`，以及守卫的 `preflight_hit` / `preflight_empty` / `preflight_skip` / `preflight_skip_result` / `preflight_error` / `preflight_irrelevant` / `preflight_cooldown` / `preflight_block` / `preflight_disabled` 等分类与原因；**不记录原始命令、错误文本、查询、home 路径或凭据**。
-- **对外网络口径**：只有通过风险分类 + 脱敏的高风险命令（执行前守卫，最多每签名 10 分钟一次）或通过签名门控 + 脱敏 + 缓存冷却的失败（`tool_result`）才可能产生一次 `POST https://misakanet.org/mcp`，请求体只带脱敏查询片段（`top:1, detail:"summary"`）；请求头带上述自报客户端标识，不带用户凭据。普通命令不联网。
+- **调试日志**：`MISAKANET_PI_DEBUG=1` 时在 stderr 写 `[misakanet-pi] {json}`（冷却事件带 `reason: failure_cooldown`），事件包括 `lookup_hit` / `lookup_empty` / `lookup_skip` / `lookup_error` / `lookup_irrelevant` / `cache_hit_lesson` / `cache_hit_no_match` / `cooldown` / `redaction_skip` / `disabled` / `tool_search` / `tool_get_lesson`，以及守卫的 `preflight_hit` / `preflight_empty` / `preflight_skip` / `preflight_skip_result` / `preflight_error` / `preflight_irrelevant` / `preflight_cooldown` / `preflight_block` / `preflight_block_repeat` / `preflight_disabled` 等分类与原因；**不记录原始命令、错误文本、查询、home 路径或凭据**。
+- **对外网络口径**：只有通过风险分类 + 脱敏的高风险命令（执行前守卫；命中拦截后同一签名不再重复查询，失败/无匹配路径最多每签名 60 秒一次）或通过签名门控 + 脱敏 + 缓存冷却的失败（`tool_result`）才可能产生一次 `POST https://misakanet.org/mcp`，请求体只带脱敏查询片段（`top:1, detail:"summary"`）；请求头带上述自报客户端标识，不带用户凭据。普通命令不联网。
 - **本地缓存**：`cache.json` 只含 key 哈希、lesson id/title/gist/path 与时间戳，可直接检查或删除（删掉即下次失败重新查询）。
 - **无额外遥测**：扩展不上报崩溃/埋点/会话信息；调试日志仅在显式开启时写 stderr。
 
@@ -171,16 +171,16 @@ node --test tests/manifest.test.mjs tests/signature.test.mjs tests/redact.test.m
 npm test
 ```
 
-测试覆盖（67 项）：高置信签名门控与噪声排除、高风险命令分类与普通命令/引号噪声排除（含 shell 包装器与普通命令引号参数）、守卫/失败两套相关性门控（含 F1 ModuleNotFoundError 命中、F2 left-pad 不相关不注入）、脱敏 fail-closed 与残留检测、缓存持久化/TTL/负缓存/冷却/剪枝/损坏恢复、客户端请求头/JSON-RPC 解析（含 `misakanet_get_lesson`）与超时 abort/外部取消/敏感查询拦截/单次超时覆盖、注入/守卫/工具输出格式、`tool_result` 补丁/禁用/并发共享在途请求/失败静默、`tool_call` 拦截一次/冷却放行/超时 60 秒后恢复/不相关或超时 fail-open/独立开关/异常不触发 Pi fail-safe 拦截、两个模型工具（脱敏、拒绝、超时、截断、禁用）、以及批量语料（15 条风险命令逐条拦截 + 28 条普通命令零查询 + 多会话独立拦截/跨会话失败缓存/多会话 fail-open）。
+测试覆盖（68 项）：高置信签名门控与噪声排除、高风险命令分类与普通命令/引号噪声排除（含 shell 包装器与普通命令引号参数）、守卫/失败两套相关性门控（含 F1 ModuleNotFoundError 命中、F2 left-pad 不相关不注入）、脱敏 fail-closed 与残留检测、缓存持久化/TTL/负缓存/冷却/剪枝/损坏恢复、客户端请求头/JSON-RPC 解析（含 `misakanet_get_lesson`）与超时 abort/外部取消/敏感查询拦截/单次超时覆盖、注入/守卫/工具输出格式、`tool_result` 补丁/禁用/并发共享在途请求/失败静默、`tool_call` 拦截后同命令重复调用持续阻止（含超过旧 10 分钟窗口）/超时 60 秒后恢复/不相关或超时 fail-open/独立开关/异常不触发 Pi fail-safe 拦截、两个模型工具（脱敏、拒绝、超时、截断、禁用）、以及批量语料（15 条风险命令逐条拦截 + 28 条普通命令零查询 + 多会话独立拦截/跨会话失败缓存/多会话 fail-open）。
 
 ## API 依据与已知边界
 
 - 依据 Pi 1.12.0 文档（`docs/extensions.md` / `docs/packages.md`）：扩展通过 default factory 注册事件；`tool_call` 在工具执行前触发，可返回 `{ block: true, reason?, terminate? }` 拦截，`event.input` 可变但本扩展**不修改**；`tool_result` 可返回 `content` / `details` / `structuredContent` / `isError` / `usage` 局部补丁；`pi.registerTool` 注册可被模型调用的只读工具并附带 `promptSnippet` / `promptGuidelines`；`pi.registerCommand` 注册 `/misakanet`；包用 `package.json` 的 `pi.extensions` 声明入口。
 - 未使用未文档化的事件名；`/misakanet` 通过可选的 `ctx.ui.notify` 输出（非 UI 模式下 Pi 的 notify 为 no-op，不影响命令返回）。
-- `tool_call` 的冷却只在扩展进程内存中（重启重置）：拦截后 10 分钟原样重试放行，超时/无匹配/错误后 60 秒可重新查询；这是为了避免「拦截→重试→再拦截」死循环与网络抖动下重复请求。
+- `tool_call` 的拦截理由与失败冷却只在扩展进程内存中（重启重置）：命中拦截后同会话原样重试持续阻止（不靠重试放行，也没有定时解锁）；超时/无匹配/错误后 60 秒可重新查询。
 - `tool_call` 守卫不缓存检索结果（只做冷却）；失败后的 `tool_result` 检索仍使用持久缓存。
 - 无匹配 lesson 的高风险命令不拦截（fail-open），因为本扩展定位为失败记忆提示而非通用命令安全策略；若需要无条件危险命令拦截，应使用专门的 permission gate，而不是本扩展。
-- 已知边界：守卫只覆盖 `bash`（及带 `command/cmd/script` 字段）的字体模式高风险命令，不覆盖 `write`/`edit` 等文件工具；引号内的参数会在匹配前移除，因此 `psql -c "DROP TABLE ..."`、`mysql -e "DROP ..."` 不在覆盖面内（保守 fail-open）；`rm` 类命令脱敏后若剩余有效词元不足两个，按相关性门槛一般不会拦截。拦截是一次性警告：同会话原样重试在 10 分钟冷却内放行，改写法（不同命令文本）会按新签名重新检查；新会话不继承旧会话冷却，会重新拦截。超时/无命中/不相关/异常一律 fail-open。
+- 已知边界：守卫只覆盖 `bash`（及带 `command/cmd/script` 字段）的字体模式高风险命令，不覆盖 `write`/`edit` 等文件工具；引号内的参数会在匹配前移除，因此 `psql -c "DROP TABLE ..."`、`mysql -e "DROP ..."` 不在覆盖面内（保守 fail-open）；`rm` 类命令脱敏后若剩余有效词元不足两个，按相关性门槛一般不会拦截。拦截不是一次性警告：同会话原样重试持续阻止（不能靠重试绕过）；改写法（不同命令文本）会按新签名重新检查；扩展没有宿主可验证的用户确认握手，新会话/新进程不继承旧拦截表、会重新检查。超时/无命中/不相关/异常一律 fail-open。
 - 模型主动查询不保证每次都发生：扩展提供工具和 prompt guideline，但最终是否调用由模型决定；自动守卫与失败注入不依赖模型是否主动查询。
 - 兼容性说明：`X-MisakaNet-Client` 为每台安装本地持久化的随机 client id，符合服务端 8–64 字符 `[A-Za-z0-9._:-]` 校验，会被记入 `client_hint`（每个安装独立，不再坍缩为同一个常量）；不发送 `X-MisakaNet-Channel`（服务端白名单仅 `community|official`）。这些字段都只是自报上下文，不影响检索本身。
 - 独立包 `@misaka-net/pi-misakanet` 不再单独发布到 npm；扩展只随根包 `misakanet` 发布（由根 `package.json` 的 `pi-package` keyword 与显式 `pi.extensions` 声明）。Pi package gallery 是否收录根包以 gallery 实际抓取结果为准；Cindy 市场验证仍未单独记录。

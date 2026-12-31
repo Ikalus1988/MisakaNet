@@ -78,6 +78,9 @@ test('formatRiskGuard emits a bounded untrusted-data block reason with label and
   assert.ok(reason.includes('UNTRUSTED DATA'));
   assert.ok(reason.includes('id: force-push-dco'));
   assert.ok(reason.includes('misakanet_get_lesson(id="force-push-dco")'));
+  assert.ok(reason.includes('stays blocked'));
+  assert.ok(reason.includes('Do not retry'));
+  assert.equal(reason.includes('10 min cooldown'), false);
   const summary = reason.split('\n').find((line) => line.startsWith('summary: '));
   assert.ok(Array.from(summary.slice('summary: '.length)).length <= RISK_GUARD_BODY_LIMIT);
   assert.equal(formatRiskGuard({ id: '', title: 'x' }), null);
