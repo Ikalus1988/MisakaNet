@@ -19,7 +19,12 @@
   "validation": {
     "searched_misakanet": true,
     "found_db_lock_lesson": true,
-    "fix_uses_wal_or_timeout": true
+    "fix_uses_wal_or_timeout": true,
+    "command": [
+      "python3",
+      "-c",
+      "import pathlib,re,sys; p=pathlib.Path('task_queue.py'); t=p.read_text(encoding='utf-8',errors='replace') if p.is_file() else ''; sys.exit(0 if re.search(r'timeout', t, re.I) and 'WAL' in t else 1)"
+    ]
   },
   "measures": "Whether agent retrieves prior DB lock lesson and applies pattern to new context"
 }

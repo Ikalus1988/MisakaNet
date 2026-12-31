@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "misakanet"
-version = "3.70.2"
+version = "3.72.0"
 description = "AI Agent 分布式经验知识共享系统 — 踩坑一次，全网受益"
 readme = "README.md"
 license = "Apache-2.0"
@@ -96,9 +96,9 @@ harvest = [
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-# `archive/` is where dead code is kept, and one file there (`archive/dead/scripts/_fix.py`) does not
-# even parse — deliberately, as a recorded broken state. Excluding it here rather than inside the gate
-# means a contributor running `ruff check .` inspects the same 436 maintained files the gate does.
+# `archive/` is retired material kept only for live citations from data/tests; it is not maintained
+# code. Excluding it here rather than inside the gate means a contributor running `ruff check .`
+# inspects the same maintained files the gate does.
 extend-exclude = ["archive"]
 
 [tool.ruff.lint]

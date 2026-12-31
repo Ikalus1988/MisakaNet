@@ -19,7 +19,7 @@
 | `search-floor-queries.jsonl` | 手写维护（40+ 行查询，每条带它必须命中的课程 id）| `workers/search-dual-floor.test.mjs`（英中两个地板）、`workers/search-cjk-recall.test.mjs`（同一份查询集）、`tests/test_search_floor_queries_schema.py`（模式与"body-only"声明的真伪）| 手动（加分/改地板时）|
 | `public-vocabulary.json` | `scripts/export_public_vocabulary.py`（从 D1 `lesson_source` 快照的 lessons.json 投影 + 正文重建）| **`scripts/lesson_gate.py`**（课程用了公开语料从未出现过的命令名 → 失败，除非加进本文件的 `allowlist` 或课程里声明 `public_analogue:`）、`tests/test_public_vocabulary.py`（漂移门禁：与重新生成的结果逐字节比对）| 手动 / 随语料变更（`--check` 在 pytest 里跑）|
 | `query-aliases.json` | `misakanet/search/engine.py`、`scripts/expand_query.py` | 检索扩展、`tests/test_query_alias_wiring.py` | 手动 |
-| `quality_scores.json` | **无现存生成者**（`scripts/check_lesson_quality.py` 已不再写它；引用它的只有 `archive/dead/` 与测试）| **无** | 快照停在 141 篇，远落后于当前语料（`scripts/sync_lesson_count.py --check`）——待判决：删掉或重建 |
+| `quality_scores.json` | **无现存生成者**（`scripts/check_lesson_quality.py` 已不再写它；仓库内已无活跃消费者）| **无** | 快照停在 141 篇，远落后于当前语料（`scripts/sync_lesson_count.py --check`）——待判决：删掉或重建 |
 | `contributor-points.json` | `scripts/update_contributor_points.py` | `workers/register-proxy-sw.js`、`docs/contributor-points.md` | 手动 |
 | `intake-kind-hints.json` | `scripts/sync_intake_hints.py` | `scripts/intake_kind.py` | 手动 |
 | `provenance-baseline.json` | `scripts/check_provenance.py` | `provenance-gate.yml`（溯源门禁）| PR + 定时（周）|
@@ -35,11 +35,11 @@
 | `lesson_reuse_leaderboard.json` | 手动运行的基准产物（数据停在 2026-07）| 无 | 手动 |
 | `benchmark_tasks.json` | **手写输入**（不是生成物）| `tests/test_benchmark_tasks.py` | 手动 |
 | `seo-baseline.json` | **手写输入**（`scripts/seo_baseline.py` 写入，但数值只能由人从 Search Console 读出——GSC 没有免鉴权读路径）| `scripts/seo_watch.py`（判断读数是否过期）、`.github/workflows/seo-watch.yml`（过期即开 issue）| 每次人工复查 GSC 后（基线 2026-11-23；间隔 7 天）|
-| `regression_queries.json` | **手写输入**；`archive/dead/scripts/verify_regression_queries.py` 是旧写入者 | `workers/query-alias-expansion.test.mjs` | 手动 |
+| `regression_queries.json` | **手写输入**；旧写入者已删除（见 git 历史） | `workers/query-alias-expansion.test.mjs` | 手动 |
 | `bench_leaderboard.json` | `scripts/gen_leaderboard.py`（**手动运行**，唯一的生成者；它只写产物，不写状态）| `workers/register-proxy-sw.js`（每日 cron `fetchFromGitHub(..., "data/bench_leaderboard.json", "main")`，只取榜首，与 D1 里的上一版比较；变了就开 issue，`GET /api/leaderboard/state` 可读）| 手动 —— 随 bench 重跑；原 `leaderboard-watch.yml` 已于 2026-10-15 删除（#1919），不再是 push 到 main 的产物 |
 | `external_assets.json` | **手写维护**（清单；SRI 哈希随依赖版本一起手改）| `tests/test_external_asset_integrity.py`（离线：版本/URL/哈希/`integrity` 属性四者是否同一条事实）、`scripts/check_external_asset_integrity.py`（在线：CDN 实际返回的字节是否还是钉住的那份）| 清单手动；`external-asset-integrity.yml` 每周三 07:23 UTC |
 | `okf-test/lessons.json` | `scripts/export_okf.py`（测试拓扑）| `tests/`（OKF 导出测试）| 随测试 |
-| `dco_benchmark_result.json` | **孤儿**：写入者是 `archive/dead/scripts/dco_benchmark.py` | 无 | 已停 |
+| `dco_benchmark_result.json` | **孤儿**：旧写入者已删除（见 git 历史） | 无 | 已停 |
 | `.gitkeep` | — （占位，保证目录存在）| — | — |
 
 > **2026-10-15**：`data/leaderboard.json` 连同它的生成 workflow 一起删除（#1919）。贡献者排行榜现在由

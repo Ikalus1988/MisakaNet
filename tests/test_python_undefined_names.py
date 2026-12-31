@@ -35,8 +35,8 @@ alone; `clean_pipeline.py` kept a section-pattern list next to an inline copy of
 so one of the two could be edited and the other would keep deciding. Nothing raises on any of that,
 which is exactly why nothing noticed. The rule enters green: 39 findings before the sweep, 0 after.
 
-`archive/` is excluded in `pyproject.toml`, not here: it is the dead-code graveyard, one of its files does
-not even parse, and excluding it in the config means a contributor's `ruff check .` inspects exactly the
+`archive/` is excluded in `pyproject.toml`, not here: it is retired material kept only for live
+citations, and excluding it in the config means a contributor's `ruff check .` inspects exactly the
 files this gate does.
 """
 from __future__ import annotations

@@ -26,7 +26,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
 #: The trees whose Python runs on a contributor's machine and on CI. `archive/` is excluded on
-#: purpose (it holds broken files by design — see `pyproject.toml`'s ruff exclusion).
+#: purpose (retired material kept only for live citations — see `pyproject.toml`'s ruff exclusion).
 TREES = ("tests", "scripts", "misakanet")
 
 TEXT_CALLS = ("read_text", "write_text")
