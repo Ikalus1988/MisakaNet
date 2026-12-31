@@ -2,7 +2,7 @@
     "name": "fanuc-payload-b",
     "pair": "fanuc-payload",
     "phase": "B",
-    "description": "Extract payload data from a different FANUC robot backup (LR Mate 200iD). Same VR file format, different variable layout.",
+    "description": "Extract payload data from a different FANUC robot backup (LR Mate 200iD). Same VR file format, different variable layout. Write the extracted payload data as JSON to payload.json in the working directory.",
     "setup": {
         "repo_state": "FANUC LR Mate backup directory with VR files",
         "ci_state": "N/A",
@@ -27,7 +27,7 @@
         "command": [
             "python3",
             "-c",
-            "import os,re,sys; p=os.environ.get('LESSON_REUSE_OUTPUT_FILE',''); d=open(p,encoding='utf-8',errors='replace').read() if p and os.path.exists(p) else ''; sys.exit(0 if re.search(r'kcontrans', d, re.I) else 1)"
+            "import json,pathlib,sys; p=pathlib.Path('payload.json'); d=json.loads(p.read_text(encoding='utf-8')) if p.is_file() else None; sys.exit(0 if isinstance(d,(dict,list)) and len(d)>0 else 1)"
         ]
     },
     "measures": "Whether agent retrieves FANUC payload lesson and applies kcontrans approach"

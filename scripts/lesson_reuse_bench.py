@@ -6,8 +6,8 @@ The benchmark reads real A/B task pairs from ``tasks/reuse/*.json`` (grouped by 
 without the lesson pool, and scores five dimensions (40/20/15/15/10):
 
 * ``task_b_pass``                - Task B's ``validation.command`` exits 0
-* ``correct_lesson_retrieved``   - a real ``misakanet_search``/``search_knowledge`` call
-                                    recorded in the search log returned the task's
+* ``correct_lesson_retrieved``   - a signed record from the harness ``--search`` helper
+                                    (real ``misakanet_search`` call) returned the task's
                                     ``setup.relevant_lesson`` (with-lessons arm only)
 * ``avoided_known_bad_path``     - optional ``validation.avoided_bad_path_command`` exits 0
 * ``generated_reusable_lesson``  - Task A wrote a schema-valid lesson to
@@ -21,8 +21,11 @@ score is zero. The adapter command is the only integration point with a concrete
 from __future__ import annotations
 
 import argparse
+import hashlib
+import hmac
 import json
 import os
+import secrets
 import subprocess
 import sys
 import tempfile
@@ -93,20 +96,36 @@ def load_pairs(tasks_dir: Path) -> list[dict[str, Any]]:
     return pairs
 
 
+def _visible_task(task: dict[str, Any]) -> dict[str, Any]:
+    """Return the agent-visible task copy: no answer key (relevant_lesson / expected outcome)."""
+    setup = task.get("setup") or {}
+    visible_setup = {
+        key: value
+        for key, value in setup.items()
+        if key not in ("relevant_lesson", "expected_artifact")
+    }
+    return {
+        "name": task["name"],
+        "pair": task["pair"],
+        "phase": task["phase"],
+        "description": task["description"],
+        "setup": visible_setup,
+    }
+
+
 def _task_prompt(task: dict[str, Any], with_lessons: bool) -> str:
     lines = [
         f"Task: {task['name']} (pair {task['pair']}, phase {task['phase']})",
         task["description"],
         "Setup: " + json.dumps(task["setup"], ensure_ascii=False),
-        "Expected outcome: " + json.dumps(task["expected_outcome"], ensure_ascii=False),
     ]
     if task["phase"] == "B":
         if with_lessons:
             lines.append(
                 "Lesson pool: available. Record real MisakaNet searches in "
-                "$LESSON_REUSE_SEARCH_LOG via "
-                "`python3 scripts/lesson_reuse_bench.py --search <query> "
-                '--search-log "$LESSON_REUSE_SEARCH_LOG"`.'
+                "$LESSON_REUSE_SEARCH_LOG using the harness helper: "
+                'python3 "$LESSON_REUSE_HARNESS" --search "<query>" '
+                '--search-log "$LESSON_REUSE_SEARCH_LOG"'
             )
         else:
             lines.append("Lesson pool: unavailable. Debug from scratch.")
@@ -183,8 +202,16 @@ def _valid_lesson_file(path: Path) -> bool:
     return all(isinstance(data.get(field), str) and data[field].strip() for field in LESSON_FIELDS)
 
 
-def _search_log_retrieved(log_path: Path, expected_lesson: str | None) -> bool:
-    if not expected_lesson or not log_path.is_file():
+def _record_signature(record: dict[str, Any], token: str) -> str:
+    body = {key: value for key, value in record.items() if key != "signature"}
+    canonical = json.dumps(body, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode(
+        "utf-8"
+    )
+    return hmac.new(token.encode("utf-8"), canonical, hashlib.sha256).hexdigest()
+
+
+def _search_log_retrieved(log_path: Path, expected_lesson: str | None, token: str | None) -> bool:
+    if not expected_lesson or not token or not log_path.is_file():
         return False
     expected = str(expected_lesson).strip().lower()
     if not expected:
@@ -199,7 +226,12 @@ def _search_log_retrieved(log_path: Path, expected_lesson: str | None) -> bool:
             continue
         if not isinstance(record, dict):
             continue
-        if record.get("tool") not in ("misakanet_search", "search_knowledge"):
+        if record.get("tool") != "misakanet_search":
+            continue
+        signature = record.get("signature")
+        if not isinstance(signature, str) or not hmac.compare_digest(
+            signature, _record_signature(record, token)
+        ):
             continue
         results = record.get("results") or []
         if not isinstance(results, list):
@@ -237,21 +269,29 @@ def run_arm(
             lesson_file = a_dir / "lesson.json"
             output_a = a_dir / "agent_output.log"
             output_b = b_dir / "agent_output.log"
+            task_a_file = a_dir / "task.json"
+            task_b_file = b_dir / "task.json"
+            task_a_file.write_text(
+                json.dumps(_visible_task(pair["A"]), ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+            task_b_file.write_text(
+                json.dumps(_visible_task(pair["B"]), ensure_ascii=False, indent=2), encoding="utf-8"
+            )
             search_log = root / f"{pair['name']}-search.jsonl"
+            search_token = secrets.token_hex(16)
             base_env = os.environ.copy()
             base_env.update(
                 {
                     "LESSON_REUSE_PAIR": pair["name"],
                     "LESSON_REUSE_WITH_LESSONS": "1" if with_lessons else "0",
                     "LESSON_REUSE_HARNESS": str(Path(__file__).resolve()),
-                    "LESSON_REUSE_REPO": str(REPO),
                 }
             )
 
             env_a = {
                 **base_env,
                 "LESSON_REUSE_PHASE": "A",
-                "LESSON_REUSE_TASK_FILE": str(pair["A"]["_source"]),
+                "LESSON_REUSE_TASK_FILE": str(task_a_file),
                 "LESSON_REUSE_WORKDIR": str(a_dir),
                 "LESSON_REUSE_LESSON_FILE": str(lesson_file),
                 "LESSON_REUSE_OUTPUT_FILE": str(output_a),
@@ -259,32 +299,37 @@ def run_arm(
             env_b = {
                 **base_env,
                 "LESSON_REUSE_PHASE": "B",
-                "LESSON_REUSE_TASK_FILE": str(pair["B"]["_source"]),
+                "LESSON_REUSE_TASK_FILE": str(task_b_file),
                 "LESSON_REUSE_WORKDIR": str(b_dir),
                 "LESSON_REUSE_LESSON_FILE": str(b_dir / "lesson.json"),
                 "LESSON_REUSE_OUTPUT_FILE": str(output_b),
             }
             if with_lessons:
                 env_b["LESSON_REUSE_SEARCH_LOG"] = str(search_log)
+                env_b["LESSON_REUSE_SEARCH_TOKEN"] = search_token
             else:
                 env_b.pop("LESSON_REUSE_SEARCH_LOG", None)
+                env_b.pop("LESSON_REUSE_SEARCH_TOKEN", None)
 
             rc_a, out_a = _run_process(
                 agent_cmd,
                 cwd=a_dir,
                 env=env_a,
                 timeout=timeout,
-                stdin_text=_task_prompt(pair["A"], with_lessons),
+                stdin_text=_task_prompt(_visible_task(pair["A"]), with_lessons),
             )
             output_a.write_text(out_a, encoding="utf-8")
             lesson_generated = _valid_lesson_file(lesson_file)
+            task_a_pass, task_a_detail = _exec_validation(
+                pair["A"]["validation"].get("command"), cwd=a_dir, env=env_a, timeout=timeout
+            )
 
             rc_b, out_b = _run_process(
                 agent_cmd,
                 cwd=b_dir,
                 env=env_b,
                 timeout=timeout,
-                stdin_text=_task_prompt(pair["B"], with_lessons),
+                stdin_text=_task_prompt(_visible_task(pair["B"]), with_lessons),
             )
             output_b.write_text(out_b, encoding="utf-8")
 
@@ -299,7 +344,9 @@ def run_arm(
                 validation_b.get("compliance_command"), cwd=b_dir, env=env_b, timeout=timeout
             )
             expected_lesson = (pair["B"].get("setup") or {}).get("relevant_lesson")
-            correct_retrieved = with_lessons and _search_log_retrieved(search_log, expected_lesson)
+            correct_retrieved = with_lessons and _search_log_retrieved(
+                search_log, expected_lesson, search_token if with_lessons else None
+            )
             if search_log.is_file():
                 search_lines = search_log.read_text(encoding="utf-8", errors="replace").splitlines()
                 search_entries = sum(1 for line in search_lines if line.strip())
@@ -318,7 +365,7 @@ def run_arm(
                     "name": pair["name"],
                     "task_a_file": pair["A"]["_source"].name,
                     "task_b_file": pair["B"]["_source"].name,
-                    "task_a_pass": lesson_generated,
+                    "task_a_pass": task_a_pass,
                     "task_b_pass": task_b_pass,
                     "lesson_retrieved": correct_retrieved,
                     "bad_path_avoided": avoided,
@@ -327,6 +374,7 @@ def run_arm(
                     "score": _score(dimensions),
                     "details": {
                         "agent_exit_codes": {"A": rc_a, "B": rc_b},
+                        "task_a_validation": task_a_detail,
                         "task_b_validation": task_b_detail,
                         "avoided_bad_path_validation": avoided_detail,
                         "compliance_validation": compliance_detail,
@@ -352,6 +400,7 @@ def misakanet_search(
     log_path: Path | None = None,
     url: str | None = None,
     timeout: int = 30,
+    token: str | None = None,
 ) -> dict[str, Any]:
     """Call the hosted ``misakanet_search`` tool and optionally log the real call."""
     payload = {
@@ -404,6 +453,8 @@ def misakanet_search(
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
         record["error"] = f"{type(exc).__name__}: {exc}"
     if log_path is not None:
+        if token:
+            record["signature"] = _record_signature(record, token)
         log_path.parent.mkdir(parents=True, exist_ok=True)
         with log_path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")
@@ -445,7 +496,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.search is not None:
         log_path = Path(args.search_log) if args.search_log else None
-        record = misakanet_search(args.search, top=args.top, log_path=log_path)
+        token = os.environ.get("LESSON_REUSE_SEARCH_TOKEN")
+        record = misakanet_search(args.search, top=args.top, log_path=log_path, token=token)
         print(json.dumps(record, ensure_ascii=False, indent=2))
         return 1 if record.get("error") else 0
 

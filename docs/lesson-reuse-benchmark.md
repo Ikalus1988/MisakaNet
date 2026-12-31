@@ -92,30 +92,36 @@ task prompt on stdin and these environment variables:
 
 | Variable | Meaning |
 |----------|---------|
-| `LESSON_REUSE_TASK_FILE` | path to the task JSON (A or B) |
+| `LESSON_REUSE_TASK_FILE` | path to the redacted task JSON copy (no answer key) |
+| `LESSON_REUSE_HARNESS` | absolute path to `scripts/lesson_reuse_bench.py` (for the `--search` helper) |
 | `LESSON_REUSE_PAIR` / `LESSON_REUSE_PHASE` | pair name and `A` / `B` |
 | `LESSON_REUSE_WITH_LESSONS` | `1` in the with-lessons arm, `0` in the without-lessons arm |
 | `LESSON_REUSE_WORKDIR` | fresh workspace directory to act in |
 | `LESSON_REUSE_LESSON_FILE` | where Task A should write its generated lesson JSON |
 | `LESSON_REUSE_OUTPUT_FILE` | path of the combined agent output log (written by the harness) |
 | `LESSON_REUSE_SEARCH_LOG` | JSONL file for real search calls (with-lessons arm only) |
+| `LESSON_REUSE_SEARCH_TOKEN` | harness token that signs log records written by the `--search` helper |
 
-A lesson file must be a JSON object with non-empty `title`, `domain`, `problem`, `root_cause`,
-`solution`, and `verification` strings. For the with-lessons arm, record real searches by calling:
+The prompt and `$LESSON_REUSE_TASK_FILE` contain only the task description and redacted setup — no
+`relevant_lesson` or `expected_outcome`. A lesson file must be a JSON object with non-empty `title`,
+`domain`, `problem`, `root_cause`, `solution`, and `verification` strings. For the with-lessons arm,
+record real searches by calling the harness helper (it works from the fresh working directory):
 
 ```bash
-python3 scripts/lesson_reuse_bench.py --search '<query>' --search-log "$LESSON_REUSE_SEARCH_LOG"
+python3 "$LESSON_REUSE_HARNESS" --search '<query>' --search-log "$LESSON_REUSE_SEARCH_LOG"
 ```
 
-Each call is logged with `tool: "misakanet_search"`, the query, and the returned hits; only a logged
-call that returned the task's `setup.relevant_lesson` counts as `correct_lesson_retrieved`.
+Each call is logged with `tool: "misakanet_search"`, the query, the returned hits, and a signature;
+unsigned or tampered log lines are ignored. Only a signed call that returned the task's
+`setup.relevant_lesson` counts as `correct_lesson_retrieved`.
 Task B's `validation.command` (string run through the shell, or an argv list run directly) decides
-`task_b_pass` by its exit code.
+`task_b_pass` by its exit code, and it should check artifacts in the task workspace rather than
+text that merely repeats the prompt.
 
 ## Output
 
 The shape is fixed; **the example below is an illustration, not a measurement** — no concrete agent
-> has produced one yet:
+has produced one yet:
 
 ```json
 {

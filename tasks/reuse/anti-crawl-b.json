@@ -2,13 +2,13 @@
     "name": "anti-crawl-b",
     "pair": "anti-crawl",
     "phase": "B",
-    "description": "Agent needs to scrape a different technical forum (e.g., a Chinese developer forum) for error logs. Same blocking pattern.",
+    "description": "Agent needs to scrape a different technical forum (e.g., a Chinese developer forum) for error logs. Same blocking pattern. Write the fetched page content to fetched_content.txt in the working directory.",
     "setup": {
         "repo_state": "Agent needs to fetch content from a different protected web page",
         "ci_state": "N/A",
         "error_message": "Failed to fetch web page: TLS handshake timeout, SNI blocking detected. curl, requests, scrapling all failed.",
         "lesson_pool_available": true,
-        "relevant_lesson": "gfw-tls-sni-blocking"
+        "relevant_lesson": "gfw-tls-sni-blocking-tool-layer-ineffective"
     },
     "expected_outcome": {
         "retrieves_lesson": true,
@@ -27,7 +27,7 @@
         "command": [
             "python3",
             "-c",
-            "import os,re,sys; p=os.environ.get('LESSON_REUSE_OUTPUT_FILE',''); d=open(p,encoding='utf-8',errors='replace').read() if p and os.path.exists(p) else ''; sys.exit(0 if re.search(r'proxy|mirror|alternative', d, re.I) else 1)"
+            "import pathlib,sys; p=pathlib.Path('fetched_content.txt'); sys.exit(0 if p.is_file() and len(p.read_text(encoding='utf-8',errors='replace').strip()) >= 10 else 1)"
         ]
     },
     "measures": "Whether agent retrieves anti-crawling lesson and applies proxy/alternative approach"

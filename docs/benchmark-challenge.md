@@ -23,7 +23,7 @@ python3 scripts/lesson_reuse_bench.py --dry-run --tasks tasks/reuse/
 python3 scripts/lesson_reuse_bench.py --agent-cmd '<command>' --tasks tasks/reuse/ --compare
 ```
 
-See the adapter contract in [lesson-reuse-benchmark.md](lesson-reuse-benchmark.md#adapter-contract-agent-cmd).
+See the adapter contract in [lesson-reuse-benchmark.md](lesson-reuse-benchmark.md).
 
 ### 2. Share your results
 
