@@ -302,7 +302,7 @@ def status_matrix_doc_link_problems(status_text: str) -> list[str]:
     return problems
 
 
-RETIRED_ENDPOINT_RE = re.compile(r"(?<![A-Za-z0-9._-])misakanet\.com(?![A-Za-z0-9.-])")
+RETIRED_ENDPOINT_RE = re.compile(r"(?<![A-Za-z0-9_-])misakanet\.com(?![A-Za-z0-9.-])")
 
 
 def retired_endpoint_host_lines(path: Path) -> list[str]:
