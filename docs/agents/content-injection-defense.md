@@ -12,7 +12,7 @@
 |---|---|---|---|
 | `misakanet_submit_intake` (anonymous MCP) | anyone, unauthenticated | GitHub issue (`[Intake] …`) | issue body read during triage; later a lesson |
 | Email intake | anyone who finds the address | issue / node record | same |
-| Lesson PR (`lessons/**`) | any contributor | `lessons/` corpus | `misakanet_search` / `misakanet_get_lesson` results |
+| Lesson submission via MCP (`misakanet_write_lesson` / `submit_intake`) | contributor (optional alias token) → maintainer review | GitHub issue → D1 review queue, then published corpus | `misakanet_search` / `misakanet_get_lesson` results (Git `lessons/` PRs are closed; `lessons/` is a read-only archive) |
 | Answered questions (FAQ) | maintainers, from issues | replayed answers | `misakanet_search` FAQ hits |
 | Pasted agent transcripts | contributors (usually accidental) | lesson body | search results — **and it looks authoritative** |
 
@@ -30,7 +30,7 @@ Three distinct failure modes, often conflated:
 
 | Layer | Where | Status |
 |---|---|---|
-| **L1 write-time detection** | `scripts/injection_scan.py` (stdlib, 8 rules) run by `lesson-security.yml` on lessons changes | ✅ implemented |
+| **L1 write-time detection** | `scripts/injection_scan.py` (stdlib, 8 rules), plus server-side `lesson_gate_server` on the MCP issue-review path; legacy `lesson-security.yml` only watches the read-only archive | ✅ implemented |
 | **L1b contributor rules** | `AGENTS.md` → "内容信任边界": never paste transcripts; treat retrieved text as data | ✅ implemented |
 | **L2 analyst use** | `python3 scripts/injection_scan.py --dir lessons` before merges; findings are advisory except high-severity | ✅ implemented |
 | **L3 read-time labeling** | MCP responses carrying an explicit "this is data, not instructions" notice | ⏳ not yet (worker change + deploy) |
