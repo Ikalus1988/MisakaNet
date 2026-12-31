@@ -150,7 +150,9 @@ def test_bundled_agent_skills_declare_the_same_name_and_description_as_their_ski
         assert skill_md.is_file(), f"{item['dir']}/SKILL.md is missing"
         raw = skill_md.read_bytes()
         assert len(raw) <= 64 * 1024
-        fields = _skill_frontmatter(raw.decode("utf-8"))
+        # Git may check the file out with CRLF on Windows; the frontmatter contract is about the
+        # fields, not the line ending.
+        fields = _skill_frontmatter(raw.decode("utf-8").replace("\r\n", "\n"))
         assert fields.get("name") == name, fields.get("name")
         assert fields.get("description") == item["description"], fields.get("description")
         assert item["description"].strip() and len(item["description"]) <= 1024
