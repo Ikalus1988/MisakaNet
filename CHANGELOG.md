@@ -7,6 +7,134 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.66.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.65.0...v3.66.0) (2026-12-30)
+
+
+### Features
+
+* **cindy-plugin:** bundle the Pi extension as a generated adapter ([#7459](https://github.com/Ikalus1988/MisakaNet/issues/7459)) ([035da6a](https://github.com/Ikalus1988/MisakaNet/commit/035da6ad601c8703e23cb1ccea2accf076d1d4cf))
+
+## [3.65.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.64.2...v3.65.0) (2026-12-30)
+
+
+### Features
+
+* **pi:** add model-callable lesson tools, relevance gate and npm publish path ([#7450](https://github.com/Ikalus1988/MisakaNet/issues/7450)) ([8a1a71a](https://github.com/Ikalus1988/MisakaNet/commit/8a1a71abf239f542d103e41a6308d0e8687dbf1b))
+
+## [3.64.2](https://github.com/Ikalus1988/MisakaNet/compare/v3.64.1...v3.64.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **lesson-gate:** include top-level lessons/*.md in changed-file detection ([#7455](https://github.com/Ikalus1988/MisakaNet/issues/7455)) ([9d53281](https://github.com/Ikalus1988/MisakaNet/commit/9d53281aa532e953c2aa064ed1214c1a08c6be30))
+
+## [3.64.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.64.0...v3.64.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **publish-dist:** percent-encode lesson slug in deployed page probe ([#7444](https://github.com/Ikalus1988/MisakaNet/issues/7444)) ([f492439](https://github.com/Ikalus1988/MisakaNet/commit/f49243978ad2728a4233d42f63821ed453b454b2))
+
+## [3.64.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.63.0...v3.64.0) (2026-12-30)
+
+
+### Features
+
+* **stage3:** source dataset and BigQuery publishing from D1 snapshots ([#4](https://github.com/Ikalus1988/MisakaNet/issues/4) [#5](https://github.com/Ikalus1988/MisakaNet/issues/5)) ([#7431](https://github.com/Ikalus1988/MisakaNet/issues/7431)) ([f6702e1](https://github.com/Ikalus1988/MisakaNet/commit/f6702e1d59382b49c19fbc44d5f8d7162d59657e))
+
+
+### Bug Fixes
+
+* **stage3:** percent-encode non-ASCII redirect sources and persist historical old-path map ([#7430](https://github.com/Ikalus1988/MisakaNet/issues/7430)) ([2a2dcdf](https://github.com/Ikalus1988/MisakaNet/commit/2a2dcdfee0317a34b19534e38d6e028b95c38fe9))
+
+## [3.63.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.62.0...v3.63.0) (2026-12-30)
+
+
+### Features
+
+* **pi:** add pre-execution high-risk guard before tool calls ([#7428](https://github.com/Ikalus1988/MisakaNet/issues/7428)) ([84da217](https://github.com/Ikalus1988/MisakaNet/commit/84da217309ed5b85fe479350351ea93f927ae4f2))
+* **stage3:** source site pages and data from D1 snapshots ([#7415](https://github.com/Ikalus1988/MisakaNet/issues/7415)) ([c273d55](https://github.com/Ikalus1988/MisakaNet/commit/c273d559dc53197026103afc8d1095e1e598cdb4))
+
+
+### Bug Fixes
+
+* **dsh:** declare 0.4.0 line compatible and admit it in the peer range ([#7411](https://github.com/Ikalus1988/MisakaNet/issues/7411)) ([926bcd2](https://github.com/Ikalus1988/MisakaNet/commit/926bcd257ec0303e2ef2c891744a85c9536a8560))
+
+## [3.62.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.61.0...v3.62.0) (2026-12-30)
+
+
+### Features
+
+* **stage3:** drive derived indexes from D1 snapshots and deploy site directly ([#7414](https://github.com/Ikalus1988/MisakaNet/issues/7414)) ([0294539](https://github.com/Ikalus1988/MisakaNet/commit/02945395fcfbfa45a410fbebb06dc07fc321bbe0))
+
+
+### Tests
+
+* **stage2:** cover legacy review paths and unfreeze intake backlog ([#7413](https://github.com/Ikalus1988/MisakaNet/issues/7413)) ([89de1b1](https://github.com/Ikalus1988/MisakaNet/commit/89de1b157672abaa3034017bab0040347913ec93))
+
+## [3.61.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.60.0...v3.61.0) (2026-12-30)
+
+
+### Features
+
+* **stage3:** export D1 lesson snapshots and publish them to R2 ([#7397](https://github.com/Ikalus1988/MisakaNet/issues/7397)) ([9354881](https://github.com/Ikalus1988/MisakaNet/commit/93548818c5f06de0a946761fb387d3ad58eac3a2))
+* **stage3:** point fallback snapshot reads at D1-projected R2 host ([#7398](https://github.com/Ikalus1988/MisakaNet/issues/7398)) ([34265bc](https://github.com/Ikalus1988/MisakaNet/commit/34265bc003017be4b1e2cecc6771e50b35fea074))
+
+## [3.60.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.59.1...v3.60.0) (2026-12-30)
+
+
+### Features
+
+* **stage3:** close Git lessons PR entry, plan D1 readers, serve raw source from D1 ([#7383](https://github.com/Ikalus1988/MisakaNet/issues/7383)) ([f5e980b](https://github.com/Ikalus1988/MisakaNet/commit/f5e980ba326cc8bf418e358e13393713dbd7a8ce))
+
+
+### Tests
+
+* avoid secret-shaped literals in redaction fixtures and gate parity test ([#7384](https://github.com/Ikalus1988/MisakaNet/issues/7384)) ([c8c2da7](https://github.com/Ikalus1988/MisakaNet/commit/c8c2da794121d7bd24d7c55cd903ff60f034011f))
+
+## [3.59.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.59.0...v3.59.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **pi:** raise lookup timeout to 2500ms and align description ([#7381](https://github.com/Ikalus1988/MisakaNet/issues/7381)) ([233c124](https://github.com/Ikalus1988/MisakaNet/commit/233c124515a475664421dc96a821ac4d34c15383))
+
+## [3.59.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.58.0...v3.59.0) (2026-12-30)
+
+
+### Features
+
+* **pi:** native failure-memory extension with auto lookup hook ([#7361](https://github.com/Ikalus1988/MisakaNet/issues/7361)) ([8e01776](https://github.com/Ikalus1988/MisakaNet/commit/8e017766c1259ef20a33c9817cb84ca0e77965cd))
+
+
+### Bug Fixes
+
+* **cindy-plugin:** me_inbox keeps the converted lesson pointer ([#7369](https://github.com/Ikalus1988/MisakaNet/issues/7369)) ([8c256e6](https://github.com/Ikalus1988/MisakaNet/commit/8c256e6a26fb55aebfc9bca8487c0cfe9984c8a0))
+
+
+### Documentation
+
+* **readme:** point Pi users at the native failure-memory extension ([#7378](https://github.com/Ikalus1988/MisakaNet/issues/7378)) ([ceb1675](https://github.com/Ikalus1988/MisakaNet/commit/ceb16757bac6817a45c0f8650cfb53fb8d93aeaf))
+
+## [3.58.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.57.0...v3.58.0) (2026-12-29)
+
+
+### Features
+
+* **lessons:** intake batch 2026-12-29 ([#7352](https://github.com/Ikalus1988/MisakaNet/issues/7352)) ([22ba3dc](https://github.com/Ikalus1988/MisakaNet/commit/22ba3dcb3dad62679e2ab00fbf97a01f22e20972))
+* **stage2:** gate categories, backup retention, review workflow + production D1 endpoints ([#7365](https://github.com/Ikalus1988/MisakaNet/issues/7365)) ([c5bfd69](https://github.com/Ikalus1988/MisakaNet/commit/c5bfd69536a653a510c50e5c6b0b97a2b6124a33))
+
+
+### Bug Fixes
+
+* **ci:** dispatch update-lessons and sync-d1 after bot lesson merges ([#7356](https://github.com/Ikalus1988/MisakaNet/issues/7356)) ([e249f95](https://github.com/Ikalus1988/MisakaNet/commit/e249f95aa035fc318b907cc74a85337186791b71))
+* **cindy-plugin:** harden submit_intake failures and market keywords ([#7359](https://github.com/Ikalus1988/MisakaNet/issues/7359)) ([24773ff](https://github.com/Ikalus1988/MisakaNet/commit/24773ff5667447776efab584fed6ff8d1c134068))
+
+
+### Tests
+
+* **intake:** sweep every caller-controlled field through redactIntake (GHSA-72x8-jmpv-9ww2) ([#7362](https://github.com/Ikalus1988/MisakaNet/issues/7362)) ([3193449](https://github.com/Ikalus1988/MisakaNet/commit/319344906c67ec038993666af2f85f75d177f5f3))
+
 ## [3.57.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.56.0...v3.57.0) (2026-12-29)
 
 

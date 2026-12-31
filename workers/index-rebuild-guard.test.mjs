@@ -66,7 +66,7 @@ test('a bound-but-failing D1 with no textured snapshot keeps the previous index'
 test('a refusing D1 rebuilds from the full snapshot, because it carries the body text', async () => {
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
-    assert.match(String(url), /main\/data\/lessons\.json/, 'the rich snapshot is the only usable stand-in');
+    assert.match(String(url), /^https:\/\/data\.misakanet\.org\/data\/lessons\.json/, 'the rich D1-projected snapshot is the only usable stand-in');
     return new Response(JSON.stringify([richRow('a'), richRow('b')]),
       { status: 200, headers: { 'Content-Type': 'application/json' } });
   };

@@ -1,0 +1,322 @@
+#!/usr/bin/env python3
+"""Human-review workflow + production review/publish entrypoints for stage 2.
+
+Flow wired by ``.github/workflows/lesson-review.yml`` (and available to a maintainer locally):
+
+    GitHub issue candidate -> conversion -> lesson_gate_server.evaluate_candidate
+      -> non_overridable?  refuse (owner cannot override)
+      -> overrideable?     require an explicit ``override: <reason>`` recorded in decision + audit
+      -> d1_revisions_remote.submit_revision -> approve_revision / reject_revision (production D1)
+
+Auth/identity (Planner-on-owner ruling 1, 2026-12-29):
+* primary surface = GitHub issue comment by OWNER/MEMBER/COLLABORATOR in an Actions workflow behind
+  the ``release`` environment approval;
+* reviewer is the GitHub login of that commenter (or of the actor for a workflow_dispatch), never
+  a self-registered MCP token;
+* 30-day alias tokens only appear as ``submitted_by``.
+
+The production operations use ``scripts.d1_revisions_remote`` (real ``d1_revisions`` guards replayed
+locally, then one remote SQL batch). Static-token HTTP emergency access is deliberately not required
+by this workflow; the same module functions are the reusable entrypoints.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import re
+import sys
+from pathlib import Path
+
+try:  # `python3 scripts/lesson_review.py` puts scripts/ first on sys.path
+    from console_utf8 import force_utf8_streams
+    from d1_revisions_remote import (  # type: ignore
+        RemoteD1Error, decide_revision, production_execute_sql, production_fetch_rows,
+        submit_revision,
+    )
+    import d1_revisions as rev  # type: ignore
+    import intake_lesson_to_file as conv  # type: ignore
+    import lesson_gate_server  # type: ignore
+except ImportError:  # `import scripts.lesson_review` puts the repo root on sys.path
+    from scripts.console_utf8 import force_utf8_streams  # type: ignore
+    from scripts.d1_revisions_remote import (  # type: ignore
+        RemoteD1Error, decide_revision, production_execute_sql, production_fetch_rows,
+        submit_revision,
+    )
+    from scripts import d1_revisions as rev  # type: ignore
+    from scripts import intake_lesson_to_file as conv  # type: ignore
+    from scripts import lesson_gate_server  # type: ignore
+
+REPO = Path(__file__).resolve().parent.parent
+DOMAINS = REPO / "data" / "domains.json"
+PRIVILEGED = {"OWNER", "MEMBER", "COLLABORATOR"}
+COMMAND_RE = re.compile(r"^/lesson-review\s+(evaluate|approve|reject)\b(.*)$", re.IGNORECASE | re.S)
+
+
+class ReviewError(RuntimeError):
+    def __init__(self, code: str, detail: str):
+        self.code = code
+        super().__init__(f"{code}: {detail}" if detail else code)
+
+
+def parse_command(body: str) -> dict:
+    """Parse the first line of a comment into a closed review command."""
+    first = next((line.strip() for line in str(body or "").splitlines() if line.strip()), "")
+    match = COMMAND_RE.match(first)
+    if not match:
+        raise ReviewError(
+            "unknown_command",
+            "Use `/lesson-review evaluate`, `/lesson-review approve [override: <reason>]`, or "
+            "`/lesson-review reject <reason>` on the first line.")
+    verb = match.group(1).lower()
+    rest = (match.group(2) or "").strip()
+    override_reason = ""
+    reason = ""
+    if verb == "reject":
+        reason = rest
+    elif rest:
+        override_match = re.match(r"^override:\s*(.+)$", rest, re.IGNORECASE | re.S)
+        if verb == "approve" and override_match:
+            override_reason = override_match.group(1).strip()
+        elif verb == "evaluate":
+            # Evaluate is read-only; ignore trailing prose rather than accepting a write flag.
+            reason = rest
+        else:
+            raise ReviewError(
+                "bad_approve_syntax",
+                "Use `/lesson-review approve` or `/lesson-review approve override: <reason>`.")
+    return {"decision": verb, "reason": reason, "override_reason": override_reason}
+
+
+def candidate_from_issue(issue: dict, *, created: str | None = None) -> dict:
+    """Convert one lesson-submission issue into the exact path + text the gate will judge."""
+    canonical = set(json.loads(DOMAINS.read_text(encoding="utf-8"))["canonical"])
+    lesson, notes = conv.convert(issue, canonical)
+    if lesson is None:
+        raise ReviewError("candidate_not_convertible", "; ".join(notes))
+    number = int(lesson["number"])
+    created = created or dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
+    stem = conv.slugify(lesson["title"], number)
+    path = f"lessons/contrib/{stem}.md"
+    text = conv.render(lesson, created)
+    candidate = rev.build_candidate(path, text)
+    return {
+        "number": number,
+        "path": path,
+        "text": text,
+        "lesson": lesson,
+        "notes": notes,
+        "revision_id": candidate["revision_id"],
+        "digest": candidate["digest"],
+    }
+
+
+def evaluate_candidate_issue(issue: dict, *, repo: Path = REPO, existing: bool = False) -> dict:
+    candidate = candidate_from_issue(issue)
+    verdict = lesson_gate_server.evaluate_candidate(
+        candidate["path"], candidate["text"],
+        context={"repo": repo, "existing": existing, "corpus_root": repo, "offline": True},
+    )
+    return {**candidate, "verdict": verdict}
+
+
+def approval_policy(verdict: dict, decision: str, override_reason: str = "") -> tuple[bool, list[str]]:
+    """Decide whether a gate verdict allows the requested decision; never lets hard failures pass."""
+    if decision in ("evaluate", "reject"):
+        return True, []
+    if decision != "approve":
+        return False, [f"unknown decision: {decision!r}"]
+    reasons: list[str] = []
+    if verdict.get("non_overridable"):
+        for gate in verdict.get("non_overridable_gates", []):
+            reasons.extend(f"{gate}: {r}" for r in verdict["gates"][gate].get("non_overridable", []))
+        return False, ["non-overridable gate finding(s): " + "; ".join(reasons)]
+    if verdict.get("overrideable"):
+        if not str(override_reason or "").strip():
+            for gate in verdict.get("overrideable_gates", []):
+                reasons.extend(f"{gate}: {r}" for r in verdict["gates"][gate].get("overrideable", []))
+            return False, [
+                "overrideable gate finding(s) require `/lesson-review approve override: <reason>`: "
+                + "; ".join(reasons)
+            ]
+    return True, []
+
+
+def _issue_submitter(issue: dict) -> str:
+    user = issue.get("user") if isinstance(issue.get("user"), dict) else {}
+    return str(user.get("login") or f"issue-{issue.get('number', 'unknown')}")
+
+
+def _comment_markdown(result: dict) -> str:
+    status = result.get("status", "error")
+    lines = ["<!-- lesson-review -->", f"### lesson-review: **{status}**", ""]
+    if result.get("issue"):
+        lines.append(f"- issue: #{result['issue']}")
+    if result.get("reviewer"):
+        lines.append(f"- reviewer: `{result['reviewer']}`")
+    if result.get("decision"):
+        lines.append(f"- decision: `{result['decision']}`")
+    if result.get("path"):
+        lines.append(f"- candidate: `{result['path']}`")
+    if result.get("revision_id"):
+        lines.append(f"- revision: `{result['revision_id']}`")
+    if result.get("digest"):
+        lines.append(f"- digest: `{result['digest']}`")
+    if result.get("override_reason"):
+        lines.append(f"- owner override reason: {result['override_reason']}")
+    verdict = result.get("verdict")
+    if isinstance(verdict, dict):
+        lines += ["", f"Gate verdict: `{verdict.get('verdict', 'unknown')}`", ""]
+        for name, gate in (verdict.get("gates") or {}).items():
+            lines.append(f"- `{name}`: {gate.get('status')} ({gate.get('category')})")
+    for key in ("refusal", "error"):
+        if result.get(key):
+            lines += ["", str(result[key])]
+    lines += ["", "Decision table: `docs/maintainer/decision-2026-12-27-d1-sole-source.md`"]
+    return "\n".join(lines) + "\n"
+
+
+def _event_authorization(event: dict, issue_number: int) -> tuple[str, str, str, str, str]:
+    """Return (decision, reason, override_reason, reviewer, idempotency_scope)."""
+    event_name = event.get("event_name") or ""
+    if event_name == "issue_comment" or (event.get("comment") and not event.get("inputs")):
+        comment = event.get("comment") or {}
+        association = str(comment.get("author_association") or "")
+        if association not in PRIVILEGED:
+            raise ReviewError(
+                "not_privileged",
+                f"author_association={association!r}; only OWNER/MEMBER/COLLABORATOR can review")
+        event_issue = event.get("issue") or {}
+        if event_issue.get("number") and int(event_issue["number"]) != int(issue_number):
+            raise ReviewError("issue_mismatch", "comment belongs to a different issue")
+        parsed = parse_command(comment.get("body") or "")
+        reviewer = str((comment.get("user") or {}).get("login") or "")
+        if not reviewer:
+            raise ReviewError("missing_reviewer", "comment has no user login")
+        scope = f"comment:{comment.get('id')}"
+        return parsed["decision"], parsed["reason"], parsed["override_reason"], reviewer, scope
+    if event_name == "workflow_dispatch" or event.get("inputs") is not None:
+        inputs = event.get("inputs") or {}
+        decision = str(inputs.get("decision") or "").strip().lower()
+        if decision not in ("evaluate", "approve", "reject"):
+            raise ReviewError("bad_dispatch", f"unknown decision input: {decision!r}")
+        reviewer = str((event.get("sender") or {}).get("login") or "")
+        if not reviewer:
+            raise ReviewError("missing_reviewer", "dispatch has no sender login")
+        scope = f"run:{event.get('run_id') or 'dispatch'}"
+        return (decision, str(inputs.get("reason") or ""),
+                str(inputs.get("override_reason") or ""), reviewer, scope)
+    raise ReviewError("unsupported_event", f"event_name={event_name!r}")
+
+
+def run_review(event: dict, issue: dict, *, repo: Path = REPO, now: str | None = None,
+               fetch_rows=production_fetch_rows, execute_sql=production_execute_sql) -> dict:
+    issue_number = int(issue.get("number") or 0)
+    if not issue_number:
+        raise ReviewError("missing_issue_number", "issue payload has no number")
+    decision, reason, override_reason, reviewer, scope = _event_authorization(event, issue_number)
+    try:
+        evaluated = evaluate_candidate_issue(issue, repo=repo)
+    except ReviewError as exc:
+        return {"status": "refused", "issue": issue_number, "decision": decision,
+                "reviewer": reviewer, "refusal": str(exc)}
+    verdict = evaluated["verdict"]
+    base = {
+        "issue": issue_number,
+        "decision": decision,
+        "reviewer": reviewer,
+        "path": evaluated["path"],
+        "revision_id": evaluated["revision_id"],
+        "digest": evaluated["digest"],
+        "verdict": verdict,
+        "override_reason": override_reason,
+    }
+    if decision == "evaluate":
+        return {**base, "status": "evaluated",
+                "allowed": approval_policy(verdict, "approve", override_reason)[0]}
+    if decision == "reject":
+        submitted = submit_revision(
+            evaluated["path"], evaluated["text"], _issue_submitter(issue), now=now,
+            fetch_rows=fetch_rows, execute_sql=execute_sql)
+        decided = decide_revision(
+            submitted["revision_id"], reviewer, submitted["digest"],
+            f"lesson-review:{issue_number}:{scope}:reject", "reject", reason, now=now,
+            fetch_rows=fetch_rows, execute_sql=execute_sql)
+        return {**base, "status": "rejected", "submitted": submitted, "decided": decided}
+
+    allowed, refusal = approval_policy(verdict, "approve", override_reason)
+    if not allowed:
+        return {**base, "status": "refused", "refusal": "; ".join(refusal)}
+    submitted = submit_revision(
+        evaluated["path"], evaluated["text"], _issue_submitter(issue), now=now,
+        fetch_rows=fetch_rows, execute_sql=execute_sql)
+    decision_reason = reason.strip()
+    if override_reason.strip():
+        override_note = f"owner override: {override_reason.strip()}"
+        decision_reason = f"{decision_reason} | {override_note}" if decision_reason else override_note
+    decided = decide_revision(
+        submitted["revision_id"], reviewer, submitted["digest"],
+        f"lesson-review:{issue_number}:{scope}:approve", "approve", decision_reason, now=now,
+        fetch_rows=fetch_rows, execute_sql=execute_sql)
+    return {**base, "status": "approved", "submitted": submitted, "decided": decided}
+
+
+def _fetch_issue(repo_slug: str, issue_number: int) -> dict:
+    import os
+    import subprocess
+    env = dict(os.environ)
+    r = subprocess.run(
+        ["gh", "api", f"repos/{repo_slug}/issues/{issue_number}"],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=60,
+    )
+    if r.returncode != 0:
+        raise ReviewError("issue_fetch_failed", (r.stderr or r.stdout or "").strip()[:500])
+    try:
+        return json.loads(r.stdout)
+    except ValueError as exc:
+        raise ReviewError("issue_fetch_unparseable", str(exc)) from exc
+
+
+def main(argv: list[str] | None = None) -> int:
+    force_utf8_streams()
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--event", help="GITHUB_EVENT_PATH JSON file")
+    ap.add_argument("--event-name", default="")
+    ap.add_argument("--issue-json", help="saved issue payload file")
+    ap.add_argument("--issue-number", type=int, default=0)
+    ap.add_argument("--repo", default="Ikalus1988/MisakaNet")
+    ap.add_argument("--run-id", default="")
+    ap.add_argument("--comment-out", help="write the issue comment markdown here")
+    args = ap.parse_args(argv)
+    result: dict
+    try:
+        event = json.loads(Path(args.event).read_text(encoding="utf-8")) if args.event else {}
+        if args.event_name:
+            event["event_name"] = args.event_name
+        elif args.event and not event.get("event_name"):
+            event["event_name"] = "issue_comment" if event.get("comment") else "workflow_dispatch"
+        if args.run_id:
+            event["run_id"] = args.run_id
+        issue = None
+        if args.issue_json:
+            issue = json.loads(Path(args.issue_json).read_text(encoding="utf-8"))
+        number = args.issue_number or int(issue.get("number") if issue else
+                                           ((event.get("issue") or {}).get("number") or 0))
+        if issue is None:
+            if not number:
+                raise ReviewError("missing_issue_number", "pass --issue-number or --issue-json")
+            issue = _fetch_issue(args.repo, number)
+        result = run_review(event, issue)
+    except (ReviewError, RemoteD1Error, rev.RevisionError) as exc:
+        code = getattr(exc, "code", "error")
+        result = {"status": "error", "error_code": code, "error": str(exc)}
+    except Exception as exc:  # noqa: BLE001
+        result = {"status": "error", "error_code": type(exc).__name__, "error": str(exc)}
+    if args.comment_out:
+        Path(args.comment_out).write_text(_comment_markdown(result), encoding="utf-8")
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0 if result.get("status") != "error" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

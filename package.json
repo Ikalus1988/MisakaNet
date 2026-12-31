@@ -1,6 +1,6 @@
 {
   "name": "misakanet",
-  "version": "3.57.0",
+  "version": "3.66.0",
   "license": "Apache-2.0",
   "description": "MisakaNet failure-memory skill — evidence-rated failure lessons for AI agents. DSH bundle: registers the MCP tools as mcp__misakanet__* (misakanet_search/get_lesson/…), served by the public Streamable HTTP endpoint https://misakanet.org/mcp — live tools from an npm install, in any profile, with no local python. A profile that prefers the repo's own stdio server can override the bundle row.",
   "icon": "icon.svg",
@@ -32,7 +32,8 @@
       "dshReleases": {
         "0.1.5-rc.1": "compatible",
         "0.1.7-rc.2": "compatible",
-        "0.2.0-rc.2": "compatible"
+        "0.2.0-rc.2": "compatible",
+        "0.4.0-rc.1": "compatible"
       }
     }
   },
@@ -58,7 +59,7 @@
     "lessons"
   ],
   "peerDependencies": {
-    "@deepseek-ai/dsh-mcp-client": ">=0.1.0-rc.8 <0.2.0 || >=0.1.5-rc.1 <0.2.0 || >=0.1.7-rc.1 <0.2.0 || >=0.2.0-rc.1 <0.3.0",
+    "@deepseek-ai/dsh-mcp-client": ">=0.1.0-rc.8 <0.2.0 || >=0.1.5-rc.1 <0.2.0 || >=0.1.7-rc.1 <0.2.0 || >=0.2.0-rc.1 <0.3.0 || >=0.4.0-rc.1 <0.5.0",
     "@deepseek-ai/schemastery": ">=3.0.0"
   },
   "peerDependenciesMeta": {

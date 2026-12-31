@@ -52,13 +52,14 @@ def test_the_lockfile_still_pins_a_wrangler() -> None:
 
 
 def test_the_other_bare_uses_are_recorded_not_forgotten() -> None:
-    """Three workflows still call `npx wrangler` with no install (#2891 lists them).
+    """Two workflows still call `npx wrangler` with no install (#2891 lists them).
 
-    They are pinned here as a *count* rather than fixed, so the number cannot grow without someone
-    noticing that this class of defect is spreading — and so the next person sees that the omission
-    is known rather than missed.
+    `publish-dataset.yml` moved to `npm ci` + `npx --no-install wrangler` with Stage 3 #4 (its
+    snapshot/dataset build now installs the locked toolchain like publish-snapshots). The remaining
+    two are pinned here as a *count* rather than fixed, so the number cannot grow without someone
+    noticing that this class of defect is spreading.
     """
-    known = {"cf-diagnostics.yml", "d1-bootstrap.yml", "publish-dataset.yml"}
+    known = {"cf-diagnostics.yml", "d1-bootstrap.yml"}
     found = set()
     for path in (REPO / ".github" / "workflows").glob("*.yml"):
         for line in path.read_text(encoding="utf-8").splitlines():

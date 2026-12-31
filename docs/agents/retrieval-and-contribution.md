@@ -72,6 +72,12 @@ python3 misakanet/scripts/bulk_import_lessons.py wizard 你的节点名
 
 ## 贡献流程
 
+> **2026-12-30 起：Git `lessons/` PR 入口关闭。** 语料迁移到 D1 单一真源期间
+> （`CORPUS_FREEZE=1`），新的或修改的 lesson 文件不能走 GitHub PR；请通过
+> `misakanet_write_lesson` 或 `submit_intake` 提交，进入 D1 审核队列（保留 `submitted_by`
+> 归属，由 owner 在 Lesson Review workflow 审批）。本节的 `queue_lesson.py` 流程只适用于
+> 迁移前/离线整理场景，不再作为入库通道。
+
 1. **每次有价值的对话结束时**，自问"有什么值得跨节点共享？"
 2. **如果有**，运行 queue_lesson.py 入库
 3. **使用正确的 domain 和 tags**：

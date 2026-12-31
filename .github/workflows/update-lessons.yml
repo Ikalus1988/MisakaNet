@@ -77,6 +77,12 @@ jobs:
     runs-on: ubuntu-latest
     # A job with no bound holds its runner until the platform default (six hours).
     timeout-minutes: 20
+    # Stage 3: generators read a verified D1 lesson_source snapshot (not Git lessons/). The
+    # unattended `automation` environment holds CF_API_TOKEN (`misakanet-automation-d1`, D1:Edit);
+    # rotation and the reviewer-free boundary are in docs/maintainer/credentials-and-environments.md.
+    environment: automation
+    env:
+      MISAKANET_D1_CORPUS_DIR: dist/d1-snapshot
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
@@ -104,6 +110,16 @@ jobs:
       # directory as the domain.
       - name: Install dependencies
         run: pip install -r requirements.txt
+
+      # Stage 3 (#3): materialize the verified D1 lesson_source snapshot once; every generator in
+      # this job reads `lessons/` (full text/frontmatter) and `lessons.json` from this tree instead of
+      # the Git checkout. Fail-closed: a failed D1 read stops here rather than falling back to Git.
+      - name: Export D1 corpus snapshot
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 6b92325b505f2b76aec49e9fe4195d31
+        run: |
+          python3 scripts/export_d1_snapshots.py --out-dir dist/d1-snapshot --with-corpus
 
       # Writes BOTH copies of the corpus: `data/lessons.json` and the copy the browser downloads,
       # `docs/data/lessons.json`. The site copy used to be produced only by the three-hourly

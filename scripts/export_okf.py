@@ -2,9 +2,13 @@
 """Export MisakaNet lessons to OKF (Open Knowledge Format) compatible JSONL.
 
 Usage:
-    python3 scripts/export_okf.py                    # export all lessons
+    python3 scripts/export_okf.py                    # export all lessons from the D1 snapshot
     python3 scripts/export_okf.py --output data/okf/ # custom output dir
     python3 scripts/export_okf.py --domain devops    # filter by domain
+
+Stage 3: the corpus input is the verified D1 ``lesson_source`` snapshot
+(``--corpus-dir`` / ``MISAKANET_D1_CORPUS_DIR``, else a live D1 export), never
+the Git ``lessons/`` tree.
 
 Output: data/okf/lessons.jsonl (one JSON object per line)
 Each line: {"type":"lesson","title":"...","description":"...","tags":[...],"timestamp":"...","domain":"...","source":"..."}
@@ -20,7 +24,6 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from scripts.write_if_changed import write_if_changed  # noqa: E402 — needs REPO_ROOT on the path  # audit T2.5: import misakanet.lesson_index
-LESSONS_DIR = REPO_ROOT / "lessons"
 DEFAULT_OUTPUT = REPO_ROOT / "data" / "okf"
 
 
@@ -124,7 +127,8 @@ def extract_description(text: str, max_len: int = 200) -> str:
     return ""
 
 
-def lesson_to_okf(path: Path, domain_filter: str | None = None) -> dict | None:
+def lesson_to_okf(path: Path, domain_filter: str | None = None,
+                  *, display_root: Path = REPO_ROOT) -> dict | None:
     """Convert a lesson file to OKF format."""
     meta = extract_frontmatter(path)
     if not meta:
@@ -185,7 +189,7 @@ def lesson_to_okf(path: Path, domain_filter: str | None = None) -> dict | None:
         "domain": domain,
         "source": meta.get("source", ""),
         "status": meta.get("status", "published"),
-        "path": str(path.relative_to(REPO_ROOT)).replace("\\", "/"),
+        "path": str(path.relative_to(display_root)).replace("\\", "/"),
     }
 
     # Optional fields
@@ -208,7 +212,21 @@ def lesson_to_okf(path: Path, domain_filter: str | None = None) -> dict | None:
     return okf
 
 
-def build_records(domain_filter: str | None = None) -> list[dict]:
+def _build_records_from_root(corpus_root: Path, domain_filter: str | None) -> list[dict]:
+    from misakanet.lesson_index import canonical_lessons
+
+    records = []
+    for path in canonical_lessons(corpus_root / "lessons"):
+        if path.name == "README.md":
+            continue
+        record = lesson_to_okf(path, domain_filter=domain_filter, display_root=corpus_root)
+        if record:
+            records.append(record)
+    return records
+
+
+def build_records(domain_filter: str | None = None, *,
+                  corpus_root: Path | None = None) -> list[dict]:
     """The OKF records for the canonical corpus, in order. No clock, no environment: same input, same output.
 
     Split out of `main()` so `--check` (and `tests/test_okf_export_freshness.py`) can compare a fresh export
@@ -216,16 +234,12 @@ def build_records(domain_filter: str | None = None) -> list[dict]:
     tracked `data/okf/lessons.jsonl` is refreshed by a daily job, and a non-reproducible export would show up
     as a change every single day.
     """
-    from misakanet.lesson_index import canonical_lessons
+    if corpus_root is not None:
+        return _build_records_from_root(Path(corpus_root), domain_filter)
+    from scripts import export_d1_snapshots as d1_snapshot
 
-    records = []
-    for path in canonical_lessons(LESSONS_DIR):
-        if path.name == "README.md":
-            continue
-        record = lesson_to_okf(path, domain_filter=domain_filter)
-        if record:
-            records.append(record)
-    return records
+    with d1_snapshot.open_corpus_snapshot() as snapshot:
+        return _build_records_from_root(snapshot, domain_filter)
 
 
 def serialise(records: list[dict], fmt: str = "jsonl") -> str:
@@ -235,7 +249,7 @@ def serialise(records: list[dict], fmt: str = "jsonl") -> str:
     return json.dumps(records, ensure_ascii=False, indent=2)
 
 
-def corpus_size() -> int:
+def corpus_size(corpus_root: Path | None = None) -> int:
     """How many lessons a complete export covers: `lessons/**/*.md`, READMEs excluded.
 
     The denominator of the coverage floor below. `build_sag_index.export_coverage` counts the corpus the
@@ -244,7 +258,14 @@ def corpus_size() -> int:
     """
     from misakanet.lesson_index import canonical_lessons
 
-    return sum(1 for path in canonical_lessons(LESSONS_DIR) if path.name != "README.md")
+    if corpus_root is not None:
+        return sum(1 for path in canonical_lessons(Path(corpus_root) / "lessons")
+                   if path.name != "README.md")
+    from scripts import export_d1_snapshots as d1_snapshot
+
+    with d1_snapshot.open_corpus_snapshot() as snapshot:
+        return sum(1 for path in canonical_lessons(snapshot / "lessons")
+                   if path.name != "README.md")
 
 
 def coverage_shortfall(covered: int, total: int) -> tuple[bool, str]:
@@ -266,7 +287,7 @@ def coverage_shortfall(covered: int, total: int) -> tuple[bool, str]:
     from scripts.build_sag_index import COVERAGE_FLOOR
 
     if not total:
-        return True, "the corpus is empty (LESSONS_DIR resolved to nothing), so the export would be empty"
+        return True, "the corpus is empty (the resolved D1 snapshot contains no lessons), so the export would be empty"
     if covered < total * COVERAGE_FLOOR:
         missing = total - covered
         return True, (f"it would cover {covered} of {total} lessons ({missing} missing, "
@@ -274,14 +295,15 @@ def coverage_shortfall(covered: int, total: int) -> tuple[bool, str]:
     return False, ""
 
 
-def check_export(output_dir: Path, domain_filter: str | None, fmt: str) -> int:
+def check_export(output_dir: Path, domain_filter: str | None, fmt: str,
+                 *, corpus_root: Path | None = None) -> int:
     """Compare a fresh export with the tracked one. 0 = identical, 1 = stale, 2 = missing."""
     target = output_dir / ("lessons.jsonl" if fmt == "jsonl" else "lessons.json")
     if not target.is_file():
         print(f"{target} does not exist — run `python3 scripts/export_okf.py` to create it.", file=sys.stderr)
         return 2
 
-    fresh = serialise(build_records(domain_filter), fmt)
+    fresh = serialise(build_records(domain_filter, corpus_root=corpus_root), fmt)
     tracked = target.read_text(encoding="utf-8")
     if fresh == tracked:
         print(f"{target}: up to date ({len(fresh.splitlines())} records)")
@@ -310,16 +332,15 @@ def main():
     parser.add_argument("--from-index", action="store_true", help="Read from data/lessons.json instead of raw files")
     parser.add_argument("--check", action="store_true",
                         help="Only compare: exit 1 when the tracked export does not match the corpus")
+    parser.add_argument("--corpus-dir", default=None,
+                        help="root of a verified D1 corpus snapshot (default: MISAKANET_D1_CORPUS_DIR, else live D1)")
     args = parser.parse_args()
-
-    if args.check:
-        sys.exit(check_export(Path(args.output), args.domain, args.format))
 
     output_dir = Path(args.output)
     output_dir.mkdir(parents=True, exist_ok=True)
 
     # Fast path: read from pre-built lessons.json index
-    if args.from_index:
+    if args.from_index and not args.check:
         index_path = REPO_ROOT / "data" / "lessons.json"
         if not index_path.exists():
             print(f"Error: {index_path} not found. Run misakanet-index.py first.", file=sys.stderr)
@@ -354,13 +375,29 @@ def main():
         print(f"Domains: {len(set(r['domain'] for r in okf_records))}")
         return
 
+    from scripts import export_d1_snapshots as d1_snapshot
+
+    try:
+        with d1_snapshot.open_corpus_snapshot(args.corpus_dir) as corpus_root:
+            _run_with_corpus(args, output_dir, corpus_root)
+    except d1_snapshot.SnapshotExportError as exc:
+        print(f"error: D1 corpus snapshot unavailable: {exc}", file=sys.stderr)
+        sys.exit(2)
+
+
+def _run_with_corpus(args: argparse.Namespace, output_dir: Path, corpus_root: Path) -> None:
+    if args.check:
+        sys.exit(check_export(output_dir, args.domain, args.format, corpus_root=corpus_root))
+
     # Collect canonical (deduped) lessons and convert — one implementation, shared with `--check`
     # (audit T2.5 parity with the local search corpus and public index).
     from misakanet.lesson_index import canonical_lessons
 
-    okf_records = build_records(args.domain)
-    skipped = sum(1 for path in canonical_lessons(LESSONS_DIR)
-                  if path.name != "README.md" and lesson_to_okf(path, domain_filter=args.domain) is None)
+    okf_records = build_records(args.domain, corpus_root=corpus_root)
+    skipped = sum(1 for path in canonical_lessons(corpus_root / "lessons")
+                  if path.name != "README.md"
+                  and lesson_to_okf(path, domain_filter=args.domain,
+                                    display_root=corpus_root) is None)
 
     # Write output
     output_file = output_dir / ("lessons.jsonl" if args.format == "jsonl" else "lessons.json")
@@ -369,7 +406,7 @@ def main():
     # (and staged it for the self-merging pull request), which is the artifact this refuses to produce.
     # `--domain` is a filter by definition, so it is exempt — the floor is about the complete export.
     if args.domain is None:
-        short, why = coverage_shortfall(len(okf_records), corpus_size())
+        short, why = coverage_shortfall(len(okf_records), corpus_size(corpus_root))
         if short:
             print(f"refusing to write {output_file}: {why}.", file=sys.stderr)
             print(f"  {output_file} is unchanged. A short export is worse than a stale one: "
@@ -407,4 +444,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

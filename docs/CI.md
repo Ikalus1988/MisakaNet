@@ -44,7 +44,7 @@
 | `dco-context-watch.yml` | DCO Missing Context Watch（监控：head commit 上**根本没有** `DCO / Signed-off-by` check run 的开放 PR 超过 1 小时 → 摘要 + 注解 + 一个跟踪 issue。**不再补发**——补发路径已失效：dispatch 出来的 job 的 check run 落在 dispatch 的 ref 上，补不到 PR 的 head）| 定时, 手动, run后+types | `17,47 * * * *` —— 旧的 `reconcile-dco.yml` 是「每 30 分钟补发一次」，实测它 8–22 小时才跑一次且会整段丢窗口，而且它补的是症状不是根因；现在它只负责**看见**缺报 |
 | `shadow-branch.yml` | Shadow Branch - External Agent Isolation | PR |  |
 
-## 数据/索引（31）
+## 数据/索引（33）
 
 | workflow | 用途 | 触发 | 定时 |
 |---|---|---|---|
@@ -65,6 +65,7 @@
 | `intake-salvage-digest.yml` | Intake Salvage Digest（另跑 `scripts/done_but_open.py`：工作已在 `main`、issue 还开着的 intake，非空才写进 digest 议题；**只报告，不关单**）| 定时, 手动 | `0 8 * * *` |
 | `issue-intake-triage.yml` | MCP Intake Triage | issues, 手动 |  |
 | `sync-d1.yml` | Sync Lessons to D1 (PRD ④) | push, 定时, 手动 | `0 3 * * *` |
+| `publish-snapshots.yml` | Publish D1 lesson snapshots to R2（Stage 3 G4：从 D1 `lesson_source` 导出 `lessons.json` + `lessons-lite.json`，复用 `update_lessons_json` 的同一投影函数，上传到 `data.misakanet.org` 的 `data/` 目录并回读字节校验；其余 `data/*.json` 一并上传供 `PUBLIC_DATA_BASE` 切换；`automation` 环境无审批，分支仅 main）| 定时, 手动 | `15 */6 * * *` |
 | `d1-backup.yml` | D1 backup（**每天** `d1 export` 到私有 R2 桶 `misakanet-d1-backup`：首份快照为 `d1/<日期>/{db.sql,ops.sql,manifest.json}`，同日重跑字节不同则写版本目录 `d1/<日期>/v<run_id>-<attempt>/{db.sql,ops.sql,manifest.json}`（**任何快照对象都不可覆盖**；同日哈希相同幂等跳过并自愈缺失 manifest；同一版本目录哈希不同才报错交人决定），manifest 带 sha256/字节/COUNT(*)/MAX(synced_at)/lesson_source 行数+摘要；先传 `tmp/<run_id>/` 校验哈希再提升；每次运行断言桶保持私有（r2.dev 关、无自定义域）；保留策略 30 天 + 每月最早一份（同日期下所有版本随日期一起保留/删除，`scripts/d1_backup_retention.py`，fail-closed）；另打印 storage backend 与 Time Travel bookmark；失败开 issue；替代旧的每周 artifact（B3，决策文档条目 2）| 定时, 手动 | `10 4 * * *` |
 | `d1-restore-drill.yml` | D1 restore drill（**证明备份可恢复**：从 `misakanet-d1-backup` 选快照——候选为 `d1/<日期>/manifest.json` 与 `d1/<日期>/v<run_id>-<attempt>/manifest.json`，默认取最新日期的最新版本（同日版本按 run_id/attempt 排序），手动指定日期则取该日期最新版本 → 校验 sha256 对 manifest → 建 scratch D1 库先 apply `schema.sql` 再**按表导入语料**（`scripts/d1_dump_split.py` 切分 lessons/lesson_source：全量 69MB 一次导入实测停滞 55 分钟）→ 断言 COUNT(*)/MAX(synced_at)/lesson_source 行数+摘要 == manifest → 同一 dump 本地 SQLite 重放跑 `verify_source_roundtrip.py --sqlite` 逐行校验；scratch 库 `always()` 删除；证据（manifest/compare/verifier 报告）无论成败都传 artifact（名称用 `/` 换成 `-` 的 label）；失败开 issue）（B4）| 定时, 手动 | `40 4 * * 1` |
 | `apply-d1-schema.yml` | Apply D1 schema | 手动 |  |
@@ -78,9 +79,10 @@
 | `consolidate-question-clusters.yml` | Consolidate Question Clusters（把**同一个问题**的几条未答 `question` 合成一条：最老的那条当锚点、其余关闭并指向它。聚类只按**标题**、直接复用 `question_autopilot` 的 `tokens/distinctive/cluster` —— 实测按正文签名会在同一门槛下把 Proxmox LXC、qBittorrent recheck、`pct exec` 超时混成一簇，而标题在 2026-12-08 的 307 条未答问题里给出 33 簇、46 条可合并。`answered`/`keep`/`decision`/`needs-human-review`/`bounty` 等一律不碰；**手动触发、默认 dry run**，因为无人值守关 46 条正是本仓反复写事故复盘的那种自动化）| 定时, 手动 | `50 5,17 * * *` —— 每天两次（05:50 / 17:50 UTC，避开整点与 00:00 数据同步 / 00:12 heartbeat / 06:40 autopilot）。每次 `--limit 20` 封顶；**每轮重写 digest 上同一条滚动评论**（关了什么、指向哪、池子多大），关空也记一笔——这样「跑了但没事」和「不跑了」分得开 |
 | `update-badges.yml` | Update Badge Counts | push, 定时, 手动 | `23 3 * * 1` |
 | `update-lessons.yml` | Update lessons.json（`lessons/**` 合并进来时也跑一遍，别让新课程等一天才有页面）| push, 定时, 手动 | `0 0 * * *` |
+| `lesson-review.yml` | Lesson Review（stage 2 人审/发布：issue_comment `/lesson-review evaluate|approve|reject` 或 workflow_dispatch，`release` 环境审批 + OWNER/MEMBER/COLLABORATOR 校验；`evaluate_candidate` 类别拆分后经 `d1_revisions` 提交/批准/拒绝并写入生产 D1）| issue_comment, 手动 |  |
 | `nightly-mirror-consistency.yml` | Nightly Mirror Consistency（镜像一致性）| 定时 |  |
 
-## 发布/部署（14）
+## 发布/部署（15）
 
 | workflow | 用途 | 触发 | 定时 |
 |---|---|---|---|
@@ -90,6 +92,7 @@
 | `publish-dist.yml` | Publish generated site artifacts to dist（把生成站点发到 `dist`：`dist` = `main` 的树 + 生成物，Cloudflare Workers Builds 的 production branch 指向它，**尚未切换**）。只推 `dist`、不推 `main`；提交信息里**故意没有** `[skip ci]`——那会抑制它唯一要触发的部署。切换/验证/回滚见 `docs/maintainer/dist-branch-cutover.md` | push, 手动 |  |
 | `fatal-guard-publish.yml` | Publish @misaka-net/fatal-guard | push |  |
 | `fatal-guard.yml` | fatal-guard CI | PR, push, 手动 |  |
+| `pi-misakanet-publish.yml` | Publish @misaka-net/pi-misakanet（Pi 扩展；release-please tag `pi-misakanet-v*` 或手动触发，npm trusted publishing OIDC，无长期 token；已在 npm 上的版本跳过）| tag push, 手动 |  |
 | `publish-container.yml` | Publish Container to GHCR | 手动, release |  |
 | `release-please.yml` | Release Please | push |  |
 | `release-pypi.yml` | Release to PyPI | push |  |

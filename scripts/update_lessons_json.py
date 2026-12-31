@@ -5,7 +5,14 @@ The public index intentionally keeps a stable, lightweight shape used by the
 website and GitHub workflows. It indexes curated/core lessons and contrib
 lessons, while excluding archives, drafts, templates, locale docs, and the
 top-level lessons/index.md.
+
+Stage 3: the corpus input is a verified D1 ``lesson_source`` snapshot, not the
+Git ``lessons/`` tree. ``--corpus-dir`` (or ``MISAKANET_D1_CORPUS_DIR``) points
+at a snapshot materialized by ``scripts/export_d1_snapshots.py --with-corpus``;
+with neither set the snapshot is fetched from D1 into a temporary directory.
+The old Git tree is never used as a fallback.
 """
+import argparse
 import json
 import os
 import re
@@ -542,7 +549,13 @@ def mirror_lite_projection(source: Path | None = None) -> bool:
     return True
 
 
-def main():
+def build_entries(lessons_dir=None):
+    """Build the public lesson index rows from a corpus directory (default: repo ``lessons/``).
+
+    Extracted from ``main()`` so the Stage 3 D1 exporter can feed a reconstructed snapshot tree
+    through the exact same projection instead of keeping a second, drifting parser.
+    """
+    lessons_dir = Path(lessons_dir) if lessons_dir is not None else LESSONS_DIR
     # Audit T2.2/T2.5 "图书馆" policy: index every lessons/ subdir with real
     # content, deduplicated by stem (canonical_lessons: core > contrib >
     # other dirs), so mirror/translation copies (e.g. en/) don't show up
@@ -552,7 +565,7 @@ def main():
     entries = []
     # canonical_lessons returns dir-major canonical order (core, contrib,
     # then the rest alphabetically) — keeps the historic prefix stable.
-    for f in canonical_lessons(LESSONS_DIR):
+    for f in canonical_lessons(lessons_dir):
         dir_name = f.parent.name
         if f.name.startswith(".") or f.name in EXCLUDED_LESSON_FILES:
             continue
@@ -570,7 +583,7 @@ def main():
         status = status_for_frontmatter(meta)
         summary = meta.get("summary", "") or get_summary(content)
         preview = get_preview(content)
-        rel_path = f.relative_to(LESSONS_DIR).as_posix()
+        rel_path = f.relative_to(lessons_dir).as_posix()
         # Check for Verification section (badge-only verified semantics)
         verified = bool(re.search(r"##\s*(Verify|Verification)", content, re.IGNORECASE))
         # Evidence level (#786): frontmatter wins when present; legacy
@@ -620,7 +633,28 @@ def main():
             "trust_score": trust_score(confidence, evidence_level),
             "contributor": meta.get("contributor", ""),  # Issue #1342
         })
+    return entries
 
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--corpus-dir", default=None,
+        help="root of a verified D1 corpus snapshot (default: MISAKANET_D1_CORPUS_DIR, else live D1)")
+    args = parser.parse_args([] if argv is None else argv)
+    from scripts import export_d1_snapshots as d1_snapshot
+
+    # A caller that rebinds the module constant is a unit-test fixture (production never rebinds
+    # it); everything else — including the CLI — must come from a verified D1 snapshot.
+    if args.corpus_dir is None and LESSONS_DIR != REPO / "lessons":
+        entries = build_entries(LESSONS_DIR)
+    else:
+        try:
+            with d1_snapshot.open_corpus_snapshot(args.corpus_dir) as corpus_root:
+                entries = build_entries(corpus_root / "lessons")
+        except d1_snapshot.SnapshotExportError as exc:
+            print(f"error: D1 corpus snapshot unavailable: {exc}", file=sys.stderr)
+            return 2
     atomic_write(OUTPUT, json.dumps(entries, ensure_ascii=False, indent=2) + "\n")
     print(f"OK lessons.json updated: {len(entries)} entries")
     # The count surfaces say "N indexed failure-recovery lessons about `data/lessons.json`". Refreshing
@@ -644,7 +678,8 @@ def main():
         print(f"site copy not refreshed: this run wrote {OUTPUT}, not {PUBLISHED_INDEX}")
         print(f"browser projection not refreshed: this run wrote {OUTPUT}, not {PUBLISHED_INDEX}")
         print(f"llms-full not refreshed: this run wrote {OUTPUT}, not {PUBLISHED_INDEX}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main(sys.argv[1:]))

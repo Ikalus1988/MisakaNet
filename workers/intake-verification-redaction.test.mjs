@@ -140,3 +140,33 @@ test('write_lesson redacts and flattens every metadata field and scans domain/ta
   assert.ok(source.includes('domain ? String(domain) : "", tags ? String(tags) : ""'),
     'domain and tags must be in the L4 injection scan list');
 });
+
+test('a credential in every other intake field is redacted before the public issue body', async () => {
+  // GHSA-72x8-jmpv-9ww2 was one raw field (`verification`); this sweeps every caller-controlled
+  // field the body builder currently forwards, so adding a field that skips redactIntake fails
+  // here instead of reaching a public GitHub issue verbatim.
+  const fields = [
+    'problem', 'error', 'what_tried', 'fix', 'verification',
+    'trigger', 'contributor', 'source', 'matched_lesson_id',
+  ];
+  for (const field of fields) {
+    const token = 'ghp_' + 'C'.repeat(24);
+    const args = {
+      kind: 'missing_lesson',
+      problem: `build fails for the ${field} probe\n## Root Cause\nthe proxy dropped TLS handshakes\n## Fix\nraise the read timeout`,
+      trigger: `build fails ${field} probe`,
+      verification: 're-run the build: it passes',
+      source: 'test-client',
+    };
+    args[field] = field === 'problem'
+      ? `${args.problem}\ncredential ${token}`
+      : `probe credential ${token}`;
+    const { captured } = await submit(args);
+    assert.equal(captured.length, 1, `field ${field}: expected one issue creation`);
+    const payload = JSON.stringify(captured[0]);
+    assert.ok(!payload.includes(token),
+      `the raw token from \`${field}\` leaked into the public issue: ${payload.slice(0, 200)}`);
+    assert.match(payload, /\[REDACTED:github_token\]/,
+      `field ${field}: expected the redaction placeholder`);
+  }
+});

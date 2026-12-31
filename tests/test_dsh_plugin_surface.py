@@ -24,6 +24,8 @@ What is pinned here, with the failure each rule prevents:
   worthless.
 * **A declared release is inside the declared optional-peer range.** Measured 2026-09-30: the host this
   package was installed on (`dsh 0.2.0-rc.2`) sat *outside* its own `>=0.1.0-rc.8 <0.2.0` peer range.
+  Measured 2026-12-30: `dsh 0.4.0-rc.1` (which ships `@deepseek-ai/dsh-mcp-client@0.4.0-rc.1`) was
+  refused at install by the four-clause range, which is why the 0.4.0 line is named explicitly.
 * **Discovery metadata is present**: npm keywords the ecosystem searches on, and the install command
   above the fold in the README — because the host's dialog sends users there to find it.
 """
@@ -209,20 +211,23 @@ def satisfies(version: str, range_text: str) -> bool:
 
 
 def test_the_prerelease_rule_matches_npm_semver():
-    """The measured table (npm's bundled semver, 2026-09-30). This is the rule, not a guess.
+    """The measured table (npm's bundled semver, 2026-09-30; extended 2026-12-30).
 
-    `0.1.5-rc.1` is excluded by *every* spelling here: npm only admits a pre-release when the set names
-    its exact major.minor.patch. Any host line we declare has to be named in the range.
+    This is the rule, not a guess. `0.1.5-rc.1` is excluded by *every* spelling here: npm only admits a
+    pre-release when the set names its exact major.minor.patch. Any host line we declare has to be named
+    in the range.
     """
     versions = ["0.1.0-rc.8", "0.1.5-rc.1", "0.1.9", "0.2.0-rc.1", "0.2.0-rc.2", "0.2.0", "0.2.5",
-                "0.3.0-rc.1", "0.3.0"]
+                "0.3.0-rc.1", "0.3.0", "0.4.0-rc.1", "0.4.0", "0.4.5", "0.5.0-rc.1", "0.5.0"]
     measured = {
         ">=0.1.0-rc.8 <0.2.0":
-            [True, False, True, False, False, False, False, False, False],
+            [True, False, True, False, False, False, False, False, False, False, False, False, False, False],
         ">=0.1.0-rc.8 <0.3.0":
-            [True, False, True, False, False, True, True, False, False],
+            [True, False, True, False, False, True, True, False, False, False, False, False, False, False],
         ">=0.1.0-rc.8 <0.2.0 || >=0.2.0-rc.1 <0.3.0":
-            [True, False, True, True, True, True, True, False, False],
+            [True, False, True, True, True, True, True, False, False, False, False, False, False, False],
+        ">=0.1.0-rc.8 <0.2.0 || >=0.1.5-rc.1 <0.2.0 || >=0.1.7-rc.1 <0.2.0 || >=0.2.0-rc.1 <0.3.0 || >=0.4.0-rc.1 <0.5.0":
+            [True, True, True, True, True, True, True, False, False, True, True, True, False, False],
     }
     for range_text, expected in measured.items():
         actual = [satisfies(v, range_text) for v in versions]
@@ -235,6 +240,9 @@ def test_every_declared_release_is_inside_the_optional_peer_range():
     Measured 2026-09-30: `dsh 0.2.0-rc.2` ships `@deepseek-ai/dsh-mcp-client@0.2.0-rc.2`, and
     `>=0.1.0-rc.8 <0.2.0` does not admit it — nor does `<0.3.0`, because npm only admits a pre-release
     into a set that names its own major.minor.patch. The declared line has to be named.
+
+    Re-measured 2026-12-30: `dsh 0.4.0-rc.1` ships `@deepseek-ai/dsh-mcp-client@0.4.0-rc.1`; the
+    pre-0.4 declaration refused it at install for the same reason, so the 0.4.0 line is named too.
     """
     pkg = _pkg(REPO)
     declared = pkg["dsh"]["compatibility"]["dshReleases"]

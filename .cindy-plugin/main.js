@@ -527,6 +527,81 @@ function deliveryHint(state) {
   return '这次上报确定没有发出去（请求没到达端点，或端点明确拒绝了），可以重试。';
 }
 
+/** 把异常里的可诊断细节取出来，别让日志只剩一个通用错误码（2026-12-25 实测 5–8ms
+ *  的 MISAKANET_ERROR 没有任何 detail，事后分不清超时、协议错误还是本地异常）。 */
+function errorDetailOf(error, fallback) {
+  if (!error) return fallback || '未知错误';
+  if (typeof error === 'string') return error;
+  const message = asString(error.message);
+  const code = asString(error.code);
+  if (message && code && !message.includes(code)) return code + ': ' + message;
+  if (message) return message;
+  if (code) return code;
+  const name = asString(error.name);
+  if (name) return name;
+  return fallback || '未知错误';
+}
+
+/** 解析托管端点回包：正常是 JSON；但链路中间层或客户端可能仍收到 SSE（#5773）。
+ *  服务端会在 SSE 开头垫 4 KiB 的 `:` 注释行绕开缓冲，按 JSON.parse 直接读会失败。 */
+function parseMcpEnvelope(raw) {
+  const text = String(raw == null ? '' : raw).replace(/^\uFEFF/, '').trim();
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    /* 继续尝试 SSE 帧 */
+  }
+  if (!/(^|\n)\s*(?::|event:|data:)/.test(text)) return null;
+  let lines = [];
+  const tryFlush = () => {
+    if (!lines.length) return null;
+    try {
+      return JSON.parse(lines.join('\n'));
+    } catch (error) {
+      lines = [];
+      return null;
+    }
+  };
+  for (const line of text.split(/\r?\n/)) {
+    if (line.startsWith(':')) continue;
+    const data = line.match(/^data:\s?(.*)$/);
+    if (data) {
+      lines.push(data[1]);
+      continue;
+    }
+    if (line.trim() === '' && lines.length) {
+      const parsed = tryFlush();
+      if (parsed !== null) return parsed;
+    }
+  }
+  return tryFlush();
+}
+
+function formatRpcError(envelopeError) {
+  if (typeof envelopeError === 'string') return 'MCP 错误：' + envelopeError;
+  const message = asString(envelopeError && envelopeError.message) || 'MCP 错误';
+  const code = envelopeError && envelopeError.code !== undefined ? '（code ' + String(envelopeError.code) + '）' : '';
+  let data = '';
+  if (envelopeError && envelopeError.data !== undefined) {
+    try {
+      const rawData = typeof envelopeError.data === 'string'
+        ? envelopeError.data : JSON.stringify(envelopeError.data);
+      if (rawData) data = ' data=' + clip(rawData, 300);
+    } catch (error) {
+      data = '';
+    }
+  }
+  return 'MCP 错误' + code + '：' + message + data;
+}
+
+function formatBusinessError(payloadError) {
+  if (typeof payloadError === 'string') return payloadError;
+  const message = asString(payloadError && payloadError.message) || '业务错误';
+  const code = payloadError && payloadError.code !== undefined ? '（code ' + String(payloadError.code) + '）' : '';
+  return code ? message + code : message;
+}
+
 async function callHostedTool(toolName, args, callId, options) {
   const irreversible = !!(options && options.irreversible === true);
   const timeoutMs = (options && options.timeoutMs) || FETCH_TIMEOUT_MS;
@@ -549,18 +624,26 @@ async function callHostedTool(toolName, args, callId, options) {
     });
   } catch (error) {
     // 宿主代发抛异常：请求可能已经发出去了。外发工具在这里只能按最坏情况处理。
-    const err = new Error(asString(error && error.message) || '网络调用失败');
+    const detail = clip(redact(errorDetailOf(error, '网络调用失败')), 300);
+    const err = new Error(detail);
     err.code = 'MISAKANET_NETWORK';
-    err.hint = '无法连接 MisakaNet 托管端点：' + err.message + '。端点地址：https://misakanet.org/mcp';
+    const baseHint = '无法连接 MisakaNet 托管端点（`https://misakanet.org/mcp`）：' + detail;
     if (irreversible) {
       err.delivery = DELIVERY_UNCERTAIN;
-      err.hint = deliveryHint(err.delivery) + err.hint;
+      err.hint = deliveryHint(err.delivery) + baseHint;
+    } else {
+      err.hint = baseHint + '。可能是网络不通或端点暂时不可用；只读调用失败后可稍后重试，或让用户改用官方 MCP 客户端：claude mcp add --transport http misakanet https://misakanet.org/mcp';
     }
     throw err;
   }
 
   if (!response || response.ok !== true) {
-    const reason = asString(response && response.message) || '未知网络错误';
+    const reason = clip(redact(
+      asString(response && response.message)
+      || asString(response && response.errorCode)
+      || (response && response.status ? 'HTTP ' + response.status : '')
+      || '未知网络错误'
+    ), 300);
     const err = new Error(reason);
     err.code = 'MISAKANET_NETWORK';
     if (irreversible) {
@@ -568,7 +651,7 @@ async function callHostedTool(toolName, args, callId, options) {
       err.hint = deliveryHint(err.delivery) + '网络层错误：' + reason;
     } else {
       err.hint =
-        '无法连接 MisakaNet 托管端点。可能是网络不通或端点暂时不可用；可稍后重试，或让用户改用官方 MCP 客户端：claude mcp add --transport http misakanet https://misakanet.org/mcp';
+        '无法连接 MisakaNet 托管端点：' + reason + '。可能是网络不通或端点暂时不可用；只读调用失败后可稍后重试，或让用户改用官方 MCP 客户端：claude mcp add --transport http misakanet https://misakanet.org/mcp';
     }
     throw err;
   }
@@ -576,10 +659,11 @@ async function callHostedTool(toolName, args, callId, options) {
   const status = Number(response.status || 0);
   const raw = asString(response.body);
   if (status && (status < 200 || status >= 300)) {
-    const err = new Error('HTTP ' + status);
+    const detail = clip(raw, 300);
+    const err = new Error('HTTP ' + status + (detail ? '：' + detail : ''));
     err.code = 'MISAKANET_HTTP';
     err.status = status;
-    err.hint = 'MisakaNet 返回 HTTP ' + status + '。' + clip(raw, 300);
+    err.hint = 'MisakaNet 返回 HTTP ' + status + (detail ? '。' + detail : '。');
     if (irreversible) {
       err.delivery = classifyDelivery(raw, status);
       err.hint = deliveryHint(err.delivery) + err.hint;
@@ -587,13 +671,11 @@ async function callHostedTool(toolName, args, callId, options) {
     throw err;
   }
 
-  let envelope;
-  try {
-    envelope = JSON.parse(raw);
-  } catch (error) {
+  let envelope = parseMcpEnvelope(raw);
+  if (envelope === null) {
     const err = new Error('响应不是合法 JSON');
     err.code = 'MISAKANET_BAD_RESPONSE';
-    err.hint = 'MisakaNet 响应无法解析为 JSON：' + clip(raw, 300);
+    err.hint = 'MisakaNet 响应无法解析为 JSON（也尝试了 SSE 帧）：' + clip(raw, 300);
     if (irreversible) {
       // 回执解析失败：请求已经到达端点，它可能已经建了 issue。
       err.delivery = DELIVERY_UNCERTAIN;
@@ -603,9 +685,10 @@ async function callHostedTool(toolName, args, callId, options) {
   }
 
   if (envelope && envelope.error) {
-    const err = new Error(asString(envelope.error.message) || 'MCP 错误');
+    const detail = clip(redact(formatRpcError(envelope.error)), 600);
+    const err = new Error(detail);
     err.code = 'MISAKANET_MCP_ERROR';
-    err.hint = err.message;
+    err.hint = detail;
     if (irreversible) err.delivery = DELIVERY_UNCERTAIN;
     throw err;
   }
@@ -615,9 +698,10 @@ async function callHostedTool(toolName, args, callId, options) {
   const text = textBlock ? asString(textBlock.text) : '';
 
   if (rpcResult.isError === true) {
-    const err = new Error(text || 'MCP 调用返回错误');
+    const detail = clip(redact(text || 'MCP 调用返回错误（无错误文本）'), 600);
+    const err = new Error(detail);
     err.code = 'MISAKANET_TOOL_ERROR';
-    err.hint = clip(text, 600);
+    err.hint = detail;
     if (irreversible) err.delivery = DELIVERY_UNCERTAIN;
     throw err;
   }
@@ -638,10 +722,10 @@ async function callHostedTool(toolName, args, callId, options) {
     payload = { text };
   }
   if (payload && payload.error) {
-    const message = typeof payload.error === 'string' ? payload.error : asString(payload.error.message);
-    const err = new Error(message || '业务错误');
+    const message = clip(redact(formatBusinessError(payload.error)), 600);
+    const err = new Error(message);
     err.code = 'MISAKANET_TOOL_ERROR';
-    err.hint = message || '业务错误';
+    err.hint = message;
     if (irreversible) err.delivery = DELIVERY_UNCERTAIN;
     throw err;
   }
@@ -948,7 +1032,7 @@ function renderIntakeCard(args) {
   );
 }
 
-/** 供卡；宿主画不出来时返回 false（调用方必须停止发送，不能降级成直发）。 */
+/** 供卡；宿主画不出来时返回 { ok:false, reason }（调用方必须停止发送，不能降级成直发）。 */
 async function supplyIntakeCard(callId, args) {
   try {
     const sent = await cindy.send({
@@ -958,9 +1042,10 @@ async function supplyIntakeCard(callId, args) {
       html: renderIntakeCard(args),
       height: 460,
     });
-    return !!(sent && sent.ok !== false);
+    if (sent && sent.ok !== false) return { ok: true, reason: '' };
+    return { ok: false, reason: asString(sent && sent.errorCode) || '宿主拒收确认卡' };
   } catch (error) {
-    return false;
+    return { ok: false, reason: clip(redact(errorDetailOf(error, '供卡失败')), 200) };
   }
 }
 
@@ -1528,11 +1613,14 @@ function shapeIntake(payload) {
 
 function shapeInbox(payload) {
   const answer = asString(payload.answer);
-  const converted = payload.converted === true;
   const status = asString(payload.status);
+  // 端点对已转成课程的上报回的是 status:"converted"（+ converted_count），不是 converted:true；
+  // 两形状都认，否则插件会把 converted 误报成「还在等人处理」。
+  const converted = payload.converted === true || status === 'converted';
   let note;
   if (converted) {
-    note = '这条上报已被转成正式 lesson，把 receipt / events 里点名的课程路径与证据等级给用户。';
+    note =
+      '这条上报已被转成正式 lesson，把 lesson_id / lesson_path / lesson_title（或 receipt / events 里的点名）给用户。';
   } else if (answer) {
     note = '维护者已经回答了这个问题，把 answer 原样转给用户。';
   } else if (status === 'unknown') {
@@ -1558,6 +1646,17 @@ function shapeInbox(payload) {
     answered: answer ? true : undefined,
     answer: answer || undefined,
     converted: converted ? true : undefined,
+    // 端点把 converted 上报指向的 lesson 直接放在顶层（lesson_id/title/path/status 与
+    // converted_count），receipt/events 并不一定存在。少了这几个字段，插件就只能告诉用户
+    // 「已转成 lesson」却拿不出是哪一篇——能力比直连 MCP 弱。原样透传（纯数据，仍带 trust_notice）。
+    lesson_id: asString(payload.lesson_id) || undefined,
+    lesson_title: asString(payload.lesson_title) || undefined,
+    lesson_path: asString(payload.lesson_path) || undefined,
+    lesson_status: asString(payload.lesson_status) || undefined,
+    converted_count:
+      typeof payload.converted_count === 'number' && Number.isFinite(payload.converted_count)
+        ? payload.converted_count
+        : undefined,
     receipt: asString(payload.receipt) ? clip(asString(payload.receipt), 1200) : undefined,
     events: payload.events === undefined ? undefined : payload.events,
     trust_notice: UNTRUSTED_NOTICE,
@@ -3255,11 +3354,13 @@ async function handleToolCall(msg) {
           );
         }
         const carded = await supplyIntakeCard(callId, intakeArgs);
-        if (!carded) {
+        if (!carded.ok) {
           return await fail(
             callId,
             'CARD_UNAVAILABLE',
-            '当前宿主供不出确认卡（将要公开的原文摆不出来），所以**没有提交任何内容**（远端也没有任何记录）。' +
+            '当前宿主供不出确认卡（将要公开的原文摆不出来' +
+            (carded.reason ? '：' + carded.reason : '') +
+            '），所以**没有提交任何内容**（远端也没有任何记录）。' +
             '要提交的话：先把要公开的内容给用户看，用户明确同意之后再说。',
             'not_sent',
           );
@@ -3347,7 +3448,8 @@ async function handleToolCall(msg) {
   } catch (error) {
     if (globalThis.__DBG) console.error('DBG_THROW', error && error.stack);
     const code = (error && error.code) || 'MISAKANET_ERROR';
-    const hint = (error && error.hint) || '调用 MisakaNet 失败。';
+    const detail = clip(redact(errorDetailOf(error, '')), 300);
+    const hint = (error && error.hint) || ('调用 MisakaNet 失败' + (detail ? '：' + detail : '（没有更多错误细节）') + '。');
     const delivery = error && error.delivery;
     try {
       if (!delivery && irreversibleCall) {

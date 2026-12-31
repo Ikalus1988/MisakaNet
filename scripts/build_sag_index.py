@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""Build SAG-Lite SQLite FTS5 index from OKF bundle.
+"""Build SAG-Lite SQLite FTS5 index from the verified D1 lesson snapshot.
+
+Stage 3: the default build input is D1 (live or ``--snapshot-dir`` / ``MISAKANET_D1_SNAPSHOT_DIR``),
+projected through the same rich ``lessons.json`` shape. ``--okf DIR`` remains an explicit legacy /
+fixture input.
 
 Usage:
-    python3 scripts/build_sag_index.py                      # build from default OKF path
-    python3 scripts/build_sag_index.py --okf data/okf/      # custom OKF path
-    python3 scripts/build_sag_index.py --output data/sag.db # custom output
+    python3 scripts/build_sag_index.py                       # build from live D1 snapshot
+    python3 scripts/build_sag_index.py --snapshot-dir DIR    # from a materialized D1 snapshot
+    python3 scripts/build_sag_index.py --okf data/okf/       # explicit OKF JSONL input
+    python3 scripts/build_sag_index.py --output data/sag.db  # custom output
 
 Then query:
     python3 scripts/build_sag_index.py --query "database locked"
@@ -24,9 +29,17 @@ except ImportError:  # … `import scripts.x` puts the repo root there instead.
     from scripts.console_utf8 import force_utf8_streams
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 DEFAULT_OKF = REPO_ROOT / "data" / "okf"
 DEFAULT_DB = REPO_ROOT / "data" / "sag.db"
 LESSONS_DIR = REPO_ROOT / "lessons"
+
+from scripts.d1_lesson_snapshot import (  # noqa: E402
+    SnapshotError,
+    add_snapshot_args,
+    load_snapshot_from_args,
+)
 
 # The export is a *tracked* file with no writer in CI (issue #2185), so it can be arbitrarily old
 # while looking perfectly healthy: it exists, it parses, and this script is happy to build an index
@@ -45,16 +58,24 @@ def corpus_lesson_files() -> set[str]:
             if p.name != "README.md"}
 
 
-def export_coverage(records: list[dict]) -> tuple[int, int]:
+def snapshot_corpus_files(snapshot) -> set[str]:
+    """The D1 snapshot's lesson paths — the coverage denominator when building from D1."""
+    if snapshot.files:
+        return {p for p in snapshot.files if p.endswith(".md") and Path(p).name != "README.md"}
+    return {str(row.get("url") or "") for row in snapshot.entries
+            if row.get("url") and Path(str(row["url"])).name != "README.md"}
+
+
+def export_coverage(records: list[dict], corpus: set[str] | None = None) -> tuple[int, int]:
     """(covered, corpus size) — how much of the corpus the export actually names."""
-    corpus = corpus_lesson_files()
+    corpus = corpus_lesson_files() if corpus is None else corpus
     if not corpus:
         return (0, 0)
     paths = {str(r.get("path") or "") for r in records}
     return (len(corpus & paths), len(corpus))
 
 
-def warn_if_export_is_stale(records: list[dict]) -> bool:
+def warn_if_export_is_stale(records: list[dict], corpus: set[str] | None = None) -> bool:
     """Say so, loudly, when the export cannot be describing the corpus we are indexing.
 
     Not a hard failure: an old checkout, a filtered export or a partial clone are all legitimate,
@@ -63,7 +84,7 @@ def warn_if_export_is_stale(records: list[dict]) -> bool:
     the search path prefers SAG over BM25, the resulting index made recall *worse* than building
     nothing.
     """
-    covered, total = export_coverage(records)
+    covered, total = export_coverage(records, corpus)
     if not total or covered >= total * COVERAGE_FLOOR:
         return False
     missing = total - covered
@@ -75,22 +96,63 @@ def warn_if_export_is_stale(records: list[dict]) -> bool:
     return True
 
 
-def build_index(okf_path: Path, db_path: Path) -> int:
-    """Build FTS5 index from OKF JSONL bundle."""
-    jsonl_file = okf_path / "lessons.jsonl"
-    if not jsonl_file.exists():
-        print(f"Error: {jsonl_file} not found. Run export_okf.py first.")
-        sys.exit(1)
+def _normalized_tags(tags) -> list[str]:
+    if isinstance(tags, str):
+        if tags.startswith("["):
+            try:
+                tags = json.loads(tags)
+            except json.JSONDecodeError:
+                tags = [t.strip() for t in tags.strip("[]").split(",")]
+        else:
+            tags = [t.strip() for t in tags.split(",") if t.strip()]
+    elif not isinstance(tags, list):
+        tags = [tags] if tags else []
+    return [str(t) for t in tags]
 
-    # Read OKF records
-    records = []
-    with open(jsonl_file, encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if line:
-                records.append(json.loads(line))
 
-    warn_if_export_is_stale(records)
+def snapshot_records(snapshot) -> list[dict]:
+    """Project a D1 snapshot into the OKF record shape ``build_index`` indexes.
+
+    The canonical entries come from the same ``lessons.json`` projection the site uses; the raw
+    reconstructed body supplies the description/optional fields the OKF index carries.
+    """
+    from scripts import export_okf
+    from scripts import update_lessons_json as ulj
+
+    records: list[dict] = []
+    files = snapshot.files
+    for entry in snapshot.entries:
+        path = str(entry.get("url") or "")
+        text = files.get(path, "") if files else ""
+        meta = ulj.parse_frontmatter(text) if text else {}
+        description = meta.get("description", "")
+        if not description and text:
+            description = export_okf.extract_description(text)
+        title = meta.get("title", entry.get("title", Path(path).stem))
+        tags = _normalized_tags(meta.get("tags", entry.get("tags", [])))
+        record = {
+            "type": "lesson",
+            "title": title,
+            "description": description or entry.get("summary", ""),
+            "tags": tags,
+            "timestamp": meta.get("created", meta.get("updated", entry.get("created") or entry.get("updated") or "")),
+            "domain": meta.get("domain", entry.get("domain", "")),
+            "source": meta.get("source", entry.get("source", "")),
+            "status": entry.get("status", meta.get("status", "published")),
+            "path": path,
+        }
+        if meta.get("verified_date") or entry.get("verified_date"):
+            record["verified_date"] = meta.get("verified_date") or entry.get("verified_date")
+        if meta.get("domain_expert") or entry.get("domain_expert"):
+            record["domain_expert"] = meta.get("domain_expert") or entry.get("domain_expert")
+        records.append(record)
+    return records
+
+
+def build_index_from_records(records: list[dict], db_path: Path, *,
+                             corpus: set[str] | None = None) -> int:
+    """Build the FTS5 SQLite index from already-materialised lesson records."""
+    warn_if_export_is_stale(records, corpus)
 
     # Create SQLite database
     if db_path.exists():
@@ -155,6 +217,27 @@ def build_index(okf_path: Path, db_path: Path) -> int:
     conn.close()
 
     return len(records)
+
+
+def build_index(okf_path: Path, db_path: Path) -> int:
+    """Build FTS5 index from OKF JSONL bundle (explicit legacy input)."""
+    jsonl_file = Path(okf_path) / "lessons.jsonl"
+    if not jsonl_file.exists():
+        print(f"Error: {jsonl_file} not found. Run export_okf.py first.")
+        sys.exit(1)
+    records = []
+    with open(jsonl_file, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                records.append(json.loads(line))
+    return build_index_from_records(records, Path(db_path), corpus=corpus_lesson_files())
+
+
+def build_index_from_snapshot(snapshot, db_path: Path) -> int:
+    """Build the SAG-Lite index directly from a verified D1 lesson snapshot."""
+    records = snapshot_records(snapshot)
+    return build_index_from_records(records, Path(db_path), corpus=snapshot_corpus_files(snapshot))
 
 
 # FTS5 treats a bare query as an expression language: `-`, `:`, `*`, `"`, `(`, `)`,
@@ -245,7 +328,9 @@ def search(db_path: Path, query: str, domain: str | None = None, top: int = 5) -
 def main():
     force_utf8_streams()
     parser = argparse.ArgumentParser(description="SAG-Lite: SQLite FTS5 search for MisakaNet")
-    parser.add_argument("--okf", type=str, default=str(DEFAULT_OKF), help="OKF bundle directory")
+    add_snapshot_args(parser)
+    parser.add_argument("--okf", type=str, default=None,
+                        help="explicit legacy OKF bundle directory (default: build from D1 snapshot)")
     parser.add_argument("--output", type=str, default=str(DEFAULT_DB), help="SQLite database path")
     parser.add_argument("--query", type=str, default=None, help="Search query")
     parser.add_argument("--domain", type=str, default=None, help="Filter by domain")
@@ -272,8 +357,15 @@ def main():
                 print()
     else:
         # Build mode
-        okf_path = Path(args.okf)
-        count = build_index(okf_path, db_path)
+        if args.okf:
+            count = build_index(Path(args.okf), db_path)
+        else:
+            try:
+                snapshot = load_snapshot_from_args(args)
+            except SnapshotError as exc:
+                print(f"D1 snapshot load failed: {exc}", file=sys.stderr)
+                sys.exit(2)
+            count = build_index_from_snapshot(snapshot, db_path)
         print(f"SAG-Lite index built: {count} lessons -> {db_path}")
         print("Query: python3 scripts/build_sag_index.py --query \"your search\"")
 

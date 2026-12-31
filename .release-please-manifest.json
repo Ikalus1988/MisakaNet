@@ -1,5 +1,6 @@
 {
-  ".": "3.57.0",
+  ".": "3.66.0",
   "packages/misakanet-setup": "0.11.3",
-  "packages/fatal-guard": "0.3.5"
+  "packages/fatal-guard": "0.3.5",
+  "packages/pi-misakanet": "0.3.0"
 }

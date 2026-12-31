@@ -164,6 +164,37 @@ def test_the_client_id_comes_from_a_csprng_not_math_random():
     assert "MISAKANET_NO_CSPRNG" in source, "a missing CSPRNG must fail, not fall back"
 
 
+CAPABILITY_TERMS = {
+    "zh-CN": ["报错", "异常", "CI 失败", "构建失败", "依赖冲突", "工具崩溃", "迁移", "preflight", "故障教训"],
+    "en": ["error", "exception", "ci failure", "build failure", "dependency conflict",
+           "tool crash", "migration", "preflight", "failure lesson"],
+    "ja": ["エラー", "例外", "CI 失敗", "ビルド失敗", "依存関係の衝突", "ツールのクラッシュ",
+           "移行", "preflight", "障害教訓"],
+    "ko": ["오류", "예외", "CI 실패", "빌드 실패", "의존성 충돌", "도구 크래시",
+           "마이그레이션", "preflight", "장애 교훈"],
+}
+
+
+def test_the_market_copy_names_the_real_failure_scenarios():
+    """A buyer searching the market should find the plugin by the failures it actually covers.
+
+    The four locales are maintained by hand alongside the manifest default; a copy edit that
+    drops one scenario makes the package invisible for that whole class of failures.
+    """
+    entry = manifest()
+    zh = json.loads((PLUGIN / "locales" / "zh-CN.json").read_text(encoding="utf-8"))
+    assert entry["description"] == zh["description"], "manifest default copy drifted from zh-CN"
+    assert entry["whenToUse"] == zh["whenToUse"], "manifest whenToUse drifted from zh-CN"
+    for lang, terms in CAPABILITY_TERMS.items():
+        locale = json.loads((PLUGIN / "locales" / f"{lang}.json").read_text(encoding="utf-8"))
+        copy = " ".join([
+            entry["description"], entry["whenToUse"],
+            locale["description"], locale["whenToUse"],
+        ]).lower()
+        missing = [term for term in terms if term.lower() not in copy]
+        assert not missing, f"{lang}: market copy is missing capability terms {missing}"
+
+
 def test_a_solved_problem_is_pointed_at_new_lesson_candidate():
     """The MANUAL used to tell a just-solved problem to submit `missing_lesson`.
 

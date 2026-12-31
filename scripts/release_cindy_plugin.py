@@ -12,6 +12,8 @@ the sign step in particular has three arguments that are easy to get wrong.
 This script does everything up to the point where the host tools take over, and it refuses to
 proceed when anything is inconsistent:
 
+0. the bundled Pi adapter under `.cindy-plugin/adapters/pi/` is actually synced from
+   `packages/pi-misakanet/` (never check-only mode, so a release cannot ship a stale adapter);
 1. the two channels must still differ in exactly three places (the builder's own contract);
 2. the version being released must be the one in the manifest **and** the one the builder
    publishes for that channel — a release with two version numbers in one repo is how a
@@ -43,6 +45,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 BUILDER = REPO / "scripts" / "build_cindy_plugin_community_variant.py"
+ADAPTER_SYNC = REPO / "scripts" / "sync_cindy_plugin_pi_adapter.py"
 SIGNER = REPO / "scripts" / "sign-plugin-package.mjs"
 DEFAULT_KEY = Path.home() / ".cindy" / "publisher-keys" / "misakanet-ed25519.pem"
 PUBLISHER_NAME = "Ikalus1988"
@@ -66,6 +69,20 @@ def packed_files(base: Path) -> list[Path]:
     )
 
 
+def run_adapter_sync() -> None:
+    """Regenerate `.cindy-plugin/adapters/pi/` from `packages/pi-misakanet/` before packaging."""
+    done = subprocess.run(
+        [sys.executable, str(ADAPTER_SYNC)],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO,
+    )
+    if done.returncode != 0:
+        print(done.stdout, file=sys.stderr)
+        print(done.stderr, file=sys.stderr)
+        raise SystemExit("could not sync the bundled Pi adapter — fix packages/pi-misakanet first")
+    if done.stdout.strip():
+        print(done.stdout.strip())
+
+
 def run_builder() -> None:
     """Rebuild the community package from the official source and check the three-place contract."""
     done = subprocess.run([sys.executable, str(BUILDER)], capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO)
@@ -73,7 +90,6 @@ def run_builder() -> None:
         print(done.stdout, file=sys.stderr)
         print(done.stderr, file=sys.stderr)
         raise SystemExit("the community package is out of sync with the official source — fix that first")
-
 
 def check_versions(variant: str, base: Path, requested: str) -> str:
     manifest = json.loads((base / "ghost.json").read_text(encoding="utf-8"))
@@ -113,6 +129,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="check everything, sign nothing")
     args = parser.parse_args(argv)
 
+    # Sync before the community build so the released package cannot carry a stale Pi adapter.
+    run_adapter_sync()
     if args.variant == "community":
         run_builder()
     base = source_dir(args.variant)

@@ -6,9 +6,12 @@ Policy (decision doc 2026-12-27, owner item 2):
 * every dated snapshot directory ``d1/<YYYY-MM-DD>/`` from the **last 30 days** is kept — including
   same-day re-run versions under it, ``d1/<YYYY-MM-DD>/v<run_id>-<attempt>/``;
 * beyond that horizon, the **earliest snapshot of each calendar month** is kept (one checkpoint per
-  month, forever, with all versions under that date) — so a "what did the corpus look like back
-  then?" question always has an answer at month granularity, without the bucket growing by 365
-  objects a year;
+  month, forever, with the date's root snapshot only — extra same-day `v<run_id>-<attempt>/`
+  versions under that old month are deleted, per Planner-on-owner ruling 4 on 2026-12-29) — so a
+  "what did the corpus look like back then?" question always has an answer at month granularity,
+  without the bucket growing by 365 objects a year;
+* if an old month's checkpoint date somehow has only version directories and no root snapshot, keep
+  that date's earliest version instead of deleting the whole month (fail-safe);
 * everything else under ``d1/`` is deleted; stale staging objects under ``tmp/`` (older than
   ``--tmp-days``, default 7 — a run that died mid-upload) are deleted too.
 
@@ -120,10 +123,30 @@ def decide(objects: list[dict], *, today: dt.date, keep_days: int, tmp_days: int
     monthly_first = set()
     for month in {d.strftime("%Y-%m") for d in by_date}:
         monthly_first.add(min(d for d in by_date if d.strftime("%Y-%m") == month))
+    monthly_pruned_versions = 0
     for date, keys in by_date.items():
-        # Every key under a date travels with that date — root and any same-day version dirs.
-        if date in recent or date in monthly_first:
+        if date in recent:
+            # Inside the 30-day window every root key and same-day version is kept in full.
             keep.update(keys)
+        elif date in monthly_first:
+            # Old monthly checkpoint: keep the date's root snapshot (`d1/<date>/<name>`), drop the
+            # extra version directories (`d1/<date>/v.../<name>`). If no root exists, keep the
+            # earliest version group instead of deleting the entire month (fail-safe).
+            roots = [k for k in keys if len(k.split("/")) == 3]
+            if roots:
+                keep.update(roots)
+                versions = [k for k in keys if k not in roots]
+                delete.extend(versions)
+                monthly_pruned_versions += len(versions)
+            else:
+                prefixes = sorted({"/".join(k.split("/")[:3]) for k in keys})
+                earliest = prefixes[0]
+                for k in keys:
+                    if k.startswith(earliest + "/"):
+                        keep.add(k)
+                    else:
+                        delete.append(k)
+                        monthly_pruned_versions += 1
         else:
             delete.extend(keys)
 
@@ -148,9 +171,40 @@ def decide(objects: list[dict], *, today: dt.date, keep_days: int, tmp_days: int
             "kept_dirs": len({LIST_RE.match(k).group(1) for k in keep if LIST_RE.match(k)}),
             "deleted_keys": len(set(delete)),
             "deleted_tmp_keys": len([k for k in delete if TMP_RE.match(k)]),
+            "monthly_pruned_versions": monthly_pruned_versions,
             "untouched_keys": len(untouched),
         },
     }
+
+
+def assert_monthly_roots_safe(objects: list[dict], plan: dict, *, today: dt.date,
+                              keep_days: int) -> None:
+    """Fail-closed pre-delete assertion: a monthly checkpoint's date root must never be deleted."""
+    overlap = set(plan["keep"]) & set(plan["delete"])
+    if overlap:
+        fail(f"retention plan puts {len(overlap)} key(s) in both keep and delete: {sorted(overlap)[:3]}")
+    by_date: dict[dt.date, list[str]] = {}
+    for obj in objects:
+        m = LIST_RE.match(str(obj.get("key", "")))
+        if not m:
+            continue
+        try:
+            date = dt.date.fromisoformat(m.group(1))
+        except ValueError:
+            continue
+        by_date.setdefault(date, []).append(obj["key"])
+    cutoff = today - dt.timedelta(days=keep_days)
+    monthly_first = {
+        min(d for d in by_date if d.strftime("%Y-%m") == month)
+        for month in {d.strftime("%Y-%m") for d in by_date}
+    }
+    for date in sorted(monthly_first):
+        if date >= cutoff:
+            continue
+        roots = [k for k in by_date[date] if len(k.split("/")) == 3]
+        for root in roots:
+            if root in plan["delete"] or root not in plan["keep"]:
+                fail(f"refusing to delete monthly checkpoint date root {root}")
 
 
 def main() -> int:
@@ -177,9 +231,11 @@ def main() -> int:
 
     today = dt.datetime.now(dt.timezone.utc).date()
     plan = decide(objects, today=today, keep_days=args.keep_days, tmp_days=args.tmp_days)
+    assert_monthly_roots_safe(objects, plan, today=today, keep_days=args.keep_days)
     rep = plan["report"]
     print(f"retention: {rep['snapshot_dirs']} dated snapshot dirs, keep {rep['kept_dirs']} dirs / "
-          f"delete {rep['deleted_keys']} keys ({rep['deleted_tmp_keys']} staging), "
+          f"delete {rep['deleted_keys']} keys ({rep['deleted_tmp_keys']} staging, "
+          f"{rep['monthly_pruned_versions']} old monthly versions), "
           f"{rep['untouched_keys']} untouched", file=sys.stderr)
     for key in plan["delete"]:
         print(f"delete {key}")

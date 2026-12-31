@@ -1,0 +1,46 @@
+{
+  "name": "@misaka-net/pi-misakanet",
+  "version": "0.3.0",
+  "description": "Pi extension: automatic MisakaNet failure-lesson lookup after high-confidence tool failures, a bounded pre-execution guard for high-risk shell commands, and model-callable search/get_lesson tools, with fail-closed redaction and local TTL cache.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ikalus1988/MisakaNet.git",
+    "directory": "packages/pi-misakanet"
+  },
+  "keywords": [
+    "pi-package",
+    "misakanet",
+    "pi-extension",
+    "failure-memory",
+    "mcp",
+    "preflight"
+  ],
+  "files": [
+    "index.js",
+    "lib/",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "pi": {
+    "extensions": [
+      "./index.js"
+    ]
+  },
+  "scripts": {
+    "test": "node --test tests/manifest.test.mjs tests/signature.test.mjs tests/redact.test.mjs tests/cache.test.mjs tests/client.test.mjs tests/format.test.mjs tests/risk.test.mjs tests/extension.test.mjs tests/tools.test.mjs tests/batch.test.mjs"
+  },
+  "dependencies": {},
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-coding-agent": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
