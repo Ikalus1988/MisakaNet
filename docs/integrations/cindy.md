@@ -58,7 +58,7 @@ npx @misaka-net/misakanet-setup --only cindy
 **用同一份实现**。两份包只在三处不同：通道标记（`X-MisakaNet-Channel`）、版本号、更新说明。
 
 唯一真身在 [`.cindy-plugin/`](https://github.com/Ikalus1988/MisakaNet/tree/main/.cindy-plugin)
-（当前版本 1.6.37；市场最新已批准为 1.8.0，社区 1.9.2 待审核）；社区那份由 `scripts/build_cindy_plugin_community_variant.py` 从它**生成**
+（当前版本 1.6.37；市场最新已批准为 1.9.2）；社区那份由 `scripts/build_cindy_plugin_community_variant.py` 从它**生成**
 （当前版本 1.9.2）。两个版本号刻意错开，免得互相占掉对方的版本位。
 
 社区变体**不是**另一份 fork：它是官方真身的薄壳。2026-11-11 之前两条通道是**双向分叉**的——
@@ -69,7 +69,7 @@ npx @misaka-net/misakanet-setup --only cindy
 
 ### 1.1.1 两条通道的版本号线（发布时要写一次 KV）
 
-同一个插件 id 有两套版本号线，**刻意错开**：社区投稿通道走 1.5.x，官方随包通道走 1.6.x。
+同一个插件 id 有两套版本号线，**刻意错开**：社区投稿通道走 1.9.x，官方随包通道走 1.6.x。
 端点要回答「你落后了吗」（`Ikalus1988/MisakaNet#5185`），得同时知道两件事：
 
 1. **调用方在哪条通道上** —— 插件每次请求自报 `X-MisakaNet-Channel: community | official`；
