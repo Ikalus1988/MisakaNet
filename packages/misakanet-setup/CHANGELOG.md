@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/Ikalus1988/MisakaNet/compare/misakanet-setup-v0.11.3...misakanet-setup-v0.12.0) (2026-12-31)
+
+
+### Features
+
+* **misakanet-setup:** add Pi coding agent host ([#7357](https://github.com/Ikalus1988/MisakaNet/issues/7357)) ([0ec8a66](https://github.com/Ikalus1988/MisakaNet/commit/0ec8a664b119aceca0098d5a5283300de674b24e))
+
 ## [0.11.3](https://github.com/Ikalus1988/MisakaNet/compare/misakanet-setup-v0.11.2...misakanet-setup-v0.11.3) (2026-12-27)
 
 
