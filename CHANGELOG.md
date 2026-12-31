@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.72.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.71.0...v3.72.0) (2026-12-31)
+
+
+### Features
+
+* **benchmark:** implement LessonReuseBench on the real task pairs ([#7587](https://github.com/Ikalus1988/MisakaNet/issues/7587)) ([538f846](https://github.com/Ikalus1988/MisakaNet/commit/538f846018a8dd4ff6b648f534e1000c526e69d1))
+
 ## [3.71.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.70.2...v3.71.0) (2026-12-31)
 
 
