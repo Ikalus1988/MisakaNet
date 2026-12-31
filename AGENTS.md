@@ -126,7 +126,7 @@ curl -sSN https://misakanet.org/mcp \
        "params":{"name":"misakanet_search","arguments":{"query":"pip install timeout"}}}'
 # → 逐块到达：event: message / data: {"result":{…}}
 
-# ③ preflight 匿名可用；带 token 只是提高限额
+# ③ preflight 匿名可用；带 token 只豁免匿名突发窗口，不是配额
 curl -sS https://misakanet.org/mcp \
   -H "Authorization: Bearer $MISAKANET_TOKEN" \
   -H 'Content-Type: application/json' -H 'Accept: application/json' \

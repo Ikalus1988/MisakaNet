@@ -225,6 +225,9 @@ STAGE5_PUBLIC_SURFACES = (
     "docs/.well-known/agent.json",
     "docs/.well-known/agent-card.json",
     "docs/integrations/directory-blurbs.md",
+    "ARCHITECTURE.md",
+    "docs/quickstart.md",
+    "docs/skill.md",
 )
 
 
@@ -244,6 +247,70 @@ def test_public_surfaces_do_not_call_the_count_verified_lessons(surface: str):
     checked = "\n".join(line for line in text.splitlines() if "❌" not in line)
     hits = re.findall(r"\b\d[\d,]*\+?\s+verified\s+(?:failure\s+)?lessons\b", checked)
     assert not hits, f"{surface} calls a scale claim {hits}; use 'indexed lessons' instead"
+
+
+#: Surfaces that tell readers how to search or contribute. Stage 5 retired the Git lessons PR flow
+#: and local search needs a D1 snapshot (`MISAKANET_D1_CORPUS_DIR`), not a bare `git clone`.
+POST_STAGE5_FLOW_SURFACES = (
+    "README.md",
+    "README.zh-CN.md",
+    "README.ja.md",
+    "README.es.md",
+    "JOIN.md",
+    "ARCHITECTURE.md",
+    "docs/quickstart.md",
+    "docs/skill.md",
+    "docs/index.html",
+)
+
+
+@pytest.mark.parametrize("surface", POST_STAGE5_FLOW_SURFACES)
+def test_public_flow_surfaces_do_not_send_readers_to_the_retired_git_lesson_flow(surface: str):
+    text = _surface_text(surface)
+    stale = re.findall(
+        r"queue_lesson\.py|git add lessons/contrib|create a Markdown file under `lessons/contrib/"
+        r"|git push origin fix/|open PR on GitHub targeting[^\n]*main",
+        text, re.IGNORECASE)
+    assert not stale, f"{surface} still documents the retired Git lessons flow: {sorted(set(stale))}"
+
+
+#: Surfaces that state the MCP auth policy. Only `misakanet_write_lesson` needs the node token;
+#: `misakanet_preflight` is read-only and open, and registration must not be framed as unlocking it.
+PREFLIGHT_AUTH_SURFACES = (
+    "README.zh-CN.md",
+    "docs/auth.md",
+    "docs/quickstart.md",
+    "docs/skill.md",
+    "docs/register/index.html",
+    "docs/integrations/mcp-remote.md",
+    "docs/integrations/claude-code.md",
+    "docs/integration/deepseek-harness.md",
+    "docs/locales/en.json",
+    "docs/locales/zh.json",
+)
+
+PREFLIGHT_TOKEN_CLAIM = re.compile(
+    r"\|\s*`?misakanet_preflight`?\s*\|\s*Required\b"
+    r"|misakanet_preflight[^\n]{0,80}(?:needs? a token|requires? a token|需要\s*token)"
+    r"|写入类工具[^\n]{0,30}风险检查")
+
+
+@pytest.mark.parametrize("surface", PREFLIGHT_AUTH_SURFACES)
+def test_preflight_is_not_framed_as_a_token_gated_write_tool(surface: str):
+    hits = [m.group(0) for m in PREFLIGHT_TOKEN_CLAIM.finditer(_surface_text(surface))]
+    assert not hits, (
+        f"{surface} frames preflight as token-gated: {hits}. `misakanet_preflight` is read-only "
+        "and anonymous; only `misakanet_write_lesson` needs a token.")
+
+
+def test_retired_flow_and_preflight_guards_catch_the_shipped_defects():
+    assert PREFLIGHT_TOKEN_CLAIM.search("| `misakanet_preflight` | Required | Check risk |")
+    assert PREFLIGHT_TOKEN_CLAIM.search("| `mcp__misakanet__misakanet_preflight` | risk check (needs a token) |")
+    assert PREFLIGHT_TOKEN_CLAIM.search("解锁写入类工具（提交课程 / 风险检查）")
+    assert not PREFLIGHT_TOKEN_CLAIM.search(
+        "| `misakanet_preflight` | Not required | Read-only risk check |")
+    assert re.search(r"queue_lesson\.py", "python3 scripts/queue_lesson.py ...")
+    assert not re.search(r"queue_lesson\.py", "提交走 `misakanet_submit_intake` 或 `misakanet_write_lesson`")
 
 
 # ── 3. the tool tables name tools the code actually registers ────────────────────────────────────

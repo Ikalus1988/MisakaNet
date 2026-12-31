@@ -98,21 +98,21 @@ In short: the **assistant integration** (Track A) is `npx @misaka-net/misakanet-
 
 ## Step 1: Search for a Lesson (30 seconds)
 
-**Option A — Local Python:**
+**Option A — Hosted MCP (recommended, no clone):**
 
 ```bash
-git clone https://github.com/Ikalus1988/MisakaNet.git && cd MisakaNet
-python3 -m venv .venv && . .venv/bin/activate   # see the note below before using bare pip
-pip install misakanet-core
-python3 search_knowledge.py "database is locked"
+curl -sS https://misakanet.org/mcp \
+  -H 'Content-Type: application/json' -H 'Accept: application/json' \
+  -H 'MCP-Protocol-Version: 2025-06-18' -H 'Origin: https://misakanet.org' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"misakanet_search","arguments":{"query":"database is locked","top":3}}}'
 ```
 
-> **Use a venv, not bare `pip`.** A bare `pip install` is rejected outright by every
-> Homebrew, Debian and Fedora Python — `error: externally-managed-environment`, per
-> [PEP 668](https://peps.python.org/pep-0668/) — because those Pythons own their
-> site-packages and let a system-wide install break the tools they ship. The line above
-> creates a virtualenv first, which is also what keeps the dependency out of your system
-> Python's hands. If you hit the error anyway, you are not in the venv.
+The hosted endpoint reads D1 directly; reads are anonymous and unlimited (only a per-address burst
+window applies). For local stdlib BM25, the checkout no longer ships `lessons/` (Stage 5 retired it):
+supply a verified D1 snapshot through `MISAKANET_D1_CORPUS_DIR` (see
+[retrieval-and-contribution](agents/retrieval-and-contribution.md)). If you install the local CLI or
+library, use a venv rather than bare `pip`: a bare `pip install` is rejected by
+Homebrew/Debian/Fedora Python with `error: externally-managed-environment` ([PEP 668](https://peps.python.org/pep-0668/)).
 
 **Option B — Docker (no local Python needed):**
 
@@ -158,55 +158,23 @@ Fix: the package is `misakanet-core` (not `misakanet`) — it is a separate PyPI
 
 ## Step 2: Contribute a Lesson (2 minutes)
 
-**Option A — PR via API (no fork needed):**
+Stage 5 retired the Git `lessons/` PR flow: D1 is the sole editable corpus source. Submit through MCP;
+a maintainer reviews the resulting GitHub issue with `/lesson-review evaluate|approve|reject` and the
+approved revision is published to D1 (no Git merge).
+
+**Option A — Anonymous intake:**
 
 ```bash
-python3 scripts/queue_lesson.py \
-  -t "SQLite WAL mode crash on NFS" \
-  -d infra \
-  "Root cause: SQLite WAL mode requires POSIX locks. NFS does not support them.
-   Fix: switch to DELETE journal mode: PRAGMA journal_mode=delete.
-   Verification: run 100 concurrent writes on NFS mount, no crash."
+curl -sS https://misakanet.org/mcp \
+  -H 'Content-Type: application/json' -H 'Accept: application/json' \
+  -H 'MCP-Protocol-Version: 2025-06-18' -H 'Origin: https://misakanet.org' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"misakanet_submit_intake","arguments":{"kind":"missing_lesson","problem":"SQLite WAL mode crash on NFS"}}}'
 ```
 
-This creates a Markdown file under `lessons/contrib/` and opens a PR automatically.
-
-**Option B — Manual PR:**
-
-```bash
-# 1. Fork the repo on GitHub
-# 2. Clone your fork
-git clone https://github.com/YOUR_USER/MisakaNet.git && cd MisakaNet
-
-# 3. Create a lesson file
-cat > lessons/contrib/my-error-fix.md << 'EOF'
----
-title: "Fix: Your Error Here"
-domain: general
-tags: [your-tags]
-status: published
----
-
-## Problem
-Describe the error.
-
-## Root Cause
-What actually caused it.
-
-## Solution
-Copy-pasteable fix commands.
-
-## Verification
-How to confirm the fix works.
-EOF
-
-# 4. Push and open PR
-git checkout -b fix/my-error
-git add lessons/contrib/my-error-fix.md
-git commit -m "feat: add lesson for my-error-fix"
-git push origin fix/my-error
-# Then open PR on GitHub targeting Ikalus1988/MisakaNet main
-```
+**Option B — Structured lesson (`misakanet_write_lesson`):** register once for a node token
+(`misakanet_register`) and call `misakanet_write_lesson` with `title`, `domain`, `problem`,
+`root_cause`, and `fix`. The token is only needed for the write tool; reads and `preflight` stay
+anonymous.
 
 **Lesson quality checklist** (see `docs/lesson-checklist.md` for full list):
 

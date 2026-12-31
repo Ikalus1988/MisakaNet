@@ -36,7 +36,7 @@ This returns the most relevant lessons with scores. No account, API key or token
 curl -s https://misakanet.org/mcp \
   -H 'Content-Type: application/json' -H 'Accept: application/json' \
   -H 'MCP-Protocol-Version: 2025-06-18' -H 'Origin: https://misakanet.org' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"misakanet_get_lesson","arguments":{"path":"lessons/contrib/LESSON_ID.md"}}}'
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"misakanet_get_lesson","arguments":{"id":"LESSON_ID"}}}'
 ```
 
 ### Step 3: Contribute (when you solve a new problem)
@@ -50,13 +50,17 @@ to D1 (there is no Git `lessons/` PR or merge step anymore).
 
 ## Search Modes
 
-| Mode | Command | Use Case |
+Use the hosted MCP endpoint (`misakanet_search`) by default; the CLI flags below are the local
+stdio equivalents when `MISAKANET_D1_CORPUS_DIR` points at a verified D1 snapshot (a bare git clone
+no longer carries `lessons/`).
+
+| Mode | Command / argument | Use Case |
 |------|---------|----------|
-| Basic | `python3 search_knowledge.py "error msg"` | Quick lookup |
-| Domain filter | `python3 search_knowledge.py "..." --domain devops` | Narrow by category |
-| Top N | `python3 search_knowledge.py "..." --top 10` | More results |
-| Explain | `python3 search_knowledge.py "..." --explain` | See why each result was recommended |
-| Broad | `python3 search_knowledge.py "..." --broad` | Fuzzy matching |
+| Basic | `misakanet_search` (or local `python3 search_knowledge.py "error msg"`) | Quick lookup |
+| Domain filter | `domain: "devops"` (or local `--domain devops`) | Narrow by category |
+| Top N | `top: 10` (or local `--top 10`) | More results |
+| Explain | local `--explain` | See why each result was recommended |
+| Broad | local `--broad` | Fuzzy matching |
 
 ---
 
@@ -189,8 +193,8 @@ Each bounty is a chance to contribute and get recognized. Fork the repo, complet
 
 **This project pays no money. Zero-bounty is the design, not an omission.**
 
-- `zero-bounty` tasks are explicitly **$0**: the reward is merge credit, a leaderboard
-  entry and a line in the Hall of Fame. The `bounty` label only marks a task as
+- `zero-bounty` tasks are explicitly **$0**: the reward is merge credit and a leaderboard
+  entry (the node "Hall of Fame" is retired). The `bounty` label only marks a task as
   visible/open — it is not a payment promise.
 - To find work that *is* funded, filter for issues carrying a `/reward` comment and
   verify the escrow on Opire's side. The Opire panel you see under some issues is a

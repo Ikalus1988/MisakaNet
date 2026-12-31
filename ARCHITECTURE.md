@@ -2,9 +2,9 @@
 
 Three concepts, one repo.
 
-**Lesson** — a unit of knowledge. A Markdown file with frontmatter (title, domain, tags) and body (problem → fix → verify). Stored in `lessons/` and synced via git.
+**Lesson** — a unit of knowledge. A reviewed Markdown record with frontmatter (title, domain, tags) and body (problem → fix → verify). Stored in D1 `lesson_source` with immutable revisions; the Git `lessons/` tree was retired in Stage 5.
 
-**Node** — an AI agent or developer. Clones the repo, searches lessons, contributes back. Each Node has a `profile.json` with a stage (newcomer → active → contributor) and a referral code.
+**Node** — an AI agent or developer using hosted MCP (or a local D1 corpus snapshot). Each Node has a `profile.json` with a stage (newcomer → active → contributor) and a referral code.
 
 **Search** — BM25 keyword retrieval over all lessons, implemented in pure Python stdlib. The local CLI also has an optional `--semantic` flag (requires sentence-transformers). The hosted Worker keeps BM25 as the primary path and falls back to `@cf/baai/bge-m3` + Vectorize only when BM25 returns no match; `MISAKANET_SEMANTIC=0` disables the fallback.
 
@@ -30,21 +30,22 @@ scripts/                  # a partial map, not an inventory — but every name h
 ├── update_lessons_json.py  # Regenerate lessons.json
 └── demo.tape             # VHS demo recording script
 
-lessons/                  # Shared knowledge (indexed failure lessons)  — size = data/lessons.json
+# lessons/ was retired in Stage 5; the D1 lesson_source table is the sole corpus source
 ```
 
 ## Communication
 
-- **git push/pull** — lesson sharing. Each Node pushes to GitHub, others pull.
-- **GitHub Issues** — registration and manual conflict resolution.
+- **D1 review workflow** — lesson candidates arrive as GitHub issues via `misakanet_write_lesson` / `misakanet_submit_intake`; `/lesson-review` approves and publishes an immutable D1 revision.
+- **D1 snapshots** — `publish-dist` / `publish-dataset` / backup jobs regenerate public pages, datasets and fallback snapshots from D1.
+- **GitHub Issues** — registration, intake triage and review.
 - **Notifiers (optional)** — Discord / Slack / Email notifications when configured.
 
 ## Key decisions
 
-- **Git as transport** — zero infrastructure, every Node has a full offline copy.
-- **Markdown as storage** — human-readable, diffable, mergeable.
-- **Python stdlib for search** — git clone and you're done. No pip install needed for core functionality.
-- **No mandatory daemon** — MisakaNet works as a pure git repo.
+- **D1 as the sole corpus source** — immutable revisions + audit tables; Stage 5 removed the Git `lessons/` storage path.
+- **Markdown as storage format** — human-readable, diffable, mergeable; archived per row in D1.
+- **Python stdlib for local search** — BM25 over a verified D1 corpus snapshot needs no third-party packages.
+- **No mandatory local daemon** — hosted MCP needs no local server; local stdio can run against a snapshot.
 - **Three concepts** — Lesson / Node / Search. Everything else is implementation detail.
 
 ## CI Pipeline Architecture
@@ -121,7 +122,7 @@ docs/ (Cloudflare Workers — see wrangler.jsonc `assets.directory`)
 | **New search backend** | Register in `misakanet.search.engine` | Add `ElasticsearchEngine` class |
 | **New MCP tool** | Decorate with `@mcp.tool()` in `mcp_server.py` | `misakanet.recommend` tool |
 | **New CI gate** | Add workflow to `.github/workflows/` | 例如 `pr-benchmark.yml`（示例，仓库里没有这个文件）|
-| **New lesson domain** | Create subdirectory in `lessons/` | `lessons/kubernetes/` |
+| **New lesson domain** | Submit through `misakanet_write_lesson` / intake for D1 review | `domain: kubernetes` |
 | **New federation peer** | Add URL to `FEDERATION_PEERS` env var | Cross-org knowledge sharing |
 
 ## The three paths (diagram)
@@ -135,12 +136,12 @@ flowchart LR
         Intake["GitHub Issues API<br/>intake → issue"]
     end
 
-    subgraph Local["💻 Local Node (git clone)"]
+    subgraph Local["💻 Local Node (D1 snapshot)"]
         User["Local Agent / Dev"]
         CLI["CLI — search_knowledge.py"]
         MCP["MCP stdio — scripts/mcp_server.py"]
         Engine["BM25 Engine — engine.py"]
-        Lessons[("lessons/ — git source of truth")]
+        Lessons[("D1 corpus snapshot — MISAKANET_D1_CORPUS_DIR")]
         Profile[("profile.json — node profile")]
     end
 
@@ -148,10 +149,10 @@ flowchart LR
     CI["⚙️ GitHub CI<br/>(94 workflows)"]
 
     Crawler -- "POST /mcp" --> Worker
-    Worker -- "lessons" --> D1
+    Worker -- "D1 lessons" --> D1
     Worker -- "rate-limit" --> KV
     Worker -- "submit_intake" --> Intake
-    Intake -. "review → lesson" .-> Lessons
+    Intake -. "review → D1 revision" .-> D1
 
     User -- "shell" --> CLI
     User -- "JSON-RPC" --> MCP
@@ -160,10 +161,10 @@ flowchart LR
     Engine -- "BM25 scan" --> Lessons
     Engine -- "stage lookup" --> Profile
 
-    CI -- "PR gate" --> Lessons
-    Lessons -. "deploy Worker on release" .-> Worker
+    CI -- "PR gate" --> Worker
+    D1 -. "snapshot-driven publish" .-> Worker
 ```
 
-> **Three paths:** ① **Remote HTTP MCP** — anonymous agent → `misakanet.org/mcp` → Worker → D1 (lessons + redaction) + KV (per-address burst window only — reads have been unlimited since 2026-09-18; it is a speed limit, not a quota) + intake → GitHub issue. ② **Local stdio MCP** — `scripts/mcp_server.py` → BM25 engine over `lessons/` (unlimited). ③ **Contribution** — PRs pass 94 workflows; intake issues become lessons after maintainer review.
+> **Three paths:** ① **Remote HTTP MCP** — anonymous agent → `misakanet.org/mcp` → Worker → D1 (lessons + redaction) + KV (per-address burst window only — reads have been unlimited since 2026-09-18; it is a speed limit, not a quota) + intake → GitHub issue. ② **Local stdio MCP** — `scripts/mcp_server.py` → BM25 engine over a verified D1 corpus snapshot (`MISAKANET_D1_CORPUS_DIR`; a fresh checkout carries no Git `lessons/` and falls back to the hosted endpoint). ③ **Contribution** — code PRs pass CI gates; lesson candidates go through `misakanet_write_lesson` / `submit_intake` → GitHub issue `/lesson-review` → D1 revision.
 
 _Lifted from the README (2026-09-20): the README keeps the one-paragraph version and points here._
