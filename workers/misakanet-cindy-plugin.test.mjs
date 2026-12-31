@@ -42,11 +42,14 @@ const COMMUNITY_PACKAGE = resolve(dirname(fileURLToPath(import.meta.url)), '..',
  */
 let loads = 0;
 
-async function loadPlugin({ respond, fetchResult, packageDir = PACKAGE, failWrites = false, failCards = false, failCardAfterFirst = false, failToolResults = false, kvSeed = {}, dataSeed = {} } = {}) {
+async function loadPlugin({ respond, fetchResult, packageDir = PACKAGE, failWrites = false, failCards = false, failCardAfterFirst = false, failToolResults = false, kvSeed = {}, dataSeed = {}, library = null, failNotify = false, fakeChannel = false, failDeletePaths = [] } = {}) {
   const sent = [];
   const requests = [];
   const kv = Object.assign({}, kvSeed);
   const dataDir = new Map(Object.entries(dataSeed || {}));
+  const fsDeletes = [];
+  const libraryFiles = new Map(Object.entries((library && library.files) || {}));
+  const libraryOps = [];
   let writeAttempts = 0;
   const stub = {
     handler: null,
@@ -79,6 +82,8 @@ async function loadPlugin({ respond, fetchResult, packageDir = PACKAGE, failWrit
           return { ok: true, op: 'read', path: payload.path, content: dataDir.get(payload.path) };
         }
         if (payload.op === 'delete') {
+          fsDeletes.push(payload.path);
+          if (failDeletePaths.includes(payload.path)) throw new Error('delete rejected');
           dataDir.delete(payload.path);
           return { ok: true, op: 'delete', path: payload.path };
         }
@@ -86,6 +91,7 @@ async function loadPlugin({ respond, fetchResult, packageDir = PACKAGE, failWrit
       sent.push(payload);
       // 宿主供不出交互卡时它会拒绝（真机上就是 unknown-call）→ 插件必须停止发送，不能直发。
       if (failCards && payload.type === 'card-update') return { ok: false, errorCode: 'UNKNOWN_CALL' };
+      if (failNotify && payload.type === 'notify') throw new Error('notify rejected');
       return { ok: true };
     },
     async fetch(req) {
@@ -112,6 +118,55 @@ async function loadPlugin({ respond, fetchResult, packageDir = PACKAGE, failWrit
       };
     },
   };
+  if (library) {
+    const libState = library.state || 'ready';
+    stub.library = async (req) => {
+      libraryOps.push(req);
+      const op = req && req.op;
+      if (op === 'open' || op === 'status') {
+        if (library.throwOnOpen) throw new Error('library unavailable');
+        return {
+          ok: true, op, state: libState, reason: library.reason,
+          usedBytes: 0, fileCount: libraryFiles.size,
+        };
+      }
+      if (op === 'read') {
+        if (library.failReads || libState === 'unavailable') {
+          return { ok: false, op: 'read', errorCode: 'LIBRARY_UNAVAILABLE', reason: 'LIBRARY_UNAVAILABLE', message: 'library unavailable' };
+        }
+        if (!libraryFiles.has(req.path)) {
+          return { ok: false, op: 'read', errorCode: 'NOT_FOUND', message: 'not found: ' + req.path };
+        }
+        const content = libraryFiles.get(req.path);
+        return { ok: true, op: 'read', path: req.path, content, encoding: req.encoding || 'utf8', bytes: content.length, sha256: '' };
+      }
+      if (op === 'write') {
+        if (library.failWrites || libState === 'readonly' || libState === 'unavailable') {
+          return {
+            ok: false, op: 'write',
+            errorCode: libState === 'readonly' ? 'LIBRARY_READONLY' : 'LIBRARY_UNAVAILABLE',
+            message: 'library not writable',
+          };
+        }
+        libraryFiles.set(req.path, String(req.content));
+        return { ok: true, op: 'write', path: req.path, bytes: String(req.content).length, sha256: '' };
+      }
+      if (op === 'delete') {
+        if (library.failDeletes || libState === 'unavailable') {
+          return { ok: false, op: 'delete', errorCode: 'LIBRARY_UNAVAILABLE', message: 'library unavailable' };
+        }
+        const existed = libraryFiles.delete(req.path);
+        return { ok: true, op: 'delete', path: req.path, existed };
+      }
+      if (op === 'saveAs') {
+        if (!libraryFiles.has(req.path)) {
+          return { ok: false, op: 'saveAs', errorCode: 'NOT_FOUND', message: 'not found' };
+        }
+        return { ok: true, op: 'saveAs', cancelled: false, path: req.path, bytes: libraryFiles.get(req.path).length };
+      }
+      return { ok: false, errorCode: 'INVALID_REQUEST', message: 'unsupported op' };
+    };
+  }
   globalThis.cindy = stub;
   // 电子脑读设置走宿主保留路径 `/kv`（手册 §4.8：设置页/面板/电子脑同源共用，读写都走
   // `fetch('/kv')`）——它不是网络请求，所以走全局 fetch 而不是 cindy.fetch。
@@ -126,9 +181,47 @@ async function loadPlugin({ respond, fetchResult, packageDir = PACKAGE, failWrit
     }
     throw new Error('unexpected fetch in tests: ' + url);
   };
+  let fakeChannelInstance = null;
+  const previousBroadcastChannel = globalThis.BroadcastChannel;
+  if (fakeChannel) {
+    globalThis.BroadcastChannel = class FakeBroadcastChannel {
+      constructor(name) {
+        this.name = name;
+        this.onmessage = null;
+        this.inbox = [];
+        fakeChannelInstance = this;
+      }
+      postMessage(message) { this.inbox.push(message); }
+      close() {}
+      unref() {}
+    };
+  }
   loads += 1;
-  await import(`${pathToFileURL(join(packageDir, 'main.js')).href}?load=${loads}`);
-  return { stub, sent, requests, dataDir, get writeAttempts() { return writeAttempts; } };
+  try {
+    await import(`${pathToFileURL(join(packageDir, 'main.js')).href}?load=${loads}`);
+  } finally {
+    if (fakeChannel) globalThis.BroadcastChannel = previousBroadcastChannel;
+  }
+  return {
+    stub, sent, requests, dataDir, fsDeletes, libraryFiles, libraryOps,
+    channel: fakeChannelInstance,
+    deliverChannel(data) {
+      return fakeChannelInstance && fakeChannelInstance.onmessage
+        ? fakeChannelInstance.onmessage({ data })
+        : undefined;
+    },
+    get writeAttempts() { return writeAttempts; },
+  };
+}
+
+async function waitFor(predicate, timeoutMs = 1500) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const value = predicate();
+    if (value) return value;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  return predicate();
 }
 
 /** Hand the plugin a tool-call and wait for its answer. */
@@ -3751,4 +3844,392 @@ test('will-model-request: select phase allows, unsupported payload shapes do not
   const good = verdicts.find((v) => v.hookId === 'good-shape');
   assert.equal(good.action, 'transform', 'the reminder survived the unsupported shape');
   assert.match(String(good.request.system), /misakanet_search/);
+});
+
+/* ── P2-5: orphan drafts.json cleanup ─────────────────────────────────────── */
+
+test('startup deletes an orphan drafts.json once, and tolerates missing or failing deletes', async () => {
+  const withDraft = await loadPlugin({ dataSeed: { 'drafts.json': '{"drafts":[{"old":true}]}' } });
+  await waitFor(() => withDraft.fsDeletes.includes('drafts.json'));
+  assert.equal(withDraft.dataDir.has('drafts.json'), false, 'the orphan drafts file must be deleted');
+  assert.ok(withDraft.fsDeletes.includes('drafts.json'));
+  const answer = await callTool(withDraft, 'misakanet_search', { query: 'anything' });
+  assert.equal(answer.ok, true, 'cleanup must not block the plugin');
+
+  const missing = await loadPlugin();
+  await waitFor(() => missing.fsDeletes.includes('drafts.json'));
+  assert.equal(missing.dataDir.has('drafts.json'), false, 'deleting a missing file is silent');
+
+  const failing = await loadPlugin({ failDeletePaths: ['drafts.json'] });
+  await waitFor(() => failing.fsDeletes.includes('drafts.json'));
+  const stillWorks = await callTool(failing, 'misakanet_search', { query: 'still alive' });
+  assert.equal(stillWorks.ok, true, 'a rejected cleanup delete must not break startup');
+});
+
+/* ── P1-2: Pi deterministic guard guidance (per-version, Pi-only) ────────── */
+
+test('Pi guard hint is shown once per plugin version in Pi sessions only', async () => {
+  const piNotices = (load) => load.sent.filter((m) => m.type === 'notify'
+    && /Pi 确定性守卫/.test(String(m.text || '')));
+  const load = await loadPlugin();
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 'pi-1', agent: 'pi' } });
+  await waitFor(() => piNotices(load).length >= 1);
+  assert.equal(piNotices(load).length, 1, 'one hint on the first Pi turn');
+  assert.match(piNotices(load)[0].text, /设置 → Pi 扩展 → 管理扩展/);
+  assert.match(piNotices(load)[0].text, /npm:misakanet/);
+  assert.match(piNotices(load)[0].text, /不装也能用/);
+
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 'pi-2', agent: 'pi' } });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(piNotices(load).length, 1, 'a second Pi session must not repeat the hint');
+
+  // A dropped event batch resets turn counts for the session, not the top-level version marker.
+  await load.stub.handler({
+    type: 'event', name: 'did-turn-end', data: { sessionId: 'pi-1', agent: 'pi' }, dropped: 3,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(piNotices(load).length, 1, 'dropped must not clear the per-version marker');
+  const checkpoint = JSON.parse(load.dataDir.get('checkpoint.json'));
+  assert.equal(checkpoint.meta.piGuardHintedVersion, MANIFEST.version);
+
+  const other = await loadPlugin();
+  for (const agent of ['claude-code', 'codex', 'acp']) {
+    await other.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 's-' + agent, agent } });
+  }
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  assert.equal(piNotices(other).length, 0, 'non-Pi engines must not see the Pi hint');
+
+  const restart = await loadPlugin({
+    dataSeed: { 'checkpoint.json': load.dataDir.get('checkpoint.json') },
+  });
+  await restart.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 'pi-3', agent: 'pi' } });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(piNotices(restart).length, 0, 'the persisted marker survives restarts');
+
+  const oldMarker = JSON.parse(load.dataDir.get('checkpoint.json'));
+  oldMarker.meta.piGuardHintedVersion = '0.0.1';
+  const upgraded = await loadPlugin({
+    dataSeed: { 'checkpoint.json': JSON.stringify(oldMarker) },
+  });
+  await upgraded.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 'pi-4', agent: 'pi' } });
+  await waitFor(() => piNotices(upgraded).length >= 1);
+  assert.equal(piNotices(upgraded).length, 1, 'a new plugin version hints once again');
+});
+
+test('a rejected Pi hint notify does not break the turn or lose the marker', async () => {
+  const load = await loadPlugin({ failNotify: true });
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 'pi-fail', agent: 'pi' } });
+  await waitFor(() => {
+    const raw = load.dataDir.get('checkpoint.json');
+    if (!raw) return false;
+    try {
+      return JSON.parse(raw).meta
+        && JSON.parse(raw).meta.piGuardHintedVersion === MANIFEST.version
+        && load.sent.some((m) => m.type === 'notify' && /Pi 确定性守卫/.test(m.text));
+    } catch { return false; }
+  });
+  assert.ok(load.sent.some((m) => m.type === 'notify' && /Pi 确定性守卫/.test(m.text)));
+  // The next turn still works (notify never rejects out of handleTurnEnd).
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId: 'pi-fail', agent: 'pi' } });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+});
+
+/* ── P1-3: A-layer Library persistence, merge, export / import ────────────── */
+
+const MEMORY_PATH = 'memory/local.json';
+
+function memoryEntry(id, updatedAt, overrides = {}) {
+  return Object.assign({
+    id,
+    error_sig: 'pytest failed ' + id,
+    target_scope: ['C:/proj/app.py'],
+    working_approach: 'fix ' + id,
+    anti_pattern: 'old ' + id,
+    verify_cmd: 'pytest -q',
+    createdAt: updatedAt,
+    updatedAt,
+    hits: 0,
+    variants: [{
+      working_approach: 'fix ' + id,
+      anti_pattern: 'old ' + id,
+      verify_cmd: 'pytest -q',
+      target_scope: ['C:/proj/app.py'],
+      at: updatedAt,
+      session: 's-' + id,
+    }],
+  }, overrides);
+}
+
+function memoryFile(entries, extra = {}) {
+  return Object.assign({
+    version: 1,
+    updatedAt: entries.reduce((max, e) => Math.max(max, Number(e.updatedAt) || 0), 0),
+    clearedAt: 0,
+    dropped: 0,
+    scopes: {
+      s1: {
+        dir: 'C:/proj',
+        updatedAt: entries.reduce((max, e) => Math.max(max, Number(e.updatedAt) || 0), 0),
+        entries,
+      },
+    },
+  }, extra);
+}
+
+function memoryRawEntries(raw) {
+  if (!raw) return [];
+  const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  return Object.values(parsed.scopes || {}).flatMap((scope) => scope.entries || []);
+}
+
+test('library persistence: legacy data migrates into the Library and stays as a backup', async () => {
+  const legacy = memoryFile([memoryEntry('legacy-a', 900)]);
+  const legacyRaw = JSON.stringify(legacy);
+  const load = await loadPlugin({
+    library: { files: {} },
+    dataSeed: { [MEMORY_PATH]: legacyRaw },
+  });
+  await waitFor(() => load.libraryFiles.has(MEMORY_PATH));
+  const migrated = JSON.parse(load.libraryFiles.get(MEMORY_PATH));
+  assert.equal(memoryRawEntries(migrated).length, 1, 'the legacy lesson moved into the library');
+  assert.equal(migrated.scopes.s1.entries[0].id, 'legacy-a');
+  assert.equal(load.dataDir.get(MEMORY_PATH), legacyRaw, 'legacy file is kept as a read-only backup');
+  assert.equal(load.requests.length, 0, 'library migration makes no network requests');
+
+});
+
+test('both backends present: merge keeps newer entries, variants and respects clearedAt', async () => {
+  const libPayload = memoryFile([
+    memoryEntry('same', 1200, {
+      working_approach: 'lib fix',
+      variants: [{ working_approach: 'lib fix', anti_pattern: 'old', verify_cmd: 'pytest', target_scope: [], at: 1200, session: 's-lib' }],
+    }),
+    memoryEntry('stale-lib', 1000),
+  ], { clearedAt: 1000, updatedAt: 1500 });
+  const dataPayload = memoryFile([
+    memoryEntry('same', 1800, {
+      working_approach: 'data fix',
+      variants: [{ working_approach: 'data fix', anti_pattern: 'old', verify_cmd: 'pytest', target_scope: [], at: 1800, session: 's-data' }],
+    }),
+    memoryEntry('stale-data', 800),
+    memoryEntry('new-data', 2000),
+  ], { clearedAt: 500, updatedAt: 2000 });
+  const libRaw = JSON.stringify(libPayload);
+  const dataRaw = JSON.stringify(dataPayload);
+  const load = await loadPlugin({
+    library: { files: { [MEMORY_PATH]: libRaw } },
+    dataSeed: { [MEMORY_PATH]: dataRaw },
+  });
+  await waitFor(() => {
+    const raw = load.libraryFiles.get(MEMORY_PATH);
+    if (!raw) return false;
+    return memoryRawEntries(raw).some((e) => e.id === 'new-data');
+  });
+  const merged = JSON.parse(load.libraryFiles.get(MEMORY_PATH));
+  assert.equal(merged.clearedAt, 1000, 'clearedAt takes the higher watermark');
+  const ids = memoryRawEntries(merged).map((entry) => entry.id).sort();
+  assert.deepEqual(ids, ['new-data', 'same'], 'entries at/below clearedAt (or stale) are dropped');
+  const same = memoryRawEntries(merged).find((entry) => entry.id === 'same');
+  assert.equal(same.working_approach, 'data fix', 'the newer entry wins');
+  assert.equal(same.updatedAt, 1800);
+  const variantSessions = (same.variants || []).map((variant) => variant.session).sort();
+  assert.deepEqual(variantSessions, ['s-data', 's-lib'], 'both fixes survive as variants');
+  assert.equal(load.dataDir.get(MEMORY_PATH), dataRaw, 'legacy data stays untouched as backup');
+});
+
+test('library unavailable does not create/overwrite the library and pauses writes; recovery merges', async () => {
+  const libPayload = memoryFile([memoryEntry('lib-kept', 1000)]);
+  const libRaw = JSON.stringify(libPayload);
+  const dataRaw = JSON.stringify(memoryFile([memoryEntry('data-kept', 1000)]));
+  const load = await loadPlugin({
+    library: { files: { [MEMORY_PATH]: libRaw }, state: 'unavailable' },
+    dataSeed: { [MEMORY_PATH]: dataRaw },
+    fakeChannel: true,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  await feedClosedLoop(load, 's-unavail', 'u');
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  assert.equal(load.libraryFiles.get(MEMORY_PATH), libRaw, 'unavailable library must not be overwritten as empty');
+  assert.equal(load.dataDir.get(MEMORY_PATH), dataRaw, 'writes stay paused while library is unavailable');
+
+  load.deliverChannel({ type: 'memory-export-request', reqId: 'exp-unavail' });
+  const response = await waitFor(() => load.channel.inbox.find((m) => m.reqId === 'exp-unavail'));
+  assert.equal(response.ok, true);
+  assert.equal(response.degraded, true, 'degraded state is reported truthfully');
+
+  // Recovery: the next start sees the library ready and merges both copies.
+  const recovered = await loadPlugin({
+    library: { files: { [MEMORY_PATH]: libRaw }, state: 'ready' },
+    dataSeed: { [MEMORY_PATH]: dataRaw },
+  });
+  await waitFor(() => {
+    const raw = recovered.libraryFiles.get(MEMORY_PATH);
+    return raw && memoryRawEntries(raw).length >= 2;
+  });
+  const ids = memoryRawEntries(recovered.libraryFiles.get(MEMORY_PATH)).map((e) => e.id).sort();
+  assert.deepEqual(ids, ['data-kept', 'lib-kept']);
+});
+
+test('a broken library file is never treated as an empty library or overwritten', async () => {
+  const broken = '{"scopes":{"s1":{"entries":[{"error_sig":"x';
+  const dataRaw = JSON.stringify(memoryFile([memoryEntry('legacy-ok', 1000)]));
+  const load = await loadPlugin({
+    library: { files: { [MEMORY_PATH]: broken } },
+    dataSeed: { [MEMORY_PATH]: dataRaw },
+    fakeChannel: true,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  await feedClosedLoop(load, 's-broken-lib', 'b');
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  assert.equal(load.libraryFiles.get(MEMORY_PATH), broken, 'broken library file must stay intact');
+  assert.equal(load.dataDir.get(MEMORY_PATH), dataRaw, 'legacy backup must not be overwritten either');
+
+  load.deliverChannel({ type: 'memory-export-request', reqId: 'exp-broken' });
+  const response = await waitFor(() => load.channel.inbox.find((m) => m.reqId === 'exp-broken'));
+  assert.equal(response.ok, true);
+  assert.equal(response.degraded, true);
+});
+
+test('clearing local memory wipes both backends, persists clearedAt, and does not resurrect old data', async () => {
+  const clearAt = Date.now() - 1000;
+  const oldLib = JSON.stringify(memoryFile([memoryEntry('old-lib', clearAt - 2000)], { updatedAt: clearAt - 2000 }));
+  const oldData = JSON.stringify(memoryFile([memoryEntry('old-data', clearAt - 2000)], { updatedAt: clearAt - 2000 }));
+  const first = await loadPlugin({
+    library: { files: { [MEMORY_PATH]: oldLib } },
+    dataSeed: { [MEMORY_PATH]: oldData },
+    kvSeed: { clearLocalMemoryAt: clearAt },
+  });
+  await waitFor(() => {
+    const raw = first.libraryFiles.get(MEMORY_PATH);
+    if (!raw) return false;
+    try { return JSON.parse(raw).clearedAt === clearAt; } catch { return false; }
+  });
+  const clearedLib = JSON.parse(first.libraryFiles.get(MEMORY_PATH));
+  assert.equal(clearedLib.clearedAt, clearAt);
+  assert.equal(memoryRawEntries(clearedLib).length, 0, 'the library was cleared');
+  assert.equal(first.dataDir.has(MEMORY_PATH), false, 'the legacy data file was deleted');
+
+  await feedClosedLoop(first, 's-after-clear', 'n');
+  const accumulatedRaw = first.libraryFiles.get(MEMORY_PATH);
+  assert.equal(memoryRawEntries(accumulatedRaw).length, 1, 'new lessons are kept after the clear');
+  const restart = await loadPlugin({
+    library: { files: { [MEMORY_PATH]: accumulatedRaw } },
+    kvSeed: { clearLocalMemoryAt: clearAt },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  const restarted = JSON.parse(restart.libraryFiles.get(MEMORY_PATH));
+  assert.equal(restarted.clearedAt, clearAt);
+  assert.equal(memoryRawEntries(restarted).length, 1, 'a restart must not re-run an already processed clear');
+});
+
+test('settings export/import: dryRun preview, secret filtering, clearedAt watermark, dedupe and size limits', async () => {
+  const localPayload = memoryFile([memoryEntry('keep', 2500, { working_approach: 'local fix' })], { clearedAt: 2000, updatedAt: 2500 });
+  const load = await loadPlugin({
+    library: { files: { [MEMORY_PATH]: JSON.stringify(localPayload) } },
+    fakeChannel: true,
+  });
+  await waitFor(() => load.libraryOps.some((req) => req.op === 'read'));
+
+  load.deliverChannel({ type: 'memory-export-request', reqId: 'exp-1' });
+  const exportResponse = await waitFor(() => load.channel.inbox.find((m) => m.reqId === 'exp-1'));
+  assert.equal(exportResponse.type, 'memory-export-response');
+  assert.equal(exportResponse.ok, true);
+  assert.equal(exportResponse.storage, 'library');
+  assert.equal(exportResponse.degraded, false);
+  assert.equal(exportResponse.scopeCount, 1);
+  assert.equal(exportResponse.entryCount, 1);
+  assert.ok(exportResponse.bytes > 0);
+  const exported = JSON.parse(exportResponse.json);
+  assert.equal(exported.format, 'misakanet-a-layer');
+  assert.equal(exported.version, 1);
+  assert.equal(exported.source.storage, 'library');
+  assert.equal(exported.payload.scopes.s1.entries[0].id, 'keep');
+  assert.equal(load.requests.length, 0, 'no network request is added');
+
+  const importPayload = {
+    version: 1,
+    updatedAt: 3100,
+    clearedAt: 1000,
+    dropped: 0,
+    scopes: {
+      s1: {
+        dir: 'C:/proj',
+        updatedAt: 3100,
+        entries: [
+          memoryEntry('keep', 3000, { working_approach: 'imported fix' }),
+          memoryEntry('new', 3000),
+          memoryEntry('stale', 1500),
+          memoryEntry('leaky', 3000, { working_approach: 'A'.repeat(32) }),
+          memoryEntry('redact-me', 3000, { working_approach: 'deploy --password hunter2secret' }),
+          'not-an-object',
+        ],
+      },
+    },
+  };
+  const rawImport = JSON.stringify(importPayload);
+
+  load.deliverChannel({ type: 'memory-import-request', reqId: 'imp-dry', payload: rawImport, mode: 'merge', dryRun: true });
+  const dry = await waitFor(() => load.channel.inbox.find((m) => m.reqId === 'imp-dry'));
+  assert.equal(dry.ok, true);
+  assert.equal(dry.dryRun, true);
+  assert.equal(dry.entriesAdded, 2, 'new entries previewed');
+  assert.equal(dry.entriesUpdated, 1, 'newer existing entry previewed');
+  assert.equal(dry.skippedBySecret, 1, 'credential-looking entry skipped');
+  assert.equal(dry.skippedByClearedAt, 1, 'entry below clearedAt skipped');
+  assert.equal(dry.entriesSkipped, 1, 'malformed entry skipped');
+  assert.equal(dry.clearedAt, 2000, 'the local clearedAt is not moved backwards');
+  assert.equal(memoryRawEntries(load.libraryFiles.get(MEMORY_PATH)).length, 1, 'dryRun writes nothing');
+
+  load.deliverChannel({ type: 'memory-import-request', reqId: 'imp-1', payload: rawImport, mode: 'merge', dryRun: false });
+  const imported = await waitFor(() => load.channel.inbox.find((m) => m.reqId === 'imp-1'));
+  assert.equal(imported.type, 'memory-import-response');
+  assert.equal(imported.ok, true);
+  assert.equal(imported.reqId, 'imp-1');
+  assert.equal(imported.entriesAdded, 2);
+  assert.equal(imported.entriesUpdated, 1);
+  const afterImport = JSON.parse(load.libraryFiles.get(MEMORY_PATH));
+  assert.equal(afterImport.clearedAt, 2000, 'imported clearedAt never lowers the watermark');
+  const importedIds = memoryRawEntries(afterImport).map((entry) => entry.id).sort();
+  assert.deepEqual(importedIds, ['keep', 'new', 'redact-me'], 'stale and secret entries never enter the library');
+  const keep = memoryRawEntries(afterImport).find((entry) => entry.id === 'keep');
+  assert.equal(keep.working_approach, 'imported fix');
+  const redacted = memoryRawEntries(afterImport).find((entry) => entry.id === 'redact-me');
+  assert.match(redacted.working_approach, /\[REDACTED:credential\]/);
+  assert.doesNotMatch(JSON.stringify(afterImport), /hunter2secret/);
+  assert.doesNotMatch(JSON.stringify(afterImport), /AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/);
+
+  // Same reqId within 5 minutes is idempotent: it returns the cached receipt even if the payload differs.
+  const beforeCached = load.libraryFiles.get(MEMORY_PATH);
+  const altered = JSON.parse(rawImport);
+  altered.scopes.s1.entries = [memoryEntry('should-not-apply', 3500)];
+  load.deliverChannel({ type: 'memory-import-request', reqId: 'imp-1', payload: JSON.stringify(altered), mode: 'merge', dryRun: false });
+  const cached = await waitFor(() => load.channel.inbox.filter((m) => m.reqId === 'imp-1')[1]);
+  assert.deepEqual(cached, imported, 'the cached receipt is returned');
+  assert.equal(load.libraryFiles.get(MEMORY_PATH), beforeCached, 'a repeated reqId does not apply twice');
+
+  // Error shapes never crash the brain; a subsequent valid request still works.
+  load.deliverChannel({ type: 'memory-import-request', reqId: 'imp-bad', payload: '{not json', mode: 'merge' });
+  const bad = await waitFor(() => load.channel.inbox.find((m) => m.reqId === 'imp-bad'));
+  assert.equal(bad.ok, false);
+  assert.equal(bad.errorCode, 'INVALID_JSON');
+  load.deliverChannel({ type: 'memory-import-request', reqId: 'imp-big', payload: 'x'.repeat(512 * 1024 + 10), mode: 'merge' });
+  const big = await waitFor(() => load.channel.inbox.find((m) => m.reqId === 'imp-big'));
+  assert.equal(big.ok, false);
+  assert.equal(big.errorCode, 'TOO_LARGE');
+  load.deliverChannel({ type: 'memory-import-request' });
+  load.deliverChannel({ type: 'unknown-type', reqId: 'noop' });
+  assert.equal(load.channel.inbox.some((m) => m.reqId === 'noop'), false);
+});
+
+test('old host without cindy.library keeps the data backend and rejects direct library calls', async () => {
+  const load = await loadPlugin({ fakeChannel: true, dataSeed: { [MEMORY_PATH]: JSON.stringify(memoryFile([memoryEntry('data-only', 1000)])) } });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  load.deliverChannel({ type: 'memory-export-request', reqId: 'exp-data' });
+  const response = await waitFor(() => load.channel.inbox.find((m) => m.reqId === 'exp-data'));
+  assert.equal(response.ok, true);
+  assert.equal(response.storage, 'data');
+  const exported = JSON.parse(response.json);
+  assert.equal(exported.source.storage, 'data');
+  assert.equal(exported.payload.scopes.s1.entries[0].id, 'data-only');
+  assert.equal(load.libraryFiles.size, 0);
 });

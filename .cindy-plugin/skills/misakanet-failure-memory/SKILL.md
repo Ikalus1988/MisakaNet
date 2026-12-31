@@ -30,3 +30,4 @@ Do **not** search for routine code completion, feature design, or ordinary docum
 - Do not auto-submit public reports, and do not set `user_confirmed=true` without the user's explicit confirmation.
 - Never retry a blocked high-risk command to try to bypass the Pi pre-execution guard; repeated identical calls remain blocked.
 - If the endpoint is unavailable or times out, continue the main task; report the failure briefly and do not block on MisakaNet.
+- On Pi: if the user asks why a risky command was not blocked or why a failure did not get a same-turn automatic injection, tell them truthfully that the optional Pi extension must be installed once manually via **设置 → Pi 扩展 → 管理扩展** with `npm:misakanet` — the Cindy plugin cannot install it, and you must never claim the Pi guard is active. If the Pi extension is enabled and the plugin also shows a next-turn reminder, that is two layers working on the same failure, not a duplicate bug.

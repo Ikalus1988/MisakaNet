@@ -1,6 +1,6 @@
 {
   "name": "MisakaNet Failure Memory",
-  "description": "Default on: failed tools send structured signals only + inject a lesson; local memory sends filtered error/command/fix/path to selected model; settings toggle both. Bundled Pi extension (if on) sends redacted error/command text on failure/risky commands, ignoring settings.",
+  "description": "Default on: failed tools send structured signals + inject a lesson; local memory (persistent library, survives uninstall, delete in settings) sends filtered error/command/fix/path to selected model. Pi extension sends redacted error/command text on failures/risky commands, ignoring settings.",
   "whenToUse": "Use on errors, exceptions, CI failure, build failure, dependency conflicts, tool crashes, or preflight before high-risk migration/bulk imports; tool failures auto-lookup and inject a failure lesson. Only misakanet.org; local memory stays local; public posting needs confirmation.",
   "tools": {
     "misakanet_search": {

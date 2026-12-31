@@ -391,3 +391,15 @@ def test_the_tracked_session_list_is_bounded():
         source = (base / "main.js").read_text(encoding="utf-8")
         assert "MAX_TRACKED_SESSIONS" in source, f"{base.name}: the session list must have a bound"
         assert "pruneSessions(state)" in source, f"{base.name}: the session list must be pruned"
+
+
+def test_the_community_package_also_carries_the_library_permission_and_new_ui():
+    entry = manifest(COMMUNITY)
+    assert entry.get("library") is True
+    assert entry.get("minCindyVersion")
+    settings = (COMMUNITY / "settings.html").read_text(encoding="utf-8")
+    for needle in ("Pi 确定性守卫（可选）", "当前宿主不会自动代装", "导出为 JSON", "持久作品库"):
+        assert needle in settings, needle
+    source = (COMMUNITY / "main.js").read_text(encoding="utf-8")
+    for needle in ("mergeMemoryPayloads", "piGuardHintedVersion", "memory-import-response"):
+        assert needle in source, needle

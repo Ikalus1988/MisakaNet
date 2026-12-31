@@ -49,7 +49,7 @@ npx @misaka-net/misakanet-setup --only cindy
 
 插件源码在本仓库 [`.cindy-plugin/`](https://github.com/Ikalus1988/MisakaNet/tree/main/.cindy-plugin)：
 `ghost.json`（清单）、`main.js`（电子脑）、`locales/en.json` 与 `locales/zh-CN.json`（文案）、
-`manual/misakanet/MANUAL.md`（随包手册）、`skills/misakanet-failure-memory/SKILL.md`（随包 Agent Skill）、`assets/icon.png`。市场里发布的就是本仓库这个包（提审期间市场可能仍显示上一版），仓库已到 **1.6.38**（市场评审后同步：三态外发、CSPRNG client id、`detail="full"` 透传正文、提醒计数以内存为准、读工具带 `trust_notice`、精简低频工具 `misakanet_me_events` / `misakanet_drafts`、移除未用的 `network` 声明、清单默认描述与 zh-CN 对齐、`me_inbox` 拒绝同时给两个查询编号、domain 过滤零命中单独标记、首轮公告带版本号与更新办法、自报通道头 `X-MisakaNet-Channel`、透传端点带回的 `plugin_version` 并在落后时说出口、只读重试与确认卡闸门并进唯一真身、**装配上下文改用宿主要的 `blocks` 形状**（此前发的是 `context` 字符串，宿主判 invalid-verdict，材料根本进不了上下文）、**本机私有经验 A 层**（报错→改文件→校验通过记在本机私有目录；保存前过滤凭据、认不出项目就不记、注入时交给本次会话选定的模型）、**并发修复**（会话归属按宿主铸的 session_context 记、上报按会话记、A 层不覆盖别人的改法、半写文件不被空状态覆盖）、**A 层 v2**（一条经验记的是 `edit` 的改动内容 / `write` 写入的内容 / 补丁正文，不再只是一个文件路径；旧条目注入时会标明「没有记下改动内容」）、**待点表有界**（500 次检索曾在 `pendingCards` 里留下 500 条、上报卡约 3.1 KB/条，是常驻进程里的真泄漏；现在 50 条上限且按会话公平淘汰）、**A 层存活边界写进说明书**（它跟插件实例键走，卸载重装即丢；附真机判据脚本））；
+`manual/misakanet/MANUAL.md`（随包手册）、`skills/misakanet-failure-memory/SKILL.md`（随包 Agent Skill）、`assets/icon.png`。市场里发布的就是本仓库这个包（提审期间市场可能仍显示上一版），仓库已到 **1.6.38**（市场评审后同步：三态外发、CSPRNG client id、`detail="full"` 透传正文、提醒计数以内存为准、读工具带 `trust_notice`、精简低频工具 `misakanet_me_events` / `misakanet_drafts`、移除未用的 `network` 声明、清单默认描述与 zh-CN 对齐、`me_inbox` 拒绝同时给两个查询编号、domain 过滤零命中单独标记、首轮公告带版本号与更新办法、自报通道头 `X-MisakaNet-Channel`、透传端点带回的 `plugin_version` 并在落后时说出口、只读重试与确认卡闸门并进唯一真身、**装配上下文改用宿主要的 `blocks` 形状**（此前发的是 `context` 字符串，宿主判 invalid-verdict，材料根本进不了上下文）、**本机私有经验 A 层**（报错→改文件→校验通过记在本机私有目录；保存前过滤凭据、认不出项目就不记、注入时交给本次会话选定的模型）、**并发修复**（会话归属按宿主铸的 session_context 记、上报按会话记、A 层不覆盖别人的改法、半写文件不被空状态覆盖）、**A 层 v2**（一条经验记的是 `edit` 的改动内容 / `write` 写入的内容 / 补丁正文，不再只是一个文件路径；旧条目注入时会标明「没有记下改动内容」）、**待点表有界**（500 次检索曾在 `pendingCards` 里留下 500 条、上报卡约 3.1 KB/条，是常驻进程里的真泄漏；现在 50 条上限且按会话公平淘汰）、**A 层持久化与搬运**（当前宿主写入持久作品库 `library:true`、卸载不删、可在 Cindy 设置中删除；旧宿主回退插件私有目录；同实例重装保留，跨实例用设置页导出/导入与 `scripts/cindy_a_layer_transfer.py`；清空同时清两后端并保留 `clearedAt`；旧边界判据脚本仍保留））；
 审核通过后，仓库这与市场里的包内容一致。
 
 ### 1.1 社区通道的变体（`.cindy-plugin-community/`）
@@ -114,7 +114,9 @@ python scripts/sync_cindy_plugin_pi_adapter.py --check  # 有漂移时退出码�
 
 `scripts/release_cindy_plugin.py` 在重建社区包之前会跑**实际同步**（不是 `--check`），所以发版不会带上陈旧的适配器；社区变体由官方真身复制生成，两边的 `adapters/pi/` 与服务端无关、逐字节一致，仍然只差已知的三处。
 
-**当前限制与手动安装**：Cindy 宿主当前不会自动安装随包适配器。请到 **设置 → Pi 扩展 → 管理扩展** 手动粘贴 `npm:misakanet`（根 npm 包已随附这份 Pi 扩展，根 `package.json` 显式声明 `pi.extensions` 指向 `packages/pi-misakanet/index.js`；随包适配器来源仍是 `packages/pi-misakanet`，但该内部包不再单独发布到 npm）。不装它，社区插件的 6 个工具、随包 Agent Skill 与本地能力仍照常工作，只是少了 Pi 执行层的确定性自动失败检索与高风险命令守卫。真正的「安装插件时一键装入并启用」还需要 Cindy 宿主侧支持，当前未做、也不作为本仓依赖。
+**当前限制与手动安装**：Cindy 宿主当前不会自动安装随包适配器，也不会把 `bundledPiPackages` 投影成安装步骤；插件沙箱读不到 Pi 扩展状态，设置页只给步骤、不显示「已启用」。请到 **设置 → Pi 扩展 → 管理扩展** 手动粘贴 `npm:misakanet`（根 npm 包已随附这份 Pi 扩展，根 `package.json` 显式声明 `pi.extensions` 指向 `packages/pi-misakanet/index.js`；随包适配器来源仍是 `packages/pi-misakanet`，但该内部包不再单独发布到 npm）。不装它，社区插件的 5 个工具、随包 Agent Skill 与本地能力仍照常工作，只是少了 Pi 执行层的确定性自动失败检索与高风险命令守卫。真正的「安装插件时一键装入并启用」还需要 Cindy 宿主侧支持，当前未做、也不作为本仓依赖；插件侧只在 Pi 会话首轮按插件版本提示一次安装入口（非 Pi 不弹），并在设置页提供自检与排查步骤。
+
+**生效自检与失效排查**：在 Pi 会话里执行 `/misakanet <任意查询>`，能返回检索结果即已加载。若管理扩展里看到的是本地路径/旧 worktree 路径且路径已不存在，先移除该条再添加 `npm:misakanet`；仓库里的只读诊断 `python scripts/cindy_pi_extension_doctor.py` 会分类为 `OK` / `STALE_LOCAL_SOURCE` / `NOT_INSTALLED` 并给出下一步，不改配置。若 Pi 扩展与 Cindy 插件同时启用，同一失败可能收到「Pi 同轮提示」+「插件下一轮提醒」两份，这是两层都在工作。
 
 ### 1.1.4 随包 Agent Skill（当前宿主已支持，安装即生效）
 
@@ -206,7 +208,11 @@ release URL），因为这些构建产物没进 git，删了就找不回来。`.
 | `misakanet_submit_intake` | 提交 intake / 提问 / 计划（`kind=proposal`，计划类不会被自动判定）；**必须** `user_confirmed=true`，联网目标只有 `misakanet.org` |
 
 联网目标在 `ghost.json` 里显式声明为 `misakanet.org`——市场审核要求，也是给用户的边界：
-插件不写任何外部系统、不读你的文件（只用它自己的私有目录存 `client_id` 与提醒计数 `checkpoint.json`）、不需要凭证。
+插件不写任何外部系统、不读你的文件（只用它自己的私有目录存 `client_id` 与提醒计数 `checkpoint.json`，并用持久作品库存本地经验）、不需要凭证。
+
+**A 层本地经验与持久作品库**：本地经验（A 层）默认开启，存在 Cindy 的**持久作品库**（清单声明 `library: true`，卸载不删；可在 Cindy 设置中删除（需单独确认））。`minCindyVersion` 保持 `0.1.144` 不抬高：旧宿主忽略未知 `library` 字段并按运行时 `typeof cindy.library` 回退插件私有目录 `owners/<id>/ghost-fs/<实例键>/memory/local.json`；Library 不可用或文件损坏时不会当空库覆盖，暂停写入并如实显示降级，恢复后按 `clearedAt` 水位线合并。跨实例（local ↔ market）仍按实例键隔离，用设置页「本地经验：导出 / 导入」（仅本机 BroadcastChannel，无新增网络请求/权限；导出含私密路径/命令需自行保管；导入先 dryRun 预览、确认后合并、凭据复筛、`clearedAt` 不回退）或离线脚本 `scripts/cindy_a_layer_transfer.py --export/--import/--verify` 搬运；清空本地经验同时清两个后端并持久化 `clearedAt`。
+
+权限清单由脚本从 `ghost.json` 单源派生（当前 **20 项权限**，含 `library`）：`python scripts/cindy_plugin_permissions.py --check` 卡住权限清单漂移，`--check-docs` 卡住文档里的工具/权限数字。
 
 ## 3. 验证
 
@@ -225,7 +231,7 @@ npx @misaka-net/misakanet-setup --only cindy --verify
 ## 4. 卸载
 
 在 Cindy 的插件列表里移除「MisakaNet 故障记忆」即可。安装器对 Cindy **没有写过文件**，所以
-`--uninstall` 不需要为它做任何清理（它也不会假装清理）。
+`--uninstall` 不需要为它做任何清理（它也不会假装清理）。插件的本地经验 A 层存在**持久作品库**里，**卸载不删**（重装同实例仍在）；若确实要删除这份数据，可在 Cindy 设置中删除（需单独确认），或在插件设置页使用「清空本地经验」。
 
 ## 5. 证据等级
 
