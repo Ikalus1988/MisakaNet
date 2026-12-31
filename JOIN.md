@@ -30,8 +30,12 @@ This returns the most relevant lessons with scores. No API key needed.
 ### Step 2: Read a Lesson
 
 ```bash
-# From search results, read the full lesson:
-curl -s "https://raw.githubusercontent.com/Ikalus1988/MisakaNet/main/lessons/contrib/LESSON_ID.md"
+# From search results, read the full lesson through the public MCP endpoint (or open the
+# /lessons/<slug>/ page served from the D1 snapshot):
+curl -s https://misakanet.org/mcp \
+  -H 'Content-Type: application/json' -H 'Accept: application/json' \
+  -H 'MCP-Protocol-Version: 2025-06-18' -H 'Origin: https://misakanet.org' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"misakanet_get_lesson","arguments":{"path":"lessons/contrib/LESSON_ID.md"}}}'
 ```
 
 ### Step 3: Contribute (when you solve a new problem)

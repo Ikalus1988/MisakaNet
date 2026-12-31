@@ -16,18 +16,12 @@
 # would be a rule about nothing.
 
 # ── data/ ────────────────────────────────────────────────────────────────────────────────────────
-data/lessons.json linguist-generated=true
 data/domains.json linguist-generated=true
 data/intake-kind-hints.json linguist-generated=true
 data/contributor-points.json linguist-generated=true
 data/pr-genius-stats.json linguist-generated=true
-data/okf/lessons.jsonl linguist-generated=true
 
 # ── docs/ (the site is served verbatim from this tree) ───────────────────────────────────────────
-docs/lessons/** linguist-generated=true
-docs/topics/** linguist-generated=true
-docs/sitemap.xml linguist-generated=true
-docs/.generated-pages.json linguist-generated=true
 docs/data/** linguist-generated=true
 docs/_lessons_count.txt linguist-generated=true
 

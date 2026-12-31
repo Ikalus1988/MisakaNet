@@ -45,7 +45,11 @@ import worker, {
 import { termPostingsBucket, decodeTermPosting } from './lib/term-postings.js';
 import { withKvStore } from './_test-kv-store.mjs';
 import { testToken } from './_test-token.mjs';
+import { LIVE_CORPUS, LIVE_SKIP } from './_live-corpus.mjs';
 
+if (!LIVE_CORPUS) {
+  test('real-corpus retrieval suite (requires live corpus)', { skip: LIVE_SKIP }, () => {});
+} else {
 const ROOT = new URL('../', import.meta.url);
 const RAW = JSON.parse(readFileSync(new URL('data/lessons.json', ROOT), 'utf8'));
 const CORPUS = RAW.map((raw) => ({
@@ -1846,3 +1850,4 @@ test('decodeTermPosting rejects corrupted postings instead of injecting NaN', ()
     { df: 1, idf: 2, docs: [{ doc: 1, tf: 1, len: 8 }] },
   );
 });
+}

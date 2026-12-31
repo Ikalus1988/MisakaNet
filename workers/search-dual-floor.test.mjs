@@ -92,6 +92,7 @@ import test from 'node:test';
 import worker, { buildBM25Index, BM25_INDEX_KEY } from './register-proxy-sw.js';
 import { testToken } from './_test-token.mjs';
 import { describeCorpus, describeRate, dualFloorMessage, floorMessage } from './_floor-message.mjs';
+import { LIVE_CORPUS, LIVE_SKIP, liveCorpus } from './_live-corpus.mjs';
 
 // Exported so the schema test and this file cannot disagree about which corpus these numbers describe.
 export const MEASURED_ON = '2026-10-30, data/lessons.json at 657 rows';
@@ -103,7 +104,7 @@ export const QUERIES = readFileSync(new URL('../data/search-floor-queries.jsonl'
   .filter((line) => line.trim())
   .map((line) => JSON.parse(line));
 
-const CORPUS = JSON.parse(readFileSync(new URL('../data/lessons.json', import.meta.url), 'utf8'))
+const CORPUS = (LIVE_CORPUS ? liveCorpus() : [])
   .map((l) => ({
     id: l.id, title: l.title || '', domain: l.domain || '', tags: l.tags || [], path: l.url || '',
     description: (l.summary || '').slice(0, 400),
@@ -150,7 +151,7 @@ async function search(query) {
 }
 
 const RESULTS = [];
-for (const row of QUERIES) {
+if (LIVE_CORPUS) for (const row of QUERIES) {
   const { ids, noMatch } = await search(row.query);
   const rank = ids.findIndex((id) => row.expected.includes(id));
   RESULTS.push({ ...row, ids, noMatch, hit1: rank === 0, hit3: rank >= 0 && rank < 3, rank: rank === -1 ? null : rank + 1 });
@@ -178,31 +179,33 @@ const ZH = tally('zh');
 // Printed on every run: the pair is the point, and a number nobody sees is a number nobody checks.
 // Each line names its denominator, including the corpus size — the bench measures against whatever
 // `data/lessons.json` its own branch carries, which is not the same file as `main`'s (#6127).
-console.log('search floor bench — ' + MEASURED_ON);
-console.log(`  ${describeCorpus(CORPUS.length)} (this run's working tree, not main's)`);
-console.log(`  English  hit1 ${EN.hit1}/${EN.total}  hit3 ${EN.hit3}/${EN.total}  (floors ${EN_FLOOR.hit1}/${EN_FLOOR.hit3})`);
-console.log(`  CJK      hit1 ${ZH.hit1}/${ZH.total}  hit3 ${ZH.hit3}/${ZH.total}  (floors ${ZH_FLOOR.hit1}/${ZH_FLOOR.hit3})`);
-for (const row of RESULTS) {
-  if (row.hit1) continue;
-  console.log(`  ${row.hit3 ? 'top3 ' : row.noMatch ? 'NONE ' : 'MISS '} [${row.language}/${row.shape}] ${row.query}`);
-  console.log(`         got ${JSON.stringify(row.ids.slice(0, 3))} want ${JSON.stringify(row.expected)}`);
+if (LIVE_CORPUS) {
+  console.log('search floor bench — ' + MEASURED_ON);
+  console.log(`  ${describeCorpus(CORPUS.length)} (this run's working tree, not main's)`);
+  console.log(`  English  hit1 ${EN.hit1}/${EN.total}  hit3 ${EN.hit3}/${EN.total}  (floors ${EN_FLOOR.hit1}/${EN_FLOOR.hit3})`);
+  console.log(`  CJK      hit1 ${ZH.hit1}/${ZH.total}  hit3 ${ZH.hit3}/${ZH.total}  (floors ${ZH_FLOOR.hit1}/${ZH_FLOOR.hit3})`);
+  for (const row of RESULTS) {
+    if (row.hit1) continue;
+    console.log(`  ${row.hit3 ? 'top3 ' : row.noMatch ? 'NONE ' : 'MISS '} [${row.language}/${row.shape}] ${row.query}`);
+    console.log(`         got ${JSON.stringify(row.ids.slice(0, 3))} want ${JSON.stringify(row.expected)}`);
+  }
 }
 
 function corpusAwareFloorMessage(language, label, got, total, want, missed) {
   return floorMessage({ language, label, got, total, want, measuredOn: MEASURED_ON, corpusRows: CORPUS.length, missed });
 }
 
-test('the English floor does not drop', () => {
+test('the English floor does not drop', { skip: LIVE_SKIP }, () => {
   assert.ok(EN.hit1 >= EN_FLOOR.hit1, corpusAwareFloorMessage('English', 'top-1', EN.hit1, EN.total, EN_FLOOR.hit1, EN.rows.filter((r) => !r.hit1)));
   assert.ok(EN.hit3 >= EN_FLOOR.hit3, corpusAwareFloorMessage('English', 'top-3', EN.hit3, EN.total, EN_FLOOR.hit3, EN.missed));
 });
 
-test('the CJK floor does not drop', () => {
+test('the CJK floor does not drop', { skip: LIVE_SKIP }, () => {
   assert.ok(ZH.hit1 >= ZH_FLOOR.hit1, corpusAwareFloorMessage('CJK', 'top-1', ZH.hit1, ZH.total, ZH_FLOOR.hit1, ZH.rows.filter((r) => !r.hit1)));
   assert.ok(ZH.hit3 >= ZH_FLOOR.hit3, corpusAwareFloorMessage('CJK', 'top-3', ZH.hit3, ZH.total, ZH_FLOOR.hit3, ZH.missed));
 });
 
-test('every expected answer names a real lesson, and none is listed twice', () => {
+test('every expected answer names a real lesson, and none is listed twice', { skip: LIVE_SKIP }, () => {
   // A guard on this data file, not on the ranking. `expected` is the set of answers the bench
   // will accept, which makes it the one place where "make the number go up" is available to
   // anyone editing a query. Three of the mechanical ways to do that are checkable: citing a slug
@@ -245,7 +248,7 @@ test('every expected answer names a real lesson, and none is listed twice', () =
   }
 });
 
-test('both sets were actually run — a floor over an empty set cannot fail', () => {
+test('both sets were actually run — a floor over an empty set cannot fail', { skip: LIVE_SKIP }, () => {
   assert.ok(EN.total >= 20, `the English set has ${EN.total} rows, expected 20`);
   assert.ok(ZH.total >= 20, `the CJK set has ${ZH.total} rows, expected 20`);
   const shapes = new Set(QUERIES.map((r) => r.shape));
@@ -254,7 +257,7 @@ test('both sets were actually run — a floor over an empty set cannot fail', ()
   }
 });
 
-test('the production-measured confidently-wrong answer is gone (#2358)', async () => {
+test('the production-measured confidently-wrong answer is gone (#2358)', { skip: LIVE_SKIP }, async () => {
   // The query #2358 records from production: on 2026-09-27 the MCP endpoint answered it with
   // `chrome-relay-browser-automation` — a lesson about driving a headless browser — because the two
   // Latin tokens decided it (the CJK half contributed no statistics). The corpus still has no landlock
@@ -279,7 +282,7 @@ test('the production-measured confidently-wrong answer is gone (#2358)', async (
   assert.ok(['wsl', 'linux'].includes(top.domain), message('domain', top.domain));
 });
 
-test('a body-only query is answered from the body, not the title', () => {
+test('a body-only query is answered from the body, not the title', { skip: LIVE_SKIP }, () => {
   // The three `body-only` rows are the reason a title-only matcher cannot pass this bench: their
   // distinguishing token occurs in the lesson's body and in no title anywhere. The schema test proves
   // that about the corpus; this asserts the search actually uses it.

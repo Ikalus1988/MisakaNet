@@ -290,6 +290,7 @@ def test_the_audit_job_runs_pytest_over_the_whole_tests_directory():
 # 7× less for an identical local search. The projection is written by the job that owns the corpus, and
 # these tests hold the three relations that make it a *view* rather than a second dataset.
 
+@pytest.mark.live_corpus
 def test_the_browser_projection_is_a_view_of_the_corpus():
     problems = cdc.compare_lite_projection(cdc.CANONICAL, cdc.LITE)
     assert problems == [], problems
@@ -395,6 +396,7 @@ def fields_the_page_reads(root: Path | None = None, rel: str = HOME) -> set[str]
     return fields - {"status"}
 
 
+@pytest.mark.live_corpus
 def test_the_projection_carries_every_field_the_pages_read():
     missing = projection_gaps(REPO, cdc.LITE_FIELDS)
     assert not missing, (

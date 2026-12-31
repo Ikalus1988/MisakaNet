@@ -238,15 +238,9 @@ def test_agent_surfaces_advertise_the_generated_served_path():
 
 
 def test_the_generator_and_check_are_wired_into_the_gates():
-    sys.path.insert(0, str(REPO / "scripts" / "ci"))
-    import check_dist_diff as cdd  # noqa: PLC0415
-
-    assert "docs/llms-full.txt" in cdd.MAIN_SIDE, (
-        "llms-full is a main-side generated file; lesson PRs must not be allowed to leave it stale")
-    for workflow in (".github/workflows/docs.yml", ".github/workflows/pr-checks.yml"):
-        text = (REPO / workflow).read_text(encoding="utf-8")
-        assert "scripts/build_llms_full.py --check" in text, (
-            f"{workflow} does not run the llms-full gate")
-    updater = (REPO / "scripts" / "update_lessons_json.py").read_text(encoding="utf-8")
-    assert "refresh_llms_full" in updater, (
-        "update_lessons_json no longer refreshes docs/llms-full.txt with the corpus")
+    """Stage 5: llms-full is built in the ephemeral publisher, not tracked on main."""
+    text = (REPO / ".github" / "workflows" / "publish-dist.yml").read_text(encoding="utf-8")
+    assert "scripts/build_llms_full.py" in text, (
+        "publish-dist no longer regenerates docs/llms-full.txt from the D1 snapshot")
+    assert "docs/llms-full.txt" not in (REPO / ".github" / "workflows" / "docs.yml").read_text(
+        encoding="utf-8"), "docs.yml must not check a tracked llms-full file after Stage 5"

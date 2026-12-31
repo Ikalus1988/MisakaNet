@@ -12,12 +12,11 @@
 
 | 文件 | 生成者 | 消费者 | 频率 |
 |---|---|---|---|
-| `lessons.json` | `scripts/update_lessons_json.py`（**唯一**合法生成器，#1374）| 检索、站点、Worker、agent（本仓最重要的生成物）| CI 每日（`update-lessons.yml`）+ push |
 | `lesson_redirects.json` | 手动固化（2026-12-30 从 git 历史 `docs/_redirects` + `docs/.generated-pages.json` 盘点）| `scripts/build_lesson_pages.py`（把 old path -> 当前 lesson id 解析为当前 slug 写进 `docs/_redirects`）、`scripts/check_live_redirects.py`（部署后抽样探测 301）| 手动（新的历史改名/删页出现时补录）|
 | `domains.json` | `scripts/normalize_domains.py` | `scripts/expand_query.py`、`scripts/lesson_gate.py`、计数门禁 | 手动 / 随语料变更 |
 | `synonyms.json` | 手写维护（`scripts/sync_lesson_count.py` 读）| 检索扩展 | 手动 |
 | `search-floor-queries.jsonl` | 手写维护（40+ 行查询，每条带它必须命中的课程 id）| `workers/search-dual-floor.test.mjs`（英中两个地板）、`workers/search-cjk-recall.test.mjs`（同一份查询集）、`tests/test_search_floor_queries_schema.py`（模式与"body-only"声明的真伪）| 手动（加分/改地板时）|
-| `public-vocabulary.json` | `scripts/export_public_vocabulary.py`（`data/lessons.json` + 全部 `lessons/**/*.md`）| **`scripts/lesson_gate.py`**（课程用了公开语料从未出现过的命令名 → 失败，除非加进本文件的 `allowlist` 或课程里声明 `public_analogue:`）、`tests/test_public_vocabulary.py`（漂移门禁：与重新生成的结果逐字节比对）| 手动 / 随语料变更（`--check` 在 pytest 里跑）|
+| `public-vocabulary.json` | `scripts/export_public_vocabulary.py`（从 D1 `lesson_source` 快照的 lessons.json 投影 + 正文重建）| **`scripts/lesson_gate.py`**（课程用了公开语料从未出现过的命令名 → 失败，除非加进本文件的 `allowlist` 或课程里声明 `public_analogue:`）、`tests/test_public_vocabulary.py`（漂移门禁：与重新生成的结果逐字节比对）| 手动 / 随语料变更（`--check` 在 pytest 里跑）|
 | `query-aliases.json` | `misakanet/search/engine.py`、`scripts/expand_query.py` | 检索扩展、`tests/test_query_alias_wiring.py` | 手动 |
 | `quality_scores.json` | **无现存生成者**（`scripts/check_lesson_quality.py` 已不再写它；引用它的只有 `archive/dead/` 与测试）| **无** | 快照停在 141 篇，远落后于当前语料（`scripts/sync_lesson_count.py --check`）——待判决：删掉或重建 |
 | `contributor-points.json` | `scripts/update_contributor_points.py` | `workers/register-proxy-sw.js`、`docs/contributor-points.md` | 手动 |
@@ -25,7 +24,7 @@
 | `provenance-baseline.json` | `scripts/check_provenance.py` | `provenance-gate.yml`（溯源门禁）| PR + 定时（周）|
 | `pr-genius-stats.json` | `scripts/pr_genius_stats.py` | 站点（全站**唯一** `data/` fetch）、`workers/register-proxy-sw.js` | 手动 / CI |
 | `pr-genius-observations.jsonl` | `scripts/pr_genius_observe.py` | 无（观察记录，供人工分析）| 手动 |
-| `intake_receipts.jsonl` | `scripts/emit_intake_receipt.py` | `scripts/emit_intake_receipt.py`、`update-lessons.yml`（每日）| 手动（首次开启时 `--seed-log` 种入一次）|
+| `intake_receipts.jsonl` | `scripts/emit_intake_receipt.py` | `scripts/emit_intake_receipt.py`、`refresh-static-metadata.yml`（每日）| 手动（首次开启时 `--seed-log` 种入一次）|
 | `cindy-plugin-versions.json` | 手写维护（每次插件版本**上架**后填，不是仓库 manifest 的版本） | `scripts/publish_cindy_plugin_version.py`（把它写进端点的 KV 键 `cindy:plugin:latest`）、`workers/cindy-plugin-version.test.mjs`（空串 = 沉默这条契约） | 每次插件版本上架后 |
 | `cindy-plugin-market-stats.json` | 手写维护（市场里的下载/使用数**没有 API**，只能在客户端「发布插件」页观察到就记一行） | `scripts/cindy_plugin_market_stats.py`（市场触达 + 遥测版本分布） | 每次插件版本上架后（观察即记） |
 | `retrieval_noisebench_queries.json` | `scripts/retrieval_noisebench.py` | `scripts/retrieval_noisebench.py`（自用）| 手动 |
@@ -37,7 +36,6 @@
 | `seo-baseline.json` | **手写输入**（`scripts/seo_baseline.py` 写入，但数值只能由人从 Search Console 读出——GSC 没有免鉴权读路径）| `scripts/seo_watch.py`（判断读数是否过期）、`.github/workflows/seo-watch.yml`（过期即开 issue）| 每次人工复查 GSC 后（基线 2026-11-23；间隔 7 天）|
 | `regression_queries.json` | **手写输入**；`archive/dead/scripts/verify_regression_queries.py` 是旧写入者 | `workers/query-alias-expansion.test.mjs` | 手动 |
 | `bench_leaderboard.json` | `scripts/gen_leaderboard.py`（**手动运行**，唯一的生成者；它只写产物，不写状态）| `workers/register-proxy-sw.js`（每日 cron `fetchFromGitHub(..., "data/bench_leaderboard.json", "main")`，只取榜首，与 D1 里的上一版比较；变了就开 issue，`GET /api/leaderboard/state` 可读）| 手动 —— 随 bench 重跑；原 `leaderboard-watch.yml` 已于 2026-10-15 删除（#1919），不再是 push 到 main 的产物 |
-| `okf/lessons.jsonl` | `scripts/export_okf.py` | 外部 OKF 消费者 | 手动 |
 | `external_assets.json` | **手写维护**（清单；SRI 哈希随依赖版本一起手改）| `tests/test_external_asset_integrity.py`（离线：版本/URL/哈希/`integrity` 属性四者是否同一条事实）、`scripts/check_external_asset_integrity.py`（在线：CDN 实际返回的字节是否还是钉住的那份）| 清单手动；`external-asset-integrity.yml` 每周三 07:23 UTC |
 | `okf-test/lessons.json` | `scripts/export_okf.py`（测试拓扑）| `tests/`（OKF 导出测试）| 随测试 |
 | `dco_benchmark_result.json` | **孤儿**：写入者是 `archive/dead/scripts/dco_benchmark.py` | 无 | 已停 |

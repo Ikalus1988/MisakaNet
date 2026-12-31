@@ -2,7 +2,7 @@
 
 > 审计 2026-09-05（T2.3）：`.github/workflows/` 当时共 **53 个** workflow，本页为其完整
 > 索引，之后新增的门禁按同一格式补录（最近一次：`indexnow.yml`，2026-11-15；
-> 目录现为 100 个文件，`tests/test_workflow_inventory.py` 会使本页与目录逐条对齐）。
+> 目录现为 94 个文件，`tests/test_workflow_inventory.py` 会使本页与目录逐条对齐）。
 > 触发条件建议以各
 > workflow 文件内的 `on:` 为准；分类是维护性归类，非强制。
 >
@@ -10,23 +10,21 @@
 > 对应运行查看日志 → 按文末「常见失败与修复」处理。CI 运行失败不等于代码坏了：
 > 许多 workflow 是机器人/数据管道，失败常在外部依赖（D1、registry、配额）。
 >
-> **语料与课程贡献现状（Stage 4，2026-12-31）**：D1 是唯一可编辑的权威课程源，仓库不再分发
-> 课程；`lessons/` 只是只读归档，Stage 5 才删除。新/改课程走 `misakanet_write_lesson` /
-> `misakanet_submit_intake` → GitHub issue 人审（`lesson-review.yml` 上
-> `/lesson-review evaluate|approve|reject`）→ D1 发布，Git `lessons/` PR 入口已关闭（`lesson-gate.yml`
-> 入口守卫会拒绝并提示改用 MCP）。当前 `CORPUS_FREEZE=1` 冻结 6 个旧 Git→D1 写回 workflow；
-> `publish-dist.yml` 由独立的 `SITE_PUBLISH_FREEZE` 守卫，写回冻结期间仍可从 D1 snapshot 发布站点；
-> 开关、解冻与回滚流程见 `docs/agents/repo-operations.md` §「写回与站点发布冻结开关」，迁移决策见
+> **语料与课程贡献现状（Stage 5，2026-12-31）**：D1 是唯一权威课程源，仓库不再分发 Git
+> `lessons/` 或任何课程内容派生产物；Stage 5 已删除语料与 6 个旧 Git→D1 写回 workflow。新/改课程走
+> `misakanet_write_lesson` / `misakanet_submit_intake` → GitHub issue 人审（`lesson-review.yml` 上
+> `/lesson-review evaluate|approve|reject`）→ D1 发布；`lesson-gate.yml` 的必填 `gate` 同时是防回流
+> 硬门禁（拒绝恢复 `lessons/**`、内容派生产物或退役写回 workflow）。站点/feed/活动快照由
+> `publish-dist.yml` 从 D1 snapshot 在临时构建中生成并直接部署，只受独立 `SITE_PUBLISH_FREEZE` 守卫；
+> 静态计数/词表/粘性 slug 元数据由 `refresh-static-metadata.yml` 从 D1 snapshot 刷新。迁移决策见
 > `docs/maintainer/decision-2026-12-27-d1-sole-source.md`。
 
 
-## 质量门禁（28）
+## 质量门禁（26）
 
 | workflow | 用途 | 触发 | 定时 |
 |---|---|---|---|
 | `auto-merge-docs.yml` | Auto-Merge Docs PRs | PR |  |
-| `auto-merge-lessons.yml` | Auto-Merge Lessons（`auto-merge-lesson` opt-in 标签；旧 lessons PR 流程已关闭且写入冻结/Stage 5 退役）| PR |  |
-| `auto-merge-sweep.yml` | Auto-Merge Sweep：每 30 分钟把「带标签且 CLEAN」的 PR 重新交给上面那个工作流判定（检查变绿不是事件，没人再问一次 —— #5350）| 定时 / 手动 |  |
 | `bounty-claim-guard.yml` | Bounty Claim Guard | PR（opened/edited）|  |
 | `check-documented-gates.yml` | Documented Gates Ratchet（比对 `docs/ci-gates.md` 的门禁表与规则集 23826057 的真实集合，不一致则开 issue）| 定时, 手动 | `11 7 * * 1` |
 | `ci-cross-platform.yml` | Cross-Platform Tests | PR, 手动 |  |
@@ -53,19 +51,16 @@
 | `dco-context-watch.yml` | DCO Missing Context Watch（监控：head commit 上**根本没有** `DCO / Signed-off-by` check run 的开放 PR 超过 1 小时 → 摘要 + 注解 + 一个跟踪 issue。**不再补发**——补发路径已失效：dispatch 出来的 job 的 check run 落在 dispatch 的 ref 上，补不到 PR 的 head）| 定时, 手动, run后+types | `17,47 * * * *` —— 旧的 `reconcile-dco.yml` 是「每 30 分钟补发一次」，实测它 8–22 小时才跑一次且会整段丢窗口，而且它补的是症状不是根因；现在它只负责**看见**缺报 |
 | `shadow-branch.yml` | Shadow Branch - External Agent Isolation | PR |  |
 
-## 数据/索引（33）
+## 数据/索引（29）
 
 | workflow | 用途 | 触发 | 定时 |
 |---|---|---|---|
-| `auto-draft.yml` | Auto-Draft from Crash Tombstone（旧 Git 写入路径；CORPUS_FREEZE 冻结/Stage 5 退役）| 手动 |  |
 | `auto-sync-prs.yml` | Auto-Sync PR Branches | 定时（6 小时）, 手动 | 每次 main push 就同步会把每个开着的 PR 推一次新 head：整个矩阵重跑 + 可合并性重置（详见 `docs/maintainer/branch-sync-and-ci.md`） |
 | `benchmark-workers-ai.yml` | Workers AI Lesson Benchmark（**2026-10-17 起暂停**：它测的是把课程贴进 prompt 后的复述率，不调用检索、不检查正确性；README 已把该节降为一条带日期的记录，`tests/test_benchmark_claims.py` 同时读 workflow 的 trigger 与 README 的那句话） | 手动 |  |
 | `dependency-vuln-audit.yml` | Dependency Vulnerability Audit（`pr-checks.yml` 的依赖审计**只在 PR 改了 manifest 时**跑，回答的是「这个 PR 有没有引入坏依赖」；新 CVE 针对已在树里的版本公布时，没有任何 PR 动 manifest，于是没有任何东西变红。这条每周定时补上另一半问题。另见 `data/README.md` 一类的"登记"惯例：它 find-or-update 一个 `dependency-vuln-audit` 摘要议题，不改 manifest、不开 PR；`requirements.txt` 是下界约束且无 lockfile，所以 PyPI 那一半审计的是**此刻解析到的版本**而非钉住的集合）| 定时, 手动 | `41 5 * * 2` |
-| `build-feed.yml` | Build Live Feed（并写 `docs/data/activity.json`：首页活动面板的**兜底**快照，由 `scripts/sync_site_activity.py` 生成。面板首选 `/api/activity`——同一批计数器的匿名边缘缓存投影，TTL 分钟级（2026-09-29 加）；三小时快照只在它不可达时兜底。起因：2026-09-29 实测首页显示 `total 5974` 而同日端点报 6645，日期相同、页面看不出陈旧；当年 17.4 秒冷路径理由是重测为 1.08–1.28 秒）| push, 定时, 手动 | `23 */3 * * *` |
 | `indexnow.yml` | IndexNow 收录提交（push 到 main 改了 `docs/` 页面后，把 `before..sha` 的变更页映射成规范 URL 提交给 `api.indexnow.org`——Bing/Yandex/Naver 共享同一份提交。`.html` 不是站点服务的形态：`/foo.html` 307 到 `/foo`，`/lessons/<slug>` 307 到带斜杠形态；映射不可用（手动运行、全零 `before`）才退回 `docs/sitemap.xml` 全量。POST 失败只记 warning、不挡部署；key 文件缺失或 URL 列表为空则 exit 2 显式失败）| push, 手动 |  |
 | `example-capture.yml` | Example Capture (not active) | 手动 |  |
 | `intake-auto-review.yml` | Intake Auto Review | issues, 手动 |  |
-| `intake-batch-convert.yml` | Intake Batch Convert（旧路径：把 open `mcp-intake` 队列里形状可转换的报告批量转成课程并开 PR 写只读归档；当前 CORPUS_FREEZE 冻结/Stage 5 退役，新贡献走 issue 人审 → D1，转不了的写 skip 直方图到 job summary）| 定时, 手动 | `40 6 * * 1` |
 | `intake-kind-audit.yml` | Intake Kind Audit | 定时, 手动 | `30 6 * * 1` |
 | `lock-bounty-comments.yml` | Lock Bounty Comments on Spam Detection（同一账号在 10 分钟窗口内连发 ≥10 条相同评论并含已知关键词时，**锁住该 issue 的评论**；只锁不删——历史 spam 是一次性爆发（`#2874` 430 条，2026-10-06），清理不是定时任务该做的事）| issues, issue_comment, 手动 |  |
 | `intake-review-band.yml` | Intake Review Band（`docs/maintainer/intake-triage.md` §2 的 review band **要么跑完、要么变红**：统计「贴了 `needs-info` 但从未收到模板回信」的旧表单 intake 条数，非零即 exit 1。起因：2026-11-28 实测 90 条旧表单里 **90 条都贴了标签、只有 78 条真的被问过** —— 一半完成和全部完成长得一模一样，没有任何面会说话。只报告不评论：给匿名报料人发信是判断，不是批处理）| 定时, 手动 | `43 7 * * *` |
@@ -73,7 +68,7 @@
 | `decision-queue-digest.yml` | Decision Queue Digest（每週把「`decision`/`product-design` 标签 + 最近 14 天无人类回复 + ≥14 天」的 issue 列成一条跟踪 issue；bot 的分诊评论不算回复，久远的回复也不会永久掩盖未决 issue；**空清单不发言**，只报告、不关单、不自动决策）| 定时, 手动 | `23 9 * * 1` |
 | `intake-salvage-digest.yml` | Intake Salvage Digest（另跑 `scripts/done_but_open.py`：工作已在 `main`、issue 还开着的 intake，非空才写进 digest 议题；**只报告，不关单**）| 定时, 手动 | `0 8 * * *` |
 | `issue-intake-triage.yml` | MCP Intake Triage | issues, 手动 |  |
-| `sync-d1.yml` | Sync Lessons to D1 (PRD ④)（旧 Git→D1 写回；当前 CORPUS_FREEZE 冻结，Stage 5 退役，D1 为唯一可编辑源）| push, 定时, 手动 | `0 3 * * *` |
+| `refresh-static-metadata.yml` | Refresh static metadata from D1（Stage 5：从已校验 D1 snapshot 刷新 `data/public-vocabulary.json`、`data/lesson-pages-manifest.json`、`docs/trust-semantics.md` 生成块与公开计数面，经自合并 PR 落 main；不写课程正文/页面/索引）| 定时, 手动 | `0 0 * * *` |
 | `publish-snapshots.yml` | Publish D1 lesson snapshots to R2（Stage 3 G4：从 D1 `lesson_source` 导出 `lessons.json` + `lessons-lite.json`，复用 `update_lessons_json` 的同一投影函数，上传到 `data.misakanet.org` 的 `data/` 目录并回读字节校验；其余 `data/*.json` 一并上传供 `PUBLIC_DATA_BASE` 切换；`automation` 环境无审批，分支仅 main）| 定时, 手动 | `15 */6 * * *` |
 | `d1-backup.yml` | D1 backup（**每天** `d1 export` 到私有 R2 桶 `misakanet-d1-backup`：首份快照为 `d1/<日期>/{db.sql,ops.sql,manifest.json}`，同日重跑字节不同则写版本目录 `d1/<日期>/v<run_id>-<attempt>/{db.sql,ops.sql,manifest.json}`（**任何快照对象都不可覆盖**；同日哈希相同幂等跳过并自愈缺失 manifest；同一版本目录哈希不同才报错交人决定），manifest 带 sha256/字节/COUNT(*)/MAX(synced_at)/lesson_source 行数+摘要；先传 `tmp/<run_id>/` 校验哈希再提升；每次运行断言桶保持私有（r2.dev 关、无自定义域）；保留策略 30 天 + 每月最早一份（同日期下所有版本随日期一起保留/删除，`scripts/d1_backup_retention.py`，fail-closed）；另打印 storage backend 与 Time Travel bookmark；失败开 issue；替代旧的每周 artifact（B3，决策文档条目 2）| 定时, 手动 | `10 4 * * *` |
 | `d1-restore-drill.yml` | D1 restore drill（**证明备份可恢复**：从 `misakanet-d1-backup` 选快照——候选为 `d1/<日期>/manifest.json` 与 `d1/<日期>/v<run_id>-<attempt>/manifest.json`，默认取最新日期的最新版本（同日版本按 run_id/attempt 排序），手动指定日期则取该日期最新版本 → 校验 sha256 对 manifest → 建 scratch D1 库先 apply `schema.sql` 再**按表导入语料**（`scripts/d1_dump_split.py` 切分 lessons/lesson_source：全量 69MB 一次导入实测停滞 55 分钟）→ 断言 COUNT(*)/MAX(synced_at)/lesson_source 行数+摘要 == manifest → 同一 dump 本地 SQLite 重放跑 `verify_source_roundtrip.py --sqlite` 逐行校验；scratch 库 `always()` 删除；证据（manifest/compare/verifier 报告）无论成败都传 artifact（名称用 `/` 换成 `-` 的 label）；失败开 issue）（B4）| 定时, 手动 | `40 4 * * 1` |
@@ -87,7 +82,6 @@
 | `question-autopilot.yml` | Question Autopilot（**digest 的人口是 D1 `pending` 行**，不是 open 列表 —— 关闭一条问题不会把它从清单里删掉，这正是 12-08 决定「先关 251 条」之前必须先改的东西；聚类直接用 `consolidate_question_clusters` 的 title 版，不再自己定义第二套；逐条 open `[Question]`：用**生产检索**判定「语料是否已覆盖」，把同一问题的多条聚簇，刷一条 digest；**只分级、只报告，从不写答复、从不打 `answered`、从不关单** —— `answered` 是「把文本送进 FAQ」的开关，必须来自真正踩过的人；且**作者必须有写权限**（2026-12-08 起与 `close_settled_intakes` 同一判据），否则标签会被 `--unlabel` 清掉。**默认就写**（回执 + 每簇一条 `[Bounty]` 任务 + digest；`post: false` 才是演练）——因为"没人看的报告"就是要清掉的那个积压本身。每次写入都幂等：回执按内容哈希、任务按锚点标记、digest 原地更新）| 定时, 手动 | `40 6 * * *` |
 | `consolidate-question-clusters.yml` | Consolidate Question Clusters（把**同一个问题**的几条未答 `question` 合成一条：最老的那条当锚点、其余关闭并指向它。聚类只按**标题**、直接复用 `question_autopilot` 的 `tokens/distinctive/cluster` —— 实测按正文签名会在同一门槛下把 Proxmox LXC、qBittorrent recheck、`pct exec` 超时混成一簇，而标题在 2026-12-08 的 307 条未答问题里给出 33 簇、46 条可合并。`answered`/`keep`/`decision`/`needs-human-review`/`bounty` 等一律不碰；**手动触发、默认 dry run**，因为无人值守关 46 条正是本仓反复写事故复盘的那种自动化）| 定时, 手动 | `50 5,17 * * *` —— 每天两次（05:50 / 17:50 UTC，避开整点与 00:00 数据同步 / 00:12 heartbeat / 06:40 autopilot）。每次 `--limit 20` 封顶；**每轮重写 digest 上同一条滚动评论**（关了什么、指向哪、池子多大），关空也记一笔——这样「跑了但没事」和「不跑了」分得开 |
 | `update-badges.yml` | Update Badge Counts | push, 定时, 手动 | `23 3 * * 1` |
-| `update-lessons.yml` | Update lessons.json（旧 Git 课程流程；当前 CORPUS_FREEZE 冻结，仓库不再分发课程，Stage 5 改写/退役）| push, 定时, 手动 | `0 0 * * *` |
 | `lesson-review.yml` | Lesson Review（stage 2 人审/发布：issue_comment `/lesson-review evaluate|approve|reject` 或 workflow_dispatch，`release` 环境审批 + OWNER/MEMBER/COLLABORATOR 校验；`evaluate_candidate` 类别拆分后经 `d1_revisions` 提交/批准/拒绝并写入生产 D1）| issue_comment, 手动 |  |
 | `nightly-mirror-consistency.yml` | Nightly Mirror Consistency（镜像一致性）| 定时 |  |
 
@@ -98,7 +92,7 @@
 | `d1-bootstrap.yml` | D1 Bootstrap (PRD ④) | 手动 |  |
 | `deploy-worker.yml` | Deploy Cloudflare Worker（`workers/register-proxy-sw.js` **和** `workers/wrangler.toml` 变更都触发；部署后按 config 校对 keepalive cron，不一致即失败） | push, 手动 |  |
 | `docs.yml` | Deploy Documentation | PR, push |  |
-| `publish-dist.yml` | Publish generated site artifacts（Stage 3 #7：读已校验 D1 snapshot，在临时 runner 构建并直接 `wrangler deploy` 站点，不写 `main`/不推 `dist`；只受独立 `SITE_PUBLISH_FREEZE` 控制，写回冻结期间仍可发布。发布/验证见 workflow 内与 `docs/maintainer/plan-2026-12-30-stage3-d1-readers.md`）| push, 手动 |  |
+| `publish-dist.yml` | Publish generated site artifacts（Stage 3 #7：读已校验 D1 snapshot，在临时 runner 构建并直接 `wrangler deploy` 站点，不写 `main`/不推 `dist`；只受独立 `SITE_PUBLISH_FREEZE` 控制，写回冻结期间仍可发布。发布/验证见 workflow 内与 `docs/maintainer/plan-2026-12-30-stage3-d1-readers.md`）| push, 定时, 手动 | `23 */3 * * *` |
 | `fatal-guard-publish.yml` | Publish @misaka-net/fatal-guard | push |  |
 | `fatal-guard.yml` | fatal-guard CI | PR, push, 手动 |  |
 | `publish-container.yml` | Publish Container to GHCR | 手动, release |  |
@@ -174,8 +168,7 @@
 | lesson-security 红 | 旧 Git lesson 流程命中疑似密钥/危险模式（新贡献走服务端 gate） | 本地 `gitleaks git --pre-commit --config .gitleaks.toml` 复现；参考 `docs/cloudflare-waf/` 与 SECURITY.md |
 | Secret Scan (gitleaks) 红 | 全树里出现了凭据形状的字符串（不是 `workers/`·`docs/`·`lessons/` 那六个目录，而是**整棵树**） | 本地用同一份配置复现：`gitleaks dir . --config .gitleaks.toml --redact -v`。**先判断它是不是真的**：多数命中是测试夹具或公共数据（EVM 地址、词表里的 slug）。修法优先级：把合成 token 拆开拼（`"ghp_" + "A" * 36`）> 在 `.gitleaks.toml` 加**值形状**正则。**不要**加 `paths` 条目——那是整目录豁免，`tests/test_gitleaks_runs_in_ci.py` 会阻止它 |
 | CodeQL 红 | 静态分析告警（security-extended） | 看告警路径；.github/codeql/codeql-config.yml 记录了已知误报与排除理由 |
-| sync-d1 红 | D1/远端同步失败（配额/凭据/网络） | `workflow_dispatch` 重跑；检查 `CF_API_TOKEN` 与 D1 database_id |
-| update-lessons 红/无提交 | lessons.json 无变化则跳过提交是**预期** | 需要强制刷新时 `workflow_dispatch` 触发 |
+| `refresh-static-metadata` 红 | D1 快照导出或静态元数据刷新/自合并失败（配额/凭据/网络） | 先重跑 `workflow_dispatch`；检查 `CF_API_TOKEN`、`SHELDON_PAT` 与 D1 审核发布链 |
 | release-please 出 PR | 发版流程**正常** | review 后合并；合并后按 handoff 的“对齐”流程更新 server.json/glama.json（2.27.x 线） |
 | ci-lesson-search 相关 | 检索质量巡检 | 输出即提交入口：把失败案例作为 lesson 提交，喂给知识库 |
 

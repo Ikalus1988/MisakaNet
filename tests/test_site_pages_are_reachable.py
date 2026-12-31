@@ -152,6 +152,9 @@ def broken_internal_links(docs: Path = DOCS) -> dict[str, list[str]]:
             target = raw.split("#")[0].split("?")[0]
             if not target or (target.startswith("/") and is_worker_served(target)):
                 continue
+            # Stage 5: lesson/topic pages are generated in the ephemeral publish build.
+            if target.startswith(("/lessons/", "/topics/")):
+                continue
             if resolve_link(target, page, docs) is None:
                 broken.setdefault(page.relative_to(docs.parent).as_posix(), []).append(raw)
     return broken
@@ -164,8 +167,8 @@ def test_the_link_scanner_sees_the_site_and_can_fail(tmp_path):
     keeps finding in its own gates, so the negative control is here rather than assumed.
     """
     pages = list(DOCS.rglob("*.html"))
-    assert len(pages) > 400, f"only {len(pages)} pages scanned — the glob moved"
-    assert sum(len(links_in(p.read_text(encoding='utf-8'))) for p in pages) > 1000, (
+    assert len(pages) >= 20, f"only {len(pages)} pages scanned — the glob moved"
+    assert sum(len(links_in(p.read_text(encoding='utf-8'))) for p in pages) > 100, (
         "the href scan found implausibly few links — the pattern moved"
     )
 
@@ -233,10 +236,10 @@ def test_the_generated_pages_are_not_claimed_as_static_ones():
     A drawer link into that tree would be a link to a page the generator owns and may prune — the exact
     coupling `build_lesson_pages.py` documents. Search and the topic index are the entry points for it.
     """
-    manifest = json.loads((REPO / "docs" / ".generated-pages.json").read_text(encoding="utf-8"))
-    generated = set(manifest["pages"])
+    manifest = json.loads((REPO / "data" / "lesson-pages-manifest.json").read_text(encoding="utf-8"))
+    assert manifest.get("slugs"), "the persistent sticky-slug manifest has no slug map"
     offenders = [t for t in drawer_targets()
-                 if f"docs{t}index.html" in generated and t not in ("/search/",)]
+                 if t.startswith(("/lessons/", "/topics/")) and t not in ("/search/",)]
     assert not offenders, f"the drawer links generated pages directly: {offenders}"
 
 

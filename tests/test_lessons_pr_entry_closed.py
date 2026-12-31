@@ -17,16 +17,17 @@ def test_lessons_pr_guard_fails_the_required_gate_with_migration_guidance():
     spec = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
     steps = spec["jobs"]["gate"]["steps"]
     names = [step.get("name") for step in steps]
-    assert "Reject Git lessons/ PR entry (D1 sole-source switch freeze)" in names
-    step = next(s for s in steps if s.get("name") == "Reject Git lessons/ PR entry (D1 sole-source switch freeze)")
+    guard_name = "Reject Git corpus/derived artifacts or retired writeback workflows"
+    assert guard_name in names
+    step = next(s for s in steps if s.get("name") == guard_name)
     assert "steps.changed.outputs.any_changed == 'true'" in step["if"]
     script = step["run"]
     assert "misakanet_write_lesson" in script
     assert "submit_intake" in script
-    assert "CORPUS_FREEZE=1" in script
+    assert "anti-backflow" in script
     assert "exit 1" in script
     guard_index = names.index(step["name"])
-    changed_index = names.index("Get changed lesson files")
+    changed_index = names.index("Get blocked corpus/derived/workflow changes")
     assert guard_index > changed_index, "the guard needs the changed-files output it tests"
     assert guard_index == changed_index + 1, (
         "the guard runs right after changed-file detection so a lessons/ PR fails before any other step"
@@ -82,7 +83,7 @@ def test_no_lessons_pr_still_reports_success_with_migration_notice():
     job = spec["jobs"]["gate"]
     assert "if" not in job, "the gate job must not be able to skip itself"
     steps = job["steps"]
-    step = next(s for s in steps if s.get("name") == "No lesson changes — nothing for this gate to check")
+    step = next(s for s in steps if s.get("name") == "No protected changes — nothing for this gate to check")
     assert "steps.changed.outputs.any_changed != 'true'" in step["if"]
     script = step["run"]
     assert "still reports success on purpose" in script
@@ -99,15 +100,31 @@ def test_contribution_guide_points_contributors_away_from_git_lesson_prs():
     assert "misakanet_write_lesson" in text and "submit_intake" in text
 
 
-def test_changed_lesson_files_detection_includes_top_level_lessons_md():
+def test_changed_file_detection_covers_corpus_derived_paths_and_retired_workflows():
     spec = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
     steps = spec["jobs"]["gate"]["steps"]
-    step = next(s for s in steps if s.get("name") == "Get changed lesson files")
+    step = next(s for s in steps if s.get("name") == "Get blocked corpus/derived/workflow changes")
     patterns = [line.strip() for line in step["with"]["files"].splitlines() if line.strip()]
-    assert "lessons/**/*.md" in patterns
-    assert "lessons/*.md" in patterns, (
-        "top-level lessons/<name>.md must trigger the closed Git lessons/ PR entry guard"
-    )
+    for expected in (
+        "lessons/**",
+        "docs/lessons/**",
+        "docs/topics/**",
+        "docs/sitemap.xml",
+        "docs/_redirects",
+        "docs/.generated-pages.json",
+        "docs/data/lessons.json",
+        "docs/data/lessons-lite.json",
+        "data/lessons.json",
+        "data/okf/lessons.jsonl",
+        "docs/llms-full.txt",
+        ".github/workflows/sync-d1.yml",
+        ".github/workflows/update-lessons.yml",
+        ".github/workflows/build-feed.yml",
+        ".github/workflows/intake-batch-convert.yml",
+        ".github/workflows/auto-draft.yml",
+        ".github/workflows/auto-merge-lessons.yml",
+    ):
+        assert expected in patterns, f"anti-backflow changed-files filter misses {expected!r}"
 
 
 def test_ci_only_unported_shell_regex_path_is_retired():

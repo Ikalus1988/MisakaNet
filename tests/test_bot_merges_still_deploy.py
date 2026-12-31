@@ -46,12 +46,9 @@ WORKFLOWS = REPO / ".github" / "workflows"
 #: `workflow_path -> why its output must follow a merge`. Each of these produces something a reader
 #: or a client consumes, so a merge that does not trigger it leaves the published state behind main.
 MUST_FOLLOW_A_MERGE = {
-    "update-lessons.yml":
-        "regenerates `data/lessons.json`, the pages and the intake receipts; without it a merged "
-        "lesson is not in the index and the reporter gets no receipt until the daily cron",
     "publish-dist.yml":
-        "force-pushes `dist`, the branch the site and the endpoint are served from; without it the "
-        "corpus a searcher reaches is whatever the last *human* merge built",
+        "builds the site/feed/activity from the D1 snapshot and deploys it; without it the site "
+        "would wait for the three-hourly schedule after a bot merge",
 }
 
 #: Triggers that fire without a `push` event. `workflow_run` is the immediate one (it reacts to a
@@ -109,19 +106,21 @@ def test_the_backstop_names_the_workflow_that_does_the_merging(name: str):
         f"{name} reacts to {listed} completing, not to the workflow that performs the merges")
 
 
-def test_the_lane_still_exists_under_that_name():
-    """The two assertions above are about a name; a rename upstream would make them vacuous."""
-    names = set()
+def test_retired_auto_merge_lessons_lane_is_gone():
+    """Stage 5 retired the Git lessons auto-merge lane and its sweeper."""
+    names = {path.name for path in WORKFLOWS.glob("*.yml")}
+    assert "auto-merge-lessons.yml" not in names
+    assert "auto-merge-sweep.yml" not in names
     for path in WORKFLOWS.glob("*.yml"):
-        try:
-            document = yaml.safe_load(path.read_text(encoding="utf-8"))
-        except yaml.YAMLError:      # pragma: no cover
-            continue
-        if isinstance(document, dict) and document.get("name"):
-            names.add(str(document["name"]))
-    assert "Auto-Merge Lessons" in names, (
-        "no workflow is named `Auto-Merge Lessons` any more — every `workflow_run` that names it "
-        "(this file included) is now waiting for something that will never complete")
+        document = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        triggers = document.get("on", document.get(True)) or {}
+        if isinstance(triggers, dict):
+            wr = triggers.get("workflow_run") or {}
+            listed = wr.get("workflows") if isinstance(wr, dict) else wr
+            if isinstance(listed, str):
+                listed = [listed]
+            assert "Auto-Merge Lessons" not in (listed or []), (
+                f"{path.name} workflow_run still names the retired lane")
 
 
 # ── the privilege question the backstop raises ────────────────────────────────────────────────

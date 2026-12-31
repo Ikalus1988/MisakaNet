@@ -67,7 +67,11 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import worker, { buildBM25Index, bm25Tokenize, BM25_INDEX_KEY, expandQueryAliases, scoringQueryFor } from './register-proxy-sw.js';
 import { testToken } from './_test-token.mjs';
+import { LIVE_CORPUS, LIVE_SKIP } from './_live-corpus.mjs';
 
+if (!LIVE_CORPUS) {
+  test('real-corpus retrieval suite (requires live corpus)', { skip: LIVE_SKIP }, () => {});
+} else {
 const TOKEN = testToken('cjk-recall');
 
 const CORPUS = JSON.parse(readFileSync(new URL('../data/lessons.json', import.meta.url), 'utf8'))
@@ -206,3 +210,4 @@ test('production does sync the index — the premise a ranking fix is judged aga
     `the ${crons[1]} cron does not refresh the search index — if that is deliberate, the note at the `
     + 'relevance floor must be updated, because that is the note a ranking change is judged against');
 });
+}

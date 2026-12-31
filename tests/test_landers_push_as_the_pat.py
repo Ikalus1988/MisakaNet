@@ -79,7 +79,7 @@ def credential_problems(workflows: dict[str, dict]) -> list[str]:
 
 def test_every_lander_disables_persisted_checkout_credentials():
     workflows = lander_workflows()
-    assert len(workflows) >= 5, f"only found {sorted(workflows)} — the discovery is broken"
+    assert len(workflows) >= 4, f"only found {sorted(workflows)} — the discovery is broken"
     assert credential_problems(workflows) == [], "\n  - " + "\n  - ".join(credential_problems(workflows))
 
 

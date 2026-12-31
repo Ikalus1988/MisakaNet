@@ -152,6 +152,10 @@ SEARCH_PAGE = Path("docs") / "search" / "index.html"
 #: install path. Two hops: `/` -> `/topics/<domain>/` -> any of the 1,199 lessons.
 HOME_PAGE = Path("docs") / "index.html"
 MANIFEST = Path("docs") / ".generated-pages.json"
+#: Persistent home for sticky URL state after Stage 5 removes generated pages from Git. The
+#: ephemeral build still writes `MANIFEST` in its workspace for verification/pruning; the tracked
+#: `STICKY_MANIFEST` carries only the id -> slug/title maps so a title change cannot re-derive URLs.
+STICKY_MANIFEST = Path("data") / "lesson-pages-manifest.json"
 REDIRECTS = Path("docs") / "_redirects"
 #: Main-tracked source data for historical old paths that no longer have a rule in the current
 #: corpus. Values are current lesson ids; ``build_redirects_file`` resolves each to today's slug, so
@@ -1636,12 +1640,14 @@ def load_title_map(root: Path = REPO) -> dict[str, str]:
 
 
 def _load_manifest_map(root: Path, key: str) -> dict[str, str]:
-    try:
-        manifest = json.loads((root / MANIFEST).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    value = manifest.get(key)
-    return value if isinstance(value, dict) else {}
+    for candidate in (root / STICKY_MANIFEST, root / MANIFEST):
+        try:
+            manifest = json.loads(candidate.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        value = manifest.get(key)
+        return dict(value) if isinstance(value, dict) else {}
+    return {}
 
 
 def discover_generated(root: Path) -> set[str]:

@@ -4,15 +4,13 @@ on:
   push:
     branches: [main]
     paths:
-      - "lessons/**"
       - "scripts/mcp_server.py"
+      - "data/lesson-pages-manifest.json"
   workflow_run:
-    # By `name:`, which is what GitHub matches on. "Update Lessons" was not a name any workflow had
-    # (the file is `update-lessons.yml`, its name is "Update lessons.json"), so this half of the
-    # trigger could never fire and the badges refreshed only on the weekly cron — invisibly, with no
-    # error. `tests/test_workflow_triggers.py` now checks every name in every `workflow_run` list
-    # against the workflows that exist, so the next typo fails a test instead of going quiet.
-    workflows: ["Lesson Quality Gate", "Update lessons.json"]
+    # By `name:`, which is what GitHub matches on; Stage 5 retired `Update lessons.json` in favour
+    # of `Refresh static metadata from D1`. `tests/test_workflow_triggers.py` checks every name in
+    # every `workflow_run` list against the workflows that exist.
+    workflows: ["Lesson Quality Gate", "Refresh static metadata from D1"]
     types: [completed]
   schedule:
     - cron: "23 3 * * 1"
@@ -33,6 +31,7 @@ concurrency:
 
 jobs:
   update-badges:
+    environment: automation
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -40,15 +39,31 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Export verified D1 snapshot
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 6b92325b505f2b76aec49e9fe4195d31
+        run: |
+          set -euo pipefail
+          python3 scripts/export_d1_snapshots.py --out-dir dist/d1-snapshot --with-corpus
+
       - name: Count lessons
         id: count
         run: |
           # Through the SSOT reader, not `find lessons/ -name '*.md'`. The raw file count (434)
           # includes lessons/templates, per-language copies and the repo's own describing files,
           # while every managed surface — including the "393+" two lines above this badge in the
-          # same README — reports the published index (`canonical_count()`, from
-          # data/lessons.json). The two numbers contradicted each other in one file.
-          LESSON_COUNT=$(python3 -c "from scripts.sync_lesson_count import canonical_count; print(canonical_count())")
+          # same README — reports the published index (`canonical_count()`, from the D1
+          # snapshot). The two numbers contradicted each other in one file.
+          LESSON_COUNT=$(python3 -c "from scripts.sync_lesson_count import canonical_count; print(canonical_count(index_path='dist/d1-snapshot/lessons.json'))")
           echo "lessons=$LESSON_COUNT" >> "$GITHUB_OUTPUT"
 
       - name: Count domains
@@ -57,7 +72,7 @@ jobs:
           # Through the SSOT reader, so the badge and every surface that quotes the number agree
           # (issue #1687: the badge counted raw strings — `devops` and `"devops"` were two — so it
           # said 69 while the same values normalised to 61 and the copy claimed 18).
-          DOMAIN_COUNT=$(python3 -c "from scripts.sync_lesson_count import canonical_domains; print(canonical_domains())")
+          DOMAIN_COUNT=$(python3 -c "from scripts.sync_lesson_count import canonical_domains; print(canonical_domains(index_path='dist/d1-snapshot/lessons.json'))")
           echo "domains=$DOMAIN_COUNT" >> "$GITHUB_OUTPUT"
 
       - name: Count MCP tools

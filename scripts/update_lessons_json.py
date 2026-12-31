@@ -669,15 +669,10 @@ def main(argv=None):
         # …and the projection the browser actually searches over, so it cannot drift from the corpus it
         # is a view of (2026-09-30).
         mirror_lite_projection()
-        # …and the llms-full page index advertised by agent.json / api-catalog (2026-12-28): it had
-        # no writer after the original hand pass and froze at 205 URLs, 88 of them dead.
-        if refresh_llms_full():
-            print("OK llms-full: docs/llms-full.txt")
     else:
         print(f"count markers not refreshed: this run wrote {OUTPUT}, not {PUBLISHED_INDEX}")
         print(f"site copy not refreshed: this run wrote {OUTPUT}, not {PUBLISHED_INDEX}")
         print(f"browser projection not refreshed: this run wrote {OUTPUT}, not {PUBLISHED_INDEX}")
-        print(f"llms-full not refreshed: this run wrote {OUTPUT}, not {PUBLISHED_INDEX}")
     return 0
 
 

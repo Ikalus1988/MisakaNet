@@ -29,13 +29,14 @@ flowchart TD
    `truncated` 与 `full_content_url`）。
 3. **零命中再决定提交**：端点会带 `no_match` 与可直接调用的 intake 指引；计划/产品请求显式用
    `kind="proposal"`，别用 `missing_lesson` 蒙混。已有命中被 `kind` 过滤掉时，先去掉过滤再判。
-4. **本地 `search_knowledge.py` 只用于迁移期检查只读归档**（checkout 里仍保留 `lessons/` 时）；
+4. **本地 `search_knowledge.py` 不再读取 Git `lessons/`**（Stage 5 已删除）；需要本地语料时通过
+   `MISAKANET_D1_CORPUS_DIR` 指向 D1 快照；
    它不是贡献入口，也不代表仓库仍分发课程。
 
 ## 贡献新知识（MCP → GitHub issue 人审 → D1 发布）
 
-> **2026-12-30 起：Git `lessons/` PR 入口关闭。** D1 是唯一可编辑的权威课程源；仓库不再分发课程，
-> `lessons/` 只是只读归档，Stage 5 才删除（见
+> **2026-12-30 起：Git `lessons/` PR 入口关闭；Stage 5（2026-12-31）已删除 Git 语料与内容派生产物。**
+> D1 是唯一可编辑的权威课程源；仓库不再分发课程（见
 > [D1 sole-source 决策](../maintainer/decision-2026-12-27-d1-sole-source.md) 与
 > [Stage 4/5 计划](../maintainer/plan-2026-12-31-stage4-stage5.md)）。新的或修改的课程不能走
 > GitHub PR，请通过 `misakanet_write_lesson` 或 `submit_intake` 提交，进入 D1 审核队列（保留

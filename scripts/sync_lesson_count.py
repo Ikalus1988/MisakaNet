@@ -265,7 +265,7 @@ def _lesson_domain(path: Path) -> str:
     return found.group(1).strip().strip('"').strip("'").lower()
 
 
-def canonical_domains(root: Path = REPO) -> int:
+def canonical_domains(root: Path = REPO, *, index_path: "Path | str | None" = None) -> int:
     """Distinct domains in the published corpus — and the definition, which is the point.
 
     Issue #1687: the same claim read 18 (``docs/install/index.html``, ``docs/skill.md``,
@@ -280,8 +280,10 @@ def canonical_domains(root: Path = REPO) -> int:
     dead ``data/synonyms.json`` copy) is separate work, tracked in the issue.
     """
     values: set[str] = set()
-    if Path(root) == REPO:
-        rows = _canonical_rows(root)
+    root = Path(root)
+    index = Path(index_path) if index_path is not None else root / LESSONS_JSON
+    if Path(index_path).is_file() if index_path is not None else (root == REPO and index.is_file()):
+        rows = json.loads(index.read_text(encoding="utf-8"))
         for row in rows:
             domain = row.get("domain") if isinstance(row, dict) else None
             if isinstance(domain, list):
@@ -289,6 +291,15 @@ def canonical_domains(root: Path = REPO) -> int:
             if domain:
                 values.add(str(domain).strip().strip('"').strip("'").lower())
         return len(values)
+    if root == REPO:
+        # Stage 5: data/lessons.json is no longer tracked. Offline checks fall back to the managed
+        # static domain claim in docs/llms.txt; online refreshers pass --corpus-dir.
+        llms = root / "docs" / "llms.txt"
+        if llms.is_file():
+            import re as _re
+            m = _re.search(r"(?m)^- (\d+) domains:", llms.read_text(encoding="utf-8"))
+            if m:
+                return int(m.group(1))
     # Explicit custom fixture root (tests): no D1 snapshot/root marker, so scan its lessons tree.
     for sub_dir in ("core", "contrib", "en"):
         for path in sorted((root / "lessons" / sub_dir).rglob("*.md")):
@@ -474,12 +485,18 @@ def _canonical_rows(root: Path = REPO):
 
 
 def canonical_count(root: Path = REPO, *, index_path: "Path | str | None" = None) -> int:
-    """Lesson count from the single source of truth: the D1-projected index snapshot."""
-    path = Path(index_path) if index_path is not None else Path(root) / LESSONS_JSON
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, list):
-        raise TypeError("data/lessons.json root must be a list")
-    return len(data)
+    """Lesson count from the D1-projected index snapshot, or the managed static count file offline."""
+    root = Path(root)
+    path = Path(index_path) if index_path is not None else root / LESSONS_JSON
+    if path.is_file():
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, list):
+            raise TypeError("data/lessons.json root must be a list")
+        return len(data)
+    static = root / COUNT_FILE
+    if index_path is None and static.is_file():
+        return int(static.read_text(encoding="utf-8").strip())
+    raise FileNotFoundError(f"lesson index not found: {path}")
 
 
 def _line_of(text: str, pos: int) -> int:
@@ -650,11 +667,12 @@ def main(argv: list[str] | None = None) -> int:
 
     # Each metric: (label, canonical reader, managed sites, owns a COUNT_FILE copy).
     lesson_reader = (lambda root: canonical_count(root, index_path=index_path)) if index_path else canonical_count
+    domain_reader = (lambda root: canonical_domains(root, index_path=index_path)) if index_path else canonical_domains
     metrics = [
         ("lesson", lesson_reader, SITES, True),
         # Last: the install page carries both counts in one sentence, and this pass owns the
         # domain half of it.
-        ("domain", canonical_domains, DOMAIN_SITES, False),
+        ("domain", domain_reader, DOMAIN_SITES, False),
     ]
     wanted = {"all": {"lesson", "domain"},
               "lessons": {"lesson"}, "domains": {"domain"}}[args.metric]

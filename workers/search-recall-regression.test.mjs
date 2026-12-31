@@ -25,6 +25,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { LIVE_SKIP } from './_live-corpus.mjs';
 import worker, { buildBM25Index } from './register-proxy-sw.js';
 import { testToken } from './_test-token.mjs';
 
@@ -122,7 +123,7 @@ test('the alias expansion is still applied — the fix is the ordering, not disa
   });
 
 test('a Chinese query still finds its lesson (the #1780 path, where expansions are the ordering terms)',
-  async () => {
+  { skip: LIVE_SKIP }, async () => {
     // CJK is invisible to `bm25Tokenize`, so `floorTerms` *is* the expanded set and the new sort key
     // equals the old one — by construction, not by luck. That branch is pinned end-to-end by
     // `query-alias-expansion.test.mjs` ("the whole path through the MCP endpoint finds the lesson"),

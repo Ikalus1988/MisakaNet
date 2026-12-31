@@ -159,6 +159,9 @@ def _fallback_search(query: str, domain: str = None, top: int = 5) -> list | Non
         root / "data" / "lessons.json",
         root / "lessons.json",
     ]
+    snapshot = os.environ.get("MISAKANET_D1_CORPUS_DIR")
+    if snapshot:
+        candidates.insert(0, Path(snapshot) / "lessons.json")
     lessons = None
     for path in candidates:
         if path.exists():

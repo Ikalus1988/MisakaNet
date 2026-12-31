@@ -93,13 +93,17 @@ jobs:
                 print("No lesson IDs found")
                 sys.exit(0)
 
-            # Load lessons
+            # Load lessons from the published D1-projected snapshot (Stage 5 removed the Git index).
             lessons = []
             try:
-                with open('data/lessons.json') as f:
-                    lessons = json.load(f)
-            except:
-                print("Could not load lessons.json")
+                import urllib.request
+                req = urllib.request.Request(
+                    'https://misakanet.org/data/lessons.json',
+                    headers={'User-Agent': 'misakanet-cite-lesson'})
+                with urllib.request.urlopen(req, timeout=20) as resp:
+                    lessons = json.loads(resp.read().decode('utf-8'))
+            except Exception as e:
+                print(f"Could not load the published lessons snapshot: {e}")
                 sys.exit(0)
 
             # Find cited lessons

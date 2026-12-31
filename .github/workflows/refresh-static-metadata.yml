@@ -1,0 +1,74 @@
+name: Refresh static metadata from D1
+
+# D1 is the sole corpus source (docs/maintainer/decision-2026-12-27-d1-sole-source.md).
+# Stage 5 removed Git lessons/ and the old update-lessons.yml writer. A small set of public
+# metadata remains tracked on main:
+#   - data/lesson-pages-manifest.json (sticky URL state),
+#   - data/public-vocabulary.json (gate vocabulary),
+#   - docs/trust-semantics.md's generated evidence block,
+#   - the managed count surfaces (docs/index.html, docs/llms.txt, docs/.well-known/llms.txt,
+#     docs/_lessons_count.txt).
+# This job refreshes exactly those files from the verified D1 snapshot and lands them through the
+# self-merging lander. It never writes lesson pages, lesson bodies, or the course index to main.
+
+on:
+  schedule:
+    - cron: "0 0 * * *"  # Daily at 08:00 Beijing time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: refresh-static-metadata
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    environment: automation
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # `persist-credentials: false`, because `scripts/ci/land_change.py` supplies its own PAT; the
+      # checkout's stored token takes precedence over the URL, so its branch/PR would be attributed
+      # to github-actions[bot] and held.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Export verified D1 snapshot
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 6b92325b505f2b76aec49e9fe4195d31
+        run: |
+          set -euo pipefail
+          python3 scripts/export_d1_snapshots.py --out-dir dist/d1-snapshot --with-corpus
+
+      - name: Refresh static metadata
+        run: |
+          set -euo pipefail
+          python3 scripts/export_public_vocabulary.py --snapshot-dir dist/d1-snapshot
+          python3 scripts/evidence_distribution.py --corpus-dir dist/d1-snapshot --write docs/trust-semantics.md
+          python3 scripts/update_lesson_pages_manifest.py --snapshot-dir dist/d1-snapshot
+          python3 scripts/sync_lesson_count.py --corpus-dir dist/d1-snapshot
+
+      - name: Land the metadata refresh through a self-merging PR
+        env:
+          GH_TOKEN: ${{ secrets.SHELDON_PAT }}
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/land_change.py \
+            --branch bot/static-metadata \
+            --title "chore(data): refresh static metadata from D1 snapshot" \
+            --paths data/public-vocabulary.json data/lesson-pages-manifest.json docs/trust-semantics.md docs/index.html docs/llms.txt docs/.well-known/llms.txt docs/_lessons_count.txt \
+            --note "Refreshes only the tracked static metadata derived from the verified D1 snapshot: sticky URL state, gate vocabulary, evidence distribution block, and managed count surfaces. No lesson bodies, pages, or course index are written to main."

@@ -89,7 +89,6 @@ KNOWN_ENVIRONMENTS = (APPROVED_ENVIRONMENT, UNATTENDED_ENVIRONMENT, PUBLISH_ENVI
 # whose token used to be D1-only — is recorded in that file's header and in
 # credentials-and-environments.md §3.
 UNATTENDED_SCOPES = {
-    "sync-d1.yml": "D1:Edit",
     "sync-question-answers.yml": "D1:Edit",
     "d1-backup.yml": "D1:Edit",
     "publish-dataset.yml": "Workers R2 Storage:Edit",
@@ -99,7 +98,7 @@ UNATTENDED_SCOPES = {
 # The subset that writes the whole lesson corpus into D1: each is a full import, so two at once is
 # the same table imported twice. `publish-dataset.yml` is unattended but is not one of these — it
 # uploads objects to R2, and its runs supersede each other.
-D1_WRITERS = ("sync-d1.yml", "sync-question-answers.yml", "d1-backup.yml")
+D1_WRITERS = ("sync-question-answers.yml", "d1-backup.yml")
 
 # Jobs whose environment is asserted by name. `deploy-worker` moved out of the reviewed environment on
 # 2026-12-06 (see the note above); the assertion that it is *not* in `release` lives in
@@ -157,6 +156,10 @@ def test_scheduled_jobs_use_the_environment_without_reviewers(secret):
         if "schedule" not in _triggers(path):
             continue
         for name, env in _job_environments(path).items():
+            if path.name == "publish-dist.yml":
+                # The site deploy workflow is scheduled for feed/activity freshness; its deploy
+                # environment is reviewer-free by design (see test_dist_publisher.py).
+                continue
             if env != UNATTENDED_ENVIRONMENT:
                 offenders.append(f"{path.name}: scheduled job `{name}` uses environment={env!r}")
     assert not offenders, (
@@ -271,7 +274,7 @@ def test_the_unattended_d1_writers_serialize():
         assert concurrency.get("cancel-in-progress") is False, (
             f"{name}: cancel-in-progress must stay false — cancelling an interrupted import is not "
             "superseding it")
-        if name == "sync-d1.yml":
+        if False:
             # Only this one retries, so only it has a computed worst case (~13 minutes) to bound. Its
             # ceiling is asserted because the new `timeout-minutes: 45` had no rule at all: deleting it
             # left the suite green (found in review). The other two keep the default deliberately —

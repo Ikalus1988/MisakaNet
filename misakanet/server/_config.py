@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+_INITIAL_REPO_ROOT = REPO_ROOT
 
 LOCAL_ONLY_ENV = "MISAKANET_SERVER_LOCAL_ONLY"
 TIMEOUT_ENV = "MISAKANET_SERVER_TIMEOUT"
@@ -47,7 +48,16 @@ def has_local_corpus() -> bool:
         if lessons_dir.is_dir():
             for _ in lessons_dir.rglob("*.md"):
                 return True
-        return (root / "data" / "lessons.json").is_file()
+        if (root / "data" / "lessons.json").is_file():
+            return True
+        # Stage 5 removed the tracked Git corpus; a materialized D1 snapshot supplied through the
+        # documented env var is a local corpus for that process (tests/offline fixtures use it).
+        # Only honor it for the real repo root so monkeypatched fixture roots keep their semantics.
+        if Path(root).resolve() == _INITIAL_REPO_ROOT.resolve():
+            snap = os.environ.get("MISAKANET_D1_CORPUS_DIR")
+            if snap and (Path(snap) / "lessons").is_dir():
+                return any((Path(snap) / "lessons").rglob("*.md"))
+        return False
     except OSError:
         return False
 

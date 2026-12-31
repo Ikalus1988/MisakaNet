@@ -499,7 +499,7 @@ docs/data/lessons-lite.json
 | 4 | `tests/test_lesson_id_redirects.py`（读 `docs/_redirects`） | 改成对着 `build_redirects_file(...)` 的输出断言（生成器侧的纯函数），或移到 dist 侧 | 不再需要 `main` 上的 `_redirects` |
 | 5 | `tests/test_site_pages_are_reachable.py:226` + `tests/test_generated_artifact_marking.py:38,151` | 前者改读 `DIST_ONLY` 的清单；后者把"标记的路径必须匹配到树里的东西"改成"匹配到树里的东西**或** `scripts/ci/check_dist_diff.DIST_ONLY` 里的模式"——`.gitattributes` 的行**必须保留**，否则 `dist` 上那 537 个文件的 diff 会全部展开 | 两条规则都不再要求 `main` 上有这些文件，同时 `.gitattributes` 仍然生效于 `dist` |
 | 6 | `tests/test_docs_data_copy.py:60,284` + `scripts/check_docs_data_copy.py` | 断言改成"生成器一次运行同时写出 canonical 与 site copy"（`MISAKANET_LESSONS_INDEX` 重定向路径已有），即**生产者**属性；"两份一致"的**结果**属性由发布器每次 push 重新生成来保证 | 不再需要 `main` 上存在 site copy |
-| 7 | `.github/workflows/update-lessons.yml:88-89`（`build_lesson_pages.py` 那一步） | **删掉这一步** | 否则这个每天运行的作业会把生成页面重新加回 `main`，churn 原样回来 |
+| 7 | 旧 `update-lessons.yml` 第 88-89 行（`build_lesson_pages.py` 那一步；Stage 5 已删除该 workflow） | **删掉这一步** | 否则这个每天运行的作业会把生成页面重新加回 `main`，churn 原样回来 |
 | 8 | `.github/workflows/docs.yml:66`（`build_lesson_pages.py --check`，push 门禁） | 删掉该步（`sync_lesson_count --check` 保留） | 该门禁读的就是 `main` 上的生成页面 |
 | 9 | `.gitattributes` | **保留** `docs/lessons/**`、`docs/topics/**`、`docs/sitemap.xml`、`docs/.generated-pages.json`、`docs/data/**` 的 `linguist-generated=true` 行 | 它们仍然描述 `dist` 的树；删掉它们会让 `dist` 的 diff 全展开（就是当初加它们的理由） |
 | 10 | `scripts/question_autopilot.py:349-351`（写给贡献者的"跑这三条"）· `docs/CI.md` · `docs/agents/repo-operations.md` §2/§3 | 改成"只跑留在 `main` 的那几条"；说明生成站点由 `publish-dist.yml` 负责 | 否则贡献者会继续把 `dist` 的文件提进 `main` |

@@ -163,16 +163,8 @@ SAFE_WRITES: dict[str, tuple[tuple[str, str], ...]] = {
         ),
     ),
     "auto-draft.yml": (
-        (
-            '$DRAFT_FILE',
-            '`ls -t lessons/drafts/draft-*.md | head -1`: a path this repository generated',
-        ),
     ),
     "auto-merge-sweep.yml": (
-        (
-            '$count',
-            'an integer accumulator',
-        ),
     ),
     "auto-sync-prs.yml": (
         (

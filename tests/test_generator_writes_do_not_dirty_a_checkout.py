@@ -242,8 +242,6 @@ BASELINE: dict[str, str] = {
     "scripts/build_page_scorer.py:78": "scripts/page_scorer.mjs",
     "scripts/emit_intake_receipt.py:125": "data/intake_receipts.jsonl",
     "scripts/gen_intake_benchmark.py:124": "tests/benchmarks/intake_benchmark.json",
-    "scripts/gen_ranking_snapshot.py:252": "tests/fixtures/ranking-snapshot.json",
-    "scripts/rebuild_lesson_pr.py:259": "docs/trust-semantics.md",
     "scripts/retrieval_noisebench.py:194": "data/retrieval_noisebench_report.json",
 }
 

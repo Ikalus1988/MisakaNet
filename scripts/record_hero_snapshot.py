@@ -29,8 +29,8 @@ Usage:
     python3 scripts/record_hero_snapshot.py --samples 9         # wider spread
     python3 scripts/record_hero_snapshot.py --check             # fail if the corpus counts moved
 
-`--check` is what CI runs: it re-derives the corpus half of the snapshot (lesson count and the
-evidence distribution) from `data/lessons.json` and compares. The latency half cannot be re-derived
+`--check` is what CI runs: it structurally validates the recording and re-renders both SVGs.
+The latency half cannot be re-derived
 without calling the network, so it is dated in the snapshot and left alone.
 """
 from __future__ import annotations
@@ -223,7 +223,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--query", default=DEFAULT_QUERY)
     parser.add_argument("--samples", type=int, default=7)
     parser.add_argument("--check", action="store_true",
-                        help="compare the snapshot's corpus half against data/lessons.json")
+                        help="validate the recording structure and re-rendered SVGs")
     parser.add_argument("--out", type=Path, default=SNAPSHOT)
     args = parser.parse_args(argv)
 

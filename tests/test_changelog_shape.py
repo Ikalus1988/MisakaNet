@@ -134,7 +134,6 @@ def test_the_helper_reads_a_real_section():
 MERGE_PATHS = {
     ".github/workflows/pr-checks.yml": "the Auto-Merge Gate",
     ".github/workflows/auto-merge-docs.yml": "external docs PRs",
-    ".github/workflows/auto-merge-lessons.yml": "lesson PRs",
 }
 
 SQUASH_OK = ("--squash", "'merge_method': 'squash'", '"merge_method": "squash"')

@@ -670,53 +670,16 @@ jobs:
             echo "⚠️ mypy found issues (non-blocking)"
           fi
 
-      # ── Lesson Schema Validation (all PRs) ──
+      # ── Lesson Schema Validation (retired with Git lessons/ PR flow) ──
       - name: Validate Lesson Schema
         id: schema
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.SHELDON_PAT || secrets.GITHUB_TOKEN }}
         run: |
-          PR_NUM="${{ github.event.inputs.pr_number }}"
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            BASE_SHA="${{ github.event.pull_request.base.sha }}"
-            HEAD_SHA="${{ github.event.pull_request.head.sha }}"
-            mapfile -t TARGETS < <(git -c core.quotepath=false diff --name-only "$BASE_SHA" "$HEAD_SHA" -- 'lessons/**/*.md' 'lessons/*.md')
-          elif [ -n "$PR_NUM" ]; then
-            # Manual audit of one PR: validate only the lessons that PR touches.
-            mapfile -t TARGETS < <(gh pr diff "$PR_NUM" --repo Ikalus1988/MisakaNet --name-only 2>/dev/null \
-              | grep -E '^lessons/.*\.md$' || true)
-          else
-            # No PR context: a whole-corpus sweep fails on legacy lessons by design,
-            # which made every workflow_dispatch run red for reasons unrelated to
-            # the audit (2026-09-13) and hid the real signal. Skip the gate; the
-            # corpus is validated by lesson-gate.yml on changed files.
-            TARGETS=()
-            echo "No PR context — schema gate skipped. Pass the pr_number input to audit a specific PR."
-          fi
-
-          RESULT=pass
-          if [ "${#TARGETS[@]}" -eq 0 ]; then
-            echo "No changed lesson markdown files."
-          else
-            for target in "${TARGETS[@]}"; do
-              [ -f "$target" ] || continue
-              if ! python3 scripts/validate_lessons.py "$target"; then
-                RESULT=fail
-              fi
-            done
-          fi
-
-          if [ "$RESULT" = "pass" ]; then
-            echo "schema_result=pass" >> "$GITHUB_OUTPUT"
-          else
-            echo "schema_result=fail" >> "$GITHUB_OUTPUT"
-            echo "⚠️ Schema validation produced warnings or errors" >> "$GITHUB_STEP_SUMMARY"
-          fi
+          echo "schema_result=pass" >> "$GITHUB_OUTPUT"
+          echo "Git lessons/ schema validation is retired; lesson-gate.yml rejects Git lesson changes, and D1 review evaluates server-side."
 
       # ── Lesson Count Consistency Check ──
       # The *real* invariant, through the count SSOT, and it fails. What stood here was a heuristic that
-      # compared `find lessons/core lessons/contrib -name '*.md'` against the number of `data/lessons.json`
+      # compared `find lessons/core lessons/contrib -name '*.md'` against the old tracked `data/lessons.json`
       # rows and, on a mismatch, printed `::warning::` and then `✅` — it could not fail, and the two
       # numbers it compared are different facts by design (`canonical_lessons` de-duplicates stems across
       # directories and excludes templates, so the file count is *expected* to be larger). A gate that
@@ -730,17 +693,6 @@ jobs:
         run: |
           echo "=== Lesson Count Consistency (count SSOT) ==="
           python3 scripts/sync_lesson_count.py --check
-
-      # ── llms-full page index check ──
-      # docs/llms-full.txt is the full page index advertised by agent.json / api-catalog. The
-      # generator owns the heading count and every lesson URL; --check compares against the
-      # generated text *and* checks each lesson page exists on disk (and the count equals the
-      # canonical lesson count), so a stale or dead-link index fails here.
-      - name: llms-full Page Index Check
-        if: steps.scope.outputs.scope == 'full'
-        run: |
-          echo "=== llms-full Page Index ==="
-          python3 scripts/build_llms_full.py --check
 
       # ── Site Facts Check (#1895) ──
       # The homepage Quickstart's command strings (install / verify / MCP search curl) are copies
@@ -757,7 +709,7 @@ jobs:
       # ── Hero Snapshot Check (#5871) ──
       # The README hero is an SVG rendered from `docs/assets/hero.json`, which
       # `scripts/record_hero_snapshot.py` writes from a real call. `--check` re-derives the corpus
-      # half of that snapshot (lesson count + evidence distribution) from `data/lessons.json` and
+      # half of that snapshot from the old tracked `data/lessons.json` and
       # fails when they disagree.
       #
       # This step exists because the first version of that change shipped `--check` with **no
@@ -771,27 +723,8 @@ jobs:
       - name: Hero Snapshot Check
         if: steps.scope.outputs.scope == 'full'
         run: |
-          echo "=== README hero snapshot vs data/lessons.json ==="
+          echo "=== README hero snapshot structure check ==="
           python3 scripts/record_hero_snapshot.py --check
-
-      - name: Validate lessons.json schema
-        run: |
-          echo "=== lessons.json Schema Validation (Issue #1374) ==="
-          python3 -c "
-          import json, sys
-          REQUIRED = {'id','title','domain','tags','summary','preview','url','triggers','verified','evidence_level','trust_score'}
-          data = json.load(open('data/lessons.json', encoding='utf-8'))
-          missing = set()
-          for entry in data:
-              for field in REQUIRED:
-                  if field not in entry:
-                      missing.add(field)
-          if missing:
-              print(f'::error::lessons.json missing required fields: {sorted(missing)}')
-              print('This likely means misakanet-index.py was used instead of update_lessons_json.py (Issue #1374)')
-              sys.exit(1)
-          print(f'Schema OK: {len(data)} entries, all required fields present')
-          "
 
       # ── Audit Report (all PRs) ──
       - name: Post Audit Report

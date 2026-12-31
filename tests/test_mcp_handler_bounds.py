@@ -300,11 +300,11 @@ def test_bm25_nonfinite_weight_overrides_are_ignored(monkeypatch, tmp_path):
 def test_fallback_ignores_non_string_domain_without_crashing(domain):
     state = (False, None, False, None)
     resp = handle_search(
-        {"query": "pip install timeout", "domain": domain, "top": 3},
+        {"query": "alpha", "domain": domain, "top": 3},
         search_state=state,
     )
     baseline = handle_search(
-        {"query": "pip install timeout", "top": 3},
+        {"query": "alpha", "top": 3},
         search_state=state,
     )
 

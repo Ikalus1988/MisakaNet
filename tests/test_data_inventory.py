@@ -205,13 +205,12 @@ def test_the_files_this_issue_was_about_are_all_described():
     # the next registrant's id — a stale one is worse than none, #1820).
     # `leaderboard.json` left this list on 2026-10-15 with its producer: the ranking
     # moved into the worker's D1 state (#1919), so the file had no writer and no reader.
-    for name in ("lessons.json", "quality_scores.json",
-                 "okf/lessons.jsonl"):
+    for name in ("quality_scores.json", "lesson_redirects.json"):
         assert name in rows, f"{name} lost its row"
         assert rows[name].count("|") >= 5, f"{name}'s row lost its columns: {rows[name]!r}"
 
 
-@pytest.mark.parametrize("name", ["lessons.json", "domains.json"])
+@pytest.mark.parametrize("name", ["domains.json", "public-vocabulary.json"])
 def test_the_consumer_column_is_not_empty(name):
     row = table_rows(README.read_text(encoding="utf-8"))[name]
     consumer = row.split("|")[3]

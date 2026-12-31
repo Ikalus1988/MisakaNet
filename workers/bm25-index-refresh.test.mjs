@@ -12,6 +12,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { LIVE_SKIP } from './_live-corpus.mjs';
 import worker, {
   buildBM25Index,
   refreshSearchIndex,
@@ -405,7 +406,7 @@ test('an empty corpus is not turned into an empty index', async () => {
   assert.equal(await storeGet(env, BM25_INDEX_KEY, 'json'), null);
 });
 
-test('the real corpus builds an index that fits KV', async () => {
+test('the real corpus builds an index that fits KV', { skip: LIVE_SKIP }, async () => {
   const raw = JSON.parse(readFileSync(new URL('../data/lessons.json', import.meta.url), 'utf8'));
   const index = buildBM25Index(raw);
   assert.equal(index.docCount, raw.length);

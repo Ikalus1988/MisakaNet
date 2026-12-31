@@ -43,7 +43,14 @@ except ImportError:  # ... `import scripts.x` puts the repo root there instead.
     from scripts.console_utf8 import force_utf8_streams  # type: ignore[no-redef]
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_LESSONS_INDEX = REPO_ROOT / "data" / "lessons.json"
+def _default_lessons_index() -> Path:
+    snapshot = os.environ.get("MISAKANET_D1_CORPUS_DIR")
+    if snapshot and (Path(snapshot) / "lessons.json").is_file():
+        return Path(snapshot) / "lessons.json"
+    return REPO_ROOT / "data" / "lessons.json"
+
+
+DEFAULT_LESSONS_INDEX = _default_lessons_index()
 REPO_SLUG = os.environ.get("GITHUB_REPOSITORY") or "Ikalus1988/MisakaNet"
 
 BOUNTY_LABEL = "bounty"

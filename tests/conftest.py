@@ -59,10 +59,10 @@ os.environ.setdefault("MISAKANET_LESSONS_INDEX", str(TEST_DATA_DIR / "lessons.js
 _TESTS_DIR = Path(__file__).resolve().parent
 if str(_TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(_TESTS_DIR))
-from d1_snapshot_fixture import build_session_snapshot  # noqa: E402
+from d1_snapshot_fixture import build_session_full_snapshot  # noqa: E402
 
 TEST_D1_SNAPSHOT_DIR = Path(tempfile.mkdtemp(prefix="misakanet-test-d1-snapshot-"))
-build_session_snapshot(TEST_D1_SNAPSHOT_DIR)
+build_session_full_snapshot(TEST_D1_SNAPSHOT_DIR)
 os.environ.setdefault("MISAKANET_D1_CORPUS_DIR", str(TEST_D1_SNAPSHOT_DIR))
 
 # The intake path went remote-first on 2026-10-20: `misakanet_submit_intake` files the report on

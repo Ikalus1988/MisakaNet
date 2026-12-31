@@ -89,7 +89,7 @@ def test_the_two_known_pinned_workflows_are_the_only_privileged_ones() -> None:
     """
     names = {name for name, _ in _privileged()}
     assert names == {
-        "approval-watch.yml", "auto-merge-docs.yml", "auto-merge-sweep.yml", "ci-lesson-search.yml",
+        "approval-watch.yml", "auto-merge-docs.yml", "ci-lesson-search.yml",
         "dco-context-watch.yml", "deploy-freshness.yml", "intake-bot-demo.yml", "pr-merged-thank.yml",
         "pr-shape-notify.yml", "pr-thank-you.yml", "pr-welcome.yml", "update-badges.yml",
         # Joined 2026-12-06. A merge made by the auto-merge lane produces **no `push` run at all**
@@ -102,7 +102,6 @@ def test_the_two_known_pinned_workflows_are_the_only_privileged_ones() -> None:
         # branch. Both also gate the job on the head repository being this one
         # (`tests/test_bot_merges_still_deploy.py`), because a fork's pull request can start the
         # workflow they listen to.
-        "publish-dist.yml", "update-lessons.yml",
     }, (
         f"the set of privileged workflows changed: {sorted(names)} — check each new one against the "
         "rule above, then update this list so the next reader sees the decision was made")

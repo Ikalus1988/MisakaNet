@@ -175,14 +175,23 @@
 - 回滚：revert Stage 5 PR（Git 历史恢复文件，不重写历史/不 force push）；D1/R2 快照与备份不动；
   若只是某发布 workflow 失败，先按对应阶段回滚配置/暂停 workflow，不恢复 Git 作为真源。
 
-## 3. 进入 Stage 5 前需要 owner/Planner 明确的点
+## 3. 进入 Stage 5 前需要 owner/Planner 明确的点（2026-12-31 Planner 裁定）
 
-1. `data/public-vocabulary.json`（gate 依赖）是否保留为门禁词表，还是改为只在变更时从 D1 生成；
-2. `docs/trust-semantics.md` 的 D1 计数块、`docs/index.html` / `docs/llms.txt` 的课程计数句是否
-   继续留 main（静态化/构建生成）；
-3. `build-feed.yml` 的活动 feed 是否保留（若保留，生成/发布落点）；
-4. `sync-d1.yml` 删除范围（schema 应用/健康检查是否完全迁到既有 workflow）；
-5. `publish-dist.yml` 与 `CORPUS_FREEZE` 的解耦时点与回滚开关命名。
+1. `data/public-vocabulary.json`：**保留**为 `main` 静态门禁词表；`corpus` 仅在语料变化时从 D1
+   快照通过 `scripts/export_public_vocabulary.py --snapshot-dir` 重新生成，保留 `allowlist` 与
+   fail-closed，绝不读 Git `lessons/`。`update-lessons.yml` 退役后必须有快照驱动的刷新路径
+   （已落地为每日 `refresh-static-metadata.yml`）。
+2. `docs/trust-semantics.md` 计数块、`docs/index.html` / `docs/llms.txt` /
+   `docs/.well-known/llms.txt` / `docs/_lessons_count.txt`：**继续留 `main` 但由 D1 快照生成**
+   （非手写）；课程内容派生产物（`data/lessons.json`、`docs/lessons/**`、`docs/topics/**`、
+   `docs/llms-full.txt`、`docs/sitemap.xml`、`docs/_redirects`、`docs/data/lessons*.json`）按
+   S5-1 删除。
+3. `build-feed.yml` 活动 feed：**保留 feed/活动数据功能，退役写回 `main` 的旧路径**；改到
+   `publish-dist.yml` 临时构建/发布链生成并直接部署，补定时刷新（每三小时）。
+4. `sync-d1.yml`：**Stage 5 同 PR 整份删除，不保留壳**；`apply-d1-schema.yml` 继续负责 schema
+   应用，`d1-backup.yml` / `d1-restore-drill.yml` 保留每日备份与每周恢复断言；同 PR 清理引用/测试。
+5. `publish-dist.yml` 解耦：**确认 S4-5 方案**——`SITE_PUBLISH_FREEZE` 独立控制发布；
+   `CORPUS_WRITE_FREEZE` 兼容旧 `CORPUS_FREEZE`。回滚 = revert 相关 PR。
 
 ## 4. 建议实施顺序与判据
 

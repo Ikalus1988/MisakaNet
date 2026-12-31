@@ -282,11 +282,6 @@ EMOJI_ALLOWLIST = {
     # The generated pages carry the corpus verbatim, and one lesson's summary quotes a Feishu
     # chat line. The mark is part of the quoted message, not an icon the page chose — the same
     # reason the journey page's mocked terminal keeps its marks.
-    "docs/lessons/feishu-display-optimization-cc-connect/index.html": [
-        ("\U0001F527 工具 #5",
-         "the lesson's summary quotes the Feishu chat line the bug report is about: the "
-         "wrench is inside the quoted message, and rewriting it would falsify the report"),
-    ],
     "docs/topics/feishu/index.html": [
         ("\U0001F527 工具 #5",
          "the same quoted Feishu chat line, carried by the topic page's summary of that "

@@ -404,6 +404,7 @@ def test_an_unpageable_lesson_is_a_named_failure_not_a_silent_skip(tmp_path):
         assert (tmp_path / "docs" / "lessons" / slug / "index.html").is_file(), slug
 
 
+@pytest.mark.live_corpus
 def test_every_corpus_lesson_has_a_page_on_disk():
     """The gate, over the real corpus: corpus + recorded slug map -> a page must exist.
 
@@ -491,26 +492,15 @@ def test_the_corpus_page_gate_reports_a_missing_page(tmp_path):
 
 
 def test_a_lesson_merge_regenerates_the_pages():
-    """The writer, so "a merged lesson gets a page" has a mechanism rather than a habit.
-
-    Measured 2026-09-30: `build_lesson_pages.py` ran only from `update-lessons.yml`'s daily cron
-    (plus `--check` from `docs.yml`, which filters on `docs/**` and compares the plan to the pages
-    the plan wrote), while `sync-d1.yml` made a merged lesson searchable on the push itself. A
-    search hit therefore led to a page that did not exist yet, for up to a day.
-    """
+    """Stage 5: pages are regenerated in the ephemeral `publish-dist` build from D1."""
     yaml = pytest.importorskip("yaml", reason="PyYAML reads the workflow trigger block")
-    workflow = REPO / ".github" / "workflows" / "update-lessons.yml"
+    workflow = REPO / ".github" / "workflows" / "publish-dist.yml"
     data = yaml.safe_load(workflow.read_text(encoding="utf-8"))
     on = data.get("on") or data.get(True) or {}  # PyYAML resolves the bare key `on` to True
-    assert "push" in on, (
-        "update-lessons.yml no longer runs on a push, so a merged lesson has no page until the "
-        "daily cron — the gap this trigger closes")
-    push = on["push"] or {}
-    assert "main" in (push.get("branches") or []), push
-    assert "lessons/**" in (push.get("paths") or []), push
+    assert "push" in on, "publish-dist.yml must run on main pushes"
     steps = next(iter(data["jobs"].values()))["steps"]
     assert any("build_lesson_pages.py" in str(step.get("run") or "") for step in steps), (
-        "the push-triggered run no longer regenerates the pages")
+        "publish-dist no longer regenerates lesson pages from the D1 snapshot")
 
 
 
@@ -529,6 +519,7 @@ def test_a_lesson_merge_regenerates_the_pages():
 # site-relative paths, and a rule written as an absolute URL would put a full endpoint back into a
 # generated file for any future title containing "token" or "secret".
 
+@pytest.mark.live_corpus
 def test_no_generated_redirect_target_is_an_absolute_url():
     table = (REPO / blp.REDIRECTS).read_text(encoding="utf-8")
     assert table, "the redirect table is empty — this rule has lost its subject"

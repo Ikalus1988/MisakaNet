@@ -18,12 +18,13 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import worker, { buildBM25Index, indexShapeProblem, invalidateBM25Memo, matchTokens, bm25Tokenize } from './register-proxy-sw.js';
 import { testToken } from './_test-token.mjs';
+import { LIVE_CORPUS, LIVE_SKIP, liveCorpus } from './_live-corpus.mjs';
 
 const TOKEN = 'mcp_' + testToken('index-and-trust');
-const corpus = JSON.parse(readFileSync(new URL('../data/lessons.json', import.meta.url), 'utf8'));
+const corpus = LIVE_CORPUS ? liveCorpus() : [];
 const ROWS = Array.isArray(corpus) ? corpus : corpus.lessons || [];
 
-test('a build that indexed titles without the bodies is refused, not published', () => {
+test('a build that indexed titles without the bodies is refused, not published', { skip: LIVE_SKIP }, () => {
   // The rows *have* bodies (as production's do); the build did not index them, which is what happens
   // when the rich projection is missing at build time. Publishing it would silently degrade every
   // query, so the cron must keep the previous index and report why.
@@ -36,7 +37,7 @@ test('a build that indexed titles without the bodies is refused, not published',
     `the reason should name the missing bodies, got: ${problem}`);
 });
 
-test('a real build passes the same gate', () => {
+test('a real build passes the same gate', { skip: LIVE_SKIP }, () => {
   // And the gate must not be a wall: the index that ships today has to go through it.
   const real = buildBM25Index(ROWS, { textMode: 'rich' });
   assert.equal(indexShapeProblem(real, ROWS), null,
@@ -44,7 +45,7 @@ test('a real build passes the same gate', () => {
   assert.ok(Object.keys(real.terms).length > 3000, 'sanity: the fixture corpus is the rich one');
 });
 
-test('a malformed index is refused too', () => {
+test('a malformed index is refused too', { skip: LIVE_SKIP }, () => {
   assert.equal(indexShapeProblem(null, ROWS), 'empty index');
   assert.equal(indexShapeProblem({ docCount: 0, terms: {} }, ROWS), 'empty index');
   assert.match(indexShapeProblem({ docCount: 7, terms: { a: 1 }, avgDocLen: 100 }, ROWS), /does not match/);
@@ -59,7 +60,7 @@ test('a malformed index is refused too', () => {
 // it every rebuild is refused, which with a bumped `INDEX_TEXT_VERSION` means the stored index is
 // rejected on every tick. That is a search outage, not a failed gate.
 
-test('the live corpus really does put CJK tokens into the sample', () => {
+test('the live corpus really does put CJK tokens into the sample', { skip: LIVE_SKIP }, () => {
   // Guards the two tests below from passing vacuously: if the corpus had no CJK there would be nothing
   // to exclude and they would agree with the old code for the wrong reason. Reproduces the gate's own
   // sampling so the share it reports is the share the gate sees.

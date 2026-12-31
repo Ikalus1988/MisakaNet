@@ -28,7 +28,7 @@ def no_engines(monkeypatch):
 
 
 def test_fallback_returns_results_instead_of_error():
-    resp = mcp.handle_search({"query": "MCP", "top": 5})
+    resp = mcp.handle_search({"query": "alpha", "top": 5})
     assert "error" not in resp
     assert "results" in resp
     assert resp["source"] == "fallback"
@@ -36,13 +36,13 @@ def test_fallback_returns_results_instead_of_error():
 
 def test_fallback_source_is_distinct():
     """The source field must be exactly 'fallback' (not sag-lite/bm25)."""
-    resp = mcp.handle_search({"query": "MCP", "top": 3})
+    resp = mcp.handle_search({"query": "alpha", "top": 3})
     assert resp["source"] == "fallback"
 
 
 def test_fallback_results_have_lesson_shape():
     """Full fallback results carry the documented title/path/domain shape."""
-    resp = mcp.handle_search({"query": "sandbox", "top": 3, "detail": "full"})
+    resp = mcp.handle_search({"query": "beta", "top": 3, "detail": "full"})
     for r in resp["results"]:
         assert isinstance(r, dict)
         assert "title" in r
@@ -52,15 +52,15 @@ def test_fallback_results_have_lesson_shape():
 
 def test_fallback_matches_real_content():
     """A query for a real lesson topic must return a relevant hit."""
-    resp = mcp.handle_search({"query": "release notes", "top": 5})
-    assert resp["results"], "expected at least one hit for 'release notes'"
+    resp = mcp.handle_search({"query": "alpha", "top": 5})
+    assert resp["results"], "expected at least one hit for the synthetic alpha fixture"
     top = resp["results"][0]
     blob = " ".join(str(v).lower() for v in top.values())
-    assert "release" in blob or "notes" in blob
+    assert "alpha" in blob
 
 
 def test_fallback_respects_top_limit():
-    resp = mcp.handle_search({"query": "MCP", "top": 2})
+    resp = mcp.handle_search({"query": "alpha", "top": 2})
     assert len(resp["results"]) <= 2
 
 
@@ -72,10 +72,10 @@ def test_fallback_empty_query_is_rejected():
 def test_fallback_domain_filter():
     """A domain filter narrows the fallback results."""
     resp = mcp.handle_search({
-        "query": "MCP", "top": 20, "domain": "core", "detail": "full",
+        "query": "alpha", "top": 20, "domain": "devops", "detail": "full",
     })
     for r in resp["results"]:
-        assert r.get("domain") == "core"
+        assert r.get("domain") == "devops"
 
 
 def test_sag_still_preferred_when_available(monkeypatch):
@@ -87,5 +87,5 @@ def test_sag_still_preferred_when_available(monkeypatch):
         return [{"id": "x", "title": query}]
 
     monkeypatch.setattr(mcp, "sag_search", fake_sag)
-    resp = mcp.handle_search({"query": "MCP", "top": 5})
+    resp = mcp.handle_search({"query": "alpha", "top": 5})
     assert resp["source"] == "sag-lite"
