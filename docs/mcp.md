@@ -89,15 +89,17 @@ It is **not the same surface** as the hosted endpoint that most agents are point
 | **hosted** — what agents usually call | `https://misakanet.org/mcp` | 8: the stdio set **minus** the three local-only tools `misakanet_submit_usage`, `misakanet_usage_status`, `misakanet_memory_context` | **none** | **none** |
 
 When installed from PyPI (`pip install misakanet`), the wheel carries no repository checkout: no
-`scripts/` and no legacy `lessons/` tree. If the stdio server starts without local corpus content (a
-verified D1 snapshot via `MISAKANET_D1_CORPUS_DIR`, or a legacy `lessons/` / `data/lessons.json`), the
-three read-only lookup tools `misakanet_search`, `misakanet_get_lesson` and `misakanet_preflight`
-automatically proxy to the hosted endpoint over the same MCP protocol (override the target with
-`MISAKANET_ENDPOINT`, default `https://misakanet.org/mcp`). Set `MISAKANET_SERVER_LOCAL_ONLY=1` to
-disable that fallback and stay offline. From a repository checkout with a D1 snapshot configured via
-`MISAKANET_D1_CORPUS_DIR` (or legacy `lessons/`), all three keep using the local corpus. A failed
-hosted call returns a structured `{error, code: "hosted_endpoint_unavailable"}` response rather than an
-empty result or a false `no_match` / `not found`.
+`scripts/` and no local corpus. If the stdio server starts without local corpus content (a legacy
+`lessons/` tree or `data/lessons.json`), the three read-only lookup tools `misakanet_search`,
+`misakanet_get_lesson` and `misakanet_preflight` automatically proxy to the hosted endpoint over the
+same MCP protocol (override the target with `MISAKANET_ENDPOINT`, default
+`https://misakanet.org/mcp`). Set `MISAKANET_SERVER_LOCAL_ONLY=1` to disable that fallback and stay
+offline. From a repository checkout with a legacy `lessons/` tree present, all three keep using the
+local corpus; Stage 5 retired the tracked tree. (`MISAKANET_D1_CORPUS_DIR` snapshot tooling serves
+site/data generator scripts; do not set it as a local-search corpus for the stdio server.) A failed
+hosted call returns a structured
+`{error, code: "hosted_endpoint_unavailable"}` response rather than an empty result or a false
+`no_match` / `not found`.
 
 The structured write tool `misakanet_write_lesson` uses this checkout's local contribution queue when
 `scripts/` is present. In a wheel install (no `scripts/`) it forwards the validated call to the hosted

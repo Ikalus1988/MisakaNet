@@ -225,6 +225,7 @@ STAGE5_PUBLIC_SURFACES = (
     "docs/.well-known/agent.json",
     "docs/.well-known/agent-card.json",
     "docs/integrations/directory-blurbs.md",
+    "docs/robots.txt",
     "ARCHITECTURE.md",
     "docs/quickstart.md",
     "docs/skill.md",
@@ -260,6 +261,8 @@ POST_STAGE5_FLOW_SURFACES = (
     "ARCHITECTURE.md",
     "docs/quickstart.md",
     "docs/skill.md",
+    "docs/trust-semantics.md",
+    "docs/CONCEPTS.md",
     "docs/index.html",
 )
 

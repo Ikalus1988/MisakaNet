@@ -136,12 +136,12 @@ flowchart LR
         Intake["GitHub Issues API<br/>intake → issue"]
     end
 
-    subgraph Local["💻 Local Node (D1 snapshot)"]
+    subgraph Local["💻 Local Node (optional checkout)"]
         User["Local Agent / Dev"]
-        CLI["CLI — search_knowledge.py"]
+        CLI["Installed CLI — remote-first"]
         MCP["MCP stdio — scripts/mcp_server.py"]
         Engine["BM25 Engine — engine.py"]
-        Lessons[("D1 corpus snapshot — MISAKANET_D1_CORPUS_DIR")]
+        Lessons[("legacy lessons/ corpus (retired from Git)")]
         Profile[("profile.json — node profile")]
     end
 
@@ -158,13 +158,15 @@ flowchart LR
     User -- "JSON-RPC" --> MCP
     CLI -- "query" --> Engine
     MCP -- "search / get_lesson" --> Engine
-    Engine -- "BM25 scan" --> Lessons
+    Engine -- "BM25 scan (if present)" --> Lessons
     Engine -- "stage lookup" --> Profile
+    MCP -. "no local corpus → hosted proxy" .-> Worker
+    CLI -. "remote MCP" .-> Worker
 
     CI -- "PR gate" --> Worker
     D1 -. "snapshot-driven publish" .-> Worker
 ```
 
-> **Three paths:** ① **Remote HTTP MCP** — anonymous agent → `misakanet.org/mcp` → Worker → D1 (lessons + redaction) + KV (per-address burst window only — reads have been unlimited since 2026-09-18; it is a speed limit, not a quota) + intake → GitHub issue. ② **Local stdio MCP** — `scripts/mcp_server.py` → BM25 engine over a verified D1 corpus snapshot (`MISAKANET_D1_CORPUS_DIR`; a fresh checkout carries no Git `lessons/` and falls back to the hosted endpoint). ③ **Contribution** — code PRs pass CI gates; lesson candidates go through `misakanet_write_lesson` / `submit_intake` → GitHub issue `/lesson-review` → D1 revision.
+> **Three paths:** ① **Remote HTTP MCP** — anonymous agent → `misakanet.org/mcp` → Worker → D1 (lessons + redaction) + D1 `counters` / KV fallback (per-address burst window only — reads have been unlimited since 2026-09-18; it is a speed limit, not a quota) + intake → GitHub issue. ② **Local stdio MCP** — `scripts/mcp_server.py` proxies read-only lookup to the hosted endpoint when no local corpus is present; a checkout carrying a legacy `lessons/` tree uses local BM25. (`MISAKANET_D1_CORPUS_DIR` drives site/data generator scripts, not the CLI search path; the installed `misakanet` CLI is remote-first.) ③ **Contribution** — code PRs pass CI gates; lesson candidates go through `misakanet_write_lesson` / `submit_intake` → GitHub issue `/lesson-review` → D1 revision.
 
 _Lifted from the README (2026-09-20): the README keeps the one-paragraph version and points here._

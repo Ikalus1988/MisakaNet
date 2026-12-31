@@ -29,8 +29,9 @@ flowchart TD
    `truncated` 与 `full_content_url`）。
 3. **零命中再决定提交**：端点会带 `no_match` 与可直接调用的 intake 指引；计划/产品请求显式用
    `kind="proposal"`，别用 `missing_lesson` 蒙混。已有命中被 `kind` 过滤掉时，先去掉过滤再判。
-4. **本地 `search_knowledge.py` 不再读取 Git `lessons/`**（Stage 5 已删除）；需要本地语料时通过
-   `MISAKANET_D1_CORPUS_DIR` 指向 D1 快照；
+4. **本地 `search_knowledge.py` 的默认本地模式需要 `lessons/` 树**（Stage 5 已从 Git 删除，新
+   checkout 没有）；日常检索用托管 MCP，或安装 remote-first 的 `misakanet` CLI。
+   `MISAKANET_D1_CORPUS_DIR` 快照工具供站点/数据集生成器使用，不是 CLI 搜索路径；
    它不是贡献入口，也不代表仓库仍分发课程。
 
 ## 贡献新知识（MCP → GitHub issue 人审 → D1 发布）

@@ -52,7 +52,7 @@ MisakaNet uses three trust levels for lessons. These terms are used consistently
   - ✅ "249 indexed failure-recovery lessons"
   - ❌ "249 verified failure lessons" (unless all 249 have been fact-checked)
 
-- **Lesson frontmatter**: `status` uses one of `active`, `archived`, `draft`, `published`, `stale`, `superseded`. That set is not a convention — it is the one `scripts/lesson_gate.py` enforces (`VALID_STATUS`), the one `scripts/queue_lesson.py --status` offers, and the one the server-side D1 gate (`scripts/lesson_gate_server.py`) checks. Adding a status means changing `VALID_STATUS`, not just a doc.
+- **Lesson frontmatter**: `status` uses one of `active`, `archived`, `draft`, `published`, `stale`, `superseded`. That set is not a convention — it is the one `scripts/lesson_gate.py` enforces (`VALID_STATUS`) and the one the server-side D1 gate (`scripts/lesson_gate_server.py`) checks. Adding a status means changing `VALID_STATUS`, not just a doc.
   - Only `published` is indexed: `is_published_status()` is a strict comparison, so the other five are excluded from the sitemap and from search weighting. They still get a page, rendered with a "not published" banner — never silently treated as published.
   - `published` means it passed the quality gate, not that it was manually verified.
 
@@ -80,11 +80,11 @@ Claiming "verified" when lessons are only "indexed" erodes trust when a lesson t
 
 ### Rules
 
-- **Default is E0.** A missing, empty, malformed, or unknown `evidence_level` reads as E0 everywhere — evidence is never assumed. `scripts/queue_lesson.py` writes `"evidence_level": "E0"` on new lessons.
+- **Default is E0.** A missing, empty, malformed, or unknown `evidence_level` reads as E0 everywhere — evidence is never assumed. New candidates in the D1 review path start at E0.
 - **One step at a time.** Promotion is E0 → E1 → E2 → E3 → E4; skipping levels means the intermediate evidence was never produced.
 - **Evidence is not writing quality.** A beautifully written but unreproduced lesson is still E0.
 
-- **E4 is the one rung nobody can write, vote, or merge a lesson into.** It reads an observation from the transport layer, so it is the only level not produced by editing a file. `scripts/infer_evidence_level.py` therefore never infers it (see below), and the `E3 → E4` row above is the only way up.
+- **E4 is the one rung nobody can write, vote, or approve a lesson into.** It reads an observation from the transport layer, so it is the only level not produced by editing a file or an approval step. `scripts/infer_evidence_level.py` therefore never infers it (see below), and the `E3 → E4` row above is the only way up.
 
 ### Promotion rules
 
@@ -95,7 +95,7 @@ Claiming "verified" when lessons are only "indexed" erodes trust when a lesson t
 | E2 | E3 | CI or a sandbox run verifies the recovery automatically (**CI verify**) |
 | E3 | E4 | Two or more distinct clients are **observed** retrieving the lesson (**observed reuse**) |
 
-To promote a lesson through E1–E3, edit `evidence_level` in its frontmatter in the same PR that carries the evidence (review comment, reproduction log, or CI run link). E4 is not edited into a file: it is counted from `search_signals` by the worker, and a lesson that declares `E4` in frontmatter without that observation is claiming something no file can establish.
+To promote a lesson through E1–E3, attach the evidence (review comment, reproduction log, or CI run link) in the D1 review path so the next published revision records the new `evidence_level`; there is no Git `lessons/` PR merge step after Stage 5. E4 is not edited into a file: it is counted from `search_signals` by the worker, and a lesson that declares `E4` in frontmatter without that observation is claiming something no file can establish.
 
 ### What the corpus actually looks like
 

@@ -50,9 +50,9 @@ to D1 (there is no Git `lessons/` PR or merge step anymore).
 
 ## Search Modes
 
-Use the hosted MCP endpoint (`misakanet_search`) by default; the CLI flags below are the local
-stdio equivalents when `MISAKANET_D1_CORPUS_DIR` points at a verified D1 snapshot (a bare git clone
-no longer carries `lessons/`).
+Use the hosted MCP endpoint (`misakanet_search`) by default; the installed `misakanet` CLI is also
+remote-first. The source-tree flags below are the legacy local-BM25 / `--remote` modes; local mode
+needs a `lessons/` tree, which Stage 5 retired from Git (a bare clone no longer carries `lessons/`).
 
 | Mode | Command / argument | Use Case |
 |------|---------|----------|

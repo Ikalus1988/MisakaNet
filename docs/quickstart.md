@@ -98,7 +98,7 @@ In short: the **assistant integration** (Track A) is `npx @misaka-net/misakanet-
 
 ## Step 1: Search for a Lesson (30 seconds)
 
-**Option A — Hosted MCP (recommended, no clone):**
+**Option A — Hosted MCP (recommended, no clone or install):**
 
 ```bash
 curl -sS https://misakanet.org/mcp \
@@ -108,20 +108,39 @@ curl -sS https://misakanet.org/mcp \
 ```
 
 The hosted endpoint reads D1 directly; reads are anonymous and unlimited (only a per-address burst
-window applies). For local stdlib BM25, the checkout no longer ships `lessons/` (Stage 5 retired it):
-supply a verified D1 snapshot through `MISAKANET_D1_CORPUS_DIR` (see
-[retrieval-and-contribution](agents/retrieval-and-contribution.md)). If you install the local CLI or
-library, use a venv rather than bare `pip`: a bare `pip install` is rejected by
-Homebrew/Debian/Fedora Python with `error: externally-managed-environment` ([PEP 668](https://peps.python.org/pep-0668/)).
+window applies).
 
-**Option B — Docker (no local Python needed):**
+**Option B — Installed Python CLI (remote-first):**
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate   # see the venv note below
+pip install misakanet
+misakanet "database is locked"
+```
+
+> **Use a venv, not bare `pip`.** A bare `pip install` is rejected by Homebrew, Debian and Fedora
+> Python with `error: externally-managed-environment` ([PEP 668](https://peps.python.org/pep-0668/)).
+> The venv keeps the package out of your system Python.
+
+An installed wheel carries no local corpus and does not need one: the CLI calls the hosted MCP
+endpoint (`https://misakanet.org/mcp`; override with `--endpoint` or `MISAKANET_ENDPOINT`). See
+[cli-reference](cli-reference.md).
+
+**Option C — Docker (containerized MCP stdio server, no local Python needed):**
 
 ```bash
 docker pull ghcr.io/ikalus1988/misakanet:latest
-docker run -i ghcr.io/ikalus1988/misakanet:latest search_knowledge.py "database locked"
+docker run -i --rm ghcr.io/ikalus1988/misakanet:latest
 ```
 
-Use Docker for: CI smoke tests, isolated trials, or Claude Desktop MCP config with containerized server.
+Point an MCP client at that `docker run -i --rm ...` command (stdio transport). The image carries
+`data/` but no `lessons/` corpus, so the read-only lookup tools proxy to the hosted endpoint. Use it
+for CI smoke tests, isolated trials, or Claude Desktop MCP config.
+
+> **Source-tree local search.** `python3 search_knowledge.py` in a checkout defaults to a legacy local
+> BM25 mode that reads a `lessons/` tree; Stage 5 retired that tree from Git, so a fresh checkout has
+> none. `--remote` fetches the hosted API instead. Snapshot tooling driven by
+> `MISAKANET_D1_CORPUS_DIR` serves site/data generator scripts, not the CLI search path.
 
 > **Windows user?** Run this once to avoid vim popping up during `git pull` / rebase:
 > ```powershell
@@ -130,18 +149,7 @@ Use Docker for: CI smoke tests, isolated trials, or Claude Desktop MCP config wi
 > ```
 > This also works for VS Code: `git config --global core.editor "code --wait"`
 
-Expected output:
-
-```
-┌─ Results for: database is locked ─────────────────────────────┐
-│ #  Score  Domain        Title                                  │
-│ 1  0.89   agent-net     hermes-state-database-lock-cleanup     │
-│ 2  0.74   infra         sqlite-wal-mode-crash-recovery         │
-│ 3  0.61   contrib       agent-state-database-lock-cleanup      │
-└───────────────────────────────────────────────────────────────┘
-```
-
-Useful flags:
+Source-tree `search_knowledge.py` flags (legacy local / `--remote` modes):
 
 | Flag | Effect |
 |------|--------|
@@ -149,10 +157,11 @@ Useful flags:
 | `--domain=infra` | Filter by domain |
 | `--lang=en` | English results only |
 | `--titles` | One line per result |
+| `--remote` | Fetch the hosted corpus instead of reading local `lessons/` |
 
-Common failure: `ModuleNotFoundError: No module named 'misakanet_core'`.
+Common failure when running the source-tree script: `ModuleNotFoundError: No module named 'misakanet_core'`.
 
-Fix: the package is `misakanet-core` (not `misakanet`) — it is a separate PyPI package. If `pip install misakanet-core` itself fails with `error: externally-managed-environment`, that is PEP 668 refusing a system-wide install, not a problem with this package: create a virtualenv first (`python3 -m venv .venv && . .venv/bin/activate`) and install inside it. See the note under the quickstart above.
+Fix: the package is `misakanet-core` (not `misakanet`) — it is a separate PyPI package. If `pip install misakanet-core` itself fails with `error: externally-managed-environment`, that is PEP 668 refusing a system-wide install: create a virtualenv first (`python3 -m venv .venv && . .venv/bin/activate`) and install inside it.
 
 ---
 
