@@ -12,7 +12,6 @@ COPY scripts/misaka_capture.py scripts/misaka_capture.py
 COPY scripts/usage_meter.py scripts/usage_meter.py
 COPY scripts/contribution_queue.py scripts/contribution_queue.py
 COPY scripts/contribution_review.py scripts/contribution_review.py
-COPY lessons/ ./lessons/
 COPY data/ ./data/
 
 RUN pip install --no-cache-dir .
