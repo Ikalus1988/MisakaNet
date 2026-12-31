@@ -54,7 +54,10 @@ flowchart TD
    `dedup_key` / `intake_id`，可用 `misakanet_me_inbox` 查状态。
 4. **维护者在该 issue 上人审**（只限 `OWNER` / `MEMBER` / `COLLABORATOR` 评论）：
    - `/lesson-review evaluate`：只读调用 `lesson_gate_server.evaluate_candidate`，回报 revision /
-     digest 与门禁分类（`non_overridable` / `overrideable`）；
+     digest 与门禁分类（`non_overridable` / `overrideable`）。来源门禁已随 D1 审核迁到服务端：
+     `provenance_offline` 检查占位/失效来源（阻断），`provenance_network` 固定为
+     `requires_review_job`（在线解析留给人工 review job，非阻断）。旧 `provenance-gate.yml` 只监听
+     Git `lessons/**`，Stage 5 后其定时 sweep 只做迁移提示，不再检查新提交；
    - `/lesson-review approve`：经 `release` environment 人工审批后，用 `d1_revisions` 绑定该
      revision + digest 并发布到生产 D1；`override` 只对可覆盖项且必须记理由进审计；
    - `/lesson-review reject reason=...`：记录拒绝理由，不发布。
@@ -63,13 +66,12 @@ flowchart TD
 
 ### 写入冻结与解冻
 
-当前保持 `CORPUS_FREEZE=1`（Git→D1 写回冻结）：6 个旧写回 workflow 被跳过，`submit_intake` /
-`write_lesson` 仍收件，`lesson-review.yml` 直接写 D1 审核表/发布（不受冻结守卫影响），
-`d1-backup.yml` / `d1-restore-drill.yml` / `publish-snapshots.yml` 照常运行；站点发布
-`publish-dist.yml` 改由独立的 `SITE_PUBLISH_FREEZE` 控制，写回冻结期间仍可从 D1 snapshot 发布。
-开关、解冻与回滚命令见 [repo-operations](repo-operations.md)
-的「写回与站点发布冻结开关」一节。在 D1 审核发布验证通过且 `sync-d1` 不再用 Git 覆盖 D1 之前，
-不得解除写回冻结。
+Stage 5 已删除 7 个旧 Git→D1 写回 workflow 与 `sync-d1.yml`；`CORPUS_FREEZE` 已没有 workflow 读取，
+仅作为待清理的历史变量保留（清理属于 owner）。`submit_intake` / `write_lesson` 仍收件，
+`lesson-review.yml` 直接写 D1 审核表/发布，`d1-backup.yml` / `d1-restore-drill.yml` /
+`publish-snapshots.yml` 照常运行；站点发布 `publish-dist.yml` 只由独立的
+`SITE_PUBLISH_FREEZE` 控制。开关、回滚与变量清理见 [repo-operations](repo-operations.md)
+的「写回与站点发布冻结开关」一节。
 
 ## 只读 / 反馈 / 许可（应急说明）
 

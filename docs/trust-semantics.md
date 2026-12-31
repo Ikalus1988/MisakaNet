@@ -6,7 +6,7 @@
 
 ## 一句话定位
 
-**MisakaNet is a Git-backed failure-memory layer for AI coding agents.**
+**MisakaNet is a D1-backed failure-memory layer for AI coding agents.**
 
 不是通用记忆系统，不是 Agent runtime，不是向量数据库。
 是专注、轻量、可审计的失败恢复知识层。
@@ -19,9 +19,9 @@
 
 | RAG 系统 | MisakaNet |
 |----------|-----------|
-| 向量嵌入 + 语义搜索 | BM25 关键词搜索 |
-| 需要嵌入模型 | 纯标准库（无第三方包） |
-| 云服务 | 本地运行 |
+| 向量嵌入 + 语义搜索（必需） | BM25 关键词搜索为主；托管端点仅在零命中时可选语义回退 |
+| 需要嵌入模型 | 本地核心纯标准库（无第三方包）；托管端点可选 bge-m3 + Vectorize 回退 |
+| 云服务 | 本地核心运行；托管端点 D1-backed 可选 |
 | 黑盒检索 | 可审计的搜索结果 |
 
 **为什么选择 BM25 而不是 RAG？**
@@ -52,7 +52,7 @@ MisakaNet uses three trust levels for lessons. These terms are used consistently
   - ✅ "249 indexed failure-recovery lessons"
   - ❌ "249 verified failure lessons" (unless all 249 have been fact-checked)
 
-- **Lesson frontmatter**: `status` uses one of `active`, `archived`, `draft`, `published`, `stale`, `superseded`. That set is not a convention — it is the one `scripts/lesson_gate.py` enforces (`VALID_STATUS`), the one `scripts/queue_lesson.py --status` offers, and the one `lessons/TEMPLATE.md` documents. Adding a status means changing `VALID_STATUS`, not just a doc.
+- **Lesson frontmatter**: `status` uses one of `active`, `archived`, `draft`, `published`, `stale`, `superseded`. That set is not a convention — it is the one `scripts/lesson_gate.py` enforces (`VALID_STATUS`), the one `scripts/queue_lesson.py --status` offers, and the one the server-side D1 gate (`scripts/lesson_gate_server.py`) checks. Adding a status means changing `VALID_STATUS`, not just a doc.
   - Only `published` is indexed: `is_published_status()` is a strict comparison, so the other five are excluded from the sitemap and from search weighting. They still get a page, rendered with a "not published" banner — never silently treated as published.
   - `published` means it passed the quality gate, not that it was manually verified.
 

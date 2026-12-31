@@ -144,8 +144,26 @@ def test_the_reader_is_not_vacuous():
 #: The `≤N` form must be followed by `free` — `AGENTS.md` also says `单次 ≤5000 字符` about lesson
 #: body size, which is a different number entirely and must not trip this rule.
 QUOTA_DENIAL = re.compile(
-    r"≤\s*\d+\s*free|\d+\s*free\s*/\s*day|\d+\s+free (?:reads|queries|calls)?\s*per day",
+    r"≤\s*\d+\s*free|\d+\s*free\s*/\s*day|\d+\s+free (?:reads|searches|queries|calls)?\s*per\s+(?:day|clone)|"
+    r"\d+\s*次\s*/\s*(?:天|日)",
     re.IGNORECASE)
+
+#: Public/release surfaces that repeat the read policy to a user; none may deny the unlimited-read
+#: policy. (The release footer is deliberately included: release-please appends it to every release.
+#: The historical ROADMAP and field reports quote the old policy as history and are not included.)
+PUBLIC_READ_SURFACES = (
+    ".github/release-notes-footer.md",
+    "docs/agent-benchmark.md",
+    "README.md",
+    "README.zh-CN.md",
+    "README.ja.md",
+    "README.es.md",
+    "SKILL.md",
+    "docs/auth.md",
+    "docs/agents/retrieval-and-contribution.md",
+    "docs/llms.txt",
+    "docs/.well-known/llms.txt",
+)
 
 
 @pytest.mark.parametrize("surface", ALL_SURFACES)
@@ -166,11 +184,58 @@ def test_no_surface_denies_the_anonymous_read_policy(surface: str):
 
 
 def test_the_quota_pattern_would_catch_the_defect_it_was_written_for():
-    """Positive control: the exact text that shipped, and the correct text that must not fire."""
+    """Positive control: the exact texts that shipped, and the correct text that must not fire."""
     shipped = "| `misakanet_search` | ≤5 free/day remote | Search lessons |"
     assert QUOTA_DENIAL.search(shipped), "the pattern no longer catches the shipped defect"
+    footer = "读不需要注册（匿名 5 次/天/IP）；安装器会顺手注册一个匿名节点"
+    assert QUOTA_DENIAL.search(footer), "the pattern no longer catches the Chinese release-footer defect"
+    old_doc = "Search quota: 5 free searches per clone. Contributing a lesson resets quota."
+    assert QUOTA_DENIAL.search(old_doc), "the pattern no longer catches the per-clone quota defect"
     correct = ("| `misakanet_search` | open (anonymous, unlimited; per-address burst window) | Search |")
     assert not QUOTA_DENIAL.search(correct), "the pattern fires on the current, correct policy"
+
+
+@pytest.mark.parametrize("surface", PUBLIC_READ_SURFACES)
+def test_public_read_surfaces_do_not_deny_the_anonymous_read_policy(surface: str):
+    """The release footer / READMEs / auth docs must repeat the current unlimited-read policy."""
+    text = _surface_text(surface)
+    denials = [m.group(0) for m in QUOTA_DENIAL.finditer(text)]
+    assert not denials, (
+        f"{surface} states a read quota ({', '.join(map(repr, denials))}). Reads have been "
+        "anonymous and unlimited since 2026-09-18; update the surface rather than reintroducing the quota."
+    )
+
+
+#: Public surfaces that still describe the corpus source. Stage 5 made D1 the sole source; the
+#: old Git-backed/Git-hosted and `lessons/` wording is a stale claim on every one of them.
+STAGE5_PUBLIC_SURFACES = (
+    "README.md",
+    "README.zh-CN.md",
+    "README.ja.md",
+    "README.es.md",
+    "SKILL.md",
+    "docs/trust-semantics.md",
+    "docs/llms.txt",
+    "docs/.well-known/llms.txt",
+    "docs/index.html",
+)
+
+
+@pytest.mark.parametrize("surface", STAGE5_PUBLIC_SURFACES)
+def test_public_surfaces_use_the_stage5_d1_source_narrative(surface: str):
+    text = _surface_text(surface)
+    stale = re.findall(r"Git-backed failure[- ]memory|Git-hosted failure memory|tree/main/lessons", text)
+    assert not stale, f"{surface} still carries stale Stage-5 corpus-source wording: {sorted(set(stale))}"
+
+
+@pytest.mark.parametrize("surface", STAGE5_PUBLIC_SURFACES)
+def test_public_surfaces_do_not_call_the_count_verified_lessons(surface: str):
+    """`docs/trust-semantics.md`: a scale claim is "indexed lessons", never "N verified lessons"."""
+    text = _surface_text(surface)
+    # `docs/trust-semantics.md` carries the forbidden wording as a negative example (`❌ ...`).
+    checked = "\n".join(line for line in text.splitlines() if "❌" not in line)
+    hits = re.findall(r"\b\d[\d,]*\+?\s+verified\s+(?:failure\s+)?lessons\b", checked)
+    assert not hits, f"{surface} calls a scale claim {hits}; use 'indexed lessons' instead"
 
 
 # ── 3. the tool tables name tools the code actually registers ────────────────────────────────────

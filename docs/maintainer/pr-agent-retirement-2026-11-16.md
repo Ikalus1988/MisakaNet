@@ -1,5 +1,9 @@
 # pr-agent retired — 2026-11-16
 
+> **Stage 5 note (2026-12-31):** the stale root `.pr_agent.toml` file this page described as removed
+> was actually still in the tree and has now been deleted (repo slimming Stage A, PR #7565).
+> `OPENAI_KEY` secret cleanup remains an owner item.
+
 Two workflows, one config file and one script removed:
 
 | removed | what it did |
