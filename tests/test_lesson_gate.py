@@ -223,6 +223,32 @@ class TestValidateFile:
         assert any("duplicate" in e.lower() for e in errors)
 
 
+class TestNewH1096Lesson:
+    """The converted intake #7468 (Mitsubishi RV-2SDB CR1DA-700 H1091-H1096) lesson must pass the gate."""
+
+    H1096_LESSON = REPO / "lessons" / "contrib" / "mitsubishi-rv-2sdb-cr1da-700-servo-errors-h1091-h1096.md"
+
+    def test_h1096_lesson_exists(self):
+        assert self.H1096_LESSON.is_file(), "the converted intake lesson file must exist"
+
+    def test_h1096_lesson_passes_the_gate(self):
+        errors = validate_file(self.H1096_LESSON, REPO)
+        assert errors == [], errors
+
+    def test_h1096_lesson_cites_intake_7468(self):
+        from scripts.lesson_gate import intake_claim
+        text = self.H1096_LESSON.read_text(encoding="utf-8")
+        fm, _ = parse_frontmatter(text)
+        assert intake_claim(fm) == {"7468"}, fm
+
+    def test_h1096_lesson_has_required_structured_fields(self):
+        text = self.H1096_LESSON.read_text(encoding="utf-8")
+        fm, _ = parse_frontmatter(text)
+        for field in ("summary_plain", "trigger", "verify"):
+            assert field in fm, f"missing structured field {field!r}: {fm}"
+        assert len(fm["summary_plain"]) <= 120, fm["summary_plain"]
+
+
 # ── CLI ─────────────────────────────────────────────────────────────
 class TestCli:
     def test_exit_zero_on_valid(self, tmp_path):
