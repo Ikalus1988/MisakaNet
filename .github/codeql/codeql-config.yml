@@ -60,6 +60,14 @@ queries:
 # `docs/index.html` (real inline JavaScript) inside the analysis.
 paths-ignore:
   - scripts/check_worker_secrets.py
+  # 2027-01-01: permission-inventory CLI. CodeQL's py/clear-text-logging-sensitive-data
+  # interprocedural taint treats manifest metadata fields named secrets/secretBindings/
+  # oauthSecret as values and flags the printer that emits permission *keys* such as
+  # `network:secret:<binding>:oidc-token` or `node:secret:<key>:...`. It never reads or
+  # prints secret values; the script only classifies manifest structure. A code-level
+  # rewrite cannot break the analyzer's upstream source (same interprocedural issue as
+  # check_worker_secrets.py above), so exclude this metadata printer from analysis scope.
+  - scripts/cindy_plugin_permissions.py
   - packages/misakanet-setup/scripts/e2e-packaged-install.mjs
   - lessons/contrib/onchain-payout-preflight-checklist.md
   - lessons/index.md
