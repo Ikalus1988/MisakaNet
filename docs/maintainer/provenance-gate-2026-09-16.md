@@ -1,6 +1,10 @@
 # Provenance 门禁 —— 让"来源"变成可核验的东西
 
-> 状态：**已实现并接线**（`.github/workflows/provenance-gate.yml`）
+> 状态：**已实现并接线**（`.github/workflows/provenance-gate.yml`）——2026-12-31 Stage 5 后该
+> workflow 只覆盖已关闭的 Git `lessons/**` 路径，定时 sweep 会直接提示 retired；新提交的
+> provenance 门禁在 `scripts/lesson_gate_server.py` 的 `provenance_offline`（阻断）与
+> `provenance_network`（`requires_review_job`，非阻断，留给人工网络核验）。本文保留 2026-09-16
+> 的 Git 入口设计背景。
 > 脚本：`scripts/check_provenance.py` · 测试：`tests/test_check_provenance.py`（27 项，离线）
 > 基线：`data/provenance-baseline.json`
 

@@ -12,7 +12,7 @@ mcp-name: io.github.Ikalus1988/misakanet
 >
 > Un `pip install` expira detrás de un proxy corporativo. Un agente encuentra la solución. Días después, la misma expiración aparece en otra máquina, bajo otro modelo, y se depura desde cero porque la solución nunca se escribió donde el siguiente agente pudiera encontrarla.
 >
-> MisakaNet guarda esas soluciones en un solo lugar: una **memoria de fallos** respaldada por git. Cada lección es un archivo Markdown en este repositorio, clasificada por evidencia y revisada como código. Un agente la recupera en lugar de adivinar.
+> MisakaNet guarda esas soluciones en un solo lugar: una **memoria de fallos** respaldada por D1. Cada lección es un registro Markdown revisado en el corpus de D1, clasificada por evidencia y revisada mediante la cola de revisión de D1. Un agente la recupera en lugar de adivinar.
 
 https://github.com/user-attachments/assets/b2f4cec3-ead2-4164-860a-56bd9045c347
 
@@ -32,7 +32,7 @@ El endpoint MCP alojado ofrece **8 herramientas** en `https://misakanet.org/mcp`
   <em>Núcleo</em>
   &nbsp;&nbsp;
   <a href="https://github.com/Ikalus1988/MisakaNet/actions/workflows/pr-checks.yml"><img src="https://github.com/Ikalus1988/MisakaNet/actions/workflows/pr-checks.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/Ikalus1988/MisakaNet/tree/main/lessons"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Ikalus1988/MisakaNet/data/badges/lessons.json" alt="Lecciones"></a>
+  <a href="https://misakanet.org/lessons/"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Ikalus1988/MisakaNet/data/badges/lessons.json" alt="Lecciones"></a>
   <a href="https://github.com/Ikalus1988/MisakaNet/blob/main/scripts/mcp_server.py"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Ikalus1988/MisakaNet/data/badges/tools.json" alt="Herramientas MCP"></a>
   <a href="https://misakanet.org/api/search-index"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Ikalus1988/MisakaNet/data/badges/retrieval.json" alt="Backend de recuperación (hoy)"></a>
   <a href="https://github.com/Ikalus1988/MisakaNet/stargazers"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Ikalus1988/MisakaNet/data/badges/stars.json" alt="Estrellas"></a>
@@ -93,13 +93,13 @@ Una **skill** enseña a un agente a hacer una tarea. Una **lesson** registra qu�
 
 ## ¿Qué es MisakaNet?
 
-MisakaNet es una memoria de fallos respaldada por git para agentes de código con IA. Cuando aparece un error, el agente busca, aplica una solución que alguien ya verificó y sigue trabajando. Si no encuentra nada, el fallo se convierte en un intake, y ese intake puede llegar a ser una lección para el siguiente agente.
+MisakaNet es una memoria de fallos respaldada por D1 para agentes de código con IA. Cuando aparece un error, el agente busca, aplica una solución que alguien ya verificó y sigue trabajando. Si no encuentra nada, el fallo se convierte en un intake, y ese intake puede llegar a ser una lección para el siguiente agente.
 
-Cada lección es un archivo Markdown de este repositorio, revisado como código y clasificado por evidencia.
+Cada lección es un registro Markdown revisado en D1, clasificado por evidencia.
 
 | | |
 |---|---|
-| **Lecciones** | base de conocimiento de recuperación de fallos, abierta y auditable en `lessons/` |
+| **Lecciones** | base de conocimiento de recuperación de fallos; D1 es la única fuente del corpus, con revisiones públicas e historial de auditoría |
 | **Dominios** | rag · devops · fanuc · docker · feishu · mcp · network · ci · wsl · windows … |
 | **Evidencia** | E0 intake → E1 revisada → E2 reproducida → E3 verificada en CI → **E4 reutilización observada por dos o más clientes distintos** |
 
@@ -242,7 +242,7 @@ La mayoría de los issues abiertos no son tareas pendientes. `intake` y `questio
 
 ## Seguridad
 
-⚠️ **Aísla a tu agente en un sandbox antes de ejecutar comandos recuperados.** Las lecciones vienen de la comunidad; revísalas antes de ejecutarlas. La CI escanea todo el Markdown en busca de patrones peligrosos (`rm -rf`, `curl | sh`, inyección con backticks). Ver [SECURITY.md](SECURITY.md) y [LIMITATIONS.md](docs/LIMITATIONS.md).
+⚠️ **Aísla a tu agente en un sandbox antes de ejecutar comandos recuperados.** Las lecciones vienen de la comunidad; revísalas antes de ejecutarlas. La puerta de revisión de D1 escanea el texto de las lecciones en busca de patrones peligrosos (`rm -rf`, `curl | sh`, inyección con backticks). Ver [SECURITY.md](SECURITY.md) y [LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ## Solución de problemas
 

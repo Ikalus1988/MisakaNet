@@ -14,9 +14,9 @@ mcp-name: io.github.Ikalus1988/misakanet
 > appears on a Chinese Windows console. It has no memory of the last time, so it guesses. Those
 > guesses cost turns and context. Somewhere else, another agent already paid for that exact fix.
 >
-> MisakaNet keeps those fixes in one place: a git-backed **failure memory**. Each lesson is a
-> Markdown file in this repository, graded by evidence and reviewed like code. An agent retrieves
-> it instead of guessing.
+> MisakaNet keeps those fixes in one place: a **D1-backed failure memory**. Each lesson is a
+> reviewed Markdown record in the D1 corpus, graded by evidence and reviewed through the D1 review
+> queue. An agent retrieves it instead of guessing.
 
 https://github.com/user-attachments/assets/b2f4cec3-ead2-4164-860a-56bd9045c347
 
@@ -36,7 +36,7 @@ https://github.com/user-attachments/assets/b2f4cec3-ead2-4164-860a-56bd9045c347
   <em>Core</em>
   &nbsp;&nbsp;
   <a href="https://github.com/Ikalus1988/MisakaNet/actions/workflows/pr-checks.yml"><img src="https://github.com/Ikalus1988/MisakaNet/actions/workflows/pr-checks.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/Ikalus1988/MisakaNet/tree/main/lessons"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Ikalus1988/MisakaNet/data/badges/lessons.json" alt="Lessons"></a>
+  <a href="https://misakanet.org/lessons/"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Ikalus1988/MisakaNet/data/badges/lessons.json" alt="Lessons"></a>
   <a href="https://github.com/Ikalus1988/MisakaNet/blob/main/scripts/mcp_server.py"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Ikalus1988/MisakaNet/data/badges/tools.json" alt="MCP Tools"></a>
   <a href="https://misakanet.org/api/search-index"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Ikalus1988/MisakaNet/data/badges/retrieval.json" alt="Retrieval backend (today)"></a>
   <a href="https://github.com/Ikalus1988/MisakaNet/stargazers"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Ikalus1988/MisakaNet/data/badges/stars.json" alt="Stars"></a>
@@ -103,15 +103,15 @@ to avoid it. MisakaNet stores lessons, not skills. → [FAQ](FAQ.md)
 
 ## What is MisakaNet?
 
-MisakaNet is a git-backed failure memory for AI coding agents. When an error shows up, the agent
+MisakaNet is a D1-backed failure memory for AI coding agents. When an error shows up, the agent
 searches for it, applies a fix someone already verified, and moves on. If nothing matches, the miss
 becomes an intake, and that intake can become a lesson for the next agent.
 
-Each lesson is a Markdown file in this repository, reviewed like code and graded by evidence.
+Each lesson is a reviewed Markdown record in D1, graded by evidence.
 
 | | |
 |---|---|
-| **Lessons** | failure-recovery knowledge base, open and auditable under `lessons/` |
+| **Lessons** | failure-recovery knowledge base; D1 is the sole corpus source, with public revisions and audit history |
 | **Domains** | rag · devops · fanuc · docker · feishu · mcp · network · ci · wsl · windows … |
 | **Evidence** | E0 intake → E1 reviewed → E2 reproduced → E3 CI verified → **E4 observed reuse by two or more distinct clients** |
 
@@ -317,8 +317,8 @@ repository carry **`scope:repo`**; that filter is the complete list, by contract
 ## Security
 
 ⚠️ **Sandbox your agent before executing retrieved commands.** Lessons come from the community;
-review them before running anything. CI scans all Markdown for dangerous patterns (`rm -rf`,
-`curl | sh`, backtick injection). See [SECURITY.md](SECURITY.md) and
+review them before running anything. The D1 review gate scans lesson text for dangerous patterns
+(`rm -rf`, `curl | sh`, backtick injection). See [SECURITY.md](SECURITY.md) and
 [LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ## Troubleshooting

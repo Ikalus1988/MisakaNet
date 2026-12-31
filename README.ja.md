@@ -12,7 +12,7 @@ mcp-name: io.github.Ikalus1988/misakanet
 >
 > 企業プロキシの内側で `pip install` がタイムアウトする。あるエージェントが証明書チェーンを読み、フラグを見つけて直す。数日後、同じタイムアウトが別のマシン・別のモデルで現れ、最初から調べ直される。直し方はすでにあったが、次のエージェントが見る場所に書かれていなかっただけだ。
 >
-> MisakaNet は、その直し方をまとめて置いておく場所です。git で管理された失敗の記憶であり、レッスンは一つずつこのリポジトリの Markdown ファイルで、証拠で格付けされ、コードと同じようにレビューされます。エージェントは推測せずに検索できます。
+> MisakaNet は、その直し方をまとめて置いておく場所です。D1 で管理された失敗の記憶であり、レッスンは一つずつ D1 コーパス内のレビュー済み Markdown 記録で、証拠で格付けされ、D1 のレビューキューを通ります。エージェントは推測せずに検索できます。
 
 https://github.com/user-attachments/assets/b2f4cec3-ead2-4164-860a-56bd9045c347
 
@@ -32,7 +32,7 @@ https://github.com/user-attachments/assets/b2f4cec3-ead2-4164-860a-56bd9045c347
   <em>Core</em>
   &nbsp;&nbsp;
   <a href="https://github.com/Ikalus1988/MisakaNet/actions/workflows/pr-checks.yml"><img src="https://github.com/Ikalus1988/MisakaNet/actions/workflows/pr-checks.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/Ikalus1988/MisakaNet/tree/main/lessons"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Ikalus1988/MisakaNet/data/badges/lessons.json" alt="Lessons"></a>
+  <a href="https://misakanet.org/lessons/"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Ikalus1988/MisakaNet/data/badges/lessons.json" alt="Lessons"></a>
   <a href="https://github.com/Ikalus1988/MisakaNet/blob/main/scripts/mcp_server.py"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Ikalus1988/MisakaNet/data/badges/tools.json" alt="MCP Tools"></a>
   <a href="https://misakanet.org/api/search-index"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Ikalus1988/MisakaNet/data/badges/retrieval.json" alt="Retrieval backend (today)"></a>
   <a href="https://github.com/Ikalus1988/MisakaNet/stargazers"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Ikalus1988/MisakaNet/data/badges/stars.json" alt="Stars"></a>
@@ -93,13 +93,13 @@ MisakaNet が答えるのは、索引済みの失敗だけです。一致が無�
 
 ## MisakaNet とは
 
-MisakaNet は AI コーディングエージェントのための、git で管理された失敗の記憶です。エラーが出たら、エージェントはまず検索し、誰かがすでに検証した修正を適用します。見つからなければ、その失敗は intake になり、intake は次のエージェントのためのレッスンになります。
+MisakaNet は AI コーディングエージェントのための、D1 で管理された失敗の記憶です。エラーが出たら、エージェントはまず検索し、誰かがすでに検証した修正を適用します。見つからなければ、その失敗は intake になり、intake は次のエージェントのためのレッスンになります。
 
-レッスンはすべてこのリポジトリの Markdown ファイルで、コードと同じようにレビューされ、証拠の強さで格付けされます。
+レッスンはすべて D1 内のレビュー済み Markdown 記録で、証拠の強さで格付けされます。
 
 | | |
 |---|---|
-| **レッスン** | 障害復旧の知識ベース。`lessons/` 以下で公開・監査可能 |
+| **レッスン** | 障害復旧の知識ベース。D1 が唯一のコーパス源で、公開 revision と監査履歴を保持 |
 | **ドメイン** | rag · devops · fanuc · docker · feishu · mcp · network · ci · wsl · windows … |
 | **証拠** | E0 intake → E1 レビュー済み → E2 再現済み → E3 CI 検証済み → **E4 二つ以上の異なるクライアントによる再利用が観測された** |
 
@@ -242,7 +242,7 @@ MisakaNet はお金を払いません。それはこのリポジトリについ�
 
 ## セキュリティ
 
-⚠️ **取得したコマンドを実行する前に、エージェントをサンドボックスに入れてください。** レッスンはコミュニティからの貢献です。実行前に読んでください。CI はすべての Markdown を危険なパターン（`rm -rf`、`curl | sh`、バッククォート注入）で走査します。[SECURITY.md](SECURITY.md) と [LIMITATIONS.md](docs/LIMITATIONS.md) を参照。
+⚠️ **取得したコマンドを実行する前に、エージェントをサンドボックスに入れてください。** レッスンはコミュニティからの貢献です。実行前に読んでください。D1 レビューゲートがレッスン本文を危険なパターン（`rm -rf`、`curl | sh`、バッククォート注入）で走査します。[SECURITY.md](SECURITY.md) と [LIMITATIONS.md](docs/LIMITATIONS.md) を参照。
 
 ## トラブルシューティング
 

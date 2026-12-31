@@ -29,9 +29,10 @@ flowchart TD
    `truncated` 与 `full_content_url`）。
 3. **零命中再决定提交**：端点会带 `no_match` 与可直接调用的 intake 指引；计划/产品请求显式用
    `kind="proposal"`，别用 `missing_lesson` 蒙混。已有命中被 `kind` 过滤掉时，先去掉过滤再判。
-4. **本地 `search_knowledge.py` 不再读取 Git `lessons/`**（Stage 5 已删除）；需要本地语料时通过
-   `MISAKANET_D1_CORPUS_DIR` 指向 D1 快照；
-   它不是贡献入口，也不代表仓库仍分发课程。
+4. **本地 `search_knowledge.py` 的默认本地模式需要 `lessons/` 树**（Stage 5 已从 Git 删除，新
+   checkout 没有）；日常检索用托管 MCP，或安装 remote-first 的 `misakanet` CLI。
+   本地 stdio MCP server 可读取 `MISAKANET_D1_CORPUS_DIR` 指向的已导出 D1 快照（也是站点/数据集
+   生成器的输入），但该 env 不是 CLI 搜索路径；它不是贡献入口，也不代表仓库仍分发课程。
 
 ## 贡献新知识（MCP → GitHub issue 人审 → D1 发布）
 
@@ -54,7 +55,10 @@ flowchart TD
    `dedup_key` / `intake_id`，可用 `misakanet_me_inbox` 查状态。
 4. **维护者在该 issue 上人审**（只限 `OWNER` / `MEMBER` / `COLLABORATOR` 评论）：
    - `/lesson-review evaluate`：只读调用 `lesson_gate_server.evaluate_candidate`，回报 revision /
-     digest 与门禁分类（`non_overridable` / `overrideable`）；
+     digest 与门禁分类（`non_overridable` / `overrideable`）。来源门禁已随 D1 审核迁到服务端：
+     `provenance_offline` 检查占位/失效来源（阻断），`provenance_network` 固定为
+     `requires_review_job`（在线解析留给人工 review job，非阻断）。旧 `provenance-gate.yml` 只监听
+     Git `lessons/**`，Stage 5 后其定时 sweep 只做迁移提示，不再检查新提交；
    - `/lesson-review approve`：经 `release` environment 人工审批后，用 `d1_revisions` 绑定该
      revision + digest 并发布到生产 D1；`override` 只对可覆盖项且必须记理由进审计；
    - `/lesson-review reject reason=...`：记录拒绝理由，不发布。
@@ -63,13 +67,12 @@ flowchart TD
 
 ### 写入冻结与解冻
 
-当前保持 `CORPUS_FREEZE=1`（Git→D1 写回冻结）：6 个旧写回 workflow 被跳过，`submit_intake` /
-`write_lesson` 仍收件，`lesson-review.yml` 直接写 D1 审核表/发布（不受冻结守卫影响），
-`d1-backup.yml` / `d1-restore-drill.yml` / `publish-snapshots.yml` 照常运行；站点发布
-`publish-dist.yml` 改由独立的 `SITE_PUBLISH_FREEZE` 控制，写回冻结期间仍可从 D1 snapshot 发布。
-开关、解冻与回滚命令见 [repo-operations](repo-operations.md)
-的「写回与站点发布冻结开关」一节。在 D1 审核发布验证通过且 `sync-d1` 不再用 Git 覆盖 D1 之前，
-不得解除写回冻结。
+Stage 5 已删除 7 个旧 Git→D1 写回 workflow（含 `sync-d1.yml`）；`CORPUS_FREEZE` 已没有 workflow 读取，
+仅作为待清理的历史变量保留（清理属于 owner）。`submit_intake` / `write_lesson` 仍收件，
+`lesson-review.yml` 直接写 D1 审核表/发布，`d1-backup.yml` / `d1-restore-drill.yml` /
+`publish-snapshots.yml` 照常运行；站点发布 `publish-dist.yml` 只由独立的
+`SITE_PUBLISH_FREEZE` 控制。开关、回滚与变量清理见 [repo-operations](repo-operations.md)
+的「写回与站点发布冻结开关」一节。
 
 ## 只读 / 反馈 / 许可（应急说明）
 

@@ -23,7 +23,7 @@ If a directory insists on a number, the only durable form is "hundreds of", not 
 
 **Long (two sentences) — for directories with a paragraph:**
 
-> Never let an agent repeat a bug. MisakaNet is a git-backed failure memory for coding agents:
+> Never let an agent repeat a bug. MisakaNet is a D1-backed failure memory for coding agents:
 > evidence-rated lessons, anonymous intakes, and an open, versioned dataset — one MCP call, no account
 > needed to read.
 

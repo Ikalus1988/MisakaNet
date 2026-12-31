@@ -36,6 +36,6 @@ PYTHONIOENCODING=utf-8 python3 scripts/validate_lessons.py
 
 ## Notes
 
-- Search quota: 5 free searches per clone. Contributing a lesson resets quota.
+- Reads are anonymous and unlimited; only a per-address burst speed limit applies (no daily quota).
 - MCP requires `PYTHONIOENCODING=utf-8` on Windows.
 - Validator warnings on legacy frontmatter are expected and do not block.

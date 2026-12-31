@@ -93,7 +93,10 @@ ratchet's — so a reader that drifts to the wrong table is caught instead of ag
 `provenance-gate` is in the audit but **not** in the table above: it is not a required context, and
 the `gate` context does not read whether a cited source exists. It is kept because it is the only
 gate that checks that, and because a gate that cannot block a merge is exactly the kind that
-regresses unnoticed — proving it can still fail is the audit's whole job.
+regresses unnoticed — proving it can still fail is the audit's whole job. **Stage 5 (2026-12-31):**
+Git `lessons/**` is retired, so this workflow's PR path and scheduled sweep no longer cover new
+lessons; D1 submissions are checked server-side by `lesson_gate_server.py`
+(`provenance_offline` blocking, `provenance_network` = `requires_review_job`).
 
 Two limits worth knowing before trusting a green audit:
 

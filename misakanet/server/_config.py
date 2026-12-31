@@ -33,6 +33,41 @@ def remote_timeout() -> float:
     return value
 
 
+def _has_lesson_markdown(path: Path) -> bool:
+    try:
+        return path.is_dir() and any(p.is_file() for p in path.rglob("*.md"))
+    except OSError:
+        return False
+
+
+def snapshot_corpus_root() -> Path | None:
+    """Root of a materialized D1 corpus snapshot when ``MISAKANET_D1_CORPUS_DIR`` names one."""
+    snap = os.environ.get("MISAKANET_D1_CORPUS_DIR")
+    if not snap:
+        return None
+    root = Path(snap).expanduser().resolve()
+    return root if _has_lesson_markdown(root / "lessons") else None
+
+
+def local_corpus_root(root: Path | None = None) -> Path:
+    """Root that owns the local ``lessons/`` tree used by the stdio handlers.
+
+    Prefer a checkout's legacy ``lessons/`` tree, then a materialized D1 snapshot named by
+    ``MISAKANET_D1_CORPUS_DIR`` (only for the real repo/package root, so monkeypatched test
+    fixtures keep their own semantics). Falls back to ``root`` when neither is present.
+    """
+    candidate = Path(root if root is not None else REPO_ROOT).expanduser().resolve()
+    if _has_lesson_markdown(candidate / "lessons"):
+        return candidate
+    if candidate == _INITIAL_REPO_ROOT.resolve():
+        snap = snapshot_corpus_root()
+        if snap is not None:
+            return snap
+    if (candidate / "data" / "lessons.json").is_file():
+        return candidate
+    return candidate
+
+
 def has_local_corpus() -> bool:
     """Whether the current repo root carries searchable local lesson data.
 
@@ -44,19 +79,15 @@ def has_local_corpus() -> bool:
     """
     root = REPO_ROOT
     try:
-        lessons_dir = root / "lessons"
-        if lessons_dir.is_dir():
-            for _ in lessons_dir.rglob("*.md"):
-                return True
+        if _has_lesson_markdown(root / "lessons"):
+            return True
         if (root / "data" / "lessons.json").is_file():
             return True
         # Stage 5 removed the tracked Git corpus; a materialized D1 snapshot supplied through the
         # documented env var is a local corpus for that process (tests/offline fixtures use it).
         # Only honor it for the real repo root so monkeypatched fixture roots keep their semantics.
         if Path(root).resolve() == _INITIAL_REPO_ROOT.resolve():
-            snap = os.environ.get("MISAKANET_D1_CORPUS_DIR")
-            if snap and (Path(snap) / "lessons").is_dir():
-                return any((Path(snap) / "lessons").rglob("*.md"))
+            return snapshot_corpus_root() is not None
         return False
     except OSError:
         return False

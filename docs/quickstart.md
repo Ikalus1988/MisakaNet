@@ -64,8 +64,8 @@ limit, not a quota.
    No hit returns `"no_match": true` plus a ready-to-send `intake` object naming
    `misakanet_submit_intake` — that is a useful answer too, not an error.
 
-3. **Need the write tools** (`misakanet_write_lesson`, `misakanet_preflight`)? Register once, then keep
-   the token for later calls:
+3. **Need the write tool** (`misakanet_write_lesson`)? Register once, then keep the token for later
+   calls (`misakanet_preflight` is read-only and open to anonymous callers):
 
    ```bash
    curl -sS https://misakanet.org/mcp \
@@ -98,30 +98,50 @@ In short: the **assistant integration** (Track A) is `npx @misaka-net/misakanet-
 
 ## Step 1: Search for a Lesson (30 seconds)
 
-**Option A — Local Python:**
+**Option A — Hosted MCP (recommended, no clone or install):**
 
 ```bash
-git clone https://github.com/Ikalus1988/MisakaNet.git && cd MisakaNet
-python3 -m venv .venv && . .venv/bin/activate   # see the note below before using bare pip
-pip install misakanet-core
-python3 search_knowledge.py "database is locked"
+curl -sS https://misakanet.org/mcp \
+  -H 'Content-Type: application/json' -H 'Accept: application/json' \
+  -H 'MCP-Protocol-Version: 2025-06-18' -H 'Origin: https://misakanet.org' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"misakanet_search","arguments":{"query":"database is locked","top":3}}}'
 ```
 
-> **Use a venv, not bare `pip`.** A bare `pip install` is rejected outright by every
-> Homebrew, Debian and Fedora Python — `error: externally-managed-environment`, per
-> [PEP 668](https://peps.python.org/pep-0668/) — because those Pythons own their
-> site-packages and let a system-wide install break the tools they ship. The line above
-> creates a virtualenv first, which is also what keeps the dependency out of your system
-> Python's hands. If you hit the error anyway, you are not in the venv.
+The hosted endpoint reads D1 directly; reads are anonymous and unlimited (only a per-address burst
+window applies).
 
-**Option B — Docker (no local Python needed):**
+**Option B — Installed Python CLI (remote-first):**
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate   # see the venv note below
+pip install misakanet
+misakanet "database is locked"
+```
+
+> **Use a venv, not bare `pip`.** A bare `pip install` is rejected by Homebrew, Debian and Fedora
+> Python with `error: externally-managed-environment` ([PEP 668](https://peps.python.org/pep-0668/)).
+> The venv keeps the package out of your system Python.
+
+An installed wheel carries no local corpus and does not need one: the CLI calls the hosted MCP
+endpoint (`https://misakanet.org/mcp`; override with `--endpoint` or `MISAKANET_ENDPOINT`). See
+[cli-reference](cli-reference.md).
+
+**Option C — Docker (containerized MCP stdio server, no local Python needed):**
 
 ```bash
 docker pull ghcr.io/ikalus1988/misakanet:latest
-docker run -i ghcr.io/ikalus1988/misakanet:latest search_knowledge.py "database locked"
+docker run -i --rm ghcr.io/ikalus1988/misakanet:latest
 ```
 
-Use Docker for: CI smoke tests, isolated trials, or Claude Desktop MCP config with containerized server.
+Point an MCP client at that `docker run -i --rm ...` command (stdio transport). The image carries
+`data/` but no `lessons/` corpus, so the read-only lookup tools proxy to the hosted endpoint. Use it
+for CI smoke tests, isolated trials, or Claude Desktop MCP config.
+
+> **Source-tree local search.** `python3 search_knowledge.py` in a checkout defaults to a legacy local
+> BM25 mode that reads a `lessons/` tree; Stage 5 retired that tree from Git, so a fresh checkout has
+> none. `--remote` fetches the hosted API instead. A materialized D1 snapshot via
+> `MISAKANET_D1_CORPUS_DIR` is read by the local stdio MCP server and site/data generator scripts —
+> not by the CLI search path.
 
 > **Windows user?** Run this once to avoid vim popping up during `git pull` / rebase:
 > ```powershell
@@ -130,18 +150,7 @@ Use Docker for: CI smoke tests, isolated trials, or Claude Desktop MCP config wi
 > ```
 > This also works for VS Code: `git config --global core.editor "code --wait"`
 
-Expected output:
-
-```
-┌─ Results for: database is locked ─────────────────────────────┐
-│ #  Score  Domain        Title                                  │
-│ 1  0.89   agent-net     hermes-state-database-lock-cleanup     │
-│ 2  0.74   infra         sqlite-wal-mode-crash-recovery         │
-│ 3  0.61   contrib       agent-state-database-lock-cleanup      │
-└───────────────────────────────────────────────────────────────┘
-```
-
-Useful flags:
+Source-tree `search_knowledge.py` flags (legacy local / `--remote` modes):
 
 | Flag | Effect |
 |------|--------|
@@ -149,64 +158,33 @@ Useful flags:
 | `--domain=infra` | Filter by domain |
 | `--lang=en` | English results only |
 | `--titles` | One line per result |
+| `--remote` | Fetch the hosted corpus instead of reading local `lessons/` |
 
-Common failure: `ModuleNotFoundError: No module named 'misakanet_core'`.
+Common failure when running the source-tree script: `ModuleNotFoundError: No module named 'misakanet_core'`.
 
-Fix: the package is `misakanet-core` (not `misakanet`) — it is a separate PyPI package. If `pip install misakanet-core` itself fails with `error: externally-managed-environment`, that is PEP 668 refusing a system-wide install, not a problem with this package: create a virtualenv first (`python3 -m venv .venv && . .venv/bin/activate`) and install inside it. See the note under the quickstart above.
+Fix: the package is `misakanet-core` (not `misakanet`) — it is a separate PyPI package. If `pip install misakanet-core` itself fails with `error: externally-managed-environment`, that is PEP 668 refusing a system-wide install: create a virtualenv first (`python3 -m venv .venv && . .venv/bin/activate`) and install inside it.
 
 ---
 
 ## Step 2: Contribute a Lesson (2 minutes)
 
-**Option A — PR via API (no fork needed):**
+Stage 5 retired the Git `lessons/` PR flow: D1 is the sole editable corpus source. Submit through MCP;
+a maintainer reviews the resulting GitHub issue with `/lesson-review evaluate|approve|reject` and the
+approved revision is published to D1 (no Git merge).
+
+**Option A — Anonymous intake:**
 
 ```bash
-python3 scripts/queue_lesson.py \
-  -t "SQLite WAL mode crash on NFS" \
-  -d infra \
-  "Root cause: SQLite WAL mode requires POSIX locks. NFS does not support them.
-   Fix: switch to DELETE journal mode: PRAGMA journal_mode=delete.
-   Verification: run 100 concurrent writes on NFS mount, no crash."
+curl -sS https://misakanet.org/mcp \
+  -H 'Content-Type: application/json' -H 'Accept: application/json' \
+  -H 'MCP-Protocol-Version: 2025-06-18' -H 'Origin: https://misakanet.org' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"misakanet_submit_intake","arguments":{"kind":"missing_lesson","problem":"SQLite WAL mode crash on NFS"}}}'
 ```
 
-This creates a Markdown file under `lessons/contrib/` and opens a PR automatically.
-
-**Option B — Manual PR:**
-
-```bash
-# 1. Fork the repo on GitHub
-# 2. Clone your fork
-git clone https://github.com/YOUR_USER/MisakaNet.git && cd MisakaNet
-
-# 3. Create a lesson file
-cat > lessons/contrib/my-error-fix.md << 'EOF'
----
-title: "Fix: Your Error Here"
-domain: general
-tags: [your-tags]
-status: published
----
-
-## Problem
-Describe the error.
-
-## Root Cause
-What actually caused it.
-
-## Solution
-Copy-pasteable fix commands.
-
-## Verification
-How to confirm the fix works.
-EOF
-
-# 4. Push and open PR
-git checkout -b fix/my-error
-git add lessons/contrib/my-error-fix.md
-git commit -m "feat: add lesson for my-error-fix"
-git push origin fix/my-error
-# Then open PR on GitHub targeting Ikalus1988/MisakaNet main
-```
+**Option B — Structured lesson (`misakanet_write_lesson`):** register once for a node token
+(`misakanet_register`) and call `misakanet_write_lesson` with `title`, `domain`, `problem`,
+`root_cause`, and `fix`. The token is only needed for the write tool; reads and `preflight` stay
+anonymous.
 
 **Lesson quality checklist** (see `docs/lesson-checklist.md` for full list):
 

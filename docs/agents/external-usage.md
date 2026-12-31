@@ -158,7 +158,7 @@ decision/fingerprint/lesson_id/sim/receipt），并写入该步的 Job Summary�
 - intake 只上报**技术错误签名**（≤280 字符）+ source 标识；本地已有 redaction
   （token/路径/邮箱/IP），worker 侧二次脱敏。
 - **读取不限次数**（2026-09-18 起）：`search` / `get_lesson` 匿名即可用，只保留同一地址的
-  反爬突发保护；注册只解锁写入类工具（`write_lesson` / `preflight`）。
+  反爬突发保护；注册只解锁写入类工具（`write_lesson`），`preflight` 是只读开放工具。
 - 上报内容进 MisakaNet 公开 issue 前会经去重/质量闸；仍介意可一直用 `suggest-only`。
 
 ## 7. 反馈问题
