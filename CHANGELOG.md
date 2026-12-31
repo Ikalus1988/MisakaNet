@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.69.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.69.0...v3.69.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **cindy-plugin:** fit locale metadata within host limits ([#7544](https://github.com/Ikalus1988/MisakaNet/issues/7544)) ([6f9eda4](https://github.com/Ikalus1988/MisakaNet/commit/6f9eda4514851c29a03b6afb89ebda504a018f67))
+
 ## [3.69.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.68.1...v3.69.0) (2026-12-31)
 
 
