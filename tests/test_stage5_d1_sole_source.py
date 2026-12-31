@@ -62,6 +62,32 @@ def test_deleted_git_corpus_and_derived_artifacts_stay_absent(relative: str):
         "required lesson-gate anti-backflow check rejects restoring it")
 
 
+def test_dockerfile_copies_only_paths_that_exist():
+    """Every COPY source in the Dockerfile must exist in the tree.
+
+    Stage 5 deleted the Git ``lessons/`` corpus; a stale ``COPY lessons/ ./lessons/`` made the
+    release container build fail after the merge instead of at PR time.
+    """
+    dockerfile = (REPO / "Dockerfile").read_text(encoding="utf-8")
+    missing: list[tuple[str, str]] = []
+    checked = 0
+    for line in dockerfile.splitlines():
+        stripped = line.strip()
+        if not stripped.upper().startswith("COPY "):
+            continue
+        args = [tok for tok in stripped.split()[1:] if not tok.startswith("--")]
+        assert len(args) >= 2, f"unexpected COPY line: {stripped!r}"
+        for src in args[:-1]:
+            if any(ch in src for ch in "*?["):
+                continue
+            checked += 1
+            if not (REPO / src.rstrip("/")).exists():
+                missing.append((stripped, src))
+    assert checked > 0, "no COPY sources were checked"
+    assert not missing, f"Dockerfile COPY sources are missing from the tree: {missing}"
+    assert "COPY lessons" not in dockerfile
+
+
 def test_persistent_sticky_slug_manifest_is_readable():
     from build_lesson_pages import STICKY_MANIFEST, load_slug_map, load_title_map
 
