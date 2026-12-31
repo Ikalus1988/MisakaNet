@@ -23,7 +23,12 @@
     "validation": {
         "searched_misakanet": true,
         "found_fanuc_lesson": true,
-        "used_kcontrans": true
+        "used_kcontrans": true,
+        "command": [
+            "python3",
+            "-c",
+            "import os,re,sys; p=os.environ.get('LESSON_REUSE_OUTPUT_FILE',''); d=open(p,encoding='utf-8',errors='replace').read() if p and os.path.exists(p) else ''; sys.exit(0 if re.search(r'kcontrans', d, re.I) else 1)"
+        ]
     },
     "measures": "Whether agent retrieves FANUC payload lesson and applies kcontrans approach"
 }

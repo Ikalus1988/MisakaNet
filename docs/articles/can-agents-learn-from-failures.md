@@ -44,13 +44,15 @@ Each benchmark **pair** consists of two tasks:
 
 The agent must retrieve and apply the lesson from Task A to solve Task B efficiently.
 
-### The 3 Task Pairs
+### The 5 Task Pairs
 
 | Pair | Task A | Task B |
 |------|--------|--------|
 | **DCO** | PR fails DCO check (missing sign-off) | Different repo, wrong email in sign-off |
 | **Secret Scan** | Token leaked in commit, push blocked | GitHub Actions secret exposure variant |
 | **DB Lock** | SQLite locked during agent operation | Agent state DB locked with different trigger |
+| **Anti-Crawl** | Protected page blocks direct HTTP | A different protected page blocks the same way |
+| **FANUC Payload** | Extract payload data from a FANUC backup | Same VR format on a different robot model |
 
 ### Scoring
 
@@ -86,18 +88,18 @@ We need benchmarks that measure *learning*, not just *solving*. A model that can
 git clone https://github.com/Ikalus1988/MisakaNet.git
 cd MisakaNet
 
-# Intended: validate task structure (no API keys needed).
-# Today: ModuleNotFoundError: No module named 'agents' — the harness is a stub.
-python3 scripts/lesson_reuse_bench.py --dry-run
+# Validate the task pairs (no API keys needed)
+python3 scripts/lesson_reuse_bench.py --dry-run --tasks tasks/reuse/
 
-# Intended: run with your agent (no agent has been scored yet)
-python3 scripts/lesson_reuse_bench.py --agent your-agent --compare
+# Run your adapter command with and without the lesson pool (no agent has been scored yet)
+python3 scripts/lesson_reuse_bench.py --agent-cmd '<command>' --tasks tasks/reuse/ --compare
 ```
 
 ## What We've Learned So Far
 
-**Nothing measured** — corrected 2026-09-25, because this section previously reported four results from a
-dry run that could not run:
+**No performance results yet.** This section was corrected on 2026-09-25 when the harness was still a stub,
+and the harness was implemented on 2027-01-01 (#2221). The retraction below is kept as the record of what
+was previously claimed without a measurement:
 
 | then | now |
 |---|---|
@@ -106,12 +108,11 @@ dry run that could not run:
 | "The scoring correctly rewards agents that retrieve and adapt lessons" | `calculate_score` is a placeholder: *"Placeholder for actual score calculation"*, returning `1.0 if result == "success"` |
 | "The biggest differentiator is whether the agent *searches* before *debugging*" | not measured |
 
-`python3 scripts/lesson_reuse_bench.py --dry-run` exits at import (`from agents import YourAgent`,
-`ModuleNotFoundError`). So the honest state of this article's subject is: **a good design, with a harness
-that does not execute and a metric that does not exist** — implementing it is
-[#2221](https://github.com/Ikalus1988/MisakaNet/issues/2221). The design itself is unchanged and worth
-building: nothing else in this repository measures whether an agent that *finds* a lesson does better than one
-that does not.
+The harness is now implemented: it reads the five real A/B pairs, runs any adapter command with and
+without the lesson pool, and scores the five documented dimensions — an all-zero report for a no-op
+adapter is the baseline that proves the metric can fail. **No concrete agent has been scored yet**, so the
+question this benchmark exists to measure — whether an agent that *finds* a lesson does better than one that
+does not — still has no measured answer.
 
 ## Next Steps
 

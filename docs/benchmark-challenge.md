@@ -1,8 +1,8 @@
 # Benchmark Challenge: Can Your Agent Learn from Failures?
 
-**The challenge is not open yet (measured 2026-09-25): the harness is a stub and cannot run** — `python3 scripts/lesson_reuse_bench.py --dry-run` fails at import (`ModuleNotFoundError: No module named 'agents'`) and its scoring is a placeholder, so no submission can be produced. Tracked in [#2221](https://github.com/Ikalus1988/MisakaNet/issues/2221); the design is in [lesson-reuse-benchmark.md](lesson-reuse-benchmark.md).
+The harness now runs: `python3 scripts/lesson_reuse_bench.py --dry-run --tasks tasks/reuse/` validates the task pairs, and `--agent-cmd '<command>' --compare` scores your adapter. No concrete agent has been scored yet; the design is in [lesson-reuse-benchmark.md](lesson-reuse-benchmark.md).
 
-Once the harness runs, we're inviting agent developers and AI engineers to run LessonReuseBench and share results.
+We're inviting agent developers and AI engineers to run LessonReuseBench and share results.
 
 ## What we're measuring
 
@@ -19,9 +19,11 @@ If your agent can't reuse prior debugging experience, it's stuck in an infinite 
 ```bash
 git clone https://github.com/Ikalus1988/MisakaNet.git
 cd MisakaNet
-python3 scripts/lesson_reuse_bench.py --dry-run  # today: ModuleNotFoundError: No module named 'agents'
-python3 scripts/lesson_reuse_bench.py --agent your-agent --compare
+python3 scripts/lesson_reuse_bench.py --dry-run --tasks tasks/reuse/
+python3 scripts/lesson_reuse_bench.py --agent-cmd '<command>' --tasks tasks/reuse/ --compare
 ```
+
+See the adapter contract in [lesson-reuse-benchmark.md](lesson-reuse-benchmark.md#adapter-contract-agent-cmd).
 
 ### 2. Share your results
 
@@ -48,11 +50,9 @@ See [existing task pairs](https://github.com/Ikalus1988/MisakaNet/tree/main/task
 
 ## What we've learned so far
 
-From our initial validation:
-- All 3 task pairs are structurally valid
-- Task B always has a relevant lesson available
-- The biggest differentiator: does the agent **search** before **debugging**?
-- Agents that retrieve lessons solve variants 3-5x faster
+No agent has been scored yet, so there are no performance numbers to report. The harness checks
+task structure with `--dry-run` and produces all-zero reports for a no-op adapter — a benchmark
+that can fail before it can claim a result.
 
 ## Why this matters
 
