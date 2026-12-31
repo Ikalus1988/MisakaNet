@@ -76,29 +76,30 @@ class LessonIndexUnreadable(Exception):
         super().__init__(f"{path} could not be used as a lesson index: {reason}")
 
 
-def load_lessons_with_triggers() -> List[Dict[str, Any]]:
+def load_lessons_with_triggers(data_lessons: Optional[Path] = None) -> List[Dict[str, Any]]:
     """Load lessons that have triggers metadata, or refuse.
 
     Raises `LessonIndexUnreadable` rather than reporting no lessons. A missing file, an unreadable
     one, text that is not JSON, and JSON that is not a list are all evidence gaps, and none of
     them is "there is nothing here".
     """
-    if not DATA_LESSONS.exists():
-        raise LessonIndexUnreadable(DATA_LESSONS, "file does not exist")
+    index_path = Path(data_lessons) if data_lessons is not None else DATA_LESSONS
+    if not index_path.exists():
+        raise LessonIndexUnreadable(index_path, "file does not exist")
 
     try:
-        raw = DATA_LESSONS.read_text(encoding="utf-8")
+        raw = index_path.read_text(encoding="utf-8")
     except OSError as exc:
-        raise LessonIndexUnreadable(DATA_LESSONS, f"{exc.__class__.__name__}: {exc}") from exc
+        raise LessonIndexUnreadable(index_path, f"{exc.__class__.__name__}: {exc}") from exc
 
     try:
         data = json.loads(raw)
     except ValueError as exc:
-        raise LessonIndexUnreadable(DATA_LESSONS, f"not valid JSON ({exc})") from exc
+        raise LessonIndexUnreadable(index_path, f"not valid JSON ({exc})") from exc
 
     if not isinstance(data, list):
         raise LessonIndexUnreadable(
-            DATA_LESSONS, f"expected a JSON list of lessons, got {type(data).__name__}"
+            index_path, f"expected a JSON list of lessons, got {type(data).__name__}"
         )
 
     return [lesson for lesson in data if isinstance(lesson, dict) and lesson.get("triggers")]
@@ -148,6 +149,7 @@ def match_triggers(
 def preflight_check(
     intent: str,
     context: str = "",
+    data_lessons: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Main preflight entry point."""
     # 1. Check risk profiles
@@ -165,7 +167,7 @@ def preflight_check(
     index_status = "ok"
     index_error = None
     try:
-        lessons = load_lessons_with_triggers()
+        lessons = load_lessons_with_triggers(data_lessons)
     except LessonIndexUnreadable as exc:
         # The keyword profiles above still stand — they are a literal table in this file. What is
         # missing is the lesson evidence, and a caller reading `matched_lessons: []` cannot tell

@@ -333,7 +333,7 @@ pip install .
 python3 scripts/mcp_server.py
 ```
 
-A fresh checkout has no Git `lessons/` tree (Stage 5 retired it). Local BM25 needs a verified D1
+A fresh checkout has no Git `lessons/` tree (Stage 5 retired it). Local BM25 needs a materialized D1
 snapshot via `MISAKANET_D1_CORPUS_DIR`; without one the stdio server falls back to the hosted endpoint.
 
 Add to MCP config:

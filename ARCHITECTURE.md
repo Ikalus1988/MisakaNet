@@ -44,7 +44,7 @@ scripts/                  # a partial map, not an inventory — but every name h
 
 - **D1 as the sole corpus source** — immutable revisions + audit tables; Stage 5 removed the Git `lessons/` storage path.
 - **Markdown as storage format** — human-readable, diffable, mergeable; archived per row in D1.
-- **Python stdlib for local search** — BM25 over a verified D1 corpus snapshot needs no third-party packages.
+- **Python stdlib for local search** — BM25 over a materialized D1 corpus snapshot needs no third-party packages.
 - **No mandatory local daemon** — hosted MCP needs no local server; local stdio can run against a snapshot.
 - **Three concepts** — Lesson / Node / Search. Everything else is implementation detail.
 
@@ -167,6 +167,6 @@ flowchart LR
     D1 -. "snapshot-driven publish" .-> Worker
 ```
 
-> **Three paths:** ① **Remote HTTP MCP** — anonymous agent → `misakanet.org/mcp` → Worker → D1 (lessons + redaction) + D1 `counters` / KV fallback (per-address burst window only — reads have been unlimited since 2026-09-18; it is a speed limit, not a quota) + intake → GitHub issue. ② **Local stdio MCP** — `scripts/mcp_server.py` proxies read-only lookup to the hosted endpoint when no local corpus is present; a checkout carrying a legacy `lessons/` tree or a verified D1 snapshot via `MISAKANET_D1_CORPUS_DIR` uses local BM25. (The installed `misakanet` CLI is remote-first; snapshot env is not its search path; it serves site/data generator scripts and local stdio.) ③ **Contribution** — code PRs pass CI gates; lesson candidates go through `misakanet_write_lesson` / `submit_intake` → GitHub issue `/lesson-review` → D1 revision.
+> **Three paths:** ① **Remote HTTP MCP** — anonymous agent → `misakanet.org/mcp` → Worker → D1 (lessons + redaction) + D1 `counters` / KV fallback (per-address burst window only — reads have been unlimited since 2026-09-18; it is a speed limit, not a quota) + intake → GitHub issue. ② **Local stdio MCP** — `scripts/mcp_server.py` proxies read-only lookup to the hosted endpoint when no local corpus is present; a checkout carrying a legacy `lessons/` tree or a materialized D1 snapshot via `MISAKANET_D1_CORPUS_DIR` uses local BM25. (The installed `misakanet` CLI is remote-first; snapshot env is not its search path; it serves site/data generator scripts and local stdio.) ③ **Contribution** — code PRs pass CI gates; lesson candidates go through `misakanet_write_lesson` / `submit_intake` → GitHub issue `/lesson-review` → D1 revision.
 
 _Lifted from the README (2026-09-20): the README keeps the one-paragraph version and points here._

@@ -139,7 +139,7 @@ for CI smoke tests, isolated trials, or Claude Desktop MCP config.
 
 > **Source-tree local search.** `python3 search_knowledge.py` in a checkout defaults to a legacy local
 > BM25 mode that reads a `lessons/` tree; Stage 5 retired that tree from Git, so a fresh checkout has
-> none. `--remote` fetches the hosted API instead. A verified D1 snapshot via
+> none. `--remote` fetches the hosted API instead. A materialized D1 snapshot via
 > `MISAKANET_D1_CORPUS_DIR` is read by the local stdio MCP server and site/data generator scripts —
 > not by the CLI search path.
 

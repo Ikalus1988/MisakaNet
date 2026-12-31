@@ -1,6 +1,8 @@
 """Preflight check handler for MisakaNet MCP server."""
 from __future__ import annotations
 
+from pathlib import Path
+
 from .. import _config
 
 
@@ -73,6 +75,12 @@ def handle_preflight(args: dict) -> dict:
         }
 
     if _config.has_local_corpus() and preflight_check is not None:
-        return preflight_check(raw_intent, context)
+        root = _config.local_corpus_root()
+        repo_root = Path(_config.REPO_ROOT).expanduser().resolve()
+        if root == repo_root:
+            return preflight_check(raw_intent, context)
+        snapshot_index = root / "lessons.json"
+        if snapshot_index.is_file():
+            return preflight_check(raw_intent, context, data_lessons=snapshot_index)
 
     return _remote_preflight(raw_intent, context)

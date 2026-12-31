@@ -45,7 +45,7 @@ def snapshot_corpus_root() -> Path | None:
     snap = os.environ.get("MISAKANET_D1_CORPUS_DIR")
     if not snap:
         return None
-    root = Path(snap)
+    root = Path(snap).expanduser().resolve()
     return root if _has_lesson_markdown(root / "lessons") else None
 
 
@@ -56,18 +56,15 @@ def local_corpus_root(root: Path | None = None) -> Path:
     ``MISAKANET_D1_CORPUS_DIR`` (only for the real repo/package root, so monkeypatched test
     fixtures keep their own semantics). Falls back to ``root`` when neither is present.
     """
-    candidate = Path(root if root is not None else REPO_ROOT)
+    candidate = Path(root if root is not None else REPO_ROOT).expanduser().resolve()
     if _has_lesson_markdown(candidate / "lessons"):
         return candidate
+    if candidate == _INITIAL_REPO_ROOT.resolve():
+        snap = snapshot_corpus_root()
+        if snap is not None:
+            return snap
     if (candidate / "data" / "lessons.json").is_file():
         return candidate
-    try:
-        if candidate.resolve() == _INITIAL_REPO_ROOT.resolve():
-            snap = snapshot_corpus_root()
-            if snap is not None:
-                return snap
-    except OSError:
-        pass
     return candidate
 
 

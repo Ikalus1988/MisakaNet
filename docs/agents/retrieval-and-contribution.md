@@ -31,7 +31,7 @@ flowchart TD
    `kind="proposal"`，别用 `missing_lesson` 蒙混。已有命中被 `kind` 过滤掉时，先去掉过滤再判。
 4. **本地 `search_knowledge.py` 的默认本地模式需要 `lessons/` 树**（Stage 5 已从 Git 删除，新
    checkout 没有）；日常检索用托管 MCP，或安装 remote-first 的 `misakanet` CLI。
-   本地 stdio MCP server 可读取 `MISAKANET_D1_CORPUS_DIR` 指向的已验证 D1 快照（也是站点/数据集
+   本地 stdio MCP server 可读取 `MISAKANET_D1_CORPUS_DIR` 指向的已导出 D1 快照（也是站点/数据集
    生成器的输入），但该 env 不是 CLI 搜索路径；它不是贡献入口，也不代表仓库仍分发课程。
 
 ## 贡献新知识（MCP → GitHub issue 人审 → D1 发布）

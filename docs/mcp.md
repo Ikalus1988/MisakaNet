@@ -95,7 +95,7 @@ When installed from PyPI (`pip install misakanet`), the wheel carries no reposit
 same MCP protocol (override the target with `MISAKANET_ENDPOINT`, default
 `https://misakanet.org/mcp`). Set `MISAKANET_SERVER_LOCAL_ONLY=1` to disable that fallback and stay
 offline. From a repository checkout with a legacy `lessons/` tree present, all three keep using the
-local corpus; Stage 5 retired the tracked tree. A verified D1 snapshot named by
+local corpus; Stage 5 retired the tracked tree. A materialized D1 snapshot named by
 `MISAKANET_D1_CORPUS_DIR` (a root containing `lessons/*.md`) is also a local corpus for the stdio
 server when no checkout `lessons/` tree is present; the CLI search path remains remote-first. A failed
 hosted call returns a structured
