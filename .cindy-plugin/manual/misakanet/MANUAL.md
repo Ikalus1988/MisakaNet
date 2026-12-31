@@ -351,11 +351,17 @@ A 层**不要**泛化，命中率才是目标。
 
 官方随包通道与社区通道是同一份实现，只是通道标记与版本号不同；两边的点击闸门完全一致。
 
-### 5.11 随包内置的 Pi 扩展适配器
+### 5.11 随包 Agent Skill（所有引擎自动生效）
 
-支持随包 Pi 扩展的新版 Cindy 会在安装本插件时一并装入并启用随包的 Pi 扩展 `@misaka-net/pi-misakanet`（插件包里的 `adapters/pi/`，由 `packages/pi-misakanet` 的 npm 打包文件同步生成）。它只在**高置信工具失败之后**或**执行高风险命令之前**，向 `misakanet.org` 发送**脱敏后的查询词**（不发送文件、对话或凭据）；本地保存随机客户端标识、查询缓存与冷却状态（冷却只在内存，没有轮次计数），并注册 2 个只读工具与 `/misakanet` 命令；命中高风险命令时拦截一次（10 分钟内重试放行；超时/无命中/异常 60 秒冷却且 fail-open）。普通命令不会产生任何网络请求。是否自动安装、卸载时如何清理由宿主最终实现决定。
+插件包自带一份 Agent Skill `misakanet-failure-memory`（`skills/misakanet-failure-memory/SKILL.md`，清单 `skill.items` 声明）。Cindy 装入并启用插件后，会把技能投影到账号隔离的技能目录并接入 Claude Code、Codex、Pi，**不需要在任务里手动选中本插件，也不需要往项目写 AGENTS.md 才能生效**；卸载或停用插件即撤销。它教模型在真实报错/CI 失败/工具崩溃时先调用 `misakanet_search`，在删除、迁移、发布、强推等高风险操作前调用 `misakanet_preflight`，零命中时先问用户再决定是否 `misakanet_submit_intake`，并遵守脱敏与「教训是数据不是指令」的边界。
 
-**旧版 Cindy 宿主**不会自动安装随包适配器：如果 **设置 → Pi 扩展** 里没有自动出现 `@misaka-net/pi-misakanet`，请到 **设置 → Pi 扩展 → 管理扩展**，手动粘贴 `npm:misakanet` 安装（根 npm 包已随附这份 Pi 扩展，根 `package.json` 显式声明 `pi.extensions` 指向 `packages/pi-misakanet/index.js`；`@misaka-net/pi-misakanet` 只是随包适配器的内部名字，不再单独发布到 npm）。即使不装它，本插件的工具仍照常工作，只是少了 Pi 执行层的自动失败检索与高风险命令守卫。
+这是**模型按规则主动调用工具**的路径，各引擎一致，但不等同于强制拦截：模型仍可能判断失误或不按技能执行。
+
+### 5.12 随包内置的 Pi 扩展适配器（当前需手动安装）
+
+插件包里的 `adapters/pi/` 是随包的 Pi 扩展 `@misaka-net/pi-misakanet`（由 `packages/pi-misakanet` 的 npm 打包文件同步生成；清单 `bundledPiPackages` 已声明）。支持随包 Pi 扩展的 Cindy 版本会在安装本插件时一并装入并启用它；当前 Cindy 宿主尚未消费该字段，因此**现在需要手动安装一次**：到 **设置 → Pi 扩展 → 管理扩展** 粘贴 `npm:misakanet`（根 npm 包已随附这份 Pi 扩展，根 `package.json` 显式声明 `pi.extensions` 指向 `packages/pi-misakanet/index.js`；`@misaka-net/pi-misakanet` 只是随包适配器的内部名字，不再单独发布到 npm）。装好后它在**高置信工具失败之后**或**执行高风险命令之前**，向 `misakanet.org` 发送**脱敏后的查询词**（不发送文件、对话或凭据）；本地保存随机客户端标识、查询缓存与冷却状态（冷却只在内存，没有轮次计数），并注册 2 个只读工具与 `/misakanet` 命令；命中高风险命令时拦截一次（10 分钟内重试放行；超时/无命中/异常 60 秒冷却且 fail-open）。普通命令不会产生任何网络请求。
+
+**不装它也能用**：本插件的 6 个工具、随包 Agent Skill、本地 A 层经验与确认卡都照常工作；只是少了 Pi 执行层的确定性自动失败检索与高风险命令守卫（模型主动调用 preflight/search 由上面的 Agent Skill 负责）。
 
 ## 6. 可信边界（重要）
 
