@@ -92,7 +92,7 @@ def test_the_manifest_is_a_package_this_repository_ships():
     assert entry["schemaVersion"] == 3, "the Cindy manifest schema moved; update this gate with it"
     assert entry["id"] == "misakanet"
     assert re.fullmatch(r"\d+\.\d+\.\d+", entry["version"]), entry["version"]
-    # 1.6.36 keeps the autonomous-network grant for failure auto-lookup (structured failure
+    # 1.6.37 keeps the autonomous-network grant for failure auto-lookup (structured failure
     # signals only, no raw text; can be disabled in settings). It must stay limited to the one
     # endpoint, and the disclosure must say so.
     assert entry.get("network") == {"hosts": ["misakanet.org"]}, entry.get("network")
@@ -206,6 +206,37 @@ def test_the_copy_discloses_local_memory_and_bundled_pi_extension_data_paths():
         assert pi_word in doc["description"], f"{lang}.description must disclose the Pi extension path"
         for tool_name in ("misakanet_search", "misakanet_preflight"):
             assert pi_word in doc["tools"][tool_name]["description"], (lang, tool_name)
+
+
+def test_pi_guard_copy_and_skill_never_promise_a_retry_bypass():
+    """Market review 2026-12-31: a blocked Pi high-risk command must not become allowed on retry.
+
+    The runtime keeps the delivered block for the runtime/session and returns it again on an
+    identical retry; the format copy, disclosure and bundled skill must say so instead of
+    promising a 10-minute retry bypass.
+    """
+    adapter = PLUGIN / "adapters" / "pi"
+    runtime = (adapter / "lib" / "runtime.js").read_text(encoding="utf-8")
+    assert "preflightBlocked" in runtime
+    assert "preflight_block_repeat" in runtime
+    assert "return { block: true, reason: blocked.reason }" in runtime
+    assert "PREFLIGHT_BLOCK_RETRY_MS" not in runtime
+    assert "blocked_retry" not in runtime
+    formatter = (adapter / "lib" / "format.js").read_text(encoding="utf-8")
+    assert "stays blocked" in formatter
+    assert "Do not retry" in formatter
+    assert "10 min cooldown" not in formatter
+    skill = (PLUGIN / "skills" / "misakanet-failure-memory" / "SKILL.md").read_text(encoding="utf-8")
+    assert "do **not** retry that exact command" in skill
+    assert "stays blocked" in skill
+    disclosure = manifest()["bundledPiPackages"][0]["disclosure"]
+    assert "10 分钟内重试放行" not in disclosure
+    assert "持续拦截" in disclosure
+    manual = (PLUGIN / "manual" / "misakanet" / "MANUAL.md").read_text(encoding="utf-8")
+    assert "10 分钟内重试放行" not in manual
+    assert "持续拦截" in manual
+    docs = (REPO / "docs" / "integrations" / "cindy.md").read_text(encoding="utf-8")
+    assert "10 分钟内重试放行" not in docs
 
 
 def test_every_file_the_manifest_names_exists():

@@ -51,7 +51,7 @@ TARGET = REPO / ".cindy-plugin-community"
 #: The community channel's version line. Deliberately offset from the official one (1.6.x) so the
 #: two channels never take the same version slot on the same plugin id. Bump it when the community
 #: package is published; it must be higher than the market's listed version and may diverge from the official line.
-COMMUNITY_VERSION = "1.9.1"  # 1.9.0 was rejected (accepted review keeps its version slot); fix the review findings and resubmit above the market's 1.8.0
+COMMUNITY_VERSION = "1.9.2"  # 1.9.1 was rejected over the Pi guard confirmation bypass; resubmit a fix above the market's 1.8.0
 
 #: The community channel's own release story. The official package carries the official one.
 #: TODO（2026-11-29，用户决定「以后版本顺手带上」）：1.5.25 是带着旧文案提审的
@@ -59,7 +59,7 @@ COMMUNITY_VERSION = "1.9.1"  # 1.9.0 was rejected (accepted review keeps its ver
 #:  但那个工作流已经被删掉——发布者私钥只在本机，不能进 CI）。下一次提审时顺手改掉这一句，
 #: 不要为它单独提一个版本。源码里的文案已经是对的，这份文案是给已提审的 1.5.25 留的账。
 COMMUNITY_RELEASE_NOTES = (
-    '1.9.1：修复市场审核退回的两项问题。①「清空本地经验」后重启误删新经验：经验文件持久化已处理的清除时间戳 clearedAt，并兼容旧文件按 updatedAt 判断清空前/后的数据；②补齐数据流披露：随包 Pi 扩展启用后会在工具失败/高风险命令前向 misakanet.org 发送脱敏报错或命令片段，且不受 Cindy 设置开关控制；默认开启的本地经验会记录报错、命令、改法与路径（保存前过滤凭据）并注入当前会话所选模型上下文，可在设置页关闭。相对市场 1.8.0 仍包含 1.9.0 的整合：新增只读工具 misakanet_me_events、随包 Agent Skill、会话归属、点击票据确认卡、脱敏/并发/预检提示和 submit_intake 本地 kind/形状校验；保留失败自动检索（仅结构化信号，不含原文，可关）、misakanet_drafts 与 will-model-request 注入，网络仅 misakanet.org，Pi 扩展路径见上且不受插件开关控制。'
+    '1.9.2：修复 Pi 高风险命令守卫的确认绕过：命中拦截后同一命令在本运行期/会话内持续阻止（重复调用仍返回 block 与同一教训理由，超过旧 10 分钟窗口也不放行、不重复联网；超时/无命中/不相关/异常保持 60 秒冷却且 fail-open）；同步更新拦截提示与随包 Agent Skill。保留 1.9.1 的修复：①「清空本地经验」后重启误删新经验（经验文件持久化 clearedAt，兼容旧文件按 updatedAt 判断）；②数据流披露——随包 Pi 扩展在失败/高风险命令前向 misakanet.org 发送脱敏报错或命令片段，不受 Cindy 设置开关控制；默认开启的本地经验记录报错、命令、改法与路径并注入当前会话所选模型上下文。相对市场 1.8.0 仍包含 1.9.0 的整合：me_events、Agent Skill、sessionContext、点击票据确认卡、脱敏/并发/预检提示、submit_intake 本地 kind/形状校验、失败自动检索、misakanet_drafts 与 will-model-request 注入（网络仅 misakanet.org；Pi 扩展路径见上且不受开关控制）。'
 )
 
 #: The three substitutions, as (label, file, pattern, replacement).

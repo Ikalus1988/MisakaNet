@@ -3,9 +3,9 @@
 // Two automatic hooks, both fail-open and bounded, plus two model-callable read-only tools:
 // 1. `tool_call` (before a tool runs): only recognized high-risk shell commands trigger a
 //    redacted MisakaNet search (default 4000ms budget). Only a relevant lesson blocks the
-//    call ONCE with a reason; retrying the exact command is allowed after a 10-minute
-//    cooldown, while timeout/no-match/error failures retry after 60 seconds. No lesson and
-//    every error fail open.
+//    call with a reason, and the exact same command stays blocked for the lifetime of this
+//    runtime/session (retrying cannot bypass it); timeout/no-match/error failures retry after
+//    a 60-second cooldown. No lesson and every error fail open.
 // 2. `tool_result` (after a tool fails): high-confidence failures trigger a redacted,
 //    locally cached (default 4000ms budget) search and append ONE relevant short lesson hint
 //    to the tool result.

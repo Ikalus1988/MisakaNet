@@ -34,7 +34,7 @@ def test_the_community_package_is_a_package_this_repository_ships():
     assert entry["schemaVersion"] == 3
     assert entry["id"] == "misakanet"
     assert re.fullmatch(r"\d+\.\d+\.\d+", entry["version"]), entry["version"]
-    # 1.6.36 / 1.9.1 uses an autonomous-network grant for failure auto-lookup (structured
+    # 1.6.37 / 1.9.2 uses an autonomous-network grant for failure auto-lookup (structured
     # signals only); both channels must declare the same single host and no wider access.
     assert entry.get("network") == {"hosts": ["misakanet.org"]}, entry.get("network")
     names = [tool["name"] for tool in entry["tools"]]

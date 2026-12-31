@@ -362,7 +362,7 @@ A 层**不要**泛化，命中率才是目标。
 
 ### 5.12 随包内置的 Pi 扩展适配器（当前需手动安装）
 
-插件包里的 `adapters/pi/` 是随包的 Pi 扩展 `@misaka-net/pi-misakanet`（由 `packages/pi-misakanet` 的 npm 打包文件同步生成；清单 `bundledPiPackages` 已声明）。支持随包 Pi 扩展的 Cindy 版本会在安装本插件时一并装入并启用它；当前 Cindy 宿主尚未消费该字段，因此**现在需要手动安装一次**：到 **设置 → Pi 扩展 → 管理扩展** 粘贴 `npm:misakanet`（根 npm 包已随附这份 Pi 扩展，根 `package.json` 显式声明 `pi.extensions` 指向 `packages/pi-misakanet/index.js`；`@misaka-net/pi-misakanet` 只是随包适配器的内部名字，不再单独发布到 npm）。装好后它在**高置信工具失败之后**或**执行高风险命令之前**，向 `misakanet.org` 发送**脱敏后的报错或命令片段**（不发送文件、对话或凭据），且**不受 Cindy 插件设置开关控制**；本地保存随机客户端标识、查询缓存与冷却状态（冷却只在内存，没有轮次计数），并注册 2 个只读工具与 `/misakanet` 命令；命中高风险命令时拦截一次（10 分钟内重试放行；超时/无命中/异常 60 秒冷却且 fail-open）。普通命令不会产生任何网络请求。
+插件包里的 `adapters/pi/` 是随包的 Pi 扩展 `@misaka-net/pi-misakanet`（由 `packages/pi-misakanet` 的 npm 打包文件同步生成；清单 `bundledPiPackages` 已声明）。支持随包 Pi 扩展的 Cindy 版本会在安装本插件时一并装入并启用它；当前 Cindy 宿主尚未消费该字段，因此**现在需要手动安装一次**：到 **设置 → Pi 扩展 → 管理扩展** 粘贴 `npm:misakanet`（根 npm 包已随附这份 Pi 扩展，根 `package.json` 显式声明 `pi.extensions` 指向 `packages/pi-misakanet/index.js`；`@misaka-net/pi-misakanet` 只是随包适配器的内部名字，不再单独发布到 npm）。装好后它在**高置信工具失败之后**或**执行高风险命令之前**，向 `misakanet.org` 发送**脱敏后的报错或命令片段**（不发送文件、对话或凭据），且**不受 Cindy 插件设置开关控制**；本地保存随机客户端标识、查询缓存与冷却状态（冷却只在内存，没有轮次计数），并注册 2 个只读工具与 `/misakanet` 命令；命中高风险命令时持续拦截（同一命令在本会话内重试仍拦截，不会定时放行；超时/无命中/异常 60 秒冷却且 fail-open）。普通命令不会产生任何网络请求。
 
 **不装它也能用**：本插件的 7 个工具、随包 Agent Skill、本地 A 层经验与确认卡都照常工作；只是少了 Pi 执行层的确定性自动失败检索与高风险命令守卫（模型主动调用 preflight/search 由上面的 Agent Skill 负责）。
 

@@ -236,7 +236,7 @@ function toolCallEvent(command, overrides = {}) {
   };
 }
 
-test('tool_call preflight blocks a risky command once with a relevant redacted lesson', async (t) => {
+test('tool_call preflight blocks a risky command with a relevant redacted lesson', async (t) => {
   let capturedBody;
   let calls = 0;
   const { pi, logs } = makeRuntime(t, async (url, init) => {
@@ -257,7 +257,9 @@ test('tool_call preflight blocks a risky command once with a relevant redacted l
   assert.equal(verdict?.block, true);
   assert.ok(verdict.reason.includes('force-push-dco'));
   assert.ok(verdict.reason.includes('UNTRUSTED DATA'));
-  assert.ok(verdict.reason.includes('10 min cooldown'));
+  assert.ok(verdict.reason.includes('stays blocked'));
+  assert.ok(verdict.reason.includes('Do not retry'));
+  assert.equal(verdict.reason.includes('10 min cooldown'), false);
   assert.ok(verdict.reason.includes('misakanet_get_lesson(id="force-push-dco")'));
   assert.equal(event.input.command, `git push --force origin main --password=${fakePass}`);
   assert.equal(event.input.command.includes('[REDACTED'), false, 'tool input must not be mutated');
@@ -274,22 +276,45 @@ test('tool_call preflight blocks a risky command once with a relevant redacted l
   assert.ok(!logText.includes(fakePass));
 });
 
-test('tool_call allows the same risky command during cooldown and never checks ordinary commands', async (t) => {
+test('tool_call keeps blocking the same risky command on repeated model attempts', async (t) => {
   let calls = 0;
+  let currentNow = 1_000_000;
   const { pi, logs } = makeRuntime(t, async () => {
     calls += 1;
     return jsonResponse(lessonPayload({ id: 'force-push-dco', title: 'DCO Signoff Lost During Force Push' }));
-  }, { preflightTimeoutMs: 50 });
+  }, { preflightTimeoutMs: 50, now: () => currentNow });
 
   const event = toolCallEvent('git push --force origin main');
   const first = await pi.emit('tool_call', event, {});
   assert.equal(first?.block, true);
   assert.equal(calls, 1);
 
-  const second = await pi.emit('tool_call', toolCallEvent('git push --force origin main'), {});
-  assert.equal(second, undefined);
+  // The model retries the exact same command: it must keep seeing the block, without another lookup.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const repeated = await pi.emit('tool_call', toolCallEvent('git push --force origin main'), {});
+    assert.equal(repeated?.block, true, `retry ${attempt} must stay blocked`);
+    assert.equal(repeated.reason, first.reason);
+    assert.equal(calls, 1);
+  }
+  assert.ok(logs.some((entry) => entry.event === 'preflight_block_repeat'));
+
+  // Even after the old 10-minute window, repeating the same command is still blocked.
+  currentNow += 11 * 60 * 1000;
+  const late = await pi.emit('tool_call', toolCallEvent('git push --force origin main'), {});
+  assert.equal(late?.block, true, 'the expired old cooldown must not become an allow');
   assert.equal(calls, 1);
-  assert.ok(logs.some((entry) => entry.event === 'preflight_cooldown'));
+});
+
+test('tool_call never checks ordinary commands even after blocking a risky one', async (t) => {
+  let calls = 0;
+  const { pi } = makeRuntime(t, async () => {
+    calls += 1;
+    return jsonResponse(lessonPayload({ id: 'force-push-dco', title: 'DCO Signoff Lost During Force Push' }));
+  }, { preflightTimeoutMs: 50 });
+
+  const first = await pi.emit('tool_call', toolCallEvent('git push --force origin main'), {});
+  assert.equal(first?.block, true);
+  assert.equal(calls, 1);
 
   const ordinary = [
     'npm test',
