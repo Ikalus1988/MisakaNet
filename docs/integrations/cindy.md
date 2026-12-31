@@ -244,6 +244,12 @@ npx @misaka-net/misakanet-setup --only cindy --verify
 - 安装器**不写任何文件**，所以"重跑安装命令"修不了 Cindy 的任何问题——能修的只有应用内的插件状态；
 - `--verify` 的「查不了」**不是错误**，它不会让安装失败，只让退出码变成 2；
 - 私有数据目录里存一个每机稳定的 `client_id`（用于端点侧的复用计数）和一个提醒计数 `checkpoint.json`，卸载时随插件数据一起走。
+  同一台机器上随包 Pi 扩展（`packages/pi-misakanet`，适配器 `adapters/pi`）优先采纳活跃插件实例的 `client_id`
+  并写回自己的 `cache/misakanet-pi/client-id`，读不到/不合法时回退到自己的文件（`MISAKANET_CLIENT_ID` 可覆盖），
+  所以插件与 Pi 扩展对端点表现为同一个客户端。
+- 失败自动检索（`network.hosts: ["misakanet.org"]`）在 2027-01 起认 `tool_result_full.fullText`：
+  正文只在本机脱敏/截断后用于识别类别与标识符，外发仍只带工具族、错误类别、形状受限的标识符，
+  以及认不出时的**固定白名单**词元；每会话最多 3 次；D 级家族兜底由设置项 `autoFailureLookupFallback` 控制，默认关。
 
 ## 7. 插件待办（按优先级）
 
@@ -271,7 +277,10 @@ npx @misaka-net/misakanet-setup --only cindy --verify
   提审快照取自这台机器上重装过的 local 开发副本，与仓库 main 的构建**逐字节一致**（不是 13:12 那次旧包——
   本地装的那份当时落后两个提交，若不重装就会把没带卡片修复的字节提上去）。
 - 真机上量到的宿主载荷（**别再按猜测写判定**）：
-  `tool_use → {toolUseId, toolName, input}`、`tool_result → {summary, toolUseIds}`——
+  `tool_use → {toolUseId, toolName, input}`、`tool_result_full → {toolUseId, fullText, isError}`、
+  `tool_result → {summary, toolUseIds}`（对一次调用是三条事件，`tool_result_full` 先到、带错误正文
+  `fullText`，`tool_result` 后到只有 summary——插件 2027-01 起按 `toolUseId` 做调用级去重，
+  从 `fullText` 认错误类别/标识符，正文先脱敏后截断且只在本机用，外发仍只是结构化信号）——
   `tool_result` **没有 error 字段、没有退出码、没有工具名**，失败与否只在 `summary` 里，
   而工具名与命令行只在 `tool_use` 里 → 必须按 id 配对，否则失败那段文字只剩「exit code 7」这种查不中的碎片。
   源仓 [#5675](https://github.com/Ikalus1988/MisakaNet/pull/5675) ✅ 已合并（配对 + summary 判定 +

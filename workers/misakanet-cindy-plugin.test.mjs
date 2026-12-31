@@ -4233,3 +4233,297 @@ test('old host without cindy.library keeps the data backend and rejects direct l
   assert.equal(exported.payload.scopes.s1.entries[0].id, 'data-only');
   assert.equal(load.libraryFiles.size, 0);
 });
+
+/* ── 2027-01-01 P0-1: tool_result_full / headline / 调用级去重 / 兜底 / 预算 ──────────── */
+
+const FULLTEXT_TRACEBACK = [
+  'Traceback (most recent call last):',
+  '  File "<stdin>", line 3, in <module>',
+  "ModuleNotFoundError: No module named 'secretpkg'",
+].join('\n');
+
+/** 让 did-turn-end 把会话状态落盘，再把这一份会话读回来（checkpoint.json 是唯一出口）。 */
+async function flushSession(load, sessionId) {
+  await load.stub.handler({ type: 'event', name: 'did-turn-end', data: { sessionId } });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  const raw = load.dataDir.get('checkpoint.json') || '{"sessions":{}}';
+  const state = JSON.parse(raw);
+  return (state.sessions || {})[sessionId] || null;
+}
+
+/** 问一次 will-model-request（payload 相），把那一次的裁决收下来。 */
+async function modelRequestVerdict(load, sessionId, hookId) {
+  const verdicts = [];
+  const originalSend = load.stub.send;
+  load.stub.send = async (payload) => {
+    if (payload && payload.type === 'event-verdict') verdicts.push(payload);
+    return originalSend(payload);
+  };
+  await load.stub.handler({
+    type: 'event', name: 'will-model-request', hookId,
+    data: {
+      sessionId, phase: 'payload',
+      request: { system: 'base', messages: [{ role: 'user', content: 'continue' }] },
+    },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  load.stub.send = originalSend;
+  return verdicts.find((v) => v.hookId === hookId);
+}
+
+test('P0-1 T1: tool_result_full 的 fullText 让失败被认出，并按结构化信号自动检索', async () => {
+  const load = await loadPlugin({
+    respond: () => ({ results: [{ id: 'module-missing-lesson', title: 'Fix missing module', summary_plain: 'Install the package.' }] }),
+  });
+  await toolEvent(load, 's-t1', 'tool_result_full', {
+    toolUseId: 't1-call', isError: true, fullText: FULLTEXT_TRACEBACK,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+
+  assert.equal(load.requests.length, 1, '一次失败发一次自动检索');
+  const sent = requestToolArgs(load, 0);
+  assert.equal(sent.name, 'misakanet_search');
+  assert.equal(sent.arguments.query, 'ModuleNotFoundError');
+  assert.doesNotMatch(JSON.stringify(sent.arguments), /secretpkg|Traceback|File \"/, '原文/路径不得外发');
+
+  const session = await flushSession(load, 's-t1');
+  assert.equal(session.failures.length, 1);
+  assert.match(session.failures[0].text, /ModuleNotFoundError/);
+  assert.equal(session.autoLookup.query, 'ModuleNotFoundError');
+  assert.ok(['hit', 'empty'].includes(session.autoLookup.status));
+});
+
+test('P0-1 T2: 同一调用的 tool_result 晚到时不重复记失败、不重复检索', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await toolEvent(load, 's-t2', 'tool_result_full', {
+    toolUseId: 't2-call', isError: true, fullText: FULLTEXT_TRACEBACK,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const before = load.requests.length;
+  assert.equal(before, 1);
+
+  await toolEvent(load, 's-t2', 'tool_result', { summary: 'failed', toolUseIds: ['t2-call'] });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(load.requests.length, before, '第二条事件不增加外发请求');
+
+  const session = await flushSession(load, 's-t2');
+  assert.equal(session.failures.length, 1, '一次调用只记一条失败');
+  const fails = (session.loopWindow || []).filter((item) => item.k === 'fail');
+  assert.equal(fails.length, 1, 'A 层滑窗只出现一条 fail');
+});
+
+test('P0-1 T3: 成功结果不会被当成失败（isError:false 的 fullText 不记失败、不检索）', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await toolEvent(load, 's-t3', 'tool_result_full', {
+    toolUseId: 't3-call', isError: false, fullText: 'ok',
+  });
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.equal(load.requests.length, 0, '成功调用不外发');
+  const session = await flushSession(load, 's-t3');
+  assert.equal((session.failures || []).length, 0, '成功调用不记失败');
+});
+
+test('P0-1 T4: 十万字符的 fullText 不崩、落盘片段 ≤120 字、外发体不含原文', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  const marker = 'ZZTOPSECRETMARKER';
+  const huge = FULLTEXT_TRACEBACK + '\n' + marker + ' ' + 'A'.repeat(100000);
+  await load.stub.handler({
+    type: 'event', name: 'did-tool-execution',
+    data: {
+      sessionId: 's-t4', eventType: 'tool_result_full', truncated: true,
+      payload: { toolUseId: 't4-call', isError: true, fullText: huge },
+    },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 180));
+
+  assert.equal(load.requests.length, 1, '超长正文只按匹配行得到一次查询');
+  const sent = requestToolArgs(load, 0);
+  assert.equal(sent.arguments.query, 'ModuleNotFoundError');
+  const wire = JSON.stringify(sent.arguments);
+  assert.ok(!wire.includes(marker), '长正文标记不得外发');
+  assert.ok(!wire.includes('AAAA'), '长正文不得外发');
+
+  const session = await flushSession(load, 's-t4');
+  assert.equal(session.failures.length, 1);
+  assert.ok(session.failures[0].text.length <= 120, `落盘片段超长: ${session.failures[0].text.length}`);
+  assert.match(session.failures[0].text, /ModuleNotFoundError/);
+  assert.equal(session.lastToolEvent.truncated, true);
+  const raw = load.dataDir.get('checkpoint.json') || '';
+  assert.ok(raw.length < 5000, '十万字符不能整段落盘');
+});
+
+test('P0-1 T5: fullText 里的凭据在落盘与外发前都被脱敏', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  const text = 'pip install failed: token ' + AWS_KEY + ' slack ' + SLACK_TOKEN
+    + ' password=hunter2 ModuleNotFoundError: No module named \'secretpkg\'';
+  await toolEvent(load, 's-t5', 'tool_result_full', {
+    toolUseId: 't5-call', isError: true, fullText: text,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(load.requests.length, 1);
+  const wire = JSON.stringify(requestToolArgs(load, 0).arguments);
+  for (const secret of [AWS_KEY, SLACK_TOKEN, 'hunter2']) {
+    assert.ok(!wire.includes(secret), `外发体里有明文: ${secret}`);
+  }
+
+  const session = await flushSession(load, 's-t5');
+  const raw = load.dataDir.get('checkpoint.json') || '';
+  for (const secret of [AWS_KEY, SLACK_TOKEN, 'hunter2']) {
+    assert.ok(!raw.includes(secret), `落盘文件里有明文: ${secret}`);
+  }
+  assert.equal(session.failures.length, 1);
+  assert.match(session.failures[0].text, /ModuleNotFoundError/);
+});
+
+test('P0-1 T6: fullText 的错误类别/标识符映射沿用既有表', async () => {
+  const cases = [
+    ["ModuleNotFoundError: No module named 'x'", 'module-missing', 'ModuleNotFoundError'],
+    ['bash: foo: command not found', 'command-missing', 'command not found'],
+    ['Error: listen EADDRINUSE: address already in use :::3000', 'port-in-use', 'EADDRINUSE'],
+    ['AssertionError: expected 1 to equal 2', 'test-failed', 'AssertionError'],
+    ['pytest: 1 failed, 2 passed', 'test-failed', 'test failed'],
+    ['EACCES: permission denied, open /x', 'permission', 'EACCES'],
+  ];
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  for (let i = 0; i < cases.length; i += 1) {
+    const [text, kind, queryPart] = cases[i];
+    const sid = 's-t6-' + i;
+    await toolEvent(load, sid, 'tool_result_full', {
+      toolUseId: 't6-' + i, isError: true, fullText: text,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    const session = await flushSession(load, sid);
+    assert.ok(session.autoLookup, `${text}: 应触发自动检索`);
+    assert.ok(session.autoLookup.signature.includes('|' + kind + '|'),
+      `${text}: 类别 ${kind} 没认出（signature=${session.autoLookup.signature}）`);
+    assert.ok(session.autoLookup.query.includes(queryPart),
+      `${text}: 查询词 ${queryPart} 没出现（query=${session.autoLookup.query}）`);
+  }
+  assert.equal(load.requests.length, cases.length);
+});
+
+test('P0-1 T7: 旧宿主只发 tool_result{summary} 时行为不变', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await toolEvent(load, 's-t7', 'tool_use', {
+    toolUseId: 't7-1', toolName: 'bash', input: { command: 'python -c "import x"' },
+  });
+  await toolEvent(load, 's-t7', 'tool_result', {
+    summary: "ModuleNotFoundError: No module named 'x'", toolUseIds: ['t7-1'],
+  });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(load.requests.length, 1);
+  assert.equal(requestToolArgs(load, 0).arguments.query, 'ModuleNotFoundError');
+  const session = await flushSession(load, 's-t7');
+  assert.equal(session.failures.length, 1);
+  assert.match(session.failures[0].text, /bash/);
+
+  // 只有 "failed" 两个字的旧载荷：仍记失败，但默认不外发（老逻辑同样不查）。
+  await toolEvent(load, 's-t7b', 'tool_use', {
+    toolUseId: 't7-2', toolName: 'bash', input: { command: 'make build' },
+  });
+  await toolEvent(load, 's-t7b', 'tool_result', { summary: 'failed', toolUseIds: ['t7-2'] });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(load.requests.length, 1, '只有 summary:"failed" 时不外发');
+  const legacy = await flushSession(load, 's-t7b');
+  assert.equal(legacy.failures.length, 1, '失败仍被记下');
+});
+
+test('P0-1 T8: 每会话最多自动检索 3 次（第 4 次不同签名不再外发）', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  const texts = [
+    "ModuleNotFoundError: No module named 'a'",
+    'ValueError: bad value',
+    'AssertionError: expected true',
+    'RuntimeError: boom',
+  ];
+  for (let i = 0; i < texts.length; i += 1) {
+    await toolEvent(load, 's-t8', 'tool_result_full', {
+      toolUseId: 't8-' + i, isError: true, fullText: texts[i],
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  assert.equal(load.requests.length, 3, '第 4 次被每会话上限挡住');
+  const session = await flushSession(load, 's-t8');
+  assert.equal(session.autoLookupSent, 3);
+  assert.equal(session.autoLookupBudget, 'per-session-limit');
+  // failures 窗口本身最多 3 条（rememberFailure），但第 4 次失败仍然被记下，只是不外发。
+  assert.equal(session.failures.length, 3);
+  assert.match(session.failures[session.failures.length - 1].text, /RuntimeError/);
+});
+
+test('P0-1 T9: C 级兜底只发固定白名单词元，原文不出网', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await toolEvent(load, 's-t9', 'tool_result_full', {
+    toolUseId: 't9-call', isError: true,
+    fullText: 'npm ERR! Missing script: "build"\nnpm ERR! path /home/secret/proj/package.json',
+  });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(load.requests.length, 1, '没有标准异常名时仍能兜底查一次');
+  const sent = requestToolArgs(load, 0);
+  assert.equal(sent.arguments.query, 'npm ERR');
+  const wire = JSON.stringify(sent.arguments);
+  assert.doesNotMatch(wire, /Missing|build|package\.json|secret/);
+  const session = await flushSession(load, 's-t9');
+  assert.ok(session.autoLookup.signature.includes('npm ERR'));
+});
+
+test('P0-1 T10: D 级家族兜底默认关；只有显式打开才按固定词查一次', async () => {
+  const off = await loadPlugin({ respond: () => ({ results: [] }) });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await toolEvent(off, 's-t10', 'tool_use', {
+    toolUseId: 't10-a', toolName: 'python', input: { command: 'python script.py' },
+  });
+  await toolEvent(off, 's-t10', 'tool_result', { summary: 'failed', toolUseIds: ['t10-a'] });
+  await toolEvent(off, 's-t10', 'tool_result_full', {
+    toolUseId: 't10-b', isError: true, fullText: '',
+  });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(off.requests.length, 0, '默认关：没有正文可认时不外发');
+
+  const on = await loadPlugin({ respond: () => ({ results: [] }), kvSeed: { autoFailureLookupFallback: true } });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await toolEvent(on, 's-t10-on', 'tool_use', {
+    toolUseId: 't10-c', toolName: 'python', input: { command: 'python script.py' },
+  });
+  await toolEvent(on, 's-t10-on', 'tool_result', { summary: 'failed', toolUseIds: ['t10-c'] });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(on.requests.length, 1);
+  assert.equal(requestToolArgs(on, 0).arguments.query, 'python failed');
+});
+
+test('P0-1 T11: fullText 命中的教训走上注入路径，block id 与既有优先级不变', async () => {
+  const hit = { results: [{ id: 'module-missing-lesson', title: 'Fix missing module', summary_plain: 'Install the package.' }] };
+  const priority = [
+    'misakanet-turn-checkpoint', 'misakanet-auto-lesson', 'misakanet-failure-nudge',
+    'misakanet-zero-hit-offer', 'misakanet-local-memory',
+  ];
+
+  // 路径一：will-compose-context 的 blocks 里出现 misakanet-auto-lesson（宿主按 id 读 blocks）。
+  const contextLoad = await loadPlugin({ respond: () => hit });
+  await toolEvent(contextLoad, 's-t11-ctx', 'tool_result_full', {
+    toolUseId: 't11-ctx-call', isError: true, fullText: FULLTEXT_TRACEBACK,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const contextVerdict = await composeVerdict(contextLoad, 'h-t11-ctx', 's-t11-ctx', '继续');
+  assert.ok(contextVerdict, 'will-compose-context must be answered');
+  const blocks = contextVerdict.blocks || [];
+  const block = blocks.find((b) => b.id === 'misakanet-auto-lesson');
+  assert.ok(block, 'the misakanet-auto-lesson block is injected');
+  assert.match(String(block.text), /module-missing-lesson/);
+  assert.match(String(block.text), /外部数据/, 'the untrusted-data fence stays');
+  const ranks = blocks.map((b) => priority.indexOf(b.id)).filter((i) => i !== -1);
+  assert.deepEqual(ranks, ranks.slice().sort((a, b) => a - b), 'block 顺序沿用既有优先级');
+
+  // 路径二：下一轮 will-model-request 的 payload 阶段把同一份素材写进请求。
+  const modelLoad = await loadPlugin({ respond: () => hit });
+  await toolEvent(modelLoad, 's-t11-model', 'tool_result_full', {
+    toolUseId: 't11-model-call', isError: true, fullText: FULLTEXT_TRACEBACK,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const modelVerdict = await modelRequestVerdict(modelLoad, 's-t11-model', 'h-t11-model');
+  assert.ok(modelVerdict, 'will-model-request must be answered');
+  assert.equal(modelVerdict.action, 'transform');
+  const injected = JSON.stringify(modelVerdict.request || {});
+  assert.match(injected, /module-missing-lesson/);
+  assert.doesNotMatch(injected, /secretpkg|Traceback/, 'raw failure text must not ride along');
+});

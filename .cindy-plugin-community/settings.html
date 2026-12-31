@@ -11,12 +11,22 @@
     <input id="injectHook" type="checkbox" style="width:16px;height:16px">
     启用（关掉后不订阅注入钩子）
   </label>
-  <label style="display:flex;align-items:flex-start;gap:8px;margin-bottom:14px">
+  <label style="display:flex;align-items:flex-start;gap:8px;margin-bottom:8px">
     <input id="autoFailureLookup" type="checkbox" style="width:16px;height:16px;margin-top:2px">
     <span>失败时自动检索并注入命中教训（默认开）<br>
       <span style="color:var(--text-secondary,#6b6b6b);font-size:12px">
       工具失败后，插件只把结构化失败信号（工具族 / 错误类别 / 错误标识符，不含报错原文、命令或路径）发往 misakanet.org 自动查一次；命中后把 1 条教训摘要注入下一次模型请求。失败或超时静默放行，不影响会话。
+      每个会话最多自动查 3 次（外发预算）。
       <b>此开关只控制本插件的结构化自动检索。</b>若另行启用随包 Pi 扩展（<code>adapters/pi</code>），它会在工具失败/高风险命令前向 misakanet.org 发送脱敏报错或命令片段，不受本页开关控制。
+      </span></span>
+  </label>
+  <label style="display:flex;align-items:flex-start;gap:8px;margin-bottom:14px">
+    <input id="autoFailureLookupFallback" type="checkbox" style="width:16px;height:16px;margin-top:2px">
+    <span>失败检索的家族兜底（默认关）<br>
+      <span style="color:var(--text-secondary,#6b6b6b);font-size:12px">
+      失败正文里既认不出错误类别、也认不出错误标识符时（例如只剩一句 <code>failed</code>），
+      开启后插件会用「工具族 + failed」这类**固定词**再查一次。
+      家族词在 BM25 上噪声大（命中多半是跨领域的 FAQ），所以默认关；打开也只是多发一次短查询，报错原文仍然不外发。
       </span></span>
   </label>
 
