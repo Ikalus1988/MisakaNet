@@ -2752,7 +2752,7 @@ function cindyHome(home = HOME) {
  * Cindy — a plugin-bundle host. The endpoint comes from the app's own plugin store, but the rules
  * half **does** have a place to land, and this target used to stay silent about it.
  *
- * What we know without guessing: its tools come from the plugin `misakanet` ("MisakaNet 故障记忆"),
+ * What we know without guessing: its tools come from the plugin `misakanet` ("分布式衍算网络"),
  * which the app installs into its own store; there is no user-level MCP config file this installer
  * could write. That half is right, and writing a fake endpoint record would be the false green the
  * rest of this installer is built to avoid.
@@ -2771,7 +2771,7 @@ function cindyHome(home = HOME) {
  * 「没装过」 for the endpoint half (#4238).
  */
 async function installCindy() {
-  need('Cindy：工具来自应用内插件「MisakaNet 故障记忆」（id: misakanet），安装器不写任何文件 → '
+  need('Cindy：工具来自应用内插件「分布式衍算网络」（id: misakanet），安装器不写任何文件 → '
     + '在 Cindy 的插件/市场里安装该插件；装好后在对话里让它调用 misakanet_search 复核', 'cindy',
   'unknown');
   // The rules half, said out loud instead of assumed. Same shape as the five MCP-only targets:
@@ -3367,7 +3367,7 @@ async function verify() {
   // not read is not a machine that failed.
   if (wantClient('cindy') && detect('cindy')) {
     need('Cindy：插件装没装只在应用内可见，本进程读不到 → 在 Cindy 的插件列表里确认 '
-      + '「MisakaNet 故障记忆」（id: misakanet）已安装，并在对话里调用一次 misakanet_search 复核',
+      + '「分布式衍算网络」（id: misakanet）已安装，并在对话里调用一次 misakanet_search 复核',
     'cindy', 'unknown');
   }
   // Version: what is installed, and whether the registry has moved on. Read-only here — the

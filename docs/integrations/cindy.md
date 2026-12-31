@@ -1,7 +1,7 @@
 # Cindy Integration
 
 > **状态（2026-11-03）**：Cindy 是第 **13** 个宿主，也是第一个**安装器不写任何文件**的宿主。
-> 它的工具来自 Cindy 自己安装的插件包 `misakanet`（公开市场名「MisakaNet 故障记忆」）；
+> 它的工具来自 Cindy 自己安装的插件包 `misakanet`（公开市场名「分布式衍算网络」）；
 > 安装器只做两件事：**检测到这台机器上有 Cindy**，然后把这条手动步骤**打印出来**。
 > `--verify` 对它回答**「查不了」**——插件装没装只在应用内可见，本进程读不到；这个答案是
 > **退出码 2**（未知），不是 1（坏了）。
@@ -33,7 +33,7 @@
 > 已经用 `.cindy` 文件装过的，**卸掉再从市场装一次**，之后就自动更新了。
 > 插件自己也会在会话第一轮提醒这件事，并把「你用的是哪个版本」写进首轮提示。
 
-在 Cindy 的**插件列表 / 市场**里安装 **MisakaNet 故障记忆**（插件 id `misakanet`）。安装器会把这一句打印
+在 Cindy 的**插件列表 / 市场**里安装 **分布式衍算网络**（插件 id `misakanet`）。安装器会把这一句打印
 出来：
 
 ```bash
@@ -41,7 +41,7 @@ npx @misaka-net/misakanet-setup --only cindy
 ```
 
 ```text
-! Cindy：工具来自应用内插件「MisakaNet 故障记忆」（id: misakanet），安装器不写任何文件 →
+! Cindy：工具来自应用内插件「分布式衍算网络」（id: misakanet），安装器不写任何文件 →
   在 Cindy 的插件/市场里安装该插件；装好后在对话里让它调用 misakanet_search 复核
 ```
 
@@ -49,7 +49,7 @@ npx @misaka-net/misakanet-setup --only cindy
 
 插件源码在本仓库 [`.cindy-plugin/`](https://github.com/Ikalus1988/MisakaNet/tree/main/.cindy-plugin)：
 `ghost.json`（清单）、`main.js`（电子脑）、`locales/en.json` 与 `locales/zh-CN.json`（文案）、
-`manual/misakanet/MANUAL.md`（随包手册）、`assets/icon.png`。市场里发布的就是本仓库这个包（提审期间市场可能仍显示上一版），仓库已到 **1.6.34**（市场评审后同步：三态外发、CSPRNG client id、`detail="full"` 透传正文、提醒计数以内存为准、四个读工具带 `trust_notice`、移除未用的 `network` 声明、清单默认描述与 zh-CN 对齐、`me_inbox` 拒绝同时给两个查询编号、domain 过滤零命中单独标记、首轮公告带版本号与更新办法、自报通道头 `X-MisakaNet-Channel`、透传端点带回的 `plugin_version` 并在落后时说出口、只读重试与确认卡闸门并进唯一真身、**装配上下文改用宿主要的 `blocks` 形状**（此前发的是 `context` 字符串，宿主判 invalid-verdict，材料根本进不了上下文）、**本机私有经验 A 层**（报错→改文件→校验通过记在本机私有目录；保存前过滤凭据、认不出项目就不记、注入时交给本次会话选定的模型）、**并发修复**（会话归属按宿主铸的 session_context 记、上报按会话记、A 层不覆盖别人的改法、半写文件不被空状态覆盖）、**A 层 v2**（一条经验记的是 `edit` 的改动内容 / `write` 写入的内容 / 补丁正文，不再只是一个文件路径；旧条目注入时会标明「没有记下改动内容」）、**待点表有界**（500 次检索曾在 `pendingCards` 里留下 500 条、上报卡约 3.1 KB/条，是常驻进程里的真泄漏；现在 50 条上限且按会话公平淘汰）、**A 层存活边界写进说明书**（它跟插件实例键走，卸载重装即丢；附真机判据脚本））；
+`manual/misakanet/MANUAL.md`（随包手册）、`assets/icon.png`。市场里发布的就是本仓库这个包（提审期间市场可能仍显示上一版），仓库已到 **1.6.34**（市场评审后同步：三态外发、CSPRNG client id、`detail="full"` 透传正文、提醒计数以内存为准、五个读工具带 `trust_notice`、新增只读工具 `misakanet_me_events` 查 E4 复用证据、移除未用的 `network` 声明、清单默认描述与 zh-CN 对齐、`me_inbox` 拒绝同时给两个查询编号、domain 过滤零命中单独标记、首轮公告带版本号与更新办法、自报通道头 `X-MisakaNet-Channel`、透传端点带回的 `plugin_version` 并在落后时说出口、只读重试与确认卡闸门并进唯一真身、**装配上下文改用宿主要的 `blocks` 形状**（此前发的是 `context` 字符串，宿主判 invalid-verdict，材料根本进不了上下文）、**本机私有经验 A 层**（报错→改文件→校验通过记在本机私有目录；保存前过滤凭据、认不出项目就不记、注入时交给本次会话选定的模型）、**并发修复**（会话归属按宿主铸的 session_context 记、上报按会话记、A 层不覆盖别人的改法、半写文件不被空状态覆盖）、**A 层 v2**（一条经验记的是 `edit` 的改动内容 / `write` 写入的内容 / 补丁正文，不再只是一个文件路径；旧条目注入时会标明「没有记下改动内容」）、**待点表有界**（500 次检索曾在 `pendingCards` 里留下 500 条、上报卡约 3.1 KB/条，是常驻进程里的真泄漏；现在 50 条上限且按会话公平淘汰）、**A 层存活边界写进说明书**（它跟插件实例键走，卸载重装即丢；附真机判据脚本））；
 审核通过后，仓库这与市场里的包内容一致。
 
 ### 1.1 社区通道的变体（`.cindy-plugin-community/`）
@@ -59,7 +59,7 @@ npx @misaka-net/misakanet-setup --only cindy
 
 唯一真身在 [`.cindy-plugin/`](https://github.com/Ikalus1988/MisakaNet/tree/main/.cindy-plugin)
 （当前版本 1.6.34）；社区那份由 `scripts/build_cindy_plugin_community_variant.py` 从它**生成**
-（当前版本 1.5.39）。两个版本号刻意错开，免得互相占掉对方的版本位。
+（当前版本 1.5.44）。两个版本号刻意错开，免得互相占掉对方的版本位。
 
 社区变体**不是**另一份 fork：它是官方真身的薄壳。2026-11-11 之前两条通道是**双向分叉**的——
 社区那份保留了只读重试与确认卡闸门，却漏掉了官方修掉的 `trust_notice` 标注、await 回包和
@@ -103,7 +103,7 @@ python scripts/publish_cindy_plugin_version.py
 
 插件包自带一份 Pi 扩展适配器：`.cindy-plugin/adapters/pi/` 由 `packages/pi-misakanet`（当前 **0.3.0**）按 npm 打包口径生成——来源是它的 `package.json` 的 `files` 列表加上 `package.json` 本身，`tests/` 与未列出的文件不进入；文件逐字节复制，同步时会删掉适配器目录里不再属于这份清单的旧文件。`ghost.json` 顶层声明 `bundledPiPackages`（名称、版本、`dir: "adapters/pi"`——相对插件包内部的安全相对路径，与 `manual[].dir` 同一口径——与对用户的披露）；现行 Cindy v3 清单会保留不认识的顶层字段，旧客户端直接忽略它。
 
-这份适配器只在**高置信工具失败之后**或**执行高风险命令之前**，向 `misakanet.org` 发送脱敏后的查询词（不发送文件、对话或凭据），本地只保留缓存与轮次计数；普通命令不产生网络请求。
+这份适配器只在**高置信工具失败之后**或**执行高风险命令之前**，向 `misakanet.org` 发送脱敏后的查询词（不发送文件、对话或凭据）；本地保存随机客户端标识、查询缓存与冷却状态（冷却只在内存，没有轮次计数），并注册 2 个只读工具与 `/misakanet` 命令；命中高风险命令时拦截一次（10 分钟内重试放行；超时/无命中/异常 60 秒冷却且 fail-open）。普通命令不产生网络请求。是否自动安装、卸载时如何清理由宿主最终实现决定。
 
 同步与漂移守卫：
 
@@ -189,7 +189,7 @@ release URL），因为这些构建产物没进 git，删了就找不回来。`.
 
 ## 2. 工具面
 
-插件只做四件事，全部匿名、只读或经用户确认后上报：
+插件提供 6 个工具（5 个只读查询 + 1 个经用户确认后上报），全部匿名、只读或经用户确认后上报：
 
 | 工具 | 用途 |
 |---|---|
@@ -197,6 +197,7 @@ release URL），因为这些构建产物没进 git，删了就找不回来。`.
 | `misakanet_get_lesson` | 按 id 或仓库路径取一篇教训全文（`path` 优先；端点会截断到约 5000 字符） |
 | `misakanet_preflight` | 高风险操作前的只读预检（`risk_level` + `guards`） |
 | `misakanet_me_inbox` | 查一次已提交上报的答复／是否已转成课程 | `intake_id` 或 `dedup_key`（二选一） |
+| `misakanet_me_events` | 查一条教训被真实复用的证据（E0–E4） | `lesson_id` 或 `lesson_path`（至少一个；两者都给时 `lesson_id` 优先） |
 | `misakanet_submit_intake` | 提交 intake / 提问 / 计划（`kind=proposal`，计划类不会被自动判定）；**必须** `user_confirmed=true`，联网目标只有 `misakanet.org` |
 
 联网目标在 `ghost.json` 里显式声明为 `misakanet.org`——市场审核要求，也是给用户的边界：
@@ -218,7 +219,7 @@ npx @misaka-net/misakanet-setup --only cindy --verify
 
 ## 4. 卸载
 
-在 Cindy 的插件列表里移除「MisakaNet 故障记忆」即可。安装器对 Cindy **没有写过文件**，所以
+在 Cindy 的插件列表里移除「分布式衍算网络」即可。安装器对 Cindy **没有写过文件**，所以
 `--uninstall` 不需要为它做任何清理（它也不会假装清理）。
 
 ## 5. 证据等级

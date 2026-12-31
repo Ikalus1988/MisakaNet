@@ -1498,7 +1498,7 @@ def verify(home: Path, endpoint: str, rep: Report) -> bool:
             # and does not fail the run — unknown is not broken (#4238).
             rep.needs_manual(
                 "Cindy: 插件装没装只在应用内可见，本进程读不到 → 在 Cindy 的插件列表里确认 "
-                "「MisakaNet 故障记忆」（id: misakanet）已安装")
+                "「分布式衍算网络」（id: misakanet）已安装")
         if agent == "codewhale":
             whale_dirs = [d for d in codewhale_projects(home) if d.is_dir()]
             rules = (whale_dirs[0] / "AGENTS.md") if whale_dirs else None
@@ -1611,14 +1611,14 @@ def install_openclaw(home: Path, dry: bool, rep: Report) -> None:
 def install_cindy(home: Path, dry: bool, rep: Report) -> None:
     """Cindy — a plugin-bundle host this installer writes nothing for (#4238).
 
-    Its tools come from the plugin `misakanet` ("MisakaNet 故障记忆"), which the app installs into
+    Its tools come from the plugin `misakanet` ("分布式衍算网络"), which the app installs into
     its own store; there is no user-level MCP config file and no rules file this installer could
     write. Writing anything would look installed while the app had no tools — the false green every
     other target here is built to avoid. So the target prints the one step it cannot take, and the
     verify side says it cannot read the app's state instead of claiming 「缺失」.
     """
     rep.needs_manual(
-        "Cindy: 工具来自应用内插件「MisakaNet 故障记忆」（id: misakanet），本安装器不写任何文件 → "
+        "Cindy: 工具来自应用内插件「分布式衍算网络」（id: misakanet），本安装器不写任何文件 → "
         "在 Cindy 的插件/市场里安装该插件；装好后让它调用一次 misakanet_search 复核"
     )
 
