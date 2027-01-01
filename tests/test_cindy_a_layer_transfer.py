@@ -342,3 +342,43 @@ def test_library_missing_falls_back_to_legacy_ghost_fs(tmp_path: Path):
     ids = {e["id"] for e in read_memory(owner, ACTIVE)["scopes"]["s1"]["entries"]}
     assert ids == {"legacy-fallback", "imported"}
     assert not (owner / "libraries" / ACTIVE).exists()
+
+
+def test_feedback_counters_survive_export_import_merge_and_missing_fields(tmp_path: Path):
+    local_same = dict(
+        entry("same", 2000, "local fix"),
+        hits=3, lastHitAt=1900, injected=2, lastInjectedAt=1950,
+        adopted=1, lastAdoptedAt=1850,
+    )
+    legacy = entry("legacy", 1000)  # older entries simply lack the feedback fields
+    owner = make_owner(tmp_path, instances={ACTIVE: payload([local_same, legacy])})
+    exported = tmp_path / "feedback-export.json"
+    out = run("--owner", str(owner), "--export", str(exported))
+    assert out.returncode == 0, out.stdout + out.stderr
+    exported_doc = json.loads(exported.read_text(encoding="utf-8"))
+    exported_entries = {e["id"]: e for e in exported_doc["payload"]["scopes"]["s1"]["entries"]}
+    assert exported_entries["same"]["injected"] == 2
+    assert exported_entries["same"]["adopted"] == 1
+    assert exported_entries["same"]["lastAdoptedAt"] == 1850
+
+    incoming = tmp_path / "incoming-feedback.json"
+    imported_same = dict(
+        entry("same", 1500, "imported old fix"),
+        hits=5, lastHitAt=1700, injected=4, lastInjectedAt=2100,
+        adopted=4, lastAdoptedAt=1750,
+    )
+    incoming.write_text(json.dumps({"version": 1, "updatedAt": 2100, "clearedAt": 0, "dropped": 0,
+                                    "scopes": {"s1": {"dir": "C:/proj", "updatedAt": 2100,
+                                                      "entries": [imported_same]}}}),
+                        encoding="utf-8")
+    merged = run("--owner", str(owner), "--import", str(incoming), "--mode", "merge")
+    assert merged.returncode == 0, merged.stdout + merged.stderr
+    entries = {e["id"]: e for e in read_memory(owner, ACTIVE)["scopes"]["s1"]["entries"]}
+    same = entries["same"]
+    assert same["hits"] == 5
+    assert same["lastHitAt"] == 1900
+    assert same["injected"] == 4
+    assert same["lastInjectedAt"] == 2100
+    assert same["adopted"] == 4
+    assert same["lastAdoptedAt"] == 1850
+    assert entries["legacy"].get("injected") is None, "old entries remain readable without fake counters"

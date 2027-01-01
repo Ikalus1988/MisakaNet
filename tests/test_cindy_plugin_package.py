@@ -487,3 +487,36 @@ def test_manual_skill_and_docs_describe_the_new_behaviour_accurately():
         assert needle in docs, f"docs/integrations/cindy.md missing {needle!r}"
     assert "6 个工具" not in docs
     assert "卸载重装即丢" not in docs
+
+
+def test_agent_skill_covers_non_pi_harnesses_without_pretending_hooks_exist():
+    """ACP/Gemini and Claude Code sessions have no Pi hook; the bundled Skill is the explicit path.
+
+    It must require preflight + search + get_lesson for risky work, say zero hits is not safety,
+    require evidence-level disclosure, and never imply automatic search/injection on non-Pi
+    harnesses. Pi guard rules stay intact (also guarded by the earlier Pi-bypass test).
+    """
+    for base in (PLUGIN, PLUGIN.parent / ".cindy-plugin-community"):
+        skill = (base / "skills" / "misakanet-failure-memory" / "SKILL.md").read_text(encoding="utf-8")
+        for needle in (
+            "ACP/Gemini", "Claude Code", "non-Pi",
+            "no automatic failure search or local A-layer injection",
+            "misakanet_preflight", "misakanet_search", "misakanet_get_lesson",
+            "preflight zero hits is not low risk",
+            "zero hits", "proof of safety",
+            "evidence level", "E0", "E3",
+            "设置 → Pi 扩展 → 管理扩展", "npm:misakanet",
+            "never claim the Pi guard is active",
+            "do **not** retry that exact command", "stays blocked",
+        ):
+            assert needle in skill, f"{base.name}: SKILL must state {needle!r}"
+        assert "activation hook is guaranteed" not in skill
+        manual = (base / "manual" / "misakanet" / "MANUAL.md").read_text(encoding="utf-8")
+        for needle in (
+            "ACP/Gemini", "Claude Code", "自动失败检索", "A 层注入",
+            "injected", "lastInjectedAt", "adopted", "lastAdoptedAt",
+        ):
+            assert needle in manual, f"{base.name}: MANUAL must state {needle!r}"
+    docs = (REPO / "docs" / "integrations" / "cindy.md").read_text(encoding="utf-8")
+    for needle in ("ACP/Gemini", "Claude Code", "injected", "adopted", "lastInjectedAt", "lastAdoptedAt"):
+        assert needle in docs, f"docs/integrations/cindy.md missing {needle!r}"

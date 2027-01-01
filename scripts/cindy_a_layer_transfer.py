@@ -249,6 +249,22 @@ def merge_variants(left, right) -> list:
     return merged[-MAX_VARIANTS:]
 
 
+def memory_count(value) -> int:
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return 0
+    return number if number > 0 else 0
+
+
+def memory_timestamp(value) -> int:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return 0
+    return int(number) if number > 0 and number != float("inf") else 0
+
+
 def merge_entries(left: dict, right: dict) -> dict:
     left_at = int(left.get("updatedAt") or 0)
     right_at = int(right.get("updatedAt") or 0)
@@ -257,7 +273,11 @@ def merge_entries(left: dict, right: dict) -> dict:
     if not out.get("id") and other.get("id"):
         out["id"] = other["id"]
     out["updatedAt"] = max(left_at, right_at)
-    out["hits"] = max(int(left.get("hits") or 0), int(right.get("hits") or 0))
+    # 反馈计数/时间戳与 hits 一样取较大值（避免把同一份证据相加）；旧条目缺字段按 0 读。
+    for field in ("hits", "injected", "adopted"):
+        out[field] = max(memory_count(left.get(field)), memory_count(right.get(field)))
+    for field in ("lastHitAt", "lastInjectedAt", "lastAdoptedAt"):
+        out[field] = max(memory_timestamp(left.get(field)), memory_timestamp(right.get(field)))
     variants = merge_variants(left.get("variants"), right.get("variants"))
     if variants:
         out["variants"] = variants
