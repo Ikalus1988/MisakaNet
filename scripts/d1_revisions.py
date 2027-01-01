@@ -80,6 +80,8 @@ ALREADY_APPROVED = "already_approved"
 EMPTY_CONTENT = "empty_content"
 MISSING_IDEMPOTENCY_KEY = "missing_idempotency_key"
 IDEMPOTENCY_KEY_CONFLICT = "idempotency_key_conflict"
+LESSON_ID_CONFLICT = "lesson_id_conflict"
+LESSON_PATH_CONFLICT = "lesson_path_conflict"
 
 
 class RevisionError(Exception):
@@ -344,14 +346,35 @@ def _decide(conn, decision: str, revision_id: str, reviewer: str, expected_diges
                     f"{revision_id} is superseded by newer candidate {newer['revision_id']} at "
                     f"{revision['lesson_path']} (submitted {newer['submitted_at']})",
                 )
+        # Conditional insert + UNIQUE(revision_id): two concurrent reviewers can both pass the
+        # read above, but only one statement can record a decision for the revision. In SQLite
+        # rehearsal the transaction serialises them; in production D1 the unique index rejects the
+        # second write instead of accepting a conflicting approve/reject pair.
         cursor = conn.execute(
             "INSERT INTO lesson_revision_decisions (revision_id, lesson_id, digest, decision, "
-            "reviewer, reason, decided_at, idempotency_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "reviewer, reason, decided_at, idempotency_key) "
+            "SELECT ?, ?, ?, ?, ?, ?, ?, ? "
+            "WHERE NOT EXISTS (SELECT 1 FROM lesson_revision_decisions WHERE revision_id = ?)",
             (
                 revision_id, revision["lesson_id"], revision["digest"], decision, reviewer,
-                reason, ts, idempotency_key,
+                reason, ts, idempotency_key, revision_id,
             ),
         )
+        if cursor.rowcount != 1:
+            recorded = _fetch_decision_for_revision(conn, revision_id)
+            if recorded is None:
+                raise RevisionError(
+                    IDEMPOTENCY_KEY_CONFLICT,
+                    f"decision for {revision_id} was not recorded and no existing decision found")
+            if recorded["decision"] == "reject" and decision == "approve":
+                raise RevisionError(
+                    ALREADY_REJECTED, f"{revision_id} was rejected by {recorded['reviewer']}",
+                )
+            if recorded["decision"] == "approve" and decision == "reject":
+                raise RevisionError(
+                    ALREADY_APPROVED, f"{revision_id} was approved by {recorded['reviewer']}",
+                )
+            return _decision_result(recorded, idempotent=True)
         decision_id = cursor.lastrowid
         base_detail = {"decision": decision, "decision_id": decision_id, "reason": reason,
                        "reviewer": reviewer, "idempotency_key": idempotency_key}
@@ -425,7 +448,43 @@ def _publish(conn, revision: dict, ts: str) -> None:
     Column lists and conflict targets are those of ``upsert_sql`` / ``source_upsert_sql``:
     ``synced_at`` / ``archived_at`` are stamped with the decision time so the corpus-change
     fingerprint the search index reads actually moves.
+
+    Refuses to overwrite a different lesson: ``lessons`` is keyed by ``id`` and ``lesson_source``
+    by ``path``; approving a candidate whose slug collides with an existing lesson at another path
+    (or whose path is owned by a different id) would silently replace that lesson's projection.
+    A newer revision at the *same* path/id is a legitimate update and is still allowed.
     """
+    lesson_id = revision["lesson_id"]
+    lesson_path = revision["lesson_path"]
+    by_id = conn.execute("SELECT path FROM lessons WHERE id = ?", (lesson_id,)).fetchone()
+    if by_id is not None and by_id[0] != lesson_path:
+        raise RevisionError(
+            LESSON_ID_CONFLICT,
+            f"lesson id {lesson_id!r} already exists at {by_id[0]!r}; refusing to publish "
+            f"{lesson_path!r} over it — rename the candidate slug",
+        )
+    by_path = conn.execute("SELECT id FROM lessons WHERE path = ?", (lesson_path,)).fetchone()
+    if by_path is not None and by_path[0] != lesson_id:
+        raise RevisionError(
+            LESSON_PATH_CONFLICT,
+            f"lesson path {lesson_path!r} already belongs to id {by_path[0]!r}; refusing to publish "
+            f"id {lesson_id!r} over it",
+        )
+    source_by_path = conn.execute(
+        "SELECT id FROM lesson_source WHERE path = ?", (lesson_path,)).fetchone()
+    if source_by_path is not None and source_by_path[0] != lesson_id:
+        raise RevisionError(
+            LESSON_PATH_CONFLICT,
+            f"lesson_source path {lesson_path!r} already belongs to id {source_by_path[0]!r}",
+        )
+    source_by_id = conn.execute(
+        "SELECT path FROM lesson_source WHERE id = ? AND path <> ?", (lesson_id, lesson_path)
+    ).fetchone()
+    if source_by_id is not None:
+        raise RevisionError(
+            LESSON_ID_CONFLICT,
+            f"lesson_source id {lesson_id!r} already exists at {source_by_id[0]!r}",
+        )
     projection = json.loads(revision["projection_json"])
     lesson_values = []
     for column in LESSON_COLUMNS:

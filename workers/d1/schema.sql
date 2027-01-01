@@ -408,7 +408,11 @@ CREATE TABLE IF NOT EXISTS lesson_revision_decisions (
   idempotency_key TEXT NOT NULL UNIQUE
 );
 
-CREATE INDEX IF NOT EXISTS idx_lesson_revision_decisions_revision
+-- One revision gets at most one decision: a concurrent approve/reject must not produce two
+-- conflicting rows. The unique index is the database-level backstop; `_decide` also refuses a
+-- second decision in code, and production D1 applies this via
+-- `d1/2027-01-02_lesson_revision_decisions_unique.sql`.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_lesson_revision_decisions_revision
   ON lesson_revision_decisions(revision_id);
 
 -- Append-only audit event: who did what, to which lesson/revision/digest, and when.

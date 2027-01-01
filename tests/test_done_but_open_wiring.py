@@ -130,6 +130,13 @@ def test_the_report_lands_in_the_digest_the_audit_already_watches():
     )
 
 
+def test_salvage_and_label_lists_do_not_truncate_at_50_or_100():
+    """77 auto-rejected issues existed on 2027-01-01; --limit 50 silently omitted 27 of them."""
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert "--limit 50" not in text
+    assert text.count("--limit 1000") >= 3, "auto-rejected / needs-injection-review / ready-to-close"
+
+
 def test_the_workflow_hands_the_detector_a_verified_d1_snapshot():
     """Stage 5 deleted Git lessons/: the workflow must materialize the D1 snapshot read-only."""
     wf = _wf()
