@@ -84,7 +84,7 @@ It is **not the same surface** as the hosted endpoint that most agents are point
 
 | surface | how you reach it | tools | resources | prompts |
 |---|---|---|---|---|
-| **local stdio** — what this page installs | `python3 scripts/mcp_server.py` | 11: `misakanet_search`, `misakanet_get_lesson`, `misakanet_submit_usage`, `misakanet_submit_intake`, `misakanet_write_lesson`, `misakanet_preflight`, `misakanet_usage_status`, `misakanet_register`, `misakanet_memory_context`, `misakanet_me_events`, `misakanet_me_inbox` | 5 (below) | 3 (below) |
+| **local stdio** — what this page installs | `python3 scripts/mcp_server.py` | 11: `misakanet_search`, `misakanet_get_lesson`, `misakanet_submit_usage`, `misakanet_submit_intake`, `misakanet_write_lesson`, `misakanet_preflight`, `misakanet_usage_status`, `misakanet_register`, `misakanet_memory_context`, `misakanet_me_events`, `misakanet_me_inbox` | 7 (below) | 3 (below) |
 | local HTTP (optional) | `python3 scripts/mcp_http_server.py` | 6: `misakanet_search`, `misakanet_get_lesson`, `misakanet_submit_intake`, `misakanet_submit_usage`, `misakanet_usage_status`, `misakanet_register` | 3 | 2 |
 | **hosted** — what agents usually call | `https://misakanet.org/mcp` | 8: the stdio set **minus** the three local-only tools `misakanet_submit_usage`, `misakanet_usage_status`, `misakanet_memory_context` | **none** | **none** |
 
@@ -253,13 +253,25 @@ This page is the practical guide; that one is the contract.
 
 **Local stdio surface only** — the hosted endpoint exposes no resources (see *Which surface?*).
 
+These resources do **not** proxy to the hosted endpoint; only the read-only lookup tools
+(`misakanet_search`, `misakanet_get_lesson`, `misakanet_preflight`) do. They read local lesson
+markdown (`lessons/**/*.md`): without a legacy checkout `lessons/` tree or a materialized D1 snapshot
+named by `MISAKANET_D1_CORPUS_DIR`, `misaka://lessons/index` and `misakanet://domains` return empty
+lists and `misakanet://lessons/{id}` returns `Lesson not found`. (A bare `data/lessons.json` does not
+populate the lesson-shaped resources.) Set `MISAKANET_D1_CORPUS_DIR` to a snapshot root containing
+`lessons/**/*.md` (and `lessons.json`, e.g. from
+`python3 scripts/export_d1_snapshots.py --with-corpus --out-dir <dir>`) to serve local lessons, or use
+the lookup tools above when you want the hosted corpus.
+
 | URI | Description |
 |-----|-------------|
-| `misaka://lessons/index` | Browse all published lessons (core + contrib) |
+| `misaka://lessons/index` | Browse all local published lessons (core + contrib); empty without a local corpus/snapshot |
 | `misaka://protocol/overview` | failure-memory protocol config (trust tiers, rings, scoring) |
 | `misaka://docs/readme` | Project overview and quickstart |
 | `misaka://docs/faq` | Troubleshooting FAQ |
 | `misaka://docs/changelog` | Latest release notes |
+| `misakanet://lessons/{id}` | Full local lesson content and metadata by lesson ID (local corpus/snapshot only) |
+| `misakanet://domains` | List all local knowledge domains with lesson counts (local corpus/snapshot only) |
 
 ## Prompts
 
