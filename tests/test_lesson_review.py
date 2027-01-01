@@ -294,3 +294,70 @@ def test_workflow_is_reviewed_environment_and_guards_comment_author_association(
     triggers = spec.get("on") or spec.get(True)
     assert "issue_comment" in triggers and "workflow_dispatch" in triggers
     assert spec["permissions"] == {"contents": "read", "issues": "write"}
+
+
+def test_candidate_domain_falls_back_to_inference_when_header_is_missing():
+    """Robot-forum harvests omit **Domain:** (#7706/#7705); review must not fail on that.
+
+    Explicit canonical Domain still wins; an un-inferable body fails with a readable reason.
+    """
+    body = (
+        "**Kind:** missing_lesson\n**Source:** mimo\n"
+        "**Title:** KUKA KR20 KRC4 limit error\n\n"
+        "## Problem\n\nKUKA KR 20 R1810-2 on KRC4 hit a software limit A4.\n\n"
+        "## Root Cause\n\nTool orientation wound A4 past its soft limit.\n\n"
+        "## Fix\n\nChange TOOL_DATA[2].A and BASE_DATA[1].B.\n\n"
+        "## Verification\n\nRun the full multi-circle program in iiQWorks.Sim.\n"
+    )
+    issue = _issue(99002, title="KUKA KR20 KRC4 limit error", body=body)
+    issue["title"] = "[Intake] KUKA KR20 KRC4 limit error"
+    candidate = review.candidate_from_issue(issue)
+    assert candidate["lesson"]["domain"] == "automation"
+
+    explicit = _issue(99003)
+    assert review.candidate_from_issue(explicit)["lesson"]["domain"] == "devops"
+
+    no_domain = _issue(
+        99004,
+        title="it broke",
+        body=(
+            "**Kind:** missing_lesson\n**Source:** test\n\n"
+            "## Problem\n\nIt broke.\n\n## Root Cause\n\nSomething.\n\n## Fix\n\nElse.\n"
+        ),
+    )
+    no_domain["title"] = "[Intake] it broke"
+    with pytest.raises(review.ReviewError) as exc:
+        review.candidate_from_issue(no_domain)
+    assert exc.value.code == "candidate_not_convertible"
+    assert "no canonical **Domain:**" in str(exc.value)
+
+
+def test_evaluate_candidate_uses_verified_d1_snapshot_not_deleted_repo_lessons(tmp_path):
+    """Stage 5 deleted Git lessons/; the D1 review gate must use the verified snapshot instead.
+
+    Before the fix, evaluate_candidate_issue passed corpus_root=repo and every review failed closed
+    with "context.corpus_root was not provided (or has no lessons/ tree)".
+    """
+    snapshot = tmp_path / "snapshot"
+    # build_session_full_snapshot verifies the manifest/source digest and writes lessons/**
+    from tests.d1_snapshot_fixture import build_session_full_snapshot
+
+    build_session_full_snapshot(snapshot)
+    issue = _issue(99010)
+    evaluated = review.evaluate_candidate_issue(issue, corpus_dir=snapshot)
+    reasons = evaluated["verdict"]["gates"]["structure"]["reasons"]
+    assert not any("corpus_root" in reason for reason in reasons), reasons
+    assert evaluated["verdict"]["gates"]["structure"]["status"] in ("pass", "fail")
+
+
+def test_evaluate_candidate_fails_closed_when_no_snapshot_and_no_env(monkeypatch):
+    module = review.d1_snapshot
+
+    def _boom(*args, **kwargs):
+        raise module.SnapshotExportError("snapshot unreadable")
+
+    monkeypatch.delenv("MISAKANET_D1_CORPUS_DIR", raising=False)
+    monkeypatch.setattr(module, "open_corpus_snapshot", _boom)
+    with pytest.raises(review.ReviewError) as exc:
+        review.evaluate_candidate_issue(_issue(99011))
+    assert exc.value.code == "corpus_snapshot_unavailable"

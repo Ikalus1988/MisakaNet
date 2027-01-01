@@ -35,6 +35,7 @@ try:  # `python3 scripts/lesson_review.py` puts scripts/ first on sys.path
         submit_revision,
     )
     import d1_revisions as rev  # type: ignore
+    import export_d1_snapshots as d1_snapshot  # type: ignore
     import intake_lesson_to_file as conv  # type: ignore
     import lesson_gate_server  # type: ignore
 except ImportError:  # `import scripts.lesson_review` puts the repo root on sys.path
@@ -44,6 +45,7 @@ except ImportError:  # `import scripts.lesson_review` puts the repo root on sys.
         submit_revision,
     )
     from scripts import d1_revisions as rev  # type: ignore
+    from scripts import export_d1_snapshots as d1_snapshot  # type: ignore
     from scripts import intake_lesson_to_file as conv  # type: ignore
     from scripts import lesson_gate_server  # type: ignore
 
@@ -89,11 +91,27 @@ def parse_command(body: str) -> dict:
 
 
 def candidate_from_issue(issue: dict, *, created: str | None = None) -> dict:
-    """Convert one lesson-submission issue into the exact path + text the gate will judge."""
+    """Convert one candidate issue into the exact path + text the gate will judge.
+
+    An explicit canonical ``**Domain:**`` field still wins. When the field is missing (as in the
+    robot-forum harvest intakes, #7103/#7706) or unusable, fall back to the same content-based
+    inference ``convert_intake_batch`` uses; otherwise the D1 review path could not evaluate a
+    complete report without a manual domain edit.
+    """
     canonical = set(json.loads(DOMAINS.read_text(encoding="utf-8"))["canonical"])
-    lesson, notes = conv.convert(issue, canonical)
+    raw_domain = conv.field(conv.clean(issue.get("body") or ""), "Domain").lower()
+    mapped = conv.DOMAIN_MAP.get(raw_domain, raw_domain)
+    override = None
+    if mapped not in canonical:
+        inferred = conv.infer_domain(f"{issue.get('body') or ''} {issue.get('title') or ''}")
+        if inferred:
+            override = {"domain": inferred}
+    lesson, notes = conv.convert(issue, canonical, override)
     if lesson is None:
-        raise ReviewError("candidate_not_convertible", "; ".join(notes))
+        detail = "; ".join(notes) or "candidate could not be converted"
+        if any("has no canonical form" in note for note in notes):
+            detail += " (no canonical **Domain:** field and no inferable domain)"
+        raise ReviewError("candidate_not_convertible", detail)
     number = int(lesson["number"])
     created = created or dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
     stem = conv.slugify(lesson["title"], number)
@@ -111,12 +129,25 @@ def candidate_from_issue(issue: dict, *, created: str | None = None) -> dict:
     }
 
 
-def evaluate_candidate_issue(issue: dict, *, repo: Path = REPO, existing: bool = False) -> dict:
+def evaluate_candidate_issue(issue: dict, *, repo: Path = REPO, existing: bool = False,
+                             corpus_dir: Path | str | None = None) -> dict:
+    """Evaluate a candidate against the verified D1 snapshot, never the deleted Git lessons tree.
+
+    Stage 5 removed `lessons/` from main; before 2027-01-01 this passed ``corpus_root=repo`` and
+    every review therefore failed closed with "context.corpus_root ... has no lessons/ tree".
+    ``open_corpus_snapshot`` resolves ``corpus_dir`` -> ``MISAKANET_D1_CORPUS_DIR`` -> live D1
+    ``lesson_source`` (read-only) and verifies the manifest/digests before the gate sees it.
+    """
     candidate = candidate_from_issue(issue)
-    verdict = lesson_gate_server.evaluate_candidate(
-        candidate["path"], candidate["text"],
-        context={"repo": repo, "existing": existing, "corpus_root": repo, "offline": True},
-    )
+    try:
+        with d1_snapshot.open_corpus_snapshot(corpus_dir) as corpus_root:
+            verdict = lesson_gate_server.evaluate_candidate(
+                candidate["path"], candidate["text"],
+                context={"repo": repo, "existing": existing, "corpus_root": corpus_root,
+                         "offline": True},
+            )
+    except d1_snapshot.SnapshotExportError as exc:
+        raise ReviewError("corpus_snapshot_unavailable", str(exc)) from exc
     return {**candidate, "verdict": verdict}
 
 

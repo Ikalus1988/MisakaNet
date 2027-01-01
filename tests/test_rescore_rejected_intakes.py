@@ -38,8 +38,9 @@ def test_a_verdict_that_no_longer_rejects_is_planned_as_a_relabel():
 
     assert [c["number"] for c in changes] == [2], "a still-rejecting verdict must not be touched"
     change = changes[0]
-    assert change["add"] == ["needs-human-review"]
+    assert change["add"] == ["pending-review"]
     assert "auto-rejected" in change["remove"], "the stale verdict is what has to go"
+    assert "needs-info" in change["remove"], "a stale waiting label must not survive the review queue move"
     assert "needs-salvage" in change["remove"], (
         "needs-salvage is a reject-side label; leaving it would move the stale verdict sideways "
         "instead of clearing it")
@@ -54,7 +55,7 @@ def test_an_approving_verdict_gets_the_workflows_own_labels():
     queue through the re-scan path either.
     """
     changes = RESCORE.plan([{"number": 7, "title": "t", "body": "b"}], lambda n, t, b: ("approve", 80.0))
-    assert changes[0]["add"] == ["auto-approved"]
+    assert changes[0]["add"] == ["auto-approved", "pending-review"]
 
 
 def test_all_four_verdict_labels_are_cleared_before_the_new_one_is_applied():
