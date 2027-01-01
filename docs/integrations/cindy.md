@@ -58,8 +58,8 @@ npx @misaka-net/misakanet-setup --only cindy
 **用同一份实现**。两份包只在三处不同：通道标记（`X-MisakaNet-Channel`）、版本号、更新说明。
 
 唯一真身在 [`.cindy-plugin/`](https://github.com/Ikalus1988/MisakaNet/tree/main/.cindy-plugin)
-（当前版本 1.6.39；市场最新已批准为 1.9.3）；社区那份由 `scripts/build_cindy_plugin_community_variant.py` 从它**生成**
-（当前版本 1.9.4，待提交审核；市场最新已批准仍为 1.9.3）。两个版本号刻意错开，免得互相占掉对方的版本位。
+（当前版本 1.6.39；市场最新已批准为 1.9.4）；社区那份由 `scripts/build_cindy_plugin_community_variant.py` 从它**生成**
+（当前版本 1.9.4，已上架；市场最新已批准为 1.9.4）。两个版本号刻意错开，免得互相占掉对方的版本位。
 
 社区变体**不是**另一份 fork：它是官方真身的薄壳。2026-11-11 之前两条通道是**双向分叉**的——
 社区那份保留了只读重试与确认卡闸门，却漏掉了官方修掉的 `trust_notice` 标注、await 回包和
