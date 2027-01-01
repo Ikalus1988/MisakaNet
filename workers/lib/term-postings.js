@@ -396,6 +396,8 @@ export function enrichTopKHits(results, records) {
       domain: record.domain || "",
       path: record.url || record.path || "",
       score: hit.score,
+      ...(typeof hit.rank_score === "number" && Number.isFinite(hit.rank_score)
+        ? { rank_score: hit.rank_score } : {}),
     };
   });
 }
