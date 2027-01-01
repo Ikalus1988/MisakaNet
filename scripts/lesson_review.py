@@ -117,6 +117,7 @@ def candidate_from_issue(issue: dict, *, created: str | None = None) -> dict:
         "text": text,
         "lesson": lesson,
         "notes": notes,
+        "lesson_id": candidate["lesson_id"],
         "revision_id": candidate["revision_id"],
         "digest": candidate["digest"],
     }
@@ -134,6 +135,9 @@ def evaluate_candidate_issue(issue: dict, *, repo: Path = REPO, existing: bool =
     candidate = candidate_from_issue(issue)
     try:
         with d1_snapshot.open_corpus_snapshot(corpus_dir) as corpus_root:
+            conflict = _candidate_snapshot_conflict(Path(corpus_root), candidate)
+            if conflict:
+                raise ReviewError("candidate_conflict", conflict)
             verdict = lesson_gate_server.evaluate_candidate(
                 candidate["path"], candidate["text"],
                 context={"repo": repo, "existing": existing, "corpus_root": corpus_root,
@@ -142,6 +146,49 @@ def evaluate_candidate_issue(issue: dict, *, repo: Path = REPO, existing: bool =
     except d1_snapshot.SnapshotExportError as exc:
         raise ReviewError("corpus_snapshot_unavailable", str(exc)) from exc
     return {**candidate, "verdict": verdict}
+
+
+def _candidate_snapshot_conflict(corpus_root: Path, candidate: dict) -> str:
+    """Fail closed when the candidate's path or id already exists as a *different* lesson.
+
+    Slugs are derived from the title (punctuation folding / truncation), so two unrelated titles
+    can produce the same path, and a contrib slug can share a stem with an existing core lesson.
+    Approving either would upsert over the existing D1 projection. An identical text at the same
+    path is the same lesson and is allowed (re-evaluation is idempotent).
+    """
+    lessons_dir = corpus_root / "lessons"
+    if not lessons_dir.is_dir():
+        return ""
+    path = candidate["path"]
+    lesson_id = candidate["lesson_id"]
+    target = corpus_root / path
+    for md in sorted(lessons_dir.rglob("*.md")):
+        rel = md.relative_to(corpus_root).as_posix()
+        if rel == path:
+            try:
+                existing_text = md.read_text(encoding="utf-8")
+            except OSError:
+                existing_text = ""
+            if existing_text != candidate["text"]:
+                return (
+                    f"candidate path {path!r} already exists in the corpus with different content; "
+                    "refusing to overwrite — change the issue title so the slug is unique")
+            continue
+        if md.stem == lesson_id:
+            return (
+                f"candidate id {lesson_id!r} already belongs to {rel!r}; a new candidate at "
+                f"{path!r} would upsert over that lesson — change the issue title so the slug is "
+                "unique")
+    if target.exists():
+        try:
+            existing_text = target.read_text(encoding="utf-8")
+        except OSError:
+            existing_text = ""
+        if existing_text != candidate["text"]:
+            return (
+                f"candidate path {path!r} already exists in the corpus with different content; "
+                "refusing to overwrite")
+    return ""
 
 
 def approval_policy(verdict: dict, decision: str, override_reason: str = "") -> tuple[bool, list[str]]:

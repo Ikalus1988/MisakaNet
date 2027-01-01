@@ -61,13 +61,19 @@ def _token() -> str | None:
     return None
 
 
-def open_issue_numbers(token: str | None, limit: int = 300) -> list[dict]:
-    """Open issues, newest first. Returns dicts so the caller can report an age."""
+def open_issue_numbers(token: str | None, limit: int | None = None) -> list[dict]:
+    """Open issues, newest first. Returns dicts so the caller can report an age.
+
+    Paginates until GitHub returns an empty page by default: the old default cap of 300 silently
+    skipped the oldest open issues once the backlog passed 300 (348 on 2027-01-01), so those intakes
+    never reached the done-but-open receipt check. If a caller passes an explicit `limit` and the
+    listing has more items than that, fail loudly instead of silently truncating.
+    """
     if not token:
         raise SystemExit("no GitHub token: set GITHUB_TOKEN or add a github.com entry to ~/.git-credentials")
     out: list[dict] = []
     page = 1
-    while len(out) < limit:
+    while True:
         req = urllib.request.Request(
             f"https://api.github.com/repos/{REPO_SLUG}/issues?state=open&per_page=100&page={page}",
             headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
@@ -84,8 +90,14 @@ def open_issue_numbers(token: str | None, limit: int = 300) -> list[dict]:
                 continue
             out.append({"number": item["number"], "title": item.get("title", ""),
                         "created_at": item.get("created_at", "")})
+        if limit is not None and len(out) > limit:
+            raise SystemExit(
+                f"open-issue listing exceeded limit={limit} ({len(out)} so far); refusing to "
+                "report a silently truncated list — raise/remove the limit")
         page += 1
-    return out[:limit]
+    if limit is not None:
+        out = out[:limit]
+    return out
 
 
 def _age_days(created_at: str, now: datetime | None = None) -> int | None:

@@ -176,14 +176,22 @@ def _verify_submitted(fetch_rows, revision_id: str) -> None:
         raise RemoteD1Error(f"production D1 has no lesson_revisions row for {revision_id} after submit")
 
 
-def _verify_decision(fetch_rows, *, revision_id: str, idempotency_key: str, decision: str) -> None:
+def _verify_decision(fetch_rows, *, revision_id: str, idempotency_key: str, decision: str,
+                     digest: str) -> None:
+    """Read back by *revision*: exactly one decision row, with the expected decision/digest/key.
+
+    Checking only by idempotency_key would miss a second conflicting decision written by a
+    concurrent reviewer — the exact race the UNIQUE(revision_id) index and conditional insert close.
+    """
     rows = fetch_rows(
-        "SELECT revision_id, decision FROM lesson_revision_decisions "
-        f"WHERE idempotency_key = {_sql_literal(idempotency_key)}")
-    if not rows or rows[0].get("revision_id") != revision_id or rows[0].get("decision") != decision:
+        "SELECT revision_id, decision, digest, idempotency_key FROM lesson_revision_decisions "
+        f"WHERE revision_id = {_sql_literal(revision_id)}")
+    if (len(rows) != 1 or rows[0].get("decision") != decision
+            or rows[0].get("digest") != digest
+            or rows[0].get("idempotency_key") != idempotency_key):
         raise RemoteD1Error(
-            f"production D1 decision readback did not match {decision} on {revision_id} "
-            f"for idempotency_key {idempotency_key!r}: {rows!r}")
+            f"production D1 decision readback for {revision_id} expected exactly one {decision} "
+            f"decision with idempotency_key {idempotency_key!r}, got: {rows!r}")
 
 
 def submit_revision(path: str, text: str, actor: str, *, now: str | None = None,
@@ -226,7 +234,8 @@ def decide_revision(revision_id: str, reviewer: str, expected_digest: str, idemp
     if sql:
         execute_sql(sql)
         _verify_decision(fetch_rows, revision_id=revision_id,
-                         idempotency_key=idempotency_key, decision=decision)
+                         idempotency_key=idempotency_key, decision=decision,
+                         digest=expected_digest)
     return result
 
 

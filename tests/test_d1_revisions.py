@@ -130,6 +130,32 @@ class TestSchemaShape:
                          body), "decision is closed to approve/reject"
         assert re.search(r"^\s*digest\s+TEXT\s+NOT\s+NULL", body, re.MULTILINE), (
             "the approval must be bound to the digest it approved")
+        sql = SCHEMA.read_text(encoding="utf-8")
+        assert re.search(
+            r"CREATE UNIQUE INDEX IF NOT EXISTS idx_lesson_revision_decisions_revision\s+"
+            r"ON lesson_revision_decisions\(revision_id\)", sql), (
+            "one revision must get at most one decision (unique index is the concurrent-write backstop)")
+
+    def test_the_decision_unique_index_is_actually_enforced(self, conn):
+        conn.execute(
+            "INSERT INTO lesson_revision_decisions (revision_id, lesson_id, digest, decision, "
+            "reviewer, reason, decided_at, idempotency_key) VALUES (?,?,?,?,?,?,?,?)",
+            ("rev_dup", "x", "d", "approve", "bob", "", T0, "k-dup-1"))
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute(
+                "INSERT INTO lesson_revision_decisions (revision_id, lesson_id, digest, decision, "
+                "reviewer, reason, decided_at, idempotency_key) VALUES (?,?,?,?,?,?,?,?)",
+                ("rev_dup", "x", "d", "reject", "carol", "", T1, "k-dup-2"))
+
+    def test_the_production_migration_creates_the_unique_index(self):
+        migration = REPO / "workers" / "d1" / "2027-01-02_lesson_revision_decisions_unique.sql"
+        text = migration.read_text(encoding="utf-8")
+        assert "DROP INDEX IF EXISTS idx_lesson_revision_decisions_revision" in text
+        assert re.search(
+            r"CREATE UNIQUE INDEX IF NOT EXISTS idx_lesson_revision_decisions_revision\s+"
+            r"ON lesson_revision_decisions\(revision_id\)", text), (
+            "a non-unique index with the same name already exists in production; "
+            "CREATE UNIQUE IF NOT EXISTS must follow a DROP")
 
     def test_lesson_audit_log_columns(self):
         body = _table_sql("lesson_audit_log")
@@ -433,6 +459,22 @@ class TestGuards:
         result = rev.approve_revision(
             conn, first["revision_id"], "bob", first["digest"], "k-other-path", now=T2)
         assert result["published"] is True
+
+    def test_publish_refuses_to_overwrite_a_different_lesson_with_the_same_id(self, conn):
+        conn.execute(
+            "INSERT INTO lessons (id, path, title, content_md) VALUES (?, ?, ?, ?)",
+            (LESSON_ID, "lessons/core/" + LESSON_ID + ".md", "Existing lesson", "existing"))
+        conn.commit()
+        submitted = rev.submit_revision(conn, LESSON_PATH.replace("core", "contrib"),
+                                        LESSON_TEXT, "alice", now=T0)
+        with pytest.raises(rev.RevisionError) as excinfo:
+            rev.approve_revision(conn, submitted["revision_id"], "bob", submitted["digest"],
+                                 "k-collide", now=T1)
+        assert excinfo.value.code == rev.LESSON_ID_CONFLICT
+        assert _count(conn, "lessons") == 1
+        existing = _rows(conn, "SELECT path, title FROM lessons WHERE id = ?", (LESSON_ID,))[0]
+        assert existing["path"].startswith("lessons/core/"), "the existing lesson must be untouched"
+        assert _count(conn, "lesson_revision_decisions") == 0, "a refused publish records no decision"
 
     def test_missing_idempotency_key_is_refused(self, conn):
         submitted = rev.submit_revision(conn, LESSON_PATH, LESSON_TEXT, "alice", now=T0)

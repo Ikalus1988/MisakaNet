@@ -377,6 +377,43 @@ def test_evaluate_candidate_uses_verified_d1_snapshot_not_deleted_repo_lessons(t
     assert evaluated["verdict"]["gates"]["structure"]["status"] in ("pass", "fail")
 
 
+def test_evaluate_candidate_fails_closed_on_candidate_id_conflict(tmp_path, monkeypatch):
+    """A contrib slug sharing a stem with an existing core lesson must not overwrite it."""
+    from tests.d1_snapshot_fixture import build_session_full_snapshot
+
+    snapshot = tmp_path / "snapshot"
+    build_session_full_snapshot(snapshot)
+    candidate = {
+        "path": "lessons/contrib/alpha.md",
+        "lesson_id": "alpha",
+        "text": _lesson_text("A different lesson colliding with alpha"),
+        "verdict": None,
+    }
+    monkeypatch.setattr(review, "candidate_from_issue", lambda issue: candidate)
+    with pytest.raises(review.ReviewError) as exc:
+        review.evaluate_candidate_issue(_issue(99012), corpus_dir=snapshot)
+    assert exc.value.code == "candidate_conflict"
+    assert "alpha" in str(exc.value)
+
+
+def test_evaluate_candidate_fails_closed_on_same_path_different_content(tmp_path, monkeypatch):
+    from tests.d1_snapshot_fixture import build_session_full_snapshot
+
+    snapshot = tmp_path / "snapshot"
+    build_session_full_snapshot(snapshot)
+    candidate = {
+        "path": "lessons/core/alpha.md",
+        "lesson_id": "alpha",
+        "text": _lesson_text("A different lesson colliding with alpha path"),
+        "verdict": None,
+    }
+    monkeypatch.setattr(review, "candidate_from_issue", lambda issue: candidate)
+    with pytest.raises(review.ReviewError) as exc:
+        review.evaluate_candidate_issue(_issue(99013), corpus_dir=snapshot)
+    assert exc.value.code == "candidate_conflict"
+    assert "already exists" in str(exc.value)
+
+
 def test_evaluate_candidate_fails_closed_when_no_snapshot_and_no_env(monkeypatch):
     module = review.d1_snapshot
 

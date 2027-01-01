@@ -51,7 +51,7 @@ jobs:
             --label "auto-rejected" \
             --state open \
             --json number,title,labels,createdAt \
-            --limit 50)
+            --limit 1000)
 
           # Two labels are written every day and read by nothing else, so they are listed in the
           # digest rather than left in a dashboard nobody opens: `needs-injection-review` is set by
@@ -63,13 +63,13 @@ jobs:
             --label "needs-injection-review" \
             --state open \
             --json number,title,createdAt \
-            --limit 100 > /tmp/needs_injection_review.json
+            --limit 1000 > /tmp/needs_injection_review.json
 
           gh issue list --repo ${{ github.repository }} \
             --label "ready-to-close" \
             --state open \
             --json number,title,createdAt \
-            --limit 100 > /tmp/ready_to_close.json
+            --limit 1000 > /tmp/ready_to_close.json
 
           # Generate markdown digest
           DIGEST="# 📋 Intake Salvage Digest\n\n"

@@ -7,6 +7,7 @@ lists nothing, so the false-positive direction is tested as hard as the true-pos
 """
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -94,3 +95,58 @@ def test_it_finds_a_real_one_in_the_real_corpus():
     assert [r["intake"] for r in report] == [1472], (
         "the resolver found no lesson for a real intake that has one — check lessons/ is readable"
     )
+
+
+class _FakeResponse:
+    def __init__(self, payload):
+        self._payload = payload
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def read(self):
+        return json.dumps(self._payload).encode("utf-8")
+
+
+def test_open_issue_listing_paginates_past_the_old_300_cap(monkeypatch):
+    """348 open issues existed on 2027-01-01; the old cap silently dropped the oldest 48."""
+    from scripts import done_but_open
+
+    pages = []
+    number = 1
+    for _ in range(4):
+        page = []
+        for _ in range(100):
+            page.append({"number": number, "title": f"issue {number}", "created_at": ""})
+            number += 1
+        pages.append(page)
+    pages[0].append({"number": 9999, "title": "a PR, not an issue", "created_at": "",
+                     "pull_request": {"url": "x"}})
+    pages.append([])
+    calls = []
+
+    def fake_urlopen(req, *args, **kwargs):
+        calls.append(req.full_url)
+        return _FakeResponse(pages[len(calls) - 1])
+
+    monkeypatch.setattr(done_but_open.urllib.request, "urlopen", fake_urlopen)
+    got = done_but_open.open_issue_numbers("tok")
+    assert len(got) == 400, "all four pages must be read, not just the first 300"
+    assert got[-1]["number"] == 400
+    assert all(i["number"] != 9999 for i in got), "pull requests are not intakes"
+    assert len(calls) == 5, "it must keep paging until GitHub returns an empty page"
+
+
+def test_an_explicit_limit_fails_loudly_instead_of_truncating(monkeypatch):
+    from scripts import done_but_open
+
+    page = [{"number": n, "title": "", "created_at": ""} for n in range(1, 101)]
+    monkeypatch.setattr(
+        done_but_open.urllib.request, "urlopen",
+        lambda req, *a, **k: _FakeResponse(page))
+    with pytest.raises(SystemExit) as exc:
+        done_but_open.open_issue_numbers("tok", limit=50)
+    assert "truncated" in str(exc.value).lower() or "exceeded" in str(exc.value).lower()
