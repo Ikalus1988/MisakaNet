@@ -1685,7 +1685,7 @@ function probeOutcome(payload) {
 // granted it yet" — and the first impression of the whole product is a denial.
 // Reproduced on this machine and reported from a macOS test on 2026-09-16.
 //
-// `write_lesson` is deliberately NOT here: it is the Bearer-gated authoring path, and a
+// Hosted `write_lesson` is retired; submissions go through `misakanet_submit_intake`. No write-class
 // silent auto-allow for a tool that writes is a different decision from allowing reads.
 const CLAUDE_ALLOWED_TOOLS = [
   'mcp__misakanet__misakanet_search',
@@ -1915,7 +1915,7 @@ async function ensureIdentity() {
     // wording, because a made-up wait is the same lie as the network guess this replaced (issue
     // #3511 — the retry-horizon half; the `code` half landed with #3512).
     const horizon = retryHorizonOf(result);
-    need(`匿名注册没成功：${cause} → 读课程不受影响，但写入类工具（write_lesson）现在用不了；`
+    need(`匿名注册没成功：${cause} → 读课程不受影响，课程投稿仍可匿名走 misakanet_submit_intake；token 主要用于提高突发上限；`
       + (horizon
         ? `约 ${humanWait(horizon)}后重跑本命令就能拿到 token（服务端给出的重试窗口）`
         : '稍后重跑本命令就能拿到 token')
@@ -2165,7 +2165,7 @@ const codexTable = (bearer) => {
   if (!bearer) {
     // Only worth saying when it is true. Since 2026-09-18 anonymous reads are not metered — what a
     // token buys is the write path, not more reads.
-    lines.push('# 没有 token：读不限次数，写入类工具（write_lesson）不可用');
+    lines.push('# 没有 token：读不限次数，课程投稿走匿名 misakanet_submit_intake');
   }
   return `${lines.join('\n')}\n`;
 };
@@ -2995,7 +2995,7 @@ async function verify() {
     tokenPresent = '';
   }
   if (tokenPresent) {
-    ok('写入通道：token 已就绪（write_lesson / preflight 可用）');
+    ok('写入通道：token 已就绪（提高突发上限 / 后续写入能力；课程投稿走 misakanet_submit_intake）');
   } else {
     // Which token this is looking for, said out loud: it reads **our own** state directory, so a
     // machine that got its token through another channel (mcporter, a gateway) shows "no token"
@@ -3172,7 +3172,7 @@ async function verify() {
         need(`Hermes：MCP 条目在，但没有 url 字段（${cfg}）→ 重跑安装命令`, 'hermes', 'broken');
       } else if (!new RegExp(`^${HERMES_ENV_KEY}=`, 'm').test(readText(join(HOME, '.hermes', '.env')))) {
         ok('Hermes：MCP 条目已写入配置（无 token → 读不限次数，写入类工具不可用）', 'hermes');
-        skip(`Hermes：想让写入类工具可用（write_lesson），重跑安装命令即可写入 ${HERMES_ENV_KEY}`, 'hermes');
+        skip(`Hermes：想让 token 就绪（提高突发上限），重跑安装命令即可写入 ${HERMES_ENV_KEY}`, 'hermes');
       } else {
         ok(`Hermes：MCP 条目与 token 都在（${HERMES_ENV_KEY}）`, 'hermes');
         skip('Hermes：本进程只能确认"配置已写"，无法确认 Hermes 是否已加载 → 可用 hermes mcp list 复核', 'hermes');
@@ -4502,7 +4502,7 @@ if (!SILENT) {
   console.log(`
 接下来：
   1) 启动时加载 MCP 配置的客户端（Claude Code / Codex 等）重开一次会话；dsh 下一条消息就生效，mcporter 这类按次调用的通道不需要重启
-  2) 确认工具装上了：跑客户端的 MCP 列表命令（如 mcporter list misakanet，或 Claude Code 的 /mcp）——应看到 8 个工具
+  2) 确认工具装上了：跑客户端的 MCP 列表命令（如 mcporter list misakanet，或 Claude Code 的 /mcp）——应看到 7 个工具
   3) 随便挑一句带报错原文的片段问它（例如「${ONBOARDING_QUERIES[0]}」「${ONBOARDING_QUERIES[1]}」「${ONBOARDING_QUERIES[2]}」）——它应该先去查经验库
   4) 想确认状态：npx @misaka-net/misakanet-setup --verify
   5) 想关掉：npx @misaka-net/misakanet-setup --uninstall`

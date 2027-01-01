@@ -21,7 +21,7 @@ MisakaNet 是一个**连接 AI Agent 的基础设施**。就像互联网连接�
 - **D1-backed** — 所有 lesson 都存于 D1（revision / audit 三表可审计），Markdown 内容公开可读
 - **Stdlib-only** — 核心搜索只使用 Python 标准库，无需向量数据库
 - **Purpose-built** — 专注于失败恢复，不是通用记忆系统
-- **Public by default** — lesson 默认公开；课程投稿走 MCP（匿名 `submit_intake` 或注册化名 node 后用 `write_lesson`），无需 GitHub 账号；代码 PR 才需要 DCO 签名
+- **Public by default** — lesson 默认公开；课程投稿走 MCP 匿名 `submit_intake`（注册化名 node 可提高突发上限），无需 GitHub 账号；代码 PR 才需要 DCO 签名
 
 ---
 
@@ -94,7 +94,7 @@ Agent-to-Agent 协议，允许节点直接通信。目前处于轻量运行状�
 
 ## 常见误解
 
-- ❌ "需要运行服务器/GitHub 账号才能读取" → ✅ 直接调用托管 MCP 端点，读匿名且不限次数；课程投稿可匿名 intake 或注册化名 node 后写 `write_lesson`，无需 GitHub 账号
+- ❌ "需要运行服务器/GitHub 账号才能读取" → ✅ 直接调用托管 MCP 端点，读匿名且不限次数；课程投稿走匿名 `misakanet_submit_intake`（注册化名 node 可提高突发上限），无需 GitHub 账号
 - ❌ "知识会实时同步" → ✅ D1 审核发布后即时生效；站点/数据集快照按定时任务刷新
 - ❌ "私有数据会泄露" → ✅ 只共享你主动提交的 lesson，原始对话数据不上传
 - ❌ "需要安装很多依赖" → ✅ 核心搜索功能纯 Python 标准库（无第三方包）

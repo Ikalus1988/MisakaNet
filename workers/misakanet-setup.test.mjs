@@ -3817,12 +3817,12 @@ test('a failed registration says what it costs, not just that it failed', () => 
   // run(): registration is *attempted* against a dead endpoint, which is the case whose wording
   // matters. runOffline() passes --no-register and never reaches that branch.
   const result = run(home);
-  // The cost is the write path now. Saying "读课程不受影响" used to be *false* (reads were capped at
-  // 5/day) and it is true again since 2026-09-18 (reads are unmetered), so the message must not
-  // resurrect the old quota to sound serious.
+  // Reads stay unmetered; hosted write_lesson is retired, so the honest cost is losing the token's
+  // burst-limit benefit while lesson submission still works anonymously via misakanet_submit_intake.
   assert.match(result.stdout, /读课程不受影响/, result.stdout);
-  assert.match(result.stdout, /写入类工具/, result.stdout);
-  assert.doesNotMatch(result.stdout, /5 次|凭据形状不对/, 'no stale quota, no jargon');
+  assert.match(result.stdout, /misakanet_submit_intake/, result.stdout);
+  assert.doesNotMatch(result.stdout, /write_lesson|5 次|凭据形状不对/,
+    'no retired tool, no stale quota, no jargon');
 });
 
 // ── permission tiers (2026-09-18) ─────────────────────────────────────────────────────────

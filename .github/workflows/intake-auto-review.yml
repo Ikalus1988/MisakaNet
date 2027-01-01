@@ -396,7 +396,9 @@ jobs:
             gh issue edit $ISSUE_NUMBER --repo ${{ github.repository }} \
               --remove-label "needs-human-review" \
               --remove-label "needs-salvage" \
-              --remove-label "auto-rejected" 2>/dev/null || true
+              --remove-label "auto-rejected" \
+              --remove-label "needs-info" \
+              --remove-label "pending-review" 2>/dev/null || true
           else
             # No recognized decision could be derived from the body — the honest next step is more
             # information from the submitter, not a human reading the issue (2026-12-09, owner).

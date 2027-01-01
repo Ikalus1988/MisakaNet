@@ -882,6 +882,7 @@ def test_each_decision_value_gets_its_own_heading_and_decision_line(decision, ma
         issue_number=1, decision=decision, weighted_score=50.0, final_score=50.0,
         confidence=1.0, dimensions=[DimensionScore(name="d", weight=1.0, score=50.0)],
         reasons=["✗ x"], suggestions=[],
+        candidate_convertible=decision in ("approve", "review"),
     )
     lines = format_result_comment(result).splitlines()
     assert marker in lines[0], f"{decision} rendered as {lines[0]!r}, expected {marker}"
@@ -1134,6 +1135,21 @@ def test_review_band_nonconvertible_routes_to_needs_info_in_workflow():
     assert '--add-label "needs-info"' in branch
     assert '--remove-label "pending-review"' in branch
     assert '--add-label "pending-review"' not in branch
+
+
+def test_nonconvertible_review_comment_heading_says_needs_info_not_human_review():
+    from intake_auto_review import AutoReviewResult, DimensionScore, format_result_comment
+
+    result = AutoReviewResult(
+        issue_number=3, decision="review", weighted_score=60.0, final_score=60.0,
+        confidence=1.0, dimensions=[DimensionScore(name="d", weight=1.0, score=60.0)],
+        reasons=["✓ complete"], suggestions=[],
+        candidate_convertible=False, candidate_notes=["missing Root Cause"],
+    )
+    text = format_result_comment(result)
+    assert "[NEEDS-INFO]" in text.splitlines()[0]
+    assert "Needs Human Review" not in text
+    assert "was **not** routed to `pending-review`" in text
 
 
 def test_approve_comment_does_not_claim_pending_review_when_not_convertible():

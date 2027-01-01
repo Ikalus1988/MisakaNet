@@ -327,6 +327,21 @@ def test_the_uncited_line_renders_even_when_the_queue_is_zero():
     assert "machine-approved, still uncited" in text
     assert "**0** of **0** open `auto-approved`" in text, \
         "zero must be a printed zero, not a missing line"
+    assert "pending-review queue" in text
+    assert "**0** open issues" in text, "no pending-review label in this fixture"
+
+
+def test_pending_review_queue_is_counted_for_open_issues():
+    issues = [
+        issue(1, "[Intake] waiting", labels=["pending-review"]),
+        issue(2, "[Intake] also waiting", labels=["pending-review", "auto-approved"]),
+        issue(3, "[Intake] finished", state="closed", labels=["pending-review"]),
+        issue(4, "[Intake] triage", labels=["needs-info"]),
+    ]
+    summary = ps.summarize(issues, [], TODAY)
+    assert summary["pending_review"] == 2
+    text = "\n".join(ps.render_lines(summary))
+    assert "pending-review queue**: **2** open issues" in text
 
 
 def test_unreadable_provenance_does_not_turn_every_approval_into_uncited():

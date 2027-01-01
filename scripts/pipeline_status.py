@@ -235,6 +235,11 @@ def summarize(issues: list[dict], lessons: list[dict], today: date | None = None
     approved = [i for i in issues if i.get("state") == "open"
                 and "auto-approved" in labels_of(i)]
     approved_uncited = sum(1 for i in approved if i["number"] not in converted)
+    # The D1 human review queue: issues routed to `pending-review` by intake auto-review and waiting
+    # for `/lesson-review`. Without this count the handoff/dashboard could only see `auto-approved`
+    # and the real queue (172 open issues on 2027-01-01) stayed invisible.
+    pending_review = [i for i in issues if i.get("state") == "open"
+                      and "pending-review" in labels_of(i)]
 
     return {
         "today": today.isoformat(),
@@ -249,6 +254,7 @@ def summarize(issues: list[dict], lessons: list[dict], today: date | None = None
         "questions_total": len(questions),
         "approved": len(approved),
         "approved_uncited": approved_uncited,
+        "pending_review": len(pending_review),
     }
 
 
@@ -313,6 +319,11 @@ def render_lines(summary: dict) -> list[str]:
                      f"`auto-approved` issues — the reviewer said the report reads like a publishable "
                      f"lesson and no lesson cites it yet; a citation is the only thing this panel "
                      f"calls converted, so this is a recommendation queue, not a publication count")
+    pending_review = summary.get("pending_review")
+    if pending_review is not None:
+        lines.append(f"- **pending-review queue**: **{pending_review}** open issues — the D1 human "
+                     f"review queue consumed by `/lesson-review`; it is separate from the machine "
+                     f"recommendation count above")
     rejected = sum(rows[k]["auto_rejected"] for k in KINDS)
     salvaged = sum(rows[k]["auto_rejected_salvaged"] for k in KINDS)
     lines.append(f"- **auto-rejected salvage**: **{salvaged}/{rejected}** became lessons "

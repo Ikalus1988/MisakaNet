@@ -91,3 +91,19 @@ jobs:
               --body-file /tmp/audit_digest.md \
               --label "dependency-vuln-audit,needs-human-review"
           fi
+
+      - name: Close stale digest issue when clean
+        if: steps.audit.outputs.clean == 'true'
+        run: |
+          # A clean audit must close the old finding issue: leaving it open after the vulnerability
+          # is fixed makes the digest look current when it is stale (#6100 had to be closed by hand).
+          DIGEST_ISSUE=$(gh issue list --repo ${{ github.repository }} \
+            --label "dependency-vuln-audit" \
+            --state open \
+            --json number \
+            --limit 1 2>/dev/null | python3 -c "import sys,json; d=json.load(sys.stdin); print(d[0]['number'] if d else '')")
+          if [ -n "$DIGEST_ISSUE" ]; then
+            gh issue comment "$DIGEST_ISSUE" --repo ${{ github.repository }} \
+              --body "Dependency audit is clean as of $(date -u '+%Y-%m-%d %H:%M UTC'). Closing this stale finding issue."
+            gh issue close "$DIGEST_ISSUE" --repo ${{ github.repository }} --reason "completed"
+          fi

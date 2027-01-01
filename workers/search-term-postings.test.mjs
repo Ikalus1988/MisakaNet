@@ -561,6 +561,22 @@ function createClosureD1({ lessons = E2E_LESSONS, syncStamp = E2E_SYNC, failMode
           async all() { return { results: [{ last: syncStamp }], meta: { rows_read: 1 } }; },
         };
       }
+      if (/SELECT COUNT\(\*\) AS n FROM lessons/i.test(text)) {
+        return {
+          bind() { return this; },
+          async all() { return { results: [{ n: lessons.length }], meta: { rows_read: 1 } }; },
+          async first() { return { n: lessons.length }; },
+        };
+      }
+      if (/^SELECT\s+id,\s+status\s+FROM\s+lessons/i.test(text.trim())) {
+        return {
+          bind() { return this; },
+          async all() {
+            const rows = ordered.map((lesson) => ({ id: lesson.id, status: lesson.status || '' }));
+            return { results: rows, meta: { rows_read: rows.length } };
+          },
+        };
+      }
       if (/FROM lessons/i.test(text) && /ORDER BY updated DESC/i.test(text)) {
         const selected = (/^SELECT\s+(.+?)\s+FROM/s.exec(text)?.[1] || '')
           .split(',').map((part) => part.trim()).filter(Boolean);
@@ -1610,6 +1626,7 @@ test('an empty syncStamp with no built_at still uses a stable hash fallback', as
 // ── MN-P1-2: fresh-path sidecar backfill, health truth, AE telemetry ──────────
 
 test('fresh main index backfills missing term postings when shadow/on turns on', async () => {
+  const orderedStatus = new Map(E2E_LESSONS.map((l) => [String(l.id), String(l.status || '')]));
   resetLessonsReadState();
   resetReadBurstMemo();
   const d1 = createClosureD1();
@@ -1621,6 +1638,7 @@ test('fresh main index backfills missing term postings when shadow/on turns on',
   assert.equal(d1.buckets.size, 0);
 
   env.MISAKANET_TERM_POSTINGS = 'on';
+  const statementsBeforeBackfill = d1.statements.length;
   const backfilled = await refreshSearchIndex(env);
   assert.equal(backfilled.refreshed, false, 'main index is still fresh');
   assert.equal(backfilled.reason, 'fresh');
@@ -1629,6 +1647,16 @@ test('fresh main index backfills missing term postings when shadow/on turns on',
   assert.equal(backfilled.termPostings.syncStamp, E2E_SYNC);
   assert.equal(d1.buckets.size, 8);
   assert.ok(wrapped.kvStore.has(TERM_POSTINGS_META_KEY));
+  const backfillSql = d1.statements.slice(statementsBeforeBackfill).join('\n');
+  assert.ok(/SELECT\s+id,\s+status\s+FROM\s+lessons/i.test(backfillSql),
+    'sidecar backfill should read only id/status');
+  assert.ok(!/content_md/i.test(backfillSql),
+    'sidecar backfill must not load the full rich corpus');
+  const backfilledMeta = await unpackTermPostingsMeta(wrapped.kvStore.get(TERM_POSTINGS_META_KEY).value);
+  assert.deepEqual(
+    backfilledMeta.docs.statuses,
+    backfilledMeta.docs.ids.map((id) => orderedStatus.get(id)),
+  );
 
   // A second fresh call sees current term meta and skips another write.
   const writesBefore = d1.writeCount;

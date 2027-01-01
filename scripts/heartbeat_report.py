@@ -1660,7 +1660,7 @@ def main(argv: list[str] | None = None) -> int:
                        help="a saved `gh pr list --json …` payload for the contribution panel; "
                             "without it (and without --fetch) the panel says it could not be read")
     parser.add_argument("--lessons-dir", type=Path,
-                       help="where to read lesson provenance from (default: lessons/)")
+                       help="where to read lesson provenance from (default: the verified D1 snapshot via MISAKANET_D1_CORPUS_DIR, else live D1 lesson_source)")
     parser.add_argument("--fetch", action="store_true",
                        help="read every source live (needs the Cloudflare credential for D1 and a "
                             "GitHub token for the issues)")

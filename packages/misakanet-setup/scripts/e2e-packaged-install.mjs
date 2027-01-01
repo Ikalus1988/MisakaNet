@@ -138,30 +138,14 @@ function documentedRemoteTools() {
 const DOCUMENTED_REMOTE_TOOLS = documentedRemoteTools();
 
 /**
- * Tools retired in source whose removal reaches the hosted endpoint only when the worker
- * deploys (which happens on merge to main). A pull-request run can therefore see the live
- * endpoint still serving exactly these extras while every other difference is real drift.
- * An explicit list keeps the allowance narrow; on main (and every non-PR run) equality is
- * still required so a stale or failed deploy is caught.
- */
-const PENDING_DEPLOY_RETIRED_TOOLS = ['misakanet_write_lesson'];
-/**
  * Compare the live tool names with the documented set. Returns an error string or null.
  *
- * `isPullRequest` gates the pre-deploy allowance: a PR may have the retired tool still live,
- * but may never be missing a documented tool or serving any other extra. Everything else is
- * exact equality.
+ * `misakanet_write_lesson` was retired and deployed on 2027-01-01 (worker commit 94ba); the
+ * temporary PR-only allowance for that retired tool is gone. Any difference is drift now, on PR
+ * and main alike, so a stale or failed deploy is caught.
  */
-function liveToolMismatch(tools, documented, { isPullRequest = false } = {}) {
+function liveToolMismatch(tools, documented) {
   if (JSON.stringify(tools) === JSON.stringify(documented)) return null;
-  if (isPullRequest) {
-    const missing = documented.filter((name) => !tools.includes(name));
-    const extra = tools.filter((name) => !documented.includes(name));
-    if (missing.length === 0 && extra.length > 0
-        && extra.every((name) => PENDING_DEPLOY_RETIRED_TOOLS.includes(name))) {
-      return null;
-    }
-  }
   return `the live endpoint and docs/mcp.md hosted row disagree: live=[${tools.join(', ')}] documented=[${documented.join(', ')}]`;
 }
 
@@ -901,8 +885,7 @@ const LIVE_CHECKS = [
     const tools = (payload.result?.structuredContent?.tools || payload.result?.tools || [])
       .map((t) => t.name).sort();
     const documented = [...DOCUMENTED_REMOTE_TOOLS].sort();
-    const isPullRequest = process.env.GITHUB_EVENT_NAME === 'pull_request';
-    const mismatch = liveToolMismatch(tools, documented, { isPullRequest });
+    const mismatch = liveToolMismatch(tools, documented);
     need(mismatch === null, mismatch || '');
     // The documented Origin rule: a wrong value is refused. If that stops being true, the
     // `-H 'Origin: …'` in every published example is decoration.
