@@ -4799,3 +4799,144 @@ test('feedback counters survive merge, export and import; old entries without fi
   assert.equal(bad.adopted, 0);
   assert.equal(bad.lastInjectedAt, 0);
 });
+
+/* ── 2027-01-01 follow-up: legacy noise entries stay stored but are filtered from delivery ── */
+
+function legacyNoiseEntries() {
+  const base = { target_scope: ['C:/proj/app.py'], working_approach: 'fix', createdAt: 1000 };
+  return [
+    {
+      ...base, id: 'noise-empty', error_sig: '', anti_pattern: '',
+      verify_cmd: 'pytest -q', updatedAt: 1001,
+    },
+    {
+      ...base, id: 'noise-edit-path', error_sig: 'edit | failed | <PATH>',
+      anti_pattern: 'C:/proj/app.py', verify_cmd: 'pytest -q', updatedAt: 1002,
+    },
+    {
+      ...base, id: 'noise-tool-shape',
+      error_sig: 'mcp:cindy_helper:call_tool | failed | {"name":"archive_sessions","args":{}}',
+      anti_pattern: '{"name":"archive_sessions","args":{}}',
+      verify_cmd: 'pytest -q', updatedAt: 1003,
+    },
+    {
+      ...base, id: 'noise-generic-failure',
+      error_sig: 'bash | failed | cd "<PATH>" && grep -n x README.md',
+      anti_pattern: 'cd "C:/proj" && grep -n x README.md',
+      verify_cmd: 'pytest -q', updatedAt: 1004,
+    },
+    {
+      ...base, id: 'real-test-failed', working_approach: 'return total == 2',
+      error_sig: 'bash | exit code # | cd "<PATH>" && pytest -q tests/test_x.py',
+      anti_pattern: 'cd "C:/proj" && pytest -q tests/test_x.py',
+      verify_cmd: 'pytest -q tests/test_x.py', updatedAt: 1005,
+    },
+    {
+      ...base, id: 'real-module-missing',
+      error_sig: "ModuleNotFoundError: No module named 'secretpkg'",
+      anti_pattern: 'python -m pytest',
+      verify_cmd: 'pytest -q', updatedAt: 1006,
+    },
+  ];
+}
+
+function legacyNoisePayload(scopeKey) {
+  const entries = legacyNoiseEntries();
+  return {
+    version: 1,
+    updatedAt: 2000,
+    clearedAt: 0,
+    dropped: 0,
+    scopes: {
+      [scopeKey]: { dir: 'C:/proj', updatedAt: 2000, entries },
+    },
+  };
+}
+
+async function assertLegacyNoiseFiltered(load, readStorage) {
+  // Seed a prior file touch in the window so noise entries with target_scope app.py would
+  // otherwise match and be injected/scored too.
+  await toolEvent(load, 's-filter', 'tool_use', {
+    toolUseId: 'filter-edit', toolName: 'edit',
+    input: { path: 'C:/proj/app.py', edits: [{ oldText: 'x', newText: 'y' }] },
+  });
+  await toolEvent(load, 's-filter', 'tool_use', {
+    toolUseId: 'filter-fail', toolName: 'bash',
+    input: { command: 'cd "C:/proj" && pytest -q tests/test_x.py' },
+  });
+  await toolEvent(load, 's-filter', 'tool_result', {
+    summary: 'exit code 1', toolUseIds: ['filter-fail'],
+  });
+  const verdict = await composeVerdict(load, 'h-filter', 's-filter', '又失败了');
+  const text = verdictText(verdict);
+  assert.match(text, /你自己上次的排障经验/, 'real entries must still inject');
+  assert.match(text, /ModuleNotFoundError/, 'module-missing real entry must remain visible');
+  assert.match(text, /pytest/, 'test-failed real entry must remain visible');
+  assert.doesNotMatch(text, /archive_sessions/, 'tool-shape old noise must not inject');
+  assert.doesNotMatch(text, /edit \| failed/, 'path-only old edit noise must not inject');
+  assert.doesNotMatch(text, /README\.md/, 'generic bash old noise must not inject');
+
+  await waitFor(() => {
+    const raw = readStorage();
+    if (!raw) return false;
+    const entries = memoryRawEntries(raw);
+    const real = entries.find((entry) => entry.id === 'real-test-failed');
+    return real && real.injected === 1;
+  });
+
+  const answer = await callTool(load, 'misakanet_search', {
+    query: 'edit failed call_tool archive_sessions bash failed grep README.md ModuleNotFoundError secretpkg pytest tests/test_x.py',
+    session_context: {
+      session_id: 's-filter', workdir: 'C:/proj', workdir_is_local: true, workdir_is_read_only: false,
+    },
+  }, { callId: 'call-filter-search' });
+  assert.ok(answer.ok, 'search must still succeed');
+  const lessons = answer.result.local_lessons || [];
+  const sigs = lessons.map((lesson) => lesson.error_sig);
+  assert.ok(sigs.some((sig) => /ModuleNotFoundError/.test(sig)), 'real module-missing lesson must return');
+  assert.ok(sigs.some((sig) => /pytest/.test(sig)), 'real test-failed lesson must return');
+  assert.ok(!sigs.some((sig) => /edit \| failed/.test(sig)), 'old path-only noise must not return');
+  assert.ok(!sigs.some((sig) => /archive_sessions/.test(sig)), 'old tool-shape noise must not return');
+  assert.ok(!sigs.some((sig) => /README\.md/.test(sig)), 'old generic bash noise must not return');
+  assert.ok(!sigs.some((sig) => sig === ''), 'old empty-signature noise must not return');
+
+  await waitFor(() => {
+    const raw = readStorage();
+    if (!raw) return false;
+    const entries = memoryRawEntries(raw);
+    const real = entries.find((entry) => entry.id === 'real-test-failed');
+    return real && real.injected === 2;
+  });
+  const stored = memoryRawEntries(readStorage());
+  assert.equal(stored.length, 6, 'filtering must not delete the stored legacy entries');
+  const byId = Object.fromEntries(stored.map((entry) => [entry.id, entry]));
+  for (const id of ['noise-empty', 'noise-edit-path', 'noise-tool-shape', 'noise-generic-failure']) {
+    assert.equal(Number(byId[id].injected) || 0, 0, `${id} must not be counted as injected`);
+  }
+  assert.equal(byId['real-test-failed'].injected, 2, 'hook + search delivery counted on the real entry');
+  assert.equal(Number(byId['real-module-missing'].injected) || 0, 2, 'the second real entry was delivered by hook and search');
+}
+
+test('legacy Library noise is filtered from hook injection and local_lessons search without deleting storage', async () => {
+  const setup = await loadPlugin({ respond: () => ({ results: [] }) });
+  await feedClosedLoop(setup, 's-scope-setup', 'sc');
+  const scopeKey = Object.keys(JSON.parse(setup.dataDir.get('memory/local.json')).scopes)[0];
+  const seeded = legacyNoisePayload(scopeKey);
+  const load = await loadPlugin({
+    respond: () => ({ results: [] }),
+    library: { files: { [MEMORY_PATH]: JSON.stringify(seeded) } },
+  });
+  await assertLegacyNoiseFiltered(load, () => load.libraryFiles.get(MEMORY_PATH));
+});
+
+test('legacy data-backend noise is filtered from hook injection and local_lessons search without deleting storage', async () => {
+  const setup = await loadPlugin({ respond: () => ({ results: [] }) });
+  await feedClosedLoop(setup, 's-scope-setup-data', 'sd');
+  const scopeKey = Object.keys(JSON.parse(setup.dataDir.get('memory/local.json')).scopes)[0];
+  const seeded = legacyNoisePayload(scopeKey);
+  const load = await loadPlugin({
+    respond: () => ({ results: [] }),
+    dataSeed: { [MEMORY_PATH]: JSON.stringify(seeded) },
+  });
+  await assertLegacyNoiseFiltered(load, () => load.dataDir.get(MEMORY_PATH));
+});

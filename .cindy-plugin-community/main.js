@@ -1382,7 +1382,7 @@ const UNTRUSTED_NOTICE =
 function localLessonsFor(query, session) {
   const scope = session && session.scope;
   if (!scope || !scope.key) return [];
-  const entries = memoryEntries(scope.key);
+  const entries = usableMemoryEntries(scope.key);
   const q = asString(query);
   const picked = entries
     .filter((entry) => tokenOverlap(entry.error_sig, q) >= 2 || tokenOverlap(entry.working_approach, q) >= 2)
@@ -2854,6 +2854,14 @@ function memoryEntries(scopeKey) {
   return scope && Array.isArray(scope.entries) ? scope.entries : [];
 }
 
+/**
+ * 注入/检索可用的条目：在候选入口统一挡掉旧版已落盘的噪声条目。
+ * 只过滤，不删除存储里的原始数据（导出/审计仍能看到并保留）。
+ */
+function usableMemoryEntries(scopeKey) {
+  return memoryEntries(scopeKey).filter((entry) => !looksLikeNoiseEntry(entry));
+}
+
 function pruneMemory() {
   return pruneMemoryPayload(memoryState);
 }
@@ -3646,7 +3654,7 @@ function pickMemoryEntries(session, userText) {
   // 只给**当前项目**的经验：认不出项目就没有归属，也就没有可给的东西（不跨项目复用）。
   const scope = session.scope;
   if (!scope || !scope.key) return [];
-  const project = memoryEntries(scope.key);
+  const project = usableMemoryEntries(scope.key);
   const failureText = (session.failures || []).map((item) => item.text).join(' ');
   const windowFiles = memoryWindow(session).reduce((all, item) => all.concat(item.files || []), []);
   const score = (entry) => {

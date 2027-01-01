@@ -300,3 +300,46 @@ def test_missing_owner_path_is_exit_2(tmp_path: Path):
     result = run("--owner", str(tmp_path / "nope"), "--json")
     assert result.returncode == 2
     assert "ERROR(2)" in result.stderr
+
+
+def test_noise_candidate_counts_match_the_filtered_legacy_entry_semantics(tmp_path: Path):
+    profile, owner = make_profile(tmp_path)
+    memory = owner / "libraries" / SOCIAL / "memory" / "local.json"
+    entries = [
+        {"id": "noise-empty", "error_sig": "", "anti_pattern": "", "working_approach": "x",
+         "verify_cmd": "pytest", "updatedAt": 1001},
+        {"id": "noise-edit", "error_sig": "edit | failed | <PATH>", "anti_pattern": "C:/proj/app.py",
+         "working_approach": "x", "verify_cmd": "pytest", "updatedAt": 1002},
+        {"id": "noise-tool", "error_sig": 'mcp:cindy_helper:call_tool | failed | {"name":"archive_sessions"}',
+         "anti_pattern": '{"name":"archive_sessions"}', "working_approach": "x",
+         "verify_cmd": "pytest", "updatedAt": 1003},
+        {"id": "noise-generic", "error_sig": 'bash | failed | cd "<PATH>" && grep -n x README.md',
+         "anti_pattern": 'cd "C:/proj" && grep -n x README.md', "working_approach": "x",
+         "verify_cmd": "pytest", "updatedAt": 1004},
+        {"id": "real-test", "error_sig": 'bash | exit code # | cd "<PATH>" && pytest -q tests/test_x.py',
+         "anti_pattern": 'cd "C:/proj" && pytest -q tests/test_x.py', "working_approach": "x",
+         "verify_cmd": "pytest", "updatedAt": 1005, "hits": 1, "injected": 2, "adopted": 1},
+        {"id": "real-missing", "error_sig": "ModuleNotFoundError: No module named 'secretpkg'",
+         "anti_pattern": "python -m pytest", "working_approach": "install", "verify_cmd": "pytest",
+         "updatedAt": 1006, "hits": 0, "injected": 1, "adopted": 0},
+    ]
+    memory.write_text(json.dumps({
+        "version": 1, "updatedAt": 2000, "clearedAt": 0, "dropped": 0,
+        "scopes": {"s1": {"dir": "C:/proj", "updatedAt": 2000, "entries": entries}},
+    }), encoding="utf-8")
+    result = run("--profile-dir", str(profile), "--json")
+    assert result.returncode == 0, result.stderr
+    doc = json.loads(result.stdout)
+    assert doc["metrics"]["aEntries"] == 6
+    assert doc["metrics"]["aNoiseCandidates"] == 4
+    assert doc["metrics"]["aHits"] == 1
+    assert doc["metrics"]["aInjected"] == 3
+    assert doc["metrics"]["aAdopted"] == 1
+    assert doc["aNoiseReasons"] == {
+        "empty_signature": 1,
+        "tool_shape": 1,
+        "path_only": 1,
+        "argument_validation": 0,
+        "generic_failure": 1,
+        "low_information": 0,
+    }
