@@ -23,13 +23,13 @@ const TOKEN = testToken('search-rank-evidence');
 const LESSONS = JSON.parse(readFileSync(
   new URL('./fixtures/search-rank-evidence-lessons.json', import.meta.url), 'utf8'));
 
-function createEnv() {
+function createEnv({ withVector = false } = {}) {
   invalidateBM25Memo();
   const store = new Map([
     [BM25_INDEX_KEY, JSON.stringify(buildBM25Index(LESSONS))],
     ['proxy:lessons', JSON.stringify({ ts: Date.now(), data: LESSONS })],
   ]);
-  return {
+  const env = {
     MCP_TOKEN: TOKEN,
     MISAKANET_KV: {
       async get(key, type) {
@@ -41,6 +41,31 @@ function createEnv() {
       async delete(key) { store.delete(key); },
     },
   };
+  if (withVector) {
+    // Production Vectorize ordering observed 2027-01-01 for the review query (scores are the
+    // cosine sims; order is what RRF consumes). Only fixture ids are returned so the mock is
+    // self-contained, but the relative order reproduces the production failure: chroma is the
+    // top vector hit yet old rerank dropped it below off-topic E2 neighbors.
+    const vectorOrder = [
+      ['chroma-rebuild-no-checkpoint-cn', 0.5506],
+      ['disk-space-cleanup', 0.5326],
+      ['rag-brand-contamination-detection-and-fix', 0.5150],
+      ['rag-retrieval-sink-multilayer-cutoff', 0.50423],
+      ['rag-retrieval-six-layer-silent-degradation', 0.49150],
+      ['rag-kb-build-sop-anti-bsod', 0.48300],
+    ];
+    const known = new Set(LESSONS.map((l) => l.id));
+    env.AI = { async run() { return { data: [new Array(1024).fill(0.01)] }; } };
+    env.VECTORIZE = {
+      async query() {
+        return {
+          matches: vectorOrder.filter(([id]) => known.has(id))
+            .map(([id, score]) => ({ id, score, metadata: { lesson_id: id } })),
+        };
+      },
+    };
+  }
+  return env;
 }
 
 let ipCounter = 0;
@@ -80,6 +105,7 @@ function assertRankContract(results, label = '') {
 }
 
 const CHROMA_QUERY = 'ChromaDB 重建 RAG 索引 删除 collection 批量导入 2000 条教训';
+const REVIEW_QUERY = 'ChromaDB 重建索引 批量导入 向量库 重复数据 collection 删除';
 
 test('fixture carries the real lesson records the regression depends on', () => {
   const byId = new Map(LESSONS.map((l) => [l.id, l]));
@@ -209,6 +235,65 @@ test('simple English query carries rank/rank_score and sorts by rank_score even 
     assert.equal(typeof row.rank, 'number');
     assert.equal(typeof row.rank_score, 'number');
   }
+});
+
+test('review query with mock vector arm: chroma + SOP Top3, brand/sink excluded, preflight same order', async () => {
+  const env = createEnv({ withVector: true });
+  const payload = await callTool(env, 'misakanet_search', {
+    query: REVIEW_QUERY, top: 5, detail: 'compact',
+  });
+  const results = payload.results || [];
+  assert.equal(payload.source, 'worker-bm25+cjk-fuse', 'mock vector arm must have fused');
+  assertRankContract(results, 'review+vector');
+  const top3 = results.slice(0, 3).map((r) => r.id);
+  assert.ok(top3.includes('chroma-rebuild-no-checkpoint-cn'),
+    `chroma missing from review Top3: ${JSON.stringify(results.map((r) => [r.rank, r.id, r.evidence_level, r.rank_score]))}`);
+  assert.ok(top3.includes('rag-kb-build-sop-anti-bsod'),
+    `SOP missing from review Top3: ${JSON.stringify(top3)}`);
+  assert.ok(!top3.includes('rag-brand-contamination-detection-and-fix'),
+    `brand contamination must not be Top3: ${JSON.stringify(top3)}`);
+  assert.ok(!top3.includes('rag-retrieval-sink-multilayer-cutoff'),
+    `off-topic E2 sink must not outrank the relevant E0 via the vector arm: ${JSON.stringify(top3)}`);
+
+  const preflight = await callTool(env, 'misakanet_preflight', { intent: REVIEW_QUERY });
+  assert.equal(preflight.risk_level, 'high', JSON.stringify(preflight));
+  const matched = preflight.matched_lessons || [];
+  assert.ok(matched.some((m) => m.id === 'chroma-rebuild-no-checkpoint-cn'),
+    `preflight must include chroma: ${JSON.stringify(matched)}`);
+  assert.deepEqual(matched.map((m) => m.id), top3,
+    'preflight matched_lessons must use the same ordering + vector fusion as search');
+  assert.ok(!matched.some((m) => m.id === 'rag-brand-contamination-detection-and-fix'),
+    `preflight must not surface brand contamination: ${JSON.stringify(matched)}`);
+});
+
+test('topical-anchor rule: an off-topic verified E2/E3 neighbor cannot outrank a relevant E2 (no id cases)', () => {
+  const query = 'chromadb rebuild checkpoint collection delete bulk import';
+  const rows = [
+    { id: 'relevant-e2', title: 'Chroma rebuild checkpoint', tags: ['chroma', 'rebuild'], evidence_level: 'E2', score: 8 },
+    { id: 'offtopic-e2', title: 'Brand contamination detection', tags: ['brand'], evidence_level: 'E2', score: 10 },
+    { id: 'partial-e3', title: 'Chroma notes', tags: ['chroma'], evidence_level: 'E3', score: 10 },
+  ];
+  const ranked = rerankSearchResults(rows, { query, expandedQuery: query });
+  const order = ranked.map((r) => r.id);
+  assert.equal(order[0], 'relevant-e2',
+    `relevant E2 must be first: ${JSON.stringify(ranked.map((r) => [r.id, r.rank_score]))}`);
+  assert.ok(order.indexOf('relevant-e2') < order.indexOf('offtopic-e2'));
+  assert.ok(order.indexOf('partial-e3') < order.indexOf('offtopic-e2'),
+    `zero-anchor E2 must not beat a partial-anchor E3: ${JSON.stringify(ranked.map((r) => [r.id, r.rank_score]))}`);
+});
+
+test('review query finds chroma lexically via alias expansion + product-variant floor credit', async () => {
+  const env = createEnv();
+  const payload = await callTool(env, 'misakanet_search', {
+    query: REVIEW_QUERY, top: 5, detail: 'compact',
+  });
+  const results = payload.results || [];
+  assertRankContract(results, 'review-lexical');
+  const top3 = results.slice(0, 3).map((r) => r.id);
+  assert.ok(top3.includes('chroma-rebuild-no-checkpoint-cn'),
+    `lexical path must recall chroma for the review query: ${JSON.stringify(results.map((r) => [r.id, r.score, r.rank_score]))}`);
+  assert.ok(top3.includes('rag-kb-build-sop-anti-bsod'));
+  assert.ok(!top3.includes('rag-brand-contamination-detection-and-fix'));
 });
 
 test('Chinese high-risk preflight: risk_level is not low and matched_lessons use the search ordering', async () => {

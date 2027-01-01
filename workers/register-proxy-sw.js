@@ -466,7 +466,7 @@ const MCP_TOOLS = [
   },
   {
     name: "misakanet_search",
-    description: "[RETRIEVAL / READ] Search MisakaNet's public failure-lesson index by error text, keyword, or topic. This is the primary read path — run it first when you hit an error, before deciding to submit anything. Choosing among the retrieval tools: an actual error or keyword in hand → this one; something risky about to run and no error yet → misakanet_preflight (the third, misakanet_memory_context, is stdio-only and covers the before-you-start case). For a known lesson ID or path, prefer misakanet_get_lesson — it skips ranking and returns the full content. detail controls progressive disclosure: compact (default, ~80 tok/lesson) for broad scans, summary (~200 tok) adds domain/tags/fix, full returns complete lesson data.\nFAQ: results may also include answered questions (type=\"faq\", issue_url + answer) — if a maintainer already answered the same question, the answer surfaces here.\nReturns: object {results: [compact: {id, title, problem, freshness, evidence_level, score, rank, rank_score} | summary: + {domain, tags, fix} | full: the record], source, detail, query}; results are globally ordered by the final fused ranking (never grouped by kind/FAQ), and `rank` is the 1-based position in the returned list (stable across kind/top slicing and every detail level). `rank_score` is the score the final order sorts by (reciprocal-rank-fusion score when CJK/vector fusion ran; non-increasing in `rank` order). `score` is the underlying lexical/vector ranker score on its original channel scale and is omitted on the unranked fallback path — after fusion `score` is NOT necessarily descending in list order, so sort/compare with `rank` / `rank_score`, not `score` alone. Weakly-anchored self-reported E0 results are downweighted relative to relevant E2-E4 results. On no match: {no_match: true, suggestion, intake}. When the answer is degraded — no index loaded, or the live store refused the read and the corpus came from the snapshot — the response also carries `degraded: true`, `degraded_reasons` and a one-sentence `notice`; read it before concluding that no lesson exists.\nExample: misakanet_search(query='pip install timeout', domain='python', top=3)",
+    description: "[RETRIEVAL / READ] Search MisakaNet's public failure-lesson index by error text, keyword, or topic. This is the primary read path — run it first when you hit an error, before deciding to submit anything. Choosing among the retrieval tools: an actual error or keyword in hand → this one; something risky about to run and no error yet → misakanet_preflight (the third, misakanet_memory_context, is stdio-only and covers the before-you-start case). For a known lesson ID or path, prefer misakanet_get_lesson — it skips ranking and returns the full content. detail controls progressive disclosure: compact (default, ~80 tok/lesson) for broad scans, summary (~200 tok) adds domain/tags/fix, full returns complete lesson data.\nFAQ: results may also include answered questions (type=\"faq\", issue_url + answer) — if a maintainer already answered the same question, the answer surfaces here.\nReturns: object {results: [compact: {id, title, problem, freshness, evidence_level, score, rank, rank_score} | summary: + {domain, tags, fix} | full: the record], source, detail, query}; results are globally ordered by the final fused ranking (never grouped by kind/FAQ), and `rank` is the 1-based position in the returned list (stable across kind/top slicing and every detail level). `rank_score` is the score the final order sorts by (reciprocal-rank-fusion score when CJK/vector fusion ran; non-increasing in `rank` order). `score` is the underlying lexical/vector ranker score on its original channel scale and is omitted on the unranked fallback path — after fusion `score` is NOT necessarily descending in list order, so sort/compare with `rank` / `rank_score`, not `score` alone. Evidence grades (E0-E4) are verification signals, not topical relevance: hits with fewer than two title/domain/tag anchors for the query's (alias-expanded) concepts are downweighted (weak/zero-anchor E0 most, and off-topic E1-E4 vector neighbors too), so a verified-but-off-topic neighbor cannot displace a relevant lesson. On no match: {no_match: true, suggestion, intake}. When the answer is degraded — no index loaded, or the live store refused the read and the corpus came from the snapshot — the response also carries `degraded: true`, `degraded_reasons` and a one-sentence `notice`; read it before concluding that no lesson exists.\nExample: misakanet_search(query='pip install timeout', domain='python', top=3)",
     inputSchema: {
       type: "object",
       properties: {
@@ -655,7 +655,7 @@ const MCP_TOOLS = [
   },
   {
     name: "misakanet_preflight",
-    description: "[GUARD / RISK CHECK] Check risk level before executing high-risk operations. Matches agent intent against lesson triggers to provide proactive warnings. Use before RAG builds, WSL/GPU tasks, bulk imports, or any operation that might fail. Choosing among the retrieval tools: no error yet and a task about to start → misakanet_memory_context (stdio-only); an actual error or keyword in hand → misakanet_search; something risky about to run and no error yet → this one, which returns a risk verdict and guards, not lesson content. No side effects — safe to call multiple times before acting. **Open, read-only:** anonymous calls are rate-limited; `misakanet_register` lifts the limit.\nReturns: object {risk_level: 'low'|'medium'|'high', intent, matched_lessons: [{id, title, domain, relevance, rank, rank_score, evidence_level?}], guards: [string]}. `matched_lessons` uses the same enrichment, final ordering and E0/E2-E4 evidence rerank as misakanet_search; `relevance` and `rank_score` are the final ordering score and `rank` is 1-based.\nExample: misakanet_preflight(intent='build RAG pipeline with ChromaDB')",
+    description: "[GUARD / RISK CHECK] Check risk level before executing high-risk operations. Matches agent intent against lesson triggers to provide proactive warnings. Use before RAG builds, WSL/GPU tasks, bulk imports, or any operation that might fail. Choosing among the retrieval tools: no error yet and a task about to start → misakanet_memory_context (stdio-only); an actual error or keyword in hand → misakanet_search; something risky about to run and no error yet → this one, which returns a risk verdict and guards, not lesson content. No side effects — safe to call multiple times before acting. **Open, read-only:** anonymous calls are rate-limited; `misakanet_register` lifts the limit.\nReturns: object {risk_level: 'low'|'medium'|'high', intent, matched_lessons: [{id, title, domain, relevance, rank, rank_score, evidence_level?}], guards: [string]}. `matched_lessons` uses the same lexical + CJK vector fusion, enrichment, final ordering and evidence/topical-anchor rerank as misakanet_search; `relevance` and `rank_score` are the final ordering score and `rank` is 1-based.\nExample: misakanet_preflight(intent='build RAG pipeline with ChromaDB')",
     inputSchema: {
       type: "object",
       properties: {
@@ -1085,7 +1085,15 @@ const EVIDENCE_RERANK_WEIGHTS = Object.freeze({
 // two query terms (e.g. a lesson that merely mentions "ChromaDB" in a code sample while the
 // query is about rebuilding/importing). General relevance rule; no lesson-id cases.
 const EVIDENCE_RERANK_WEAK_E0_WEIGHT = 0.35;
+// A zero-anchor E0 hit is the weakest self-report: none of the query's topical concepts appear in
+// its title/domain/tags, so it gets an additional penalty instead of riding its lexical/vector score.
+const EVIDENCE_RERANK_ZERO_E0_WEIGHT = 0.15;
 const EVIDENCE_ANCHOR_MIN_HITS = 2;
+// Evidence level says how well a lesson was verified, not whether it is about this query. Verified
+// E1-E4 rows that were pulled in by a noisy vector neighbor with zero topical anchors must not
+// outrank a relevant lesson; weak partial matches get a middle weight.
+const EVIDENCE_RERANK_WEAK_TOPICAL_WEIGHT = 0.65;
+const EVIDENCE_RERANK_ZERO_TOPICAL_WEIGHT = 0.25;
 
 function roundRankScore(value) {
   const n = Number(value);
@@ -1099,6 +1107,18 @@ function queryAnchorTerms(queryText, expandedText = "") {
     if (!source) continue;
     for (const token of bm25Tokenize(String(source))) {
       if (token.length >= 2 && !BM25_STOPWORDS.has(token)) anchors.add(token);
+    }
+  }
+  // Anchor matching needs every concept the query aliases recognize, not only the capped terms
+  // that fit into the expanded scoring string (the cap exists to keep BM25 focused; it should
+  // not make a lesson look unanchored because a synonym was the 5th term in the list).
+  const rawQuery = String(queryText || "");
+  if (rawQuery && expandedText && String(expandedText) !== rawQuery) {
+    const report = expandQueryAliases(rawQuery, undefined, 64);
+    for (const matched of report.matched || []) {
+      for (const token of bm25Tokenize(String(matched.canonical || ""))) {
+        if (token.length >= 2 && !BM25_STOPWORDS.has(token)) anchors.add(token);
+      }
     }
   }
   for (const gram of cjkBigrams(String(queryText || ""))) {
@@ -1145,12 +1165,21 @@ function evidenceRankWeight(row, options = {}) {
   if (raw === undefined || raw === null || String(raw).trim() === "") return 1;
   const level = hostedEvidenceLevel(raw);
   if (!level) return 1;
-  if (level === "E0" && Array.isArray(options.anchors) && options.anchors.length > 0) {
-    const hits = resultAnchorHitCount(row, options.anchors);
-    if (hits < EVIDENCE_ANCHOR_MIN_HITS) return EVIDENCE_RERANK_WEAK_E0_WEIGHT;
-  }
   const weight = EVIDENCE_RERANK_WEIGHTS[level];
-  return Number.isFinite(weight) ? weight : 1;
+  const hasAnchors = Array.isArray(options.anchors) && options.anchors.length > 0;
+  const hits = hasAnchors ? resultAnchorHitCount(row, options.anchors) : EVIDENCE_ANCHOR_MIN_HITS;
+  if (level === "E0") {
+    if (hasAnchors && hits === 0) return EVIDENCE_RERANK_ZERO_E0_WEIGHT;
+    if (hasAnchors && hits < EVIDENCE_ANCHOR_MIN_HITS) return EVIDENCE_RERANK_WEAK_E0_WEIGHT;
+    return Number.isFinite(weight) ? weight : 1;
+  }
+  // E1-E4 are verification grades, not topical-relevance guarantees. A vector neighbor that only
+  // shares a topic word in its body (zero title/domain/tag anchors) must not ride its grade into
+  // the response; a partial match still gets a softer discount.
+  const base = Number.isFinite(weight) ? weight : 1;
+  if (!hasAnchors) return base;
+  if (hits >= EVIDENCE_ANCHOR_MIN_HITS) return base;
+  return base * (hits === 1 ? EVIDENCE_RERANK_WEAK_TOPICAL_WEIGHT : EVIDENCE_RERANK_ZERO_TOPICAL_WEIGHT);
 }
 
 function baseRankScoreFor(row) {
@@ -1653,9 +1682,9 @@ function bm25Tokenize(text) {
 // `scripts/expand_query.py::query_aliases_enabled`. Unset/empty/garbage keeps it on.
 // `QUERY_ALIAS_VERSION` mirrors `schema.version` in the table file, so a query can be
 // attributed to a revision of the word list.
-const QUERY_ALIAS_VERSION = 3;
+const QUERY_ALIAS_VERSION = 4;
 const QUERY_ALIAS_MAX_EXPANSIONS = 4;   // = scripts/expand_query.py MAX_EXPANSIONS
-const QUERY_ALIAS_TABLE = {"version":3,"stopwords_zh":["如何","怎么","怎样","为什么","是什么原因","什么原因","怎么办","请问","求助","报错","错误","失败","无法","不能","不行","问题","原因","方法","方案","教程","一下","我的","出现","提示","解决","处理","时候","还是","没有","可以","需要","现在","已经","就是","这个","那个","哪些","什么","哪里"],"kinds":{"zh-en":{"direction":"one-way","weight":0.9,"replace":true},"error-variant":{"direction":"one-way","weight":0.7,"replace":false},"tool-variant":{"direction":"one-way","weight":0.7,"replace":false},"product-variant":{"direction":"one-way","weight":0.6,"replace":false},"abbrev":{"direction":"two-way","weight":0.8,"replace":false},"typo":{"direction":"one-way","weight":1.0,"replace":true},"related":{"direction":"one-way","weight":0.3,"replace":false}},"aliases":[{"alias":"内存泄漏","canonical":"memory leak","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"内存不足","canonical":"oom","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"内存占用过高","canonical":"memory leak","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"磁盘空间不足","canonical":"disk full","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"超时","canonical":"timeout","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"连接超时","canonical":"timeout","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"代理","canonical":"proxy","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"证书","canonical":"certificate","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"握手失败","canonical":"tls handshake failed","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"限流","canonical":"rate limit","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"缓存","canonical":"cache","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"崩溃","canonical":"crash","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"截断","canonical":"truncation","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"编码","canonical":"encoding","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"乱码","canonical":"encoding","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"权限","canonical":"permission","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"端口","canonical":"port","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"防火墙","canonical":"firewall","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"飞书","canonical":"feishu","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"报警代码","canonical":"alarm","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"报警","canonical":"alarm","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"备份","canonical":"backup","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"关节","canonical":"joint","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"部署","canonical":"deploy","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"依赖","canonical":"dependency","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"虚拟环境","canonical":"venv","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"环境变量","canonical":"environment variable","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"签名","canonical":"signoff","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"合并冲突","canonical":"merge conflict","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"索引","canonical":"index","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"向量","canonical":"vector index","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"检索","canonical":"retrieval","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"召回","canonical":"recall","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"知识库","canonical":"knowledge base","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"切片","canonical":"chunk","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"嵌入","canonical":"embedding","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"正则","canonical":"regex","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"解析失败","canonical":"json parse","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"沙箱","canonical":"sandbox","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"隔离","canonical":"isolation","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"死锁","canonical":"deadlock","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"竞态","canonical":"race condition","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"幂等","canonical":"idempotent","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"重试","canonical":"retry","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"心跳","canonical":"heartbeat","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"看门狗","canonical":"watchdog","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"覆盖率","canonical":"coverage","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"滑动窗口","canonical":"sliding window","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"同义词","canonical":"synonym","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"分词","canonical":"tokenization","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"模型","canonical":"model","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"切换","canonical":"switch","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"识图模型","canonical":"vision model","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"排查","canonical":"troubleshoot","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"不生效","canonical":"stale cache","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"卡住","canonical":"timeout","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"打不开","canonical":"corrupt","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"连不上","canonical":"connection reset","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"连接被重置","canonical":"econnreset connection reset","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"路径穿越","canonical":"path traversal","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"权限不足","canonical":"permission denied","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"文件打不开","canonical":"corrupt","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"请求超时","canonical":"timeout","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"证书过期","canonical":"certificate","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"端口占用","canonical":"port","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"模块找不到","canonical":"modulenotfounderror","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"内存溢出","canonical":"oom","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"下载失败","canonical":"download","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"上传失败","canonical":"upload","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"登录失败","canonical":"authentication","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"配置错误","canonical":"configuration","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"路径错误","canonical":"path","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"数据库连接","canonical":"database","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"编译失败","canonical":"compile","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"中文乱码","canonical":"encoding","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"容器","canonical":"container","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"镜像","canonical":"image","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"集群","canonical":"kubernetes","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"定时任务","canonical":"cron","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"浏览器","canonical":"browser","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"自动化","canonical":"automation","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"拦截","canonical":"block","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"连接","canonical":"connection","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"重置","canonical":"reset","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"oomkilled","canonical":"oom","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"out of memory","canonical":"oom","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"sigkill","canonical":"oom","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"memory limit","canonical":"oom","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"exit code 137","canonical":"oom","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"crashloop","canonical":"crashloopbackoff","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"econnreset","canonical":"connection reset","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"read timed out","canonical":"timeout","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"readtimeouterror","canonical":"timeout","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"etimedout","canonical":"timeout","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"timed out","canonical":"timeout","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"context deadline exceeded","canonical":"timeout","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"enospc","canonical":"disk full","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"no space left on device","canonical":"disk full","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"eacces","canonical":"permission denied","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"certificate verify failed","canonical":"ssl certificate","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"too many requests","canonical":"rate limit","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"no module named","canonical":"modulenotfounderror","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"module not found","canonical":"modulenotfounderror","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"importerror","canonical":"modulenotfounderror","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"gbk codec","canonical":"encoding","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"mojibake","canonical":"encoding","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"push rejected","canonical":"git push","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"conflict marker","canonical":"merge conflict","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"busy timeout","canonical":"lock","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"pip3","canonical":"pip","kind":"tool-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"pipx","canonical":"pip","kind":"tool-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"nodejs","canonical":"node","kind":"tool-variant","direction":"two-way","weight":0.7,"replace":false},{"alias":"node.js","canonical":"nodejs","kind":"tool-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"yarn","canonical":"npm","kind":"tool-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"k8s","canonical":"kubernetes","kind":"tool-variant","direction":"two-way","weight":0.7,"replace":false},{"alias":"virtualenv","canonical":"venv","kind":"tool-variant","direction":"two-way","weight":0.7,"replace":false},{"alias":"headless chrome","canonical":"chromium","kind":"tool-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"lark","canonical":"feishu","kind":"product-variant","direction":"two-way","weight":0.6,"replace":false},{"alias":"cf worker","canonical":"cloudflare worker","kind":"product-variant","direction":"one-way","weight":0.6,"replace":false},{"alias":"cloudflare workers","canonical":"cloudflare worker","kind":"product-variant","direction":"one-way","weight":0.6,"replace":false},{"alias":"wcferry","canonical":"wechat","kind":"product-variant","direction":"one-way","weight":0.6,"replace":false},{"alias":"wecom","canonical":"wechat","kind":"product-variant","direction":"one-way","weight":0.6,"replace":false},{"alias":"fanucpy","canonical":"fanuc","kind":"product-variant","direction":"one-way","weight":0.6,"replace":false},{"alias":"karel","canonical":"fanuc","kind":"product-variant","direction":"one-way","weight":0.6,"replace":false},{"alias":"ccswitch","canonical":"switch","kind":"product-variant","direction":"one-way","weight":0.6,"replace":false},{"alias":"dco","canonical":"signoff","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"pat","canonical":"personal access token","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"pr","canonical":"pull request","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"gha","canonical":"github actions","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"ci","canonical":"continuous integration","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"sse","canonical":"server sent events","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"cdp","canonical":"devtools protocol","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"rag","canonical":"retrieval","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"llm","canonical":"language model","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"tls","canonical":"ssl","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"e2e","canonical":"end to end","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"env","canonical":"environment variable","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"pyc","canonical":"pycache","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"powerhsell","canonical":"powershell","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"powershel","canonical":"powershell","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"kuberneties","canonical":"kubernetes","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"javascrpt","canonical":"javascript","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"timout","canonical":"timeout","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"permision","canonical":"permission","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"enviroment","canonical":"environment","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"dependancy","canonical":"dependency","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"commited","canonical":"committed","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"paramter","canonical":"parameter","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"certficate","canonical":"certificate","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"configuraton","canonical":"configuration","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"authetication","canonical":"authentication","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"respository","canonical":"repository","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"mcp","canonical":"setup tools/list","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"tool","canonical":"setup mcp","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"setup","canonical":"mcp install","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"gbk","canonical":"unicode encoding","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"unicode","canonical":"gbk encoding","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"encoding","canonical":"gbk unicode","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"signed-off-by","canonical":"dco signoff","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"pip","canonical":"ssl proxy","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"timeout","canonical":"ssl proxy","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"proxy","canonical":"pip ssl timeout","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"git","canonical":"credential push","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"credential","canonical":"git auth","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"auth","canonical":"credential token","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"token","canonical":"auth credential","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"401","canonical":"auth credential","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"403","canonical":"auth permission","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"cron","canonical":"scheduler systemd","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"scheduler","canonical":"cron systemd","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"wsl","canonical":"windows proxy","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"windows","canonical":"wsl proxy","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"cloudflare","canonical":"worker deploy","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"worker","canonical":"cloudflare deploy","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"deploy","canonical":"worker cloudflare","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"npm","canonical":"publish 403","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"publish","canonical":"npm 403","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"json","canonical":"schema parse","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"schema","canonical":"json validate","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"validate","canonical":"schema json","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"stale","canonical":"cache pyc","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"cache","canonical":"stale pyc","kind":"related","direction":"one-way","weight":0.3,"replace":false}]};
+const QUERY_ALIAS_TABLE = {"version":4,"stopwords_zh":["如何","怎么","怎样","为什么","是什么原因","什么原因","怎么办","请问","求助","报错","错误","失败","无法","不能","不行","问题","原因","方法","方案","教程","一下","我的","出现","提示","解决","处理","时候","还是","没有","可以","需要","现在","已经","就是","这个","那个","哪些","什么","哪里"],"kinds":{"zh-en":{"direction":"one-way","weight":0.9,"replace":true},"error-variant":{"direction":"one-way","weight":0.7,"replace":false},"tool-variant":{"direction":"one-way","weight":0.7,"replace":false},"product-variant":{"direction":"one-way","weight":0.6,"replace":false},"abbrev":{"direction":"two-way","weight":0.8,"replace":false},"typo":{"direction":"one-way","weight":1.0,"replace":true},"related":{"direction":"one-way","weight":0.3,"replace":false}},"aliases":[{"alias":"内存泄漏","canonical":"memory leak","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"内存不足","canonical":"oom","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"内存占用过高","canonical":"memory leak","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"磁盘空间不足","canonical":"disk full","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"超时","canonical":"timeout","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"连接超时","canonical":"timeout","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"代理","canonical":"proxy","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"证书","canonical":"certificate","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"握手失败","canonical":"tls handshake failed","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"限流","canonical":"rate limit","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"缓存","canonical":"cache","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"崩溃","canonical":"crash","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"截断","canonical":"truncation","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"编码","canonical":"encoding","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"乱码","canonical":"encoding","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"权限","canonical":"permission","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"端口","canonical":"port","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"防火墙","canonical":"firewall","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"飞书","canonical":"feishu","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"报警代码","canonical":"alarm","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"报警","canonical":"alarm","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"备份","canonical":"backup","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"关节","canonical":"joint","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"部署","canonical":"deploy","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"依赖","canonical":"dependency","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"虚拟环境","canonical":"venv","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"环境变量","canonical":"environment variable","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"签名","canonical":"signoff","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"合并冲突","canonical":"merge conflict","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"索引","canonical":"index","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"向量","canonical":"vector index","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"检索","canonical":"retrieval","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"召回","canonical":"recall","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"知识库","canonical":"knowledge base","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"切片","canonical":"chunk","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"嵌入","canonical":"embedding","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"正则","canonical":"regex","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"解析失败","canonical":"json parse","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"沙箱","canonical":"sandbox","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"隔离","canonical":"isolation","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"死锁","canonical":"deadlock","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"竞态","canonical":"race condition","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"幂等","canonical":"idempotent","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"重试","canonical":"retry","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"心跳","canonical":"heartbeat","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"看门狗","canonical":"watchdog","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"覆盖率","canonical":"coverage","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"滑动窗口","canonical":"sliding window","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"同义词","canonical":"synonym","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"分词","canonical":"tokenization","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"模型","canonical":"model","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"切换","canonical":"switch","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"识图模型","canonical":"vision model","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"排查","canonical":"troubleshoot","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"不生效","canonical":"stale cache","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"卡住","canonical":"timeout","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"打不开","canonical":"corrupt","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"连不上","canonical":"connection reset","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"连接被重置","canonical":"econnreset connection reset","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"路径穿越","canonical":"path traversal","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"权限不足","canonical":"permission denied","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"文件打不开","canonical":"corrupt","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"请求超时","canonical":"timeout","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"证书过期","canonical":"certificate","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"端口占用","canonical":"port","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"模块找不到","canonical":"modulenotfounderror","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"内存溢出","canonical":"oom","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"下载失败","canonical":"download","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"上传失败","canonical":"upload","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"登录失败","canonical":"authentication","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"配置错误","canonical":"configuration","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"路径错误","canonical":"path","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"数据库连接","canonical":"database","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"编译失败","canonical":"compile","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"中文乱码","canonical":"encoding","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"容器","canonical":"container","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"镜像","canonical":"image","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"集群","canonical":"kubernetes","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"定时任务","canonical":"cron","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"浏览器","canonical":"browser","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"自动化","canonical":"automation","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"拦截","canonical":"block","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"连接","canonical":"connection","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"重置","canonical":"reset","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"oomkilled","canonical":"oom","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"out of memory","canonical":"oom","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"sigkill","canonical":"oom","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"memory limit","canonical":"oom","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"exit code 137","canonical":"oom","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"crashloop","canonical":"crashloopbackoff","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"econnreset","canonical":"connection reset","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"read timed out","canonical":"timeout","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"readtimeouterror","canonical":"timeout","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"etimedout","canonical":"timeout","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"timed out","canonical":"timeout","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"context deadline exceeded","canonical":"timeout","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"enospc","canonical":"disk full","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"no space left on device","canonical":"disk full","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"eacces","canonical":"permission denied","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"certificate verify failed","canonical":"ssl certificate","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"too many requests","canonical":"rate limit","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"no module named","canonical":"modulenotfounderror","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"module not found","canonical":"modulenotfounderror","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"importerror","canonical":"modulenotfounderror","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"gbk codec","canonical":"encoding","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"mojibake","canonical":"encoding","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"push rejected","canonical":"git push","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"conflict marker","canonical":"merge conflict","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"busy timeout","canonical":"lock","kind":"error-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"pip3","canonical":"pip","kind":"tool-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"pipx","canonical":"pip","kind":"tool-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"nodejs","canonical":"node","kind":"tool-variant","direction":"two-way","weight":0.7,"replace":false},{"alias":"node.js","canonical":"nodejs","kind":"tool-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"yarn","canonical":"npm","kind":"tool-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"k8s","canonical":"kubernetes","kind":"tool-variant","direction":"two-way","weight":0.7,"replace":false},{"alias":"virtualenv","canonical":"venv","kind":"tool-variant","direction":"two-way","weight":0.7,"replace":false},{"alias":"headless chrome","canonical":"chromium","kind":"tool-variant","direction":"one-way","weight":0.7,"replace":false},{"alias":"lark","canonical":"feishu","kind":"product-variant","direction":"two-way","weight":0.6,"replace":false},{"alias":"cf worker","canonical":"cloudflare worker","kind":"product-variant","direction":"one-way","weight":0.6,"replace":false},{"alias":"cloudflare workers","canonical":"cloudflare worker","kind":"product-variant","direction":"one-way","weight":0.6,"replace":false},{"alias":"wcferry","canonical":"wechat","kind":"product-variant","direction":"one-way","weight":0.6,"replace":false},{"alias":"wecom","canonical":"wechat","kind":"product-variant","direction":"one-way","weight":0.6,"replace":false},{"alias":"fanucpy","canonical":"fanuc","kind":"product-variant","direction":"one-way","weight":0.6,"replace":false},{"alias":"karel","canonical":"fanuc","kind":"product-variant","direction":"one-way","weight":0.6,"replace":false},{"alias":"ccswitch","canonical":"switch","kind":"product-variant","direction":"one-way","weight":0.6,"replace":false},{"alias":"dco","canonical":"signoff","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"pat","canonical":"personal access token","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"pr","canonical":"pull request","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"gha","canonical":"github actions","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"ci","canonical":"continuous integration","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"sse","canonical":"server sent events","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"cdp","canonical":"devtools protocol","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"rag","canonical":"retrieval","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"llm","canonical":"language model","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"tls","canonical":"ssl","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"e2e","canonical":"end to end","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"env","canonical":"environment variable","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"pyc","canonical":"pycache","kind":"abbrev","direction":"two-way","weight":0.8,"replace":false},{"alias":"powerhsell","canonical":"powershell","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"powershel","canonical":"powershell","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"kuberneties","canonical":"kubernetes","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"javascrpt","canonical":"javascript","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"timout","canonical":"timeout","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"permision","canonical":"permission","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"enviroment","canonical":"environment","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"dependancy","canonical":"dependency","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"commited","canonical":"committed","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"paramter","canonical":"parameter","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"certficate","canonical":"certificate","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"configuraton","canonical":"configuration","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"authetication","canonical":"authentication","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"respository","canonical":"repository","kind":"typo","direction":"one-way","weight":1.0,"replace":true},{"alias":"mcp","canonical":"setup tools/list","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"tool","canonical":"setup mcp","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"setup","canonical":"mcp install","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"gbk","canonical":"unicode encoding","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"unicode","canonical":"gbk encoding","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"encoding","canonical":"gbk unicode","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"signed-off-by","canonical":"dco signoff","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"pip","canonical":"ssl proxy","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"timeout","canonical":"ssl proxy","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"proxy","canonical":"pip ssl timeout","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"git","canonical":"credential push","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"credential","canonical":"git auth","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"auth","canonical":"credential token","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"token","canonical":"auth credential","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"401","canonical":"auth credential","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"403","canonical":"auth permission","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"cron","canonical":"scheduler systemd","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"scheduler","canonical":"cron systemd","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"wsl","canonical":"windows proxy","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"windows","canonical":"wsl proxy","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"cloudflare","canonical":"worker deploy","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"worker","canonical":"cloudflare deploy","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"deploy","canonical":"worker cloudflare","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"npm","canonical":"publish 403","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"publish","canonical":"npm 403","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"json","canonical":"schema parse","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"schema","canonical":"json validate","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"validate","canonical":"schema json","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"stale","canonical":"cache pyc","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"cache","canonical":"stale pyc","kind":"related","direction":"one-way","weight":0.3,"replace":false},{"alias":"重建","canonical":"rebuild","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"建库","canonical":"build","kind":"zh-en","direction":"one-way","weight":0.9,"replace":true},{"alias":"chromadb","canonical":"chroma","kind":"product-variant","direction":"one-way","weight":0.6,"replace":false}]};
 
 const QUERY_ALIAS_OFF_VALUES = new Set(["0", "false", "off", "no"]);
 
@@ -1858,6 +1887,47 @@ function scoringQueryFor(query, env) {
   return compounds.length ? `${report.expanded} ${compounds.join(" ")}` : report.expanded;
 }
 
+// Spelling-variant aliases (`chromadb` ↔ `chroma`, `k8s` ↔ `kubernetes`) are equivalence pairs, not
+// guesses about a Chinese word's English translation. A CJK query that carries a Latin product token
+// (e.g. "ChromaDB 重建索引 …") should let a lesson indexed as `chroma` clear the floor for that typed
+// token; the typed fragment still decides the floor, and Chinese→English translations do NOT gain
+// floor authority (that is the #2358 regression `search-dual-floor.test.mjs` guards).
+let _latinProductTermSynonyms = null;
+function latinProductTermSynonyms() {
+  if (_latinProductTermSynonyms) return _latinProductTermSynonyms;
+  const map = new Map();
+  const addPair = (fromTokens, toTokens) => {
+    for (const from of fromTokens) {
+      for (const to of toTokens) {
+        if (!from || !to || from === to) continue;
+        if (!map.has(from)) map.set(from, new Set());
+        map.get(from).add(to);
+      }
+    }
+  };
+  for (const entry of QUERY_ALIAS_TABLE.aliases) {
+    if (entry.kind !== "product-variant" || entry.replace) continue;
+    const aliasTokens = bm25Tokenize(entry.alias);
+    const canonicalTokens = bm25Tokenize(entry.canonical);
+    if (!aliasTokens.length || !canonicalTokens.length) continue;
+    addPair(aliasTokens, canonicalTokens);
+    if (entry.direction === "two-way") addPair(canonicalTokens, aliasTokens);
+  }
+  _latinProductTermSynonyms = map;
+  return map;
+}
+
+function floorTermAliasSynonyms(floorTerms, floorText) {
+  const out = new Map();
+  if (!CJK_CHAR.test(String(floorText || ""))) return out;
+  const variants = latinProductTermSynonyms();
+  for (const term of floorTerms) {
+    const syns = variants.get(term);
+    if (syns && syns.size) out.set(term, [...syns].filter((s) => s !== term));
+  }
+  return out;
+}
+
 // ── the CJK channel's ranking, and how the two channels are fused (#2356) ────
 //
 // The channel exists to answer the case that has no Latin token to carry it. Measured on production
@@ -2032,7 +2102,9 @@ function searchLessonsBM25(index, query, domain, top = 5, floorQuery = null, sta
   // `floor.required` and `idfTotal` below are computed from. See the note at the floor.
   const floorCoverage = new Uint8Array(docCount);
   const floorMatchedIdf = new Float64Array(docCount);
+  const floorSeen = new Map();
   const termDf = new Map();
+  const floorSynonyms = floorTermAliasSynonyms(floorTerms, floorQuery || query);
 
   // Which terms may decide the *order* (2026-09-23, #2079). `floorTerms` is the user's own words
   // whenever the tokenizer can see them, and the expanded terms only when it cannot (a Chinese
@@ -2084,8 +2156,13 @@ function searchLessonsBM25(index, query, domain, top = 5, floorQuery = null, sta
       scores[doc] += score;
       if (decidesOrder) userScores[doc] += score;
       if (inFloor) {
-        floorCoverage[doc] += 1;
-        floorMatchedIdf[doc] += idf;
+        let seen = floorSeen.get(term);
+        if (!seen) { seen = new Uint8Array(docCount); floorSeen.set(term, seen); }
+        if (!seen[doc]) {
+          seen[doc] = 1;
+          floorCoverage[doc] += 1;
+          floorMatchedIdf[doc] += idf;
+        }
       }
       matched[doc] = 1;
     }
@@ -2103,6 +2180,34 @@ function searchLessonsBM25(index, query, domain, top = 5, floorQuery = null, sta
     const termData = terms[term];
     if (!termData) continue;
     for (const entry of termData.docs) informative[entry.doc] = 1;
+  }
+  // Product-variant synonym credit for the typed Latin fragment on a CJK query. Only documents
+  // that did not already match the original spelling are credited, so a doc mentioning both
+  // `ChromaDB` and `chroma` counts the floor term once.
+  for (const [floorTerm, synonyms] of floorSynonyms) {
+    let seen = floorSeen.get(floorTerm);
+    if (!seen) { seen = new Uint8Array(docCount); floorSeen.set(floorTerm, seen); }
+    const floorIdf = terms[floorTerm] && Number.isFinite(terms[floorTerm].idf)
+      ? terms[floorTerm].idf
+      : idfOfTerm(floorTerm, terms, docCount);
+    const decidesOrder = orderingTerms.has(floorTerm);
+    for (const syn of synonyms) {
+      const synonymData = terms[syn];
+      if (!synonymData) continue;
+      for (const entry of synonymData.docs) {
+        const { doc, tf, len } = entry;
+        if (seen[doc]) continue;
+        seen[doc] = 1;
+        const norm = 1 - b + b * (len / avgDocLen);
+        const synScore = floorIdf * ((tf * (k1 + 1)) / (tf + k1 * norm));
+        scores[doc] += synScore;
+        if (decidesOrder) userScores[doc] += synScore;
+        floorCoverage[doc] += 1;
+        floorMatchedIdf[doc] += floorIdf;
+        if (floor.informative.has(floorTerm)) informative[doc] = 1;
+        matched[doc] = 1;
+      }
+    }
   }
 
   // Collect and sort results
@@ -2444,7 +2549,11 @@ async function searchTermPostingsDetailed(env, opts = {}) {
     const queryTerms = bm25Tokenize(query);
     const originalItems = floorQuery ? bm25Tokenize(floorQuery) : queryTerms;
     const floorTerms = originalItems.length ? originalItems : queryTerms;
-    const enTerms = [...new Set([...queryTerms, ...floorTerms])];
+    const enTerms = [...new Set([
+      ...queryTerms,
+      ...floorTerms,
+      ...floorTermAliasSynonyms(floorTerms, floorQuery || query).values(),
+    ].flat())];
     const cjkTerms = cjkBigrams(floorQuery || query);
     const store = createD1TermPostingsStore(env);
     const loaded = await loadTermPostingsIndexFromStore(store, enTerms, cjkTerms);
@@ -2978,6 +3087,45 @@ async function semanticFallbackHits(env, query, top = 5, floorOverride = null) {
   return ((found && found.matches) || [])
     .map((m) => ({ id: m && m.metadata && m.metadata.lesson_id, score: Number(m && m.score) || 0 }))
     .filter((h) => h.id && h.score >= minScore);
+}
+
+/** CJK vector fusion, shared by misakanet_search and misakanet_preflight so both tools rank the
+ *  same candidate pool with the same RRF semantics. Returns the lexical results unchanged on any
+ *  failure or when the arm is off/empty.
+ */
+async function fuseCjkVectorCandidates(env, query, results, top, lessons) {
+  if (!results || results.length === 0 || env.MISAKANET_CJK_FUSE === "0"
+      || !CJK_CHAR.test(String(query || ""))) {
+    return { results, usedVector: false };
+  }
+  try {
+    // 0.45 rather than the 0.62 no_match floor: fusion asks "is this plausibly the same
+    // subject", where a near-miss is still useful as a second opinion, not "is this the answer".
+    const vectorHits = await semanticFallbackHits(env, query, Math.max(top, 10), 0.45);
+    if (!vectorHits.length) return { results, usedVector: false };
+    let enrichedVectorHits = vectorHits;
+    // Same stale-vector-metadata boundary as the semantic fallback above: a deleted lesson
+    // must not enter the RRF list as an empty shell.
+    if (lessons) {
+      enrichedVectorHits = enrichSearchHits(vectorHits, lessons, { dropMissing: true });
+    } else {
+      const topk = await fetchLessonsByIdsForSearch(env,
+        vectorHits.map((hit) => hit && (hit.id || hit.path)).filter(Boolean));
+      if (topk.ok) {
+        enrichedVectorHits = enrichSearchHits(vectorHits, topk.rows, { dropMissing: true });
+      } else {
+        const loaded = await loadLessons(env);
+        if (loaded) enrichedVectorHits = enrichSearchHits(vectorHits, loaded, { dropMissing: true });
+      }
+    }
+    if (!enrichedVectorHits.length) return { results, usedVector: false };
+    const fused = rrfFuse(results, enrichedVectorHits, top);
+    if (fused.length) return { results: fused, usedVector: true };
+  } catch (error) {
+    // A fusion failure must leave the lexical answer alone — same rule as the fallback above.
+    debugLog(env, 1, "cjk fusion failed", { error: String((error && error.message) || error) });
+  }
+  return { results, usedVector: false };
 }
 
 function detectTextMode(lessons) {
@@ -6449,39 +6597,11 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     // `MISAKANET_CJK_FUSE=0` disables it without a code revert, the same switch shape as
     // `MISAKANET_SEMANTIC=0`.
     if (results && results.length > 0 && env.MISAKANET_CJK_FUSE !== "0" && CJK_CHAR.test(String(args.query || ""))) {
-      try {
-        // 0.45 rather than the 0.62 no_match floor: fusion asks "is this plausibly the same
-        // subject", where a near-miss is still useful as a second opinion, not "is this the answer".
-        const vectorHits = await semanticFallbackHits(env, args.query, Math.max(candidateTop, 10), 0.45);
-        if (vectorHits.length) {
-          let enrichedVectorHits = vectorHits;
-          // Same stale-vector-metadata boundary as the semantic fallback above: a deleted lesson
-          // must not enter the RRF list as an empty shell.
-          if (lessons) {
-            enrichedVectorHits = enrichSearchHits(vectorHits, lessons, { dropMissing: true });
-          } else {
-            const topk = await fetchLessonsByIdsForSearch(env,
-              vectorHits.map((hit) => hit && (hit.id || hit.path)).filter(Boolean));
-            if (topk.ok) {
-              enrichedVectorHits = enrichSearchHits(vectorHits, topk.rows, { dropMissing: true });
-            } else {
-              const prepared = await ensureLegacySearchData();
-              if (prepared.error) throw new Error(prepared.error);
-              enrichedVectorHits = enrichSearchHits(vectorHits, lessons, { dropMissing: true });
-            }
-          }
-          if (enrichedVectorHits.length) {
-            const fused = rrfFuse(results, enrichedVectorHits, candidateTop);
-            if (fused.length) {
-              results = fused;
-              source = "worker-bm25+cjk-fuse";
-              noteSearchBackend(env, "semantic");
-            }
-          }
-        }
-      } catch (e) {
-        // A fusion failure must leave the lexical answer alone — same rule as the fallback above.
-        debugLog(env, 1, "cjk fusion failed", { error: String((e && e.message) || e) });
+      const fused = await fuseCjkVectorCandidates(env, args.query, results, candidateTop, lessons);
+      if (fused.usedVector) {
+        results = fused.results;
+        source = "worker-bm25+cjk-fuse";
+        noteSearchBackend(env, "semantic");
       }
     }
 
@@ -7964,9 +8084,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       return { error: `Failed to load lessons: ${e.message}` };
     }
 
-    const intentLower = intent.toLowerCase();
-    const contextLower = (context || "").toLowerCase();
-    const combined = `${intentLower} ${contextLower}`;
+    const combined = [intent, context].filter(Boolean).join(" ").trim();
 
     // Use the same retrieval path as misakanet_search (query alias expansion + BM25/CJK
     // ranking, with the naive matcher as fallback). The previous implementation split the
@@ -7989,7 +8107,12 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
         matches = searchLessons(lessons, scoringQuery, null, PREFLIGHT_CANDIDATES, combined);
       }
       if (matches.length) {
-        // Same enrichment + final ordering / E0 evidence rerank as misakanet_search.
+        // Same CJK vector fusion + enrichment + final ordering / evidence rerank as
+        // misakanet_search, so both surfaces rank the same candidate pool the same way.
+        if (env.MISAKANET_CJK_FUSE !== "0" && CJK_CHAR.test(combined)) {
+          const fused = await fuseCjkVectorCandidates(env, combined, matches, PREFLIGHT_CANDIDATES, lessons);
+          if (fused.usedVector) matches = fused.results;
+        }
         matches = rerankSearchResults(enrichSearchHits(matches, lessons), {
           query: combined, expandedQuery: scoringQuery,
         });

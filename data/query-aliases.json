@@ -1,6 +1,6 @@
 {
   "schema": {
-    "version": 3,
+    "version": 4,
     "file": "data/query-aliases.json",
     "sibling_of": "data/domains.json",
     "purpose": "检索用「查询别名 / 近义词」词表：把用户真的会打出来的写法，映射到语料里真的存在的写法。它不是领域词表（data/domains.json 管 frontmatter 的 domain），也不是同义词库——每一条都必须能被本仓语料证明。",
@@ -3592,6 +3592,63 @@
         },
         "note": "#532 遗留词表的迁移（同现补充词，不是同义）：仅在没有任何同义/等价条目命中时才注入",
         "canonical_match": "phrase"
+      }
+    },
+    {
+      "alias": "重建",
+      "canonical": "rebuild",
+      "kind": "zh-en",
+      "justification": {
+        "scope": "repo",
+        "canonical_term": "rebuild",
+        "canonical_df": 33,
+        "alias_evidence": {
+          "file": "workers/search-rank-evidence.test.mjs",
+          "quote": "ChromaDB 重建 RAG 索引 删除 collection 批量导入 2000 条教训"
+        },
+        "canonical_evidence": {
+          "file": "workers/fixtures/search-rank-evidence-lessons.json",
+          "quote": "rebuild"
+        },
+        "canonical_match": "phrase"
+      }
+    },
+    {
+      "alias": "建库",
+      "canonical": "build",
+      "kind": "zh-en",
+      "justification": {
+        "scope": "repo",
+        "canonical_term": "build",
+        "canonical_df": 139,
+        "alias_evidence": {
+          "file": "workers/fixtures/search-rank-evidence-lessons.json",
+          "quote": "Chroma 建库无 Checkpoint"
+        },
+        "canonical_evidence": {
+          "file": "workers/fixtures/search-rank-evidence-lessons.json",
+          "quote": "Build SOP"
+        },
+        "canonical_match": "phrase"
+      }
+    },
+    {
+      "alias": "chromadb",
+      "canonical": "chroma",
+      "kind": "product-variant",
+      "justification": {
+        "scope": "repo",
+        "canonical_term": "chroma",
+        "canonical_df": 4,
+        "alias_evidence": {
+          "file": "workers/fixtures/search-rank-evidence-lessons.json",
+          "quote": "ChromaDB"
+        },
+        "canonical_evidence": {
+          "file": "workers/fixtures/search-rank-evidence-lessons.json",
+          "quote": "chroma-rebuild-no-checkpoint-cn"
+        },
+        "canonical_match": "term"
       }
     }
   ],
