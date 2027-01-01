@@ -15,7 +15,8 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from scripts.done_but_open import _age_days, findings, render  # noqa: E402
+from scripts.done_but_open import _age_days, findings, main, render  # noqa: E402
+from scripts.intake_receipt import CorpusUnavailable  # noqa: E402
 
 
 def _lesson(tmp_path: Path, name: str, frontmatter: str, body: str = "## Problem\n\nx\n") -> None:
@@ -65,6 +66,20 @@ def test_the_report_names_the_lesson_and_the_age():
     assert "#1472" in text and "17" in text
     assert "vertex-gemini-model-id-naming.md" in text
     assert "回执" in text, "the report must say what to do, not only what it found"
+
+
+def test_a_missing_corpus_is_an_error_not_an_empty_report(tmp_path):
+    """Stage 5 deleted Git lessons/; rglob on a missing path returned [] and looked green."""
+    with pytest.raises(CorpusUnavailable):
+        findings([{"number": 1, "title": "", "created_at": ""}], tmp_path / "missing")
+
+
+def test_cli_exits_2_when_the_snapshot_is_missing(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("MISAKANET_D1_CORPUS_DIR", str(tmp_path / "missing"))
+    rc = main(["--issue", "1"])
+    assert rc == 2
+    err = capsys.readouterr().err
+    assert "CorpusUnavailable" in err or "snapshot" in err.lower(), err
 
 
 @pytest.mark.live_corpus

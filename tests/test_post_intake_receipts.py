@@ -275,8 +275,8 @@ def test_cli_dry_run_over_a_findings_file(tmp_path, capsys):
     # Point the SSOT at the fixture tree by monkeypatching the seam.
     import scripts.post_intake_receipts as mod
     original = mod.receipt_for
-    mod.receipt_for = lambda intake, source="unknown", lessons_dir=None: original(
-        intake, source, lessons_dir=tmp_path)
+    mod.receipt_for = lambda intake, source="unknown", lessons_dir=None, **kwargs: original(
+        intake, source, lessons_dir=tmp_path, **kwargs)
     try:
         rc = main(["--findings", str(findings)])
     finally:
@@ -306,6 +306,16 @@ def test_an_explicitly_empty_findings_file_does_not_relist_the_backlog(tmp_path,
 def test_a_missing_findings_file_is_an_error_not_silence(tmp_path):
     with pytest.raises(SystemExit):
         main(["--findings", str(tmp_path / "nope.json")])
+
+
+def test_missing_snapshot_is_exit_2_not_an_empty_run(tmp_path, monkeypatch, capsys):
+    findings = tmp_path / "findings.json"
+    findings.write_text(json.dumps([{"intake": 999001}]), encoding="utf-8")
+    monkeypatch.setenv("MISAKANET_D1_CORPUS_DIR", str(tmp_path / "missing"))
+    rc = main(["--findings", str(findings)])
+    assert rc == 2
+    err = capsys.readouterr().err
+    assert "post_intake_receipts" in err and ("snapshot" in err.lower() or "CorpusUnavailable" in err), err
 
 
 def test_the_workflow_step_runs_the_poster_and_never_closes():

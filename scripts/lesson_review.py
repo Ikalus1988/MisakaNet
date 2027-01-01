@@ -99,14 +99,7 @@ def candidate_from_issue(issue: dict, *, created: str | None = None) -> dict:
     complete report without a manual domain edit.
     """
     canonical = set(json.loads(DOMAINS.read_text(encoding="utf-8"))["canonical"])
-    raw_domain = conv.field(conv.clean(issue.get("body") or ""), "Domain").lower()
-    mapped = conv.DOMAIN_MAP.get(raw_domain, raw_domain)
-    override = None
-    if mapped not in canonical:
-        inferred = conv.infer_domain(f"{issue.get('body') or ''} {issue.get('title') or ''}")
-        if inferred:
-            override = {"domain": inferred}
-    lesson, notes = conv.convert(issue, canonical, override)
+    lesson, notes = conv.convert_issue(issue, canonical)
     if lesson is None:
         detail = "; ".join(notes) or "candidate could not be converted"
         if any("has no canonical form" in note for note in notes):
@@ -195,12 +188,17 @@ def _comment_markdown(result: dict) -> str:
         lines.append(f"- digest: `{result['digest']}`")
     if result.get("override_reason"):
         lines.append(f"- owner override reason: {result['override_reason']}")
+    if result.get("reason"):
+        lines.append(f"- reason: {result['reason']}")
+    bound = result.get("d1_recorded")
+    if bound is not None:
+        lines.append(f"- D1 revision recorded: `{str(bound).lower()}`")
     verdict = result.get("verdict")
     if isinstance(verdict, dict):
         lines += ["", f"Gate verdict: `{verdict.get('verdict', 'unknown')}`", ""]
         for name, gate in (verdict.get("gates") or {}).items():
             lines.append(f"- `{name}`: {gate.get('status')} ({gate.get('category')})")
-    for key in ("refusal", "error"):
+    for key in ("note", "refusal", "error"):
         if result.get(key):
             lines += ["", str(result[key])]
     lines += ["", "Decision table: `docs/maintainer/decision-2026-12-27-d1-sole-source.md`"]
@@ -249,6 +247,15 @@ def run_review(event: dict, issue: dict, *, repo: Path = REPO, now: str | None =
     try:
         evaluated = evaluate_candidate_issue(issue, repo=repo)
     except ReviewError as exc:
+        if decision == "reject" and exc.code == "candidate_not_convertible":
+            # There is no candidate/revision to record in D1, but a moderator rejecting a
+            # non-convertible issue must still be able to take it out of `pending-review`.
+            # The workflow removes the label when it sees queue_exit; nothing is written to D1.
+            return {"status": "rejected", "issue": issue_number, "decision": decision,
+                    "reviewer": reviewer, "reason": reason, "d1_recorded": False,
+                    "queue_exit": "pending-review",
+                    "note": (f"candidate_not_convertible: {str(exc).split(': ', 1)[-1]}; "
+                             "no D1 revision was recorded. The pending-review label will be removed.")}
         return {"status": "refused", "issue": issue_number, "decision": decision,
                 "reviewer": reviewer, "refusal": str(exc)}
     verdict = evaluated["verdict"]
@@ -273,7 +280,8 @@ def run_review(event: dict, issue: dict, *, repo: Path = REPO, now: str | None =
             submitted["revision_id"], reviewer, submitted["digest"],
             f"lesson-review:{issue_number}:{scope}:reject", "reject", reason, now=now,
             fetch_rows=fetch_rows, execute_sql=execute_sql)
-        return {**base, "status": "rejected", "submitted": submitted, "decided": decided}
+        return {**base, "status": "rejected", "submitted": submitted, "decided": decided,
+                "d1_recorded": True, "queue_exit": "pending-review"}
 
     allowed, refusal = approval_policy(verdict, "approve", override_reason)
     if not allowed:
@@ -289,7 +297,8 @@ def run_review(event: dict, issue: dict, *, repo: Path = REPO, now: str | None =
         submitted["revision_id"], reviewer, submitted["digest"],
         f"lesson-review:{issue_number}:{scope}:approve", "approve", decision_reason, now=now,
         fetch_rows=fetch_rows, execute_sql=execute_sql)
-    return {**base, "status": "approved", "submitted": submitted, "decided": decided}
+    return {**base, "status": "approved", "submitted": submitted, "decided": decided,
+            "d1_recorded": True, "queue_exit": "pending-review"}
 
 
 def _fetch_issue(repo_slug: str, issue_number: int) -> dict:

@@ -75,14 +75,7 @@ def default_canonical() -> set[str]:
 
 def convertible(row: dict, canonical: set[str]):
     """Same conversion path as `/lesson-review` (explicit Domain wins, else inferred)."""
-    raw = conv.field(conv.clean(row.get("body") or ""), "Domain").lower()
-    mapped = conv.DOMAIN_MAP.get(raw, raw)
-    override = None
-    if mapped not in canonical:
-        inferred = conv.infer_domain(f"{row.get('body') or ''} {row.get('title') or ''}")
-        if inferred:
-            override = {"domain": inferred}
-    return conv.convert(row, canonical, override)
+    return conv.convert_issue(row, canonical)
 
 
 def plan(

@@ -129,6 +129,8 @@ class AutoReviewResult:
     lesson_domain: str = "general"
     lesson_tags: list[str] = field(default_factory=list)
     contributor: str = ""  # Issue #1342: contributor attribution
+    candidate_convertible: bool = False
+    candidate_notes: list[str] = field(default_factory=list)
 
     def __post_init__(self):
         self.confidence = max(0.0, min(1.0, self.confidence))
@@ -1144,6 +1146,18 @@ def generate_lesson_from_intake(
 
 # === Main Review Function ===
 
+def review_candidate_convertibility(issue_number: int, title: str,
+                                    body: str) -> tuple[bool, list[str]]:
+    """Can `/lesson-review` turn this issue into a candidate? (shared converter, explicit Domain wins)"""
+    try:
+        import intake_lesson_to_file as conv
+        record, notes = conv.convert_issue(
+            {"number": issue_number, "title": title, "body": body})
+        return record is not None, list(notes)
+    except Exception as exc:  # noqa: BLE001 — report the reason instead of breaking auto-review
+        return False, [f"{type(exc).__name__}: {exc}"]
+
+
 def auto_review_issue(
     issue_number: int,
     title: str,
@@ -1275,6 +1289,8 @@ def auto_review_issue(
     result.lesson_title, result.lesson_domain, result.lesson_tags = (
         generate_lesson_from_intake(issue_number, title, body, sections)
     )
+    result.candidate_convertible, result.candidate_notes = review_candidate_convertibility(
+        issue_number, title, body)
 
     return result
 
@@ -1307,6 +1323,8 @@ def format_result_json(result: AutoReviewResult) -> str:
         "lesson_domain": result.lesson_domain,
         "lesson_tags": result.lesson_tags,
         "contributor": result.contributor,
+        "candidate_convertible": result.candidate_convertible,
+        "candidate_notes": result.candidate_notes,
     }, indent=2)
 
 
@@ -1315,7 +1333,7 @@ def format_result_comment(result: AutoReviewResult) -> str:
     lines = []
 
     if result.decision == "approve":
-        lines.append("## [APPROVED] Auto-Approved — Lesson Created\n")
+        lines.append("## [APPROVED] Auto-Approved — Queued for D1 Review\n")
     elif result.decision == "review":
         lines.append("## [REVIEW] Needs Human Review\n")
     elif result.decision == "placeholder":
@@ -1362,22 +1380,38 @@ def format_result_comment(result: AutoReviewResult) -> str:
     # Decision
     if result.decision == "approve":
         lines.append(f"**Decision:** Auto-approved (weighted score >= {THRESHOLD_APPROVE})")
-        lines.append(
-            "\nThis is a machine recommendation, not a publication. The issue is queued in "
-            "`pending-review`; a maintainer evaluates and publishes it to D1 through "
-            "`/lesson-review evaluate`, `/lesson-review approve`, or `/lesson-review reject <reason>`."
-        )
+        if result.candidate_notes and not result.candidate_convertible:
+            lines.append(
+                "\nThe score is in the approve band, but the report cannot be converted to a lesson "
+                "candidate yet (" + "; ".join(result.candidate_notes) + "). It stays in "
+                "`needs-info` so the submitter can supply the missing sections; it was **not** "
+                "routed to `pending-review`."
+            )
+        else:
+            lines.append(
+                "\nThis is a machine recommendation, not a publication. The issue is queued in "
+                "`pending-review`; a maintainer evaluates and publishes it to D1 through "
+                "`/lesson-review evaluate`, `/lesson-review approve`, or `/lesson-review reject <reason>`."
+            )
     elif result.decision == "review":
         lines.append(
             f"**Decision:** Needs review "
             f"({THRESHOLD_REVIEW} <= weighted score < {THRESHOLD_APPROVE})"
         )
-        lines.append(
-            "\nThe report is complete enough for a person to judge its shape, so it is queued in "
-            "`pending-review` (not `needs-info` — the submitter is not being asked for anything). "
-            "A maintainer evaluates and decides through `/lesson-review evaluate`, "
-            "`/lesson-review approve`, or `/lesson-review reject <reason>`; publication goes to D1."
-        )
+        if result.candidate_notes and not result.candidate_convertible:
+            lines.append(
+                "\nThe score is in the review band, but the report cannot be converted to a lesson "
+                "candidate yet (" + "; ".join(result.candidate_notes) + "). It stays in "
+                "`needs-info` so the submitter can supply the missing sections; it was **not** "
+                "routed to `pending-review`."
+            )
+        else:
+            lines.append(
+                "\nThe report is complete enough for a person to judge its shape, so it is queued in "
+                "`pending-review` (not `needs-info` — the submitter is not being asked for anything). "
+                "A maintainer evaluates and decides through `/lesson-review evaluate`, "
+                "`/lesson-review approve`, or `/lesson-review reject <reason>`; publication goes to D1."
+            )
     elif result.decision == "placeholder":
         # Without this arm the decision fell through to `else` and printed "Auto-rejected
         # (weighted score < 40)" next to a score table that read 64.25 — a false statement on the

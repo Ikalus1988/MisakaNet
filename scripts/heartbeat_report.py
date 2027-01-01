@@ -1695,8 +1695,7 @@ def main(argv: list[str] | None = None) -> int:
         pipeline, pipeline_error = collect_pipeline(day)
     if args.issues_json:
         issues = json.loads(args.issues_json.read_text(encoding="utf-8"))
-        lessons_dir = args.lessons_dir or pipeline_status.LESSONS_DIR
-        pipeline = pipeline_status.summarize(issues, pipeline_status.lesson_records(lessons_dir),
+        pipeline = pipeline_status.summarize(issues, pipeline_status.lesson_records(args.lessons_dir),
                                              date.fromisoformat(day))
         pipeline_error = ""
     if args.counters_json:

@@ -59,34 +59,70 @@ def open_rejected(label: str = DEFAULT_LABEL, limit: int = 100) -> list[dict]:
     return json.loads(out or "[]")
 
 
+#: Decisions the workflow routes and this re-score mirrors. Only `approve`/`review` enter the
+#: D1 review queue (`pending-review`); non-lesson verdicts are left alone rather than being
+#: funnelled into the review queue by the old catch-all.
+REVIEW_DECISIONS = ("approve", "review")
+NON_LESSON_DECISIONS = {
+    "question", "proposal", "proposal_needs_surface", "placeholder", "payload",
+}
+
+
 def label_changes(decision: str) -> tuple[list[str], list[str]]:
-    """`(remove, add)` for a verdict — the same mapping `intake-auto-review.yml` applies.
+    """`(remove, add)` for a verdict — an explicit mapping matching `intake-auto-review.yml`.
 
     Keeping this in one place is the point: if the workflow's mapping changes, the re-score
-    must change with it, and a test pins the shape rather than the prose.
+    must change with it, and a test pins the shape rather than the prose. Non-lesson verdicts
+    (`question`/`proposal`/`placeholder`/`payload`) must never be relabelled `pending-review`.
     """
     if decision == "approve":
         # `auto-approved` is the machine recommendation; `pending-review` is the D1 review queue
         # consumed by `/lesson-review` (Stage 2, 2027-01-01). Never `needs-human-review` (owner
         # 2026-12-09: that was the parking lot nobody walked).
         return list(CLEARED_LABELS), ["auto-approved", "pending-review"]
+    if decision == "review":
+        return list(CLEARED_LABELS), ["pending-review"]
     if decision == "reject":
         return list(CLEARED_LABELS), ["auto-rejected", SALVAGE_LABEL]
-    return list(CLEARED_LABELS), ["pending-review"]
+    if decision in NON_LESSON_DECISIONS:
+        return [], []
+    raise ValueError(f"unknown auto-review decision: {decision!r}")
 
 
-def plan(issues: list[dict], score) -> list[dict]:
+def _default_convertible(issue: dict) -> bool:
+    """Use the same conversion path as `/lesson-review` before routing to `pending-review`."""
+    from intake_lesson_to_file import convert_issue  # noqa: PLC0415 — scripts/ is on sys.path
+    record, _notes = convert_issue({
+        "number": issue.get("number"),
+        "title": issue.get("title", ""),
+        "body": issue.get("body") or "",
+    })
+    return record is not None
+
+
+def plan(issues: list[dict], score, *, convertible_for=None,
+         skipped: dict | None = None) -> list[dict]:
     """Diff each issue's *current* verdict against the current scorer. Pure; no network.
 
     `score(issue_number, title, body) -> (decision, weighted_score)` is injected so the
-    decision logic can be tested without touching GitHub or the real scorer.
+    decision logic can be tested without touching GitHub or the real scorer. Only convertible
+    `approve`/`review` verdicts are relabelled; other decisions and non-convertible reports are
+    skipped and recorded in `skipped` when supplied.
     """
+    convertible_for = convertible_for or _default_convertible
+    counts = skipped if skipped is not None else {}
     changes: list[dict] = []
     for issue in issues:
         number = issue["number"]
         decision, weighted = score(number, issue.get("title", ""), issue.get("body") or "")
         if decision == "reject":
             continue                      # the label is right; nothing to do
+        if decision not in REVIEW_DECISIONS:
+            counts[decision] = counts.get(decision, 0) + 1
+            continue
+        if not convertible_for(issue):
+            counts[f"{decision}_not_convertible"] = counts.get(f"{decision}_not_convertible", 0) + 1
+            continue
         remove, add = label_changes(decision)
         changes.append({
             "number": number,
@@ -132,10 +168,12 @@ def main(argv: list[str] | None = None) -> int:
         result = auto_review_issue(number, title, body)
         return result.decision, round(float(result.weighted_score), 1)
 
-    changes = plan(issues, score)
+    skipped: dict = {}
+    changes = plan(issues, score, skipped=skipped)
 
     if args.json:
-        print(json.dumps({"checked": len(issues), "changed": changes}, ensure_ascii=False, indent=2))
+        print(json.dumps({"checked": len(issues), "changed": changes,
+                          "skipped": skipped}, ensure_ascii=False, indent=2))
     else:
         print(f"# re-scored {len(issues)} open `{args.label}` issue(s) against the current scorer")
         if not changes:
@@ -147,6 +185,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"    #{change['number']:<6} {change['decision']:<8} weighted="
                       f"{change['weighted_score']:<6} → remove {','.join(change['remove'])} "
                       f"/ add {','.join(change['add'])}")
+            if skipped:
+                print(f"# skipped: {skipped}")
             if not args.apply:
                 print("\n# dry run — nothing was changed. Re-run with --apply to relabel.")
 

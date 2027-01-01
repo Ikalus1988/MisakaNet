@@ -1117,6 +1117,54 @@ def test_a_new_intake_is_never_queued_behind_a_human():
         "the fall-through still parks the issue in the queue nobody walks")
 
 
+def test_review_band_nonconvertible_routes_to_needs_info_in_workflow():
+    """A review-band report that cannot convert must not enter the D1 queue and get stuck there."""
+    import yaml
+
+    root = Path(__file__).parent.parent
+    workflow = yaml.safe_load(
+        (root / ".github" / "workflows" / "intake-auto-review.yml").read_text(encoding="utf-8"))
+    steps = [step for job in workflow["jobs"].values() for step in job.get("steps", [])]
+    review = next(step for step in steps if step.get("name") == "Run auto-review")["run"]
+    labels = next(step for step in steps if step.get("name") == "Apply labels")["run"]
+    assert "candidate_convertible" in review and "review_not_convertible" in review
+    assert "dec in ('review', 'approve')" in review, (
+        "both review and approve bands must require a convertible candidate before pending-review")
+    branch = labels.split('if [ "$DECISION" = "review_not_convertible" ]', 1)[1].split("fi", 1)[0]
+    assert '--add-label "needs-info"' in branch
+    assert '--remove-label "pending-review"' in branch
+    assert '--add-label "pending-review"' not in branch
+
+
+def test_approve_comment_does_not_claim_pending_review_when_not_convertible():
+    from intake_auto_review import AutoReviewResult, DimensionScore, format_result_comment
+
+    result = AutoReviewResult(
+        issue_number=2, decision="approve", weighted_score=88.0, final_score=88.0,
+        confidence=1.0, dimensions=[DimensionScore(name="d", weight=1.0, score=88.0)],
+        reasons=["✓ complete"], suggestions=[],
+        candidate_convertible=False, candidate_notes=["missing Root Cause"],
+    )
+    text = format_result_comment(result)
+    assert "[APPROVED]" in text and "needs-info" in text
+    assert "was **not** routed to `pending-review`" in text
+
+
+def test_a_review_band_issue_reports_whether_it_is_convertible():
+    from intake_auto_review import auto_review_issue, format_result_json
+
+    incomplete = (
+        "**Kind:** missing_lesson\n**Domain:** devops\n\n"
+        "## Problem\n\nA long enough symptom description with error 403 timeout. " * 8
+        + "\n\n## Verification\n\n" + "checked it. " * 10
+    )
+    result = auto_review_issue(99001, "[Intake] incomplete report", incomplete)
+    data = json.loads(format_result_json(result))
+    assert "candidate_convertible" in data and isinstance(data["candidate_convertible"], bool)
+    assert result.candidate_convertible is False
+    assert result.candidate_notes
+
+
 def test_review_decision_enters_pending_review_not_needs_info():
     """Measured 2027-01-01: the `review` fall-through parked 167 complete reports in needs-info.
 
