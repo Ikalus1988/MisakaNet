@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.72.2](https://github.com/Ikalus1988/MisakaNet/compare/v3.72.1...v3.72.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* **cindy-plugin:** target Library memory in A-layer transfer script ([#7598](https://github.com/Ikalus1988/MisakaNet/issues/7598)) ([2ac45df](https://github.com/Ikalus1988/MisakaNet/commit/2ac45df4cb42b1fb9089d0cc7f409fdff48d4587))
+
 ## [3.72.1](https://github.com/Ikalus1988/MisakaNet/compare/v3.72.0...v3.72.1) (2026-12-31)
 
 
