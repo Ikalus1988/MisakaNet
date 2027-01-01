@@ -54,11 +54,34 @@ function createEnv({ withEvents = true } = {}) {
   const store = new Map([
     ['proxy:lessons', JSON.stringify({ ts: Date.now(), data: LESSONS })],
   ]);
+  const lessonRows = LESSONS.map((l) => ({ ...l, content_md: LESSON_BODY, frontmatter: '' }));
   const points = [];
   const env = {
     MCP_TOKEN: TOKEN,
     REGISTER_TOKEN: TOKEN,
     MCP_VERSION: 'analytics-events-test',
+    MISAKANET_D1: {
+      prepare(sql) {
+        const stmt = {
+          _bound: [],
+          bind(...args) { stmt._bound = args; return stmt; },
+          async all() {
+            if (sql.includes('WHERE path =')) return { results: lessonRows.filter((r) => r.path === stmt._bound[0]) };
+            if (sql.includes('WHERE id =')) return { results: lessonRows.filter((r) => r.id === stmt._bound[0]) };
+            return { results: lessonRows };
+          },
+          async first() {
+            const { results } = await stmt.all();
+            return results[0] || null;
+          },
+          async run() { return { success: true, meta: { changes: 1 } }; },
+          async raw() { return []; },
+        };
+        return stmt;
+      },
+      async batch() { return []; },
+      async exec() { return { count: 0 }; },
+    },
     MISAKANET_KV: {
       async get(key, type) {
         if (!store.has(key)) return null;

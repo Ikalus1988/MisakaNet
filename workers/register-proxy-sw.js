@@ -514,7 +514,7 @@ const MCP_TOOLS = [
   },
   {
     name: "misakanet_get_lesson",
-    description: "[RETRIEVAL / READ] Fetch one public MisakaNet lesson by repository path or lesson ID. Use after misakanet_search returns a promising result to pull the full fix content. Pass `path` or `id` (path wins if both are supplied); at least one is required, and the empty call returns {error, code}. `path` must be a lesson file (lessons/<topic>/<slug>.md) — anything else is refused with code=invalid_lesson_path rather than read.\nReturns: object {path: string, content: string} — lesson markdown body, capped at 5000 chars per call; or {error, code}. The code says which: lesson_not_found (no such lesson — do not retry, search instead), invalid_lesson_path (the argument is not a lesson reference — fix the argument), internal_error (a service fault — retrying is reasonable). When the lesson is longer than the cap the response says so instead of pretending to be complete: {truncated: true, content_length: <full chars>, content_returned: <chars here>, full_content_url: <raw markdown>} — fetch that URL when the tail matters (the cut can fall before the Verification section).\nExample: misakanet_get_lesson(id='auto-merge-ci-pipeline')",
+    description: "[RETRIEVAL / READ] Fetch one public MisakaNet lesson by repository path or lesson ID. Use after misakanet_search returns a promising result to pull the full fix content. Pass `path` or `id` (path wins if both are supplied); at least one is required, and the empty call returns {error, code}. `path` must be a lesson file (lessons/<topic>/<slug>.md) — anything else is refused with code=invalid_lesson_path rather than read.\nReturns: object {path: string, content: string} — lesson markdown body, capped at 5000 chars per call; or {error, code}. The code says which: lesson_not_found (no such lesson — do not retry, search instead), invalid_lesson_path (the argument is not a lesson reference — fix the argument), service_unavailable (the lesson store is temporarily down — retrying is reasonable), internal_error (a service fault — retrying is reasonable). When the lesson is longer than the cap the response says so instead of pretending to be complete: {truncated: true, content_length: <full chars>, content_returned: <chars here>, full_content_url: <raw markdown>} — fetch that URL when the tail matters (the cut can fall before the Verification section).\nExample: misakanet_get_lesson(id='auto-merge-ci-pipeline')",
     inputSchema: {
       type: "object",
       properties: {
@@ -3936,88 +3936,43 @@ function lessonReferenceProblem(value, kind) {
   return "";
 }
 
-// Fetch a single lesson markdown from GitHub
+// Fetch a single lesson markdown from D1 (the sole authoritative corpus since Stage 5).
+//
+// Until 2027-01-01 this fell back to GitHub contents under `lessons/` when D1 was bound but errored.
+// Stage 5 deleted the Git `lessons/` tree, so that "fallback" could never return a lesson: when D1
+// was down or out of quota, all 6 candidate paths answered 404 and callers were told
+// `lesson_not_found` — a service outage misreported as "no such lesson" (and up to 6 wasted GitHub
+// requests with REGISTER_TOKEN). D1 failure is now `service_unavailable`; a missing row is
+// `lesson_not_found`.
 async function fetchLessonContent(env, lessonPath, lessonId) {
-  // PRD ④: prefer D1 (real-time serving layer) when bound — but a D1 *quota* is not "no such lesson".
-  // Measured 2026-10-17: with the daily row-read budget exhausted, every `misakanet_get_lesson` answered
-  // `internal_error` while the same file was readable from `main`, which is the path below. Search kept
-  // working (it reads the index), so a user could find a lesson and then be unable to open it.
-  let fromD1 = null;
-  try {
-    fromD1 = await fetchLessonFromD1(env, lessonPath, lessonId);
-  } catch (error) {
-    logInternal("D1 lesson read failed; reading the file through the GitHub proxy", error);
-  }
-  if (fromD1) return fromD1;
-
-  const token = env.REGISTER_TOKEN;
-  if (!token) throw new Error("REGISTER_TOKEN not configured");
-  let filePath = lessonPath;
-  if (!filePath && lessonId) {
+  if (lessonPath) {
+    const pathProblem = lessonReferenceProblem(lessonPath, "path");
+    if (pathProblem) throw lessonError("invalid_lesson_path", `Not a lesson path: ${pathProblem}.`);
+  } else if (lessonId) {
     const idProblem = lessonReferenceProblem(lessonId, "id");
     if (idProblem) throw lessonError("invalid_lesson_path", `Not a lesson reference: ${idProblem}.`);
-    // Try multiple paths and branches
-    const paths = [`lessons/core/${lessonId}.md`, `lessons/contrib/${lessonId}.md`, `lessons/_archive/${lessonId}.md`];
-    const branches = ["main", "data"];
-    // Answers that are neither a lesson nor a 404: a 401/403/5xx means this worker could not ask, which
-    // is not the same as "there is no such lesson" and must not be reported as one.
-    const unanswered = [];
-    for (const branch of branches) {
-      for (const c of paths) {
-        try {
-          const url = `${GITHUB_API}/repos/${REPO}/contents/${c}?ref=${branch}`;
-          const resp = await fetchWithTimeout(url, {
-            headers: { Authorization: `Bearer ${token}`, "User-Agent": "MisakaNet-Worker", Accept: "application/vnd.github.v3+json" },
-          });
-          if (resp.ok) {
-            const data = await resp.json();
-            if (data.content && data.encoding === "base64") {
-              const body = atob(data.content);
-              return { path: c, content: body.slice(0, LESSON_CONTENT_LIMIT), content_length: body.length };
-            }
-          } else if (resp.status !== 404) {
-            unanswered.push(resp.status);
-          }
-        } catch (e) {
-          unanswered.push(e && e.message ? e.message : "network error");
-        }
-      }
-    }
-    if (unanswered.length === branches.length * paths.length) {
-      throw new Error(`GitHub API unreachable for all ${unanswered.length} candidate paths`);
-    }
-    throw lessonError("lesson_not_found", `No lesson with id ${JSON.stringify(lessonId)}.`);
-  }
-  if (!filePath) {
+  } else {
     // Neither argument, or an empty `path`: the caller's mistake, and the answer has to say which
     // arguments exist rather than "retry shortly".
     throw lessonError("invalid_lesson_path",
       'Pass exactly one of path ("lessons/<topic>/<slug>.md") or id (the lesson slug).');
   }
-  const pathProblem = lessonReferenceProblem(filePath, "path");
-  if (pathProblem) {
-    throw lessonError("invalid_lesson_path", `Not a lesson path: ${pathProblem}.`);
+  const d1 = d1Binding(env);
+  if (!d1) {
+    logInternal("D1 lesson read failed", new Error("MISAKANET_D1 binding is not configured"));
+    throw lessonError("service_unavailable", "Lesson store is unavailable. Retry shortly.");
   }
-
-  // Try main branch first, then data
-  const unanswered = [];
-  for (const branch of ["main", "data"]) {
-    const url = `${GITHUB_API}/repos/${REPO}/contents/${filePath}?ref=${branch}`;
-    const resp = await fetchWithTimeout(url, {
-      headers: { Authorization: `Bearer ${token}`, "User-Agent": "MisakaNet-Worker", Accept: "application/vnd.github.v3+json" },
-    });
-    if (resp.ok) {
-      const data = await resp.json();
-      if (data.content && data.encoding === "base64") {
-        const body = atob(data.content);
-        return { path: filePath, content: body.slice(0, LESSON_CONTENT_LIMIT), content_length: body.length };
-      }
-    } else if (resp.status !== 404) {
-      unanswered.push(resp.status);
-    }
+  let fromD1;
+  try {
+    fromD1 = await fetchLessonFromD1(env, lessonPath, lessonId);
+  } catch (error) {
+    logInternal("D1 lesson read failed", error);
+    throw lessonError("service_unavailable", "Lesson store is unavailable. Retry shortly.");
   }
-  if (unanswered.length) throw new Error(`GitHub API answered ${unanswered.join("/")} for ${filePath}`);
-  throw lessonError("lesson_not_found", `No lesson at ${JSON.stringify(filePath)} on main or data.`);
+  if (fromD1) return fromD1;
+  throw lessonError("lesson_not_found", lessonPath
+    ? `No lesson at ${JSON.stringify(lessonPath)}.`
+    : `No lesson with id ${JSON.stringify(lessonId)}.`);
 }
 
 // ── MCP Identity Aura (御坂共有視界モード) ──
@@ -6922,6 +6877,12 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
           latencyMs: Date.now() - lessonStartedAt,
           bucket: callerBucket,
         }).catch(() => {}));
+        return { error: e.message, code: e.code };
+      }
+      if (e && e.code === "service_unavailable") {
+        // Not a miss: the lesson may exist, the store could not answer. Do not count it as a
+        // `lesson_not_found` miss (that would poison the miss signal) and do not tell the caller
+        // the lesson does not exist.
         return { error: e.message, code: e.code };
       }
       logInternal("tool call failed", e);

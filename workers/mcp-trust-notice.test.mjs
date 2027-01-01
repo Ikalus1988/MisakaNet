@@ -95,22 +95,29 @@ test('no-match responses carry the trust notice', async () => {
 });
 
 test('fetched lesson content carries the trust notice', async () => {
-  const originalFetch = globalThis.fetch;
   const lessonBody = '# Proxy timeout\n\nSet a mirror and raise the timeout.\n';
-  globalThis.fetch = async () => new Response(JSON.stringify({
-    content: Buffer.from(lessonBody, 'utf8').toString('base64'),
-    encoding: 'base64',
-  }), { status: 200, headers: { 'content-type': 'application/json' } });
-  try {
-    const resp = await worker.fetch(
-      mcpRequest('misakanet_get_lesson', { id: 'pip-timeout-mirror' }),
-      createEnv(SAMPLE_LESSONS, { REGISTER_TOKEN: TOKEN }),
-    );
-    const result = await toolResult(resp);
-    assert.ok(result.content, 'lesson content missing');
-    assert.ok(result.trust_notice, 'trust_notice missing on get_lesson response');
-    assert.match(result.trust_notice, NOTICE_HINT);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+  const lesson = SAMPLE_LESSONS[0];
+  const row = { ...lesson, content_md: lessonBody, frontmatter: '' };
+  const d1 = {
+    prepare(sql) {
+      const stmt = {
+        _bound: [],
+        bind(...args) { stmt._bound = args; return stmt; },
+        async all() {
+          if (sql.includes('WHERE id =')) return { results: row.id === stmt._bound[0] ? [row] : [] };
+          if (sql.includes('WHERE path =')) return { results: row.path === stmt._bound[0] ? [row] : [] };
+          return { results: [row] };
+        },
+      };
+      return stmt;
+    },
+  };
+  const resp = await worker.fetch(
+    mcpRequest('misakanet_get_lesson', { id: 'pip-timeout-mirror' }),
+    createEnv(SAMPLE_LESSONS, { REGISTER_TOKEN: TOKEN, MISAKANET_D1: d1 }),
+  );
+  const result = await toolResult(resp);
+  assert.ok(result.content, 'lesson content missing');
+  assert.ok(result.trust_notice, 'trust_notice missing on get_lesson response');
+  assert.match(result.trust_notice, NOTICE_HINT);
 });

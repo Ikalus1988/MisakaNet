@@ -67,7 +67,7 @@ globalThis.fetch = async (url) => {
 const D1_DISTINCT = /COUNT\s*\(\s*DISTINCT\s+client_hint\s*\)/i;
 const D1_ANON_GUARD = /client_hint\s+IS\s+NOT\s+NULL/i;
 
-function createSearchSignalsD1(rows) {
+function createSearchSignalsD1(rows, lessonRows = []) {
   const seen = { queries: 0, matched: 0 };
   return {
     rows,
@@ -97,7 +97,14 @@ function createSearchSignalsD1(rows) {
           const clients = new Set(matched.map(r => r.client_hint));
           return { clients: clients.size };
         },
-        async all() { return { results: [] }; }, // kv_store is empty → storeGet falls back to KV
+        async all() {
+          if (/FROM\s+lessons/i.test(sql)) {
+            if (sql.includes('WHERE path =')) return { results: lessonRows.filter((r) => r.path === stmt._bound[0]) };
+            if (sql.includes('WHERE id =')) return { results: lessonRows.filter((r) => r.id === stmt._bound[0]) };
+            return { results: lessonRows };
+          }
+          return { results: [] }; // kv_store is empty → storeGet falls back to KV
+        },
         async run() { return { success: true }; },
       };
       return stmt;
@@ -212,9 +219,12 @@ test('misakanet_me_events reports a declared `verified by:` line as an E3 hint, 
   // pre-fix worker this body answers `evidence: "E4"`.
   regressionQueries.queries = [];
   lessonBodies.clear();
-  lessonBodies.set('lessons/core/self-declared.md',
-    '---\ntitle: Self-declared\n---\n\nVerified by: someone else\n');
-  const result = await resultText(await meEvents({ lesson_id: 'self-declared' }, createEnv()));
+  const declaredBody = '---\ntitle: Self-declared\n---\n\nVerified by: someone else\n';
+  const d1 = createSearchSignalsD1([], [{
+    id: 'self-declared', path: 'lessons/core/self-declared.md',
+    content_md: declaredBody, frontmatter: '',
+  }]);
+  const result = await resultText(await meEvents({ lesson_id: 'self-declared' }, createEnv({}, { d1 })));
   const declared = result.events.find(e => e.type === 'lesson_confirmed_by');
   assert.ok(declared, 'the declaration is still reported: it is information');
   assert.equal(declared.evidence_level, 'E3');
