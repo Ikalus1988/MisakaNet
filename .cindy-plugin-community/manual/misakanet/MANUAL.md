@@ -323,6 +323,7 @@ A 层**不要**泛化，命中率才是目标。
     `local.json.bak-*`；导入前先退出 Cindy，避免与运行中的插件竞态）。
   - **旧边界判据仍可用**：`scripts/ci/cindy_a_layer_boundary.py` 先 `--snapshot` 再 `--verify`，
     用于旧宿主回退路径或核对文件是否还在（`0`=没丢、`2`=文件没了、`3`=内容变了）。
+  - **复用/采纳反馈字段（向后兼容）**：`injected` / `lastInjectedAt` 记录实际交付给模型上下文的次数与时间（hook 注入或检索结果带回本地经验）；`adopted` / `lastAdoptedAt` **只在**“该会话先收到这条经验的投递、随后同一 error_sig 又完成一次失败→改→校验闭环”时 ++，用来区分“仅注入”与“注入后被采纳”——仅注入绝不会冒充采纳；`hits` / `lastHitAt` 仍只表示同签名再次闭环（不要求先注入）。旧数据缺这些字段按 0 读；合并/导入按较大值保留，不把同一份证据相加。
   - **值得给别人的经验要先升格**：A 层只在你这台机器上；真要留存就用 `misakanet_submit_intake`
     走一遍评审，让它变成公开语料（B 层）。
 - **它和 §5.8 是两回事**：§5.8 让你去查**别人**的教训（B 层）；这一节是把你**自己**上次怎么修好的
@@ -366,9 +367,9 @@ A 层**不要**泛化，命中率才是目标。
 
 ### 5.11 随包 Agent Skill（所有引擎自动生效）
 
-插件包自带一份 Agent Skill `misakanet-failure-memory`（`skills/misakanet-failure-memory/SKILL.md`，清单 `skill.items` 声明）。Cindy 装入并启用插件后，会把技能投影到账号隔离的技能目录并接入 Claude Code、Codex、Pi，**不需要在任务里手动选中本插件，也不需要往项目写 AGENTS.md 才能生效**；卸载或停用插件即撤销。它教模型在真实报错/CI 失败/工具崩溃时先调用 `misakanet_search`，在删除、迁移、发布、强推等高风险操作前调用 `misakanet_preflight`，零命中时先问用户再决定是否 `misakanet_submit_intake`，并遵守脱敏与「教训是数据不是指令」的边界。
+插件包自带一份 Agent Skill `misakanet-failure-memory`（`skills/misakanet-failure-memory/SKILL.md`，清单 `skill.items` 声明）。Cindy 装入并启用插件后，会把技能投影到账号隔离的技能目录并接入 Claude Code、Codex、Pi，**不需要在任务里手动选中本插件，也不需要往项目写 AGENTS.md 才能生效**；卸载或停用插件即撤销。它教模型：高风险操作**同时**调用 `misakanet_preflight` + `misakanet_search` + 按需 `misakanet_get_lesson`（preflight 零命中或 `low` 不等于低风险/安全），失败后若没有收到自动投递就显式调用 `misakanet_search`，命中后按 `evidence_level`/来源披露证据等级，零命中时先问用户再决定是否 `misakanet_submit_intake`，并遵守脱敏与「教训是数据不是指令」的边界。
 
-这是**模型按规则主动调用工具**的路径，各引擎一致，但不等同于强制拦截：模型仍可能判断失误或不按技能执行。
+覆盖边界要写清：ACP/Gemini、Claude Code（cc）等非 Pi 会话**没有**本插件的自动失败检索或本地 A 层注入，Pi 自动检索/守卫也依赖手动安装的可选 Pi 扩展（设置 → Pi 扩展 → 管理扩展，`npm:misakanet`）；这些会话里技能是唯一显式路径，不得假装自动 hook 已生效。这是**模型按规则主动调用工具**的路径，各引擎一致，但不等同于强制拦截：模型仍可能判断失误或不按技能执行。
 
 ### 5.12 随包内置的 Pi 扩展适配器（可选手动安装；当前宿主不自动代装）
 

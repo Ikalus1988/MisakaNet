@@ -4527,3 +4527,416 @@ test('P0-1 T11: fullText 命中的教训走上注入路径，block id 与既有�
   assert.match(injected, /module-missing-lesson/);
   assert.doesNotMatch(injected, /secretpkg|Traceback/, 'raw failure text must not ride along');
 });
+
+/* ── 2027-01-01 P1: A 层去噪、复用/采纳反馈 ─────────────────────────────── */
+
+/** 喂一次可定制失败 + 写 + 校验的闭环；用来证明噪声被拒、真实故障被保留。 */
+async function feedCustomClosedLoop(load, sessionId, prefix, {
+  failTool = 'bash',
+  failInput = { command: 'cd "C:/proj" && pytest -q tests/test_x.py' },
+  failEvent = 'tool_result',
+  failPayload = { summary: 'exit code 1' },
+  writeTool = 'edit',
+  writeInput = { path: 'C:/proj/app.py', edits: [{ oldText: 'return 1', newText: 'return 2' }] },
+  verifyCommand = 'cd "C:/proj" && pytest -q tests/test_x.py',
+} = {}) {
+  await toolEvent(load, sessionId, 'tool_use', {
+    toolUseId: `${prefix}1`, toolName: failTool, input: failInput,
+  });
+  await toolEvent(load, sessionId, failEvent, Object.assign({
+    toolUseId: `${prefix}1`, toolUseIds: [`${prefix}1`],
+  }, failPayload));
+  await toolEvent(load, sessionId, 'tool_use', {
+    toolUseId: `${prefix}2`, toolName: writeTool, input: writeInput,
+  });
+  await toolEvent(load, sessionId, 'tool_use', {
+    toolUseId: `${prefix}3`, toolName: 'bash', input: { command: verifyCommand },
+  });
+  await toolEvent(load, sessionId, 'tool_result', { summary: 'done', toolUseIds: [`${prefix}3`] });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+}
+
+test('A-layer quality gate drops one-off edit/tool-shape/bash-argument noise without touching dropped count', async () => {
+  const cases = [
+    {
+      name: 'edit failed with only a path',
+      opts: {
+        failTool: 'edit',
+        failInput: { file_path: 'C:/proj/app.py' },
+        failPayload: { summary: 'failed' },
+      },
+    },
+    {
+      name: 'mcp tool call shape JSON',
+      opts: {
+        failTool: 'cindy_mcp_call_tool',
+        failInput: { args: { worker_id: 'abc', outcome: 'done' } },
+        failPayload: { summary: 'failed' },
+      },
+    },
+    {
+      name: 'bash argument validation',
+      opts: {
+        failTool: 'bash',
+        failInput: { command: 'cd "C:/proj" && python scripts/run.py --bad-flag' },
+        failPayload: { summary: 'failed: usage: run.py [-h] unrecognized arguments: --bad-flag' },
+      },
+    },
+    {
+      name: 'generic bash failed command',
+      opts: {
+        failTool: 'bash',
+        failInput: { command: 'cd "C:/proj" && grep -n x README.md | head' },
+        failPayload: { summary: 'failed' },
+      },
+    },
+  ];
+  for (const item of cases) {
+    const load = await loadPlugin({ respond: () => ({ results: [] }) });
+    await feedCustomClosedLoop(load, 's-noise', 'n', item.opts);
+    const raw = load.dataDir.get('memory/local.json');
+    const entries = raw ? memoryRawEntries(raw) : [];
+    assert.equal(entries.length, 0, `${item.name} must not be persisted as a reusable lesson`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      assert.equal(Number(parsed.dropped) || 0, 0, `${item.name} is noise, not a credential drop`);
+    }
+  }
+});
+
+test('A-layer quality gate keeps real test-failed and module-missing loops with error tokens', async () => {
+  const testLoad = await loadPlugin({ respond: () => ({ results: [] }) });
+  await feedCustomClosedLoop(testLoad, 's-real-test', 'rt', {
+    failTool: 'bash',
+    failInput: { command: 'cd "C:/proj" && pytest -q tests/test_x.py' },
+    failPayload: { summary: 'exit code 1' },
+  });
+  const testEntries = memoryRawEntries(testLoad.dataDir.get('memory/local.json'));
+  assert.equal(testEntries.length, 1, 'a real pytest failure must stay');
+  assert.match(testEntries[0].error_sig, /pytest/);
+
+  const missingLoad = await loadPlugin({ respond: () => ({ results: [] }) });
+  await feedCustomClosedLoop(missingLoad, 's-real-missing', 'rm', {
+    failTool: 'bash',
+    failInput: { command: 'cd "C:/proj" && python -m pytest' },
+    failEvent: 'tool_result_full',
+    failPayload: { isError: true, fullText: FULLTEXT_TRACEBACK },
+    verifyCommand: 'cd "C:/proj" && python -m pytest',
+  });
+  const missingEntries = memoryRawEntries(missingLoad.dataDir.get('memory/local.json'));
+  assert.equal(missingEntries.length, 1, 'ModuleNotFoundError must stay');
+  assert.match(missingEntries[0].error_sig, /ModuleNotFoundError/);
+
+  const classLoad = await loadPlugin({ respond: () => ({ results: [] }) });
+  await feedCustomClosedLoop(classLoad, 's-real-class', 'rc', {
+    failTool: 'bash',
+    failInput: { command: 'cd "C:/proj" && python scripts/run.py' },
+    failEvent: 'tool_result_full',
+    failPayload: { isError: true, fullText: 'ValueError: bad configuration value' },
+    verifyCommand: 'cd "C:/proj" && python scripts/run.py --check',
+  });
+  const classEntries = memoryRawEntries(classLoad.dataDir.get('memory/local.json'));
+  assert.equal(classEntries.length, 1, 'a named error class must stay');
+  assert.match(classEntries[0].error_sig, /ValueError/);
+});
+
+test('A-layer injection increments injected only after delivery; adoption needs a matching closed loop', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await feedClosedLoop(load, 's-feedback', 'f');
+  let entries = memoryRawEntries(load.dataDir.get('memory/local.json'));
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].injected, 0);
+  assert.equal(entries[0].adopted, 0);
+  assert.equal(entries[0].hits, 0);
+
+  // Same failure shows up in the same session → local memory is injected.
+  await toolEvent(load, 's-feedback', 'tool_use', {
+    toolUseId: 'f2-1', toolName: 'bash',
+    input: { command: 'cd "C:/proj" && pytest -q tests/test_x.py' },
+  });
+  await toolEvent(load, 's-feedback', 'tool_result', { summary: 'exit code 1', toolUseIds: ['f2-1'] });
+  const verdict = await composeVerdict(load, 'h-feedback', 's-feedback', '又挂了');
+  assert.match(verdictText(verdict), /你自己上次的排障经验/, 'the lesson must be delivered');
+  await waitFor(() => {
+    const raw = load.dataDir.get('memory/local.json');
+    const current = raw ? memoryRawEntries(raw) : [];
+    return current[0] && current[0].injected === 1;
+  });
+  entries = memoryRawEntries(load.dataDir.get('memory/local.json'));
+  assert.equal(entries[0].injected, 1, 'delivery updates injected');
+  assert.ok(entries[0].lastInjectedAt > 0, 'delivery records lastInjectedAt');
+  assert.equal(entries[0].adopted, 0, 'injection alone must never be reported as adoption');
+  assert.equal(entries[0].hits, 0, 'injection alone is not a repeated closed loop');
+
+  // Complete the same failure→write→verify loop in the same session → adoption evidence.
+  await toolEvent(load, 's-feedback', 'tool_use', {
+    toolUseId: 'f2-2', toolName: 'edit',
+    input: { path: 'C:/proj/app.py', edits: [{ oldText: 'x', newText: 'y' }] },
+  });
+  await toolEvent(load, 's-feedback', 'tool_use', {
+    toolUseId: 'f2-3', toolName: 'bash',
+    input: { command: 'cd "C:/proj" && pytest -q tests/test_x.py' },
+  });
+  await toolEvent(load, 's-feedback', 'tool_result', { summary: 'done', toolUseIds: ['f2-3'] });
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  entries = memoryRawEntries(load.dataDir.get('memory/local.json'));
+  assert.equal(entries[0].hits, 1);
+  assert.equal(entries[0].adopted, 1, 'delivery followed by matching closed loop counts as adopted');
+  assert.ok(entries[0].lastAdoptedAt > 0);
+  assert.ok(entries[0].lastHitAt > 0);
+
+  // A different session closes the same loop without receiving an injection: hits++, adopted stays.
+  await feedClosedLoop(load, 's-feedback-other', 'oq');
+  entries = memoryRawEntries(load.dataDir.get('memory/local.json'));
+  assert.equal(entries.length, 1, 'same error_sig updates the same entry');
+  assert.equal(entries[0].hits, 2, 'hits still counts every matching closed loop');
+  assert.equal(entries[0].adopted, 1, 'another session without injection is not adoption evidence');
+});
+
+test('search local_lessons delivery updates injected but not adopted until the loop closes', async () => {
+  const load = await loadPlugin({ respond: () => ({ results: [] }) });
+  await feedClosedLoop(load, 's-search-inj', 'si');
+  const answer = await callTool(load, 'misakanet_search', {
+    query: 'cd "C:/proj" && pytest -q tests/test_x.py',
+    session_context: { session_id: 's-search-inj', workdir: 'C:/proj', workdir_is_local: true, workdir_is_read_only: false },
+  }, { callId: 'call-search-inj' });
+  assert.ok(answer.ok);
+  assert.ok((answer.result.local_lessons || []).length >= 1);
+  await waitFor(() => {
+    const raw = load.dataDir.get('memory/local.json');
+    const current = raw ? memoryRawEntries(raw) : [];
+    return current[0] && current[0].injected === 1;
+  });
+  let entries = memoryRawEntries(load.dataDir.get('memory/local.json'));
+  assert.equal(entries[0].adopted, 0);
+
+  await toolEvent(load, 's-search-inj', 'tool_use', {
+    toolUseId: 'si-fail', toolName: 'bash',
+    input: { command: 'cd "C:/proj" && pytest -q tests/test_x.py' },
+  });
+  await toolEvent(load, 's-search-inj', 'tool_result', { summary: 'exit code 1', toolUseIds: ['si-fail'] });
+  await toolEvent(load, 's-search-inj', 'tool_use', {
+    toolUseId: 'si-2', toolName: 'edit',
+    input: { path: 'C:/proj/app.py', edits: [{ oldText: 'a', newText: 'b' }] },
+  });
+  await toolEvent(load, 's-search-inj', 'tool_use', {
+    toolUseId: 'si-3', toolName: 'bash',
+    input: { command: 'cd "C:/proj" && pytest -q tests/test_x.py' },
+  });
+  await toolEvent(load, 's-search-inj', 'tool_result', { summary: 'done', toolUseIds: ['si-3'] });
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  entries = memoryRawEntries(load.dataDir.get('memory/local.json'));
+  assert.equal(entries[0].adopted, 1, 'search delivery followed by a matching loop counts as adoption');
+});
+
+test('feedback counters survive merge, export and import; old entries without fields still read as zero', async () => {
+  const oldEntry = {
+    id: 'old-entry', error_sig: 'pytest old-entry', target_scope: ['C:/proj/app.py'],
+    working_approach: 'old fix', anti_pattern: 'old fail', verify_cmd: 'pytest -q',
+    createdAt: 100, updatedAt: 100,
+  };
+  const libPayload = memoryFile([
+    oldEntry,
+    memoryEntry('feedback', 1200, {
+      hits: 1, lastHitAt: 1100, injected: 2, lastInjectedAt: 1150, adopted: 0, lastAdoptedAt: 0,
+    }),
+  ]);
+  const dataPayload = memoryFile([
+    memoryEntry('feedback', 1800, {
+      working_approach: 'data fix', hits: 3, lastHitAt: 1700,
+      injected: 1, lastInjectedAt: 1750, adopted: 2, lastAdoptedAt: 1650,
+    }),
+  ]);
+  const load = await loadPlugin({
+    library: { files: { [MEMORY_PATH]: JSON.stringify(libPayload) } },
+    dataSeed: { [MEMORY_PATH]: JSON.stringify(dataPayload) },
+    fakeChannel: true,
+  });
+  await waitFor(() => {
+    const raw = load.libraryFiles.get(MEMORY_PATH);
+    if (!raw) return false;
+    return memoryRawEntries(raw).some((e) => e.id === 'feedback' && e.hits === 3);
+  });
+  let merged = JSON.parse(load.libraryFiles.get(MEMORY_PATH));
+  let feedback = memoryRawEntries(merged).find((e) => e.id === 'feedback');
+  assert.equal(feedback.hits, 3);
+  assert.equal(feedback.lastHitAt, 1700);
+  assert.equal(feedback.injected, 2, 'feedback counters merge by max, not sum');
+  assert.equal(feedback.lastInjectedAt, 1750);
+  assert.equal(feedback.adopted, 2);
+  assert.equal(feedback.lastAdoptedAt, 1650);
+  const old = memoryRawEntries(merged).find((e) => e.id === 'old-entry');
+  assert.ok(old, 'legacy entry without feedback fields is still readable');
+
+  load.deliverChannel({ type: 'memory-export-request', reqId: 'exp-feedback' });
+  const exported = await waitFor(() => load.channel.inbox.find((m) => m.reqId === 'exp-feedback'));
+  const exportedPayload = JSON.parse(exported.json).payload;
+  assert.equal(memoryRawEntries(exportedPayload).find((e) => e.id === 'feedback').injected, 2);
+
+  const importPayload = memoryFile([
+    oldEntry,
+    memoryEntry('feedback', 2000, {
+      working_approach: 'imported fix', hits: 4, lastHitAt: 1950,
+      injected: 5, lastInjectedAt: 1900, adopted: 4, lastAdoptedAt: 1850,
+    }),
+    memoryEntry('bad-counters', 2000, { injected: -3, adopted: 'nope', lastInjectedAt: -5 }),
+  ]);
+  load.deliverChannel({
+    type: 'memory-import-request', reqId: 'imp-feedback',
+    payload: JSON.stringify(importPayload), mode: 'merge', dryRun: false,
+  });
+  const imported = await waitFor(() => load.channel.inbox.find((m) => m.reqId === 'imp-feedback'));
+  assert.equal(imported.ok, true);
+  merged = JSON.parse(load.libraryFiles.get(MEMORY_PATH));
+  feedback = memoryRawEntries(merged).find((e) => e.id === 'feedback');
+  assert.equal(feedback.injected, 5, 'import keeps max counter');
+  assert.equal(feedback.adopted, 4);
+  assert.equal(feedback.hits, 4);
+  assert.equal(feedback.lastInjectedAt, 1900);
+  assert.equal(feedback.lastAdoptedAt, 1850);
+  const bad = memoryRawEntries(merged).find((e) => e.id === 'bad-counters');
+  assert.equal(bad.injected, 0, 'invalid negative counters are normalized to 0');
+  assert.equal(bad.adopted, 0);
+  assert.equal(bad.lastInjectedAt, 0);
+});
+
+/* ── 2027-01-01 follow-up: legacy noise entries stay stored but are filtered from delivery ── */
+
+function legacyNoiseEntries() {
+  const base = { target_scope: ['C:/proj/app.py'], working_approach: 'fix', createdAt: 1000 };
+  return [
+    {
+      ...base, id: 'noise-empty', error_sig: '', anti_pattern: '',
+      verify_cmd: 'pytest -q', updatedAt: 1001,
+    },
+    {
+      ...base, id: 'noise-edit-path', error_sig: 'edit | failed | <PATH>',
+      anti_pattern: 'C:/proj/app.py', verify_cmd: 'pytest -q', updatedAt: 1002,
+    },
+    {
+      ...base, id: 'noise-tool-shape',
+      error_sig: 'mcp:cindy_helper:call_tool | failed | {"name":"archive_sessions","args":{}}',
+      anti_pattern: '{"name":"archive_sessions","args":{}}',
+      verify_cmd: 'pytest -q', updatedAt: 1003,
+    },
+    {
+      ...base, id: 'noise-generic-failure',
+      error_sig: 'bash | failed | cd "<PATH>" && grep -n x README.md',
+      anti_pattern: 'cd "C:/proj" && grep -n x README.md',
+      verify_cmd: 'pytest -q', updatedAt: 1004,
+    },
+    {
+      ...base, id: 'real-test-failed', working_approach: 'return total == 2',
+      error_sig: 'bash | exit code # | cd "<PATH>" && pytest -q tests/test_x.py',
+      anti_pattern: 'cd "C:/proj" && pytest -q tests/test_x.py',
+      verify_cmd: 'pytest -q tests/test_x.py', updatedAt: 1005,
+    },
+    {
+      ...base, id: 'real-module-missing',
+      error_sig: "ModuleNotFoundError: No module named 'secretpkg'",
+      anti_pattern: 'python -m pytest',
+      verify_cmd: 'pytest -q', updatedAt: 1006,
+    },
+  ];
+}
+
+function legacyNoisePayload(scopeKey) {
+  const entries = legacyNoiseEntries();
+  return {
+    version: 1,
+    updatedAt: 2000,
+    clearedAt: 0,
+    dropped: 0,
+    scopes: {
+      [scopeKey]: { dir: 'C:/proj', updatedAt: 2000, entries },
+    },
+  };
+}
+
+async function assertLegacyNoiseFiltered(load, readStorage) {
+  // Seed a prior file touch in the window so noise entries with target_scope app.py would
+  // otherwise match and be injected/scored too.
+  await toolEvent(load, 's-filter', 'tool_use', {
+    toolUseId: 'filter-edit', toolName: 'edit',
+    input: { path: 'C:/proj/app.py', edits: [{ oldText: 'x', newText: 'y' }] },
+  });
+  await toolEvent(load, 's-filter', 'tool_use', {
+    toolUseId: 'filter-fail', toolName: 'bash',
+    input: { command: 'cd "C:/proj" && pytest -q tests/test_x.py' },
+  });
+  await toolEvent(load, 's-filter', 'tool_result', {
+    summary: 'exit code 1', toolUseIds: ['filter-fail'],
+  });
+  const verdict = await composeVerdict(load, 'h-filter', 's-filter', '又失败了');
+  const text = verdictText(verdict);
+  assert.match(text, /你自己上次的排障经验/, 'real entries must still inject');
+  assert.match(text, /ModuleNotFoundError/, 'module-missing real entry must remain visible');
+  assert.match(text, /pytest/, 'test-failed real entry must remain visible');
+  assert.doesNotMatch(text, /archive_sessions/, 'tool-shape old noise must not inject');
+  assert.doesNotMatch(text, /edit \| failed/, 'path-only old edit noise must not inject');
+  assert.doesNotMatch(text, /README\.md/, 'generic bash old noise must not inject');
+
+  await waitFor(() => {
+    const raw = readStorage();
+    if (!raw) return false;
+    const entries = memoryRawEntries(raw);
+    const real = entries.find((entry) => entry.id === 'real-test-failed');
+    return real && real.injected === 1;
+  });
+
+  const answer = await callTool(load, 'misakanet_search', {
+    query: 'edit failed call_tool archive_sessions bash failed grep README.md ModuleNotFoundError secretpkg pytest tests/test_x.py',
+    session_context: {
+      session_id: 's-filter', workdir: 'C:/proj', workdir_is_local: true, workdir_is_read_only: false,
+    },
+  }, { callId: 'call-filter-search' });
+  assert.ok(answer.ok, 'search must still succeed');
+  const lessons = answer.result.local_lessons || [];
+  const sigs = lessons.map((lesson) => lesson.error_sig);
+  assert.ok(sigs.some((sig) => /ModuleNotFoundError/.test(sig)), 'real module-missing lesson must return');
+  assert.ok(sigs.some((sig) => /pytest/.test(sig)), 'real test-failed lesson must return');
+  assert.ok(!sigs.some((sig) => /edit \| failed/.test(sig)), 'old path-only noise must not return');
+  assert.ok(!sigs.some((sig) => /archive_sessions/.test(sig)), 'old tool-shape noise must not return');
+  assert.ok(!sigs.some((sig) => /README\.md/.test(sig)), 'old generic bash noise must not return');
+  assert.ok(!sigs.some((sig) => sig === ''), 'old empty-signature noise must not return');
+
+  await waitFor(() => {
+    const raw = readStorage();
+    if (!raw) return false;
+    const entries = memoryRawEntries(raw);
+    const real = entries.find((entry) => entry.id === 'real-test-failed');
+    return real && real.injected === 2;
+  });
+  const stored = memoryRawEntries(readStorage());
+  assert.equal(stored.length, 6, 'filtering must not delete the stored legacy entries');
+  const byId = Object.fromEntries(stored.map((entry) => [entry.id, entry]));
+  for (const id of ['noise-empty', 'noise-edit-path', 'noise-tool-shape', 'noise-generic-failure']) {
+    assert.equal(Number(byId[id].injected) || 0, 0, `${id} must not be counted as injected`);
+  }
+  assert.equal(byId['real-test-failed'].injected, 2, 'hook + search delivery counted on the real entry');
+  assert.equal(Number(byId['real-module-missing'].injected) || 0, 2, 'the second real entry was delivered by hook and search');
+}
+
+test('legacy Library noise is filtered from hook injection and local_lessons search without deleting storage', async () => {
+  const setup = await loadPlugin({ respond: () => ({ results: [] }) });
+  await feedClosedLoop(setup, 's-scope-setup', 'sc');
+  const scopeKey = Object.keys(JSON.parse(setup.dataDir.get('memory/local.json')).scopes)[0];
+  const seeded = legacyNoisePayload(scopeKey);
+  const load = await loadPlugin({
+    respond: () => ({ results: [] }),
+    library: { files: { [MEMORY_PATH]: JSON.stringify(seeded) } },
+  });
+  await assertLegacyNoiseFiltered(load, () => load.libraryFiles.get(MEMORY_PATH));
+});
+
+test('legacy data-backend noise is filtered from hook injection and local_lessons search without deleting storage', async () => {
+  const setup = await loadPlugin({ respond: () => ({ results: [] }) });
+  await feedClosedLoop(setup, 's-scope-setup-data', 'sd');
+  const scopeKey = Object.keys(JSON.parse(setup.dataDir.get('memory/local.json')).scopes)[0];
+  const seeded = legacyNoisePayload(scopeKey);
+  const load = await loadPlugin({
+    respond: () => ({ results: [] }),
+    dataSeed: { [MEMORY_PATH]: JSON.stringify(seeded) },
+  });
+  await assertLegacyNoiseFiltered(load, () => load.dataDir.get(MEMORY_PATH));
+});

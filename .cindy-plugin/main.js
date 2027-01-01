@@ -1382,12 +1382,18 @@ const UNTRUSTED_NOTICE =
 function localLessonsFor(query, session) {
   const scope = session && session.scope;
   if (!scope || !scope.key) return [];
-  const entries = memoryEntries(scope.key);
+  const entries = usableMemoryEntries(scope.key);
   const q = asString(query);
   const picked = entries
     .filter((entry) => tokenOverlap(entry.error_sig, q) >= 2 || tokenOverlap(entry.working_approach, q) >= 2)
     .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))
     .slice(0, 3);
+  if (picked.length) {
+    // 随检索结果带回本地经验也是一次真实交付；计数落盘失败不影响检索。
+    if (markMemoryEntriesInjected(session, picked, Date.now())) {
+      void saveMemoryState().catch(() => {});
+    }
+  }
   return picked.map((entry) => ({
     error_sig: clip(entry.error_sig, 100),
     working_approach: clip(entry.working_approach, 140),
@@ -1395,7 +1401,11 @@ function localLessonsFor(query, session) {
     approach_is_path_only: looksLikePathOnly(entry.working_approach) || undefined,
     anti_pattern: clip(entry.anti_pattern, 90),
     verify_cmd: clip(entry.verify_cmd, 70),
-    hits: Number(entry.hits) || 0,
+    hits: memoryCount(entry.hits),
+    injected: memoryCount(entry.injected),
+    adopted: memoryCount(entry.adopted),
+    lastInjectedAt: memoryTimestamp(entry.lastInjectedAt) || undefined,
+    lastAdoptedAt: memoryTimestamp(entry.lastAdoptedAt) || undefined,
     source: 'local-private',
   }));
 }
@@ -2147,6 +2157,37 @@ function cloneMemoryEntry(entry) {
   }
 }
 
+/** 会话里记住「这条报错签名被真正交付过」——用于区分「仅注入」与「注入后被采纳」。 */
+function rememberSessionInjectedSignature(session, entry, at) {
+  if (!session || typeof session !== 'object' || !entry) return;
+  const sig = asString(entry.error_sig);
+  if (!sig) return;
+  if (!session.memoryInjectedSigs || typeof session.memoryInjectedSigs !== 'object'
+    || Array.isArray(session.memoryInjectedSigs)) {
+    session.memoryInjectedSigs = {};
+  }
+  session.memoryInjectedSigs[hashScope(sig)] = at;
+  const keys = Object.keys(session.memoryInjectedSigs);
+  if (keys.length > 32) {
+    keys.sort((a, b) => memoryTimestamp(session.memoryInjectedSigs[a]) - memoryTimestamp(session.memoryInjectedSigs[b]));
+    for (const stale of keys.slice(0, keys.length - 32)) delete session.memoryInjectedSigs[stale];
+  }
+}
+
+/** 真正交付到模型上下文时更新 injected/lastInjectedAt；绝不因此增加 adopted。 */
+function markMemoryEntriesInjected(session, entries, at) {
+  const when = memoryTimestamp(at) || Date.now();
+  let changed = 0;
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    if (!entry || typeof entry !== 'object') continue;
+    entry.injected = memoryCount(entry.injected) + 1;
+    entry.lastInjectedAt = when;
+    rememberSessionInjectedSignature(session, entry, when);
+    changed += 1;
+  }
+  return changed;
+}
+
 function normalizeMemoryPayload(value) {
   const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const scopes = source.scopes && typeof source.scopes === 'object' && !Array.isArray(source.scopes)
@@ -2186,7 +2227,17 @@ function mergeMemoryEntries(left, right) {
   const out = cloneMemoryEntry(base || {});
   if (!out.id && other && other.id) out.id = other.id;
   out.updatedAt = Math.max(leftAt, rightAt);
-  out.hits = Math.max(Number(left && left.hits) || 0, Number(right && right.hits) || 0);
+  // 反馈计数是单调证据：两份副本/导入合并取较大值（与 hits 一致），不能把同一份证据相加。
+  out.hits = Math.max(memoryCount(left && left.hits), memoryCount(right && right.hits));
+  out.injected = Math.max(memoryCount(left && left.injected), memoryCount(right && right.injected));
+  out.adopted = Math.max(memoryCount(left && left.adopted), memoryCount(right && right.adopted));
+  out.lastHitAt = Math.max(memoryTimestamp(left && left.lastHitAt), memoryTimestamp(right && right.lastHitAt));
+  out.lastInjectedAt = Math.max(
+    memoryTimestamp(left && left.lastInjectedAt), memoryTimestamp(right && right.lastInjectedAt),
+  );
+  out.lastAdoptedAt = Math.max(
+    memoryTimestamp(left && left.lastAdoptedAt), memoryTimestamp(right && right.lastAdoptedAt),
+  );
   const variants = mergeMemoryVariants(left && left.variants, right && right.variants);
   if (variants.length) out.variants = variants;
   else delete out.variants;
@@ -2517,6 +2568,9 @@ function pathsFromToolUse(payload, cmd) {
 /** 报错特征：去掉路径、行号、时间戳、哈希——同一个坑在不同机器上要归到同一条。 */
 function normalizeErrorSig(text) {
   let out = asString(text).replace(/\r?\n+/g, ' ');
+  // 带空格的绝对路径（如 C:/Users/.../My Project）通常会被引号包住；
+  // 先吃掉整段引号路径，避免留下用户名/目录碎片变成“看起来有意义”的 token。
+  out = out.replace(/["'](?:(?:[A-Za-z]:[\\/])|\/)[^"'\n]*["']/g, '<PATH>');
   out = out.replace(/[A-Za-z]:[\\/][^\s"']*/g, '<PATH>');
   out = out.replace(/(?:\/[\w.\-]+){2,}/g, '<PATH>');
   out = out.replace(/\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}\S*/g, '<TIME>');
@@ -2524,6 +2578,118 @@ function normalizeErrorSig(text) {
   out = out.replace(/\b\d+\b/g, '#');
   out = out.replace(/\s+/g, ' ').trim();
   return out.slice(0, 200);
+}
+
+/** 备份/合并 A 层里的反馈计数与时间戳：旧条目缺字段按 0 读，非法值不放大。 */
+function memoryCount(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+
+function memoryTimestamp(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+
+/*
+ * A 层入库质量门：不是所有「失败→写→校验通过」都值得记成本地经验。
+ * 真实样本里大量条目只是工具调用形状/参数错误（`edit | failed | <PATH>`、
+ * `mcp:tool | failed | {"dir":...}`、泛化的 `bash | failed | <命令>`），它们没有可复用
+ * 的失败类别或 token，还会在后续会话污染注入。规则故意按形状归纳，不按具体路径硬编码：
+ *   - 空签名 / 只有路径或占位符；
+ *   - MCP/工具调用的 JSON 输入形状（不是错误）；
+ *   - 参数校验错误（usage / unrecognized arguments）——一次性操作错误；
+ *   - 泛化 failed/error/exit code 且没有错误类、已知故障短语或测试/构建标记。
+ * 真正的 test-failed、module-missing、带错误类/可辨识 token 的闭环必须保留。
+ */
+const MEMORY_NOISE_GENERIC_TOKENS = new Set([
+  'bash', 'sh', 'zsh', 'pwsh', 'powershell', 'cmd', 'shell', 'edit', 'write', 'read',
+  'apply_patch', 'str_replace', 'create_file', 'grep', 'rg', 'sed', 'awk', 'cat', 'echo',
+  'printf', 'head', 'tail', 'ls', 'cd', 'python', 'python3', 'node', 'npm', 'npx', 'yarn',
+  'pnpm', 'git', 'gh', 'curl', 'ssh', 'find', 'xargs', 'test', 'tests', 'failed', 'failure',
+  'error', 'exit', 'code', 'status', 'path', 'hash', 'time', 'true', 'false', 'json', 'input',
+  'args', 'arg', 'arguments', 'result', 'results', 'command', 'cmd', 'file', 'files', 'dir',
+  'directory', 'name', 'tool', 'mcp', 'cindy', 'helper', 'call_tool', 'redacted',
+  'credential', 'misakanet', 'out', 'err', 'stdout', 'stderr', 'ok', 'done', 'pytest',
+]);
+const MEMORY_NOISE_STRONG_CODE_RE = /\b[A-Z][A-Za-z0-9]*(?:Error|Exception)\b|\b(?:TS|CS|MSB|NU)\d{3,5}\b|\bE[A-Z]{3,12}\b|\bERR_[A-Z0-9_]{2,40}\b|\b(?:EACCES|ENOENT|ECONNREFUSED|ETIMEDOUT|EPERM|ENOTFOUND|EADDRINUSE|ELIFECYCLE)\b/;
+const MEMORY_NOISE_STRONG_PHRASE_RE = /module not found|no module named|no such file|permission denied|access denied|command not found|file not found|assertion failed|assert failed|segmentation fault|core dumped|connection refused|connection reset|timed out|\btimeout\b|certificate|proxy|traceback|panic:|npm err!|build failed|compile error|syntax error|unexpected token|cannot find module|dco|sign-off|failed tests?|tests? failed/i;
+const MEMORY_NOISE_TEST_MARKER_RE = /\b(?:pytest|py\.test|unittest|jest|vitest|mocha|ctest|eslint|mypy|ruff|tsc)\b|\bnode\s+--test\b|\b(?:npm|pnpm|yarn)\s+(?:test|run\s+test|run\s+build|build)\b|\b(?:cargo|go|dotnet|mvn|gradle|make)\s+(?:test|check|build)\b|\b(?:tests?|build)\s+failed\b|\bAssertionError\b/i;
+const MEMORY_NOISE_USAGE_RE = /\busage:\s|\bunrecognized arguments?\b|\bunknown option\b|\binvalid option\b|\bmissing required (?:argument|argument value|parameter)\b|\bthe following arguments are required\b|\binvalid choice\b|\bunexpected argument\b|\boption .*? not recognized\b|\binvalid flag\b/i;
+
+function hasStrongMemorySignal(text) {
+  const value = asString(text);
+  return MEMORY_NOISE_STRONG_CODE_RE.test(value) || MEMORY_NOISE_STRONG_PHRASE_RE.test(value);
+}
+
+function memoryMeaningfulTokens(text) {
+  const out = [];
+  const seen = new Set();
+  const re = /[A-Za-z_][A-Za-z0-9_.-]{3,}/g;
+  let match;
+  while ((match = re.exec(asString(text))) !== null) {
+    const token = match[0].toLowerCase();
+    if (MEMORY_NOISE_GENERIC_TOKENS.has(token)) continue;
+    if (/^<.*>$/.test(token)) continue;
+    if (seen.has(token)) continue;
+    seen.add(token);
+    out.push(token);
+  }
+  return out;
+}
+
+function looksLikePathOnlyFragment(text) {
+  const value = asString(text).trim();
+  if (!value) return false;
+  const withoutPlaceholders = value.replace(/<PATH>|<HASH>|<TIME>/g, ' ');
+  // 命令/拼装/重定向形状不是单纯路径（占位符本身的尖括号先拿掉再判）。
+  if (/[|&;()<>=]/.test(withoutPlaceholders)) return false;
+  if (/\b(?:cd|ls|cat|grep|sed|awk|python|python3|node|npm|git|gh|bash|sh|pwsh)\b/i.test(value)) return false;
+  if (/<PATH>|<HASH>|<TIME>/.test(value)) return !hasStrongMemorySignal(value);
+  const tokens = value.replace(/["'`]/g, ' ').split(/\s+/).filter(Boolean);
+  if (!tokens.length) return false;
+  return tokens.length <= 4 && tokens.every((token) => (
+    /[\\/.]/.test(token) || token.length <= 4 || MEMORY_NOISE_GENERIC_TOKENS.has(token.toLowerCase())
+  ));
+}
+
+/**
+ * 返回噪声原因（字符串）或空串（值得入库）。只用于 A 层落盘前；不改变凭据丢弃计数。
+ * `rawText` 是闭环里记下的失败摘录（还可能有错误类/usage 行，能补足被截断的签名）。
+ */
+function memoryNoiseReason(errorSig, rawText) {
+  const sig = asString(errorSig).trim();
+  if (!sig) return 'empty_signature';
+  const raw = asString(rawText);
+  const combined = sig + '\n' + raw;
+  if (MEMORY_NOISE_USAGE_RE.test(sig) || MEMORY_NOISE_USAGE_RE.test(raw)) return 'argument_validation';
+  const match = sig.match(/^([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*([\s\S]*)$/);
+  const tool = match ? match[1].trim() : '';
+  const status = match ? match[2].trim() : '';
+  const rest = match ? match[3].trim() : sig;
+  const strong = hasStrongMemorySignal(combined);
+  const testMarker = MEMORY_NOISE_TEST_MARKER_RE.test(combined) || /\bFAILED\b/.test(combined);
+
+  // MCP/工具调用把输入 JSON 当作失败摘要：只有形状、没有错误信息。
+  if (/^[\[{]/.test(rest) && !hasStrongMemorySignal(rest)) return 'tool_shape';
+  // 泛化 edit failed / 纯路径签名（如 edit | failed | <PATH> / README.md）。
+  if (looksLikePathOnlyFragment(rest) && !hasStrongMemorySignal(rest)) return 'path_only';
+
+  const statusLower = status.toLowerCase();
+  const statusIsExitCode = /^exit code\b/i.test(statusLower);
+  const genericStatus = !status || /^(?:failed|failure|error|exit code\b.*|非零|失败|\d+)$/.test(statusLower);
+  if (genericStatus && !strong && !testMarker && !statusIsExitCode) {
+    // 泛化 failed/error 只有形状没有错误信息才丢；exit code 形状保守保留（可能是被截断的真实脚本失败）。
+    return 'generic_failure';
+  }
+  if (!statusIsExitCode && !strong && !testMarker && !memoryMeaningfulTokens(sig).length) {
+    return 'low_information';
+  }
+  return '';
+}
+
+function looksLikeNoiseEntry(entry) {
+  return memoryNoiseReason(asString(entry && entry.error_sig), asString(entry && entry.anti_pattern)) !== '';
 }
 
 /** 有辨识度的词（长度 ≥ 4），用来判断「这次报错」和「上次那条经验」是不是同一个坑。 */
@@ -2686,6 +2852,14 @@ function detectClosedLoop(session) {
 function memoryEntries(scopeKey) {
   const scope = memoryState.scopes[scopeKey];
   return scope && Array.isArray(scope.entries) ? scope.entries : [];
+}
+
+/**
+ * 注入/检索可用的条目：在候选入口统一挡掉旧版已落盘的噪声条目。
+ * 只过滤，不删除存储里的原始数据（导出/审计仍能看到并保留）。
+ */
+function usableMemoryEntries(scopeKey) {
+  return memoryEntries(scopeKey).filter((entry) => !looksLikeNoiseEntry(entry));
 }
 
 function pruneMemory() {
@@ -3073,9 +3247,17 @@ function validateMemoryExport(raw) {
         const createdAt = Number(entry.createdAt);
         entry.createdAt = Number.isFinite(createdAt) ? createdAt : updatedAt;
       }
-      if (entry.hits !== undefined) {
-        const hits = Number(entry.hits);
-        entry.hits = Number.isFinite(hits) ? Math.max(0, Math.floor(hits)) : 0;
+      for (const counterField of ['hits', 'injected', 'adopted']) {
+        if (entry[counterField] !== undefined) {
+          const count = Number(entry[counterField]);
+          entry[counterField] = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+        }
+      }
+      for (const stampField of ['lastHitAt', 'lastInjectedAt', 'lastAdoptedAt']) {
+        if (entry[stampField] !== undefined) {
+          const stamp = Number(entry[stampField]);
+          entry[stampField] = Number.isFinite(stamp) ? Math.max(0, Math.floor(stamp)) : 0;
+        }
       }
       if (looksSecretEntry(entry)) {
         skippedBySecret += 1;
@@ -3381,6 +3563,11 @@ async function recordMemoryEntry(session, loop, sessionId) {
     createdAt: Date.now(),
     updatedAt: Date.now(),
     hits: 0,
+    lastHitAt: 0,
+    injected: 0,
+    lastInjectedAt: 0,
+    adopted: 0,
+    lastAdoptedAt: 0,
   };
   // 脱敏之后仍然看着像凭据 → 整条丢掉。宁可没有这条经验，也不能把凭据存到本机再交给模型。
   if (looksLikeSecret(entry.error_sig) || looksLikeSecret(entry.working_approach)
@@ -3391,6 +3578,8 @@ async function recordMemoryEntry(session, loop, sessionId) {
     await saveMemoryState();
     return;
   }
+  // 质量门放在凭据检查之后：既保留 dropped 计数，又把一次性/工具形状噪声挡在落盘前。
+  if (memoryNoiseReason(entry.error_sig, loop.fail.text || '')) return;
   const variant = {
     working_approach: entry.working_approach,
     anti_pattern: entry.anti_pattern,
@@ -3425,8 +3614,20 @@ async function recordMemoryEntry(session, loop, sessionId) {
     existing.anti_pattern = entry.anti_pattern || existing.anti_pattern;
     existing.verify_cmd = entry.verify_cmd || existing.verify_cmd;
     existing.target_scope = entry.target_scope.length ? entry.target_scope : existing.target_scope;
-    existing.updatedAt = Date.now();
-    existing.hits = (Number(existing.hits) || 0) + 1;
+    const now = Date.now();
+    existing.updatedAt = now;
+    existing.hits = memoryCount(existing.hits) + 1;
+    existing.lastHitAt = now;
+    // adopted 只在「这条经验投递过给该会话」且「该会话随后同签名的失败→改→校验再次闭环」时 ++；
+    // hits 仍只是同签名闭环次数，注入本身绝不冒充采纳。
+    const sigKey = hashScope(errorSig);
+    const injectedInSession = session && session.memoryInjectedSigs
+      && typeof session.memoryInjectedSigs === 'object'
+      && Object.prototype.hasOwnProperty.call(session.memoryInjectedSigs, sigKey);
+    if (injectedInSession) {
+      existing.adopted = memoryCount(existing.adopted) + 1;
+      existing.lastAdoptedAt = now;
+    }
   } else {
     // 新条目：**第一次的修法本身就是一条变体**——否则下一次别的会话再修一次，
     // 第一条就会在“更新顶层字段”时被覆盖掉。
@@ -3453,7 +3654,7 @@ function pickMemoryEntries(session, userText) {
   // 只给**当前项目**的经验：认不出项目就没有归属，也就没有可给的东西（不跨项目复用）。
   const scope = session.scope;
   if (!scope || !scope.key) return [];
-  const project = memoryEntries(scope.key);
+  const project = usableMemoryEntries(scope.key);
   const failureText = (session.failures || []).map((item) => item.text).join(' ');
   const windowFiles = memoryWindow(session).reduce((all, item) => all.concat(item.files || []), []);
   const score = (entry) => {
@@ -3514,20 +3715,22 @@ function looksLikePathOnly(text) {
 
 /** 装配上下文时给 agent 的一段：你自己上次的经验（只在本地，不上传）。 */
 function buildMemoryBlock(session, userText) {
-  if (settingsCache.localMemory === false) return '';
+  if (settingsCache.localMemory === false) return { text: '', entries: [] };
   const entries = pickMemoryEntries(session, userText);
-  if (!entries.length) return '';
+  if (!entries.length) return { text: '', entries: [] };
   const lines = ['[MisakaNet] 你自己上次的排障经验（本机私有，不上传；只给对得上的）：'];
+  const delivered = [];
   let total = 0;
   for (const entry of entries) {
     const line = formatMemoryEntry(entry);
     if (!line) continue;
     if (total + line.length > MEMORY_INJECT_MAX) break;
     lines.push(line);
+    delivered.push(entry);
     total += line.length;
   }
-  if (lines.length === 1) return '';
-  return lines.join('\n');
+  if (lines.length === 1) return { text: '', entries: [] };
+  return { text: lines.join('\n'), entries: delivered };
 }
 
 async function notify(text, tone) {
@@ -4369,7 +4572,8 @@ function buildInjectionBlocks(sessionId, userText) {
   const wantOffer = Boolean(offerText);
   const checkpoint = checkpointDue(session);
   const wantCheckpoint = checkpoint.due && session.checkpointPending !== checkpoint.turn;
-  const memoryText = buildMemoryBlock(session, userText);
+  const memoryBlock = buildMemoryBlock(session, userText);
+  const memoryText = memoryBlock.text;
 
   if (!wantAutoLesson && !wantReminder && !wantOffer && !wantCheckpoint && !memoryText) {
     return { blocks: [], skip: 'nothing-to-inject' };
@@ -4417,10 +4621,11 @@ function buildInjectionBlocks(sessionId, userText) {
     blocks: fresh,
     wantAutoLesson, wantReminder, wantOffer, wantCheckpoint,
     checkpointTurn: checkpoint.turn,
+    memoryEntries: fresh.some((block) => block.id === 'misakanet-local-memory') ? memoryBlock.entries : [],
   };
 }
 
-function commitInjection(sessionId, built) {
+function commitInjection(sessionId, built, deliveredBlocks) {
   if (!built || !Array.isArray(built.blocks) || !built.blocks.length) return;
   const session = checkpointStateCache && checkpointStateCache.sessions
     && checkpointStateCache.sessions[sessionId];
@@ -4432,6 +4637,14 @@ function commitInjection(sessionId, built) {
   }
   if (built.wantOffer && session.offer) session.offer.injected = true;
   if (built.wantReminder) session.nudgeInjected = true;
+  const deliveredIds = new Set((Array.isArray(deliveredBlocks) ? deliveredBlocks : built.blocks || [])
+    .map((block) => block && block.id));
+  if (deliveredIds.has('misakanet-local-memory') && Array.isArray(built.memoryEntries)
+    && built.memoryEntries.length) {
+    if (markMemoryEntriesInjected(session, built.memoryEntries, Date.now())) {
+      void saveMemoryState().catch(() => {});
+    }
+  }
   if (built.wantCheckpoint) {
     session.lastPromptedTurn = built.checkpointTurn;
     session.checkpointPending = built.checkpointTurn;
@@ -4505,7 +4718,7 @@ async function handleComposeContext(msg) {
       answer('allow');
       return;
     }
-    commitInjection(sessionId, built);
+    commitInjection(sessionId, built, blocks);
     answer('context', blocks);
   } catch (error) {
     answer('allow');
@@ -4598,7 +4811,7 @@ async function handleModelRequest(msg) {
       answer('allow');
       return;
     }
-    commitInjection(sessionId, built);
+    commitInjection(sessionId, built, rendered);
     answer('transform', { request });
   } catch (error) {
     answer('allow');
