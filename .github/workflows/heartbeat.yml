@@ -88,6 +88,7 @@ jobs:
           MISAKANET_D1_CORPUS_DIR: ${{ runner.temp }}/d1-lesson-snapshot
         run: |
           set -euo pipefail
+          : "${MISAKANET_D1_CORPUS_DIR:?verified D1 lesson snapshot must be exported}"
           npm install -g wrangler
           # The day is computed once, here, and handed to both steps: `date -u -d yesterday` at
           # 00:1x UTC is stable for the whole run, but a run that straddles midnight would

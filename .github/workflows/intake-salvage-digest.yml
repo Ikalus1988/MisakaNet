@@ -181,6 +181,7 @@ jobs:
           MISAKANET_D1_CORPUS_DIR: ${{ runner.temp }}/d1-lesson-snapshot
         run: |
           set -euo pipefail
+          echo "D1 corpus snapshot: $MISAKANET_D1_CORPUS_DIR"
 
           python3 scripts/done_but_open.py --json-out /tmp/done_but_open.json > /tmp/done_but_open.md
           count=$(python3 -c "import json; print(len(json.load(open('/tmp/done_but_open.json'))))")
@@ -233,6 +234,7 @@ jobs:
           MISAKANET_D1_CORPUS_DIR: ${{ runner.temp }}/d1-lesson-snapshot
         run: |
           set -euo pipefail
+          echo "D1 corpus snapshot: $MISAKANET_D1_CORPUS_DIR"
 
           python3 scripts/post_intake_receipts.py --post --findings /tmp/done_but_open.json \
             > /tmp/post_receipts.md
