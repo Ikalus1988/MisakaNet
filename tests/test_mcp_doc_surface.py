@@ -39,7 +39,7 @@ RESOURCES = REPO / "misakanet" / "server" / "resources.py"
 PROMPTS = REPO / "misakanet" / "server" / "prompts.py"
 WORKER = REPO / "workers" / "register-proxy-sw.js"
 
-URI = re.compile(r"misaka://[a-z0-9/_-]+")
+URI = re.compile(r"(?:misaka|misakanet)://[a-z0-9/_{}-]+")
 
 
 @pytest.fixture(scope="module")
@@ -91,12 +91,64 @@ def test_every_registered_resource_is_documented(doc: str):
     assert not missing, f"misakanet/server/resources.py registers {missing}, undocumented in docs/mcp.md"
 
 
+def test_the_resources_table_lists_every_registered_uri(doc: str):
+    """The Resources table itself must stay complete, not just the prose elsewhere on the page.
+
+    Regression: the table listed 5 `misaka://` rows while resources.py registered 7, and the old
+    URI regex only matched `misaka://`, so the two `misakanet://` resources were invisible to the
+    gate.
+    """
+    rows = table_rows(doc, "## Resources")
+    table_uris = set(URI.findall("\n".join(rows)))
+    assert table_uris == registered_uris(), (
+        f"Resources table covers {sorted(table_uris)}, code registers {sorted(registered_uris())}"
+    )
+
+
+def test_local_stdio_surface_row_resource_count_matches_code(doc: str):
+    """The summary table's resource count must agree with both the table and resources.py."""
+    rows = [line for line in doc.splitlines() if line.startswith("|") and "**local stdio**" in line]
+    assert len(rows) == 1, "the local stdio surface row must appear exactly once"
+    cells = [cell.strip() for cell in rows[0].strip("|").split("|")]
+    assert len(cells) == 5, cells
+    match = re.fullmatch(r"(\d+) \(below\)", cells[3])
+    assert match, f"resource cell does not carry an N (below) count: {cells[3]!r}"
+    assert int(match.group(1)) == len(registered_uris()) == 7
+
+
+def test_resources_section_explains_empty_local_corpus_and_no_hosted_proxy(doc: str):
+    """The resource section must say resources stay local instead of silently proxying hosted."""
+    start = doc.index("## Resources")
+    end = doc.find("\n## ", start + 1)
+    section = doc[start:end if end != -1 else len(doc)]
+    assert re.search(
+        r"do\s+\*\*not\*\*\s+proxy\s+to\s+the\s+hosted\s+endpoint", section, re.IGNORECASE
+    ), "Resources section lost the no-hosted-proxy warning"
+    assert re.search(r"empty\s+lists", section), "Resources section must say empty lists"
+    for phrase in (
+        "MISAKANET_D1_CORPUS_DIR",
+        "Lesson not found",
+        "misakanet://lessons/{id}",
+        "misakanet://domains",
+    ):
+        assert phrase in section, f"Resources section is missing {phrase!r}"
+
+
 def test_every_documented_prompt_exists(doc: str):
     rows = table_rows(doc, "## Prompts")
     names = {re.match(r"\|\s*`([a-z_]+)`", row).group(1) for row in rows if re.match(r"\|\s*`([a-z_]+)`", row)}
     assert names, "the prompts table lost its rows; fix this gate with the page"
     unknown = sorted(names - prompt_names())
     assert not unknown, f"docs/mcp.md lists prompts {unknown} that misakanet/server/prompts.py does not define"
+
+
+def test_uri_regex_catches_both_resource_families():
+    """Guard the guard: widening the docs regex must keep matching both URI families."""
+    assert set(URI.findall("misaka://lessons/index misakanet://domains misakanet://lessons/{id}")) == {
+        "misaka://lessons/index",
+        "misakanet://domains",
+        "misakanet://lessons/{id}",
+    }
 
 
 def test_every_documented_tool_exists_somewhere(doc: str):

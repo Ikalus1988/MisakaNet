@@ -151,6 +151,27 @@ def test_prompts_get_rejects_non_string_argument_values(name, arguments):
     assert result.get("error"), result
 
 
+def test_empty_local_corpus_resources_are_empty_and_never_call_remote(tmp_path, monkeypatch):
+    """After Stage 5 the checkout has no local lessons: resources stay local and empty.
+
+    Unlike the read-only lookup tools, these resources must not proxy to the hosted endpoint.
+    """
+    from misakanet import remote
+
+    called = []
+    monkeypatch.setattr(remote, "call", lambda *args, **kwargs: called.append((args, kwargs)))
+    monkeypatch.setattr(resources_mod, "REPO_ROOT", tmp_path)
+    monkeypatch.delenv("MISAKANET_D1_CORPUS_DIR", raising=False)
+
+    index = handle_resources_read("misaka://lessons/index")
+    assert index == {"lessons": [], "count": 0}
+    domains = handle_resources_read("misakanet://domains")
+    assert domains == []
+    missing = handle_resources_read("misakanet://lessons/welcome")
+    assert missing.get("error") == "Lesson not found: welcome"
+    assert called == [], "resources must not proxy to the hosted endpoint"
+
+
 def test_valid_prompt_and_resource_requests_still_work(repo_root):
     prompt = handle_prompts_get("release_audit", {"version": "v2.12.0"})
     assert "error" not in prompt, prompt
