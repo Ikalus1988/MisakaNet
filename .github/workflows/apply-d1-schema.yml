@@ -39,6 +39,18 @@ jobs:
           cd workers
           wrangler d1 execute misakanet-db --remote --file=d1/schema.sql
 
+      - name: Apply revision-decision unique index migration (idempotent)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 6b92325b505f2b76aec49e9fe4195d31
+        run: |
+          set -euo pipefail
+          cd workers
+          # schema.sql's CREATE UNIQUE INDEX IF NOT EXISTS cannot upgrade an existing non-unique
+          # index with the same name; this migration DROPs then CREATEs it UNIQUE. Idempotent.
+          wrangler d1 execute misakanet-db --remote \
+            --file=d1/2027-01-02_lesson_revision_decisions_unique.sql
+
       - name: Verify the counters table exists
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
@@ -51,3 +63,7 @@ jobs:
             --command "SELECT name FROM sqlite_master WHERE type='table' AND name='counters';")
           echo "$out"
           echo "$out" | grep -q '"name": *"counters"' || { echo "counters table missing"; exit 1; }
+          idx=$(wrangler d1 execute misakanet-db --remote --json \
+            --command "SELECT sql FROM sqlite_master WHERE type='index' AND name='idx_lesson_revision_decisions_revision';")
+          echo "$idx"
+          echo "$idx" | grep -q '"CREATE UNIQUE INDEX' || { echo "revision-decision unique index missing"; exit 1; }
