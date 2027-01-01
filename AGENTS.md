@@ -157,7 +157,7 @@ curl -sS https://misakanet.org/mcp \
    评估，approve 经 `d1_revisions` 把 revision + digest 发布到生产 D1。没有 Git 合并步骤；纠错 = 新 revision。
 
 > **写入冻结**：Stage 5 已删除 7 个旧 Git→D1/发布 workflow（含 `sync-d1.yml`）；`CORPUS_FREEZE`
-> 已没有 workflow 读取，仅作历史变量待 owner 清理。`submit_intake` / `write_lesson` 仍收件，
+> 已没有 workflow 读取，仅作历史变量待 owner 清理。`submit_intake` 仍收件（`write_lesson` 已退役，7 tools 口径），
 > `lesson-review.yml` 直接写 D1 审核/发布，`d1-backup.yml` / `d1-restore-drill.yml` 照常；站点发布
 > 只受 `SITE_PUBLISH_FREEZE` 控制。相关开关与回滚见 `docs/agents/repo-operations.md` 的
 > 「写回与站点发布冻结开关」。面向贡献者的完整 runbook 见

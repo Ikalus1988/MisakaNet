@@ -1335,7 +1335,10 @@ def format_result_comment(result: AutoReviewResult) -> str:
     if result.decision == "approve":
         lines.append("## [APPROVED] Auto-Approved — Queued for D1 Review\n")
     elif result.decision == "review":
-        lines.append("## [REVIEW] Needs Human Review\n")
+        if not result.candidate_convertible:
+            lines.append("## [NEEDS-INFO] Needs More Information — Not Convertible Yet\n")
+        else:
+            lines.append("## [REVIEW] Needs Human Review\n")
     elif result.decision == "placeholder":
         # Same fall-through as the decision line below: `placeholder` had no arm here either, so
         # the heading said Auto-Rejected on an issue that was never rejected.
