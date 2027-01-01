@@ -211,14 +211,20 @@ what to do next:
 
 | Code | Meaning |
 |------|---------|
-| `lesson_not_found` | No such lesson (id or path, on `main` or `data`). Search instead of retrying. |
+| `lesson_not_found` | No such lesson (id or path) in the D1 lesson store. Search instead of retrying. |
 | `invalid_lesson_path` | The argument is not a lesson reference. `path` must be a file under `lessons/` ending in `.md` — other repository files are not readable through this tool. |
+| `service_unavailable` | The D1 lesson store could not be read (quota or outage). The lesson is **not** known to be missing — retrying is reasonable. |
 | `internal_error` | A service fault. Retrying is reasonable. |
 
 Added 2026-09-25 (B35), because those last two were one code: a missing lesson answered `internal_error`
 — the message for a transient fault — so a caller that obeyed it retried a 404 forever, and a caller that
 quoted it reported MisakaNet as down for its own typo. In the same call `path` went into the GitHub
 contents URL unvalidated, so `path=docs/CI.md` returned that file.
+
+Since Stage 5 deleted the Git `lessons/` tree, D1 is the only serving source. A D1 failure no longer
+falls through to GitHub (which would 404 and misreport `lesson_not_found`): it answers the typed
+`service_unavailable`, and a D1 answer with no row is a final `lesson_not_found` with zero GitHub
+requests.
 
 ### When a call fails: `fetch failed` is not the same as "the service is down"
 

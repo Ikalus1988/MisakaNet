@@ -267,19 +267,23 @@ test('misakanet_get_lesson returns full content from D1 by id', async () => {
   assert.match(result.content, /Full body for d1-dco/);
 });
 
-test('misakanet_get_lesson falls back to GitHub when D1 has no row', async () => {
-  // D1 bound but no matching row → fetchLessonFromD1 returns null → GitHub path.
-  // GitHub will 401 without REGISTER_TOKEN, proving we attempted the fallback.
+test('misakanet_get_lesson answers lesson_not_found when D1 has no row (D1 is the sole source)', async () => {
+  // Stage 5 deleted Git `lessons/`: falling back to GitHub on a D1 miss would 404 and then
+  // mislabel the answer. A D1 miss is final and must not make any GitHub request.
   const env = { MCP_TOKEN: TOKEN, MISAKANET_D1: createD1([]), MISAKANET_KV: createKV() };
-  const resp = await mcpGetLesson({ id: 'no-such-lesson' }, env);
-  const body = await resp.json();
-  const text = body.result.content[0].text;
-  // The tool reports a failure, and reports it *without* internals: this assertion used
-  // to require the internal message (REGISTER_TOKEN / GitHub API 401) to be echoed back,
-  // which is exactly the exposure CodeQL flagged (js/stack-trace-exposure, alert #258,
-  // 2026-09-12). What a caller needs is that it failed and whether retrying helps.
-  assert.match(text, /Retry shortly|internal_error|error/);
-  assert.doesNotMatch(text, /REGISTER_TOKEN|GitHub API 401|Bearer /);
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => { calls.push(String(url)); throw new Error('no network expected'); };
+  try {
+    const resp = await mcpGetLesson({ id: 'no-such-lesson' }, env);
+    const body = await resp.json();
+    const payload = JSON.parse(body.result.content[0].text);
+    assert.equal(payload.code, 'lesson_not_found', JSON.stringify(payload));
+    assert.deepEqual(calls, [], `GitHub contents was queried: ${calls}`);
+    assert.doesNotMatch(JSON.stringify(payload), /REGISTER_TOKEN|GitHub API|Bearer /);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });
 
 // ── Structured /api/lessons filters (PRD ④ §3.3) ──

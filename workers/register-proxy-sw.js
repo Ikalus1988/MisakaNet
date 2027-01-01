@@ -287,6 +287,7 @@ const ERROR_CODES = {
   internal_error: "Temporary service error. Retry shortly.",
   storage_unavailable: "Registration storage is temporarily unavailable (token could not be saved). Retry shortly.",
   upstream_unavailable: "An upstream service did not answer as expected. Retry shortly.",
+  service_unavailable: "The lesson store is temporarily unavailable. Retry shortly.",
 };
 
 function logInternal(context, error) {
@@ -514,7 +515,7 @@ const MCP_TOOLS = [
   },
   {
     name: "misakanet_get_lesson",
-    description: "[RETRIEVAL / READ] Fetch one public MisakaNet lesson by repository path or lesson ID. Use after misakanet_search returns a promising result to pull the full fix content. Pass `path` or `id` (path wins if both are supplied); at least one is required, and the empty call returns {error, code}. `path` must be a lesson file (lessons/<topic>/<slug>.md) — anything else is refused with code=invalid_lesson_path rather than read.\nReturns: object {path: string, content: string} — lesson markdown body, capped at 5000 chars per call; or {error, code}. The code says which: lesson_not_found (no such lesson — do not retry, search instead), invalid_lesson_path (the argument is not a lesson reference — fix the argument), internal_error (a service fault — retrying is reasonable). When the lesson is longer than the cap the response says so instead of pretending to be complete: {truncated: true, content_length: <full chars>, content_returned: <chars here>, full_content_url: <raw markdown>} — fetch that URL when the tail matters (the cut can fall before the Verification section).\nExample: misakanet_get_lesson(id='auto-merge-ci-pipeline')",
+    description: "[RETRIEVAL / READ] Fetch one public MisakaNet lesson by repository path or lesson ID. Use after misakanet_search returns a promising result to pull the full fix content. Pass `path` or `id` (path wins if both are supplied); at least one is required, and the empty call returns {error, code}. `path` must be a lesson file (lessons/<topic>/<slug>.md) — anything else is refused with code=invalid_lesson_path rather than read.\nReturns: object {path: string, content: string} — lesson markdown body, capped at 5000 chars per call; or {error, code}. The code says which: lesson_not_found (no such lesson — do not retry, search instead), invalid_lesson_path (the argument is not a lesson reference — fix the argument), service_unavailable (the D1 lesson store could not be read — retrying is reasonable; this is NOT a missing lesson), internal_error (a service fault — retrying is reasonable). When the lesson is longer than the cap the response says so instead of pretending to be complete: {truncated: true, content_length: <full chars>, content_returned: <chars here>, full_content_url: <raw markdown>} — fetch that URL when the tail matters (the cut can fall before the Verification section).\nExample: misakanet_get_lesson(id='auto-merge-ci-pipeline')",
     inputSchema: {
       type: "object",
       properties: {
@@ -3936,20 +3937,41 @@ function lessonReferenceProblem(value, kind) {
   return "";
 }
 
-// Fetch a single lesson markdown from GitHub
+// Fetch a single lesson markdown: D1 is the only serving source when bound (Stage 5 deleted the Git
+// `lessons/` archive, so the GitHub contents path below is dead in production).
+//
+// PRD ④: prefer D1 (real-time serving layer) when bound — but a D1 *quota* is not "no such lesson".
+// Measured 2026-10-17: with the daily row-read budget exhausted, every `misakanet_get_lesson` answered
+// `internal_error`. The old fallback read the file from `main`; after Stage 5 that tree is gone, so
+// every D1 failure became six 404s against GitHub followed by `lesson_not_found` — a service fault
+// reported as "no such lesson" (do not retry) and billed to the GitHub token. A D1 failure is now a
+// typed `service_unavailable` (retry is reasonable) and never touches GitHub; a D1 answer with no
+// row is a truthful `lesson_not_found`.
 async function fetchLessonContent(env, lessonPath, lessonId) {
-  // PRD ④: prefer D1 (real-time serving layer) when bound — but a D1 *quota* is not "no such lesson".
-  // Measured 2026-10-17: with the daily row-read budget exhausted, every `misakanet_get_lesson` answered
-  // `internal_error` while the same file was readable from `main`, which is the path below. Search kept
-  // working (it reads the index), so a user could find a lesson and then be unable to open it.
-  let fromD1 = null;
-  try {
-    fromD1 = await fetchLessonFromD1(env, lessonPath, lessonId);
-  } catch (error) {
-    logInternal("D1 lesson read failed; reading the file through the GitHub proxy", error);
+  if (d1Binding(env)) {
+    let fromD1 = null;
+    try {
+      fromD1 = await fetchLessonFromD1(env, lessonPath, lessonId);
+    } catch (error) {
+      logInternal("D1 lesson read failed", error);
+      throw lessonError("service_unavailable", ERROR_CODES.service_unavailable);
+    }
+    if (fromD1) return fromD1;
+    if (!lessonPath && !lessonId) {
+      throw lessonError("invalid_lesson_path",
+        'Pass exactly one of path ("lessons/<topic>/<slug>.md") or id (the lesson slug).');
+    }
+    if (lessonPath) {
+      const pathProblem = lessonReferenceProblem(lessonPath, "path");
+      if (pathProblem) throw lessonError("invalid_lesson_path", `Not a lesson path: ${pathProblem}.`);
+      throw lessonError("lesson_not_found", `No lesson at ${JSON.stringify(lessonPath)}.`);
+    }
+    const idProblem = lessonReferenceProblem(lessonId, "id");
+    if (idProblem) throw lessonError("invalid_lesson_path", `Not a lesson reference: ${idProblem}.`);
+    throw lessonError("lesson_not_found", `No lesson with id ${JSON.stringify(lessonId)}.`);
   }
-  if (fromD1) return fromD1;
 
+  // No D1 binding (local/dev or a deployment that has not wired the binding yet): legacy GitHub path.
   const token = env.REGISTER_TOKEN;
   if (!token) throw new Error("REGISTER_TOKEN not configured");
   let filePath = lessonPath;
@@ -6912,6 +6934,11 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       // answering a 404 with it invites a retry loop against a lesson that will never exist, and
       // reports MisakaNet as down for a caller typo. Anything else is genuinely internal, including a
       // GitHub answer that is not a 404, and keeps the message that says so.
+      if (e && e.code === "service_unavailable") {
+        // Not a miss: the lesson may exist; the store could not be read. Do not record it as one.
+        logInternal("tool call failed", e);
+        return { error: e.message, code: e.code };
+      }
       if (e && (e.code === "lesson_not_found" || e.code === "invalid_lesson_path")) {
         // Analytics Engine: the miss. Deliberately no `lesson_id`: a miss reference is whatever the
         // caller typed, and `lessonReferenceProblem` accepts any slash-free string — so an `id` can
