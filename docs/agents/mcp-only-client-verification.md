@@ -25,7 +25,7 @@ two separate questions, and only the first one is answerable without the client 
 | | Question | Answerable from the repo? |
 |---|---|---|
 | **A** | Did the installer write the entry? | **Yes** — the path and the key are in the installer's own table |
-| **B** | Does the client see 8 tools, and call one? | **No** — needs the client on your machine |
+| **B** | Does the client see 7 tools, and call one? | **No** — needs the client on your machine |
 
 ## A. Reading the entry back (we know this; here are the commands)
 
@@ -119,11 +119,10 @@ A command that only you have run is worth more here than a polished guess from u
 
 Roughly, what you are looking for:
 
-- **`tools-visible`** — the client showing `misakanet_*` tools. 8 is the expected number
-  (`tools/list` on `https://misakanet.org/mcp` returns 8). Note the Python stdio server exposes
-  **10** — it serves 7 of those (not the retired-on-stdio `misakanet_write_lesson`) plus
-  `misakanet_memory_context`, `misakanet_submit_usage` and `misakanet_usage_status`, which the
-  hosted endpoint does not. If you installed the
+- **`tools-visible`** — the client showing `misakanet_*` tools. 7 is the expected number
+  (`tools/list` on `https://misakanet.org/mcp` returns 7). Note the Python stdio server exposes
+  **10** — the same 7 plus `misakanet_memory_context`, `misakanet_submit_usage` and
+  `misakanet_usage_status` (all deprecated for this minor), which the hosted endpoint does not. If you installed the
   `pip install misakanet` stdio server rather than the hosted endpoint, say which, because the
   number differs and we would otherwise read your 10 as a defect.
 - **`live-call-evidence`** — one raw line out of the event stream showing

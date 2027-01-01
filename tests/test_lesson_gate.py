@@ -529,7 +529,7 @@ def test_the_no_lesson_annotation_says_the_check_verified_nothing():
     `lesson-gate.yml` runs on every PR so it can be a required check, and after Stage 4 / S4-3
     reports success when no `lessons/**/*.md` matches (#1920) while the retired Git quality gate's
     annotation explains that the Git `lessons/` PR flow is closed and candidates go through D1
-    (`misakanet_write_lesson` / `submit_intake`). Nothing can make the job fail there without
+    (`misakanet_submit_intake`; the old Bearer-only write tool is retired). Nothing can make the job fail there without
     breaking the required-check property, so what has to be true is that the run *says* what it did
     and did not verify, in the annotation a reviewer sees.
     """
@@ -540,8 +540,8 @@ def test_the_no_lesson_annotation_says_the_check_verified_nothing():
     assert "legacy Git lessons/ quality gate is retired" in text, (
         "the annotation no longer states that the Git lessons/ quality gate is retired"
     )
-    assert "misakanet_write_lesson" in text and "submit_intake" in text, (
-        "the annotation no longer points contributors at the D1 review entry points"
+    assert "submit_intake" in text and "misakanet_write_lesson" not in text, (
+        "the annotation must point contributors at the anonymous D1 review entry point and not advertise the retired tool"
     )
     assert "still reports success on purpose" in text, (
         "the reason the job cannot simply fail (a required check must report) must stay written down"

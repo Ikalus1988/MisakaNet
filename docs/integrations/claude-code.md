@@ -8,7 +8,7 @@ and unmetered).
 | Mode | What you get | How |
 |---|---|---|
 | **A. Installer (recommended)** | MCP entry + a rules block + a checkpoint hook + the five read-only tools pre-allowed | `npx @misaka-net/misakanet-setup --only claude` |
-| **B. MCP by hand** | the 8 hosted MCP tools, no rules block, no hook | one `claude mcp add` command below |
+| **B. MCP by hand** | the 7 hosted MCP tools, no rules block, no hook | one `claude mcp add` command below |
 | **C. Rules file only** | no tool access: Claude reads the playbook and echoes the search command | [failure-memory playbook](claude-code-failure-memory.md) |
 
 ## A. Installer
@@ -43,7 +43,7 @@ that, move the block to `~/.claude.json`.
 # user scope: available in every project
 claude mcp add --transport http misakanet https://misakanet.org/mcp
 
-# optional: attach a token, which unlocks the write tool (write_lesson); preflight is open
+# optional: attach a token (higher burst limit); preflight is open
 claude mcp add --transport http misakanet https://misakanet.org/mcp \
   --header "Authorization: Bearer $MISAKANET_TOKEN"
 
@@ -76,7 +76,7 @@ git clone https://github.com/Ikalus1988/MisakaNet.git ~/MisakaNet
 #   "args": ["/absolute/path/to/MisakaNet/scripts/mcp_server.py"]}}
 ```
 
-The path must be absolute (`~` is not expanded inside `args`). This serves the 10 local stdio tools
+The path must be absolute (`~` is not expanded inside `args`). This serves the 10 local stdio tools (7 shared + 3 deprecated local-only)
 from the local corpus, and needs `pip install -r requirements.txt`.
 
 ## Usage

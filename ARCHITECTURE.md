@@ -35,7 +35,7 @@ scripts/                  # a partial map, not an inventory — but every name h
 
 ## Communication
 
-- **D1 review workflow** — lesson candidates arrive as GitHub issues via `misakanet_write_lesson` / `misakanet_submit_intake`; `/lesson-review` approves and publishes an immutable D1 revision.
+- **D1 review workflow** — lesson candidates arrive as GitHub issues via `misakanet_submit_intake`; `/lesson-review` approves and publishes an immutable D1 revision.
 - **D1 snapshots** — `publish-dist` / `publish-dataset` / backup jobs regenerate public pages, datasets and fallback snapshots from D1.
 - **GitHub Issues** — registration, intake triage and review.
 - **Notifiers (optional)** — Discord / Slack / Email notifications when configured.
@@ -122,7 +122,7 @@ docs/ (Cloudflare Workers — see wrangler.jsonc `assets.directory`)
 | **New search backend** | Register in `misakanet.search.engine` | Add `ElasticsearchEngine` class |
 | **New MCP tool** | Decorate with `@mcp.tool()` in `mcp_server.py` | `misakanet.recommend` tool |
 | **New CI gate** | Add workflow to `.github/workflows/` | 例如 `pr-benchmark.yml`（示例，仓库里没有这个文件）|
-| **New lesson domain** | Submit through `misakanet_write_lesson` / intake for D1 review | `domain: kubernetes` |
+| **New lesson domain** | Submit through `misakanet_submit_intake` for D1 review | `domain: kubernetes` |
 | **New federation peer** | Add URL to `FEDERATION_PEERS` env var | Cross-org knowledge sharing |
 
 ## The three paths (diagram)
@@ -167,6 +167,6 @@ flowchart LR
     D1 -. "snapshot-driven publish" .-> Worker
 ```
 
-> **Three paths:** ① **Remote HTTP MCP** — anonymous agent → `misakanet.org/mcp` → Worker → D1 (lessons + redaction) + D1 `counters` / KV fallback (per-address burst window only — reads have been unlimited since 2026-09-18; it is a speed limit, not a quota) + intake → GitHub issue. ② **Local stdio MCP** — `scripts/mcp_server.py` proxies read-only lookup to the hosted endpoint when no local corpus is present; a checkout carrying a legacy `lessons/` tree or a materialized D1 snapshot via `MISAKANET_D1_CORPUS_DIR` uses local BM25. (The installed `misakanet` CLI is remote-first; snapshot env is not its search path; it serves site/data generator scripts and local stdio.) ③ **Contribution** — code PRs pass CI gates; lesson candidates go through `misakanet_write_lesson` / `submit_intake` → GitHub issue `/lesson-review` → D1 revision.
+> **Three paths:** ① **Remote HTTP MCP** — anonymous agent → `misakanet.org/mcp` → Worker → D1 (lessons + redaction) + D1 `counters` / KV fallback (per-address burst window only — reads have been unlimited since 2026-09-18; it is a speed limit, not a quota) + intake → GitHub issue. ② **Local stdio MCP** — `scripts/mcp_server.py` proxies read-only lookup to the hosted endpoint when no local corpus is present; a checkout carrying a legacy `lessons/` tree or a materialized D1 snapshot via `MISAKANET_D1_CORPUS_DIR` uses local BM25. (The installed `misakanet` CLI is remote-first; snapshot env is not its search path; it serves site/data generator scripts and local stdio.) ③ **Contribution** — code PRs pass CI gates; lesson candidates go through anonymous `misakanet_submit_intake` → GitHub issue `/lesson-review` → D1 revision.
 
 _Lifted from the README (2026-09-20): the README keeps the one-paragraph version and points here._

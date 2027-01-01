@@ -22,7 +22,7 @@ def test_lessons_pr_guard_fails_the_required_gate_with_migration_guidance():
     step = next(s for s in steps if s.get("name") == guard_name)
     assert "steps.changed.outputs.any_changed == 'true'" in step["if"]
     script = step["run"]
-    assert "misakanet_write_lesson" in script
+    assert "misakanet_write_lesson" not in script
     assert "submit_intake" in script
     assert "anti-backflow" in script
     assert "exit 1" in script
@@ -87,7 +87,7 @@ def test_no_lessons_pr_still_reports_success_with_migration_notice():
     assert "steps.changed.outputs.any_changed != 'true'" in step["if"]
     script = step["run"]
     assert "still reports success on purpose" in script
-    assert "misakanet_write_lesson" in script and "submit_intake" in script
+    assert "submit_intake" in script
     assert "exit 1" not in script, (
         "the no-lessons branch is what keeps the required check green/reporting on ordinary PRs"
     )
@@ -97,7 +97,7 @@ def test_no_lessons_pr_still_reports_success_with_migration_notice():
 def test_contribution_guide_points_contributors_away_from_git_lesson_prs():
     text = (REPO / "docs" / "agents" / "retrieval-and-contribution.md").read_text(encoding="utf-8")
     assert "Git `lessons/` PR 入口关闭" in text
-    assert "misakanet_write_lesson" in text and "submit_intake" in text
+    assert "misakanet_submit_intake" in text and "misakanet_write_lesson" in text  # retired note stays documented
 
 
 def test_changed_file_detection_covers_corpus_derived_paths_and_retired_workflows():

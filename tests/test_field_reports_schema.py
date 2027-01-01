@@ -60,10 +60,9 @@ COMPLIANT = """\
 > **Config**: `~/.codex/config.toml` (`streamable-http`)
 > **Endpoint**: https://misakanet.org/mcp
 
-`codex mcp list` shows the server enabled, and `tools/list` returned 8 tools:
+`codex mcp list` shows the server enabled, and `tools/list` returned 7 tools:
 `misakanet_register`, `misakanet_search`, `misakanet_get_lesson`, `misakanet_submit_intake`,
-`misakanet_write_lesson`, `misakanet_preflight`, `misakanet_me_events`,
-`misakanet_me_inbox`.
+`misakanet_preflight`, `misakanet_me_events`, `misakanet_me_inbox`.
 
 The search call came back as this envelope (query `pip install timeout`):
 
@@ -80,7 +79,7 @@ RED_CASES: dict[str, tuple[str, str]] = {
     ),
     "FR2-tool-count": (
         "`tools/list` is reported as returning 1 tool",
-        COMPLIANT.replace("returned 8 tools", "returned 1 tool"),
+        COMPLIANT.replace("returned 7 tools", "returned 1 tool"),
     ),
     "FR3-home-path": (
         "an unredacted home path is pasted in",
@@ -96,7 +95,7 @@ RED_CASES: dict[str, tuple[str, str]] = {
     ),
     "FR5-tools-list-count": (
         "`tools/list` is quoted but no count is stated",
-        COMPLIANT.replace("returned 8 tools", "returned the tool list"),
+        COMPLIANT.replace("returned 7 tools", "returned the tool list"),
     ),
     "FR6-client-version": (
         "the client/installer version is deleted",
@@ -190,7 +189,7 @@ def test_a_report_that_declines_a_surface_is_not_punished_for_honesty(tmp_path: 
     honest = """\
 # Field report: gemini CLI headless
 
-Endpoint https://misakanet.org/mcp answered `tools/list` with 8 tools.
+Endpoint https://misakanet.org/mcp answered `tools/list` with 7 tools.
 
 I could not run the client session: the `gemini` CLI is not installed on this host, so the
 `misakanet_search` live call is **未验证 (unverified)**. `~/.gemini/settings.json` parsing is

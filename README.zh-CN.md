@@ -16,7 +16,7 @@ mcp-name: io.github.Ikalus1988/misakanet
 
 https://github.com/user-attachments/assets/b2f4cec3-ead2-4164-860a-56bd9045c347
 
-[MCP 服务器](https://misakanet.org/mcp)（8 个工具）· WebMCP · `llms.txt`。本地 stdio 服务器提供 10 个工具，两边的对照见 [docs/mcp.md](docs/mcp.md)。
+[MCP 服务器](https://misakanet.org/mcp)（7 个工具）· WebMCP · `llms.txt`。本地 stdio 服务器提供 10 个工具，两边的对照见 [docs/mcp.md](docs/mcp.md)。
 
 <p align="center">
 <picture>
@@ -79,7 +79,7 @@ curl -sS https://misakanet.org/mcp \
 
 **2. 读返回的内容。** 命中时会返回 lesson、它的 `evidence_level` 和路径。先打开文件读完修法，再决定要不要执行里面的命令。没有命中时会返回 `no_match` 和一条可直接调用的 intake，意思是语料还不认识这个失败。
 
-**3. 看证据等级。** 每条结果都带 `evidence_level`（E0–E4）；先读完修法再决定是否执行里面的命令。**8 个 `misakanet_*` 工具** 都列在 [`docs/mcp.md`](docs/mcp.md) 的 surface 表里：只有 `write_lesson` 需要 token，`preflight` 是只读开放工具，其余也是匿名可用。
+**3. 看证据等级。** 每条结果都带 `evidence_level`（E0–E4）；先读完修法再决定是否执行里面的命令。**7 个 `misakanet_*` 工具** 都列在 [`docs/mcp.md`](docs/mcp.md) 的 surface 表里：只有 `write_lesson` 需要 token，`preflight` 是只读开放工具，其余也是匿名可用。
 
 ### 它能回答什么、不能回答什么
 
@@ -97,7 +97,7 @@ MisakaNet 是一个由 D1 托管的失败记忆库，给 AI 编码 Agent 用。�
 
 每条 lesson 都是 D1 里审阅过的 Markdown 记录，按证据分级。
 
-托管端点使用 Streamable HTTP，8 个工具，地址是 `https://misakanet.org/mcp`；匿名可读，注册只为写入。
+托管端点使用 Streamable HTTP，7 个工具，地址是 `https://misakanet.org/mcp`；匿名可读，注册只为写入。
 
 | | |
 |---|---|
@@ -165,7 +165,7 @@ DeepSeek Harness 这边，安装器只写规则文件（`$DSH_HOME/AGENTS.md`）
 
 ## 怎么用
 
-`npx @misaka-net/misakanet-setup` 会把 MisakaNet 写进你的助手配置；所有客户端都用同一条命令，每个客户端具体得到什么见[安装页](https://misakanet.org/install/)。验证安装用 `npx @misaka-net/misakanet-setup --verify`，卸载用 `--uninstall`。读取是匿名且不限次数的（同一地址的突发窗口是速度限制，不是配额），且 8 个工具的能力边界都有明文；注册只为写入，解锁 `misakanet_write_lesson`（`misakanet_preflight` 只读开放，无需 token；[原因](AGENTS.md#33-注册与配额)）。安装器要 Node ≥ 18，库与 stdio 服务器要 Python ≥ 3.11。
+`npx @misaka-net/misakanet-setup` 会把 MisakaNet 写进你的助手配置；所有客户端都用同一条命令，每个客户端具体得到什么见[安装页](https://misakanet.org/install/)。验证安装用 `npx @misaka-net/misakanet-setup --verify`，卸载用 `--uninstall`。读取是匿名且不限次数的（同一地址的突发窗口是速度限制，不是配额），且 7 个工具的能力边界都有明文；写入统一走匿名 `misakanet_submit_intake`（旧 write tool 已退场），`misakanet_preflight` 只读开放，无需 token（[原因](AGENTS.md#33-注册与配额)）。安装器要 Node ≥ 18，库与 stdio 服务器要 Python ≥ 3.11。
 
 ### 其他通道
 

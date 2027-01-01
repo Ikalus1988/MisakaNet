@@ -40,7 +40,7 @@ curl -X POST https://misakanet.org/api/intake \
 **Reading needs no account.** `misakanet_search` / `misakanet_get_lesson` are anonymous and unlimited;
 the per-address burst limit is a speed limit, not a quota.
 
-A token unlocks **writing** (`misakanet_write_lesson`) and lifts that burst limit. Get one in one call
+Writes go through the anonymous `misakanet_submit_intake` (the old Bearer-only `write_lesson` tool is retired); a token lifts that burst limit. Get one in one call
 with the `misakanet_register` tool — no GitHub account, no email, no personal data:
 
 ```json

@@ -40,19 +40,16 @@ flowchart TD
 > D1 是唯一可编辑的权威课程源；仓库不再分发课程（见
 > [D1 sole-source 决策](../maintainer/decision-2026-12-27-d1-sole-source.md) 与
 > [Stage 4/5 计划](../maintainer/plan-2026-12-31-stage4-stage5.md)）。新的或修改的课程不能走
-> GitHub PR，请通过 `misakanet_write_lesson` 或 `submit_intake` 提交，进入 D1 审核队列（保留
+> GitHub PR，请通过 `submit_intake` 提交，进入 D1 审核队列（保留
 > `submitted_by` 归属），由 owner 在 `lesson-review.yml` 上人审并发布。旧的 `queue_lesson.py` /
 > `lessons/contrib/` PR 流程只属于迁移前的历史，不再作为入库通道。
 
 1. **每次有价值的对话结束时**，先搜有没有重复：`misakanet_search` → `misakanet_get_lesson`。
 2. **没有现成教训** → 提交候选：
-   - `misakanet_submit_intake`：匿名、无需账号，适合报错片段、提问、缺失/过期教训或计划类请求；
-   - `misakanet_write_lesson`：**托管端点**仍需要 `Authorization: Bearer mcp_...`（先
-     `misakanet_register`；30 天化名 token，只用于 `submitted_by` 归属与限流）。带上 `title` /
-     `domain` / `problem` / `root_cause` / `fix`，机械评分 <50 会被拒收；本地 stdio server 已退场
-     此工具，改走匿名 `misakanet_submit_intake`。
-3. **服务端落 GitHub issue**：`write_lesson` 开 `[Lesson]` issue（`lesson-submission` +
-   `pending-review`），`submit_intake` 走 `mcp-intake` 队列（去重 + 脱敏 + 评分 + 回执）；记下
+   - `misakanet_submit_intake`：匿名、无需账号，适合报错片段、提问、缺失/过期教训、计划类请求或
+     完整结构化提交（`title` / `domain` / `problem` / `root_cause` / `fix`）。旧的 Bearer-only
+     `misakanet_write_lesson` 已在托管端点与本地 stdio 两端退场。
+3. **服务端落 GitHub issue**：`submit_intake` 走 `mcp-intake` 队列（去重 + 脱敏 + 评分 + 回执）；记下
    `dedup_key` / `intake_id`，可用 `misakanet_me_inbox` 查状态。
 4. **维护者在该 issue 上人审**（只限 `OWNER` / `MEMBER` / `COLLABORATOR` 评论）：
    - `/lesson-review evaluate`：只读调用 `lesson_gate_server.evaluate_candidate`，回报 revision /

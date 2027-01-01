@@ -16,7 +16,7 @@ mcp-name: io.github.Ikalus1988/misakanet
 
 https://github.com/user-attachments/assets/b2f4cec3-ead2-4164-860a-56bd9045c347
 
-[MCP サーバー](https://misakanet.org/mcp)（8 ツール）· WebMCP · `llms.txt`。ローカル stdio サーバーは 10 ツールで、両方の対応表は [docs/mcp.md](docs/mcp.md) にあります。
+[MCP サーバー](https://misakanet.org/mcp)（7 ツール）· WebMCP · `llms.txt`。ローカル stdio サーバーは 10 ツールで、両方の対応表は [docs/mcp.md](docs/mcp.md) にあります。
 
 <p align="center">
 <picture>

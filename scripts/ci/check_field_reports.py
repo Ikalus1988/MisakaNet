@@ -21,7 +21,7 @@ FR1  endpoint host        every `misakanet.<tld>` host is `misakanet.org`; a URL
                           mistake of #1976 and is never a legitimate spelling of our endpoint.
 FR2  tool count           every stated endpoint tool count is 7 (the live endpoint advertises
                           `misakanet_register`, `misakanet_search`, `misakanet_get_lesson`,
-                          `misakanet_submit_intake`, `misakanet_write_lesson`, `misakanet_preflight`,
+                          `misakanet_submit_intake`, `misakanet_preflight`,
                           `misakanet_me_events`, `misakanet_me_inbox`). A report quoting "1 tool" is contradicted by the
                           endpoint it claims to have called.
 FR3  home path            no unredacted `C:\\Users\\<name>`, `/mnt/<d>/Users/<name>`, `/home/<name>`
@@ -89,14 +89,13 @@ SUFFIXES = (".md", ".yaml", ".yml", ".json")
 # in the instructions would be just as wrong), but never the shape rules.
 SHAPE_EXEMPT = {"README.md"}
 
-# The live endpoint's tool list (docs/mcp.md hosted row; 8 today).
-EXPECTED_TOOL_COUNT = 8
+# The live endpoint's tool list (docs/mcp.md hosted row; 7 today).
+EXPECTED_TOOL_COUNT = 7
 LIVE_TOOLS = (
     "misakanet_register",
     "misakanet_search",
     "misakanet_get_lesson",
     "misakanet_submit_intake",
-    "misakanet_write_lesson",
     "misakanet_preflight",
     "misakanet_me_events",
     "misakanet_me_inbox",
@@ -228,7 +227,7 @@ _CONFIG_PATH_RE = re.compile(
 _LIVE_CLAIM_PATTERNS = (
     re.compile(r"https?://[^\s\)\]\"'`>]*/mcp(?:[/?#]|$)"),
     re.compile(r"\btools/list\b"),
-    re.compile(r"\bmisakanet_(?:register|search|get_lesson|submit_intake|write_lesson|preflight|me_events|me_inbox)\b"),
+    re.compile(r"\bmisakanet_(?:register|search|get_lesson|submit_intake|preflight|me_events|me_inbox)\b"),
     re.compile(r"\bmisakanet[-_]setup\b"),
     re.compile(r"misakanet-setup-report"),
 )

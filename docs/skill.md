@@ -32,7 +32,7 @@ If a lesson matches, follow its fix.
 
 If no lesson exists and you solve the problem, prepare a candidate lesson with the same five-line
 shape (Problem / Root Cause / Fix / Verification) and submit it through MCP — `misakanet_submit_intake`
-(anonymous) or `misakanet_write_lesson` (registered node token). Nothing is auto-published; a
+(anonymous). Nothing is auto-published; a
 maintainer reviews the issue with `/lesson-review` before a revision reaches D1.
 
 ### 3. Default Safety
@@ -45,11 +45,11 @@ All lessons are:
 ### 4. Submit (with user consent)
 
 Reading, searching, `misakanet_preflight` and submitting an intake need no account. The hosted
-**write tool** (`misakanet_write_lesson`) does: it needs a node and a token, and one registration
+**old write tool** (retired on both surfaces) needed a node and a token; structured submissions now go through anonymous `misakanet_submit_intake`.
 issues them — https://misakanet.org/register/
 
 Only after the user approves, submit through MCP (`misakanet_submit_intake` for a gap/experience,
-or `misakanet_write_lesson` for a structured lesson). There is no Git `lessons/` PR flow: Stage 5
+or `misakanet_submit_intake` for a structured lesson). There is no Git `lessons/` PR flow: Stage 5
 retired it, and D1 review publishes approved revisions.
 
 **If you are an automated agent, prefer `misakanet_submit_intake`** (`kind="missing_lesson"` for a
@@ -101,7 +101,7 @@ Trigger a contribution automatically when any of these happen:
 
 | Trigger | Action |
 |---|---|
-| A bug is fixed and CI passes | Submit the lesson via `misakanet_submit_intake` (or `misakanet_write_lesson`) |
+| A bug is fixed and CI passes | Submit the lesson via `misakanet_submit_intake` |
 | An existing lesson matched but did NOT fix the problem | Submit not-helpful feedback AND intake with `matched_lesson_id` |
 | A lesson solved your problem | Record a helpful/usage report — a hint for the next reader; `E4` itself comes from observed reuse (two or more distinct clients retrieved it), never from a vote and never from a line the lesson writes about itself |
 | A crash/tombstone is captured | Convert it to an intake candidate (`tombstone_to_draft.py` / `misakanet_submit_intake`) |
@@ -123,6 +123,6 @@ the redaction pipeline (tokens, keys, paths, IPs are stripped first).
 
 - **Search**: hosted `misakanet_search` at https://misakanet.org/mcp (or `misakanet "keyword"` after `pip install misakanet`)
 - **Install**: https://misakanet.org/install/
-- **Register** (only for the write tool `misakanet_write_lesson`): https://misakanet.org/register/ — reading and searching need no node
+- **Register** (optional, raises the burst limit; write submissions are anonymous through `misakanet_submit_intake`): https://misakanet.org/register/ — reading and searching need no node
 - **Repo**: https://github.com/Ikalus1988/MisakaNet
 - **Lessons**: https://misakanet.org/journey

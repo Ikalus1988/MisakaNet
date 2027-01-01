@@ -12,7 +12,7 @@
 >
 > **语料与课程贡献现状（Stage 5，2026-12-31）**：D1 是唯一权威课程源，仓库不再分发 Git
 > `lessons/` 或任何课程内容派生产物；Stage 5 已删除语料与 6 个旧 Git→D1 写回 workflow。新/改课程走
-> `misakanet_write_lesson` / `misakanet_submit_intake` → GitHub issue 人审（`lesson-review.yml` 上
+> `misakanet_submit_intake` → GitHub issue 人审（`lesson-review.yml` 上
 > `/lesson-review evaluate|approve|reject`）→ D1 发布；`lesson-gate.yml` 的必填 `gate` 同时是防回流
 > 硬门禁（拒绝恢复 `lessons/**`、内容派生产物或退役写回 workflow）。站点/feed/活动快照由
 > `publish-dist.yml` 从 D1 snapshot 在临时构建中生成并直接部署，只受独立 `SITE_PUBLISH_FREEZE` 守卫；
@@ -163,7 +163,7 @@
 | 失败信号 | 原因 | 修复 |
 |---|---|---|
 | DCO Check 红 | commit 缺 `Signed-off-by` | `git commit --amend -s`；或在 PR 评论发 `/fix-dco`（`fix-dco.yml`） |
-| lesson-gate / lesson-quality 红 | PR 改了只读归档 `lessons/`（入口关闭守卫）或旧 Git 课程质量检查未过 | 不要用 Git PR 提交课程：改用 `misakanet_write_lesson` / `misakanet_submit_intake` → GitHub issue 人审 → D1 发布（见 `CONTRIBUTING.md` / `docs/agents/retrieval-and-contribution.md`）；历史本地检查命令仅迁移期核对归档用 |
+| lesson-gate / lesson-quality 红 | PR 改了只读归档 `lessons/`（入口关闭守卫）或旧 Git 课程质量检查未过 | 不要用 Git PR 提交课程：改用 `misakanet_submit_intake` → GitHub issue 人审 → D1 发布（见 `CONTRIBUTING.md` / `docs/agents/retrieval-and-contribution.md`）；历史本地检查命令仅迁移期核对归档用 |
 | `audit-shape` 红（`PR Shape Check`）| PR 改动形状/单次意图不合规 | 读 `audit-shape` 那一步的 findings；保持 PR 单主题、避免大杂烩提交。评论/标签由 `pr-shape-notify` 交付，它红只说明通报没送到 |
 | lesson-security 红 | 旧 Git lesson 流程命中疑似密钥/危险模式（新贡献走服务端 gate） | 本地 `gitleaks git --pre-commit --config .gitleaks.toml` 复现；参考 `docs/cloudflare-waf/` 与 SECURITY.md |
 | Secret Scan (gitleaks) 红 | 全树里出现了凭据形状的字符串（不是 `workers/`·`docs/`·`lessons/` 那六个目录，而是**整棵树**） | 本地用同一份配置复现：`gitleaks dir . --config .gitleaks.toml --redact -v`。**先判断它是不是真的**：多数命中是测试夹具或公共数据（EVM 地址、词表里的 slug）。修法优先级：把合成 token 拆开拼（`"ghp_" + "A" * 36`）> 在 `.gitleaks.toml` 加**值形状**正则。**不要**加 `paths` 条目——那是整目录豁免，`tests/test_gitleaks_runs_in_ci.py` 会阻止它 |

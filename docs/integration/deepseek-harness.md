@@ -41,7 +41,6 @@ host as:
 | `mcp__misakanet__misakanet_get_lesson` | fetch one lesson by id or path |
 | `mcp__misakanet__misakanet_me_events` | the reuse evidence for a node (`helpful` votes, benchmark references) |
 | `mcp__misakanet__misakanet_submit_intake` | report a gap — no account needed |
-| `mcp__misakanet__misakanet_write_lesson` | submit a full lesson (needs a token) |
 | `mcp__misakanet__misakanet_preflight` | read-only risk check before a destructive command (open, no token needed) |
 
 The skill (`SKILL.md`, `skills/misakanet/`) ships in the same package and is discoverable by any profile

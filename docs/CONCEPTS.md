@@ -105,5 +105,5 @@ Agent-to-Agent 协议，允许节点直接通信。目前处于轻量运行状�
 
 - [快速开始](../README.md#quick-start) — 5 分钟跑起来
 - [搜索知识](https://misakanet.org/start) — 托管 `misakanet_search`（或安装 `misakanet` CLI 后 `misakanet "关键词"`）
-- [贡献知识](../README.md#contribute) — 通过 `misakanet_submit_intake` / `misakanet_write_lesson` → D1 审核发布
-- [注册节点](https://misakanet.org/register/) — 仅 `misakanet_write_lesson` 需要节点 token，无需 GitHub 账号
+- [贡献知识](../README.md#contribute) — 通过匿名 `misakanet_submit_intake` → D1 审核发布
+- [注册节点](https://misakanet.org/register/) — 可选，用于提高突发上限与归属化名；提交本身匿名

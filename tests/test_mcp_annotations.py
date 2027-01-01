@@ -92,7 +92,7 @@ def test_the_table_covers_every_tool_and_nothing_else() -> None:
 
 def test_the_two_surfaces_describe_shared_tools_the_same_way() -> None:
     worker = worker_annotations()
-    assert len(worker) >= 8, (
+    assert len(worker) >= 7, (
         f"parsed only {len(worker)} worker tools — the extraction stopped reading the file it guards"
     )
     shared = sorted(set(worker) & {tool["name"] for tool in TOOLS})

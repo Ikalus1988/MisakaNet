@@ -86,7 +86,7 @@ It is **not the same surface** as the hosted endpoint that most agents are point
 |---|---|---|---|---|
 | **local stdio** — what this page installs | `python3 scripts/mcp_server.py` | 10: `misakanet_search`, `misakanet_get_lesson`, `misakanet_submit_usage`, `misakanet_submit_intake`, `misakanet_preflight`, `misakanet_usage_status`, `misakanet_register`, `misakanet_memory_context`, `misakanet_me_events`, `misakanet_me_inbox` | 7 (below) | 3 (below) |
 | local HTTP (optional) | `python3 scripts/mcp_http_server.py` | 6: `misakanet_search`, `misakanet_get_lesson`, `misakanet_submit_intake`, `misakanet_submit_usage`, `misakanet_usage_status`, `misakanet_register` | 3 | 2 |
-| **hosted** — what agents usually call | `https://misakanet.org/mcp` | 8: the stdio set **minus** the three local-only tools `misakanet_submit_usage`, `misakanet_usage_status`, `misakanet_memory_context` **plus** `misakanet_write_lesson` (hosted-only; retired on stdio) | **none** | **none** |
+| **hosted** — what agents usually call | `https://misakanet.org/mcp` | 7: the stdio set **minus** the three local-only tools `misakanet_submit_usage`, `misakanet_usage_status`, `misakanet_memory_context` | **none** | **none** |
 
 The stdio server is a **thin proxy** to the hosted endpoint over the same MCP protocol (override the
 target with `MISAKANET_ENDPOINT`, default `https://misakanet.org/mcp`). It keeps no local corpus,
@@ -98,21 +98,23 @@ hosted endpoint: every proxy then returns `{error, code: "local_only"}` and perf
 
 `misakanet_submit_intake` is remote-only and reports `outcome: accepted | rejected | unknown`
 (`unknown` means the request may or may not have reached MisakaNet; re-send the same problem text —
-hosted dedup is idempotent). There is no local queue fallback. `misakanet_write_lesson` is **retired**
-on stdio: calling it returns `code: "tool_retired"` pointing at `misakanet_submit_intake`; hosted MCP
-clients with a registered Bearer token can still use the hosted `misakanet_write_lesson`.
+hosted dedup is idempotent). There is no local queue fallback. The old structured write tool
+(`write_lesson`) is **retired on both surfaces**: stdio returns `code: "tool_retired"`
+pointing at `misakanet_submit_intake`; the hosted endpoint no longer lists it and answers
+`Tool not found` (`-32601`). Use anonymous structured `misakanet_submit_intake` instead.
 `misakanet_register` proxies the hosted registration (returning the hosted token; nothing is written
 locally), and `misakanet_me_inbox` proxies the hosted inbox with no local shortcut.
 
 **The hosted endpoint exposes tools only.** It handles `tools/list` and `tools/call` and nothing else
 (measured 2026-09-25), so an MCP client that calls `resources/list` or `prompts/list` against
 `misakanet.org/mcp` gets an error rather than the tables below. `misaka://…` URIs and prompts are a
-**local-only** feature; the hosted surface's tool set is the eight names above.
+**local-only** feature; the hosted surface's tool set is the seven names above.
 
 Since **2026-09-30** (owner decision D4=A, issue #2000) the local stdio server proxies
 `misakanet_me_events` as well; the local-only tools are the three kept for this minor and marked
 deprecated in their descriptions — `misakanet_submit_usage`, `misakanet_usage_status`,
-`misakanet_memory_context`. `misakanet_write_lesson` is hosted-only (retired on stdio this minor).
+`misakanet_memory_context`. The old structured write tool is retired on both surfaces; structured
+submissions go through anonymous `misakanet_submit_intake`.
 `.codex-plugin/plugin.json` declares both sets, and `tests/test_mcp_capability_parity.py` checks them
 against this server and the worker.
 
@@ -141,8 +143,8 @@ names are **frozen** (#4409, option b):
   misakanet_me_events     misakanet_me_inbox
   ```
 
-- `misakanet_get_lesson`, `misakanet_write_lesson`, `misakanet_submit_intake` and
-  `misakanet_submit_usage` already fit the convention.
+- `misakanet_get_lesson`, `misakanet_submit_intake` and `misakanet_submit_usage` already fit
+  the convention.
 - A future tool whose name deviates must be added to the list above **and** to the frozen set in
   `tests/test_tool_naming_convention.py`; the gate fails on an undeclared deviation.
 
@@ -158,9 +160,10 @@ The three below are the ones with parameters people ask about; the full set is i
 | `misakanet_get_lesson` | Get a specific lesson | `path` or `id` (required) |
 | `misakanet_submit_usage` | Report lesson usage — outcome feeds live reuse signals (solved → helpful vote; partial/not-helpful → feedback) | `lesson_id` (required), `tool?`, `outcome?` |
 
-Reading and searching need no node. The **write** tool (`misakanet_write_lesson`) needs a node and a
-token — one registration gets both. `misakanet_preflight` is read-only and open, so an anonymous
-connector can call it (rate-limited): https://misakanet.org/register/
+Reading and searching need no node. Registration raises the per-address burst limit; structured
+write submissions use the anonymous `misakanet_submit_intake` (the old Bearer-only write tool is
+retired). `misakanet_preflight` is read-only and open, so an anonymous connector can call it
+(rate-limited): https://misakanet.org/register/
 
 ### The registration response's identity fields
 
@@ -301,7 +304,7 @@ reads/writes are exercised by the handler tests with a mocked endpoint.
 - **Not a skill marketplace.** MisakaNet is a failure memory network — lessons come from real debugging sessions, not curated skill packs.
 - **Read-only by default.** Tools like `misakanet_search` and `misakanet_get_lesson` are read-only. The deprecated `misakanet_submit_usage` reports the lesson outcome to the public worker endpoint (`/api/helpful` for solved, `/api/feedback` for partial/not-helpful); when offline it reports `status: "unknown"` and stores nothing locally.
 - **No raw sensitive content uploaded.** Search queries stay local. Lesson content is public (open-source repo). Usage reports contain only lesson ID + outcome, not source code or error logs.
-- **Write operations require explicit confirmation.** The hosted `misakanet_write_lesson` and the anonymous `misakanet_submit_intake` create GitHub issues only when called — nothing is sent without an explicit tool call.
+- **Write operations require explicit confirmation.** The anonymous `misakanet_submit_intake` creates GitHub issues only when called — nothing is sent without an explicit tool call.
 
 ## Glama
 

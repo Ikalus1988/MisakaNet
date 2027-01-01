@@ -66,7 +66,7 @@ jobs:
               "",
               "**2. Lessons are submitted through D1, not Git.** Stage 5 removed the Git",
               "`lessons/` tree and its generated artifacts; restore/update lessons through",
-              "`misakanet_write_lesson` or `misakanet_submit_intake` (D1 review flow) instead of",
+              "`misakanet_submit_intake` (D1 review flow; the old write tool is retired) instead of",
               "committing generated files.",
               "",
               "**3. One intake → one lesson.** A lesson PR cites exactly one intake in its",

@@ -83,7 +83,7 @@ jobs:
             echo "（\`docs/lessons/**\`、\`docs/topics/**\`、\`data/lessons.json\` 等）、以及已退役的"
             echo "Git→D1 写回 workflow（\`sync-d1.yml\`、\`update-lessons.yml\`、\`build-feed.yml\` 等）。"
             echo ""
-            echo "新/改课程请通过 \`misakanet_write_lesson\` 或 \`submit_intake\` 进入 D1 审核队列；"
+            echo "新/改课程请通过 \`submit_intake\` 进入 D1 审核队列；"
             echo "站点生成物由 \`publish-dist.yml\` 从 D1 快照在临时构建中生成，不入 Git。"
             echo ""
             echo "触发的路径："
@@ -91,7 +91,7 @@ jobs:
             echo "$ALL_CHANGED_FILES"
             echo '\`\`\`'
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "::error::D1 sole-source anti-backflow gate: restore/submit lessons via misakanet_write_lesson or submit_intake; generated artifacts and retired Git->D1 workflows must not be added to Git."
+          echo "::error::D1 sole-source anti-backflow gate: restore/submit lessons via submit_intake; generated artifacts and retired Git->D1 workflows must not be added to Git."
           exit 1
 
       # The server-side gate (`scripts/lesson_gate_server.py`) is the authoritative quality gate now
@@ -106,9 +106,9 @@ jobs:
         run: |
           # A required status check must always report (#1920). This branch means the PR touched
           # none of the protected Git corpus/derived/workflow paths; it is not a content quality
-          # verdict. New/changed lessons go through misakanet_write_lesson / submit_intake.
-          echo "::warning title=Lesson Quality Gate verified nothing::This PR changes no protected Git corpus/derived path; the legacy Git lessons/ quality gate is retired (D1 is the sole source). New or changed lessons go through misakanet_write_lesson or submit_intake into the D1 review queue."
+          # verdict. New/changed lessons go through submit_intake.
+          echo "::warning title=Lesson Quality Gate verified nothing::This PR changes no protected Git corpus/derived path; the legacy Git lessons/ quality gate is retired (D1 is the sole source). New or changed lessons go through submit_intake into the D1 review queue."
           echo "This PR changes no protected Git corpus/derived/workflow path, so the anti-backflow gate has nothing to reject."
-          echo "New/changed lessons are submitted through misakanet_write_lesson or submit_intake (D1 review); Git lessons/ and generated content paths are closed."
+          echo "New/changed lessons are submitted through submit_intake (D1 review); Git lessons/ and generated content paths are closed."
           echo "The job still reports success on purpose: a required status check must always report,"
           echo "or GitHub holds the PR at 'Expected — waiting for status to be reported' indefinitely."
