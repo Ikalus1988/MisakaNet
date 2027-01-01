@@ -318,7 +318,8 @@ A 层**不要**泛化，命中率才是目标。
     导入必须先「预览导入」再「确认导入」，会先跳过像凭据的条目并复筛，只按较新时间合并、不覆盖已有条目，
     且本地 `clearedAt` 不会被导入回退。该流程只走本机 BroadcastChannel，不新增网络请求或权限。
   - **离线兜底脚本**：`python scripts/cindy_a_layer_transfer.py --export <file>` /
-    `--import <file> [--mode merge|replace] [--dry-run]` / `--verify <file>`（`replace` 先留
+    `--import <file> [--mode merge|replace] [--dry-run]` / `--verify <file>`（按实例优先读写 Library 的
+    `owners/<id>/libraries/<实例键>/memory/local.json`，只有 Library 实例目录不存在时才回退旧 `ghost-fs` 路径；`replace` 先留
     `local.json.bak-*`；导入前先退出 Cindy，避免与运行中的插件竞态）。
   - **旧边界判据仍可用**：`scripts/ci/cindy_a_layer_boundary.py` 先 `--snapshot` 再 `--verify`，
     用于旧宿主回退路径或核对文件是否还在（`0`=没丢、`2`=文件没了、`3`=内容变了）。

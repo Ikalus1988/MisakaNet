@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Manual backup/restore for the plugin's local A layer (`memory/local.json`) — zero plugin deps.
 
-With the Library backend (`library: true`), the A layer survives uninstalling/reinstalling the
-**same instance key**, but local/market channels are still separate instance storage keys. Settings
-page export/import covers the normal cross-instance move; this script is the offline fallback:
-snapshot before switching channels, restore after, or recover when the plugin isn't running.
+With the Library backend (`library: true`), the authoritative A layer lives at
+`owners/<owner>/libraries/<instanceKey>/memory/local.json` (the old
+`owners/<owner>/ghost-fs/<instanceKey>/memory/local.json` is only a read-only migration backup).
+When the Library instance directory is absent, the script falls back to the legacy ghost-fs path
+(old hosts / no Library). It survives uninstalling/reinstalling the **same instance key**, but
+local/market channels are still separate instance storage keys. Settings page export/import covers
+the normal cross-instance move; this script is the offline fallback: snapshot before switching
+channels, restore after, or recover when the plugin isn't running.
 
 Formats: the exported file wraps the existing `memory/local.json` payload in
 `{format: "misakanet-a-layer", version: 1, exportedAt, source, payload}` — the same shape the
@@ -37,6 +41,7 @@ except ImportError:  # pragma: no cover
 REPO = Path(__file__).resolve().parent.parent
 MEMORY_REL = Path("memory") / "local.json"
 GHOST_FS = "ghost-fs"
+LIBRARIES = "libraries"
 INSTANCE_STATE = Path("ghost-install-state") / "plugin-instances.v2.json"
 FORMAT = "misakanet-a-layer"
 MAX_BYTES = 512 * 1024
@@ -76,6 +81,17 @@ def active_instances(owner: Path) -> dict[str, dict]:
     return instances if isinstance(instances, dict) else {}
 
 
+def resolve_memory_location(owner: Path, instance: str) -> tuple[str, Path, Path] | None:
+    """Return (backend, instance_dir, memory_file), preferring Library when its instance exists."""
+    library_dir = owner / LIBRARIES / instance
+    if library_dir.is_dir():
+        return "library", library_dir, library_dir / MEMORY_REL
+    legacy_dir = owner / GHOST_FS / instance
+    if legacy_dir.is_dir():
+        return "data", legacy_dir, legacy_dir / MEMORY_REL
+    return None
+
+
 def choose_owner_and_instance(owner_arg: str | None, instance_arg: str | None) -> tuple[Path, str]:
     owners = [Path(owner_arg).expanduser()] if owner_arg else default_owner_roots()
     owners = [p for p in owners if p.is_dir()]
@@ -86,6 +102,8 @@ def choose_owner_and_instance(owner_arg: str | None, instance_arg: str | None) -
         if owner_arg:
             return owners[0], instance_arg
         for owner in owners:
+            if (owner / LIBRARIES / instance_arg).is_dir():
+                return owner, instance_arg
             if (owner / GHOST_FS / instance_arg).is_dir():
                 return owner, instance_arg
             if instance_arg in active_instances(owner):
@@ -355,9 +373,18 @@ def backup_path_for(path: Path) -> Path:
 
 def export_action(args) -> int:
     owner, instance = choose_owner_and_instance(args.owner, args.instance)
-    source = owner / GHOST_FS / instance / MEMORY_REL
+    location = resolve_memory_location(owner, instance)
+    if location is None:
+        raise TransferError(
+            MISSING,
+            f"A 层实例目录不存在：实例 {instance}（已查 {owner / LIBRARIES / instance} 与 {owner / GHOST_FS / instance}）",
+        )
+    backend, _, source = location
     if not source.is_file():
-        raise TransferError(MISSING, f"A 层文件不存在：{source}（实例 {instance} 还没有本地经验）")
+        raise TransferError(
+            MISSING,
+            f"A 层文件不存在：{source}（实例 {instance}，权威后端 {backend} 还没有本地经验）",
+        )
     target = Path(args.export).expanduser()
     if target.exists() and not args.force:
         raise TransferError(INVALID, f"导出目标已存在：{target}（加 --force 才覆盖，并会保留 .bak）")
@@ -374,7 +401,7 @@ def export_action(args) -> int:
         "source": {
             "pluginVersion": plugin_version(),
             "channel": "official",
-            "storage": "data",
+            "storage": backend,
             "owner": str(owner),
             "instance": instance,
         },
@@ -420,15 +447,19 @@ def import_action(args) -> int:
         raise TransferError(MISSING, f"导入文件不存在：{path}")
     _, imported = unwrap_and_validate(path.read_bytes())
     owner, instance = choose_owner_and_instance(args.owner, args.instance)
-    instance_dir = owner / GHOST_FS / instance
-    if not instance_dir.is_dir():
+    location = resolve_memory_location(owner, instance)
+    if location is None:
         raise TransferError(
             MISSING,
-            f"目标实例目录不存在：{instance_dir}。请先在目标通道安装一次插件，再重试导入。",
+            f"目标实例目录不存在：实例 {instance}（已查 {owner / LIBRARIES / instance} 与 {owner / GHOST_FS / instance}）。"
+            "请先在目标通道安装一次插件，再重试导入。",
         )
-    target = instance_dir / MEMORY_REL
+    backend, _, target = location
     mode = args.mode
-    print(f"目标：owner={owner} instance={instance} mode={mode} dry_run={bool(args.dry_run)}")
+    print(
+        f"目标：owner={owner} instance={instance} storage={backend} file={target} "
+        f"mode={mode} dry_run={bool(args.dry_run)}"
+    )
     if not args.dry_run:
         print("提醒：写入前请先退出 Cindy，避免运行中的插件与你竞态写同一文件。")
     existing = None
@@ -437,7 +468,7 @@ def import_action(args) -> int:
             try:
                 existing = normalize_payload(json.loads(target.read_text(encoding="utf-8")))
             except Exception as exc:
-                raise TransferError(INVALID, f"目标 memory/local.json 非法，拒绝覆盖：{type(exc).__name__}")
+                raise TransferError(INVALID, f"目标 A 层文件非法，拒绝覆盖：{target}（{type(exc).__name__}）")
         else:
             try:
                 existing = normalize_payload(json.loads(target.read_text(encoding="utf-8")))
