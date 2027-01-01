@@ -108,9 +108,8 @@ test('a week-long TTL and a NULL expiry are both still readable', () => {
 
 test('the sweeper reclaims expired rows and leaves live ones alone', () => {
   const db = createStore();
-  const today = db.prepare("SELECT date('now') AS d").get().d;
   insert(db, 'expired-new-format', storeExpiresAt(-60));
-  insert(db, 'expired-yesterday', `${today.slice(0, 8)}${String(Number(today.slice(8)) - 1 || 28).padStart(2, '0')} 12:00:00`);
+  insert(db, 'expired-yesterday', db.prepare("SELECT datetime('now', '-1 day') AS d").get().d);
   insert(db, 'expired-legacy-yesterday', '2020-01-01T12:00:00.000Z');
   insert(db, 'live', storeExpiresAt(3600));
   insert(db, 'forever', null);
