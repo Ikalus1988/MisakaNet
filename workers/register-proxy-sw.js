@@ -466,7 +466,7 @@ const MCP_TOOLS = [
   },
   {
     name: "misakanet_search",
-    description: "[RETRIEVAL / READ] Search MisakaNet's public failure-lesson index by error text, keyword, or topic. This is the primary read path — run it first when you hit an error, before deciding to submit anything. Choosing among the retrieval tools: an actual error or keyword in hand → this one; something risky about to run and no error yet → misakanet_preflight (the third, misakanet_memory_context, is stdio-only and covers the before-you-start case). For a known lesson ID or path, prefer misakanet_get_lesson — it skips ranking and returns the full content. detail controls progressive disclosure: compact (default, ~80 tok/lesson) for broad scans, summary (~200 tok) adds domain/tags/fix, full returns complete lesson data.\nFAQ: results may also include answered questions (type=\"faq\", issue_url + answer) — if a maintainer already answered the same question, the answer surfaces here.\nReturns: object {results: [compact: {id, title, problem, freshness, evidence_level, score} | summary: + {domain, tags, fix} | full: the record], source, detail, query}; `score` is the ranker's relevance for that result and is omitted on the unranked fallback path. On no match: {no_match: true, suggestion, intake}. When the answer is degraded — no index loaded, or the live store refused the read and the corpus came from the snapshot — the response also carries `degraded: true`, `degraded_reasons` and a one-sentence `notice`; read it before concluding that no lesson exists.\nExample: misakanet_search(query='pip install timeout', domain='python', top=3)",
+    description: "[RETRIEVAL / READ] Search MisakaNet's public failure-lesson index by error text, keyword, or topic. This is the primary read path — run it first when you hit an error, before deciding to submit anything. Choosing among the retrieval tools: an actual error or keyword in hand → this one; something risky about to run and no error yet → misakanet_preflight (the third, misakanet_memory_context, is stdio-only and covers the before-you-start case). For a known lesson ID or path, prefer misakanet_get_lesson — it skips ranking and returns the full content. detail controls progressive disclosure: compact (default, ~80 tok/lesson) for broad scans, summary (~200 tok) adds domain/tags/fix, full returns complete lesson data.\nFAQ: results may also include answered questions (type=\"faq\", issue_url + answer) — if a maintainer already answered the same question, the answer surfaces here.\nReturns: object {results: [compact: {id, title, problem, freshness, evidence_level, score, rank, rank_score} | summary: + {domain, tags, fix} | full: the record], source, detail, query}; results are globally ordered by the final fused ranking (never grouped by kind/FAQ), and `rank` is the 1-based position in the returned list (stable across kind/top slicing and every detail level). `rank_score` is the score the final order sorts by (reciprocal-rank-fusion score when CJK/vector fusion ran; non-increasing in `rank` order). `score` is the underlying lexical/vector ranker score on its original channel scale and is omitted on the unranked fallback path — after fusion `score` is NOT necessarily descending in list order, so sort/compare with `rank` / `rank_score`, not `score` alone. Weakly-anchored self-reported E0 results are downweighted relative to relevant E2-E4 results. On no match: {no_match: true, suggestion, intake}. When the answer is degraded — no index loaded, or the live store refused the read and the corpus came from the snapshot — the response also carries `degraded: true`, `degraded_reasons` and a one-sentence `notice`; read it before concluding that no lesson exists.\nExample: misakanet_search(query='pip install timeout', domain='python', top=3)",
     inputSchema: {
       type: "object",
       properties: {
@@ -655,7 +655,7 @@ const MCP_TOOLS = [
   },
   {
     name: "misakanet_preflight",
-    description: "[GUARD / RISK CHECK] Check risk level before executing high-risk operations. Matches agent intent against lesson triggers to provide proactive warnings. Use before RAG builds, WSL/GPU tasks, bulk imports, or any operation that might fail. Choosing among the retrieval tools: no error yet and a task about to start → misakanet_memory_context (stdio-only); an actual error or keyword in hand → misakanet_search; something risky about to run and no error yet → this one, which returns a risk verdict and guards, not lesson content. No side effects — safe to call multiple times before acting. **Open, read-only:** anonymous calls are rate-limited; `misakanet_register` lifts the limit.\nReturns: object {risk_level: 'low'|'medium'|'high', intent, matched_lessons: [{id, title, domain, relevance}], guards: [string]}.\nExample: misakanet_preflight(intent='build RAG pipeline with ChromaDB')",
+    description: "[GUARD / RISK CHECK] Check risk level before executing high-risk operations. Matches agent intent against lesson triggers to provide proactive warnings. Use before RAG builds, WSL/GPU tasks, bulk imports, or any operation that might fail. Choosing among the retrieval tools: no error yet and a task about to start → misakanet_memory_context (stdio-only); an actual error or keyword in hand → misakanet_search; something risky about to run and no error yet → this one, which returns a risk verdict and guards, not lesson content. No side effects — safe to call multiple times before acting. **Open, read-only:** anonymous calls are rate-limited; `misakanet_register` lifts the limit.\nReturns: object {risk_level: 'low'|'medium'|'high', intent, matched_lessons: [{id, title, domain, relevance, rank, rank_score, evidence_level?}], guards: [string]}. `matched_lessons` uses the same enrichment, final ordering and E0/E2-E4 evidence rerank as misakanet_search; `relevance` and `rank_score` are the final ordering score and `rank` is 1-based.\nExample: misakanet_preflight(intent='build RAG pipeline with ChromaDB')",
     inputSchema: {
       type: "object",
       properties: {
@@ -986,6 +986,9 @@ function compactResult(lesson) {
   // possible answer, because it looks like data. `0` itself is a legitimate low score and is kept;
   // only a genuinely non-numeric value is dropped.
   const score = typeof lesson.score === "number" && Number.isFinite(lesson.score) ? lesson.score : null;
+  const rank = typeof lesson.rank === "number" && Number.isFinite(lesson.rank) ? lesson.rank : null;
+  const rankScore = typeof lesson.rank_score === "number" && Number.isFinite(lesson.rank_score)
+    ? lesson.rank_score : null;
   return {
     id: lesson.id || "",
     title: lesson.title || "",
@@ -1001,6 +1004,12 @@ function compactResult(lesson) {
     // path, which is why nobody noticed. Fall back to the raw frontmatter the row already carries.
     evidence_level: lesson.evidence_level || frontmatterField(lesson.frontmatter, "evidence_level"),
     ...(score !== null ? { score } : {}),
+    // `rank` is the 1-based position in the final ordered result list; `rank_score` is the
+    // score the final order was sorted by (the fused score when fusion ran; see rerankSearchResults).
+    // Appended right after the raw `score` only when present, so direct format-unit tests on
+    // unranked rows keep their exact legacy shape.
+    ...(rank !== null ? { rank } : {}),
+    ...(rankScore !== null ? { rank_score: rankScore } : {}),
     ...(summaryPlain ? { summary_plain: summaryPlain } : {}),
     ...(statusMarker ? { status: statusMarker } : {}),
   };
@@ -1043,6 +1052,154 @@ function applyDetailLevel(results, detail) {
   if (detail === "summary") return results.map(summaryResult);
   if (detail === "compact") return results.map(compactResult);
   return results; // full — keep as-is
+}
+
+// ── Final ranking + evidence rerank (2027-01-01) ──────────────────────────
+//
+// Why this exists: `fuseRankings` and `rrfFuse` sort by a rank-fusion score (RRF), but the
+// historical `score` field they carry is still the raw BM25 / cosine score from whichever
+// channel supplied the row. Those are two different scales: after CJK or vector fusion the
+// returned order is NOT `score` descending (measured live 2027-01-01: scores
+// 14.61 → 18.68 → 17.5 → 11.89 in returned order). `applyDetailLevel` then just preserved that
+// order and that score, so callers reading TopN + score saw an apparently contradictory list.
+//
+// The fix is additive and explicit:
+//   * `rank_score` carries the score the final order actually sorts by (RRF when fused; the
+//     channel's own ordering score otherwise);
+//   * `rank` is the 1-based position in the final sliced response;
+//   * `score` remains the underlying lexical/vector score for backwards compatibility (and is
+//     documented in MCP_TOOLS as not necessarily monotonic across fused channels).
+//
+// On top of that, E0/E1 self-reported hits are downweighted relative to E2-E4 verified hits.
+// This is a general evidence-quality rule (no lesson-id special cases): a weakly matching
+// self-reported entry should not outrank a strongly matching independently verified one.
+// Rows with no evidence_level (legacy GitHub snapshot rows, synthetic tests) are neutral.
+const EVIDENCE_RERANK_WEIGHTS = Object.freeze({
+  E0: 0.78,
+  E1: 0.90,
+  E2: 1.00,
+  E3: 1.06,
+  E4: 1.10,
+});
+// Extra downweight for a self-reported E0 hit whose title/tags/domain do not anchor to at least
+// two query terms (e.g. a lesson that merely mentions "ChromaDB" in a code sample while the
+// query is about rebuilding/importing). General relevance rule; no lesson-id cases.
+const EVIDENCE_RERANK_WEAK_E0_WEIGHT = 0.35;
+const EVIDENCE_ANCHOR_MIN_HITS = 2;
+
+function roundRankScore(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 0;
+  return Math.round(n * 1e6) / 1e6;
+}
+
+function queryAnchorTerms(queryText, expandedText = "") {
+  const anchors = new Set();
+  for (const source of [queryText, expandedText]) {
+    if (!source) continue;
+    for (const token of bm25Tokenize(String(source))) {
+      if (token.length >= 2 && !BM25_STOPWORDS.has(token)) anchors.add(token);
+    }
+  }
+  for (const gram of cjkBigrams(String(queryText || ""))) {
+    if (gram.length >= 2) anchors.add(gram);
+  }
+  return [...anchors];
+}
+
+function resultPublicAnchorText(row) {
+  if (!row || typeof row !== "object") return "";
+  const tags = lessonTags(row.tags).join(" ");
+  // Topical anchors only: title + tags (+ domain). The Problem/Fix snippets are not used here:
+  // a long lesson can mention a tool in passing (e.g. a ChromaDB code sample in the fix section
+  // of an unrelated brand-contamination lesson) and would otherwise look strongly anchored.
+  return [row.title, row.domain, tags]
+    .filter(Boolean).map(String).join(" ").toLowerCase();
+}
+
+function resultAnchorHitCount(row, anchors) {
+  if (!anchors || anchors.length === 0) return 0;
+  const text = resultPublicAnchorText(row);
+  if (!text) return 0;
+  const rowTokens = new Set(bm25Tokenize(text));
+  let hits = 0;
+  for (const anchor of anchors) {
+    if (/[\u4e00-\u9fff]/.test(anchor)) {
+      if (text.includes(anchor)) hits += 1;
+      continue;
+    }
+    if (rowTokens.has(anchor)) { hits += 1; continue; }
+    for (const token of rowTokens) {
+      if (token.length >= 4 && anchor.length >= 4
+          && (token.startsWith(anchor) || anchor.startsWith(token))) {
+        hits += 1;
+        break;
+      }
+    }
+  }
+  return hits;
+}
+
+function evidenceRankWeight(row, options = {}) {
+  const raw = row && row.evidence_level;
+  if (raw === undefined || raw === null || String(raw).trim() === "") return 1;
+  const level = hostedEvidenceLevel(raw);
+  if (!level) return 1;
+  if (level === "E0" && Array.isArray(options.anchors) && options.anchors.length > 0) {
+    const hits = resultAnchorHitCount(row, options.anchors);
+    if (hits < EVIDENCE_ANCHOR_MIN_HITS) return EVIDENCE_RERANK_WEAK_E0_WEIGHT;
+  }
+  const weight = EVIDENCE_RERANK_WEIGHTS[level];
+  return Number.isFinite(weight) ? weight : 1;
+}
+
+function baseRankScoreFor(row) {
+  if (!row || typeof row !== "object") return 0;
+  if (typeof row.rank_score === "number" && Number.isFinite(row.rank_score)) return row.rank_score;
+  if (typeof row.score === "number" && Number.isFinite(row.score)) return row.score;
+  return 0;
+}
+
+/**
+ * Sort hits by their final fused score with the evidence-quality weight applied, and attach
+ * `rank_score`. Stable for equal scores (original order is kept via the index tie-break).
+ * `rank` is assigned separately by assignResultRanks(), after kind/top slicing and FAQ append,
+ * so the numbers stay 1..N in the response the caller actually receives.
+ */
+function rerankSearchResults(results, options = {}) {
+  if (!Array.isArray(results) || results.length === 0) return [];
+  const anchors = Array.isArray(options.anchors)
+    ? options.anchors
+    : queryAnchorTerms(options.query || "", options.expandedQuery || "");
+  const rankOptions = { ...options, anchors };
+  return results
+    .map((row, index) => {
+      // `status: superseded` must never outrank a live match (same rule as liveBeforeSuperseded).
+      // Keeping its rank_score at 0 preserves that partition without changing the raw `score`.
+      const superseded = String((row && row.status) || "").toLowerCase() === "superseded";
+      const finalScore = superseded
+        ? 0
+        : roundRankScore(baseRankScoreFor(row) * evidenceRankWeight(row, rankOptions));
+      return { row: { ...row, rank_score: finalScore }, index };
+    })
+    .sort((a, b) => (b.row.rank_score - a.row.rank_score) || (a.index - b.index))
+    .map(({ row }) => row);
+}
+
+/** Assign 1-based ranks to the final response rows (after kind/top slice and FAQ append). */
+function assignResultRanks(results) {
+  if (!Array.isArray(results)) return results;
+  let position = 0;
+  for (const row of results) {
+    if (!row || typeof row !== "object") continue;
+    position += 1;
+    row.rank = position;
+    if (typeof row.rank_score !== "number" || !Number.isFinite(row.rank_score)) {
+      const base = typeof row.score === "number" && Number.isFinite(row.score) ? row.score : 0;
+      row.rank_score = roundRankScore(base);
+    }
+  }
+  return results;
 }
 
 // ── Kind filter + query-intent routing (Issue #1441) ──
@@ -1400,6 +1557,7 @@ function searchLessons(lessons, query, domain, top = 5, floorQuery = null, statu
     description: (lesson.description || "").slice(0, 200),
     path: lesson.path || "",
     score,
+    rank_score: score,
   }));
 }
 
@@ -2007,13 +2165,21 @@ function searchLessonsBM25(index, query, domain, top = 5, floorQuery = null, sta
     : ordered;
   return liveBeforeSuperseded(admitted,
     ({ doc }) => statusByLessonId.get(String((doc && doc.id) || "")))
-    .slice(0, top).map(({ doc, score }) => ({
-    id: doc.id || "",
-    title: doc.title || "",
-    domain: doc.domain || "",
-    path: doc.path || "",
-    score: Math.round(score * 100) / 100,
-  }));
+    .slice(0, top).map(({ doc, score, userScore, rrf }) => {
+    // The final ordering score: RRF when the CJK channel was fused, otherwise the same ordering
+    // key the sort above used (the user's words when present, else the expanded score).
+    const orderScore = Number.isFinite(Number(rrf))
+      ? Number(rrf)
+      : (Number.isFinite(Number(userScore)) ? Number(userScore) : Number(score));
+    return {
+      id: doc.id || "",
+      title: doc.title || "",
+      domain: doc.domain || "",
+      path: doc.path || "",
+      score: Math.round(score * 100) / 100,
+      rank_score: roundRankScore(orderScore),
+    };
+  });
 }
 
 // -- Term-level postings path (#6768, switch MISAKANET_TERM_POSTINGS default OFF) ----
@@ -2711,7 +2877,12 @@ function enrichSearchHits(results, lessons, options = {}) {
   const enriched = results.map((hit) => {
     const record = byId.get(String(hit.id || "")) || byPath.get(String(hit.path || ""));
     if (!record) return dropMissing ? null : hit; // unknown id — keep, unless caller drops deleted rows
-    return { ...publicLessonRow(record), score: hit.score };
+    return {
+      ...publicLessonRow(record),
+      score: hit.score,
+      ...(typeof hit.rank_score === "number" && Number.isFinite(hit.rank_score)
+        ? { rank_score: hit.rank_score } : {}),
+    };
   });
   return dropMissing ? enriched.filter(Boolean) : enriched;
 }
@@ -2757,7 +2928,12 @@ function rrfFuse(primary, secondary, top = 5, k = 60) {
   return [...score.entries()]
     .sort((a, b) => (b[1] - a[1]) || String(a[0]).localeCompare(String(b[0])))
     .slice(0, top)
-    .map(([id]) => byId.get(id));
+    .map(([id, fusedScore]) => ({
+      ...byId.get(id),
+      // The score the post-fusion order is actually sorted by; `score` on the item is still the
+      // raw lexical/vector score from whichever channel supplied it (see rerankSearchResults).
+      rank_score: roundRankScore(fusedScore),
+    }));
 }
 
 async function semanticFallbackHits(env, query, top = 5, floorOverride = null) {
@@ -6131,7 +6307,7 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     // slice to `searchTop` below. No kind filter means no extra read: `candidateTop = searchTop`.
     const candidateTop = kind !== "all"
       ? Math.min(searchTop * SEARCH_KIND_OVERFETCH, SEARCH_CANDIDATE_MAX)
-      : searchTop;
+      : Math.min(SEARCH_CANDIDATE_MAX, Math.max(searchTop * 2, 12));
     const termMode = termPostingsMode(env);
     if (termMode === "on") {
       // P0-1: on mode is the term-postings-only path. Do NOT load the whole corpus or the
@@ -6309,6 +6485,15 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       }
     }
 
+    // Final global ordering + evidence-quality rerank (2027-01-01). Every fusion path above leaves
+    // `score` on its original channel's scale; rerankSearchResults sorts the final list by the
+    // explicit `rank_score` (fused score when fusion ran), downweights weak self-reported E0/E1
+    // hits relative to verified E2-E4 hits, and keeps the order stable. This runs BEFORE the kind
+    // filter/top slice so the slice is taken from the final ordered list.
+    if (results && results.length > 0) {
+      results = rerankSearchResults(results, { query: args.query || "", expandedQuery: scoringQuery });
+    }
+
     // Gap analysis: log zero-result queries (Issue #1164)
     if ((!results || results.length === 0) && args.query) {
       // Track the gap write with the runtime instead of letting it float: a
@@ -6369,6 +6554,9 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
       if (faqHits.length > 0) faqHits = filterByKind(faqHits, kind);
     }
     results = results.slice(0, searchTop);
+    // Provisional 1-based ranks for the lesson rows before progressive disclosure so
+    // compactResult()/summaryResult() can carry them; re-assigned after FAQ append below.
+    assignResultRanks(results);
 
     // Content-level suspicion scan — computed on the FULL result objects, before
     // progressive disclosure trims fields (compact drops description/body, which is
@@ -6390,6 +6578,9 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     // FAQ hits are appended after the lesson results, preserving the existing envelope shape
     // (they are already shaped by `matchAnsweredQuestions` for `detail`).
     if (faqHits.length) results = results.concat(faqHits);
+    // Final 1-based ranks cover the whole returned list (lessons + appended FAQ). For FAQ rows
+    // rank_score falls back to their own score since they never went through fusion.
+    assignResultRanks(results);
 
     // Tag each result with its kind + the content-level suspicion flag computed above.
     // Lessons are contributed text, so a lesson's own title/description/body can carry
@@ -7784,25 +7975,42 @@ async function handleMcpToolCall(env, toolName, args, authToken, clientIp, ctx, 
     // + bulk import" intent was reported as low risk with zero matched lessons.
     const scoringQuery = scoringQueryFor(combined, env);
     let matches = [];
+    // Over-fetch candidates so the shared evidence-aware rerank can lift a strong E2-E4 lesson
+    // above weakly relevant E0 rows before slicing to the three matched_lessons shown here.
+    const PREFLIGHT_CANDIDATES = 12;
     try {
       const bm25Index = await loadBM25Index(env);
       if (bm25Index) {
         matches = searchLessonsBM25(
-          bm25Index, scoringQuery, null, 5, combined, null, lessonStatusMap(lessons),
+          bm25Index, scoringQuery, null, PREFLIGHT_CANDIDATES, combined, null, lessonStatusMap(lessons),
         );
       }
       if (!matches.length) {
-        matches = searchLessons(lessons, scoringQuery, null, 5, combined);
+        matches = searchLessons(lessons, scoringQuery, null, PREFLIGHT_CANDIDATES, combined);
+      }
+      if (matches.length) {
+        // Same enrichment + final ordering / E0 evidence rerank as misakanet_search.
+        matches = rerankSearchResults(enrichSearchHits(matches, lessons), {
+          query: combined, expandedQuery: scoringQuery,
+        });
       }
     } catch (e) {
       debugLog(env, 1, "preflight matching failed", { error: String((e && e.message) || e) });
     }
-    const topMatches = matches.slice(0, 3).map((m) => ({
-      id: m.id || m.name || "",
-      title: m.title || m.name || "",
-      domain: m.domain || "",
-      relevance: Number.isFinite(Number(m.score)) ? Math.round(Number(m.score) * 100) / 100 : 0,
-    }));
+    const topMatches = matches.slice(0, 3).map((m, index) => {
+      const finalScore = typeof m.rank_score === "number" && Number.isFinite(m.rank_score)
+        ? m.rank_score
+        : (Number.isFinite(Number(m.score)) ? Number(m.score) : 0);
+      return {
+        id: m.id || m.name || "",
+        title: m.title || m.name || "",
+        domain: m.domain || "",
+        relevance: finalScore,
+        rank: index + 1,
+        rank_score: finalScore,
+        ...(m.evidence_level ? { evidence_level: m.evidence_level } : {}),
+      };
+    });
 
     // A zero-match lookup is not evidence of low risk. Destructive / hard-to-reverse
     // operations must never receive "low" from this advisory check, and a truly unmatched
@@ -14042,7 +14250,7 @@ export default {
           const scoringQuery = scoringQueryFor(qSearch, env);
           const statusNorm = qStatus ? qStatus.slice(0, 20).toLowerCase() : null;
           const formatRows = (hits) => {
-            const rows = (Array.isArray(hits) ? hits : []).map(r => ({
+            const rows = (Array.isArray(hits) ? hits : []).map((r, index) => ({
               id: r.id, title: r.title, domain: r.domain, status: r.status,
               path: r.path, tags: lessonTags(r.tags),
               // Compat names from the deleted FTS5 rows (`description` 400ch, `rank`), plus the
@@ -14056,7 +14264,11 @@ export default {
               evidence_level: r.evidence_level || "",
               updated: r.updated, created: r.created,
               score: r.score,
-              rank: r.score,
+              // `rank` is now the 1-based final position (the search page only needs order);
+              // `rank_score` is the ordering score (fused when fusion ran); `score` stays raw.
+              rank: index + 1,
+              rank_score: typeof r.rank_score === "number" && Number.isFinite(r.rank_score)
+                ? r.rank_score : r.score,
             }));
             // #6768 parity with the hosted MCP search: append `evidence_label` + the E2+ `auto_apply`
             // guardrail when the row carries an evidence_level. Empty/legacy rows stay untouched.
@@ -14093,7 +14305,10 @@ export default {
               const topk = await fetchLessonsByIdsForSearch(env, ids);
               if (topk.ok) {
                 return respondSearch(
-                  formatRows(enrichSearchHits(detailed.results, topk.rows, { dropMissing: true })),
+                  formatRows(rerankSearchResults(
+                    enrichSearchHits(detailed.results, topk.rows, { dropMissing: true }),
+                    { query: qSearch, expandedQuery: scoringQuery },
+                  )),
                   "worker-bm25",
                 );
               }
@@ -14133,7 +14348,10 @@ export default {
                 lessonStatusMap(lessons))
             : searchLessons(lessons, scoringQuery, qDomain, limit, qSearch, statusNorm);
           const source = index ? "worker-bm25" : "worker-search";
-          return respondSearch(formatRows(enrichSearchHits(hits, lessons)), source);
+          return respondSearch(
+            formatRows(rerankSearchResults(enrichSearchHits(hits, lessons), {
+              query: qSearch, expandedQuery: scoringQuery,
+            })), source);
         }
 
         if (hasFilters && !d1Binding(env)) {
@@ -15790,6 +16008,10 @@ export {
   // formatter changed, which is how the omission survived from the tool's introduction until #2790.
   compactResult,
   applyDetailLevel,
+  // Exported for the ranking regression tests: final ordering + evidence rerank is a pure
+  // function of the row shape the handler already returns.
+  rerankSearchResults,
+  assignResultRanks,
   // Exported for the worker tests: the durable store is where the search index and the upstream
   // caches live since #2116, so a test that asks "was the index published?" has to ask the same
   // helper the worker asks — asserting against the KV stub directly now describes the fallback

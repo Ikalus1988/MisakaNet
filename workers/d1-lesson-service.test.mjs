@@ -518,11 +518,11 @@ test('a lesson without the structured fields keeps the exact legacy shape (#1783
   // never reordered.
   const compact = await resultText(await mcpTool('misakanet_search', { query: 'pip install timeout', detail: 'compact' }, env));
   assert.deepEqual(Object.keys(compact.results[0]),
-    ['id', 'title', 'problem', 'freshness', 'evidence_level', 'score', 'kind']);
+    ['id', 'title', 'problem', 'freshness', 'evidence_level', 'score', 'rank', 'rank_score', 'kind']);
 
   const summary = await resultText(await mcpTool('misakanet_search', { query: 'pip install timeout', detail: 'summary' }, env));
   assert.deepEqual(Object.keys(summary.results[0]),
-    ['id', 'title', 'problem', 'freshness', 'evidence_level', 'score', 'domain', 'tags', 'fix', 'kind']);
+    ['id', 'title', 'problem', 'freshness', 'evidence_level', 'score', 'rank', 'rank_score', 'domain', 'tags', 'fix', 'kind']);
 
   // Byte level, not just key level: the compact hit serializes to exactly the string
   // it produced before #1783 touched the projection.
@@ -539,7 +539,7 @@ test('a lesson without the structured fields keeps the exact legacy shape (#1783
     JSON.stringify(compact.results[0]),
     '{"id":"legacy-shape","title":"pip install timeout behind corporate proxy",'
     + '"problem":"pip install times out behind the proxy.","freshness":"recent",'
-    + '"evidence_level":"","score":12,"kind":"lessons"}',
+    + '"evidence_level":"","score":12,"rank":1,"rank_score":12,"kind":"lessons"}',
   );
 
   // And the same for get_lesson: no key, no empty value.
@@ -565,14 +565,14 @@ test('a lesson with the structured fields carries them through search and get_le
   assert.equal(compact.results[0].summary_plain, PLAIN_FIELDS.summary_plain);
   assert.ok(!('trigger' in compact.results[0]), 'compact is the ~80-token tier: summary_plain only');
   assert.deepEqual(Object.keys(compact.results[0]),
-    ['id', 'title', 'problem', 'freshness', 'evidence_level', 'score', 'summary_plain', 'kind']);
+    ['id', 'title', 'problem', 'freshness', 'evidence_level', 'score', 'rank', 'rank_score', 'summary_plain', 'kind']);
 
   const summary = await resultText(await mcpTool('misakanet_search', { query: 'pip install timeout', detail: 'summary' }, env));
   assert.equal(summary.results[0].summary_plain, PLAIN_FIELDS.summary_plain);
   assert.equal(summary.results[0].trigger, PLAIN_FIELDS.trigger);
   assert.equal(summary.results[0].verify, PLAIN_FIELDS.verify);
   assert.deepEqual(Object.keys(summary.results[0]),
-    ['id', 'title', 'problem', 'freshness', 'evidence_level', 'score', 'summary_plain', 'domain', 'tags', 'fix', 'trigger', 'verify', 'kind']);
+    ['id', 'title', 'problem', 'freshness', 'evidence_level', 'score', 'rank', 'rank_score', 'summary_plain', 'domain', 'tags', 'fix', 'trigger', 'verify', 'kind']);
 
   const full = await resultText(await mcpTool('misakanet_search', { query: 'pip install timeout', detail: 'full' }, env));
   for (const [field, value] of Object.entries(PLAIN_FIELDS)) {
@@ -787,7 +787,7 @@ test('a draft lesson is marked in the default detail levels and in get_lesson (#
   // old ones in the old places.
   const compact = await resultText(await mcpTool('misakanet_search', { query: 'pip install timeout', detail: 'compact' }, env));
   assert.deepEqual(Object.keys(compact.results[0]),
-    ['id', 'title', 'problem', 'freshness', 'evidence_level', 'score', 'status', 'kind']);
+    ['id', 'title', 'problem', 'freshness', 'evidence_level', 'score', 'rank', 'rank_score', 'status', 'kind']);
 
   const lesson = await resultText(await mcpTool('misakanet_get_lesson', { id: 'draft-shape' }, env));
   assert.equal(lesson.status, 'draft', JSON.stringify(lesson));
