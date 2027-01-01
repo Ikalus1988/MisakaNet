@@ -71,7 +71,12 @@ snapshot/NEVER_CLOSE 回归）；workflow shape/security 套件 1080 passed / 14
 - 备份/发布类（`d1-backup`、`d1-restore-drill`、`apply-d1-schema`、`publish-dist`、
   `publish-dataset`、`refresh-static-metadata`、`deploy-worker`）不动。
 
-### P1（紧接着做，防止活着的假绿/假队列）
+### P1（2027-01-01 follow-up PR 已修，待审合）
+
+> follow-up PR `fix/intake-p1-d1-snapshot`：下面 1 与 2 的静默 `lessons/` 读取、非可转换
+> review band 卡死 `pending-review`、rescore catch-all 误标已修；`intake-salvage-digest.yml`
+> 与 `heartbeat.yml` 在 `automation` 环境只读导出 D1 快照（缺快照 fail-loud exit 2），
+> `/lesson-review reject` 对不可转换 issue 会留评论并移除 `pending-review`（不写 D1）。
 
 1. **`intake-salvage-digest.yml` 的 receipt/done-but-open 静默为空**：`scripts/intake_receipt.py`
    的 `_corpus()` 仍读本地 `lessons/`（Stage 5 已删），`done_but_open.py` 与

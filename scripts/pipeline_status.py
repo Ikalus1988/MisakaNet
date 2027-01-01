@@ -14,9 +14,11 @@ day. This module is the regenerable form of that pass, and the heartbeat is the 
 What it reads
 -------------
 * **issues** — the REST issue list (`state=all`), paginated. Pull requests are not issues.
-* **lessons** — `lessons/**/*.md` on disk: `created:` and the citation fields `intake_receipt` already
-  knows how to read. Provenance, not keywords: a lesson that merely *mentions* #1234 is not a
-  conversion of it, and `intake_receipt._cites` is the one implementation of that shape in this repo.
+* **lessons** — the verified D1 corpus snapshot (`open_corpus_snapshot` /
+  `MISAKANET_D1_CORPUS_DIR`, never the deleted Git `lessons/` tree): `created:` and the citation
+  fields `intake_receipt` already knows how to read. Provenance, not keywords: a lesson that merely
+  *mentions* #1234 is not a conversion of it, and `intake_receipt._cites` is the one implementation
+  of that shape in this repo.
 * **the search index** — `https://misakanet.org/api/search-index`, which already answers the question
   "does the index hold the corpus" (`docCount`, `behindBy`, `stale`, `builtAt`). It is here because on
   2026-10-31 a batch of 47 lessons was in D1 while four title-verbatim queries returned `no_match`;
