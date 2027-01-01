@@ -6,7 +6,7 @@
 > **当前语料口径（Stage 5，2026-12-31）**：D1 是唯一可编辑的权威课程源；Stage 5 已删除 Git
 > `lessons/` 与课程内容派生产物，旧 Git→D1 写回 workflow 已退役，`lesson-gate.yml` 的必填 `gate`
 > 是防回流硬门禁（拒绝恢复 `lessons/**`、内容派生产物或旧写回 workflow，并提示改用 MCP）。新/改课程走
-> `misakanet_write_lesson` / `misakanet_submit_intake` → GitHub issue 人审
+> `misakanet_submit_intake` → GitHub issue 人审
 > （`lesson-review.yml` 上 `/lesson-review evaluate|approve|reject`）→ D1 发布。站点、feed/活动
 > 快照与静态元数据均由 D1 快照在 `publish-dist.yml` / `refresh-static-metadata.yml` 中生成；
 > `publish-dist` 只受独立 `SITE_PUBLISH_FREEZE` 控制（§「写回与站点发布冻结开关」）。迁移决策见
@@ -119,7 +119,7 @@ python3 scripts/benchmarks/bench_production_recall.py --json     # 机器可读
 | **DCO** | 所有 PR | 提交缺 `Signed-off-by:`（用 `git commit --signoff`） |
 | **audit** | 所有 PR | DCO 违规、secret 扫描（`scripts/check_worker_secrets.py`）、依赖审计、PR 体积超限 |
 | **audit-shape**（`pr-shape.yml`） | 所有 PR（opened/synchronize/reopened/edited） | 在源码/测试里粘贴 diff 或 markdown；改动越出标题声称的范围。**2026-12-07 起跑在 `pull_request` 上**（此前那个特权事件在本仓全部 `startup_failure`，见 #6192），所以 check run 挂在 PR head、fork 也拿得到。评论与打标是另一半：`pr-shape-notify.yml`（`workflow_run`，只交付不裁决）。它是 lesson 自动合入通道的必需检查（`scripts/lesson_pr_mergeable.py`） |
-| **lesson-gate** | 变更只读归档 `lessons/` | Git lessons PR 入口关闭守卫（拒绝并提示改用 misakanet_write_lesson / submit_intake）；历史 frontmatter/标题/domain/正文检查仅迁移期遗留 |
+| **lesson-gate** | 变更只读归档 `lessons/` | Git lessons PR 入口关闭守卫（拒绝并提示改用 misakanet_submit_intake）；历史 frontmatter/标题/domain/正文检查仅迁移期遗留 |
 | **lesson-security** | 变更只读归档 `lessons/` | 历史危险命令/注入扫描（新贡献走服务端 gate，不依赖此 PR 门） |
 | **tests** | 所有 PR | ubuntu/macos/windows × 3.11–3.13 任一失败——**但只有 `test (ubuntu-latest, 3.11)` 是硬阻断**，其余腿红不拦合并 |
 | **unit / e2e**（`misakanet-setup-ci.yml`） | 变更 `packages/misakanet-setup/**`、`workers/misakanet-setup.test.mjs`、`integrations/agent-autostart/**` | 安装器单测或打包产物 e2e 任一失败；某个 `--inject` 没能让对应检查变红 |
@@ -178,7 +178,7 @@ python3 scripts/benchmarks/bench_production_recall.py --json     # 机器可读
 
 - **改 worker**：改 `workers/register-proxy-sw.js` → `node --check` → `node --test 'workers/**/*.test.mjs'`
   → 提交（DCO）→ PR → 合并后**自动部署**（`deploy-worker.yml`）
-- **改课程/投稿**：不走 Git lesson PR；用 MCP `misakanet_write_lesson` / `misakanet_submit_intake`
+- **改课程/投稿**：不走 Git lesson PR；用 MCP `misakanet_submit_intake`
   → GitHub issue 人审（`/lesson-review evaluate|approve|reject`）→ D1 发布（见
   `docs/agents/retrieval-and-contribution.md`）；`lessons/` 只读归档，变更会被 `lesson-gate` 守卫拒绝
 - **改 workflow**：YAML + 内嵌 JS 双重检查 → 注意 shape guard 对 workflow 改动会标 `workflow-change`

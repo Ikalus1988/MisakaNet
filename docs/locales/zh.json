@@ -102,7 +102,7 @@
   "qsA2": "确认能用——启动时加载配置的客户端（Claude Code / Codex）重开一次；dsh 下一条消息生效，mcporter 这类按次调用不用重启。然后确认装上去了：",
   "qsA2Check": "自检：claude mcp list 或 codex mcp list 里能看到 misakanet 和它的工具。",
   "qsA3": "拿报错原文里最独特的片段去问 —— 它应该先查课程再回答：",
-  "qsAVerify": "自检：claude mcp list 里能看到 misakanet 与 8 个工具 · 撤销：npx @misaka-net/misakanet-setup --uninstall",
+  "qsAVerify": "自检：claude mcp list 里能看到 misakanet 与 7 个工具 · 撤销：npx @misaka-net/misakanet-setup --uninstall",
   "qsA3Check": "自检：回答里点名了某条课程（id 或标题）—— 说明它先查了再答。",
   "qsTrackB": "B · 自己直连端点",
   "qsTrackBSub": "什么都不用装。读是开放的；按地址计的突发限制是限速，不是配额。",

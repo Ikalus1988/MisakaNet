@@ -103,26 +103,3 @@ test('freeze period: submit_intake still files the issue and returns pending_rev
     `pending-review label must stay on a filed report: ${JSON.stringify(payload.labels)}`);
   assert.match(result.receipt, /GitHub issue 4242 created/);
 });
-
-test('freeze period: write_lesson still files the issue and returns pending_review', async () => {
-  const env = createEnv({ withToken: true });
-  const gh = captureIssue();
-  let result;
-  try {
-    result = await invoke('misakanet_write_lesson', {
-      title: 'pip install times out behind a proxy during freeze',
-      domain: 'python',
-      problem: 'pip install hangs for minutes and then fails with a read timeout.',
-      root_cause: 'The corporate proxy needs an explicit index-url and a longer default timeout.',
-      fix: 'Set --default-timeout and point pip at the internal mirror.',
-      verification: 'Ran pip install with the flag set and it installed in 12 seconds.',
-    }, env, { bearer: MCP_TOKEN });
-  } finally {
-    gh.restore();
-  }
-  assert.equal(result.submitted, true, JSON.stringify(result));
-  assert.equal(result.status, 'pending_review');
-  assert.equal(result.lesson_id, 'issue-4242');
-  assert.equal(gh.calls.length, 1);
-  assert.deepEqual(gh.calls[0].body.labels, ['lesson-submission', 'pending-review']);
-});

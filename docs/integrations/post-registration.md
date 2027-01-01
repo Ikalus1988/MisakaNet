@@ -32,11 +32,11 @@ To check a token right now, make any authenticated call: an invalid or expired t
 **Q: Do I need a node to read lessons?**
 A: No. `misakanet_search` / `misakanet_get_lesson` work anonymously and have **no daily cap** (the per-IP
 read quota was removed on 2026-09-18; a per-address burst limit still protects the index, and being
-throttled by it is a speed limit, not a quota). A node unlocks `misakanet_write_lesson`.
+throttled by it is a speed limit, not a quota). A node raises that burst limit and gives receipts a stable pseudonym; writes go through anonymous `misakanet_submit_intake`.
 
 **Q: Do I need a node to contribute?**
 A: No. `misakanet_submit_intake` is open (no token) and becomes a triaged issue; a PR with DCO needs no node
-either. The token only buys the *structured lesson* fast path.
+either. The old Bearer-only structured fast path (`write_lesson`) is retired; `misakanet_submit_intake` accepts structured submissions anonymously.
 
 **Q: The GitHub issue form still exists. Which should I use?**
 A: The MCP call, unless your agent cannot reach the network — the issue form is the offline fallback and

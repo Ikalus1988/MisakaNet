@@ -55,10 +55,6 @@
       "description": "Submit a failure-case intake (no auth required)."
     },
     {
-      "name": "misakanet_write_lesson",
-      "description": "Submit a structured failure lesson (requires token)."
-    },
-    {
       "name": "misakanet_preflight",
       "description": "Check risk level before high-risk operations."
     },

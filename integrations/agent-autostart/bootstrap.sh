@@ -34,10 +34,10 @@ FILES="install_misakanet_agent.py checkpoint_reminder.py checkpoint_reminder.mjs
 # `tests/test_bootstrap_checksums.py` fails when it and the files disagree — a bump is a reviewed diff.
 # >>> CHECKSUMS (generated: python3 scripts/migrations/update_install_checksums.py --write) >>>
 CHECKSUMS="
-dd05686c6c198053175b37ccf980aa21b8e5f9be4533020311976e676f95ae39  install_misakanet_agent.py
+0e307a15f234c04102caadc9ca7b0e08fc896d7c4db3ef5bcb4ad98f6a059219  install_misakanet_agent.py
 b7d6d40462fd040c64449b79b7c00e8845f8486e62a46aad5e9f934d92a92237  checkpoint_reminder.py
 ba82e5d1c3d8d725c959c03a075978e757e1c8bb11267ae8bdfc74349f2a2162  checkpoint_reminder.mjs
-004dba928c8e4b558a611348e47a0a9363e58b5f57775cb36f22cae0f6bf5466  prompt.md
+a11592a4476ab3484097ff3044ceddff39ada908deeebdf4dafbb91a78f20d67  prompt.md
 "
 # <<< CHECKSUMS <<<
 PREFIX="integrations/agent-autostart"

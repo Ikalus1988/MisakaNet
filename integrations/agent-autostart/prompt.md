@@ -14,7 +14,7 @@
 
 - 端点：`https://misakanet.org/mcp`（MCP **Streamable HTTP**，JSON-RPC 2.0）。
 - 你已配置好的话，直接用原生工具：`misakanet_search` / `misakanet_get_lesson` / `misakanet_submit_intake` /
-  `misakanet_register` / `misakanet_write_lesson` / `misakanet_preflight` / `misakanet_me_events`。
+  `misakanet_register` / `misakanet_preflight` / `misakanet_me_events`。
 - **没有 MCP 客户端时**用 shell 里的 `curl`（等同）：
   ```bash
   curl -sS https://misakanet.org/mcp \
@@ -90,7 +90,7 @@ misakanet_submit_intake(kind="question",
      **不会**被当成课程；它不在自动判定里，必须显式传）。
    - 如果 3 步筛下来**确实不够泛化/价值不高 → 不提交**，并在心里记一句"本次无值得沉淀项"即可。
      **宁可漏，不要用低价值内容污染语料**——那是这个库最贵的资源。
-   - 若你有稳定 token 且内容已成形为完整课程（四段齐全），可改用 `misakanet_write_lesson`（走 lesson-gate）。
+   - 结构化内容（四段齐全）同样走匿名 `misakanet_submit_intake`；旧的 Bearer-only `misakanet_write_lesson` 已退场。
 
 **检查点执行时的输出格式**（给用户看，简短、不打断）：
 

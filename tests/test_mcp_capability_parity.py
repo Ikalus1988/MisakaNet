@@ -172,7 +172,7 @@ def test_the_manifest_hosted_tools_are_the_workers_and_the_agents_md_table():
         "manifest only": sorted(declared - documented_hosted_tools()),
         "docs/mcp.md hosted row only": sorted(documented_hosted_tools() - declared),
     }
-    assert len(declared) == 8, sorted(declared)
+    assert len(declared) == 7, sorted(declared)
 
 
 def test_the_manifest_local_tools_are_what_the_stdio_server_registers():
@@ -206,15 +206,13 @@ def test_every_declared_local_tool_is_dispatchable():
 def test_the_hosted_set_is_a_subset_of_the_local_set():
     """The owner decision: align the surfaces, and declare the difference in one direction only.
 
-    Before this change neither set contained the other (`me_events` hosted-only, three tools
-    stdio-only). Now the only difference is the three genuinely local tools, and every tool the
-    hosted endpoint teaches is callable on a local install — which is what makes the skill's
-    reuse-evidence step work on both.
+    Now the only difference is the three genuinely local tools (deprecated for this minor), and
+    every tool the hosted endpoint teaches is callable on a local install — which is what makes
+    the skill's reuse-evidence step work on both.
     """
     hosted = set(_manifest()["mcp"]["tools"])
     local = set(_manifest()["mcp"]["local"]["tools"])
-    assert hosted - local == {"misakanet_write_lesson"}, (
-        f"unexpected hosted-only: {sorted((hosted - local) - {'misakanet_write_lesson'})}")
+    assert hosted - local == set(), f"unexpected hosted-only: {sorted(hosted - local)}"
     assert local - hosted == LOCAL_ONLY, {
         "unexpected local-only": sorted((local - hosted) - LOCAL_ONLY),
         "declared local-only but now hosted": sorted(LOCAL_ONLY - (local - hosted)),

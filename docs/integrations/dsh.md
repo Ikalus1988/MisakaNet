@@ -108,7 +108,7 @@ npx @misaka-net/misakanet-setup --only dsh --list-writes
 
 工具会以 `mcp__misakanet__<tool>` 的形式出现（`misakanet_search` / `misakanet_get_lesson` /
 `misakanet_submit_intake` / `misakanet_me_inbox` / `misakanet_me_events` / `misakanet_register` /
-`misakanet_write_lesson` / `misakanet_preflight`）。直接探端点也能确认：
+`misakanet_preflight`）。直接探端点也能确认：
 
 ```bash
 curl -sS https://misakanet.org/mcp \

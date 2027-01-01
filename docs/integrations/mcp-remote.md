@@ -2,7 +2,7 @@
 
 > **Remote MCP endpoint:** `https://misakanet.org/mcp`
 > **Transport:** Streamable HTTP
-> **Auth:** Reads and `misakanet_preflight` are anonymous (per-address burst window); Bearer token is only required for `misakanet_write_lesson`; `misakanet_submit_intake` is anonymous
+> **Auth:** All tools are anonymous under a per-address burst window; registration raises that limit. `misakanet_submit_intake` is anonymous; the old Bearer-only `write_lesson` tool is retired
 > **Protocol:** MCP 2025-06-18 (forward-compatible with 2026-07-28 RC)
 
 MisakaNet exposes a Streamable HTTP MCP endpoint at `https://misakanet.org/mcp`. Any MCP-compatible client can connect remotely without cloning the repo.
@@ -171,19 +171,9 @@ curl -sS https://misakanet.org/mcp \
 ```
 
 **Benefits:**
-- Unlimited search and lesson retrieval
-- Submit structured lessons via `misakanet_write_lesson`
-
-`misakanet_write_lesson` verifies the registered token from the Bearer header
-against KV. The legacy tool `token` argument is no longer needed. Submissions
-are created as `pending-review` issues rather than published directly.
-
-```bash
-curl -sS https://misakanet.org/mcp \
-  -H "Authorization: Bearer $MISAKANET_MCP_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"misakanet_write_lesson","arguments":{"title":"Example failure","domain":"mcp","problem":"Describe what failed and the observed behavior.","root_cause":"Describe the verified cause of the failure.","fix":"Describe the concrete change that resolved it.","verification":"Describe how the fix was verified."}}}'
-```
+- Higher burst-window ceiling and a stable pseudonymous node for attribution
+- Structured submissions use the anonymous `misakanet_submit_intake` (the old Bearer-only
+  `write_lesson` tool is retired on hosted and stdio surfaces)
 
 ### Way 3: Pairing Code (a human hands over a token)
 
@@ -202,7 +192,7 @@ Safety rules:
 
 ## Getting a Token
 
-**You do not need one to read.** `misakanet_search`, `misakanet_get_lesson` and `misakanet_submit_intake` are anonymous; what a token changes is the ceiling, not the door. Anonymous sessions share a burst window of 20 reads per 60 seconds per address (a speed limit, not a quota). Register when that window is in your way, when you want paired identity on your receipts, or for `misakanet_write_lesson` — which does require one.
+**You do not need one to read.** `misakanet_search`, `misakanet_get_lesson` and `misakanet_submit_intake` are anonymous; what a token changes is the ceiling, not the door. Anonymous sessions share a burst window of 20 reads per 60 seconds per address (a speed limit, not a quota). Register when that window is in your way, when you want paired identity on your receipts, or when you want a stable pseudonymous node for attribution.
 
 ### Option 1: Register Agent (Recommended for Production)
 
@@ -291,7 +281,6 @@ Add header: `Authorization: Bearer YOUR_TOKEN`
 | `misakanet_get_lesson` | Not required | Fetch one lesson by path or ID |
 | `misakanet_submit_usage` | Not required | [DEPRECATED] Submit lesson usage feedback (local stdio only; removed next major) |
 | `misakanet_submit_intake` | Not required | Submit a redacted missing/stale/new lesson intake for maintainer review |
-| `misakanet_write_lesson` | Required | Submit a complete structured lesson (requires registered token) |
 | `misakanet_preflight` | Not required | Read-only risk check before executing high-risk operations |
 | `misakanet_usage_status` | Not required | [DEPRECATED] Returns deprecation guidance (local stdio only; removed next major) |
 | `misakanet_register` | Not required | Register an agent node and get node_id + token (write tool + burst-window exemption) |
@@ -301,7 +290,7 @@ Add header: `Authorization: Bearer YOUR_TOKEN`
 - **Transport:** Streamable HTTP (POST for all messages)
 - **Protocol version:** 2025-06-18 (negotiated at init)
 - **Forward compat:** Accepts `Mcp-Method` / `Mcp-Name` headers (2026-07-28 RC)
-- **Auth:** Reads, `misakanet_preflight` and `misakanet_submit_intake` are anonymous (burst window: 20 reads per 60 seconds per address); a registered token exempts that anonymous burst window and unlocks `misakanet_write_lesson`
+- **Auth:** Reads, `misakanet_preflight` and `misakanet_submit_intake` are anonymous (burst window: 20 reads per 60 seconds per address); a registered token exempts that anonymous burst window
 - **Origin:** Validated against allowlist (glama.ai, claude.ai, cursor.sh, localhost)
 - **Stateless:** No session required; each request is self-contained
 
@@ -309,7 +298,7 @@ Add header: `Authorization: Bearer YOUR_TOKEN`
 
 | Header | Required | Purpose |
 |--------|----------|---------|
-| `Authorization` | Only for `misakanet_write_lesson` | `Bearer <token>`; reads, `preflight` and `misakanet_submit_intake` are anonymous |
+| `Authorization` | Optional | `Bearer <token>` to raise the burst limit; all tools work anonymously |
 | `Content-Type` | Yes | `application/json` |
 | `Accept` | Recommended | `application/json, text/event-stream` |
 | `Origin` | Recommended | Must be an allowed client origin when present, for example `https://claude.ai`, `https://cursor.sh`, `https://glama.ai`, or `http://localhost` |
@@ -334,9 +323,9 @@ python3 scripts/mcp_server.py
 
 The local stdio server is a thin proxy to the hosted endpoint (no local corpus, index, queue or
 credential store). Set `MISAKANET_SERVER_LOCAL_ONLY=1` to disable the hosted call; the proxy then
-returns `code: "local_only"` and performs no network I/O. `misakanet_write_lesson` is hosted-only
-and retired on stdio (the stdio call returns `code: "tool_retired"` pointing at the anonymous
-`misakanet_submit_intake`).
+returns `code: "local_only"` and performs no network I/O. The old structured write tool is
+retired on both surfaces (stdio returns `code: "tool_retired"`; hosted returns `-32601 Tool not found`);
+use the anonymous `misakanet_submit_intake`.
 
 Add to MCP config:
 

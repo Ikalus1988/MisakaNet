@@ -12,7 +12,7 @@
 |---|---|---|---|
 | `misakanet_submit_intake` (anonymous MCP) | anyone, unauthenticated | GitHub issue (`[Intake] …`) | issue body read during triage; later a lesson |
 | Email intake | anyone who finds the address | issue / node record | same |
-| Lesson submission via MCP (`misakanet_write_lesson` / `submit_intake`) | contributor (optional alias token) → maintainer review | GitHub issue → D1 review queue, then published corpus | `misakanet_search` / `misakanet_get_lesson` results (Git `lessons/` PRs are closed; `lessons/` is a read-only archive) |
+| Lesson submission via MCP (`submit_intake`; the old write tool is retired) | contributor (optional alias token) → maintainer review | GitHub issue → D1 review queue, then published corpus | `misakanet_search` / `misakanet_get_lesson` results (Git `lessons/` PRs are closed; `lessons/` is a read-only archive) |
 | Answered questions (FAQ) | maintainers, from issues | replayed answers | `misakanet_search` FAQ hits |
 | Pasted agent transcripts | contributors (usually accidental) | lesson body | search results — **and it looks authoritative** |
 

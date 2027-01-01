@@ -680,4 +680,4 @@ def test_the_two_surfaces_really_differ_so_this_test_means_something():
     assert worker != stdio, (
         "the worker and stdio server now serve the same tools — the two-surface rule in "
         "`compare()` no longer has anything to distinguish, so re-read why it was added")
-    assert len(worker) >= 8 and len(stdio) >= 8, (len(worker), len(stdio))
+    assert len(worker) >= 7 and len(stdio) >= 8, (len(worker), len(stdio))

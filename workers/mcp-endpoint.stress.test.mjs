@@ -125,7 +125,7 @@ test('returns stable errors under mixed invalid load', async () => {
   assert.equal(responses.filter((response) => response.status === 401).length, 50);
 });
 
-test('accepts a newly registered KV token from the write_lesson Bearer header', async (t) => {
+test('a newly registered KV token passes auth, and the retired write_lesson tool is not dispatched', async (t) => {
   t.after(() => t.mock.restoreAll());
   const kv = new MemoryKv();
   const testEnv = { MISAKANET_KV: kv, REGISTER_TOKEN: TOKEN };
@@ -136,39 +136,23 @@ test('accepts a newly registered KV token from the write_lesson Bearer header', 
   ), testEnv);
   const registration = toolResult(await registerResponse.json());
 
-  t.mock.method(globalThis, 'fetch', async (input, init) => {
-    assert.equal(String(input), 'https://api.github.com/repos/Ikalus1988/MisakaNet/issues');
-    assert.equal(init.headers.Authorization, `Bearer ${TOKEN}`);
-    return new Response(JSON.stringify({
-      number: 1240,
-      html_url: 'https://github.com/Ikalus1988/MisakaNet/issues/1240',
-    }), {
-      status: 201,
-      headers: { 'Content-Type': 'application/json' },
-    });
+  t.mock.method(globalThis, 'fetch', async () => {
+    throw new Error('a retired tool must not call GitHub');
   });
 
   const writeResponse = await worker.fetch(toolCall(
     2,
     'misakanet_write_lesson',
-    {
-      title: 'KV token verification regression',
-      domain: 'mcp',
-      problem: 'A newly registered token was rejected by the remote MCP endpoint.',
-      root_cause: 'The write path did not complete after validating the KV token record.',
-      fix: 'Verify the stored token and submit the reviewed lesson through the GitHub API.',
-      verification: 'Register, write with the same token, and observe a pending-review receipt.',
-      source: 'node-test',
-    },
+    { title: 'retired', domain: 'mcp', problem: 'retired', root_cause: 'retired', fix: 'retired' },
     registration.token,
   ), testEnv);
-  const result = toolResult(await writeResponse.json());
+  const body = await writeResponse.json();
 
   assert.equal(writeResponse.status, 200);
-  assert.equal(result.submitted, true);
-  assert.equal(result.lesson_id, 'issue-1240');
+  assert.equal(body.error?.code, -32601);
+  assert.match(body.error?.message || '', /Tool not found: misakanet_write_lesson/);
   assert.ok(kv.readKeys.includes(`mcp_token:${registration.token}`));
-  assert.equal(globalThis.fetch.mock.callCount(), 1);
+  assert.equal(globalThis.fetch.mock.callCount(), 0);
 });
 
 test('repeated concurrent batches retain no unbounded heap', { skip: !global.gc }, async () => {

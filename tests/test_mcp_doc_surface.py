@@ -196,12 +196,10 @@ def test_the_three_sets_are_actually_different():
     assert local != hosted, "the local and hosted tool sets are now identical — re-check this gate"
     # Since 2026-09-30 the difference is one-directional (D4=A, #2000): the local stdio server serves
     # every hosted tool — `misakanet_me_events` included, proxied to the hosted service — plus the
-    # three that read this checkout's own meter and `lessons/` corpus. Before that, `me_events` was
-    # hosted-only, so the skill taught a call that answered "Unknown tool" on a local install and
-    # neither set contained the other.
+    # three deprecated local-only tools. The retired write tool is on neither surface.
     assert "misakanet_me_events" in hosted and "misakanet_me_events" in local
     assert "misakanet_submit_usage" in local and "misakanet_submit_usage" not in hosted
-    assert hosted - local == {"misakanet_write_lesson"}, sorted(hosted - local)
+    assert hosted - local == set(), sorted(hosted - local)
     assert local - hosted == {
         "misakanet_submit_usage", "misakanet_usage_status", "misakanet_memory_context"}
 

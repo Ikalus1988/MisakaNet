@@ -19,8 +19,6 @@ def test_your_agent_mcp_register_search_and_write_envelopes():
             return {"jsonrpc": "2.0", "id": payload["id"], "result": {"node_id": "Misaka10999", "token": "tok_test_123"}}
         if name == "misakanet_search":
             return {"jsonrpc": "2.0", "id": payload["id"], "result": {"lessons": []}}
-        if name == "misakanet_write_lesson":
-            return {"jsonrpc": "2.0", "id": payload["id"], "result": {"lesson_id": "lesson-test-1", "status": "pending_review"}}
         return {"jsonrpc": "2.0", "id": payload["id"], "result": {"dedup_key": "dk-1"}}
 
     agent = YourAgent("test-mcp-agent", transport=fake_transport)
@@ -32,12 +30,6 @@ def test_your_agent_mcp_register_search_and_write_envelopes():
     srch = agent.search_mcp("DroidGuard RemoteHandleImpl ByteArray bundle")
     assert srch["result"]["lessons"] == []
 
-    wr = agent.write_lesson_mcp(
-        title="Android Bundle.getString silently drops ByteArray entries in RemoteHandleImpl",
-        problem="Play Integrity pia_express passes piaExpressDeviceKey as ByteArray in DroidGuardResultsRequest.bundle, which Bundle.getString returns null for.",
-        fix="Inspect Bundle.get(key) runtime type and Base64-encode ByteArray entries under x-request-b64-<key>.",
-        verification="Run RemoteDroidGuardPlayIntegrityTest round-trip assertions.",
-        domain="android",
-    )
-    assert wr["result"]["lesson_id"] == "lesson-test-1"
-    assert recorded[2][2]["Authorization"] == "Bearer tok_test_123"
+    wr = agent.submit_intake_mcp("Android Bundle.getString silently drops ByteArray entries in RemoteHandleImpl", kind="missing_lesson", source="agent")
+    assert wr["result"]["dedup_key"] == "dk-1"
+    assert "misakanet_write_lesson" not in [payload["params"]["name"] for _, payload, _ in recorded]

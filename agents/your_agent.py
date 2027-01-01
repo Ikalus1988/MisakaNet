@@ -109,26 +109,6 @@ class YourAgent:
             {"problem": problem, "kind": kind, "source": source},
         )
 
-    def write_lesson_mcp(
-        self,
-        title: str,
-        problem: str,
-        fix: str,
-        verification: str,
-        domain: str = "general",
-    ) -> dict[str, Any]:
-        return self._call_mcp_tool(
-            "misakanet_write_lesson",
-            {
-                "title": title,
-                "problem": problem,
-                "fix": fix,
-                "verification": verification,
-                "domain": domain,
-            },
-            require_auth=True,
-        )
-
     def run(self, task: str, lesson: Any = None) -> str:
         if lesson:
             print(f"Running {task} with lesson: {lesson}")

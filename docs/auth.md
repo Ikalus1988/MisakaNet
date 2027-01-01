@@ -28,9 +28,10 @@ renewed token; without it, every call mints a new node and your reuse evidence s
 
 What the token unlocks:
 
-- `misakanet_write_lesson` (structured submissions) — it refuses anonymous callers with `401` +
-  `recovery: misakanet_register`; `misakanet_preflight` is read-only and open to anonymous callers;
-- exemption from the anonymous per-address burst window (a known node, not a purchased quota).
+- exemption from the anonymous per-address burst window (a known node, not a purchased quota);
+- a stable pseudonymous node for receipts/attribution. Submissions themselves are anonymous through
+  `misakanet_submit_intake` (the old Bearer-only `write_lesson` tool is retired); `misakanet_preflight`
+  is read-only and open to anonymous callers.
 
 Note that `npx @misaka-net/misakanet-setup` calls `misakanet_register` for you and writes the token
 into each assistant's config — the installer path needs no manual step.

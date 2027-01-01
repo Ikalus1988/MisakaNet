@@ -286,11 +286,11 @@ def test_the_documented_and_registered_sets_are_identical():
         "documented only": sorted(documented - registered),
         "registered only": sorted(registered - documented),
     }
-    assert len(documented) == 8, sorted(documented)
+    assert len(documented) == 7, sorted(documented)
 
 
 def test_the_docs_page_states_the_hosted_count_its_row_derives():
-    """`docs/mcp.md`'s hosted row prints a number (`8:`) a human retypes. The reader derives the set
+    """`docs/mcp.md`'s hosted row prints a number (`7:`) a human retypes. The reader derives the set
     from the stdio row instead, and this makes the printed number answerable to that derivation."""
     row = _mcp_doc_row("**hosted**")
     stated = re.search(r"\|\s*(\d+)\s*:\s+the stdio set\b", row)
@@ -307,7 +307,7 @@ def test_the_docs_page_derives_the_same_set_from_the_stdio_list():
     tools, so the row no longer needs a `**plus**` leg — the reader accepts either form, because the
     derivation it can express is exactly what the surfaces must agree on."""
     stdio = set(NAME_RE.findall(_mcp_doc_row("**local stdio**")))
-    # 10: hosted minus its hosted-only write tool plus the three deprecated local-only tools.
+    # 10: the hosted set plus the three deprecated local-only tools.
     assert len(stdio) == 10, sorted(stdio)
 
     hosted = _mcp_doc_row("**hosted**")
@@ -324,7 +324,7 @@ def test_the_docs_page_derives_the_same_set_from_the_stdio_list():
 
 def test_the_reader_returns_the_count_the_worker_serves():
     assert canonical_mcp_tools() == len(registered_hosted_tools())
-    assert canonical_mcp_tools() == 8
+    assert canonical_mcp_tools() == 7
 
 
 # ── the surfaces that retype the count ──────────────────────────────────────────────
@@ -346,7 +346,7 @@ def test_a_retyped_hosted_count_matches_the_canonical_one(relpath, pattern, wher
     ids=[f"{relpath}: {where}" for relpath, _pattern, where in STDIO_COUNT_SURFACES],
 )
 def test_a_retyped_stdio_count_matches_the_server(relpath, pattern, where):
-    """The 11-tool surface has its own number: copying the hosted 8 into it is the same defect."""
+    """The 10-tool surface has its own number: copying the hosted 7 into it is the same defect."""
     assert_stdio_count_surface(REPO, relpath, pattern, where)
 
 
@@ -453,7 +453,7 @@ def test_an_unregistered_documentation_row_is_reported(fake_root):
 def test_the_reader_does_not_depend_on_agents_md(fake_root):
     """The old anchor was a hand-kept `AGENTS.md` table that has been deleted; docs/mcp.md is enough."""
     assert not (fake_root / "AGENTS.md").exists()
-    assert len(documented_hosted_tools(fake_root)) == 8
+    assert len(documented_hosted_tools(fake_root)) == 7
 
 
 def test_a_missing_table_is_an_error_not_an_empty_set(fake_root):
@@ -475,42 +475,42 @@ def test_the_reader_is_not_fooled_by_a_tool_name_in_the_prose(fake_root):
 
 
 # ── the retyped surfaces can go red ─────────────────────────────────────────────────
-def _retype_to_seven(path: Path, pattern: re.Pattern[str]) -> None:
-    """Rewrite every claim `pattern` finds in `path` to the stale 7 this branch fixes."""
+def _retype_to_six(path: Path, pattern: re.Pattern[str]) -> None:
+    """Rewrite every claim `pattern` finds in `path` to the stale 6 this branch fixes."""
     text = path.read_text(encoding="utf-8")
-    mutated = pattern.sub(lambda match: match.group(0).replace(match.group(1), "7"), text)
+    mutated = pattern.sub(lambda match: match.group(0).replace(match.group(1), "6"), text)
     assert mutated != text, f"{path.name} no longer carries the phrase this fixture mutates"
     path.write_text(mutated, encoding="utf-8")
 
 
-def test_a_readme_left_at_seven_is_reported(fake_root):
-    """Red fixture for the README rule — the README really did say 7 while the endpoint served 8."""
-    _retype_to_seven(fake_root / "README.md", HOSTED_COUNT_SURFACES[0][1])
+def test_a_readme_left_at_six_is_reported(fake_root):
+    """Red fixture for the README rule — the README really did say 6 while the endpoint served 7."""
+    _retype_to_six(fake_root / "README.md", HOSTED_COUNT_SURFACES[0][1])
     with pytest.raises(ValueError) as excinfo:
         assert_hosted_count_surface(fake_root, *HOSTED_COUNT_SURFACES[0])
     message = str(excinfo.value)
-    assert "README.md" in message and "7" in message and "8" in message, message
+    assert "README.md" in message and "6" in message and "7" in message, message
 
 
 @pytest.mark.parametrize("relpath", ("SKILL.md", "skills/misakanet/SKILL.md"))
-def test_a_skill_left_at_seven_is_reported(fake_root, relpath):
+def test_a_skill_left_at_six_is_reported(fake_root, relpath):
     """Both `SKILL.md` copies taught the stale number, so both are pinned and both can go red."""
-    _retype_to_seven(fake_root / relpath, HOSTED_COUNT_CLAIM)
+    _retype_to_six(fake_root / relpath, HOSTED_COUNT_CLAIM)
     with pytest.raises(ValueError) as excinfo:
         assert_hosted_count_surface(
             fake_root, relpath, HOSTED_COUNT_CLAIM, "the surface note under Tools")
     message = str(excinfo.value)
-    assert relpath in message and "7" in message and "8" in message, message
+    assert relpath in message and "6" in message and "7" in message, message
 
 
-def test_a_spanish_readme_left_at_seven_is_reported(fake_root):
+def test_a_spanish_readme_left_at_six_is_reported(fake_root):
     """README.es.md retypes the same hosted count in Spanish and is now pinned too."""
     surface = next(entry for entry in HOSTED_COUNT_SURFACES if entry[0] == "README.es.md")
-    _retype_to_seven(fake_root / surface[0], surface[1])
+    _retype_to_six(fake_root / surface[0], surface[1])
     with pytest.raises(ValueError) as excinfo:
         assert_hosted_count_surface(fake_root, *surface)
     message = str(excinfo.value)
-    assert "README.es.md" in message and "7" in message and "8" in message, message
+    assert "README.es.md" in message and "6" in message and "7" in message, message
 
 
 def test_a_spanish_readme_stdio_left_at_ten_is_reported(fake_root):
@@ -527,47 +527,47 @@ def test_a_spanish_readme_stdio_left_at_ten_is_reported(fake_root):
     assert "README.es.md" in message and "9" in message and "10" in message, message
 
 
-def test_an_integration_count_left_at_seven_is_reported(fake_root):
-    """Red fixture for the new surface: the page really did say "seven" while the endpoint served 8."""
+def test_an_integration_count_left_at_six_is_reported(fake_root):
+    """Red fixture for the new surface: the page really did say "six" while the endpoint served 7."""
     surface = next(entry for entry in HOSTED_COUNT_SURFACES
                    if entry[0] == "docs/integrations/README.md")
-    _retype_to_seven(fake_root / surface[0], surface[1])
+    _retype_to_six(fake_root / surface[0], surface[1])
     with pytest.raises(ValueError) as excinfo:
         assert_hosted_count_surface(fake_root, *surface)
     message = str(excinfo.value)
-    assert "docs/integrations/README.md" in message and "7" in message and "8" in message, message
+    assert "docs/integrations/README.md" in message and "6" in message and "7" in message, message
 
 
-@pytest.mark.parametrize("stale", ("7", "seven"))
-def test_a_claude_code_integration_left_at_seven_is_reported(fake_root, stale):
-    """Red fixture for D3: the Claude Code guide said 7 / seven while the hosted endpoint served 8."""
+@pytest.mark.parametrize("stale", ("6", "six"))
+def test_a_claude_code_integration_left_at_six_is_reported(fake_root, stale):
+    """Red fixture for D3: the Claude Code guide said 6 / six while the hosted endpoint served 7."""
     surface = next(entry for entry in HOSTED_COUNT_SURFACES
                    if entry[0] == "docs/integrations/claude-code.md")
     page = fake_root / surface[0]
     text = page.read_text(encoding="utf-8")
-    mutated = text.replace("the 8 hosted MCP tools", f"the {stale} hosted MCP tools", 1)
+    mutated = text.replace("the 7 hosted MCP tools", f"the {stale} hosted MCP tools", 1)
     assert mutated != text, "the fixture no longer finds the mode B count"
     page.write_text(mutated, encoding="utf-8")
     with pytest.raises(ValueError) as excinfo:
         assert_hosted_count_surface(fake_root, *surface)
     message = str(excinfo.value)
     assert ("docs/integrations/claude-code.md" in message
-            and "7" in message and "8" in message), message
+            and "6" in message and "7" in message), message
 
 
-def test_the_old_claude_code_seven_sentence_is_caught_as_a_count_not_a_missing_phrase(fake_root):
-    """The old wording "the seven MCP tools" must report 7 vs 8, not vanish past the regex."""
+def test_the_old_claude_code_six_sentence_is_caught_as_a_count_not_a_missing_phrase(fake_root):
+    """The old wording "the six MCP tools" must report 6 vs 7, not vanish past the regex."""
     surface = next(entry for entry in HOSTED_COUNT_SURFACES
                    if entry[0] == "docs/integrations/claude-code.md")
     page = fake_root / surface[0]
     text = page.read_text(encoding="utf-8")
-    mutated = text.replace("the 8 hosted MCP tools", "the seven MCP tools", 1)
+    mutated = text.replace("the 7 hosted MCP tools", "the six MCP tools", 1)
     assert mutated != text
     page.write_text(mutated, encoding="utf-8")
     with pytest.raises(ValueError) as excinfo:
         assert_hosted_count_surface(fake_root, *surface)
     message = str(excinfo.value)
-    assert "7" in message and "8" in message, message
+    assert "6" in message and "7" in message, message
 
 
 def test_a_claude_code_integration_stdio_count_left_at_ten_is_reported(fake_root):
@@ -587,7 +587,7 @@ def test_a_claude_code_integration_stdio_count_left_at_ten_is_reported(fake_root
 
 
 def test_an_integration_table_missing_a_tool_is_reported(fake_root):
-    """The row-level gate, not the count: a stale table can keep "8" while dropping a row."""
+    """The row-level gate, not the count: a stale table can keep "7" while dropping a row."""
     page = fake_root / "docs" / "integrations" / "README.md"
     text = page.read_text(encoding="utf-8")
     mutated = text.replace("| `misakanet_me_inbox` |", "| `misakanet_missing_inbox` |", 1)
@@ -629,22 +629,22 @@ def test_a_surface_asserting_two_hosted_counts_is_rejected():
     """Two numbers, both named with their lines — the reader must not be left to pick one."""
     text = (
         "> * **hosted** exposes 8 tools, `misakanet_me_events` among them;\n"
-        "> * a **local stdio** install exposes those same 7 **plus three**;\n"
+        "> * a **local stdio** install exposes those same 6 **plus three**;\n"
     )
     with pytest.raises(ValueError) as excinfo:
         _retyped_hosted_count(text, HOSTED_COUNT_CLAIM, "SKILL.md")
     message = str(excinfo.value)
     assert "2 different hosted tool counts" in message, message
-    assert "8 (line 1)" in message and "7 (line 2)" in message, message
+    assert "8 (line 1)" in message and "6 (line 2)" in message, message
 
 
 def test_the_same_number_twice_is_one_claim_not_a_contradiction():
     """Positive control for the rule above: repetition is how the skill is actually written."""
     text = (
-        "> * **hosted** exposes 8 tools, `misakanet_me_events` among them;\n"
-        "> * a **local stdio** install exposes those same 8 **plus three**;\n"
+        "> * **hosted** exposes 7 tools, `misakanet_me_events` among them;\n"
+        "> * a **local stdio** install exposes those same 7 **plus three**;\n"
     )
-    assert _retyped_hosted_count(text, HOSTED_COUNT_CLAIM, "SKILL.md") == 8
+    assert _retyped_hosted_count(text, HOSTED_COUNT_CLAIM, "SKILL.md") == 7
 
 
 def test_a_hosted_count_phrase_that_disappeared_is_an_error_not_a_skip():
