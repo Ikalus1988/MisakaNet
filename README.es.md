@@ -16,7 +16,7 @@ mcp-name: io.github.Ikalus1988/misakanet
 
 https://github.com/user-attachments/assets/b2f4cec3-ead2-4164-860a-56bd9045c347
 
-El endpoint MCP alojado ofrece **8 herramientas** en `https://misakanet.org/mcp`; el servidor stdio local incluye 11. La tabla de ambos está en [docs/mcp.md](docs/mcp.md).
+El endpoint MCP alojado ofrece **8 herramientas** en `https://misakanet.org/mcp`; el servidor stdio local incluye 10. La tabla de ambos está en [docs/mcp.md](docs/mcp.md).
 
 <p align="center">
 <picture>

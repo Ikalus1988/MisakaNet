@@ -56,26 +56,20 @@ SHARED = sorted(set(HOSTED) & set(LOCAL))
 #: one has to be removed here too. Key format: `+path` = only local, `-path` = only hosted,
 #: `~path` = both present, different structure.
 DECLARED_DIVERGENCES: dict[str, dict[str, str]] = {
-    "misakanet_search": {
-        "+/properties/explain": "local-only: explains the ranking from the in-memory index.",
-        "+/properties/include_stale": (
-            "local-only: reads this checkout's `data/`, where a stale snapshot is the normal state "
-            "and the caller may want to see it rather than be told the index is behind."
-        ),
-    },
     "misakanet_submit_intake": {
         "+/properties/kind/enum": (
-            "the local schema restricts `kind` to the worker's current whitelist; the hosted one "
-            "lists no enum and lets the handler refuse. Structurally stricter here, and the enum "
-            "has to be updated by hand when the whitelist grows — the reason it is visible."
+            "the local schema restricts kind to the hosted kind vocabulary for client-side "
+            "validation; the hosted schema lists no enum and lets the handler refuse."
         ),
     },
-    "misakanet_write_lesson": {
-        "-/properties/contributor": "the local write path queues the lesson in this checkout; there is no GitHub issue for an attribution field to land on. The hosted path files one and records it.",
-        "+/properties/token": (
-            "deprecated argument: the Bearer header is the only auth path (AGENTS.md §3.3). Kept in "
-            "the local schema so an older client with `token:` still gets a stated refusal instead "
-            "of a schema error."
+    "misakanet_search": {
+        "+/properties/explain": (
+            "deprecated stdio-only parameter kept this minor for compatibility; not forwarded to "
+            "the hosted endpoint, removed next major."
+        ),
+        "+/properties/include_stale": (
+            "deprecated stdio-only parameter kept this minor for compatibility; not forwarded to "
+            "the hosted endpoint, removed next major."
         ),
     },
 }
@@ -181,7 +175,7 @@ def test_every_shared_tool_is_compared():
     assert SHARED == sorted(
         ["misakanet_get_lesson", "misakanet_me_events", "misakanet_me_inbox",
          "misakanet_preflight", "misakanet_register", "misakanet_search",
-         "misakanet_submit_intake", "misakanet_write_lesson"]
+         "misakanet_submit_intake"]
     ), SHARED
 
 

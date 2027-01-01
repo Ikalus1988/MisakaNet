@@ -96,7 +96,7 @@ def test_the_two_surfaces_describe_shared_tools_the_same_way() -> None:
         f"parsed only {len(worker)} worker tools — the extraction stopped reading the file it guards"
     )
     shared = sorted(set(worker) & {tool["name"] for tool in TOOLS})
-    assert len(shared) >= 8, f"expected the eight shared names, found {shared}"
+    assert len(shared) >= 7, f"expected the shared names, found {shared}"
     problems = []
     for name in shared:
         local = ANNOTATIONS[name]

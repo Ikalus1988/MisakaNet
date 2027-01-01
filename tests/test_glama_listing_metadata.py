@@ -441,16 +441,10 @@ def test_a_matching_listing_exits_zero(capsys):
 
 
 def test_a_listing_that_advertises_a_tool_the_worker_does_not_serve_exits_one(capsys):
-    """A listing that is neither surface exactly is drift, and it exits 1.
-
-    Before 2026-12-05 this compared against the worker only, so any listing that described the
-    stdio surface was reported as drift — and the real listing does describe the stdio surface
-    (`server.json` publishes both, and Glama introspects the Dockerfile). The shape this test
-    builds is a **blend**: the worker's eight tools plus one that only the stdio server has. No
-    surface is that set, which is the case that must stay reported.
-    """
+    """A listing that is neither surface exactly is drift, and it exits 1."""
     probe = _load_probe()
-    tools = sorted(set(_worker_tools()) | {"misakanet_usage_status"})
+    # stdio surface plus the hosted-only write tool: a blend closest to stdio.
+    tools = sorted(set(probe.get_stdio_tools()) | {"misakanet_write_lesson"})
     listing = _listing(tools, probe.get_declared_version())
 
     verdict = probe.compare(_worker_tools(), probe.get_declared_version(), listing,
@@ -458,9 +452,8 @@ def test_a_listing_that_advertises_a_tool_the_worker_does_not_serve_exits_one(ca
     assert verdict["outcome"] == "mismatch", verdict
     assert verdict["matched_surface"] is None, (
         f"a blend of both surfaces is not a match: {verdict}")
-    # The difference is named against the *closest* surface, which for this blend is stdio.
     assert verdict["closest_surface"] == "stdio", verdict
-    assert "misakanet_memory_context" in verdict["missing_from_glama"], verdict
+    assert "misakanet_write_lesson" in verdict["stale_on_glama"], verdict
     assert probe.main([], listing=listing) == 1
     assert "matches neither surface" in capsys.readouterr().out
 

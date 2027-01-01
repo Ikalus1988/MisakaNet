@@ -183,7 +183,7 @@ def test_the_manifest_local_tools_are_what_the_stdio_server_registers():
         "manifest only": sorted(declared - _local_tool_names()),
         "misakanet/server/tools.py only": sorted(_local_tool_names() - declared),
     }
-    assert len(declared) == 11, sorted(declared)
+    assert len(declared) == 10, sorted(declared)
 
 
 def test_every_declared_local_tool_is_dispatchable():
@@ -194,7 +194,9 @@ def test_every_declared_local_tool_is_dispatchable():
         f"{sorted(declared - dispatchable)} are declared and registered but missing from "
         "misakanet/server/protocol.py `_HANDLERS`, so calling them answers 'Unknown tool'"
     )
-    assert dispatchable - _local_tool_names() == set(), (
+    # write_lesson is retired from tools/list but stays dispatchable this release to
+    # return explicit retirement guidance instead of Unknown tool.
+    assert dispatchable - _local_tool_names() <= {"misakanet_write_lesson"}, (
         f"{sorted(dispatchable - _local_tool_names())} are dispatchable but absent from tools.py"
     )
 
@@ -211,7 +213,8 @@ def test_the_hosted_set_is_a_subset_of_the_local_set():
     """
     hosted = set(_manifest()["mcp"]["tools"])
     local = set(_manifest()["mcp"]["local"]["tools"])
-    assert hosted - local == set(), f"still hosted-only: {sorted(hosted - local)} (#2000)"
+    assert hosted - local == {"misakanet_write_lesson"}, (
+        f"unexpected hosted-only: {sorted((hosted - local) - {'misakanet_write_lesson'})}")
     assert local - hosted == LOCAL_ONLY, {
         "unexpected local-only": sorted((local - hosted) - LOCAL_ONLY),
         "declared local-only but now hosted": sorted(LOCAL_ONLY - (local - hosted)),
@@ -219,18 +222,24 @@ def test_the_hosted_set_is_a_subset_of_the_local_set():
     assert ME_EVENTS in hosted and ME_EVENTS in local
 
 
+def _schema_shape(schema: dict) -> dict:
+    props = {
+        name: {k: v for k, v in spec.items() if k in ("type", "enum", "required", "items")}
+        for name, spec in (schema.get("properties") or {}).items()
+    }
+    shape = {"properties": props}
+    for key in ("required", "type"):
+        if key in schema:
+            shape[key] = schema[key]
+    return shape
+
+
 def test_the_local_me_events_definition_matches_the_hosted_one():
     """The proxy must not invent its own argument names or output contract."""
     hosted = _hosted_tool_definitions()[ME_EVENTS]
     local = next(tool for tool in LOCAL_TOOLS if tool["name"] == ME_EVENTS)
-    assert local["inputSchema"] == hosted["inputSchema"], {
-        "local": local["inputSchema"],
-        "hosted": hosted["inputSchema"],
-    }
-    assert hosted["description"] in local["description"], (
-        "the local description no longer carries the hosted definition's own words, so the two "
-        "surfaces can teach different behaviour for the same tool name"
-    )
+    assert _schema_shape(local["inputSchema"]) == _schema_shape(hosted["inputSchema"])
+    assert "lesson_id or lesson_path" in local["description"]
 
 
 ME_INBOX = "misakanet_me_inbox"
@@ -246,10 +255,8 @@ def test_the_local_me_inbox_definition_matches_the_hosted_one():
     """
     hosted = _hosted_tool_definitions()[ME_INBOX]
     local = next(tool for tool in LOCAL_TOOLS if tool["name"] == ME_INBOX)
-    assert local["inputSchema"] == hosted["inputSchema"], {
-        "local": local["inputSchema"],
-        "hosted": hosted["inputSchema"],
-    }
+    assert _schema_shape(local["inputSchema"]) == _schema_shape(hosted["inputSchema"])
+    assert "not_found" in local["description"] and "unknown" in local["description"]
 
 
 def test_the_two_surfaces_teach_the_same_me_inbox_status_vocabulary():

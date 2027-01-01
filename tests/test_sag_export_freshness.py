@@ -148,29 +148,3 @@ def test_building_from_a_complete_export_stays_quiet(tmp_path, capsys):
     out = capsys.readouterr().out
     assert built == len(corpus), out
     assert out == "", out
-
-
-# ── the hint the server gives when no index exists ──────────────────────────────────
-def _no_index_hint(monkeypatch) -> dict:
-    """Drive the real `handle_search` down its no-engine path.
-
-    Behavioural rather than a search for the string: the first version of a test like this in this
-    repository matched its own explanatory comment.
-    """
-    monkeypatch.setattr(search_mod, "_fallback_search", lambda *a, **k: None)
-    state = (False, None, False, None)      # HAS_SAG, SAG_DB, HAS_BM25, sag_search
-    response = search_mod.handle_search({"query": "anything", "top": 3}, search_state=state)
-    assert response.get("error", "").startswith("Search engine unavailable"), response
-    return response
-
-
-def test_the_hint_tells_the_user_to_refresh_the_export_first(monkeypatch):
-    action = _no_index_hint(monkeypatch)["action"]
-    assert "export_okf.py" in action, (
-        "the hint names only build_sag_index.py, which reads a tracked export that nothing in CI "
-        f"regenerates — following it builds a partial index (#2185): {action!r}"
-    )
-    assert "build_sag_index.py" in action, action
-    assert action.index("export_okf.py") < action.index("build_sag_index.py"), (
-        "the order matters: the second command reads what the first one writes"
-    )

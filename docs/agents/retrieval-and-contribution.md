@@ -30,9 +30,9 @@ flowchart TD
 3. **零命中再决定提交**：端点会带 `no_match` 与可直接调用的 intake 指引；计划/产品请求显式用
    `kind="proposal"`，别用 `missing_lesson` 蒙混。已有命中被 `kind` 过滤掉时，先去掉过滤再判。
 4. **本地 `search_knowledge.py` 的默认本地模式需要 `lessons/` 树**（Stage 5 已从 Git 删除，新
-   checkout 没有）；日常检索用托管 MCP，或安装 remote-first 的 `misakanet` CLI。
-   本地 stdio MCP server 可读取 `MISAKANET_D1_CORPUS_DIR` 指向的已导出 D1 快照（也是站点/数据集
-   生成器的输入），但该 env 不是 CLI 搜索路径；它不是贡献入口，也不代表仓库仍分发课程。
+   checkout 没有）；日常检索用托管 MCP，或安装 remote-first 的 `misakanet` CLI。本地 stdio MCP
+   server 现在是托管端点的薄代理（无本地语料/索引/队列/凭据存储）；`MISAKANET_D1_CORPUS_DIR`
+   仍供站点/数据集生成器使用，不再是 stdio 搜索路径。
 
 ## 贡献新知识（MCP → GitHub issue 人审 → D1 发布）
 
@@ -47,9 +47,10 @@ flowchart TD
 1. **每次有价值的对话结束时**，先搜有没有重复：`misakanet_search` → `misakanet_get_lesson`。
 2. **没有现成教训** → 提交候选：
    - `misakanet_submit_intake`：匿名、无需账号，适合报错片段、提问、缺失/过期教训或计划类请求；
-   - `misakanet_write_lesson`：需要 `Authorization: Bearer mcp_...`（先 `misakanet_register`；30 天
-     化名 token，只用于 `submitted_by` 归属与限流）。带上 `title` / `domain` / `problem` /
-     `root_cause` / `fix`，机械评分 <50 会被拒收。
+   - `misakanet_write_lesson`：**托管端点**仍需要 `Authorization: Bearer mcp_...`（先
+     `misakanet_register`；30 天化名 token，只用于 `submitted_by` 归属与限流）。带上 `title` /
+     `domain` / `problem` / `root_cause` / `fix`，机械评分 <50 会被拒收；本地 stdio server 已退场
+     此工具，改走匿名 `misakanet_submit_intake`。
 3. **服务端落 GitHub issue**：`write_lesson` 开 `[Lesson]` issue（`lesson-submission` +
    `pending-review`），`submit_intake` 走 `mcp-intake` 队列（去重 + 脱敏 + 评分 + 回执）；记下
    `dedup_key` / `intake_id`，可用 `misakanet_me_inbox` 查状态。
@@ -68,7 +69,7 @@ flowchart TD
 ### 写入冻结与解冻
 
 Stage 5 已删除 7 个旧 Git→D1 写回 workflow（含 `sync-d1.yml`）；`CORPUS_FREEZE` 已没有 workflow 读取，
-仅作为待清理的历史变量保留（清理属于 owner）。`submit_intake` / `write_lesson` 仍收件，
+仅作为待清理的历史变量保留（清理属于 owner）。托管 `submit_intake` / `write_lesson` 仍收件（本地 stdio `write_lesson` 已退场），
 `lesson-review.yml` 直接写 D1 审核表/发布，`d1-backup.yml` / `d1-restore-drill.yml` /
 `publish-snapshots.yml` 照常运行；站点发布 `publish-dist.yml` 只由独立的
 `SITE_PUBLISH_FREEZE` 控制。开关、回滚与变量清理见 [repo-operations](repo-operations.md)

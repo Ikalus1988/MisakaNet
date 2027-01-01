@@ -307,9 +307,8 @@ def test_the_docs_page_derives_the_same_set_from_the_stdio_list():
     tools, so the row no longer needs a `**plus**` leg — the reader accepts either form, because the
     derivation it can express is exactly what the surfaces must agree on."""
     stdio = set(NAME_RE.findall(_mcp_doc_row("**local stdio**")))
-    # 11: 10 on 2026-09-30 (`misakanet_me_events`, proxied so the skill's reuse-evidence step works
-    # on either surface, D4=A / #2000), plus `misakanet_me_inbox` from #2494.
-    assert len(stdio) == 11, sorted(stdio)
+    # 10: hosted minus its hosted-only write tool plus the three deprecated local-only tools.
+    assert len(stdio) == 10, sorted(stdio)
 
     hosted = _mcp_doc_row("**hosted**")
     derivation = hosted.split("**minus**")[1]
@@ -515,17 +514,17 @@ def test_a_spanish_readme_left_at_seven_is_reported(fake_root):
 
 
 def test_a_spanish_readme_stdio_left_at_ten_is_reported(fake_root):
-    """README.es.md also retypes the local stdio count (11); it must fail on the stale 10."""
+    """README.es.md also retypes the local stdio count (10); it must fail on a stale 9."""
     surface = next(entry for entry in STDIO_COUNT_SURFACES if entry[0] == "README.es.md")
     path = fake_root / surface[0]
     text = path.read_text(encoding="utf-8")
-    mutated = surface[1].sub(lambda match: match.group(0).replace(match.group(1), "10"), text)
+    mutated = surface[1].sub(lambda match: match.group(0).replace(match.group(1), "9"), text)
     assert mutated != text, "README.es.md no longer carries the phrase this fixture mutates"
     path.write_text(mutated, encoding="utf-8")
     with pytest.raises(ValueError) as excinfo:
         assert_stdio_count_surface(fake_root, *surface)
     message = str(excinfo.value)
-    assert "README.es.md" in message and "10" in message and "11" in message, message
+    assert "README.es.md" in message and "9" in message and "10" in message, message
 
 
 def test_an_integration_count_left_at_seven_is_reported(fake_root):
@@ -572,19 +571,19 @@ def test_the_old_claude_code_seven_sentence_is_caught_as_a_count_not_a_missing_p
 
 
 def test_a_claude_code_integration_stdio_count_left_at_ten_is_reported(fake_root):
-    """The local stdio alternative serves 11; copying the hosted 8 or old 10 into it must fail."""
+    """The local stdio alternative serves 10; a stale 9 must fail."""
     surface = next(entry for entry in STDIO_COUNT_SURFACES
                    if entry[0] == "docs/integrations/claude-code.md")
     page = fake_root / surface[0]
     text = page.read_text(encoding="utf-8")
-    mutated = text.replace("serves the 11 local stdio tools", "serves the 10 local stdio tools", 1)
+    mutated = text.replace("serves the 10 local stdio tools", "serves the 9 local stdio tools", 1)
     assert mutated != text
     page.write_text(mutated, encoding="utf-8")
     with pytest.raises(ValueError) as excinfo:
         assert_stdio_count_surface(fake_root, *surface)
     message = str(excinfo.value)
     assert ("docs/integrations/claude-code.md" in message
-            and "10" in message and "11" in message), message
+            and "9" in message and "10" in message), message
 
 
 def test_an_integration_table_missing_a_tool_is_reported(fake_root):
@@ -601,16 +600,16 @@ def test_an_integration_table_missing_a_tool_is_reported(fake_root):
 
 
 def test_an_api_count_left_at_ten_is_reported(fake_root):
-    """Red fixture for the stdio count: `API.md` said 10 after the server had 11 (#3779)."""
+    """Red fixture for the stdio count: a stale count must fail against the server."""
     api = fake_root / "API.md"
     text = api.read_text(encoding="utf-8")
-    mutated = text.replace("Exposes 11 tools", "Exposes 10 tools", 1)
+    mutated = text.replace("Exposes 10 tools", "Exposes 9 tools", 1)
     assert mutated != text, "the fixture no longer finds the sentence it mutates"
     api.write_text(mutated, encoding="utf-8")
     with pytest.raises(ValueError) as excinfo:
         assert_stdio_count_surface(fake_root, *STDIO_COUNT_SURFACES[0])
     message = str(excinfo.value)
-    assert "10" in message and "11" in message, message
+    assert "9" in message and "10" in message, message
 
 
 def test_an_api_table_missing_a_tool_is_reported(fake_root):

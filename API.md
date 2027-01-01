@@ -72,22 +72,21 @@ Two transports are available: **stdio** (local) and **HTTP/SSE** (remote).
 python3 scripts/mcp_server.py
 ```
 
-Exposes 11 tools via MCP stdio protocol (underscore-separated names, same as the remote
+Exposes 10 tools via MCP stdio protocol (underscore-separated names, same as the remote
 endpoint; `python3 -c "from misakanet.server import TOOLS; print(len(TOOLS))"`):
 
 | Tool | Parameters | Returns |
 |------|-----------|---------|
 | `misakanet_search` | `query` (str), `domain?` (str), `top?` (int=5) | Ranked lesson results |
 | `misakanet_get_lesson` | `id` (str) **or** `path` (str) — exactly one | Full lesson markdown content |
-| `misakanet_submit_usage` | `lesson_id` (str), `tool` (str), `outcome` (str) | Confirmation |
-| `misakanet_usage_status` | `user?` (str) | Usage statistics |
+| `misakanet_submit_usage` | `lesson_id` (str), `tool` (str), `outcome` (str) | [DEPRECATED] Confirmation; removed next major |
+| `misakanet_usage_status` | `user?` (str) | [DEPRECATED] deprecation guidance; removed next major |
 | `misakanet_submit_intake` | `problem` (str), `kind?`, `source?` | Intake id — opens a GitHub issue |
-| `misakanet_write_lesson` | `title`, `domain`, `problem`, `root_cause`, `fix` | Submission id (Bearer required) |
 | `misakanet_preflight` | `intent` (str), `context?` | Risk level, matched lessons, guards |
 | `misakanet_register` | `agent_type?`, `client_id?` | `node_id` + token |
-| `misakanet_memory_context` | `task` (str), `domain?`, `top_n?` | Session memory context |
+| `misakanet_memory_context` | `task` (str), `domain?`, `top_n?` | [DEPRECATED] hosted-search wrapper; removed next major |
 | `misakanet_me_events` | `lesson_id` (str) **or** `lesson_path` (str) | Observed reuse (E4: two or more distinct `search_signals.client_hint` retrieved the lesson; E3 hints: benchmark citations, helpful votes, a declared `verified by:` line) — proxied to `https://misakanet.org/mcp` since 2026-09-30, needs the network |
-| `misakanet_me_inbox` | `intake_id` (str) **or** `dedup_key` (str) — exactly one | Status (`answered` / `pending` / `converted` / `not_found`), plus the maintainer's answer or the conversion receipt |
+| `misakanet_me_inbox` | `intake_id` (str) **or** `dedup_key` (str) — exactly one | Status (`answered` / `pending` / `converted` / `unknown`), plus the maintainer's answer or the conversion receipt |
 
 #### Claude Code Configuration
 
