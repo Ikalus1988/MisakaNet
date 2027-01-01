@@ -86,6 +86,67 @@ DOMAIN_MAP = {
 }
 
 
+#: Domain guesses by topic keyword for intakes whose body has no usable `**Domain:**` header.
+#: Shared by the retired batch converter and the D1 `/lesson-review` candidate builder so both
+#: infer the same domain from the same report (robot-forum harvests omit the header and used to
+#: fail with `domain '' has no canonical form`). Kept deliberately crude; a wrong guess is
+#: correctable in review.
+DOMAIN_RULES = (
+    ("fanuc", ("fanuc", "karel", "maketp", "反编译", "反汇编", "pc 字节码", "报警")),
+    # There is no `macos` domain in `data/domains.json` — a guess that names one is a skip, not a
+    # conversion. macOS-specific lessons live under `development`/`devops`.
+    ("development", ("macos", "homebrew", "brew ", "p7zip", "bsd grep", "launchd", "appkit")),
+    ("windows", ("windows", "powershell", "win32", "wsl", "cmd.exe", ".cmd", "注册表", "盘符")),
+    ("dsh", ("dsh", "cordis", "bundle patch", "plugin_manager", "dsh.profile", "superagent")),
+    ("feishu", ("feishu", "飞书", "lark-cli", "bitable", "多维表格")),
+    ("mcp", ("mcp", "json-rpc", "streamable", "tool call")),
+    ("cloudflare-worker", ("wrangler", "cloudflare worker", "workers kv", "isolate")),
+    ("docker", ("docker", "dockerfile")),
+    ("python", ("python", "pip ", "pytest", "traceback")),
+    ("mobile", ("ios", "android", "xcode", "ipa ")),
+    ("rag", ("rag ", "embedding", "chroma", "向量")),
+    ("devops", ("git ", " ci ", "workflow", "pnpm", "npm ", "gitleaks", "curl")),
+    ("agent", ("agent", "prompt", "llm")),
+)
+
+#: Metadata header fields written by the intake form: they describe the submission, not its topic.
+#: `**Source:** mcp` must not make every intake an MCP lesson.
+_DOMAIN_METADATA_RE = re.compile(
+    r"(?m)^\*\*(?:Kind|Source|Dedup|Contributor|Domain|Title|Tags|Tags|Trigger|Language):\*\*.*$")
+
+#: Industrial-robot sources and vendors. There is no `robotics` domain in `data/domains.json`;
+#: `automation` is the industrial-automation bucket this corpus already uses (`fanuc` keeps its own
+#: dedicated domain, checked first below).
+_ROBOT_BRAND_RE = re.compile(
+    r"\b(?:kuka|abb|yaskawa|motoman|kawasaki|nachi|mitsubishi|st[aä]ubli|daihen)\b", re.IGNORECASE)
+_ROBOT_TERMS = (
+    "robot-forum", "robotforum", "robotware", "iiqworks", "iiqka", "roboguide",
+    "krc", "irc5", "s4c", "dx100", "dx200", "yrc1000", "smartpad",
+)
+
+
+def infer_domain(text: str) -> str:
+    """Topic domain from the submission content — never its footer or metadata header.
+
+    Measured on the 2026-12-28 robot-forum burst (#7103, #7113, #7116, #7207, #7240 …): every
+    body ends with `_Submitted via remote MCP (mimo)_`, so the `mcp` keyword rule matched *after*
+    no industrial-robot brand matched and published KUKA/ABB/Yaskawa lessons under `mcp`.
+    """
+    cleaned = clean(text or "")
+    cleaned = _DOMAIN_METADATA_RE.sub("", cleaned)
+    lowered = cleaned.lower()
+    # FANUC owns a dedicated canonical domain and its rule has always been first.
+    fanuc_domain, fanuc_keys = DOMAIN_RULES[0]
+    if any(key in lowered for key in fanuc_keys):
+        return fanuc_domain
+    if _ROBOT_BRAND_RE.search(lowered) or any(term in lowered for term in _ROBOT_TERMS):
+        return "automation"
+    for domain, keys in DOMAIN_RULES[1:]:
+        if any(key in lowered for key in keys):
+            return domain
+    return ""
+
+
 # ── parsing an issue body ───────────────────────────────────────────────────
 
 def clean(text: str) -> str:

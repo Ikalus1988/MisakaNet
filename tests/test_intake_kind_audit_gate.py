@@ -448,7 +448,9 @@ def test_the_first_finding_creates_the_digest_issue(tmp_path):
     log = _run_post_step(tmp_path, [], FLIP_DIGEST)
 
     assert "issue create" in log, log
-    assert "intake-kind-audit,needs-human-review" in log, log
+    assert "--label intake-kind-audit" in log, log
+    assert "needs-human-review" not in log, (
+        "the weekly digest must not feed the needs-human-review parking lot")
     assert "issue comment" not in log, log
 
 

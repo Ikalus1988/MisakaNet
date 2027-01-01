@@ -15,9 +15,10 @@ Two of those three are the issues the scorer defects were **diagnosed from**: #3
 Chinese-report language bias (§86.4) and #3192 is the `1.` list-item false negative
 (§87.3, fixed by #3220). The fix shipped; the two items it came from were never re-scored.
 
-Dry-run by default, because relabelling moves work into the human queue. `--apply` mirrors
-the workflow's own mapping and also drops `needs-salvage`: the workflow leaves it, but it is
-a reject-side label, and the point is to clear a stale verdict rather than move it sideways.
+Dry-run by default, because relabelling moves work into the D1 review queue (`pending-review`,
+consumed by `/lesson-review`). `--apply` mirrors the workflow's own mapping and also drops
+`needs-salvage`: the workflow leaves it, but it is a reject-side label, and the point is to clear
+a stale verdict rather than move it sideways.
 
 Usage:
     python3 scripts/migrations/rescore_rejected_intakes.py             # report only
@@ -38,7 +39,9 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 DEFAULT_LABEL = "auto-rejected"
 # The four the workflow clears before applying its verdict, plus `needs-salvage` (this script's
 # deliberate addition — see the module docstring).
-CLEARED_LABELS = ("auto-approved", "auto-rejected", "needs-human-review", "pending-review")
+CLEARED_LABELS = (
+    "auto-approved", "auto-rejected", "needs-human-review", "pending-review", "needs-info",
+)
 SALVAGE_LABEL = "needs-salvage"
 
 
@@ -63,14 +66,13 @@ def label_changes(decision: str) -> tuple[list[str], list[str]]:
     must change with it, and a test pins the shape rather than the prose.
     """
     if decision == "approve":
-        # `auto-approved` alone, no `needs-human-review` (2026-12-09, owner): the latter is this
-        # repository's parking lot for "a human must look at this", and nobody walks it — the
-        # re-score was handing a *machine* recommendation to a queue nobody processes. This
-        # mirrors the workflow's own approve branch, which dropped the same label.
-        return list(CLEARED_LABELS), ["auto-approved"]
+        # `auto-approved` is the machine recommendation; `pending-review` is the D1 review queue
+        # consumed by `/lesson-review` (Stage 2, 2027-01-01). Never `needs-human-review` (owner
+        # 2026-12-09: that was the parking lot nobody walked).
+        return list(CLEARED_LABELS), ["auto-approved", "pending-review"]
     if decision == "reject":
         return list(CLEARED_LABELS), ["auto-rejected", SALVAGE_LABEL]
-    return list(CLEARED_LABELS), ["needs-human-review"]
+    return list(CLEARED_LABELS), ["pending-review"]
 
 
 def plan(issues: list[dict], score) -> list[dict]:

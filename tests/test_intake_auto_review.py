@@ -1100,6 +1100,8 @@ def test_a_new_intake_is_never_queued_behind_a_human():
     approve = run.split('if [ "$DECISION" = "approve" ]', 1)[1].split("elif", 1)[0]
     assert '--add-label "auto-approved"' in approve, (
         "the extracted block is not the approve path — the test is broken, not the workflow")
+    assert '--add-label "pending-review"' in approve, (
+        "an approved candidate must enter the D1 `/lesson-review` queue (`pending-review`)")
     assert '--add-label "needs-human-review"' not in approve, (
         "an approved lesson candidate is queued behind a human again; `auto-approved` is the queue a "
         "maintainer reads, and the policy that a person publishes the lesson is unchanged")
@@ -1113,6 +1115,28 @@ def test_a_new_intake_is_never_queued_behind_a_human():
         "the step, and this job must not depend on a one-time console action")
     assert '--add-label "needs-human-review"' not in fall_through, (
         "the fall-through still parks the issue in the queue nobody walks")
+
+
+def test_review_decision_enters_pending_review_not_needs_info():
+    """Measured 2027-01-01: the `review` fall-through parked 167 complete reports in needs-info.
+
+    `review` means a person should judge shape; the submitter is not being asked for information.
+    It belongs in the D1 `/lesson-review` queue (`pending-review`), not behind the 14-day
+    close clock.
+    """
+    import yaml
+
+    root = Path(__file__).parent.parent
+    workflow = yaml.safe_load(
+        (root / ".github" / "workflows" / "intake-auto-review.yml").read_text(encoding="utf-8"))
+    steps = [step for job in workflow["jobs"].values() for step in job.get("steps", [])]
+    run = next(step for step in steps if step.get("name") == "Apply labels")["run"]
+
+    review = run.split('elif [ "$DECISION" = "review" ]', 1)[1].split("elif", 1)[0]
+    assert '--add-label "pending-review"' in review
+    assert '--remove-label "needs-info"' in review
+    assert '--add-label "needs-info"' not in review
+    assert '--add-label "needs-human-review"' not in review
 
 
 # === The completeness floor (2026-11-16) ===

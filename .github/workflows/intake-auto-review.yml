@@ -313,24 +313,32 @@ jobs:
             --remove-label "pending-review" 2>/dev/null || true
 
           # Apply new label based on decision.
-          # NOTE: auto-review NEVER auto-creates a lesson PR anymore (removed
-          # 2026-08-30). Approve only signals a machine recommendation; a
-          # maintainer must still review the issue body and merge any lesson
-          # PR manually. This closes the anonymous issue → published-lesson
-          # poisoning chain (issue body is attacker-controlled).
+          # NOTE: auto-review NEVER auto-creates a lesson PR or writes D1. It only records a
+          # machine recommendation; a maintainer still reviews and publishes through
+          # `/lesson-review evaluate|approve` (lesson-review.yml, release environment).
           #
-          # `auto-approved` alone, no `needs-human-review` (2026-12-09, owner). The latter is this
-          # repository's parking lot for "a human must look at this", and the owner's ruling is that
-          # nobody has the time to walk it; intake routing is automated instead. The policy above is
-          # unchanged — a lesson candidate is still published by a person, and `auto-approved` is the
-          # machine recommendation that a person acts on. Nothing is lost by dropping the second
-          # label: the lesson queue a maintainer actually reads is keyed on `auto-approved`, while
-          # `needs-human-review` only grew a queue nobody processed (221 open on the label audit of
-          # 2026-12-09, 23 after the cleanup).
+          # `pending-review` is the D1 review queue (Stage 2, 2027-01-01): both `approve` and
+          # `review` land there so `/lesson-review` has one consumer. `needs-human-review` stays
+          # out of intake routing (owner 2026-12-09: that label became a parking lot nobody
+          # walked); it is still used by approval-watch/dependency-audit, which have handlers.
           if [ "$DECISION" = "approve" ]; then
             gh issue edit $ISSUE_NUMBER --repo ${{ github.repository }} \
-              --add-label "auto-approved"
+              --remove-label "needs-info" 2>/dev/null || true
+            gh issue edit $ISSUE_NUMBER --repo ${{ github.repository }} \
+              --add-label "auto-approved" \
+              --add-label "pending-review"
+          elif [ "$DECISION" = "review" ]; then
+            # `review` means the report is complete enough for a person to judge shape — the
+            # submitter does not owe more information. Do NOT route it to `needs-info` (that
+            # mislabel parked 167 complete reports behind a 14-day close clock; measured
+            # 2027-01-01). It enters the same D1 review queue as an approved candidate.
+            gh issue edit $ISSUE_NUMBER --repo ${{ github.repository }} \
+              --remove-label "needs-info" 2>/dev/null || true
+            gh issue edit $ISSUE_NUMBER --repo ${{ github.repository }} \
+              --add-label "pending-review"
           elif [ "$DECISION" = "reject" ]; then
+            gh issue edit $ISSUE_NUMBER --repo ${{ github.repository }} \
+              --remove-label "needs-info" 2>/dev/null || true
             gh issue edit $ISSUE_NUMBER --repo ${{ github.repository }} \
               --add-label "auto-rejected" \
               --add-label "needs-salvage"
@@ -370,12 +378,11 @@ jobs:
               --remove-label "needs-salvage" \
               --remove-label "auto-rejected" 2>/dev/null || true
           else
-            # No decision could be derived from the body — the honest next step is more information
-            # from the submitter, not a human reading the issue (2026-12-09, owner). `needs-info` has
-            # exactly that meaning here (the submitter owes a Root Cause / an error / a version), and
-            # `scripts/close_settled_intakes.py` carries no rule for it — a `needs-info` timeout was
-            # drafted and removed before merge — so the issue waits for its author rather than in a
-            # queue nobody walks.
+            # No recognized decision could be derived from the body — the honest next step is more
+            # information from the submitter, not a human reading the issue (2026-12-09, owner).
+            # `needs-info` means the submitter owes a Root Cause / an error / a version; its
+            # 14-day label clock (`scripts/close_settled_intakes.py`) closes it if they never reply.
+            # `review` is handled above and never reaches this branch.
             #
             # `needs-info` is created defensively for the reason `needs-answer` is: `--add-label` on
             # an unknown label fails the step, and this job must not depend on a one-time console

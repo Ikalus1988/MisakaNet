@@ -54,6 +54,7 @@ jobs:
       (github.event_name == 'issue_comment' &&
        contains(fromJSON('["MEMBER", "OWNER", "COLLABORATOR"]'), github.event.comment.author_association) &&
        (contains(github.event.issue.labels.*.name, 'lesson-submission') ||
+        contains(github.event.issue.labels.*.name, 'pending-review') ||
         contains(github.event.issue.labels.*.name, 'needs-human-review')) &&
        startsWith(github.event.comment.body, '/lesson-review '))
     environment: release

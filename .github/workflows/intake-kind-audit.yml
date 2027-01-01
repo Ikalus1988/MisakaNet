@@ -135,7 +135,7 @@ jobs:
             gh issue create \
               --title "🧭 Intake Kind Audit - $(date -u +%Y-%m-%d)" \
               --body-file "$AUDIT_DIGEST" \
-              --label "intake-kind-audit,needs-human-review"
+              --label "intake-kind-audit"
           fi
 
       # Last, so the digest issue above is posted even though this step turns the job red.

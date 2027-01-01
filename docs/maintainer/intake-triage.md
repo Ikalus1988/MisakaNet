@@ -55,11 +55,13 @@
 |---|---|---|
 | `mcp-intake` | 语料 intake（`[Intake]` issue） | 产品/决策事项 |
 | `intake` | 历史别名，**190 条上与 `mcp-intake` 同时存在**；脚本一律按 `mcp-intake` 查 | 独立信号 |
-| `needs-human-review` | **可写 lesson 的语料素材**，等维护者处理；`approval-watch.yml` 也用它表示「要人批准一次 run」（带 `approval-watch` 的 issue 由审计豁免） | 产品/路线图 issue 的"待看"标记 |
+| `pending-review` | **D1 审核队列**：auto-review 的 `approve` / `review` 判决与 intake worker 初始分类都落这里；消费者是 `.github/workflows/lesson-review.yml` 的 `/lesson-review evaluate|approve|reject`（`release` 环境 + owner 审批后才写 D1）。`close_settled_intakes.NEVER_CLOSE` 保护，不会被 14 天时钟关掉（Stage 2 后，2027-01-01 重新厘清） | 冻结期遗留标签 / 无人队列 |
+| `auto-approved` | 机器推荐（score >= 75）；同时带 `pending-review`，不是发布 | 已发布 lesson |
+| `needs-human-review` | 其他需要人处理的表面（`approval-watch.yml` 的 run 批准、proposal/`decision`、审计 digest 等）；**不再承接 lesson review band**（2026-12-09 owner：曾有 221 条无人走） | 普通 lesson 候选队列 |
 | `needs-answer` | 问句在等回答（2026-10-17 起；问句不再用 `needs-human-review`） | 故障 intake |
-| `needs-info` | **故障 intake 缺 `## Root Cause`（或 `Fix`）段，等提交者补**（2026-11-12 起；十月的 intake 表单没有这一节，不是投稿人的错）。补或不补都要回一次：回「未知」就转成待复现，回「关闭」就关，见 §2 的 review band 处置 | 问题已答完、只差人批复的 issue |
+| `needs-info` | **故障 intake 确实缺 `## Root Cause`（或 `Fix`）段，等提交者补**（2026-11-12 起；十月的 intake 表单没有这一节，不是投稿人的错）。补或不补都要回一次：回「未知」就转成待复现，回「关闭」就关，见 §2 的 review band 处置 | 已完整、只是低分要人看形状的报告 |
 | `decision` | 需要 owner 拍板；**晋级后不再进语料队列**（`convert_intake_batch.is_convertible` 已跳过它们） | 可转换的 lesson 素材 |
-| `pending-review` / `auto-rejected` | 自动评审的两个出口 | |
+| `auto-rejected` | 自动评审拒绝，同时带 `needs-salvage` 等报料者补完；7 天窗口后由 `close_settled_intakes` 处理 | |
 
 2026-11-11 审计发现并处理：5 条产品类 issue 误带 `needs-human-review`（#4648、#3645、#3644、#3508、#2416）；2 条 `[Intake]` 晋级为 `decision`（#4639、#4629）——转换器现在显式跳过 `decision`，不再可能把决策当建议发布。
 
@@ -114,6 +116,7 @@
   在不点名那个平台的情况下重讲？* 能（带根因）就按模式层写成课程；不能（只有现象）就关单并写明理由。
   规则与关单模板见 [intake-policy-internal-platforms.md](intake-policy-internal-platforms.md)
   （owner 决定 2026-11-18）。**不要**回「信息不足」：信息是够的，只是不够普适。
+- **review band 的两种含义（2027-01-01 修正）**：**旧表单 review band**（下面这条）是缺 `## Root Cause`，确实该 `needs-info` + 模板回信；**评分 review band**（完整报告但 weighted score 40–75）不是缺信息，不进 `needs-info`，而是进 **`pending-review`** D1 审核队列，由 `/lesson-review evaluate|approve|reject` 消费。2027-01-01 修了 `intake-auto-review.yml` 的 `review` fall-through，并用 `scripts/migrations/reclassify_review_band.py --apply` 把 167 条已可转换的存量报告从 `needs-info` 迁到 `pending-review`；仍缺 Root Cause/Fix 的 26 条留在 `needs-info`。`/lesson-review` 对无 `**Domain:**` 的 robot-forum 采集件会做内容域推断（`intake_lesson_to_file.infer_domain`），并用已验证 D1 快照（`export_d1_snapshots.open_corpus_snapshot`）做结构门禁检查，不再依赖已删除的 Git `lessons/`。
 - **review band：十月旧表单缺 `## Root Cause`**（2026-11-12）：那一版 intake 表单没有根因这一节，
   所以这批 intake 结构上永远过不了转换器。处置是**一条模板回信 + `needs-info`**（评论带
   `<!-- needs-root-cause -->` 标记，重跑时据此去重），三个出口：补了根因的重新进转换流程；

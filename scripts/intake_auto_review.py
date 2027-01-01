@@ -1362,16 +1362,22 @@ def format_result_comment(result: AutoReviewResult) -> str:
     # Decision
     if result.decision == "approve":
         lines.append(f"**Decision:** Auto-approved (weighted score >= {THRESHOLD_APPROVE})")
-        lines.append(f"\nLesson will be created in `lessons/contrib/` directory.")
+        lines.append(
+            "\nThis is a machine recommendation, not a publication. The issue is queued in "
+            "`pending-review`; a maintainer evaluates and publishes it to D1 through "
+            "`/lesson-review evaluate`, `/lesson-review approve`, or `/lesson-review reject <reason>`."
+        )
     elif result.decision == "review":
         lines.append(
             f"**Decision:** Needs review "
             f"({THRESHOLD_REVIEW} <= weighted score < {THRESHOLD_APPROVE})"
         )
-        lines.append(f"\nMaintainer please review and decide:")
-        lines.append(f"- Approve: convert to lesson")
-        lines.append(f"- Improve: request changes")
-        lines.append(f"- Reject: close issue")
+        lines.append(
+            "\nThe report is complete enough for a person to judge its shape, so it is queued in "
+            "`pending-review` (not `needs-info` — the submitter is not being asked for anything). "
+            "A maintainer evaluates and decides through `/lesson-review evaluate`, "
+            "`/lesson-review approve`, or `/lesson-review reject <reason>`; publication goes to D1."
+        )
     elif result.decision == "placeholder":
         # Without this arm the decision fell through to `else` and printed "Auto-rejected
         # (weighted score < 40)" next to a score table that read 64.25 — a false statement on the

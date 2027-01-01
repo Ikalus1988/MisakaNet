@@ -57,8 +57,9 @@ delete it rather than ship a wrong timeout. Closing a `needs-info` issue needs t
 timestamp, which means the timeline API; that is a separate change with its own justification.
 
 Everything else is refused, and the refusal is a list rather than a filter, so a label added later
-cannot be swept up by accident: an intake that could still become a lesson (`needs-human-review`,
-`needs-salvage`), a decision (`decision`), a bounty, or anything already `ready` stays open.
+cannot be swept up by accident: an intake that could still become a lesson (`pending-review`,
+`needs-human-review`, `needs-salvage`), a decision (`decision`), a bounty, or anything already
+`ready` stays open.
 
 **This is triage, not metric management.** The order matters: if a rule here ever closes something
 that *does* have remaining work, the grade is irrelevant and the rule is wrong.
@@ -112,6 +113,9 @@ REPO = os.environ.get("GITHUB_REPOSITORY") or "Ikalus1988/MisakaNet"
 #: checked first: a mislabelled issue (say `needs-human-review` **and** `answered`) stays open,
 #: because the second label says a lesson is still expected from it.
 NEVER_CLOSE = frozenset({
+    # `pending-review` is the D1 review queue (Stage 2): it is consumed by `/lesson-review` in
+    # `.github/workflows/lesson-review.yml`, so no age/window rule may close it.
+    "pending-review",
     "needs-human-review", "needs-salvage", "decision", "bounty", "ready", "needs-ac",
     "do-not-merge",
     # `keep` is the repository's own word for "this issue is a surface, not a backlog item": a
