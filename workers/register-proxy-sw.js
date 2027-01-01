@@ -3653,7 +3653,23 @@ async function storedIndexLooksFresh(env, existingRecord, syncStamp) {
   if (!syncStamp || !existing.syncStamp || existing.syncStamp !== syncStamp) return false;
   const liveCount = await liveLessonCount(env);
   if (!Number.isFinite(liveCount) || liveCount !== Number(existing.docCount)) return false;
-  return await termPostingsMetaIsCurrent(env, existing, syncStamp);
+  // The term-postings sidecar freshness is checked separately: a stale/missing sidecar is repaired
+  // from the lightweight id/status rows instead of forcing a full rich-corpus read (see
+  // refreshSearchIndex fresh path).
+  return true;
+}
+
+/** Lightweight id + status projection for sidecar backfill (no bodies, no rich columns). */
+async function fetchLessonStatuses(env) {
+  const d1 = d1Binding(env);
+  if (!d1) return null;
+  try {
+    const { results } = await d1.prepare("SELECT id, status FROM lessons").all();
+    return Array.isArray(results) ? results : null;
+  } catch (error) {
+    debugLog(env, 1, "lesson status read failed for term postings backfill", { error: error.message });
+    return null;
+  }
 }
 
 /**
@@ -3694,10 +3710,22 @@ async function refreshSearchIndex(env, options = {}) {
     const existingRecord = await readStoredIndexWithMeta(env);
     const existing = existingRecord.index;
     if (await storedIndexLooksFresh(env, existingRecord, syncStamp)) {
+      let termPostings = null;
+      if (termPostingsMode(env) !== "off"
+          && !(await termPostingsMetaIsCurrent(env, existing, syncStamp))) {
+        // Main index is fresh; only the sidecar is missing/stale. Backfill it from `id, status`
+        // only — never read the full rich corpus (content_md etc.) on every tick.
+        const statuses = await fetchLessonStatuses(env);
+        termPostings = await writeTermPostingsSidecar(env, existing, {
+          ...(Array.isArray(statuses) ? { lessons: statuses } : {}),
+          syncStamp,
+        });
+      }
       const unchanged = { refreshed: false, reason: "fresh", docCount: existing.docCount,
                           corpusCount: existing.docCount, textMode: existing.textMode || "lean",
                           textVersion: existing.textVersion || 0,
                           cjkChannel: cjkChannelShape(existing),
+                          ...(termPostings ? { termPostings } : {}),
                           ...existingRecord.meta };
       await recordIndexHealth(env, unchanged);
       return unchanged;

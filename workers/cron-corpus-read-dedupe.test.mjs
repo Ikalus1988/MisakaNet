@@ -426,7 +426,7 @@ test('a truncated docCount is rebuilt even when syncStamp still matches', async 
   assert.equal(stored.docCount, ROWS.length);
 });
 
-test('turning term postings on with missing meta backfills from the corpus, then fresh skips it', async () => {
+test('turning term postings on with missing meta backfills from lightweight statuses, then fresh skips it', async () => {
   const { env, d1 } = createEnv();
   await buildFresh(env);
   env.MISAKANET_TERM_POSTINGS = 'on';
@@ -437,8 +437,10 @@ test('turning term postings on with missing meta backfills from the corpus, then
   assert.equal(backfilled.reason, 'fresh', JSON.stringify(backfilled));
   assert.equal(backfilled.termPostings?.written, true, JSON.stringify(backfilled.termPostings));
   assert.equal(backfilled.termPostings.buckets, 8);
-  assert.ok(d1.state.fullRichSelects >= 1,
-    'a missing term sidecar is not fresh and needs the corpus for the backfill');
+  assert.equal(d1.state.fullRichSelects, 0,
+    'sidecar backfill must use the lightweight id/status read, not the full rich corpus');
+  assert.ok(d1.state.sql.some((sql) => /SELECT id, status FROM lessons/i.test(sql)),
+    'backfill should read only id/status rows');
   assert.equal(d1.termBuckets.size, 8);
   assert.ok(await storeGet(env, TERM_POSTINGS_META_KEY, 'text'));
 
