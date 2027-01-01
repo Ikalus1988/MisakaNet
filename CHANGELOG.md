@@ -7,6 +7,14 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.72.4](https://github.com/Ikalus1988/MisakaNet/compare/v3.72.3...v3.72.4) (2027-01-01)
+
+
+### Bug Fixes
+
+* **cindy-plugin:** gate A-layer noise, track reuse/adoption and report efficiency ([#7627](https://github.com/Ikalus1988/MisakaNet/issues/7627)) ([c98ca88](https://github.com/Ikalus1988/MisakaNet/commit/c98ca887a1339f426b8915fb8afd2824fb142957))
+* **search:** globally rank fused results and downweight weakly anchored E0 hits ([#7615](https://github.com/Ikalus1988/MisakaNet/issues/7615)) ([cc0ece0](https://github.com/Ikalus1988/MisakaNet/commit/cc0ece0cb5ae2ce033db19c8d8df2cdb99762445))
+
 ## [3.72.3](https://github.com/Ikalus1988/MisakaNet/compare/v3.72.2...v3.72.3) (2027-01-01)
 
 
