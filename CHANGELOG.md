@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [3.72.3](https://github.com/Ikalus1988/MisakaNet/compare/v3.72.2...v3.72.3) (2027-01-01)
+
+
+### Documentation
+
+* **mcp:** list all local stdio resources and empty-corpus behavior ([#7601](https://github.com/Ikalus1988/MisakaNet/issues/7601)) ([c924606](https://github.com/Ikalus1988/MisakaNet/commit/c924606bc4b46a029584c72866f278f0cb55bbe5))
+
 ## [3.72.2](https://github.com/Ikalus1988/MisakaNet/compare/v3.72.1...v3.72.2) (2027-01-01)
 
 
