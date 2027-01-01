@@ -283,6 +283,31 @@ def test_overrideable_failure_requires_and_records_owner_override(monkeypatch):
     assert "owner override: short but complete" in audit[2]
 
 
+def test_reject_unconvertible_issue_exits_queue_without_writing_d1(monkeypatch):
+    """Non-convertible review-band issues have no revision to reject; reject still exits cleanly."""
+    issue = _issue(
+        99020, title="incomplete report",
+        body="**Kind:** missing_lesson\n**Domain:** devops\n\n## Problem\n\njust a symptom\n")
+    issue["title"] = "[Intake] incomplete report"
+    result = review.run_review(
+        _comment_event("/lesson-review reject missing root cause and fix", issue_number=99020),
+        issue,
+        fetch_rows=lambda sql: (_ for _ in ()).throw(AssertionError("must not read D1")),
+        execute_sql=lambda sql: (_ for _ in ()).throw(AssertionError("must not write D1")))
+    assert result["status"] == "rejected"
+    assert result["d1_recorded"] is False
+    assert result["queue_exit"] == "pending-review"
+    assert result["reason"] == "missing root cause and fix"
+    assert "candidate_not_convertible" in result["note"]
+
+
+def test_workflow_removes_pending_review_on_queue_exit():
+    spec = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    job = spec["jobs"]["review"]
+    run = next(s for s in job["steps"] if "scripts/lesson_review.py" in (s.get("run") or ""))["run"]
+    assert "queue_exit" in run and "remove-label" in run and "pending-review" in run
+
+
 def test_workflow_is_reviewed_environment_and_guards_comment_author_association():
     spec = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
     job = spec["jobs"]["review"]

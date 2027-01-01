@@ -684,6 +684,32 @@ def convert(issue: dict, canonical: set[str],
     }, notes
 
 
+def canonical_domains() -> set[str]:
+    """The closed domain vocabulary read once from `data/domains.json`."""
+    return set(json.loads(DOMAINS.read_text(encoding="utf-8"))["canonical"])
+
+
+def convert_issue(issue: dict, canonical: set[str] | None = None,
+                  override: dict | None = None) -> tuple[dict | None, list[str]]:
+    """Convert with the shared **Domain:** fallback (explicit canonical value wins).
+
+    Robot-forum harvests (#7706/#7705) omit the form's `**Domain:**` line, so the review/re-score
+    paths all need the same content-based inference. Keeping it here prevents three callers from
+    drifting back to three slightly different `convert` wrappers.
+    """
+    canonical = canonical if canonical is not None else canonical_domains()
+    effective = dict(override or {})
+    if not effective.get("domain"):
+        body = issue.get("body") or ""
+        raw_domain = field(clean(body), "Domain").lower()
+        mapped = DOMAIN_MAP.get(raw_domain, raw_domain)
+        if mapped not in canonical:
+            inferred = infer_domain(f"{body} {issue.get('title') or ''}")
+            if inferred:
+                effective["domain"] = inferred
+    return convert(issue, canonical, effective or None)
+
+
 def render(lesson: dict, created: str) -> str:
     tags = "\n".join(f'  - "{yq(tag)}"' for tag in lesson["tags"])
     created_yaml = yq(created)
