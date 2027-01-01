@@ -130,6 +130,24 @@ def test_the_report_lands_in_the_digest_the_audit_already_watches():
     )
 
 
+def test_the_workflow_hands_the_detector_a_verified_d1_snapshot():
+    """Stage 5 deleted Git lessons/: the workflow must materialize the D1 snapshot read-only."""
+    wf = _wf()
+    job = wf["jobs"]["salvage-digest"]
+    assert job.get("environment") == "automation", (
+        "a scheduled job reading CF_API_TOKEN must use the reviewer-free environment")
+    steps = job["steps"]
+    export = [s for s in steps if "export_d1_snapshots.py" in (s.get("run") or "")]
+    assert len(export) == 1, export
+    assert "--with-corpus" in export[0]["run"]
+    env = export[0].get("env") or {}
+    assert "CLOUDFLARE_API_TOKEN" in env
+    detector = next(step for step in steps if SCRIPT in (step.get("run") or ""))
+    assert detector.get("env", {}).get("MISAKANET_D1_CORPUS_DIR"), detector
+    poster = next(step for step in steps if "scripts/post_intake_receipts.py" in (step.get("run") or ""))
+    assert poster.get("env", {}).get("MISAKANET_D1_CORPUS_DIR"), poster
+
+
 # ── the flag the wiring depends on ──────────────────────────────────────────────────
 @pytest.mark.live_corpus
 def test_json_out_gives_both_forms_from_one_call(tmp_path, capsys):

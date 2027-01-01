@@ -51,7 +51,9 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
 # The single resolver. Do not re-derive citation shapes here — see the module docstring.
-from scripts.intake_receipt import compose, lessons_citing, render  # noqa: E402
+from scripts.intake_receipt import (  # noqa: E402
+    CorpusUnavailable, _corpus, compose, lessons_citing, render,
+)
 
 RECEIPT_MARKER = "<!-- misakanet-receipt -->"
 READY_TO_CLOSE = "ready-to-close"
@@ -159,25 +161,31 @@ def comment_body(receipt: dict) -> str:
     ])
 
 
-def receipt_for(intake: int, source: str = "unknown", lessons_dir: Path | None = None) -> dict:
-    """Resolve the citation through the SSOT against the *current* tree.
+def receipt_for(intake: int, source: str = "unknown", lessons_dir: Path | None = None,
+                *, corpus: list | None = None) -> dict:
+    """Resolve the citation through the SSOT against the *current* corpus snapshot.
 
-    `lessons_dir` is the test seam: production reads the repository's `lessons/`, tests point it
-    at a fixture tree. Either way the decision is `intake_receipt`'s, not this file's.
+    Production reads the verified D1 snapshot (or `MISAKANET_D1_CORPUS_DIR`), never the deleted
+    Git `lessons/` tree. `lessons_dir` is the test seam; `corpus` is the pre-read batch form.
     """
+    if corpus is not None:
+        return compose(intake, source, lessons=lessons_citing(intake, corpus=corpus))
     if lessons_dir is None:
         return compose(intake, source)
     return compose(intake, source, lessons=lessons_citing(intake, lessons_dir))
 
 
+_DEFAULT_RECEIPT_FOR = receipt_for
+
+
 def post_finding(finding, gh, *, source: str = "unknown", lessons_dir: Path | None = None,
-                 dry_run: bool = False) -> dict:
+                 corpus: list | None = None, dry_run: bool = False) -> dict:
     """Post (or update) one receipt and apply `ready-to-close`. Never closes.
 
     Returns a result dict so the caller — and the two-run test — can see exactly what happened.
     """
     intake = int(finding["intake"])
-    receipt = receipt_for(intake, source, lessons_dir)
+    receipt = receipt_for(intake, source, lessons_dir, corpus=corpus)
     if not receipt["emitted"]:
         # AC2/AC4: no frontmatter citation, or the lesson was reverted/removed since the finding
         # was listed. Nothing to say, so nothing is written: no comment, no label.
@@ -253,11 +261,16 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     findings, explicit = _load_findings(args)
-    if not explicit:
-        # No `--findings`/`--issue`: fall back to asking the existing detector — one more listing
-        # of the backlog, only on this standalone path (the workflow always passes the JSON).
-        from scripts.done_but_open import _token, findings as detect, open_issue_numbers
-        findings = detect(open_issue_numbers(_token()))
+    try:
+        if not explicit:
+            # No `--findings`/`--issue`: fall back to asking the existing detector — one more
+            # listing of the backlog, only on this standalone path (the workflow always passes the JSON).
+            from scripts.done_but_open import _token, findings as detect, open_issue_numbers
+            findings = detect(open_issue_numbers(_token()))
+        corpus = _corpus() if findings and receipt_for is _DEFAULT_RECEIPT_FOR else None
+    except CorpusUnavailable as exc:
+        print(f"post_intake_receipts: {exc}", file=sys.stderr)
+        return 2
 
     gh = None
     if args.post:
@@ -272,7 +285,11 @@ def main(argv=None) -> int:
     failed = []
     for finding in findings:
         try:
-            result = post_finding(finding, gh, source=args.source, dry_run=not args.post)
+            result = post_finding(finding, gh, source=args.source, corpus=corpus,
+                                  dry_run=not args.post)
+        except CorpusUnavailable as exc:
+            print(f"post_intake_receipts: {exc}", file=sys.stderr)
+            return 2
         except Exception as exc:  # one bad issue must not abandon the rest
             failed.append(f"#{finding.get('intake')}: {exc}")
             result = {"intake": finding.get("intake"), "action": "failed", "posts": 0,

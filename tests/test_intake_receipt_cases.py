@@ -211,6 +211,13 @@ def test_render_never_names_a_lesson_that_does_not_exist():
     assert "lessons/" not in text, "a refusal must not leak a plausible-looking path"
 
 
+def test_a_missing_snapshot_is_exit_2(capsys, monkeypatch, tmp_path):
+    monkeypatch.setenv("MISAKANET_D1_CORPUS_DIR", str(tmp_path / "missing"))
+    assert main(["--intake", "1234"]) == 2
+    err = capsys.readouterr().err
+    assert "snapshot" in err.lower() or "CorpusUnavailable" in err, err
+
+
 def test_the_cli_lists_the_cases_with_their_verdicts(capsys):
     assert main(["--list-cases"]) == 0
     out = capsys.readouterr().out

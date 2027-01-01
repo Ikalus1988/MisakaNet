@@ -70,10 +70,22 @@ jobs:
       - name: Install the one non-stdlib dependency the provenance read needs
         run: python3 -m pip install --quiet pyyaml
 
+      # Stage 5 deleted Git lessons/: the pipeline panel reads lesson provenance from the verified
+      # D1 corpus snapshot. Materialize it once (read-only) and fail loudly if the export fails.
+      - name: Export verified D1 lesson snapshot (read-only)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 6b92325b505f2b76aec49e9fe4195d31
+          SNAPSHOT_DIR: ${{ runner.temp }}/d1-lesson-snapshot
+        run: |
+          set -euo pipefail
+          python3 scripts/export_d1_snapshots.py --out-dir "$SNAPSHOT_DIR" --with-corpus
+
       - name: Compose the digest
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: 6b92325b505f2b76aec49e9fe4195d31
+          MISAKANET_D1_CORPUS_DIR: ${{ runner.temp }}/d1-lesson-snapshot
         run: |
           set -euo pipefail
           npm install -g wrangler

@@ -44,11 +44,25 @@ import json
 import re
 import subprocess
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
 LESSONS_DIR = REPO / "lessons"
+_DEFAULT_LESSONS_DIR = LESSONS_DIR
 CASES_DIR = REPO / "tests" / "intake_receipt_cases"
+
+
+class CorpusUnavailable(RuntimeError):
+    """The lesson corpus could not be read.
+
+    Stage 5 deleted the Git ``lessons/`` tree; production reads a verified D1 snapshot instead.
+    A missing directory / bad snapshot is a read failure, never an empty corpus: returning ``[]``
+    here made the daily receipt digest look green while doing nothing.
+    """
 REPO_SLUG = "Ikalus1988/MisakaNet"
 BLOB_BASE = "https://github.com/Ikalus1988/MisakaNet/blob/main"
 
@@ -149,6 +163,61 @@ def _cites_digest(citations: str, dedup8: str) -> bool:
     return bool(re.search(rf"\bq-{re.escape(dedup8)}\b", citations, re.I))
 
 
+@contextmanager
+def open_corpus(lessons_dir: Path | None = None):
+    """Yield `(root, lessons_root, is_snapshot)` for the lesson corpus, fail-loud.
+
+    Production (``lessons_dir is None`` and the module constant not monkeypatched) opens a verified
+    D1 snapshot through ``export_d1_snapshots.open_corpus_snapshot``: an explicit
+    ``--corpus-dir``/``lessons_dir`` (tests), then ``MISAKANET_D1_CORPUS_DIR``, else a read-only live
+    D1 ``lesson_source`` export. A missing directory or invalid snapshot raises ``CorpusUnavailable``
+    instead of letting ``Path.rglob`` silently return zero files.
+
+    Explicit directories remain the test seam (a raw fixture tree); they still fail when the path
+    does not exist.
+    """
+    target = lessons_dir
+    if target is None and Path(LESSONS_DIR) != _DEFAULT_LESSONS_DIR:
+        target = LESSONS_DIR                    # tests monkeypatch the module constant
+    if target is not None:
+        root = Path(target)
+        if not root.is_dir():
+            raise CorpusUnavailable(f"lesson corpus directory does not exist: {root}")
+        yield root, root, False
+        return
+
+    try:
+        from scripts import export_d1_snapshots as d1_snapshot
+    except Exception as exc:  # pragma: no cover — a checkout without scripts/
+        raise CorpusUnavailable(f"cannot import the D1 snapshot helper: {exc}") from exc
+    try:
+        with d1_snapshot.open_corpus_snapshot() as snapshot_root:
+            root = Path(snapshot_root)
+            lessons_root = root / "lessons"
+            if not lessons_root.is_dir():
+                raise CorpusUnavailable(f"D1 snapshot {root} has no lessons/ directory")
+            if not any(p.is_file() for p in lessons_root.rglob("*.md")):
+                raise CorpusUnavailable(f"D1 snapshot {root} contains zero lessons")
+            yield root, lessons_root, True
+    except d1_snapshot.SnapshotExportError as exc:
+        raise CorpusUnavailable(f"D1 corpus snapshot unavailable: {exc}") from exc
+
+
+def _rows_from_tree(root: Path, lessons_root: Path, is_snapshot: bool):
+    rows: list[tuple[Path, str, dict, str]] = []
+    for path in sorted(lessons_root.rglob("*.md")):
+        if path.name.upper() == "README.MD" or path.name.upper() == "TEMPLATE.MD":
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        fm = _frontmatter(text)
+        if is_snapshot:
+            rel = "lessons/" + path.relative_to(lessons_root).as_posix()
+        else:
+            rel = _relative_lesson_path(path, root)
+        rows.append((path, rel, fm, _citation_text(fm)))
+    return rows
+
+
 def _corpus(lessons_dir: Path | None = None) -> list[tuple[Path, str, dict, str]]:
     """`(path, repo-relative path, frontmatter, citation text)` for every lesson, read **once**.
 
@@ -162,19 +231,11 @@ def _corpus(lessons_dir: Path | None = None) -> list[tuple[Path, str, dict, str]
     the drift this repository keeps paying for (see `_cites` on why a bare number is not a citation).
     Caching the *text* instead of the match keeps one reader and one matcher.
 
-    `lessons_dir=None` reads the module's `LESSONS_DIR` **at call time**, so a caller that repoints
-    the constant (the tests do) is obeyed. A default argument would freeze the import-time value.
+    ``lessons_dir=None`` opens the verified D1 snapshot (or the monkeypatched test seam); missing
+    corpus data raises ``CorpusUnavailable`` rather than returning an empty list.
     """
-    root = LESSONS_DIR if lessons_dir is None else lessons_dir
-    rows: list[tuple[Path, str, dict, str]] = []
-    for path in sorted(root.rglob("*.md")):
-        if path.name.upper() == "README.MD" or path.name.upper() == "TEMPLATE.MD":
-            continue
-        text = path.read_text(encoding="utf-8", errors="replace")
-        fm = _frontmatter(text)
-        rows.append((path, _relative_lesson_path(path, root), fm, _citation_text(fm)))
-    return rows
-
+    with open_corpus(lessons_dir) as (root, lessons_root, is_snapshot):
+        return _rows_from_tree(root, lessons_root, is_snapshot)
 
 def _relative_lesson_path(path: Path, lessons_dir: Path | None = None) -> str:
     """Repo-relative, `/`-separated; the tree the lesson came from when it is outside the repo.
@@ -583,7 +644,11 @@ def sweep_digest_receipts(apply: bool = False, *, rows: list[dict] | None = None
         print("(nothing written; set CLOUDFLARE_API_TOKEN, or run where the mcporter OAuth "
               "path is configured)", file=sys.stderr)
         return 2
-    candidates = converted_digest_questions(rows=population, corpus=corpus)
+    try:
+        candidates = converted_digest_questions(rows=population, corpus=corpus)
+    except CorpusUnavailable as exc:
+        print(f"lesson corpus unavailable: {exc}", file=sys.stderr)
+        return 2
     if not candidates:
         print("ok: no answered digest question already has a lesson")
         return 0
@@ -651,7 +716,11 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     if args.sweep:
-        pending = converted_but_open(repo=args.repo)
+        try:
+            pending = converted_but_open(repo=args.repo)
+        except CorpusUnavailable as exc:
+            print(f"intake_receipt: {exc}", file=sys.stderr)
+            return 2
         if not pending:
             print("ok: no open intake is already converted")
             return 0
@@ -663,7 +732,11 @@ def main(argv=None) -> int:
             return 0
         failed = 0
         for n in pending:
-            receipt = compose(n)
+            try:
+                receipt = compose(n)
+            except CorpusUnavailable as exc:
+                print(f"intake_receipt: {exc}", file=sys.stderr)
+                return 2
             ok, detail = post_receipt(n, render(receipt), repo=args.repo)
             print(f"  #{n}: {'ok' if ok else detail}")
             failed += 0 if ok else 1
@@ -691,7 +764,11 @@ def main(argv=None) -> int:
             dedup8 = dedup8[2:]
         if not re.fullmatch(r"[0-9a-f]{8}", dedup8):
             parser.error(f"--digest takes a q-<8 hex> id; {args.digest!r} is not one")
-        receipt = compose_digest(dedup8, args.source)
+        try:
+            receipt = compose_digest(dedup8, args.source)
+        except CorpusUnavailable as exc:
+            print(f"intake_receipt: {exc}", file=sys.stderr)
+            return 2
         if args.json:
             print(json.dumps(receipt, ensure_ascii=False, indent=2))
         else:
@@ -711,7 +788,11 @@ def main(argv=None) -> int:
             return 0 if ok else 1
         return 0
 
-    receipt = compose(args.intake, args.source)
+    try:
+        receipt = compose(args.intake, args.source)
+    except CorpusUnavailable as exc:
+        print(f"intake_receipt: {exc}", file=sys.stderr)
+        return 2
     if args.json:
         print(json.dumps(receipt, ensure_ascii=False, indent=2))
     else:

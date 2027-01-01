@@ -101,41 +101,22 @@ def frontmatter_available() -> bool:
         return False
 
 
-def lesson_records(lessons_dir: Path = LESSONS_DIR) -> list[dict]:
-    """`{created, issues}` for every lesson, read once.
-
-    The citation text comes from `intake_receipt._citation_text`, so this module does not grow a
-    second idea of what "cites intake #1234" means (that module already refuses a bare number, and
-    its refusals are the reason the receipt rule has no false positives).
-    """
+def _records_from_tree(root: Path, lessons_root: Path, is_snapshot: bool) -> list[dict]:
     try:
-        from scripts.intake_receipt import _citation_text, _frontmatter  # noqa: PLC0415 — optional path
+        from scripts.intake_receipt import _rows_from_tree  # noqa: PLC0415 — optional path
     except Exception:  # pragma: no cover — a checkout without scripts/ has no provenance anyway
         return []
     out: list[dict] = []
-    for path in sorted(lessons_dir.rglob("*.md")):
-        if path.name.upper() == "README.MD" or path.name.upper() == "TEMPLATE.MD":
-            continue
-        text = path.read_text(encoding="utf-8", errors="replace")
-        fm = _frontmatter(text)
+    for _path, rel, fm, citations in _rows_from_tree(root, lessons_root, is_snapshot):
         if not fm:
             continue
         created = _day(str(fm.get("created") or "")[:10])
-        numbers = {int(a or b) for a, b in _CITE.findall(_citation_text(fm))}
-        out.append({"path": path.relative_to(REPO).as_posix() if path.is_relative_to(REPO) else str(path),
-                    "created": created, "issues": numbers})
+        numbers = {int(a or b) for a, b in _CITE.findall(citations)}
+        out.append({"path": rel, "created": created, "issues": numbers})
     return out
 
 
-def corpus_size(lessons_dir: Path = LESSONS_DIR) -> int | None:
-    """How many lessons the corpus holds, by the repository's own count.
-
-    `data/lessons.json` is the generated index of the corpus, and its row count is what the search
-    index's `docCount` is supposed to equal. Counting `lessons/**/*.md` instead overcounts by the
-    translations and mirrors that are deliberately not separate documents (743 files against 705
-    rows on 2026-10-31), which would make a healthy index look like it was ahead of the corpus.
-    """
-    published = lessons_dir.parent / "data" / "lessons.json"
+def _published_count(published: Path) -> int | None:
     try:
         rows = json.loads(published.read_text(encoding="utf-8"))
         if isinstance(rows, list) and rows:
@@ -143,6 +124,35 @@ def corpus_size(lessons_dir: Path = LESSONS_DIR) -> int | None:
     except (OSError, ValueError):
         pass
     return None
+
+
+def lesson_records(lessons_dir: Path | None = None) -> list[dict]:
+    """`{created, issues}` for every lesson, read once from the verified D1 snapshot.
+
+    The citation text comes from `intake_receipt._citation_text`, so this module does not grow a
+    second idea of what "cites intake #1234" means (that module already refuses a bare number, and
+    its refusals are the reason the receipt rule has no false positives). A missing directory or
+    bad snapshot raises `CorpusUnavailable` instead of returning an empty corpus.
+    """
+    from scripts.intake_receipt import open_corpus  # noqa: PLC0415 — optional path
+    with open_corpus(lessons_dir) as (root, lessons_root, is_snapshot):
+        return _records_from_tree(root, lessons_root, is_snapshot)
+
+
+def corpus_size(lessons_dir: Path | None = None) -> int | None:
+    """How many lessons the corpus holds, by the repository's own count.
+
+    `lessons.json` is the generated index of the corpus, and its row count is what the search
+    index's `docCount` is supposed to equal. Counting `lessons/**/*.md` instead overcounts by the
+    translations and mirrors that are deliberately not separate documents (743 files against 705
+    rows on 2026-10-31), which would make a healthy index look like it was ahead of the corpus.
+    """
+    if lessons_dir is not None:
+        return _published_count(Path(lessons_dir).parent / "data" / "lessons.json")
+    from scripts.intake_receipt import open_corpus  # noqa: PLC0415 — optional path
+    with open_corpus() as (root, _lessons_root, is_snapshot):
+        published = root / "lessons.json" if is_snapshot else root.parent / "data" / "lessons.json"
+        return _published_count(published)
 
 
 def converted_numbers(lessons: list[dict]) -> set[int]:
@@ -395,7 +405,7 @@ def index_line(index: dict | None, error: str, lessons_on_disk: int | None) -> s
     return head
 
 
-def collect(*, token: str | None, lessons_dir: Path = LESSONS_DIR,
+def collect(*, token: str | None, lessons_dir: Path | None = None,
             today: date | None = None, index_url: str = INDEX_ENDPOINT,
             fetch_index_payload: bool = True) -> tuple[dict | None, str]:
     """Read both sources. Returns (summary, "") or (None, reason) — never an empty summary."""
@@ -405,9 +415,15 @@ def collect(*, token: str | None, lessons_dir: Path = LESSONS_DIR,
         issues = fetch_issues(token)
     except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as error:
         return None, f"{type(error).__name__}: {error}"
-    lessons = lesson_records(lessons_dir)
+    try:
+        lessons = lesson_records(lessons_dir)
+        size = corpus_size(lessons_dir)
+    except Exception as error:  # noqa: BLE001 — a failed corpus read is a reason, never zero
+        if type(error).__name__ != "CorpusUnavailable":
+            raise
+        return None, f"{type(error).__name__}: {error}"
     summary = summarize(issues, lessons, today)
-    summary["lessons_on_disk"] = corpus_size(lessons_dir) or len(lessons)
+    summary["lessons_on_disk"] = size or len(lessons)
     if not lessons and summary["lessons_on_disk"]:
         summary["lessons_error"] = (
             "PyYAML is not installed, so lesson frontmatter cannot be parsed"

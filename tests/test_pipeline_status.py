@@ -19,6 +19,8 @@ import sys
 from datetime import date, timedelta
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
@@ -271,6 +273,17 @@ def test_an_unreadable_provenance_says_so_instead_of_printing_zeros():
     assert "absent, not zero" in text
     assert "no lesson was created in the last 30 days" not in text
     assert "auto-rejected salvage" not in text
+
+
+def test_missing_corpus_fails_loud_instead_of_reading_zero(monkeypatch, tmp_path):
+    monkeypatch.setenv("MISAKANET_D1_CORPUS_DIR", str(tmp_path / "missing"))
+    with pytest.raises(Exception) as exc:
+        ps.lesson_records()
+    assert "CorpusUnavailable" in type(exc.value).__name__ or "snapshot" in str(exc.value).lower()
+    monkeypatch.setattr(ps, "fetch_issues", lambda *_a, **_k: [issue(1, "[Intake] i")])
+    summary, reason = ps.collect(token="t", today=TODAY, fetch_index_payload=False)
+    assert summary is None
+    assert "CorpusUnavailable" in reason or "snapshot" in reason.lower(), reason
 
 
 def test_collect_flags_the_missing_parser(monkeypatch):

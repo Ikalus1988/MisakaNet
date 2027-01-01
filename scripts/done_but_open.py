@@ -22,7 +22,9 @@ already maintains — and only when the list is non-empty, so a clean backlog is
 daily "nothing to report".
 
 Exit code is 0 whether or not anything is found: this is a report, not a gate. Making it a gate
-would block a release on a backlog-hygiene item, which is how gates become noise.
+would block a release on a backlog-hygiene item, which is how gates become noise. A missing /
+unreadable corpus snapshot is the exception: exit 2, because "failed to read" must never render
+as "nothing found".
 """
 from __future__ import annotations
 
@@ -39,7 +41,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
-from scripts.intake_receipt import lessons_citing  # noqa: E402  (single resolver, on purpose)
+from scripts.intake_receipt import (  # noqa: E402  (single resolver, on purpose)
+    CorpusUnavailable, _corpus, lessons_citing,
+)
 
 REPO_SLUG = os.environ.get("GITHUB_REPOSITORY", "Ikalus1988/MisakaNet")
 
@@ -95,11 +99,16 @@ def _age_days(created_at: str, now: datetime | None = None) -> int | None:
 
 
 def findings(issues: list[dict], lessons_dir: Path | None = None) -> list[dict]:
-    """The intakes whose lesson already exists. Pure: takes the issue list, returns the report."""
-    kwargs = {} if lessons_dir is None else {"lessons_dir": lessons_dir}
+    """The intakes whose lesson already exists. Pure: takes the issue list, returns the report.
+
+    The corpus is read once for the whole batch and comes from the verified D1 snapshot (or an
+    explicit test seam). A missing/unreadable snapshot raises `CorpusUnavailable`; it is never
+    reported as "no done-but-open intakes".
+    """
+    corpus = _corpus(lessons_dir)
     report = []
     for issue in issues:
-        lessons = lessons_citing(issue["number"], **kwargs) if lessons_dir else lessons_citing(issue["number"])
+        lessons = lessons_citing(issue["number"], corpus=corpus)
         if not lessons:
             continue
         report.append({
@@ -115,7 +124,8 @@ def findings(issues: list[dict], lessons_dir: Path | None = None) -> list[dict]:
 def render(report: list[dict]) -> str:
     if not report:
         return ("没有发现「已完成但未关」的 intake。这不是「没东西可看」——"
-                "请确认 lessons/ 目录可读；一个永远为空的检查和一个永远为绿的检查一样可疑。")
+                "请确认 D1 语料快照（MISAKANET_D1_CORPUS_DIR）可读；"
+                "一个永远为空的检查和一个永远为绿的检查一样可疑。")
     lines = [f"**{len(report)} 条 intake 的工作已经在 main 上，但 issue 还开着**", ""]
     lines += ["| intake | 开了多少天 | 满足它的课程 |", "|---|---|---|"]
     for r in sorted(report, key=lambda x: -(x["age_days"] or 0)):
@@ -142,7 +152,11 @@ def main(argv=None) -> int:
     else:
         issues = open_issue_numbers(_token())
 
-    report = findings(issues)
+    try:
+        report = findings(issues)
+    except CorpusUnavailable as exc:
+        print(f"done_but_open: {exc}", file=sys.stderr)
+        return 2
     if args.json_out:
         args.json_out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2) if args.json else render(report))

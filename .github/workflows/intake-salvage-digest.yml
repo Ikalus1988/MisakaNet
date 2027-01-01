@@ -7,6 +7,9 @@ on:
 
 jobs:
   salvage-digest:
+    # D1 read only for the verified corpus snapshot; scheduled job must stay reviewer-free (see
+    # docs/maintainer/credentials-and-environments.md). No D1 writes in this workflow.
+    environment: automation
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -25,6 +28,21 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
         with:
           python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # Stage 5 deleted Git lessons/. The receipt/done-but-open readers now read a verified D1
+      # snapshot and fail loudly (exit 2) when it is missing; materialize it once per run.
+      - name: Export verified D1 lesson snapshot (read-only)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 6b92325b505f2b76aec49e9fe4195d31
+          SNAPSHOT_DIR: ${{ runner.temp }}/d1-lesson-snapshot
+        run: |
+          set -euo pipefail
+          python3 scripts/export_d1_snapshots.py --out-dir "$SNAPSHOT_DIR" --with-corpus
 
       - name: Generate salvage digest
         run: |
@@ -159,6 +177,8 @@ jobs:
       # receipt in SOP §3 is a human sentence addressed to a reporter, and a bot that closes an issue
       # because a filename matched would be the worst possible version of this automation.
       - name: Report intakes whose work is already on main (#2040)
+        env:
+          MISAKANET_D1_CORPUS_DIR: ${{ runner.temp }}/d1-lesson-snapshot
         run: |
           set -euo pipefail
 
@@ -209,6 +229,8 @@ jobs:
       # `<!-- misakanet-receipt -->` marker in the comment body: a re-run edits rather than
       # duplicates.
       - name: Post conversion receipts and label ready-to-close (#3509)
+        env:
+          MISAKANET_D1_CORPUS_DIR: ${{ runner.temp }}/d1-lesson-snapshot
         run: |
           set -euo pipefail
 
