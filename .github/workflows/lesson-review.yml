@@ -114,6 +114,11 @@ jobs:
           # that path (never for a snapshot/read failure); remove the label after the comment.
           QUEUE_EXIT=$(python3 -c "import json; print(json.load(open('/tmp/lesson-review-result.json')).get('queue_exit',''))")
           if [ "$QUEUE_EXIT" = "pending-review" ]; then
-            gh issue edit "$ISSUE_NUMBER" --repo "$REPO_SLUG" --remove-label "pending-review" >/dev/null
+            # Only remove it when present: lesson-submission/needs-human-review issues do not
+            # necessarily carry pending-review, and gh edit is not a no-op for absent labels.
+            if gh issue view "$ISSUE_NUMBER" --repo "$REPO_SLUG" --json labels                 --jq '.labels[].name' | grep -qx "pending-review"; then
+              gh issue edit "$ISSUE_NUMBER" --repo "$REPO_SLUG" \
+                --remove-label "pending-review" >/dev/null
+            fi
           fi
           exit "$rc"

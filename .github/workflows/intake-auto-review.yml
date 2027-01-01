@@ -104,10 +104,10 @@ jobs:
             --file /tmp/issue_body.txt \
             --json 2>&1) || true
 
-          # Parse result. A review-band report that cannot be converted to a lesson candidate
-          # (e.g. missing Root Cause/Fix) must stay in needs-info: routing it to pending-review
-          # would park it in the D1 queue where /lesson-review cannot convert or reject it.
-          DECISION=$(echo "$RESULT" | python3 -c "import sys,json; d=json.load(sys.stdin); dec=d['decision']; print('review_not_convertible' if dec=='review' and not d.get('candidate_convertible') else dec)")
+          # Parse result. A review/approve-band report that cannot be converted to a lesson
+          # candidate (e.g. missing Root Cause/Fix) must stay in needs-info: routing it to
+          # pending-review would park it in the D1 queue where /lesson-review cannot convert it.
+          DECISION=$(echo "$RESULT" | python3 -c "import sys,json; d=json.load(sys.stdin); dec=d['decision']; print('review_not_convertible' if dec in ('review', 'approve') and not d.get('candidate_convertible') else dec)")
           FINAL_SCORE=$(echo "$RESULT" | python3 -c "import sys,json; print(json.load(sys.stdin)['final_score'])")
 
           # One line each: step output values are written as `NAME=value` lines and later steps
@@ -307,8 +307,8 @@ jobs:
             exit 0
           fi
 
-          # Review band but not convertible yet: the submitter owes the missing sections. Never
-          # route it into `pending-review` (the D1 review queue); `needs-info` is the honest exit,
+          # Review/approve band but not convertible yet: the submitter owes the missing sections.
+          # Never route it into `pending-review` (the D1 review queue); `needs-info` is the honest exit,
           # with the 14-day clock that applies to genuinely incomplete reports.
           if [ "$DECISION" = "review_not_convertible" ]; then
             gh label create needs-info \

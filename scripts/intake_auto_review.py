@@ -1333,7 +1333,7 @@ def format_result_comment(result: AutoReviewResult) -> str:
     lines = []
 
     if result.decision == "approve":
-        lines.append("## [APPROVED] Auto-Approved — Lesson Created\n")
+        lines.append("## [APPROVED] Auto-Approved — Queued for D1 Review\n")
     elif result.decision == "review":
         lines.append("## [REVIEW] Needs Human Review\n")
     elif result.decision == "placeholder":
@@ -1380,11 +1380,19 @@ def format_result_comment(result: AutoReviewResult) -> str:
     # Decision
     if result.decision == "approve":
         lines.append(f"**Decision:** Auto-approved (weighted score >= {THRESHOLD_APPROVE})")
-        lines.append(
-            "\nThis is a machine recommendation, not a publication. The issue is queued in "
-            "`pending-review`; a maintainer evaluates and publishes it to D1 through "
-            "`/lesson-review evaluate`, `/lesson-review approve`, or `/lesson-review reject <reason>`."
-        )
+        if result.candidate_notes and not result.candidate_convertible:
+            lines.append(
+                "\nThe score is in the approve band, but the report cannot be converted to a lesson "
+                "candidate yet (" + "; ".join(result.candidate_notes) + "). It stays in "
+                "`needs-info` so the submitter can supply the missing sections; it was **not** "
+                "routed to `pending-review`."
+            )
+        else:
+            lines.append(
+                "\nThis is a machine recommendation, not a publication. The issue is queued in "
+                "`pending-review`; a maintainer evaluates and publishes it to D1 through "
+                "`/lesson-review evaluate`, `/lesson-review approve`, or `/lesson-review reject <reason>`."
+            )
     elif result.decision == "review":
         lines.append(
             f"**Decision:** Needs review "

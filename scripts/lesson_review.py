@@ -280,7 +280,8 @@ def run_review(event: dict, issue: dict, *, repo: Path = REPO, now: str | None =
             submitted["revision_id"], reviewer, submitted["digest"],
             f"lesson-review:{issue_number}:{scope}:reject", "reject", reason, now=now,
             fetch_rows=fetch_rows, execute_sql=execute_sql)
-        return {**base, "status": "rejected", "submitted": submitted, "decided": decided}
+        return {**base, "status": "rejected", "submitted": submitted, "decided": decided,
+                "d1_recorded": True, "queue_exit": "pending-review"}
 
     allowed, refusal = approval_policy(verdict, "approve", override_reason)
     if not allowed:
@@ -296,7 +297,8 @@ def run_review(event: dict, issue: dict, *, repo: Path = REPO, now: str | None =
         submitted["revision_id"], reviewer, submitted["digest"],
         f"lesson-review:{issue_number}:{scope}:approve", "approve", decision_reason, now=now,
         fetch_rows=fetch_rows, execute_sql=execute_sql)
-    return {**base, "status": "approved", "submitted": submitted, "decided": decided}
+    return {**base, "status": "approved", "submitted": submitted, "decided": decided,
+            "d1_recorded": True, "queue_exit": "pending-review"}
 
 
 def _fetch_issue(repo_slug: str, issue_number: int) -> dict:

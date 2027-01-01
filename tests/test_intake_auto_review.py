@@ -1128,10 +1128,26 @@ def test_review_band_nonconvertible_routes_to_needs_info_in_workflow():
     review = next(step for step in steps if step.get("name") == "Run auto-review")["run"]
     labels = next(step for step in steps if step.get("name") == "Apply labels")["run"]
     assert "candidate_convertible" in review and "review_not_convertible" in review
+    assert "dec in ('review', 'approve')" in review, (
+        "both review and approve bands must require a convertible candidate before pending-review")
     branch = labels.split('if [ "$DECISION" = "review_not_convertible" ]', 1)[1].split("fi", 1)[0]
     assert '--add-label "needs-info"' in branch
     assert '--remove-label "pending-review"' in branch
     assert '--add-label "pending-review"' not in branch
+
+
+def test_approve_comment_does_not_claim_pending_review_when_not_convertible():
+    from intake_auto_review import AutoReviewResult, DimensionScore, format_result_comment
+
+    result = AutoReviewResult(
+        issue_number=2, decision="approve", weighted_score=88.0, final_score=88.0,
+        confidence=1.0, dimensions=[DimensionScore(name="d", weight=1.0, score=88.0)],
+        reasons=["✓ complete"], suggestions=[],
+        candidate_convertible=False, candidate_notes=["missing Root Cause"],
+    )
+    text = format_result_comment(result)
+    assert "[APPROVED]" in text and "needs-info" in text
+    assert "was **not** routed to `pending-review`" in text
 
 
 def test_a_review_band_issue_reports_whether_it_is_convertible():

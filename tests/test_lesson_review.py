@@ -272,6 +272,8 @@ def test_overrideable_failure_requires_and_records_owner_override(monkeypatch):
         _comment_event("/lesson-review approve override: short but complete"), issue,
         fetch_rows=fetch, execute_sql=execute, now="2026-12-29T02:00:00Z")
     assert approved["status"] == "approved"
+    assert approved["queue_exit"] == "pending-review"
+    assert approved["d1_recorded"] is True
     decision = con.execute(
         "SELECT reviewer, decision, reason FROM lesson_revision_decisions").fetchone()
     assert decision[0] == "owner-login" and decision[1] == "approve"
@@ -386,3 +388,35 @@ def test_evaluate_candidate_fails_closed_when_no_snapshot_and_no_env(monkeypatch
     with pytest.raises(review.ReviewError) as exc:
         review.evaluate_candidate_issue(_issue(99011))
     assert exc.value.code == "corpus_snapshot_unavailable"
+
+
+def test_normal_approve_and_reject_both_return_queue_exit(monkeypatch):
+    """Terminal review decisions must exit pending-review, not only unconvertible rejects."""
+    con = _connect()
+    fetch, execute, calls = _fake_db(con)
+    verdict = {
+        "verdict": "pass", "blocking": False, "non_overridable": False, "overrideable": False,
+        "non_overridable_gates": [], "overrideable_gates": [], "gates": {},
+    }
+    made = {}
+
+    def fake_evaluate(issue, repo=REPO, existing=False):
+        number = int(issue["number"])
+        path = f"lessons/contrib/queue-exit-{number}.md"
+        text = _lesson_text(f"Queue exit fixture {number}")
+        candidate = rev.build_candidate(path, text)
+        made[number] = {"path": path, "text": text, **candidate, "verdict": verdict}
+        return made[number]
+
+    monkeypatch.setattr(review, "evaluate_candidate_issue", fake_evaluate)
+    approved = review.run_review(
+        _comment_event("/lesson-review approve", issue_number=99030), _issue(99030),
+        fetch_rows=fetch, execute_sql=execute, now="2026-12-29T03:00:00Z")
+    rejected = review.run_review(
+        _comment_event("/lesson-review reject duplicate passage", issue_number=99031),
+        _issue(99031), fetch_rows=fetch, execute_sql=execute, now="2026-12-29T03:05:00Z")
+    assert approved["status"] == "approved" and approved["queue_exit"] == "pending-review"
+    assert approved["d1_recorded"] is True
+    assert rejected["status"] == "rejected" and rejected["queue_exit"] == "pending-review"
+    assert rejected["d1_recorded"] is True
+    assert calls["writes"] == 4
