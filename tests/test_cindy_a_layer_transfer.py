@@ -89,9 +89,22 @@ def make_owner(root: Path, *, instances: dict[str, dict | None] | None = None, a
     return owner
 
 
-def read_memory(owner: Path, instance: str) -> dict:
-    path = owner / "ghost-fs" / instance / "memory" / "local.json"
-    return json.loads(path.read_text(encoding="utf-8"))
+def memory_path(owner: Path, instance: str, storage: str = "ghost-fs") -> Path:
+    return owner / storage / instance / "memory" / "local.json"
+
+
+def add_library_memory(owner: Path, instance: str, doc: dict | None) -> Path:
+    instance_dir = owner / "libraries" / instance
+    instance_dir.mkdir(parents=True, exist_ok=True)
+    path = instance_dir / "memory" / "local.json"
+    if doc is not None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+    return path
+
+
+def read_memory(owner: Path, instance: str, storage: str = "ghost-fs") -> dict:
+    return json.loads(memory_path(owner, instance, storage).read_text(encoding="utf-8"))
 
 
 def test_export_verify_roundtrip_into_another_instance(tmp_path: Path):
@@ -218,3 +231,114 @@ def test_export_missing_a_layer_is_exit_2(tmp_path: Path):
     result = run("--owner", str(owner), "--export", str(tmp_path / "out.json"))
     assert result.returncode == 2
     assert "A 层文件不存在" in result.stderr
+
+
+def test_export_prefers_library_over_stale_ghost_fs_backup(tmp_path: Path):
+    owner = make_owner(tmp_path, instances={ACTIVE: payload([entry("legacy", 1000)])})
+    add_library_memory(owner, ACTIVE, payload([entry("library", 3000)]))
+    exported = tmp_path / "authoritative.json"
+    result = run("--owner", str(owner), "--export", str(exported))
+    assert result.returncode == 0, result.stdout + result.stderr
+    doc = json.loads(exported.read_text(encoding="utf-8"))
+    assert doc["source"]["storage"] == "library"
+    assert doc["payload"]["scopes"]["s1"]["entries"][0]["id"] == "library"
+
+
+def test_library_without_memory_file_does_not_fall_back_to_legacy_snapshot(tmp_path: Path):
+    owner = make_owner(tmp_path, instances={ACTIVE: payload([entry("legacy", 1000)])})
+    add_library_memory(owner, ACTIVE, None)
+    exported = tmp_path / "out.json"
+    result = run("--owner", str(owner), "--export", str(exported))
+    assert result.returncode == 2
+    assert "A 层文件不存在" in result.stderr
+    assert "libraries" in result.stderr
+    assert not exported.exists(), "must not export a stale ghost-fs snapshot when Library exists"
+
+
+def test_import_writes_library_and_leaves_ghost_fs_backup_untouched(tmp_path: Path):
+    owner = make_owner(tmp_path, instances={ACTIVE: payload([entry("legacy", 1000)])})
+    add_library_memory(owner, ACTIVE, payload([entry("local-new", 2000)]))
+    legacy_path = memory_path(owner, ACTIVE)
+    legacy_before = legacy_path.read_bytes()
+    incoming = tmp_path / "incoming.json"
+    incoming.write_text(json.dumps(payload([entry("imported", 1500)]), ensure_ascii=False), encoding="utf-8")
+
+    result = run("--owner", str(owner), "--import", str(incoming), "--mode", "merge")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "storage=library" in result.stdout
+    merged = read_memory(owner, ACTIVE, "libraries")
+    ids = {e["id"] for e in merged["scopes"]["s1"]["entries"]}
+    assert ids == {"local-new", "imported"}
+    assert legacy_path.read_bytes() == legacy_before, "legacy ghost-fs is a read-only backup"
+    assert not list((owner / "ghost-fs" / ACTIVE / "memory").glob("local.json.bak-*"))
+
+
+def test_import_with_library_instance_but_empty_memory_targets_library_not_legacy(tmp_path: Path):
+    owner = make_owner(tmp_path, instances={ACTIVE: payload([entry("legacy", 1000)])})
+    add_library_memory(owner, ACTIVE, None)
+    legacy_path = memory_path(owner, ACTIVE)
+    legacy_before = legacy_path.read_bytes()
+    incoming = tmp_path / "incoming.json"
+    incoming.write_text(json.dumps(payload([entry("fresh", 2500)]), ensure_ascii=False), encoding="utf-8")
+
+    result = run("--owner", str(owner), "--import", str(incoming), "--mode", "merge")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert read_memory(owner, ACTIVE, "libraries")["scopes"]["s1"]["entries"][0]["id"] == "fresh"
+    assert legacy_path.read_bytes() == legacy_before
+
+
+def test_import_can_create_library_memory_when_only_library_instance_exists(tmp_path: Path):
+    owner = make_owner(tmp_path, instances={ACTIVE: payload([entry("active", 1000)])})
+    add_library_memory(owner, OTHER, None)
+    incoming = tmp_path / "incoming.json"
+    incoming.write_text(json.dumps(payload([entry("market", 2200)]), ensure_ascii=False), encoding="utf-8")
+
+    result = run("--owner", str(owner), "--instance", OTHER, "--import", str(incoming))
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert read_memory(owner, OTHER, "libraries")["scopes"]["s1"]["entries"][0]["id"] == "market"
+    assert not (owner / "ghost-fs" / OTHER).exists()
+
+
+def test_replace_backs_up_next_to_authoritative_library_file(tmp_path: Path):
+    owner = make_owner(tmp_path, instances={ACTIVE: payload([entry("legacy", 1000)])})
+    library_path = add_library_memory(owner, ACTIVE, payload([entry("old-library", 1000)]))
+    legacy_path = memory_path(owner, ACTIVE)
+    legacy_before = legacy_path.read_bytes()
+    replacement = tmp_path / "replacement.json"
+    replacement.write_text(json.dumps(payload([entry("replacement", 3000)]), ensure_ascii=False), encoding="utf-8")
+
+    dry = run("--owner", str(owner), "--import", str(replacement), "--mode", "replace", "--dry-run")
+    assert dry.returncode == 0, dry.stdout + dry.stderr
+    assert "dry-run" in dry.stdout
+    assert read_memory(owner, ACTIVE, "libraries")["scopes"]["s1"]["entries"][0]["id"] == "old-library"
+    assert not list(library_path.parent.glob("local.json.bak-*"))
+    assert not list(legacy_path.parent.glob("local.json.bak-*"))
+
+    real = run("--owner", str(owner), "--import", str(replacement), "--mode", "replace")
+    assert real.returncode == 0, real.stdout + real.stderr
+    assert read_memory(owner, ACTIVE, "libraries")["scopes"]["s1"]["entries"][0]["id"] == "replacement"
+    backups = list(library_path.parent.glob("local.json.bak-*"))
+    assert backups, "replace must back up the authoritative library file first"
+    assert json.loads(backups[0].read_text(encoding="utf-8"))["scopes"]["s1"]["entries"][0]["id"] == "old-library"
+    assert legacy_path.read_bytes() == legacy_before
+    assert not list(legacy_path.parent.glob("local.json.bak-*"))
+
+
+def test_library_missing_falls_back_to_legacy_ghost_fs(tmp_path: Path):
+    owner = make_owner(tmp_path, instances={ACTIVE: payload([entry("legacy-fallback", 1000)]), OTHER: None})
+    add_library_memory(owner, OTHER, payload([entry("other-library", 4000)]))
+    exported = tmp_path / "fallback.json"
+    result = run("--owner", str(owner), "--export", str(exported))
+    assert result.returncode == 0, result.stdout + result.stderr
+    doc = json.loads(exported.read_text(encoding="utf-8"))
+    assert doc["source"]["storage"] == "data"
+    assert doc["payload"]["scopes"]["s1"]["entries"][0]["id"] == "legacy-fallback"
+
+    incoming = tmp_path / "incoming.json"
+    incoming.write_text(json.dumps(payload([entry("imported", 2000)]), ensure_ascii=False), encoding="utf-8")
+    imported = run("--owner", str(owner), "--import", str(incoming), "--mode", "merge")
+    assert imported.returncode == 0, imported.stdout + imported.stderr
+    assert "storage=data" in imported.stdout
+    ids = {e["id"] for e in read_memory(owner, ACTIVE)["scopes"]["s1"]["entries"]}
+    assert ids == {"legacy-fallback", "imported"}
+    assert not (owner / "libraries" / ACTIVE).exists()

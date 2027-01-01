@@ -210,7 +210,7 @@ release URL），因为这些构建产物没进 git，删了就找不回来。`.
 联网目标在 `ghost.json` 里显式声明为 `misakanet.org`——市场审核要求，也是给用户的边界：
 插件不写任何外部系统、不读你的文件（只用它自己的私有目录存 `client_id` 与提醒计数 `checkpoint.json`，并用持久作品库存本地经验）、不需要凭证。
 
-**A 层本地经验与持久作品库**：本地经验（A 层）默认开启，存在 Cindy 的**持久作品库**（清单声明 `library: true`，卸载不删；可在 Cindy 设置中删除（需单独确认））。`minCindyVersion` 保持 `0.1.144` 不抬高：旧宿主忽略未知 `library` 字段并按运行时 `typeof cindy.library` 回退插件私有目录 `owners/<id>/ghost-fs/<实例键>/memory/local.json`；Library 不可用或文件损坏时不会当空库覆盖，暂停写入并如实显示降级，恢复后按 `clearedAt` 水位线合并。跨实例（local ↔ market）仍按实例键隔离，用设置页「本地经验：导出 / 导入」（仅本机 BroadcastChannel，无新增网络请求/权限；导出含私密路径/命令需自行保管；导入先 dryRun 预览、确认后合并、凭据复筛、`clearedAt` 不回退）或离线脚本 `scripts/cindy_a_layer_transfer.py --export/--import/--verify` 搬运；清空本地经验同时清两个后端并持久化 `clearedAt`。
+**A 层本地经验与持久作品库**：本地经验（A 层）默认开启，存在 Cindy 的**持久作品库**（清单声明 `library: true`，卸载不删；可在 Cindy 设置中删除（需单独确认））。`minCindyVersion` 保持 `0.1.144` 不抬高：旧宿主忽略未知 `library` 字段并按运行时 `typeof cindy.library` 回退插件私有目录 `owners/<id>/ghost-fs/<实例键>/memory/local.json`；Library 不可用或文件损坏时不会当空库覆盖，暂停写入并如实显示降级，恢复后按 `clearedAt` 水位线合并。跨实例（local ↔ market）仍按实例键隔离，用设置页「本地经验：导出 / 导入」（仅本机 BroadcastChannel，无新增网络请求/权限；导出含私密路径/命令需自行保管；导入先 dryRun 预览、确认后合并、凭据复筛、`clearedAt` 不回退）或离线脚本 `scripts/cindy_a_layer_transfer.py --export/--import/--verify` 搬运（按实例优先读写 Library 的 `owners/<id>/libraries/<实例键>/memory/local.json`，仅 Library 实例目录缺失时回退旧 `ghost-fs` 路径，`replace` 备份保留在权威文件旁）；清空本地经验同时清两个后端并持久化 `clearedAt`。
 
 权限清单由脚本从 `ghost.json` 单源派生（当前 **20 项权限**，含 `library`）：`python scripts/cindy_plugin_permissions.py --check` 卡住权限清单漂移，`--check-docs` 卡住文档里的工具/权限数字。
 
