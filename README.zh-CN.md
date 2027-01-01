@@ -225,6 +225,7 @@ jobs:
 | 数据集（语料和查询集，可下载） | [DATASET.md](DATASET.md) · <https://data.misakanet.org/latest.json> |
 | 路线图 / 变更日志 | [ROADMAP.md](ROADMAP.md) · [CHANGELOG.md](CHANGELOG.md) |
 | 竞品、领域、爬虫策略 | [competitive](docs/competitive-analysis.md) · [domains](docs/domains/) · [robots](docs/cloudflare-robots-txt.md) |
+| 冻结纪念版档案（非权威、只读、无同步/无 SLA） | [Ikalus1988/misakanet-selected](https://github.com/Ikalus1988/misakanet-selected)：独立冻结精选副本，带本地查看器与只读 MCP；不属本包/安装器/skills 默认路由，也不自动 fallback |
 
 ## 贡献
 

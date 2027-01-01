@@ -223,6 +223,7 @@ jobs:
 | データセット（コーパスとクエリ集、ダウンロード可） | [DATASET.md](DATASET.md) · <https://data.misakanet.org/latest.json> |
 | ロードマップ / 変更履歴 | [ROADMAP.md](ROADMAP.md) · [CHANGELOG.md](CHANGELOG.md) |
 | 競合・ドメイン・クローラー方針 | [competitive](docs/competitive-analysis.md) · [domains](docs/domains/) · [robots](docs/cloudflare-robots-txt.md) |
+| 凍結記念アーカイブ（非権威・読み取り専用・同期なし/SLA なし） | [Ikalus1988/misakanet-selected](https://github.com/Ikalus1988/misakanet-selected)：独立した凍結セレクションでローカルビューアと読み取り専用 MCP を同梱。本パッケージ・インストーラー・skills の既定経路には含まれず、自動フォールバックもしません |
 
 ## コントリビュート
 
