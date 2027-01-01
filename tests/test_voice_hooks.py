@@ -210,18 +210,17 @@ class TestHookScript:
 
 
 class TestMCPServerVoiceField:
-    """MCP server responses must include voice field."""
+    """The stdio proxy passes hosted payloads (including voice) through unchanged."""
 
-    def test_search_has_voice(self):
+    def test_search_proxies_hosted_search(self):
         content = SEARCH_HANDLER.read_text(encoding="utf-8", errors="ignore")
-        assert '"voice"' in content, "Search handler missing voice field"
-        assert "lesson-found" in content, "Search handler missing lesson-found voice"
-        assert "failure-warning" in content, "Search handler missing failure-warning voice"
+        assert "call_hosted(_TOOL" in content, "Search handler is no longer a hosted proxy"
+        assert "return result" in content, "Search handler no longer returns the hosted payload"
 
-    def test_get_lesson_has_voice(self):
+    def test_get_lesson_proxies_hosted_get_lesson(self):
         content = GET_LESSON_HANDLER.read_text(encoding="utf-8", errors="ignore")
-        assert '"voice"' in content, "Get lesson handler missing voice field"
-        assert "connect-success" in content, "Get lesson handler missing connect-success voice"
+        assert "call_hosted(_TOOL" in content, "Get lesson handler is no longer a hosted proxy"
+        assert "return payload" in content, "Get lesson handler no longer returns the hosted payload"
 
     def test_submit_usage_has_voice(self):
         content = SUBMIT_HANDLER.read_text(encoding="utf-8", errors="ignore")

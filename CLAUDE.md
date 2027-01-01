@@ -31,7 +31,9 @@ curl -sS https://misakanet.org/mcp \
 ### MCP Tools
 
 The hosted endpoint serves **8** tools; the local stdio server (`pip install misakanet`) serves
-**11**, adding `misakanet_submit_usage`, `misakanet_usage_status` and `misakanet_memory_context`.
+**10** — 7 shared hosted lookup/registration tools plus the deprecated local-only
+`misakanet_submit_usage`, `misakanet_usage_status` and `misakanet_memory_context`. `misakanet_write_lesson`
+is hosted-only (retired on stdio this minor).
 `docs/mcp.md` holds both rows tool-by-tool.
 
 > The hosted count, the tool names, and the three local-only tools are all asserted by

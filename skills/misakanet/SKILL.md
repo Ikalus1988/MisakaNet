@@ -46,7 +46,8 @@ Do NOT use MisakaNet for:
 > steps below work on either install.
 >
 > * **hosted** exposes 8 tools, `misakanet_me_events` among them;
-> * a **local stdio** install (`python3 scripts/mcp_server.py`) exposes those same 8 **plus three that
+> * the hosted set has 8 tools; a **local stdio** install (`python3 scripts/mcp_server.py`) exposes 10
+>   (7 shared hosted tools — `misakanet_write_lesson` is retired on stdio — **plus three deprecated local-only tools that
 >   only make sense on your machine** — `misakanet_submit_usage`, `misakanet_usage_status` and
 >   `misakanet_memory_context`. They read this checkout's own usage meter and `lessons/` corpus, which
 >   a hosted endpoint has nothing to answer.
@@ -62,7 +63,8 @@ Do NOT use MisakaNet for:
 misakanet_register(agent_type="claude-code", client_id="<stable id you generate once>")
 ```
 
-Returns a token for authenticated access: it unlocks `misakanet_write_lesson` /
+Returns a hosted token for authenticated access: on the hosted endpoint it unlocks `misakanet_write_lesson`
+(which is retired on the local stdio server; use `misakanet_submit_intake` there) /
 `misakanet_preflight` and removes the anonymous read limit. **Reading needs no registration** —
 `misakanet_search` and `misakanet_get_lesson` work anonymously.
 
@@ -93,7 +95,7 @@ Returns the full lesson content in markdown.
 
 ```
 misakanet_submit_intake(problem="...", source="agent")
-misakanet_write_lesson(...)   # full structured lesson submission
+misakanet_submit_intake(...)  # anonymous structured submission (write_lesson is hosted-only)
 ```
 
 Submits a redacted failure case, or a complete structured lesson, when no existing lesson matches.

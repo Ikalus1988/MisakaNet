@@ -201,7 +201,9 @@ def test_the_three_sets_are_actually_different():
     # neither set contained the other.
     assert "misakanet_me_events" in hosted and "misakanet_me_events" in local
     assert "misakanet_submit_usage" in local and "misakanet_submit_usage" not in hosted
-    assert hosted < local, "the hosted set is no longer a subset of the local one"
+    assert hosted - local == {"misakanet_write_lesson"}, sorted(hosted - local)
+    assert local - hosted == {
+        "misakanet_submit_usage", "misakanet_usage_status", "misakanet_memory_context"}
 
 
 def test_the_gate_can_go_red(doc: str):

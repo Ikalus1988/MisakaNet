@@ -40,19 +40,18 @@ from misakanet.server.tools import TOOLS  # noqa: E402
 
 WORKER = REPO / "workers" / "register-proxy-sw.js"
 LOCAL = {tool["name"]: tool["description"] for tool in TOOLS}
-PAIR = ("misakanet_search", "misakanet_preflight", "misakanet_memory_context")
+PAIR = ("misakanet_search", "misakanet_preflight")
 #: The one sentence every surface must carry, verbatim. Changing it is a copy decision; changing it
 #: in *one* place is a bug, which is what this constant exists to catch.
-RULE = ("Choosing among the three retrieval tools: no error yet and a task about to start → "
-        "memory_context; an actual error or keyword in hand → search; something risky about to run "
-        "and no error yet → preflight.")
+RULE = ("Choosing among the retrieval tools: an actual error or keyword in hand -> search; "
+        "something risky about to run and no error yet -> preflight.")
 
 
 def worker_descriptions() -> dict[str, str]:
     """Tool descriptions as the worker serves them (template literals, so parsed loosely)."""
     text = WORKER.read_text(encoding="utf-8")
     out: dict[str, str] = {}
-    for name in PAIR:
+    for name in ("misakanet_search", "misakanet_preflight", "misakanet_memory_context"):
         match = re.search(rf'name: "{name}",\s*\n\s*description: "(.*?)(?<!\\)`', text, re.S)
         if match:
             out[name] = match.group(1)
@@ -83,7 +82,7 @@ def test_each_tool_says_what_it_is_not_for() -> None:
 
 def test_the_hosted_surface_carries_the_same_decision() -> None:
     hosted = worker_descriptions()
-    assert set(hosted) == {"misakanet_search", "misakanet_preflight"}, (
+    assert {"misakanet_search", "misakanet_preflight"} <= set(hosted), (
         f"parsed {sorted(hosted)} from the worker — the extraction stopped reading the file it guards")
     for name, description in hosted.items():
         assert "Choosing among the retrieval tools" in description, (

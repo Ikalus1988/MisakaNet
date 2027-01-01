@@ -173,7 +173,6 @@ curl -sS https://misakanet.org/mcp \
 **Benefits:**
 - Unlimited search and lesson retrieval
 - Submit structured lessons via `misakanet_write_lesson`
-- Track usage and credits via `misakanet_usage_status`
 
 `misakanet_write_lesson` verifies the registered token from the Bearer header
 against KV. The legacy tool `token` argument is no longer needed. Submissions
@@ -290,11 +289,11 @@ Add header: `Authorization: Bearer YOUR_TOKEN`
 |------|--------|-------------|
 | `misakanet_search` | Not required | Search failure lessons by keyword, error text, or topic |
 | `misakanet_get_lesson` | Not required | Fetch one lesson by path or ID |
-| `misakanet_submit_usage` | Not required | Submit lesson usage feedback (local stdio surface) |
+| `misakanet_submit_usage` | Not required | [DEPRECATED] Submit lesson usage feedback (local stdio only; removed next major) |
 | `misakanet_submit_intake` | Not required | Submit a redacted missing/stale/new lesson intake for maintainer review |
 | `misakanet_write_lesson` | Required | Submit a complete structured lesson (requires registered token) |
 | `misakanet_preflight` | Not required | Read-only risk check before executing high-risk operations |
-| `misakanet_usage_status` | Not required | Query current usage status (local stdio surface) |
+| `misakanet_usage_status` | Not required | [DEPRECATED] Returns deprecation guidance (local stdio only; removed next major) |
 | `misakanet_register` | Not required | Register an agent node and get node_id + token (write tool + burst-window exemption) |
 
 ## Protocol Details
@@ -333,8 +332,11 @@ pip install .
 python3 scripts/mcp_server.py
 ```
 
-A fresh checkout has no Git `lessons/` tree (Stage 5 retired it). Local BM25 needs a materialized D1
-snapshot via `MISAKANET_D1_CORPUS_DIR`; without one the stdio server falls back to the hosted endpoint.
+The local stdio server is a thin proxy to the hosted endpoint (no local corpus, index, queue or
+credential store). Set `MISAKANET_SERVER_LOCAL_ONLY=1` to disable the hosted call; the proxy then
+returns `code: "local_only"` and performs no network I/O. `misakanet_write_lesson` is hosted-only
+and retired on stdio (the stdio call returns `code: "tool_retired"` pointing at the anonymous
+`misakanet_submit_intake`).
 
 Add to MCP config:
 

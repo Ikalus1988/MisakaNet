@@ -252,18 +252,9 @@ def _try_enable_docs_cache() -> bool:
 
 
 def main():
-    """MCP stdio server loop."""
+    """MCP stdio server loop (thin proxy to the hosted endpoint)."""
     force_utf8_streams()
-    from ._config import _init_search
-
-    HAS_SAG, _, HAS_BM25, _ = _init_search()  # noqa: N806
-
-    _try_enable_docs_cache()
-    sys.stderr.write("MisakaNet MCP Server started\n")
-    sag_status = "available" if HAS_SAG else "not available (run build_sag_index.py)"
-    bm25_status = "available" if HAS_BM25 else "not available"
-    sys.stderr.write(f"SAG-Lite: {sag_status}\n")
-    sys.stderr.write(f"BM25: {bm25_status}\n")
+    sys.stderr.write("MisakaNet MCP Server (hosted proxy) started\n")
 
     for line in sys.stdin:
         line = line.strip()

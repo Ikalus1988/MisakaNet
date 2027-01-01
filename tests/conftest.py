@@ -1,22 +1,10 @@
 """Shared test configuration.
 
-Two of this repository's data files are *logs about the repository itself*, and a test that drives the
-real handlers used to append to them:
-
-* `data/search_gaps.jsonl` — the queries that returned nothing, which is how "which lessons are missing"
-  is decided locally (`scripts/demand_board.py`). It had reached 278 rows whose largest entries were test
-  traffic: `quantum computing error correction` ×105, `draft test lesson` ×49.
-* `data/contribution_queue.jsonl` — contributions awaiting a decision. It had reached 522 rows, 520 of
-  them fixtures (`source: contract-test` 381, `mcp-agent` 134), every one still `pending`.
-
-Both are gitignored, so nothing leaked into the repository's history — which is exactly why this went
-unnoticed for as long as it did, and why the fix belongs here rather than in the two tests that happened
-to be the writers. Redirecting them **for the whole session** means a test written next month cannot
-reintroduce it either: the failure was never "a test forgot to patch a constant", it was "nothing made
-writing into the checkout impossible".
-
-`tests/test_no_test_writes_repo_data.py` asserts this redirection is live and that a real write through
-each handler leaves the repository's copies untouched.
+Test runs must not write into the checkout's data files. The stdio MCP
+handlers no longer write a gap log or contribution queue, but repo scripts
+still have a queue and the published index is redirected for the same reason:
+`tests/test_no_test_writes_repo_data.py` pins the redirection and asserts real
+writes leave the repository copies untouched.
 """
 import os
 import sys
@@ -39,7 +27,6 @@ if sys.platform == "win32" and hasattr(sys.stdout, "reconfigure"):
 # `setdefault` keeps an explicit override from the environment (a debugging run, or a test that wants a
 # path of its own) working.
 TEST_DATA_DIR = Path(tempfile.mkdtemp(prefix="misakanet-test-data-"))
-os.environ.setdefault("MISAKANET_GAP_LOG", str(TEST_DATA_DIR / "search_gaps.jsonl"))
 os.environ.setdefault("MISAKANET_CONTRIBUTION_QUEUE", str(TEST_DATA_DIR / "contribution_queue.jsonl"))
 # Third instance of the same defect, and the most expensive one (2026-09-26). The writers above are
 # logs; this one is the *published index*: `tests/test_frontmatter_writers_agree.py` stubs `git push`
@@ -64,15 +51,6 @@ from d1_snapshot_fixture import build_session_full_snapshot  # noqa: E402
 TEST_D1_SNAPSHOT_DIR = Path(tempfile.mkdtemp(prefix="misakanet-test-d1-snapshot-"))
 build_session_full_snapshot(TEST_D1_SNAPSHOT_DIR)
 os.environ.setdefault("MISAKANET_D1_CORPUS_DIR", str(TEST_D1_SNAPSHOT_DIR))
-
-# The intake path went remote-first on 2026-10-20: `misakanet_submit_intake` files the report on
-# MisakaNet, because the hosted worker is the only place an intake becomes a GitHub issue (the local
-# queue is a staging area nothing drains). That made every test that calls the handler **file a real
-# issue** — `tests/test_me_inbox.py` created #3580 on the network while running this suite. The same
-# redirection as above, one level up: no test may reach the network to submit a report.
-# `MISAKANET_INTAKE_DISABLE_REMOTE=1` is the same shape as `MISAKANET_USAGE_DISABLE_REMOTE`, and a
-# test that wants the remote path deletes it (see `tests/test_intake_receipt_truthfulness.py`).
-os.environ.setdefault("MISAKANET_INTAKE_DISABLE_REMOTE", "1")
 
 # ── the checkout is not a fixture ───────────────────────────────────────────────────────────────
 # The redirection above is a fix; this is the *gate* that keeps it a fix. A future test that reaches a

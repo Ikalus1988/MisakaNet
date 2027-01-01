@@ -76,7 +76,7 @@ git clone https://github.com/Ikalus1988/MisakaNet.git ~/MisakaNet
 #   "args": ["/absolute/path/to/MisakaNet/scripts/mcp_server.py"]}}
 ```
 
-The path must be absolute (`~` is not expanded inside `args`). This serves the 11 local stdio tools
+The path must be absolute (`~` is not expanded inside `args`). This serves the 10 local stdio tools
 from the local corpus, and needs `pip install -r requirements.txt`.
 
 ## Usage

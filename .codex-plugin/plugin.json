@@ -46,7 +46,6 @@
         "misakanet_search",
         "misakanet_get_lesson",
         "misakanet_submit_intake",
-        "misakanet_write_lesson",
         "misakanet_preflight",
         "misakanet_me_inbox",
         "misakanet_me_events",

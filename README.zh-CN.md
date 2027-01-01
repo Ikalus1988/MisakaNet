@@ -16,7 +16,7 @@ mcp-name: io.github.Ikalus1988/misakanet
 
 https://github.com/user-attachments/assets/b2f4cec3-ead2-4164-860a-56bd9045c347
 
-[MCP 服务器](https://misakanet.org/mcp)（8 个工具）· WebMCP · `llms.txt`。本地 stdio 服务器提供 11 个工具，两边的对照见 [docs/mcp.md](docs/mcp.md)。
+[MCP 服务器](https://misakanet.org/mcp)（8 个工具）· WebMCP · `llms.txt`。本地 stdio 服务器提供 10 个工具，两边的对照见 [docs/mcp.md](docs/mcp.md)。
 
 <p align="center">
 <picture>

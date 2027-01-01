@@ -30,7 +30,7 @@ https://github.com/user-attachments/assets/b2f4cec3-ead2-4164-860a-56bd9045c347
 
 <sub>This is one real call recorded by `scripts/record_hero_snapshot.py` and checked in CI. It does not claim a time saving; we do not measure what a session would have cost.</sub>
 
-[MCP server](https://misakanet.org/mcp) (8 tools) · WebMCP · `llms.txt`. The local stdio server ships 11 tools; [docs/mcp.md](docs/mcp.md) compares both. DeepSeek Harness: `dsh plugin --profile web add misakanet`.
+[MCP server](https://misakanet.org/mcp) (8 tools) · WebMCP · `llms.txt`. The local stdio server ships 10 tools (7 shared hosted tools + 3 deprecated local-only tools; the hosted write tool is retired on stdio); [docs/mcp.md](docs/mcp.md) compares both. DeepSeek Harness: `dsh plugin --profile web add misakanet`.
 
 <p align="center">
   <em>Core</em>

@@ -84,55 +84,48 @@ It is **not the same surface** as the hosted endpoint that most agents are point
 
 | surface | how you reach it | tools | resources | prompts |
 |---|---|---|---|---|
-| **local stdio** — what this page installs | `python3 scripts/mcp_server.py` | 11: `misakanet_search`, `misakanet_get_lesson`, `misakanet_submit_usage`, `misakanet_submit_intake`, `misakanet_write_lesson`, `misakanet_preflight`, `misakanet_usage_status`, `misakanet_register`, `misakanet_memory_context`, `misakanet_me_events`, `misakanet_me_inbox` | 7 (below) | 3 (below) |
+| **local stdio** — what this page installs | `python3 scripts/mcp_server.py` | 10: `misakanet_search`, `misakanet_get_lesson`, `misakanet_submit_usage`, `misakanet_submit_intake`, `misakanet_preflight`, `misakanet_usage_status`, `misakanet_register`, `misakanet_memory_context`, `misakanet_me_events`, `misakanet_me_inbox` | 7 (below) | 3 (below) |
 | local HTTP (optional) | `python3 scripts/mcp_http_server.py` | 6: `misakanet_search`, `misakanet_get_lesson`, `misakanet_submit_intake`, `misakanet_submit_usage`, `misakanet_usage_status`, `misakanet_register` | 3 | 2 |
-| **hosted** — what agents usually call | `https://misakanet.org/mcp` | 8: the stdio set **minus** the three local-only tools `misakanet_submit_usage`, `misakanet_usage_status`, `misakanet_memory_context` | **none** | **none** |
+| **hosted** — what agents usually call | `https://misakanet.org/mcp` | 8: the stdio set **minus** the three local-only tools `misakanet_submit_usage`, `misakanet_usage_status`, `misakanet_memory_context` **plus** `misakanet_write_lesson` (hosted-only; retired on stdio) | **none** | **none** |
 
-When installed from PyPI (`pip install misakanet`), the wheel carries no repository checkout: no
-`scripts/` and no local corpus. If the stdio server starts without local corpus content (a legacy
-`lessons/` tree or `data/lessons.json`), the three read-only lookup tools `misakanet_search`,
-`misakanet_get_lesson` and `misakanet_preflight` automatically proxy to the hosted endpoint over the
-same MCP protocol (override the target with `MISAKANET_ENDPOINT`, default
-`https://misakanet.org/mcp`). Set `MISAKANET_SERVER_LOCAL_ONLY=1` to disable that fallback and stay
-offline. From a repository checkout with a legacy `lessons/` tree present, all three keep using the
-local corpus; Stage 5 retired the tracked tree. A materialized D1 snapshot named by
-`MISAKANET_D1_CORPUS_DIR` (a root containing `lessons/*.md`) is also a local corpus for the stdio
-server when no checkout `lessons/` tree is present; the CLI search path remains remote-first. A failed
-hosted call returns a structured
-`{error, code: "hosted_endpoint_unavailable"}` response rather than an empty result or a false
-`no_match` / `not found`.
+The stdio server is a **thin proxy** to the hosted endpoint over the same MCP protocol (override the
+target with `MISAKANET_ENDPOINT`, default `https://misakanet.org/mcp`). It keeps no local corpus,
+SAG/BM25 index, contribution queue, usage meter or credential store: `misakanet_search`,
+`misakanet_get_lesson` and `misakanet_preflight` forward to the hosted tools, and a failed call
+returns a structured `{error, code: "hosted_endpoint_unavailable"}` response rather than an empty
+result or a false `no_match` / `not found`. Set `MISAKANET_SERVER_LOCAL_ONLY=1` to disable the
+hosted endpoint: every proxy then returns `{error, code: "local_only"}` and performs no network call.
 
-The structured write tool `misakanet_write_lesson` uses this checkout's local contribution queue when
-`scripts/` is present. In a wheel install (no `scripts/`) it forwards the validated call to the hosted
-`misakanet_write_lesson` tool with the caller's Bearer token. If the hosted endpoint is unreachable
-(or `MISAKANET_SERVER_LOCAL_ONLY=1` is set), it returns a structured
-`{submitted: false, error, code, hint}` response instead of raising an internal error.
+`misakanet_submit_intake` is remote-only and reports `outcome: accepted | rejected | unknown`
+(`unknown` means the request may or may not have reached MisakaNet; re-send the same problem text —
+hosted dedup is idempotent). There is no local queue fallback. `misakanet_write_lesson` is **retired**
+on stdio: calling it returns `code: "tool_retired"` pointing at `misakanet_submit_intake`; hosted MCP
+clients with a registered Bearer token can still use the hosted `misakanet_write_lesson`.
+`misakanet_register` proxies the hosted registration (returning the hosted token; nothing is written
+locally), and `misakanet_me_inbox` proxies the hosted inbox with no local shortcut.
 
 **The hosted endpoint exposes tools only.** It handles `tools/list` and `tools/call` and nothing else
 (measured 2026-09-25), so an MCP client that calls `resources/list` or `prompts/list` against
 `misakanet.org/mcp` gets an error rather than the tables below. `misaka://…` URIs and prompts are a
 **local-only** feature; the hosted surface's tool set is the eight names above.
 
-Since **2026-09-30** (owner decision D4=A, issue #2000) the hosted set is a **subset** of the local one:
-the local stdio server registers `misakanet_me_events` too, as a proxy of the hosted tool (the evidence it
-returns is aggregated server-side), and the only difference left is the three tools that read the local
-checkout — `misakanet_submit_usage`, `misakanet_usage_status`, `misakanet_memory_context`. Before that,
-`misakanet_me_events` was hosted-only, so the skill's reuse-evidence step answered "Unknown tool" on a
-local install. `.codex-plugin/plugin.json` declares both sets, and `tests/test_mcp_capability_parity.py`
-checks them against this server and the worker.
+Since **2026-09-30** (owner decision D4=A, issue #2000) the local stdio server proxies
+`misakanet_me_events` as well; the local-only tools are the three kept for this minor and marked
+deprecated in their descriptions — `misakanet_submit_usage`, `misakanet_usage_status`,
+`misakanet_memory_context`. `misakanet_write_lesson` is hosted-only (retired on stdio this minor).
+`.codex-plugin/plugin.json` declares both sets, and `tests/test_mcp_capability_parity.py` checks them
+against this server and the worker.
 
-`misakanet_me_inbox` is a proxy too, and for the same reason: intake status lives in the worker's
-D1/KV stores. The local server answers an intake that is still in this checkout's contribution
-queue from the queue, and forwards everything else to the hosted tool — so the same id gets the
-same answer on both surfaces. Before 2026-11-03 it called a `/api/inbox` route that does not
-exist and answered `not_found` for every hosted lookup (#3577).
+`misakanet_me_inbox` is a pure proxy: intake status lives in the worker's D1/KV stores, and the
+hosted tool answers on both surfaces. Before 2026-11-03 the stdio handler called a `/api/inbox` route
+that does not exist and answered `not_found` for every hosted lookup (#3577).
 
 The three sets are pinned against their sources by `tests/test_mcp_doc_surface.py`, so a tool added
 without a line here fails the suite rather than leaving a reader with a wrong map.
 
 ## Tool naming
 
-The eleven tool names predate a single convention, and they are a **public protocol surface** —
+The ten local stdio tool names predate a single convention, and they are a **public protocol surface** —
 clients, agent prompts, the plugin bundles, the installer, the MCP Registry entry and the two
 surfaces' parity gate all name them. Renaming them is a v2-protocol decision, not a cleanup, so the
 names are **frozen** (#4409, option b):
@@ -204,11 +197,9 @@ The reason is one sentence: an agent's `client_id` appears in configs, transcrip
 value that appears in prose cannot be the only thing standing between a stranger and a 30-day write
 token.
 
-The **local stdio server** has no KV, so it derives the `node_id` deterministically from the
-`client_id` instead (`Misaka` + 16 zero-padded decimal digits, so distinct client ids do not collide).
-It reads the stored token back from the local usage records in `data/usage_credits.jsonl`; legacy
-`Misaka#####` records are matched by their stored `client_id` and migrate to the wider id on the next
-call, keeping the same token.
+The **local stdio server** is a proxy to the hosted `misakanet_register`: it returns the hosted
+`node_id` / token unchanged and persists nothing locally. Set `MISAKANET_TOKEN` in the environment
+for a renewal call so the proxy forwards it as the Bearer proof.
 
 ### Reading errors
 
@@ -287,18 +278,11 @@ the lookup tools above when you want the hosted corpus.
 
 By default, the server searches **core** and **contrib** lessons only. Drafts are excluded to avoid surfacing unverified content.
 
-## Search Sources
+## Search Source
 
-The server uses two search backends (auto-detected):
-
-1. **SAG-Lite** (SQLite) — fast, pre-built index at `data/sag.db`
-2. **BM25** (fallback) — real-time search via `misakanet.search.engine`
-
-If neither is available, the server returns an error suggesting index rebuild:
-
-```bash
-python3 scripts/build_sag_index.py
-```
+The stdio server proxies the hosted D1-backed search on `https://misakanet.org/mcp`; it keeps no
+local SAG-Lite or BM25 index. Retrieval ranking, drafts exclusion and freshness come from the hosted
+endpoint.
 
 ## Smoke Test
 
@@ -308,22 +292,16 @@ Run the built-in smoke test to verify your setup:
 python3 tests/test_mcp_server.py
 ```
 
-This tests:
-- `search` returns results with `path` and `status` at **every** detail level, plus `freshness`
-  (`fresh` / `recent` / `aging` / `stale`) at `compact` and `summary`. **There is no `badge`
-  field** — an earlier version of this line promised one, and the surface never sent it; the
-  freshness tier is a plain label. (The offline CLI's `search_knowledge.py --json` *does* emit a
-  `badge`, inside a `freshness` object — but that is a **score**, not this age bucket, so the two
-  `freshness` fields are not comparable: see `docs/cli-reference.md`.)
-- `get_lesson` returns lesson content
-- Default scope excludes drafts
+The smoke script covers the JSON-RPC protocol surface: `initialize`, `tools/list` (10 tools),
+`tools/call` validation, retired-tool guidance, resources/prompts and the stdio loop. Remote
+reads/writes are exercised by the handler tests with a mocked endpoint.
 
 ## Security & Boundaries
 
 - **Not a skill marketplace.** MisakaNet is a failure memory network — lessons come from real debugging sessions, not curated skill packs.
-- **Read-only by default.** Tools like `misakanet_search` and `misakanet_get_lesson` are read-only. `misakanet_submit_usage` reports the lesson outcome to the public worker endpoint (`/api/helpful` for solved, `/api/feedback` for partial/not-helpful) — offline-safe: it falls back to local logging when the worker is unreachable.
+- **Read-only by default.** Tools like `misakanet_search` and `misakanet_get_lesson` are read-only. The deprecated `misakanet_submit_usage` reports the lesson outcome to the public worker endpoint (`/api/helpful` for solved, `/api/feedback` for partial/not-helpful); when offline it reports `status: "unknown"` and stores nothing locally.
 - **No raw sensitive content uploaded.** Search queries stay local. Lesson content is public (open-source repo). Usage reports contain only lesson ID + outcome, not source code or error logs.
-- **Write operations require explicit confirmation.** `misakanet_write_lesson` and `misakanet_submit_intake` create GitHub issues only when called — nothing is sent without an explicit tool call.
+- **Write operations require explicit confirmation.** The hosted `misakanet_write_lesson` and the anonymous `misakanet_submit_intake` create GitHub issues only when called — nothing is sent without an explicit tool call.
 
 ## Glama
 
