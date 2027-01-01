@@ -51,7 +51,7 @@ TARGET = REPO / ".cindy-plugin-community"
 #: The community channel's version line. Deliberately offset from the official one (1.6.x) so the
 #: two channels never take the same version slot on the same plugin id. Bump it when the community
 #: package is published; it must be higher than the market's listed version and may diverge from the official line.
-COMMUNITY_VERSION = "1.9.4"  # 1.9.4 integrates P0/P1/P2 on top of the approved 1.9.3
+COMMUNITY_VERSION = "1.9.5"  # 1.9.5 packages the A-layer noise gate/feedback and non-Pi Skill/report work
 
 #: The community channel's own release story. The official package carries the official one.
 #: TODO（2026-11-29，用户决定「以后版本顺手带上」）：1.5.25 是带着旧文案提审的
@@ -59,16 +59,20 @@ COMMUNITY_VERSION = "1.9.4"  # 1.9.4 integrates P0/P1/P2 on top of the approved 
 #:  但那个工作流已经被删掉——发布者私钥只在本机，不能进 CI）。下一次提审时顺手改掉这一句，
 #: 不要为它单独提一个版本。源码里的文案已经是对的，这份文案是给已提审的 1.5.25 留的账。
 COMMUNITY_RELEASE_NOTES = (
-    '1.9.4：①失败自动检索支持宿主 tool_result_full.fullText（本机脱敏截断、摘头、调用级去重、'
-    '每会话最多 3 次、固定白名单兜底，D 级家族兜底默认关），Pi 扩展与本插件共用同一 client id；'
-    '②本机 A 层改存持久作品库（library: true，卸载不删、可在 Cindy 设置中删除），旧 data 文件迁移并保留只读备份，'
-    'Library 不可用/损坏不覆盖，设置页可导出/导入 JSON 并保留 clearedAt 水位线；旧宿主无 cindy.library 回退私有目录；'
-    '③Pi 扩展需手动安装（设置 → Pi 扩展 → 管理扩展 粘贴 npm:misakanet），Pi 会话按插件版本提示一次，'
-    '设置页给出自检与旧 worktree 排查且不显示假已启用；④启动清理旧版孤儿 drafts.json。'
-    '保留 1.9.3：移除低频只读工具 misakanet_me_events 与本地草稿工具 misakanet_drafts；'
-    '数据流披露——随包 Pi 扩展在失败/高风险命令前发送脱敏报错或命令片段，不受 Cindy 设置开关控制；'
-    '默认开启的本地经验记录报错、命令、改法与路径（保存前过滤凭据）并注入所选模型上下文；'
-    '「清空本地经验」同时清两个后端并持久化 clearedAt（兼容旧文件按 updatedAt 判断）。'
+    '1.9.5：①A 层入库去噪——闭环落盘前过滤空签名/纯路径/泛化 edit failed/MCP 工具形状/参数校验/泛化 bash 失败'
+    '等一次性噪声，保留 test-failed、module-missing、带错误类或可辨识 token 的闭环；旧噪声条目仅在注入/检索候选'
+    '中过滤，不删除用户已有存储数据。②A 层新增向后兼容复用/采纳反馈：injected/lastInjectedAt 记实际交付，adopte'
+    'd/lastAdoptedAt 只记“先投递、随后同 error_sig 闭环”的采纳证据，hits/lastHitAt 仍仅记同签名闭环；'
+    '仅注入不算采纳，旧条目缺字段按 0，合并/导入取较大值。③随包 Agent Skill 明确 ACP/Gemini、Claude Code（'
+    'cc）等非 Pi 会话没有自动失败检索/本地 A 层注入：高风险须同时 preflight+search+get_lesson，prefli'
+    'ght/搜索零命中不等于安全，失败后显式 search，使用教训披露 evidence_level/来源，不假称自动 hook。④新增只读效'
+    '率报告 scripts/cindy_plugin_efficiency_report.py，支持 --label 与 --compare 输'
+    '出稳定 JSON/人读摘要（Library 优先、不泄露机器名/路径/原始错误）。保留 1.9.4：tool_result_full.ful'
+    'lText 失败正文识别/摘头/调用级去重/自动检索上限/固定白名单兜底、Pi 扩展与插件共用 client id、持久作品库 librar'
+    'y:true 卸载不删/设置中可删除、设置页导出/导入保留 clearedAt、Pi 扩展需手动安装、启动清理孤儿 drafts.json。'
+    '保留 1.9.3：移除 misakanet_me_events/misakanet_drafts；数据流披露——随包 Pi 扩展在失败/高风'
+    '险命令前发送脱敏报错或命令片段，不受 Cindy 设置开关控制；默认开启的本地经验记录报错、命令、改法与路径（保存前过滤凭据）并注入所选模型'
+    '上下文；「清空本地经验」同时清两后端并持久化 clearedAt（兼容旧文件按 updatedAt 判断）。'
 )
 
 #: The three substitutions, as (label, file, pattern, replacement).
