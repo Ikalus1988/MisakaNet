@@ -223,6 +223,7 @@ jobs:
 | Dataset (corpus + conjuntos de consultas, descargable) | [DATASET.md](DATASET.md) · <https://data.misakanet.org/latest.json> |
 | Roadmap / changelog | [ROADMAP.md](ROADMAP.md) · [CHANGELOG.md](CHANGELOG.md) |
 | Competidores, dominios, política de crawlers | [competitive](docs/competitive-analysis.md) · [domains](docs/domains/) · [robots](docs/cloudflare-robots-txt.md) |
+| Archivo conmemorativo congelado (no autoritativo, solo lectura, sin sincronización ni SLA) | [Ikalus1988/misakanet-selected](https://github.com/Ikalus1988/misakanet-selected): selección congelada independiente con visor local + MCP de solo lectura; no forma parte de este paquete, instalador ni rutas predeterminadas de skills |
 
 ## Contribuir
 
