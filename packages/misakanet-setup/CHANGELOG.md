@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.13.0](https://github.com/Ikalus1988/MisakaNet/compare/misakanet-setup-v0.12.0...misakanet-setup-v0.13.0) (2027-01-01)
+
+
+### Features
+
+* **mcp:** retire hosted misakanet_write_lesson tool ([#7680](https://github.com/Ikalus1988/MisakaNet/issues/7680)) ([94ba578](https://github.com/Ikalus1988/MisakaNet/commit/94ba578267e4ea18a931b5f596823f4f34400db0))
+
+
+### Bug Fixes
+
+* **cindy-plugin:** close P0 parity gaps and add me_events tool ([#7530](https://github.com/Ikalus1988/MisakaNet/issues/7530)) ([4327de6](https://github.com/Ikalus1988/MisakaNet/commit/4327de68b805a8bba117bc38cffb637c44ecfac6))
+* **cindy-plugin:** restore MisakaNet failure-memory display name ([#7566](https://github.com/Ikalus1988/MisakaNet/issues/7566)) ([d051fa2](https://github.com/Ikalus1988/MisakaNet/commit/d051fa22b1eff7fcaa3b79b0cb6cdb8858feaa65))
+
 ## [0.12.0](https://github.com/Ikalus1988/MisakaNet/compare/misakanet-setup-v0.11.3...misakanet-setup-v0.12.0) (2026-12-31)
 
 
