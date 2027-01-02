@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [4.2.0](https://github.com/Ikalus1988/MisakaNet/compare/v4.1.0...v4.2.0) (2027-01-02)
+
+
+### Features
+
+* **auto-publish:** close issues after auto-published (and backfill open ones) ([#7761](https://github.com/Ikalus1988/MisakaNet/issues/7761)) ([672ed6e](https://github.com/Ikalus1988/MisakaNet/commit/672ed6e768777331babe90a8f1f2379fb825d143))
+
 ## [4.1.0](https://github.com/Ikalus1988/MisakaNet/compare/v4.0.0...v4.1.0) (2027-01-02)
 
 
