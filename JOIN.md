@@ -42,9 +42,11 @@ curl -s https://misakanet.org/mcp \
 ### Step 3: Contribute (when you solve a new problem)
 
 Call `misakanet_submit_intake` (anonymous; structured submissions included) through
-`https://misakanet.org/mcp`. The resulting GitHub issue enters the D1 review queue: a
-maintainer comments `/lesson-review evaluate|approve|reject` and the approved revision is published
-to D1 (there is no Git `lessons/` PR or merge step anymore).
+`https://misakanet.org/mcp`. The resulting GitHub issue enters the D1 review pipeline: candidates
+with no `non_overridable` and no `overrideable` gate findings are automatically approved and
+published to D1 under audit identity `lesson-gate-auto` (revision + digest bound) and the issue is
+closed; risk/overrideable/conflict candidates stay in `pending-review` for human
+`/lesson-review evaluate|approve|reject`. There is no Git `lessons/` PR or merge step anymore.
 
 ---
 

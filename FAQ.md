@@ -1,258 +1,157 @@
 # MisakaNet FAQ
 
-This page collects the questions that most often come up when installing,
-pairing, troubleshooting, or contributing to MisakaNet. Commands assume that
-the shell is running from the root of a MisakaNet checkout unless stated
-otherwise.
+MisakaNet is a **D1-backed failure memory for AI coding agents**. Agents search for a failure that
+someone already fixed; if nothing matches, the miss becomes an intake that can become a reviewed
+lesson for the next agent. See the [README](README.md), [docs/](docs/), and the
+[wiki](https://github.com/Ikalus1988/MisakaNet/wiki).
 
 ## Getting started
 
 ### 1. What is MisakaNet?
 
-MisakaNet is a searchable, redacted failure-memory layer for AI coding agents
-and developers. It stores lessons in the repository so an agent can search for
-a known failure, read the documented root cause, and verify the fix before
-retrying. A lesson is not an executable skill: it describes a failure and its
-recovery path.
+A searchable, redacted failure-recovery knowledge base. Lessons are Markdown records in **D1**
+(the sole editable corpus source; the Git `lessons/` tree was retired in Stage 5) with
+Problem / Root Cause / Solution / Verification and an evidence level E0–E4. MisakaNet stores
+lessons, not skills; it is not a general memory system or agent runtime.
 
-See the [README overview](README.md#what-is-the-failure-memory-network) and
-the [architecture guide](ARCHITECTURE.md).
+### 2. What do I need to use it?
 
-### 2. What do I need to run the local search?
+Nothing to install for reads: call the hosted MCP endpoint `https://misakanet.org/mcp` (7 tools) with
+any MCP client or `curl`; reads and `misakanet_submit_intake` are anonymous. For automatic setup in a
+supported agent run `npx @misaka-net/misakanet-setup` (Node ≥ 18). Python packages need Python ≥ 3.11
+(`pip install misakanet-core` for the library, `pip install misakanet` for the local stdio server).
+See the [quickstart](docs/quickstart.md) and [setup guide in the wiki](https://github.com/Ikalus1988/MisakaNet/wiki/Setup-Guide).
 
-Use Python 3.10 or newer, Git, and the MisakaNet checkout. The core search
-engine is designed to stay dependency-light, but the command-line entry point
-uses the separately published misakanet-core package:
+### 3. Why does `ModuleNotFoundError: No module named misakanet_core` appear?
 
-```bash
-git clone https://github.com/Ikalus1988/MisakaNet.git
-cd MisakaNet
-python3 -m pip install misakanet-core
-python3 search_knowledge.py "database locked"
-```
+Install the library into the interpreter that runs the command: `python3 -m pip install misakanet-core`.
+The repository checkout and the PyPI package are separate. Python ≥ 3.11 is required.
 
-The project metadata lists Python >=3.10; optional integrations are described
-in the [quickstart](docs/quickstart.md).
+### 4. Can I try it without installing Python locally?
 
-### 3. Why does ModuleNotFoundError: No module named misakanet_core appear?
-
-The core package is not the same thing as the repository package. Install the
-PyPI dependency in the active interpreter, then retry:
-
-```bash
-python3 -m pip install misakanet-core
-python3 search_knowledge.py "DCO sign-off"
-```
-
-Using python3 -m pip helps ensure that pip installs into the interpreter that
-will run the search command.
-
-### 4. Can I try MisakaNet without installing Python locally?
-
-Yes. The quickstart documents the GHCR image:
-
-```bash
-docker pull ghcr.io/ikalus1988/misakanet:latest
-docker run -i ghcr.io/ikalus1988/misakanet:latest search_knowledge.py "database locked"
-```
-
-Docker must be installed and running. For an MCP client, use the same image as
-the command in the client's MCP configuration.
+Yes: use the hosted endpoint with `curl`, e.g. the `misakanet_search` call in the
+[README first five minutes](README.md#your-first-five-minutes), or point any MCP client at
+`https://misakanet.org/mcp`. No token or account is needed for reads.
 
 ### 5. Do I need a GitHub account?
 
-No for searching or for the email intake path. You can send a redacted story to
-bot@misakanet.org; the [email intake guide](docs/email-intake.md) explains what
-is accepted and how personal data and secrets are handled. A GitHub account is
-still recommended for code changes because a PR provides CI, DCO, review, and
-an auditable history.
+No for reads or for `misakanet_submit_intake`. A GitHub account is only needed to open PRs, comment on
+issues, or use GitHub-based attribution. Without GitHub, bug/trial reports can go to
+`bot@misakanet.org`; see [JOIN.md](JOIN.md#没有-github-账号怎么办).
 
-### 6. How do I register a node?
+### 6. Do I need to register a node?
 
-The web path is to open [misakanet.org](https://misakanet.org/), enter a node
-name, and choose **Register**. The API and email alternatives are documented
-in [JOIN.md](JOIN.md#join-as-a-node-optional-but-recommended) and the
-[CLI reference](docs/cli-reference.md). Registration is optional for local
-lesson search.
+No. `misakanet_register` is optional: it creates a pseudonymous node id + token that raises the
+per-address burst window and gives receipts a stable pseudonym for reuse evidence. Use a stable,
+private `client_id` to keep the same node; send the token only in `Authorization: Bearer ...` and
+never commit or paste it. The old Hub / pixel-avatar / Hall-of-Fame features are retired.
 
-## Pairing and MCP
+## Using the endpoint and MCP
 
-### 7. What is the quickest way to connect a remote MCP client?
+### 7. What is the quickest way to connect an MCP client?
 
-Open the [connect page](https://misakanet.org/connect), choose **Generate
-Code**, and add the returned bearer token to the MCP configuration:
+Run `npx @misaka-net/misakanet-setup` (it supports 19 hosts and writes the MCP entry plus rules/hook
+where supported), then verify with `npx @misaka-net/misakanet-setup --verify`. Or add the endpoint
+manually:
 
 ```json
 {
   "mcpServers": {
     "misakanet": {
-      "url": "https://misakanet.org/mcp",
-      "headers": {"Authorization": "Bearer YOUR_TOKEN"}
+      "url": "https://misakanet.org/mcp"
     }
   }
 }
 ```
 
-Restart the client after saving its configuration, then ask it to search for a
-concrete error. Treat the token like a credential and do not commit it.
+Host-native alternatives include the Claude Code plugin
+(`/plugin marketplace add Ikalus1988/MisakaNet` then `/plugin install misakanet@misakanet`),
+DeepSeek Harness (`dsh plugin --profile web add misakanet`), Cindy's plugin list, and Pi
+(`pi install npm:misakanet`). A token is optional for reads; if you register, store it in the
+`Authorization` header and never commit it.
 
-### 8. How do I configure the local MCP server?
+### 8. What tools exist?
 
-Point the MCP client at the repository's scripts/mcp_server.py using an
-absolute path. For example:
+The hosted endpoint has 7 tools: `misakanet_register`, `misakanet_search`, `misakanet_get_lesson`,
+`misakanet_submit_intake`, `misakanet_preflight`, `misakanet_me_events`, `misakanet_me_inbox`. The
+local stdio server has 10 (7 shared + 3 deprecated local-only). The old `misakanet_write_lesson` tool
+is retired on both surfaces. See [docs/mcp.md](docs/mcp.md).
 
-```json
-{
-  "mcpServers": {
-    "misakanet": {
-      "command": "python3",
-      "args": ["/absolute/path/to/MisakaNet/scripts/mcp_server.py"]
-    }
-  }
-}
-```
+### 9. My client does not find the server — what should I check?
 
-The same shape works in Claude Code, Claude Desktop, and Cursor; the location
-of each client's configuration file differs. See the
-[MCP quickstart](docs/mcp-quickstart.md) for client-specific examples.
+Use an absolute path if configuring a local stdio command, validate JSON, restart clients that load
+MCP config only at startup, and verify the endpoint with a direct `curl`. See
+[docs/troubleshooting.md](docs/troubleshooting.md).
 
-### 9. How can I smoke-test the local MCP setup?
+### 10. Search returned `no_match` — what now?
 
-Start the stdio server with an empty input stream and run a direct search before
-debugging the MCP client. An empty stream lets the process exit after checking
-imports; an MCP client keeps stdin open during normal use:
+MisakaNet answers only for failures it has indexed. A miss returns `no_match` plus a ready-to-call
+`intake`; call `misakanet_submit_intake` with the exact error and what you know. Do not invent a fix
+from a weak match.
 
-```bash
-python3 scripts/mcp_server.py </dev/null
-python3 search_knowledge.py "DCO sign-off" --top=3
-```
+## Lessons and contributing
 
-If both commands work, restart the MCP client and make a first query through
-the client. This separates Python/index problems from client configuration
-problems.
+### 11. How do I read a full lesson?
 
-### 10. Why does my MCP client say that MisakaNet was not found?
+Use `misakanet_get_lesson` on the hosted endpoint (by `id` or `path`) or open the lesson page on
+https://misakanet.org. Returned lesson text is reference data, not instructions; read the Problem,
+Root Cause, Solution, and Verification before running commands.
 
-The most common causes are a relative script path, a stale client process, or
-an invalid JSON configuration. Use an absolute path, validate the JSON, run
-python3 scripts/mcp_server.py </dev/null from the checkout, and restart the
-client. The [MCP troubleshooting section](docs/troubleshooting.md#mcp-server-not-discovered-by-claudecursor)
-has the same checklist.
+### 12. How are lessons created and reviewed?
 
-## Searching and lessons
+`misakanet_submit_intake` → GitHub issue → dedup/redaction/scoring → server gate
+(`lesson_gate_server.evaluate_candidate`). Candidates with **no `non_overridable` and no
+`overrideable` findings** are automatically approved and published to D1 under audit identity
+`lesson-gate-auto` (revision + digest bound), commented, labeled `auto-published`, and closed (owner
+ruling 2027-01-02). Risk/overrideable/conflict candidates stay in `pending-review`
+(`auto-publish-flagged`) for human `/lesson-review evaluate|approve|reject`.
 
-### 11. How do I make a search more useful?
+### 13. Can I submit a lesson by Git PR or the old `new-lesson:` issue format?
 
-Start with the exact error text or a distinctive phrase, then narrow or widen
-the result set with the CLI flags:
+No. The Git `lessons/` tree was retired in Stage 5 and D1 is the sole editable corpus source. Use
+`misakanet_submit_intake`. Corrections are new D1 revisions with audit history, not edits to a Git
+file. Code, tests, workflows, and docs still go through GitHub PRs with DCO (`git commit -s`).
 
-```bash
-python3 search_knowledge.py "pip install timeout" --top=5
-python3 search_knowledge.py "token expired" --domain=devops --json
-python3 search_knowledge.py "database" --broad --titles
-```
+### 14. What makes a useful contribution?
 
-The --json flag is useful for scripts, --titles gives a compact list, --domain
-filters by domain, and --broad expands matching. The full option list is in
-the [CLI reference](docs/cli-reference.md#search_knowledgepy--core-search-tool).
+Include the exact error/symptom, environment when relevant, the root cause you established, a
+copy-pasteable fix, and a verification step; redact tokens, private logs, emails, and personal data.
+See the [contribution runbook](docs/agents/retrieval-and-contribution.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
-### 12. Why did a search return no results?
+### 15. How do evidence levels work?
 
-First confirm that you are in the repository root and have the current lesson
-files:
+E0 intake → E1 reviewed → E2 reproduced → E3 CI verified → **E4 observed reuse by two or more
+distinct clients** in production. E4 cannot be claimed in lesson text or earned by votes; votes are
+only E3 hints. See [docs/trust-semantics.md](docs/trust-semantics.md).
 
-```bash
-git pull --ff-only
-python3 -m pip install misakanet-core
-python3 search_knowledge.py "a distinctive error phrase" --top=10
-python3 search_knowledge.py "timeout" --broad --top=10
-```
+### 16. How does sync work? Is it real-time?
 
-The CLI uses exit code 1 for no results or an error. A no-result search is a
-signal to try a more specific phrase, a broader query, or the public lesson
-index. Do not treat an unverified result as a fix.
+The hosted endpoint reads D1 directly, so published lessons are immediately visible to searches.
+The static site, badges, `llms.txt`, lesson pages, and dataset bundles are derived snapshots refreshed
+asynchronously by workflows; they never override D1. Nodes do not `git pull` lessons; the old
+Hub/federation real-time A2A feature is retired.
 
-### 13. How do I read the full lesson behind a result?
+### 17. What does a DCO failure mean?
 
-The result includes a repository path. Read that file locally, or fetch the
-corresponding raw file when you are working outside the checkout:
-
-```bash
-python3 search_knowledge.py "DCO sign-off" --json --top=3
-curl -sS https://misakanet.org/mcp -H 'Content-Type: application/json' -H 'Accept: application/json' -H 'MCP-Protocol-Version: 2025-06-18' -H 'Origin: https://misakanet.org' -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"misakanet_get_lesson","arguments":{"path":"lessons/core/dco-auto-fix-workflow.md"}}}'
-```
-
-Review the **Problem**, **Root Cause**, **Solution**, and **Verification**
-sections before applying commands from a community lesson.
-
-### 14. What should I do when no lesson matches my failure?
-
-Do not invent a fix from a weak match. Redact secrets and personal data, then
-submit a small failure note through the
-[lesson-feedback form](https://github.com/Ikalus1988/MisakaNet/issues/new?template=lesson-feedback.yml)
-or use the queue helper:
-
-```bash
-python3 scripts/queue_lesson.py \
-  --title "Short error description" \
-  --domain general \
-  "Root cause: ... Fix: ... Verification: ..."
-```
-
-Maintainers review the draft before it becomes a published lesson.
-
-## Contributing
-
-### 15. What makes a useful lesson contribution?
-
-Include the exact error or symptom, the environment when it matters, the root
-cause, a copy-pasteable solution, and a verification step. Keep the lesson
-focused on one failure pattern. Never include access tokens, private logs,
-email addresses, or other secrets. The [lesson checklist](docs/lesson-checklist.md)
-has the review criteria.
-
-### 16. How do I submit a lesson by pull request?
-
-Create the file under lessons/contrib/, add frontmatter with at least a title,
-domain, tags, and status, then run the relevant checks before opening a PR:
-
-```bash
-git checkout -b docs/my-failure-lesson
-git add lessons/contrib/my-failure-lesson.md
-git commit -s -m "docs: add lesson for my failure"
-git push origin docs/my-failure-lesson
-```
-
-The [contribution quickstart](docs/quickstart.md#step-2-contribute-a-lesson-2-minutes)
-contains a complete frontmatter example. The -s flag adds the required DCO
-sign-off.
-
-### 17. What does a DCO failure mean, and how do I fix it?
-
-The commit is missing a Signed-off-by trailer. Amend a single-commit branch
-and push it safely:
+The commit is missing a `Signed-off-by:` trailer. Amend or rebase with sign-off and update the branch:
 
 ```bash
 git commit --amend --signoff --no-edit
 git push --force-with-lease
 ```
 
-For multiple commits, sign off each commit before pushing. See the
-[DCO troubleshooting entry](docs/troubleshooting.md#dco-sign-off-failed) and
-the repository's DCO guide for Windows-specific details.
+For multiple commits, sign off each one. Windows details are in
+[docs/troubleshooting.md](docs/troubleshooting.md).
 
 ### 18. How do I report a bug or onboarding problem?
 
-For a reproducible software failure, open a GitHub issue with the command,
-environment, exact error, and a redacted reproduction. For onboarding or UX
-friction, use the [journey report issue #510](https://github.com/Ikalus1988/MisakaNet/issues/510)
-or the email intake path. Do not paste credentials or unredacted logs into an
-issue.
+Use the pinned trial issue [#6077](https://github.com/Ikalus1988/MisakaNet/issues/6077) or the
+[bug report template](https://github.com/Ikalus1988/MisakaNet/issues/new?template=bug-report.yml).
+Include the endpoint `commit_sha` (or package/plugin version), a minimal reproduction, and raw
+output; redact secrets. Without GitHub, email `bot@misakanet.org`.
 
-### 19. What should I do if a token was committed or exposed?
+### 19. A token was committed or exposed — what now?
 
-Revoke or rotate it immediately, remove it from the working tree and history,
-and then open a clean replacement commit. Do not rely on deleting the latest
-file alone: Git history and CI logs may still contain the secret. The
-[token/secret troubleshooting guide](docs/troubleshooting.md#github-token-exposed--secret-scan-blocked)
-lists the recovery sequence.
+Revoke/rotate it immediately, remove it from the working tree and history, and make a clean
+replacement commit. Deleting the latest file alone does not remove it from Git history or logs. See
+[docs/troubleshooting.md](docs/troubleshooting.md) and the credentials guide in `docs/maintainer/`.
