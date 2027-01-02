@@ -219,21 +219,53 @@ const FAILURE_STOP_TOKENS = new Set([
   'error', 'errors', 'failed', 'fail', 'failure', 'command', 'exited', 'exit', 'code',
   'named', 'cannot', 'find', 'found', 'module', 'require', 'stack', 'traceback',
   'line', 'file', 'files', 'output', 'exception', 'message',
+  // Generic encoding words are routine query noise ("can't encode character"); a real encoding
+  // match must come from concrete codec evidence (see the encoding narrow gate below).
+  'encode', 'encoding', 'decode', 'decoding',
 ]);
+
+// Concrete encoding evidence for the cross-language narrow gate below. Generic words like
+// `encode`/`encoding` are deliberately absent: on their own they must never qualify a lesson
+// (URL/base64/JSON encoding lessons are unrelated to a console Unicode codec failure).
+const ENCODING_EVIDENCE_PATTERNS = [
+  /\bUnicode(?:Encode|Decode|Translate)Error\b/i,
+  /\bgbk\b/i,
+  /\bcp(?:936|950|932|949|125[0-8]|437|850)\b/i,
+  /\butf-?8\b/i,
+  /\bcodec\b/i,
+  /\breconfigure\b/i,
+  /\bPYTHONIOENCODING\b/i,
+  /\bsys\.std(?:out|err)\b/i,
+];
+
+function hasConcreteEncodingEvidence(text) {
+  const value = String(text ?? '');
+  return ENCODING_EVIDENCE_PATTERNS.some((pattern) => pattern.test(value));
+}
 
 /**
  * Failure auto-injection relevance gate: require at least one meaningful technical token in
  * common between the redacted failure query and the lesson title/gist. Calibrated on real runs:
  * ModuleNotFoundError + Python lesson shares `modulenotfounderror`; a missing left-pad module
  * shares nothing with an npm registry TLS lesson, so the latter is no longer injected.
+ *
+ * Cross-language encoding failure gate (third argument is the classification category; callers
+ * that only pass query+lesson keep the original token-overlap behavior): a Chinese lesson can
+ * describe a GBK/UTF-8 console failure using none of the English error tokens that appear in
+ * the query. Only for `category === 'encoding'` do we additionally accept a lesson when both
+ * the query and the lesson evidence (title/gist/id) contain concrete encoding evidence.
  */
-export function isFailureLessonRelevant(query, lesson) {
+export function isFailureLessonRelevant(query, lesson, category) {
   if (!lesson || typeof lesson !== 'object') return false;
   const queryTokens = riskTokens(query, FAILURE_STOP_TOKENS);
-  if (queryTokens.size === 0) return false;
-  const lessonTokens = riskTokens(`${lesson.title || ''} ${lesson.gist || ''}`, FAILURE_STOP_TOKENS);
-  for (const token of queryTokens) {
-    if (lessonTokens.has(token)) return true;
+  if (queryTokens.size > 0) {
+    const lessonTokens = riskTokens(`${lesson.title || ''} ${lesson.gist || ''}`, FAILURE_STOP_TOKENS);
+    for (const token of queryTokens) {
+      if (lessonTokens.has(token)) return true;
+    }
   }
-  return false;
+  if (category !== 'encoding') return false;
+  if (!hasConcreteEncodingEvidence(query)) return false;
+  const lessonEvidence = `${lesson.title || ''} ${lesson.gist || ''} ${lesson.id || ''}`;
+  return hasConcreteEncodingEvidence(lessonEvidence);
 }

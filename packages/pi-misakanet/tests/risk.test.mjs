@@ -107,6 +107,49 @@ test('isFailureLessonRelevant gates F1-style matches in and unrelated hits out',
   assert.equal(isFailureLessonRelevant('EACCES permission denied', null), false);
 });
 
+test('isFailureLessonRelevant accepts a real Chinese encoding lesson via the category narrow gate', () => {
+  const query = `UnicodeEncodeError: 'gbk' codec can't encode character '\\xf1' in position 0: illegal multibyte sequence Command exited with code 1`;
+  const lesson = {
+    id: 'validation-passes-but-exit-code-is-1-unicode-print-dies-last-line',
+    title: '同一次会话里踩到**四次**，两种完全不同的症状，同一根因。 **症状 A：校验全过，退出码却是 1。** …',
+    gist: '1. 入口处两个流都 reconfigure：`sys.stdout.reconfigure(encoding="utf-8", errors="replace")`…；2. …（或设 `PYTHONIOENCODING=utf-8`）',
+  };
+  // Original English-token overlap still sees nothing across languages; only the explicit
+  // encoding classification opens the narrow concrete-evidence path.
+  assert.equal(isFailureLessonRelevant(query, lesson), false);
+  assert.equal(isFailureLessonRelevant(query, lesson, 'compile'), false);
+  assert.equal(isFailureLessonRelevant(query, lesson, 'encoding'), true);
+  // The lesson id is part of the evidence too (title/gist can be generic Chinese prose).
+  assert.equal(isFailureLessonRelevant(query, {
+    id: 'gbk-console-write-fix',
+    title: '中文经验：控制台输出失败',
+    gist: '中文摘要，没有具体编码关键词以外的线索',
+  }, 'encoding'), true);
+});
+
+test('isFailureLessonRelevant encoding gate rejects generic and unrelated encoding lessons', () => {
+  const query = `UnicodeEncodeError: 'gbk' codec can't encode character '\\xf1' in position 0: illegal multibyte sequence`;
+  assert.equal(isFailureLessonRelevant(query, {
+    id: 'string-encoding-basics',
+    title: 'Encode and decode strings',
+    gist: 'Call encode() or decode(); check encoding before conversion.',
+  }, 'encoding'), false, 'generic encode/encoding words must not satisfy the gate');
+  assert.equal(isFailureLessonRelevant(query, {
+    id: 'url-base64-json-encoding-pitfalls',
+    title: 'URL encoding, base64 and JSON encoding pitfalls',
+    gist: 'Use encodeURIComponent for URL encoding; base64 encode bytes; JSON.stringify handles JSON encoding.',
+  }, 'encoding'), false, 'same-category URL/base64/JSON encoding lesson is unrelated');
+  assert.equal(isFailureLessonRelevant(
+    'string encode encoding conversion failed without concrete details',
+    {
+      id: 'ubuntu-console-utf8-reconfigure',
+      title: 'Windows 控制台 UTF-8 输出',
+      gist: 'reconfigure sys.stdout and set PYTHONIOENCODING=utf-8',
+    },
+    'encoding',
+  ), false, 'the query itself must carry concrete encoding evidence');
+});
+
 test('isRiskLessonRelevant requires at least two shared meaningful tokens', () => {
   const query = 'git push --force origin main --password=[REDACTED:secret]';
   assert.equal(isRiskLessonRelevant(query, {

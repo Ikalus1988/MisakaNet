@@ -51,7 +51,7 @@ TARGET = REPO / ".cindy-plugin-community"
 #: The community channel's version line. Deliberately offset from the official one (1.6.x) so the
 #: two channels never take the same version slot on the same plugin id. Bump it when the community
 #: package is published; it must be higher than the market's listed version and may diverge from the official line.
-COMMUNITY_VERSION = "1.9.5"  # 1.9.5 packages the A-layer noise gate/feedback and non-Pi Skill/report work
+COMMUNITY_VERSION = "1.9.6"  # 1.9.6 syncs the Pi extension cross-language encoding relevance gate
 
 #: The community channel's own release story. The official package carries the official one.
 #: TODO（2026-11-29，用户决定「以后版本顺手带上」）：1.5.25 是带着旧文案提审的
@@ -59,7 +59,10 @@ COMMUNITY_VERSION = "1.9.5"  # 1.9.5 packages the A-layer noise gate/feedback an
 #:  但那个工作流已经被删掉——发布者私钥只在本机，不能进 CI）。下一次提审时顺手改掉这一句，
 #: 不要为它单独提一个版本。源码里的文案已经是对的，这份文案是给已提审的 1.5.25 留的账。
 COMMUNITY_RELEASE_NOTES = (
-    '1.9.5：①A 层入库去噪——闭环落盘前过滤空签名/纯路径/泛化 edit failed/MCP 工具形状/参数校验/泛化 bash 失败'
+    '1.9.6：随包 Pi 扩展跨语言失败相关性门控——encoding 类别下同时要求查询与 lesson 标题/摘要/id 命中具体编码'
+    '证据（如 UnicodeEncodeError、gbk/cp936、utf-8、codec、reconfigure、PYTHONIOENCODING、sys.stdout/sys.stderr），'
+    '缓存与网络命中都传入分类，保留原词元交集与 F1/F2 门禁；通用 encode/encoding 与 URL/base64/JSON 编码类无关 '
+    'lesson 不注入。 保留 1.9.5：①A 层入库去噪——闭环落盘前过滤空签名/纯路径/泛化 edit failed/MCP 工具形状/参数校验/泛化 bash 失败'
     '等一次性噪声，保留 test-failed、module-missing、带错误类或可辨识 token 的闭环；旧噪声条目仅在注入/检索候选'
     '中过滤，不删除用户已有存储数据。②A 层新增向后兼容复用/采纳反馈：injected/lastInjectedAt 记实际交付，adopte'
     'd/lastAdoptedAt 只记“先投递、随后同 error_sig 闭环”的采纳证据，hits/lastHitAt 仍仅记同签名闭环；'
