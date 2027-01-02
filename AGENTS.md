@@ -154,7 +154,7 @@ curl -sS https://misakanet.org/mcp \
    保留 `submitted_by` 归属）；化名 token 只作投稿凭据，不能当审核/发布凭据。
 4. 服务端门禁（2027-01-02 owner 裁决）：`lesson_gate_server.evaluate_candidate` 无
    `non_overridable`/`overrideable` 发现时由 `intake-auto-publish.yml` 自动 approve 并发布到 D1
-   （审计身份 `lesson-gate-auto`，绑定 revision + digest）；有风险/可 override 项则留在
+   （审计身份 `lesson-gate-auto`，绑定 revision + digest），发布后自动关闭该 issue；有风险/可 override 项则留在
    `pending-review`，由维护者在 issue 上 `/lesson-review evaluate|approve|reject`（`lesson-review.yml`
    校验 `OWNER`/`MEMBER`/`COLLABORATOR`、走 `release` 环境审批）。没有 Git 合并步骤；纠错 = 新 revision。
 

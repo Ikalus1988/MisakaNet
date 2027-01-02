@@ -9,7 +9,7 @@
   会拒绝并提示改用 MCP）。
 - **贡献路径**：`misakanet_submit_intake` → GitHub issue → 服务端门禁
   （`lesson_gate_server`）：**无 `non_overridable` / `overrideable` 发现即自动 approve 并发布 D1**
-  （审计身份 `lesson-gate-auto`，绑定 revision + digest；owner 裁决 **2027-01-02**，取代 2026-12-29
+  （审计身份 `lesson-gate-auto`，绑定 revision + digest；发布后自动关闭 issue；owner 裁决 **2027-01-02**，取代 2026-12-29
   的逐条 owner 人审）。有风险或可 override 项的候选留在 `pending-review`，由 owner 评论
   `/lesson-review evaluate|approve|reject`（`lesson-review.yml` 走 `release` 环境审批与
   `author_association` 校验）→ D1 发布。没有 Git 课程 PR，也没有“合并进 `lessons/`”这一步。

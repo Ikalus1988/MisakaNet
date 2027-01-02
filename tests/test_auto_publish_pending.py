@@ -30,6 +30,7 @@ def test_workflow_is_unattended_automation_and_batches_the_queue():
     assert "export_d1_snapshots.py" in runs and "--with-corpus" in runs
     assert "scripts/auto_publish_pending.py" in runs and "--workers" in runs
     assert "search/issues" in runs and "auto-publish-flagged" in runs
+    assert "--close-published-only" in runs and "Close already-published intakes" in WORKFLOW.read_text(encoding="utf-8")
     text = WORKFLOW.read_text(encoding="utf-8")
     assert "D1:Edit" in text and "credentials-and-environments.md" in text
     assert "environment: release" not in text
@@ -57,6 +58,8 @@ def test_published_issue_leaves_pending_review_and_gets_auto_published_label(mon
     edit = next(args for args in gh_calls if args[:2] == ["issue", "edit"])
     assert "--add-label" in edit and "auto-published" in edit
     assert "--remove-label" in edit and "pending-review" in edit
+    close = next(args for args in gh_calls if args[:2] == ["issue", "close"])
+    assert close[2] == "7728" and "--reason" in close and "completed" in close
 
 
 def test_needs_human_review_posts_comment_but_keeps_pending_review(monkeypatch):
@@ -109,3 +112,17 @@ def test_process_issue_passes_the_batch_snapshot_root(monkeypatch):
     issue = {"number": 7730, "labels": [{"name": "pending-review"}]}
     runner.process_issue(issue, "Ikalus1988/MisakaNet", corpus_root="/tmp/snapshot")
     assert captured.get("verified_corpus_root") == "/tmp/snapshot"
+
+
+def test_close_published_open_paginates_and_closes_only_issue_objects(monkeypatch):
+    pages = [[
+        {"number": 11}, {"number": 12}, {"number": 13, "pull_request": {"url": "x"}},
+    ], [{"number": 14}]]
+    seen = []
+    monkeypatch.setattr(runner, "_gh_json", lambda args: seen.append(args) or pages)
+    closed = []
+    monkeypatch.setattr(runner, "_gh", lambda args, check=True: closed.append(list(args)))
+    out = runner.close_published_open("Ikalus1988/MisakaNet", workers=1)
+    assert out["closed"] == 3 and out["errors"] == 0
+    assert [c[2] for c in closed] == ["11", "12", "14"]
+    assert any("--paginate" in args for args in seen)
