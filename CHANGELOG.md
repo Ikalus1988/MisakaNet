@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [4.2.2](https://github.com/Ikalus1988/MisakaNet/compare/v4.2.1...v4.2.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* **auto-publish:** trigger on pending-review label; use REST queue precheck ([#7814](https://github.com/Ikalus1988/MisakaNet/issues/7814)) ([f10eea7](https://github.com/Ikalus1988/MisakaNet/commit/f10eea7342fd439a816f909a7d178497d63eb182))
+
 ## [4.2.1](https://github.com/Ikalus1988/MisakaNet/compare/v4.2.0...v4.2.1) (2027-01-02)
 
 
