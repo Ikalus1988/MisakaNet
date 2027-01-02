@@ -21,18 +21,21 @@ for writes, matching ``sync-d1.yml``/``sync_lessons_to_d1.py``.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import subprocess
 import tempfile
+import urllib.error
+import urllib.request
 from pathlib import Path
 from typing import Callable
 
 try:
     from scripts import d1_revisions as rev
-    from scripts.d1_query import d1_query
+    from scripts.d1_query import CF_ACCOUNT, d1_query, resolve_database_id
 except ImportError:  # running `python3 scripts/d1_revisions_remote.py` directly
     import d1_revisions as rev  # type: ignore[no-redef]
-    from d1_query import d1_query  # type: ignore[no-redef]
+    from d1_query import CF_ACCOUNT, d1_query, resolve_database_id  # type: ignore[no-redef]
 
 REPO = Path(__file__).resolve().parent.parent
 SCHEMA = REPO / "workers" / "d1" / "schema.sql"
@@ -66,10 +69,120 @@ def production_fetch_rows(sql: str) -> list[dict]:
     return rows
 
 
+def split_sql_statements(script: str) -> list[str]:
+    """Split a SQL script into statements on top-level semicolons.
+
+    SQLite literals emitted by ``_rehearse`` can contain semicolons and newlines inside quoted
+    values, so a plain ``str.split(';')`` would corrupt them. Tracks single/double-quoted strings
+    (with doubled-quote escapes) and ``--`` line comments / ``/* */`` block comments.
+    """
+    statements: list[str] = []
+    buf: list[str] = []
+    i = 0
+    n = len(script)
+    quote: str | None = None
+    while i < n:
+        ch = script[i]
+        nxt = script[i + 1] if i + 1 < n else ""
+        if quote:
+            buf.append(ch)
+            if ch == quote:
+                if nxt == quote:  # SQL escapes quote by doubling
+                    buf.append(nxt)
+                    i += 2
+                    continue
+                quote = None
+            i += 1
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+            buf.append(ch)
+            i += 1
+            continue
+        if ch == "-" and nxt == "-":
+            j = script.find("\n", i)
+            if j == -1:
+                break
+            i = j  # newline stays for the next iteration
+            continue
+        if ch == "/" and nxt == "*":
+            j = script.find("*/", i + 2)
+            if j == -1:
+                break
+            i = j + 2
+            continue
+        if ch == ";":
+            statement = "".join(buf).strip()
+            if statement:
+                statements.append(statement + ";")
+            buf = []
+            i += 1
+            continue
+        buf.append(ch)
+        i += 1
+    tail = "".join(buf).strip()
+    if tail:
+        statements.append(tail)
+    return statements
+
+
+def _d1_http_execute(account: str, token: str, db_id: str, sql: str, timeout: int = 60) -> dict:
+    req = urllib.request.Request(
+        f"https://api.cloudflare.com/client/v4/accounts/{account}/d1/database/{db_id}/query",
+        data=json.dumps({"sql": sql}).encode("utf-8"),
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json",
+                 "User-Agent": "misakanet-d1-write"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            payload = json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as exc:
+        body = ""
+        try:
+            body = exc.read().decode("utf-8", "replace")
+        except Exception:
+            pass
+        raise RemoteD1Error(
+            f"D1 HTTP execute failed: HTTP {exc.code} {exc.reason}: {body[:1200]}") from None
+    except Exception as exc:  # noqa: BLE001
+        raise RemoteD1Error(f"D1 HTTP execute failed: {exc}") from exc
+    if not isinstance(payload, dict) or payload.get("success") is False:
+        raise RemoteD1Error(f"D1 HTTP execute failed: {str(payload)[:1200]}")
+    return payload
+
+
 def production_execute_sql(sql_script: str) -> None:
-    """Execute one SQL batch through wrangler, matching sync_lessons_to_d1's credential path."""
+    """Execute one SQL batch against production D1.
+
+    In CI (static ``CLOUDFLARE_API_TOKEN`` with D1:Edit) this uses the Cloudflare REST API, the
+    same endpoint ``d1_query`` reads from. Spawning ``wrangler`` twice per candidate cost ~10 s of
+    Node startup per issue and capped the auto-publish queue at tens/day; HTTP is sub-second. The
+    local OAuth-only fallback still uses ``wrangler d1 execute --file`` when no token is present
+    (or when ``MISAKANET_D1_FORCE_WRANGLER=1``).
+    """
     if not sql_script.strip():
         return
+    token = os.environ.get("CLOUDFLARE_API_TOKEN") or ""
+    if token and os.environ.get("MISAKANET_D1_FORCE_WRANGLER") != "1":
+        account = os.environ.get("CLOUDFLARE_ACCOUNT_ID") or CF_ACCOUNT
+        db_id = resolve_database_id(token, account=account, db_name=D1_NAME)
+        if db_id:
+            try:
+                _d1_http_execute(account, token, db_id, sql_script)
+                return
+            except RemoteD1Error as exc:
+                # Some D1 REST deployments reject multiple statements in one `sql` field. Only
+                # retry statement-by-statement when the error says that; a real SQL/permission
+                # error must surface unchanged instead of re-executing a partially applied batch.
+                text = str(exc).lower()
+                if "multiple statement" not in text and "one statement" not in text:
+                    raise
+                for statement in split_sql_statements(sql_script):
+                    _d1_http_execute(account, token, db_id, statement)
+                return
+        # Token is set but the database id could not be resolved; fall through to wrangler so
+        # failures carry the established wrangler diagnostic.
     with tempfile.NamedTemporaryFile("w", suffix=".sql", delete=False, encoding="utf-8",
                                      newline="\n") as fh:
         fh.write(sql_script)

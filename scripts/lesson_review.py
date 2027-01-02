@@ -129,25 +129,39 @@ def candidate_from_issue(issue: dict, *, created: str | None = None) -> dict:
 
 
 def evaluate_candidate_issue(issue: dict, *, repo: Path = REPO, existing: bool = False,
-                             corpus_dir: Path | str | None = None) -> dict:
+                             corpus_dir: Path | str | None = None,
+                             verified_corpus_root: Path | str | None = None) -> dict:
     """Evaluate a candidate against the verified D1 snapshot, never the deleted Git lessons tree.
 
     Stage 5 removed `lessons/` from main; before 2027-01-01 this passed ``corpus_root=repo`` and
     every review therefore failed closed with "context.corpus_root ... has no lessons/ tree".
     ``open_corpus_snapshot`` resolves ``corpus_dir`` -> ``MISAKANET_D1_CORPUS_DIR`` -> live D1
     ``lesson_source`` (read-only) and verifies the manifest/digests before the gate sees it.
+
+    Batch callers that already opened and verified the snapshot once pass ``verified_corpus_root``
+    so 1,000 candidates do not re-hash the whole corpus 1,000 times.
     """
     candidate = candidate_from_issue(issue)
     try:
-        with d1_snapshot.open_corpus_snapshot(corpus_dir) as corpus_root:
-            conflict = _candidate_snapshot_conflict(Path(corpus_root), candidate)
+        if verified_corpus_root is not None:
+            conflict = _candidate_snapshot_conflict(Path(verified_corpus_root), candidate)
             if conflict:
                 raise ReviewError("candidate_conflict", conflict)
             verdict = lesson_gate_server.evaluate_candidate(
                 candidate["path"], candidate["text"],
-                context={"repo": repo, "existing": existing, "corpus_root": corpus_root,
-                         "offline": True},
+                context={"repo": repo, "existing": existing,
+                         "corpus_root": Path(verified_corpus_root), "offline": True},
             )
+        else:
+            with d1_snapshot.open_corpus_snapshot(corpus_dir) as corpus_root:
+                conflict = _candidate_snapshot_conflict(Path(corpus_root), candidate)
+                if conflict:
+                    raise ReviewError("candidate_conflict", conflict)
+                verdict = lesson_gate_server.evaluate_candidate(
+                    candidate["path"], candidate["text"],
+                    context={"repo": repo, "existing": existing, "corpus_root": corpus_root,
+                             "offline": True},
+                )
     except d1_snapshot.SnapshotExportError as exc:
         raise ReviewError("corpus_snapshot_unavailable", str(exc)) from exc
     return {**candidate, "verdict": verdict}
@@ -361,7 +375,9 @@ def run_review(event: dict, issue: dict, *, repo: Path = REPO, now: str | None =
 
 
 def auto_publish_issue(issue: dict, *, repo: Path = REPO, now: str | None = None,
-                       fetch_rows=production_fetch_rows, execute_sql=production_execute_sql) -> dict:
+                       fetch_rows=production_fetch_rows, execute_sql=production_execute_sql,
+                       verified_corpus_root: Path | str | None = None,
+                       reserve: "callable | None" = None) -> dict:
     """Automatically approve + publish a gate-pass candidate to D1.
 
     Owner ruling 2027-01-02: the 2026-12-29 manual-review gate remains only for candidates the
@@ -375,7 +391,11 @@ def auto_publish_issue(issue: dict, *, repo: Path = REPO, now: str | None = None
     if not issue_number:
         raise ReviewError("missing_issue_number", "issue payload has no number")
     try:
-        evaluated = evaluate_candidate_issue(issue, repo=repo)
+        if verified_corpus_root is not None:
+            evaluated = evaluate_candidate_issue(
+                issue, repo=repo, verified_corpus_root=verified_corpus_root)
+        else:
+            evaluated = evaluate_candidate_issue(issue, repo=repo)
     except ReviewError as exc:
         if exc.code == "corpus_snapshot_unavailable":
             # An infrastructure read failure must fail the job red and be retried, never be
@@ -405,6 +425,11 @@ def auto_publish_issue(issue: dict, *, repo: Path = REPO, now: str | None = None
                 "queue_exit": "", "note": (
                     "Gate reported risk/overrideable findings; left in pending-review for human "
                     "review.")}
+    if reserve is not None and not reserve(evaluated["path"], evaluated["lesson_id"]):
+        return {**base, "status": "refused", "d1_recorded": False, "human_required": True,
+                "refusal": "candidate path/id was already claimed by another candidate in this "
+                           "batch; refusing to overwrite it",
+                "note": "Batch path/id collision; left in pending-review for human review."}
     submitted = submit_revision(
         evaluated["path"], evaluated["text"], _issue_submitter(issue), now=now,
         fetch_rows=fetch_rows, execute_sql=execute_sql)
