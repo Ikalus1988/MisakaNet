@@ -166,6 +166,13 @@ test('disabled switch silences both model-callable tools without touching the ne
   assert.equal(calls, 0);
 });
 
+const ENCODING_FAILURE_TEXT = `Traceback (most recent call last):\n  File "<string>", line 1, in <module>\nUnicodeEncodeError: 'gbk' codec can't encode character '\\xf1' in position 0: illegal multibyte sequence\nCommand exited with code 1`;
+const CHINESE_ENCODING_LESSON = {
+  id: 'validation-passes-but-exit-code-is-1-unicode-print-dies-last-line',
+  title: '同一次会话里踩到**四次**，两种完全不同的症状，同一根因。 **症状 A：校验全过，退出码却是 1。** …',
+  gist: '1. 入口处两个流都 reconfigure：`sys.stdout.reconfigure(encoding="utf-8", errors="replace")`…；2. …（或设 `PYTHONIOENCODING=utf-8`）',
+};
+
 test('failure auto-injection drops an unrelated npm TLS hit for a missing left-pad module', async (t) => {
   let calls = 0;
   const { pi, logs } = makeRuntime(t, async () => {
@@ -183,6 +190,63 @@ test('failure auto-injection drops an unrelated npm TLS hit for a missing left-p
   assert.equal(patch, undefined);
   assert.equal(calls, 1);
   assert.ok(logs.some((entry) => entry.event === 'lookup_irrelevant'));
+  // The cached lesson must stay irrelevant on the cache-hit path too.
+  const cached = await pi.emit('tool_result', failureEvent(`Error: Cannot find module 'left-pad' Require stack:\n- /home/alice/app.js`, {
+    details: { exitCode: 1 },
+  }), {});
+  assert.equal(cached, undefined);
+  assert.equal(calls, 1);
+  assert.ok(logs.some((entry) => entry.event === 'lookup_irrelevant' && entry.source === 'cache'));
+});
+
+test('failure auto-injection injects a Chinese encoding lesson on a network hit', async (t) => {
+  let calls = 0;
+  const { pi, logs } = makeRuntime(t, async () => {
+    calls += 1;
+    return jsonResponse(lessonPayload({ ...CHINESE_ENCODING_LESSON, fix: 'reconfigure stdout/stderr or set PYTHONIOENCODING=utf-8' }));
+  });
+  const patch = await pi.emit('tool_result', failureEvent(ENCODING_FAILURE_TEXT), {});
+  assert.ok(patch);
+  assert.ok(patch.content[1].text.includes(CHINESE_ENCODING_LESSON.id));
+  assert.ok(patch.content[1].text.includes(`misakanet_get_lesson(id="${CHINESE_ENCODING_LESSON.id}")`));
+  assert.equal(calls, 1);
+  assert.ok(logs.some((entry) => entry.event === 'lookup_hit' && entry.category === 'encoding'));
+});
+
+test('failure auto-injection injects a Chinese encoding lesson from cache on a cache hit', async (t) => {
+  let calls = 0;
+  const { pi, logs } = makeRuntime(t, async () => {
+    calls += 1;
+    return jsonResponse(lessonPayload({ ...CHINESE_ENCODING_LESSON, fix: 'reconfigure stdout/stderr or set PYTHONIOENCODING=utf-8' }));
+  });
+  const first = await pi.emit('tool_result', failureEvent(ENCODING_FAILURE_TEXT), {});
+  assert.ok(first);
+  const second = await pi.emit('tool_result', failureEvent(ENCODING_FAILURE_TEXT), {});
+  assert.ok(second, 'cache-hit path must still inject the encoding lesson');
+  assert.ok(second.content[1].text.includes(CHINESE_ENCODING_LESSON.id));
+  assert.equal(calls, 1);
+  assert.ok(logs.some((entry) => entry.event === 'cache_hit_lesson' && entry.category === 'encoding'));
+});
+
+test('failure auto-injection rejects an unrelated same-category encoding lesson', async (t) => {
+  let calls = 0;
+  const { pi, logs } = makeRuntime(t, async () => {
+    calls += 1;
+    return jsonResponse(lessonPayload({
+      id: 'url-base64-json-encoding-pitfalls',
+      title: 'URL encoding, base64 and JSON encoding pitfalls',
+      fix: 'Use encodeURIComponent for URLs; base64 encode bytes; JSON.stringify handles JSON encoding.',
+    }));
+  });
+  const patch = await pi.emit('tool_result', failureEvent(ENCODING_FAILURE_TEXT), {});
+  assert.equal(patch, undefined);
+  assert.equal(calls, 1);
+  assert.ok(logs.some((entry) => entry.event === 'lookup_irrelevant' && entry.category === 'encoding'));
+  // Same negative on the cache-hit path.
+  const cached = await pi.emit('tool_result', failureEvent(ENCODING_FAILURE_TEXT), {});
+  assert.equal(cached, undefined);
+  assert.equal(calls, 1);
+  assert.ok(logs.some((entry) => entry.event === 'lookup_irrelevant' && entry.category === 'encoding' && entry.source === 'cache'));
 });
 
 test('failure auto-injection keeps a relevant ModuleNotFoundError lesson', async (t) => {
