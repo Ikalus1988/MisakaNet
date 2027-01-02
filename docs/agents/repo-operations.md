@@ -6,8 +6,9 @@
 > **当前语料口径（Stage 5，2026-12-31）**：D1 是唯一可编辑的权威课程源；Stage 5 已删除 Git
 > `lessons/` 与课程内容派生产物，旧 Git→D1 写回 workflow 已退役，`lesson-gate.yml` 的必填 `gate`
 > 是防回流硬门禁（拒绝恢复 `lessons/**`、内容派生产物或旧写回 workflow，并提示改用 MCP）。新/改课程走
-> `misakanet_submit_intake` → GitHub issue 人审
-> （`lesson-review.yml` 上 `/lesson-review evaluate|approve|reject`）→ D1 发布。站点、feed/活动
+> `misakanet_submit_intake` → GitHub issue → 服务端门禁
+> （通过即由 `intake-auto-publish.yml` 自动发布 D1；风险/需 override 项走 `lesson-review.yml` 上
+> `/lesson-review evaluate|approve|reject` 人审）。站点、feed/活动
 > 快照与静态元数据均由 D1 快照在 `publish-dist.yml` / `refresh-static-metadata.yml` 中生成；
 > `publish-dist` 只受独立 `SITE_PUBLISH_FREEZE` 控制（§「写回与站点发布冻结开关」）。迁移决策见
 > `docs/maintainer/decision-2026-12-27-d1-sole-source.md`，执行计划见
@@ -75,7 +76,7 @@ LD_LIBRARY_PATH=/snap/chromium/current/usr/lib/x86_64-linux-gnu \
 # 每个断言都必须能变红：--inject 会故意破坏一条承诺并要求对应检查失败
 node packages/misakanet-setup/scripts/e2e-packaged-install.mjs --prefix /tmp/mn-prefix --inject leftover-temp
 
-## 历史 Git 课程归档检查已不再适用（Stage 5 删除了 `lessons/`；新/改课程走 MCP → issue 人审 → D1，
+## 历史 Git 课程归档检查已不再适用（Stage 5 删除了 `lessons/`；新/改课程走 MCP → 服务端门禁 → D1，
 ## Git `lessons/` PR 会被 `lesson-gate` 防回流拒绝）
 
 # 改了任何公开计数 / 站点文案：计数 SSOT 门禁（`main` 的静态计数面由 D1 快照刷新）
@@ -179,7 +180,7 @@ python3 scripts/benchmarks/bench_production_recall.py --json     # 机器可读
 - **改 worker**：改 `workers/register-proxy-sw.js` → `node --check` → `node --test 'workers/**/*.test.mjs'`
   → 提交（DCO）→ PR → 合并后**自动部署**（`deploy-worker.yml`）
 - **改课程/投稿**：不走 Git lesson PR；用 MCP `misakanet_submit_intake`
-  → GitHub issue 人审（`/lesson-review evaluate|approve|reject`）→ D1 发布（见
+  → 服务端门禁（通过自动发布 D1；风险/需 override 项走 `/lesson-review evaluate|approve|reject`）→ D1 发布（见
   `docs/agents/retrieval-and-contribution.md`）；`lessons/` 只读归档，变更会被 `lesson-gate` 守卫拒绝
 - **改 workflow**：YAML + 内嵌 JS 双重检查 → 注意 shape guard 对 workflow 改动会标 `workflow-change`
   并要求更严格的评审 → 若这个 workflow 会往 `main` 写东西，用 `scripts/ci/land_change.py`

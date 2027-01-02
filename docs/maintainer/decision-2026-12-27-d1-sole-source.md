@@ -7,8 +7,11 @@
 - **仓库不再分发课程**：D1 是唯一可编辑的权威课程源；`lessons/` 只是只读归档，Stage 5 才删除，
   不要把它当贡献入口或新增/修改它。Git `lessons/` PR 入口已关闭（`lesson-gate.yml` 的入口守卫
   会拒绝并提示改用 MCP）。
-- **贡献路径**：`misakanet_write_lesson` 或 `misakanet_submit_intake` → GitHub issue 人审
-  （维护者评论 `/lesson-review evaluate|approve|reject`，`lesson-review.yml` 走 `release` 环境审批与
+- **贡献路径**：`misakanet_submit_intake` → GitHub issue → 服务端门禁
+  （`lesson_gate_server`）：**无 `non_overridable` / `overrideable` 发现即自动 approve 并发布 D1**
+  （审计身份 `lesson-gate-auto`，绑定 revision + digest；owner 裁决 **2027-01-02**，取代 2026-12-29
+  的逐条 owner 人审）。有风险或可 override 项的候选留在 `pending-review`，由 owner 评论
+  `/lesson-review evaluate|approve|reject`（`lesson-review.yml` 走 `release` 环境审批与
   `author_association` 校验）→ D1 发布。没有 Git 课程 PR，也没有“合并进 `lessons/`”这一步。
 - **写入冻结**：当前保持 `CORPUS_FREEZE=1`；7 个旧 Git→D1/发布 workflow 被跳过，intake 收件、
   `lesson-review.yml` 直接写 D1 审核表和备份/演练不受影响。开关、解冻与回滚命令见
@@ -209,7 +212,10 @@
 
 **owner 决策（Planner 代裁，2026-12-29；owner 明确授权「其他待拍板的，可以让 Planner 代替我拍板」）：**
 
-1. **审核/发布权限与身份**：只归 owner（维护者）一人。身份使用 GitHub 账号 + GitHub Actions environment 人工审批，不新增账户体系。审核面以 **GitHub issue 人审为主**（候选由 `misakanet_write_lesson`/intake 落 issue；维护者在该 issue 上经 `author_association ∈ {OWNER, MEMBER, COLLABORATOR}` 校验 + environment 审批的 workflow 触发 approve/reject 并调用 `d1_revisions` 发布，沿用现有 `release` environment 与 secrets）。**维护者静态 token API 作应急通道**（沿用 worker 既有维护者校验，仅 owner 持有可轮换）。自注册 30 天过期化名 MCP token **永远**不能出现在 `lesson_revision_decisions.reviewer` 或作审核鉴权，只能标记 `submitted_by`。吊销 = 移除 collaborator/environment 审批人或轮换静态 token；每次 approve 必须带 `revision_id + digest`。
+1. **审核/发布权限与身份（2026-12-29 原裁决；**2027-01-02 owner 更新**：门禁通过（无 blocking /
+   overrideable 发现）的候选改为服务端自动 approve + 发布 D1，审计身份 `lesson-gate-auto`，
+   写入 `lesson_revisions`/`lesson_revision_decisions`/`lesson_audit_log` 且绑定 revision + digest；
+   仅风险/需 override 候选保留人工审核）：只归 owner（维护者）一人。身份使用 GitHub 账号 + GitHub Actions environment 人工审批，不新增账户体系。审核面以 **GitHub issue 人审为主**（候选由 `misakanet_write_lesson`/intake 落 issue；维护者在该 issue 上经 `author_association ∈ {OWNER, MEMBER, COLLABORATOR}` 校验 + environment 审批的 workflow 触发 approve/reject 并调用 `d1_revisions` 发布，沿用现有 `release` environment 与 secrets）。**维护者静态 token API 作应急通道**（沿用 worker 既有维护者校验，仅 owner 持有可轮换）。自注册 30 天过期化名 MCP token **永远**不能出现在 `lesson_revision_decisions.reviewer` 或作审核鉴权，只能标记 `submitted_by`。吊销 = 移除 collaborator/environment 审批人或轮换静态 token；每次 approve 必须带 `revision_id + digest`。
 2. **冻结窗口/范围、`lessons/` PR 与 intake 积压**：冻结分两段——**演练冻结（本次）立即执行 24h**（`CORPUS_FREEZE=1`，覆盖次日 03:00 `sync-d1`；验证 7 个 workflow skipped、备份/演练正常、intake 仍收件留痕、无 Git 来源 upsert 写入）；**切换冻结**在首次正式生产审核发布开启前再开，且在阶段 3 完成、确认 `sync-d1` 不再用 Git 覆盖 D1 前不解除。`lessons/` PR 流程在切换冻结开启日关闭；存量 PR **#7230/#7085** 在切换冻结前 48h 内由 owner 逐条决定合入或关闭，到期未合入即关闭并评论引导改用 `misakanet_write_lesson` / `submit_intake` 重投（不静默迁移）。冻结期 intake 照常收件与 issue 留痕，回执/状态标 `pending_review`，不丢件不改契约；解冻后优先清理积压，超过 7 天转 `needs-human-review`。
 3. **revision/audit 保留、全文与删改**：三表**永久保留**，不做定期删除。每次完整历史内容都保存（`content_full`、`frontmatter_raw`，每次修改产生新 revision，不改旧行；`lesson_source` 只留当前发布态）。取证/回溯走 `lesson_id + revision_id/digest + reviewer + 时间 + 决策`。纠错 = 追加新 revision 发布；隐私/授权 takedown = 追加脱敏 revision 发布 + 公共读取面下架，**禁止删 `lesson_audit_log`/决策行**，只记 `content_purged` 审计事件；确需物理清除正文时仅 owner 可一次性 purge（清空该 revision 全文与对应 `lesson_source`，保留 digest/元数据/审计并留操作记录，普通审核不得走该通道）。
 4. **同日多版本备份保留语义**：**30 天窗口内同日所有版本全留**（布局与 retention 日期前缀天然兼容，不改行为）；**窗口外月首检查点只留该日期根快照**，其下额外 `v<run>-<attempt>/` 版本纳入删除（避免数月后膨胀）；drill 仍按 `(date, 最新 version)` 选择。需补小改动：retention 对超 30 天的月首日期只保留根目录/最早一份，删除前 dry-run 断言不误删日期根；保持 fail-closed。

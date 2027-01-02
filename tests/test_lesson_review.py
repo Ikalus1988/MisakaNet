@@ -457,3 +457,107 @@ def test_normal_approve_and_reject_both_return_queue_exit(monkeypatch):
     assert rejected["status"] == "rejected" and rejected["queue_exit"] == "pending-review"
     assert rejected["d1_recorded"] is True
     assert calls["writes"] == 4
+
+
+# ── gate-pass automatic publication (owner ruling 2027-01-02) ────────────────────────────────────
+
+def _auto_evaluated(issue, verdict):
+    number = int(issue["number"])
+    path = f"lessons/contrib/auto-publish-{number}.md"
+    text = _lesson_text(f"Auto publish fixture {number}")
+    candidate = rev.build_candidate(path, text)
+    return {"number": number, "path": path, "text": text, "lesson": {"number": number},
+            "notes": [], "lesson_id": candidate["lesson_id"],
+            "revision_id": candidate["revision_id"], "digest": candidate["digest"],
+            "verdict": verdict}
+
+
+def _pass_verdict():
+    return {"verdict": "pass", "blocking": False, "non_overridable": False,
+            "overrideable": False, "non_overridable_gates": [], "overrideable_gates": [],
+            "gates": {}}
+
+
+def test_auto_publish_gate_pass_approves_and_publishes_to_d1(monkeypatch):
+    con = _connect()
+    fetch, execute, calls = _fake_db(con)
+    monkeypatch.setattr(review, "evaluate_candidate_issue",
+                        lambda issue, repo=REPO: _auto_evaluated(issue, _pass_verdict()))
+    issue = _issue(99040)
+    first = review.auto_publish_issue(
+        issue, fetch_rows=fetch, execute_sql=execute, now="2027-01-02T03:30:00Z")
+    assert first["status"] == "published", first
+    assert first["d1_recorded"] is True and first["auto"] is True
+    assert first["reviewer"] == review.AUTO_REVIEWER
+    assert first["queue_exit"] == "pending-review"
+    assert calls["writes"] == 2
+    decision = con.execute(
+        "SELECT decision, reviewer, idempotency_key, reason FROM lesson_revision_decisions"
+    ).fetchone()
+    assert decision[0] == "approve"
+    assert decision[1] == review.AUTO_REVIEWER
+    assert decision[2].startswith("lesson-review:auto:99040:")
+    assert "no blocking or overrideable" in decision[3]
+    assert con.execute("SELECT COUNT(*) FROM lessons").fetchone()[0] == 1
+
+    # A retried event resolves to the same decision without another write.
+    again = review.auto_publish_issue(
+        issue, fetch_rows=fetch, execute_sql=execute, now="2027-01-02T03:31:00Z")
+    assert again["status"] == "published"
+    assert again["decided"]["idempotent"] is True
+    assert calls["writes"] == 2, "idempotent auto-publish replay must not resend SQL"
+
+
+@pytest.mark.parametrize("field", ["overrideable", "non_overridable"])
+def test_auto_publish_leaves_flagged_candidates_for_human_review(monkeypatch, field):
+    con = _connect()
+    fetch, execute, calls = _fake_db(con)
+    verdict = dict(_pass_verdict())
+    verdict[field] = True
+    gate = {"status": "fail", "category": field, "blocking": True,
+            field: ["a finding only a person may judge"]}
+    verdict["gates"] = {"structure": gate}
+    verdict[f"{field}_gates"] = ["structure"]
+    monkeypatch.setattr(review, "evaluate_candidate_issue",
+                        lambda issue, repo=REPO: _auto_evaluated(issue, verdict))
+    result = review.auto_publish_issue(
+        _issue(99041), fetch_rows=fetch, execute_sql=execute, now="2027-01-02T03:30:00Z")
+    assert result["status"] == "needs_human_review", result
+    assert result["human_required"] is True and result["d1_recorded"] is False
+    assert result["queue_exit"] == ""
+    assert calls["writes"] == 0, "flagged candidates must not write D1"
+    assert con.execute("SELECT COUNT(*) FROM lesson_revision_decisions").fetchone()[0] == 0
+
+
+def test_auto_publish_refuses_conflict_and_leaves_it_in_queue(monkeypatch):
+    def conflict(issue, repo=REPO):
+        raise review.ReviewError("candidate_conflict", "candidate path already exists")
+    monkeypatch.setattr(review, "evaluate_candidate_issue", conflict)
+    result = review.auto_publish_issue(
+        _issue(99042),
+        fetch_rows=lambda sql: (_ for _ in ()).throw(AssertionError("must not read D1")),
+        execute_sql=lambda sql: (_ for _ in ()).throw(AssertionError("must not write D1")))
+    assert result["status"] == "refused" and result["human_required"] is True
+    assert result["d1_recorded"] is False
+
+
+def test_auto_publish_fails_loudly_when_snapshot_is_unavailable(monkeypatch):
+    def unavailable(issue, repo=REPO):
+        raise review.ReviewError("corpus_snapshot_unavailable", "snapshot unreadable")
+    monkeypatch.setattr(review, "evaluate_candidate_issue", unavailable)
+    with pytest.raises(review.ReviewError) as exc:
+        review.auto_publish_issue(_issue(99043))
+    assert exc.value.code == "corpus_snapshot_unavailable"
+
+
+def test_reject_conflict_issue_still_exits_pending_review(monkeypatch):
+    def conflict(issue, repo=REPO):
+        raise review.ReviewError("candidate_conflict", "candidate path already exists")
+    monkeypatch.setattr(review, "evaluate_candidate_issue", conflict)
+    result = review.run_review(
+        _comment_event("/lesson-review reject duplicate slug", issue_number=99044),
+        _issue(99044),
+        fetch_rows=lambda sql: (_ for _ in ()).throw(AssertionError("must not read D1")),
+        execute_sql=lambda sql: (_ for _ in ()).throw(AssertionError("must not write D1")))
+    assert result["status"] == "rejected" and result["queue_exit"] == "pending-review"
+    assert result["d1_recorded"] is False

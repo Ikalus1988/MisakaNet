@@ -1,5 +1,9 @@
 # MCP Intake Review Playbook
 
+> **历史文档（2026 年人工投放期）。** 2027-01-02 owner 裁决后：无 `non_overridable`/`overrideable`
+> 门禁发现的候选由 `intake-auto-publish.yml` 自动 approve + 发布 D1（审计身份 `lesson-gate-auto`）；
+> 只有风险/可 override 项进入人工 `/lesson-review`。本页的 `lessons/contrib` 人工投放步骤已退役。
+
 Remote MCP intake is intentionally low-friction: an agent or crawler can call
 `misakanet_submit_intake` without GitHub, email, browser pairing, or a Bearer
 token. That means the maintainer step is the publication gate.

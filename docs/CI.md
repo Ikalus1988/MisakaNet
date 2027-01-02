@@ -51,7 +51,7 @@
 | `dco-context-watch.yml` | DCO Missing Context Watch（监控：head commit 上**根本没有** `DCO / Signed-off-by` check run 的开放 PR 超过 1 小时 → 摘要 + 注解 + 一个跟踪 issue。**不再补发**——补发路径已失效：dispatch 出来的 job 的 check run 落在 dispatch 的 ref 上，补不到 PR 的 head）| 定时, 手动, run后+types | `17,47 * * * *` —— 旧的 `reconcile-dco.yml` 是「每 30 分钟补发一次」，实测它 8–22 小时才跑一次且会整段丢窗口，而且它补的是症状不是根因；现在它只负责**看见**缺报 |
 | `shadow-branch.yml` | Shadow Branch - External Agent Isolation | PR |  |
 
-## 数据/索引（29）
+## 数据/索引（30）
 
 | workflow | 用途 | 触发 | 定时 |
 |---|---|---|---|
@@ -61,6 +61,7 @@
 | `indexnow.yml` | IndexNow 收录提交（push 到 main 改了 `docs/` 页面后，把 `before..sha` 的变更页映射成规范 URL 提交给 `api.indexnow.org`——Bing/Yandex/Naver 共享同一份提交。`.html` 不是站点服务的形态：`/foo.html` 307 到 `/foo`，`/lessons/<slug>` 307 到带斜杠形态；映射不可用（手动运行、全零 `before`）才退回 `docs/sitemap.xml` 全量。POST 失败只记 warning、不挡部署；key 文件缺失或 URL 列表为空则 exit 2 显式失败）| push, 手动 |  |
 | `example-capture.yml` | Example Capture (not active) | 手动 |  |
 | `intake-auto-review.yml` | Intake Auto Review | issues, 手动 |  |
+| `intake-auto-publish.yml` | Intake Auto Publish（2027-01-02 owner 裁决：`pending-review` 候选经服务端门禁评估，无 `non_overridable`/`overrideable` 发现即自动 approve 并发布 D1，审计身份 `lesson-gate-auto`，评论并移出 `pending-review`；风险/需 override 项保留人审）| issues(labeled), 定时, 手动 | `23 */6 * * *` |
 | `intake-kind-audit.yml` | Intake Kind Audit | 定时, 手动 | `30 6 * * 1` |
 | `lock-bounty-comments.yml` | Lock Bounty Comments on Spam Detection（同一账号在 10 分钟窗口内连发 ≥10 条相同评论并含已知关键词时，**锁住该 issue 的评论**；只锁不删——历史 spam 是一次性爆发（`#2874` 430 条，2026-10-06），清理不是定时任务该做的事）| issues, issue_comment, 手动 |  |
 | `intake-review-band.yml` | Intake Review Band（`docs/maintainer/intake-triage.md` §2 的 review band **要么跑完、要么变红**：统计「贴了 `needs-info` 但从未收到模板回信」的旧表单 intake 条数，非零即 exit 1。起因：2026-11-28 实测 90 条旧表单里 **90 条都贴了标签、只有 78 条真的被问过** —— 一半完成和全部完成长得一模一样，没有任何面会说话。只报告不评论：给匿名报料人发信是判断，不是批处理）| 定时, 手动 | `43 7 * * *` |
