@@ -34,14 +34,16 @@ flowchart TD
    server 现在是托管端点的薄代理（无本地语料/索引/队列/凭据存储）；`MISAKANET_D1_CORPUS_DIR`
    仍供站点/数据集生成器使用，不再是 stdio 搜索路径。
 
-## 贡献新知识（MCP → GitHub issue 人审 → D1 发布）
+## 贡献新知识（MCP → GitHub issue → 服务端门禁/自动发布 → D1）
 
 > **2026-12-30 起：Git `lessons/` PR 入口关闭；Stage 5（2026-12-31）已删除 Git 语料与内容派生产物。**
 > D1 是唯一可编辑的权威课程源；仓库不再分发课程（见
 > [D1 sole-source 决策](../maintainer/decision-2026-12-27-d1-sole-source.md) 与
 > [Stage 4/5 计划](../maintainer/plan-2026-12-31-stage4-stage5.md)）。新的或修改的课程不能走
-> GitHub PR，请通过 `submit_intake` 提交，进入 D1 审核队列（保留
-> `submitted_by` 归属），由 owner 在 `lesson-review.yml` 上人审并发布。旧的 `queue_lesson.py` /
+> GitHub PR，请通过 `submit_intake` 提交，进入 D1 门禁/审核队列（保留
+> `submitted_by` 归属）：门禁无 `non_overridable`/`overrideable` 发现的候选由
+> `intake-auto-publish.yml` 自动发布到 D1（审计身份 `lesson-gate-auto`，2027-01-02 owner 裁决）；
+> 有风险/需 override 的候选才由 owner 在 `lesson-review.yml` 上人审。旧的 `queue_lesson.py` /
 > `lessons/contrib/` PR 流程只属于迁移前的历史，不再作为入库通道。
 
 1. **每次有价值的对话结束时**，先搜有没有重复：`misakanet_search` → `misakanet_get_lesson`。
@@ -51,7 +53,9 @@ flowchart TD
      `misakanet_write_lesson` 已在托管端点与本地 stdio 两端退场。
 3. **服务端落 GitHub issue**：`submit_intake` 走 `mcp-intake` 队列（去重 + 脱敏 + 评分 + 回执）；记下
    `dedup_key` / `intake_id`，可用 `misakanet_me_inbox` 查状态。
-4. **维护者在该 issue 上人审**（只限 `OWNER` / `MEMBER` / `COLLABORATOR` 评论）：
+4. **服务端门禁自动判定**：通过（无 blocking/overrideable 发现）的候选自动 approve + 发布 D1；
+   有风险/可 override 项的候选留在 `pending-review`，由维护者在该 issue 上人审（只限
+   `OWNER` / `MEMBER` / `COLLABORATOR` 评论）：
    - `/lesson-review evaluate`：只读调用 `lesson_gate_server.evaluate_candidate`，回报 revision /
      digest 与门禁分类（`non_overridable` / `overrideable`）。来源门禁已随 D1 审核迁到服务端：
      `provenance_offline` 检查占位/失效来源（阻断），`provenance_network` 固定为

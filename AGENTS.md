@@ -141,7 +141,7 @@ curl -sS https://misakanet.org/mcp \
 - `structuredContent`：与 `content[0].text` 同源的结构化载荷（做严格输出校验的客户端读它）
 - `no_match` + `intake`：无命中时给出可直接调用的提交指引（gap→issue 闭环）
 
-## 4. 贡献新知识（MCP → GitHub issue 人审 → D1 发布）
+## 4. 贡献新知识（MCP → GitHub issue → 服务端门禁/自动发布 → D1）
 
 > **仓库不再分发课程**：D1 是唯一可编辑的权威课程源；`lessons/` 只是只读归档，Stage 5 才删除。
 > 2026-12-30 起 **Git `lessons/` PR 入口关闭**（`lesson-gate.yml` 的入口守卫会拒绝变更归档的 PR）；
@@ -152,9 +152,11 @@ curl -sS https://misakanet.org/mcp \
 2. 没有或不够：`misakanet_submit_intake`（匿名结构化提交：报料/提问/缺口，`title`/`domain`/`problem`/`root_cause`/`fix`）。
 3. 服务端去重/脱敏/评估后落 GitHub issue（`mcp-intake` 或 `lesson-submission` + `pending-review`，
    保留 `submitted_by` 归属）；化名 token 只作投稿凭据，不能当审核/发布凭据。
-4. 维护者在 issue 上 `/lesson-review evaluate|approve|reject`；`lesson-review.yml` 校验
-   `OWNER`/`MEMBER`/`COLLABORATOR`、走 `release` 环境审批、用 `lesson_gate_server.evaluate_candidate`
-   评估，approve 经 `d1_revisions` 把 revision + digest 发布到生产 D1。没有 Git 合并步骤；纠错 = 新 revision。
+4. 服务端门禁（2027-01-02 owner 裁决）：`lesson_gate_server.evaluate_candidate` 无
+   `non_overridable`/`overrideable` 发现时由 `intake-auto-publish.yml` 自动 approve 并发布到 D1
+   （审计身份 `lesson-gate-auto`，绑定 revision + digest）；有风险/可 override 项则留在
+   `pending-review`，由维护者在 issue 上 `/lesson-review evaluate|approve|reject`（`lesson-review.yml`
+   校验 `OWNER`/`MEMBER`/`COLLABORATOR`、走 `release` 环境审批）。没有 Git 合并步骤；纠错 = 新 revision。
 
 > **写入冻结**：Stage 5 已删除 7 个旧 Git→D1/发布 workflow（含 `sync-d1.yml`）；`CORPUS_FREEZE`
 > 已没有 workflow 读取，仅作历史变量待 owner 清理。`submit_intake` 仍收件（`write_lesson` 已退役，7 tools 口径），
@@ -209,7 +211,7 @@ node --test 'workers/**/*.test.mjs'              # 引号必须保留：不加�
   要 owner 拍板 → `decision`；只是求助 → 走 intake（分诊贴 `needs-answer`）。`area:*` 只在 PR 上按路径
   自动加，**不能代替**这两个。合约见 `docs/maintainer/intake-triage.md` §2。
 - **不要用 Git PR 提交课程**：`lessons/` 是只读归档（Stage 5 删除）；新/改课程只走
-  `misakanet_submit_intake` → GitHub issue 人审 → D1 发布。
+  `misakanet_submit_intake` → GitHub issue → 服务端门禁（通过即自动发布 D1，风险项留人审）。
 - **每个提交都要 `Signed-off-by:`**（`git commit --signoff`）——DCO 是硬门禁。
 - **public 里的课程数不要手写**：README / ARCHITECTURE / 站点 `<meta description>` 等处的 "N lessons"
   由 `scripts/sync_lesson_count.py` 统一维护；改了受管句子的措辞要同步更新脚本里的 `SITES` 注册表。

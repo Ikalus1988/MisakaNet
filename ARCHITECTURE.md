@@ -50,7 +50,7 @@ scripts/                  # a partial map, not an inventory — but every name h
 
 ## CI Pipeline Architecture
 
-MisakaNet uses a multi-layered CI architecture powered by GitHub Actions with **94 workflow files** under `.github/workflows/` (`ls .github/workflows/*.yml | wc -l`, 2026-11-15 — this number moves with every gate added; `tests/test_workflow_inventory.py` owns the list in `docs/CI.md`, not this sentence). Each workflow is a self-contained quality gate or automation task. Full inventory (names, triggers, failure paths): see `docs/CI.md`.
+MisakaNet uses a multi-layered CI architecture powered by GitHub Actions with **95 workflow files** under `.github/workflows/` (`ls .github/workflows/*.yml | wc -l`, 2026-11-15 — this number moves with every gate added; `tests/test_workflow_inventory.py` owns the list in `docs/CI.md`, not this sentence). Each workflow is a self-contained quality gate or automation task. Full inventory (names, triggers, failure paths): see `docs/CI.md`.
 
 ### CI Layer Model
 
@@ -146,7 +146,7 @@ flowchart LR
     end
 
     Crawler["🤖 Remote Agent / Crawler<br/>(anonymous)"]
-    CI["⚙️ GitHub CI<br/>(94 workflows)"]
+    CI["⚙️ GitHub CI<br/>(95 workflows)"]
 
     Crawler -- "POST /mcp" --> Worker
     Worker -- "D1 lessons" --> D1
