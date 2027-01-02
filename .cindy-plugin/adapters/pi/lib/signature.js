@@ -25,6 +25,9 @@ const CATEGORY_PATTERNS = {
     /\bCannot find module ['"]/,
     /\bERR_MODULE_NOT_FOUND\b/,
   ],
+  encoding: [
+    /\bUnicode(?:Encode|Decode|Translate)Error\b/,
+  ],
   dependency: [
     /\bCould not find a version that satisfies\b/i,
     /\bNo matching distribution found\b/i,
@@ -75,7 +78,7 @@ const CATEGORY_PATTERNS = {
   ],
 };
 
-const CATEGORY_ORDER = ['compile', 'dependency', 'network_timeout', 'permission', 'test_failure'];
+const CATEGORY_ORDER = ['compile', 'encoding', 'dependency', 'network_timeout', 'permission', 'test_failure'];
 
 function numericExitCode(value) {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;

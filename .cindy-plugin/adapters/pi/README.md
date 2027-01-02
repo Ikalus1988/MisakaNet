@@ -73,6 +73,7 @@ Pi 1.12.0 的 `tool_call` 在工具执行前触发，可返回 `{ block: true, r
 1. 工具结果确实失败：`isError === true`，或 `details/structuredContent` 里的 `exitCode` / `exit_code` / `code` 为非零数字；
 2. 错误文本长度 ≥ 20 字符，并命中以下高置信类别之一：
    - **编译失败**：`error TS####`、`error[E####]`、`SyntaxError`、`ModuleNotFoundError`、`Cannot find module`、`compilation failed` 等；
+   - **编码解码错误**：`UnicodeEncodeError`、`UnicodeDecodeError`、`UnicodeTranslateError`（如 Windows 控制台 GBK 编码失败）；
    - **依赖解析失败**：`Could not find a version that satisfies`、`No matching distribution found`、`ERESOLVE`、`Dependency resolution failed` 等；
    - **网络/代理超时**：`ETIMEDOUT`、`ECONNRESET`、`ECONNREFUSED`、`ENOTFOUND`、`UND_ERR_CONNECT_TIMEOUT`、`fetch failed`、`ProxyError`、`TimeoutError` 等；
    - **权限/EACCES**：`EACCES`、`EPERM`、`Permission denied`、`Access is denied` 等；
@@ -171,7 +172,7 @@ node --test tests/manifest.test.mjs tests/signature.test.mjs tests/redact.test.m
 npm test
 ```
 
-测试覆盖（68 项）：高置信签名门控与噪声排除、高风险命令分类与普通命令/引号噪声排除（含 shell 包装器与普通命令引号参数）、守卫/失败两套相关性门控（含 F1 ModuleNotFoundError 命中、F2 left-pad 不相关不注入）、脱敏 fail-closed 与残留检测、缓存持久化/TTL/负缓存/冷却/剪枝/损坏恢复、客户端请求头/JSON-RPC 解析（含 `misakanet_get_lesson`）与超时 abort/外部取消/敏感查询拦截/单次超时覆盖、注入/守卫/工具输出格式、`tool_result` 补丁/禁用/并发共享在途请求/失败静默、`tool_call` 拦截后同命令重复调用持续阻止（含超过旧 10 分钟窗口）/超时 60 秒后恢复/不相关或超时 fail-open/独立开关/异常不触发 Pi fail-safe 拦截、两个模型工具（脱敏、拒绝、超时、截断、禁用）、以及批量语料（15 条风险命令逐条拦截 + 28 条普通命令零查询 + 多会话独立拦截/跨会话失败缓存/多会话 fail-open）。
+测试覆盖（77 项）：高置信签名门控与噪声排除（含 UnicodeEncodeError/UnicodeDecodeError 编码错误）、高风险命令分类与普通命令/引号噪声排除（含 shell 包装器与普通命令引号参数）、守卫/失败两套相关性门控（含 F1 ModuleNotFoundError 命中、F2 left-pad 不相关不注入）、脱敏 fail-closed 与残留检测、缓存持久化/TTL/负缓存/冷却/剪枝/损坏恢复、客户端请求头/JSON-RPC 解析（含 `misakanet_get_lesson`）与超时 abort/外部取消/敏感查询拦截/单次超时覆盖、注入/守卫/工具输出格式、`tool_result` 补丁/禁用/并发共享在途请求/失败静默、`tool_call` 拦截后同命令重复调用持续阻止（含超过旧 10 分钟窗口）/超时 60 秒后恢复/不相关或超时 fail-open/独立开关/异常不触发 Pi fail-safe 拦截、两个模型工具（脱敏、拒绝、超时、截断、禁用）、以及批量语料（15 条风险命令逐条拦截 + 28 条普通命令零查询 + 多会话独立拦截/跨会话失败缓存/多会话 fail-open）。
 
 ## API 依据与已知边界
 
