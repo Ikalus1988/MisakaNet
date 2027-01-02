@@ -7,6 +7,39 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [4.0.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.72.4...v4.0.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **mcp:** make stdio a hosted thin proxy; retire local write_lesson ([#7644](https://github.com/Ikalus1988/MisakaNet/issues/7644)) ([cb99777](https://github.com/Ikalus1988/MisakaNet/commit/cb9977710d6214438f25d3a562ff6fe1d9cb0071))
+
+### Features
+
+* **intake:** auto-publish gate-pass pending-review candidates to D1 ([#7731](https://github.com/Ikalus1988/MisakaNet/issues/7731)) ([0cdbe30](https://github.com/Ikalus1988/MisakaNet/commit/0cdbe30ec3bb54664f7fa5193f38b35cf85f554d))
+* **mcp:** retire hosted misakanet_write_lesson tool ([#7680](https://github.com/Ikalus1988/MisakaNet/issues/7680)) ([94ba578](https://github.com/Ikalus1988/MisakaNet/commit/94ba578267e4ea18a931b5f596823f4f34400db0))
+
+
+### Bug Fixes
+
+* **intake:** close remaining P1 gaps in listing, review decisions, and publish conflicts ([#7710](https://github.com/Ikalus1988/MisakaNet/issues/7710)) ([aa07365](https://github.com/Ikalus1988/MisakaNet/commit/aa073656ec765e608d3f47637796c3cff1d8e69d))
+* **intake:** D1 snapshot for receipt readers; route non-convertible review band out of pending-review ([#7708](https://github.com/Ikalus1988/MisakaNet/issues/7708)) ([c68465a](https://github.com/Ikalus1988/MisakaNet/commit/c68465a02626db2c28dc8126168237f5b7145688))
+* **intake:** route review band to pending-review and wire D1 review snapshot ([#7707](https://github.com/Ikalus1988/MisakaNet/issues/7707)) ([64b3f8e](https://github.com/Ikalus1988/MisakaNet/commit/64b3f8e6855901b54a0326d94d140877d7790f53))
+* **pi-extension:** classify Unicode encoding/decoding failures ([#7732](https://github.com/Ikalus1988/MisakaNet/issues/7732)) ([06aa070](https://github.com/Ikalus1988/MisakaNet/commit/06aa07065a395b96230fa1c888ac902a8351975a))
+* **question-autopilot:** retry transient GitHub transport failures ([#7730](https://github.com/Ikalus1988/MisakaNet/issues/7730)) ([d585102](https://github.com/Ikalus1988/MisakaNet/commit/d5851021b24141e7f688d12c9c49a99d7b343d2e))
+* **search:** anchor-aware rerank and CJK alias/floor recall for review query ([#7645](https://github.com/Ikalus1988/MisakaNet/issues/7645)) ([89b733f](https://github.com/Ikalus1988/MisakaNet/commit/89b733f9aa26e63168d111a7fecdbd3ae5de64e6))
+* **worker:** get_lesson stops falling back to deleted Git lessons/ on D1 failure ([#7709](https://github.com/Ikalus1988/MisakaNet/issues/7709)) ([0dea0d5](https://github.com/Ikalus1988/MisakaNet/commit/0dea0d50bc011d171f64c15152bca407c482c109))
+
+
+### Documentation
+
+* **readme:** point to the frozen misakanet-selected archive ([#7667](https://github.com/Ikalus1988/MisakaNet/issues/7667)) ([6ab34ed](https://github.com/Ikalus1988/MisakaNet/commit/6ab34ed0683726a0865fcd77cd64320b221ab672))
+
+
+### CI/CD
+
+* **schema:** apply revision-decision unique index migration in apply-d1-schema ([#7713](https://github.com/Ikalus1988/MisakaNet/issues/7713)) ([ac208e4](https://github.com/Ikalus1988/MisakaNet/commit/ac208e405d5e6d8a35df9ce1045008eb235ec12a))
+
 ## [3.72.4](https://github.com/Ikalus1988/MisakaNet/compare/v3.72.3...v3.72.4) (2027-01-01)
 
 

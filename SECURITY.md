@@ -4,11 +4,11 @@
 
 | Version | Supported |
 |---------|-----------|
-| v3.x    | ✅ Active development |
-| < 3.0   | ❌ Unsupported |
+| v4.x    | ✅ Active development |
+| < 4.0   | ❌ Unsupported |
 
-The current major line (`v3.x`) receives security fixes. Releases before `3.0` are no longer
-supported and will not receive patches; please upgrade to the latest `v3.x` release.
+The current major line (`v4.x`) receives security fixes. Releases before `4.0` are no longer
+supported and will not receive patches; please upgrade to the latest `v4.x` release.
 
 ## Security Advisories
 

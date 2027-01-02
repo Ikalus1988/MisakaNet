@@ -19,7 +19,7 @@ The rule this file pins down
 The single source of truth for the version is `pyproject.toml` (the PyPI package line —
 see `tests/test_version_consistency.py`). From it we derive the current major. Then:
 
-1. The supported ("active") row must name the current major (``v3.x``) — the table may
+1. The supported ("active") row must name the current major (``v4.x``) — the table may
    not lag behind the released version.
 2. No lower major line may be marked active. ``v2.x`` in particular must never reappear
    as an active development row; that is the exact stale text this change removed.
@@ -47,7 +47,7 @@ PYPROJECT = REPO / "pyproject.toml"
 
 ADVISORIES_URL = "https://github.com/Ikalus1988/MisakaNet/security/advisories"
 
-# A row like ``| v3.x | ✅ Active development |``. Captures the version token and the
+# A row like ``| v4.x | ✅ Active development |``. Captures the version token and the
 # supported cell so we can classify without assuming exact emoji/wording.
 _TABLE_ROW = re.compile(r"^\|\s*(?P<version>[^|]+?)\s*\|\s*(?P<supported>[^|]*?)\s*\|\s*$")
 _VERSION_LINE = re.compile(r"^v(?P<major>\d+)\.x$", re.I)
@@ -148,9 +148,10 @@ def test_v2x_is_not_an_active_row():
         if _is_active(supported) and _VERSION_LINE.match(version)
         and int(_VERSION_LINE.match(version).group("major")) == 2
     ]
+    current_major = _current_major()
     assert not active_v2, (
-        f"SECURITY.md still marks {active_v2} as active; the current major is v3.x and "
-        "releases before 3.0 are unsupported"
+        f"SECURITY.md still marks {active_v2} as active; the current major is "
+        f"v{current_major}.x and releases before {current_major}.0 are unsupported"
     )
 
 
@@ -172,12 +173,19 @@ def test_the_gate_fails_when_v2x_creeps_back():
     current_major = _current_major()
     fixed = SECURITY_MD.read_text(encoding="utf-8")
 
-    regressed = fixed.replace(
-        "| v3.x    | ✅ Active development |",
+    regressed = re.sub(
+        rf"^\|\s*v{current_major}\.x\s*\|\s*[^|]*\|\s*$",
         "| v2.x    | ✅ Active development |",
-    ).replace(
-        "| < 3.0   | ❌ Unsupported |",
+        fixed,
+        count=1,
+        flags=re.MULTILINE,
+    )
+    regressed = re.sub(
+        rf"^\|\s*<\s*{current_major}\.0\s*\|\s*[^|]*\|\s*$",
         "| < 2.0   | ❌ Pre-release |",
+        regressed,
+        count=1,
+        flags=re.MULTILINE,
     )
     assert regressed != fixed, (
         "could not construct the regressed document — the Supported Versions rows changed "
