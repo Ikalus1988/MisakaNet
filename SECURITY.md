@@ -69,13 +69,16 @@ The homepage's text sanitizer is pinned and gated separately: DOMPurify 3.4.16 w
 recorded SRI hash in `data/external_assets.json`, checked offline on every PR and
 against the live CDN weekly. See #2672, #2683 and #2730.
 
-### Exposed PAT (by design)
-The public registration form uses a fine-grained Personal Access Token with **Issues:write** scope only. This is a deliberate trade-off for zero-friction onboarding:
+### Registration tokens
+There is **no public PAT shipped in this repository**. Registration is handled by the Worker/MCP
+`misakanet_register` endpoint (the public registration page calls the Worker API without a GitHub
+token). The returned node token is a pseudonymous credential for the caller's own client:
 
-- Scope is locked to a single repo (`Ikalus1988/MisakaNet`)
-- Can only create issues (cannot read/write code, cannot manage settings)
-- Hex-encoded in `docs/index.html` and `JOIN.md`
-- Token should be rotated periodically
+- Reads and `misakanet_submit_intake` work anonymously; registration is optional (it raises the
+  per-address burst window and gives receipts a stable pseudonym).
+- Send node tokens only in the `Authorization: Bearer <token>` header; never commit them, paste
+  them into issues, or put them in a `client_id`.
+- Tokens expire (~30 days) and can be renewed with the same `client_id` + current token.
 
 ### What we do NOT expose
 - No database credentials
@@ -85,6 +88,6 @@ The public registration form uses a fine-grained Personal Access Token with **Is
 
 ## Best Practices
 
-- Rotate the public PAT every 30 days
+- Keep node tokens in the client's own config/env and rotate them if exposed
 - Review new lesson contributions for hardcoded secrets
 - Use environment variables for any local credentials
