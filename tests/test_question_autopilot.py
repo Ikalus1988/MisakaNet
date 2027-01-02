@@ -620,6 +620,44 @@ def test_an_http_refusal_carries_the_reason_github_gave(monkeypatch):
     assert "/issues/1/comments" in text, "the refused path must be named, not just the status"
 
 
+def test_a_transient_transport_failure_is_retried_then_succeeds(monkeypatch):
+    """2027-01-01: one urlopen timeout on comments aborted the whole triage run."""
+    import urllib.error
+
+    calls = []
+
+    class Resp:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return b'{"ok": true}'
+
+    def flaky(request, timeout=None):
+        calls.append(request.full_url)
+        if len(calls) < 3:
+            raise urllib.error.URLError(TimeoutError("timed out"))
+        return Resp()
+
+    monkeypatch.setattr(qa.urllib.request, "urlopen", flaky)
+    monkeypatch.setattr(qa.time, "sleep", lambda seconds: None)
+    got = qa._token_request("https://api.github.com/repos/x/y/issues/1/comments")
+    assert got == {"ok": True}
+    assert len(calls) == 3, "two transient failures should be retried, third succeeds"
+
+
+def test_a_persistent_transport_failure_names_the_path(monkeypatch):
+    import urllib.error
+
+    def dead(request, timeout=None):
+        raise urllib.error.URLError(TimeoutError("timed out"))
+
+    monkeypatch.setattr(qa.urllib.request, "urlopen", dead)
+    monkeypatch.setattr(qa.time, "sleep", lambda seconds: None)
+    with pytest.raises(SystemExit) as exc:
+        qa._token_request("https://api.github.com/repos/x/y/issues/1/comments")
+    text = str(exc.value.code)
+    assert "/issues/1/comments" in text and "URLError" in text, text
+
+
 def test_a_rate_limit_is_retried_and_a_permission_refusal_is_not(monkeypatch):
     """403 covers both "too fast" and "never allowed" — only one of them gets better with a wait."""
     assert qa.is_rate_limit('HTTP 403 Forbidden — {"message":"You have exceeded a secondary rate limit"}')

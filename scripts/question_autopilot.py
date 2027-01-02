@@ -131,6 +131,14 @@ STOPWORDS = {
 TOKEN_RE = re.compile(r"[a-z][a-z0-9_.-]{2,}")
 
 
+# Transient transport failures (timeout, DNS/socket reset) are retried a couple of times before the
+# run is abandoned. Measured 2027-01-01: one `urlopen` timeout while reading an issue's comments
+# aborted the whole triage run after the close step had already succeeded, losing that day's
+# question receipts/digest. Retrying here covers every GitHub request the triage loop makes.
+TRANSIENT_ATTEMPTS = 3
+TRANSIENT_BACKOFF_SECONDS = (2, 5)
+
+
 def _token_request(url: str, payload: dict | None = None, method: str | None = None,
                    headers: dict | None = None):
     data = json.dumps(payload).encode() if payload is not None else None
@@ -140,8 +148,19 @@ def _token_request(url: str, payload: dict | None = None, method: str | None = N
     for key, value in (headers or {}).items():
         request.add_header(key, value)
     try:
-        with urllib.request.urlopen(request, timeout=60) as response:
-            return json.loads(response.read().decode() or "{}")
+        for attempt, wait in enumerate((0, *TRANSIENT_BACKOFF_SECONDS)):
+            if wait:
+                time.sleep(wait)
+            try:
+                with urllib.request.urlopen(request, timeout=60) as response:
+                    return json.loads(response.read().decode() or "{}")
+            except urllib.error.HTTPError:
+                raise
+            except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as exc:
+                if attempt >= TRANSIENT_ATTEMPTS - 1:
+                    raise SystemExit(
+                        f"GitHub unreachable for {method or 'GET'} "
+                        f"{url.rsplit('/repos/', 1)[-1]}: {type(exc).__name__}: {exc}") from exc
     except urllib.error.HTTPError as error:
         # GitHub puts the reason in the **body** (`Issue is locked`, `Resource not accessible by
         # integration`, a secondary rate limit's `retry after`). Raising the bare status threw that
