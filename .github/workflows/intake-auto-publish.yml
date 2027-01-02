@@ -9,8 +9,9 @@ name: Intake Auto Publish
 #     D1 snapshot export;
 #   * a candidate whose service-side gate verdict has NO non-overridable and NO overrideable
 #     findings is submitted + approved in D1 under audit identity `lesson-gate-auto`
-#     (revision + digest bound), commented, labeled `auto-published`, and removed from
-#     `pending-review`;
+#     (revision + digest bound), commented, labeled `auto-published`, removed from
+#     `pending-review`, and closed as completed; a separate sweep closes any older open
+#     `auto-published` intakes;
 #   * risk/overrideable/refused candidates stay in `pending-review`, get `auto-publish-flagged` so
 #     later sweeps skip them, and remain available to human `/lesson-review`.
 #
@@ -62,21 +63,34 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
 
-      - name: Check pending-review queue
+      - name: Check pending-review and published-close queues
         id: queue
         env:
           REPO_SLUG: ${{ github.repository }}
         run: |
           set -euo pipefail
           one_line() { printf '%s' "$1" | tr -d '\r\n'; }
-          count=$(gh api --method GET search/issues \
+          pending=$(gh api --method GET search/issues \
             -f q="repo:$REPO_SLUG is:issue is:open label:pending-review -label:auto-publish-flagged" \
             -f per_page=1 --jq '.total_count // 0' 2>/dev/null || echo 0)
-          echo "pending-review candidates: ${count:-0}"
+          published=$(gh api --method GET search/issues \
+            -f q="repo:$REPO_SLUG is:issue is:open label:auto-published" \
+            -f per_page=1 --jq '.total_count // 0' 2>/dev/null || echo 0)
+          echo "pending-review candidates: ${pending:-0}; open auto-published: ${published:-0}"
+          HAS_PENDING=0
+          HAS_PUBLISHED=0
+          if [ "${pending:-0}" -gt 0 ]; then
+            HAS_PENDING=1
+          fi
+          if [ "${published:-0}" -gt 0 ]; then
+            HAS_PUBLISHED=1
+          fi
           HAS_WORK=0
-          if [ "${count:-0}" -gt 0 ]; then
+          if [ "$HAS_PENDING" = "1" ] || [ "$HAS_PUBLISHED" = "1" ]; then
             HAS_WORK=1
           fi
+          echo "has_pending=$(one_line "$HAS_PENDING")" >> "$GITHUB_OUTPUT"
+          echo "has_published=$(one_line "$HAS_PUBLISHED")" >> "$GITHUB_OUTPUT"
           echo "has_work=$(one_line "$HAS_WORK")" >> "$GITHUB_OUTPUT"
 
       - name: Setup Python
@@ -91,11 +105,20 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Install wrangler
-        if: steps.queue.outputs.has_work == '1'
+        if: steps.queue.outputs.has_pending == '1'
         run: npm install -g wrangler
 
+      - name: Close already-published intakes
+        if: steps.queue.outputs.has_published == '1'
+        env:
+          WORKERS: ${{ inputs.workers || '8' }}
+        run: |
+          set -euo pipefail
+          python3 scripts/auto_publish_pending.py \
+            --repo "$REPO_SLUG" --workers "$WORKERS" --close-published-only
+
       - name: Export verified D1 lesson snapshot (read-only)
-        if: steps.queue.outputs.has_work == '1'
+        if: steps.queue.outputs.has_pending == '1'
         env:
           SNAPSHOT_DIR: ${{ runner.temp }}/d1-lesson-snapshot
         run: |
@@ -103,7 +126,7 @@ jobs:
           python3 scripts/export_d1_snapshots.py --out-dir "$SNAPSHOT_DIR" --with-corpus
 
       - name: Auto-publish gate-pass candidates
-        if: steps.queue.outputs.has_work == '1'
+        if: steps.queue.outputs.has_pending == '1'
         env:
           MISAKANET_D1_CORPUS_DIR: ${{ runner.temp }}/d1-lesson-snapshot
           BATCH_LIMIT: ${{ inputs.limit || '200' }}

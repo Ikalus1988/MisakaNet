@@ -145,6 +145,10 @@ def process_issue(issue: dict, repo_slug: str, corpus_root: Path | str | None = 
         add = ["--add-label", PUBLISHED_LABEL]
         remove = ["--remove-label", "pending-review"] if "pending-review" in labels else []
         _gh(["issue", "edit", str(number), "--repo", repo_slug, *add, *remove])
+        # A published lesson is no longer an intake with work left: close it with the review
+        # comment already posted. Without this, processed intakes sit open forever and the repo
+        # open count misreads as backlog (202 open auto-published issues on 2027-01-02).
+        _gh(["issue", "close", str(number), "--repo", repo_slug, "--reason", "completed"])
     elif result.get("status") in ("needs_human_review", "refused"):
         # Still pending-review for a human, but tagged so the automated sweep skips it next time.
         # Without this, every flagged issue at the head of the queue is re-evaluated on every
@@ -154,6 +158,54 @@ def process_issue(issue: dict, repo_slug: str, corpus_root: Path | str | None = 
             _gh(["issue", "edit", str(number), "--repo", repo_slug,
                  "--add-label", FLAGGED_LABEL])
     return result
+
+
+def close_published_open(repo_slug: str, limit: int = 1000, workers: int = 8) -> dict:
+    """Close open issues already published by the gate (backlog cleanup / crash recovery).
+
+    Newly published issues are closed inside ``process_issue``; this sweep closes intakes that
+    were published before that close step existed, or where a crash landed between the label edit
+    and the close call. Already closed issues are not returned by the open list, so the sweep is
+    idempotent and converges to an empty page.
+    """
+    limit = max(1, min(int(limit), 1000))
+    pages = _gh_json([
+        "api", "--paginate", "--slurp",
+        f"repos/{repo_slug}/issues?state=open&labels=auto-published&per_page=100",
+    ])
+    targets: list[int] = []
+    for page in pages or []:
+        for item in page or []:
+            if "pull_request" in item:
+                continue
+            targets.append(int(item["number"]))
+            if len(targets) >= limit:
+                break
+        if len(targets) >= limit:
+            break
+
+    def _close(number: int) -> dict:
+        try:
+            _gh(["issue", "close", str(number), "--repo", repo_slug,
+                 "--reason", "completed"])
+            return {"issue": number, "status": "closed"}
+        except Exception as exc:  # noqa: BLE001 — report and continue
+            return {"issue": number, "status": "error", "error": str(exc)}
+
+    results: list[dict] = []
+    if targets:
+        n_workers = max(1, min(int(workers), len(targets)))
+        if n_workers == 1:
+            results = [_close(n) for n in targets]
+        else:
+            with ThreadPoolExecutor(max_workers=n_workers) as pool:
+                results = list(pool.map(_close, targets))
+    errors = sum(1 for r in results if r.get("status") == "error")
+    return {
+        "closed": sum(1 for r in results if r.get("status") == "closed"),
+        "errors": errors,
+        "results": results,
+    }
 
 
 def _core_remaining() -> int | None:
@@ -171,8 +223,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--issue", type=int, help="process one issue")
     ap.add_argument("--limit", type=int, default=200, help="max pending-review issues to sweep")
     ap.add_argument("--workers", type=int, default=8, help="concurrent issue workers")
+    ap.add_argument("--close-published-only", action="store_true",
+                    help="close open auto-published issues and exit (backlog cleanup)")
     ap.add_argument("--repo", default="Ikalus1988/MisakaNet")
     args = ap.parse_args(argv)
+
+    if args.close_published_only:
+        result = close_published_open(args.repo, limit=1000, workers=args.workers)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 1 if result["errors"] else 0
 
     remaining = None
     if not args.issue:
