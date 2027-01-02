@@ -21,15 +21,16 @@ def test_workflow_is_unattended_automation_and_batches_the_queue():
     spec = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
     triggers = spec.get("on") or spec.get(True)
     assert "workflow_dispatch" in triggers and "schedule" in triggers
-    assert "issues" not in triggers, "per-issue workflow runs do not scale to 1,000 intakes/day"
+    assert triggers["issues"]["types"] == ["labeled"]
     assert triggers["schedule"][0]["cron"] == "*/5 * * * *"
+    assert "github.event.label.name == 'pending-review'" in spec["jobs"]["auto-publish"]["if"]
     job = spec["jobs"]["auto-publish"]
     assert job["environment"] == "automation"
     assert spec["permissions"] == {"contents": "read", "issues": "write"}
     runs = "\n".join(step.get("run", "") for step in job["steps"])
     assert "export_d1_snapshots.py" in runs and "--with-corpus" in runs
     assert "scripts/auto_publish_pending.py" in runs and "--workers" in runs
-    assert "search/issues" in runs and "auto-publish-flagged" in runs
+    assert "--paginate" in runs and "auto-publish-flagged" in runs
     assert "--close-published-only" in runs and "Close already-published intakes" in WORKFLOW.read_text(encoding="utf-8")
     text = WORKFLOW.read_text(encoding="utf-8")
     assert "D1:Edit" in text and "credentials-and-environments.md" in text

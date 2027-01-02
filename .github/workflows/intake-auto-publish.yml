@@ -4,9 +4,11 @@ name: Intake Auto Publish
 # `/lesson-review` + release-approval bottleneck for clean candidates:
 #
 #   * intake auto-review routes approve/review convertible candidates to `pending-review`;
-#   * this workflow sweeps `pending-review` in batches (every 5 minutes), with a shared concurrency
-#     group so ticks serialize instead of racing; a cheap queue precheck skips idle runs before the
-#     D1 snapshot export;
+#   * this workflow sweeps `pending-review` in batches, triggered by the `pending-review` label
+#     event (immediate), a 5-minute fallback schedule, or manual dispatch. A single concurrency
+#     group collapses bursts of label events to one running + one pending batch (GitHub cancels
+#     older pending runs in the group), so 1,000 label events do not mean 1,000 batch runs; a cheap
+#     REST queue precheck skips idle runs before the D1 snapshot export;
 #   * a candidate whose service-side gate verdict has NO non-overridable and NO overrideable
 #     findings is submitted + approved in D1 under audit identity `lesson-gate-auto`
 #     (revision + digest bound), commented, labeled `auto-published`, removed from
@@ -24,6 +26,8 @@ name: Intake Auto Publish
 # only the D1 review/publish tables (same path as lesson-review.yml) and GitHub issue comments/labels.
 # Branch policy `main`, no reviewers — an unattended gate must not wait for a click.
 on:
+  issues:
+    types: [labeled]
   workflow_dispatch:
     inputs:
       limit:
@@ -37,8 +41,8 @@ on:
         type: string
         default: "8"
   schedule:
-    # Batch sweep every 5 minutes; a new pending-review candidate waits at most one tick. The
-    # workflow's own concurrency group serializes overlapping ticks (GitHub cron can be delayed).
+    # Fallback sweep when no label event arrived (GitHub cron in this repo has been observed
+    # delayed by hours, so the label event is the real latency path).
     - cron: '*/5 * * * *'
 
 permissions:
@@ -51,6 +55,9 @@ concurrency:
 
 jobs:
   auto-publish:
+    if: >-
+      github.event_name != 'issues' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'pending-review')
     environment: automation
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -70,12 +77,13 @@ jobs:
         run: |
           set -euo pipefail
           one_line() { printf '%s' "$1" | tr -d '\r\n'; }
-          pending=$(gh api --method GET search/issues \
-            -f q="repo:$REPO_SLUG is:issue is:open label:pending-review -label:auto-publish-flagged" \
-            -f per_page=1 --jq '.total_count // 0' 2>/dev/null || echo 0)
-          published=$(gh api --method GET search/issues \
-            -f q="repo:$REPO_SLUG is:issue is:open label:auto-published" \
-            -f per_page=1 --jq '.total_count // 0' 2>/dev/null || echo 0)
+          # REST list (not search/issues): search indexing lags label events by seconds/minutes,
+          # which would make a fresh issue invisible to the label-triggered run's precheck.
+          pending=$(gh api --paginate "repos/$REPO_SLUG/issues?state=open&labels=pending-review&per_page=100" \
+            --jq 'select(.pull_request|not) | select([.labels[].name] | index("auto-publish-flagged") | not) | .number' \
+            2>/dev/null | wc -l | tr -d ' ')
+          published=$(gh api --paginate "repos/$REPO_SLUG/issues?state=open&labels=auto-published&per_page=100" \
+            --jq 'select(.pull_request|not) | .number' 2>/dev/null | wc -l | tr -d ' ')
           echo "pending-review candidates: ${pending:-0}; open auto-published: ${published:-0}"
           HAS_PENDING=0
           HAS_PUBLISHED=0
