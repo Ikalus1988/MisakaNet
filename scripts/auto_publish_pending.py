@@ -66,8 +66,17 @@ def _fetch_issue(repo_slug: str, number: int) -> dict:
 
 
 def _existing_comments(repo_slug: str, number: int) -> list[str]:
-    rows = _gh_json(["api", f"repos/{repo_slug}/issues/{number}/comments?per_page=100"])
-    return [str(row.get("body") or "") for row in (rows or [])]
+    # --paginate --slurp returns one array of page arrays: comments can exceed one page, and the
+    # repo gate (tests/test_github_list_reads_paginate.py) requires exhaustive reads to paginate.
+    pages = _gh_json([
+        "api", "--paginate", "--slurp",
+        f"repos/{repo_slug}/issues/{number}/comments?per_page=100",
+    ])
+    out = []
+    for page in pages or []:
+        for row in page or []:
+            out.append(str(row.get("body") or ""))
+    return out
 
 
 def _ensure_label(repo_slug: str, name: str, description: str, color: str) -> None:
