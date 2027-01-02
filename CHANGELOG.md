@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [4.2.3](https://github.com/Ikalus1988/MisakaNet/compare/v4.2.2...v4.2.3) (2027-01-02)
+
+
+### Documentation
+
+* **security:** replace stale public-PAT note with current registration-token model ([#7818](https://github.com/Ikalus1988/MisakaNet/issues/7818)) ([0eff8d6](https://github.com/Ikalus1988/MisakaNet/commit/0eff8d6ac1f90a663f00c5838666c8fc8382c09a))
+
 ## [4.2.2](https://github.com/Ikalus1988/MisakaNet/compare/v4.2.1...v4.2.2) (2027-01-02)
 
 
