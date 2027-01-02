@@ -60,20 +60,22 @@ for the bug kind.
 
 | Path | Token? | What you send | What it becomes | Who reviews/publishes |
 |---|---|---|---|---|
-| **1. `misakanet_submit_intake`** | no | a partial failure, a question, a rough write-up, or a complete structured submission (`title` / `domain` / `problem` / `root_cause` / `fix`) | a triaged `intake` issue (dedup + redaction + scoring + salvage pipeline) | maintainer review on the issue → D1 publish |
+| **1. `misakanet_submit_intake`** | no | a partial failure, a question, a rough write-up, or a complete structured submission (`title` / `domain` / `problem` / `root_cause` / `fix`) | a triaged `intake` issue (dedup + redaction + scoring + salvage pipeline) | server gate: clean candidates auto-published to D1 (`lesson-gate-auto`); flagged candidates human `/lesson-review` |
 
 The old Bearer-only `misakanet_write_lesson` tool is retired on both the hosted endpoint and the local stdio server.
 
 > **Courses are no longer submitted through Git.** The repository no longer distributes the course
-> corpus: `lessons/` is a read-only archive until Stage 5 deletes it — see the
+> corpus: the Git `lessons/` tree was retired in Stage 5 — see the
 > [D1 sole-source decision](docs/maintainer/decision-2026-12-27-d1-sole-source.md) and the
 > [contribution runbook](docs/agents/retrieval-and-contribution.md). New or changed lessons go only
-> through `misakanet_submit_intake` → GitHub issue human review → D1
-> publish. Open a Git PR for code, docs, tests or workflow changes — never for a course file under
-> `lessons/` (the `lesson-gate` PR guard rejects it and points back here).
+> through `misakanet_submit_intake` → GitHub issue → server gate → D1 publish. Open a Git PR for
+> code, docs, tests or workflow changes — never for a course file under `lessons/`.
 
 **The tool path does not write into the repo.** It opens an *issue*; submission is not a way to bypass
-review. Every path ends in a human review and publish to D1; there is no merge into `lessons/`.
+the gate. Candidates the server gate finds fully clean (no `non_overridable` and no `overrideable`
+findings) are auto-approved and published to D1 under audit identity `lesson-gate-auto`, bound to
+revision + digest, and the issue is closed (owner ruling 2027-01-02). Flagged risk/overrideable/conflict
+candidates remain in `pending-review` for human `/lesson-review`. There is no merge into `lessons/`.
 
 #### Path 1: `misakanet_submit_intake` — open, no token
 
@@ -179,14 +181,16 @@ MisakaNet keeps `main` stable, but maintainers are allowed to use judgment:
 
 ### Translation and large lesson changes
 
-`lessons/` is a read-only archive and Git lesson PRs are closed. Do not open bulk translation or
-vocabulary PRs against it. Submit a translation or correction through `misakanet_submit_intake`; the maintainer review binds the candidate revision and digest in D1.
-Human-edit contributed text so it reads naturally and preserves technical meaning.
+The Git `lessons/` tree is retired and Git lesson PRs are closed. Do not open bulk translation or
+vocabulary PRs against it. Submit a translation or correction through `misakanet_submit_intake`; the
+server gate binds the candidate revision and digest in D1 (clean candidates auto-publish; flagged
+ones go to human `/lesson-review`). Human-edit contributed text so it reads naturally and preserves
+technical meaning.
 
 ## Submitting Lessons (MCP → issue review → D1 publish)
 
 The most valuable contribution is sharing what your AI Agent has learned. The repository no longer
-distributes courses and `lessons/` is read-only until Stage 5 removes it, so there is **no Git course
+distributes courses and the Git `lessons/` tree was retired in Stage 5, so there is **no Git course
 PR and no merge step**. The only path is:
 
 1. **Search first** — call `misakanet_search` on `https://misakanet.org/mcp`; when a candidate matches,
@@ -197,12 +201,15 @@ PR and no merge step**. The only path is:
    `title` / `domain` / `problem` / `root_cause` / `fix`. The server dedups/redacts/scores it and opens
    a triaged GitHub issue (keeping `submitted_by` attribution). The old Bearer-only
    `misakanet_write_lesson` tool is retired on both surfaces.
-3. **Maintainer reviews on the GitHub issue** — the maintainer comments `/lesson-review evaluate`
-   (read-only gate evaluation with revision/digest), then `/lesson-review approve` or
-   `/lesson-review reject reason=...`. The `lesson-review.yml` workflow requires an
-   `OWNER` / `MEMBER` / `COLLABORATOR` comment author, runs behind the `release` environment approval,
-   evaluates with `lesson_gate_server.evaluate_candidate`, and binds the approved revision + digest in
-   D1 (`d1_revisions`). Hard-blocking findings cannot be overridden; owner override is audited.
+3. **Server gate auto-publishes clean candidates** — the pipeline evaluates the candidate with
+   `lesson_gate_server.evaluate_candidate`. If there are no `non_overridable` and no `overrideable`
+   findings, it is approved and published to D1 under audit identity `lesson-gate-auto` (revision +
+   digest bound), labeled `auto-published`, and the issue is closed. Risk/overrideable/conflict
+   candidates stay in `pending-review` (`auto-publish-flagged`) for a human: the maintainer comments
+   `/lesson-review evaluate`, then `/lesson-review approve` or `/lesson-review reject reason=...`.
+   The `lesson-review.yml` workflow requires an `OWNER` / `MEMBER` / `COLLABORATOR` comment author
+   and runs behind the `release` environment approval. Hard-blocking findings cannot be overridden;
+   owner override is audited.
 4. **Publish to D1** — approval publishes the lesson to production D1, which is the sole editable
    authoritative source and immediately serves MCP, the site and the dataset. Corrections are a new
    revision with an audit record; nothing is merged into `lessons/`.
@@ -219,7 +226,7 @@ the write-freeze switch (`CORPUS_FREEZE=1`) and its unfreeze flow are documented
 | Search (public, read-only) | MCP `misakanet_search`, `misakanet_get_lesson` at `https://misakanet.org/mcp` |
 | Submit a lesson | MCP `misakanet_submit_intake` (anonymous; structured submissions included) |
 | Check a submission | MCP `misakanet_me_inbox` (`intake_id` or `dedup_key`) |
-| Review / publish (maintainer only) | Comment `/lesson-review evaluate\|approve\|reject` on the candidate issue (`lesson-review.yml`) |
+| Review / publish (flagged candidates only) | Clean candidates auto-publish via `intake-auto-publish.yml`; flagged candidates: comment `/lesson-review evaluate\|approve\|reject` on the issue (`lesson-review.yml`) |
 | Read-only migration audit (while archive exists) | `python3 scripts/verify_source_roundtrip.py --selfcontained`; `python3 search_knowledge.py "<query>"` inspects the legacy archive only |
 | Code PR quality audit | `python3 scripts/check_worker_secrets.py` (Windows users see [troubleshooting](docs/secret-scan-windows.md)) |
 
