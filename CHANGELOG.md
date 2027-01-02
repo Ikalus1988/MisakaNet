@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [4.2.1](https://github.com/Ikalus1988/MisakaNet/compare/v4.2.0...v4.2.1) (2027-01-02)
+
+
+### Documentation
+
+* sweep FAQ/CONTRIBUTING/JOIN to current D1 auto-publish flow ([#7815](https://github.com/Ikalus1988/MisakaNet/issues/7815)) ([4f52635](https://github.com/Ikalus1988/MisakaNet/commit/4f526351ebc618347fa050fe93e0502ba6aad303))
+
 ## [4.2.0](https://github.com/Ikalus1988/MisakaNet/compare/v4.1.0...v4.2.0) (2027-01-02)
 
 
