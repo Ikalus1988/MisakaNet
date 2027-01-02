@@ -17,22 +17,24 @@ from scripts import auto_publish_pending as runner  # noqa: E402
 WORKFLOW = REPO / ".github" / "workflows" / "intake-auto-publish.yml"
 
 
-def test_workflow_is_unattended_automation_and_handles_the_pending_review_label():
+def test_workflow_is_unattended_automation_and_batches_the_queue():
     spec = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
     triggers = spec.get("on") or spec.get(True)
-    assert "issues" in triggers and "workflow_dispatch" in triggers and "schedule" in triggers
-    assert triggers["issues"]["types"] == ["labeled"]
+    assert "workflow_dispatch" in triggers and "schedule" in triggers
+    assert "issues" not in triggers, "per-issue workflow runs do not scale to 1,000 intakes/day"
+    assert triggers["schedule"][0]["cron"] == "*/5 * * * *"
     job = spec["jobs"]["auto-publish"]
     assert job["environment"] == "automation"
     assert spec["permissions"] == {"contents": "read", "issues": "write"}
-    condition = job["if"]
-    assert "github.event.label.name == 'pending-review'" in condition
     runs = "\n".join(step.get("run", "") for step in job["steps"])
     assert "export_d1_snapshots.py" in runs and "--with-corpus" in runs
-    assert "scripts/auto_publish_pending.py" in runs
+    assert "scripts/auto_publish_pending.py" in runs and "--workers" in runs
+    assert "search/issues" in runs and "auto-publish-flagged" in runs
     text = WORKFLOW.read_text(encoding="utf-8")
     assert "D1:Edit" in text and "credentials-and-environments.md" in text
     assert "environment: release" not in text
+    assert spec["concurrency"]["group"] == "intake-auto-publish-sweep"
+    assert spec["concurrency"]["cancel-in-progress"] is False
 
 
 def test_published_issue_leaves_pending_review_and_gets_auto_published_label(monkeypatch):
@@ -71,5 +73,39 @@ def test_needs_human_review_posts_comment_but_keeps_pending_review(monkeypatch):
     result = runner.process_issue(issue, "Ikalus1988/MisakaNet")
     assert result["status"] == "needs_human_review"
     assert any(args[:2] == ["issue", "comment"] for args in calls)
-    assert not any(args[:2] == ["issue", "edit"] for args in calls), (
-        "a flagged candidate must stay in pending-review; no label edit")
+    edits = [args for args in calls if args[:2] == ["issue", "edit"]]
+    assert edits, "flagged candidates need a skip label so later sweeps do not re-pick them"
+    edit = edits[0]
+    assert "--add-label" in edit and runner.FLAGGED_LABEL in edit
+    assert "--remove-label" not in edit, "a flagged candidate stays in pending-review"
+
+
+def test_list_pending_paginates_and_skips_flagged(monkeypatch):
+    pages = [[
+        {"number": 1, "labels": [{"name": "pending-review"}]},
+        {"number": 2, "labels": [{"name": "pending-review"}, {"name": runner.FLAGGED_LABEL}]},
+        {"number": 3, "labels": [], "pull_request": {"url": "x"}},
+    ], [{"number": 4, "labels": [{"name": "pending-review"}]}]]
+    seen = []
+    monkeypatch.setattr(runner, "_gh_json", lambda args: seen.append(args) or pages)
+    pending = runner._list_pending("Ikalus1988/MisakaNet", 10)
+    assert [i["number"] for i in pending] == [1, 4]
+    assert any("--paginate" in args and "--slurp" in args for args in seen)
+
+
+def test_process_issue_passes_the_batch_snapshot_root(monkeypatch):
+    captured = {}
+
+    def fake_auto(issue, **kwargs):
+        captured.update(kwargs)
+        return {"status": "published", "issue": issue["number"], "auto": True,
+                "reviewer": runner.review.AUTO_REVIEWER, "revision_id": "rev_z",
+                "digest": "f" * 64, "d1_recorded": True, "verdict": {}}
+
+    monkeypatch.setattr(runner.review, "auto_publish_issue", fake_auto)
+    monkeypatch.setattr(runner, "_existing_comments", lambda repo, number: [])
+    monkeypatch.setattr(runner, "_ensure_label", lambda *a: None)
+    monkeypatch.setattr(runner, "_gh", lambda args, check=True: None)
+    issue = {"number": 7730, "labels": [{"name": "pending-review"}]}
+    runner.process_issue(issue, "Ikalus1988/MisakaNet", corpus_root="/tmp/snapshot")
+    assert captured.get("verified_corpus_root") == "/tmp/snapshot"

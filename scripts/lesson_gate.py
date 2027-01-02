@@ -904,6 +904,31 @@ def _iter_lessons_from(repo: Path, dirs: tuple[str, ...] | None = None,
             yield from d.rglob("*.md")
 
 
+#: Parsed frontmatter cache keyed by resolved path + mtime_ns + size. A batch gate evaluates many
+#: candidates against one immutable snapshot; re-reading/re-parsing every corpus file twice per
+#: candidate made 1,000 auto-publishes spend minutes in Python. The stat tuple keeps a test (or a
+#: live edit) that rewrites a fixture at the same path from reading stale data.
+_FRONTMATTER_CACHE: dict[tuple[str, int, int], dict] = {}
+
+
+def _cached_frontmatter(path: Path) -> dict:
+    try:
+        st = path.stat()
+        key = (str(path.resolve()), st.st_mtime_ns, st.st_size)
+    except Exception:
+        key = None
+    if key is not None:
+        hit = _FRONTMATTER_CACHE.get(key)
+        if hit is not None:
+            return hit
+    fm, _ = parse_frontmatter(path.read_text(encoding="utf-8", errors="ignore"))
+    if key is not None:
+        if len(_FRONTMATTER_CACHE) > 8192:
+            _FRONTMATTER_CACHE.clear()
+        _FRONTMATTER_CACHE[key] = fm
+    return fm
+
+
 def find_duplicate_title(title: str, repo: Path = REPO, exclude_file: Path | None = None,
                          lessons_dir: Path | None = None) -> bool:
     if not title:
@@ -921,7 +946,7 @@ def find_duplicate_title(title: str, repo: Path = REPO, exclude_file: Path | Non
         if exclude_stem and f.stem == exclude_stem:
             continue  # same-stem mirror (original/translation pair)
         try:
-            fm, _ = parse_frontmatter(f.read_text(encoding="utf-8", errors="ignore"))
+            fm = _cached_frontmatter(f)
         except Exception:
             continue
         if isinstance(fm.get("title"), str) and fm["title"].strip().lower() == norm:
@@ -1013,7 +1038,7 @@ def find_duplicate_intake_claim(issue: str, repo: Path = REPO,
         if exclude_stem and other.stem == exclude_stem:
             continue
         try:
-            other_fm, _ = parse_frontmatter(other.read_text(encoding="utf-8", errors="ignore"))
+            other_fm = _cached_frontmatter(other)
         except Exception:
             continue
         if issue in intake_claim(other_fm):

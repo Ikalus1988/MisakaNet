@@ -550,6 +550,18 @@ def test_auto_publish_fails_loudly_when_snapshot_is_unavailable(monkeypatch):
     assert exc.value.code == "corpus_snapshot_unavailable"
 
 
+def test_auto_publish_refuses_batch_path_collision_without_writing_d1(monkeypatch):
+    monkeypatch.setattr(review, "evaluate_candidate_issue",
+                        lambda issue, repo=REPO: _auto_evaluated(issue, _pass_verdict()))
+    result = review.auto_publish_issue(
+        _issue(99045),
+        fetch_rows=lambda sql: (_ for _ in ()).throw(AssertionError("must not read D1")),
+        execute_sql=lambda sql: (_ for _ in ()).throw(AssertionError("must not write D1")),
+        reserve=lambda path, lesson_id: False)
+    assert result["status"] == "refused" and result["d1_recorded"] is False
+    assert "already claimed" in result["refusal"]
+
+
 def test_reject_conflict_issue_still_exits_pending_review(monkeypatch):
     def conflict(issue, repo=REPO):
         raise review.ReviewError("candidate_conflict", "candidate path already exists")

@@ -4,46 +4,52 @@ name: Intake Auto Publish
 # `/lesson-review` + release-approval bottleneck for clean candidates:
 #
 #   * intake auto-review routes approve/review convertible candidates to `pending-review`;
-#   * this workflow runs on that `labeled` event (and sweeps older queue items on demand/schedule);
+#   * this workflow sweeps `pending-review` in batches (every 5 minutes), with a shared concurrency
+#     group so ticks serialize instead of racing; a cheap queue precheck skips idle runs before the
+#     D1 snapshot export;
 #   * a candidate whose service-side gate verdict has NO non-overridable and NO overrideable
 #     findings is submitted + approved in D1 under audit identity `lesson-gate-auto`
 #     (revision + digest bound), commented, labeled `auto-published`, and removed from
 #     `pending-review`;
-#   * risk/overrideable/refused candidates stay in `pending-review` for human review, where the
-#     existing `/lesson-review` workflow (release environment) remains available.
+#   * risk/overrideable/refused candidates stay in `pending-review`, get `auto-publish-flagged` so
+#     later sweeps skip them, and remain available to human `/lesson-review`.
+#
+# Throughput design (2027-01-02 scale target: hundreds to thousands of intakes/day): no per-issue
+# workflow run; one verified snapshot per batch; D1 writes over the Cloudflare REST API; bounded
+# worker pool; GitHub core rate-limit budget caps a batch instead of burning errors; paginated list.
 #
 # Credential: `environment: automation` holds `CF_API_TOKEN`, scoped to D1:Edit (+ R2 Edit; see
 # docs/maintainer/credentials-and-environments.md §3/§3b, token TTL ends 2027-03-01). This job writes
 # only the D1 review/publish tables (same path as lesson-review.yml) and GitHub issue comments/labels.
 # Branch policy `main`, no reviewers — an unattended gate must not wait for a click.
 on:
-  issues:
-    types: [labeled]
   workflow_dispatch:
     inputs:
       limit:
         description: "Max open pending-review issues to process"
         required: false
         type: string
-        default: "20"
+        default: "200"
+      workers:
+        description: "Concurrent issue workers"
+        required: false
+        type: string
+        default: "8"
   schedule:
-    # Sweep leftovers every 6 hours; GitHub's scheduled-queue latency is why new candidates also
-    # publish immediately on the labeled event rather than waiting for this tick.
-    - cron: '23 */6 * * *'
+    # Batch sweep every 5 minutes; a new pending-review candidate waits at most one tick. The
+    # workflow's own concurrency group serializes overlapping ticks (GitHub cron can be delayed).
+    - cron: '*/5 * * * *'
 
 permissions:
   contents: read
   issues: write
 
 concurrency:
-  group: intake-auto-publish-${{ github.event.issue.number || 'sweep' }}
+  group: intake-auto-publish-sweep
   cancel-in-progress: false
 
 jobs:
   auto-publish:
-    if: >-
-      github.event_name != 'issues' ||
-      (github.event.action == 'labeled' && github.event.label.name == 'pending-review')
     environment: automation
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -51,23 +57,45 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: 6b92325b505f2b76aec49e9fe4195d31
+      MISAKANET_D1_ID: b9adbe87-6bbf-4d2f-ae56-41c3487b2831
       REPO_SLUG: ${{ github.repository }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
 
+      - name: Check pending-review queue
+        id: queue
+        env:
+          REPO_SLUG: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          one_line() { printf '%s' "$1" | tr -d '\r\n'; }
+          count=$(gh api --method GET search/issues \
+            -f q="repo:$REPO_SLUG is:issue is:open label:pending-review -label:auto-publish-flagged" \
+            -f per_page=1 --jq '.total_count // 0' 2>/dev/null || echo 0)
+          echo "pending-review candidates: ${count:-0}"
+          HAS_WORK=0
+          if [ "${count:-0}" -gt 0 ]; then
+            HAS_WORK=1
+          fi
+          echo "has_work=$(one_line "$HAS_WORK")" >> "$GITHUB_OUTPUT"
+
       - name: Setup Python
+        if: steps.queue.outputs.has_work == '1'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
         with:
           python-version: "3.11"
           cache: pip
 
       - name: Install dependencies
+        if: steps.queue.outputs.has_work == '1'
         run: pip install -r requirements.txt
 
       - name: Install wrangler
+        if: steps.queue.outputs.has_work == '1'
         run: npm install -g wrangler
 
       - name: Export verified D1 lesson snapshot (read-only)
+        if: steps.queue.outputs.has_work == '1'
         env:
           SNAPSHOT_DIR: ${{ runner.temp }}/d1-lesson-snapshot
         run: |
@@ -75,15 +103,13 @@ jobs:
           python3 scripts/export_d1_snapshots.py --out-dir "$SNAPSHOT_DIR" --with-corpus
 
       - name: Auto-publish gate-pass candidates
+        if: steps.queue.outputs.has_work == '1'
         env:
           MISAKANET_D1_CORPUS_DIR: ${{ runner.temp }}/d1-lesson-snapshot
-          ISSUE_NUMBER: ${{ github.event.issue.number || '' }}
-          BATCH_LIMIT: ${{ inputs.limit || '20' }}
+          BATCH_LIMIT: ${{ inputs.limit || '200' }}
+          WORKERS: ${{ inputs.workers || '8' }}
         run: |
           set -euo pipefail
           echo "Corpus snapshot: $MISAKANET_D1_CORPUS_DIR"
-          if [ -n "$ISSUE_NUMBER" ]; then
-            python3 scripts/auto_publish_pending.py --repo "$REPO_SLUG" --issue "$ISSUE_NUMBER"
-          else
-            python3 scripts/auto_publish_pending.py --repo "$REPO_SLUG" --limit "$BATCH_LIMIT"
-          fi
+          python3 scripts/auto_publish_pending.py \
+            --repo "$REPO_SLUG" --limit "$BATCH_LIMIT" --workers "$WORKERS"

@@ -27,11 +27,29 @@ CF_ACCOUNT = "6b92325b505f2b76aec49e9fe4195d31"
 MC = str(REPO / ".tools" / "bin" / "mcporter")
 CFG = str(REPO / ".tools" / "mcporter.json")
 
+#: Resolve the database UUID once per process. A batch run issues dozens of reads; resolving the
+#: id through `GET /d1/database` on every read doubled HTTP calls and was pure overhead. Keyed by
+#: (account, token) so tests/prod credentials cannot leak a UUID across contexts.
+_DB_ID_CACHE: dict[tuple[str, str, str], str] = {}
+
+
+def resolve_database_id(token: str | None = None, *, account: str | None = None,
+                        db_name: str = "misakanet-db", timeout: int = 60) -> str | None:
+    """Public, cached database-id resolver shared by read and write helpers."""
+    acct = account or os.environ.get("CLOUDFLARE_ACCOUNT_ID") or CF_ACCOUNT
+    tok = os.environ.get("CLOUDFLARE_API_TOKEN") if token is None else token
+    tok = tok or ""
+    return _resolve_db_id(acct, tok, db_name, timeout)
+
 
 def _resolve_db_id(account: str, token: str, db_name: str, timeout: int) -> str | None:
     db_id = os.environ.get("MISAKANET_D1_ID") or ""
     if db_id:
         return db_id
+    cache_key = (account, token, db_name)
+    cached = _DB_ID_CACHE.get(cache_key)
+    if cached:
+        return cached
     try:
         if token:
             req = urllib.request.Request(
@@ -61,7 +79,10 @@ def _resolve_db_id(account: str, token: str, db_name: str, timeout: int) -> str 
             d = {"result": json.loads(r.stdout.strip())}
         for entry in (d.get("result") or []):
             if entry.get("name") == db_name:
-                return entry.get("uuid") or entry.get("id") or ""
+                found = entry.get("uuid") or entry.get("id") or ""
+                if found:
+                    _DB_ID_CACHE[cache_key] = found
+                return found
         print(f"D1 query: database '{db_name}' not found", file=sys.stderr)
         return None
     except Exception as e:
