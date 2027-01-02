@@ -17,6 +17,21 @@ test('compile failures are high-confidence signatures', () => {
   assert.equal(rust.category, 'compile');
 });
 
+test('unicode encoding/decoding failures are high-confidence signatures', () => {
+  const encode = classifyFailure(failureEvent(
+    "UnicodeEncodeError: 'gbk' codec can't encode character '\\xf1' in position 0: illegal multibyte sequence",
+  ));
+  assert.ok(encode);
+  assert.equal(encode.category, 'encoding');
+  assert.match(encode.fragment, /UnicodeEncodeError/);
+
+  const decode = classifyFailure(failureEvent(
+    "UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte",
+  ));
+  assert.ok(decode);
+  assert.equal(decode.category, 'encoding');
+});
+
 test('dependency resolution failures are high-confidence signatures', () => {
   const result = classifyFailure(failureEvent(
     'ERROR: Could not find a version that satisfies the requirement foo==1.2.3\nERROR: No matching distribution found for foo==1.2.3',
