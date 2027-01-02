@@ -12,12 +12,11 @@ All notable changes to the Misaka Network project are documented here.
 
 ### ⚠ BREAKING CHANGES
 
-* **mcp:** make stdio a hosted thin proxy; retire local write_lesson ([#7644](https://github.com/Ikalus1988/MisakaNet/issues/7644))
+* **mcp:** make stdio a hosted thin proxy; retire local write_lesson ([#7644](https://github.com/Ikalus1988/MisakaNet/issues/7644)) ([cb99777](https://github.com/Ikalus1988/MisakaNet/commit/cb9977710d6214438f25d3a562ff6fe1d9cb0071))
 
 ### Features
 
 * **intake:** auto-publish gate-pass pending-review candidates to D1 ([#7731](https://github.com/Ikalus1988/MisakaNet/issues/7731)) ([0cdbe30](https://github.com/Ikalus1988/MisakaNet/commit/0cdbe30ec3bb54664f7fa5193f38b35cf85f554d))
-* **mcp:** make stdio a hosted thin proxy; retire local write_lesson ([#7644](https://github.com/Ikalus1988/MisakaNet/issues/7644)) ([cb99777](https://github.com/Ikalus1988/MisakaNet/commit/cb9977710d6214438f25d3a562ff6fe1d9cb0071))
 * **mcp:** retire hosted misakanet_write_lesson tool ([#7680](https://github.com/Ikalus1988/MisakaNet/issues/7680)) ([94ba578](https://github.com/Ikalus1988/MisakaNet/commit/94ba578267e4ea18a931b5f596823f4f34400db0))
 
 
