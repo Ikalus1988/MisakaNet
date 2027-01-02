@@ -173,7 +173,7 @@ export function createRuntime(options = {}) {
           logger('cache_hit_no_match', { category: classification.category });
           return undefined;
         }
-        if (!isFailureLessonRelevant(sanitized.query, cached.lesson)) {
+        if (!isFailureLessonRelevant(sanitized.query, cached.lesson, classification.category)) {
           logger('lookup_irrelevant', { category: classification.category, source: 'cache' });
           return undefined;
         }
@@ -196,7 +196,7 @@ export function createRuntime(options = {}) {
     const outcome = await pending;
 
     if (outcome && outcome.status === 'hit') {
-      if (!isFailureLessonRelevant(sanitized.query, outcome.lesson)) {
+      if (!isFailureLessonRelevant(sanitized.query, outcome.lesson, classification.category)) {
         logger('lookup_irrelevant', { category: classification.category });
         return undefined;
       }
