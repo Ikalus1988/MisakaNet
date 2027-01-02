@@ -7,6 +7,13 @@ All notable changes to the Misaka Network project are documented here.
 
 ---
 
+## [4.1.0](https://github.com/Ikalus1988/MisakaNet/compare/v4.0.0...v4.1.0) (2027-01-02)
+
+
+### Features
+
+* **auto-publish:** scale batch pipeline to hundreds/thousands of intakes per day ([#7759](https://github.com/Ikalus1988/MisakaNet/issues/7759)) ([ca566be](https://github.com/Ikalus1988/MisakaNet/commit/ca566be59c516d8787bdc465b14c69cf40ab48b5))
+
 ## [4.0.0](https://github.com/Ikalus1988/MisakaNet/compare/v3.72.4...v4.0.0) (2027-01-02)
 
 
